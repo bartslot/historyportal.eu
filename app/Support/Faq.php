@@ -58,6 +58,16 @@ final class Faq
     /** The FAQPage node for a page's @graph: question and answer exactly as shown (a link is not part of the answer). */
     public static function graphNode(): array
     {
+        return self::node(self::items());
+    }
+
+    /**
+     * An FAQPage node for any list of questions, such as an article's own FAQ section.
+     *
+     * @param  list<array{question: string, answer: string}>  $items
+     */
+    public static function node(array $items): array
+    {
         return [
             '@type' => 'FAQPage',
             'mainEntity' => array_map(fn (array $item) => [
@@ -67,7 +77,7 @@ final class Faq
                     '@type' => 'Answer',
                     'text' => $item['answer'],
                 ],
-            ], self::items()),
+            ], $items),
         ];
     }
 

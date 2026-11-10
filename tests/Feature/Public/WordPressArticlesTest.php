@@ -198,10 +198,9 @@ class WordPressArticlesTest extends TestCase
 
         $html = $this->get('/nl/articles/van-tien-naar-zes-tijdvakken')->assertOk()->getContent();
 
-        preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $match);
-        $graph = json_decode($match[1] ?? '{}', true);
+        $graph = $this->graphNode($html, 'BlogPosting');
 
-        $this->assertSame('BlogPosting', $graph['@type'] ?? null);
+        $this->assertNotNull($graph);
         $this->assertSame('Van tien naar zes tijdvakken', $graph['headline']);
         $this->assertSame('nl-NL', $graph['inLanguage']);
         $this->assertSame('2026-07-20', substr($graph['datePublished'], 0, 10));
@@ -295,5 +294,104 @@ class WordPressArticlesTest extends TestCase
             return str_contains($request->url(), 'status=publish')
                 && str_contains($request->url(), 'per_page=5');
         });
+    }
+
+    /** One node of the page's JSON-LD @graph, by type, or null. */
+    private function graphNode(string $html, string $type): ?array
+    {
+        preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $match);
+        $nodes = json_decode($match[1] ?? '{}', true)['@graph'] ?? [];
+
+        return collect($nodes)->firstWhere('@type', $type);
+    }
+
+    private function body(): string
+    {
+        $paragraph = '<p>'.str_repeat('Een klas onthoudt een persoon eerder dan een jaartal. ', 8).'</p>';
+
+        return '<h2>Wat je klas ziet</h2>'.$paragraph
+            .'<h2 id="eigen-id">Zo geef je het</h2>'.$paragraph
+            .'<h2>Waarom dit werkt</h2>'.$paragraph
+            .'<h2>Veelgestelde vragen</h2>'
+            .'<h3>Hoe lang duurt de werkvorm?</h3><p>Twintig minuten.</p>'
+            .'<h3>Werkt het in groep 5?</h3><p>Ja, met <strong>één</strong> schilderij.</p>'
+            .'<h2>Bronnen</h2><p>SLO.</p>';
+    }
+
+    public function test_every_section_heading_gets_an_anchor_and_a_contents_list(): void
+    {
+        $this->fakeWordPress([$this->wpPost(['content' => ['rendered' => $this->body()]])]);
+
+        $html = $this->get('/articles/why-stories-beat-timelines')->assertOk()->getContent();
+
+        $html = preg_replace('#<script\b.*?</script>#s', '', $html);
+        $this->assertStringContainsString('<h2 id="wat-je-klas-ziet">Wat je klas ziet</h2>', $html);
+        $this->assertStringContainsString('<h2 id="eigen-id">Zo geef je het</h2>', $html);
+        $this->assertStringContainsString('<h3 id="hoe-lang-duurt-de-werkvorm">', $html);
+        $this->assertStringContainsString('href="#wat-je-klas-ziet"', $html);
+        $this->assertStringContainsString('href="#eigen-id"', $html);
+        $this->assertSame(1, substr_count($html, 'data-article-contents'));
+    }
+
+    public function test_a_generated_anchor_never_repeats_an_id_already_in_the_body(): void
+    {
+        $body = '<h2 data-id="abc">Intro</h2><p>x</p><h2>Article contents</h2><h2 id="slot">Slot</h2><h2>Slot</h2>';
+
+        $html = \App\Support\ArticleHtml::anchorHeadings($body);
+
+        $this->assertStringContainsString('<h2 id="intro" data-id="abc">', $html);
+        $this->assertStringContainsString('<h2 id="article-contents-2">', $html);
+        $this->assertStringContainsString('<h2 id="slot-2">Slot</h2>', $html);
+        $this->assertSame(['intro', 'article-contents-2', 'slot', 'slot-2'], array_column(\App\Support\ArticleHtml::contents($html), 'id'));
+    }
+
+    public function test_a_short_article_has_no_contents_list(): void
+    {
+        $this->fakeWordPress([$this->wpPost()]);
+
+        $this->get('/articles/why-stories-beat-timelines')->assertOk()->assertDontSee('data-article-contents', false);
+    }
+
+    public function test_tags_are_shown_and_become_schema_keywords_but_categories_do_not(): void
+    {
+        $this->fakeWordPress([$this->wpPost(['_embedded' => ['wp:term' => [
+            [['taxonomy' => 'category', 'slug' => 'nl', 'name' => 'Nederlands'], ['taxonomy' => 'category', 'slug' => 'geschiedenis-in-de-klas', 'name' => 'Geschiedenis in de klas']],
+            [['taxonomy' => 'post_tag', 'slug' => 'tijdvakken', 'name' => 'tijdvakken'], ['taxonomy' => 'post_tag', 'slug' => 'bronnenkritiek', 'name' => 'bronnenkritiek']],
+        ]]])]);
+
+        $html = $this->get('/nl/articles/why-stories-beat-timelines')->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($html, 'data-article-tag'));
+        $this->assertStringNotContainsString('Geschiedenis in de klas</', $html);
+        $this->assertSame('tijdvakken, bronnenkritiek', $this->graphNode($html, 'BlogPosting')['keywords']);
+    }
+
+    public function test_an_article_carries_breadcrumbs_home_articles_article(): void
+    {
+        $this->fakeWordPress([$this->wpPost()]);
+
+        $html = $this->get('/articles/why-stories-beat-timelines')->assertOk()->getContent();
+        $items = $this->graphNode($html, 'BreadcrumbList')['itemListElement'] ?? [];
+
+        $this->assertSame([Seo::url('home', [], 'en'), Seo::url('articles', [], 'en'), Seo::url('article', ['slug' => 'why-stories-beat-timelines'], 'en')], array_column($items, 'item'));
+        $this->assertSame([1, 2, 3], array_column($items, 'position'));
+        $this->assertSame('Why stories beat timelines', $items[2]['name']);
+    }
+
+    public function test_the_articles_own_faq_becomes_faq_page_data_word_for_word(): void
+    {
+        $this->fakeWordPress([$this->wpPost(['content' => ['rendered' => $this->body()]])]);
+
+        $faq = $this->graphNode($this->get('/articles/why-stories-beat-timelines')->getContent(), 'FAQPage');
+
+        $this->assertSame(['Hoe lang duurt de werkvorm?', 'Werkt het in groep 5?'], array_column($faq['mainEntity'], 'name'));
+        $this->assertSame('Ja, met één schilderij.', $faq['mainEntity'][1]['acceptedAnswer']['text']);
+    }
+
+    public function test_an_article_without_a_faq_section_claims_no_faq_page(): void
+    {
+        $this->fakeWordPress([$this->wpPost()]);
+
+        $this->assertNull($this->graphNode($this->get('/articles/why-stories-beat-timelines')->getContent(), 'FAQPage'));
     }
 }

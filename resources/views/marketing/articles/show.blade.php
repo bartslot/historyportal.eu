@@ -17,6 +17,8 @@
             :graph="Seo::articleGraph($article)"
             type="article"
         />
+        {{-- The fixed header would cover a heading reached through its anchor. --}}
+        <style>.article-body :where(h2, h3) { scroll-margin-top: 6rem; }</style>
     </x-slot:head>
 
     <x-landing.header />
@@ -28,8 +30,27 @@
             <h1 class="font-history text-4xl font-light leading-tight tracking-tight break-words hyphens-auto text-white sm:text-5xl">{{ $article['title'] }}</h1>
             <x-articles.meta :article="$article" class="mt-4" />
 
+            @if (! empty($article['tags']))
+                <ul class="mt-4 flex flex-wrap gap-2" aria-label="{{ __('Tags') }}">
+                    @foreach ($article['tags'] as $tag)
+                        <li data-article-tag class="badge badge-outline badge-sm">{{ $tag }}</li>
+                    @endforeach
+                </ul>
+            @endif
+
             @if ($article['image'])
                 <img src="{{ $article['image'] }}" alt="" decoding="async" class="mt-8 w-full rounded-lg">
+            @endif
+
+            @if (count($article['contents'] ?? []) >= 3)
+                <nav data-article-contents aria-labelledby="article-contents" class="mt-8 border-l border-white/10 pl-4">
+                    <p id="article-contents" class="text-sm text-base-content/70">{{ __('In this article') }}</p>
+                    <ol class="mt-2 space-y-1">
+                        @foreach ($article['contents'] as $section)
+                            <li><a href="#{{ $section['id'] }}" class="link link-hover text-sm text-base-content">{{ $section['text'] }}</a></li>
+                        @endforeach
+                    </ol>
+                </nav>
             @endif
 
             <div class="article-body mt-8">

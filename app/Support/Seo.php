@@ -184,32 +184,61 @@ final class Seo
     }
 
     /**
-     * Schema.org BlogPosting for one WordPress article, as normalised by WordPressContent.
+     * Structured data for one WordPress article, as normalised by WordPressContent: the BlogPosting,
+     * its breadcrumbs, and an FAQPage only when the article has its own FAQ section.
      *
      * @param  array<string,mixed>  $article
      * @return array<string,mixed>
      */
     public static function articleGraph(array $article): array
     {
-        return array_filter([
-            '@context' => 'https://schema.org',
+        $url = self::url('article', ['slug' => $article['slug']], $article['language']);
+        // Named in full: the #organization node itself only lives on the home page's graph.
+        $organisation = [
+            '@type' => 'Organization',
+            '@id' => url('/').'#organization',
+            'name' => 'The Learning Portal',
+            'url' => url('/'),
+        ];
+
+        $posting = array_filter([
             '@type' => 'BlogPosting',
             'headline' => $article['title'],
             'description' => $article['excerpt'],
-            'mainEntityOfPage' => self::url('article', ['slug' => $article['slug']], $article['language']),
+            'mainEntityOfPage' => $url,
             'inLanguage' => Locales::region($article['language']),
             'datePublished' => $article['published_at']?->toAtomString(),
             'dateModified' => $article['updated_at']?->toAtomString(),
             'image' => $article['image'],
-            // Named in full: the #organization node itself only lives on the home page's graph.
-            'author' => $organisation = [
-                '@type' => 'Organization',
-                '@id' => url('/').'#organization',
-                'name' => 'The Learning Portal',
-                'url' => url('/'),
-            ],
+            'keywords' => ($article['tags'] ?? []) !== [] ? implode(', ', $article['tags']) : null,
+            'author' => $organisation,
             'publisher' => $organisation,
         ], fn ($value) => $value !== null);
+
+        $crumbs = [
+            ['History Portal', self::url('home', [], $article['language'])],
+            [__('Articles'), self::url('articles', [], $article['language'])],
+            [$article['title'], $url],
+        ];
+
+        $breadcrumbs = [
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => array_map(fn (array $crumb, int $i) => [
+                '@type' => 'ListItem',
+                'position' => $i + 1,
+                'name' => $crumb[0],
+                'item' => $crumb[1],
+            ], $crumbs, array_keys($crumbs)),
+        ];
+
+        return [
+            '@context' => 'https://schema.org',
+            '@graph' => array_values(array_filter([
+                $posting,
+                $breadcrumbs,
+                ($article['faq'] ?? []) !== [] ? Faq::node($article['faq']) : null,
+            ])),
+        ];
     }
 
     /**

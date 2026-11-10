@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\ArticleHtml;
 use App\Support\Locales;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -130,7 +131,7 @@ class WordPressContent
     {
         $title = $this->plain($item['title']['rendered'] ?? '');
         $excerpt = $this->plain($item['excerpt']['rendered'] ?? '');
-        $html = (string) ($item['content']['rendered'] ?? '');
+        $html = ArticleHtml::anchorHeadings((string) ($item['content']['rendered'] ?? ''));
 
         return [
             'id' => (int) ($item['id'] ?? 0),
@@ -138,6 +139,9 @@ class WordPressContent
             'title' => $title,
             'excerpt' => Str::limit($excerpt !== '' ? $excerpt : $this->plain($html), 220),
             'html' => $html,
+            'contents' => ArticleHtml::contents($html),
+            'faq' => ArticleHtml::faq($html),
+            'tags' => $this->tags($item),
             'reading_minutes' => $this->readingMinutes($html),
             'published_at' => isset($item['date']) ? Carbon::parse($item['date']) : null,
             'updated_at' => isset($item['modified']) ? Carbon::parse($item['modified']) : null,
@@ -159,6 +163,24 @@ class WordPressContent
             ->pluck('slug');
 
         return $slugs->first(fn ($slug) => in_array($slug, Locales::codes(), true)) ?? 'en';
+    }
+
+    /**
+     * The post's WordPress tags by name. Categories stay out: they carry the language and the section,
+     * not what the article is about.
+     *
+     * @return list<string>
+     */
+    private function tags(array $item): array
+    {
+        return collect($item['_embedded']['wp:term'] ?? [])
+            ->flatten(1)
+            ->where('taxonomy', 'post_tag')
+            ->reject(fn ($term) => in_array($term['slug'] ?? '', Locales::codes(), true))
+            ->map(fn ($term) => $this->plain((string) ($term['name'] ?? '')))
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**
@@ -189,6 +211,6 @@ class WordPressContent
 
     private function plain(string $html): string
     {
-        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return ArticleHtml::plain($html);
     }
 }
