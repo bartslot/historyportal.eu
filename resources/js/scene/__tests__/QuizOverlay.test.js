@@ -301,6 +301,27 @@ describe('the end screen', () => {
     vi.unstubAllGlobals()
   })
 
+  it('never shows the name form again once the name is known (Bart 11-30)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ top: [], players: 1, rank: 1 }) })))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    expect(host.querySelector('[data-join]').classList.contains('hidden')).toBe(true)
+    expect(host.querySelector('[data-done]').classList.contains('hidden')).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the form after all when sending by itself fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 422 })))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(host.querySelector('[data-join]').classList.contains('hidden')).toBe(false)
+    expect(text()).toMatch(/class code/i)
+    vi.unstubAllGlobals()
+  })
+
   it('uses the name given before the lesson, so no form is needed', async () => {
     const calls = []
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {
@@ -338,6 +359,21 @@ describe('the end screen', () => {
     expect(calls.every((c) => c.nickname === 'Sem' && c.score === 10)).toBe(true)
     expect(first.submitted).toBe(true)
     vi.unstubAllGlobals()
+  })
+
+  it('shows the child their own row and score when they are not in the top rows', () => {
+    openQuiz()
+    const top = Array.from({ length: 10 }, (_, i) => ({ nickname: `P${i}`, score: 200 - i }))
+    overlay._renderLeaderboard({ top, players: 14, rank: 13, total_score: 40 }, 'Sem')
+    const own = host.querySelector('[data-own-row]')
+    expect(own.textContent.replace(/\s+/g, ' ')).toMatch(/13 Sem · you 40/)
+  })
+
+  it('finds the child in the top rows by name, whatever the case or a tie', () => {
+    openQuiz()
+    overlay._renderLeaderboard({ top: [{ nickname: 'Fatima', score: 60 }, { nickname: 'sem', score: 60 }], players: 2, rank: 1 }, 'Sem')
+    expect(text()).toMatch(/sem · you/)
+    expect(host.querySelector('[data-own-row]')).toBeNull()
   })
 
   it('counts down on the leaderboard too', () => {

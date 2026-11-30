@@ -669,8 +669,12 @@ export class QuizOverlay {
 
     // Competition block: nickname entry when submission is enabled (student player).
     const savedName = (() => { try { return localStorage.getItem('lp_quiz_nickname') || '' } catch { return '' } })()
+    // A child who already gave their name (before the lesson, or on an earlier quiz) never sees this
+    // form again: it stays in the page, hidden, and is only shown if sending fails (a wrong class
+    // code, no network) so they can fix it. Bart 11-30: "it shouldn't be there every time".
+    const autoJoin = Boolean(this._submitUrl && this._joinedAs)
     const joinHtml = this._submitUrl ? `
-      <div data-join class="qz-rise mb-6" style="animation-delay:0.6s;">
+      <div data-join class="qz-rise mb-6 ${autoJoin ? 'hidden' : ''}" style="animation-delay:0.6s;">
         <div class="mb-2.5 text-[13px] uppercase tracking-[0.12em] text-base-content/60">${t('Join the leaderboard')}</div>
         ${this._hasClassroom ? `
         <div class="mb-2 flex justify-center gap-2">
@@ -695,7 +699,7 @@ export class QuizOverlay {
           <div data-final-score class="mb-6 text-6xl font-black text-primary">0</div>
           ${joinHtml}
           ${this._submitUrl
-            ? `<button data-done class="btn btn-ghost btn-lg">${t('Skip')} ›</button>`
+            ? `<button data-done class="btn btn-ghost btn-lg ${autoJoin ? 'hidden' : ''}">${t('Skip')} ›</button>`
             : `<div data-countdown class="text-[15px] text-base-content/60">${LESSON_STARTS_IN(AUTO_CONTINUE_SECONDS)}</div>`}
         </div>
       </div>`
@@ -776,6 +780,9 @@ export class QuizOverlay {
         this._renderLeaderboard(data, nickname)
       } catch (err) {
         if (!this.host.contains(submitBtn)) return
+        // Sending by itself failed: now the child needs the form (and a way on) after all.
+        this.host.querySelector('[data-join]')?.classList.remove('hidden')
+        this.host.querySelector('[data-done]')?.classList.remove('hidden')
         submitBtn.disabled = false
         submitBtn.textContent = t('Submit')
         if (errorEl) errorEl.textContent = err?.message === 'HTTP 422'
@@ -792,16 +799,20 @@ export class QuizOverlay {
     if (this._joinedAs && nicknameEl && submitBtn) {
       nicknameEl.value = this._joinedAs
       // After the score has counted up (900ms), so the child still gets the payoff moment.
-      setTimeout(() => { if (this.host.contains(submitBtn) && !submitBtn.disabled) submit() }, 1400)
+      setTimeout(() => { if (this.host.contains(submitBtn) && !submitBtn.disabled) submit() }, 1200)
     }
   }
 
   // Podium for the top 3, list for the rest, own entry highlighted with rank.
-  _renderLeaderboard({ top = [], players = 0, rank = null }, ownNickname = '') {
+  _renderLeaderboard({ top = [], players = 0, rank = null, total_score: ownScore = null }, ownNickname = '') {
+    // The server says who is who case-insensitively ("Sanne" and "sanne" are one child), so the
+    // board does too; and ties share a rank, so a row is found by name, not by its position.
+    const me = String(ownNickname || '').trim().toLowerCase()
+    const ownIndex = me ? top.findIndex(e => String(e.nickname || '').trim().toLowerCase() === me) : -1
     // Gold, silver, bronze — from the theme, not a hex list.
     const medals = ['bg-primary text-primary-content', 'bg-base-content text-base-100', 'bg-secondary text-secondary-content']
     const rows = top.map((entry, i) => {
-      const isOwn = rank !== null && i === rank - 1 && entry.nickname === ownNickname
+      const isOwn = i === ownIndex
       const medal = i < 3
         ? `<span class="${medals[i]} inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-[13px] font-black">${i + 1}</span>`
         : `<span class="w-6.5 text-center text-[13px] font-bold text-base-content/50">${i + 1}</span>`
@@ -819,8 +830,16 @@ export class QuizOverlay {
         </div>`
     }).join('')
 
-    const ownOutsideTop = rank !== null && rank > top.length
-      ? `<div class="mt-2.5 text-sm font-bold text-primary">${t('You are #:rank of :players. Keep climbing!', { rank, players })}</div>`
+    // Not in the top rows: their own row anyway, under a gap, with their place and their score.
+    const ownOutsideTop = ownIndex === -1 && rank !== null && me
+      ? `
+        <div class="mt-1 text-center text-base-content/40" aria-hidden="true">⋯</div>
+        <div data-own-row class="qz-rise mt-1 flex items-center gap-3 rounded-box border border-primary/50 bg-primary/15 px-3.5 py-2.5 text-left">
+          <span class="w-6.5 text-center text-[13px] font-bold text-base-content/70">${Number(rank)}</span>
+          <span class="flex-1 truncate text-[15px] font-bold">${this._escape(ownNickname)} · ${t('you')}</span>
+          <span class="text-[15px] font-extrabold text-primary">${ownScore ?? this._lessonScore}</span>
+        </div>
+        <div class="mt-2.5 text-sm font-bold text-primary">${t('You are #:rank of :players. Keep climbing!', { rank, players })}</div>`
       : ''
 
     // Two keys rather than one with a plural marker: t() is a lookup, not Laravel's trans_choice,
