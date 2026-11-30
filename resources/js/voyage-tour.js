@@ -201,7 +201,7 @@ export function warmVoyageTiles(map, { voyage, def = null, mapOptions = null, vi
   return warmRoute(map, route, Object.assign({ cities: false }, mapOptions || {}), { views, intro });
 }
 
-export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, onStopMove = null, onCheckpointAdd = null, onCheckpointMove = null, onCheckpointFocus = null, onStopAutoClosed = null, lang = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null, start = null, camera = null, views = null, intro = false } = {}) {
+export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, onStopMove = null, onCheckpointAdd = null, onCheckpointMove = null, onCheckpointFocus = null, onStopAutoClosed = null, onStopContinue = null, lang = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null, start = null, camera = null, views = null, intro = false } = {}) {
   const route = voyageRouteFor(voyage, def);
   const pack = tourPackFor(voyage, lang || el?.closest?.('[lang]')?.getAttribute('lang'));
   if (!route || !route.legs || !route.legs.length) {
@@ -852,11 +852,16 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const box = document.createElement('div');
     box.style.cssText = 'position:absolute;inset:4%;border-radius:1rem;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65);';
     overlay.appendChild(box);
-    // Continue closes the panel; one that opened by itself also moves the lesson straight on, as its countdown would.
+    // Continue closes the panel and moves the lesson on now (Bart 2026-11-30: it used to wait out the voice, so a
+    // press looked like nothing happened). Without a host that moves on, a panel that opened by itself still hands
+    // over the way its countdown would.
     const onContinue = () => {
       const auto = panelLeft > 0;
       if (galleryClose) galleryClose();
-      if (auto && onStopAutoClosed) { try { onStopAutoClosed(); } catch (_) { /* the host decides */ } }
+      try {
+        if (onStopContinue) onStopContinue();
+        else if (auto && onStopAutoClosed) onStopAutoClosed();
+      } catch (_) { /* the host decides */ }
     };
     const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit, onContinue, continueLabel: t('Continue') });
     const close = document.createElement('button');
