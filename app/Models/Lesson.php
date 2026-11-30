@@ -9,6 +9,7 @@ use App\Enums\NarrativeFramework;
 use App\Enums\TitlePosition;
 use App\Models\Concerns\BelongsToTeacher;
 use App\Support\LessonTypes;
+use App\Support\LessonCode;
 use App\Support\LessonVersion;
 use App\Support\MediaUrl;
 use App\Support\TitlePoster;
@@ -130,7 +131,7 @@ class Lesson extends Model
 
         static::creating(function (Lesson $lesson): void {
             if (empty($lesson->lesson_code)) {
-                $lesson->lesson_code = \App\Support\LessonCode::generate();
+                $lesson->lesson_code = LessonCode::generate();
             }
 
             if (empty($lesson->canon_theme) && $lesson->teacher_id) {

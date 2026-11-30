@@ -24,8 +24,6 @@ final class LessonCode
     /** The lessons.lesson_code column is 8 characters wide. */
     public const MAX = 8;
 
-    public const TABLE = 'lesson_code_redirects';
-
     /** Upper case, no spaces: codes are compared and stored in capitals. */
     public static function normalize(string $code): string
     {
@@ -52,7 +50,7 @@ final class LessonCode
             ->when($except, fn ($q) => $q->whereKeyNot($except->getKey()))
             ->exists();
 
-        return $asCode || DB::table(self::TABLE)
+        return $asCode || DB::table('lesson_code_redirects')
             ->where('code', $code)
             ->when($except, fn ($q) => $q->where('lesson_id', '!=', $except->getKey()))
             ->exists();
@@ -96,10 +94,12 @@ final class LessonCode
 
         DB::transaction(function () use ($lesson, $code, $old): void {
             // Going back to a code this lesson had before: it is the code again, not a redirect.
-            DB::table(self::TABLE)->where('code', $code)->where('lesson_id', $lesson->getKey())->delete();
+            DB::table('lesson_code_redirects')->where('code', $code)->where('lesson_id', $lesson->getKey())->delete();
 
+            // Every lesson gets a code when it is made (Lesson::creating); only rows older than
+            // the column can have none, and an empty code needs no redirect.
             if ($old !== '') {
-                DB::table(self::TABLE)->insert([
+                DB::table('lesson_code_redirects')->insert([
                     'code' => $old,
                     'lesson_id' => $lesson->getKey(),
                     'created_at' => now(),
@@ -112,9 +112,7 @@ final class LessonCode
 
         // Lesson::saved forgets the NEW code's player cache; the old key would serve the lesson
         // for half an hour under a code that should now redirect.
-        if ($old !== '') {
-            Cache::forget('lesson.player.'.$old);
-        }
+        Cache::forget('lesson.player.'.$old);
 
         return $code;
     }
@@ -122,7 +120,7 @@ final class LessonCode
     /** The current code of the live lesson that used to answer to this code, or null. */
     public static function redirectFor(string $code): ?string
     {
-        $lessonId = DB::table(self::TABLE)->where('code', self::normalize($code))->value('lesson_id');
+        $lessonId = DB::table('lesson_code_redirects')->where('code', self::normalize($code))->value('lesson_id');
 
         return $lessonId === null ? null : Lesson::whereKey($lessonId)->value('lesson_code');
     }

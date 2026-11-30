@@ -2814,7 +2814,7 @@
                 <div x-data="{
                         code: @js((string) $lesson->lesson_code),
                         draft: '', editing: false, saving: false, error: '', copied: false,
-                        get link() { return @js(rtrim(url('/'), '/')) + '/' + this.code },
+                        get link() { return @js(url('/')) + '/' + this.code },
                         edit() { this.draft = this.code; this.error = ''; this.editing = true; this.$nextTick(() => this.$refs.codeInput.select()) },
                         async save() {
                             const wanted = this.draft.trim().toUpperCase();
