@@ -9,7 +9,7 @@ import { sweepBorder } from './map/border-sweep.js';
 import { addVoyageFog } from './timemap/voyage-fog.js';
 import { prefetchBox } from './map/map-prefetch.js';
 import { renderItineraryPins } from './map-itinerary.js';
-import { INTRO_ZOOM, OVERVIEW_PADDING, overviewBounds, legOpeningCamera, voyagePrefetchPlan } from './voyage-opening.js';
+import { INTRO_ZOOM, overviewPadding, overviewBounds, legOpeningCamera, voyagePrefetchPlan } from './voyage-opening.js';
 import { buffer as turfBuffer, lineString as turfLine, simplify as turfSimplify, destination as turfDestination, booleanPointInPolygon as turfPointInPolygon, polygon as turfPolygon, difference as turfDifference, featureCollection as turfFC } from '@turf/turf';
 import { mapTextProjector } from './map-text-projector.js';
 import { createPausableClock } from './pausable-clock.js';
@@ -168,7 +168,7 @@ const voyageRouteFor = (voyage, def) => seaSafe(def && (!def.id || def.id === vo
 function warmRoute(map, route, MO, { views = null, intro = false } = {}) {
   try {
     let overviewZoom = null;
-    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: OVERVIEW_PADDING })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
+    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: overviewPadding(map.getProjection?.()?.type) })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
     const plan = voyagePrefetchPlan(route, {
       followZoom: voyageFollowZoom(MO.ocean_zoom),
       dolly: MO.cam_dolly_arrival ? ARRIVAL_ZOOM_DELTA : 0,
@@ -1969,7 +1969,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
     try {
       map.fitBounds(bounds, {
-        padding: OVERVIEW_PADDING,
+        padding: overviewPadding(inst.getProjection()),
         pitch: 0,
         duration: animate && !skipAnim ? 1200 : 0,
         essential: true,
@@ -1985,7 +1985,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     let cam = camera && Array.isArray(camera.center) ? camera : null;
     if (!cam && start && start.overview) {
       const box = overviewBounds(route);
-      cam = box ? map.cameraForBounds(box, { padding: OVERVIEW_PADDING }) : null;
+      cam = box ? map.cameraForBounds(box, { padding: overviewPadding(inst.getProjection()) }) : null;
     } else if (!cam && start) {
       cam = legOpeningCamera(route, start, voyageFollowZoom(MO.ocean_zoom));
     }
