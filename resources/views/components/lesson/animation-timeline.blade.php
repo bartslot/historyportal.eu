@@ -46,7 +46,7 @@
         'duration'  => $duration,
         'durationSet' => ($timeline['durationSet'] ?? false) === true,
         // The stage the keys were set in; a scene keyed before it was kept saves it once (timeline-panel.js).
-        'box' => is_array($timeline['box'] ?? null) ? $timeline['box'] : null,
+        'box' => $timeline['box'] ?? null,
         // The scene's narration: play plays it, and the Length follows it (Bart, 2026-11-23).
         'audioUrl'  => $scene?->audioUrl(),
         'alignment' => $alignment,

@@ -572,7 +572,7 @@ export class ArtworkOverlay {
    * key about the centre by box/stage and the picture travels over the same places (Bart 11-30, the Hormuz stalls).
    */
   setKeyBox(box) {
-    this._keyBox = box && box.w > 0 && box.h > 0 ? { w: box.w, h: box.h } : null
+    this._keyBox = box?.w > 0 && box?.h > 0 ? box : null
   }
 
   /** A keyed x or y of a pinned picture, in this stage's %: the same place on the map as in the stage it was keyed in. */
