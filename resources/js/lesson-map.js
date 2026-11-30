@@ -49,6 +49,7 @@ const LABEL_LAYERS = ['city-labels', 'hcity-label']
  */
 const GROUND = {
   fog: '#f6f1e4',
+  space: '#000000',   // around the globe
   water: CHART.seaColor,
   line: '#a08868',   // borders: a light pencil line under the coast ink, not a second ink
   text: '#1d1712',
@@ -95,10 +96,10 @@ export function renderLessonMap (el, opts = {}) {
   // `let`: showScene() hands the same map another scene's pins.
   let annotations = Array.isArray(opts.annotations) ? opts.annotations : []
   // Flat by default. A voyage can ask for the globe (the lesson's Globe switch, Bart 2026-11-30): the
-  // same painted chart wrapped on a sphere, with paper around it instead of sea (see groundColour).
+  // same painted chart wrapped on a sphere, in black space (see groundColour).
   let projection = opts.projection === 'globe' ? 'globe' : 'mercator'
-  // What shows around the map: sea on the flat chart (letterbox bars), paper around the globe.
-  const groundColour = () => (projection === 'globe' ? GROUND.fog : GROUND.water)
+  // What shows around the map: sea on the flat chart (letterbox bars), black space around the globe (Bart 11-30).
+  const groundColour = () => (projection === 'globe' ? GROUND.space : GROUND.water)
   // Voyage maps can hide anachronistic detail (modern city dots/labels + political borders that
   // didn't exist yet) and pin their own period place labels. Defaults keep the normal atlas.
   //
