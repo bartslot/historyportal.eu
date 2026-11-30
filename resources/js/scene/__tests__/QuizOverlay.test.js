@@ -279,6 +279,21 @@ describe('the end screen', () => {
     vi.unstubAllGlobals()
   })
 
+  it('uses the name given before the lesson, so no form is needed', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Noor', score: 10 }], players: 1, rank: 1 }) }
+    }))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(calls[0]).toMatchObject({ nickname: 'Noor' })
+    expect(text()).toMatch(/Noor · you/)
+    vi.unstubAllGlobals()
+  })
+
   it('sends the quizzes a child skipped the board on when they join later', async () => {
     const calls = []
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {

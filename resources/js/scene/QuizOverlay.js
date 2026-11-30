@@ -197,7 +197,7 @@ export class QuizOverlay {
 
   get isVisible() { return this._questions.length > 0 }
 
-  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [] }) {
+  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [], joinedAs = null }) {
     this._questions = Array.isArray(questions) ? questions.filter(q => q?.question) : []
     this._index = 0
     this._answered = new Map()
@@ -209,6 +209,8 @@ export class QuizOverlay {
     this._streak = Math.max(0, Number(streakBefore) || 0)
     this._unsent = (Array.isArray(unsent) ? unsent : []).filter(r => r?.result && !r.submitted)   // earlier runs not on the board yet
     this._submitted = false
+    // A name given before the lesson opened (ask-name.js): the board needs no form, every time.
+    if (joinedAs) this._joinedAs = String(joinedAs)
     this._onComplete = onComplete
     this._submitUrl = submitUrl
     // Which quiz scene this run is. The score resets to zero at every quiz, so the server
