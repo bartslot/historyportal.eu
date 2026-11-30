@@ -156,6 +156,35 @@ describe('renderItineraryPins, comic look', () => {
     expect(pin.querySelector('[data-number]').style.transform).toBe('translate(-50%, -50%) scale(1.35)')
   })
 
+  it('gives a place reached twice one ring, adding its numbers as the route gets there', async () => {
+    const { renderItineraryPins } = await import('../map-itinerary.js')
+    const host = document.createElement('div')
+    const pins = renderItineraryPins(fakeMap(), host, [
+      { lng: 12, lat: 45, name: 'Venice', number: null },
+      { lng: 56, lat: 27, name: 'Hormuz', number: 4 },
+      { lng: 70, lat: 37, name: 'Pamir', number: 5 },
+      { lng: 56, lat: 27, name: 'Hormuz', number: 11 },
+      { lng: 12, lat: 45, name: 'Venice', number: 14 },
+    ], { look: 'comic', hidden: true })
+    const els = host.querySelectorAll('[data-stop-pin]')
+    expect(els).toHaveLength(3)
+    els.forEach((el) => { el.animate = () => ({}) })
+    const hormuz = els[1]
+    expect(hormuz.querySelectorAll('[data-name]')).toHaveLength(1)
+    pins.reveal(1)
+    expect(hormuz.querySelector('[data-number]').textContent).toBe('4')
+    pins.reveal(3)
+    expect(hormuz.querySelector('[data-number]').textContent).toBe('4 · 11')
+    expect(hormuz.classList.contains('is-multi')).toBe(true)
+    // The home port is a plain dot until the voyage comes back to it.
+    pins.reveal(0)
+    expect(els[0].querySelector('[data-number]')).toBeNull()
+    pins.reveal(4)
+    expect(els[0].querySelector('[data-number]').textContent).toBe('14')
+    pins.destroy()
+    expect(host.children).toHaveLength(0)
+  })
+
   it('leaves the map block on its pill', async () => {
     const { renderItineraryPins } = await import('../map-itinerary.js')
     const host = document.createElement('div')

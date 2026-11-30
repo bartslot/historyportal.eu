@@ -2528,7 +2528,6 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     position: absolute;
     width: 0;
     height: 0;
-    z-index: 30;
     pointer-events: none;
     transition: opacity 0.3s ease;
 }
@@ -2543,6 +2542,9 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     border: 2px solid var(--stop-ink);
     border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%;
     box-shadow: 1.5px 1.5px 0 var(--stop-ink);
+    /* No z-index on the pin itself, so every ring and every name share the HUD's stacking: names over all rings, or
+       Balkh, Pamir and Khotan, close together, lost their last letters under the next stop's ring. */
+    z-index: 30;
     transition: transform 0.3s var(--ease-pop);
 }
 .lp-stop-pin-dot:not([data-number])::after {
@@ -2570,10 +2572,19 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     font-size: 13px;
     line-height: 1;
 }
+/* A place reached twice carries both numbers, "4 · 11": the ring stretches into a capsule round them. */
+.lp-stop-pin.is-multi .lp-stop-pin-dot {
+    width: auto;
+    min-width: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
 .lp-stop-pin-name {
     position: absolute;
+    z-index: 31;
     top: 0;
-    left: 12px;
+    left: calc(var(--stop-dot-half, 7px) + 5px);
     transform: translateY(-52%);
     white-space: nowrap;
     color: var(--stop-ink);
@@ -2588,9 +2599,7 @@ html[data-inspector-w] aside[data-resizable-drawer] {
         1.5px 1.5px 0 var(--stop-paper), -1.5px 1.5px 0 var(--stop-paper), 1.5px -1.5px 0 var(--stop-paper), -1.5px -1.5px 0 var(--stop-paper),
         0 0 4px var(--stop-paper);
 }
-.lp-stop-pin.is-numbered .lp-stop-pin-name { left: 18px; }
-.lp-stop-pin.is-left .lp-stop-pin-name { left: auto; right: 12px; }
-.lp-stop-pin.is-numbered.is-left .lp-stop-pin-name { right: 18px; }
+.lp-stop-pin.is-left .lp-stop-pin-name { left: auto; right: calc(var(--stop-dot-half, 7px) + 5px); }
 
 /* ── Voyage checkpoint card (resources/js/voyage-checkpoints.js) ───────────────────────────────────────────────────
    Bart 2026-11-26: bottom-left, a fifth of the screen wide, a 16:9 picture on top and the text under it. The same

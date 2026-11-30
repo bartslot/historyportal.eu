@@ -128,13 +128,30 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
   // big enough to hold its number in balloon lettering.
   const comic = look === 'comic'
 
+  // A voyage that comes back through a place (Acre after Jerusalem, Hormuz on the way home, Venice at the end) arrives
+  // at the SAME point twice. Two comic rings on one spot covered each other, so the class read Hormuz as stop 11 and
+  // never saw 4. On the comic look the place gets one ring that carries every number it has been reached as, "4 · 11",
+  // each added as the route gets there.
+  const samePlace = (a, b) => Math.abs(Number(a.lng) - Number(b.lng)) < 1e-3 && Math.abs(Number(a.lat) - Number(b.lat)) < 1e-3
+  const leaderOf = list.map((s, i) => (comic ? list.findIndex((o, j) => j <= i && samePlace(o, s)) : i))
+
   list.forEach((s, i) => {
     const last = i === list.length - 1
+    if (leaderOf[i] !== i) {
+      const el = pins[leaderOf[i]]
+      pins.push(el)
+      el._members.push(i)
+      const label = el.querySelector('[data-name]')
+      if (s.name && label && !label.textContent) label.textContent = String(s.name)
+      return
+    }
     const pin = document.createElement('div')
     if (comic) {
-      pin.className = `lp-stop-pin${s.number == null ? '' : ' is-numbered'}`
+      pin.className = 'lp-stop-pin'
       pin.dataset.stopPin = String(i)
-      pin.innerHTML = `${s.number == null ? '<span class="lp-stop-pin-dot"></span>' : `<span class="lp-stop-pin-dot" data-number>${Number(s.number)}</span>`}${s.name ? '<span class="lp-stop-pin-name" data-name></span>' : ''}`
+      pin.innerHTML = '<span class="lp-stop-pin-dot"></span><span class="lp-stop-pin-name" data-name></span>'
+      pin._members = [i]
+      pin._shown = new Set()
     } else {
       pin.className = 'absolute -translate-x-1/2 -translate-y-full'
       pin.style.cssText = 'pointer-events:none;z-index:30;transition:opacity .3s ease'
@@ -155,8 +172,29 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     if (hidden) pin.style.opacity = '0'
     hostEl.appendChild(pin)
     pins.push(pin)
-    if (onDrop) dragPin(pin, i)
   })
+  const elements = [...new Set(pins)]
+
+  /** A comic ring shows the numbers its place has been reached as so far (all of them when nothing is hidden). */
+  const paintComic = (el) => {
+    const dot = el.querySelector('.lp-stop-pin-dot')
+    const name = el.querySelector('[data-name]')
+    if (name && !name.textContent) name.remove()
+    const nums = el._members.filter((i) => !hidden || el._shown.has(i)).map((i) => list[i].number).filter((n) => n != null)
+    if (nums.length) {
+      dot.dataset.number = ''
+      dot.textContent = nums.map(Number).join(' · ')
+    } else {
+      delete dot.dataset.number
+      dot.textContent = ''
+    }
+    el.classList.toggle('is-numbered', nums.length > 0)
+    el.classList.toggle('is-multi', nums.length > 1)
+    // The name starts just clear of the ring, however wide its numbers made it.
+    if (dot.offsetWidth) el.style.setProperty('--stop-dot-half', `${dot.offsetWidth / 2}px`)
+  }
+  if (comic) elements.forEach(paintComic)
+  if (onDrop) elements.forEach((el) => dragPin(el, comic ? el._members[0] : pins.indexOf(el)))
 
   // The editor: a stop's number is a handle (Bart 2026-11-21: "would be nice to just drag the location on the map …
   // the number"). The pin follows the pointer, and the drop hands the new place to the host, which saves and redraws.
@@ -228,24 +266,30 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
   return {
     reveal (i) {
       const pin = pins[i]
-      if (!pin || pin.style.opacity === '1') return
+      if (!pin) return
+      if (comic && !pin._shown.has(i)) { pin._shown.add(i); paintComic(pin) }
+      if (pin.style.opacity === '1') return
       pin.style.opacity = '1'
       pin.animate(
         [{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }],
         { duration: 320, easing: EASE.pop, fill: 'backwards' },
       )
     },
-    revealAll () { pins.forEach((p) => { p.style.opacity = '1' }) },
+    revealAll () {
+      pins.forEach((p, i) => { p.style.opacity = '1'; if (comic) p._shown.add(i) })
+      if (comic) elements.forEach(paintComic)
+    },
     /** Swell the stop the camera is sitting on, so the class knows which name is being spoken. */
     highlight (i) {
       pins.forEach((p, j) => {
+        if (comic && pins[i] === p && j !== i) return   // one ring for a place reached twice: the stop asked for decides
         const dot = p.querySelector('[data-number]')
         if (dot) dot.style.transform = `${comic ? 'translate(-50%, -50%) ' : ''}scale(${j === i ? 1.35 : 1})`
       })
     },
     destroy () {
       try { map.off('move', position) } catch (_) { /* map already gone */ }
-      pins.forEach((p) => { try { p.remove() } catch (_) { /* already detached */ } })
+      elements.forEach((p) => { try { p.remove() } catch (_) { /* already detached */ } })
     },
   }
 }
