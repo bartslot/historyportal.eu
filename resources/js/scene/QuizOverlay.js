@@ -209,6 +209,7 @@ export class QuizOverlay {
     this._streak = Math.max(0, Number(streakBefore) || 0)
     this._unsent = (Array.isArray(unsent) ? unsent : []).filter(r => r?.result && !r.submitted)   // earlier runs not on the board yet
     this._submitted = false
+    this._run = {}                 // identity of this showing, for answers that arrive after it closed
     // A name given before the lesson opened (ask-name.js): the board needs no form, every time.
     if (joinedAs) this._joinedAs = String(joinedAs)
     this._onComplete = onComplete
@@ -752,16 +753,29 @@ export class QuizOverlay {
         // Earlier quizzes this child skipped the board on count in the lesson score on screen, so
         // they go to the server first: otherwise the board shows a lower total than the score
         // screen did. The server keys each row by scene, so sending one twice only replaces it.
-        for (const pending of this._unsent) {
-          await post(pending.result)
-          pending.submitted = true
-        }
+        // Taken before the first await: Skip can close this quiz (or the next one open) while the
+        // earlier runs are still uploading, and this one must go up as it was, not as it is then.
+        const current = this._result()
+        const run = this._run
+        const unsent = this._unsent
         this._unsent = []
-        const data = await post(this._result())
-        this._submitted = true
+        let data
+        try {
+          for (const pending of unsent) {
+            await post(pending.result)
+            pending.submitted = true
+          }
+          data = await post(current)
+        } catch (err) {
+          if (run === this._run) this._unsent = unsent.filter(p => !p.submitted)   // try them again
+          throw err
+        }
         this._joinedAs = nickname
+        if (run !== this._run || !this.isVisible) return   // that quiz has gone: nothing to draw on
+        this._submitted = true
         this._renderLeaderboard(data, nickname)
       } catch (err) {
+        if (!this.host.contains(submitBtn)) return
         submitBtn.disabled = false
         submitBtn.textContent = t('Submit')
         if (errorEl) errorEl.textContent = err?.message === 'HTTP 422'
