@@ -251,8 +251,8 @@
     "file": "assets/vite-helpers-DqutJMZx.js",
     "name": "vite-helpers"
   },
-  "_voyage-opening-DSRGRC7t.js": {
-    "file": "assets/voyage-opening-DSRGRC7t.js",
+  "_voyage-opening-hIl0ZN-f.js": {
+    "file": "assets/voyage-opening-hIl0ZN-f.js",
     "name": "voyage-opening"
   },
   "_water-DxNd8aed.js": {
@@ -284,7 +284,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CwL2G93b.js",
+    "file": "assets/app-DZhJ0I1t.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -362,7 +362,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-B0_N81Fw.js",
+    "file": "assets/cutout-dialog-BFeU9XkA.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -412,7 +412,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-KunmlEnc.js",
+    "file": "assets/lesson-map-CMkqYNm7.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -426,14 +426,14 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-Dkw3NcoK.js",
+    "file": "assets/lesson-player-J6YKW3l5.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
     "imports": [
       "_vite-helpers-DqutJMZx.js",
       "_race-DHwxaB0x.js",
-      "_voyage-opening-DSRGRC7t.js",
+      "_voyage-opening-hIl0ZN-f.js",
       "_scene-animation-BFI37pUR.js",
       "_map-prefetch-BSRsQG1K.js",
       "_sail-clip-DymUP2jA.js",
@@ -530,7 +530,7 @@
     ]
   },
   "resources/js/scene/QuizOverlay.js": {
-    "file": "assets/QuizOverlay-DIuEolZ-.js",
+    "file": "assets/QuizOverlay-S9kS1QHK.js",
     "name": "QuizOverlay",
     "src": "resources/js/scene/QuizOverlay.js",
     "isDynamicEntry": true,
@@ -594,7 +594,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BbFVqpsR.js",
+    "file": "assets/index-DVBRP-yy.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -726,7 +726,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-DbqZdZMo.js",
+    "file": "assets/recorder-CSRHMH5Y.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -780,7 +780,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-B9U61oOC.js",
+    "file": "assets/voyage-tour-BFY_ikvF.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
@@ -793,7 +793,7 @@
       "resources/js/timemap/voyage-ships.js",
       "_vite-helpers-DqutJMZx.js",
       "_map-prefetch-BSRsQG1K.js",
-      "_voyage-opening-DSRGRC7t.js",
+      "_voyage-opening-hIl0ZN-f.js",
       "_i18n-DoByrmTl.js",
       "_sail-clip-DymUP2jA.js",
       "_map-chart-Clb3w5-k.js",
