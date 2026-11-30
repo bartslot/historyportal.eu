@@ -141,7 +141,7 @@ test('the next-keyframe arrow beside the column edge takes a real click, not the
   // arrow for the timeline". The grip's 20px grab zone reached over the arrow's right half.
   await open(page, fade);
   await openGroup(page);
-  const next = page.locator(`[data-timeline-row] [data-timeline-next="${BAL}"]`).first();
+  const next = page.locator(`[data-timeline-row] [data-timeline-next="${BAL}"] >> visible=true`).first();
   const b = (await next.boundingBox())!;
   const grip = (await page.locator('[data-timeline-col-grip]').boundingBox())!;
   expect(b.x + b.width).toBeLessThanOrEqual(grip.x);
