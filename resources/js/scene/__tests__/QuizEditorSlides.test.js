@@ -54,3 +54,24 @@ describe('the quiz card on the stage', () => {
     expect(onEdit).toHaveBeenCalledWith({ question: 0, option: 2, text: 'De Zeehaen' })
   })
 })
+
+describe('an open question on the stage', () => {
+  it('shows the box your class types in and an editable model answer, sent as option -1', async () => {
+    const { QuizEditorSlides } = await import('../QuizEditorSlides.js')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const edits = []
+    const slides = new QuizEditorSlides(host, { onEdit: (e) => edits.push(e) })
+    slides.show({ questions: [{ type: 'open', question: 'Why?', options: [], correct_index: 0, explanation: '' }], sceneId: 1 })
+
+    expect(host.querySelector('[data-open-box]')).not.toBeNull()
+    expect(host.querySelectorAll('[data-row]').length).toBe(0)
+    const model = host.querySelector('[data-opt="-1"]')
+    model.focus()
+    model.textContent = 'Because.'
+    model.dispatchEvent(new Event('blur'))
+    expect(edits).toEqual([{ question: 0, option: -1, text: 'Because.' }])
+    slides.hide()
+    host.remove()
+  })
+})

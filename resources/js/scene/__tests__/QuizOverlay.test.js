@@ -350,3 +350,60 @@ describe('the end screen', () => {
     expect(completed).toBe(1)
   })
 })
+
+describe('open questions', () => {
+  const MIXED = [
+    { question: 'Which city fought Rome?', options: ['Athens', 'Carthage', 'Sparta', 'Alexandria'], correct_index: 1 },
+    { type: 'open', question: 'Why did Hannibal take elephants?', options: [], correct_index: 0, explanation: 'To frighten the Roman army.' },
+    { type: 'open', question: 'What would you have done?', options: [], correct_index: 0 },
+  ]
+
+  const type = (value) => {
+    const area = host.querySelector('[data-open-input]')
+    area.value = value
+    area.dispatchEvent(new Event('input'))
+  }
+
+  it('has no read-gate, sends what was typed, and waits on Next when there is a model answer', () => {
+    openQuiz(MIXED)
+    answer(1)
+    vi.advanceTimersByTime(600)
+    expect(overlay._index).toBe(1)
+    expect(host.querySelector('[data-gate-note]')).toBeNull()
+    expect(host.querySelector('[data-open-send]').disabled).toBe(true)
+
+    type('  To scare them.  ')
+    host.querySelector('[data-open-send]').click()
+    expect(text()).toContain('To scare them.')
+    expect(host.querySelector('[data-open-model]').textContent).toContain('To frighten the Roman army.')
+
+    vi.advanceTimersByTime(5000)
+    expect(overlay._index).toBe(1)   // holds while the model answer is read
+    host.querySelector('[data-open-next]').click()
+    expect(overlay._index).toBe(2)
+
+    // No model answer: Skip moves on by itself, like any answered card.
+    host.querySelector('[data-open-skip]').click()
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('[data-final-score]')).not.toBeNull()
+    expect(text()).toContain('1 of 1 correct')
+
+    const result = overlay._result()
+    expect(result.total).toBe(1)
+    expect(result.correct).toBe(1)
+    expect(result.score).toBe(10)   // the open answers earn nothing
+    expect(result.answers[1]).toMatchObject({ chosen_text: 'To scare them.', correct_text: 'To frighten the Roman army.', was_correct: null, is_open: true })
+    expect(result.answers[2]).toMatchObject({ chosen_text: '', is_open: true })
+    expect(result.integrity.same_letter_streak).toBe(1)
+  })
+
+  it('a quiz of open questions only shows no stars and no "of correct"', () => {
+    openQuiz([MIXED[2]])
+    type('Stayed home.')
+    host.querySelector('[data-open-send]').click()
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('.qz-star')).toBeNull()
+    expect(text()).not.toContain('correct')
+    expect(overlay._result().total).toBe(0)
+  })
+})

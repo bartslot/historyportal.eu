@@ -3307,5 +3307,19 @@
     "Drag to crop": "Sleep om bij te snijden",
     "Cropped. Drag a middle handle to change it.": "Bijgesneden. Sleep een middelste greep om het aan te passen.",
     "Drag a middle handle on the picture to crop it.": "Sleep een middelste greep op de afbeelding om bij te snijden.",
-    "Show the map on a globe": "Toon de kaart op een wereldbol"
+    "Show the map on a globe": "Toon de kaart op een wereldbol",
+    "Type your answer": "Typ je antwoord",
+    "A good answer": "Een goed antwoord",
+    "Add your name so your teacher can read your answers.": "Vul je naam in, dan kan je docent je antwoorden lezen.",
+    "Your class types its answer here": "Hier typt je klas het antwoord",
+    "Model answer": "Modelantwoord",
+    "Optional, shown after answering": "Optioneel, verschijnt na het antwoorden",
+    "Multiple choice": "Meerkeuze",
+    "Open question": "Open vraag",
+    "Open questions": "Open vragen",
+    "Model answer (optional, shown after answering)": "Modelantwoord (optioneel, verschijnt na het antwoorden)",
+    "What a good answer says": "Wat een goed antwoord zegt",
+    "Your class types its own answer. It earns no points, and you can read every answer in Results.": "Je klas typt zelf een antwoord. Dat levert geen punten op, en je leest alle antwoorden terug bij Resultaten.",
+    ":count answer|:count answers": ":count antwoord|:count antwoorden",
+    "Nobody typed an answer yet.": "Nog niemand heeft een antwoord getypt."
 }

@@ -845,14 +845,16 @@ class LessonComposer
 
         foreach (array_values($questions) as $i => $q) {
             $options = array_values((array) ($q['o'] ?? []));
-            if (count($options) < 2) {
+            $open = ($q['t'] ?? null) === \App\Models\QuizQuestion::TYPE_OPEN;   // typed answer, no options
+            if (! $open && count($options) < 2) {
                 continue;
             }
             $lesson->quizQuestions()->create([
                 'scene_id' => $scene->id,     // scene-scoped, so the two quizzes never share a pool
                 'order' => $i,
+                'type' => $open ? \App\Models\QuizQuestion::TYPE_OPEN : \App\Models\QuizQuestion::TYPE_CHOICE,
                 'question' => (string) ($q['q'] ?? ''),
-                'options' => $options,
+                'options' => $open ? [] : $options,
                 'correct_index' => (int) ($q['c'] ?? 0),
                 'asks_ahead' => $isPre,
                 'explanation' => $q['e'] ?? null,

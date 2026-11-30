@@ -12,7 +12,7 @@ class QuizAnswer extends Model
     protected $fillable = [
         'quiz_score_id', 'quiz_question_id', 'question_order',
         'question_text', 'chosen_text', 'correct_text',
-        'was_correct', 'response_ms', 'asks_ahead',
+        'was_correct', 'response_ms', 'asks_ahead', 'is_open',
     ];
 
     protected function casts(): array
@@ -22,6 +22,7 @@ class QuizAnswer extends Model
             'was_correct' => 'boolean',
             'response_ms' => 'integer',
             'asks_ahead' => 'boolean',
+            'is_open' => 'boolean',
         ];
     }
 

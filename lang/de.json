@@ -3265,5 +3265,19 @@
     "Drag to crop": "Ziehen zum Zuschneiden",
     "Cropped. Drag a middle handle to change it.": "Zugeschnitten. Zieh einen mittleren Griff, um es zu ändern.",
     "Drag a middle handle on the picture to crop it.": "Zieh einen mittleren Griff am Bild, um es zuzuschneiden.",
-    "Show the map on a globe": "Die Karte auf einem Globus zeigen"
+    "Show the map on a globe": "Die Karte auf einem Globus zeigen",
+    "Type your answer": "Schreib deine Antwort",
+    "A good answer": "Eine gute Antwort",
+    "Add your name so your teacher can read your answers.": "Gib deinen Namen ein, dann kann deine Lehrkraft deine Antworten lesen.",
+    "Your class types its answer here": "Hier schreibt deine Klasse die Antwort",
+    "Model answer": "Musterantwort",
+    "Optional, shown after answering": "Optional, erscheint nach dem Antworten",
+    "Multiple choice": "Multiple Choice",
+    "Open question": "Offene Frage",
+    "Open questions": "Offene Fragen",
+    "Model answer (optional, shown after answering)": "Musterantwort (optional, erscheint nach dem Antworten)",
+    "What a good answer says": "Was eine gute Antwort sagt",
+    "Your class types its own answer. It earns no points, and you can read every answer in Results.": "Deine Klasse schreibt selbst eine Antwort. Dafür gibt es keine Punkte, und du liest alle Antworten unter Ergebnisse.",
+    ":count answer|:count answers": ":count Antwort|:count Antworten",
+    "Nobody typed an answer yet.": "Noch niemand hat eine Antwort geschrieben."
 }
