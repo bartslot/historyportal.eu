@@ -7,6 +7,16 @@
     use App\Support\ResponsiveImage;
     use App\Support\Seo;
 
+    // Only a signed-in teacher is sent to configure a copy (Bart, 2026-11-30: students must not
+    // configure the lesson); everyone else plays it.
+    $demo = DemoLesson::resolve();
+    $isTeacher = auth()->check() && auth()->user()->isTeacher();
+    $tryUrl = match (true) {
+        $demo === null => '/login',
+        $isTeacher => route('demo.configure'),
+        default => route('lesson.play', $demo->lesson_code),
+    };
+
     $scene = HelpMedia::find('tour-scene', null, ProductTour::EXTENSION);
     $sceneSrcset = $scene ? ResponsiveImage::srcset(asset($scene['relative'])) : null;
     $moments = [
@@ -45,7 +55,7 @@
         </h2>
 
         <div data-reveal="cta" class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a href="{{ DemoLesson::resolve() ? route('demo.configure') : '/login' }}" rel="nofollow" class="btn btn-primary">{{ __('Try it yourself') }}</a>
+            <a href="{{ $tryUrl }}" rel="nofollow" class="btn btn-primary">{{ __('Try it yourself') }}</a>
             <a href="{{ Seo::url('about') }}#how-it-works" class="link link-hover text-base-content">{{ __('See how it works') }}</a>
         </div>
     </div>

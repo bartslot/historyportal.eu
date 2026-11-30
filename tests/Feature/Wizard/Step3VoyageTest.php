@@ -78,16 +78,25 @@ class Step3VoyageTest extends TestCase
                 && ($params['payload']['voyage_def']['id'] ?? null) === 'tasman-1642');
     }
 
-    public function test_set_voyage_view_persists_globally_and_coerces_garbage_to_flat(): void
+    public function test_the_globe_switch_persists_globally(): void
     {
         // Projection is GLOBAL to the voyage now — it lives in game_config, not per-scene config.
-        $this->wizardOn($this->voyageScene)->call('setVoyageView', 'globe');
-        $this->assertSame('globe', $this->lesson->fresh()->game_config['voyage_view'], 'projection stored globally in game_config');
+        $this->wizardOn($this->voyageScene)->call('setVoyageGlobe', true);
+        $this->assertTrue($this->lesson->fresh()->game_config['voyage_globe'], 'the Globe switch is stored globally in game_config');
         // voyageView() reads the global, so it is shared by every voyage scene (not per-scene config).
         $this->assertSame('globe', $this->wizardOn($this->voyageScene)->instance()->voyageView());
 
-        $this->wizardOn($this->voyageScene)->call('setVoyageView', 'nonsense');
-        $this->assertSame('flat', $this->lesson->fresh()->game_config['voyage_view']);
+        $this->wizardOn($this->voyageScene)->call('setVoyageGlobe', false);
+        $this->assertFalse($this->lesson->fresh()->game_config['voyage_globe']);
+        $this->assertSame('flat', $this->wizardOn($this->voyageScene)->instance()->voyageView());
+    }
+
+    public function test_an_old_stored_globe_view_does_not_turn_the_map_round(): void
+    {
+        // 'voyage_view' and per-scene 'view' date from before the chart went flat; only the Globe switch counts.
+        $this->lesson->update(['game_config' => array_merge($this->lesson->game_config ?? [], ['voyage_view' => 'globe'])]);
+        $this->voyageScene->update(['config' => array_merge($this->voyageScene->config ?? [], ['view' => 'globe'])]);
+        $this->assertSame('flat', $this->wizardOn($this->voyageScene)->instance()->voyageView());
     }
 
     public function test_set_leg_title_stores_stop_title_in_voyage_def_and_syncs_scene_location(): void

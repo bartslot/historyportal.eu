@@ -409,6 +409,8 @@ class Step3SceneConfigurator extends Component
                 'blend' => in_array($l['blend'] ?? null, ['multiply', 'screen', 'overlay', 'darken', 'lighten'], true) ? $l['blend'] : null,
                 // The painted paper edge; null = the layer's default (ArtworkOverlay layerEdge).
                 'edge' => in_array($l['edge'] ?? null, ['painted', 'straight'], true) ? $l['edge'] : null,
+                // The sides cropped off and the circle mask (LayerCrop, the Mask tab).
+                ...\App\Services\Support\LayerCrop::payload($l),
                 // Pinned to a place on the map beneath the stage, rather than to the stage itself.
                 'anchor' => ($l['anchor'] ?? null) === 'map' ? 'map' : null,
                 'lng' => isset($l['lng']) ? (float) $l['lng'] : null,
@@ -563,7 +565,7 @@ class Step3SceneConfigurator extends Component
             // A stage25d scene whose rail thumbnail is missing or out of date: the editor takes its picture off the stage.
             'stillStale' => $scene->isStage25d() && ! \App\Services\Stage25d\SceneStill::isFresh($scene),
             'stillHash' => $scene->isStage25d() ? \App\Services\Stage25d\SceneStill::hash($scene) : null,
-            // For voyages the projection is GLOBAL — inject the lesson-wide voyage_view so every
+            // For voyages the projection is GLOBAL — inject the lesson-wide Globe switch so every
             // waypoint previews with the same flat/globe setting (the JS reads config.view).
             'config' => $scene->kind === 'voyage'
                 ? array_merge($scene->config ?? [], ['view' => $this->voyageView()])
@@ -2916,22 +2918,17 @@ class Step3SceneConfigurator extends Component
      */
     public function voyageView(): string
     {
-        $v = $this->lesson->game_config['voyage_view'] ?? null;
-        // Back-compat: seed from the first voyage scene's old per-scene view if the global isn't set.
-        if ($v === null) {
-            $seed = $this->lesson->scenes()->where('kind', 'voyage')->ordered()->get()
-                ->map(fn ($s) => $s->config['view'] ?? null)->filter()->first();
-            $v = $seed ?: 'flat';
-        }
-
-        return in_array($v, ['flat', 'globe'], true) ? $v : 'flat';
+        // Only the Globe switch counts (game_config.voyage_globe, 2026-11-30). The older 'voyage_view' and
+        // per-scene 'view' values date from before the chart went flat and are often 'globe' on lessons
+        // nobody meant to turn round, so they are not read; the player reads the same key.
+        return ($this->lesson->game_config['voyage_globe'] ?? false) === true ? 'globe' : 'flat';
     }
 
-    /** Flip the voyage's map projection (flat 2D mercator vs 3D globe) — GLOBAL to the whole voyage. */
-    public function setVoyageView(string $view): void
+    /** The Globe switch: flat chart or globe for the whole voyage (game_config.voyage_globe). */
+    public function setVoyageGlobe(bool $on): void
     {
         $gc = $this->lesson->game_config ?? [];
-        $gc['voyage_view'] = in_array($view, ['flat', 'globe'], true) ? $view : 'flat';
+        $gc['voyage_globe'] = $on;
         $this->saveGameConfig($gc);
         $this->lesson->refresh();
         // Re-fire scene:load so the running tour applies the new projection in place (no re-mount).

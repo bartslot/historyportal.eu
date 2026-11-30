@@ -93,12 +93,11 @@ const revealMs = (n) => REVEAL_LEAD_MS + Math.max(0, n - 1) * REVEAL_STAGGER_MS 
 const prefersReducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// How long the answered card holds before it moves on by itself: long enough to take in which
-// answer was right, plus reading time for an explanation. Same reasoning as the read-gate, in the
-// other direction.
-const ADVANCE_MS = 1600
-const ADVANCE_MS_PER_CHAR = 45
-const ADVANCE_MS_MAX = 7000
+// How long the answered card holds before it moves on by itself. Bart, 2026-11-30, testing with a
+// class: half a second after the answer sound, straight on to the next question. The right/wrong
+// colours (and the chime) land at once, so half a second is enough to see them; a class that sits
+// through twenty questions should not sit through twenty pauses.
+export const ADVANCE_MS = 500
 
 // The end of the quiz hands the class back to the lesson on its own — a "Continue" button there is
 // a dead end nobody has a reason NOT to press. The countdown says what is about to happen instead,
@@ -121,7 +120,8 @@ export class QuizOverlay {
     this._questions = []
     this._index = 0
     this._answered = new Map()   // question index -> chosen DISPLAY index
-    this._score = 0
+    this._score = 0              // THIS quiz's points: what the server is told about this scene
+    this._scoreBefore = 0        // points from the lesson's earlier quizzes, so the class sees one total
     this._streak = 0
     this._onComplete = null
     // Integrity/engagement telemetry (reported to the teacher, invisible to students)
@@ -192,14 +192,26 @@ export class QuizOverlay {
     return deadline - revealMs(Math.min(options, LETTERS.length))
   }
 
+  /** What the class sees: every quiz so far in this lesson, this one included. */
+  get _lessonScore() { return this._scoreBefore + this._score }
+
   get isVisible() { return this._questions.length > 0 }
 
-  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null }) {
+  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [], joinedAs = null }) {
     this._questions = Array.isArray(questions) ? questions.filter(q => q?.question) : []
     this._index = 0
     this._answered = new Map()
     this._score = 0
-    this._streak = 0
+    // The score on screen is the lesson's, not this quiz's: it starts where the last quiz left off,
+    // and a streak carries on across quizzes too. Only _score (this quiz) goes to the server, which
+    // sums the scenes itself (QuizLeaderboardController), so nothing is counted twice.
+    this._scoreBefore = Math.max(0, Number(scoreBefore) || 0)
+    this._streak = Math.max(0, Number(streakBefore) || 0)
+    this._unsent = (Array.isArray(unsent) ? unsent : []).filter(r => r?.result && !r.submitted)   // earlier runs not on the board yet
+    this._submitted = false
+    this._run = {}                 // identity of this showing, for answers that arrive after it closed
+    // A name given before the lesson opened (ask-name.js): the board needs no form, every time.
+    if (joinedAs) this._joinedAs = String(joinedAs)
     this._onComplete = onComplete
     this._submitUrl = submitUrl
     // Which quiz scene this run is. The score resets to zero at every quiz, so the server
@@ -243,6 +255,7 @@ export class QuizOverlay {
     this._display = run.display
     this._answered = new Map(run.answered)
     this._score = run.score
+    this._scoreBefore = run.scoreBefore || 0
     this._streak = 0
     this._index = 0
     this._reviewing = true
@@ -429,7 +442,7 @@ export class QuizOverlay {
               ${streakBadge}
               <span data-score class="mr-3.5 inline-flex items-center gap-1.5 text-[15px] font-extrabold text-primary">
                 <svg viewBox="0 0 24 24" fill="currentColor" class="h-[15px] w-[15px]"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>
-                <span data-score-value>${this._score}</span>
+                <span data-score-value>${this._lessonScore}</span>
               </span>
               ${total > 1 ? `<span data-pager>${this._index + 1} / ${total}</span>` : ''}
             </span>
@@ -564,7 +577,7 @@ export class QuizOverlay {
       this._streak++
       const bonus = this._streak >= STREAK_FROM ? STREAK_BONUS : 0
       const gained = POINTS_CORRECT + bonus
-      const from = this._score
+      const from = this._lessonScore
       this._score += gained
       const rect = buttonEl.getBoundingClientRect()
       this._render({ kind: 'correct', gained, from, at: { x: rect.left + rect.width / 2, y: rect.top } })
@@ -581,19 +594,17 @@ export class QuizOverlay {
 
   /**
    * Answering IS the navigation — there is no Next button to press. The card holds long enough to
-   * take in which answer was right (longer when there's an explanation), then moves to the next
+   * see which answer was right (ADVANCE_MS, half a second after the sound), then moves to the next
    * question, or to the score screen if that was the last one.
    */
   _scheduleAdvance(q) {
     if (this._advanceTimer) clearTimeout(this._advanceTimer)
-    const explanation = String(q?.explanation || '')
-    const wait = Math.min(ADVANCE_MS_MAX, ADVANCE_MS + explanation.length * ADVANCE_MS_PER_CHAR)
     this._advanceTimer = setTimeout(() => {
       this._advanceTimer = null
       if (!this.isVisible) return
       if (this._index < this._questions.length - 1) { this._index++; this._render() }
       else this._renderScoreScreen()
-    }, wait)
+    }, ADVANCE_MS)
   }
 
   _playCorrectEffects({ gained, from, at }) {
@@ -606,7 +617,7 @@ export class QuizOverlay {
     const valueEl = this.host.querySelector('[data-score-value]')
     if (scoreEl && valueEl) {
       scoreEl.classList.add('qz-score-bump')
-      const target = this._score
+      const target = this._lessonScore
       const start = performance.now()
       const tick = (now) => {
         const t = Math.min(1, (now - start) / 500)
@@ -699,7 +710,7 @@ export class QuizOverlay {
     // Count the final score up from 0 — the payoff moment.
     const el = this.host.querySelector('[data-final-score]')
     const start = performance.now()
-    const target = this._score
+    const target = this._lessonScore
     const tick = (now) => {
       const t = Math.min(1, (now - start) / 900)
       el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)))
@@ -726,22 +737,45 @@ export class QuizOverlay {
       submitBtn.textContent = '…'
       try {
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || ''
-        const res = await fetch(this._submitUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-          body: JSON.stringify({
-            nickname, score: this._score, correct, total,
-            quiz_scene_id: this._quizSceneId,
-            integrity: this._integritySummary(),
-            answers: this._responses.map(r => r.snapshot).filter(Boolean),
-            class_code: this._classCode || null,
-            member_name: this._classCode ? nickname : null,
-          }),
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
+        const post = async (result) => {
+          const res = await fetch(this._submitUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            body: JSON.stringify({
+              nickname, ...result,
+              class_code: this._classCode || null,
+              member_name: this._classCode ? nickname : null,
+            }),
+          })
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          return res.json()
+        }
+        // Earlier quizzes this child skipped the board on count in the lesson score on screen, so
+        // they go to the server first: otherwise the board shows a lower total than the score
+        // screen did. The server keys each row by scene, so sending one twice only replaces it.
+        // Taken before the first await: Skip can close this quiz (or the next one open) while the
+        // earlier runs are still uploading, and this one must go up as it was, not as it is then.
+        const current = this._result()
+        const run = this._run
+        const unsent = this._unsent
+        this._unsent = []
+        let data
+        try {
+          for (const pending of unsent) {
+            await post(pending.result)
+            pending.submitted = true
+          }
+          data = await post(current)
+        } catch (err) {
+          if (run === this._run) this._unsent = unsent.filter(p => !p.submitted)   // try them again
+          throw err
+        }
+        this._joinedAs = nickname
+        if (run !== this._run || !this.isVisible) return   // that quiz has gone: nothing to draw on
+        this._submitted = true
         this._renderLeaderboard(data, nickname)
       } catch (err) {
+        if (!this.host.contains(submitBtn)) return
         submitBtn.disabled = false
         submitBtn.textContent = t('Submit')
         if (errorEl) errorEl.textContent = err?.message === 'HTTP 422'
@@ -751,6 +785,15 @@ export class QuizOverlay {
     }
     submitBtn?.addEventListener('click', submit)
     nicknameEl?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit() })
+
+    // Joined once in this lesson → every later quiz goes straight to the board, so a child sees
+    // where their running lesson score puts them among the class without typing their name again.
+    // The player keeps one QuizOverlay for the whole lesson, so _joinedAs lives exactly that long.
+    if (this._joinedAs && nicknameEl && submitBtn) {
+      nicknameEl.value = this._joinedAs
+      // After the score has counted up (900ms), so the child still gets the payoff moment.
+      setTimeout(() => { if (this.host.contains(submitBtn) && !submitBtn.disabled) submit() }, 1400)
+    }
   }
 
   // Podium for the top 3, list for the rest, own entry highlighted with rank.
@@ -800,11 +843,27 @@ export class QuizOverlay {
     this._startAutoContinue()
   }
 
+  /** This quiz, as the leaderboard is told about it (the nickname and class code are added on send). */
+  _result() {
+    return {
+      score: this._score, correct: this._correctCount(), total: this._questions.length,
+      quiz_scene_id: this._quizSceneId,
+      integrity: this._integritySummary(),
+      answers: this._responses.map(r => r.snapshot).filter(Boolean),
+    }
+  }
+
   /** Close the overlay and hand the lesson back. The one exit every end screen uses. */
   _finish() {
     const done = this._onComplete
     // Handed back so the player can reopen this run read-only (review) when the student returns.
-    const run = { questions: this._questions, display: this._display, answered: new Map(this._answered), score: this._score }
+    const run = {
+      questions: this._questions, display: this._display, answered: new Map(this._answered),
+      score: this._score, scoreBefore: this._scoreBefore, streak: this._streak,
+      // What the leaderboard would have been told, kept for a child who skips now and joins later.
+      result: this._reviewing ? null : this._result(),
+      submitted: Boolean(this._submitted),
+    }
     this.hide()
     done?.(run)
   }

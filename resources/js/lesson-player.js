@@ -74,6 +74,7 @@ import { captionVisible } from './scene/SceneOverlay.js'
 import { gradientCss } from './scene/background-gradient.js'
 import { t } from './i18n.js'
 import { PredictMoment, askDevices, predictSession, DEVICE_MODES } from './scene/PredictMoment.js'
+import { askName, lessonHasQuiz } from './scene/ask-name.js'
 import { mountBigCountdown } from './big-countdown.js'
 import { startSceneIndex, mayAutoplay, canStartLesson } from './player-start.js'
 import { mountTitlePoster as mountPoster, posterFit, episodeSize, posterVariants, variantFor, hasUpright } from './title-poster.js'
@@ -344,6 +345,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // The board's answer to "Devices in class?" (scene/PredictMoment.js DEVICE_MODES), per start.
     devicesMode:       'paper',
     _devicesChosen:    false,
+    _playerName:       '',     // solo: the name asked for before the lesson opens, used by every quiz
     _classroomId:      null,
     _pendingDebrief:   null,  // { index, scene, predictions }: the debrief after the consequence scene
     debriefOpen:       false, // a predict debrief owns the stage on a story scene (no deck over its buttons)
@@ -624,6 +626,8 @@ Alpine.data('lessonGame', (lesson) => ({
     async startLesson () {
       // On the board, the first Start asks "Devices in class?" (a predict moment needs to know).
       if (this._needsDevicesChoice()) { this._chooseDevices(); return }
+      // A pupil on their own device gives their name first, so every quiz goes on one class board.
+      if (this._needsName()) { this._askName(); return }
       this._tel.log('lesson_started')
       // Solo "Start lesson" with progress saved = start over: what this device remembered goes.
       if (this.playSolo && !this._resuming) clearProgress(safeStorage('localStorage'), lesson.lesson_code)
@@ -2301,7 +2305,8 @@ Alpine.data('lessonGame', (lesson) => ({
       _voyageInstance = window.renderVoyageTour(inner, {
         voyage: cfg.voyage,
         def: voyageDef(lesson, cfg.voyage),
-        view: cfg.view || 'globe',
+        // The lesson's Globe switch, lesson-wide like the editor's (old 'view' values are ignored: see voyageView()).
+        view: lesson.game_config?.voyage_globe === true ? 'globe' : 'flat',
         routeLine: lesson.game_config?.route_line || null, // styled/animated trail (lesson-wide)
         mapOptions: lesson.game_config?.voyage_map || null, // hide cities/borders, show place labels
         legLabels,
@@ -2993,11 +2998,28 @@ Alpine.data('lessonGame', (lesson) => ({
         hasClassroom: Boolean(lesson.has_classroom),
         shuffleMode,
         quizSceneId,
+        // One running score for the whole lesson: start from what the earlier quizzes earned
+        // (a retried quiz replaces its own run, so it is left out of its own starting total).
+        ...this._lessonQuizTotals(quizIndex),
+        joinedAs: this._playerName || null,
         onComplete: (run) => {
           if (run) this._quizRuns.set(quizIndex, run)
           this._resumeAfterQuiz()
         },
       })
+    },
+
+    _lessonQuizTotals (exceptIndex) {
+      let scoreBefore = 0
+      let streakBefore = 0
+      const unsent = []
+      for (const [index, run] of [...this._quizRuns.entries()].sort((a, b) => a[0] - b[0])) {
+        if (index >= exceptIndex) continue
+        scoreBefore += Number(run?.score) || 0
+        streakBefore = Number(run?.streak) || 0
+        if (!run?.submitted) unsent.push(run)   // QuizOverlay marks these submitted when it sends them
+      }
+      return { scoreBefore, streakBefore, unsent }
     },
 
     async _beginTeamFlow (scene) {
@@ -3076,6 +3098,19 @@ Alpine.data('lessonGame', (lesson) => ({
     _needsDevicesChoice () {
       return !this.playSolo && !this._embed && !this._devicesChosen && !!lesson.can_skip_quiz
         && playsPredict(lesson.scenes, lesson.quiz_questions, lesson.game_type)
+    },
+
+    _needsName () {
+      return this.playSolo && !this._embed && !this._playerName && !!lesson.quiz_score_url && lessonHasQuiz(lesson)
+    },
+
+    _askName () {
+      askName(document.body, {
+        storage: safeStorage('localStorage'),
+        hasClassroom: Boolean(lesson.has_classroom),
+        // Called from the Start press itself, so startLesson still has the gesture for sound.
+        onDone: ({ name }) => { this._playerName = name; this.startLesson() },
+      })
     },
 
     _chooseDevices () {

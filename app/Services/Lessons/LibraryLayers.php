@@ -9,6 +9,7 @@ use App\Models\Scene;
 use App\Models\SvgAsset;
 use App\Services\SceneLayers;
 use App\Services\Support\LayerAmbient;
+use App\Services\Support\LayerCrop;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
 use Illuminate\Support\Facades\Storage;
@@ -52,7 +53,7 @@ class LibraryLayers
      * `occlude` 1: the parts of the backdrop that are nearer than the layer hide it (its depth map).
      */
     public const LAYER_KEYS = [
-        'kind', 'depth', 'scale', 'height', 'x', 'y', 'opacity', 'blend', 'edge', 'white_key', 'rotation',
+        'kind', 'depth', 'scale', 'height', 'x', 'y', 'opacity', 'blend', 'edge', 'mask_shape', 'crop', 'white_key', 'rotation',
         'blur', 'wobble', 'sway', 'grayscale', 'tint', 'tint_opacity', 'z',
         'anim', 'anim_delay', 'anim_duration', 'anim_ease',
         'anim_out', 'anim_out_delay', 'anim_out_ease', 'anim_out_duration', 'anim_until',
@@ -251,6 +252,19 @@ class LibraryLayers
                     }
                     $entry[$key] = LayerSitIn::clamp($entry[$key]);
                 }
+            }
+            // The Mask tab's crop ({l, t, r, b} shares hidden) and circle (LayerCrop): junk would silently draw nothing.
+            if (array_key_exists('crop', (array) $entry)) {
+                if (! is_array($entry['crop']) || array_diff(array_keys($entry['crop']), ['l', 't', 'r', 'b']) !== []) {
+                    throw new \InvalidArgumentException("{$where}, layer {$i}: crop must be {l, t, r, b}, each a share from 0 to 0.9.");
+                }
+                $entry['crop'] = LayerCrop::normalize($entry['crop']);
+                if ($entry['crop'] === null) {
+                    unset($entry['crop']);
+                }
+            }
+            if (isset($entry['mask_shape']) && ! in_array($entry['mask_shape'], LayerCrop::SHAPES, true)) {
+                throw new \InvalidArgumentException("{$where}, layer {$i}: mask_shape must be one of ".implode(', ', LayerCrop::SHAPES).'.');
             }
             if (array_key_exists('occlude', (array) $entry) && ! in_array($entry['occlude'], [0, 1, true, false], true)) {
                 throw new \InvalidArgumentException("{$where}, layer {$i}: occlude must be 0 or 1.");

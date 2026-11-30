@@ -227,6 +227,9 @@
                 class="w-[15rem] shrink-0 sm:w-[19rem]"
             />
 
+            {{-- Configure is for signed-in teachers only (Bart, 2026-11-30: students could configure
+                 the lesson from the front page). Everyone else gets the poster, which plays it. --}}
+            @if ($isTeacher)
             <div data-reveal-item>
                 {{-- The sliders answer the label: hover, and the two knobs slide along their tracks. --}}
                 <a href="{{ route('demo.configure') }}" class="hero-action hero-action--ghost">
@@ -238,6 +241,7 @@
                     {{ __('Configure') }}
                 </a>
             </div>
+            @endif
         @else
             {{-- Nothing playable (a lesson mid-rebuild): never a 500 on the front door. --}}
             <h1 data-reveal-item class="text-balance text-4xl leading-display tracking-tight text-white sm:text-5xl lg:text-6xl">

@@ -52,6 +52,27 @@ class HeroCopyTest extends TestCase
         return $lesson;
     }
 
+    public function test_only_a_signed_in_teacher_is_offered_configure(): void
+    {
+        // Bart, 2026-11-30: students could configure the lesson from the front page.
+        $lesson = $this->playableLesson('The Punic Wars');
+        $configure = route('demo.configure');
+
+        $this->get('/')->assertOk()
+            ->assertDontSee('href="'.$configure.'"', escape: false)
+            ->assertSee('href="'.route('lesson.play', $lesson->lesson_code).'"', escape: false);
+
+        $student = User::create([
+            'name' => 'Student', 'email' => 'student@example.com',
+            'password' => 'secret-password', 'role' => 'student',
+        ]);
+        $this->actingAs($student)->get('/')->assertOk()
+            ->assertDontSee('href="'.$configure.'"', escape: false);
+
+        $this->actingAs(User::where('role', 'teacher')->firstOrFail())->get('/')->assertOk()
+            ->assertSee('href="'.$configure.'"', escape: false);
+    }
+
     public function test_the_headline_is_the_lessons_own_name(): void
     {
         $this->playableLesson('The Punic Wars');

@@ -3259,5 +3259,11 @@
     "Offline copy": "Offline-Kopie",
     "Bring this lesson back online": "Diese Lektion wieder online bringen",
     "You're offline. Nothing can be saved until the connection is back.": "Du bist offline. Bis die Verbindung zurück ist, kann nichts gespeichert werden.",
-    "Turn on sound": "Ton einschalten"
+    "Turn on sound": "Ton einschalten",
+    "Box": "Rahmen",
+    "Circle": "Kreis",
+    "Drag to crop": "Ziehen zum Zuschneiden",
+    "Cropped. Drag a middle handle to change it.": "Zugeschnitten. Zieh einen mittleren Griff, um es zu ändern.",
+    "Drag a middle handle on the picture to crop it.": "Zieh einen mittleren Griff am Bild, um es zuzuschneiden.",
+    "Show the map on a globe": "Die Karte auf einem Globus zeigen"
 }

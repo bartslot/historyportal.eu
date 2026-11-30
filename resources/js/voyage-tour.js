@@ -9,7 +9,7 @@ import { sweepBorder } from './map/border-sweep.js';
 import { addVoyageFog } from './timemap/voyage-fog.js';
 import { prefetchBox } from './map/map-prefetch.js';
 import { renderItineraryPins } from './map-itinerary.js';
-import { INTRO_ZOOM, OVERVIEW_PADDING, overviewBounds, legOpeningCamera, voyagePrefetchPlan } from './voyage-opening.js';
+import { INTRO_ZOOM, overviewPadding, overviewBounds, legOpeningCamera, voyagePrefetchPlan } from './voyage-opening.js';
 import { buffer as turfBuffer, lineString as turfLine, simplify as turfSimplify, destination as turfDestination, booleanPointInPolygon as turfPointInPolygon, polygon as turfPolygon, difference as turfDifference, featureCollection as turfFC } from '@turf/turf';
 import { mapTextProjector } from './map-text-projector.js';
 import { createPausableClock } from './pausable-clock.js';
@@ -168,7 +168,7 @@ const voyageRouteFor = (voyage, def) => seaSafe(def && (!def.id || def.id === vo
 function warmRoute(map, route, MO, { views = null, intro = false } = {}) {
   try {
     let overviewZoom = null;
-    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: OVERVIEW_PADDING })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
+    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: overviewPadding(map.getProjection?.()?.type, map.getContainer().clientWidth, map.getContainer().clientHeight) })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
     const plan = voyagePrefetchPlan(route, {
       followZoom: voyageFollowZoom(MO.ocean_zoom),
       dolly: MO.cam_dolly_arrival ? ARRIVAL_ZOOM_DELTA : 0,
@@ -279,6 +279,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // The player stays non-interactive (a cinematic sail).
   const inst = renderLessonMap(mapHost, {
     qid: null, year: firstYear, interactive: editable,
+    // The lesson's Globe switch (game_config.voyage_globe): the same chart, on a sphere.
+    projection: view === 'globe' ? 'globe' : 'mercator',
     // Only the water this voyage sails. The camera is on rails behind the ship and the student
     // cannot pan away, so anything outside the route's box is a tile nobody will ever see.
     showCities: MO.cities, showBorders: MO.borders, labels: resolveLabels(),
@@ -2020,7 +2022,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
     try {
       map.fitBounds(bounds, {
-        padding: OVERVIEW_PADDING,
+        padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight),
         pitch: 0,
         duration: animate && !skipAnim ? 1200 : 0,
         essential: true,
@@ -2036,7 +2038,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     let cam = camera && Array.isArray(camera.center) ? camera : null;
     if (!cam && start && start.overview) {
       const box = overviewBounds(route);
-      cam = box ? map.cameraForBounds(box, { padding: OVERVIEW_PADDING }) : null;
+      cam = box ? map.cameraForBounds(box, { padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight) }) : null;
     } else if (!cam && start) {
       cam = legOpeningCamera(route, start, voyageFollowZoom(MO.ocean_zoom));
     }
@@ -2236,8 +2238,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         updateTrail(lastTrailF, ships.pointAt(voyage, lastTrailF));
       } catch (_) { /* map not ready */ }
     },
-    /** Kept for the editor; the chart is always flat, so a stored 'globe' view changes nothing. */
-    setView() {},
+    /** The editor's Globe switch: flat chart or globe, flipped in place (the camera and the ship stay put). */
+    setView(v) { inst.setProjection(v === 'globe' ? 'globe' : 'mercator'); },
     /** The current painted regions — the single source the paint overlay reads (never its own copy). */
     getPaintedFog() { return PAINTED.slice(); },
     /**
