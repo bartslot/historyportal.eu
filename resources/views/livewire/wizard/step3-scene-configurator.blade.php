@@ -360,6 +360,8 @@
                 onChange: (assetId, t) => {
                     // An arrow's values save as one (its ends are on the stage, never pinned to a place).
                     if (t.end_x !== undefined) return window.Livewire.dispatch('artwork:arrow', { assetId, fields: t })
+                    // A crop and the place that keeps the picture still (layer-crop.js); a pinned layer's lng/lat come with it.
+                    if (t.crop !== undefined) return window.Livewire.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat })
                     const host = voyageArtHost()
                     const ll = (inst && host && typeof inst.textProjector === 'function')
                         ? inst.textProjector(host).unproject(t.x, t.y)
