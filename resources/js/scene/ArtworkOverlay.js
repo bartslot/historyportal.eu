@@ -20,7 +20,8 @@
  */
 import { playEntrance, playExit } from './animations.js'
 import { t } from '../i18n.js'
-import { handleCss } from './stage-handle.js'
+import { handleCss, cropHandleCss } from './stage-handle.js'
+import { normalizeCrop, cropFactors, sameCrop, boxToPicture, dragSide, fromScreen, toScreen, centreShift, applyCropToImg, ghostCss } from './layer-crop.js'
 import { passPress } from './pass-press.js'
 import { applyLayerFilter } from './layer-filters.js'
 import { alphaAt, DRAWN_ALPHA, loadAlphaMask, picturePoint } from './diorama/alpha-mask.js'
@@ -73,6 +74,21 @@ const HANDLES = [
   { name: 'e', axis: 'x', pos: 'right:-5px; top:calc(50% - 5px);', cursor: 'ew-resize' },
 ]
 
+/**
+ * On a picture the four middle handles crop instead (Bart 2026-11-30: "the crop can be the top middle, left middle,
+ * bottom middle and right middle handles ... the corners are still the rounded ones"). Drawn as short bars, so a
+ * crop handle never looks like a resize dot. `side` is the crop side it moves (layer-crop.js).
+ */
+const CROP_HANDLES = [
+  { side: 't', pos: 'top:-3px; left:calc(50% - 9px);', cursor: 'ns-resize', across: true },
+  { side: 'b', pos: 'bottom:-3px; left:calc(50% - 9px);', cursor: 'ns-resize', across: true },
+  { side: 'l', pos: 'left:-3px; top:calc(50% - 9px);', cursor: 'ew-resize', across: false },
+  { side: 'r', pos: 'right:-3px; top:calc(50% - 9px);', cursor: 'ew-resize', across: false },
+]
+
+/** A picture layer that can be cropped: not a 3D or video embed, an arrow or a sprite sheet. */
+export const croppable = (item) => !!item && !!item.url && !item.embed && item.kind !== 'arrow' && !item.frames
+
 /** The look of a layer handle on the stage (the corner dots); speech balloons and text boxes use it too. */
 export { handleCss }
 
@@ -106,7 +122,7 @@ export const artObjId = (assetId) => `art_${assetId}`
  * nothing on screen, which looks exactly like a save that did not take.
  */
 const SYNCABLE = [
-  'x', 'y', 'scale', 'height', 'width', 'rotation', 'opacity', 'blur', 'blend', 'edge',
+  'x', 'y', 'scale', 'height', 'width', 'rotation', 'opacity', 'blur', 'blend', 'edge', 'crop', 'mask_shape',
   'white_key', 'grayscale', 'tint', 'tint_opacity', 'flip_x', 'flip_y',
   ...SIT_KEYS, 'occlude', ...ARROW_KEYS, 'locked',
 ]
@@ -150,7 +166,7 @@ export function layersSignature(layers) {
     l.asset_id,
     String(l.url || (l.embed && l.embed.src) || '').split('?')[0],
     l.x, l.y, l.scale, l.height, l.width, l.depth, l.rotation,
-    l.blur, l.opacity, l.blend, l.edge,
+    l.blur, l.opacity, l.blend, l.edge, JSON.stringify(normalizeCrop(l.crop)), l.mask_shape === 'circle',
     l.white_key, l.grayscale, l.tint, l.tint_opacity,
     l.anim, l.anim_delay, l.anim_ease, l.anim_duration,
     l.anim_out, l.anim_out_delay, l.anim_out_ease, l.anim_out_duration, l.anim_until,
@@ -198,6 +214,9 @@ export function normalizeLayer(l) {
         // The painted paper edge (paper-edge.js): 'painted' or 'straight'. A whole picture (cover)
         // is painted unless the teacher says otherwise; a cut-out keeps its own outline.
         edge: layerEdge(l),
+        // The sides cropped off (layer-crop.js) or null, and the Mask tab's shape: 'rect' or 'circle' (always round).
+        crop: normalizeCrop(l.crop),
+        mask_shape: l.mask_shape === 'circle' ? 'circle' : 'rect',
         // Colour treatment: knock the paper out, drain the colour, recolour the ink.
         white_key: Number.isFinite(l.white_key) ? l.white_key : 0,
         grayscale: !!l.grayscale,
@@ -603,12 +622,17 @@ export class ArtworkOverlay {
 
   // On-screen height of the node = base height × user scale (× the map's zoom, when pinned), as a % of the stage.
   _heightPct(item) {
-    return item.height * item.scale * this._mapFactor(item)
+    return item.height * item.scale * this._mapFactor(item) * this._cropF(item).fy
+  }
+
+  /** The share of the picture left after its crop (layer-crop.js): the box is that part of the whole picture. */
+  _cropF(item) {
+    return croppable(item) ? cropFactors(item.crop) : { fx: 1, fy: 1 }
   }
 
   // On-screen width, or null when the layer has none of its own.
   _widthPct(item) {
-    return Number.isFinite(item.width) ? item.width * item.scale * this._mapFactor(item, 'x') : null
+    return Number.isFinite(item.width) ? item.width * item.scale * this._mapFactor(item, 'x') * this._cropF(item).fx : null
   }
 
   /**
@@ -669,6 +693,7 @@ export class ArtworkOverlay {
         // width null, which is exactly what the server means by it, so the two agree.
         if (next[key] === undefined) continue
         if (item[key] === next[key]) continue
+        if (key === 'crop' && sameCrop(item.crop, next.crop)) continue
         // Anything setLayerProp cannot paint — `depth`, the animate settings, the anchor — has to
         // go the long way. Applying it here would update the held item and nothing on screen,
         // which reads exactly like a save that did not take.
@@ -712,7 +737,9 @@ export class ArtworkOverlay {
     if (!hostW || !hostH || !w || !h) return null
 
     // (w / hostW) / (h / hostH) — the box's width-% to height-% ratio in stage units.
-    return { ratio: (w * hostH) / (h * hostW) }
+    // The WHOLE picture's shape: height and width are stored for the whole picture, the box is its cropped part.
+    const { fx, fy } = this._cropF(item)
+    return { ratio: (w * hostH * fy) / (h * hostW * fx) }
   }
 
   /**
@@ -768,6 +795,12 @@ export class ArtworkOverlay {
         item.edge = layerEdge(item)
         node.querySelector('img')?.classList.toggle('paper-edge', item.edge === 'painted')
         break
+      case 'crop':
+      case 'mask_shape':
+        item.crop = normalizeCrop(item.crop)
+        item.mask_shape = item.mask_shape === 'circle' ? 'circle' : 'rect'
+        this._applyCrop(item, node)
+        break
       case 'scale':
       case 'height':
       case 'width': {
@@ -786,6 +819,7 @@ export class ArtworkOverlay {
           liveImg.style.maxWidth = w === null ? 'none' : ''
           liveImg.style.objectFit = w === null ? '' : 'fill'
         }
+        if (item.crop || item.mask_shape === 'circle') this._applyCrop(item, node)
         this._syncChrome(item)
         break
       }
@@ -1173,13 +1207,25 @@ export class ArtworkOverlay {
     chrome.appendChild(spin)
     if (node) this._wireRotate(item, node, spin)
 
+    const crops = croppable(item)
     for (const c of HANDLES) {
+      if (crops && c.axis !== 'both') continue   // a picture's middle handles crop (CROP_HANDLES)
       const handle = document.createElement('div')
       handle.dataset.scaleHandle = '1'
       handle.setAttribute('data-tooltip', t('Drag to resize'))
       handle.style.cssText = handleCss(c.pos, c.cursor)
       chrome.appendChild(handle)
       if (node) this._wireScale(item, node, handle, c)
+    }
+    if (crops) {
+      for (const c of CROP_HANDLES) {
+        const handle = document.createElement('div')
+        handle.dataset.cropHandle = c.side
+        handle.setAttribute('data-tooltip', t('Drag to crop'))
+        handle.style.cssText = cropHandleCss(c.pos, c.cursor, c.across)
+        chrome.appendChild(handle)
+        if (node) this._wireCrop(item, node, handle, c.side)
+      }
     }
 
     return chrome
@@ -1294,6 +1340,7 @@ export class ArtworkOverlay {
     mountFrames(amb, img, item.frames)
     applyAmbient(amb, item, this._layers.indexOf(item))
     node.appendChild(amb)
+    if (item.crop || item.mask_shape === 'circle') this._applyCrop(item, node)
     this._sitIn(item, node)
     this._occlude(item, node)
 
@@ -1507,8 +1554,14 @@ export class ArtworkOverlay {
   _onEmptyPixels(item, node, e) {
     const mask = item.url && !item.embed ? this._masks.get(item.url) : null
     if (!mask) return false
-    const { fx, fy } = picturePoint(e.clientX, e.clientY, node.getBoundingClientRect(), node.offsetWidth, node.offsetHeight,
+    const box = picturePoint(e.clientX, e.clientY, node.getBoundingClientRect(), node.offsetWidth, node.offsetHeight,
       { rotation: item.rotation ?? 0, flipX: !!item.flip_x, flipY: !!item.flip_y })
+    // Outside a circle mask is empty too; inside a crop the box is only part of the picture.
+    if (item.mask_shape === 'circle') {
+      const r = Math.min(node.offsetWidth, node.offsetHeight) / 2
+      if (Math.hypot((box.fx - 0.5) * node.offsetWidth, (box.fy - 0.5) * node.offsetHeight) > r) return true
+    }
+    const { fx, fy } = croppable(item) ? boxToPicture(item.crop, box.fx, box.fy) : box
     return alphaAt(mask, fx, fy) <= DRAWN_ALPHA
   }
 
@@ -1697,6 +1750,133 @@ export class ArtworkOverlay {
       window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', onUp)
       try { handle.setPointerCapture(e.pointerId) } catch (_) { /* synthetic pointers */ }
+    })
+  }
+
+  /**
+   * Draw the layer's crop and its circle mask on its live node (layer-crop.js). The box becomes the part that is
+   * left: its height here, its width from the picture's own shape once it has decoded (or the layer's own width).
+   * A circle is always round (Bart 11-30: "circle mask should be always 1:1"): the largest circle in the box.
+   */
+  _applyCrop(item, node = this._nodeEl(item)) {
+    if (!node || !croppable(item)) return
+    const amb = node.querySelector(':scope > .art-ambient')
+    const img = amb?.querySelector(':scope > img')
+    if (!img) return
+    const w = this._widthPct(item)
+    const crop = normalizeCrop(item.crop)
+    node.style.height = `${this._heightPct(item)}%`
+    applyCropToImg(img, crop, { stretched: w !== null })
+    amb.style.clipPath = item.mask_shape === 'circle' ? 'circle(closest-side at 50% 50%)' : ''
+    if (!crop || w !== null) {
+      node.style.aspectRatio = ''
+      node.style.width = w === null ? 'max-content' : `${w}%`
+      this._syncChrome(item)
+      return
+    }
+    const fit = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return
+      const { fx, fy } = cropFactors(item.crop)
+      node.style.width = 'auto'
+      node.style.aspectRatio = `${img.naturalWidth * fx} / ${img.naturalHeight * fy}`
+      this._syncChrome(item)
+    }
+    if (img.complete && img.naturalWidth) fit()
+    else img.addEventListener('load', fit, { once: true })
+  }
+
+  /** Back to the whole picture, with the picture where it was (the Mask tab's Reset). */
+  resetCrop(assetId) {
+    const item = this._layers.find(l => String(l.asset_id) === String(assetId))
+    const node = item && this._nodeEl(item)
+    if (!item || !node || !item.crop) return
+    this._moveCrop(item, node, null)
+    this._emitCrop(item)
+  }
+
+  /** Set a new crop and keep the rest of the picture in place: x/y move by the shift of the box's middle. */
+  _moveCrop(item, node, crop) {
+    const hostRect = this.host.getBoundingClientRect()
+    const k = (hostRect.width / (this.host.offsetWidth || hostRect.width || 1)) || 1   // a zoomed editor
+    const { fx, fy } = this._cropF(item)
+    const W = (node.offsetWidth / fx) * k
+    const H = (node.offsetHeight / fy) * k
+    const shift = centreShift(item.crop, crop)
+    const s = toScreen(shift.dx * W, shift.dy * H, { rotation: item.rotation || 0, flipX: item.flip_x, flipY: item.flip_y })
+    item.crop = normalizeCrop(crop)
+    item.x += hostRect.width ? (s.x / hostRect.width) * 100 : 0
+    item.y += hostRect.height ? (s.y / hostRect.height) * 100 : 0
+    node.style.left = `${item.x}%`
+    node.style.top = `${item.y}%`
+    this._applyCrop(item, node)
+  }
+
+  /**
+   * A middle handle crops its side. The hand's move is turned back into the picture's own axes, so a turned or
+   * mirrored picture crops the side the handle sits on. The whole picture shows faintly while the handle is held.
+   */
+  _wireCrop(item, node, handle, side) {
+    handle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation()
+      e.preventDefault()
+      if (item.locked) return
+      this.select(artObjId(item.asset_id))
+      this._dragNode = node
+      node.style.transform = this._transform(item)   // drop any parallax offset first
+      const start = item.crop
+      const sx = item.x
+      const sy = item.y
+      const hostRect = this.host.getBoundingClientRect()
+      const k = (hostRect.width / (this.host.offsetWidth || hostRect.width || 1)) || 1
+      const f0 = this._cropF(item)
+      const W = (node.offsetWidth / f0.fx) * k || 1
+      const H = (node.offsetHeight / f0.fy) * k || 1
+      const turn = { rotation: item.rotation || 0, flipX: item.flip_x, flipY: item.flip_y }
+      const chrome = this._chromeEl(item)
+      const ghost = document.createElement('div')
+      ghost.dataset.cropGhost = '1'
+      ghost.style.cssText = ghostCss(start, item.url)
+      chrome?.prepend(ghost)
+
+      const onMove = (ev) => {
+        const d = fromScreen(ev.clientX - e.clientX, ev.clientY - e.clientY, turn)
+        const r = dragSide(start, side, d.dx / W, d.dy / H)
+        const s = toScreen(r.shift.dx * W, r.shift.dy * H, turn)
+        item.crop = r.crop
+        item.x = sx + (hostRect.width ? (s.x / hostRect.width) * 100 : 0)
+        item.y = sy + (hostRect.height ? (s.y / hostRect.height) * 100 : 0)
+        node.style.left = `${item.x}%`
+        node.style.top = `${item.y}%`
+        this._applyCrop(item, node)
+        ghost.style.cssText = ghostCss(item.crop, item.url)
+        this._syncChrome(item)
+      }
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        ghost.remove()
+        this._dragNode = null
+        if (!sameCrop(start, item.crop)) this._emitCrop(item)
+      }
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      try { handle.setPointerCapture(e.pointerId) } catch (_) { /* synthetic pointers */ }
+    })
+  }
+
+  /** Save a crop with the place that keeps the picture still: one save, one undo step. */
+  _emitCrop(item) {
+    this._occlude(item)
+    if (item.anchor === 'map' && this._projector) {
+      const ll = this._projector.unproject(item.x, item.y)
+      if (ll) { item.lng = ll.lng; item.lat = ll.lat }
+    }
+    this.onChange?.(item.asset_id, {
+      crop: item.crop,
+      x: Math.round(item.x * 100) / 100,
+      y: Math.round(item.y * 100) / 100,
+      lng: item.anchor === 'map' && Number.isFinite(item.lng) ? item.lng : null,
+      lat: item.anchor === 'map' && Number.isFinite(item.lat) ? item.lat : null,
     })
   }
 
