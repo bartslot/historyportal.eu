@@ -145,6 +145,7 @@ export const createVolumetricCloudLayer = ({
     // `upscale` (Takram's temporal upscaling) is left unset: off, until the frame rate asks for it.
     preset: 'medium',
     veil: 1,
+    puff: 1,
     skyLight: 1,
     // AgX greys white cloud; neutral keeps the tops white (compared on the M3 Pro).
     tone: 'neutral',
@@ -216,7 +217,8 @@ export const createVolumetricCloudLayer = ({
       const now = performance.now()
       const dt = last ? now - last : 0
       last = now
-      const level = governor.sample(dt)
+      // `patient` is for the proof page on a software renderer, which never holds a frame rate.
+      const level = state.patient ? 0 : governor.sample(dt)
       if (level >= QUALITY_LEVELS) { giveUp('frame rate stayed low'); return }
 
       let drawn = false

@@ -265,8 +265,10 @@ export const createCloudEngine = ({ map, gl, assetsUrl, state: initial, onReady,
         shadow: !!layer.shadow && !!state.shadows,
       })
     })
-    clouds.shapeRepeat.setScalar(0.0003 / k)
-    clouds.shapeDetailRepeat.setScalar(0.006 / k)
+    // `puff` widens the cloud shapes on top of the height scale: 2 is puffs twice as wide.
+    const wide = k * Math.max(0.1, state.puff)
+    clouds.shapeRepeat.setScalar(0.0003 / wide)
+    clouds.shapeDetailRepeat.setScalar(0.006 / wide)
     clouds.clouds.minStepSize = 50 * k
     clouds.clouds.maxStepSize = 1000 * k
     clouds.clouds.perspectiveStepScale = state.stepScale

@@ -26,14 +26,22 @@ const italy = 'lng=12&lat=43'
 const view = `${italy}&zoom=7&pitch=60`
 const far = 'lng=-40&lat=30&zoom=6&pitch=60&sunLng=-110&sunLat=10'
 const SHOTS = arg('shots') ? JSON.parse(readFileSync(arg('shots'), 'utf8')) : [
-  { name: '01-italy', query: view },
-  { name: '02-italy-top-down', query: `${italy}&zoom=7&pitch=0` },
-  { name: '03-atlantic-evening', query: far },
-  { name: '04-caribbean', query: 'lng=-75&lat=18&zoom=6.5&pitch=55' },
-  { name: '05-handover-z5.5', query: `${italy}&zoom=5.5&pitch=45` },
-  { name: '06-slow-machine-upscale', query: `${view}&v.upscale=1` },
-  { name: '07-flat-only', query: `${view}&v.strength=0` },
-  { name: '08-orbit', query: `${italy}&zoom=2.5` },
+  { name: '01-e16-now', query: view },
+  { name: '02-e12', query: `${view}&v.exposure=12` },
+  { name: '03-e10', query: `${view}&v.exposure=10` },
+  { name: '04-e8', query: `${view}&v.exposure=8` },
+  { name: '05-e10-puff2', query: `${view}&v.exposure=10&v.puff=2` },
+  { name: '06-e10-puff3', query: `${view}&v.exposure=10&v.puff=3` },
+  { name: '07-e10-puff2-scale16', query: `${view}&v.exposure=10&v.puff=2&v.scale=16` },
+  { name: '08-e10-puff2-cover0.4', query: `${view}&v.exposure=10&v.puff=2&v.coverage=0.4` },
+  { name: '09-e10-puff2-aces', query: `${view}&v.exposure=10&v.puff=2&v.tone=aces` },
+  { name: '10-e10-puff2-agx', query: `${view}&v.exposure=10&v.puff=2&v.tone=agx` },
+  { name: '11-e10-puff2-top-down', query: `${italy}&zoom=7&pitch=0&v.exposure=10&v.puff=2` },
+  { name: '12-e10-puff3-top-down', query: `${italy}&zoom=7&pitch=0&v.exposure=10&v.puff=3` },
+  { name: '13-e10-puff2-atlantic-evening', query: `${far}&v.exposure=10&v.puff=2` },
+  { name: '14-e10-puff2-caribbean', query: `lng=-75&lat=18&zoom=6.5&pitch=55&v.exposure=10&v.puff=2` },
+  { name: '15-e10-puff2-handover-z5.5', query: `${italy}&zoom=5.5&pitch=45&v.exposure=10&v.puff=2` },
+  { name: '16-e12-puff2-scale16-cover0.4', query: `${view}&v.exposure=12&v.puff=2&v.scale=16&v.coverage=0.4` },
 ]
 
 mkdirSync(out, { recursive: true })
