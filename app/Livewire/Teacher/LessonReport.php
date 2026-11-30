@@ -79,6 +79,13 @@ class LessonReport extends Component
         return $this->results()->questionBreakdown();
     }
 
+    /** Open questions and what each student typed. */
+    #[Computed]
+    public function openAnswers(): array
+    {
+        return $this->results()->openAnswers();
+    }
+
     #[Computed]
     public function difficult(): array
     {
@@ -224,7 +231,8 @@ class LessonReport extends Component
 
     private function paperQuestions(): \Illuminate\Support\Collection
     {
-        return $this->lesson->quizQuestions()->orderBy('scene_id')->orderBy('order')->get();
+        // The same list the printed answer sheet has: an open question has no A-D to tick.
+        return $this->lesson->quizQuestions()->where('type', '!=', \App\Models\QuizQuestion::TYPE_OPEN)->orderBy('scene_id')->orderBy('order')->get();
     }
 
     /** @return list<string> */

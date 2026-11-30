@@ -530,6 +530,35 @@ class Step3SceneConfiguratorTest extends TestCase
         $this->assertNull($this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->value('image_path'));
     }
 
+    public function test_an_open_question_saves_with_only_its_text_and_switching_back_keeps_the_answers(): void
+    {
+        $this->s2->update(['game_type' => 'quiz']);
+
+        $c = Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->s2->id)
+            ->call('addQuizQuestion')
+            ->set('quizDraft.0.question', 'Who sailed?')
+            ->set('quizDraft.0.options', ['Tasman', 'Cook', '', ''])
+            ->call('setQuizQuestionType', 0, 'open')
+            ->assertSeeHtml('data-quiz-type="open"')
+            ->set('quizDraft.0.explanation', 'Abel Tasman, in 1642.');
+
+        $saved = $this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->sole();
+        $this->assertSame('open', $saved->type);
+        $this->assertSame([], $saved->options);
+        $this->assertSame('Abel Tasman, in 1642.', $saved->explanation);
+        $this->assertSame('ready', $this->s2->fresh()->status, 'a question with only its text is finished');
+
+        // The hidden answers were kept in the draft: back to multiple choice, they are there again.
+        $c->call('setQuizQuestionType', 0, 'choice');
+        $this->assertSame(['Tasman', 'Cook', '', ''], $c->get('quizDraft.0.options'));
+        $this->assertSame('choice', $this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->sole()->type);
+
+        $c->call('setQuizQuestionType', 0, 'essay');   // not a type: nothing changes
+        $this->assertSame('choice', $c->get('quizDraft.0.type'));
+    }
+
     public function test_question_count_field_adds_and_trims_draft_slots(): void
     {
         $component = Livewire::actingAs($this->teacher)

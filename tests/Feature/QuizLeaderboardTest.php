@@ -66,6 +66,42 @@ class QuizLeaderboardTest extends TestCase
         $this->assertLessThan($write, $lock, 'the lock is taken before the score is written');
     }
 
+    public function test_an_open_answer_is_saved_without_a_verdict_and_listed_for_the_teacher(): void
+    {
+        $this->postJson("/lesson/{$this->lesson->lesson_code}/quiz-score", [
+            'nickname' => 'Sofie', 'score' => 10, 'correct' => 1, 'total' => 1,
+            'answers' => [
+                ['question_order' => 1, 'question_text' => 'Who won at Austerlitz?', 'chosen_text' => 'Napoleon',
+                    'correct_text' => 'Napoleon', 'was_correct' => true],
+                ['question_order' => 2, 'question_text' => 'Why did the army freeze in Russia?',
+                    'chosen_text' => str_repeat('The winter came early. ', 20), 'correct_text' => null,
+                    'was_correct' => null, 'is_open' => true],
+            ],
+        ])->assertCreated();
+
+        $open = \App\Models\QuizAnswer::where('is_open', true)->sole();
+        $this->assertNull($open->was_correct);
+        $this->assertSame('', $open->correct_text);
+
+        $results = new \App\Services\LessonResults($this->lesson);
+        $this->assertSame(100, $results->overview()['avg_correct_pct'], 'an open answer is not a wrong answer');
+        $this->assertCount(1, $results->questionBreakdown(), 'the breakdown is multiple choice only');
+        $listed = $results->openAnswers();
+        $this->assertSame('Why did the army freeze in Russia?', $listed[0]['question_text']);
+        $this->assertSame('Sofie', $listed[0]['answers'][0]['name']);
+    }
+
+    public function test_a_quiz_of_open_questions_only_has_nothing_to_score(): void
+    {
+        $this->postJson("/lesson/{$this->lesson->lesson_code}/quiz-score", [
+            'nickname' => 'Noah', 'score' => 40, 'correct' => 0, 'total' => 0,
+            'answers' => [['question_order' => 1, 'question_text' => 'What would you have done?',
+                'chosen_text' => '', 'correct_text' => '', 'was_correct' => null, 'is_open' => true]],
+        ])->assertCreated();
+
+        $this->assertSame(0, QuizScore::sole()->score, 'no scored questions, so no points');
+    }
+
     public function test_forged_scores_are_clamped_to_the_earnable_maximum(): void
     {
         $this->postJson("/lesson/{$this->lesson->lesson_code}/quiz-score", [

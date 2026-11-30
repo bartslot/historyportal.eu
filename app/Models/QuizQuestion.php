@@ -10,10 +10,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class QuizQuestion extends Model
 {
+    /** Four answers, one of them right: the default. */
+    public const TYPE_CHOICE = 'choice';
+
+    /** The class types its own answer. Never marked right or wrong; `explanation` holds an optional model answer. */
+    public const TYPE_OPEN = 'open';
+
+    public const TYPES = [self::TYPE_CHOICE, self::TYPE_OPEN];
+
     protected $fillable = [
         'lesson_id',
         'scene_id',
         'order',
+        'type',
         'question',
         'image_path',
         'options',
@@ -41,6 +50,11 @@ class QuizQuestion extends Model
     public function scene(): BelongsTo
     {
         return $this->belongsTo(Scene::class);
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->type === self::TYPE_OPEN;
     }
 
     public function isCorrect(int $answerIndex): bool

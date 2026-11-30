@@ -17,11 +17,13 @@ use Livewire\Attributes\On;
  * chronological: each segment may only test the narration BEFORE it. The draft mirrors the
  * selected segment's set (legacy scene-less pools still load). Each question carries up to
  * four options (A/B/C/D) and a 0-based correct_index — the shape QuizPrompt writes and
- * StudentLessonController reads.
+ * StudentLessonController reads. An open question (type 'open') has no options: the class types an
+ * answer, and its `explanation` is the teacher's optional model answer, shown after answering. A
+ * question switched to open keeps its options in the draft, so switching back loses nothing.
  */
 trait EditsQuizQuestions
 {
-    /** @var array<int,array{id:?int,question:string,image_path:?string,options:array<int,string>,correct_index:int,explanation:string}> */
+    /** @var array<int,array{id:?int,type:string,question:string,image_path:?string,options:array<int,string>,correct_index:int,explanation:string}> */
     public array $quizDraft = [];
 
     /** Per-question validation messages, keyed by draft index. */
@@ -40,6 +42,9 @@ trait EditsQuizQuestions
     private const QUIZ_MAX_QUESTIONS = 12;
 
     private const QUIZ_TEXT_MAX = 500;
+
+    /** What a question carries to the stage, the kept draft and the player: everything but its row id. */
+    private const QUIZ_SLIDE_KEYS = ['type', 'question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'];
 
     /**
      * Load (or keep) the editable draft for the scene being opened. Only reloads from the DB when the
@@ -82,6 +87,7 @@ trait EditsQuizQuestions
         $this->quizDraft = $query->orderBy('order')->get()
             ->map(fn (QuizQuestion $q) => [
                 'id' => $q->id,
+                'type' => self::quizType($q->type),
                 'question' => (string) $q->question,
                 'image_path' => $q->image_path,
                 'options' => $this->padOptions(is_array($q->options) ? $q->options : []),
@@ -95,6 +101,7 @@ trait EditsQuizQuestions
         if (is_array($kept) && $kept !== []) {
             $this->quizDraft = array_values(array_map(fn ($q) => [
                 'id' => null,
+                'type' => self::quizType($q['type'] ?? null),
                 'question' => (string) ($q['question'] ?? ''),
                 'image_path' => $q['image_path'] ?? null,
                 'options' => $this->padOptions((array) ($q['options'] ?? [])),
@@ -123,7 +130,7 @@ trait EditsQuizQuestions
         $this->syncQuizDraftFor($scene);
 
         return array_map(
-            fn (array $q) => array_intersect_key($q, array_flip(['question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])),
+            fn (array $q) => array_intersect_key($q, array_flip(self::QUIZ_SLIDE_KEYS)),
             array_values($this->quizDraft),
         );
     }
@@ -136,6 +143,7 @@ trait EditsQuizQuestions
         $this->quizSaved = false;
         $this->quizDraft[] = [
             'id' => null,
+            'type' => QuizQuestion::TYPE_CHOICE,
             'question' => '',
             'image_path' => null,
             'options' => array_fill(0, self::QUIZ_OPTION_COUNT, ''),
@@ -143,6 +151,16 @@ trait EditsQuizQuestions
             'asks_ahead' => false,
             'explanation' => '',
         ];
+        $this->autosaveQuiz();
+    }
+
+    /** Multiple choice or open. The question text, picture and answers stay; an open question just does not show the answers. */
+    public function setQuizQuestionType(int $index, string $type): void
+    {
+        if (! array_key_exists($index, $this->quizDraft) || ! in_array($type, QuizQuestion::TYPES, true)) {
+            return;
+        }
+        $this->quizDraft[$index]['type'] = $type;
         $this->autosaveQuiz();
     }
 
@@ -197,7 +215,8 @@ trait EditsQuizQuestions
         while (count($this->quizDraft) > $count) {
             $last = $this->quizDraft[count($this->quizDraft) - 1];
             $isEmpty = trim((string) $last['question']) === ''
-                && implode('', array_map('trim', $last['options'])) === '';
+                && implode('', array_map('trim', $last['options'])) === ''
+                && trim((string) ($last['explanation'] ?? '')) === '';
             if (! $isEmpty) {
                 break;
             }
@@ -394,8 +413,10 @@ trait EditsQuizQuestions
         $options = array_slice($distractors, 0, self::QUIZ_OPTION_COUNT - 1);
         array_splice($options, $correctSlot, 0, [$correct]);
 
+        $type = self::quizType($this->quizDraft[$index]['type'] ?? null);
         $this->quizDraft[$index] = [
             'id' => $this->quizDraft[$index]['id'] ?? null,
+            'type' => $type,
             'question' => $question,
             'image_path' => $this->quizDraft[$index]['image_path'] ?? null,   // a redrawn question keeps the teacher's picture
             'options' => $this->padOptions($options),
@@ -404,7 +425,8 @@ trait EditsQuizQuestions
             // autosave, so a redrawn asks-ahead question wrongly counted toward the class's
             // "difficult questions" stats (the exact mis-blame asks_ahead exists to prevent).
             'asks_ahead' => (bool) ($this->quizDraft[$index]['asks_ahead'] ?? false),
-            'explanation' => trim((string) ($result['explanation'] ?? '')),
+            // An open question shows no answers: the right one is what a good typed answer says, so it becomes the model answer.
+            'explanation' => $type === QuizQuestion::TYPE_OPEN ? $correct : trim((string) ($result['explanation'] ?? '')),
         ];
         $this->autosaveQuiz();
     }
@@ -505,8 +527,9 @@ trait EditsQuizQuestions
             $correct = (int) ($q['correct_index'] ?? 0);
             $correctValue = $rawOptions[$correct] ?? '';
             $filled = array_values(array_filter($rawOptions, fn ($o) => $o !== ''));
+            $open = self::quizType($q['type'] ?? null) === QuizQuestion::TYPE_OPEN;
 
-            $isUntouched = $question === '' && $filled === [];
+            $isUntouched = self::draftIsUntouched($q);
             $isComplete = self::draftIsComplete($q);
 
             if (! $isComplete) {
@@ -518,8 +541,23 @@ trait EditsQuizQuestions
                 continue;
             }
 
+            if ($open) {
+                $clean[] = [
+                    'type' => QuizQuestion::TYPE_OPEN,
+                    'question' => $question,
+                    'image_path' => $q['image_path'] ?? null,
+                    'options' => [],
+                    'correct_index' => 0,
+                    'asks_ahead' => (bool) ($q['asks_ahead'] ?? false),
+                    'explanation' => trim((string) ($q['explanation'] ?? '')) ?: null,   // the model answer
+                ];
+
+                continue;
+            }
+
             $newCorrect = array_search($correctValue, $filled, true);
             $clean[] = [
+                'type' => QuizQuestion::TYPE_CHOICE,
                 'question' => $question,
                 'image_path' => $q['image_path'] ?? null,
                 'options' => $filled,
@@ -539,6 +577,7 @@ trait EditsQuizQuestions
                 $this->lesson->quizQuestions()->create([
                     'scene_id' => $this->quizDraftSceneId,
                     'order' => $order,
+                    'type' => $row['type'],
                     'question' => $row['question'],
                     'image_path' => $row['image_path'],
                     'options' => $row['options'],
@@ -560,7 +599,7 @@ trait EditsQuizQuestions
                 'quiz_question_count' => $count,
                 'status' => $clean === [] || $unfinished ? 'pending' : 'ready',
                 'config' => [...($scene->config ?? []), 'quiz_draft' => array_map(
-                    fn (array $q) => array_intersect_key($q, array_flip(['question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])),
+                    fn (array $q) => array_intersect_key($q, array_flip(self::QUIZ_SLIDE_KEYS)),
                     array_values($this->quizDraft),
                 )],
             ]);
@@ -581,7 +620,7 @@ trait EditsQuizQuestions
             $this->dispatch('quiz:questions-updated',
                 sceneId: $this->quizDraftSceneId,
                 questions: array_map(
-                    fn (array $q) => array_intersect_key($q, array_flip(['question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])),
+                    fn (array $q) => array_intersect_key($q, array_flip(self::QUIZ_SLIDE_KEYS)),
                     array_values($this->quizDraft),
                 ),
             );
@@ -597,12 +636,14 @@ trait EditsQuizQuestions
             return;
         }
 
-        if (! isset($this->quizDraft[$question]) || ($option !== null && ($option < 0 || $option >= self::QUIZ_OPTION_COUNT))) {
+        if (! isset($this->quizDraft[$question]) || ($option !== null && ($option < -1 || $option >= self::QUIZ_OPTION_COUNT))) {
             return;
         }
 
         if ($option === null) {
             $this->quizDraft[$question]['question'] = $text;
+        } elseif ($option === -1) {
+            $this->quizDraft[$question]['explanation'] = $text;   // an open question's model answer
         } else {
             $this->quizDraft[$question]['options'][$option] = $text;
         }
@@ -629,14 +670,36 @@ trait EditsQuizQuestions
         }
     }
 
+    /** 'choice' unless it says 'open': rows from before open questions have no type at all. */
+    private static function quizType(mixed $type): string
+    {
+        return $type === QuizQuestion::TYPE_OPEN ? QuizQuestion::TYPE_OPEN : QuizQuestion::TYPE_CHOICE;
+    }
+
+    /** Nothing typed yet: an empty slot, not an unfinished question. An open question's hidden answers do not count. */
+    private static function draftIsUntouched(array $q): bool
+    {
+        if (trim((string) ($q['question'] ?? '')) !== '') {
+            return false;
+        }
+        if (self::quizType($q['type'] ?? null) === QuizQuestion::TYPE_OPEN) {
+            return trim((string) ($q['explanation'] ?? '')) === '';
+        }
+
+        return implode('', array_map(fn ($o) => trim((string) $o), $q['options'] ?? [])) === '';
+    }
+
     /** What a started, unfinished question still needs; nothing for a finished or an untouched one. */
     private static function draftErrors(array $q): array
     {
         $question = trim((string) ($q['question'] ?? ''));
         $options = array_map(fn ($o) => trim((string) $o), $q['options'] ?? []);
         $filled = array_values(array_filter($options, fn ($o) => $o !== ''));
-        if (self::draftIsComplete($q) || ($question === '' && $filled === [])) {
+        if (self::draftIsComplete($q) || self::draftIsUntouched($q)) {
             return [];
+        }
+        if (self::quizType($q['type'] ?? null) === QuizQuestion::TYPE_OPEN) {
+            return [__('Question text is required.')];
         }
 
         return array_values(array_filter([
@@ -649,6 +712,10 @@ trait EditsQuizQuestions
     /** A question autosave will persist: a prompt, two filled answers, and a filled correct one. */
     private static function draftIsComplete(array $q): bool
     {
+        if (self::quizType($q['type'] ?? null) === QuizQuestion::TYPE_OPEN) {
+            return trim((string) ($q['question'] ?? '')) !== '';
+        }
+
         $options = array_map(fn ($o) => trim((string) $o), $q['options'] ?? []);
         $filled = array_filter($options, fn ($o) => $o !== '');
 

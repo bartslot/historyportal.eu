@@ -14,6 +14,8 @@ use Illuminate\Support\Collection;
  * All report math for the teacher results pages. Pure reads over quiz_scores +
  * quiz_answers SNAPSHOTS (never joins live quiz_questions — they get regenerated).
  * Needs-help rule (Kahoot-inspired): correct-rate < 50% on non-asks-ahead answers.
+ * Open questions (is_open) are never right or wrong: they stay out of every rate and are listed,
+ * answer by answer, in openAnswers().
  */
 final class LessonResults
 {
@@ -48,7 +50,7 @@ final class LessonResults
     /** Correct-rate (0-100, rounded) over non-asks-ahead answers; null when no gradable answers. */
     private function gradableRate(QuizScore $score): ?int
     {
-        $gradable = $score->answers->where('asks_ahead', false);
+        $gradable = $score->answers->where('asks_ahead', false)->where('is_open', false);
         if ($gradable->isEmpty()) {
             // Legacy rows without answer snapshots: fall back to the aggregate.
             return $score->total > 0 ? (int) round($score->correct / $score->total * 100) : null;
@@ -62,7 +64,7 @@ final class LessonResults
     {
         $scores = $this->scores();
 
-        $gradable = $scores->flatMap(fn (QuizScore $s) => $s->answers->where('asks_ahead', false));
+        $gradable = $scores->flatMap(fn (QuizScore $s) => $s->answers->where('asks_ahead', false)->where('is_open', false));
         // Answer-weighted, not player-averaged: correct answers ÷ total gradable answers across
         // all players. Intentional — a strong minority should not get averaged away by weaker players.
         $avg = $gradable->isNotEmpty()
@@ -108,7 +110,7 @@ final class LessonResults
     {
         $answers = QuizAnswer::whereIn(
             'quiz_score_id', $this->scores()->pluck('id'),
-        )->get()->groupBy('question_text');
+        )->where('is_open', false)->get()->groupBy('question_text');
 
         $scoresById = $this->scores()->keyBy('id');
 
@@ -129,6 +131,32 @@ final class LessonResults
                     ->filter()->unique()->values()->all(),
             ];
         })->sortBy('correct_pct')->values()->all();
+    }
+
+    /**
+     * Every open question with what each student typed, in the order the questions came.
+     *
+     * @return list<array{question_text: string, model_answer: string, answers: list<array{name: ?string, text: string}>}>
+     */
+    public function openAnswers(): array
+    {
+        $scoresById = $this->scores()->keyBy('id');
+
+        return QuizAnswer::whereIn('quiz_score_id', $scoresById->keys())
+            ->where('is_open', true)
+            ->orderBy('question_order')->orderBy('id')
+            ->get()
+            ->groupBy('question_text')
+            ->map(fn (Collection $group, string $questionText) => [
+                'question_text' => $questionText,
+                'model_answer' => (string) $group->first()->correct_text,
+                'answers' => $group
+                    ->filter(fn (QuizAnswer $a) => trim((string) $a->chosen_text) !== '')
+                    ->map(fn (QuizAnswer $a) => [
+                        'name' => $this->nameFor($scoresById[$a->quiz_score_id] ?? null),
+                        'text' => (string) $a->chosen_text,
+                    ])->values()->all(),
+            ])->values()->all();
     }
 
     /** @return list<array{score_id: int, name: string, pct: ?int, needs_help: bool, source: string, integrity: ?array, played_at: mixed}> */
@@ -161,6 +189,7 @@ final class LessonResults
             'was_correct' => $a->was_correct,
             'response_ms' => $a->response_ms,
             'asks_ahead' => $a->asks_ahead,
+            'is_open' => (bool) $a->is_open,
         ])->all();
     }
 

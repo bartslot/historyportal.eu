@@ -36,7 +36,8 @@ class QuizLeaderboardController extends Controller
             'nickname' => ['required', 'string', 'min:2', 'max:24'],
             'score' => ['required', 'integer', 'min:0'],
             'correct' => ['required', 'integer', 'min:0', 'max:50'],
-            'total' => ['required', 'integer', 'min:1', 'max:50'],
+            // Scored questions only: a quiz of open questions alone has none.
+            'total' => ['required', 'integer', 'min:0', 'max:50'],
             'integrity' => ['sometimes', 'array'],
             'integrity.avg_ms' => ['sometimes', 'integer', 'min:0'],
             'integrity.rapid_guesses' => ['sometimes', 'integer', 'min:0', 'max:50'],
@@ -45,9 +46,12 @@ class QuizLeaderboardController extends Controller
             'answers' => ['sometimes', 'array', 'max:50'],
             'answers.*.question_order' => ['required_with:answers', 'integer', 'min:1', 'max:50'],
             'answers.*.question_text' => ['required_with:answers', 'string', 'max:500'],
-            'answers.*.chosen_text' => ['required_with:answers', 'string', 'max:200'],
-            'answers.*.correct_text' => ['required_with:answers', 'string', 'max:200'],
-            'answers.*.was_correct' => ['required_with:answers', 'boolean'],
+            // An open question's answer is what the child typed (it may be skipped, so empty), and its
+            // "correct" text the teacher's model answer, which may be blank too. It has no verdict.
+            'answers.*.chosen_text' => ['nullable', 'string', 'max:1000'],
+            'answers.*.correct_text' => ['nullable', 'string', 'max:1000'],
+            'answers.*.was_correct' => ['nullable', 'boolean'],
+            'answers.*.is_open' => ['sometimes', 'boolean'],
             'answers.*.response_ms' => ['nullable', 'integer', 'min:0'],
             'answers.*.asks_ahead' => ['sometimes', 'boolean'],
             'class_code' => ['sometimes', 'nullable', 'string', 'max:12'],
@@ -148,15 +152,17 @@ class QuizLeaderboardController extends Controller
             $entry->answers()->delete();
 
             foreach (array_values($data['answers'] ?? []) as $answer) {
+                $open = (bool) ($answer['is_open'] ?? false);
                 \App\Models\QuizAnswer::create([
                     'quiz_score_id' => $entry->id,
                     'question_order' => (int) $answer['question_order'],
                     'question_text' => strip_tags((string) $answer['question_text']),
-                    'chosen_text' => strip_tags((string) $answer['chosen_text']),
-                    'correct_text' => strip_tags((string) $answer['correct_text']),
-                    'was_correct' => (bool) $answer['was_correct'],
+                    'chosen_text' => strip_tags((string) ($answer['chosen_text'] ?? '')),
+                    'correct_text' => strip_tags((string) ($answer['correct_text'] ?? '')),
+                    'was_correct' => $open ? null : (bool) ($answer['was_correct'] ?? false),
                     'response_ms' => isset($answer['response_ms']) ? (int) $answer['response_ms'] : null,
                     'asks_ahead' => (bool) ($answer['asks_ahead'] ?? false),
+                    'is_open' => $open,
                 ]);
             }
 
