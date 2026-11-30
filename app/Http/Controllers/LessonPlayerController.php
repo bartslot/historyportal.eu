@@ -8,7 +8,9 @@ use App\Enums\LessonStatus;
 use App\Models\Lesson;
 use App\Models\StrategyGame;
 use App\Services\Captions\CaptionTranslator;
+use App\Support\LessonCode;
 use App\Support\Locales;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
@@ -17,7 +19,7 @@ use Illuminate\View\View;
 
 class LessonPlayerController extends Controller
 {
-    public function __invoke(Request $request, string $lessonCode): View
+    public function __invoke(Request $request, string $lessonCode): View|RedirectResponse
     {
         $code = strtoupper($lessonCode);
         $playableStatuses = array_column([LessonStatus::Published, LessonStatus::Previewable], 'value');
@@ -66,6 +68,12 @@ class LessonPlayerController extends Controller
         }
 
         if (! $lesson) {
+            // The teacher changed the code; the old one on the board still opens the lesson.
+            $current = LessonCode::redirectFor($code);
+            if ($current !== null && $current !== $code) {
+                return redirect()->route('lesson.play', ['lessonCode' => $current] + $request->query());
+            }
+
             abort(404, 'Lesson not found or not yet published.');
         }
 

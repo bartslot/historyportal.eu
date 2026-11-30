@@ -280,7 +280,7 @@ class Step3SceneConfigurator extends Component
     /** Who may see the lesson stays the owner's decision. */
     protected function claimOwnerOnlyMethods(): array
     {
-        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing'];
+        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'changeLessonCode'];
     }
 
     #[Computed]
@@ -6843,6 +6843,29 @@ class Step3SceneConfigurator extends Component
             : __('No longer shared. Only you can see this lesson.'));
 
         return (bool) $this->lesson->is_public;
+    }
+
+    /**
+     * The code the class types to open the lesson (historyportal.eu/CODE), changed from the Publish
+     * menu. The rules and the redirect from the old code live in LessonCode. Returns what the menu
+     * shows: the code the lesson has afterwards, and why a code was refused.
+     *
+     * @return array{code: string, error: ?string}
+     */
+    public function changeLessonCode(string $code): array
+    {
+        if (auth()->user()?->isGuestDemo()) {
+            return ['code' => (string) $this->lesson->lesson_code, 'error' => __('Create an account to publish a lesson.')];
+        }
+
+        if (($problem = \App\Support\LessonCode::problem($code, $this->lesson)) !== null) {
+            return ['code' => (string) $this->lesson->lesson_code, 'error' => $problem];
+        }
+
+        $new = \App\Support\LessonCode::change($this->lesson, $code);
+        $this->dispatch('toast', message: __('Lesson code changed to :code.', ['code' => $new]));
+
+        return ['code' => $new, 'error' => null];
     }
 
     /**

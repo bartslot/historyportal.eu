@@ -531,8 +531,12 @@ if (app()->environment('local')) {
 
 // historyportal.eu/W24VRI: the code a teacher writes on the board opens the lesson. Registered LAST so
 // every real page keeps its own route; an unknown or deleted code is a 404.
+// A code the teacher replaced (Publish menu) still leads to the lesson. 4 to 8 characters: a
+// teacher can pick their own code (App\Support\LessonCode).
 Route::get('/{code}', function (string $code) {
-    $lesson = \App\Models\Lesson::where('lesson_code', strtoupper($code))->firstOrFail();
+    $current = \App\Models\Lesson::where('lesson_code', strtoupper($code))->value('lesson_code')
+        ?? \App\Support\LessonCode::redirectFor($code)
+        ?? abort(404);
 
-    return redirect()->route('lesson.play', ['lessonCode' => $lesson->lesson_code]);
-})->where('code', '[A-Za-z0-9]{6}')->name('lesson.short');
+    return redirect()->route('lesson.play', ['lessonCode' => $current]);
+})->where('code', '[A-Za-z0-9]{4,8}')->name('lesson.short');

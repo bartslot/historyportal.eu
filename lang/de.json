@@ -3265,5 +3265,12 @@
     "Drag to crop": "Ziehen zum Zuschneiden",
     "Cropped. Drag a middle handle to change it.": "Zugeschnitten. Zieh einen mittleren Griff, um es zu ändern.",
     "Drag a middle handle on the picture to crop it.": "Zieh einen mittleren Griff am Bild, um es zuzuschneiden.",
-    "Show the map on a globe": "Die Karte auf einem Globus zeigen"
+    "Show the map on a globe": "Die Karte auf einem Globus zeigen",
+    "Copy link": "Link kopieren",
+    ":min to :max letters or numbers. Links with the old code keep opening this lesson.": ":min bis :max Buchstaben oder Ziffern. Links mit dem alten Code öffnen diese Stunde weiterhin.",
+    "Use only letters A to Z and numbers.": "Nur Buchstaben A bis Z und Ziffern verwenden.",
+    "A code is :min to :max characters long.": "Ein Code ist :min bis :max Zeichen lang.",
+    "That code is the name of a page on the site. Pick another one.": "Dieser Code ist der Name einer Seite der Website. Wähle einen anderen.",
+    "Another lesson already uses that code.": "Eine andere Stunde nutzt diesen Code schon.",
+    "Lesson code changed to :code.": "Stundencode geändert zu :code."
 }

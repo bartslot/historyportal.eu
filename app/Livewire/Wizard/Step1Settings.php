@@ -15,7 +15,6 @@ use App\Services\Support\HistoryTaxonomy;
 use App\Services\Support\ImageStyleTemplate;
 use App\Services\Support\ToneRecommender;
 use App\Services\VoyageLessonBuilder;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -143,7 +142,7 @@ class Step1Settings extends Component
                 $this->duration_seconds = $lesson->duration_seconds % 60;
             }
         } else {
-            $this->lesson_code = strtoupper(Str::random(6));
+            $this->lesson_code = \App\Support\LessonCode::generate();
             $this->image_style = GradeBandStyleRecommender::recommend($this->grade_level)[0];
             $this->avatar_id = Narrator::where('is_active', true)->orderBy('sort_order')->value('id');
             $this->tone = 'storytelling';

@@ -20,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class Lesson extends Model
 {
@@ -131,10 +130,7 @@ class Lesson extends Model
 
         static::creating(function (Lesson $lesson): void {
             if (empty($lesson->lesson_code)) {
-                do {
-                    $code = strtoupper(Str::random(6));
-                } while (static::where('lesson_code', $code)->exists());
-                $lesson->lesson_code = $code;
+                $lesson->lesson_code = \App\Support\LessonCode::generate();
             }
 
             if (empty($lesson->canon_theme) && $lesson->teacher_id) {

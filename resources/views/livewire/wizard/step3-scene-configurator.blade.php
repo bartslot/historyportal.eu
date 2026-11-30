@@ -2808,6 +2808,67 @@
                             </button>
             <div x-show="open" x-transition x-cloak
                  class="absolute right-0 top-full z-70 mt-1 w-64 rounded-xl border border-slate-700 bg-base-300 p-2 text-left">
+                {{-- The code the class types to open the lesson (historyportal.eu/CODE). Local state like
+                     `shared` above: the toolbar never re-renders, so the menu keeps the server's answer.
+                     A replaced code keeps opening the lesson (App\Support\LessonCode). --}}
+                <div x-data="{
+                        code: @js((string) $lesson->lesson_code),
+                        draft: '', editing: false, saving: false, error: '', copied: false,
+                        get link() { return @js(rtrim(url('/'), '/')) + '/' + this.code },
+                        edit() { this.draft = this.code; this.error = ''; this.editing = true; this.$nextTick(() => this.$refs.codeInput.select()) },
+                        async save() {
+                            const wanted = this.draft.trim().toUpperCase();
+                            if (wanted === this.code) { this.editing = false; return }
+                            this.saving = true;
+                            const r = await $wire.changeLessonCode(wanted);
+                            this.saving = false;
+                            this.code = r.code;
+                            this.error = r.error || '';
+                            if (!r.error) this.editing = false;
+                        },
+                        async copy() {
+                            try { await navigator.clipboard.writeText(this.link) } catch (e) { return }
+                            this.copied = true; setTimeout(() => this.copied = false, 1500);
+                        },
+                     }"
+                     class="mb-2 border-b border-slate-700/50 px-1 pb-2" data-lesson-code>
+                    <span class="mb-1 block text-2xs font-semibold uppercase tracking-wider text-panel-hint">{{ __('Lesson code') }}</span>
+                    <div x-show="!editing" class="flex items-center gap-1">
+                        <span class="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-widest text-slate-100" x-text="code"></span>
+                        <button type="button" @click="copy()"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-base-200 hover:text-slate-100"
+                                data-tooltip="{{ __('Copy link') }}" aria-label="{{ __('Copy link') }}">
+                            <span x-show="!copied"><x-ui.icon name="copy" /></span>
+                            <span x-show="copied" x-cloak class="text-success"><x-ui.icon name="check" /></span>
+                        </button>
+                        <button type="button" @click="edit()"
+                                class="h-8 shrink-0 rounded-lg px-2 text-xs font-medium text-primary transition hover:bg-base-200">
+                            {{ __('Change') }}
+                        </button>
+                    </div>
+                    <span x-show="!editing" class="mt-0.5 block truncate text-2xs text-panel-hint" x-text="link.replace(/^https?:\/\//, '')"></span>
+                    <form x-show="editing" x-cloak @submit.prevent="save()" class="flex items-center gap-1">
+                        <input type="text" x-ref="codeInput" x-model="draft" maxlength="{{ \App\Support\LessonCode::MAX }}"
+                               @input="draft = draft.toUpperCase().replace(/[^A-Z0-9]/g, ''); error = ''"
+                               @keydown.escape.stop="editing = false"
+                               autocomplete="off" spellcheck="false" aria-label="{{ __('Lesson code') }}"
+                               class="input input-sm input-bordered min-w-0 flex-1 bg-slate-900 font-mono uppercase tracking-widest" />
+                        <button type="submit" :disabled="saving || draft.length < {{ \App\Support\LessonCode::MIN }}"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-slate-950 transition hover:brightness-110 disabled:opacity-40"
+                                data-tooltip="{{ __('Save') }}" aria-label="{{ __('Save') }}">
+                            <x-ui.icon name="check" stroke-width="2" />
+                        </button>
+                        <button type="button" @click="editing = false"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-base-200"
+                                data-tooltip="{{ __('Cancel') }}" aria-label="{{ __('Cancel') }}">
+                            <x-ui.icon name="close" />
+                        </button>
+                    </form>
+                    <p x-show="editing && error" x-cloak x-text="error" class="mt-1 text-2xs text-error" role="alert"></p>
+                    <p x-show="editing && !error" x-cloak class="mt-1 text-2xs text-panel-hint">
+                        {{ __(':min to :max letters or numbers. Links with the old code keep opening this lesson.', ['min' => \App\Support\LessonCode::MIN, 'max' => \App\Support\LessonCode::MAX]) }}
+                    </p>
+                </div>
                 <label class="mb-2 flex cursor-pointer items-center justify-between gap-3 border-b border-slate-700/50 px-1 pb-2">
                     <span class="text-sm text-slate-200">{{ __('Share with every teacher') }}</span>
                     <input type="checkbox" class="toggle toggle-sm shrink-0" :checked="shared"
