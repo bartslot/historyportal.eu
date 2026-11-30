@@ -975,7 +975,9 @@ Alpine.data('lessonGame', (lesson) => ({
 
       const wrap = document.createElement('div')
       wrap.id = 'avatar-wrap'
-      wrap.className = `z-20 transition-all duration-700 ease-in-out ${AVATAR_POSITIONS[DEFAULT_POSITION]}`
+      // Never takes a click: it is a transparent box over the right of the stage, and it used to swallow the stop
+      // panel's Continue and ✕ (Bart 2026-11-30). Nothing on the avatar is clickable.
+      wrap.className = `z-20 pointer-events-none transition-all duration-700 ease-in-out ${AVATAR_POSITIONS[DEFAULT_POSITION]}`
       wrap.style.aspectRatio = '9/16'
 
       const newCanvas = document.createElement('canvas')
