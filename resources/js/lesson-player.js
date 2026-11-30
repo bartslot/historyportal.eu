@@ -1725,6 +1725,8 @@ Alpine.data('lessonGame', (lesson) => ({
       clearTimeout(this._exitTimer)
       if (!a) return
       releaseAudio(a)     // stops it, aborts the download, and hands a pooled element back
+      // The release drops the track's own pause listener, which used to lift the music's dip.
+      _music?.duck?.(false); _ambience?.duck(false)
       this.audioPlaying = false
     },
 
