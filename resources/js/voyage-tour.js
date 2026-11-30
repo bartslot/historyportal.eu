@@ -279,6 +279,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // The player stays non-interactive (a cinematic sail).
   const inst = renderLessonMap(mapHost, {
     qid: null, year: firstYear, interactive: editable,
+    // The lesson's Globe switch (game_config.voyage_globe): the same chart, on a sphere.
+    projection: view === 'globe' ? 'globe' : 'mercator',
     // Only the water this voyage sails. The camera is on rails behind the ship and the student
     // cannot pan away, so anything outside the route's box is a tile nobody will ever see.
     showCities: MO.cities, showBorders: MO.borders, labels: resolveLabels(),
@@ -2156,8 +2158,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         updateTrail(lastTrailF, ships.pointAt(voyage, lastTrailF));
       } catch (_) { /* map not ready */ }
     },
-    /** Kept for the editor; the chart is always flat, so a stored 'globe' view changes nothing. */
-    setView() {},
+    /** The editor's Globe switch: flat chart or globe, flipped in place (the camera and the ship stay put). */
+    setView(v) { inst.setProjection(v === 'globe' ? 'globe' : 'mercator'); },
     /** The current painted regions — the single source the paint overlay reads (never its own copy). */
     getPaintedFog() { return PAINTED.slice(); },
     /**

@@ -94,9 +94,11 @@ export function renderLessonMap (el, opts = {}) {
   const { qid = null, interactive = true, editable = false, onAnnotationsChange = null, onPolityClick = null } = opts
   // `let`: showScene() hands the same map another scene's pins.
   let annotations = Array.isArray(opts.annotations) ? opts.annotations : []
-  // Flat, always: the painted chart does not wrap onto a globe (its wave marks stand off the limb and
-  // the sea fill floods the space around it). A stored 'globe' projection on old scenes is ignored.
-  const projection = 'mercator'
+  // Flat by default. A voyage can ask for the globe (the lesson's Globe switch, Bart 2026-11-30): the
+  // same painted chart wrapped on a sphere, with paper around it instead of sea (see groundColour).
+  let projection = opts.projection === 'globe' ? 'globe' : 'mercator'
+  // What shows around the map: sea on the flat chart (letterbox bars), paper around the globe.
+  const groundColour = () => (projection === 'globe' ? GROUND.fog : GROUND.water)
   // Voyage maps can hide anachronistic detail (modern city dots/labels + political borders that
   // didn't exist yet) and pin their own period place labels. Defaults keep the normal atlas.
   //
@@ -737,8 +739,8 @@ export function renderLessonMap (el, opts = {}) {
     }
     paint('focus-dot', 'circle-opacity', 0)
     paint('focus-dot', 'circle-stroke-opacity', 0)
-    // Letterbox bars (map narrower than the stage) match the sea.
-    try { el.style.backgroundColor = GROUND.water } catch (_) {}
+    // Letterbox bars (map narrower than the stage) match the sea; around the globe it is paper.
+    try { el.style.backgroundColor = groundColour() } catch (_) {}
   }
 
   // Show/hide anachronistic detail. Cities = both the dots and their labels (historical + modern);
@@ -939,8 +941,15 @@ export function renderLessonMap (el, opts = {}) {
       didFit = false
       if (id) requestAfterTiles(fitToPolity)
     },
-    /** Kept for callers; the chart is always flat (see `projection` above). */
-    setProjection: () => {},
+    /** Flat chart or globe, in place: the camera stays where it is (MapLibre's own setProjection). */
+    setProjection: (type) => {
+      const next = type === 'globe' ? 'globe' : 'mercator'
+      if (next === projection) return
+      projection = next
+      try { el.style.backgroundColor = groundColour() } catch (_) {}
+      try { map.setProjection({ type: next }) } catch (_) { /* style not parsed yet: the style's own projection holds */ }
+    },
+    getProjection: () => projection,
     beginAddFocus: () => anno?.beginAddFocus(),
 
     /**
