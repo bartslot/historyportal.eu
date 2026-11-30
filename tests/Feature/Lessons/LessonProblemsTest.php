@@ -204,7 +204,8 @@ class LessonProblemsTest extends TestCase
         $lesson = $this->lesson();
         $failed = $this->scene($lesson, 1, ['status' => 'failed', 'error_message' => 'TTS service returned no audio.']);
         $stale = $this->scene($lesson, 2, ['script_segment' => 'New.', 'audio_script_hash' => sha1('Old.')]);
-        $noPicture = $this->scene($lesson, 3, ['image_path' => null]);
+        // A picture that was set and whose file is gone; no picture at all is not a problem any more.
+        $noPicture = $this->scene($lesson, 3, ['image_path' => "lessons/{$lesson->id}/gone.webp"]);
         $this->scene($lesson, 4, ['status' => 'failed', 'error_message' => 'Something odd']);
 
         $component = Livewire::actingAs($this->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $lesson]);
