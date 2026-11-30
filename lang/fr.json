@@ -3261,5 +3261,11 @@
     "Take offline": "Mettre hors ligne",
     "Offline copy": "Copie hors ligne",
     "Bring this lesson back online": "Remettre cette leçon en ligne",
-    "You're offline. Nothing can be saved until the connection is back.": "Vous êtes hors ligne. Rien ne peut être enregistré tant que la connexion n'est pas revenue."
+    "You're offline. Nothing can be saved until the connection is back.": "Vous êtes hors ligne. Rien ne peut être enregistré tant que la connexion n'est pas revenue.",
+    "Turn on sound": "Activer le son",
+    "Box": "Cadre",
+    "Circle": "Cercle",
+    "Drag to crop": "Faites glisser pour recadrer",
+    "Cropped. Drag a middle handle to change it.": "Recadrée. Faites glisser une poignée du milieu pour la modifier.",
+    "Drag a middle handle on the picture to crop it.": "Faites glisser une poignée du milieu de l'image pour la recadrer."
 }

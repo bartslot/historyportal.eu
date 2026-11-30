@@ -153,8 +153,17 @@ class ImageEditTest extends TestCase
             'shots' => [['layers' => [['asset_id' => 7, 'path' => 'a.png']]]],
         ]);
 
-        $this->expectException(\Throwable::class);
-        $this->editor($scene, User::factory()->create())->call('saveEditedImage', 'art_7', self::png(), []);
+        $other = User::factory()->create();
+
+        // Livewire's test client turns an abort(403) into a 403 response rather than throwing it.
+        Livewire::actingAs($other)->test(Step3SceneConfigurator::class, ['lesson' => $scene->lesson])->assertForbidden();
+
+        // The owner's open editor, replayed by someone else: GuardsLessonClaims re-checks canEdit() on every call.
+        $editor = $this->editor($scene);
+        $this->actingAs($other);
+        $editor->call('saveEditedImage', 'art_7', self::png(), [])->assertForbidden();
+
+        $this->assertSame('a.png', $scene->fresh()->shots[0]['layers'][0]['path']);
     }
 
     public function test_the_editor_state_is_kept_small_and_without_the_picture(): void

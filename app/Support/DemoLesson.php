@@ -49,6 +49,11 @@ final class DemoLesson
      */
     public static function resolve(?Request $request = null): ?Lesson
     {
+        // Bart's one hero for every language (config demo.hero_for_everyone) wins while it plays.
+        if ($everyone = self::forEveryone()) {
+            return $everyone;
+        }
+
         $language = self::language($request);
 
         return Cache::remember(
@@ -227,6 +232,24 @@ final class DemoLesson
         return Locales::isSupported($language) ? $language : null;
     }
 
+    /** The lesson config('demo.hero_for_everyone') names, when it is set and playable. */
+    private static function forEveryone(): ?Lesson
+    {
+        $entry = (array) config('demo.hero_for_everyone');
+        $title = $entry['title'] ?? null;
+        $language = $entry['language'] ?? self::FALLBACK_LANGUAGE;
+
+        if (! $title) {
+            return null;
+        }
+
+        return Cache::remember(
+            self::cacheKey('everyone'),
+            now()->addMinutes(self::CACHE_MINUTES),
+            fn () => self::configured($title, $language),
+        );
+    }
+
     private static function cacheKey(string $language): string
     {
         return self::CACHE_KEY.'.'.$language;
@@ -310,6 +333,7 @@ final class DemoLesson
     public static function forget(): void
     {
         Cache::forget(self::CACHE_KEY); // pre-language key, still worth clearing
+        Cache::forget(self::cacheKey('everyone'));
 
         foreach (Locales::codes() as $code) {
             Cache::forget(self::cacheKey($code));

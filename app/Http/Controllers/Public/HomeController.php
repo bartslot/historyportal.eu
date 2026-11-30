@@ -49,7 +49,8 @@ class HomeController extends Controller
             $lessons = $this->publicPlayable()
                 ->whereIn('language', $languages)
                 ->with(['firstScene', 'source'])
-                // Own language first, newest first within each language.
+                // Featured lessons lead (config/demo.php), then own language, newest first within each.
+                ->featuredFirst()
                 ->orderByRaw('CASE WHEN language = ? THEN 0 ELSE 1 END', [$language])
                 ->latest()
                 ->get();

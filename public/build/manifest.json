@@ -275,7 +275,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-BtqQuUN9.css",
+    "file": "assets/app-Bbs3tCfc.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -284,7 +284,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BQNrYJhJ.js",
+    "file": "assets/app-CwL2G93b.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -362,7 +362,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-DwdSRev3.js",
+    "file": "assets/cutout-dialog-B0_N81Fw.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -406,7 +406,7 @@
     "isDynamicEntry": true
   },
   "resources/js/gallery-scene.js": {
-    "file": "assets/gallery-scene-CZTxGtNk.js",
+    "file": "assets/gallery-scene-x6pK5Y9X.js",
     "name": "gallery-scene",
     "src": "resources/js/gallery-scene.js",
     "isEntry": true
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CTS413ES.js",
+    "file": "assets/lesson-player-Dkw3NcoK.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -594,7 +594,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-F_OYJL9k.js",
+    "file": "assets/index-BbFVqpsR.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -653,7 +653,7 @@
     ]
   },
   "resources/js/scene/music-mixer.js": {
-    "file": "assets/music-mixer-CC4FiDbp.js",
+    "file": "assets/music-mixer-Bs4Ldmp6.js",
     "name": "music-mixer",
     "src": "resources/js/scene/music-mixer.js",
     "isDynamicEntry": true,
@@ -726,7 +726,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-Odo94_2d.js",
+    "file": "assets/recorder-DbqZdZMo.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -780,7 +780,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-CvTmYlFo.js",
+    "file": "assets/voyage-tour-B9U61oOC.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,

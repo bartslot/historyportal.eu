@@ -15,7 +15,8 @@ return [
     |
     */
 
-    'lesson_title' => env('DEMO_LESSON_TITLE', 'Abel Tasman: the voyage into the unknown'),
+    // Marco Polo since 2026-11-30 (Bart: "the lesson is now the most complete").
+    'lesson_title' => env('DEMO_LESSON_TITLE', 'Marco Polo: And the journey to the Ancient World'),
 
     /*
     |--------------------------------------------------------------------------
@@ -32,11 +33,47 @@ return [
     |
     */
 
-    'lesson_goal' => env('DEMO_LESSON_GOAL', 'The VOC and the voyages of discovery'),
+    'lesson_goal' => env('DEMO_LESSON_GOAL', 'Travel and trade between Europe and Asia'),
 
     // Hand-picked square footage for the default lesson's ring, if there is any. Beats scraping
-    // the lesson's own artwork: chosen to sit next to each other, already cropped.
-    'lesson_footage' => 'public/lessons/tasman/animation',
+    // the lesson's own artwork: chosen to sit next to each other, already cropped. Marco Polo has
+    // none yet, so `lessons:build-warp-atlas` packs the lesson's own pictures.
+    'lesson_footage' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Lessons that lead every list a visitor sees
+    |--------------------------------------------------------------------------
+    |
+    | Exact titles, in the order they should lead. They go first in the landing
+    | page's lesson row (every language, ahead of the page's own language), the
+    | public catalogue and the student app's lesson list. Everything else keeps
+    | its own order behind them. Bart, 2026-11-30: Marco Polo is the first lesson
+    | a student sees.
+    |
+    */
+
+    'featured' => [
+        'Marco Polo: And the journey to the Ancient World',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | One hero lesson for every language
+    |--------------------------------------------------------------------------
+    |
+    | When set, the hero shows THIS lesson to every visitor, whatever their
+    | language, as long as it is playable; otherwise the language rule below
+    | applies as before. Bart chose this on 2026-11-30 for Marco Polo, which
+    | exists only in English, knowing it overrides "own language or English".
+    | Set to null to go back to one demo per language.
+    |
+    */
+
+    'hero_for_everyone' => [
+        'title' => 'Marco Polo: And the journey to the Ancient World',
+        'language' => 'en',
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -117,6 +154,7 @@ return [
         'Gladiators' => 'Daily life in Ancient Rome',
         'The Punic Wars' => 'Rome against Carthage',
         'The Silk Road' => 'Trade between East and West',
+        'Marco Polo: And the journey to the Ancient World' => 'Travel and trade between Europe and Asia',
 
         // Other languages
         'La Révolution française et l\'ascension de Napoléon' => 'La Révolution française et l\'Empire',

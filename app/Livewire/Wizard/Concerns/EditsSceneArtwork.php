@@ -11,6 +11,7 @@ use App\Services\Editor\Drawings;
 use App\Services\SceneArrow;
 use App\Services\SceneLayers;
 use App\Services\Support\LayerAmbient;
+use App\Services\Support\LayerCrop;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
 use App\Services\Support\ShotCamera;
@@ -524,6 +525,8 @@ trait EditsSceneArtwork
             'blend' => ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten'],
             // The painted paper edge on the picture (resources/js/scene/paper-edge.js).
             'edge' => ['painted', 'straight'],
+            // The Mask tab's shape: the box itself, or the largest circle in it (LayerCrop).
+            'mask_shape' => LayerCrop::SHAPES,
             // Colour treatment. white_key is how much of the top of the luminance range becomes
             // transparent — 0.04 is the 4% that clears scanned paper without eating light greys.
             'white_key' => [0, 0.5],
@@ -594,7 +597,7 @@ trait EditsSceneArtwork
             'waterline', 'reflection', 'contact_shadow', 'color_match', 'foam', 'speed', 'frames_fps' => (float) $value,
             'wobble' => (int) $value,
             'sway', 'grayscale', 'flip_x', 'flip_y' => (bool) $value,
-            'kind', 'blend', 'edge', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style' => (string) $value,
+            'kind', 'blend', 'edge', 'mask_shape', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style' => (string) $value,
             default => $value,
         };
 
@@ -624,13 +627,45 @@ trait EditsSceneArtwork
         }
 
         // Validate enum-like fields.
-        if (in_array($field, ['kind', 'blend', 'edge', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style'], true)) {
+        if (in_array($field, ['kind', 'blend', 'edge', 'mask_shape', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style'], true)) {
             if (! in_array($coercedValue, $whitelist[$field], true)) {
                 return;
             }
         }
 
+        // The box is the default shape: stored as nothing, so the layer reads like one never touched.
+        if ($field === 'mask_shape' && $coercedValue === 'rect') {
+            $this->writeLayerFields($assetId, ['mask_shape' => null]);
+
+            return;
+        }
+
         $this->writeLayerField($assetId, $field, $coercedValue);
+    }
+
+    /**
+     * A crop dragged on the stage (the middle handles) or reset in the Mask tab, with the place that keeps the rest
+     * of the picture still: one save, one undo step. A null crop is the whole picture again (LayerCrop).
+     *
+     * @param  array<string,mixed>|null  $crop
+     */
+    #[On('artwork:crop')]
+    public function setLayerCrop(int $assetId, ?array $crop, float $x, float $y, ?float $lng = null, ?float $lat = null, ?int $panel = null): void
+    {
+        if ($panel !== null) {
+            $this->activePanel = $this->panelInLayout($panel);
+        }
+        $fields = [
+            'crop' => LayerCrop::normalize($crop),
+            'x' => max(0.0, min(100.0, $x)),
+            'y' => max(0.0, min(100.0, $y)),
+        ];
+        // A pinned picture's place is its lng/lat; only sent for a pinned layer.
+        if ($lng !== null && $lat !== null) {
+            $fields['lng'] = max(-180.0, min(180.0, $lng));
+            $fields['lat'] = max(-90.0, min(90.0, $lat));
+        }
+        $this->writeLayerFields($assetId, $fields);
     }
 
     /**

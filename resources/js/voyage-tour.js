@@ -1,6 +1,6 @@
 import { renderLessonMap } from './lesson-map.js';
 import { renderGallery } from './gallery-scene.js';
-import { stopButtonOn } from './scene/stop-button.js';
+import { stopButtonOn, stopPanelMs } from './scene/stop-button.js';
 import { EASE, EASING } from './easing.js';
 import { voyageRoutes, smooth, SAMPLES_PER_SEGMENT, arcTable, trailCutAt } from './timemap/voyages.js';
 import { midpointAlong, nearestPointOnPolyline, splitByWaypoints } from './timemap/route-edit.js';
@@ -104,6 +104,8 @@ const hexToRgba = (hex, a) => {
 
 /** How long a landed stop shows the map before its gallery opens by itself. */
 const STOP_OPEN_DELAY_MS = 1400;
+/** How fast the traveller goes on while a checkpoint card is up, as a share of its speed. */
+const CHECKPOINT_PACE = 0.3;
 /** How far above the stop the photo cards' bottom edges stay, so the stop's name beside its dot stays readable. */
 const STOP_PIN_CLEARANCE = 30;
 
@@ -199,7 +201,7 @@ export function warmVoyageTiles(map, { voyage, def = null, mapOptions = null, vi
   return warmRoute(map, route, Object.assign({ cities: false }, mapOptions || {}), { views, intro });
 }
 
-export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, onStopMove = null, onCheckpointAdd = null, onCheckpointMove = null, onCheckpointFocus = null, lang = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null, start = null, camera = null, views = null, intro = false } = {}) {
+export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, onStopMove = null, onCheckpointAdd = null, onCheckpointMove = null, onCheckpointFocus = null, onStopAutoClosed = null, onStopContinue = null, lang = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null, start = null, camera = null, views = null, intro = false } = {}) {
   const route = voyageRouteFor(voyage, def);
   const pack = tourPackFor(voyage, lang || el?.closest?.('[lang]')?.getAttribute('lang'));
   if (!route || !route.legs || !route.legs.length) {
@@ -709,6 +711,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // end only flashed before the landfall took over). The sail clock stops, so the ship stands still, and starts again
   // when the card closes, by itself, from its button, or because the leg moved on.
   let cpHold = false;
+  let slowSince = 0;        // sail-clock ms when the current checkpoint slowdown began
+  let slowLost = 0;         // sail-clock ms the leg's slowdowns have taken off so far
+  const sailElapsed = () => sailClock.elapsed() - slowLost - (cpHold ? (sailClock.elapsed() - slowSince) * (1 - CHECKPOINT_PACE) : 0);
   // A card that opened by itself counts down only while the lesson plays: paused, the class keeps reading it.
   let cpCardLeft = 0;       // ms the auto card still has
   let cpCardSince = 0;
@@ -724,11 +729,15 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     clearTimeout(cpCardTimer);
     cpCardLeft = Math.max(0, cpCardLeft - (performance.now() - cpCardSince));
   };
-  const holdSail = () => { cpHold = true; sailClock.pause(); };
+  // Not a full stop (Bart 2026-11-30: "checkpoints should continue the horse/camel voyage but slower"): while the card is
+  // up the traveller goes on at CHECKPOINT_PACE of its speed. The sail clock keeps running (the class's pause still
+  // stops it); sailElapsed() takes off the time the slowdown has saved.
+  const holdSail = () => { if (cpHold) return; cpHold = true; slowSince = sailClock.elapsed(); };
   const releaseSail = () => {
     if (!cpHold) return;
     cpHold = false;
-    if (!paused) sailClock.resume();   // the class's own pause outranks the checkpoint's
+    slowLost += (sailClock.elapsed() - slowSince) * (1 - CHECKPOINT_PACE);
+    slowSince = 0;
   };
   const showCheckpointCard = (cp, { auto = false } = {}) => {
     closeCheckpointCard();
@@ -807,7 +816,28 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       images: (L.stopImages || []).map((u) => ({ url: u })),
     };
   };
-  const openGallery = (gal, startUrl = null) => {
+  // A stop's panel that opened by itself closes by itself too, and the lesson moves straight on (Bart 2026-11-30).
+  // Its countdown stops while the lesson is paused. One the class opened from the bubble stays until they close it.
+  let panelTimer = null;
+  let panelLeft = 0;
+  let panelSince = 0;
+  const armPanelTimer = () => {
+    clearTimeout(panelTimer);
+    if (!galleryClose || panelLeft <= 0 || paused) return;
+    const close = galleryClose;
+    panelSince = performance.now();
+    panelTimer = setTimeout(() => {
+      if (galleryClose !== close) return;
+      galleryClose();
+      if (onStopAutoClosed) { try { onStopAutoClosed(); } catch (_) { /* the host decides */ } }
+    }, panelLeft);
+  };
+  const parkPanelTimer = () => {
+    if (!galleryClose || panelLeft <= 0) return;
+    clearTimeout(panelTimer);
+    panelLeft = Math.max(0, panelLeft - (performance.now() - panelSince));
+  };
+  const openGallery = (gal, startUrl = null, { autoMs = 0 } = {}) => {
     if (!gal || galleryClose) return;
     closeCheckpointCard();   // the landfall takes the screen; a checkpoint card left under it would outlive it
     let g = gal;
@@ -822,7 +852,18 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const box = document.createElement('div');
     box.style.cssText = 'position:absolute;inset:4%;border-radius:1rem;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65);';
     overlay.appendChild(box);
-    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit });
+    // Continue closes the panel and moves the lesson on now (Bart 2026-11-30: it used to wait out the voice, so a
+    // press looked like nothing happened). Without a host that moves on, a panel that opened by itself still hands
+    // over the way its countdown would.
+    const onContinue = () => {
+      const auto = panelLeft > 0;
+      if (galleryClose) galleryClose();
+      try {
+        if (onStopContinue) onStopContinue();
+        else if (auto && onStopAutoClosed) onStopAutoClosed();
+      } catch (_) { /* the host decides */ }
+    };
+    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit, onContinue, continueLabel: t('Continue') });
     const close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', t('Close'));
@@ -832,11 +873,13 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     setReadingOverlayOpen(true);
     // Esc closes the modal (matches DaisyUI's native <dialog>); backdrop click closes it too.
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); galleryClose && galleryClose(); } };
-    galleryClose = () => { try { gInst.destroy(); } catch (_) { /* gone */ } overlay.remove(); document.removeEventListener('keydown', onKey); galleryClose = null; setReadingOverlayOpen(false); };
+    galleryClose = () => { clearTimeout(panelTimer); panelLeft = 0; try { gInst.destroy(); } catch (_) { /* gone */ } overlay.remove(); document.removeEventListener('keydown', onKey); galleryClose = null; setReadingOverlayOpen(false); };
     close.onclick = galleryClose;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) galleryClose(); });
     document.addEventListener('keydown', onKey);
     el.appendChild(overlay);
+    panelLeft = autoMs;
+    armPanelTimer();
   };
 
   // Remove the previous leg's transient HUD (pins/hotspot/gallery), keep the persistent chip.
@@ -1536,7 +1579,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       openGalleryOnArrive = false;
       setTimeout(() => {
         if (token !== legToken || galleryClose || inOverview) return;   // moved on, or already open
-        try { openGallery(gal); } catch (_) { /* gallery not ready */ }
+        // The player's panel closes itself; the editor's deep-link reopen stays until the teacher closes it.
+        try { openGallery(gal, null, { autoMs: editable ? 0 : stopPanelMs(gal) }); } catch (_) { /* gallery not ready */ }
       }, wait);
     }
     if (onArrived) onArrived();
@@ -1546,11 +1590,12 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // The crossing's length is the scene timeline's sail clip when the teacher set one (anim/sail-clip.js).
     const durationMs = L.sailMs > 0 ? L.sailMs : defaultSailSeconds(L.def.depart, L.def.arrive) * 1000;
     sailClock.reset();
+    slowLost = 0; slowSince = 0; cpHold = false;
     if (paused) sailClock.pause();   // a leg that starts while paused waits at its departure point
     sailing = true;
     const step = () => {
       if (token !== legToken) { sailing = false; sailStep = null; return; }
-      const p = Math.min(1, sailClock.elapsed() / durationMs);
+      const p = Math.min(1, sailElapsed() / durationMs);
       const eased = smoothstep(p);
       const f = L.f0 + eased * (L.f1 - L.f0);
       ships.setTourProgress(voyage, f);
@@ -1978,10 +2023,12 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       if (paused) {
         sailClock.pause();
         parkCardTimer();
+        parkPanelTimer();
         if (raf) { cancelAnimationFrame(raf); raf = null; }
       } else {
         armCardTimer();
-        if (!cpHold) sailClock.resume();   // still waiting at a checkpoint: its card restarts the clock
+        armPanelTimer();
+        sailClock.resume();
         if (sailStep) raf = requestAnimationFrame(sailStep);
       }
     },

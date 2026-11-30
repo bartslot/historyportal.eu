@@ -211,6 +211,8 @@
                         'blend'   => in_array($l['blend'] ?? null, ['multiply', 'screen', 'overlay', 'darken', 'lighten'], true) ? $l['blend'] : null,
                         // The painted paper edge; null = the layer's default (ArtworkOverlay layerEdge).
                         'edge'    => in_array($l['edge'] ?? null, ['painted', 'straight'], true) ? $l['edge'] : null,
+                        // The sides cropped off and the circle mask (LayerCrop, the Mask tab).
+                        ...\App\Services\Support\LayerCrop::payload($l),
                         // Colour treatment — knock out the paper, drain the colour, recolour the
                         // ink. All three travel together: a tint without its white key would
                         // paint the paper back in, so the class would see something the teacher
@@ -529,6 +531,18 @@
                  :style="`z-index:${ccOpen || chaptersOpen ? 45 : 47}`"
                  aria-live="polite">
                 <p class="lp-cc__text" :lang="captionShownLang" :dir="ccDir(captionShownLang)"><span x-text="captionText"></span></p>
+            </div>
+
+            {{-- Turn on sound: the browser refused to start the narration without a click (Safari can,
+                 see unlocked-audio.js). The scene waits on its voice, so the class gets one big button. --}}
+            <div x-show="soundBlocked" x-cloak class="absolute inset-0 grid place-items-center" style="z-index:49">
+                <button type="button" class="btn btn-primary btn-lg min-h-11 gap-2 shadow-none" data-sound-unblock
+                        @click="unblockSound()">
+                    <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                    </svg>
+                    {{ __('Turn on sound') }}
+                </button>
             </div>
 
             {{-- Top edge: scrim + the only text chrome that exists (teacher escape hatch or logo).

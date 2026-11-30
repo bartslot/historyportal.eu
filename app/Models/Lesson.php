@@ -461,6 +461,26 @@ class Lesson extends Model
         return $query->whereIn('status', [LessonStatus::Ready, LessonStatus::Published]);
     }
 
+    /**
+     * The lessons named in config('demo.featured') first, in that order; call before any other
+     * ordering so the rest keeps its own order behind them.
+     */
+    public function scopeFeaturedFirst($query)
+    {
+        $titles = array_values(array_filter((array) config('demo.featured', [])));
+
+        if ($titles === []) {
+            return $query;
+        }
+
+        $cases = implode(' ', array_map(fn (int $i) => "WHEN ? THEN {$i}", array_keys($titles)));
+
+        return $query->orderByRaw(
+            "CASE {$query->getModel()->qualifyColumn('title')} {$cases} ELSE ".count($titles).' END',
+            $titles,
+        );
+    }
+
     // ── Media URL helpers ────────────────────────────────────────────────────
 
     private function publicMediaUrl(?string $path): ?string

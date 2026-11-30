@@ -30,6 +30,7 @@ class LessonCatalogueController extends Controller
             now()->addMinutes(self::CACHE_MINUTES),
             fn () => Seo::publicLessons()
                 ->with('firstScene')
+                ->featuredFirst()
                 ->latest()
                 ->take(60)
                 ->get(),

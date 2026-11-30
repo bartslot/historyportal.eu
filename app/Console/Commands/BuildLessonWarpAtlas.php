@@ -130,12 +130,12 @@ final class BuildLessonWarpAtlas extends Command
         return self::SUCCESS;
     }
 
-    /** One sheet per lesson named in config('demo.by_country'), plus the default. */
+    /** One sheet per lesson named in config('demo.by_language'), plus the default. */
     private function buildForEveryDemoLesson(): int
     {
         // title => curated footage folder (or null). Keyed by title so two countries sharing a
         // lesson only build it once.
-        $titles = collect((array) config('demo.by_country', []))
+        $titles = collect((array) config('demo.by_language', []))
             ->mapWithKeys(fn (array $entry) => [$entry['title'] => $entry['footage'] ?? null])
             ->put(config('demo.lesson_title'), config('demo.lesson_footage'))
             ->filter(fn ($footage, $title) => (bool) $title);

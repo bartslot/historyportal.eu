@@ -8,12 +8,14 @@ const layer = (extra = {}) => ({ asset_id: 1, url: '/a.png', x: 50, y: 58, scale
 describe('ArtworkOverlay — resize handles', () => {
   const chrome = (el, id = 'art_1') => el.querySelector(`[data-layer-chrome="${id}"]`)
 
-  it('gives a layer eight handles — four corners and four edges — hidden until selected', () => {
+  // Bart 2026-11-30: on a picture the middle handles crop; the corners still resize.
+  it('gives a picture four resize corners and four crop handles, hidden until selected', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
     overlay.setLayers([layer()])
 
-    expect(el.querySelectorAll('[data-scale-handle]')).toHaveLength(8)
+    expect(el.querySelectorAll('[data-scale-handle]')).toHaveLength(4)
+    expect([...el.querySelectorAll('[data-crop-handle]')].map(h => h.dataset.cropHandle).sort()).toEqual(['b', 'l', 'r', 't'])
     expect(chrome(el).style.display).toBe('none')
   })
 
@@ -21,7 +23,7 @@ describe('ArtworkOverlay — resize handles', () => {
   it('offers an axis cursor on the edges and a diagonal one on the corners', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
-    overlay.setLayers([layer()])
+    overlay.setLayers([layer({ url: null, embed: { type: 'video', src: '/v' } })])
 
     const cursors = [...chrome(el).querySelectorAll('[data-scale-handle]')].map(h => h.style.cursor)
     expect(cursors.filter(c => c === 'ns-resize')).toHaveLength(2)
@@ -108,7 +110,8 @@ describe('ArtworkOverlay — blend mode', () => {
     const ch = el.querySelector('[data-layer-chrome="art_1"]')
     expect(ch.parentElement).toBe(el)                 // sibling of the node, not a child
     expect(ch.style.mixBlendMode).toBe('')
-    expect(ch.querySelectorAll('[data-scale-handle]')).toHaveLength(8)
+    expect(ch.querySelectorAll('[data-scale-handle]')).toHaveLength(4)
+    expect(ch.querySelectorAll('[data-crop-handle]')).toHaveLength(4)
   })
 
   it('blends in playback too, or the editor would be lying about the result', () => {
@@ -678,5 +681,53 @@ describe('ArtworkOverlay lock (the layer menu)', () => {
     const l = { asset_id: 1, url: 'a.webp', x: 10, y: 10 }
     expect(layersSignature([l])).not.toBe(layersSignature([{ ...l, locked: true }]))
     expect(layersIdentity([l])).toBe(layersIdentity([{ ...l, locked: true }]))
+  })
+})
+
+describe('ArtworkOverlay — crop and circle mask', () => {
+  const node = (el) => el.querySelector('[data-layer-id="art_1"]')
+
+  it('makes the box the part that is left and keeps the whole picture behind the clip', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ crop: { l: 0, t: 0.25, r: 0, b: 0.25 } })])
+    const n = node(el)
+    expect(n.style.height).toBe('20%')                     // half of the 40% picture
+    const img = n.querySelector('img')
+    expect(img.style.height).toBe('200%')
+    expect(img.style.top).toBe('-50%')
+    expect(img.style.clipPath).toContain('inset(25% 0% 25% 0%)')
+  })
+
+  it('applies a crop and a circle live, and Reset brings the whole picture back in place', () => {
+    const el = host()
+    const changes = []
+    const overlay = new ArtworkOverlay(el, { onChange: (id, t) => changes.push(t) })
+    overlay.setLayers([layer()])
+    overlay.setLayerProp(1, 'crop', { l: 0.2 })
+    overlay.setLayerProp(1, 'mask_shape', 'circle')
+    expect(node(el).querySelector('img').style.position).toBe('absolute')
+    expect(node(el).querySelector('.art-ambient').style.clipPath).toContain('circle(')
+    overlay.resetCrop(1)
+    expect(changes.at(-1).crop).toBeNull()
+    expect(node(el).querySelector('img').style.position).toBe('')
+  })
+
+  it('syncs a saved crop without a rebuild', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer()])
+    const before = node(el)
+    expect(overlay.syncProps([layer({ crop: { r: 0.3 } })])).toBe(true)
+    expect(node(el)).toBe(before)
+    expect(overlay.syncProps([layer({ crop: { r: 0.3, l: 0 } })])).toBe(true)
+  })
+
+  it('a sprite sheet or a video is never cropped', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ embed: { type: 'video', src: '/v' }, url: null, crop: { l: 0.4 } })])
+    expect(el.querySelectorAll('[data-crop-handle]')).toHaveLength(0)
+    expect(node(el).style.height).toBe('40%')
   })
 })

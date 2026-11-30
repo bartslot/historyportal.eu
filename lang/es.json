@@ -3303,5 +3303,11 @@
     "Take offline": "Llevar sin conexión",
     "Offline copy": "Copia sin conexión",
     "Bring this lesson back online": "Volver a poner esta lección en línea",
-    "You're offline. Nothing can be saved until the connection is back.": "Estás sin conexión. No se puede guardar nada hasta que vuelva la conexión."
+    "You're offline. Nothing can be saved until the connection is back.": "Estás sin conexión. No se puede guardar nada hasta que vuelva la conexión.",
+    "Turn on sound": "Activar el sonido",
+    "Box": "Marco",
+    "Circle": "Círculo",
+    "Drag to crop": "Arrastra para recortar",
+    "Cropped. Drag a middle handle to change it.": "Recortada. Arrastra un tirador central para cambiarla.",
+    "Drag a middle handle on the picture to crop it.": "Arrastra un tirador central de la imagen para recortarla."
 }
