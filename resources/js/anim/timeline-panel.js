@@ -577,7 +577,11 @@ export const animationTimeline = (config = {}) => ({
     if (!this.isVoyageLeg) return
     const tour = window.__voyageTour
     // The itinerary's journey: the traveller, its line and the stops reached so far, as the class will see them.
-    if (config.sailLeg?.journey) { tour?.previewJourney?.(sailProgressAt(this.sailSpan(), this.time)); return }
+    if (config.sailLeg?.journey) {
+      const clip = this.sailSpan()
+      tour?.previewJourney?.(sailProgressAt(clip, this.time), clip.end - clip.start)
+      return
+    }
     if (!tour?.previewSail) return
     const clip = this.sailSpan()
     // The scene's own camera frames the shot while its keys play; after them the map follows the ship.

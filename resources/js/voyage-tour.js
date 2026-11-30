@@ -2156,9 +2156,10 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     },
     /**
      * The editor's timeline scrubbing the itinerary's journey clip: the traveller, its line and the stops it has reached
-     * at `p` (0..1) of the journey, as the class will see them. `null` puts the finished itinerary back.
+     * at `p` (0..1) of the journey, as the class will see them. `null` puts the finished itinerary back. `seconds` is the
+     * clip's length: the landfall holds are capped, so the schedule must be the one the class's playback builds.
      */
-    previewJourney(p) {
+    previewJourney(p, seconds = 0) {
       if (!ready || !ships || journeyPlaying) return;
       if (!inOverview || !overviewItinerary) renderOverview({ animate: false });
       if (overviewRaf) { cancelAnimationFrame(overviewRaf); overviewRaf = null; }
@@ -2170,7 +2171,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         return;
       }
       try { ships.setYear(firstYear); } catch (_) { /* fleet gone */ }
-      const sched = journeySchedule(1000);
+      const sched = journeySchedule(Math.max(1000, (Number(seconds) || journeySeconds(null, (route.legs || []).length)) * 1000));
       const { f, landed } = journeyAt(sched, Math.min(1, Math.max(0, Number(p) || 0)) * sched.endMs);
       try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
       updateTrail(f, ships.pointAt(voyage, f));

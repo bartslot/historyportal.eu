@@ -2632,8 +2632,8 @@ class Step3SceneConfigurator extends Component
         // The itinerary's journey clip, resized on the timeline, is the time its Animate tab shows (setOverviewAnim).
         if (isset($stored['sail']) && ! empty($this->selectedScene['config']['overview'])
             && ($this->selectedScene['config']['overview_anim']['route'] ?? 'sail') === 'sail') {
-            $this->selectedScene['config']['overview_anim'] = ['route' => 'sail', 'stops' => true]
-                + ($this->selectedScene['config']['overview_anim'] ?? []);
+            $this->selectedScene['config']['overview_anim'] = ($this->selectedScene['config']['overview_anim'] ?? [])
+                + ['route' => 'sail', 'stops' => true];
             $this->selectedScene['config']['overview_anim']['duration'] = max(0.5, min(90.0, $stored['sail']['end'] - $stored['sail']['start']));
         }
         $this->saveSelected();

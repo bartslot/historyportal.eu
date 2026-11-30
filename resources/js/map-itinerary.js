@@ -115,6 +115,21 @@ export function itinerarySchedule (count, totalMs = null, opts = {}) {
  *   goes; onDrop: the editor's stop drag
  * @returns {{ reveal(i:number):void, revealAll():void, showOnly(indices:Set<number>):void, highlight(i:number|null):void, destroy():void }}
  */
+/**
+ * On the globe, is this place on the far side of the earth? map.project() still gives the far side a spot on screen
+ * (Bart 11-30: numbers showing through the globe), so ask the map which place it sees at that spot: the front of the
+ * earth answers with somewhere else. Public API only (project/unproject); always false on the flat chart.
+ */
+export function behindGlobe (map, lngLat, pt = map.project(lngLat)) {
+  try {
+    if (map.getProjection?.()?.type !== 'globe') return false
+    const seen = map.unproject(pt)
+    let dLng = Math.abs(seen.lng - lngLat[0]) % 360
+    if (dLng > 180) dLng = 360 - dLng
+    return dLng > 0.5 || Math.abs(seen.lat - lngLat[1]) > 0.5
+  } catch (_) { return false }
+}
+
 export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDrop = null } = {}) {
   const list = Array.isArray(stops) ? stops : []
   const pins = []
@@ -234,9 +249,11 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     list.forEach((s, i) => {
       const el = pins[i]
       if (!el) return
-      const pt = map.project([Number(s.lng), Number(s.lat)])
+      const lngLat = [Number(s.lng), Number(s.lat)]
+      const pt = map.project(lngLat)
       el.style.left = `${pt.x}px`
       el.style.top = `${pt.y}px`
+      el.style.visibility = behindGlobe(map, lngLat, pt) ? 'hidden' : ''
       if (w) el.classList.toggle('is-left', pt.x > w * 0.75)
     })
   }
