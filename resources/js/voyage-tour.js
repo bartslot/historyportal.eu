@@ -425,14 +425,30 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // one leg's destination marker sitting on the overview just reads as a stray pin.
   let inOverview = false;
 
+  /**
+   * Milliseconds of the overview's animation so far, counted frame by frame and at most a quarter of a second per frame.
+   * Wall-clock time skipped ahead whenever the page stalled: the first seconds of a lesson load models, sound and tiles,
+   * and the class saw the route already drawn out to Khotan, every stop up to Pamir standing, in the first frame they
+   * got (Bart 2026-11-30, "Pamir is already there"). A stall now holds the journey instead of jumping it.
+   */
+  const frameClock = () => {
+    let last = null;
+    let el = 0;
+    return (now) => {
+      if (last !== null) el += Math.min(250, Math.max(0, now - last));
+      last = now;
+      return el;
+    };
+  };
+
   // The journey being played on the overview: called once when it lands (or is stopped), so a Play button can flip back.
   let journeyDone = null;
   let journeyPlaying = false;
   const finishJourney = () => {
-    journeyPlaying = false;
     const done = journeyDone;
     journeyDone = null;
-    if (done) { try { done(); } catch (_) { /* host gone */ } }
+    journeyPlaying = false;
+    done?.();
   };
 
   /**
@@ -1900,9 +1916,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     for (const l of legs) { l.start = t0; l.ms = moveMs * l.w / wsum; t0 += l.ms + holdMs; }
     // The home port is there from the start: the voyage begins at it.
     if (numberStops) stops.forEach((s, k) => { if (s.leg === undefined) overviewItinerary?.reveal(k); });
-    const started = performance.now();
+    const clock = frameClock();
     const step = (now) => {
-      const el = now - started;
+      const el = clock(now);
       let f = legs[legs.length - 1].b;
       for (const l of legs) {
         if (el < l.start) { f = l.a; break; }
@@ -1981,9 +1997,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         ? trailCutAt(drawnCoords, trailArc, { lng: s.lng, lat: s.lat }, i / Math.max(1, stops.length - 1))
         : i / Math.max(1, stops.length - 1)));
       const ms = Math.max(200, Number(anim.duration) * 1000);
-      const started = performance.now();
+      const clock = frameClock();
       const step = (now) => {
-        const p = Math.min(1, (now - started) / ms);
+        const p = Math.min(1, clock(now) / ms);
         // Draw-on eases IN — a pen starts slow and gathers speed. EASE.drawOn is the CSS twin of
         // this curve; a rAF loop needs the numeric one.
         const f = EASING.easeInCubic(p);
@@ -2113,8 +2129,6 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       try { overviewItinerary?.revealAll(); } catch (_) { /* gone */ }
       finishJourney();
     },
-    /** True while a journey is under way on the overview. */
-    isPlayingJourney() { return journeyPlaying; },
     /** Drop the overview furniture and hand the map back to the leg it came from. */
     hideOverview() {
       clearOverview();

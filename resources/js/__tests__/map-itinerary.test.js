@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { itinerarySchedule, stopsBox, ITINERARY_TIMING } from '../map-itinerary.js'
+import { itinerarySchedule, stopsBox, ITINERARY_TIMING, renderItineraryPins } from '../map-itinerary.js'
 
 /**
  * The itinerary tour is paced by the narration. Everything that can go wrong with it is arithmetic:
@@ -109,8 +109,7 @@ describe('renderItineraryPins, comic look', () => {
     }
   }
 
-  it('draws a ring on the point, the number in it, and the name as text beside it', async () => {
-    const { renderItineraryPins } = await import('../map-itinerary.js')
+  it('draws a ring on the point, the number in it, and the name as text beside it', () => {
     const host = document.createElement('div')
     renderItineraryPins(fakeMap(), host, [
       { lng: 12, lat: 45, name: 'Venice', number: null },
@@ -131,8 +130,7 @@ describe('renderItineraryPins, comic look', () => {
     expect(pins[1].style.top).toBe('330px')
   })
 
-  it('puts the name on the left near the right edge of the frame', async () => {
-    const { renderItineraryPins } = await import('../map-itinerary.js')
+  it('puts the name on the left near the right edge of the frame', () => {
     const host = document.createElement('div')
     renderItineraryPins(fakeMap(1000), host, [
       { lng: 10, lat: 10, name: 'West', number: 1 },
@@ -143,8 +141,7 @@ describe('renderItineraryPins, comic look', () => {
     expect(east.classList.contains('is-left')).toBe(true)
   })
 
-  it('starts hidden for a reveal and keeps the ring centred when highlighted', async () => {
-    const { renderItineraryPins } = await import('../map-itinerary.js')
+  it('starts hidden for a reveal and keeps the ring centred when highlighted', () => {
     const host = document.createElement('div')
     const pins = renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }], { look: 'comic', hidden: true })
     const pin = host.querySelector('[data-stop-pin]')
@@ -156,8 +153,7 @@ describe('renderItineraryPins, comic look', () => {
     expect(pin.querySelector('[data-number]').style.transform).toBe('translate(-50%, -50%) scale(1.35)')
   })
 
-  it('gives a place reached twice one ring, adding its numbers as the route gets there', async () => {
-    const { renderItineraryPins } = await import('../map-itinerary.js')
+  it('gives a place reached twice one ring, adding its numbers as the route gets there', () => {
     const host = document.createElement('div')
     const pins = renderItineraryPins(fakeMap(), host, [
       { lng: 12, lat: 45, name: 'Venice', number: null },
@@ -185,8 +181,7 @@ describe('renderItineraryPins, comic look', () => {
     expect(host.children).toHaveLength(0)
   })
 
-  it('leaves the map block on its pill', async () => {
-    const { renderItineraryPins } = await import('../map-itinerary.js')
+  it('leaves the map block on its pill', () => {
     const host = document.createElement('div')
     renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }])
     expect(host.querySelector('[data-stop-pin]')).toBeNull()

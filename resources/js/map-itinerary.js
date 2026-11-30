@@ -174,12 +174,12 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     pins.push(pin)
   })
   const elements = [...new Set(pins)]
+  // A comic pin is built with a name slot; a stop with no name (the start, a numbered landfall nobody named) drops it.
+  if (comic) elements.forEach((el) => { const name = el.querySelector('[data-name]'); if (name && !name.textContent) name.remove() })
 
   /** A comic ring shows the numbers its place has been reached as so far (all of them when nothing is hidden). */
   const paintComic = (el) => {
     const dot = el.querySelector('.lp-stop-pin-dot')
-    const name = el.querySelector('[data-name]')
-    if (name && !name.textContent) name.remove()
     const nums = el._members.filter((i) => !hidden || el._shown.has(i)).map((i) => list[i].number).filter((n) => n != null)
     if (nums.length) {
       dot.dataset.number = ''
@@ -250,7 +250,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
 
   const position = () => {
     // A name near the right edge goes on the dot's left, so it is never cut off by the frame.
-    const w = comic ? (map.getContainer?.().clientWidth || 0) : 0
+    const w = comic ? (map.getContainer().clientWidth || 0) : 0
     list.forEach((s, i) => {
       const el = pins[i]
       if (!el) return
