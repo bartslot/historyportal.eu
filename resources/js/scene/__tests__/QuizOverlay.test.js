@@ -311,6 +311,16 @@ describe('the end screen', () => {
     vi.unstubAllGlobals()
   })
 
+  it('brings Skip back when sending hangs', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(host.querySelector('[data-done]').classList.contains('hidden')).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
   it('shows the form after all when sending by itself fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 422 })))
     overlay = new QuizOverlay(host)
@@ -374,6 +384,13 @@ describe('the end screen', () => {
     overlay._renderLeaderboard({ top: [{ nickname: 'Fatima', score: 60 }, { nickname: 'sem', score: 60 }], players: 2, rank: 1 }, 'Sem')
     expect(text()).toMatch(/sem · you/)
     expect(host.querySelector('[data-own-row]')).toBeNull()
+  })
+
+  it('does not take another class\'s Sem for you', () => {
+    openQuiz()
+    overlay._renderLeaderboard({ top: [{ nickname: 'Sem', score: 90 }], players: 2, rank: 2, total_score: 30 }, 'Sem')
+    expect(text()).not.toMatch(/Sem · you 90/)
+    expect(host.querySelector('[data-own-row]').textContent.replace(/\s+/g, ' ')).toMatch(/2 Sem · you 30/)
   })
 
   it('counts down on the leaderboard too', () => {

@@ -104,6 +104,9 @@ export const ADVANCE_MS = 500
 // and a tap anywhere skips the wait.
 const AUTO_CONTINUE_SECONDS = 5
 
+// How long a known name may take to reach the board before Skip shows again (slow school Wi-Fi).
+const AUTO_JOIN_SKIP_MS = 6000
+
 /**
  * "Lesson starts in 5", with the number in its own element so _startAutoContinue can tick it.
  *
@@ -800,6 +803,8 @@ export class QuizOverlay {
       nicknameEl.value = this._joinedAs
       // After the score has counted up (900ms), so the child still gets the payoff moment.
       setTimeout(() => { if (this.host.contains(submitBtn) && !submitBtn.disabled) submit() }, 1200)
+      // A slow or stuck network must not hold the class here: Skip comes back after a while.
+      setTimeout(() => { if (this.host.contains(submitBtn)) this.host.querySelector('[data-done]')?.classList.remove('hidden') }, AUTO_JOIN_SKIP_MS)
     }
   }
 
@@ -808,7 +813,10 @@ export class QuizOverlay {
     // The server says who is who case-insensitively ("Sanne" and "sanne" are one child), so the
     // board does too; and ties share a rank, so a row is found by name, not by its position.
     const me = String(ownNickname || '').trim().toLowerCase()
-    const ownIndex = me ? top.findIndex(e => String(e.nickname || '').trim().toLowerCase() === me) : -1
+    // A name is not unique across classes (two roster children called Sem are two players), so a
+    // row is only "you" when the score is yours too, when the server told us your total.
+    const ownIndex = me ? top.findIndex(e => String(e.nickname || '').trim().toLowerCase() === me
+      && (ownScore === null || Number(e.score) === Number(ownScore))) : -1
     // Gold, silver, bronze — from the theme, not a hex list.
     const medals = ['bg-primary text-primary-content', 'bg-base-content text-base-100', 'bg-secondary text-secondary-content']
     const rows = top.map((entry, i) => {
