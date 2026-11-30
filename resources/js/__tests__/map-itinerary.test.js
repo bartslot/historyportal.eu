@@ -96,7 +96,7 @@ describe('stopsBox', () => {
  * The voyage overview's stops wear the comic stop look (Bart 2026-11-30): an inked ring on the exact spot, numbered
  * when the stop is a landfall, and the name hand-lettered beside it. The map block keeps its pill.
  */
-describe('renderItineraryPins, comic look', () => {
+describe('renderItineraryPins', () => {
   const fakeMap = (width = 1000) => {
     const handlers = {}
     return {
@@ -114,7 +114,7 @@ describe('renderItineraryPins, comic look', () => {
     renderItineraryPins(fakeMap(), host, [
       { lng: 12, lat: 45, name: 'Venice', number: null },
       { lng: 35, lat: 33, name: '<b>Acre</b>', number: 1 },
-    ], { look: 'comic' })
+    ])
 
     const pins = host.querySelectorAll('[data-stop-pin]')
     expect(pins).toHaveLength(2)
@@ -135,7 +135,7 @@ describe('renderItineraryPins, comic look', () => {
     renderItineraryPins(fakeMap(1000), host, [
       { lng: 10, lat: 10, name: 'West', number: 1 },
       { lng: 90, lat: 10, name: 'East', number: 2 },
-    ], { look: 'comic' })
+    ])
     const [west, east] = host.querySelectorAll('[data-stop-pin]')
     expect(west.classList.contains('is-left')).toBe(false)
     expect(east.classList.contains('is-left')).toBe(true)
@@ -143,7 +143,7 @@ describe('renderItineraryPins, comic look', () => {
 
   it('starts hidden for a reveal and keeps the ring centred when highlighted', () => {
     const host = document.createElement('div')
-    const pins = renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }], { look: 'comic', hidden: true })
+    const pins = renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }], { hidden: true })
     const pin = host.querySelector('[data-stop-pin]')
     expect(pin.style.opacity).toBe('0')
     pin.animate = () => ({})
@@ -161,7 +161,7 @@ describe('renderItineraryPins, comic look', () => {
       { lng: 70, lat: 37, name: 'Pamir', number: 5 },
       { lng: 56, lat: 27, name: 'Hormuz', number: 11 },
       { lng: 12, lat: 45, name: 'Venice', number: 14 },
-    ], { look: 'comic', hidden: true })
+    ], { hidden: true })
     const els = host.querySelectorAll('[data-stop-pin]')
     expect(els).toHaveLength(3)
     els.forEach((el) => { el.animate = () => ({}) })
@@ -181,10 +181,10 @@ describe('renderItineraryPins, comic look', () => {
     expect(host.children).toHaveLength(0)
   })
 
-  it('leaves the map block on its pill', () => {
+  it('never draws the old white pill', () => {
     const host = document.createElement('div')
     renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }])
-    expect(host.querySelector('[data-stop-pin]')).toBeNull()
-    expect(host.querySelector('[data-name]').style.borderRadius).toBe('9999px')
+    expect(host.querySelector('[data-stop-pin]')).not.toBeNull()
+    expect(host.querySelector('[data-name]').style.borderRadius).toBe('')
   })
 })

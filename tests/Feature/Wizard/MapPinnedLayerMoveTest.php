@@ -157,4 +157,27 @@ class MapPinnedLayerMoveTest extends TestCase
 
         $this->assertArrayNotHasKey('geo', $this->layer());
     }
+
+    public function test_the_timeline_keeps_the_stage_its_keys_were_set_in(): void
+    {
+        // Bart 11-30: stalls pinned to the map and moved by their keys took another path when played full screen.
+        $track = ['target' => 'art:'.$this->icon->id, 'property' => 'x', 'keyframes' => [['time' => 0, 'value' => 40], ['time' => 2, 'value' => 60]]];
+
+        Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->scene->id)
+            ->call('setTimeline', ['duration' => 8, 'sceneId' => $this->scene->id, 'targets' => [], 'tracks' => [$track], 'box' => ['w' => 1367.2, 'h' => 769]]);
+
+        $this->assertEquals(['w' => 1367.2, 'h' => 769], $this->scene->refresh()->config['timeline']['box']);
+    }
+
+    public function test_a_stage_box_that_is_not_a_size_is_dropped(): void
+    {
+        Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->scene->id)
+            ->call('setTimeline', ['duration' => 8, 'sceneId' => $this->scene->id, 'targets' => [], 'tracks' => [], 'box' => ['w' => 'wide', 'h' => 2]]);
+
+        $this->assertArrayNotHasKey('box', $this->scene->refresh()->config['timeline']);
+    }
 }
