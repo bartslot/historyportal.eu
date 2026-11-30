@@ -115,19 +115,30 @@ export function itinerarySchedule (count, totalMs = null, opts = {}) {
  * @param {object} map MapLibre map
  * @param {HTMLElement} hostEl absolutely-positioned host covering the map
  * @param {Array<{lng:number, lat:number, name?:string, number?:number|null}>} stops
- * @param {{ hidden?: boolean }} [opts] hidden: start invisible, for a tour that reveals as it goes
+ * @param {{ hidden?: boolean, onDrop?: Function|null, look?: 'pill'|'comic' }} [opts] hidden: start invisible, for a
+ *   tour that reveals as it goes; onDrop: the editor's stop drag; look: 'comic' for the voyage overview's ink-and-paper stops
  * @returns {{ reveal(i:number):void, revealAll():void, highlight(i:number|null):void, destroy():void }}
  */
-export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDrop = null } = {}) {
+export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDrop = null, look = 'pill' } = {}) {
   const list = Array.isArray(stops) ? stops : []
   const pins = []
+  // The voyage overview wears the comic stop look (Bart 2026-11-30: "the new style with comic font should be shown,
+  // like in route view"): an inked ring on the exact spot, the name hand-lettered beside it on a paper halo. The same
+  // ink and paper as a leg's stop (map-place-label.js STOP_LABEL, app.css .lp-stop-pin). A numbered stop's ring is
+  // big enough to hold its number in balloon lettering.
+  const comic = look === 'comic'
 
   list.forEach((s, i) => {
     const last = i === list.length - 1
     const pin = document.createElement('div')
-    pin.className = 'absolute -translate-x-1/2 -translate-y-full'
-    pin.style.cssText = 'pointer-events:none;z-index:30;transition:opacity .3s ease'
-    pin.innerHTML = `
+    if (comic) {
+      pin.className = `lp-stop-pin${s.number == null ? '' : ' is-numbered'}`
+      pin.dataset.stopPin = String(i)
+      pin.innerHTML = `${s.number == null ? '<span class="lp-stop-pin-dot"></span>' : `<span class="lp-stop-pin-dot" data-number>${Number(s.number)}</span>`}${s.name ? '<span class="lp-stop-pin-name" data-name></span>' : ''}`
+    } else {
+      pin.className = 'absolute -translate-x-1/2 -translate-y-full'
+      pin.style.cssText = 'pointer-events:none;z-index:30;transition:opacity .3s ease'
+      pin.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
         ${s.name ? `<span data-name style="white-space:nowrap;font-size:var(--text-2xs);font-weight:${PLACE_LABEL.weight};color:${PLACE_LABEL.ink};
             background:${PLACE_LABEL.fill};border-radius:9999px;padding:${PLACE_LABEL.padY}px ${PLACE_LABEL.padX}px;
@@ -137,6 +148,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
             background:${last ? DOT_INK_LAST : DOT_INK};box-shadow:0 1px 4px rgba(0,0,0,0.4);
             border:2px solid rgba(255,255,255,0.9);transition:transform .3s ${EASE.pop}">${Number(s.number)}</span>`}
       </div>`
+    }
     // Place names are teacher-authored. Set as text so a name can never become markup.
     const label = pin.querySelector('[data-name]')
     if (s.name && label) label.textContent = String(s.name)
@@ -157,6 +169,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     dot.style.touchAction = 'none'
     let down = null
     let moved = false
+    const hang = () => (comic ? 0 : dot.offsetHeight / 2)
     const at = (e) => {
       const cr = map.getContainer().getBoundingClientRect()
       return [e.clientX - cr.left, e.clientY - cr.top]
@@ -170,7 +183,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
       if (!was) return
       if (!persist) { position(); return }
       const [x, y] = at(e)
-      const c = map.unproject([x, y + dot.offsetHeight / 2])
+      const c = map.unproject([x, y + hang()])
       list[i] = { ...list[i], lng: c.lng, lat: c.lat }
       position()
       try { onDrop(i, c.lng, c.lat) } catch (_) { /* the host decides */ }
@@ -189,20 +202,24 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
       pin.style.zIndex = '40'
       const [x, y] = at(e)
       // The pin hangs above its point (translate -100%), its number at the bottom: keep the number under the pointer.
+      // A comic pin's ring is centred on the point already.
       pin.style.left = `${x}px`
-      pin.style.top = `${y + dot.offsetHeight / 2}px`
+      pin.style.top = `${y + hang()}px`
     })
     dot.addEventListener('pointerup', end(true))
     dot.addEventListener('pointercancel', end(false))
   }
 
   const position = () => {
+    // A name near the right edge goes on the dot's left, so it is never cut off by the frame.
+    const w = comic ? (map.getContainer?.().clientWidth || 0) : 0
     list.forEach((s, i) => {
       const el = pins[i]
       if (!el) return
       const pt = map.project([Number(s.lng), Number(s.lat)])
       el.style.left = `${pt.x}px`
       el.style.top = `${pt.y}px`
+      if (comic && w) el.classList.toggle('is-left', pt.x > w * 0.75)
     })
   }
   map.on('move', position)
@@ -223,7 +240,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     highlight (i) {
       pins.forEach((p, j) => {
         const dot = p.querySelector('[data-number]')
-        if (dot) dot.style.transform = j === i ? 'scale(1.35)' : 'scale(1)'
+        if (dot) dot.style.transform = `${comic ? 'translate(-50%, -50%) ' : ''}scale(${j === i ? 1.35 : 1})`
       })
     },
     destroy () {

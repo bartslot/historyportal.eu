@@ -424,6 +424,27 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // leg-editing furniture (the amber Destination X, the bend dots) has nothing to act on — leaving
   // one leg's destination marker sitting on the overview just reads as a stray pin.
   let inOverview = false;
+
+  // The journey being played on the overview: called once when it lands (or is stopped), so a Play button can flip back.
+  let journeyDone = null;
+  let journeyPlaying = false;
+  const finishJourney = () => {
+    journeyPlaying = false;
+    const done = journeyDone;
+    journeyDone = null;
+    if (done) { try { done(); } catch (_) { /* host gone */ } }
+  };
+
+  /**
+   * The map's own lettered stop names (lesson-labels) stand down on the overview. The itinerary draws every stop
+   * itself, numbered and in the same lettering, revealed as the route reaches it; the map layer kept whatever names
+   * the class had already landed at, so a stop further along stood there before the line got to it (Bart
+   * 2026-11-30: "for some reason Pamir is already there"), and every visited name was written twice.
+   */
+  const setStopNames = (on) => {
+    try { if (map.getLayer('lesson-labels')) map.setLayoutProperty('lesson-labels', 'visibility', on ? 'visible' : 'none'); } catch (_) { /* style not ready */ }
+  };
+
   let layoutInsertHandles = null; // editor-only: re-place the derived midpoint handles after a camera move
   let legHoverMove = null;   // editor-only map 'mousemove' handler that reveals the hover-bend ghost
   let legHoverHide = null;   // editor-only map 'zoom' handler that hides the ghost while zooming
@@ -1648,6 +1669,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // Play one leg on the EXISTING map — no rebuild, just ease the camera over and sail.
   const runLeg = (leg, { intro = false, holdMs = 0, sailMs = 0, cameraUntilMs = 0, stopImages = [], gallery = null, hotspot = null, checkpoints = [] } = {}) => {
     inOverview = false;   // back on a single leg: its landfall is draggable again
+    clearOverview();      // a journey still sailing on the overview must not drive this leg's ship
+    finishJourney();
+    setStopNames(true);   // the overview stood the map's lettered stop names down
     const token = ++legToken;      // cancels any in-flight sail/timer from the previous leg
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     sailStep = null;               // the previous leg's frame callback must never be resumed
@@ -1868,7 +1892,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       const b = ships.fractionAtWaypoint(voyage, Number(leg.wp?.[1]) || 0);
       return { i, a, b, w: Math.sqrt(Math.max(1e-4, b - a)) };
     }).filter((l) => l.b > l.a);
-    if (!legs.length) return () => { updateTrail(1); };
+    if (!legs.length) return () => { updateTrail(1); finishJourney(); };
     const holdMs = Math.min(600, totalMs * 0.25 / legs.length);
     const moveMs = Math.max(200, totalMs - holdMs * legs.length);
     const wsum = legs.reduce((n, l) => n + l.w, 0);
@@ -1888,13 +1912,16 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
       updateTrail(f, ships.pointAt(voyage, f));
       overviewRaf = el < t0 ? requestAnimationFrame(step) : null;
+      if (!overviewRaf) finishJourney();
     };
     return step;
   };
 
-  const renderOverview = ({ animate = true } = {}) => {
+  const renderOverview = ({ animate = true, play = false } = {}) => {
     clearOverview();
+    if (!play) finishJourney();   // redrawn without the sail (a route edit, the scene again): the journey is over
     inOverview = true;
+    setStopNames(false);
     try { buildArrivalHud(); } catch (_) { /* nothing to clear yet */ }   // drop the parked leg's handles
     const stops = overviewStops();
     if (!stops.length) return;
@@ -1911,11 +1938,20 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // The EDITOR shows the finished route — a teacher needs to see and drag the whole thing, not
     // wait for it. The player draws it on. (`animate` is the camera's fly-in, a separate question.)
     const anim = Object.assign({ route: 'draw', duration: 3, stops: true }, overviewAnim || {});
+    // "Play the journey" (the editor's button, or anyone calling playJourney): the whole voyage sailed, whatever the
+    // scene's own reveal is, at the scene's sail length when it has one, else two seconds a leg (the preset's rule).
+    if (play) {
+      if (anim.route !== 'sail') anim.duration = Math.max(10, Math.min(90, 2 * Math.max(1, (route.legs || []).length)));
+      anim.route = 'sail';
+      anim.stops = true;
+    }
     const sailing = anim.route === 'sail';
-    const drawing = !editable && (anim.route === 'draw' || sailing) && Number(anim.duration) > 0;
+    const drawing = (play || !editable) && (anim.route === 'draw' || sailing) && Number(anim.duration) > 0;
     updateTrail(drawing ? 0 : 1);
     // "Sail the whole voyage": the traveller is on the line from the home port. Elsewhere it stays where the last leg left it.
-    if (drawing && sailing && ships) { try { ships.setTourProgress(voyage, 0); } catch (_) { /* fleet not ready */ } }
+    // The fleet draws only inside its voyage's years; an editor that opens straight on the overview has not played a
+    // leg yet to set one, and the traveller would sail invisibly.
+    if (drawing && sailing && ships) { try { ships.setYear(firstYear); ships.setTourProgress(voyage, 0); } catch (_) { /* fleet not ready */ } }
 
     // While the route draws, a stop waits until the line reaches it — the itinerary should read
     // like a story, not arrive as a finished tangle. `hidden` starts them invisible; the rAF loop
@@ -1926,6 +1962,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       hud,
       stops.map((s, i) => ({ lng: s.lng, lat: s.lat, name: s.name, number: numbers[i] })),
       {
+        look: 'comic',
         hidden: drawing && anim.stops,
         // The editor: drag a stop's number to move that landfall (or the home port).
         onDrop: editable && onStopMove ? (i, lng, lat) => {
@@ -2044,6 +2081,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
      * @param {{ animate?: boolean }} opts
      */
     showOverview(opts = {}) {
+      // The editor asks for the overview again on every refresh of the scene (its status poll included). A journey
+      // under way is already the overview: let it sail on.
+      if (journeyPlaying && inOverview) return;
       // Set BEFORE the ready check. A tour that is still loading flushes its pending leg first
       // (see `ready = true` above), and that leg would otherwise build its landfall handles after
       // the overview asked for them to go — leaving a stray Destination X on the whole-trip view.
@@ -2051,9 +2091,35 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       if (!ready) { pendingOverview = opts; return; }
       renderOverview(opts);
     },
+    /**
+     * Play the journey: the whole voyage sailed on the overview, the line drawn behind the traveller and each stop
+     * numbering as it lands (the "Sail the whole voyage" preset, on demand). Opens the overview first when a leg is
+     * on screen. `onDone` runs once, when the traveller reaches the end or stopJourney() is called.
+     */
+    playJourney({ onDone = null } = {}) {
+      finishJourney();   // one still sailing hands its button back first
+      journeyDone = typeof onDone === 'function' ? onDone : null;
+      journeyPlaying = true;
+      inOverview = true;
+      if (!ready) { pendingOverview = { animate: false, play: true }; return; }
+      renderOverview({ animate: false, play: true });
+    },
+    /** Stop a journey mid-way: the whole route and every stop at once, the traveller at the end. */
+    stopJourney() {
+      if (!inOverview) return;
+      if (overviewRaf) { cancelAnimationFrame(overviewRaf); overviewRaf = null; }
+      try { ships && ships.setTourProgress(voyage, 1); } catch (_) { /* fleet gone */ }
+      updateTrail(1);
+      try { overviewItinerary?.revealAll(); } catch (_) { /* gone */ }
+      finishJourney();
+    },
+    /** True while a journey is under way on the overview. */
+    isPlayingJourney() { return journeyPlaying; },
     /** Drop the overview furniture and hand the map back to the leg it came from. */
     hideOverview() {
       clearOverview();
+      finishJourney();
+      setStopNames(true);
       // Replaying the leg restores its camera, pins and the partly-revealed trail in one step.
       if (lastPlayed) runLeg(lastPlayed.leg, lastPlayed.opts);
     },

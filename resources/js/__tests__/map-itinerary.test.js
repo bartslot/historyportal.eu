@@ -91,3 +91,76 @@ describe('stopsBox', () => {
     expect(stopsBox(null)).toBeNull()
   })
 })
+
+/**
+ * The voyage overview's stops wear the comic stop look (Bart 2026-11-30): an inked ring on the exact spot, numbered
+ * when the stop is a landfall, and the name hand-lettered beside it. The map block keeps its pill.
+ */
+describe('renderItineraryPins, comic look', () => {
+  const fakeMap = (width = 1000) => {
+    const handlers = {}
+    return {
+      project: ([lng, lat]) => ({ x: lng * 10, y: lat * 10 }),
+      unproject: ([x, y]) => ({ lng: x / 10, lat: y / 10 }),
+      on: (ev, fn) => { handlers[ev] = fn },
+      off: () => {},
+      getContainer: () => ({ clientWidth: width, getBoundingClientRect: () => ({ left: 0, top: 0 }) }),
+      move: () => handlers.move?.(),
+    }
+  }
+
+  it('draws a ring on the point, the number in it, and the name as text beside it', async () => {
+    const { renderItineraryPins } = await import('../map-itinerary.js')
+    const host = document.createElement('div')
+    renderItineraryPins(fakeMap(), host, [
+      { lng: 12, lat: 45, name: 'Venice', number: null },
+      { lng: 35, lat: 33, name: '<b>Acre</b>', number: 1 },
+    ], { look: 'comic' })
+
+    const pins = host.querySelectorAll('[data-stop-pin]')
+    expect(pins).toHaveLength(2)
+    expect(pins[0].className).toBe('lp-stop-pin')
+    expect(pins[0].querySelector('[data-number]')).toBeNull()
+    expect(pins[1].classList.contains('is-numbered')).toBe(true)
+    expect(pins[1].querySelector('[data-number]').textContent).toBe('1')
+    // Teacher text stays text.
+    expect(pins[1].querySelector('.lp-stop-pin-name').textContent).toBe('<b>Acre</b>')
+    expect(pins[1].querySelector('b')).toBeNull()
+    // Centred on its point: the pin's box sits exactly at the projected place.
+    expect(pins[1].style.left).toBe('350px')
+    expect(pins[1].style.top).toBe('330px')
+  })
+
+  it('puts the name on the left near the right edge of the frame', async () => {
+    const { renderItineraryPins } = await import('../map-itinerary.js')
+    const host = document.createElement('div')
+    renderItineraryPins(fakeMap(1000), host, [
+      { lng: 10, lat: 10, name: 'West', number: 1 },
+      { lng: 90, lat: 10, name: 'East', number: 2 },
+    ], { look: 'comic' })
+    const [west, east] = host.querySelectorAll('[data-stop-pin]')
+    expect(west.classList.contains('is-left')).toBe(false)
+    expect(east.classList.contains('is-left')).toBe(true)
+  })
+
+  it('starts hidden for a reveal and keeps the ring centred when highlighted', async () => {
+    const { renderItineraryPins } = await import('../map-itinerary.js')
+    const host = document.createElement('div')
+    const pins = renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }], { look: 'comic', hidden: true })
+    const pin = host.querySelector('[data-stop-pin]')
+    expect(pin.style.opacity).toBe('0')
+    pin.animate = () => ({})
+    pins.reveal(0)
+    expect(pin.style.opacity).toBe('1')
+    pins.highlight(0)
+    expect(pin.querySelector('[data-number]').style.transform).toBe('translate(-50%, -50%) scale(1.35)')
+  })
+
+  it('leaves the map block on its pill', async () => {
+    const { renderItineraryPins } = await import('../map-itinerary.js')
+    const host = document.createElement('div')
+    renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }])
+    expect(host.querySelector('[data-stop-pin]')).toBeNull()
+    expect(host.querySelector('[data-name]').style.borderRadius).toBe('9999px')
+  })
+})
