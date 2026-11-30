@@ -3006,12 +3006,14 @@ Alpine.data('lessonGame', (lesson) => ({
     _lessonQuizTotals (exceptIndex) {
       let scoreBefore = 0
       let streakBefore = 0
+      const unsent = []
       for (const [index, run] of [...this._quizRuns.entries()].sort((a, b) => a[0] - b[0])) {
-        if (index === exceptIndex || index > exceptIndex) continue
+        if (index >= exceptIndex) continue
         scoreBefore += Number(run?.score) || 0
         streakBefore = Number(run?.streak) || 0
+        if (!run?.submitted) unsent.push(run)   // QuizOverlay marks these submitted when it sends them
       }
-      return { scoreBefore, streakBefore }
+      return { scoreBefore, streakBefore, unsent }
     },
 
     async _beginTeamFlow (scene) {

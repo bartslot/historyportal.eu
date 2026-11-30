@@ -279,6 +279,30 @@ describe('the end screen', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sends the quizzes a child skipped the board on when they join later', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Sem', score: 20 }], players: 1, rank: 1 }) }
+    }))
+    let first
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 7, onComplete: (run) => { first = run } })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-done]').click()                  // skipped the board
+    expect(first.submitted).toBe(false)
+
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 9, scoreBefore: first.score, unsent: [first] })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-nickname]').value = 'Sem'
+    host.querySelector('[data-submit]').click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls.map((c) => c.quiz_scene_id)).toEqual([7, 9])
+    expect(calls.every((c) => c.nickname === 'Sem' && c.score === 10)).toBe(true)
+    expect(first.submitted).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
   it('counts down on the leaderboard too', () => {
     openQuiz()
     overlay._renderLeaderboard({ top: [{ nickname: 'Fatima', score: 60 }], players: 4, rank: 1 }, 'Fatima')

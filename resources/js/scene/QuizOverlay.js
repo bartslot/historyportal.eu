@@ -197,7 +197,7 @@ export class QuizOverlay {
 
   get isVisible() { return this._questions.length > 0 }
 
-  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0 }) {
+  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [] }) {
     this._questions = Array.isArray(questions) ? questions.filter(q => q?.question) : []
     this._index = 0
     this._answered = new Map()
@@ -207,6 +207,8 @@ export class QuizOverlay {
     // sums the scenes itself (QuizLeaderboardController), so nothing is counted twice.
     this._scoreBefore = Math.max(0, Number(scoreBefore) || 0)
     this._streak = Math.max(0, Number(streakBefore) || 0)
+    this._unsent = (Array.isArray(unsent) ? unsent : []).filter(r => r?.result && !r.submitted)   // earlier runs not on the board yet
+    this._submitted = false
     this._onComplete = onComplete
     this._submitUrl = submitUrl
     // Which quiz scene this run is. The score resets to zero at every quiz, so the server
@@ -732,20 +734,29 @@ export class QuizOverlay {
       submitBtn.textContent = '…'
       try {
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || ''
-        const res = await fetch(this._submitUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-          body: JSON.stringify({
-            nickname, score: this._score, correct, total,
-            quiz_scene_id: this._quizSceneId,
-            integrity: this._integritySummary(),
-            answers: this._responses.map(r => r.snapshot).filter(Boolean),
-            class_code: this._classCode || null,
-            member_name: this._classCode ? nickname : null,
-          }),
-        })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
+        const post = async (result) => {
+          const res = await fetch(this._submitUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            body: JSON.stringify({
+              nickname, ...result,
+              class_code: this._classCode || null,
+              member_name: this._classCode ? nickname : null,
+            }),
+          })
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          return res.json()
+        }
+        // Earlier quizzes this child skipped the board on count in the lesson score on screen, so
+        // they go to the server first: otherwise the board shows a lower total than the score
+        // screen did. The server keys each row by scene, so sending one twice only replaces it.
+        for (const pending of this._unsent) {
+          await post(pending.result)
+          pending.submitted = true
+        }
+        this._unsent = []
+        const data = await post(this._result())
+        this._submitted = true
         this._joinedAs = nickname
         this._renderLeaderboard(data, nickname)
       } catch (err) {
@@ -816,11 +827,27 @@ export class QuizOverlay {
     this._startAutoContinue()
   }
 
+  /** This quiz, as the leaderboard is told about it (the nickname and class code are added on send). */
+  _result() {
+    return {
+      score: this._score, correct: this._correctCount(), total: this._questions.length,
+      quiz_scene_id: this._quizSceneId,
+      integrity: this._integritySummary(),
+      answers: this._responses.map(r => r.snapshot).filter(Boolean),
+    }
+  }
+
   /** Close the overlay and hand the lesson back. The one exit every end screen uses. */
   _finish() {
     const done = this._onComplete
     // Handed back so the player can reopen this run read-only (review) when the student returns.
-    const run = { questions: this._questions, display: this._display, answered: new Map(this._answered), score: this._score, scoreBefore: this._scoreBefore, streak: this._streak }
+    const run = {
+      questions: this._questions, display: this._display, answered: new Map(this._answered),
+      score: this._score, scoreBefore: this._scoreBefore, streak: this._streak,
+      // What the leaderboard would have been told, kept for a child who skips now and joins later.
+      result: this._reviewing ? null : this._result(),
+      submitted: Boolean(this._submitted),
+    }
     this.hide()
     done?.(run)
   }
