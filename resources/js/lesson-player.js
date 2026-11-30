@@ -74,6 +74,7 @@ import { captionVisible } from './scene/SceneOverlay.js'
 import { gradientCss } from './scene/background-gradient.js'
 import { t } from './i18n.js'
 import { PredictMoment, askDevices, predictSession, DEVICE_MODES } from './scene/PredictMoment.js'
+import { askName, lessonHasQuiz } from './scene/ask-name.js'
 import { mountBigCountdown } from './big-countdown.js'
 import { startSceneIndex, mayAutoplay, canStartLesson } from './player-start.js'
 import { mountTitlePoster as mountPoster, posterFit, episodeSize, posterVariants, variantFor, hasUpright } from './title-poster.js'
@@ -344,6 +345,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // The board's answer to "Devices in class?" (scene/PredictMoment.js DEVICE_MODES), per start.
     devicesMode:       'paper',
     _devicesChosen:    false,
+    _playerName:       '',     // solo: the name asked for before the lesson opens, used by every quiz
     _classroomId:      null,
     _pendingDebrief:   null,  // { index, scene, predictions }: the debrief after the consequence scene
     debriefOpen:       false, // a predict debrief owns the stage on a story scene (no deck over its buttons)
@@ -624,6 +626,8 @@ Alpine.data('lessonGame', (lesson) => ({
     async startLesson () {
       // On the board, the first Start asks "Devices in class?" (a predict moment needs to know).
       if (this._needsDevicesChoice()) { this._chooseDevices(); return }
+      // A pupil on their own device gives their name first, so every quiz goes on one class board.
+      if (this._needsName()) { this._askName(); return }
       this._tel.log('lesson_started')
       // Solo "Start lesson" with progress saved = start over: what this device remembered goes.
       if (this.playSolo && !this._resuming) clearProgress(safeStorage('localStorage'), lesson.lesson_code)
@@ -2996,6 +3000,7 @@ Alpine.data('lessonGame', (lesson) => ({
         // One running score for the whole lesson: start from what the earlier quizzes earned
         // (a retried quiz replaces its own run, so it is left out of its own starting total).
         ...this._lessonQuizTotals(quizIndex),
+        joinedAs: this._playerName || null,
         onComplete: (run) => {
           if (run) this._quizRuns.set(quizIndex, run)
           this._resumeAfterQuiz()
@@ -3092,6 +3097,19 @@ Alpine.data('lessonGame', (lesson) => ({
     _needsDevicesChoice () {
       return !this.playSolo && !this._embed && !this._devicesChosen && !!lesson.can_skip_quiz
         && playsPredict(lesson.scenes, lesson.quiz_questions, lesson.game_type)
+    },
+
+    _needsName () {
+      return this.playSolo && !this._embed && !this._playerName && !!lesson.quiz_score_url && lessonHasQuiz(lesson)
+    },
+
+    _askName () {
+      askName(document.body, {
+        storage: safeStorage('localStorage'),
+        hasClassroom: Boolean(lesson.has_classroom),
+        // Called from the Start press itself, so startLesson still has the gesture for sound.
+        onDone: ({ name }) => { this._playerName = name; this.startLesson() },
+      })
     },
 
     _chooseDevices () {

@@ -279,6 +279,43 @@ describe('the end screen', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sends this quiz as it was, even when Skip closes it during the upload', async () => {
+    const calls = []
+    let release
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      calls.push(JSON.parse(init.body))
+      if (calls.length === 1) return new Promise((r) => { release = () => r({ ok: true, json: async () => ({}) }) })
+      return Promise.resolve({ ok: true, json: async () => ({ top: [], players: 1, rank: 1 }) })
+    }))
+    overlay = new QuizOverlay(host)
+    const earlier = { result: { score: 10, correct: 1, total: 1, quiz_scene_id: 7 }, submitted: false }
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 9, unsent: [earlier] })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-nickname]').value = 'Sem'
+    host.querySelector('[data-submit]').click()
+    host.querySelector('[data-done]').click()                 // Skip while the earlier one uploads
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls[1]).toMatchObject({ quiz_scene_id: 9, total: 1, score: 10 })
+    expect(host.innerHTML).toBe('')                            // nothing drawn over the lesson
+    vi.unstubAllGlobals()
+  })
+
+  it('uses the name given before the lesson, so no form is needed', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Noor', score: 10 }], players: 1, rank: 1 }) }
+    }))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(calls[0]).toMatchObject({ nickname: 'Noor' })
+    expect(text()).toMatch(/Noor · you/)
+    vi.unstubAllGlobals()
+  })
+
   it('sends the quizzes a child skipped the board on when they join later', async () => {
     const calls = []
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {
