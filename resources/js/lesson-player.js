@@ -2305,7 +2305,8 @@ Alpine.data('lessonGame', (lesson) => ({
       _voyageInstance = window.renderVoyageTour(inner, {
         voyage: cfg.voyage,
         def: voyageDef(lesson, cfg.voyage),
-        view: cfg.view || 'globe',
+        // The lesson's Globe switch, lesson-wide like the editor's (old 'view' values are ignored: see voyageView()).
+        view: lesson.game_config?.voyage_globe === true ? 'globe' : 'flat',
         routeLine: lesson.game_config?.route_line || null, // styled/animated trail (lesson-wide)
         mapOptions: lesson.game_config?.voyage_map || null, // hide cities/borders, show place labels
         legLabels,

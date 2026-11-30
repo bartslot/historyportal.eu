@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { voyageStart, overviewBounds, legOpeningCamera, voyagePrefetchPlan, INTRO_ZOOM } from '../voyage-opening.js'
+import { voyageStart, overviewBounds, legOpeningCamera, voyagePrefetchPlan, INTRO_ZOOM, overviewPadding, OVERVIEW_PADDING } from '../voyage-opening.js'
 
 // Venice → Acre → Hormuz, the shape of a catalog route: waypoints, and legs naming two of them.
 const route = {
@@ -62,5 +62,17 @@ describe('voyagePrefetchPlan', () => {
 
   it('is null with no route', () => {
     expect(voyagePrefetchPlan({ waypoints: [] }, { followZoom: 4 })).toBeNull()
+  })
+})
+
+describe('overviewPadding', () => {
+  it('keeps the flat padding on the flat chart', () => {
+    expect(overviewPadding('mercator', 320, 568)).toBe(OVERVIEW_PADDING)
+  })
+  it('sits further back on the globe, but leaves a phone room to fit', () => {
+    expect(overviewPadding('globe', 1600, 900).left).toBe(170)
+    const phone = overviewPadding('globe', 320, 568)
+    expect(phone.left + phone.right).toBeLessThan(320 / 2)
+    expect(phone.top + phone.bottom).toBeLessThan(568 / 2)
   })
 })

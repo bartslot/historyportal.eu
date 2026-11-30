@@ -18,6 +18,17 @@ const isLngLat = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFi
 const bbox = (pts) => [[Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))], [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]]
 
 export const OVERVIEW_PADDING = { top: 70, bottom: 70, left: 60, right: 60 }
+/**
+ * The overview's padding for the map's projection ('globe' or 'mercator'). Given the map's size, the globe's wider
+ * margin never takes more than about a quarter of either side (a 320 px phone would otherwise have no room left to fit).
+ */
+export const overviewPadding = (projection, width = Infinity, height = Infinity) => {
+  if (projection !== 'globe') return OVERVIEW_PADDING
+  // On the globe the whole trip sits further back (up to 170 / 150 px), so the round edge of the earth shows.
+  const across = Math.min(170, Math.max(OVERVIEW_PADDING.left, width * 0.13))
+  const down = Math.min(150, Math.max(OVERVIEW_PADDING.top, height * 0.17))
+  return { top: down, bottom: down, left: across, right: across }
+}
 
 /**
  * The scene a tour is built for, in the shape renderVoyageTour's `start` option takes.

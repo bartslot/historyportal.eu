@@ -437,9 +437,15 @@
 
     {{-- ══════════════════ TAB: MAP — projection, visible detail, fog of war ══════════════════ --}}
     <div x-show="tab === 'map'" x-cloak class="mt-3 space-y-4">
-        {{-- Space intro. The chart is flat, so there is no Flat/Globe view to choose (Bart 10-24: one map). --}}
+        {{-- Space intro, and the Globe switch: the same painted chart on a sphere, lesson-wide (Bart 11-30). --}}
         <section>
             <div class="mt-2 flex items-end justify-between gap-3">
+                <label class="flex items-center gap-2" data-tooltip="{{ __('Show the map on a globe') }}">
+                    <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Globe') }}</span>
+                    <input type="checkbox" @checked($view === 'globe') data-voyage-globe
+                           wire:change="setVoyageGlobe($event.target.checked)"
+                           class="toggle toggle-sm toggle-warning" />
+                </label>
                 {{-- INTRO — the "from space" fly-in. Switching it on keys the scene's camera in the timeline (timeline-panel
                      introChanged), from the globe down to the stage's view, ending tilted; the player plays those keys. --}}
                 <label class="flex items-center gap-2" data-tooltip="{{ __('Fly in from orbit before departure (first leg only)') }}">
