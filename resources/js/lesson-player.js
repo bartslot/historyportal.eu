@@ -2993,11 +2993,25 @@ Alpine.data('lessonGame', (lesson) => ({
         hasClassroom: Boolean(lesson.has_classroom),
         shuffleMode,
         quizSceneId,
+        // One running score for the whole lesson: start from what the earlier quizzes earned
+        // (a retried quiz replaces its own run, so it is left out of its own starting total).
+        ...this._lessonQuizTotals(quizIndex),
         onComplete: (run) => {
           if (run) this._quizRuns.set(quizIndex, run)
           this._resumeAfterQuiz()
         },
       })
+    },
+
+    _lessonQuizTotals (exceptIndex) {
+      let scoreBefore = 0
+      let streakBefore = 0
+      for (const [index, run] of [...this._quizRuns.entries()].sort((a, b) => a[0] - b[0])) {
+        if (index === exceptIndex || index > exceptIndex) continue
+        scoreBefore += Number(run?.score) || 0
+        streakBefore = Number(run?.streak) || 0
+      }
+      return { scoreBefore, streakBefore }
     },
 
     async _beginTeamFlow (scene) {
