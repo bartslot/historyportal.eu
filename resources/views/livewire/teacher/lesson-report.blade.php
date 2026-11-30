@@ -171,7 +171,7 @@
                                 <div class="rounded-lg bg-base-200/60 px-2.5 py-2">
                                     <div class="flex items-start gap-2">
                                         @if (! empty($a['is_open']))
-                                            <x-icons.pencil class="w-4 h-4 text-info flex-shrink-0 mt-0.5" />
+                                            <x-icons.pencil class="text-info flex-shrink-0 mt-0.5" />
                                         @elseif($a['was_correct'])
                                             <x-icons.check-circle class="w-4 h-4 text-success flex-shrink-0 mt-0.5" />
                                         @else
