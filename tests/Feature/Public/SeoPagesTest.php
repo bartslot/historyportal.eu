@@ -40,6 +40,18 @@ class SeoPagesTest extends TestCase
         return $lesson->refresh();
     }
 
+    public function test_the_featured_lesson_leads_the_library(): void
+    {
+        config(['demo.featured' => ['Marco Polo: And the journey to the Ancient World']]);
+        $this->publishedLesson(['title' => 'Marco Polo: And the journey to the Ancient World']);
+        $this->travel(1)->minutes();
+        $this->publishedLesson(['title' => 'The Silk Road']);
+
+        $this->get(route('public.lessons'))
+            ->assertOk()
+            ->assertSeeInOrder(['Marco Polo: And the journey to the Ancient World', 'The Silk Road']);
+    }
+
     public function test_the_lesson_library_lists_published_lessons(): void
     {
         $lesson = $this->publishedLesson();

@@ -25,6 +25,8 @@ class StudentLessonController extends Controller
                 $q->whereHas('students', fn($q2) => $q2->where('users.id', $student->id));
             })
             ->with(['quizQuestions:id,lesson_id,order,question,image_path,options,points'])
+            ->featuredFirst()
+            ->latest()
             ->get()
             ->map(fn(Lesson $lesson) => $this->lessonSummary($lesson, $student->id));
 

@@ -25,6 +25,19 @@ class DemoLessonLanguageTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // These tests are about the language rule, written around the Tasman editions. The English
+        // default has been Marco Polo since 2026-11-30; pin Tasman so the rule stays what is tested.
+        config([
+            'demo.lesson_title' => 'Abel Tasman: the voyage into the unknown',
+            'demo.lesson_goal' => 'The VOC and the voyages of discovery',
+            'demo.hero_for_everyone' => null,
+        ]);
+    }
+
     private function lesson(string $title, string $language): Lesson
     {
         $lesson = Lesson::create([
@@ -117,6 +130,20 @@ class DemoLessonLanguageTest extends TestCase
         $lesson = $this->visit(['Accept-Language' => 'en-GB,en;q=0.9', 'CF-IPCountry' => 'FR']);
 
         $this->assertSame("La Révolution française et l'ascension de Napoléon", $lesson?->title);
+    }
+
+    public function test_one_hero_for_everyone_wins_in_every_language_while_it_plays(): void
+    {
+        $this->seedCanon();
+        $marco = $this->lesson('Marco Polo: And the journey to the Ancient World', 'en');
+        config(['demo.hero_for_everyone' => ['title' => $marco->title, 'language' => 'en']]);
+
+        $this->assertSame($marco->id, $this->visit(['Accept-Language' => 'nl-NL,nl;q=0.9'])?->id);
+        $this->assertSame($marco->id, $this->visit(['Accept-Language' => 'fr-FR,fr;q=0.9'])?->id);
+
+        // Not playable: the language rule takes over again.
+        Scene::create(['lesson_id' => $marco->id, 'order' => 2, 'kind' => 'narration', 'status' => 'failed']);
+        $this->assertSame('nl', $this->visit(['Accept-Language' => 'nl-NL,nl;q=0.9'])?->language);
     }
 
     public function test_the_rest_of_the_world_gets_english_tasman(): void
