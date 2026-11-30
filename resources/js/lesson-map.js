@@ -949,6 +949,9 @@ export function renderLessonMap (el, opts = {}) {
       projection = next
       try { el.style.backgroundColor = groundColour() } catch (_) {}
       try { map.setProjection({ type: next }) } catch (_) { /* style not parsed yet: the style's own projection holds */ }
+      // The camera does not move, so nothing fires 'move', and every overlay placed by map.project (stop rings and
+      // names, the HUD, pinned pictures) would keep its flat-map position. Tell them once the new projection has drawn.
+      map.once('render', () => { try { map.fire('move') } catch (_) {} })
     },
     getProjection: () => projection,
     beginAddFocus: () => anno?.beginAddFocus(),
