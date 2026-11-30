@@ -168,7 +168,7 @@ const voyageRouteFor = (voyage, def) => seaSafe(def && (!def.id || def.id === vo
 function warmRoute(map, route, MO, { views = null, intro = false } = {}) {
   try {
     let overviewZoom = null;
-    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: overviewPadding(map.getProjection?.()?.type) })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
+    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: overviewPadding(map.getProjection?.()?.type, map.getContainer().clientWidth, map.getContainer().clientHeight) })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
     const plan = voyagePrefetchPlan(route, {
       followZoom: voyageFollowZoom(MO.ocean_zoom),
       dolly: MO.cam_dolly_arrival ? ARRIVAL_ZOOM_DELTA : 0,
@@ -1969,7 +1969,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
     try {
       map.fitBounds(bounds, {
-        padding: overviewPadding(inst.getProjection()),
+        padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight),
         pitch: 0,
         duration: animate && !skipAnim ? 1200 : 0,
         essential: true,
@@ -1985,7 +1985,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     let cam = camera && Array.isArray(camera.center) ? camera : null;
     if (!cam && start && start.overview) {
       const box = overviewBounds(route);
-      cam = box ? map.cameraForBounds(box, { padding: overviewPadding(inst.getProjection()) }) : null;
+      cam = box ? map.cameraForBounds(box, { padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight) }) : null;
     } else if (!cam && start) {
       cam = legOpeningCamera(route, start, voyageFollowZoom(MO.ocean_zoom));
     }
