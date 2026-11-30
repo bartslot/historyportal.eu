@@ -64,10 +64,11 @@ final class LessonProblems
         if ($narrated && trim((string) $scene->script_segment) === '') {
             $out[] = $problem('script', __('This scene has no script yet.'), self::BLOCKS, null);
         }
-        // As the publish gate has always read it: the default black background_color is no picture.
-        if ($narrated && $scene->image_path === null && empty($scene->shots) && ! $scene->drawsOwnBackdrop()) {
-            $out[] = $problem('image', __('This scene has no picture yet.'), self::BLOCKS, 'image');
-        } elseif ($scene->kind !== 'stage25d' && self::missingFile($scene->image_path)) {
+        // No picture is not a problem: the scene plays on its background colour, black by default
+        // (Bart, 2026-11-30: "I should be able to have no picture, just black background"). Flagging
+        // it red also let "fix all" paint a picture nobody asked for. A picture that WAS set and
+        // whose file is gone still is a problem.
+        if ($scene->kind !== 'stage25d' && self::missingFile($scene->image_path)) {
             // A 3D scene's image_path is only its still (SceneStill), which the editor re-renders by itself when it is
             // stale or gone (an undo can point back at a pruned one). Never a teacher's problem, and "Regenerate" would
             // try to paint a picture the scene does not use.

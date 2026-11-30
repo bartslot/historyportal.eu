@@ -105,7 +105,6 @@ class LessonProblemsTest extends TestCase
             [['status' => 'failed', 'error_message' => 'Ollama script request failed'], 'The script could not be written.', 'script'],
             [['status' => 'failed', 'error_message' => 'Something odd: 0xDEAD'], 'Something went wrong while making this scene.', null],
             [['script_segment' => 'A new text the teacher wrote.', 'audio_script_hash' => sha1('The old text.')], 'The voice belongs to an older text.', 'audio'],
-            [['image_path' => null], 'This scene has no picture yet.', 'image'],
             [['audio_path' => null], 'This scene has no voice yet.', 'audio'],
             [['image_path' => 'lessons/gone.webp'], 'The picture file is missing.', 'image'],
             [['audio_path' => 'lessons/gone.m4a'], 'The voice file is missing.', 'audio'],
@@ -115,6 +114,15 @@ class LessonProblemsTest extends TestCase
             $this->assertSame([$message, $fix], [$p['message'], $p['fix']], $message);
             $this->assertSame($i + 1, $p['order']);
         }
+    }
+
+    public function test_a_scene_without_a_picture_plays_on_black_and_is_no_problem(): void
+    {
+        // Bart, 2026-11-30: a scene may have no picture, just a black background.
+        $lesson = $this->lesson();
+        $this->scene($lesson, 1, ['image_path' => null, 'shots' => null]);
+
+        $this->assertSame([], LessonProblems::for($lesson));
     }
 
     public function test_an_outdated_voice_is_amber_a_failure_is_red(): void
