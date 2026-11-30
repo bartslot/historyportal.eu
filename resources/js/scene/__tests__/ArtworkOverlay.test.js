@@ -313,6 +313,55 @@ describe('ArtworkOverlay — pinned to the map', () => {
     })
   })
 
+  // Bart 11-30, the Hormuz stalls on scene 6021: keyed in a 1367 px editor stage, played full screen they
+  // took another path over the map, and every map move snapped them back to their pin between keys.
+  describe('a pinned picture moved by its keys', () => {
+    const sized = (w, h) => {
+      const el = host()
+      el.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h, x: 0, y: 0 })
+      return el
+    }
+
+    it('travels over the same places in a bigger stage: its keys scale about the centre', () => {
+      const el = sized(2000, 1000)
+      const overlay = new ArtworkOverlay(el, { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      overlay.setLayerProp(1, 'y', 30)
+      expect(overlay._layers[0].x).toBeCloseTo(60)
+      expect(overlay._layers[0].y).toBeCloseTo(40)
+    })
+
+    it('stays where its keys put it when the map moves', () => {
+      const overlay = new ArtworkOverlay(sized(1000, 500), { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setLayerProp(1, 'x', 70)
+      overlay.refreshPositions()
+      expect(overlay._layers[0].x).toBe(70)
+    })
+
+    it('a picture on the stage, not pinned, keeps its keys as they are', () => {
+      const overlay = new ArtworkOverlay(sized(2000, 1000), { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([layer()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      expect(overlay._layers[0].x).toBe(70)
+    })
+
+    it('the editor shows the keys as they are (it is the stage they were set in)', () => {
+      const overlay = new ArtworkOverlay(sized(2000, 1000))
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      expect(overlay._layers[0].x).toBe(70)
+    })
+  })
+
   it('refuses to pin when there is no map to pin to', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
