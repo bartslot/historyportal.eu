@@ -2445,7 +2445,7 @@ Alpine.data('lessonGame', (lesson) => ({
         this.autoAdvanceProgress = progress
         // A stop panel that already had its time (Bart 2026-11-30: "it should just continue and not wait another
         // time") moves on as soon as the voice is done, never after a second floor on the bare map.
-        if (done || (_stageGo && silentAt !== null && !this.playbackPaused)) { _stageGo = false; this.advanceMap(); return }
+        if (done || (_stageGo && silentAt !== null && !this.playbackPaused && !window.__voyageGalleryOpen)) { _stageGo = false; this.advanceMap(); return }
         _autoAdvanceRaf = requestAnimationFrame(tick)
       }
       _autoAdvanceRaf = requestAnimationFrame(tick)
