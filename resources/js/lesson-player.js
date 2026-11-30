@@ -3611,7 +3611,7 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!host) return
       const { mountDraw } = await import('./editor/draw-layer.js')
       this._draw = mountDraw(host, { keep: true, onSelect: (s) => { this.drawPicked = !!s } })
-      this._draw.canvas.style.zIndex = '29'   // over the picture, under the UI layer (z-30: deck, buttons) and the strip
+      this._draw.canvas.style.zIndex = '29'   // over the picture, under the UI layer (z-40: deck, buttons) and the strip
       this.drawSet()
       this.drawing = true
     },

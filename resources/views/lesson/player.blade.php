@@ -481,7 +481,11 @@
          hearing the voice. Bart: "Remove the avatar image when a lesson is playing." --}}
 
     {{-- ── LAYER 3: UI overlay ──────────────────────────────────────────── --}}
-    <div class="absolute inset-0 z-30 pointer-events-none">
+    {{-- z-40: the subtitles, the deck and the centre play glyph stay above everything a scene draws:
+         its texts and backing panels (31), voyage art (30/32), balloons (33) and the chapter card's
+         words (34). It sat at z-30, so a full-height backing panel covered the captions and the
+         controls (Bart, 2026-11-30). --}}
+    <div class="absolute inset-0 z-40 pointer-events-none">
 
         @php $canEdit = (bool) auth()->user()?->canManage($lesson); @endphp
 
@@ -1175,7 +1179,7 @@
             </div>
         </div>
 
-    </div>{{-- /z-30 UI overlay --}}
+    </div>{{-- /z-40 UI overlay --}}
 
 </div>{{-- /lesson-stage --}}
 
