@@ -64,6 +64,7 @@ const BIG_TIMER_RED_FROM_SECS = 120
 const BIG_TIMER_DIGIT = (secs) =>
   `font-history text-[20vw] ${secs <= BIG_TIMER_RED_FROM_SECS ? 'text-error' : 'text-primary'}`
 import { cueAt } from './scene/captions.js'
+import { isAutoplayBlock, leaseAudio, releaseAudio, unlockAudio } from './unlocked-audio.js'
 import { translatedCues } from './scene/caption-menu.js'
 import { captionPanel } from './scene/caption-panel.js'
 import { createBackgroundMusic } from './scene/background-music.js'
@@ -219,6 +220,7 @@ let _autoAdvanceRaf = null    // voyage auto-advance progress loop
 let _stageGo = false          // a stop panel closed itself: the stage countdown moves on once the voice is done
 let _music          = null   // BackgroundMusic bed (owns its own Audio elements; outside Alpine's proxy)
 let _ambience       = null   // the scenes' ambience beds (SceneAmbience): a second MusicMixer, beside the music
+let _primed         = { music: null, ambience: null }   // mixers whose AudioContext the Start click started (_unlockSound)
 let _initDone       = false  // guard: prevent double-init from Vite HMR / Alpine re-mount
 let _parallax       = null   // live ParallaxScene instance (layered bg+hero shot, E3b)
 let _split          = null   // live SplitStage: a split scene's two comic panels
@@ -273,6 +275,7 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // Audio controls
     audioPlaying: false,
+    soundBlocked: false,   // the browser refused the narration without a click: show "Tap for sound" (unblockSound)
     audioMuted: false,
     volumeLevel: 1.0,  // narration volume (0..1) — the deck's slider; survives scene changes
     playbackPaused: false,  // student paused the stage (narration AND any scene animation)
@@ -633,6 +636,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // Skip when embedded (the wizard preview iframe) — no gesture, and fullscreen would be wrong.
       if (!this._embed) document.documentElement.requestFullscreen?.().catch(() => {})
       // Unlock browser audio NOW — must happen synchronously before any await breaks the gesture chain
+      this._unlockSound()
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext
         if (AudioCtx) { const ctx = new AudioCtx(); ctx.resume(); ctx.close() }
@@ -763,8 +767,9 @@ Alpine.data('lessonGame', (lesson) => ({
       if (_music) return
       // Music the teacher set per scene wins; otherwise the lesson-wide shuffled bed (if switched on).
       _music = hasSceneMusic(lesson.scenes)
-        ? createMusicMixer(lesson.music_tracks || {})
+        ? (_primed.music ?? createMusicMixer(lesson.music_tracks || {}))
         : createBackgroundMusic(lesson.background_music)
+      _primed.music = null
       if (!_music) return
       _music.setMuted(this.audioMuted)
       _music.setVolume(this.volumeLevel)
@@ -774,10 +779,40 @@ Alpine.data('lessonGame', (lesson) => ({
     // Wind, waves, a bazaar under each scene. Started with the lesson whether or not music plays.
     _startAmbience () {
       if (_ambience || !lesson.scenes?.some(s => s?.ambience)) return
-      _ambience = createMusicMixer(lesson.music_tracks || {})
+      _ambience = _primed.ambience ?? createMusicMixer(lesson.music_tracks || {})
+      _primed.ambience = null
       _ambience.setMuted(this.audioMuted)
       _ambience.setVolume(this.volumeLevel)
       _ambience.start()
+    },
+
+    /**
+     * Inside the class's click (startLesson, Tap for sound): everything that will make a sound later
+     * gets its permission now. Safari unlocks one <audio> element or AudioContext at a time, and only
+     * in a click; Chrome remembers the click for the whole page. See unlocked-audio.js.
+     */
+    _unlockSound () {
+      try {
+        unlockAudio()
+        if (!_music && hasSceneMusic(lesson.scenes)) {
+          _primed.music ??= createMusicMixer(lesson.music_tracks || {})
+          _primed.music.prime()
+        }
+        if (!_ambience && lesson.scenes?.some(s => s?.ambience)) {
+          _primed.ambience ??= createMusicMixer(lesson.music_tracks || {})
+          _primed.ambience.prime()
+        }
+      } catch (e) { console.warn('lesson-player: could not unlock sound', e) }
+    },
+
+    /** "Tap for sound": the browser refused to start the narration without a click. This is the click. */
+    unblockSound () {
+      this.soundBlocked = false
+      this._unlockSound()
+      if (lesson.scenes?.some(hasStageSound)) { _stageSound.unlock(this.audioMuted ? 0 : this.volumeLevel); _stageSound.resume() }
+      _music?.resume?.()
+      _ambience?.resume?.()
+      if (!this.playbackPaused) this._audio?.play().catch(e => console.warn('lesson-player: still blocked', e))
     },
 
     // ── Background / Ken Burns ─────────────────────────────────────────
@@ -1689,11 +1724,7 @@ Alpine.data('lessonGame', (lesson) => ({
       this._cancelChapterCard()
       clearTimeout(this._exitTimer)
       if (!a) return
-      try {
-        a.pause()
-        a.removeAttribute('src')
-        a.load()          // aborts any in-flight download
-      } catch (_) { /* element already torn down */ }
+      releaseAudio(a)     // stops it, aborts the download, and hands a pooled element back
       this.audioPlaying = false
     },
 
@@ -2034,7 +2065,8 @@ Alpine.data('lessonGame', (lesson) => ({
      *   A voice-over (map, voyage, gallery) leaves it off: the stage itself decides when to move on.
      */
     _startNarration (scene, { onDuration = null, onEnded = null } = {}) {
-      const a = this._audio = new Audio(scene.audio_url)
+      // An element the Start click unlocked: Safari blocks a fresh Audio that starts outside a click.
+      const a = this._audio = leaseAudio(scene.audio_url)
       this._attachAudioListeners()
       this._lastEventIndex = 0
       const seekTo = this._seekOnStart
@@ -2059,7 +2091,12 @@ Alpine.data('lessonGame', (lesson) => ({
         a.src = silentWavUrl(sceneSeconds(scene))
         if (!this.playbackPaused) a.play().catch(() => {})
       })
-      a.play().catch(e => console.warn('lesson-player: autoplay blocked', e))
+      a.play().catch(e => {
+        console.warn('lesson-player: autoplay blocked', e)
+        // The browser wants a click first (Safari with no unlocked element left): ask for one, or
+        // the scene never ends and the subtitles stand still with it.
+        if (isAutoplayBlock(e) && this._audio === a) this.soundBlocked = true
+      })
       return a
     },
 
@@ -2647,7 +2684,7 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!url) return
       this._choicesAudioTimer = setTimeout(() => {
         this._choicesAudioTimer = null
-        const a = this._choicesAudio = new Audio(url)
+        const a = this._choicesAudio = leaseAudio(url)
         a.volume = this.audioMuted ? 0 : this.volumeLevel
         a.play().catch(() => {})
       }, 500)
@@ -2656,7 +2693,7 @@ Alpine.data('lessonGame', (lesson) => ({
     _hushChoices () {
       clearTimeout(this._choicesAudioTimer)
       this._choicesAudioTimer = null
-      try { this._choicesAudio?.pause() } catch (_) { /* already gone */ }
+      releaseAudio(this._choicesAudio)
       this._choicesAudio = null
     },
 
@@ -3320,13 +3357,14 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!m.after) return
       this._powerMeter.say(m.after)
       if (m.afterAudio) {
-        const a = this._momentAudio = new Audio(m.afterAudio)
+        const a = this._momentAudio = leaseAudio(m.afterAudio)
         a.volume = this.audioMuted ? 0 : this.volumeLevel
         await new Promise((done) => {
           ['ended', 'error', 'pause'].forEach(e => a.addEventListener(e, done, { once: true }))
           a.play().catch(done)
         })
-        this._momentAudio = null
+        if (this._momentAudio === a) this._momentAudio = null
+        releaseAudio(a)
       } else {
         await new Promise((done) => setTimeout(done, mod.readingMs(m.after)))
       }
