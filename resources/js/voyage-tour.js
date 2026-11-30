@@ -14,7 +14,7 @@ import { buffer as turfBuffer, lineString as turfLine, simplify as turfSimplify,
 import { mapTextProjector } from './map-text-projector.js';
 import { createPausableClock } from './pausable-clock.js';
 import { t } from './i18n.js';
-import { defaultSailSeconds } from './anim/sail-clip.js';
+import { defaultSailSeconds, journeySeconds } from './anim/sail-clip.js';
 import { loadSeaGrid, seaSafeDef } from './timemap/sea-route.js';
 import { autoCardMs, checkpointFraction, checkpointHasContent, checkpointsOf, passedCheckpoints, renderCheckpointCard } from './voyage-checkpoints.js';
 
@@ -1904,38 +1904,67 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
    * appears. A long leg gets more of the time than a short one, but not in proportion (the square root of its share),
    * so a ten-day ride to Jerusalem is still something you can watch. Returns the first rAF step.
    */
-  const sailWholeVoyage = (totalMs, stops, numberStops) => {
+  /**
+   * When each leg of the whole voyage sails, in ms from the traveller setting off. A long leg gets more of the time than
+   * a short one, but not in proportion (the square root of its share), so a ten-day ride to Jerusalem is still something
+   * you can watch; a short hold at each landfall as its number appears.
+   */
+  const journeySchedule = (totalMs) => {
     const legs = (route.legs || []).map((leg, i) => {
       const a = ships.fractionAtWaypoint(voyage, Number(leg.wp?.[0]) || 0);
       const b = ships.fractionAtWaypoint(voyage, Number(leg.wp?.[1]) || 0);
       return { i, a, b, w: Math.sqrt(Math.max(1e-4, b - a)) };
     }).filter((l) => l.b > l.a);
-    if (!legs.length) return () => { updateTrail(1); finishJourney(); };
-    const holdMs = Math.min(600, totalMs * 0.25 / legs.length);
+    const holdMs = legs.length ? Math.min(600, totalMs * 0.25 / legs.length) : 0;
     const moveMs = Math.max(200, totalMs - holdMs * legs.length);
     const wsum = legs.reduce((n, l) => n + l.w, 0);
     let t0 = 0;
     for (const l of legs) { l.start = t0; l.ms = moveMs * l.w / wsum; t0 += l.ms + holdMs; }
+    return { legs, endMs: t0 };
+  };
+
+  /** Where the journey is `el` ms after setting off: the traveller's track fraction and the legs it has landed from. */
+  const journeyAt = ({ legs }, el) => {
+    if (!legs.length) return { f: 1, landed: [] };
+    const landed = [];
+    let f = legs[legs.length - 1].b;
+    for (const l of legs) {
+      if (el < l.start) { f = l.a; break; }
+      if (el < l.start + l.ms) { f = l.a + smoothstep((el - l.start) / l.ms) * (l.b - l.a); break; }
+      landed.push(l.i);
+    }
+    return { f, landed };
+  };
+
+  /** Put the traveller, the line behind it and the stops it has reached where the journey is at `el` ms. */
+  const showJourneyAt = (sched, el, stops, numberStops) => {
+    const { f, landed } = journeyAt(sched, el);
+    try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
+    updateTrail(f, ships.pointAt(voyage, f));
     // The home port is there from the start: the voyage begins at it.
-    if (numberStops) stops.forEach((s, k) => { if (s.leg === undefined) overviewItinerary?.reveal(k); });
+    if (numberStops) stops.forEach((s, k) => { if (s.leg === undefined || landed.includes(s.leg)) overviewItinerary?.reveal(k); });
+  };
+
+  /**
+   * The whole-voyage preset (Bart 2026-11-21: "make a preset so we can show the whole route animated"), which is also the
+   * itinerary's journey clip on the timeline (anim/sail-clip.js): the traveller waits at home `delayMs`, then sails every
+   * leg in order on the fitted map in `totalMs`, the line drawn behind it, each landfall numbering as it lands. Returns
+   * the first rAF step.
+   */
+  const sailWholeVoyage = (totalMs, stops, numberStops, delayMs = 0) => {
+    const sched = journeySchedule(totalMs);
+    if (!sched.legs.length) return () => { updateTrail(1); finishJourney(); };
     const clock = frameClock();
     const step = (now) => {
-      const el = clock(now);
-      let f = legs[legs.length - 1].b;
-      for (const l of legs) {
-        if (el < l.start) { f = l.a; break; }
-        if (el < l.start + l.ms) { f = l.a + smoothstep((el - l.start) / l.ms) * (l.b - l.a); break; }
-        if (numberStops) stops.forEach((s, k) => { if (s.leg === l.i) overviewItinerary?.reveal(k); });
-      }
-      try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
-      updateTrail(f, ships.pointAt(voyage, f));
-      overviewRaf = el < t0 ? requestAnimationFrame(step) : null;
+      const el = clock(now) - delayMs;
+      showJourneyAt(sched, Math.max(0, el), stops, numberStops);
+      overviewRaf = el < sched.endMs ? requestAnimationFrame(step) : null;
       if (!overviewRaf) finishJourney();
     };
     return step;
   };
 
-  const renderOverview = ({ animate = true, play = false } = {}) => {
+  const renderOverview = ({ animate = true, play = false, anim: sceneAnim = null, seconds = 0 } = {}) => {
     clearOverview();
     if (!play) finishJourney();   // redrawn without the sail (a route edit, the scene again): the journey is over
     inOverview = true;
@@ -1955,13 +1984,17 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // this scene) and the teacher's own "show it all at once" both land on the whole route at once.
     // The EDITOR shows the finished route — a teacher needs to see and drag the whole thing, not
     // wait for it. The player draws it on. (`animate` is the camera's fly-in, a separate question.)
-    const anim = Object.assign({ route: 'draw', duration: 3, stops: true }, overviewAnim || {});
+    // The itinerary sails its journey unless the teacher picked another reveal (anim/sail-clip.js journeyLeg). The
+    // scene asking for the overview can bring its own (`anim`: the player's one map serves every voyage scene).
+    const anim = Object.assign({ route: 'sail', stops: true }, sceneAnim || overviewAnim || {});
+    if (!(Number(anim.duration) > 0)) anim.duration = anim.route === 'sail' ? journeySeconds(anim, (route.legs || []).length) : 3;
     // "Play the journey" (the editor's button, or anyone calling playJourney): the whole voyage sailed, whatever the
-    // scene's own reveal is, at the scene's sail length when it has one, else two seconds a leg (the preset's rule).
+    // scene's own reveal is, for as long as its clip on the timeline (`seconds`), else the preset's time.
     if (play) {
-      if (anim.route !== 'sail') anim.duration = Math.max(10, Math.min(90, 2 * Math.max(1, (route.legs || []).length)));
+      anim.duration = Number(seconds) > 0 ? Number(seconds) : journeySeconds(anim.route === 'sail' ? anim : null, (route.legs || []).length);
       anim.route = 'sail';
       anim.stops = true;
+      anim.delay = 0;
     }
     const sailing = anim.route === 'sail';
     const drawing = (play || !editable) && (anim.route === 'draw' || sailing) && Number(anim.duration) > 0;
@@ -1991,7 +2024,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     );
 
     if (drawing && sailing) {
-      overviewRaf = requestAnimationFrame(sailWholeVoyage(Math.max(1000, Number(anim.duration) * 1000), stops, anim.stops));
+      overviewRaf = requestAnimationFrame(sailWholeVoyage(Math.max(1000, Number(anim.duration) * 1000), stops, anim.stops, Math.max(0, Number(anim.delay) || 0) * 1000));
     } else if (drawing) {
       // Where each stop sits along the DRAWN line, so a pin lands exactly as the ink passes it.
       const marks = stops.map((s, i) => (trailArc
@@ -2113,13 +2146,35 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
      * numbering as it lands (the "Sail the whole voyage" preset, on demand). Opens the overview first when a leg is
      * on screen. `onDone` runs once, when the traveller reaches the end or stopJourney() is called.
      */
-    playJourney({ onDone = null } = {}) {
+    playJourney({ onDone = null, seconds = 0 } = {}) {
       finishJourney();   // one still sailing hands its button back first
       journeyDone = typeof onDone === 'function' ? onDone : null;
       journeyPlaying = true;
       inOverview = true;
-      if (!ready) { pendingOverview = { animate: false, play: true }; return; }
-      renderOverview({ animate: false, play: true });
+      if (!ready) { pendingOverview = { animate: false, play: true, seconds }; return; }
+      renderOverview({ animate: false, play: true, seconds });
+    },
+    /**
+     * The editor's timeline scrubbing the itinerary's journey clip: the traveller, its line and the stops it has reached
+     * at `p` (0..1) of the journey, as the class will see them. `null` puts the finished itinerary back.
+     */
+    previewJourney(p) {
+      if (!ready || !ships || journeyPlaying) return;
+      if (!inOverview || !overviewItinerary) renderOverview({ animate: false });
+      if (overviewRaf) { cancelAnimationFrame(overviewRaf); overviewRaf = null; }
+      const stops = overviewStops();
+      if (p == null) {
+        try { ships.setTourProgress(voyage, 1); } catch (_) { /* fleet gone */ }
+        updateTrail(1);
+        overviewItinerary?.revealAll();
+        return;
+      }
+      try { ships.setYear(firstYear); } catch (_) { /* fleet gone */ }
+      const sched = journeySchedule(1000);
+      const { f, landed } = journeyAt(sched, Math.min(1, Math.max(0, Number(p) || 0)) * sched.endMs);
+      try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
+      updateTrail(f, ships.pointAt(voyage, f));
+      overviewItinerary?.showOnly(new Set(stops.flatMap((s, k) => (s.leg === undefined || landed.includes(s.leg) ? [k] : []))));
     },
     /** Stop a journey mid-way: the whole route and every stop at once, the traveller at the end. */
     stopJourney() {
@@ -2137,6 +2192,10 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       setStopNames(true);
       // Replaying the leg restores its camera, pins and the partly-revealed trail in one step.
       if (lastPlayed) runLeg(lastPlayed.leg, lastPlayed.opts);
+    },
+    /** How many legs the voyage sails: an untouched journey takes two seconds a leg (anim/sail-clip.js journeySeconds). */
+    legCount() {
+      return (route.legs || []).length;
     },
     /** Names + coordinates of every stop, in sailing order — for an itinerary list beside the map. */
     itinerary() {

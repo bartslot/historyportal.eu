@@ -559,7 +559,7 @@ export const animationTimeline = (config = {}) => ({
 
   get canHaveCamera () { return ['map', 'voyage'].includes(config.sceneKind) },
 
-  /** A voyage scene that sails a leg (not the itinerary): its crossing is a clip on this timeline. */
+  /** A voyage scene that sails a leg, or the itinerary sailing its whole journey: the crossing is a clip on this timeline. */
   get isVoyageLeg () { return !!config.sailLeg },
 
   /** The crossing on this scene's clock: the teacher's clip, or when the camera is done for as long as the dates say. */
@@ -576,6 +576,8 @@ export const animationTimeline = (config = {}) => ({
   previewSail () {
     if (!this.isVoyageLeg) return
     const tour = window.__voyageTour
+    // The itinerary's journey: the traveller, its line and the stops reached so far, as the class will see them.
+    if (config.sailLeg?.journey) { tour?.previewJourney?.(sailProgressAt(this.sailSpan(), this.time)); return }
     if (!tour?.previewSail) return
     const clip = this.sailSpan()
     // The scene's own camera frames the shot while its keys play; after them the map follows the ship.

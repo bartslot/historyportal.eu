@@ -39,11 +39,14 @@ export const storedSail = (timeline) => {
  * The crossing on this scene's clock, { start, end } in seconds: the teacher's clip, or the default — setting off
  * once the camera's keys are done, for as long as the dates say.
  * @param {object|null} timeline the scene's config.timeline
- * @param {{ depart?: string, arrive?: string }|null} leg the leg's dates
+ * @param {{ depart?: string, arrive?: string, journey?: boolean, seconds?: number }|null} leg the leg's dates, or the
+ *   itinerary's journey (journeyLeg)
  */
 export const sailClip = (timeline, leg = null) => {
   const stored = storedSail(timeline)
   if (stored) return stored
+  // The journey sets off at once: the itinerary's camera keys are a slow drift over the whole trip, not a fly-in to wait for.
+  if (leg?.journey) return { start: 0, end: round(Number(leg.seconds) || JOURNEY_MIN_S) }
   const start = round(cameraEnd(timeline))
   return { start, end: round(start + defaultSailSeconds(leg?.depart, leg?.arrive)) }
 }
@@ -52,4 +55,27 @@ export const sailClip = (timeline, leg = null) => {
 export const sailProgressAt = (clip, t) => {
   if (!clip || !(clip.end > clip.start)) return t >= (clip?.start ?? 0) ? 1 : 0
   return Math.min(1, Math.max(0, (t - clip.start) / (clip.end - clip.start)))
+}
+
+/**
+ * The itinerary's journey as a clip on its timeline (Bart 2026-11-30: "can we have the 'play the journey' in the timeline?
+ * as a video clip - changing the size of it would make it more fast or slower"). The same `timeline.sail` a leg's crossing
+ * uses: where it starts is when the traveller sets off from home, its length is how long the whole voyage takes.
+ *
+ * The itinerary sails by default. Only a teacher who picked "Draw the route" or "Show it all at once" in its Animate tab
+ * gets no journey (null). Untouched, it sets off at once and takes the preset's time: what the Animate tab says, else two
+ * seconds a leg, between 10 and 90 (Step3SceneConfigurator::setOverviewAnim, sailLeg).
+ */
+export const JOURNEY_MIN_S = 10
+export const JOURNEY_MAX_S = 90
+export const journeySeconds = (anim, legCount) => {
+  const set = Number(anim?.duration)
+  if (anim?.route === 'sail' && set > 0) return set
+  return Math.min(JOURNEY_MAX_S, Math.max(JOURNEY_MIN_S, 2 * Math.max(1, Number(legCount) || 0)))
+}
+/** The journey leg-shape the timeline and sailClip take, or null when the itinerary does not sail. */
+export const journeyLeg = (cfg, legCount) => {
+  const route = cfg?.overview_anim?.route ?? 'sail'
+  if (!cfg?.overview || route !== 'sail') return null
+  return { journey: true, seconds: journeySeconds(cfg.overview_anim, legCount) }
 }

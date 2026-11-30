@@ -202,8 +202,8 @@
     "file": "assets/race-DHwxaB0x.js",
     "name": "race"
   },
-  "_sail-clip-DymUP2jA.js": {
-    "file": "assets/sail-clip-DymUP2jA.js",
+  "_sail-clip-Cr37aIfG.js": {
+    "file": "assets/sail-clip-Cr37aIfG.js",
     "name": "sail-clip",
     "imports": [
       "_scene-animation-BFI37pUR.js"
@@ -275,7 +275,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DakNDBpq.css",
+    "file": "assets/app-DZlzGkre.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -284,7 +284,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CsTSS9PQ.js",
+    "file": "assets/app-BRdG5F1G.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -297,7 +297,7 @@
       "_scene-animation-BFI37pUR.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_water-DxNd8aed.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
@@ -362,7 +362,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-BcU5MAXe.js",
+    "file": "assets/cutout-dialog-Bi37zVjY.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -381,7 +381,7 @@
       "_BalloonLayer-C-gpfOdZ.js",
       "_comic-america-DKlp7hw_.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_water-DxNd8aed.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js"
@@ -412,7 +412,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-Bm7vjxPM.js",
+    "file": "assets/lesson-map-n3tF3waS.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CzOrdt0i.js",
+    "file": "assets/lesson-player-pu8C8NrG.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -436,7 +436,7 @@
       "_voyage-opening-hIl0ZN-f.js",
       "_scene-animation-BFI37pUR.js",
       "_map-prefetch-BSRsQG1K.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
       "_big-countdown-Dck0m1Sb.js",
@@ -594,7 +594,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-jcUnlz14.js",
+    "file": "assets/index-CWkocMJr.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -622,7 +622,7 @@
       "_ScrollTrigger-B2uKOqL4.js",
       "_scene-animation-BFI37pUR.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_water-DxNd8aed.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js"
@@ -726,7 +726,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-D-yI5WGu.js",
+    "file": "assets/recorder-BhrvA7Zn.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -742,7 +742,7 @@
       "_BalloonLayer-C-gpfOdZ.js",
       "_comic-america-DKlp7hw_.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_water-DxNd8aed.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js"
@@ -780,7 +780,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-Do6hoJuQ.js",
+    "file": "assets/voyage-tour-DV3LdXhc.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
@@ -795,7 +795,7 @@
       "_map-prefetch-BSRsQG1K.js",
       "_voyage-opening-hIl0ZN-f.js",
       "_i18n-DoByrmTl.js",
-      "_sail-clip-DymUP2jA.js",
+      "_sail-clip-Cr37aIfG.js",
       "_map-chart-BrHtOu0l.js",
       "_scene-animation-BFI37pUR.js",
       "node_modules/three/build/three.module.js",
