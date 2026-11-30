@@ -10,6 +10,7 @@ use App\Models\Lesson;
 use App\Models\Scene;
 use App\Models\User;
 use App\Support\LessonCode;
+use App\Support\Seo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -137,5 +138,24 @@ class LessonCodeChangeTest extends TestCase
     public function test_the_publish_menu_shows_the_code(): void
     {
         $this->editor($this->owner)->assertSeeHtml('data-lesson-code')->assertSee('FGLHQJ');
+    }
+
+    public function test_an_offline_copy_taken_under_the_old_code_still_reaches_the_lesson(): void
+    {
+        LessonCode::change($this->lesson, 'MARCO1');
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson(route('api.v1.offline.lessons.show', 'FGLHQJ'))
+            ->assertOk();
+    }
+
+    public function test_the_public_page_under_the_old_code_moves_to_the_new_address(): void
+    {
+        $this->lesson->scenes()->update(['audio_path' => 'lessons/1/narration.mp3']);
+        $oldSlug = Seo::lessonSlug($this->lesson);
+        LessonCode::change($this->lesson, 'MARCO1');
+
+        $this->get(Seo::url('lesson', ['slug' => $oldSlug]))
+            ->assertRedirect(Seo::url('lesson', ['slug' => Seo::lessonSlug($this->lesson->fresh())]));
     }
 }

@@ -120,6 +120,22 @@ class Lesson extends Model
         'protagonist_name',
     ];
 
+    /**
+     * {lesson:lesson_code} (the offline-copy API) also finds a lesson by a code it used to have: an
+     * offline copy taken before the teacher changed the code still syncs back (LessonCode).
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $lesson = parent::resolveRouteBinding($value, $field);
+
+        if ($lesson === null && $field === 'lesson_code' && is_string($value)
+            && ($current = LessonCode::redirectFor($value)) !== null) {
+            $lesson = parent::resolveRouteBinding($current, $field);
+        }
+
+        return $lesson;
+    }
+
     protected static function booted(): void
     {
         // A content change is a new version (LessonVersion); a new lesson starts at 1.
