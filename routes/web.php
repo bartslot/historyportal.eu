@@ -419,7 +419,8 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
 
         Route::get('/lessons/{lesson}/results/answer-sheet', function (\App\Models\Lesson $lesson) {
             abort_unless(auth()->user()?->canManage($lesson), 403);
-            $questions = $lesson->quizQuestions()->orderBy('scene_id')->orderBy('order')->get();
+            // A-D bubbles only: an open question has nothing to tick (LessonReport::paperQuestions reads the same list).
+            $questions = $lesson->quizQuestions()->where('type', '!=', \App\Models\QuizQuestion::TYPE_OPEN)->orderBy('scene_id')->orderBy('order')->get();
 
             return view('teacher.answer-sheet', compact('lesson', 'questions'));
         })->name('lessons.answer-sheet');

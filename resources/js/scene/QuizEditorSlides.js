@@ -14,6 +14,8 @@
  *
  * Answers are shown in stored order, never shuffled, so `option` in an edit is the stored index. A quiz just added shows the same
  * card with its fields empty and ready to type on, and a button that generates them: only on that click, it costs money.
+ *
+ * An open question shows the box your class types in (not editable here) and the model answer, which is (option -1 in an edit).
  */
 import { t } from '../i18n.js'
 import { LETTERS, SCRIM, CARD_STILL, quizImage, answerChip } from './QuizOverlay.js'
@@ -126,7 +128,8 @@ export class QuizEditorSlides {
     const correct = Number(q.correct_index)
     const empty = this._questions.every(row => !row.question && !(row.options || []).some(Boolean))
 
-    const rows = (q.options || []).slice(0, LETTERS.length).map((opt, i) => {
+    const open = q.type === 'open'
+    const rows = open ? '' : (q.options || []).slice(0, LETTERS.length).map((opt, i) => {
       const isCorrect = i === correct
       const tone = isCorrect ? 'border-success ring-1 ring-success bg-success/10' : 'border-base-300 bg-base-300/50'
       // The label sits ON the row's top edge, not beside the text: beside it, a narrow stage
@@ -155,7 +158,13 @@ export class QuizEditorSlides {
             <div data-edit="question" contenteditable="plaintext-only" spellcheck="true" data-placeholder="${escapeHtml(t('Type the question'))}"
                  class="${EDITABLE} hp-quiz-empty ${q.image_path ? 'mb-4' : 'mb-6'} text-center text-3xl leading-snug font-medium">${escapeHtml(q.question)}</div>
             ${quizImage(q)}
-            <div class="${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${rows}</div>
+            ${open ? `
+            <div data-open-box class="flex min-h-24 w-full items-start rounded-lg border border-base-300 bg-base-300/50 px-4 py-3 text-lg text-base-content/50">${escapeHtml(t('Your class types its answer here'))}</div>
+            <div class="mt-4 rounded-lg border border-success/60 bg-success/10 px-4 py-3">
+              <div class="text-sm font-semibold text-success">${escapeHtml(t('Model answer'))}</div>
+              <div data-edit="option" data-opt="-1" contenteditable="plaintext-only" spellcheck="true"
+                   data-placeholder="${escapeHtml(t('Optional, shown after answering'))}" class="${EDITABLE} hp-quiz-empty mt-1 px-1 text-lg">${escapeHtml(q.explanation)}</div>
+            </div>` : `<div class="${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${rows}</div>`}
             ${empty ? `<button type="button" data-generate class="btn btn-primary mt-5 w-full" ${this._generating ? 'disabled' : ''}>
               ${this._generating ? '<span class="loading loading-spinner loading-sm"></span>' : ''}${escapeHtml(t('Generate questions and answers'))}
             </button>` : ''}
@@ -184,7 +193,8 @@ export class QuizEditorSlides {
 
     this.host.querySelectorAll('[data-edit]').forEach(el => {
       const option = el.dataset.edit === 'option' ? Number(el.dataset.opt) : null
-      const original = option === null ? String(q.question ?? '') : String(q.options?.[option] ?? '')
+      const original = option === null ? String(q.question ?? '')
+        : option === -1 ? String(q.explanation ?? '') : String(q.options?.[option] ?? '')
 
       if (el.hasAttribute('data-correct')) {
         el.addEventListener('focus', () => this.onCorrectFocus?.())

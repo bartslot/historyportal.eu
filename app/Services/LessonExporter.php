@@ -412,6 +412,7 @@ class LessonExporter
             'chapter' => $scene->chapter_name,
             'location' => $scene->location,
             'questions' => array_map(fn (QuizQuestion $q) => array_filter([
+                't' => $q->isOpen() ? QuizQuestion::TYPE_OPEN : null,   // left out for multiple choice
                 'q' => (string) $q->question,
                 'o' => array_values((array) $q->options),
                 'c' => (int) $q->correct_index,

@@ -100,6 +100,33 @@
             </div>
         </div>
     @elseif ($tab === 'questions')
+        @if ($this->openAnswers)
+            <div class="space-y-2" data-open-answers>
+                <h2 class="text-xs font-semibold uppercase tracking-wider opacity-60">{{ __('Open questions') }}</h2>
+                @foreach ($this->openAnswers as $q)
+                    <details class="rounded-xl border border-base-300 p-3" open>
+                        <summary class="cursor-pointer text-sm">
+                            {{ $q['question_text'] }}
+                            <span class="opacity-60">{{ trans_choice(':count answer|:count answers', count($q['answers']), ['count' => count($q['answers'])]) }}</span>
+                        </summary>
+                        <div class="mt-2 space-y-1.5 text-sm">
+                            @if ($q['model_answer'] !== '')
+                                <p class="text-xs text-success"><span class="opacity-70">{{ __('Model answer') }}:</span> {{ $q['model_answer'] }}</p>
+                            @endif
+                            @forelse ($q['answers'] as $answer)
+                                <div class="rounded-lg bg-base-200/60 px-2.5 py-2">
+                                    <p class="text-xs font-semibold opacity-70">{{ $answer['name'] }}</p>
+                                    <p class="whitespace-pre-line">{{ $answer['text'] }}</p>
+                                </div>
+                            @empty
+                                <p class="text-xs opacity-60">{{ __('Nobody typed an answer yet.') }}</p>
+                            @endforelse
+                        </div>
+                    </details>
+                @endforeach
+                <h2 class="pt-2 text-xs font-semibold uppercase tracking-wider opacity-60">{{ __('Multiple choice') }}</h2>
+            </div>
+        @endif
         <div class="space-y-2">
             @forelse ($this->questionBreakdown as $q)
                 <details class="rounded-xl border border-base-300 p-3">
@@ -143,7 +170,9 @@
                             @foreach ($this->drilldown as $a)
                                 <div class="rounded-lg bg-base-200/60 px-2.5 py-2">
                                     <div class="flex items-start gap-2">
-                                        @if($a['was_correct'])
+                                        @if (! empty($a['is_open']))
+                                            <x-icons.pencil class="text-info flex-shrink-0 mt-0.5" />
+                                        @elseif($a['was_correct'])
                                             <x-icons.check-circle class="w-4 h-4 text-success flex-shrink-0 mt-0.5" />
                                         @else
                                             <x-icons.x-circle class="w-4 h-4 text-error flex-shrink-0 mt-0.5" />
@@ -152,12 +181,19 @@
                                         @if ($a['response_ms'] !== null)<span class="text-xs opacity-50">{{ round($a['response_ms'] / 1000, 1) }}s</span>@endif
                                     </div>
                                     <div class="ml-6 mt-1.5 space-y-1 text-xs">
+                                        @if (! empty($a['is_open']))
+                                        <p class="whitespace-pre-line"><span class="opacity-70">{{ __('Their answer') }}:</span> {{ $a['chosen_text'] ?: __('No answer') }}</p>
+                                        @if ($a['correct_text'] !== '')
+                                            <p class="text-success"><span class="opacity-70">{{ __('Model answer') }}:</span> {{ $a['correct_text'] }}</p>
+                                        @endif
+                                        @else
                                         <p class="{{ $a['was_correct'] ? 'text-success' : 'text-error' }}">
                                             <span class="opacity-70">{{ __('Their answer') }}:</span> {{ $a['chosen_text'] ?: __('No answer') }}
                                         </p>
                                         @unless ($a['was_correct'])
                                             <p class="text-success"><span class="opacity-70">{{ __('Correct answer') }}:</span> {{ $a['correct_text'] }}</p>
                                         @endunless
+                                        @endif
                                     </div>
                                 </div>
                             @endforeach

@@ -2906,6 +2906,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // Blend-into-scene samples its colours here; occlusion reads the plate's depth map.
       this._artLayer.setBackdrop(cover?.url, (scene.config || {}).backdrop_depth)
       this._artLayer.setLayers(layers)
+      // The stage its keys were set in: a keyed picture pinned to the map travels over the same places here.
+      this._artLayer.setKeyBox(scene.config?.timeline?.box ?? null)
       // Each layer arrives the way the teacher set it in the Animate tab. Run after setLayers,
       // which rebuilds the nodes the animation targets.
       this._artLayer.playEntrances()

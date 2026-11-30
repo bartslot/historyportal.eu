@@ -24,6 +24,12 @@
  * `learningportal` theme like everything else. Only the keyframes live in CSS (app.css);
  * all animation is transform/opacity only.
  *
+ * An open question (type 'open') has no answers to pick: the class types one. It has no read-gate
+ * (there is nothing to read ahead), earns no points, never counts as right or wrong, and does not
+ * break a streak. The typed answer goes to the server with the rest (is_open, no verdict), where
+ * the teacher reads it. A model answer, if the teacher wrote one, shows after sending, and then the
+ * card waits for Next: half a second is not enough to read it.
+ *
  * Shared by the student player, wizard Preview and the Configure canvas.
  */
 import { Sfx } from './sfx.js'
@@ -53,6 +59,10 @@ export const ANSWER_SHAPES = [
 /** The chip in front of answer i: its shape in white on its colour. */
 export const answerChip = (i) =>
   `<span class="${LETTER_CLASSES[i]} ${LETTER_CHIP}" role="img" aria-label="${LETTERS[i]}"><svg viewBox="0 0 24 24" fill="currentColor" class="h-[18px] w-[18px]" aria-hidden="true">${ANSWER_SHAPES[i]}</svg></span>`
+/** The longest typed answer (QuizLeaderboardController takes up to 1000). */
+export const OPEN_ANSWER_MAX = 500
+const isOpen = (q) => q?.type === 'open'
+
 const POINTS_CORRECT = 10
 const STREAK_BONUS = 5
 const STREAK_FROM = 3
@@ -119,7 +129,8 @@ export class QuizOverlay {
     this.host = hostEl
     this._questions = []
     this._index = 0
-    this._answered = new Map()   // question index -> chosen DISPLAY index
+    this._answered = new Map()   // question index -> chosen DISPLAY index (-1 for an open question)
+    this._typed = new Map()      // question index -> what was typed for an open question
     this._score = 0              // THIS quiz's points: what the server is told about this scene
     this._scoreBefore = 0        // points from the lesson's earlier quizzes, so the class sees one total
     this._streak = 0
@@ -201,6 +212,7 @@ export class QuizOverlay {
     this._questions = Array.isArray(questions) ? questions.filter(q => q?.question) : []
     this._index = 0
     this._answered = new Map()
+    this._typed = new Map()
     this._score = 0
     // The score on screen is the lesson's, not this quiz's: it starts where the last quiz left off,
     // and a streak carries on across quizzes too. Only _score (this quiz) goes to the server, which
@@ -227,6 +239,7 @@ export class QuizOverlay {
     // order on every device/render), yet different across quizzes.
     this._shuffleSalt = (questions?.[0]?.question || '').split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
     this._display = this._questions.map((q, qi) => {
+      if (isOpen(q)) return []
       const n = (q.options || []).length || 4
       if (shuffleMode === 'off') return Array.from({ length: n }, (_, i) => i)
       if (shuffleMode === 'once') return QuizOverlay._seededShuffle(n, qi + 1 + this._shuffleSalt)   // same order for everyone, salted per quiz
@@ -254,6 +267,7 @@ export class QuizOverlay {
     this._questions = run.questions
     this._display = run.display
     this._answered = new Map(run.answered)
+    this._typed = new Map(run.typed || [])
     this._score = run.score
     this._scoreBefore = run.scoreBefore || 0
     this._streak = 0
@@ -329,6 +343,7 @@ export class QuizOverlay {
     const rapid = times.filter(ms => ms < 2000).length
     let maxRun = 0, run = 0, prev = null
     for (const r of this._responses) {
+      if (r.displayIndex === null) { prev = null; run = 0; continue }   // an open answer has no letter
       run = r.displayIndex === prev ? run + 1 : 1
       prev = r.displayIndex
       maxRun = Math.max(maxRun, run)
@@ -336,9 +351,15 @@ export class QuizOverlay {
     return { avg_ms: avg, rapid_guesses: rapid, same_letter_streak: maxRun, focus_drops: this._focusDrops }
   }
 
+  /** Questions that can be right or wrong: open ones are not. */
+  _scoredCount() {
+    return this._questions.filter(q => !isOpen(q)).length
+  }
+
   _correctCount() {
     let n = 0
     this._answered.forEach((chosenDisplay, i) => {
+      if (isOpen(this._questions[i])) return
       const mapping = this._display[i] || []
       if (mapping[chosenDisplay] === Number(this._questions[i]?.correct_index)) n++
     })
@@ -355,11 +376,13 @@ export class QuizOverlay {
     const answered = chosen !== undefined
     const mapping = this._display[this._index] || (q.options || []).map((_, i) => i)
 
+    const open = isOpen(q)
     // Read-gate: answers unlock only after a reading delay (first arrival on the question).
-    if (!answered && !this._gateUntil.has(this._index)) {
+    // An open question has no answers to read ahead, so no gate.
+    if (!open && !answered && !this._gateUntil.has(this._index)) {
       this._gateUntil.set(this._index, performance.now() + QuizOverlay._readGateMs(q))
     }
-    const gateLeft = answered ? 0 : Math.max(0, (this._gateUntil.get(this._index) ?? 0) - performance.now())
+    const gateLeft = answered || open ? 0 : Math.max(0, (this._gateUntil.get(this._index) ?? 0) - performance.now())
     const gated = gateLeft > 50
     if (!gated && !answered && !this._openedAt.has(this._index)) {
       this._openedAt.set(this._index, performance.now())
@@ -409,7 +432,7 @@ export class QuizOverlay {
     // What the question TEACHES, once it has been answered. No praise and no scolding: whether the
     // answer was right is already said by the pop, the wobble and the colour of the row. This line
     // is the only thing on the card that a class could not work out from the animation.
-    const explanation = answered && q.explanation
+    const explanation = answered && q.explanation && !open
       ? `<div class="qz-rise mt-3.5 text-sm leading-relaxed text-base-content/60">${this._escape(q.explanation)}</div>`
       : ''
 
@@ -422,7 +445,7 @@ export class QuizOverlay {
         <div class="${CARD} relative mx-4 w-full max-w-3xl p-8 sm:px-12 sm:py-10">
           <div class="qz-question ${q.image_path ? 'mb-4' : 'mb-8'} text-center text-2xl leading-snug font-medium drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] sm:text-4xl">${this._escape(q.question)}</div>
           ${quizImage(q)}
-          <div data-answers class="relative ${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${optionsHtml}</div>
+          ${open ? this._openHtml(q, answered) : `<div data-answers class="relative ${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${optionsHtml}</div>`}
           ${explanation}
           ${this._reviewing ? this._reviewNavHtml() : ''}
           <div class="mt-6 flex items-center justify-center gap-1.5 ${total > 1 ? '' : 'hidden'}">
@@ -433,7 +456,9 @@ export class QuizOverlay {
               // a correct answer in a shuffled position colours its dot wrong.
               const map = this._display[i] || []
               const ok = done && map[this._answered.get(i)] === Number(this._questions[i].correct_index)
-              const tone = i === this._index ? 'bg-primary' : (done ? (ok ? 'bg-success' : 'bg-base-content/40') : 'bg-base-content/15')
+              // An open answer is neither right nor wrong: its dot says "answered" in the info colour.
+              const doneTone = isOpen(this._questions[i]) ? 'bg-info' : (ok ? 'bg-success' : 'bg-base-content/40')
+              const tone = i === this._index ? 'bg-primary' : (done ? doneTone : 'bg-base-content/15')
               return `<span class="${tone} h-2 w-2 rounded-full transition-colors"></span>`
             }).join('')}
           </div>
@@ -454,10 +479,101 @@ export class QuizOverlay {
       btn.addEventListener('click', () => this._answer(Number(btn.dataset.opt), btn))
     })
 
+    if (open) this._bindOpen()
     if (this._reviewing) this._bindReviewNav()
     if (gated) this._startGateCountdown(gateLeft)
 
     if (effects?.kind === 'correct') this._playCorrectEffects(effects)
+  }
+
+  /**
+   * An open question: a box to type in with Skip and Send, or, once sent, what was typed and the
+   * model answer (with Next, so there is time to read it).
+   */
+  _openHtml(q, answered) {
+    if (answered) {
+      const typed = this._typed.get(this._index) || ''
+      const model = q.explanation
+        ? `<div data-open-model class="qz-rise mt-3 rounded-xl border border-success/60 bg-success/10 px-4 py-3">
+             <div class="text-sm font-semibold text-success">${t('A good answer')}</div>
+             <p class="mt-1 text-lg leading-relaxed sm:text-xl">${this._escape(q.explanation)}</p>
+           </div>`
+        : ''
+      const next = q.explanation && !this._reviewing
+        ? `<div class="mt-4 flex justify-end"><button data-open-next class="btn btn-primary btn-lg">${this._index < this._questions.length - 1 ? t('Next') : t('Continue')}</button></div>`
+        : ''
+      return `
+        <div data-answers data-open-answered>
+          <div class="rounded-xl border border-base-300 bg-base-300/50 px-4 py-3">
+            <div class="text-sm font-semibold text-base-content/60">${t('Your answer')}</div>
+            <p class="mt-1 whitespace-pre-line text-lg leading-relaxed sm:text-xl">${typed ? this._escape(typed) : `<span class="text-base-content/50">${t('No answer')}</span>`}</p>
+          </div>
+          ${model}${next}
+        </div>`
+    }
+    return `
+      <div data-answers class="flex flex-col gap-3">
+        <textarea data-open-input rows="3" maxlength="${OPEN_ANSWER_MAX}" aria-label="${t('Your answer')}"
+                  placeholder="${t('Type your answer')}"
+                  class="textarea textarea-bordered w-full bg-base-300/50 text-lg sm:text-xl"></textarea>
+        <div class="flex items-center justify-between gap-3">
+          <span data-open-count class="text-sm tabular-nums text-base-content/60">0/${OPEN_ANSWER_MAX}</span>
+          <span class="flex gap-2">
+            <button data-open-skip class="btn btn-ghost">${t('Skip')}</button>
+            <button data-open-send class="btn btn-primary btn-lg" disabled>${t('Send my answer')}</button>
+          </span>
+        </div>
+      </div>`
+  }
+
+  _bindOpen() {
+    this.host.querySelector('[data-open-next]')?.addEventListener('click', () => this._advance())
+    const area = this.host.querySelector('[data-open-input]')
+    if (!area) return
+    const send = this.host.querySelector('[data-open-send]')
+    const count = this.host.querySelector('[data-open-count]')
+    area.addEventListener('input', () => {
+      send.disabled = area.value.trim() === ''
+      count.textContent = `${area.value.length}/${OPEN_ANSWER_MAX}`
+    })
+    // Typing belongs to the box, not to the player's keyboard shortcuts. Enter sends, Shift+Enter is a new line.
+    area.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!send.disabled) this._answerOpen(area.value) }
+    })
+    area.addEventListener('keyup', (e) => e.stopPropagation())
+    send.addEventListener('click', () => this._answerOpen(area.value))
+    this.host.querySelector('[data-open-skip]')?.addEventListener('click', () => this._answerOpen(''))
+    // A board in class has no keyboard focus to give; a device does, so the child can type at once.
+    try { area.focus({ preventScroll: true }) } catch { /* old browsers */ }
+  }
+
+  /** Send (or skip) an open question: no points, no verdict, the streak carries on. */
+  _answerOpen(text) {
+    if (this._answered.has(this._index)) return
+    const q = this._questions[this._index]
+    const typed = String(text || '').trim().slice(0, OPEN_ANSWER_MAX)
+    this._answered.set(this._index, -1)
+    this._typed.set(this._index, typed)
+    const openedAt = this._openedAt.get(this._index)
+    const ms = openedAt !== undefined ? Math.round(performance.now() - openedAt) : null
+    this._responses.push({
+      ms: -1,   // typing time is not a guessing signal: kept out of the rapid-guess and same-letter checks
+      displayIndex: null,
+      snapshot: {
+        question_order: this._index + 1,
+        question_text: String(q.question || ''),
+        chosen_text: typed,
+        correct_text: String(q.explanation || ''),
+        was_correct: null,
+        is_open: true,
+        response_ms: ms,
+        asks_ahead: Boolean(q.asks_ahead),
+      },
+    })
+    this._render()
+    // With a model answer the card waits for Next; without one it moves on like any answered card.
+    if (!q.explanation) this._scheduleAdvance(q)
   }
 
   /**
@@ -601,10 +717,15 @@ export class QuizOverlay {
     if (this._advanceTimer) clearTimeout(this._advanceTimer)
     this._advanceTimer = setTimeout(() => {
       this._advanceTimer = null
-      if (!this.isVisible) return
-      if (this._index < this._questions.length - 1) { this._index++; this._render() }
-      else this._renderScoreScreen()
+      this._advance()
     }, ADVANCE_MS)
+  }
+
+  /** On to the next question, or the score screen after the last. */
+  _advance() {
+    if (!this.isVisible) return
+    if (this._index < this._questions.length - 1) { this._index++; this._render() }
+    else this._renderScoreScreen()
   }
 
   _playCorrectEffects({ gained, from, at }) {
@@ -653,10 +774,12 @@ export class QuizOverlay {
 
   _renderScoreScreen() {
     this._clearGateMotion()
-    const total = this._questions.length
+    // Only questions that can be right count: open ones are read by the teacher, not scored.
+    const total = this._scoredCount()
     const correct = this._correctCount()
     const ratio = total ? correct / total : 0
     const stars = ratio >= 0.9 ? 3 : ratio >= 0.6 ? 2 : 1
+    const hasOpen = total < this._questions.length
 
     // `backwards` fill keeps the 0% frame (hidden) during the stagger delay; once the animation
     // ends the star simply rests at its natural, fully-visible state — no dependence on the
@@ -688,11 +811,12 @@ export class QuizOverlay {
     this.host.innerHTML = `
       <div class="${SCRIM}">
         <div class="${CARD} mx-4 w-full max-w-lg p-10 text-center">
-          <div class="mb-4 flex justify-center gap-2.5">${starsHtml}</div>
+          ${total ? `<div class="mb-4 flex justify-center gap-2.5">${starsHtml}</div>
           <div class="mb-1.5 text-[15px] uppercase tracking-[0.15em] text-base-content/60">
             ${t(':correct of :total correct', { correct, total })}
-          </div>
+          </div>` : ''}
           <div data-final-score class="mb-6 text-6xl font-black text-primary">0</div>
+          ${hasOpen && this._submitUrl ? `<p data-open-note class="-mt-3 mb-5 text-[15px] text-base-content/70">${t('Add your name so your teacher can read your answers.')}</p>` : ''}
           ${joinHtml}
           ${this._submitUrl
             ? `<button data-done class="btn btn-ghost btn-lg">${t('Skip')} ›</button>`
@@ -846,7 +970,7 @@ export class QuizOverlay {
   /** This quiz, as the leaderboard is told about it (the nickname and class code are added on send). */
   _result() {
     return {
-      score: this._score, correct: this._correctCount(), total: this._questions.length,
+      score: this._score, correct: this._correctCount(), total: this._scoredCount(),
       quiz_scene_id: this._quizSceneId,
       integrity: this._integritySummary(),
       answers: this._responses.map(r => r.snapshot).filter(Boolean),
@@ -858,7 +982,7 @@ export class QuizOverlay {
     const done = this._onComplete
     // Handed back so the player can reopen this run read-only (review) when the student returns.
     const run = {
-      questions: this._questions, display: this._display, answered: new Map(this._answered),
+      questions: this._questions, display: this._display, answered: new Map(this._answered), typed: new Map(this._typed),
       score: this._score, scoreBefore: this._scoreBefore, streak: this._streak,
       // What the leaderboard would have been told, kept for a child who skips now and joins later.
       result: this._reviewing ? null : this._result(),

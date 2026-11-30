@@ -24,7 +24,7 @@ class StudentLessonController extends Controller
             ->whereHas('classrooms', function ($q) use ($student) {
                 $q->whereHas('students', fn($q2) => $q2->where('users.id', $student->id));
             })
-            ->with(['quizQuestions:id,lesson_id,order,question,image_path,options,points'])
+            ->with(['quizQuestions:id,lesson_id,order,type,question,image_path,options,points'])
             ->featuredFirst()
             ->latest()
             ->get()
@@ -67,6 +67,8 @@ class StudentLessonController extends Controller
                 'quiz_questions'    => $lesson->quizQuestions->map(fn($q) => [
                     'id'       => $q->id,
                     'order'    => $q->order,
+                    // 'open': the student types an answer (a string); nothing marks it right or wrong.
+                    'type'     => $q->type ?? 'choice',
                     'question' => $q->question,
                     'image_url' => $q->image_path ? url($q->image_path) : null,
                     'options'  => $q->options,
@@ -142,6 +144,9 @@ class StudentLessonController extends Controller
             $maxScore  = 0;
 
             foreach ($questions as $question) {
+                if ($question->isOpen()) {
+                    continue;   // typed answers are read by the teacher, not scored
+                }
                 $maxScore += $question->points;
                 $chosen = $answers[$question->id] ?? null;
                 if ($chosen !== null && $question->isCorrect((int) $chosen)) {
