@@ -2517,6 +2517,90 @@ html[data-inspector-w] aside[data-resizable-drawer] {
 }
 @media (prefers-reduced-motion: reduce) { .lp-stop-bubble:hover { animation: none; } }
 
+/* ── A stop on the voyage overview (map-itinerary.js renderItineraryPins, look 'comic') ─────────────────────────────
+   Bart 2026-11-30: the overview should wear the same comic look as a leg. The same inked ring as a leg's stop dot
+   (map-place-label.js ensureStopDot) on the exact spot, grown to hold the stop's number in balloon lettering, and
+   the name hand-lettered beside it on a paper halo, as the map's own stop names are (STOP_LABEL). The pin is a
+   zero-size box on the point, so a reveal that scales it grows out of the place itself. */
+.lp-stop-pin {
+    --stop-ink: #1b1712;
+    --stop-paper: #fbf2d9;
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+.lp-stop-pin-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 14px;
+    height: 14px;
+    transform: translate(-50%, -50%);
+    background: var(--stop-paper);
+    border: 2px solid var(--stop-ink);
+    border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%;
+    box-shadow: 1.5px 1.5px 0 var(--stop-ink);
+    /* No z-index on the pin itself, so every ring and every name share the HUD's stacking: names over all rings, or
+       Balkh, Pamir and Khotan, close together, lost their last letters under the next stop's ring. */
+    z-index: 30;
+    transition: transform 0.3s var(--ease-pop);
+}
+.lp-stop-pin-dot:not([data-number])::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px 0 0 -2px;
+    border-radius: 50%;
+    background: var(--stop-ink);
+}
+.lp-stop-pin.is-numbered .lp-stop-pin-dot {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-width: 2.5px;
+    box-shadow: 2.5px 2.5px 0 var(--stop-ink);
+    color: var(--stop-ink);
+    font-family: 'ComicRoma Balloon', 'Comic Neue', 'Comic Sans MS', ui-rounded, sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1;
+}
+/* A place reached twice carries both numbers, "4 · 11": the ring stretches into a capsule round them. */
+.lp-stop-pin.is-multi .lp-stop-pin-dot {
+    width: auto;
+    min-width: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.lp-stop-pin-name {
+    position: absolute;
+    z-index: 31;
+    top: 0;
+    left: calc(var(--stop-dot-half, 7px) + 5px);
+    transform: translateY(-52%);
+    white-space: nowrap;
+    color: var(--stop-ink);
+    font-family: 'ComicRoma Lettering', 'Comic Neue', sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    /* The paper halo the map's lettered names get from text-halo (STOP_LABEL.paper). */
+    text-shadow:
+        2px 0 0 var(--stop-paper), -2px 0 0 var(--stop-paper), 0 2px 0 var(--stop-paper), 0 -2px 0 var(--stop-paper),
+        1.5px 1.5px 0 var(--stop-paper), -1.5px 1.5px 0 var(--stop-paper), 1.5px -1.5px 0 var(--stop-paper), -1.5px -1.5px 0 var(--stop-paper),
+        0 0 4px var(--stop-paper);
+}
+.lp-stop-pin.is-left .lp-stop-pin-name { left: auto; right: calc(var(--stop-dot-half, 7px) + 5px); }
+
 /* ── Voyage checkpoint card (resources/js/voyage-checkpoints.js) ───────────────────────────────────────────────────
    Bart 2026-11-26: bottom-left, a fifth of the screen wide, a 16:9 picture on top and the text under it. The same
    paper and ink as the stop bubble, flat (no shadow). Pictures cross-fade when there is more than one. */

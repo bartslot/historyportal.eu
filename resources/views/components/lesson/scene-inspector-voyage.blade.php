@@ -80,6 +80,19 @@
                 class="rounded-lg py-1.5 text-xs font-medium transition-colors">{{ __('Overview') }}</button>
     </div>
 
+    {{-- Play the journey (Bart 2026-11-30: "I would like to have the ability to show the journey animated"): the
+         whole voyage sailed on the overview, the line drawn behind the traveller, each stop numbering as it lands.
+         The same sail the class sees when the scene's Animate tab says "Sail the whole voyage"; here it is on demand,
+         and nothing is saved. Pressed again it stops, with the whole route shown. --}}
+    <button type="button" x-show="wide" x-cloak x-data="{ playing: false }" data-play-journey
+            x-on:click="const tour = window.__voyageTour; if (!tour?.playJourney) return; if (playing) { tour.stopJourney(); return } playing = true; tour.playJourney({ onDone: () => { playing = false } })"
+            :aria-pressed="playing"
+            class="btn btn-sm mt-2 w-full gap-2">
+        <template x-if="!playing"><x-icons.play class="h-3.5 w-3.5" /></template>
+        <template x-if="playing"><x-icons.pause class="h-3.5 w-3.5" /></template>
+        <span x-text="playing ? @js(__('Stop the journey')) : @js(__('Play the journey'))"></span>
+    </button>
+
     {{-- TABS --}}
     <div role="tablist" class="tabs tabs-box tabs-sm mt-3 w-full">
         <button type="button" role="tab" x-on:click="tab = 'leg'" :aria-selected="tab === 'leg'" x-show="!wide"
