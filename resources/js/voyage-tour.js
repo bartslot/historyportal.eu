@@ -1980,7 +1980,6 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       hud,
       stops.map((s, i) => ({ lng: s.lng, lat: s.lat, name: s.name, number: numbers[i] })),
       {
-        look: 'comic',
         hidden: drawing && anim.stops,
         // The editor: drag a stop's number to move that landfall (or the home port).
         onDrop: editable && onStopMove ? (i, lng, lat) => {
