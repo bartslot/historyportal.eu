@@ -9,6 +9,8 @@
 // opts.startIndex opens the slideshow on a specific image (e.g. the thumbnail the user clicked).
 // opts.editable (wizard only) makes the date/title/story contenteditable; opts.onEdit(field, value)
 // fires on blur with the new text so the caller can persist it (student player leaves both off).
+// opts.onContinue adds a Continue button (label opts.continueLabel) pinned under the text; a long
+// story scrolls above it, so the button never moves (Bart 2026-11-30, the voyage stop panels).
 // Returns a handle whose destroy() stops the interval and clears the host, and whose pace(totalMs)
 // stretches the slideshow over the scene's narration.
 
@@ -21,7 +23,7 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-export function renderGallery(el, cfg = {}, { startIndex = 0, editable = false, onEdit = null } = {}) {
+export function renderGallery(el, cfg = {}, { startIndex = 0, editable = false, onEdit = null, onContinue = null, continueLabel = 'Continue' } = {}) {
   let images = Array.isArray(cfg.images) ? cfg.images : [];   // mutable so setContent() can swap the set live
   let objFit = cfg.fit === 'cover' ? 'cover' : 'contain';     // 'fit' → contain (letterbox + blur backdrop)
 
@@ -47,10 +49,15 @@ export function renderGallery(el, cfg = {}, { startIndex = 0, editable = false, 
       <img data-slide="b" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${objFit};opacity:0;transition:opacity 1s ease, transform 9s linear;">
       <p data-credit style="position:absolute;left:1rem;bottom:0.75rem;margin:0;color:#cbd5e1;font-size:var(--text-2xs);opacity:0.8;text-shadow:0 1px 3px rgba(0,0,0,.7);"></p>
     </div>
-    <div style="width:22rem;max-width:38%;padding:2.2rem 1.8rem;background:rgba(9,16,30,0.92);color:#e2e8f0;display:flex;flex-direction:column;justify-content:center;">
+    <div style="width:22rem;max-width:38%;padding:2.2rem 1.8rem 1.6rem;background:rgba(9,16,30,0.92);color:#e2e8f0;display:flex;flex-direction:column;min-height:0;">
+      <div data-text-scroll style="flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;">
+      <div style="margin:auto 0;">
       <p data-field="date_label" ${edit('date_label', 'Date…')} style="margin:0;font-size:var(--text-2xs);letter-spacing:0.1em;text-transform:uppercase;color:#93a4bd;">${esc(cfg.date_label)}</p>
       <h2 data-field="title" ${edit('title', 'Title…')} style="margin:0.4rem 0 0;font-size:var(--text-2xl);line-height:1.2;color:#fff;">${esc(cfg.title)}</h2>
       <p data-field="story" ${edit('story', 'Tell what happened at this stop…')} style="margin-top:1rem;font-size:0.95rem;line-height:1.65;white-space:pre-wrap;">${esc(cfg.story)}</p>
+      </div>
+      </div>
+      ${typeof onContinue === 'function' ? `<button type="button" data-continue class="btn btn-primary" style="flex:none;margin-top:1.25rem;align-self:stretch;">${esc(continueLabel)}</button>` : ''}
     </div>`;
   el.appendChild(host);
 
@@ -67,6 +74,9 @@ export function renderGallery(el, cfg = {}, { startIndex = 0, editable = false, 
       }
     });
   }
+
+  const cont = host.querySelector('[data-continue]');
+  if (cont) cont.addEventListener('click', (e) => { e.stopPropagation(); onContinue(); });
 
   const slides = [host.querySelector('[data-slide="a"]'), host.querySelector('[data-slide="b"]')];
   const bgs = [host.querySelector('[data-bg="a"]'), host.querySelector('[data-bg="b"]')];
