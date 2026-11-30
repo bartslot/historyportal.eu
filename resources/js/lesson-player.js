@@ -216,6 +216,7 @@ const VOYAGE_WARM_DELAY_MS = 3000
 let _galleryInstance = null  // gallery slideshow instance (kind 'gallery'; outside Alpine's proxy)
 const FURTHEST_STEP_SECONDS = 0.5  // how far narration runs before the chapter bar's furthest point moves
 let _autoAdvanceRaf = null    // voyage auto-advance progress loop
+let _stageGo = false          // a stop panel closed itself: the stage countdown moves on once the voice is done
 let _music          = null   // BackgroundMusic bed (owns its own Audio elements; outside Alpine's proxy)
 let _ambience       = null   // the scenes' ambience beds (SceneAmbience): a second MusicMixer, beside the music
 let _initDone       = false  // guard: prevent double-init from Vite HMR / Alpine re-mount
@@ -2272,6 +2273,8 @@ Alpine.data('lessonGame', (lesson) => ({
         intro,
         // On each arrival: show the carousel controls + start the 10s auto-advance.
         onArrived: () => { this.showMapContinue = true; this._startStageAuto(_sceneQueue[this._sceneIndex]) },
+        // The stop's panel closed by itself after its time: move on once the voice is done, with no second wait.
+        onStopAutoClosed: () => { _stageGo = true },
       })
       _voyageInstance.voyageId = cfg.voyage
     },
@@ -2418,6 +2421,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // heen gevaren zonder het te zien,"). So the voice decides; the floor is for a silent slide.
     _startStageAuto (scene) {
       this._cancelVoyageAuto()
+      _stageGo = false
       const floorMs = stageFloorMs(scene)
 
       let elapsed = 0
@@ -2439,7 +2443,9 @@ Alpine.data('lessonGame', (lesson) => ({
 
         const { progress, done } = stageAdvance({ elapsed, silentAt, floorMs })
         this.autoAdvanceProgress = progress
-        if (done) { this.advanceMap(); return }
+        // A stop panel that already had its time (Bart 2026-11-30: "it should just continue and not wait another
+        // time") moves on as soon as the voice is done, never after a second floor on the bare map.
+        if (done || (_stageGo && silentAt !== null && !this.playbackPaused && !window.__voyageGalleryOpen)) { _stageGo = false; this.advanceMap(); return }
         _autoAdvanceRaf = requestAnimationFrame(tick)
       }
       _autoAdvanceRaf = requestAnimationFrame(tick)
