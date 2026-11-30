@@ -443,7 +443,7 @@
                 <label class="flex items-center gap-2" data-tooltip="{{ __('Show the map on a globe') }}">
                     <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Globe') }}</span>
                     <input type="checkbox" @checked($view === 'globe') data-voyage-globe
-                           wire:change="setVoyageView($event.target.checked ? 'globe' : 'flat')"
+                           wire:change="setVoyageGlobe($event.target.checked)"
                            class="toggle toggle-sm toggle-warning" />
                 </label>
                 {{-- INTRO — the "from space" fly-in. Switching it on keys the scene's camera in the timeline (timeline-panel

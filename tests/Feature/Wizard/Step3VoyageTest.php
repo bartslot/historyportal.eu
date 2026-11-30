@@ -78,15 +78,15 @@ class Step3VoyageTest extends TestCase
                 && ($params['payload']['voyage_def']['id'] ?? null) === 'tasman-1642');
     }
 
-    public function test_set_voyage_view_persists_globally_and_coerces_garbage_to_flat(): void
+    public function test_the_globe_switch_persists_globally(): void
     {
         // Projection is GLOBAL to the voyage now — it lives in game_config, not per-scene config.
-        $this->wizardOn($this->voyageScene)->call('setVoyageView', 'globe');
+        $this->wizardOn($this->voyageScene)->call('setVoyageGlobe', true);
         $this->assertTrue($this->lesson->fresh()->game_config['voyage_globe'], 'the Globe switch is stored globally in game_config');
         // voyageView() reads the global, so it is shared by every voyage scene (not per-scene config).
         $this->assertSame('globe', $this->wizardOn($this->voyageScene)->instance()->voyageView());
 
-        $this->wizardOn($this->voyageScene)->call('setVoyageView', 'nonsense');
+        $this->wizardOn($this->voyageScene)->call('setVoyageGlobe', false);
         $this->assertFalse($this->lesson->fresh()->game_config['voyage_globe']);
         $this->assertSame('flat', $this->wizardOn($this->voyageScene)->instance()->voyageView());
     }

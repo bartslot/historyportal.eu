@@ -2922,11 +2922,11 @@ class Step3SceneConfigurator extends Component
         return ($this->lesson->game_config['voyage_globe'] ?? false) === true ? 'globe' : 'flat';
     }
 
-    /** Flip the voyage's map projection (flat 2D mercator vs 3D globe) — GLOBAL to the whole voyage. */
-    public function setVoyageView(string $view): void
+    /** The Globe switch: flat chart or globe for the whole voyage (game_config.voyage_globe). */
+    public function setVoyageGlobe(bool $on): void
     {
         $gc = $this->lesson->game_config ?? [];
-        $gc['voyage_globe'] = $view === 'globe';
+        $gc['voyage_globe'] = $on;
         $this->saveGameConfig($gc);
         $this->lesson->refresh();
         // Re-fire scene:load so the running tour applies the new projection in place (no re-mount).
