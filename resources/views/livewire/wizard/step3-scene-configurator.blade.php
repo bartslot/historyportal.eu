@@ -455,6 +455,25 @@
         let lastVoyageId = null       // the mounted voyage's id — the ONLY thing that forces a REBUILD
         let lastMapStyle = null       // …and its ground: earth vs drawn chart is chosen when the map is built
         let lastVoyageDefStr = null   // last applied route geometry (waypoints/legs) — reshaped in place
+        // Ships go round the land: a ship stretch of this lesson's route that crosses land is drawn
+        // round it (sea-route.js), and saved that way, so the waypoint numbers the handles send match
+        // the route on screen. Once per route version; the save comes back as an unchanged route.
+        let seaSafeSent = null
+        const keepShipsAtSea = (p, sceneId) => {
+            if (p.kind !== 'voyage' || !p.voyage_def || !window.seaSafeVoyageDef) return
+            const defStr = JSON.stringify(p.voyage_def)
+            if (defStr === seaSafeSent) return
+            seaSafeSent = defStr
+            window.seaSafeVoyageDef(p.voyage_def).then((fixed) => {
+                if (!fixed || sceneId !== currentSceneId) return
+                window.Livewire.dispatch('voyageRouteKeptAtSea', {
+                    sceneId,
+                    waypoints: fixed.waypoints,
+                    legWps: (fixed.legs || []).map((l) => l.wp),
+                    labelAt: Number.isInteger(fixed.label_at) ? fixed.label_at : null,
+                })
+            }).catch(() => {})
+        }
         let lastLeg = null            // last-played leg index (for the no-rebuild leg switch)
         let lastOverview = false      // was the last voyage scene the itinerary? (same switch, other mode)
         let lastGalleryId = null      // mounted standalone-gallery scene id — content edits refresh in place
@@ -780,6 +799,7 @@
                         } catch (_) {}
                     }
                     lastKey = key; lastLeg = legNow; lastVoyageDefStr = defStr; lastOverview = wantsOverview
+                    keepShipsAtSea(p, currentSceneId)
                     wireTextProjector()   // a text pinned on this voyage follows its map
                     showMapArt(p)   // keep the clipart layers in sync (a poll/leg switch may add/move one)
                     return
@@ -855,6 +875,7 @@
                         openGalleryOnArrive: window.__openGalleryOnLoad === true,
                     })
                     window.__openGalleryOnLoad = false   // consume — later re-mounts start on the map
+                    keepShipsAtSea(p, currentSceneId)
                     window.__mountVoyagePaint && window.__mountVoyagePaint(inst, stageInner, p)
                     if (vcfg.overview) {
                         // The itinerary scene: whole route, every stop, fitted. No leg is sailed.
@@ -1208,7 +1229,11 @@
             <x-lesson.title-screen-inspector :lesson="$lesson" />
             @elseif ($activeTextId && ($activeText = $this->activeText))
             {{-- Text and backing-panel controls live in Format, never over the canvas object. --}}
-            <x-lesson.scene-text-inspector :text="$activeText" :scene="$this->selectedSceneModel" />
+            @if (($activeText['kind'] ?? null) === 'rect')
+                <x-lesson.backing-panel-inspector :panel="$activeText" :images="$this->backingPanelImages" />
+            @else
+                <x-lesson.scene-text-inspector :text="$activeText" :scene="$this->selectedSceneModel" />
+            @endif
             @elseif ($activeBalloonId && ($activeBalloon = $this->activeBalloon))
             {{-- A speech or thought balloon: its words, its type, who it points at. --}}
             <x-lesson.balloon-inspector :balloon="$activeBalloon" :speakers="$this->balloonSpeakers()" />
@@ -2076,7 +2101,7 @@
                 // locked: the canvas lets presses through (the right-click menu's Lock); pinnable/pinned: Pin to map, on a live map only.
                 const textPin = !!window.__lessonTextLayer?.canPin?.();
                 const textItems = withZ.map(({ t }) => t.kind === 'rect'
-                    ? { id: t.id, icon: t.side === 'right' ? 'panelR' : 'panelL', label: t.side === 'right' ? @js(__('Right half')) : @js(__('Left half')), bg: false, text: true, locked: !!t.locked }
+                    ? { id: t.id, icon: t.side === 'right' ? 'panelR' : 'panelL', label: ({ full: @js(__('Full screen')), right: @js(__('Right half')), top: @js(__('Top half')), bottom: @js(__('Bottom half')) })[t.side] ?? @js(__('Left half')), bg: false, text: true, locked: !!t.locked }
                     : { id: t.id, icon: 'text', label: (t.text || @js(__('Text'))).slice(0, 40), bg: false, text: true, locked: !!t.locked, pinnable: textPin, pinned: t.anchor === 'map' });
                 // Clipart / artwork / embed layers (own overlay, drag-reorderable). _layers is bottom-first
                 // (last painted = on top), so reverse it to list front-most first like the text rows.
@@ -2703,6 +2728,7 @@
 
         {{-- Right group: who else is here | Help | Settings, then Publish in the far corner --}}
         <div class="flex items-stretch gap-0.5">
+        <x-editor.offline-copy-badge :lesson="$lesson" />
         <x-editor.collab-people :lesson="$lesson" />
         {{-- Help leaves the lesson (a new tab, the help centre), so a divider keeps it apart from
              the two things you do TO the lesson. Bart tried it centred first: it read as weird. --}}
@@ -3531,6 +3557,9 @@
 
     {{-- Somebody else holds the scene on screen: read-only, with Take over (editor/collab.js). --}}
     <x-editor.collab-overlay :lesson="$lesson" />
+
+    {{-- No connection: pause the work area and say so (no edit can be saved offline). --}}
+    <x-editor.offline-lock />
 
     {{-- Scene rail (vertical, left edge): its own component, re-rendered only when what it shows changed (SceneRail).
          The selected thumb is announced to it here: the element is new whenever the selection changes. --}}

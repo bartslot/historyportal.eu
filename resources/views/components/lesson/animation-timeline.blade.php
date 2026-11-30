@@ -48,6 +48,8 @@
         // The scene's narration: play plays it, and the Length follows it (Bart, 2026-11-23).
         'audioUrl'  => $scene?->audioUrl(),
         'alignment' => $alignment,
+        // The clip no longer says the scene's words (edited since it was recorded): the lane says so.
+        'audioStale' => $scene?->audio_path !== null && ! $scene?->hasFreshAudio(),
         'targets'   => $timeline['targets'] ?? [],
         'tracks'    => $timeline['tracks'] ?? [],
         'sail'      => $timeline['sail'] ?? null,
@@ -161,23 +163,24 @@
              something to a teacher. --}}
         <label class="flex shrink-0 items-center gap-1.5" data-scrub-scope>
             <span data-scrub class="cursor-col-resize select-none text-xs uppercase tracking-wide text-panel-label">{{ __('Time') }}</span>
-            {{-- Bound one way and rounded: x-model showed 10.444200824847092 in a field two
+            {{-- In seconds like the ruler (Bart, 2026-11-28: "6000 is a bit much, we should do 6.00").
+                 Bound one way and rounded: x-model showed 10.444200824847092 in a field two
                  digits wide. The model keeps the full precision; the teacher does not need it. --}}
-            <input type="number" min="0" step="10" :max="Math.round(duration * 1000)"
-                   :value="Math.round(time * 1000)"
-                   x-on:change="seek(Number($event.target.value) / 1000)"
+            <input type="number" min="0" step="0.01" :max="duration.toFixed(2)"
+                   :value="time.toFixed(2)"
+                   x-on:change="seek(Number($event.target.value))"
                    data-timeline-time
                    class="h-8 w-16 rounded bg-panel-hairline px-1.5 text-right font-mono text-2xs text-panel-value focus:outline-none" />
-            <span class="text-xs text-panel-label">ms</span>
+            <span class="text-xs text-panel-label">s</span>
         </label>
 
         <label class="flex shrink-0 items-center gap-1.5" data-scrub-scope>
             <span data-scrub class="cursor-col-resize select-none text-xs uppercase tracking-wide text-panel-label">{{ __('Length') }}</span>
-            <input type="number" min="100" step="100" :value="Math.round(duration * 1000)"
-                   x-on:change="setDuration(Number($event.target.value) / 1000)"
+            <input type="number" min="0.1" step="0.01" :value="duration.toFixed(2)"
+                   x-on:change="setDuration(Number($event.target.value))"
                    data-timeline-duration
                    class="h-8 w-16 rounded bg-panel-hairline px-1.5 text-right font-mono text-2xs text-panel-value focus:outline-none" />
-            <span class="text-xs text-panel-label">ms</span>
+            <span class="text-xs text-panel-label">s</span>
         </label>
         {{-- A Length the teacher typed stays theirs; this hands it back to the narration's clip. --}}
         <template x-if="durationSet && narrationLength > 0">
@@ -328,7 +331,8 @@
                     {{-- Double-click: every property of this object back to what it was before it
                          was keyed. A gesture rather than a "Reset all" button, which took the room
                          the name needs (Bart, 2026-10-16). --}}
-                    <button type="button" x-on:click="selectObject(object.target)"
+                    <button type="button" x-on:click="clickObjectName(object.target)"
+                            :aria-expanded="object.kind !== 'sail' ? (openGroups[object.target] ? 'true' : 'false') : null"
                             x-on:dblclick="canResetObject(object.target) && resetObject(object.target)"
                             :data-tooltip="canResetObject(object.target) ? @js(__('Double-click to reset all')) : null"
                             class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 pl-4 text-left"
@@ -520,6 +524,10 @@
                         <x-ui.icon name="sound" class="h-3.5 w-3.5" />
                     </button>
                     <span class="min-w-0 flex-1 truncate text-2xs font-semibold text-panel-value">{{ __('Narration') }}</span>
+                    {{-- The clip still says the old words: say so where the clip is (Bart 11-27). --}}
+                    <span x-show="narrationStale" x-cloak data-timeline-narration-stale
+                          class="badge badge-xs badge-warning shrink-0"
+                          data-tooltip="{{ __('The words changed. Re-narrate in the Script tab to hear them.') }}">{{ __('Old audio') }}</span>
                     <span class="range-panel-knob w-16 shrink-0" :style="`--range-t: ${narrationMuted ? 0 : narrationVolume}`">
                         <input type="range" min="0" max="1" step="0.05" data-timeline-narration-volume
                                :value="narrationMuted ? 0 : narrationVolume"
@@ -557,7 +565,7 @@
                      data-timeline-ruler x-on:pointerdown="startScrub($event)">
                     <template x-for="t in ticks" :key="t">
                         <span class="absolute top-1.5 text-xs text-panel-label"
-                              :style="`left: ${xOf(t)}px`" x-text="Math.round(t * 1000)"></span>
+                              :style="`left: ${xOf(t)}px`" x-text="t.toFixed(2)"></span>
                     </template>
                     {{-- Word marks: faint, because they are somewhere to land, not something to read. --}}
                     <template x-for="span in spans" :key="span.start">
@@ -579,7 +587,7 @@
                                  class="absolute cursor-grab rounded-[3px]"
                                  :data-timeline-bar-group="object.target"
                                  x-on:pointerdown="startObjectBar($event, object.target)"
-                                 :style="barStyle(objectSpan(object.target)) + '; top: 5px; height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                 :style="barStyle(objectSpan(object.target)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
                                 {{-- A diorama item's path is one clip: its body moves it in time, its
                                      ends stretch it (slower) or squeeze it (faster). --}}
                                 <template x-if="object.kind === 'dio'">
@@ -618,9 +626,9 @@
                                 <div class="absolute flex cursor-grab items-center justify-between overflow-hidden rounded-[3px]"
                                      data-timeline-sail
                                      x-on:pointerdown="startBar($event, object.target)"
-                                     :style="barStyle(barOf(object.target)) + '; top: 5px; height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                     :style="barStyle(barOf(object.target)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
                                     <span class="pointer-events-none h-full w-1.5 cursor-ew-resize rounded-l-[3px] bg-base-content/40"></span>
-                                    <span class="pointer-events-none truncate px-1 text-xs text-base-content/80"
+                                    <span class="pointer-events-none truncate px-1 text-xs" style="color: var(--color-timeline-bar-ink)"
                                           x-text="(Math.round((barOf(object.target).to - barOf(object.target).from) * 10) / 10) + ' s'"></span>
                                     <span class="pointer-events-none h-full w-1.5 cursor-ew-resize rounded-r-[3px] bg-base-content/40"></span>
                                 </div>
@@ -653,13 +661,18 @@
                                     </span>
                                 </div>
                             </template>
+                            {{-- Both ends take a drag (Bart, 2026-11-28: the end could not be found): a figure's end is
+                                 the scene's end until it is dragged in, then the figure leaves there. The press area is
+                                 taller than the 6 px bar, so an end is easy to take. --}}
                             <template x-if="object.kind === 'bal' || object.kind === 'art'">
-                                <div class="absolute flex cursor-grab items-center justify-between overflow-hidden rounded-[3px] bg-base-content/25"
+                                <div class="absolute flex cursor-grab items-center"
                                      :data-timeline-span="object.target"
                                      x-on:pointerdown="startBar($event, object.target)"
-                                     :style="barStyle(barOf(object.target)) + '; bottom: 3px; height: 6px'">
-                                    <span class="pointer-events-none h-full w-1.5 bg-base-content/50"></span>
-                                    <span x-show="object.kind === 'bal'" class="pointer-events-none h-full w-1.5 bg-base-content/50"></span>
+                                     :style="barStyle(barOf(object.target)) + '; bottom: 0; height: 12px'">
+                                    <div class="flex h-1.5 w-full items-center justify-between overflow-hidden rounded-[3px] bg-base-content/25">
+                                        <span class="h-full w-2 cursor-ew-resize bg-base-content/60" data-timeline-span-start></span>
+                                        <span class="h-full w-2 cursor-ew-resize bg-base-content/60" data-timeline-span-end></span>
+                                    </div>
                                 </div>
                             </template>
                         </div>
@@ -683,18 +696,19 @@
                                 <template x-for="property in group.props" :key="property.key">
                                 <div class="relative" x-show="isSectionOpen(object.target, group.id)"
                                      style="height: var(--timeline-row-pitch)">
-                                    <div class="absolute inset-x-0 top-0 rounded-[2px]"
-                                         style="height: var(--timeline-lane-h); background: var(--color-panel-hairline)"
+                                    {{-- Same top and height as the bar on it (Bart 2026-11-22: the bars ran 2px over the lane). --}}
+                                    <div class="absolute inset-x-0 rounded-[2px]"
+                                         style="top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-panel-hairline)"
                                          :data-timeline-lane="object.target + ':' + property.key"></div>
                                     {{-- The span, drawn BEHIND the diamonds rather than instead of
                                          them: the bar is what you read, the diamonds are what you
                                          drag, and replacing one with the other would have cost the
                                          gestures that are already there. --}}
                                     <div x-show="spanOf(object.target, property.key)"
-                                         class="pointer-events-none absolute grid place-items-center overflow-hidden rounded-[2px]"
+                                         class="pointer-events-none absolute grid place-items-center overflow-hidden rounded-[3px]"
                                          :data-timeline-bar="object.target + ':' + property.key"
                                          :style="barStyle(spanOf(object.target, property.key)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar)'">
-                                        <span class="select-none truncate px-2 text-xs font-medium text-white/90"
+                                        <span class="select-none truncate px-2 text-xs font-medium" style="color: var(--color-timeline-bar-ink)"
                                               x-text="property.label"></span>
                                     </div>
                                     {{-- One hit area per stretch between two keys, over the bar. Click:
@@ -741,6 +755,7 @@
                         <div x-show="narrationSpan" class="absolute cursor-grab overflow-hidden rounded-[3px] active:cursor-grabbing"
                              data-timeline-narration-clip :title="@js(__('Drag to move the narration'))"
                              x-on:pointerdown.stop="startNarrationDrag($event)"
+                             :class="narrationStale && 'opacity-40'"
                              :style="barStyle(narrationSpan) + '; top: 5px; height: 30px; background: var(--color-timeline-bar-group)'">
                             {{-- view-box.camel: HTML lowercases a bound :viewBox to "viewbox", which SVG ignores, and the
                                  peaks were then drawn one pixel per column from the left instead of across the clip. --}}

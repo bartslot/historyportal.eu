@@ -55,6 +55,7 @@ use App\Services\Lessons\TeamGameSpec;
 use App\Services\SceneArrow;
 use App\Services\Stage25d\LayerKeys;
 use App\Services\Stage25d\StageSet;
+use App\Services\Support\BackingPanel;
 use App\Services\Support\LayerAmbient;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
@@ -518,6 +519,9 @@ class Step3SceneConfigurator extends Component
 
         $scene = $this->lesson->scenes()->findOrFail($id);
         $this->selectedSceneId = $id;
+        // The computed model is memoised per request: read before the switch, it rendered the panels of
+        // the scene we just left under the new scene's key.
+        unset($this->selectedSceneModel);
         $this->selectedScene = $this->snapshot($scene);
         $this->prevSelectedStatus = (string) $scene->status;   // the status poller reloads only when this changes
 
@@ -540,6 +544,9 @@ class Step3SceneConfigurator extends Component
             // the save it makes just before asking, above all — carries the recording being
             // replaced. Without this the panel took the first of those as the answer.
             'audioFresh' => $scene->hasFreshAudio(),
+            // The word timings that go with that recording: the timeline's narration lane takes a new
+            // recording from here without being rebuilt.
+            'audioAlignment' => $scene->audio_alignment ?? [],
             // The Script panel spins while narration is being made; without these it had no way to
             // learn the job had failed and kept spinning for good.
             'status' => (string) $scene->status,
@@ -1215,10 +1222,12 @@ class Step3SceneConfigurator extends Component
         }
 
         $text = $texts[$index];
-        $isPanel = ($text['kind'] ?? null) === 'rect';
-        $valid = $isPanel
-            ? ['side', 'color', 'opacity']
-            : ['font', 'size', 'align', 'list', 'bg', 'bgColor', 'bgOpacity', 'x', 'y', 'w', ...TextLayerStyle::FIELDS];
+        if (($text['kind'] ?? null) === 'rect') {
+            $this->patchBackingPanel($textId, [$field => $value]);
+
+            return;
+        }
+        $valid = ['font', 'size', 'align', 'list', 'bg', 'bgColor', 'bgOpacity', 'x', 'y', 'w', ...TextLayerStyle::FIELDS];
 
         if (! in_array($field, $valid, true)) {
             return;
@@ -1226,7 +1235,7 @@ class Step3SceneConfigurator extends Component
 
         // A text's colour, scale, rotation, blur, blend, opacity and grayscale (TextLayerStyle).
         // Anything that is not a value for the field leaves the text as it was.
-        $next = ! $isPanel && in_array($field, TextLayerStyle::FIELDS, true)
+        $next = in_array($field, TextLayerStyle::FIELDS, true)
             ? TextLayerStyle::value($field, $value)
             : match ($field) {
                 'font' => in_array($value, self::TEXT_FONTS, true) ? $value : $text['font'] ?? 'sans',
@@ -1234,10 +1243,9 @@ class Step3SceneConfigurator extends Component
                 'align' => in_array($value, ['left', 'center', 'right'], true) ? $value : $text['align'] ?? 'left',
                 'list' => in_array($value, ['none', 'bullet', 'number'], true) ? $value : $text['list'] ?? 'none',
                 'bg' => $value === true || $value === '1' || $value === 1 ? 'glass' : 'none',
-                'bgColor', 'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $value)
+                'bgColor' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $value)
                 ? (string) $value : ($text[$field] ?? '#0f172a'),
-                'bgOpacity', 'opacity' => max(0.05, min(0.95, (float) $value)),
-                'side' => $value === 'right' ? 'right' : 'left',
+                'bgOpacity' => max(0.05, min(0.95, (float) $value)),
                 'x', 'y' => max(0.0, min(100.0, (float) $value)),
                 'w' => max(5.0, min(95.0, (float) $value)),
             };
@@ -1256,6 +1264,69 @@ class Step3SceneConfigurator extends Component
         unset($this->activeText);
 
         $this->dispatch('scene:text-updated', sceneId: $scene->id, textId: $textId, text: $text);
+    }
+
+    /**
+     * Change a backing panel (BackingPanel): one field from a control, or several at once from a
+     * preset. A picture must be one of this scene's own (BackingPanel::sceneImages); anything else
+     * is ignored, never stored.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function patchBackingPanel(string $textId, array $fields): void
+    {
+        if (! $this->selectedSceneId || $textId === '') {
+            return;
+        }
+
+        $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
+        $config = $scene->config ?? [];
+        $texts = array_values((array) ($config['texts'] ?? []));
+        $index = collect($texts)->search(fn ($text) => is_array($text) && ($text['id'] ?? null) === $textId);
+        if ($index === false || ! is_array($texts[$index]) || ($texts[$index]['kind'] ?? null) !== 'rect') {
+            return;
+        }
+
+        $fields = array_intersect_key($fields, array_flip(BackingPanel::FIELDS));
+        if (array_key_exists('image', $fields) && $fields['image'] !== null
+            && ! in_array($fields['image'], BackingPanel::sceneImages($scene->image_path, $config, $scene->shots), true)) {
+            unset($fields['image']);
+        }
+        if ($fields === []) {
+            return;
+        }
+
+        $merged = array_filter([...$texts[$index], ...$fields], fn ($v) => $v !== null);
+        // A new picture starts on its middle, uncropped.
+        if (array_key_exists('image', $fields) && ! array_key_exists('focus', $fields)) {
+            unset($merged['focus']);
+        }
+        $text = BackingPanel::clean($merged, $textId);
+        $texts[$index] = $text;
+        $config['texts'] = $texts;
+        $scene->update(['config' => $config]);
+
+        if ($this->selectedScene !== null) {
+            $this->selectedScene['config'] = $config;
+        }
+        unset($this->activeText);
+
+        // The canvas merges a patch into what it has, so a field the panel dropped goes as null.
+        $patch = [...array_fill_keys(BackingPanel::FIELDS, null), ...$text];
+        $this->dispatch('scene:text-updated', sceneId: $scene->id, textId: $textId, text: $patch);
+    }
+
+    /**
+     * The pictures a backing panel can crop: this scene's own (BackingPanel::sceneImages).
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function backingPanelImages(): array
+    {
+        $scene = $this->selectedSceneId ? $this->lesson->scenes()->find($this->selectedSceneId) : null;
+
+        return $scene ? BackingPanel::sceneImages($scene->image_path, $scene->config ?? [], $scene->shots) : [];
     }
 
     /** Put one of the ready-made looks (App\Support\TextStylePresets) on a text layer: one click, one save. */
@@ -1385,20 +1456,9 @@ class Step3SceneConfigurator extends Component
                 // The id is client-supplied — cap it so it can't be used to bloat scene config.
                 $id = mb_substr((string) ($t['id'] ?? ''), 0, 64);
 
-                // Rectangle backing panel: side + colour + opacity, no text/position.
+                // Backing panel: where it sits, its colour or picture, its watercolour edge (BackingPanel).
                 if (($t['kind'] ?? null) === 'rect') {
-                    $color = (string) ($t['color'] ?? '#0f172a');
-
-                    return [
-                        'id' => $id !== '' ? $id : uniqid('rect_'),
-                        'kind' => 'rect',
-                        'side' => ($t['side'] ?? 'left') === 'right' ? 'right' : 'left',
-                        'color' => preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#0f172a',
-                        'opacity' => max(0.1, min(0.95, (float) ($t['opacity'] ?? 0.5))),
-                        // Stacking order set by drag-reorder in the object list (higher = in front).
-                        'z' => (isset($t['z']) && is_numeric($t['z'])) ? (int) $t['z'] : null,
-                        ...(! empty($t['locked']) ? ['locked' => 1] : []),
-                    ];
+                    return BackingPanel::clean($t, $id !== '' ? $id : uniqid('rect_'));
                 }
 
                 // Map-pinned labels carry a lng/lat; anything malformed falls back to screen.
@@ -3310,6 +3370,77 @@ class Step3SceneConfigurator extends Component
 
         $gc['voyage_def']['waypoints'] = $wps;
         $gc['voyage_def']['legs'] = $legs;
+        $this->saveGameConfig($gc);
+        $this->lesson->refresh();
+        unset($this->voyageDef);
+        $this->selectSceneInternal($this->selectedSceneId);
+    }
+
+    /**
+     * Save the route the editor drew with its ship stretches sent round the land (resources/js/timemap/
+     * sea-route.js). A lesson's copy of a route can predate the catalog fix, or have a bend dragged
+     * over an island; the editor draws it at sea, and this stores what it drew, so the waypoint
+     * numbers its handles send keep matching the route on screen.
+     *
+     * Only bends may be added or moved: every leg keeps its other fields, and every stop (a leg's
+     * first and last waypoint) keeps its exact place.
+     *
+     * @param  array<int, mixed>  $waypoints
+     * @param  array<int, mixed>  $legWps
+     */
+    #[On('voyageRouteKeptAtSea')]
+    public function keepVoyageRouteAtSea(int $sceneId, array $waypoints, array $legWps, $labelAt = null): void
+    {
+        if (! $this->selectedScene || (int) ($this->selectedScene['id'] ?? 0) !== $sceneId) {
+            return;
+        }
+        $old = $this->voyageDefFor($this->selectedVoyageId());
+        $oldWps = array_values($old['waypoints'] ?? []);
+        $oldLegs = array_values($old['legs'] ?? []);
+        $n = count($waypoints);
+        // Fewer points is fine (a bend the route no longer needs goes); every stop is checked below.
+        if (! $oldLegs || $n < 2 || $n > count($oldWps) + 400 || count($legWps) !== count($oldLegs)) {
+            return;
+        }
+
+        $wps = [];
+        foreach (array_values($waypoints) as $p) {
+            if (! is_array($p) || count($p) < 2 || ! is_numeric($p[0] ?? null) || ! is_numeric($p[1] ?? null)) {
+                return;
+            }
+            $lng = (float) $p[0];
+            $lat = (float) $p[1];
+            if (! is_finite($lng) || abs($lng) > 720 || $lat < -90 || $lat > 90) {
+                return;
+            }
+            $wps[] = [round($lng, 3), round($lat, 3)];
+        }
+
+        $same = fn (array $a, array $b): bool => abs((float) $a[0] - (float) $b[0]) < 1e-3 && abs((float) $a[1] - (float) $b[1]) < 1e-3;
+        $legs = $oldLegs;
+        foreach (array_values($legWps) as $i => $wp) {
+            if (! is_array($wp) || count($wp) !== 2 || ! is_int($wp[0] ?? null) || ! is_int($wp[1] ?? null)) {
+                return;
+            }
+            $was = $oldLegs[$i]['wp'] ?? null;
+            foreach ([0, 1] as $k) {
+                if ($wp[$k] < 0 || $wp[$k] >= $n || ! is_array($was) || ! isset($oldWps[$was[$k]]) || ! $same($wps[$wp[$k]], $oldWps[$was[$k]])) {
+                    return;
+                }
+            }
+            $legs[$i]['wp'] = [$wp[0], $wp[1]];
+        }
+
+        $this->pushVoyageUndo();
+        $gc = $this->ensureVoyageDef();
+        if (! isset($gc['voyage_def']['legs'])) {
+            return;
+        }
+        $gc['voyage_def']['waypoints'] = $wps;
+        $gc['voyage_def']['legs'] = $legs;
+        if (is_int($labelAt) && $labelAt >= 0 && $labelAt < $n) {
+            $gc['voyage_def']['label_at'] = $labelAt;
+        }
         $this->saveGameConfig($gc);
         $this->lesson->refresh();
         unset($this->voyageDef);
@@ -6425,20 +6556,31 @@ class Step3SceneConfigurator extends Component
     /**
      * Inline script edit from the Script panel — persist the edited narration text.
      * Guards against data loss: a focusout can fire while the panel is being rebuilt on a
-     * scene switch, dispatching empty or stale text. Never wipe a scene to empty, and never
-     * apply a save whose originating scene is no longer the selected one.
+     * scene switch, dispatching empty text. Never wipe a scene to empty.
+     *
+     * The panel names the scene its words belong to, and they are saved THERE, selected or not. This used
+     * to drop a save aimed at a scene the editor had already left, as "stale". But the words were the
+     * teacher's: an edit still waiting when the panel was replaced (a duplicate, a click on another scene)
+     * vanished, and the scene came back after a reload with its old script (Bart 11-27).
      */
     #[On('scene:update-script')]
     public function updateSceneScript(string $text, ?int $sceneId = null): void
     {
-        if (! $this->selectedScene || ! $this->selectedSceneId) {
+        $sceneId ??= $this->selectedSceneId;
+        if (! $sceneId) {
             return;
-        }
-        if ($sceneId !== null && $sceneId !== $this->selectedSceneId) {
-            return;   // stale save from a panel we already switched away from
         }
         if (trim($text) === '') {
             return;   // inline editing never clears all narration (delete the scene instead)
+        }
+        $scene = $this->lesson->scenes()->find($sceneId);
+        if (! $scene) {
+            return;   // deleted meanwhile
+        }
+        $selected = $sceneId === $this->selectedSceneId && $this->selectedScene;
+        if (! $selected && ($user = auth()->user())) {
+            // The claim guard judged this call by the scene on screen; the words go to another one.
+            app(LessonCollaboration::class)->authorizeEdit($this->lesson, $user, LessonCollaboration::sceneTarget($sceneId));
         }
 
         // Editing narration is the one keystroke in this app that becomes an ElevenLabs invoice, so
@@ -6448,8 +6590,7 @@ class Step3SceneConfigurator extends Component
         // Charged BEFORE the save, because charge() is also what decides. It checks and takes the
         // characters in one locked step, so two panels autosaving at once cannot both read the same
         // balance and both spend it. False means the teacher has run out and nothing was taken.
-        $scene = $this->lesson->scenes()->find($this->selectedSceneId);
-        $before = (string) ($scene?->script_segment ?? '');
+        $before = (string) ($scene->script_segment ?? '');
         $after = trim($text);
         $cost = NarrationBudget::costOfEdit($before, $after);
 
@@ -6459,19 +6600,23 @@ class Step3SceneConfigurator extends Component
             // saved the moment it sends it, so a refusal left it believing the scene held words
             // it does not: the next save was skipped as "no change", and a re-narration would
             // have spoken the OLD script while the new one sat on screen looking safe.
-            $this->dispatch('scene:script-rejected', sceneId: $this->selectedSceneId);
+            $this->dispatch('scene:script-rejected', sceneId: $sceneId);
 
             return;   // the edit is refused, so nothing is charged and nothing is re-narrated
         }
 
-        $wasFresh = $scene?->hasFreshAudio() ?? false;
-        $this->selectedScene['script_segment'] = $after;
-        $this->saveSelected();
+        $wasFresh = $scene->hasFreshAudio();
+        if ($selected) {
+            $this->selectedScene['script_segment'] = $after;
+            $this->saveSelected();
+        } elseif ($before !== $after) {
+            $scene->update(['script_segment' => $after, 'audio_script_hash' => null]);
+        }
 
         // Only punctuation, capitals or spaces changed (Bart 11-24: "if it's just one word, or a . ... it's really
         // crazy we need to redo a whole paragraph"): the narrator says the same words, so the recording stays and
         // counts as matching the script. Nothing to re-narrate, and the panel is told so.
-        if ($wasFresh && $scene !== null && self::spokenWords($before) === self::spokenWords($after)) {
+        if ($wasFresh && self::spokenWords($before) === self::spokenWords($after)) {
             $scene->refresh();
             $scene->forceFill(['audio_script_hash' => sha1((string) $scene->script_segment)])->saveQuietly();
             $this->dispatch('scene:audio-still-fresh', sceneId: $scene->id);
@@ -6539,7 +6684,7 @@ class Step3SceneConfigurator extends Component
      * seconds could slip past it: Bart 11-24, one word changed, the audio was on the server two seconds later and
      * the panel kept spinning for minutes. No render, one row.
      *
-     * @return array{status: string, audioUrl?: ?string, audioFresh?: bool, errorMessage?: ?string, etaSeconds?: ?int, etaTotal?: ?int}
+     * @return array{status: string, audioUrl?: ?string, audioFresh?: bool, audioAlignment?: array<int, mixed>, errorMessage?: ?string, etaSeconds?: ?int, etaTotal?: ?int}
      */
     #[Renderless]
     public function narrationState(int $sceneId): array
@@ -6555,6 +6700,8 @@ class Step3SceneConfigurator extends Component
             'status' => (string) $scene->status,
             'audioUrl' => $scene->audioUrl(),
             'audioFresh' => $scene->hasFreshAudio(),
+            // The timings of that recording: the timeline's clip (which the Script tab plays too) takes it from here.
+            'audioAlignment' => $scene->audio_alignment ?? [],
             'errorMessage' => $scene->error_message,
             // Seconds left on the countdown, from measured recordings; null when nobody is counting.
             'etaSeconds' => $eta['remaining'] ?? null,

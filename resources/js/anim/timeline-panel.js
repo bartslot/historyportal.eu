@@ -286,6 +286,7 @@ export const animationTimeline = (config = {}) => ({
     window.Livewire?.on?.('scene:load', (e) => {
       const p = Array.isArray(e) ? e[0]?.payload : e?.payload
       if (!p || p.sceneId !== config.sceneId) return
+      this.followRecording(p)
       const url = p.imageLoop ?? null
       if (url === this.videoLoop) return
       this.videoLoop = url
@@ -304,6 +305,10 @@ export const animationTimeline = (config = {}) => ({
     document.addEventListener('click', (event) => {
       if (event.target.closest?.('[wire\\:click*="selectScene("]')) flushBeforeRequest()
     }, true)
+    // The Script panel says when the words no longer match the clip (edited, not yet re-narrated).
+    window.addEventListener('script:audio-stale', (e) => {
+      if (e.detail?.sceneId === config.sceneId) this.narrationStale = !!e.detail.stale
+    })
     window.addEventListener('pagehide', () => {
       this.stashDraft()
       flushBeforeRequest()
@@ -382,7 +387,11 @@ export const animationTimeline = (config = {}) => ({
      * animated yet" with a Title sitting on the canvas. Listening was never going to be enough on
      * its own; the moment a teacher looks at the timeline is the moment to look at the scene.
      */
-    this.$watch('$store.view.bottomTab', (tab) => { if (tab === 'timeline') this.refreshObjects() })
+    this.$watch('$store.view.bottomTab', (tab) => {
+      if (tab === 'timeline') this.refreshObjects()
+      const audio = NARRATION.get(config.sceneId)
+      if (audio) audio.volume = this.voiceVolume()   // Script plays at full volume, Timeline at the lane's level
+    })
     this.listenToNarration()
     this.fitSailIntoDuration()
     this.waitForObjects()
@@ -619,6 +628,26 @@ export const animationTimeline = (config = {}) => ({
     } else {
       this.openGroups[target] = !this.openGroups[target]
     }
+    if (this.openGroups[target]) this.closeOtherLayers(target)
+    this.remember()
+  },
+
+  /**
+   * One layer open at a time (Bart 2026-11-22: "clicking on a layer should collapse the others … so 1 click just
+   * changes its movement"). Only the layer rows close; each layer's own groups keep their state for when it reopens.
+   */
+  closeOtherLayers (target) {
+    for (const o of this.objects) if (o.target !== target) this.openGroups[o.target] = false
+  },
+
+  /** A click on a row's name: select the layer, and open its movement (closing the rest) or close it again. */
+  clickObjectName (target) {
+    // Read the row's state first: selecting on the canvas opens the layer, which would make the toggle close it.
+    const wasOpen = !!this.openGroups[target]
+    this.selectObject(target)
+    if (target === 'sail') return
+    this.openGroups[target] = !wasOpen
+    if (!wasOpen) this.closeOtherLayers(target)
     this.remember()
   },
 
@@ -915,8 +944,17 @@ export const animationTimeline = (config = {}) => ({
       audio.src = config.audioUrl
       NARRATION.set(config.sceneId, audio)
     }
-    audio.volume = this.narrationMuted ? 0 : this.narrationVolume
+    audio.volume = this.voiceVolume()
     return audio
+  },
+
+  /**
+   * How loud the voice plays. The Script tab and the Timeline tab play the SAME clip with the same play/pause
+   * (Bart, 2026-11-27): from the Script tab always at full volume, in the Timeline tab at the lane's own level.
+   */
+  voiceVolume () {
+    if (this.$store?.view?.bottomTab === 'script') return 1
+    return this.narrationMuted ? 0 : this.narrationVolume
   },
 
   /** Load the clip, stop any other scene's voice, and let the timeline follow the clip's length. */
@@ -959,8 +997,33 @@ export const animationTimeline = (config = {}) => ({
     this.remember()
   },
 
+  /**
+   * A new recording of this scene (a re-narration) reaches the lane while the panel lives on: the lane
+   * used to keep playing and drawing the old voice until the scene was opened again (Bart 11-27).
+   * Only a recording the server calls fresh: every other scene:load carries the one being replaced.
+   */
+  followRecording (p) {
+    if (!p.audioUrl || !p.audioFresh || p.audioUrl === config.audioUrl) return
+    NARRATION.get(config.sceneId)?.pause()
+    config.audioUrl = p.audioUrl
+    config.alignment = p.audioAlignment ?? []
+    this.narrationUrl = p.audioUrl
+    this.narrationStale = false
+    this.audioSpans = wordSpans(config.alignment)
+    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
+    this.narrationLength = 0
+    this.wavePath = ''
+    this.waveBuckets = 0
+    this.listenToNarration()
+  },
+
+  /** The clip on the lane: config.audioUrl, kept here as well so Alpine sees it change. */
+  narrationUrl: config.audioUrl ?? null,
+  /** The clip no longer says the scene's words: the Script panel's edit, or the server's word at load. */
+  narrationStale: !!config.audioStale,
+
   /** Whether the timeline has a narration lane: a scene with audio. */
-  get hasNarration () { return !!config.audioUrl },
+  get hasNarration () { return !!this.narrationUrl },
 
   /** The narration clip on the lane, from where it starts to the clip's end (dragged: the draft). */
   get narrationSpan () {
@@ -1040,7 +1103,7 @@ export const animationTimeline = (config = {}) => ({
     this.narrationMuted = this.narrationVolume === 0
     try { localStorage.setItem(VOLUME_KEY, String(this.narrationVolume)) } catch { /* private mode: this visit only */ }
     const audio = NARRATION.get(config.sceneId)
-    if (audio) audio.volume = this.narrationMuted ? 0 : this.narrationVolume
+    if (audio) audio.volume = this.voiceVolume()
   },
 
   /** The speaker on the lane mutes and unmutes, keeping the level to come back to. */
@@ -1048,7 +1111,7 @@ export const animationTimeline = (config = {}) => ({
     this.narrationMuted = !this.narrationMuted
     if (!this.narrationMuted && this.narrationVolume === 0) this.narrationVolume = 1
     const audio = NARRATION.get(config.sceneId)
-    if (audio) audio.volume = this.narrationMuted ? 0 : this.narrationVolume
+    if (audio) audio.volume = this.voiceVolume()
   },
 
   /** Hand the Length back to the narration after the teacher typed one. */
@@ -1267,11 +1330,12 @@ export const animationTimeline = (config = {}) => ({
   },
 
   /** A figure is not on screen before its layer bar starts (After Effects, Bart 2026-11-10), nor
-   *  while its eye is off. */
+   *  after it ends, nor while its eye is off. */
   applyAppearances () {
     for (const o of this.objects) {
       if (o.kind !== 'art') continue
-      const hidden = this.isHidden(o.target) || this.time < (o.entrance?.from ?? 0)
+      const span = this.barOf(o.target)
+      const hidden = this.isHidden(o.target) || this.time < span.from || (span.to < this.duration && this.time >= span.to)
       document.querySelectorAll(`[data-layer-id="art_${o.target.slice(4)}"]`).forEach((el) => { el.style.visibility = hidden ? 'hidden' : '' })
     }
   },
@@ -1506,7 +1570,10 @@ export const animationTimeline = (config = {}) => ({
     if (target === 'choices') return { from: Math.max(0, this.duration - CHOICES_CLIP_S), to: this.duration }
     const o = this.objects.find((x) => x.target === target)
     if (!o) return null
-    if (o.kind === 'art') return { from: o.entrance?.from ?? 0, to: this.duration }
+    if (o.kind === 'art') {
+      const until = Number.isFinite(o.until) ? Math.min(this.duration, o.until) : this.duration
+      return { from: o.entrance?.from ?? 0, to: until }
+    }
     return { from: o.start ?? 0, to: Number.isFinite(o.end) ? o.end : this.duration }
   },
 
@@ -1532,9 +1599,18 @@ export const animationTimeline = (config = {}) => ({
       moved = true
       const dt = this.rawTimeFromEvent(e) - t0
       if (target.startsWith('art:')) {
-        // Only its start moves: the end is the scene's end.
-        // 10 s is the server's cap on anim_delay (EditsSceneArtwork).
-        this.spanDraft = { target, from: Math.min(10, this.duration - 0.1, Math.max(0, span0.from + dt)), to: this.duration }
+        // Its start is when it appears (10 s is the server's cap on anim_delay, EditsSceneArtwork),
+        // its end when it leaves; by default the scene's end (Bart, 2026-11-28: grab it there).
+        const len = span0.to - span0.from
+        let from = span0.from
+        let to = span0.to
+        if (mode === 'end') to = Math.min(this.duration, Math.max(from + 0.1, span0.to + dt))
+        else if (mode === 'start') from = Math.min(10, to - 0.1, Math.max(0, span0.from + dt))
+        else {
+          from = Math.min(10, this.duration - len, Math.max(0, span0.from + dt))
+          to = from + len
+        }
+        this.spanDraft = { target, from, to }
         return
       }
       const keys = mode === 'move' ? shiftClip(keys0, dt)
@@ -1566,11 +1642,17 @@ export const animationTimeline = (config = {}) => ({
     }
     const o = this.objects.find((x) => x.target === target)
     if (o?.kind === 'art') {
+      const id = Number(target.slice(4))
       const from = Math.round(draft.from * 10) / 10
-      this.$wire?.setLayerAppearAt?.(Number(target.slice(4)), from)
+      // Up to the scene's end means it stays to the end, however long the scene becomes.
+      const until = draft.to >= this.duration - 0.05 ? null : Math.round(draft.to * 10) / 10
+      if (from !== (o.entrance?.from ?? 0)) this.$wire?.setLayerAppearAt?.(id, from)
+      if (until !== (o.until ?? null)) this.$wire?.setLayerLeaveAt?.(id, until)
       // The row shows the new bar now; the layer's own values arrive with the save.
       o.entrance = { ...o.entrance, from }
+      o.until = until
       this.spanDraft = null
+      this.applyAppearances()
       return
     }
     // Up to the timeline's end means up to the scene's end, however long the narration runs.
@@ -2122,7 +2204,7 @@ export const animationTimeline = (config = {}) => ({
     if (!target) return
     this.noteCanvasValues(target)
     // The 3D camera stays closed: its two keys are on its own row, and its panel frames them.
-    if (kindOfTarget(target) !== 's25cam' && !this.openGroups[target]) { this.openGroups[target] = true; this.remember() }
+    if (kindOfTarget(target) !== 's25cam' && !this.openGroups[target]) { this.openGroups[target] = true; this.closeOtherLayers(target); this.remember() }
     this.$nextTick(() => {
       const row = [...this.$el.querySelectorAll('[data-timeline-group]')].find((el) => el.dataset.timelineGroup === target)
       row?.scrollIntoView({ block: 'nearest' })
