@@ -566,11 +566,29 @@ export class ArtworkOverlay {
     return n
   }
 
+  /**
+   * The stage the scene's keys were set in ({w, h} px, timeline.box), or null. A picture pinned to the map and moved by
+   * its x/y keys is keyed in % of that stage; a bigger stage shows more map at the same zoom, so the player scales the
+   * key about the centre by box/stage and the picture travels over the same places (Bart 11-30, the Hormuz stalls).
+   */
+  setKeyBox(box) {
+    this._keyBox = box && box.w > 0 && box.h > 0 ? { w: box.w, h: box.h } : null
+  }
+
+  /** A keyed x or y of a pinned picture, in this stage's %: the same place on the map as in the stage it was keyed in. */
+  _keyedOnMap(key, value) {
+    const box = this._keyBox
+    const r = box && this.readonly && this._projector ? this.host.getBoundingClientRect() : null
+    const live = key === 'x' ? r?.width : r?.height
+    if (!(live > 0)) return value
+    return 50 + (value - 50) * (key === 'x' ? box.w : box.h) / live
+  }
+
   /** Reposition map-anchored layers — call on every map move/zoom. */
   refreshPositions() {
     if (!this._projector) return
     for (const item of this._layers) {
-      if (!this._projectPinnedItem(item)) continue
+      if (item._keyedXY || !this._projectPinnedItem(item)) continue
       const el = this.host.querySelector(`[data-layer-id="${artObjId(item.asset_id)}"]`)
       if (el && el !== this._dragNode) {
         el.style.left = `${item.x}%`
@@ -757,6 +775,11 @@ export class ArtworkOverlay {
     const item = this._layers.find(l => String(l.asset_id) === String(assetId))
     const node = item && this._nodeEl(item)
     if (!item || !node) return
+    // A pinned picture the timeline moves: its keys say where it goes, a map move no longer puts it back on its pin.
+    if ((key === 'x' || key === 'y') && item.anchor === 'map') {
+      item._keyedXY = true
+      value = this._keyedOnMap(key, Number(value))
+    }
 
     const NUMERIC = ['x', 'y', 'scale', 'height', 'width', 'opacity', 'blur', 'white_key', 'depth', 'rotation', 'tint_opacity', 'occlude', ...SIT_KEYS, ...ARROW_KEYS]
     const BOOLEAN = ['grayscale', 'flip_x', 'flip_y', 'locked']

@@ -2735,6 +2735,13 @@ class Step3SceneConfigurator extends Component
             }
         }
 
+        // The stage's size in px when its keys were set: a picture pinned to the map moves over the map, so in another
+        // stage its keyed x/y is scaled about the centre by this (ArtworkOverlay.setKeyBox).
+        $box = $timeline['box'] ?? null;
+        if (is_array($box) && is_numeric($box['w'] ?? null) && is_numeric($box['h'] ?? null) && (float) $box['w'] >= 50 && (float) $box['h'] >= 50) {
+            $stored['box'] = ['w' => round(min(20000.0, (float) $box['w']), 1), 'h' => round(min(10000.0, (float) $box['h']), 1)];
+        }
+
         // When the narration starts on the scene's clock (timeline-panel.js startNarrationDrag); 0 is not stored.
         $narrationStart = $timeline['narrationStart'] ?? null;
         if (is_numeric($narrationStart) && (float) $narrationStart > 0) {

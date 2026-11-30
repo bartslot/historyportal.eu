@@ -149,6 +149,19 @@ const draftKey = (sceneId) => `timeline-draft:${sceneId}`
 const DRAFT_MAX_AGE_MS = 10 * 60 * 1000
 
 /**
+ * The stage's size in px, saved with the keys: a picture pinned to the map is keyed in % of THIS stage, and a bigger
+ * one shows more of the map at the same zoom, so the player scales its keyed x/y about the centre (Bart 11-30: the
+ * stalls "take a different path" when played). Null when the map's picture stage is not on screen.
+ */
+export const stageBox = () => {
+  const r = document.getElementById('lesson-voyage-art')?.getBoundingClientRect?.()
+  return r && r.width > 0 && r.height > 0 ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 } : null
+}
+
+/** Does this timeline key a picture's x or y (what the stage box is for)? */
+const keysArtXY = (tracks) => (tracks ?? []).some((t) => String(t.target).startsWith('art:') && (t.property === 'x' || t.property === 'y'))
+
+/**
  * How long a new scene's timeline runs, in seconds.
  *
  * NOT the narration's length. A segment can be nearly three minutes, and a 170-second ruler makes
@@ -318,6 +331,8 @@ export const animationTimeline = (config = {}) => ({
     const { epoch: savedEpoch = 0, ...saved } = SESSIONS.get(config.sceneId) ?? {}
     if (savedEpoch === (config.epoch ?? 0) && Object.keys(saved).length) Object.assign(this, saved)
     this.restoreDraft()
+    // Keyed before the stage's size was kept: save it once, from the stage the keys were set in.
+    if (!config.hasBox && keysArtXY(this.tracks)) setTimeout(() => { if (stageBox()) this.saveSoon() }, 1500)
 
     // The Format panel's diamonds live in a different component, so the timeline publishes the
     // two things they need. Without this they were drawn but unpressable — which is what the
@@ -2640,7 +2655,7 @@ export const animationTimeline = (config = {}) => ({
   save () {
     this._saves?.cancel()
     this.remember()   // the client's copy is the newer one until the server renders again
-    this.$wire?.setTimeline?.({ duration: this.duration, durationSet: this.durationSet, targets: this.targets, tracks: this.tracks, sail: this.sail, narrationStart: this.narrationStart, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId })
+    this.$wire?.setTimeline?.({ duration: this.duration, durationSet: this.durationSet, targets: this.targets, tracks: this.tracks, sail: this.sail, narrationStart: this.narrationStart, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId, box: stageBox() })
   },
 
   /**
