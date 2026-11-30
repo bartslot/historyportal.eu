@@ -6862,10 +6862,8 @@ class Step3SceneConfigurator extends Component
             return ['code' => (string) $this->lesson->lesson_code, 'error' => $problem];
         }
 
-        $new = \App\Support\LessonCode::change($this->lesson, $code);
-        $this->dispatch('toast', message: __('Lesson code changed to :code.', ['code' => $new]));
-
-        return ['code' => $new, 'error' => null];
+        // No toast: the open menu already shows the new code, and a toast there covered it.
+        return ['code' => \App\Support\LessonCode::change($this->lesson, $code), 'error' => null];
     }
 
     /**

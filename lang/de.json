@@ -3271,6 +3271,5 @@
     "Use only letters A to Z and numbers.": "Nur Buchstaben A bis Z und Ziffern verwenden.",
     "A code is :min to :max characters long.": "Ein Code ist :min bis :max Zeichen lang.",
     "That code is the name of a page on the site. Pick another one.": "Dieser Code ist der Name einer Seite der Website. Wähle einen anderen.",
-    "Another lesson already uses that code.": "Eine andere Stunde nutzt diesen Code schon.",
-    "Lesson code changed to :code.": "Stundencode geändert zu :code."
+    "Another lesson already uses that code.": "Eine andere Stunde nutzt diesen Code schon."
 }

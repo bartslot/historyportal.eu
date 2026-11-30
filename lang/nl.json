@@ -3313,6 +3313,5 @@
     "Use only letters A to Z and numbers.": "Gebruik alleen letters A tot Z en cijfers.",
     "A code is :min to :max characters long.": "Een code is :min tot :max tekens lang.",
     "That code is the name of a page on the site. Pick another one.": "Die code is de naam van een pagina op de site. Kies een andere.",
-    "Another lesson already uses that code.": "Een andere les gebruikt die code al.",
-    "Lesson code changed to :code.": "Lescode gewijzigd in :code."
+    "Another lesson already uses that code.": "Een andere les gebruikt die code al."
 }
