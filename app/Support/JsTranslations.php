@@ -333,6 +333,15 @@ final class JsTranslations
         return [
             'Continue' => __('Continue'),
 
+            // Open questions: the class types its own answer.
+            'Type your answer' => __('Type your answer'),
+            'A good answer' => __('A good answer'),
+            'No answer' => __('No answer'),
+            'Add your name so your teacher can read your answers.' => __('Add your name so your teacher can read your answers.'),
+            'Your class types its answer here' => __('Your class types its answer here'),
+            'Model answer' => __('Model answer'),
+            'Optional, shown after answering' => __('Optional, shown after answering'),
+
             // Joining a classroom leaderboard.
             'Join the leaderboard' => __('Join the leaderboard'),
             'Class code…' => __('Class code…'),

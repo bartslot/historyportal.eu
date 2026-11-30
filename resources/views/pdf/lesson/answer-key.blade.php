@@ -19,7 +19,9 @@
                 </tr>
             @endforeach
         </table>
-        @if ($question->explanation)
+        @if ($question->isOpen())
+            <div class="explanation">{{ __('Open question') }}@if ($question->explanation). {{ __('Model answer') }}: {{ $question->explanation }}@endif</div>
+        @elseif ($question->explanation)
             <div class="explanation">{{ $question->explanation }}</div>
         @endif
     </div>
