@@ -588,7 +588,8 @@ export class ArtworkOverlay {
   refreshPositions() {
     if (!this._projector) return
     for (const item of this._layers) {
-      if (item._keyedXY || !this._projectPinnedItem(item)) continue
+      // A keyed one keeps the place its keys give it, and still grows with the map.
+      if (item.anchor !== 'map' || (!item._keyedXY && !this._projectPinnedItem(item))) continue
       const el = this.host.querySelector(`[data-layer-id="${artObjId(item.asset_id)}"]`)
       if (el && el !== this._dragNode) {
         el.style.left = `${item.x}%`

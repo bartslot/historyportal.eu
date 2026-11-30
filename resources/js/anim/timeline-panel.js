@@ -332,7 +332,7 @@ export const animationTimeline = (config = {}) => ({
     if (savedEpoch === (config.epoch ?? 0) && Object.keys(saved).length) Object.assign(this, saved)
     this.restoreDraft()
     // Keyed before the stage's size was kept: save it once, from the stage the keys were set in.
-    if (!config.hasBox && keysArtXY(this.tracks)) setTimeout(() => { if (stageBox()) this.saveSoon() }, 1500)
+    if (!config.box && keysArtXY(this.tracks)) setTimeout(() => { if (stageBox()) this.saveSoon() }, 1500)
 
     // The Format panel's diamonds live in a different component, so the timeline publishes the
     // two things they need. Without this they were drawn but unpressable — which is what the
@@ -2655,7 +2655,13 @@ export const animationTimeline = (config = {}) => ({
   save () {
     this._saves?.cancel()
     this.remember()   // the client's copy is the newer one until the server renders again
-    this.$wire?.setTimeline?.({ duration: this.duration, durationSet: this.durationSet, targets: this.targets, tracks: this.tracks, sail: this.sail, narrationStart: this.narrationStart, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId, box: stageBox() })
+    this.$wire?.setTimeline?.({ duration: this.duration, durationSet: this.durationSet, targets: this.targets, tracks: this.tracks, sail: this.sail, narrationStart: this.narrationStart, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId, box: this.keyBox() })
+  },
+
+  /** The stage the keys are in: the one they were first set in, kept, or the stage now for a scene keyed for the first time. */
+  keyBox () {
+    if (!config.box) config.box = stageBox()
+    return config.box
   },
 
   /**
