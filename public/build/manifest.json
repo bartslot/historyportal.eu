@@ -406,7 +406,7 @@
     "isDynamicEntry": true
   },
   "resources/js/gallery-scene.js": {
-    "file": "assets/gallery-scene-CZTxGtNk.js",
+    "file": "assets/gallery-scene-x6pK5Y9X.js",
     "name": "gallery-scene",
     "src": "resources/js/gallery-scene.js",
     "isEntry": true
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player--8vu4ETR.js",
+    "file": "assets/lesson-player-aaNELGxt.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -780,7 +780,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-B2cAoFTl.js",
+    "file": "assets/voyage-tour-BcBHC2u3.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,

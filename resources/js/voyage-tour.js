@@ -852,7 +852,13 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const box = document.createElement('div');
     box.style.cssText = 'position:absolute;inset:4%;border-radius:1rem;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65);';
     overlay.appendChild(box);
-    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit });
+    // Continue closes the panel; one that opened by itself also moves the lesson straight on, as its countdown would.
+    const onContinue = () => {
+      const auto = panelLeft > 0;
+      if (galleryClose) galleryClose();
+      if (auto && onStopAutoClosed) { try { onStopAutoClosed(); } catch (_) { /* the host decides */ } }
+    };
+    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit, onContinue, continueLabel: t('Continue') });
     const close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', t('Close'));

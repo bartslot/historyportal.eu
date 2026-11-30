@@ -1,0 +1,24 @@
+const k=5e3;const p=c=>String(c??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");function _(c,s={},{startIndex:E=0,editable:h=!1,onEdit:v=null,onContinue:x=null,continueLabel:S="Continue"}={}){let a=Array.isArray(s.images)?s.images:[],y=s.fit==="cover"?"cover":"contain";const g=h?(t,r)=>`contenteditable="true" data-edit="${t}" data-ph="${p(r)}" spellcheck="false"`:()=>"",i=document.createElement("div");i.style.cssText="position:absolute;inset:0;background:#0b1526;display:flex;align-items:stretch;",i.innerHTML=`
+    ${h?`<style>
+      [data-edit]{outline:1px dashed transparent;outline-offset:3px;border-radius:4px;transition:outline-color .15s,background .15s;cursor:text;}
+      [data-edit]:hover{outline-color:rgba(148,163,184,.5);}
+      [data-edit]:focus{outline:1px solid color-mix(in oklab, var(--color-primary) 90%, transparent);background:color-mix(in oklab, var(--color-primary) 6%, transparent);}
+      [data-edit]:empty:before{content:attr(data-ph);color:#64748b;font-style:italic;}
+    </style>`:""}
+    <div style="position:relative;flex:1;overflow:hidden;background:#0b1526;">
+      <img data-bg="a" alt="" style="position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(28px) brightness(0.5);opacity:0;transition:opacity 1.1s ease;">
+      <img data-bg="b" alt="" style="position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(28px) brightness(0.5);opacity:0;transition:opacity 1.1s ease;">
+      <img data-slide="a" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${y};opacity:0;transition:opacity 1s ease, transform 9s linear;">
+      <img data-slide="b" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${y};opacity:0;transition:opacity 1s ease, transform 9s linear;">
+      <p data-credit style="position:absolute;left:1rem;bottom:0.75rem;margin:0;color:#cbd5e1;font-size:var(--text-2xs);opacity:0.8;text-shadow:0 1px 3px rgba(0,0,0,.7);"></p>
+    </div>
+    <div style="width:22rem;max-width:38%;padding:2.2rem 1.8rem 1.6rem;background:rgba(9,16,30,0.92);color:#e2e8f0;display:flex;flex-direction:column;min-height:0;">
+      <div data-text-scroll style="flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;">
+      <div style="margin:auto 0;">
+      <p data-field="date_label" ${g("date_label","Date…")} style="margin:0;font-size:var(--text-2xs);letter-spacing:0.1em;text-transform:uppercase;color:#93a4bd;">${p(s.date_label)}</p>
+      <h2 data-field="title" ${g("title","Title…")} style="margin:0.4rem 0 0;font-size:var(--text-2xl);line-height:1.2;color:#fff;">${p(s.title)}</h2>
+      <p data-field="story" ${g("story","Tell what happened at this stop…")} style="margin-top:1rem;font-size:0.95rem;line-height:1.65;white-space:pre-wrap;">${p(s.story)}</p>
+      </div>
+      </div>
+      ${typeof x=="function"?`<button type="button" data-continue class="btn btn-primary" style="flex:none;margin-top:1.25rem;align-self:stretch;">${p(S)}</button>`:""}
+    </div>`,c.appendChild(i),h&&typeof v=="function"&&i.querySelectorAll("[data-edit]").forEach(t=>{let r=t.textContent;t.addEventListener("blur",()=>{const e=t.textContent.trim();e!==r&&(r=e,v(t.dataset.edit,e))}),t.dataset.edit!=="story"&&t.addEventListener("keydown",e=>{e.key==="Enter"&&(e.preventDefault(),t.blur())})});const C=i.querySelector("[data-continue]");C&&C.addEventListener("click",t=>{t.stopPropagation(),x()});const f=[i.querySelector('[data-slide="a"]'),i.querySelector('[data-slide="b"]')],m=[i.querySelector('[data-bg="a"]'),i.querySelector('[data-bg="b"]')],w=i.querySelector("[data-credit]");let b=a.length?((Number(E)||0)%a.length+a.length)%a.length:0,n=0;const d=()=>{if(!a.length)return;const t=a[b%a.length],r=t.url||t,e=f[n],o=m[n];e.src=r,o.src=r,e.style.transform="scale(1)",requestAnimationFrame(()=>{e.style.opacity="1",e.style.transform="scale(1.06)",o.style.opacity="1"}),f[1-n].style.opacity="0",m[1-n].style.opacity="0",w.textContent=t.credit||"",n=1-n,b++};d();let u=5e3,l=a.length>1?setInterval(d,u):null;const $=()=>{a.length>1&&!l?l=setInterval(d,u):a.length<=1&&l&&(clearInterval(l),l=null)};return{pace(t){!(Number(t)>0)||a.length<2||(u=Math.max(2500,Number(t)/a.length),l&&clearInterval(l),l=setInterval(d,u))},destroy(){l&&clearInterval(l),c.innerHTML=""},setContent(t={}){["date_label","title","story"].forEach(e=>{const o=i.querySelector(`[data-field="${e}"]`);o&&document.activeElement!==o&&(o.textContent=t[e]==null?"":String(t[e]))});const r=t.fit==="cover"?"cover":"contain";if(r!==y&&(y=r,f.forEach(e=>{e.style.objectFit=r})),Array.isArray(t.images)){const e=a.length===0;a=t.images,a.length?e&&(b=0,n=0,d()):(f.forEach(o=>{o.style.opacity="0"}),m.forEach(o=>{o.style.opacity="0"}),w.textContent=""),$()}}}}window.renderGallery=_;export{k as C,_ as r};
