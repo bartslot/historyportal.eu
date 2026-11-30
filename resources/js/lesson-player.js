@@ -2275,6 +2275,8 @@ Alpine.data('lessonGame', (lesson) => ({
         onArrived: () => { this.showMapContinue = true; this._startStageAuto(_sceneQueue[this._sceneIndex]) },
         // The stop's panel closed by itself after its time: move on once the voice is done, with no second wait.
         onStopAutoClosed: () => { _stageGo = true },
+        // The class pressed Continue on a stop's panel: on to the next scene now, the voice included.
+        onStopContinue: () => { _stageGo = false; this._cancelVoyageAuto(); this.advanceMap() },
       })
       _voyageInstance.voyageId = cfg.voyage
     },
