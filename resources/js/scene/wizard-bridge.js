@@ -970,7 +970,9 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
         _splitStage = new _splitMod.SplitStage(host, {
             editable: true,
             onSelect: (i) => window.Livewire?.dispatch('split:panel', { panel: i }),
-            onLayerChange: (i, assetId, t) => (t.end_x !== undefined
+            onLayerChange: (i, assetId, t) => (t.crop !== undefined
+              ? window.Livewire?.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat, panel: i })
+              : t.end_x !== undefined
               ? window.Livewire?.dispatch('artwork:arrow', { assetId, fields: t, panel: i })
               : window.Livewire?.dispatch('artwork:move', { assetId, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation, panel: i })),
             // The divider and the panes, moved on the stage: the same values the sliders set.
@@ -1404,6 +1406,8 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
                         onChange: (assetId, t) => {
                             // An arrow's values (end, bend, width, head) save as one; a picture moves.
                             if (t.end_x !== undefined) return window.Livewire?.dispatch('artwork:arrow', { assetId, fields: t })
+                            // A crop and the place that keeps the picture still (layer-crop.js), in one save.
+                            if (t.crop !== undefined) return window.Livewire?.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat })
                             window.Livewire?.dispatch('artwork:move', { assetId, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation })
                         },
                     })

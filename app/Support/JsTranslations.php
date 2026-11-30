@@ -291,6 +291,7 @@ final class JsTranslations
             'Split position' => __('Split position'),
             'Drag to rotate · hold Shift for 15°' => __('Drag to rotate · hold Shift for 15°'),
             'Drag to resize' => __('Drag to resize'),
+            'Drag to crop' => __('Drag to crop'),
             'Drag to bend the route around land' => __('Drag to bend the route around land'),
             // Voyage checkpoints (voyage-checkpoints.js, voyage-tour.js).
             'Checkpoint' => __('Checkpoint'),
