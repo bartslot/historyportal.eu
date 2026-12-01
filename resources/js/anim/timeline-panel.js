@@ -473,11 +473,9 @@ export const animationTimeline = (config = {}) => ({
       map.on('movestart', () => { if (!applyingCamera) panel()?.noteCanvasValues('camera') })
       map.on('moveend', () => {
         if (applyingCamera) return
+        // only the selected camera keys itself ('move' above already ticks the canvas)
         const p = panel()
-        if (!p) return
-        // only the selected camera keys itself (the zoom buttons stay off while it is held, this is the last guard)
-        if (p.cameraSelected) p.recordCanvasEdit('camera', cameraFromMap(map))
-        else p.canvasTick++
+        if (p?.cameraSelected) p.recordCanvasEdit('camera', cameraFromMap(map))
       })
     }
     hookMap()
