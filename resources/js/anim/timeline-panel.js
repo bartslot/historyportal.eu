@@ -1511,6 +1511,7 @@ export const animationTimeline = (config = {}) => ({
     window.dispatchEvent(new CustomEvent('scene:edit-step'))
     this.tracks = done.tracks
     if (!this.hasCamera) this.targets = [...this.targets, 'camera']
+    this.holdMapCamera()   // a camera the preset brought is held like any other
     if (this.duration < done.to) this.duration = done.to
     this.openGroups.camera = true
     this.fitSailIntoDuration?.()
@@ -1921,6 +1922,7 @@ export const animationTimeline = (config = {}) => ({
     const s25 = this.tracks.filter((t) => kindOfTarget(t.target) === 's25')
     this.tracks = [...(Array.isArray(timeline.tracks) ? timeline.tracks : []), ...s25]
     this.targets = Array.isArray(timeline.targets) ? timeline.targets : this.targets
+    this.holdMapCamera()   // an undo can bring the camera back or take it away
     // The stored length too: a paste into a scene with no timeline yet takes the source's, and a panel left at its old
     // length hid the later keys and clamped them on its next save.
     const duration = Number(timeline.duration)
@@ -2228,6 +2230,8 @@ export const animationTimeline = (config = {}) => ({
    * animation with it. Selecting keys stays a timeline gesture.
    */
   onObjectSelected (id) {
+    // A press on the bare map with the camera selected starts framing it (the editor reads it as the empty stage, '__bg__')
+    if (id === '__bg__' && this.cameraSelected) return
     // A layer (or the stage) is the selection now, so Delete is about IT, not about keyframes.
     this.selected = []
     this.keyMenu = null

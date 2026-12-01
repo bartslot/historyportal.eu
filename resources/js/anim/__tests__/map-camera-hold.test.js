@@ -50,3 +50,25 @@ describe('the map camera is held unless its row is selected', () => {
     expect(hold).toHaveBeenLastCalledWith(false)
   })
 })
+
+describe('the camera stays selected while it is framed, and the hold follows the camera coming and going', () => {
+  it('a press on the bare map (the editor\'s empty-stage selection) keeps the camera selected', () => {
+    const hold = vi.fn()
+    window.__lessonMap = { __holdCamera: hold }
+    const p = panel()
+    p.selectObject('camera')
+    p.onObjectSelected('__bg__')
+    expect(p.activeTarget).toBe('camera')
+    expect(hold).toHaveBeenLastCalledWith(false)
+  })
+
+  it('an undo that brings a camera back holds it, one that takes it away frees the map', () => {
+    const hold = vi.fn()
+    window.__lessonMap = { __holdCamera: hold }
+    const p = panel([])
+    p.restore({ tracks: [], targets: ['camera'], duration: 8 })
+    expect(hold).toHaveBeenLastCalledWith(true)
+    p.restore({ tracks: [], targets: [], duration: 8 })
+    expect(hold).toHaveBeenLastCalledWith(false)
+  })
+})
