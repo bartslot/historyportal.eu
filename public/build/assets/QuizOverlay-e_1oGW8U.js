@@ -99,7 +99,7 @@ import{m as G,V as P,S as F}from"./big-countdown-Dck0m1Sb.js";import{t as r}from
           <span class="text-[15px] font-extrabold text-primary">${d.score}</span>
         </div>`}).join(""),o=s!==null&&s>t.length?`<div class="mt-2.5 text-sm font-bold text-primary">${r("You are #:rank of :players. Keep climbing!",{rank:s,players:e})}</div>`:"",h=e===1?r(":count player",{count:e}):r(":count players",{count:e});this.host.innerHTML=`
       <div class="${k}">
-        <div class="${E} mx-4 max-h-[calc(100vh-60px)] w-full max-w-lg overflow-y-auto p-8 text-center">
+        <div class="${E} mx-4 max-h-[calc(var(--lp-stage-h,100vh)-60px)] w-full max-w-lg overflow-y-auto p-8 text-center">
           <div class="mb-1 text-[13px] uppercase tracking-[0.2em] text-primary">${r("Leaderboard")}</div>
           <div class="mb-4 text-[13px] text-base-content/50">${h}</div>
           <div class="flex flex-col gap-1 text-left">${i||`<span class="text-base-content/50">${r("No scores yet. You could be first!")}</span>`}</div>

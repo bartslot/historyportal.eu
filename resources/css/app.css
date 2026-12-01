@@ -2800,3 +2800,30 @@ html[data-inspector-w] aside[data-resizable-drawer] {
   .story-map-mini-view { fill: transparent; stroke: var(--color-panel-value); stroke-width: 1.5; }
   @media (prefers-reduced-motion: reduce) { .story-map-dot.is-in::before { transition: none; } }
 }
+
+/* ── The player's stage is a fixed 16:9 frame (Bart 12-01) ──────────────────────────────────────
+   The editor composes every scene on a 16:9 canvas, and text, pictures and positions are stored as
+   percentages of it. The player used the whole window, so on a 4:3 board or a 21:9 laptop the same
+   scene sat differently and text could run under the controls. In any landscape window the stage
+   is now the largest 16:9 box that fits, centred, with the page colour as bars around it.
+   A phone held upright keeps the full screen (and its upright title poster): a 16:9 band there
+   would be a strip a third of the screen tall. */
+.lp-stage-frame {
+    /* The frame's height, for panels that cap themselves at a share of the stage (not the window). */
+    --lp-stage-h: 100vh;
+    --lp-stage-w: 100vw;
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+}
+@media (orientation: landscape) {
+    .lp-stage-frame {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        --lp-stage-h: min(100vh, calc(100vw * 9 / 16));
+        --lp-stage-w: min(100vw, calc(100vh * 16 / 9));
+        width: var(--lp-stage-w);
+        height: var(--lp-stage-h);
+    }
+}
