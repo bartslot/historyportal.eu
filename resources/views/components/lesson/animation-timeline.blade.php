@@ -285,9 +285,11 @@
              :style="labelColW ? { width: labelColW + 'px' } : {}" x-ref="labels" data-timeline-labels>
 
             {{-- The column's right edge: the shared resize handle (drag, arrow keys, double-click or
-                 Home to reset). The column sizes itself; remembered per teacher. --}}
+                 Home to reset). The column sizes itself; remembered per teacher. Its grab zone is
+                 only 6px, centred on the border (data-timeline-col-grip in app.css): the shared
+                 20px zone covered the rows' next-keyframe arrow (Bart 2026-11-30). --}}
             <x-ui.resize-handle axis="x" :label="__('Resize the column')"
-                class="absolute inset-y-0 -right-1 z-10" style="width: 8px" data-timeline-col-grip
+                class="absolute inset-y-0 -right-[3px] z-10" style="width: 6px" data-timeline-col-grip
                 x-on:resize-start="colStart($event.detail.pos)" x-on:resize-drag="colMove($event.detail.pos)"
                 x-on:resize-end="colEnd()" x-on:resize-step="colStep($event.detail)"
                 x-on:resize-reset="colReset()" />

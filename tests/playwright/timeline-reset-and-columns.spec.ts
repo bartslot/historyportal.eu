@@ -135,3 +135,25 @@ test('the opacity slider, dragged at a keyed moment, shows what it set and the r
   const key = await page.evaluate((t) => (document.querySelector('[data-timeline]') as any)._x_dataStack[0].keysOf(t, 'opacity').find((k: any) => k.time === 2)?.value, BAL);
   expect(key).toBe(shown.value);
 });
+
+test('the next-keyframe arrow beside the column edge takes a real click, not the resize grip', async ({ page }) => {
+  // Bart, 2026-11-30: "make the space for dragging the side less wide, I can't click on the next
+  // arrow for the timeline". The grip's 20px grab zone reached over the arrow's right half.
+  await open(page, fade);
+  await openGroup(page);
+  const next = page.locator(`[data-timeline-row] [data-timeline-next="${BAL}"] >> visible=true`).first();
+  const b = (await next.boundingBox())!;
+  const grip = (await page.locator('[data-timeline-col-grip]').boundingBox())!;
+  expect(b.x + b.width).toBeLessThanOrEqual(grip.x);
+  // Every column of the arrow's box answers to the arrow itself.
+  const hits = await page.evaluate(({ x, w, y }) => {
+    const out: boolean[] = [];
+    for (let i = 1; i < w; i += 2) out.push(!!document.elementFromPoint(x + i, y)?.closest('[data-timeline-next]'));
+    return out;
+  }, { x: b.x, w: b.width, y: b.y + b.height / 2 });
+  expect(hits.every(Boolean)).toBe(true);
+  // And a real click near its right edge steps the playhead to the next key (4s).
+  await page.mouse.click(b.x + b.width - 3, b.y + b.height / 2);
+  await page.waitForTimeout(300);
+  expect(Math.abs((await timeline(page)).time - 4)).toBeLessThan(0.01);
+});
