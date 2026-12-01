@@ -3332,5 +3332,9 @@
     "Results: :lesson, :when": "Resultados: :lesson, :when",
     "See every answer": "Ver todas las respuestas",
     "You get this after each class session. You can turn it off on the results page.": "Recibes esto después de cada sesión de clase. Puedes desactivarlo en la página de resultados.",
-    "Your class got :pct% of the questions right.": "Tu clase acertó el :pct % de las preguntas."
+    "Your class got :pct% of the questions right.": "Tu clase acertó el :pct % de las preguntas.",
+    "E": "E",
+    "N": "N",
+    "S": "S",
+    "W": "O"
 }

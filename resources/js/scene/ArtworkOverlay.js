@@ -265,7 +265,7 @@ export function normalizeLayer(l) {
         lng: Number.isFinite(l.lng) ? l.lng : null,
         lat: Number.isFinite(l.lat) ? l.lat : null,
         geo: isGeo(l) ? l.geo : null,
-        // A line drawn with the pen (EditsDrawings): once pinned it must follow the map exactly, never by PIN_ZOOM_GROWTH.
+        // A line drawn with the pen (EditsDrawings): once pinned it follows the map exactly (so does every pinned picture now).
         // The editor's payload says so (`drawing`); the saved layer itself carries the strokes.
         drawing: l.drawing === true || (Array.isArray(l.strokes) && l.strokes.length > 0 && !!l.drawn),
         // A vector arrow (arrow-shape.js): its end and its shape. Every other kind ignores these.
@@ -274,17 +274,17 @@ export function normalizeLayer(l) {
   }
 }
 
-/** How much bigger a pinned picture gets for each zoom step in (the map itself doubles). */
-export const PIN_ZOOM_GROWTH = Math.SQRT2
-export const PIN_SCALE_MIN = 0.4
-export const PIN_SCALE_MAX = 2.5
-
-/** The size factor for a pinned picture under this projector: 1 at the scene's opening zoom. */
+/**
+ * The size factor for a picture pinned before pinning kept the map's view (`geo`): 1 at the scene's opening zoom, and
+ * from there exactly the map's own, doubling per zoom step. It used to grow by sqrt 2 a step and stop at 0.4x / 2.5x,
+ * so the picture slid over the places around its own as the map zoomed (Bart 12-01: "the stuck to map assets drift").
+ * Bounded like geoZoomFactor only so a runaway zoom cannot make a node millions of px tall.
+ */
 export function pinZoomFactor(projector) {
   const z = projector?.zoom?.()
   const ref = projector?.refZoom?.()
   if (!Number.isFinite(z) || !Number.isFinite(ref)) return 1
-  return Math.max(PIN_SCALE_MIN, Math.min(PIN_SCALE_MAX, PIN_ZOOM_GROWTH ** (z - ref)))
+  return Math.max(0.01, Math.min(100, 2 ** (z - ref)))
 }
 
 /** A drawing pinned to the map (EditsDrawings): `geo` is the map's zoom and the stage's px when it was drawn. */
@@ -528,8 +528,9 @@ export class ArtworkOverlay {
       item.lng = ll.lng
       item.lat = ll.lat
       if (geo) item.scale /= this._mapFactor(item)
-      // A drawing pinned by hand gets the map's view now, so it grows exactly with the map from here on.
-      else if (item.drawing) item.geo = this._viewGeo(this._projector.zoom?.())
+      // Pinned by hand, a picture or drawing gets the map's view now: it keeps its size this moment and grows and
+      // shrinks exactly with the map from here on, so it covers the same place at every zoom (Bart 12-01).
+      else item.geo = this._viewGeo(this._projector.zoom?.())
     }
     this._emit(item)
     return item.anchor === 'map'
@@ -543,7 +544,7 @@ export class ArtworkOverlay {
   }
 
   /**
-   * Pinned drawings saved without `geo` (pinned by hand before it was kept) grew by PIN_ZOOM_GROWTH, so a route traced
+   * Pinned drawings saved without `geo` (pinned by hand before it was kept) grew by sqrt 2 a step, so a route traced
    * over the map slid off it as soon as the camera zoomed (Bart 11-26: "when I play it drifts"). Give each the view it
    * shows at the scene's opening zoom, where it looks exactly as before, and save it. Editor only.
    * @returns {number} how many layers were given one
@@ -655,10 +656,9 @@ export class ArtworkOverlay {
   }
 
   /**
-   * A picture pinned to a place grows and shrinks with the map, by a set amount (Bart 11-24: "if they
-   * are pinned to the map, they need to be scaled to a certain amount"). Its saved size is its size at
-   * the scene's opening frame; a map zoomed in one step (twice as close) makes it PIN_ZOOM_GROWTH
-   * times as big, held between PIN_SCALE_MIN and PIN_SCALE_MAX so it never fills the stage or vanishes.
+   * A picture pinned to a place grows and shrinks exactly with the map, so it keeps covering the same place
+   * (Bart 12-01, replacing the sqrt-2 rule of 11-24 that let pinned pictures drift). With `geo` the size is
+   * relative to the view it was pinned in; without it, to the scene's opening frame (pinZoomFactor).
    */
   _mapFactor(item, axis = 'y') {
     if (item?.anchor !== 'map') return 1
