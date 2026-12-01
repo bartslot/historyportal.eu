@@ -179,4 +179,17 @@ class QuizLeaderboardAccumulationTest extends TestCase
 
         $this->assertSame([45], QuizScore::pluck('score')->all());
     }
+
+    public function test_the_board_shows_the_class_playing_now_not_the_morning_class(): void
+    {
+        $this->submit('Sanne', 40, $this->firstQuiz)->assertCreated();
+        $this->submit('Daan', 30, $this->firstQuiz)->assertCreated();
+
+        $this->travel(5)->hours();
+        $this->submit('Sanne', 10, $this->firstQuiz)->assertCreated();
+
+        $board = $this->board();
+        $this->assertSame(1, $board['players']);
+        $this->assertSame(10, $board['top'][0]['score']);
+    }
 }

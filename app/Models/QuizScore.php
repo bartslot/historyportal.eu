@@ -17,6 +17,35 @@ class QuizScore extends Model
      */
     public const SESSION_GAP_MINUTES = 45;
 
+    /**
+     * Split runs into class sessions, oldest first: a gap of more than SESSION_GAP_MINUTES after the
+     * last activity starts a new session.
+     *
+     * ponytail: time gaps only. Two classes playing one lesson in the same hour merge; a session id
+     * sent by the player (class screen mode) is the upgrade.
+     *
+     * @param  \Illuminate\Support\Collection<int, self>  $scores
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, self>>
+     */
+    public static function sessions(\Illuminate\Support\Collection $scores): \Illuminate\Support\Collection
+    {
+        $gap = self::SESSION_GAP_MINUTES * 60;
+        $sessions = collect();
+        $current = collect();
+        $last = null;
+
+        foreach ($scores->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $score) {
+            if ($last !== null && $score->created_at->getTimestamp() - $last > $gap) {
+                $sessions->push($current);
+                $current = collect();
+            }
+            $current->push($score);
+            $last = max($last ?? 0, $score->updated_at->getTimestamp());
+        }
+
+        return $current->isEmpty() ? $sessions : $sessions->push($current);
+    }
+
     protected $fillable = [
         'lesson_id', 'quiz_scene_id', 'nickname', 'classroom_member_id', 'score',
         'correct', 'total', 'integrity', 'source',

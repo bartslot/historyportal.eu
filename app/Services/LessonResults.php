@@ -98,31 +98,13 @@ final class LessonResults
     }
 
     /**
-     * Runs split into class sessions, oldest first: a gap of more than SESSION_GAP_MINUTES between
-     * two runs starts a new session.
-     *
-     * ponytail: time gaps only. Two classes playing one lesson in the same hour merge; a session id
-     * sent by the player (class screen mode) is the upgrade.
+     * This view's runs split into class sessions (QuizScore::sessions), oldest first.
      *
      * @return Collection<int, Collection<int, QuizScore>>
      */
     private function sessionClusters(): Collection
     {
-        $gap = QuizScore::SESSION_GAP_MINUTES * 60;
-        $sessions = collect();
-        $current = collect();
-        $last = null;
-
-        foreach ($this->scores()->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $score) {
-            if ($last !== null && $score->created_at->getTimestamp() - $last > $gap) {
-                $sessions->push($current);
-                $current = collect();
-            }
-            $current->push($score);
-            $last = max($last ?? 0, $score->updated_at->getTimestamp());
-        }
-
-        return $current->isEmpty() ? $sessions : $sessions->push($current);
+        return QuizScore::sessions($this->scores());
     }
 
     /**

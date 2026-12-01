@@ -217,7 +217,7 @@ class QuizLeaderboardController extends Controller
     }
 
     /**
-     * Each player's summed score across every quiz scene in the lesson.
+     * Each player's summed score across every quiz scene, in the class session playing now.
      *
      * Summed at read time rather than kept in a running column: the per-scene rows stay intact for
      * the teacher's report, which reads answers off individual runs and would lose which quiz a
@@ -227,9 +227,14 @@ class QuizLeaderboardController extends Controller
      */
     private function playerTotals(Lesson $lesson): array
     {
-        return QuizScore::where('lesson_id', $lesson->id)
-            ->orderBy('id')
-            ->get(['id', 'nickname', 'classroom_member_id', 'score', 'correct', 'total', 'integrity'])
+        // The class playing now, not every class that ever played: the 08:45 Sanne and the 14:00
+        // Sanne are two children, and the afternoon board should not carry the morning's scores.
+        $current = QuizScore::sessions(
+            QuizScore::where('lesson_id', $lesson->id)
+                ->get(['id', 'nickname', 'classroom_member_id', 'score', 'correct', 'total', 'integrity', 'created_at', 'updated_at']),
+        )->last() ?? collect();
+
+        return $current->sortBy('id')
             ->reduce(function (array $carry, QuizScore $row): array {
                 $key = $this->identityFor($row->nickname, $row->classroom_member_id);
 
