@@ -3291,10 +3291,6 @@
     "See every answer": "Vedi tutte le risposte",
     "You get this after each class session. You can turn it off on the results page.": "Ricevi questa email dopo ogni sessione. Puoi disattivarla nella pagina dei risultati.",
     "Your class got :pct% of the questions right.": "La tua classe ha risposto bene al :pct% delle domande.",
-    "E": "E",
-    "N": "N",
-    "S": "S",
-    "W": "O",
-    "Smallest": "Più piccolo",
-    "Largest": "Più grande"
+    "Lat": "Lat.",
+    "Long": "Long."
 }

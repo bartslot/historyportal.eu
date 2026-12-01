@@ -225,9 +225,6 @@
                         'lng'     => isset($l['lng']) ? (float) $l['lng'] : null,
                         'lat'     => isset($l['lat']) ? (float) $l['lat'] : null,
                         'geo' => is_array($l['geo'] ?? null) ? $l['geo'] : null,
-                        // Its smallest / largest width while the map zooms (px on a full-HD board); null = defaults.
-                        'pin_min_px' => isset($l['pin_min_px']) ? (float) $l['pin_min_px'] : null,
-                        'pin_max_px' => isset($l['pin_max_px']) ? (float) $l['pin_max_px'] : null,
                         'wobble'  => isset($l['wobble']) ? (int) $l['wobble'] : null,
                         'z'       => isset($l['z']) ? (int) $l['z'] : null,
                         // 3D / video layers ride as an iframe embed instead of an image.

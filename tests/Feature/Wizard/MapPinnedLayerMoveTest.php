@@ -148,14 +148,42 @@ class MapPinnedLayerMoveTest extends TestCase
         $this->assertEquals(['zoom' => 1.736, 'px' => 955.1, 'w' => 1698], $this->layer()['geo']);
     }
 
-    public function test_a_map_view_is_not_kept_on_a_picture_that_is_not_a_drawing(): void
+    public function test_a_pinned_picture_keeps_the_map_view_it_was_pinned_at_too(): void
     {
+        // Bart 12-01: every pinned picture follows the map exactly, not only a drawing. Without its view, a
+        // picture pinned at another zoom than the scene opens at came back another size after a reload.
         Livewire::actingAs($this->teacher)
             ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
             ->call('selectScene', $this->scene->id)
             ->call('moveArtworkLayer', $this->icon->id, 50.0, 50.0, 1.0, 'map', 60.6, 34.8, 0.0, null, ['zoom' => 2, 'px' => 900, 'w' => 1600]);
 
+        $this->assertEquals(['zoom' => 2, 'px' => 900, 'w' => 1600], $this->layer()['geo']);
+    }
+
+    public function test_unpinning_drops_the_map_view(): void
+    {
+        Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->scene->id)
+            ->call('moveArtworkLayer', $this->icon->id, 50.0, 50.0, 1.0, 'map', 60.6, 34.8, 0.0, null, ['zoom' => 2, 'px' => 900, 'w' => 1600])
+            ->call('moveArtworkLayer', $this->icon->id, 50.0, 50.0, 1.0, 'screen');
+
         $this->assertArrayNotHasKey('geo', $this->layer());
+    }
+
+    public function test_the_place_can_be_typed_in(): void
+    {
+        // Bart 12-01: "make the lat/long coordinates editable in the panel".
+        Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->scene->id)
+            ->call('moveArtworkLayer', $this->icon->id, 50.0, 50.0, 1.0, 'map', 60.6, 34.8)
+            ->call('updateArtworkLayer', $this->icon->id, 'lat', '45.4387')
+            ->call('updateArtworkLayer', $this->icon->id, 'lng', '200');
+
+        $layer = $this->layer();
+        $this->assertEqualsWithDelta(45.4387, $layer['lat'], 0.0001);
+        $this->assertEqualsWithDelta(180.0, $layer['lng'], 0.0001, 'clamped to the real world');
     }
 
     public function test_the_timeline_keeps_the_stage_its_keys_were_set_in(): void
