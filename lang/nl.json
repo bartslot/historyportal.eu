@@ -3336,5 +3336,7 @@
     "E": "O",
     "N": "N",
     "S": "Z",
-    "W": "W"
+    "W": "W",
+    "Smallest": "Kleinst",
+    "Largest": "Grootst"
 }

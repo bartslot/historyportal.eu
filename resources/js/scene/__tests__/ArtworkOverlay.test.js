@@ -798,3 +798,72 @@ describe('ArtworkOverlay — crop and circle mask', () => {
     expect(node(el).style.height).toBe('40%')
   })
 })
+
+// Bart 12-01: "we need a min width, and max width with scaling ... a minimum of 100px is standard", "but can be changed".
+describe('a pinned picture stays between its smallest and largest width', () => {
+  const proj = (z) => ({
+    project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }),
+    unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }),
+    zoom: () => z, refZoom: () => 4,
+  })
+  // A 960 x 540 stage (half a full-HD board) whose pictures are as wide as they are tall in px.
+  const stage = () => {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'clientWidth', { value: 960 })
+    Object.defineProperty(el, 'clientHeight', { value: 540 })
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 540, right: 960, bottom: 540, x: 0, y: 0 })
+    return el
+  }
+  const widthOf = (overlay) => {
+    const node = overlay.host.querySelector('[data-layer-id]')
+    return (parseFloat(node.style.height) / 100) * 540
+  }
+  const square = (overlay) => {
+    for (const node of overlay.host.querySelectorAll('[data-layer-id]')) {
+      Object.defineProperty(node, 'offsetWidth', { configurable: true, get: () => (parseFloat(node.style.height) / 100) * 540 })
+    }
+  }
+  const pinned = (overlay, extra = {}) => {
+    overlay.setLayers([layer({ anchor: 'map', lng: 0, lat: 0, height: 20, ...extra })])
+    square(overlay)
+    overlay.refreshPositions()
+  }
+
+  it('never gets smaller than 100 px on a full-HD board (50 px on this half-size stage)', () => {
+    const p = proj(4)
+    const overlay = new ArtworkOverlay(stage())
+    overlay.setProjector(p)
+    pinned(overlay)
+    expect(widthOf(overlay)).toBeCloseTo(108)   // 20% of 540, at the opening zoom: within bounds
+    p.zoom = () => 0                            // four steps out: the map is 1/16, the picture would be 6.75 px
+    overlay.refreshPositions()
+    expect(widthOf(overlay)).toBeCloseTo(50)
+  })
+
+  it('never gets bigger than 960 px on a full-HD board (480 px here)', () => {
+    const p = proj(4)
+    const overlay = new ArtworkOverlay(stage())
+    overlay.setProjector(p)
+    pinned(overlay)
+    p.zoom = () => 7   // 8x: 864 px
+    overlay.refreshPositions()
+    expect(widthOf(overlay)).toBeCloseTo(480)
+  })
+
+  it('takes the teacher\'s own smallest and largest when set', () => {
+    const p = proj(0)
+    const overlay = new ArtworkOverlay(stage())
+    overlay.setProjector(p)
+    pinned(overlay, { pin_min_px: 200 })
+    expect(widthOf(overlay)).toBeCloseTo(100)   // 200 px on full HD = 100 px on this stage
+  })
+
+  it('leaves a picture on the screen (not pinned) its own size', () => {
+    const overlay = new ArtworkOverlay(stage())
+    overlay.setProjector(proj(0))
+    overlay.setLayers([layer({ height: 2 })])
+    square(overlay)
+    overlay.refreshPositions()
+    expect(widthOf(overlay)).toBeCloseTo(10.8)
+  })
+})

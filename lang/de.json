@@ -3294,5 +3294,7 @@
     "E": "O",
     "N": "N",
     "S": "S",
-    "W": "W"
+    "W": "W",
+    "Smallest": "Kleinste",
+    "Largest": "Größte"
 }
