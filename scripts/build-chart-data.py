@@ -169,7 +169,7 @@ def simplify(line: list, tol: float) -> list:
 # Area (km2) an island needs before it is drawn at a zoom. MUST equal ISLET_KM2 in
 # resources/js/map-chart.js (asserted by map-chart.test.js): the glaze tiles leave out the shallows of
 # exactly the islands the map leaves out, or a pale halo floats on the sea with nothing in it.
-ISLET_KM2 = [(0, 20000), (2.5, 3000), (3.5, 800), (4.5, 40), (5, 10), (5.5, 0)]
+ISLET_KM2 = [(0, 5000), (2.5, 3000), (3.5, 800), (4.5, 40), (5, 10), (5.5, 0)]
 
 
 def islet_km2(zoom: float) -> float:
@@ -791,6 +791,14 @@ def build(land_path: Path, peaks_path: Path, summits_path: Path, out: Path, tile
         versions = json.loads(VERSION_FILE.read_text())
         for name in ('wash-land', 'wash-sea'):
             versions[name] = hashlib.sha256((out / f'{name}/0/0/0.webp').read_bytes()).hexdigest()[:10]
+        # The sea glaze and the shore bleed change with the island rule (ISLET_KM2), often not in their z0 tile: hash
+        # every tile, so a rebuild reaches teachers at once instead of after a month in the cache (Bart 12-01, islands).
+        for name in ('glaze', 'bleed'):
+            h = hashlib.sha256()
+            for f in sorted((out / name).rglob('*.webp')):
+                h.update(f.relative_to(out / name).as_posix().encode())
+                h.update(f.read_bytes())
+            versions[name] = h.hexdigest()[:10]
         versions['glyphs'] = hashlib.sha256(b''.join((out / f'art/glyphs-{f}.webp').read_bytes() for f in range(GLYPH_FAMILIES))).hexdigest()[:10]
         VERSION_FILE.write_text(json.dumps(versions, indent=2) + '\n')
         for name, data in zip(('land', 'lakes', 'coast'), chart_shapes(land_path, lakes_path)):
