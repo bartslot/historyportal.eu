@@ -417,6 +417,8 @@ class Step3SceneConfigurator extends Component
                 'lng' => isset($l['lng']) ? (float) $l['lng'] : null,
                 'lat' => isset($l['lat']) ? (float) $l['lat'] : null,
                 'geo' => is_array($l['geo'] ?? null) ? $l['geo'] : null,
+                'pin_min_px' => isset($l['pin_min_px']) ? (float) $l['pin_min_px'] : null,
+                'pin_max_px' => isset($l['pin_max_px']) ? (float) $l['pin_max_px'] : null,
                 // A pen drawing (its strokes stay on the server): pinned, it grows exactly with the map.
                 'drawing' => Drawings::isDrawingLayer($l),
                 // Animate tab: entrance movement, its delay in seconds, and the easing key.

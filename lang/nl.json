@@ -3337,6 +3337,8 @@
     "N": "N",
     "S": "Z",
     "W": "W",
+    "Smallest": "Kleinst",
+    "Largest": "Grootst",
     "Copy link": "Link kopiëren",
     ":min to :max letters or numbers. Links with the old code keep opening this lesson.": ":min tot :max letters of cijfers. Links met de oude code openen deze les gewoon.",
     "Use only letters A to Z and numbers.": "Gebruik alleen letters A tot Z en cijfers.",

@@ -507,6 +507,10 @@ trait EditsSceneArtwork
             // int would quietly round a locked 10:3 box off its proportion on every keystroke.
             'height' => [1, 200],
             'width' => [1, 200],
+            // A picture pinned to the map: its smallest and largest width while the map zooms, in px on a
+            // full-HD board (ArtworkOverlay pinnedWidthBounds). Absent = 100 / 960.
+            'pin_min_px' => [20, 960],
+            'pin_max_px' => [100, 1920],
             'wobble' => [0, 2],
             'opacity' => [0.05, 1],
             'kind' => ['figure', 'strip', 'cover', SceneArrow::KIND],

@@ -206,6 +206,9 @@ export function normalizeLayer(l) {
         // gives a layer one, so nothing that already exists changes shape.
         width: Number.isFinite(l.width) ? l.width : null,
         depth: Number.isFinite(l.depth) ? l.depth : 1,   // parallax: higher = follows the camera more
+        // A pinned picture's smallest and largest width while the map zooms (pinnedWidthBounds); null = the defaults.
+        pin_min_px: Number.isFinite(Number(l.pin_min_px)) && l.pin_min_px !== null ? Number(l.pin_min_px) : null,
+        pin_max_px: Number.isFinite(Number(l.pin_max_px)) && l.pin_max_px !== null ? Number(l.pin_max_px) : null,
         blur: Number.isFinite(l.blur) ? l.blur : 0,
         opacity: Number.isFinite(l.opacity) ? l.opacity : 1,
         // CSS mix-blend-mode. 'multiply' is what makes a scanned engraving or map sit ON the
@@ -285,6 +288,24 @@ export function pinZoomFactor(projector) {
   const ref = projector?.refZoom?.()
   if (!Number.isFinite(z) || !Number.isFinite(ref)) return 1
   return Math.max(0.01, Math.min(100, 2 ** (z - ref)))
+}
+
+/**
+ * A pinned picture follows the map, but never shrinks below PIN_MIN_PX wide or grows past PIN_MAX_PX (Bart 12-01:
+ * "the assets shouldn't be zoomed that they become too small, a minimum of 100px is standard", "but can be
+ * changed"). Pixels on a full-HD class board (PIN_REF_STAGE_W wide); on any other stage they scale with it, so the
+ * editor's small canvas shows the same proportion the class will see. Each layer can set its own (pin_min_px/max).
+ */
+export const PIN_MIN_PX = 100
+export const PIN_MAX_PX = 960
+export const PIN_REF_STAGE_W = 1920
+
+/** The [min, max] width in px on a stage `stageW` px wide for this layer; max never below min. */
+export function pinnedWidthBounds(item, stageW) {
+  const k = stageW > 0 ? stageW / PIN_REF_STAGE_W : 1
+  const min = (Number.isFinite(item?.pin_min_px) && item.pin_min_px > 0 ? item.pin_min_px : PIN_MIN_PX) * k
+  const max = (Number.isFinite(item?.pin_max_px) && item.pin_max_px > 0 ? item.pin_max_px : PIN_MAX_PX) * k
+  return [min, Math.max(min, max)]
 }
 
 /** A drawing pinned to the map (EditsDrawings): `geo` is the map's zoom and the stage's px when it was drawn. */
@@ -599,9 +620,38 @@ export class ArtworkOverlay {
         el.style.height = `${this._heightPct(item)}%`
         const w = this._widthPct(item)
         if (w !== null) el.style.width = `${w}%`
+        this._fitPinnedWidth(item, el)
         this._syncChrome(item)
       }
     }
+  }
+
+  /**
+   * Hold a pinned picture between its smallest and largest width (pinnedWidthBounds): past them it stops scaling
+   * with the map and keeps its centre on its place. Measured on the laid-out box, so a cropped picture, one with a
+   * width of its own and one sized by its image all clamp the same way. A picture whose image has not loaded yet
+   * (no width) is fitted when it loads.
+   */
+  _fitPinnedOnLoad(item, node) {
+    this._fitPinnedWidth(item, node)
+    const img = node.querySelector('img')
+    if (img && !img.complete) {
+      img.addEventListener('load', () => { this._fitPinnedWidth(item, node); this._syncChrome(item) }, { once: true })
+    }
+  }
+
+  _fitPinnedWidth(item, el) {
+    if (item.anchor !== 'map' || !this._projector || item.kind === 'arrow') return
+    const width = el.offsetWidth
+    const stageW = this.host.clientWidth
+    if (!(width > 0) || !(stageW > 0)) return
+    const [min, max] = pinnedWidthBounds(item, stageW)
+    const target = Math.min(max, Math.max(min, width))
+    if (Math.abs(target - width) < 0.5) return
+    const k = target / width
+    el.style.height = `${this._heightPct(item) * k}%`
+    const w = this._widthPct(item)
+    if (w !== null) el.style.width = `${w * k}%`
   }
 
   /** Bring every pinned layer's x/y up to date with the live map, before the next paint. */
@@ -782,7 +832,7 @@ export class ArtworkOverlay {
       value = this._keyedOnMap(key, Number(value))
     }
 
-    const NUMERIC = ['x', 'y', 'scale', 'height', 'width', 'opacity', 'blur', 'white_key', 'depth', 'rotation', 'tint_opacity', 'occlude', ...SIT_KEYS, ...ARROW_KEYS]
+    const NUMERIC = ['x', 'y', 'scale', 'height', 'width', 'pin_min_px', 'pin_max_px', 'opacity', 'blur', 'white_key', 'depth', 'rotation', 'tint_opacity', 'occlude', ...SIT_KEYS, ...ARROW_KEYS]
     const BOOLEAN = ['grayscale', 'flip_x', 'flip_y', 'locked']
     item[key] = NUMERIC.includes(key) ? Number(value) : (BOOLEAN.includes(key) ? !!value : value)
     // A width of null is "no width of its own", not zero: Number(null) is 0, which drew the layer
@@ -827,7 +877,9 @@ export class ArtworkOverlay {
         break
       case 'scale':
       case 'height':
-      case 'width': {
+      case 'width':
+      case 'pin_min_px':
+      case 'pin_max_px': {
         node.style.height = `${this._heightPct(item)}%`
         const w = this._widthPct(item)
         // No explicit width means `max-content`, written out, never ''. Clearing the inline width
@@ -844,6 +896,7 @@ export class ArtworkOverlay {
           liveImg.style.objectFit = w === null ? '' : 'fill'
         }
         if (item.crop || item.mask_shape === 'circle') this._applyCrop(item, node)
+        this._fitPinnedWidth(item, node)
         this._syncChrome(item)
         break
       }
@@ -1192,8 +1245,10 @@ export class ArtworkOverlay {
     this.host.innerHTML = ''
     this._camNodes = null   // the camera's node map points at the nodes just thrown away
     for (const item of this._layers) {
-      this.host.appendChild(this._node(item))
+      const node = this._node(item)
+      this.host.appendChild(node)
       if (!this.readonly) this.host.appendChild(this._chrome(item))
+      if (item.anchor === 'map') this._fitPinnedOnLoad(item, node)
     }
     for (const item of this._layers) this._syncChrome(item)
     this._applySelection()

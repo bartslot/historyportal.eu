@@ -3337,6 +3337,8 @@
     "N": "N",
     "S": "S",
     "W": "O",
+    "Smallest": "Más pequeño",
+    "Largest": "Más grande",
     "Copy link": "Copiar enlace",
     ":min to :max letters or numbers. Links with the old code keep opening this lesson.": "De :min a :max letras o números. Los enlaces con el código antiguo siguen abriendo esta lección.",
     "Use only letters A to Z and numbers.": "Usa solo letras de la A a la Z y números.",
