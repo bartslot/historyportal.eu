@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { TextOverlayLayer } from '../TextOverlayLayer.js'
+import { TextOverlayLayer, sizeCss } from '../TextOverlayLayer.js'
 
 const host = () => document.createElement('div')
 
@@ -276,5 +276,63 @@ describe('TextOverlayLayer lock: overlapping locked boxes', () => {
     expect(reached).toHaveBeenCalledTimes(1)
     expect(layer._selectedId).toBeNull()
     el.remove()
+  })
+})
+
+describe('text sized to the canvas, never past its bottom', () => {
+  it('sizes text as a percentage of the canvas width, not the window', () => {
+    expect(sizeCss({ size: 'sm' })).toBe('1.4cqw')
+    expect(sizeCss({ size: 'md' })).toBe('2.2cqw')
+    expect(sizeCss({ size: 'xl' })).toBe('4.6cqw')
+    expect(sizeCss({ size: 'nonsense' })).toBe('2.2cqw')
+    expect(sizeCss({ size: 'md' }, 0.5)).toBe('1.1cqw')
+  })
+
+  it('makes its host the size container those percentages refer to', () => {
+    const el = host()
+    new TextOverlayLayer(el)
+    expect(el.style.containerType).toBe('size')
+  })
+
+  it('shrinks a box whose text would run past the canvas bottom, and stops at 40%', () => {
+    const el = host()
+    // A 1000x562 canvas.
+    el.getBoundingClientRect = () => ({ top: 0, bottom: 562, height: 562, left: 0, right: 1000, width: 1000 })
+    const layer = new TextOverlayLayer(el)
+    const sizes = []
+    // The box is 900px tall at full size and shrinks with its font.
+    const realCreate = document.createElement.bind(document)
+    const spy = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const node = realCreate(tag)
+      if (tag === 'div') {
+        node.getBoundingClientRect = () => {
+          const pct = parseFloat(node.style.fontSize) || 2.2
+          if (node.dataset.textId) sizes.push(pct)
+          return { top: 100, bottom: 100 + 800 * (pct / 2.2), height: 800 * (pct / 2.2) }
+        }
+      }
+      return node
+    })
+    layer.setTexts([{ id: 'a', text: 'A long paragraph', x: 5, y: 15, size: 'md' }])
+    spy.mockRestore()
+
+    const node = el.querySelector('[data-text-id="a"]')
+    const final = parseFloat(node.style.fontSize)
+    expect(final).toBeLessThan(2.2)
+    // 100 + 800 * f <= 562 - 11.24  ->  f <= ~0.56
+    expect(100 + 800 * (final / 2.2)).toBeLessThanOrEqual(562 - 562 * 0.02)
+
+    // A box that can never fit stops at 40% of its size instead of vanishing.
+    el.getBoundingClientRect = () => ({ top: 0, bottom: 60, height: 60, left: 0, right: 1000, width: 1000 })
+    layer._fitToStage(node, layer._texts[0])
+    expect(parseFloat(node.style.fontSize)).toBeCloseTo(2.2 * 0.4, 3)
+  })
+
+  it('leaves text that fits at its full size', () => {
+    const el = host()
+    el.getBoundingClientRect = () => ({ top: 0, bottom: 562, height: 562, left: 0, right: 1000, width: 1000 })
+    const layer = new TextOverlayLayer(el)
+    layer.setTexts([{ id: 'a', text: 'Rome', x: 5, y: 5, size: 'lg' }])
+    expect(el.querySelector('[data-text-id="a"]').style.fontSize).toBe('3.2cqw')
   })
 })

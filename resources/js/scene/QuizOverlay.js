@@ -955,7 +955,7 @@ export class QuizOverlay {
 
     this.host.innerHTML = `
       <div class="${SCRIM}">
-        <div class="${CARD} mx-4 max-h-[calc(100vh-60px)] w-full max-w-lg overflow-y-auto p-8 text-center">
+        <div class="${CARD} mx-4 max-h-[calc(var(--lp-stage-h,100vh)-60px)] w-full max-w-lg overflow-y-auto p-8 text-center">
           <div class="mb-1 text-[13px] uppercase tracking-[0.2em] text-primary">${t('Leaderboard')}</div>
           <div class="mb-4 text-[13px] text-base-content/50">${playerCount}</div>
           <div class="flex flex-col gap-1 text-left">${rows || `<span class="text-base-content/50">${t('No scores yet. You could be first!')}</span>`}</div>

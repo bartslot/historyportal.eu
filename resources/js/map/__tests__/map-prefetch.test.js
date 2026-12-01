@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { sceneViews, tilesForView, tileUrlsFor, tileUrlsForBox, visibleSources, prefetchBox } from '../map-prefetch.js'
-import { pinZoomFactor, PIN_SCALE_MAX, PIN_SCALE_MIN } from '../../scene/ArtworkOverlay.js'
+import { pinZoomFactor } from '../../scene/ArtworkOverlay.js'
 
 describe('tilesForView', () => {
   it('picks the tiles a view covers at the source zoom, clamped to its max zoom', () => {
@@ -65,10 +65,12 @@ describe('pinZoomFactor', () => {
     expect(pinZoomFactor(null)).toBe(1)
     expect(pinZoomFactor(at(5, NaN))).toBe(1)
   })
-  it('grows by sqrt 2 a zoom step, held between its bounds', () => {
-    expect(pinZoomFactor(at(6, 4))).toBeCloseTo(2)
-    expect(pinZoomFactor(at(20, 4))).toBe(PIN_SCALE_MAX)
-    expect(pinZoomFactor(at(0, 10))).toBe(PIN_SCALE_MIN)
+  // Bart 12-01: "if I zoom in or out the stuck to map assets drift". A pinned picture grew by sqrt 2 a step and
+  // stopped at 0.4x / 2.5x while the map doubles, so it slid over the places around it.
+  it('doubles with every zoom step, exactly like the map', () => {
+    expect(pinZoomFactor(at(6, 4))).toBeCloseTo(4)
+    expect(pinZoomFactor(at(3, 4))).toBeCloseTo(0.5)
+    expect(pinZoomFactor(at(4 + 3.5, 4))).toBeCloseTo(2 ** 3.5)
   })
 })
 
