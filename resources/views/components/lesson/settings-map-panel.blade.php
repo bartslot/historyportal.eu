@@ -300,25 +300,17 @@
                     ? __('Stays on this place as the map pans and zooms.')
                     : __('Sits at a fixed spot on the screen.') }}
             </p>
-            {{-- Where it is pinned, so a teacher can check it is the right place (Bart 12-01: "these need LAT/LONG"). --}}
+            {{-- Where it is pinned, and editable: type a place's latitude and longitude and the picture goes there
+                 (Bart 12-01: "these need LAT/LONG coordinates", "make the lat/long coordinates editable"). North and
+                 east are positive, as on every map. Dragging the picture on the map fills these in. --}}
             @if ($isPinned && is_numeric($layer['lat'] ?? null) && is_numeric($layer['lng'] ?? null))
-                @php $plat = (float) $layer['lat']; $plng = (float) $layer['lng']; @endphp
-                <p class="mt-1 text-xs tabular-nums text-base-content/60" data-pin-coords>
-                    {{ number_format(abs($plat), 4) }}° {{ $plat >= 0 ? __('N') : __('S') }}, {{ number_format(abs($plng), 4) }}° {{ $plng >= 0 ? __('E') : __('W') }}
-                </p>
-            @endif
-
-            {{-- How small and how big it may get while the map zooms (Bart 12-01: a minimum of 100px is standard, but
-                 can be changed). Pixels on a full-HD class board; ArtworkOverlay pinnedWidthBounds scales them to
-                 any other stage, so the editor's canvas shows the same proportion. --}}
-            @if ($isPinned && ! $isArrow)
-                <div class="mt-2 space-y-1">
-                    <x-ui.slider-row :label="__('Smallest')" :min="20" :max="960" :step="10"
-                                     :value="$val('pin_min_px', 100)" :display="(string) (int) $val('pin_min_px', 100)" unit="px" :default="100"
-                                     :on-input="$live('pin_min_px')" :on-change="$save('pin_min_px')" />
-                    <x-ui.slider-row :label="__('Largest')" :min="100" :max="1920" :step="20"
-                                     :value="$val('pin_max_px', 960)" :display="(string) (int) $val('pin_max_px', 960)" unit="px" :default="960"
-                                     :on-input="$live('pin_max_px')" :on-change="$save('pin_max_px')" />
+                <div class="mt-2 flex items-center gap-2" data-pin-coords>
+                    <x-ui.stepper-field :glyph="__('Lat')" :label="__('Latitude')" :min="-90" :max="90" :step="0.0001"
+                                        :value="$num($layer['lat'], 4)"
+                                        :on-input="$live('lat')" :on-change="$save('lat')" class="min-w-0 flex-1" />
+                    <x-ui.stepper-field :glyph="__('Long')" :label="__('Longitude')" :min="-180" :max="180" :step="0.0001"
+                                        :value="$num($layer['lng'], 4)"
+                                        :on-input="$live('lng')" :on-change="$save('lng')" class="min-w-0 flex-1" />
                 </div>
             @endif
         </div>
