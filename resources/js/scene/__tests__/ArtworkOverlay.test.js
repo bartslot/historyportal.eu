@@ -262,14 +262,32 @@ describe('ArtworkOverlay — pinned to the map', () => {
       expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(20)
     })
 
-    it('a picture that is not a drawing still grows by the set amount', () => {
+    // Bart 12-01: every pinned picture, not only a drawing, stays on its place as the map zooms.
+    it('a picture pinned by hand keeps its size now, then follows the map exactly', () => {
       const saved = []
       const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
-      overlay.setProjector(zoomed(4))
+      const proj = zoomed(5)   // the teacher zoomed in two steps past the opening zoom before pinning
+      overlay.setProjector(proj)
       overlay.setLayers([layer({ x: 60, y: 50 })])
+      const before = overlay._heightPct(overlay._layers[0])
 
       overlay.togglePin(1)
-      expect(saved.at(-1).geo).toBeUndefined()
+      expect(saved.at(-1)).toMatchObject({ anchor: 'map', geo: { zoom: 5, px: 900, w: 1600 } })
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before)   // no jump on pinning
+      proj.zoom = () => 4
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before / 2)
+      proj.zoom = () => 8
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before * 8)
+    })
+
+    it('a picture pinned before this keeps its saved size at the opening zoom, and follows the map from there', () => {
+      const overlay = new ArtworkOverlay(sized())
+      const proj = zoomed(3, 3)
+      overlay.setProjector(proj)
+      overlay.setLayers([layer({ anchor: 'map', lng: 10, lat: -20 })])
+      const atOpening = overlay._heightPct(overlay._layers[0])
+      proj.zoom = () => 1
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(atOpening / 4)
     })
 
     it('gives an old pinned drawing the view of its opening zoom, so it looks the same there and follows the map', () => {

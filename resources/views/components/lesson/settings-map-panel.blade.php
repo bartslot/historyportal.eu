@@ -300,6 +300,13 @@
                     ? __('Stays on this place as the map pans and zooms.')
                     : __('Sits at a fixed spot on the screen.') }}
             </p>
+            {{-- Where it is pinned, so a teacher can check it is the right place (Bart 12-01: "these need LAT/LONG"). --}}
+            @if ($isPinned && is_numeric($layer['lat'] ?? null) && is_numeric($layer['lng'] ?? null))
+                @php $plat = (float) $layer['lat']; $plng = (float) $layer['lng']; @endphp
+                <p class="mt-1 text-xs tabular-nums text-base-content/60" data-pin-coords>
+                    {{ number_format(abs($plat), 4) }}° {{ $plat >= 0 ? __('N') : __('S') }}, {{ number_format(abs($plng), 4) }}° {{ $plng >= 0 ? __('E') : __('W') }}
+                </p>
+            @endif
         </div>
     @endif
 </div>
