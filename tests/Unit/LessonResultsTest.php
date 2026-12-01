@@ -188,4 +188,17 @@ class LessonResultsTest extends TestCase
         $afternoon = new LessonResults($this->lesson, null, $sessions[0]['starts_at'], $sessions[0]['ends_at']);
         $this->assertEqualsCanonicalizing(['Emma V.', 'Noor'], array_column($afternoon->players(), 'name'));
     }
+
+    public function test_a_childs_integrity_readings_combine_across_quizzes(): void
+    {
+        QuizScore::query()->update(['integrity' => null]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 10, 'correct' => 1, 'total' => 1,
+            'integrity' => ['same_letter_streak' => 2, 'rapid_guesses' => 1, 'focus_drops' => 1]]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 10, 'correct' => 1, 'total' => 1,
+            'integrity' => ['same_letter_streak' => 5, 'rapid_guesses' => 1, 'focus_drops' => 1]]);
+
+        $emma = collect((new LessonResults($this->lesson))->players())->firstWhere('name', 'Emma V.');
+
+        $this->assertSame(['same_letter_streak' => 5, 'rapid_guesses' => 2, 'focus_drops' => 2], $emma['integrity']);
+    }
 }

@@ -124,6 +124,27 @@ final class LessonResults
     }
 
     /**
+     * One child's telemetry over all their quizzes: the longest same-position streak, and the
+     * rushed answers and tab exits added up. Null when no run sent any.
+     *
+     * @param  Collection<int, QuizScore>  $runs
+     * @return array{same_letter_streak: int, rapid_guesses: int, focus_drops: int}|null
+     */
+    private function combinedIntegrity(Collection $runs): ?array
+    {
+        $readings = $runs->pluck('integrity')->filter();
+        if ($readings->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'same_letter_streak' => (int) $readings->max(fn (array $r) => (int) ($r['same_letter_streak'] ?? 0)),
+            'rapid_guesses' => (int) $readings->sum(fn (array $r) => (int) ($r['rapid_guesses'] ?? 0)),
+            'focus_drops' => (int) $readings->sum(fn (array $r) => (int) ($r['focus_drops'] ?? 0)),
+        ];
+    }
+
+    /**
      * @param  Collection<int, QuizScore>  $runs
      * @return array<string, mixed>
      */
@@ -143,7 +164,7 @@ final class LessonResults
             'needs_help' => ($pct ?? 100) < self::NEEDS_HELP_BELOW_PCT,
             'source' => $first->source,
             // Worst-looking reading wins, as on the public board.
-            'integrity' => $runs->pluck('integrity')->filter()->first(),
+            'integrity' => $this->combinedIntegrity($runs),
             'played_at' => $latest->created_at,
         ];
     }
