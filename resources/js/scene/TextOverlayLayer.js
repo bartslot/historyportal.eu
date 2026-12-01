@@ -54,14 +54,25 @@ const FONTS = {
   comic:   { label: 'Comic',   stack: "'Comic Relief', 'Comic Neue', sans-serif", weight: 700 },
   'comic-america': { label: 'ComicAmerica', stack: "'Luckiest Guy', sans-serif", weight: 400 },
 }
+// Text sizes as a PERCENTAGE OF THE CANVAS WIDTH (cqw: the host is a size container), never of the
+// browser window. With vw and pixel floors the small editor canvas drew the text as large as a full
+// screen would, and a paragraph ran off the bottom of the 16:9 frame (Bart 12-01). Now a box keeps
+// the same proportions on the class board, a laptop and the editor.
 const SIZES = {
-  sm: { label: 'S',  css: 'clamp(12px, 1.4vw, 18px)' },
-  md: { label: 'M',  css: 'clamp(16px, 2.2vw, 28px)' },
-  lg: { label: 'L',  css: 'clamp(22px, 3.2vw, 40px)' },
-  xl: { label: 'XL', css: 'clamp(30px, 4.6vw, 58px)' },
+  sm: { label: 'S',  pct: 1.4 },
+  md: { label: 'M',  pct: 2.2 },
+  lg: { label: 'L',  pct: 3.2 },
+  xl: { label: 'XL', pct: 4.6 },
 }
 const fontOf = (item) => FONTS[item.font] || FONTS.sans
 const sizeOf = (item) => SIZES[item.size] || SIZES.md
+/** The font-size for a box: its size as a % of the canvas width, times a shrink-to-fit factor. */
+export const sizeCss = (item, fit = 1) => `${Math.round(sizeOf(item).pct * fit * 1000) / 1000}cqw`
+// Shrink-to-fit: text that would run past the canvas bottom steps down to at most this fraction of
+// its size, and stays this far (a fraction of the canvas height) above the bottom edge.
+const MIN_FIT = 0.4
+const FIT_STEP = 0.92
+const FIT_BOTTOM_GAP = 0.02
 const isComicAmerica = (item) => item.font === 'comic-america'
 
 /**
@@ -185,6 +196,13 @@ export class TextOverlayLayer {
     this._projector = null
     this._selectedId = null
     this.host.style.pointerEvents = 'none'
+    // The canvas is the size container the text sizes are a percentage of (sizeCss, cqw).
+    this.host.style.containerType = 'size'
+    // Refit when the canvas first gets a size (a hidden stage measures 0) or the fonts settle.
+    if (typeof ResizeObserver === 'function') {
+      this._resizeObserver = new ResizeObserver(() => this._fitAll())
+      this._resizeObserver.observe(this.host)
+    }
     // Deselect when an object that isn't one of MY text boxes is selected (mutually-exclusive
     // selection across text, artwork and background). No re-dispatch, so no loop.
     if (editable) {
@@ -322,6 +340,32 @@ export class TextOverlayLayer {
   }
 
   /** Reposition map-anchored labels — call on every map move/zoom. */
+  /** Every text box on the canvas: shrink any that runs past the bottom (see _fitToStage). */
+  _fitAll() {
+    for (const item of this._texts) {
+      if (item.kind === 'rect' || typeof item.text !== 'string') continue
+      const node = this.host.querySelector(`[data-text-id="${item.id}"]`)
+      if (node) this._fitToStage(node, item)
+    }
+  }
+
+  /**
+   * Shrink a box's text until its bottom stays inside the 16:9 canvas, never below MIN_FIT of its
+   * size. Measured in px against the canvas, but every size is a % of the canvas, so the result is
+   * the same on any screen: what the teacher sees fit in the editor fits on the class board.
+   */
+  _fitToStage(node, item) {
+    const stage = this.host.getBoundingClientRect()
+    if (!stage.height) return
+    const limit = stage.bottom - stage.height * FIT_BOTTOM_GAP
+    let fit = 1
+    node.style.fontSize = sizeCss(item, fit)
+    while (fit > MIN_FIT && node.getBoundingClientRect().bottom > limit) {
+      fit = Math.max(MIN_FIT, fit * FIT_STEP)
+      node.style.fontSize = sizeCss(item, fit)
+    }
+  }
+
   refreshPositions() {
     if (!this._projector) return
     for (const item of this._texts) {
@@ -463,6 +507,7 @@ export class TextOverlayLayer {
       this.host.appendChild(node)
     }
     this.refreshPositions()
+    this._fitAll()
     if (this.editable) this._applySelection()   // selection ring survives re-renders
     // The iframe modal outlives re-renders; it's appended to <body> on demand.
   }
@@ -502,7 +547,7 @@ export class TextOverlayLayer {
     const node = document.createElement('div')
     node.dataset.textId = item.id
     node.style.cssText = `position:absolute; left:${item.x}%; top:${item.y}%; max-width:46%;
-      pointer-events:auto; color:#f8fafc; font-size:${sizeOf(item).css};
+      pointer-events:auto; color:#f8fafc; font-size:${sizeCss(item)};
       font-family:${fontOf(item).stack}; font-weight:${fontOf(item).weight};
       line-height:1.3;`
     // Frosted-glass card: blurs the moving scene image behind the text.
@@ -511,8 +556,9 @@ export class TextOverlayLayer {
       node.style.backdropFilter = 'blur(12px)'
       node.style.webkitBackdropFilter = 'blur(12px)'
       node.style.border = '1px solid rgba(255,255,255,0.14)'
-      node.style.borderRadius = '18px'
-      node.style.padding = '16px 22px'
+      // In em, so the card grows and shrinks with its text on every canvas size.
+      node.style.borderRadius = '0.65em'
+      node.style.padding = '0.6em 0.8em'
       node.style.boxShadow = '0 10px 34px rgba(0,0,0,0.4)'
     }
     // A resized box uses an explicit width (so text wraps to it); otherwise the default
@@ -527,9 +573,10 @@ export class TextOverlayLayer {
   }
 
   _applyStyle(item, node) {
-    node.style.fontSize = sizeOf(item).css
+    node.style.fontSize = sizeCss(item)
     node.style.fontFamily = fontOf(item).stack
     node.style.fontWeight = fontOf(item).weight
+    this._fitToStage(node, item)   // a bigger size or a wider font may no longer fit
   }
 
   // Build the contenteditable element for a box: a plain div, or a <ul>/<ol> with one
@@ -608,6 +655,8 @@ export class TextOverlayLayer {
       }
       this._emitChange()
     })
+    // Typing more than fits shrinks the text as it goes, so it never runs off the canvas.
+    edit.addEventListener('input', () => this._fitToStage(node, item))
     edit.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') edit.blur()
     })
