@@ -44,19 +44,76 @@ final class LessonResults
             ->when($this->from, fn ($q) => $q->where('created_at', '>=', $this->from))
             ->when($this->to, fn ($q) => $q->where('created_at', '<=', $this->to))
             ->orderByDesc('score')->orderBy('id')
-            ->get();
+            ->get()
+            // A run with nothing answered (opened a quiz, then left) is not a player: it padded the
+            // 30 Nov list with 0/0 rows. Kept in the database, left out of every row and count.
+            ->reject(fn (QuizScore $s) => (int) $s->total === 0
+                && $s->answers->every(fn (QuizAnswer $a) => trim((string) $a->chosen_text) === ''))
+            ->values();
     }
 
-    /** Correct-rate (0-100, rounded) over non-asks-ahead answers; null when no gradable answers. */
-    private function gradableRate(QuizScore $score): ?int
+    /**
+     * Correct-rate (0-100, rounded) over non-asks-ahead answers; null when no gradable answers.
+     *
+     * @param  Collection<int, QuizScore>  $runs  one child's runs (one per quiz scene)
+     */
+    private function gradableRate(Collection $runs): ?int
     {
-        $gradable = $score->answers->where('asks_ahead', false)->where('is_open', false);
+        $gradable = $runs->flatMap(fn (QuizScore $s) => $s->answers->where('asks_ahead', false)->where('is_open', false));
         if ($gradable->isEmpty()) {
             // Legacy rows without answer snapshots: fall back to the aggregate.
-            return $score->total > 0 ? (int) round($score->correct / $score->total * 100) : null;
+            $total = $runs->sum('total');
+
+            return $total > 0 ? (int) round($runs->sum('correct') / $total * 100) : null;
         }
 
         return (int) round($gradable->where('was_correct', true)->count() / $gradable->count() * 100);
+    }
+
+    /**
+     * One entry per CHILD, not per run. A lesson with several quiz scenes stores a run per scene
+     * (QuizLeaderboardController), so listing runs split every child into partial scores that never
+     * added up. Same identity rule as the public board: roster member, else nickname ignoring case.
+     *
+     * @return Collection<int, Collection<int, QuizScore>>
+     */
+    private function playerRuns(): Collection
+    {
+        return $this->scores()
+            ->sortBy('id')
+            ->groupBy(fn (QuizScore $s) => $s->classroom_member_id !== null
+                ? 'member:'.$s->classroom_member_id
+                : 'nick:'.mb_strtolower(trim((string) $s->nickname)))
+            ->sortBy([
+                fn (Collection $a, Collection $b) => $b->sum('score') <=> $a->sum('score'),
+                fn (Collection $a, Collection $b) => $a->first()->id <=> $b->first()->id,
+            ])
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, QuizScore>  $runs
+     * @return array<string, mixed>
+     */
+    private function playerRow(Collection $runs): array
+    {
+        $first = $runs->first();
+        $latest = $runs->last();
+        $pct = $this->gradableRate($runs);
+
+        return [
+            'score_id' => $first->id,
+            'name' => $this->nameFor($first),
+            'score' => (int) $runs->sum('score'),
+            'correct' => (int) $runs->sum('correct'),
+            'total' => (int) $runs->sum('total'),
+            'pct' => $pct,
+            'needs_help' => ($pct ?? 100) < self::NEEDS_HELP_BELOW_PCT,
+            'source' => $first->source,
+            // Worst-looking reading wins, as on the public board.
+            'integrity' => $runs->pluck('integrity')->filter()->first(),
+            'played_at' => $latest->created_at,
+        ];
     }
 
     /** @return array{players: int, avg_correct_pct: int, needs_help: list<array{name: string, score_id: int, pct: int}>, leaderboard: list<array<string, mixed>>} */
@@ -71,26 +128,15 @@ final class LessonResults
             ? (int) round($gradable->where('was_correct', true)->count() / $gradable->count() * 100)
             : 0;
 
-        $needsHelp = $scores
-            ->map(fn (QuizScore $s) => ['name' => $this->nameFor($s), 'score_id' => $s->id, 'pct' => $this->gradableRate($s)])
+        $leaderboard = $this->players();
+
+        $needsHelp = collect($leaderboard)
             ->filter(fn (array $row) => $row['pct'] !== null && $row['pct'] < self::NEEDS_HELP_BELOW_PCT)
+            ->map(fn (array $row) => ['name' => $row['name'], 'score_id' => $row['score_id'], 'pct' => $row['pct']])
             ->values()->all();
 
-        $leaderboard = $scores->map(fn (QuizScore $s) => [
-            'score_id' => $s->id,
-            'name' => $this->nameFor($s),
-            'score' => $s->score,
-            'correct' => $s->correct,
-            'total' => $s->total,
-            'source' => $s->source,
-            'integrity' => $s->integrity,
-            'pct' => $this->gradableRate($s),
-            'needs_help' => ($this->gradableRate($s) ?? 100) < self::NEEDS_HELP_BELOW_PCT,
-            'played_at' => $s->created_at,
-        ])->values()->all();
-
         return [
-            'players' => $scores->count(),
+            'players' => count($leaderboard),
             'avg_correct_pct' => $avg,
             'needs_help' => $needsHelp,
             'leaderboard' => $leaderboard,
@@ -162,26 +208,26 @@ final class LessonResults
     /** @return list<array{score_id: int, name: string, pct: ?int, needs_help: bool, source: string, integrity: ?array, played_at: mixed}> */
     public function players(): array
     {
-        return $this->scores()->map(fn (QuizScore $s) => [
-            'score_id' => $s->id,
-            'name' => $this->nameFor($s),
-            'score' => $s->score,
-            'correct' => $s->correct,
-            'total' => $s->total,
-            'pct' => $this->gradableRate($s),
-            'needs_help' => ($this->gradableRate($s) ?? 100) < self::NEEDS_HELP_BELOW_PCT,
-            'source' => $s->source,
-            'integrity' => $s->integrity,
-            'played_at' => $s->created_at,
-        ])->values()->all();
+        return $this->playerRuns()->map(fn (Collection $runs) => $this->playerRow($runs))->all();
     }
 
-    /** Per-question drill-down for one run. @return list<array<string, mixed>> */
+    /** Per-question drill-down for one child: every run of theirs in this lesson, oldest first. @return list<array<string, mixed>> */
     public function drilldown(int $scoreId): array
     {
-        $score = QuizScore::with('answers')->where('lesson_id', $this->lesson->id)->findOrFail($scoreId);
+        $score = QuizScore::where('lesson_id', $this->lesson->id)->findOrFail($scoreId);
 
-        return $score->answers->map(fn (QuizAnswer $a) => [
+        $runs = QuizScore::with('answers')
+            ->where('lesson_id', $this->lesson->id)
+            ->when(
+                $score->classroom_member_id !== null,
+                fn ($q) => $q->where('classroom_member_id', $score->classroom_member_id),
+                fn ($q) => $q->whereNull('classroom_member_id')
+                    ->whereRaw('lower(trim(nickname)) = ?', [mb_strtolower(trim((string) $score->nickname))]),
+            )
+            ->orderBy('id')
+            ->get();
+
+        return $runs->flatMap(fn (QuizScore $run) => $run->answers->sortBy('question_order'))->map(fn (QuizAnswer $a) => [
             'question_order' => $a->question_order,
             'question_text' => $a->question_text,
             'chosen_text' => $a->chosen_text,
