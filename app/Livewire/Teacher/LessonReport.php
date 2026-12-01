@@ -31,6 +31,8 @@ class LessonReport extends Component
 
     public string $range = '30';               // days: 7 | 30 | 90 | all
 
+    public string $session = 'latest';         // latest | all | a session's start (unix seconds)
+
     public ?int $openScoreId = null;           // players tab drill-down
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
@@ -51,20 +53,63 @@ class LessonReport extends Component
         $this->lesson = $lesson;
     }
 
+    private function rangeFrom(): ?\Carbon\CarbonInterface
+    {
+        return $this->range === 'all' ? null : now()->subDays((int) $this->range);
+    }
+
+    /** The class sessions in the chosen range and class, newest first. */
+    #[Computed]
+    public function sessions(): array
+    {
+        return (new LessonResults($this->lesson, $this->classroomId, $this->rangeFrom(), null))->sessions();
+    }
+
+    /** @return array{starts_at: \Carbon\CarbonInterface, ends_at: \Carbon\CarbonInterface, children: int}|null */
+    private function selectedSession(): ?array
+    {
+        if ($this->session === 'all') {
+            return null;
+        }
+        $sessions = $this->sessions;
+
+        return $this->session === 'latest'
+            ? ($sessions[0] ?? null)
+            : collect($sessions)->first(fn (array $s) => (string) $s['starts_at']->getTimestamp() === $this->session);
+    }
+
     private function results(): LessonResults
     {
-        $key = $this->classroomId.'|'.$this->range;
+        $picked = $this->selectedSession();
+        $key = $this->classroomId.'|'.$this->range.'|'.($picked ? $picked['starts_at']->getTimestamp() : 'all');
         if ($this->resultsCache === null || $this->resultsCacheKey !== $key) {
             $this->resultsCache = new LessonResults(
                 $this->lesson,
                 $this->classroomId,
-                $this->range === 'all' ? null : now()->subDays((int) $this->range),
-                null,
+                $picked['starts_at'] ?? $this->rangeFrom(),
+                $picked['ends_at'] ?? null,
             );
             $this->resultsCacheKey = $key;
         }
 
         return $this->resultsCache;
+    }
+
+    /** A new range or class has its own sessions: start again at the newest. */
+    public function updatedRange(): void
+    {
+        $this->session = 'latest';
+        $this->openScoreId = null;
+    }
+
+    public function updatedClassroomId(): void
+    {
+        $this->updatedRange();
+    }
+
+    public function updatedSession(): void
+    {
+        $this->openScoreId = null;
     }
 
     #[Computed]

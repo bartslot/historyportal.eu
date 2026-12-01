@@ -165,4 +165,27 @@ class LessonResultsTest extends TestCase
 
         $this->assertContains('Writer', array_column((new LessonResults($this->lesson))->players(), 'name'));
     }
+
+    public function test_runs_hours_apart_are_separate_sessions_and_children(): void
+    {
+        // setUp's Emma and Daan played now. The afternoon class plays five hours later; it has its
+        // own Emma, who is a different child.
+        $this->travel(5)->hours();
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 5, 'correct' => 1, 'total' => 2]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Noor', 'score' => 20, 'correct' => 2, 'total' => 2]);
+
+        $results = new LessonResults($this->lesson);
+        $sessions = $results->sessions();
+
+        $this->assertCount(2, $sessions);
+        $this->assertSame([2, 2], array_column($sessions, 'children'));
+        $this->assertTrue($sessions[0]['starts_at']->gt($sessions[1]['starts_at']), 'newest session first');
+
+        // All sessions: the two Emmas stay two rows.
+        $this->assertCount(2, collect($results->players())->where('name', 'Emma V.'));
+
+        // One session: only that class.
+        $afternoon = new LessonResults($this->lesson, null, $sessions[0]['starts_at'], $sessions[0]['ends_at']);
+        $this->assertEqualsCanonicalizing(['Emma V.', 'Noor'], array_column($afternoon->players(), 'name'));
+    }
 }

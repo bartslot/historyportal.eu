@@ -79,16 +79,66 @@ final class LessonResults
      */
     private function playerRuns(): Collection
     {
-        return $this->scores()
-            ->sortBy('id')
-            ->groupBy(fn (QuizScore $s) => $s->classroom_member_id !== null
-                ? 'member:'.$s->classroom_member_id
-                : 'nick:'.mb_strtolower(trim((string) $s->nickname)))
+        // A child is one child within one class session: the 08:45 Emma and the 14:00 Emma are two.
+        return $this->sessionClusters()
+            ->flatMap(fn (Collection $session) => $session->groupBy(fn (QuizScore $s) => $this->identityKey($s))->values())
             ->sortBy([
                 fn (Collection $a, Collection $b) => $b->sum('score') <=> $a->sum('score'),
                 fn (Collection $a, Collection $b) => $a->first()->id <=> $b->first()->id,
             ])
             ->values();
+    }
+
+    /** Same identity rule as the public board: roster member, else nickname ignoring case. */
+    private function identityKey(QuizScore $score): string
+    {
+        return $score->classroom_member_id !== null
+            ? 'member:'.$score->classroom_member_id
+            : 'nick:'.mb_strtolower(trim((string) $score->nickname));
+    }
+
+    /**
+     * Runs split into class sessions, oldest first: a gap of more than SESSION_GAP_MINUTES between
+     * two runs starts a new session.
+     *
+     * ponytail: time gaps only. Two classes playing one lesson in the same hour merge; a session id
+     * sent by the player (class screen mode) is the upgrade.
+     *
+     * @return Collection<int, Collection<int, QuizScore>>
+     */
+    private function sessionClusters(): Collection
+    {
+        $gap = QuizScore::SESSION_GAP_MINUTES * 60;
+        $sessions = collect();
+        $current = collect();
+        $last = null;
+
+        foreach ($this->scores()->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $score) {
+            if ($last !== null && $score->created_at->getTimestamp() - $last > $gap) {
+                $sessions->push($current);
+                $current = collect();
+            }
+            $current->push($score);
+            $last = max($last ?? 0, $score->updated_at->getTimestamp());
+        }
+
+        return $current->isEmpty() ? $sessions : $sessions->push($current);
+    }
+
+    /**
+     * The class sessions in this view, newest first, for the session picker.
+     *
+     * @return list<array{starts_at: \Carbon\CarbonInterface, ends_at: \Carbon\CarbonInterface, children: int}>
+     */
+    public function sessions(): array
+    {
+        return $this->sessionClusters()
+            ->map(fn (Collection $session) => [
+                'starts_at' => $session->min('created_at'),
+                'ends_at' => $session->max('updated_at'),
+                'children' => $session->map(fn (QuizScore $s) => $this->identityKey($s))->unique()->count(),
+            ])
+            ->reverse()->values()->all();
     }
 
     /**
@@ -211,21 +261,14 @@ final class LessonResults
         return $this->playerRuns()->map(fn (Collection $runs) => $this->playerRow($runs))->all();
     }
 
-    /** Per-question drill-down for one child: every run of theirs in this lesson, oldest first. @return list<array<string, mixed>> */
+    /** Per-question drill-down for one child: every run of theirs in that class session, oldest first. @return list<array<string, mixed>> */
     public function drilldown(int $scoreId): array
     {
         $score = QuizScore::where('lesson_id', $this->lesson->id)->findOrFail($scoreId);
 
-        $runs = QuizScore::with('answers')
-            ->where('lesson_id', $this->lesson->id)
-            ->when(
-                $score->classroom_member_id !== null,
-                fn ($q) => $q->where('classroom_member_id', $score->classroom_member_id),
-                fn ($q) => $q->whereNull('classroom_member_id')
-                    ->whereRaw('lower(trim(nickname)) = ?', [mb_strtolower(trim((string) $score->nickname))]),
-            )
-            ->orderBy('id')
-            ->get();
+        // This child's runs in the same class session: not the namesake from another class.
+        $runs = $this->playerRuns()->first(fn (Collection $runs) => $runs->contains('id', $score->id))
+            ?? collect([$score->load('answers')]);
 
         return $runs->flatMap(fn (QuizScore $run) => $run->answers->sortBy('question_order'))->map(fn (QuizAnswer $a) => [
             'question_order' => $a->question_order,

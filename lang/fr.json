@@ -3279,5 +3279,9 @@
     "What a good answer says": "Ce que dit une bonne réponse",
     "Your class types its own answer. It earns no points, and you can read every answer in Results.": "Ta classe écrit sa propre réponse. Elle ne rapporte pas de points, et tu lis toutes les réponses dans Résultats.",
     ":count answer|:count answers": ":count réponse|:count réponses",
-    "Nobody typed an answer yet.": "Personne n'a encore écrit de réponse."
+    "Nobody typed an answer yet.": "Personne n'a encore écrit de réponse.",
+    "Session": "Séance",
+    "Latest session": "Dernière séance",
+    "All sessions": "Toutes les séances",
+    ":count child|:count children": ":count enfant|:count enfants"
 }

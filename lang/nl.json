@@ -3321,5 +3321,9 @@
     "What a good answer says": "Wat een goed antwoord zegt",
     "Your class types its own answer. It earns no points, and you can read every answer in Results.": "Je klas typt zelf een antwoord. Dat levert geen punten op, en je leest alle antwoorden terug bij Resultaten.",
     ":count answer|:count answers": ":count antwoord|:count antwoorden",
-    "Nobody typed an answer yet.": "Nog niemand heeft een antwoord getypt."
+    "Nobody typed an answer yet.": "Nog niemand heeft een antwoord getypt.",
+    "Session": "Sessie",
+    "Latest session": "Laatste sessie",
+    "All sessions": "Alle sessies",
+    ":count child|:count children": ":count kind|:count kinderen"
 }
