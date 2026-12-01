@@ -86,7 +86,7 @@ export function chartSources (origin = '') {
     'chart-wash-sea': raster('wash-sea'),
     'chart-bleed': raster('bleed'),
     'chart-wash-land': raster('wash-land'),
-    'chart-glaze': { type: 'raster', tiles: [`${origin}${CHART_BASE}/glaze/{z}/{x}/{y}.webp`], tileSize: 256, maxzoom: 4 },
+    'chart-glaze': raster('glaze'),
     'chart-peaks': tiles('peaks'),
     'chart-tufts': tiles('tufts'),
     'chart-waves': tiles('waves'),
@@ -134,7 +134,10 @@ const coastWidth = (w) => ['interpolate', ['linear'], ['zoom'], 2, w * 0.35, 3.5
 // whole zooms: stair-stepped coasts at z3.3-3.8, the editor's default framing (tester 10-26).
 export const GEOJSON_TOLERANCE = 0.2
 
-export const ISLET_KM2 = [[0, 20000], [2.5, 3000], [3.5, 800], [4.5, 40], [5, 10], [5.5, 0]]
+// Bart 12-01: "why are cyprus and crete disappearing, they're pretty big islands and shouldn't disappear on any
+// given zoom level". The world view hid every island under 20 000 km² (Cyprus 9 200, Crete 8 300): an island of
+// 5 000 km² or more is now drawn at every zoom; only specks wait for a closer view.
+export const ISLET_KM2 = [[0, 5000], [2.5, 3000], [3.5, 800], [4.5, 40], [5, 10], [5.5, 0]]
 const shownAtZoom = (on = 1) => ['step', ['zoom'],
   ...ISLET_KM2.flatMap(([z, km2], i) => [...(i ? [z] : []), ['case', ['any', ['==', ['get', 'k'], 1], ['>=', ['get', 'a'], km2]], on, 0]])]
 
