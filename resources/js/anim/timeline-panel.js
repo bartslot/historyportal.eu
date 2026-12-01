@@ -465,6 +465,7 @@ export const animationTimeline = (config = {}) => ({
       // The map opens on the camera at 0 s (lesson-map openingCamera). A playhead this panel
       // remembered elsewhere puts the camera there once the map has settled, not at the next scrub.
       if (this.time > 0) map.once('idle', () => { if (this.$el?.isConnected) this.applyFrame() })
+      this.holdMapCamera()
       if (map.__timelineHooked) return
       map.__timelineHooked = true
       const panel = () => document.querySelector('[data-timeline]')?._x_dataStack?.[0]
@@ -472,10 +473,20 @@ export const animationTimeline = (config = {}) => ({
       map.on('movestart', () => { if (!applyingCamera) panel()?.noteCanvasValues('camera') })
       map.on('moveend', () => {
         if (applyingCamera) return
-        panel()?.recordCanvasEdit('camera', cameraFromMap(map))
+        // only the selected camera keys itself ('move' above already ticks the canvas)
+        const p = panel()
+        if (p?.cameraSelected) p.recordCanvasEdit('camera', cameraFromMap(map))
       })
     }
     hookMap()
+  },
+
+  /** The camera changes and animates only while its row is selected (Bart 2026-12-01: "now it interferes too much"). */
+  get cameraSelected () { return this.activeTarget === 'camera' },
+
+  /** With a camera on the scene, the map holds still unless that camera is selected: a pan never moves or keys it. */
+  holdMapCamera () {
+    window.__lessonMap?.__holdCamera?.(this.canHaveCamera && this.hasCamera && !this.cameraSelected)
   },
 
   /** An object's values before the canvas moves it: what auto-key holds at 0 when a drag starts its first move. */
@@ -603,6 +614,7 @@ export const animationTimeline = (config = {}) => ({
     this.targets = [...this.targets, 'camera']
     this.refreshObjects()
     this.save()
+    this.selectObject('camera')   // a camera just added is the one to frame
   },
 
   /**
@@ -631,6 +643,7 @@ export const animationTimeline = (config = {}) => ({
     } else return
     this.fitSailIntoDuration()   // an untouched crossing sets off when the camera lands, so it moved with it
     this.refreshObjects()
+    this.holdMapCamera()
     this.save()
   },
 
@@ -1502,6 +1515,7 @@ export const animationTimeline = (config = {}) => ({
     window.dispatchEvent(new CustomEvent('scene:edit-step'))
     this.tracks = done.tracks
     if (!this.hasCamera) this.targets = [...this.targets, 'camera']
+    this.holdMapCamera()   // a camera the preset brought is held like any other
     if (this.duration < done.to) this.duration = done.to
     this.openGroups.camera = true
     this.fitSailIntoDuration?.()
@@ -1912,6 +1926,7 @@ export const animationTimeline = (config = {}) => ({
     const s25 = this.tracks.filter((t) => kindOfTarget(t.target) === 's25')
     this.tracks = [...(Array.isArray(timeline.tracks) ? timeline.tracks : []), ...s25]
     this.targets = Array.isArray(timeline.targets) ? timeline.targets : this.targets
+    this.holdMapCamera()   // an undo can bring the camera back or take it away
     // The stored length too: a paste into a scene with no timeline yet takes the source's, and a panel left at its old
     // length hid the later keys and clamped them on its next save.
     const duration = Number(timeline.duration)
@@ -2147,6 +2162,8 @@ export const animationTimeline = (config = {}) => ({
     event.stopPropagation()
     this.pause()
     const id = keyId({ target, property, time })
+    // a map camera's key is the camera's: the layer is selected with it, so the map can frame that key again
+    if (kindOfTarget(target) === 'camera') { this.activeTarget = target; this.holdMapCamera() }
     if (kindOfTarget(target) === 's25cam') {   // a press selects that frame of the camera and goes to it, to look at it or frame it again; a drag moves the key
       window.__stage25d?.select?.('camera')
       this.selected = [id]
@@ -2217,11 +2234,14 @@ export const animationTimeline = (config = {}) => ({
    * animation with it. Selecting keys stays a timeline gesture.
    */
   onObjectSelected (id) {
+    // A press on the bare map with the camera selected starts framing it (the editor reads it as the empty stage, '__bg__')
+    if (id === '__bg__' && this.cameraSelected) return
     // A layer (or the stage) is the selection now, so Delete is about IT, not about keyframes.
     this.selected = []
     this.keyMenu = null
     const target = this.targetFromObjectId(id)
     this.activeTarget = target
+    this.holdMapCamera()
     if (!target) return
     this.noteCanvasValues(target)
     // The 3D camera stays closed: its two keys are on its own row, and its panel frames them.
@@ -2238,6 +2258,7 @@ export const animationTimeline = (config = {}) => ({
    */
   selectObject (target) {
     this.activeTarget = target
+    this.holdMapCamera()
     // The row selects the LAYER, and only the layer: Delete then removes the layer, as the row
     // says. Its keys stay one press away on the lanes (a marquee takes them all).
     this.selected = []

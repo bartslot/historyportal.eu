@@ -321,11 +321,18 @@ export function renderLessonMap (el, opts = {}) {
   // class move it. One live map plays both kinds in a lesson (setInteractive), so this is a switch.
   const HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch']
   let navControl = null
-  const setInteractive = (on) => {
+  let wanted = false        // the scene lets the map move
+  let held = false          // the editor's timeline holds the camera: another layer is selected
+  const applyHandlers = () => {
+    const on = wanted && !held
     if (on && !navControl) map.addControl(navControl = new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     if (!on && navControl) { map.removeControl(navControl); navControl = null }
     for (const h of HANDLERS) { try { on ? map[h]?.enable() : map[h]?.disable() } catch (_) {} }
   }
+  const setInteractive = (on) => { wanted = !!on; applyHandlers() }
+  // The camera moves only while its timeline row is selected (Bart 2026-12-01: "changing and animating the camera is
+  // only possible when in the timeline the camera layer is selected"). anim/timeline-panel.js holds it otherwise.
+  map.__holdCamera = (on) => { if (held === !!on) return; held = !!on; applyHandlers() }
   if (interactive) setInteractive(true)
 
   // The voyage stop dot (lesson-labels' icon) is drawn on demand, so it also returns after a style reload.
