@@ -13,12 +13,27 @@
                     @endforeach
                 </select>
             @endif
+            @if (count($this->sessions) > 1)
+                <select wire:model.live="session" class="select select-sm select-bordered" aria-label="{{ __('Session') }}">
+                    <option value="latest">{{ __('Latest session') }}</option>
+                    @foreach ($this->sessions as $s)
+                        <option value="{{ $s['starts_at']->getTimestamp() }}">
+                            {{ $s['starts_at']->format('d M H:i') }} · {{ trans_choice(':count child|:count children', $s['children']) }}
+                        </option>
+                    @endforeach
+                    <option value="all">{{ __('All sessions') }}</option>
+                </select>
+            @endif
             <select wire:model.live="range" class="select select-sm select-bordered">
                 <option value="7">{{ __('Last 7 days') }}</option>
                 <option value="30">{{ __('Last 30 days') }}</option>
                 <option value="90">{{ __('Last 90 days') }}</option>
                 <option value="all">{{ __('All time') }}</option>
             </select>
+            <label class="label cursor-pointer gap-2 text-sm">
+                <input type="checkbox" wire:model.live="emailReports" class="toggle toggle-sm toggle-primary" />
+                <span>{{ __('Email me after each session') }}</span>
+            </label>
             <button wire:click="exportCsv" class="btn btn-sm btn-outline">
                 <x-icons.arrow-down-tray class="w-4 h-4" />
                 CSV

@@ -75,7 +75,7 @@ class LessonResultsTest extends TestCase
 
     public function test_legacy_scores_without_answer_snapshots_fall_back_to_aggregate(): void
     {
-        // total=0, no answers → gradableRate is null → excluded from needs_help.
+        // total=0, no answers → an empty run: not listed at all (test_a_run_with_nothing_answered_is_left_out).
         $noTotal = QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Zero T.', 'score' => 0, 'correct' => 0, 'total' => 0]);
 
         // total=2, correct=1, no answer snapshots → falls back to correct/total = 50%, not < 50 so NOT needs-help.
@@ -84,9 +84,7 @@ class LessonResultsTest extends TestCase
         $results = new LessonResults($this->lesson);
         $players = collect($results->players());
 
-        $zeroRow = $players->firstWhere('name', 'Zero T.');
-        $this->assertNull($zeroRow['pct']);
-        $this->assertFalse($zeroRow['needs_help']);
+        $this->assertNull($players->firstWhere('name', 'Zero T.'));
 
         $legacyRow = $players->firstWhere('name', 'Leg Acy.');
         $this->assertSame(50, $legacyRow['pct']);
@@ -125,5 +123,82 @@ class LessonResultsTest extends TestCase
 
         // 3 correct of 5 total answers → 60%, NOT mean(75%, 0%) = 38%.
         $this->assertSame(60, $overview['avg_correct_pct']);
+    }
+
+    public function test_a_child_who_plays_two_quizzes_is_one_row_with_the_summed_score(): void
+    {
+        // Emma's second quiz scene: same child, typed in lower case this time.
+        $second = QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'emma v.', 'score' => 10, 'correct' => 1, 'total' => 2]);
+        QuizAnswer::create(['quiz_score_id' => $second->id, 'question_order' => 1, 'question_text' => 'Q3?', 'chosen_text' => 'A', 'correct_text' => 'A', 'was_correct' => true, 'asks_ahead' => false]);
+        QuizAnswer::create(['quiz_score_id' => $second->id, 'question_order' => 2, 'question_text' => 'Q4?', 'chosen_text' => 'C', 'correct_text' => 'B', 'was_correct' => false, 'asks_ahead' => false]);
+
+        $results = new LessonResults($this->lesson);
+        $overview = $results->overview();
+        $emma = collect($overview['leaderboard'])->firstWhere('name', 'Emma V.');
+
+        $this->assertSame(2, $overview['players']);
+        $this->assertCount(2, $overview['leaderboard']);
+        $this->assertSame(35, $emma['score']);
+        $this->assertSame(3, $emma['correct']);
+        $this->assertSame(4, $emma['total']);
+        $this->assertSame(75, $emma['pct']);
+        $this->assertCount(2, $results->players());
+        // Opening her row shows every question from both quizzes.
+        $this->assertSame(['Q1?', 'Q2?', 'Q3?', 'Q4?'], array_column($results->drilldown($emma['score_id']), 'question_text'));
+    }
+
+    public function test_a_run_with_nothing_answered_is_left_out(): void
+    {
+        // Opened a quiz and left without answering: total 0, no answers.
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Ghost', 'score' => 0, 'correct' => 0, 'total' => 0]);
+
+        $overview = (new LessonResults($this->lesson))->overview();
+
+        $this->assertSame(2, $overview['players']);
+        $this->assertNotContains('Ghost', array_column($overview['leaderboard'], 'name'));
+    }
+
+    public function test_a_run_with_only_a_typed_open_answer_stays(): void
+    {
+        $open = QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Writer', 'score' => 0, 'correct' => 0, 'total' => 0]);
+        QuizAnswer::create(['quiz_score_id' => $open->id, 'question_order' => 1, 'question_text' => 'What did you learn?', 'chosen_text' => 'Paper money', 'correct_text' => '', 'was_correct' => null, 'asks_ahead' => false, 'is_open' => true]);
+
+        $this->assertContains('Writer', array_column((new LessonResults($this->lesson))->players(), 'name'));
+    }
+
+    public function test_runs_hours_apart_are_separate_sessions_and_children(): void
+    {
+        // setUp's Emma and Daan played now. The afternoon class plays five hours later; it has its
+        // own Emma, who is a different child.
+        $this->travel(5)->hours();
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 5, 'correct' => 1, 'total' => 2]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Noor', 'score' => 20, 'correct' => 2, 'total' => 2]);
+
+        $results = new LessonResults($this->lesson);
+        $sessions = $results->sessions();
+
+        $this->assertCount(2, $sessions);
+        $this->assertSame([2, 2], array_column($sessions, 'children'));
+        $this->assertTrue($sessions[0]['starts_at']->gt($sessions[1]['starts_at']), 'newest session first');
+
+        // All sessions: the two Emmas stay two rows.
+        $this->assertCount(2, collect($results->players())->where('name', 'Emma V.'));
+
+        // One session: only that class.
+        $afternoon = new LessonResults($this->lesson, null, $sessions[0]['starts_at'], $sessions[0]['ends_at']);
+        $this->assertEqualsCanonicalizing(['Emma V.', 'Noor'], array_column($afternoon->players(), 'name'));
+    }
+
+    public function test_a_childs_integrity_readings_combine_across_quizzes(): void
+    {
+        QuizScore::query()->update(['integrity' => null]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 10, 'correct' => 1, 'total' => 1,
+            'integrity' => ['same_letter_streak' => 2, 'rapid_guesses' => 1, 'focus_drops' => 1]]);
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Emma V.', 'score' => 10, 'correct' => 1, 'total' => 1,
+            'integrity' => ['same_letter_streak' => 5, 'rapid_guesses' => 1, 'focus_drops' => 1]]);
+
+        $emma = collect((new LessonResults($this->lesson))->players())->firstWhere('name', 'Emma V.');
+
+        $this->assertSame(['same_letter_streak' => 5, 'rapid_guesses' => 2, 'focus_drops' => 2], $emma['integrity']);
     }
 }
