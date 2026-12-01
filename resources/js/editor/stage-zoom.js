@@ -48,8 +48,10 @@ function clampPan (v, w1, h1, cx, cy, area) {
 }
 
 const typing = (el) => el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
-// these take the wheel themselves: a map zooms itself, the 3D camera's lens while it is being framed
-const ownsWheel = (el) => el?.closest?.('#lesson-map-preview, .maplibregl-map') || (window.__stage25d?.framing && el?.closest?.('.stage25d-canvas'))
+// these take the wheel themselves: a map zooms itself (unless its camera is held: another layer is selected), the 3D
+// camera's lens while it is being framed
+const mapZooms = () => window.__lessonMap?.scrollZoom?.isEnabled?.() !== false
+const ownsWheel = (el) => (mapZooms() && el?.closest?.('#lesson-map-preview, .maplibregl-map')) || (window.__stage25d?.framing && el?.closest?.('.stage25d-canvas'))
 
 /** Wire the editor's stage. Idempotent per root. */
 export function installStageZoom (root, area = document.getElementById('lesson-stage-letterbox')) {
