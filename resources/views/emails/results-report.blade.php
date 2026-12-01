@@ -14,7 +14,9 @@
         <p style="margin: 0 0 12px 0;">{{ __('Hardest question: “:question” (:pct% right)', ['question' => $hardestQuestion, 'pct' => $hardestPct]) }}</p>
     @endif
 
-    @include('emails.partials.button', ['url' => $url, 'label' => __('See every answer')])
+    @if ($url !== null)
+        @include('emails.partials.button', ['url' => $url, 'label' => __('See every answer')])
+    @endif
 
     <p style="margin: 0; color: #94a3b8; font-size: 13px;">{{ __('You get this after each class session. You can turn it off on the results page.') }}</p>
 @endcomponent

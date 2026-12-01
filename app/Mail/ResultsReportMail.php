@@ -23,7 +23,7 @@ class ResultsReportMail extends Mailable
         public readonly array $needsHelp,
         public readonly ?string $hardestQuestion,
         public readonly ?int $hardestPct,
-        public readonly string $url,
+        public readonly ?string $url,
     ) {}
 
     public function envelope(): Envelope

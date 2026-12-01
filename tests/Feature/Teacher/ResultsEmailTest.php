@@ -52,7 +52,8 @@ class ResultsEmailTest extends TestCase
     public function test_nothing_is_sent_while_the_class_may_still_be_playing(): void
     {
         $this->play('Aron', true);
-        $this->travel(10)->minutes();
+        // 40 minutes is still inside the 45-minute session gap: a child may yet play again.
+        $this->travel(40)->minutes();
 
         $this->artisan('results:email-due')->assertSuccessful();
 
@@ -67,14 +68,17 @@ class ResultsEmailTest extends TestCase
         $this->play('Aron S.', true, $member);
         $this->play('Daan', false);
 
-        $this->travel(40)->minutes();
+        $this->travel(55)->minutes();
         $this->artisan('results:email-due')->assertSuccessful();
         $this->artisan('results:email-due')->assertSuccessful();
 
         Mail::assertSent(ResultsReportMail::class, 2);
+        // The lesson's teacher: the whole session, with the link to it.
         Mail::assertSent(ResultsReportMail::class, fn (ResultsReportMail $m) => $m->hasTo($this->author->email)
-            && $m->children === 2 && $m->needsHelp === ['Daan']);
-        Mail::assertSent(ResultsReportMail::class, fn (ResultsReportMail $m) => $m->hasTo($classTeacher->email));
+            && $m->children === 2 && $m->needsHelp === ['Daan'] && $m->url !== null);
+        // The class teacher does not own the lesson: their own class only, and no link they can't open.
+        Mail::assertSent(ResultsReportMail::class, fn (ResultsReportMail $m) => $m->hasTo($classTeacher->email)
+            && $m->children === 1 && $m->needsHelp === [] && $m->url === null);
     }
 
     public function test_a_teacher_who_turned_it_off_gets_nothing(): void
@@ -82,10 +86,23 @@ class ResultsEmailTest extends TestCase
         $this->author->update(['results_email' => false]);
         $this->play('Aron', true);
 
-        $this->travel(40)->minutes();
+        $this->travel(55)->minutes();
         $this->artisan('results:email-due')->assertSuccessful();
 
         Mail::assertNothingSent();
+    }
+
+    public function test_switching_reports_back_on_the_same_day_still_sends_the_finished_session(): void
+    {
+        $this->author->update(['results_email' => false]);
+        $this->play('Aron', true);
+        $this->travel(55)->minutes();
+        $this->artisan('results:email-due')->assertSuccessful();
+
+        $this->author->update(['results_email' => true]);
+        $this->artisan('results:email-due')->assertSuccessful();
+
+        Mail::assertSent(ResultsReportMail::class, 1);
     }
 
     public function test_the_toggle_on_the_results_page_saves_the_choice(): void
