@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
-/** Bart 12-01: a picture pinned to the map shows the place it is pinned to, in latitude and longitude. */
+/** Bart 12-01: a picture pinned to the map shows the place it is pinned to, in latitude and longitude, editable. */
 class PinnedCoordinatesTest extends TestCase
 {
     use RefreshDatabase;
@@ -28,11 +28,13 @@ class PinnedCoordinatesTest extends TestCase
         return Blade::render('<x-lesson.settings-map-panel :layer="$l" :scene="$s" />', ['l' => $layer, 's' => $scene]);
     }
 
-    public function test_a_pinned_picture_shows_its_latitude_and_longitude(): void
+    public function test_a_pinned_picture_shows_its_latitude_and_longitude_in_fields_that_save(): void
     {
-        $html = $this->panel(['asset_id' => 1, 'anchor' => 'map', 'lng' => -43.2, 'lat' => -22.9]);
+        $html = html_entity_decode($this->panel(['asset_id' => 1, 'anchor' => 'map', 'lng' => -43.2, 'lat' => -22.9]), ENT_QUOTES);
 
-        $this->assertMatchesRegularExpression('/data-pin-coords>\s*22\.9000° S, 43\.2000° W\s*</', $html);
+        $this->assertStringContainsString('data-pin-coords', $html);
+        $this->assertMatchesRegularExpression('/value="-22\.9"[^>]*aria-label="Latitude"[^>]*x-on:input="window\.__setLayerProp\?\.\(1, \'lat\'/s', $html);
+        $this->assertStringContainsString("wire:change=\"updateArtworkLayer(1, 'lng'", $html);
     }
 
     public function test_a_picture_on_the_screen_shows_no_coordinates(): void
