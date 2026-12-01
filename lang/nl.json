@@ -3325,5 +3325,12 @@
     "Session": "Sessie",
     "Latest session": "Laatste sessie",
     "All sessions": "Alle sessies",
-    ":count child|:count children": ":count kind|:count kinderen"
+    ":count child|:count children": ":count kind|:count kinderen",
+    "Could use some help: :names": "Kan wel wat hulp gebruiken: :names",
+    "Email me after each session": "Mail me na elke sessie",
+    "Hardest question: “:question” (:pct% right)": "Moeilijkste vraag: “:question” (:pct% goed)",
+    "Results: :lesson, :when": "Resultaten: :lesson, :when",
+    "See every answer": "Bekijk alle antwoorden",
+    "You get this after each class session. You can turn it off on the results page.": "Je krijgt dit na elke lessessie. Je zet het uit op de resultatenpagina.",
+    "Your class got :pct% of the questions right.": "Je klas had :pct% van de vragen goed."
 }

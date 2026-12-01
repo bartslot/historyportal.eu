@@ -30,6 +30,10 @@
                 <option value="90">{{ __('Last 90 days') }}</option>
                 <option value="all">{{ __('All time') }}</option>
             </select>
+            <label class="label cursor-pointer gap-2 text-sm">
+                <input type="checkbox" wire:model.live="emailReports" class="toggle toggle-sm toggle-primary" />
+                <span>{{ __('Email me after each session') }}</span>
+            </label>
             <button wire:click="exportCsv" class="btn btn-sm btn-outline">
                 <x-icons.arrow-down-tray class="w-4 h-4" />
                 CSV

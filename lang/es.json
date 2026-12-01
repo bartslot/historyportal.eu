@@ -3325,5 +3325,12 @@
     "Session": "Sesión",
     "Latest session": "Última sesión",
     "All sessions": "Todas las sesiones",
-    ":count child|:count children": ":count niño|:count niños"
+    ":count child|:count children": ":count niño|:count niños",
+    "Could use some help: :names": "Le vendría bien algo de ayuda: :names",
+    "Email me after each session": "Envíame un correo después de cada sesión",
+    "Hardest question: “:question” (:pct% right)": "Pregunta más difícil: «:question» (:pct % de aciertos)",
+    "Results: :lesson, :when": "Resultados: :lesson, :when",
+    "See every answer": "Ver todas las respuestas",
+    "You get this after each class session. You can turn it off on the results page.": "Recibes esto después de cada sesión de clase. Puedes desactivarlo en la página de resultados.",
+    "Your class got :pct% of the questions right.": "Tu clase acertó el :pct % de las preguntas."
 }

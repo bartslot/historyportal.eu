@@ -33,6 +33,8 @@ class LessonReport extends Component
 
     public string $session = 'latest';         // latest | all | a session's start (unix seconds)
 
+    public bool $emailReports = true;          // the teacher's "email me after each session" switch
+
     public ?int $openScoreId = null;           // players tab drill-down
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
@@ -51,6 +53,13 @@ class LessonReport extends Component
     {
         abort_unless(auth()->user()?->canManage($lesson), 403);
         $this->lesson = $lesson;
+        $this->emailReports = (bool) (auth()->user()->results_email ?? true);
+        // The report email links to one session: ?session=<start>. Read once, never synced back.
+        $linked = request()->integer('session');
+        if ($linked > 0) {
+            $this->session = (string) $linked;
+            $this->range = 'all';
+        }
     }
 
     private function rangeFrom(): ?\Carbon\CarbonInterface
@@ -105,6 +114,11 @@ class LessonReport extends Component
     public function updatedClassroomId(): void
     {
         $this->updatedRange();
+    }
+
+    public function updatedEmailReports(bool $on): void
+    {
+        auth()->user()->update(['results_email' => $on]);
     }
 
     public function updatedSession(): void
