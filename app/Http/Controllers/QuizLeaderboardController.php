@@ -129,23 +129,29 @@ class QuizLeaderboardController extends Controller
             //
             // A submission with no scene (older client, or a lesson whose quiz is not scene-scoped)
             // falls back to one row for the whole lesson, which is the behaviour those clients expect.
-            $entry = QuizScore::updateOrCreate(
-                [
-                    'lesson_id' => $lesson->id,
-                    'quiz_scene_id' => $sceneId,
-                ] + $this->playerKey($nickname, $memberId),
-                [
-                    'nickname' => $nickname,
-                    'classroom_member_id' => $memberId,
-                    'score' => $score,
-                    'correct' => $correct,
-                    'total' => (int) $data['total'],
-                    'integrity' => collect($data['integrity'] ?? [])
-                        ->only(['avg_ms', 'rapid_guesses', 'same_letter_streak', 'focus_drops'])
-                        ->map(fn ($value) => (int) $value)
-                        ->all() ?: null,
-                ],
-            );
+            $values = [
+                'nickname' => $nickname,
+                'classroom_member_id' => $memberId,
+                'score' => $score,
+                'correct' => $correct,
+                'total' => (int) $data['total'],
+                'integrity' => collect($data['integrity'] ?? [])
+                    ->only(['avg_ms', 'rapid_guesses', 'same_letter_streak', 'focus_drops'])
+                    ->map(fn ($value) => (int) $value)
+                    ->all() ?: null,
+            ];
+
+            // A retry replaces only a row from the SAME class session. The key used to be lesson +
+            // scene + name alone, so the 14:00 class's Sanne overwrote the 08:45 Sanne's score and
+            // answers. A row this player touched within the session gap is a retry; anything older
+            // belongs to an earlier class and is kept.
+            $entry = $this->playerRows($lesson->id, $sceneId, $nickname, $memberId)
+                ->where('updated_at', '>=', now()->subMinutes(QuizScore::SESSION_GAP_MINUTES))
+                ->latest('updated_at')
+                ->first();
+            $entry = $entry
+                ? tap($entry)->update($values)
+                : QuizScore::create(['lesson_id' => $lesson->id, 'quiz_scene_id' => $sceneId] + $values);
 
             // A retry replaces this scene's answers as well as its score, or the teacher's report would
             // show both attempts as if the child had answered twice as many questions.
@@ -165,7 +171,6 @@ class QuizLeaderboardController extends Controller
                     'is_open' => $open,
                 ]);
             }
-
 
             return [$entry, $memberId, $nickname];
         });
@@ -193,11 +198,17 @@ class QuizLeaderboardController extends Controller
      *
      * @return array<string,mixed>
      */
-    private function playerKey(string $nickname, ?int $memberId): array
+    private function playerRows(int $lessonId, ?int $sceneId, string $nickname, ?int $memberId): \Illuminate\Database\Eloquent\Builder
     {
-        return $memberId !== null
-            ? ['classroom_member_id' => $memberId]
-            : ['nickname' => $nickname];
+        return QuizScore::query()
+            ->where('lesson_id', $lessonId)
+            ->when($sceneId === null, fn ($q) => $q->whereNull('quiz_scene_id'), fn ($q) => $q->where('quiz_scene_id', $sceneId))
+            ->when(
+                $memberId !== null,
+                fn ($q) => $q->where('classroom_member_id', $memberId),
+                fn ($q) => $q->whereNull('classroom_member_id')
+                    ->whereRaw('lower(nickname) = ?', [mb_strtolower($nickname)]),
+            );
     }
 
     private function identityFor(?string $nickname, ?int $memberId): string

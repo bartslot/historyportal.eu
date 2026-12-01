@@ -35,9 +35,9 @@ class QuizQuestion extends Model
     protected function casts(): array
     {
         return [
-            'options'       => 'array',
+            'options' => 'array',
             'correct_index' => 'integer',
-            'points'        => 'integer',
+            'points' => 'integer',
         ];
     }
 
@@ -65,6 +65,30 @@ class QuizQuestion extends Model
     public function correctAnswer(): string
     {
         return $this->options[$this->correct_index] ?? '';
+    }
+
+    /**
+     * Generated questions put the right answer first far more often than not, so any path that
+     * shows options in stored order (the app, shuffle off, paper) gives "always A" a high score.
+     * Generators store a shuffled order instead. Teacher-typed questions keep the teacher's order.
+     *
+     * @param  list<string>  $options
+     * @return array{0: list<string>, 1: int}
+     */
+    public static function shuffleOptions(array $options, int $correctIndex): array
+    {
+        $options = array_values($options);
+        if (! array_key_exists($correctIndex, $options)) {
+            return [$options, $correctIndex];
+        }
+
+        $order = array_keys($options);
+        shuffle($order);
+
+        return [
+            array_map(fn (int $i) => $options[$i], $order),
+            (int) array_search($correctIndex, $order, true),
+        ];
     }
 
     protected static function booted(): void
