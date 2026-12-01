@@ -50,8 +50,8 @@
       "_team-colours-JOtUsqOj.js"
     ]
   },
-  "_TextOverlayLayer-COcRGlCj.js": {
-    "file": "assets/TextOverlayLayer-COcRGlCj.js",
+  "_TextOverlayLayer-BFZ0g14h.js": {
+    "file": "assets/TextOverlayLayer-BFZ0g14h.js",
     "name": "TextOverlayLayer",
     "isDynamicEntry": true,
     "imports": [
@@ -275,7 +275,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DPbLs3dS.css",
+    "file": "assets/app-CFjM-oap.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -284,7 +284,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DKYKaqVL.js",
+    "file": "assets/app-DmI8wA3W.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -362,7 +362,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-B3RGwZ7R.js",
+    "file": "assets/cutout-dialog-1gMjRg9c.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CbQ-Ccgy.js",
+    "file": "assets/lesson-player-C9vJmWm6.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -460,7 +460,7 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
-      "_TextOverlayLayer-COcRGlCj.js",
+      "_TextOverlayLayer-BFZ0g14h.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
       "resources/js/scene/QuizOverlay.js",
@@ -594,7 +594,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BR3hQhvD.js",
+    "file": "assets/index-IzDAV_Aa.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -602,7 +602,7 @@
       "_big-countdown-Dck0m1Sb.js",
       "resources/js/scene/QuizOverlay.js",
       "_i18n-DoByrmTl.js",
-      "_TextOverlayLayer-COcRGlCj.js",
+      "_TextOverlayLayer-BFZ0g14h.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/avatar-3d.js",
@@ -726,7 +726,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-Dv23U94i.js",
+    "file": "assets/recorder-DWyFKqt8.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
