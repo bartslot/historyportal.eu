@@ -3321,5 +3321,16 @@
     "What a good answer says": "Lo que dice una buena respuesta",
     "Your class types its own answer. It earns no points, and you can read every answer in Results.": "Tu clase escribe su propia respuesta. No da puntos, y puedes leer todas las respuestas en Resultados.",
     ":count answer|:count answers": ":count respuesta|:count respuestas",
-    "Nobody typed an answer yet.": "Nadie ha escrito una respuesta todavía."
+    "Nobody typed an answer yet.": "Nadie ha escrito una respuesta todavía.",
+    "Session": "Sesión",
+    "Latest session": "Última sesión",
+    "All sessions": "Todas las sesiones",
+    ":count child|:count children": ":count niño|:count niños",
+    "Could use some help: :names": "Le vendría bien algo de ayuda: :names",
+    "Email me after each session": "Envíame un correo después de cada sesión",
+    "Hardest question: “:question” (:pct% right)": "Pregunta más difícil: «:question» (:pct % de aciertos)",
+    "Results: :lesson, :when": "Resultados: :lesson, :when",
+    "See every answer": "Ver todas las respuestas",
+    "You get this after each class session. You can turn it off on the results page.": "Recibes esto después de cada sesión de clase. Puedes desactivarlo en la página de resultados.",
+    "Your class got :pct% of the questions right.": "Tu clase acertó el :pct % de las preguntas."
 }
