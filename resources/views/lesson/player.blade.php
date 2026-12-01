@@ -320,7 +320,7 @@
     id="lesson-stage" x-cloak
     x-data="lessonGame(window.LESSON)"
     x-init="init()"
-    class="relative w-screen h-screen overflow-hidden"
+    class="lp-stage-frame overflow-hidden"
     :data-chrome-idle="!overlayOwnsStage && chromeHidden"
     :data-overlay-owns="overlayOwnsStage"
     :style="{ '--chrome-fade': (chromeHidden ? chromeFadeOutMs : chromeFadeInMs) + 'ms' }"
@@ -392,7 +392,7 @@
     <div id="lesson-map-stage" lang="{{ $contentLang }}" class="absolute inset-0 z-20" style="display:none" aria-hidden="true"></div>
     {{-- Stage slide (voyage landfall, gallery): a minimal auto-advance progress line; the slide
          moves on once its narration is done. Previous / next live in the deck, like every other scene. --}}
-    <div x-show="showMapContinue && autoAdvanceProgress > 0" class="fixed inset-x-0 bottom-0 z-40 h-1 bg-white/10 pointer-events-none">
+    <div x-show="showMapContinue && autoAdvanceProgress > 0" class="absolute inset-x-0 bottom-0 z-40 h-1 bg-white/10 pointer-events-none">
         <div class="h-full bg-primary/90" :style="`width: ${autoAdvanceProgress * 100}%`"></div>
     </div>
 
@@ -652,7 +652,7 @@
                          x-transition:leave-end="opacity-0"
                          @click.outside="if (!$event.target.closest('[data-cc-button]')) ccOpen = false"
                          role="dialog" aria-label="{{ __('Audio and subtitles') }}"
-                         class="mb-3 ml-auto flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-2 backdrop-blur-md sm:w-fit sm:flex-row sm:gap-2">
+                         class="mb-3 ml-auto flex max-h-[calc(var(--lp-stage-h,100vh)*0.6)] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-2 backdrop-blur-md sm:w-fit sm:flex-row sm:gap-2">
                         <div class="sm:w-44" role="group" aria-labelledby="cc-audio-heading">
                             <p id="cc-audio-heading" class="px-3 pb-1 pt-2 text-prose font-semibold uppercase tracking-widest text-white/50">{{ __('Audio') }}</p>
                             <template x-for="(row, i) in ccAudioRows" :key="row.code">
@@ -688,7 +688,7 @@
                     {{-- Chapter list (opens above the deck) — numbered names, active highlighted. --}}
                     <div x-show="chaptersOpen" x-transition
                          @click.outside="chaptersOpen = false"
-                         class="mb-3 max-h-[46vh] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-1.5 backdrop-blur-md">
+                         class="mb-3 max-h-[calc(var(--lp-stage-h,100vh)*0.46)] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-1.5 backdrop-blur-md">
                         <template x-for="(c, i) in chapters" :key="c.index">
                             <button type="button" @click="goToChapter(c.index)" :disabled="!mayEnter(c.index)"
                                     class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition enabled:hover:bg-white/10 disabled:cursor-not-allowed"

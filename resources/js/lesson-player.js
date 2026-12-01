@@ -62,7 +62,7 @@ const NARRATOR_LEAD_IN_MS = 1000
 // number in the same colour, whichever of the two places it is being read in.
 const BIG_TIMER_RED_FROM_SECS = 120
 const BIG_TIMER_DIGIT = (secs) =>
-  `font-history text-[20vw] ${secs <= BIG_TIMER_RED_FROM_SECS ? 'text-error' : 'text-primary'}`
+  `font-history text-[calc(var(--lp-stage-w,100vw)*0.2)] ${secs <= BIG_TIMER_RED_FROM_SECS ? 'text-error' : 'text-primary'}`
 import { cueAt } from './scene/captions.js'
 import { isAutoplayBlock, leaseAudio, releaseAudio, unlockAudio } from './unlocked-audio.js'
 import { translatedCues } from './scene/caption-menu.js'
@@ -96,10 +96,10 @@ const LETTERS_MIN_PX = 24
 // Each preset is a CSS class set applied to the #avatar-wrap element.
 // The inner Three.js scene always fills the wrapper; we just move the wrapper.
 const AVATAR_POSITIONS = {
-  'bottom-right':  'absolute bottom-0 right-0 w-[38vw] max-w-[500px] translate-y-4',
-  'left-centre':   'absolute top-1/2 left-0 w-[32vw] max-w-[420px] -translate-y-1/2',
-  'middle':        'absolute top-1/2 left-1/2 w-[32vw] max-w-[420px] -translate-x-1/2 -translate-y-1/2',
-  'right-centre':  'absolute top-1/2 right-0 w-[32vw] max-w-[420px] -translate-y-1/2',
+  'bottom-right':  'absolute bottom-0 right-0 w-[calc(var(--lp-stage-w,100vw)*0.38)] max-w-[500px] translate-y-4',
+  'left-centre':   'absolute top-1/2 left-0 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-y-1/2',
+  'middle':        'absolute top-1/2 left-1/2 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-x-1/2 -translate-y-1/2',
+  'right-centre':  'absolute top-1/2 right-0 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-y-1/2',
 }
 
 const DEFAULT_POSITION = 'bottom-right'
@@ -3656,8 +3656,11 @@ Alpine.data('lessonGame', (lesson) => ({
     /** Mouse over the top or bottom band keeps the chrome up. A touch has no hover to end it, so it never counts. */
     probeZones (e) {
       this.wakeChrome()
+      // Measured on the stage, not the window: in a 16:9 frame with bars above and below, the
+      // controls sit at the frame's edges.
+      const frame = document.getElementById('lesson-stage').getBoundingClientRect()
       const z = e.pointerType !== 'touch'
-        && (e.clientY <= CHROME_IDLE.topBandPx || e.clientY >= window.innerHeight - CHROME_IDLE.bottomBandPx)
+        && (e.clientY <= frame.top + CHROME_IDLE.topBandPx || e.clientY >= frame.bottom - CHROME_IDLE.bottomBandPx)
       if (z !== this.zoneHover) this.zoneHover = z
     },
 
@@ -3978,7 +3981,7 @@ Alpine.data('lessonGame', (lesson) => ({
       }
       const logo = host.querySelector('[data-title-piece="logo"]')
       if (logo) {
-        const width = n ? `calc(clamp(16rem, 40vw, 40rem) * ${FIT.logoScale ** n})` : ''
+        const width = n ? `calc(clamp(16rem, calc(var(--lp-stage-w, 100vw) * 0.4), 40rem) * ${FIT.logoScale ** n})` : ''
         // Compared by step: the browser rewrites a calc() it is given, so the style never reads back the same.
         moved ||= (logo.dataset.shrink ?? '0') !== String(n)
         logo.dataset.shrink = String(n)
