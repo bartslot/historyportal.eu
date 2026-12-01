@@ -894,7 +894,9 @@ class Step3SceneConfiguratorTest extends TestCase
         $draft = $component->get('quizDraft');
         $this->assertCount(2, $draft);
         $this->assertSame('Why did the war start?', $draft[0]['question']);
-        $this->assertSame(1, $draft[1]['correct_index']);
+        // Generated options are stored shuffled (QuizQuestion::shuffleOptions); the right answer
+        // must still be the one marked correct.
+        $this->assertSame('Treaty', $draft[1]['options'][$draft[1]['correct_index']]);
     }
 
     public function test_background_color_sets_and_persists_in_one_call(): void
