@@ -57,3 +57,6 @@ Schedule::command('model:prune', ['--model' => [\App\Models\TestSession::class]]
 Schedule::command('model:prune', ['--model' => [\App\Models\PredictionAnswer::class]])->dailyAt('03:40')->withoutOverlapping(30);
 
 Schedule::call(fn () => app(\App\Services\Lessons\HarbourRace::class)->prune())->hourly()->name('races:prune')->withoutOverlapping(30);
+
+// Email each finished class session's results to its teacher(s) (results:email-due).
+Schedule::command('results:email-due')->everyFiveMinutes()->withoutOverlapping(10);
