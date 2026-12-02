@@ -11,7 +11,7 @@ function fakeYT () {
     Player: class {
       constructor (el, { events }) {
         this.el = el; this.calls = []; this.events = events; players.push(this)
-        for (const fn of ['playVideo', 'pauseVideo', 'seekTo', 'setVolume', 'mute', 'unMute']) this[fn] = (...a) => this.calls.push([fn, ...a])
+        for (const fn of ['playVideo', 'pauseVideo', 'seekTo', 'setVolume', 'mute', 'unMute', 'loadModule', 'unloadModule', 'setOption']) this[fn] = (...a) => this.calls.push([fn, ...a])
         this.getDuration = () => 100
         this.getCurrentTime = () => 25
         this.getPlayerState = () => 1
@@ -67,6 +67,26 @@ describe('controlYouTube', () => {
     expect(yt.calls.slice(-2)).toEqual([['setVolume', 50], ['unMute']])
     h.setSound({ level: 0.5, muted: true })
     expect(yt.calls.at(-1)).toEqual(['mute'])
+  })
+
+  it("YouTube's captions follow the lesson's subtitles, and stay that way when the film starts", async () => {
+    const players = fakeYT()
+    const f = document.createElement('iframe')
+    f.src = 'https://www.youtube.com/embed/abcdefghijk?enablejsapi=1'
+    document.body.appendChild(f)
+    const h = controlYouTube(f)
+    h.setCaptions(false)   // asked before the player is ready
+    await flush()
+    const yt = players[0]
+    const captionCalls = () => yt.calls.filter(c => /Module|setOption/.test(c[0]))
+
+    expect(captionCalls()).toEqual([['unloadModule', 'captions']])
+    // YouTube loads its captions again when playback starts (the viewer's own YouTube setting).
+    yt.events.onStateChange({ data: 1 })
+    expect(captionCalls().at(-1)).toEqual(['unloadModule', 'captions'])
+
+    h.setCaptions(true, 'nl')
+    expect(captionCalls().slice(-2)).toEqual([['loadModule', 'captions'], ['setOption', 'captions', 'track', { languageCode: 'nl' }]])
   })
 
   it('a video mounted while the lesson is paused arrives paused', async () => {

@@ -105,12 +105,22 @@ export function controlYouTube (iframe, opts = {}) {
   let player = null
   let gone = false
   let wantPlaying = null   // a play/pause asked for before the player was ready
+  let captions = null      // the lesson's subtitles choice: {on, lang}, null = YouTube decides
 
   const q = (() => { try { return new URL(iframe.src).searchParams } catch (_) { return new URLSearchParams() } })()
   const start = Number(opts.start ?? q.get('start')) || 0
   const end = Number(opts.end ?? q.get('end')) || 0
 
   const call = (fn, ...args) => { try { return player?.[fn]?.(...args) } catch (_) { return undefined } }
+  // YouTube's own captions sit where the lesson's controls are, so they follow the lesson's CC
+  // button instead of the viewer's YouTube setting (Bart, 2026-12-02). Not in the documented API,
+  // but the long-standing way: the captions module.
+  const applyCaptions = () => {
+    if (!player || !captions) return
+    if (!captions.on) { call('unloadModule', 'captions'); return }
+    call('loadModule', 'captions')
+    if (captions.lang) call('setOption', 'captions', 'track', { languageCode: captions.lang })
+  }
   // Where the clip stops (the teacher's end, else the video's length), or 0 before it is known.
   const span = () => {
     const stop = end > start ? end : Number(call('getDuration')) || 0
@@ -131,6 +141,11 @@ export function controlYouTube (iframe, opts = {}) {
     seek (fraction) {
       const stop = span()
       if (stop) call('seekTo', start + clamp(Number(fraction) || 0, 0, 1) * (stop - start), true)
+    },
+    /** The lesson's subtitles: YouTube's captions on (in `lang` when the video has it) or off. */
+    setCaptions (on, lang = null) {
+      captions = { on: !!on, lang }
+      applyCaptions()
     },
     /** The lesson's volume: 0-1, and muted wins. */
     setSound ({ level = 1, muted = false } = {}) {
@@ -158,9 +173,15 @@ export function controlYouTube (iframe, opts = {}) {
           player = e.target
           if (held || wantPlaying === false) call('pauseVideo')
           else if (wantPlaying === true) call('playVideo')
+          applyCaptions()
           opts.onReady?.(h)
         },
-        onStateChange: (e) => { if (!gone) opts.onState?.(e.data, h) },
+        onStateChange: (e) => {
+          if (gone) return
+          // YouTube loads its captions again when playback starts.
+          if (e.data === YT_STATE.PLAYING) applyCaptions()
+          opts.onState?.(e.data, h)
+        },
       },
     })
   }).catch((e) => console.warn('youtube-control:', e.message))

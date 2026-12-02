@@ -882,6 +882,7 @@ Alpine.data('lessonGame', (lesson) => ({
     _filmReady (h, embed, epoch) {
       if (epoch !== this._playEpoch || h !== _film) return
       h.setSound({ level: this.volumeLevel, muted: this.audioMuted })
+      h.setCaptions(this.captionsOn, this.captionLang)
       // A film set not to autoplay waits for the class: the big play glyph is the way in.
       if (embed.autoplay === false && !this.playbackPaused) this.setPlaybackPaused(true)
       else if (!this.playbackPaused) h.play()   // unmuted from here on: the lesson's click allows it
@@ -4131,6 +4132,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // Someone who needs captions needs them in every lesson, so the choice outlives this one.
       try { localStorage.setItem('lp:captions', this.captionsOn ? '1' : '0') } catch (_) { /* private mode */ }
       this._captionLanguageChanged()
+      _film?.setCaptions(this.captionsOn, this.captionLang)   // the film's own captions follow the CC button
     },
 
     toggleCaptions () {
