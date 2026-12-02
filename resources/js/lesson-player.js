@@ -221,6 +221,7 @@ const FURTHEST_STEP_SECONDS = 0.5  // how far narration runs before the chapter 
 let _autoAdvanceRaf = null    // voyage auto-advance progress loop
 let _stageGo = false          // a stop panel closed itself: the stage countdown moves on once the voice is done
 let _music          = null   // BackgroundMusic bed (owns its own Audio elements; outside Alpine's proxy)
+let _film          = null   // the video scene's YouTube controller (outside Alpine's proxy: compared by identity)
 let _ambience       = null   // the scenes' ambience beds (SceneAmbience): a second MusicMixer, beside the music
 let _primed         = { music: null, ambience: null }   // mixers whose AudioContext the Start click started (_unlockSound)
 let _initDone       = false  // guard: prevent double-init from Vite HMR / Alpine re-mount
@@ -848,13 +849,13 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _embedBg: null,   // mounted Sketchfab-3D / video background (see scene/embed-bg.js)
 
-    _film: null,      // the video scene's YouTube controller, while one is on stage
+    filmOn: false,    // a YouTube film is on stage, driven by our transport (controller: _film)
     _filmTick: null,
     _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
 
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
-      this._film = null
+      _film = null; this.filmOn = false
       clearInterval(this._filmTick); this._filmTick = null
     },
 
@@ -867,30 +868,32 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!bg) return
       this._hideEmbedBg()
       const epoch = this._playEpoch
-      this._embedBg = mountEmbedBg(bg, embed, {
+      const mounted = mountEmbedBg(bg, embed, {
         lessonControl: film
           ? { onReady: (h) => this._filmReady(h, embed, epoch), onState: (state) => this._filmState(state, epoch) }
           : {},
       })
-      if (film && this._embedBg?.video) this._film = this._embedBg.video
+      this._embedBg = mounted
+      // Kept off `this`: Alpine would hand back a proxy, and onReady compares the raw controller.
+      if (film && mounted?.video) { _film = mounted.video; this.filmOn = true }
     },
 
     _filmReady (h, embed, epoch) {
-      if (epoch !== this._playEpoch || h !== this._film) return
+      if (epoch !== this._playEpoch || h !== _film) return
       h.setSound({ level: this.volumeLevel, muted: this.audioMuted })
       // A film set not to autoplay waits for the class: the big play glyph is the way in.
       if (embed.autoplay === false && !this.playbackPaused) this.setPlaybackPaused(true)
       else if (!this.playbackPaused) h.play()   // unmuted from here on: the lesson's click allows it
       clearInterval(this._filmTick)
       this._filmTick = setInterval(() => {
-        if (this._film === h) this.sceneProgress = h.progress()
+        if (_film === h) this.sceneProgress = h.progress()
       }, 250)
     },
 
     // The film stopped by itself (the browser refused sound without a click, or it reached its end
     // while the lesson thinks it is playing): show the play glyph so one press starts it again.
     _filmState (state, epoch) {
-      if (epoch !== this._playEpoch || !this._film) return
+      if (epoch !== this._playEpoch || !_film) return
       if (state === YT_STATE.PAUSED && !this.playbackPaused) this.setPlaybackPaused(true)
       if (state === YT_STATE.ENDED) this.sceneProgress = 1
     },
@@ -1726,13 +1729,17 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // The scene under the pointer; only a narrated scene has a time to land on.
     clickSegment (c, e) {
-      // The film on stage is its own chapter: a click on its segment scrubs the video.
-      if (this._film?.ready && c.index === this._sceneIndex && c.last === this._sceneIndex) {
+      // A click on the film's own stretch of its chapter scrubs the video (estimated or not).
+      const part = _film?.ready && this.isCurrentChapter(c) && c.seconds > 0 && c.parts.find(p => p.index === this._sceneIndex)
+      if (part?.seconds > 0) {
         const r = e.currentTarget.getBoundingClientRect()
-        const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
-        this._film.seek(f)
-        this.sceneProgress = f
-        return
+        const offset = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * c.seconds
+        if (offset >= part.start && offset <= part.start + part.seconds) {
+          const f = (offset - part.start) / part.seconds
+          _film.seek(f)
+          this.sceneProgress = f
+          return
+        }
       }
       const p = pointInChapter(c, this._offsetAt(c, e))
       const scene = _sceneQueue[p.index]
@@ -3685,7 +3692,8 @@ Alpine.data('lessonGame', (lesson) => ({
      * mouse moved (Bart, 2026-10-21: "only if you click on the story to pause it, then it shows").
      */
     get centreGlyphShown () {
-      if (this.overlayOwnsStage || this.drawing) return false
+      // Choice buttons own the middle of the stage: the big play button would sit over them.
+      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices) return false
       return this.playbackPaused || this.playbackGlyph
     },
 
@@ -3832,7 +3840,7 @@ Alpine.data('lessonGame', (lesson) => ({
       Sfx.setVolume(level)
       _stageSound.setLevel(level)
       if (this._choicesAudio) this._choicesAudio.volume = level
-      this._film?.setSound({ level: this.volumeLevel, muted: this.audioMuted })
+      _film?.setSound({ level: this.volumeLevel, muted: this.audioMuted })
     },
 
     // ── Subtitles ──────────────────────────────────────────────────────
@@ -4220,7 +4228,7 @@ Alpine.data('lessonGame', (lesson) => ({
         if (this.drawing) return                    // a tap while drawing picks a mark, never plays
         // A film is not paused by a tap on it: choices or buttons may sit over it (Bart, 2026-12-02).
         // The deck's play/pause, Space and K still drive it.
-        if (this._film) return
+        if (_film) return
 
         this.togglePlayback()
       })
