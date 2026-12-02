@@ -19,6 +19,7 @@
  * pan and zoom instead of sliding off it.
  */
 import { playEntrance, playExit } from './animations.js'
+import { isYouTubeSrc, lessonYouTubeSrc, controlYouTube } from './youtube-control.js'
 import { t } from '../i18n.js'
 import { handleCss, cropHandleCss } from './stage-handle.js'
 import { normalizeCrop, cropFactors, sameCrop, boxToPicture, dragSide, fromScreen, toScreen, centreShift, applyCropToImg, ghostCss } from './layer-crop.js'
@@ -1293,7 +1294,11 @@ export class ArtworkOverlay {
         z-index:${this.onTop ? this._zTop : this._zNormal}; ${interact} touch-action:none; user-select:none;`
 
       const frame = document.createElement('iframe')
-      frame.src = item.embed.src
+      // Playback: a YouTube layer loses YouTube's own bar and follows the lesson's play/pause
+      // (youtube-control.js). It is already inert to taps, below.
+      const drivenYouTube = this.readonly && item.embed.type === 'video' && isYouTubeSrc(item.embed.src)
+      frame.src = drivenYouTube ? lessonYouTubeSrc(item.embed.src) : item.embed.src
+      if (drivenYouTube) queueMicrotask(() => { if (frame.isConnected) controlYouTube(frame) })
       frame.title = item.title || item.embed.title || '3D / video'
       frame.setAttribute('frameborder', '0')
       frame.setAttribute('allow', 'autoplay; fullscreen; xr-spatial-tracking; encrypted-media; picture-in-picture')

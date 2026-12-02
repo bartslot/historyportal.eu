@@ -6,6 +6,8 @@
  * background frames identically in both — what the teacher sets up is what the class sees.
  */
 
+import { isYouTubeSrc, lessonYouTubeSrc, controlYouTube } from './youtube-control.js'
+
 const VIDEO_ASPECT = 16 / 9
 
 /**
@@ -13,8 +15,10 @@ const VIDEO_ASPECT = 16 / 9
  *
  * @param {HTMLElement} host
  * @param {{src: string, kind?: string, fit?: string}} embed
- * @param {{zIndex?: number}} [opts]
- * @returns {{el: HTMLElement, destroy: () => void} | null}
+ * @param {{zIndex?: number, lessonControl?: {onReady?: Function, onState?: Function}}} [opts]
+ *   lessonControl: the student player drives a YouTube video with its own transport. YouTube's bar
+ *   goes, the iframe stops taking clicks, and the result carries the controller as `video`.
+ * @returns {{el: HTMLElement, video: object|null, destroy: () => void} | null}
  */
 export function mountEmbedBg(host, embed, opts = {}) {
     if (!host || !embed || !embed.src) return null
@@ -23,8 +27,11 @@ export function mountEmbedBg(host, embed, opts = {}) {
     wrap.className = 'lesson-embed-bg'
     wrap.style.cssText = `position:absolute;inset:0;overflow:hidden;background:#000;z-index:${opts.zIndex ?? 1};`
 
+    const driven = !!opts.lessonControl && embed.kind === 'video' && isYouTubeSrc(embed.src)
     const iframe = document.createElement('iframe')
-    iframe.src = embed.src
+    iframe.src = driven ? lessonYouTubeSrc(embed.src) : embed.src
+    // A driven video is a picture to the class: taps go to whatever sits over it, never to YouTube.
+    if (driven) { iframe.style.pointerEvents = 'none'; wrap.style.pointerEvents = 'none' }
     iframe.title = embed.kind === 'sketchfab' ? '3D background' : 'Video background'
     iframe.setAttribute('allow', 'autoplay; fullscreen; xr-spatial-tracking; encrypted-media; picture-in-picture')
     iframe.setAttribute('allowfullscreen', 'true')
@@ -51,9 +58,15 @@ export function mountEmbedBg(host, embed, opts = {}) {
     wrap.appendChild(iframe)
     host.appendChild(wrap)
 
+    const video = driven
+        ? controlYouTube(iframe, { start: embed.start, end: embed.end, ...opts.lessonControl })
+        : null
+
     return {
         el: wrap,
+        video,
         destroy() {
+            video?.destroy()
             if (ro) { try { ro.disconnect() } catch (_) { /* gone */ } ro = null }
             wrap.remove()
         },
