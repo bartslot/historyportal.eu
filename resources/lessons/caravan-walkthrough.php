@@ -224,13 +224,11 @@ $spec = [
             'labels' => [...$cityLabels('tana', 'astrakhan'), $label('Village', 'village1'), $label('Volga ferry', 'volga')],
             'route' => $STEPPE,
             'script' => $s['turn'],
-            // The Blue team's ox-cart hops stop to stop while the narrator counts the cost.
+            // The Red team's horse rides the leg; the Blue team's slow ox-cart is still on the road.
+            // (Timed pops do not wait on a journey scene, so the cart does not hop stop to stop here.)
             'layers' => [
                 $castle($P['tana']), $castle($P['astrakhan']),
-                $ox($P['q1'], $pop(500, ['anim_until' => 9])),
-                $ox($P['village1'], $pop(9000, ['anim_until' => 16])),
-                $ox($P['volga'], $pop(16000, ['anim_until' => 22])),
-                $ox($P['astrakhan'], $pop(22000)),
+                $ox($P['village1'], ['ambient' => 'bob']),
             ],
             'extra_config' => ['texts' => [
                 $box('cost', "Provisions per stop, steppe\nHorses 1\nDonkeys 2\nCamels 2\nOx-cart 3", 4, 52, 38, ['size' => 'sm']),
