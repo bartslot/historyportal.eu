@@ -5,16 +5,6 @@
     "babylon"
   ],
   "entries": {
-<<<<<<< HEAD
-    "resources/js/app.js": 483012,
-    "resources/js/argument-map.js": 117821,
-    "resources/js/gallery-scene.js": 4907,
-    "resources/js/lesson-map.js": 1148328,
-    "resources/js/lesson-player.js": 289040,
-    "resources/js/race-device.js": 138818,
-    "resources/js/timemap/index.js": 1409110,
-    "resources/js/voyage-tour.js": 2462856
-=======
     "resources/js/app.js": 483120,
     "resources/js/argument-map.js": 117821,
     "resources/js/gallery-scene.js": 4907,
@@ -23,6 +13,5 @@
     "resources/js/race-device.js": 138818,
     "resources/js/timemap/index.js": 1409089,
     "resources/js/voyage-tour.js": 2461902
->>>>>>> origin/main
   }
 }
