@@ -264,6 +264,25 @@ class CaravanApiTest extends TestCase
             ->assertExactJson(['error' => 'finished', 'message' => 'This game has ended.']);
     }
 
+    public function test_a_double_tap_on_travel_or_next_turn_sends_the_turn_and_counts_once(): void
+    {
+        $code = $this->open()['state']['code'];
+        $token = $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
+        $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk();
+        $this->act($code, 'contarini', $token, 'leave')->assertOk();
+
+        $this->act($code, 'contarini', $token, 'travel', ['turn' => 1])->assertOk()->assertJsonPath('state.turn', 2);   // the only team
+        $stale = ['error' => 'stale_turn', 'message' => 'Wait for the next turn.'];
+        $this->act($code, 'contarini', $token, 'travel', ['turn' => 1])->assertStatus(422)->assertExactJson($stale);
+        $this->act($code, 'contarini', $token, 'travel', ['turn' => 'two'])->assertStatus(422)->assertJsonValidationErrors('turn');
+
+        $this->teacher($code, 'next_turn', ['turn' => 2])->assertOk()->assertJsonPath('state.turn', 3);
+        $this->teacher($code, 'next_turn', ['turn' => 2])->assertStatus(422)->assertExactJson($stale);
+        $this->assertSame([1, 3], [CaravanRun::firstOrFail()->state['teams'][0]['stop'], $this->getJson(route('caravan.state', $code))->json('state.turn')]);
+    }
+
     public function test_the_teacher_releases_a_flag_so_the_team_goes_on_from_another_tablet(): void
     {
         $code = $this->open()['state']['code'];

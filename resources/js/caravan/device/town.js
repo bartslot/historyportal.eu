@@ -4,7 +4,7 @@
  * segmented toggles with their cost spelled out, and the big Leave button, greyed with the reason).
  */
 import { t, tn } from '../../i18n.js'
-import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, stopAt } from '../shared/format.js'
+import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, othersWaiting, stopAt } from '../shared/format.js'
 import { roundIcon } from '../shared/icons.js'
 import { backBar, button, el, picture, pulse, screen } from './ui.js'
 import { baseKey } from './route.js'
@@ -18,6 +18,16 @@ const HOTSPOTS = [
   { id: 'gate', label: 'Gate' },
 ]
 
+/** The square and the gate also redraw when the rest of the class is done and waits for this team. */
+const townKey = (ctx) => `${baseKey(ctx)}|${othersWaiting(ctx.team, ctx.state)}`
+
+/** "The others are waiting for you", or null. */
+function waitingLine (ctx) {
+  return othersWaiting(ctx.team, ctx.state)
+    ? el('p', 'rounded-box border border-primary bg-base-200 p-3 text-base font-semibold', t('The other teams are waiting for you. Leave when you are ready.'))
+    : null
+}
+
 function hotspot (ctx, h) {
   const b = el('button', 'btn h-11 min-h-11 gap-2 rounded-full border-base-300 bg-base-100 pl-1 pr-5 text-base shadow-none')
   b.type = 'button'
@@ -29,7 +39,7 @@ function hotspot (ctx, h) {
 }
 
 export const square = {
-  key: baseKey,
+  key: townKey,
   render (ctx) {
     const stop = stopAt(ctx.board, ctx.team.stop)
     const pic = picture(`${ctx.cfg.image_url}/tana-square.webp`, { land: stop?.land, cls: 'aspect-[16/9] max-h-[62vh]' })
@@ -47,7 +57,7 @@ export const square = {
     const info = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-3')
     info.append(el('p', 'text-base', t('Your animals: :animals', { animals })), bagMeter(team))
     const hint = el('p', 'text-sm text-base-content/70', t('Buy goods at the market and animals at the stable, then leave through the gate.'))
-    return screen('square', 'mx-auto w-full max-w-6xl', pic, info, hint)
+    return screen('square', 'mx-auto w-full max-w-6xl', pic, waitingLine(ctx), info, hint)
   },
 }
 
@@ -110,7 +120,7 @@ function dial (ctx, name) {
 }
 
 export const gate = {
-  key: baseKey,
+  key: townKey,
   render (ctx) {
     const team = ctx.team
     const blocked = leaveBlocker(team, ctx.state?.phase)
@@ -122,7 +132,7 @@ export const gate = {
     foot.appendChild(leave)
     if (blocked) foot.appendChild(el('p', 'text-base text-base-content/80', t(blocked)))
     else if (hearts > 0) foot.appendChild(el('p', 'text-base text-base-content/80', tn('Leaving like this costs :count heart.|Leaving like this costs :count hearts.', hearts)))
-    return screen('gate', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Gate')), nextStop(ctx, team), dials, foot)
+    return screen('gate', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Gate')), waitingLine(ctx), nextStop(ctx, team), dials, foot)
   },
 }
 

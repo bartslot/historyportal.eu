@@ -111,7 +111,10 @@ export const road = {
     where.append(el('h1', 'font-history text-3xl font-semibold', t('You are at :name', { name: stopName(stop) })), chipFor(stop) ?? '')
     const blocked = travelBlocker(team, ctx.state)
     const go = el('div', 'flex flex-col gap-2')
-    go.appendChild(button(t('Travel on'), { cls: 'btn-primary w-full text-lg', iconName: 'travel', disabled: !!blocked, data: { action: 'travel' }, onClick: (b) => ctx.act('travel', {}, b) }))
+    // One move per turn: the tap names the turn it saw (the server refuses a stale one), and the button is
+    // off until the state shows the move, so a double tap cannot become two stops.
+    const travel = (b) => { b.disabled = true; ctx.act('travel', { turn: ctx.state?.turn }, b) }
+    go.appendChild(button(t('Travel on'), { cls: 'btn-primary w-full text-lg', iconName: 'travel', disabled: !!blocked, data: { action: 'travel' }, onClick: travel }))
     if (blocked) go.appendChild(el('p', 'text-base text-base-content/80', t(blocked)))
     const strip = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-3')
     strip.appendChild(el('h2', 'text-sm font-semibold uppercase tracking-widest text-base-content/70', t('The road to Almaliq')))

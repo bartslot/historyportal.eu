@@ -136,8 +136,9 @@ test('ten teams and the class board play the caravan game together', async ({ br
   for (let turn = 0; turn < TURNS; turn++) {
     const before = Number(await board.locator('[data-turn]').first().getAttribute('data-turn'));
     await Promise.all(devices.map((page) => travel(page)));
-    // Every team on the road has moved: the turn advances on its own. The teacher's button is the fallback.
-    await board.waitForFunction((b) => Number(document.querySelector('[data-turn]')?.getAttribute('data-turn')) > b, before, { timeout: 15_000 })
+    // Every unfinished team has moved: the turn advances on its own (S12). A caught team waits in a city
+    // and holds the turn until it leaves, so after 5 s the teacher's button moves the class on.
+    await board.waitForFunction((b) => Number(document.querySelector('[data-turn]')?.getAttribute('data-turn')) > b, before, { timeout: 5_000 })
       .catch(async () => { await board.locator('[data-action="next-turn"]').click(); });
   }
   await board.screenshot({ path: `${SHOTS}/board-map.png` });

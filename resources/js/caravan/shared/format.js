@@ -64,10 +64,10 @@ export function pricesAt (board, index) {
   return (stop && board?.prices?.[stop.id]) || {}
 }
 
-/** What a city pays for one good: price - 1 (never under 1), Urgench +1 (goods sell readily there). */
-export function sellPrice (price, cityId) {
+/** What a city pays for one good or provision: price - 1 (never under 1), Urgench +1 for goods (they sell readily there). */
+export function sellPrice (price, cityId, item = null) {
   if (!Number.isFinite(price)) return null
-  return Math.max(1, price - 1) + (cityId === 'urgench' ? 1 : 0)
+  return Math.max(1, price - 1) + (cityId === 'urgench' && item !== 'provisions' ? 1 : 0)
 }
 
 /** Animals sell for half the city's price, rounded down. */
@@ -77,7 +77,7 @@ export function animalSellPrice (price) {
 
 /**
  * Provisions the team's animals eat entering stop `index`, with the gate dials applied the server's way
- * (CaravanTeam: fast pace one less, never under 0, then half rations half of that, rounded up).
+ * (CaravanTeam: fast pace one less, then half rations half of that, rounded up; never under 1, S14).
  * null: the animals cannot go there.
  */
 export function stopCost (board, team, index) {
@@ -87,7 +87,7 @@ export function stopCost (board, team, index) {
   const base = board?.eats?.[stop.land]?.[kind]
   if (!Number.isFinite(base)) return null
   const paced = team.pace === 'fast' ? Math.max(0, base - 1) : base
-  return team.rations === 'half' ? Math.ceil(paced / 2) : paced
+  return Math.max(1, team.rations === 'half' ? Math.ceil(paced / 2) : paced)
 }
 
 /** Hearts lost when leaving a city with these dials. */
@@ -110,6 +110,17 @@ export function travelBlocker (team, state) {
   if (team?.card) return 'Choose what to do first.'
   if (Number(team?.moved_turn) >= Number(state?.turn)) return 'Wait for the next turn.'
   return null
+}
+
+/**
+ * The class moves together (S12): the turn waits until every unfinished team has moved. True when this
+ * team is the one everybody is waiting for: it has not moved this turn, every other unfinished team has.
+ */
+export function othersWaiting (team, state) {
+  const turn = Number(state?.turn)
+  if (state?.phase !== 'playing' || !team || team.status === 'finished' || Number(team.moved_turn) >= turn) return false
+  const others = (state.teams ?? []).filter(tm => tm.flag !== team.flag && tm.status !== 'finished')
+  return others.length > 0 && others.every(tm => Number(tm.moved_turn) >= turn)
 }
 
 /** The numbers the HUD shows. */

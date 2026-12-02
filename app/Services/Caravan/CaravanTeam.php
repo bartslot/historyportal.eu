@@ -62,6 +62,23 @@ final class CaravanTeam
         return $worth;
     }
 
+    /**
+     * What a team in a city without animals is missing for the cheapest animal there, after selling
+     * everything it carries here (provisions at the sell-back price, goods at this city's price): its
+     * family sends exactly that (`draft`, fix round 2, S11). 0 when it is not stuck.
+     */
+    public static function stranded(array $team): int
+    {
+        if ($team['status'] !== 'city' || $team['transport'] !== 'none') {
+            return 0;
+        }
+        $city = CaravanBoard::stop($team['stop'])['id'];
+        $cheapest = CaravanBoard::cheapestAnimal($city) ?? 0;
+        $has = $team['silver'] + $team['provisions'] * (CaravanBoard::sellPrice($city, 'provisions') ?? 0) + self::worth($team, $city);
+
+        return max(0, $cheapest - $has);
+    }
+
     // The market, the stable, the inn and the gate.
 
     public function buy(array $team, string $item): array
@@ -143,9 +160,13 @@ final class CaravanTeam
         return $team;
     }
 
+    /** Refused in a city whose stable sells no animals, so the family's money cannot be gamed there. */
     public function sellTransport(array $team): array
     {
         $city = $this->city($team);
+        if (CaravanBoard::cheapestAnimal($city) === null) {
+            throw new CaravanRefused('not_here');
+        }
         if ($team['transport'] === 'none') {
             throw new CaravanRefused('no_transport');
         }
@@ -463,12 +484,15 @@ final class CaravanTeam
         return $changes;
     }
 
-    /** Provisions a stop costs: fast pace 1 less (min 0), then half rations half of that, rounded up. */
+    /**
+     * Provisions a stop costs: fast pace 1 less, then half rations half of that, rounded up; never
+     * less than 1 (fix round 2, S14: fast and half together made every stop free).
+     */
     private function cost(array $team, int $eats): int
     {
-        $cost = $team['pace'] === 'fast' ? max(0, $eats - 1) : $eats;
+        $cost = $team['pace'] === 'fast' ? $eats - 1 : $eats;
 
-        return $team['rations'] === 'half' ? (int) ceil($cost / 2) : $cost;
+        return max(1, $team['rations'] === 'half' ? (int) ceil($cost / 2) : $cost);
     }
 
     private function afford(array $team, int $price): void

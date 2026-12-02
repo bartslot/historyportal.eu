@@ -1,5 +1,5 @@
 /**
- * The market (the market picture and its merchant; a row per good and one for provisions, round minus to
+ * The market (the market picture and its merchant; provisions first, then a row per good, round minus to
  * sell and plus to buy, one unit a tap) and the same rows as a village's small stall on the road.
  * A row that cannot be afforded is dimmed but stays tappable: the server's refusal says why.
  */
@@ -64,12 +64,14 @@ export const market = {
     const stop = stopAt(ctx.board, team.stop)
     const prices = pricesAt(ctx.board, team.stop)
     const rows = el('div', 'flex flex-col gap-2')
+    // Provisions first, with a sell button too: on a phone the row shows without scrolling, and a team that
+    // spent everything on food can sell some back for animals.
+    rows.appendChild(goodsRow(ctx, 'provisions', { owned: team.provisions ?? 0, buy: prices.provisions, sell: sellPrice(prices.provisions, stop?.id, 'provisions') }))
+    rows.appendChild(el('p', 'text-sm text-base-content/70', t('Provisions feed your animals on the road. They take no room in the bag.')))
     rows.appendChild(bagMeter(team))
     for (const item of GOODS) {
-      rows.appendChild(goodsRow(ctx, item, { owned: team.goods?.[item] ?? 0, buy: prices[item], sell: sellPrice(prices[item], stop?.id) }))
+      rows.appendChild(goodsRow(ctx, item, { owned: team.goods?.[item] ?? 0, buy: prices[item], sell: sellPrice(prices[item], stop?.id, item) }))
     }
-    rows.appendChild(goodsRow(ctx, 'provisions', { owned: team.provisions ?? 0, buy: prices.provisions }))
-    rows.appendChild(el('p', 'text-sm text-base-content/70', t('Provisions feed your animals on the road. They take no room in the bag.')))
     const body = el('div', 'grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
     body.append(picture(`${ctx.cfg.image_url}/tana-market.webp`, { cutout: `${ctx.cfg.image_url}/merchant-tana.webp`, land: stop?.land, cls: NARROW_PICTURE }), rows)
     return screen('market', 'mx-auto w-full max-w-6xl', backBar(ctx, t('Market')), body)

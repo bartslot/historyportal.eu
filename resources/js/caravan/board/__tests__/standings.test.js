@@ -48,15 +48,16 @@ describe('liveOrder ties', () => {
 })
 
 describe('waitingFor', () => {
-  it('counts road teams that have not moved this turn', () => {
+  it('counts every unfinished team that has not moved this turn, city teams too (S12)', () => {
     const teams = [
       team('a', { status: 'road', moved_turn: 4 }),
       team('b', { status: 'road', moved_turn: 3 }),
       team('c', { status: 'road', moved_turn: null }),
       team('d', { status: 'city', moved_turn: 2 }),
-      team('e', { status: 'caught', moved_turn: 2 }),
+      team('e', { status: 'city', moved_turn: 4 }),
+      team('f', { status: 'finished', moved_turn: 1 }),
     ]
-    expect(waitingFor(teams, 4)).toBe(2)
+    expect(waitingFor(teams, 4)).toBe(3)
     expect(waitingFor([], 4)).toBe(0)
   })
 })

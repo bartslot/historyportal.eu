@@ -61,18 +61,23 @@ export function spread (points, minDist, rounds = 60) {
  * Where every stop's team tokens go: each token on the nearest free spot around its stop, ring by
  * ring outwards from the group's `r0`, and on a ring the angle nearest the group's `angle` first.
  * Free means inside `box` ({x0, y0, x1, y1}), `size / 2` clear of every `fixed` circle ({x, y, r}:
- * the stop icons and city names) and `size + gap` from every token placed before it. Greedy in the
- * order given, so the same teams always land on the same spots. A token with no free spot within
- * `rings` rings (a full map) takes its first spot anyway.
+ * the stop icons and city names), `size + gap` from every token placed before it, and no nearer any
+ * of `homes` (every stop's centre) than its own stop, so a token never reads as another stop's
+ * (tester 12-02: Astrakhan's teams by Saray). Greedy in the order given, so the same teams always
+ * land on the same spots. A token with no free spot within `rings` rings (a full map) takes its
+ * first spot on its own side anyway.
  * ponytail: tokens x rings x angles x (fixed + tokens) checks, about 10^5 for fifteen teams.
  * @param {{x: number, y: number, count: number, r0: number, angle?: number}[]} groups
  * @returns {{x: number, y: number}[][]} per group, its tokens' centres
  */
-export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], rings = 12 } = {}) {
+export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], homes = [], rings = 12 } = {}) {
   const placed = []
+  const home = (q, own) => {
+    const mine = Math.hypot(q.x - own.x, q.y - own.y)
+    return homes.every(h => Math.hypot(q.x - h.x, q.y - h.y) >= mine - 1e-6)
+  }
   const inBox = (q) => !box || (q.x >= box.x0 && q.x <= box.x1 && q.y >= box.y0 && q.y <= box.y1)
-  const free = (q) => inBox(q)
-    && fixed.every(f => Math.hypot(q.x - f.x, q.y - f.y) >= f.r + size / 2)
+  const free = (q) => fixed.every(f => Math.hypot(q.x - f.x, q.y - f.y) >= f.r + size / 2)
     && placed.every(p => Math.hypot(q.x - p.x, q.y - p.y) >= size + gap)
   const step = (size + gap) / 2
   return groups.map(({ x, y, count, r0, angle = -Math.PI / 2 }) => {
@@ -87,7 +92,8 @@ export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], ri
           const turn = (j % 2 ? 1 : -1) * Math.ceil(j / 2)   // 0, +1, -1, +2, -2, ...
           const a = angle + (turn * 2 * Math.PI) / m
           const q = { x: x + r * Math.cos(a), y: y + r * Math.sin(a) }
-          if (!first && inBox(q)) first = q
+          if (!inBox(q) || !home(q, { x, y })) continue
+          first = first ?? q
           if (free(q)) spot = q
         }
       }

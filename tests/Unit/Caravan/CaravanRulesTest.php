@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Caravan;
 
 use App\Services\Caravan\CaravanBoard;
+use App\Services\Caravan\CaravanTeam;
 
 /**
  * The caravan rules on the road from Tana to Almaliq: start, the market, the stable, the gate, one
@@ -214,31 +215,69 @@ class CaravanRulesTest extends CaravanRulesCase
         $this->assertRefused('not_here', fn () => $rules->act($stubborn, 'contarini', 'buy_transport', ['kind' => 'oxcart']));
     }
 
-    public function test_a_team_on_the_road_moves_one_stop_a_turn_and_the_turn_moves_on_when_every_team_on_the_road_has(): void
+    public function test_the_class_moves_together_a_team_shopping_in_a_city_holds_the_turn_until_it_travels(): void
     {
-        $rules = $this->rules();
-        $game = $this->game(['contarini' => $this->onRoad(1), 'pisani' => $this->onRoad(2), 'doria' => []]);
+        $rules = $this->rules(3);                                                // Doria's first stop deals a steppe card
+        $home = ['stop' => 20, 'status' => 'finished', 'score' => 30, 'moved_turn' => 0];   // in Almaliq: never holds the turn
+        $game = $this->game(['contarini' => $this->onRoad(1), 'pisani' => $this->onRoad(2), 'doria' => ['transport' => 'horses', 'provisions' => 5], 'zeno' => $home]);
 
         [$game, $team] = $this->act($rules, $game, 'travel');
         $this->assertSame([2, 1, 1], [$team['stop'], $team['moved_turn'], $game['turn']]);
         $this->assertRefused('not_your_turn', fn () => $rules->act($game, 'contarini', 'travel'));
         $this->assertRefused('not_on_road', fn () => $rules->act($game, 'doria', 'travel'));   // still in Tana: leave first
 
-        [$game] = $this->act($rules, $game, 'travel', [], 'pisani');            // Doria shops in Tana: it never blocks
+        [$game] = $this->act($rules, $game, 'travel', [], 'pisani');
+        $this->assertSame(1, $game['turn']);                                     // Doria still shops in Tana
+        [$game] = $this->act($rules, $game, 'leave', [], 'doria');
+        $this->assertSame(1, $game['turn']);                                     // leaving is not a move
+        [$game] = $this->act($rules, $game, 'travel', [], 'doria');
         $this->assertSame(2, $game['turn']);
         $this->assertSame(['turn' => 2, 'type' => 'turn'], end($game['events']));
         [, $team] = $this->act($rules, $game, 'travel');
         $this->assertSame(3, $team['stop']);
     }
 
-    public function test_a_team_that_left_after_moving_this_turn_moves_the_turn_on_by_itself(): void
+    public function test_arriving_in_a_city_is_this_turns_move_and_the_next_turn_waits_for_the_team_to_travel_on(): void
     {
         $rules = $this->rules();
-        [$game, $team] = $this->act($rules, $this->game(['contarini' => $this->onRoad(3, ['transport' => 'horses'])]), 'travel', [], 'contarini');
-        $this->assertSame(['city', 1], [$team['status'], $game['turn']]);   // Astrakhan: nobody on the road, nothing advances
+        $game = $this->game(['contarini' => $this->onRoad(3), 'pisani' => $this->onRoad(1, ['moved_turn' => 1])]);
 
-        [$game] = $this->act($rules, $game, 'leave');
-        $this->assertSame(2, $game['turn']);
+        [$game, $team] = $this->act($rules, $game, 'travel');                    // into Astrakhan
+        $this->assertSame(['city', 2], [$team['status'], $game['turn']]);
+
+        [$game] = $this->act($rules, $game, 'travel', [], 'pisani');
+        [$game] = $this->act($rules, $game, 'buy', ['item' => 'provisions']);
+        $this->assertSame(2, $game['turn']);                                     // Contarini in Astrakhan holds it
+        $this->assertSame(3, $rules->nextTurn($game)['turn']);                   // unless the teacher moves on
+    }
+
+    public function test_a_double_tap_across_the_turn_change_moves_one_stop_only(): void
+    {
+        $rules = $this->rules();
+        [$game, $team] = $this->act($rules, $this->game(['contarini' => $this->onRoad(6, ['transport' => 'camels'])]), 'travel', ['turn' => 1]);
+        $this->assertSame([7, 2], [$team['stop'], $game['turn']]);               // the only team: the turn moved on
+
+        $this->assertRefused('stale_turn', fn () => $rules->act($game, 'contarini', 'travel', ['turn' => 1]));
+        $this->assertRefused('stale_turn', fn () => $rules->act($game, 'contarini', 'travel', ['turn' => '3']));
+        [, $team] = $this->act($rules, $game, 'travel', ['turn' => '2']);         // the turn the device now shows
+        $this->assertSame(8, $team['stop']);
+
+        $this->assertRefused('stale_turn', fn () => $rules->nextTurn($game, 1));  // the board's second tap
+        $this->assertSame(3, $rules->nextTurn($game, 2)['turn']);
+        $this->assertSame(3, $rules->nextTurn($game)['turn']);                   // no turn sent: as before
+    }
+
+    public function test_a_stop_always_costs_at_least_one_provision(): void
+    {
+        $rules = $this->rules();
+        $light = ['transport' => 'camels', 'pace' => 'fast', 'rations' => 'half'];   // camels eat 1 in the desert
+
+        [, $team, $result] = $this->act($rules, $this->game(['contarini' => $this->onRoad(6, $light + ['provisions' => 2])]), 'travel');
+        $this->assertSame([1, 1], [$result['paid'], $team['provisions']]);
+        [, $team, $result] = $this->act($rules, $this->game(['contarini' => $this->onRoad(6, ['transport' => 'camels', 'pace' => 'fast', 'provisions' => 2])]), 'travel');
+        $this->assertSame([1, 1], [$result['paid'], $team['provisions']]);
+        [, , $result] = $this->act($rules, $this->game(['contarini' => $this->onRoad(6, $light + ['provisions' => 0, 'last_city' => 6])]), 'travel');
+        $this->assertTrue($result['caught']);
     }
 
     public function test_a_team_that_cannot_pay_is_caught_and_goes_free_at_its_last_city(): void
@@ -251,8 +290,43 @@ class CaravanRulesTest extends CaravanRulesCase
         $this->assertTrue($result['caught']);
         $this->assertSame([6, 'city', 3, 2, 40], [$team['stop'], $team['status'], $team['provisions'], $team['health'], $team['silver']]);
         $this->assertSame(['linen' => 1, 'cloth' => 2, 'furs' => 3], $team['goods']);   // the largest stack, first of a tie
-        $this->assertSame(['type' => 'caught', 'flag' => 'contarini', 'stop' => 6], array_diff_key(end($game['events']), ['turn' => 1]));
-        $this->assertSame($game['turn'], $team['moved_turn']);                          // the move is used
+        $this->assertSame(['type' => 'caught', 'flag' => 'contarini', 'stop' => 6], array_diff_key($this->lastEvent($game, 'caught'), ['turn' => 1]));
+        $this->assertSame([1, 2], [$team['moved_turn'], $game['turn']]);              // the move is used: the turn moved on
+    }
+
+    public function test_a_team_stranded_at_otrar_without_animals_gets_exactly_what_it_misses_from_home(): void
+    {
+        $rules = $this->rules();
+        $cart = $this->onRoad(15, ['transport' => 'oxcart', 'silver' => 1, 'provisions' => 3]);   // the road costs a cart 2
+
+        [$game, $team] = $this->act($rules, $this->game(['contarini' => $cart]), 'travel');
+        $this->assertSame([16, 'none', 2, 1], [$team['last_city'], $team['transport'], $team['silver'], $team['provisions']]);   // Otrar
+        $this->assertSame(['type' => 'family_money', 'flag' => 'contarini', 'amount' => 1], array_diff_key($this->lastEvent($game, 'family_money'), ['turn' => 1]));
+
+        [$game] = $this->act($rules, $game, 'sell', ['item' => 'provisions']);    // a provision back for 1: 3 silver
+        [$game, $team] = $this->act($rules, $game, 'buy_transport', ['kind' => 'donkeys']);
+        $this->assertSame(['donkeys', 0], [$team['transport'], $team['silver']]);
+        $this->assertCount(1, array_filter($game['events'], fn (array $e): bool => $e['type'] === 'family_money'));
+
+        [, $team] = $this->act($rules, $this->game(['contarini' => ['goods' => ['cloth' => 1]] + $cart]), 'travel');
+        $this->assertSame(1, $team['silver']);                                   // its cloth fetches 7 at Otrar: not stuck
+    }
+
+    public function test_the_family_money_is_checked_after_every_city_act_and_cannot_be_gamed_where_no_animals_are_sold(): void
+    {
+        $rules = $this->rules();
+        $saraichuk = $this->game(['contarini' => ['stop' => 6, 'last_city' => 6, 'silver' => 3]]);   // provisions 2, sold back for 1; an ox-cart 3
+
+        [$game, $team] = $this->act($rules, $saraichuk, 'buy', ['item' => 'provisions']);
+        $this->assertSame([2, 1], [$team['silver'], $team['provisions']]);      // 1 silver + a provision worth 1, topped up by 1
+        $this->assertSame(1, $this->lastEvent($game, 'family_money')['amount']);
+        $this->assertSame(0, CaravanTeam::stranded($this->game(['contarini' => ['silver' => 2]])['teams'][0]));   // an ox-cart at Tana costs 2
+        $this->assertSame(0, CaravanTeam::stranded($this->game(['contarini' => $this->onRoad(2, ['transport' => 'none', 'silver' => 0])])['teams'][0]));
+
+        $almaliq = $this->game(['contarini' => ['stop' => 20, 'last_city' => 20]]);
+        $this->assertRefused('not_here', fn () => $rules->act($almaliq, 'contarini', 'sell_transport'));
+        $this->assertNull(CaravanBoard::cheapestAnimal('almaliq'));
+        $this->assertSame(3, CaravanBoard::cheapestAnimal('otrar'));
     }
 
     public function test_a_caught_team_gets_money_from_its_family_so_it_is_never_stuck(): void
@@ -283,7 +357,7 @@ class CaravanRulesTest extends CaravanRulesCase
         [$game, $team, $result] = $this->act($this->rules(), $this->game(['contarini' => $this->onRoad(3, ['health' => 2])]), 'travel');
 
         $this->assertSame(['astrakhan', 4, 4, 5, 'city'], [$result['arrived'], $team['stop'], $team['last_city'], $team['health'], $team['status']]);
-        $this->assertSame(['type' => 'arrived', 'flag' => 'contarini', 'stop' => 4], array_diff_key(end($game['events']), ['turn' => 1]));
+        $this->assertSame(['type' => 'arrived', 'flag' => 'contarini', 'stop' => 4], array_diff_key($this->lastEvent($game, 'arrived'), ['turn' => 1]));
     }
 
     public function test_almaliq_buys_everything_and_the_silver_is_the_score(): void
@@ -297,8 +371,9 @@ class CaravanRulesTest extends CaravanRulesCase
         [$game, $team, $result] = $this->act($rules, $game, 'travel');
         $this->assertSame(10 + 6 + 2 * 10 + 11, $team['silver']);           // Almaliq buys at price - 1
         $this->assertSame([47, 'finished', ['linen' => 0, 'cloth' => 0, 'furs' => 0], true], [$team['score'], $team['status'], $team['goods'], $result['finished']]);
-        $this->assertRefused('finished', fn () => $rules->act($game, 'contarini', 'buy', ['item' => 'linen']));
+        $this->assertRefused('arrived', fn () => $rules->act($game, 'contarini', 'buy', ['item' => 'linen']));   // home while the others travel
         $this->assertSame('playing', $game['phase']);
+        $this->assertRefused('finished', fn () => $rules->act($rules->finish($game), 'contarini', 'buy', ['item' => 'linen']));
 
         [$game] = $this->act($rules, $game, 'travel', [], 'pisani');
         $this->assertSame('finished', $game['phase']);                       // the last team in ends the game

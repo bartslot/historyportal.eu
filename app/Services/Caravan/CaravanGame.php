@@ -87,14 +87,17 @@ final class CaravanGame
         return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
-    /** The class screen: start, next_turn, raid (in a land), release (a flag), end, reset. */
-    public function teacher(CaravanRun $run, string $action, ?string $land = null, ?string $flag = null): CaravanRun
+    /**
+     * The class screen: start, next_turn (`turn` optional: the turn it showed), raid (in a `land`),
+     * release (a `flag`), end, reset.
+     */
+    public function teacher(CaravanRun $run, string $action, array $input = []): CaravanRun
     {
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state),
-            'next_turn' => $this->rules->nextTurn($state),
-            'raid' => $this->rules->raid($state, (string) $land),
-            'release' => $this->rules->release($state, (string) $flag),
+            'next_turn' => $this->rules->nextTurn($state, $input['turn'] ?? null),
+            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? '')),
+            'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),
             'reset' => $this->rules->reset($state),
         }, null]);

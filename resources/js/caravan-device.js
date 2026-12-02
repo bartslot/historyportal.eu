@@ -7,7 +7,7 @@
  * only when what it shows changed (route.js baseKey), so another team's move never swallows a tap here.
  * Every string goes through t() and textContent.
  */
-import { t } from './i18n.js'
+import { t, tn } from './i18n.js'
 import { safeStorage } from './scene/progress-store.js'
 import { CaravanClient, CaravanError, isNewer, refusalText } from './caravan/shared/api.js'
 import { LAND_LABELS, flagInfo, freshEvents, raidLoss, stopAt } from './caravan/shared/format.js'
@@ -29,6 +29,9 @@ const cfg = window.CARAVAN_DEVICE
 const root = document.querySelector('[data-caravan-device]')
 const store = safeStorage('localStorage')
 const saveKey = `caravan:${cfg.code}`
+// The flag this tablet played until the teacher moved the team to another tablet: it stays locked here.
+const movedKey = `caravan:${cfg.code}:moved`
+const readStore = (key) => { try { return store?.getItem(key) ?? null } catch (_) { return null } }
 
 // The wrapper is what sticks: the HUD's own `sticky` only works inside a parent taller than itself.
 const hudHost = el('div', 'sticky top-0 z-20')
@@ -51,6 +54,7 @@ const ctx = {
   result: null,
   caught: false,
   gone: false,
+  lost: readStore(movedKey),
   visited: new Set(),
 }
 let seen = null
@@ -58,8 +62,23 @@ let shown = { hud: '', hudValues: null, screen: '', live: '' }
 let queue = Promise.resolve()
 
 const stopName = (index) => stopAt(cfg.board, index)?.name ?? ''
-const say = (text) => toast.show(text)
+const epochOf = (state, flag) => Number(state?.teams?.find(tm => tm.flag === flag)?.epoch ?? 0)
 const sayError = (text) => toast.show(text, { error: true })
+
+// News that arrives together shows together: an act's state (its events) and the act's own result land a
+// few microtasks apart, and one toast would otherwise replace the other ("You reached Otrar" and "Your
+// family sent 3 silver"). `first` puts the tap's own news before the events.
+let news = []
+function say (text, { first = false } = {}) {
+  if (!news.length) setTimeout(sayNow, 0)
+  news = first ? [text, ...news] : [...news, text]
+}
+function sayNow () {
+  const text = news.join(' ')
+  news = []
+  if (ctx.state?.phase === 'finished' || myTeam(ctx.state, ctx.me)?.status === 'finished') return
+  toast.show(text)
+}
 
 function remember (me) {
   ctx.me = me
@@ -108,6 +127,7 @@ function announce (e) {
   // A new turn only matters to a caravan on the road: one in a city is shopping and may leave any time.
   if (e.type === 'turn') return myTeam(ctx.state, ctx.me)?.status === 'road' ? say(t('Turn :turn. Caravans on the road may move on.', { turn: e.turn })) : undefined
   if (e.type === 'caught' && e.flag === mine) { ctx.caught = true; return }
+  if (e.type === 'family_money') return e.flag === mine ? say(t('Your family sent :count silver. Buy animals at the stable.', { count: e.amount })) : undefined
   if (e.type === 'finished' && e.flag && e.flag !== mine) return say(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))
   if (e.type !== 'raid') return
   const land = t(LAND_LABELS[e.land] ?? e.land ?? '')
@@ -122,7 +142,7 @@ function announce (e) {
 function robbedText (loss) {
   if (!loss) return t('Raiders took half your silver and half your goods.')
   if (!loss.silver && !loss.goods) return t('Raiders found nothing to take.')
-  return t('Raiders took :silver silver and :goods goods.', loss)
+  return tn('Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.', loss.goods, { silver: loss.silver })
 }
 
 /** What a travel tap did besides moving: a toll, a city reached, a cart left behind; a cancelled card opens its result. */
@@ -134,7 +154,7 @@ function travelNews (result) {
     result.arrived && t('You reached :city.', { city: stopName(result.moved_to ?? ctx.team?.stop) }),
     result.cart_left && t('Your ox-cart stays behind in Otrar. You need new animals for the mountains.'),
   ].filter(Boolean)
-  if (lines.length) say(lines.join(' '))
+  if (lines.length) say(lines.join(' '), { first: true })
 }
 
 function apply (state) {
@@ -145,9 +165,23 @@ function apply (state) {
   seen = next
   // The result screen wins: last turn's news (a raid toast still up) would cover it.
   if (state.phase === 'finished' || myTeam(state, ctx.me)?.status === 'finished') toast.hide()
+  const kept = ctx.me && state.teams?.find(tm => tm.flag === ctx.me.flag)
+  // The teacher moved this team to another tablet (released it, or another tablet already took it over:
+  // a newer epoch). Final for this tablet.
+  if (kept && (kept.released || Number(kept.epoch ?? 0) > (ctx.me.epoch ?? Infinity))) moved()
   // The teacher reset the game: this device's team is gone, so it picks a flag again.
-  if (ctx.me && !myTeam(state, ctx.me)) remember(null)
+  else if (ctx.me && !kept) remember(null)
+  else if (rejoin) rejoinSaved()
   render()
+}
+
+/** This tablet's team plays on another tablet now: forget it, and keep its flag locked on this tablet. */
+function moved () {
+  ctx.lost = ctx.me.flag
+  try { store?.setItem(movedKey, ctx.lost) } catch (_) { /* private mode: the lock lasts until a reload */ }
+  remember(null)
+  client.setTeam(null, null)
+  say(t('Your teacher moved your team to another tablet.'))
 }
 
 const client = new CaravanClient({
@@ -162,10 +196,14 @@ const client = new CaravanClient({
 function refused (err, node) {
   shake(node)
   if (err instanceof CaravanError && err.status === 403) {
-    remember(null)
-    client.setTeam(null, null)
-    render()
-    return say(t('This tablet left the game. Choose your flag again.'))
+    // Refused token, team still there: another tablet has it now. Team gone: the game was reset.
+    if (ctx.state?.teams?.some(tm => tm.flag === ctx.me?.flag)) moved()
+    else {
+      remember(null)
+      client.setTeam(null, null)
+      say(t('This tablet left the game. Choose your flag again.'))
+    }
+    return render()
   }
   sayError(t(refusalText(err)))
   // The game ended under this tap: the next poll brings the podium.
@@ -187,6 +225,9 @@ ctx.act = (action, payload, node) => {
       if (action === 'travel') travelNews(result)
       render()
     } catch (err) {
+      if (action === 'travel' && node) node.disabled = false
+      // A double tap, or a turn that moved on under the tap: nothing happened, the next state shows why.
+      if (err instanceof CaravanError && err.code === 'stale_turn') return client.refresh()
       refused(err, node)
     }
   })
@@ -210,7 +251,7 @@ ctx.ready = async (node) => {
   node.disabled = true
   try {
     const body = await client.join(ctx.selected)
-    remember({ flag: body.flag, token: body.token })
+    remember({ flag: body.flag, token: body.token, epoch: epochOf(body.state, body.flag) })
     render()
   } catch (err) {
     node.disabled = false
@@ -227,20 +268,32 @@ ctx.ready = async (node) => {
   }
 }
 
-// A device that joined before goes straight back in with the token it kept.
-const saved = (() => { try { return JSON.parse(store?.getItem(saveKey) || 'null') } catch (_) { return null } })()
-if (saved?.flag && saved?.token) {
+// A device that joined before goes straight back in with the token it kept, once the first state shows its
+// team is still its own (a released team is not taken back by the old tablet).
+const saved = (() => { try { return JSON.parse(readStore(saveKey) || 'null') } catch (_) { return null } })()
+let rejoin = saved?.flag && saved?.token ? saved : null
+if (rejoin) {
   remember(saved)
   client.setTeam(saved.flag, saved.token)
-  client.join(saved.flag, saved.token).catch((err) => {
-    // Refused (a reset game, a stale token): pick again. A network hiccup keeps the saved team, and so
-    // does a game that ended (the podium still shows this team's place).
-    if (err instanceof CaravanError && err.status >= 400 && err.status < 500 && err.status !== 429 && err.code !== 'finished') {
-      remember(null)
-      client.setTeam(null, null)
-      render()
-    }
-  })
+}
+
+function rejoinSaved () {
+  const { flag, token } = rejoin
+  rejoin = null
+  client.join(flag, token)
+    .then((body) => { if (ctx.me?.flag === flag) remember({ flag, token: body.token, epoch: epochOf(body.state, flag) }) })
+    .catch((err) => {
+      if (!(err instanceof CaravanError)) return   // a network hiccup keeps the saved team
+      // The flag is someone else's now: another tablet took the team over.
+      if (err.code === 'flag_taken' && ctx.me?.flag === flag) { moved(); return render() }
+      // Refused (a reset game, a stale token): pick again. A game that ended keeps its team (the podium
+      // still shows this team's place).
+      if (err.status >= 400 && err.status < 500 && err.status !== 429 && err.code !== 'finished') {
+        remember(null)
+        client.setTeam(null, null)
+        render()
+      }
+    })
 }
 client.start()
 render()

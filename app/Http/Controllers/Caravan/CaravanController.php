@@ -44,7 +44,7 @@ class CaravanController extends Controller
 
     public function update(UpdateCaravanRequest $request, string $code): JsonResponse
     {
-        $run = $this->game->teacher($this->managed($request, $code), (string) $request->input('action'), $request->input('land'), $request->input('flag'));
+        $run = $this->game->teacher($this->managed($request, $code), (string) $request->input('action'), $request->validated());
 
         return response()->json(['state' => $this->game->state($run)]);
     }

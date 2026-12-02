@@ -33,6 +33,27 @@ function joinLine (enterUrl) {
   return line
 }
 
+/**
+ * How to join: the QR (joinUrl), the code large, and the line with the enter page's address. The
+ * lobby's left column, and the code panel the top bar opens during play (late groups, a released
+ * team's new tablet). `qrSize` is a CSS length.
+ */
+export function joinPanel ({ code, joinUrl, enterUrl, qrSize = 'min(54cqh, 32cqw)' }) {
+  const join = el('div', 'flex min-h-0 flex-col items-center justify-center gap-[2cqh] text-center')
+  const qr = el('canvas', 'rounded-box bg-white p-2')
+  qr.setAttribute('role', 'img')
+  qr.setAttribute('aria-label', t('QR code to join the game'))
+  // toCanvas writes its own pixel size into the style; the board's size goes on after it.
+  const fit = () => Object.assign(qr.style, { width: qrSize, height: 'auto', imageRendering: 'pixelated' })
+  QRCode.toCanvas(qr, joinUrl, { width: QR_PX, margin: 1 }).then(fit, () => qr.remove())
+  fit()
+  const codeText = el('p', 'font-mono font-bold leading-none tracking-[0.2em]', code)
+  codeText.style.fontSize = 'clamp(40px, 12cqh, 140px)'
+  codeText.dataset.code = ''
+  join.append(qr, codeText, joinLine(enterUrl))
+  return join
+}
+
 export class Lobby {
   /**
    * @param {HTMLElement} host
@@ -43,18 +64,7 @@ export class Lobby {
     this._tiles = new Map()
     this.root = el('div', 'grid h-full min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[4cqw] p-[4cqh]')
 
-    const join = el('div', 'flex min-h-0 flex-col items-center justify-center gap-[2cqh] text-center')
-    const qr = el('canvas', 'rounded-box bg-white p-2')
-    qr.setAttribute('role', 'img')
-    qr.setAttribute('aria-label', t('QR code to join the game'))
-    // toCanvas writes its own pixel size into the style; the board's size goes on after it.
-    const fit = () => Object.assign(qr.style, { width: 'min(54cqh, 32cqw)', height: 'auto', imageRendering: 'pixelated' })
-    QRCode.toCanvas(qr, joinUrl, { width: QR_PX, margin: 1 }).then(fit, () => qr.remove())
-    fit()
-    const codeText = el('p', 'font-mono font-bold leading-none tracking-[0.2em]', code)
-    codeText.style.fontSize = 'clamp(40px, 12cqh, 140px)'
-    codeText.dataset.code = ''
-    join.append(qr, codeText, joinLine(enterUrl))
+    const join = joinPanel({ code, joinUrl, enterUrl })
 
     const flags = el('div', 'flex min-h-0 flex-col justify-center gap-[3cqh]')
     const grid = el('div', 'grid grid-cols-5 gap-[1.5cqh]')

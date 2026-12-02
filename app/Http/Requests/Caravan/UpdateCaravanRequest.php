@@ -23,6 +23,8 @@ class UpdateCaravanRequest extends FormRequest
             'action' => ['required', 'in:start,next_turn,raid,release,end,reset'],
             'land' => ['required_if:action,raid', 'nullable', Rule::in(CaravanBoard::LANDS)],
             'flag' => ['required_if:action,release', 'nullable', 'string', 'max:40'],
+            // next_turn: the turn the board showed, so a double tap moves the class one turn only.
+            'turn' => ['nullable', 'integer', 'min:0'],
         ];
     }
 }

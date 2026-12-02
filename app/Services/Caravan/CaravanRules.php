@@ -96,11 +96,17 @@ final class CaravanRules
     {
         $i = $this->find($game, $flag) ?? throw new CaravanRefused('not_joined');
         $team = $game['teams'][$i];
-        if ($game['phase'] === 'finished' || $team['status'] === 'finished') {
+        if ($game['phase'] === 'finished') {
             throw new CaravanRefused('finished');
+        }
+        if ($team['status'] === 'finished') {
+            throw new CaravanRefused('arrived');   // home in Almaliq while the others still travel
         }
         if ($game['phase'] !== 'playing') {
             throw new CaravanRefused('not_playing');
+        }
+        if ($action === 'travel') {
+            $this->sameTurn($game, $input['turn'] ?? null);
         }
         if ($team['card'] !== null && $action !== 'choose') {
             throw new CaravanRefused('card_pending');
@@ -154,11 +160,13 @@ final class CaravanRules
         return $game;
     }
 
-    public function nextTurn(array $game): array
+    /** @param  int|string|null  $turn  the turn the class screen showed; a second tap for the same turn is refused */
+    public function nextTurn(array $game, int|string|null $turn = null): array
     {
         if ($game['phase'] !== 'playing') {
             throw new CaravanRefused('not_playing');
         }
+        $this->sameTurn($game, $turn);
         $game['turn']++;
 
         return $this->event($game, 'turn', []);
@@ -249,23 +257,37 @@ final class CaravanRules
     }
 
     /**
-     * After every write: every team in Almaliq ends the game; every team on the road having moved
-     * starts the next turn (teams in a city never block, and with nobody on the road nothing advances).
+     * After every write: every team in Almaliq ends the game; a team stuck in a city without animals
+     * gets its family's money; once every unfinished team has moved this turn (in a city too: a
+     * travel counts, arriving counts, leaving does not) the next turn starts (fix round 2, S11, S12).
      */
     private function afterward(array $game): array
     {
         if ($game['phase'] !== 'playing') {
             return $game;
         }
-        $teams = $game['teams'];
-        $playing = array_filter($teams, fn (array $t): bool => $t['status'] !== 'finished');
-        if ($teams !== [] && $playing === []) {
+        $playing = array_filter($game['teams'], fn (array $t): bool => $t['status'] !== 'finished');
+        if ($game['teams'] !== [] && $playing === []) {
             return $this->finish($game);
         }
-        $road = array_filter($teams, fn (array $t): bool => $t['status'] === 'road');
-        $waiting = array_filter($road, fn (array $t): bool => $t['moved_turn'] < $game['turn']);
+        foreach ($playing as $i => $team) {
+            $amount = CaravanTeam::stranded($team);
+            if ($amount > 0) {
+                $game['teams'][$i]['silver'] += $amount;
+                $game = $this->event($game, 'family_money', ['flag' => $team['flag'], 'amount' => $amount]);
+            }
+        }
+        $waiting = array_filter($playing, fn (array $t): bool => $t['moved_turn'] < $game['turn']);
 
-        return $road !== [] && $waiting === [] ? $this->nextTurn($game) : $game;
+        return $playing !== [] && $waiting === [] ? $this->nextTurn($game) : $game;
+    }
+
+    /** A tap sent for a turn that is over (a double tap across the turn change) changes nothing. */
+    private function sameTurn(array $game, int|string|null $turn): void
+    {
+        if ($turn !== null && (int) $turn !== $game['turn']) {
+            throw new CaravanRefused('stale_turn');
+        }
     }
 
     private function event(array $game, string $type, array $extra): array

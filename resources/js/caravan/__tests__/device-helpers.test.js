@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import {
   signed, flagInfo, swatchBackground, sellPrice, animalSellPrice, stopCost, leaveHealthCost, leaveBlocker,
   travelBlocker, hudValues, changedKeys, changeList, rankTeams, rankOf, places, teamsByStop, freshEvents, eventKey, pricesAt,
-  takenFlags, raidLoss, namedAfterLand,
+  takenFlags, raidLoss, namedAfterLand, othersWaiting,
 } from '../shared/format.js'
 import { CARDS, cardText } from '../shared/cards.js'
 import { CaravanClient, CaravanError, stateUrl, isNewer, refusalText } from '../shared/api.js'
@@ -43,6 +43,9 @@ describe('format', () => {
     expect(sellPrice(5, 'tana')).toBe(4)
     expect(sellPrice(1, 'tana')).toBe(1)
     expect(sellPrice(8, 'urgench')).toBe(8)
+    // Provisions sell back one under too (D11), with no Urgench bonus.
+    expect(sellPrice(2, 'urgench', 'provisions')).toBe(1)
+    expect(sellPrice(1, 'tana', 'provisions')).toBe(1)
     expect(sellPrice(null, 'tana')).toBe(null)
     expect(animalSellPrice(7)).toBe(3)
     expect(pricesAt(board, 0).linen).toBe(3)
@@ -54,7 +57,8 @@ describe('format', () => {
     expect(stopCost(board, team, 1)).toBe(3)
     expect(stopCost(board, { ...team, rations: 'half' }, 1)).toBe(2)
     expect(stopCost(board, { ...team, pace: 'fast' }, 1)).toBe(2)
-    expect(stopCost(board, { ...team, pace: 'fast', rations: 'half', transport: 'horses' }, 1)).toBe(0)
+    // A stop always costs at least 1 provision (S14), even when fast pace and half rations bring it to 0.
+    expect(stopCost(board, { ...team, pace: 'fast', rations: 'half', transport: 'horses' }, 1)).toBe(1)
     expect(stopCost(board, { ...team, pace: 'fast', rations: 'half', transport: 'camels' }, 1)).toBe(1)
     expect(stopCost(board, team, 2)).toBe(null)
     expect(stopCost(board, { transport: 'none' }, 1)).toBe(null)
@@ -126,6 +130,16 @@ describe('format', () => {
     expect(namedAfterLand({ name: 'Woestijn', land: 'desert' }, 'Woestijn')).toBe(true)
     expect(namedAfterLand({ name: 'Ural bridge', land: 'desert' }, 'Woestijn')).toBe(false)
     expect(namedAfterLand({ name: '', land: 'steppe' }, '')).toBe(false)
+  })
+
+  it('knows when the rest of the class waits for this team (S12)', () => {
+    const st = (teams, phase = 'playing') => ({ phase, turn: 3, teams })
+    const me = { flag: 'a', status: 'city', moved_turn: 2 }
+    expect(othersWaiting(me, st([me, { flag: 'b', status: 'road', moved_turn: 3 }, { flag: 'c', status: 'finished', moved_turn: 1 }]))).toBe(true)
+    expect(othersWaiting(me, st([me, { flag: 'b', status: 'road', moved_turn: 3 }, { flag: 'c', status: 'city', moved_turn: 2 }]))).toBe(false)
+    expect(othersWaiting({ ...me, moved_turn: 3 }, st([me, { flag: 'b', status: 'road', moved_turn: 3 }]))).toBe(false)
+    expect(othersWaiting(me, st([me]))).toBe(false)
+    expect(othersWaiting(me, st([me, { flag: 'b', moved_turn: 3 }], 'lobby'))).toBe(false)
   })
 
   it('groups teams by stop for the route strip', () => {

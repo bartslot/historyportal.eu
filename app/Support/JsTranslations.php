@@ -610,7 +610,6 @@ final class JsTranslations
             'Your ox-cart stays behind in Otrar. You need new animals for the mountains.' => __('Your ox-cart stays behind in Otrar. You need new animals for the mountains.'),
             'Your spare axle fixed it. It is used up now.' => __('Your spare axle fixed it. It is used up now.'),
             'Your donkeys know the snow. Nothing happens.' => __('Your donkeys know the snow. Nothing happens.'),
-            'Raiders took :silver silver and :goods goods.' => __('Raiders took :silver silver and :goods goods.'),
             'Raiders found nothing to take.' => __('Raiders found nothing to take.'),
             'This game is full. Ask your teacher.' => __('This game is full. Ask your teacher.'),
             'Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.' => __('Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.'),
@@ -621,6 +620,13 @@ final class JsTranslations
             ':family can join again on a new tablet.' => __(':family can join again on a new tablet.'),
             'Or go to :url and type the code' => __('Or go to :url and type the code'),
             'Cancel' => __('Cancel'),
+            // Fix round 2: arrived, family money, a team moved to another tablet, the class waiting.
+            'Your caravan has reached Almaliq.' => __('Your caravan has reached Almaliq.'),
+            'Your family sent :count silver. Buy animals at the stable.' => __('Your family sent :count silver. Buy animals at the stable.'),
+            'Your teacher moved your team to another tablet.' => __('Your teacher moved your team to another tablet.'),
+            'This team plays on another tablet now.' => __('This team plays on another tablet now.'),
+            'The other teams are waiting for you. Leave when you are ready.' => __('The other teams are waiting for you. Leave when you are ready.'),
+            'Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.' => __('Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.'),
         ];
     }
 }

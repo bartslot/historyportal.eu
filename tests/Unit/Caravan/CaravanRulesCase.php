@@ -49,6 +49,14 @@ abstract class CaravanRulesCase extends TestCase
         return [$game, $game['teams'][$rules->find($game, $flag)], $result];
     }
 
+    /** The last event of a type (a turn event may come after it). */
+    protected function lastEvent(array $game, string $type): ?array
+    {
+        $events = array_values(array_filter($game['events'], fn (array $e): bool => $e['type'] === $type));
+
+        return $events === [] ? null : $events[count($events) - 1];
+    }
+
     protected function assertRefused(string $error, callable $attempt): void
     {
         try {

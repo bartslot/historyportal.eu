@@ -4,7 +4,7 @@
  * round icon per stop, the city names, and every team as a round flag token on its stop. Teams
  * sharing a stop fan out around it, clear of every stop icon and city name, and a thin leader line
  * ties each token to its stop (a token the crowd pushed aside still points home). A token that
- * moves glides to its new stop; a road team that has moved this turn wears a check.
+ * moves glides to its new stop; a team that has moved this turn wears a check.
  *
  * The map is drawn in pixels for the panel it fills and redrawn when the panel changes size, so
  * icons, tokens and names keep one size whatever the screen. Tokens are HTML over the SVG.
@@ -156,8 +156,9 @@ export class BoardMap {
 
   /**
    * Every team's token around its stop, on the stop's emptiest side, each on the nearest spot that
-   * is inside the panel and off every stop icon, city name and other token (geo.placeTokens), so
-   * Volga's teams never sit on Saray and fifteen in Tana never leave the map.
+   * is inside the panel, off every stop icon, city name and other token, and nearer its own stop
+   * than any other (geo.placeTokens), so Volga's teams never sit by Saray and fifteen in Tana never
+   * leave the map.
    */
   _place (still) {
     if (!this._points) return
@@ -172,8 +173,8 @@ export class BoardMap {
       count: flags.length,
       r0: this._clear(this.stops[stop]) + size * (0.5 + HALO) + 2,
       angle: roomiest(this._points[stop], this._obstacles, this._size.icon * 4),
-    })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles })
-    const moved = new Set(this._teams.filter(t => t.status === 'road' && Number(t.moved_turn) === this._turn).map(t => t.flag))
+    })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, homes: this._points })
+    const moved = new Set(this._teams.filter(t => this._turn > 0 && Number(t.moved_turn) >= this._turn).map(t => t.flag))
     const present = new Set()
     groups.forEach(({ flags, stop }, g) => flags.forEach((flag, k) => {
       const spot = spots[g][k]

@@ -24,9 +24,12 @@ export function liveOrder (teams = []) {
     .map(({ team }) => team)
 }
 
-/** Road teams that have not moved this turn: who the class is waiting for. */
+/**
+ * Unfinished teams, on the road or in a city, that have not moved this turn: who the class waits
+ * for. The server's own rule for starting the next turn (fix round 2, S12).
+ */
 export const waitingFor = (teams = [], turn = 0) =>
-  teams.filter(team => team.status === 'road' && num(team.moved_turn) !== num(turn)).length
+  teams.filter(team => team.status !== 'finished' && num(team.moved_turn) < num(turn)).length
 
 /**
  * One line of the toast for an event, or null for those the board shows otherwise (a new turn

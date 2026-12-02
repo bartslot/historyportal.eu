@@ -133,6 +133,14 @@ final class CaravanBoard
         return $price === null ? null : max(1, $price - 1) + ($isGood && $city === 'urgench' ? self::URGENCH_BONUS : 0);
     }
 
+    /** The cheapest animal a city's stable sells, null where it sells none (Almaliq). */
+    public static function cheapestAnimal(string $city): ?int
+    {
+        $prices = array_filter(array_map(fn (string $kind): ?int => self::price($city, $kind), self::ANIMALS), fn (?int $p): bool => $p !== null);
+
+        return $prices === [] ? null : min($prices);
+    }
+
     /** What a city's stable pays for a team's animals: half its price, rounded down; 0 where it has none. */
     public static function animalSellPrice(string $city, string $kind): int
     {

@@ -3493,7 +3493,6 @@
     "Your ox-cart stays behind in Otrar. You need new animals for the mountains.": "Il tuo carro di buoi resta a Otrar. Per le montagne ti servono nuovi animali.",
     "Your spare axle fixed it. It is used up now.": "L'asse di ricambio ha risolto. Ora non ce l'hai più.",
     "Your donkeys know the snow. Nothing happens.": "I tuoi asini conoscono la neve. Non succede niente.",
-    "Raiders took :silver silver and :goods goods.": "I predoni hanno preso :silver argento e :goods merci.",
     "Raiders found nothing to take.": "I predoni non hanno trovato niente da prendere.",
     "This game is full. Ask your teacher.": "Questa partita è al completo. Chiedi all'insegnante.",
     "Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.": "La tua carovana è stata presa: ha ancora :count cuore. Riposa nella prossima città.|La tua carovana è stata presa: ha ancora :count cuori. Riposa nella prossima città.",
@@ -3502,5 +3501,11 @@
     "Waiting for :count team|Waiting for :count teams": "In attesa di :count squadra|In attesa di :count squadre",
     "Let this team join again on another tablet": "Fai rientrare questa squadra su un altro tablet",
     ":family can join again on a new tablet.": "La famiglia :family può rientrare su un nuovo tablet.",
-    "Or go to :url and type the code": "Oppure vai su :url e scrivi il codice"
+    "Or go to :url and type the code": "Oppure vai su :url e scrivi il codice",
+    "Your caravan has reached Almaliq.": "La tua carovana è arrivata ad Almaliq.",
+    "Your family sent :count silver. Buy animals at the stable.": "La tua famiglia ti ha mandato :count argento. Compra degli animali alla stalla.",
+    "Your teacher moved your team to another tablet.": "L'insegnante ha spostato la tua squadra su un altro tablet.",
+    "This team plays on another tablet now.": "Questa squadra ora gioca su un altro tablet.",
+    "The other teams are waiting for you. Leave when you are ready.": "Le altre squadre vi aspettano. Partite quando siete pronti.",
+    "Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.": "I predoni hanno preso :silver argento e :count merce.|I predoni hanno preso :silver argento e :count merci."
 }

@@ -35,7 +35,8 @@ Teacher (auth, `canManage($lesson)`), web routes like the race:
 - `POST /lesson/{lessonCode}/caravans` `{scene_id}` -> 200 with the scene's run when it is live and not finished (a
   reload of the board resumes the same code and teams); otherwise 201 with a new run (deletes the scene's old run,
   prunes expired). Fix round 1, S6.
-- `PATCH /caravans/{code}` `{action: start|next_turn|raid|release|end|reset, land?, flag?}` -> state
+- `PATCH /caravans/{code}` `{action: start|next_turn|raid|release|end|reset, land?, flag?, turn?}` -> state (`turn` with
+  next_turn: the turn the board showed; a stale one is refused with `stale_turn`, fix round 2, S13)
 - `DELETE /caravans/{code}` -> 204 (the only explicit close)
 
 Device (public, throttled per run + per IP like `race-*`; unknown codes count as misses like `RaceDeviceController::live`):
@@ -129,22 +130,36 @@ Provisions per stop, by the land of the stop entered (`draft` where the walkthro
 | road | 2 | 2 | 1 | 2 |
 | mountains | - | 2 | 3 | 1 |
 
-Dials, set at the city gate for the next leg: pace `fast` = each stop costs 1 provision less (min 0) and the team loses
-1 health when it leaves; rations `half` = each stop costs half (rounded up) and 1 health on leaving. Both: 2 health.
+Dials, set at the city gate for the next leg: pace `fast` = each stop costs 1 provision less and the team loses 1 health
+when it leaves; rations `half` = each stop costs half (rounded up) and 1 health on leaving. Both: 2 health. A stop
+always costs at least 1 provision after pace and rations (fix round 2, S14: fast and half together made every stop
+free on a land that suits the animal, Tana to Almaliq on 1 provision).
 Leaving is refused (`too_tired`) when the hearts it costs are at least the team's health (fix round 1, S3): a caught
 team (health 2) cannot leave on fast pace and half rations. A normal pace and full rations cost nothing, so that way
 out is always open.
 
 Turns: the class board's turn counter. A team on the road may move ONE stop per turn (`moved_turn < turn`) and must
 answer its pending card first. Moving pays the stop's provisions; a team whose provisions are less than the stop's
-cost is caught (it does not move, and the move is used). Landing on exactly 0 provisions is fine (fix round 1, S1). The turn advances
-when the teacher taps Next turn, or automatically once every team with status `road` has moved this turn (teams in a
-city never block). Leaving a city does not move the team; it moves from the next action on.
+cost is caught (it does not move, and the move is used). Landing on exactly 0 provisions is fine (fix round 1, S1).
+The class moves together (fix round 2, S12): the turn advances when the teacher taps Next turn, or automatically once
+every unfinished team, on the road AND in a city, has moved this turn (`moved_turn == turn`). A travel counts
+(arriving in a city and being caught are travels); leaving does not, so a team in a city holds the turn until it
+leaves and travels, or the teacher taps Next turn. A team in Almaliq never holds it. Leaving a city does not move the
+team; it moves from the next action on. `travel` and the teacher's `next_turn` take an optional `turn` (the turn the
+device or board showed when tapped); when it differs from the run's turn the tap is refused with `stale_turn` "Wait
+for the next turn." and nothing changes, so a double tap across the turn change counts once (S13).
 
 Caught (a stop the team cannot pay, health at 0, or a card says so; never for provisions reaching 0 through a card or a
 raid shelter, a card takes what provisions there are): back to `last_city`, lose one good (the largest stack, first in
 the order linen, cloth, furs on a tie), provisions 3, health 2, silver raised to at least 10 when below ("your family
 sends money", `draft`, `CaravanBoard::CAUGHT`), status `city` (fix round 1, S1 + S2).
+
+Nobody stranded in a city (fix round 2, S11, `draft`): a team in a city with no animals that cannot afford the cheapest
+animal sold there, even after selling everything it carries here (provisions at the sell-back price, goods at this
+city's sell price), gets exactly the shortfall from home: silver goes up by what it is missing, event `family_money
+{flag, amount}`. Checked after every write while the game runs, so on arriving in a city (Otrar, where the ox-cart
+stays behind) and after each of the team's city acts. `sell_transport` is refused (`not_here`) in a city whose stable
+sells no animals, so the money cannot be gamed there.
 
 Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the city's card if it has one. Almaliq:
 everything is sold at Almaliq prices; `score` = silver; status `finished`.
@@ -198,8 +213,9 @@ one (the token is HMAC of `caravan:{id}:{code}:{flag}:{epoch}`, so the lost tabl
 `released` false. A released flag is not in `flags_taken`. Releasing an unknown flag changes nothing.
 
 Refusals (fix round 1, S5): shop, stable, inn, dials or leave on the road -> `not_in_city`; travel in a city ->
-`not_on_road`; any act after the end -> `finished`; `not_here` only for "That is not sold here." (a village selling
-linen, an inn outside Tana).
+`not_on_road`; any act after the end -> `finished`; any act by a team already in Almaliq while the game still runs ->
+`arrived` "Your caravan has reached Almaliq." (fix round 2, S15); `not_here` only for "That is not sold here." (a
+village selling linen, an inn outside Tana, selling animals where no stable buys them).
 
 ## Device page (a team's tablet or laptop)
 

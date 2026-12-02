@@ -58,17 +58,30 @@ function preview (ctx, full) {
   return panel
 }
 
+/** Taken for this tablet: the flags other tablets hold, and the team the teacher moved off this one. */
+const lockedFlags = (ctx) => new Set([...takenFlags(ctx.state), ...(ctx.lost ? [ctx.lost] : [])])
+
+/** The team this tablet played before the teacher moved it: locked here for good, and why. */
+function lostNote (ctx) {
+  const note = el('div', 'flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-3')
+  note.dataset.moved = ctx.lost
+  const words = el('div', 'flex min-w-0 flex-1 flex-col')
+  words.append(el('span', 'truncate text-base font-semibold', flagInfo(ctx.flags, ctx.lost).family), el('span', 'text-base text-base-content/80', t('This team plays on another tablet now.')))
+  note.append(flagToken(ctx.cfg.flag_url, ctx.flags, ctx.lost, { size: 44 }), words)
+  return note
+}
+
 export const select = {
-  key: (ctx) => JSON.stringify([ctx.selected, [...takenFlags(ctx.state)]]),
+  key: (ctx) => JSON.stringify([ctx.selected, ctx.lost, [...takenFlags(ctx.state)]]),
   render (ctx) {
-    const taken = takenFlags(ctx.state)
+    const taken = lockedFlags(ctx)
     const flags = ctx.flags ?? []
     const full = flags.length > 0 && flags.every(f => taken.has(f.id))
     const grid = el('div', 'grid flex-1 grid-cols-3 content-start gap-2 sm:grid-cols-4 lg:grid-cols-5')
     for (const f of flags) grid.appendChild(tile(ctx, f.id, taken.has(f.id)))
     const body = el('div', 'flex flex-col gap-4 md:flex-row md:items-start')
     body.append(grid, preview(ctx, full))
-    return screen('select', 'mx-auto w-full max-w-6xl', el('h1', 'font-history text-3xl font-semibold', t('Choose your merchant family')), body)
+    return screen('select', 'mx-auto w-full max-w-6xl', el('h1', 'font-history text-3xl font-semibold', t('Choose your merchant family')), ctx.lost ? lostNote(ctx) : null, body)
   },
 }
 

@@ -30,6 +30,8 @@ class ActCaravanRequest extends FormRequest
             'pace' => ['nullable', 'in:normal,fast'],
             'rations' => ['nullable', 'in:full,half'],
             'option' => ['required_if:action,choose', 'nullable', Rule::in(CaravanCards::OPTIONS)],
+            // travel: the turn the device showed, so a double tap moves the team one stop only.
+            'turn' => ['nullable', 'integer', 'min:0'],
             // The device's last seen version; accepted, not used: the rules judge the current state.
             'version' => ['nullable', 'integer', 'min:0'],
         ];

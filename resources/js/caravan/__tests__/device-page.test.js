@@ -25,6 +25,7 @@ const server = {
   version: 1,
   state: null,
   next: [],
+  acts: [],
   reset () {
     this.state = { code: 'K7QM', version: 1, phase: 'lobby', turn: 0, teams: [], flags_taken: ['doria'], events: [] }
   },
@@ -59,6 +60,7 @@ function fakeFetch (url, init = {}) {
     return ok({ flag: body.flag, token: 'tok', state: server.state })
   }
   if (url === '/act') {
+    server.acts.push(body)
     const step = server.next.shift()
     if (!step) return no(422, { error: 'not_here', message: 'That is not sold here.' })
     if (step.refuse) return no(422, step.refuse)
@@ -98,7 +100,7 @@ describe('device page', () => {
     click('[data-flag="contarini"]')
     click('[data-action="ready"]')
     await screenIs('lobby')
-    expect(JSON.parse(localStorage.getItem('caravan:K7QM'))).toEqual({ flag: 'contarini', token: 'tok' })
+    expect(JSON.parse(localStorage.getItem('caravan:K7QM'))).toEqual({ flag: 'contarini', token: 'tok', epoch: 0 })
 
     server.bump({ phase: 'playing', turn: 1 })
     await screenIs('square')
@@ -116,6 +118,11 @@ describe('device page', () => {
     click('[data-action="back"]')
     click('[data-hotspot="market"]')
     await screenIs('market')
+    // Provisions come first and can be sold back (D11).
+    expect($('[data-screen="market"] [data-sell]').dataset.sell).toBe('provisions')
+    server.next.push({ team: {} })
+    click('[data-sell="provisions"]')
+    await vi.waitFor(() => expect(server.acts.at(-1)).toEqual({ flag: 'contarini', action: 'sell', item: 'provisions' }))
     server.next.push({ team: { goods: { linen: 1, cloth: 0, furs: 0 }, silver: 31, load: 1 } })
     click('[data-buy="linen"]')
     await vi.waitFor(() => expect($('[data-hud="load"]').textContent).toBe('1'))
@@ -146,6 +153,8 @@ describe('device page', () => {
     click('[data-action="travel"]')
     await screenIs('card')
     expect(document.querySelectorAll('[data-option]')).toHaveLength(3)
+    // The travel tap names the turn it saw (D13).
+    expect(server.acts.at(-1)).toEqual({ flag: 'contarini', action: 'travel', turn: 1 })
 
     server.next.push({ team: { card: null, health: 4 }, result: { roll: 2, changes: { health: -1 } } })
     click('[data-option="c"]')
@@ -160,11 +169,18 @@ describe('device page', () => {
     // A toll and a card the caravan's own spare axle cancels (D2).
     server.bump({ turn: 2 })
     await vi.waitFor(() => expect($('[data-action="travel"]').disabled).toBe(false))
-    server.next.push({ team: { stop: 2, moved_turn: 2, silver: 27, spare_axle: false }, result: { moved_to: 2, paid: 1, toll: 1, card_result: { id: 'broken_axle', option: null, roll: null, changes: [], cancelled_by: 'spare_axle' } } })
+    // A stale turn is silent: no toast, the button comes back (D13).
+    server.next.push({ refuse: { error: 'stale_turn', message: 'Wait for the next turn.' } })
+    click('[data-action="travel"]')
+    expect($('[data-action="travel"]').disabled).toBe(true)
+    await vi.waitFor(() => expect($('[data-action="travel"]').disabled).toBe(false))
+    expect($('[data-toast]').textContent).not.toBe('Wait for the next turn.')
+    // The tap's own news and the events it brought share one toast (D2, D12).
+    server.next.push({ patch: { events: [{ turn: 2, type: 'family_money', flag: 'contarini', amount: 3 }] }, team: { stop: 2, moved_turn: 2, silver: 30, spare_axle: false }, result: { moved_to: 2, paid: 1, toll: 1, card_result: { id: 'broken_axle', option: null, roll: null, changes: [], cancelled_by: 'spare_axle' } } })
     click('[data-action="travel"]')
     await screenIs('card')
     expect($('[data-screen]').textContent).toContain('Your spare axle fixed it. It is used up now.')
-    expect($('[data-toast]').textContent).toBe('You paid 1 silver at the bridge.')
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('You paid 1 silver at the bridge. Your family sent 3 silver. Buy animals at the stable.'))
     click('[data-action="card-ok"]')
     await screenIs('road')
 
@@ -173,9 +189,22 @@ describe('device page', () => {
     click('[data-action="caught-ok"]')
     await screenIs('square')
 
+    // What raiders took, with the goods counted in the right form (D15).
+    server.bump({ events: [{ turn: 2, type: 'raid', land: 'steppe', results: [{ flag: 'contarini', outcome: 'robbed', to_stop: 0, rolls: [5, 2], lost: { silver: 5, goods: { linen: 1, cloth: 0, furs: 0 } } }] }] })
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Raiders took 5 silver and 1 good.'))
+
     server.bump({ phase: 'finished' }, { status: 'finished', score: 55 })
     await screenIs('finished')
     expect($('[data-podium]')).toBeTruthy()
+
+    // The teacher moves the team to another tablet: final for this one (D14).
+    server.bump({ phase: 'playing', flags_taken: ['doria'] }, { status: 'city', released: true, epoch: 1 })
+    await screenIs('select')
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Your teacher moved your team to another tablet.'))
+    expect($('[data-moved="contarini"]').textContent).toContain('This team plays on another tablet now.')
+    expect($('[data-flag="contarini"]').hasAttribute('data-taken')).toBe(true)
+    expect(localStorage.getItem('caravan:K7QM:moved')).toBe('contarini')
+    expect(localStorage.getItem('caravan:K7QM')).toBe(null)
     await flush()
   })
 })

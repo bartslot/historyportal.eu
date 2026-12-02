@@ -86,6 +86,17 @@ describe('placeTokens', () => {
     for (const p of all) for (const f of fixed) expect(dist(p, f)).toBeGreaterThanOrEqual(f.r + size / 2 - 1e-6)
   })
 
+  it('keeps every token nearer its own stop than any other (Astrakhan\'s teams not by Saray)', () => {
+    const homes = [{ x: 100, y: 100 }, { x: 132, y: 104 }, { x: 128, y: 70 }]   // volga, astrakhan, saray
+    const groups = [{ ...homes[0], count: 3, r0: 30 }, { ...homes[1], count: 5, r0: 34 }, { ...homes[2], count: 2, r0: 34 }]
+    const out = placeTokens(groups, size, { homes })
+    expect(apart(out.flat())).toBe(true)
+    out.forEach((spots, g) => spots.forEach((p) => {
+      const mine = dist(p, homes[g])
+      for (const h of homes) expect(dist(p, h)).toBeGreaterThanOrEqual(mine - 1e-6)
+    }))
+  })
+
   it('lands the same teams on the same spots every time', () => {
     const groups = [{ x: 100, y: 100, count: 3, r0: 30 }, { x: 160, y: 100, count: 2, r0: 30 }]
     expect(placeTokens(groups, size)).toEqual(placeTokens(groups, size))

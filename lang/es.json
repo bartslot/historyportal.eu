@@ -3535,7 +3535,6 @@
     "Your ox-cart stays behind in Otrar. You need new animals for the mountains.": "Tu carro de bueyes se queda en Otrar. Necesitas animales nuevos para las montañas.",
     "Your spare axle fixed it. It is used up now.": "Tu eje de repuesto lo ha arreglado. Ya no te queda.",
     "Your donkeys know the snow. Nothing happens.": "Tus burros conocen la nieve. No pasa nada.",
-    "Raiders took :silver silver and :goods goods.": "Los bandidos se han llevado :silver de plata y :goods mercancías.",
     "Raiders found nothing to take.": "Los bandidos no encontraron nada que llevarse.",
     "This game is full. Ask your teacher.": "Esta partida está completa. Pregunta a tu profesor.",
     "Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.": "Tu caravana fue atrapada: le queda :count corazón. Descansa en la próxima ciudad.|Tu caravana fue atrapada: le quedan :count corazones. Descansa en la próxima ciudad.",
@@ -3544,5 +3543,11 @@
     "Waiting for :count team|Waiting for :count teams": "Esperando a :count equipo|Esperando a :count equipos",
     "Let this team join again on another tablet": "Dejar que este equipo vuelva en otra tableta",
     ":family can join again on a new tablet.": "La familia :family puede volver en una tableta nueva.",
-    "Or go to :url and type the code": "O entra en :url y escribe el código"
+    "Or go to :url and type the code": "O entra en :url y escribe el código",
+    "Your caravan has reached Almaliq.": "Tu caravana ha llegado a Almaliq.",
+    "Your family sent :count silver. Buy animals at the stable.": "Tu familia te ha enviado :count de plata. Compra animales en el establo.",
+    "Your teacher moved your team to another tablet.": "Tu profesor ha pasado tu equipo a otra tableta.",
+    "This team plays on another tablet now.": "Este equipo juega ahora en otra tableta.",
+    "The other teams are waiting for you. Leave when you are ready.": "Los otros equipos os están esperando. Salid cuando estéis listos.",
+    "Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.": "Los bandidos se han llevado :silver de plata y :count mercancía.|Los bandidos se han llevado :silver de plata y :count mercancías."
 }

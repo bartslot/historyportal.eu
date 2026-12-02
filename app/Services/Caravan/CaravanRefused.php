@@ -16,6 +16,8 @@ final class CaravanRefused extends RuntimeException
     /** The contract's refusals (docs/superpowers/specs/2026-12-02-caravan-api-contract.md), then joining's own. */
     public const MESSAGES = [
         'not_your_turn' => 'Wait for the next turn.',
+        // A tap sent for a turn that is over (a double tap across the turn change): devices refresh silently.
+        'stale_turn' => 'Wait for the next turn.',
         'no_silver' => 'Not enough silver.',
         'bag_full' => 'Your animals cannot carry more.',
         'no_transport' => 'Buy animals at the stable first.',
@@ -30,6 +32,7 @@ final class CaravanRefused extends RuntimeException
         'flag_taken' => 'That flag is already taken.',
         'game_full' => 'The game is full.',
         'finished' => 'This game has ended.',
+        'arrived' => 'Your caravan has reached Almaliq.',
         'not_joined' => 'Pick your flag first.',
     ];
 
