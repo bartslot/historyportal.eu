@@ -446,8 +446,7 @@ $spec = [
             'type' => 'predict', 'chapter' => 'Your plan', 'location' => 'Tana', 'year' => 1341,
             'script' => 'Now it is your turn. Your team stands at Tana with forty silver. Make your plan.',
             'question' => 'Your team is at Tana with 40 silver. What do you buy, and why?',
-            'outcome' => 'Play the first round and see how your plan holds up.',
-            'debrief' => 'What would your team buy differently next time, and why?',
+            // No outcome or debrief: the round they play next is what happens (Bart, 2026-12-02).
             'mode' => 'paper', 'seconds' => 120,
             'rubric' => [
                 'key_cause' => 'Buy for the land ahead: horses for the steppe, and enough provisions for the stops times what the animals eat there.',
