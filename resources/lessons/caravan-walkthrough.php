@@ -68,7 +68,7 @@ $s = [];
 $s['intro'] = 'In 1341 Özbeg, khan of the Golden Horde, died. A merchant from Florence, Francesco Pegolotti, wrote in his handbook that when a khan dies, the road east is unsafe until the next one is proclaimed. Your team is about to travel that road. You set out from Tana, a trading town on the Sea of Azov, and you have to reach Almaliq, in the mountains of Central Asia. There are seven cities on the way, with steppe, desert and mountains between them.';
 $s['teams'] = 'Two teams will play the road first, so you can see how the game works. The Red team travels light and fast. The Blue team carries as much as it can. Both teams make mistakes on the way. Watch for them, because your team will face the same choices.';
 $s['start'] = 'Every team starts at Tana with forty silver coins, five health points and no provisions. Provisions are your food. At the end you score your silver plus what your goods are worth in Almaliq, so you want to arrive with a heavy purse and a full bag.';
-$s['rounds'] = 'The game is played in rounds. One round is the road from one city to the next. Every round starts in a city, where you shop. After that you set the two dials on your tracker and travel, one stop each turn, until you reach the next city and the next round begins.';
+$s['rounds'] = 'The game is played in rounds. One round is the road from one city to the next. Every round starts in a city, where you shop. After that you choose how fast you travel and how much you eat, and you set off, one stop each turn, until you reach the next city and the next round begins.';
 $s['animals'] = 'The first thing to buy is animals, and they decide most of the game. An ox-cart is cheap and carries seven goods. Oxen are slow, though, so they eat a lot of provisions, and a cart cannot climb into the mountains. Horses carry only four goods, but on the open steppe they need very little food. Camels carry six and do best in the desert. Donkeys carry five, and in the mountains they are the animal you want.';
 $s['shop'] = 'The Red team bought horses for six silver. They paid four more for an interpreter, a dragoman who speaks the languages along the road. Eight provisions and three bales of cloth almost filled their small bag. The Blue team bought an ox-cart for two silver, and with the money they saved they bought fourteen provisions and five bales of linen.';
 $s['turn'] = 'On your turn you move one stop and pay provisions for it. The colour of the dots on the board shows the land, and the table on your tracker shows what your animals eat there. On the steppe horses eat one provision a stop. Oxen eat three. The four stops to Astrakhan cost the Red team four provisions and the Blue team twelve.';
@@ -76,7 +76,7 @@ $s['event'] = 'Some stops have a question mark. When you land on one, you draw a
 $s['interpreter'] = 'The Red team drew a card too: riders on the steppe wanted a gift. It cost three silver, or one if your interpreter does the talking. Red\'s interpreter talked. At Saray he would save them two silver again, and by then he had paid for himself.';
 $s['rivers'] = 'Rivers have cards of their own. At the Volga you can pay the ferryman two silver, wait for a free cargo boat and lose two provisions, or swim your animals across and risk losing a bale. Villages are simpler. There you can buy provisions for two silver each, or sell any good for three.';
 $s['city'] = 'In a city your health goes back to five, because there is an inn and a hot meal. You read the city card and choose A, B or C, and then the next round starts with shopping. Cities are where you change animals. You sell yours for half of what the city charges for them and buy the ones that suit the land ahead.';
-$s['dials'] = 'Before you leave a city, set your two dials. Pace first: travel fast and every stretch costs one provision less, but you lose a health point. Then rations: eat half and you pay half the provisions, but that costs a health point too. If your provisions or your health ever reach zero, you are caught.';
+$s['dials'] = 'Before you leave a city, you make two choices on your tracker. Pace first: travel fast and every stretch costs one provision less, but you lose a health point. Then rations: eat half and you pay half the provisions, but that costs a health point too. If your provisions or your health ever reach zero, you are caught.';
 $s['caught'] = 'From Astrakhan both teams went up the river by boat. On a boat every animal eats one provision a stop, and raiders cannot reach you. At Saray the khan\'s official asked for a toll. The Blue team showed their pass instead of paying and rolled a five, so they were caught. Someone from the team stood up, walked to the teacher and came back with a pass card written in the Mongol script. They found the same letters on the guard\'s keypad and typed them in. A caught team goes free at the last city it passed, but it loses one good, and its provisions go to three and its health to two.';
 $s['bridge'] = 'Just past Saraichuk the road crosses the Ural river. The traveller Ibn Battuta saw a bridge of boats here around 1333, and in the game you pay a toll to use it. East of the river the desert begins. The Red team sold their horses for three silver and bought camels for four. The Blue team wanted to keep their silver, so they kept the ox-cart.';
 $s['raiders'] = 'Halfway across the desert the teacher, playing the scout, called out: raiders in the desert! Every team with a pawn in that land has to reach shelter straight away. Shelter is a city, a forest, dunes, rocks or a boat. How far you can run depends on your animals. Horses run two stops and camels one. Donkeys run one, unless you roll a one and they refuse to move. An ox-cart runs one, but on a one or a two it is too slow.';
@@ -139,7 +139,7 @@ $spec = [
             'script' => $s['rounds'],
             'layers' => [$castle($P['tana']), $castle($P['astrakhan'], $pop($at($s['rounds'], 'until you reach')))],
             'extra_config' => ['texts' => [
-                $box('round', "Shop in the city\nSet your two dials\nTravel, one stop each turn", 4, 52, 30, ['list' => 'number']),
+                $box('round', "Shop in the city\nChoose your pace and rations\nTravel, one stop each turn", 4, 52, 30, ['list' => 'number']),
             ]],
         ],
         [
@@ -240,7 +240,7 @@ $spec = [
             ]],
         ],
         [
-            'type' => 'map', 'chapter' => 'Two dials', 'location' => 'Astrakhan', 'year' => 1341,
+            'type' => 'map', 'chapter' => 'Pace and rations', 'location' => 'Astrakhan', 'year' => 1341,
             'labels' => $cityLabels('astrakhan', 'saray'),
             'route' => $RIVER,
             'script' => $s['dials'],
