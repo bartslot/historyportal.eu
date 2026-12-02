@@ -129,8 +129,8 @@
     "file": "assets/config-DwQUN7uY.js",
     "name": "config"
   },
-  "_dice-world-BJzfEpFY.js": {
-    "file": "assets/dice-world-BJzfEpFY.js",
+  "_dice-world-CdYmyK_D.js": {
+    "file": "assets/dice-world-CdYmyK_D.js",
     "name": "dice-world",
     "isDynamicEntry": true,
     "imports": [
@@ -299,25 +299,25 @@
     "src": "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"
   },
   "node_modules/@planarally/dice/dist/systems/dx/3d.js": {
-    "file": "assets/3d-D2VgFw66.js",
+    "file": "assets/3d-ilUF0QV9.js",
     "name": "3d",
     "src": "node_modules/@planarally/dice/dist/systems/dx/3d.js",
     "isDynamicEntry": true,
     "imports": [
       "_babylon-C4GyW8Gn.js",
-      "_dice-world-BJzfEpFY.js",
+      "_dice-world-CdYmyK_D.js",
       "node_modules/@planarally/dice/dist/systems/dx/index.js",
       "_vite-helpers-DqutJMZx.js",
       "_babylon-dice-BAle1vP3.js"
     ]
   },
   "node_modules/@planarally/dice/dist/systems/dx/index.js": {
-    "file": "assets/index-CbU_3diq.js",
+    "file": "assets/index-BiageSoV.js",
     "name": "index",
     "src": "node_modules/@planarally/dice/dist/systems/dx/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_dice-world-BJzfEpFY.js",
+      "_dice-world-CdYmyK_D.js",
       "_babylon-C4GyW8Gn.js",
       "_vite-helpers-DqutJMZx.js",
       "_babylon-dice-BAle1vP3.js"
@@ -481,7 +481,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-BqwfhTGf.js",
+    "file": "assets/lesson-player-RHSCAdeB.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -653,7 +653,7 @@
     "isDynamicEntry": true
   },
   "resources/js/scene/dice-roll.js": {
-    "file": "assets/dice-roll-BRvpsMky.js",
+    "file": "assets/dice-roll-BfooSa2O.js",
     "name": "dice-roll",
     "src": "resources/js/scene/dice-roll.js",
     "isDynamicEntry": true,
@@ -661,7 +661,7 @@
       "_vite-helpers-DqutJMZx.js"
     ],
     "dynamicImports": [
-      "_dice-world-BJzfEpFY.js"
+      "_dice-world-CdYmyK_D.js"
     ]
   },
   "resources/js/scene/diorama/DioramaStage.js": {

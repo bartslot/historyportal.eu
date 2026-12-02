@@ -11,7 +11,7 @@ import { rollString, SYSTEMS } from '@planarally/dice/core'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js'
-import { Color4 } from '@babylonjs/core/Maths/math.color.js'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js'
 import { PhysicsAggregate, PhysicsShapeType } from '@babylonjs/core/Physics/index.js'
@@ -44,8 +44,12 @@ export async function createDiceWorld (canvas, { meshUrl, halfH, fov }) {
   camera.fov = fov
   camera.upVector = new Vector3(0, 0, 1)
   camera.setTarget(Vector3.Zero())
-  new HemisphericLight('dice-sky', new Vector3(0, 1, 0), scene).intensity = 1
-  new DirectionalLight('dice-sun', new Vector3(-0.3, -1, 0.4), scene).intensity = 0.8
+  // Bright and warm, so the bone reads as bone on the board and not as grey plastic; the warm bounce from
+  // below keeps the side faces from going dark.
+  const sky = new HemisphericLight('dice-sky', new Vector3(0, 1, 0), scene)
+  sky.intensity = 1.3
+  sky.groundColor = new Color3(0.62, 0.56, 0.48)
+  new DirectionalLight('dice-sun', new Vector3(-0.3, -1, 0.4), scene).intensity = 0.7
 
   let fence = []
   let halfW = halfH
