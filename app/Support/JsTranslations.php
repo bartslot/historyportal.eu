@@ -378,6 +378,9 @@ final class JsTranslations
     private static function player(): array
     {
         return [
+            // A team's hearts and silver over the stage (resources/js/scene/TeamHud.js).
+            'Health' => __('Health'),
+            'Silver' => __('Silver'),
             // Leaving the tab mid-quiz pauses it behind a veil.
             'Quiz paused' => __('Quiz paused'),
             'Stay with the story. Tap to continue.' => __('Stay with the story. Tap to continue.'),

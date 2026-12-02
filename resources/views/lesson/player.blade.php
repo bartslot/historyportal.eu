@@ -370,6 +370,8 @@
     {{-- Speech balloons of a scene told in lines (BalloonLayer.js): above the figures and texts,
          below the subtitles and the player chrome. --}}
     <div id="lesson-balloons" lang="{{ $contentLang }}" class="absolute inset-0 pointer-events-none" style="z-index:33"></div>
+    {{-- A team's hearts and silver (TeamHud.js), for a scene that sets config.hud. --}}
+    <div id="lesson-hud" class="absolute inset-0 pointer-events-none" style="z-index:33; display:none"></div>
 
     {{-- Quiz question cards (QuizOverlay mounts here during quiz segments). --}}
     <div id="lesson-game-overlay" lang="{{ $contentLang }}" class="absolute inset-0 z-30 pointer-events-none"></div>

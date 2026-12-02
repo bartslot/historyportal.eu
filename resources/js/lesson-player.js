@@ -1925,6 +1925,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // Teacher text annotations for this scene (URLs render as link chips → iframe modal).
       // Before the map early-return, so a map scene clears the previous scene's texts too.
       this._renderSceneTexts(scene)
+      // A team's hearts and silver (config.hud); any other scene hides the last one's.
+      this._renderSceneHud(scene)
       // Teacher clipart layers a voyage scene carries ON TOP of the map (read-only in playback).
       // Also before the early-returns, so leaving a decorated scene clears its clipart.
       this._renderSceneArtwork(scene)
@@ -2148,6 +2150,7 @@ Alpine.data('lessonGame', (lesson) => ({
         if (this._audio !== a) return
         this._processScriptEvents()
         this._momentAtTime(scene, a)
+        this._hud?.setTime(this._sceneTime())
       })
       if (onEnded) a.addEventListener('ended', () => { if (this._audio === a) onEnded() }, { once: true })
       // A missing file or no network: the track errors and never ends, so the stage, the captions and the move
@@ -2895,6 +2898,17 @@ Alpine.data('lessonGame', (lesson) => ({
       this._textLayer.setTexts(texts)
       // The map block may already be up (this import is async) — pin labels to it now.
       this._pinTextsToMap()
+    },
+
+    async _renderSceneHud (scene) {
+      const req = this._hudReq = (this._hudReq || 0) + 1   // a quick skip must not land the scene before's hud
+      const host = document.getElementById('lesson-hud')
+      const hud = scene?.config?.hud || null
+      if (!host || (!hud && !this._hud)) return
+      const { TeamHud } = await import('./scene/TeamHud.js')
+      if (req !== this._hudReq) return
+      this._hud = this._hud || new TeamHud(host)
+      this._hud.set(hud)
     },
 
     // Balloons sit in the plate's box, the same box as the figures, so a mouth given in % of it
