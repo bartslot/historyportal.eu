@@ -32,7 +32,7 @@ export function throwVectors (halfW, halfH, random = Math.random) {
   const side = random() < 0.5 ? -1 : 1
   const spread = () => random() * 2 - 1
   return {
-    position: [side * (halfW - 2.5), 5, spread() * (halfH - 3)],
+    position: [side * (halfW - 3.5), 5, spread() * (halfH - 3)],   // inside dice-world.js's fence, 2 in from the edge
     linear: [-side * (9 + random() * 6), -2, spread() * 4],
     angular: [spread() * 14, spread() * 14, spread() * 14],
   }

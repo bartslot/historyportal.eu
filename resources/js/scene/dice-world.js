@@ -16,7 +16,9 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js'
 import { PhysicsAggregate, PhysicsShapeType } from '@babylonjs/core/Physics/index.js'
 
-const FENCE_INSET = 1     // the fence stands this far inside the stage's edge, so the whole die stays in view
+// The fence stands this far inside the stage's edge. The die's top face is 1.4 above the table, so perspective draws
+// it about 9% further out than where it lies: at 1 a die against the fence touched the stage's edge (tester 12-02).
+const FENCE_INSET = 2
 const FENCE_H = 12
 const SETTLE_TIMEOUT_MS = 10_000
 

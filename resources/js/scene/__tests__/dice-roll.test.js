@@ -27,8 +27,9 @@ describe('throwVectors', () => {
   it('starts inside the fence and flies toward the middle', () => {
     for (const r of [0, 0.3, 0.7, 0.9999]) {
       const v = throwVectors(12, 7, () => r)
-      expect(Math.abs(v.position[0])).toBeLessThan(12)
-      expect(Math.abs(v.position[2])).toBeLessThan(7)
+      // The fence stands 2 in from the edge and the die is 1.4 across: its centre starts at least 0.7 inside.
+      expect(Math.abs(v.position[0])).toBeLessThanOrEqual(12 - 2 - 0.7)
+      expect(Math.abs(v.position[2])).toBeLessThanOrEqual(7 - 2 - 0.7)
       expect(Math.sign(v.linear[0])).toBe(-Math.sign(v.position[0]))
     }
   })

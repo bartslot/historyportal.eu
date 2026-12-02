@@ -3742,8 +3742,9 @@ Alpine.data('lessonGame', (lesson) => ({
      * mouse moved (Bart, 2026-10-21: "only if you click on the story to pause it, then it shows").
      */
     get centreGlyphShown () {
-      // Choice buttons own the middle of the stage: the big play button would sit over them.
-      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices) return false
+      // Choice buttons own the middle of the stage: the big play button would sit over them. So does a die: a tap
+      // there clears it (data-dice-clear), never plays the lesson on (fresh tester 12-02).
+      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices || this.diceOpen) return false
       return this.playbackPaused || this.playbackGlyph
     },
 
