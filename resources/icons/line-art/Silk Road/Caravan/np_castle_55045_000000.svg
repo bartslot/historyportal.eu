@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="100pt" height="100pt" version="1.1" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+ <g>
+  <path d="m21 26v5h-3v-5h-5v5h-3v-5h-5v48h21v-48z"/>
+  <path d="m90 26v5h-3v-5h-5v5h-3v-5h-5v48h21v-48z"/>
+  <path d="m65 33v5h-6v-5h-6v5h-6v-5h-6v5h-6v-5h-6v38h16v-12c0-3.4766 2.5508-7.0273 5-7.7695 2.4492 0.74219 5 4.2969 5 7.7695v12h16v-38z"/>
+ </g>
+</svg>

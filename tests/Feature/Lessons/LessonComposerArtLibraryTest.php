@@ -133,7 +133,9 @@ class LessonComposerArtLibraryTest extends TestCase
         $this->assertEquals(58, $treeA['y']);
         $this->assertEquals(40, $treeA['height']);
         $this->assertEquals(1.3, $treeA['depth']);
-        $this->assertSame($cypress->id, $treeB['asset_id']);
+        // The second cypress is a copy with its own id (the player keys layers on asset_id).
+        $this->assertNotSame($cypress->id, $treeB['asset_id']);
+        $this->assertSame($cypress->id, $treeB['src_asset_id']);
         $this->assertEquals(90, $treeB['x']);
     }
 
