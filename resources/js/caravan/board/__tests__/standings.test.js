@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ranked, liveOrder, eventLine, toastLines, waitingFor } from '../standings.js'
+import { ranked, liveOrder, eventLine, toastLines, freshEvents } from '../standings.js'
 
 const team = (flag, extra = {}) => ({ flag, stop: 0, status: 'city', silver: 40, health: 5, score: null, joined_at: 1, ...extra })
 
@@ -47,18 +47,21 @@ describe('liveOrder ties', () => {
   })
 })
 
-describe('waitingFor', () => {
-  it('counts every unfinished team that has not moved this turn, city teams too (S12)', () => {
-    const teams = [
-      team('a', { status: 'road', moved_turn: 4 }),
-      team('b', { status: 'road', moved_turn: 3 }),
-      team('c', { status: 'road', moved_turn: null }),
-      team('d', { status: 'city', moved_turn: 2 }),
-      team('e', { status: 'city', moved_turn: 4 }),
-      team('f', { status: 'finished', moved_turn: 1 }),
-    ]
-    expect(waitingFor(teams, 4)).toBe(3)
-    expect(waitingFor([], 4)).toBe(0)
+describe('freshEvents', () => {
+  it('tells events apart by id: two equal-looking events are both new, a seen id never comes back', () => {
+    const caught = (id) => ({ id, type: 'caught', flag: 'polo', stop: 4 })
+    const first = freshEvents([caught(7), caught(8)], new Set())
+    expect(first.fresh.map(e => e.id)).toEqual([7, 8])
+    const again = freshEvents([caught(7), caught(8), caught(9)], first.seen)
+    expect(again.fresh.map(e => e.id)).toEqual([9])
+  })
+
+  it('falls back to the old key when an event has no id, and leaves the seen set alone', () => {
+    const seen = new Set()
+    const first = freshEvents([{ type: 'caught', flag: 'polo', turn: 3 }], seen)
+    expect(first.fresh).toHaveLength(1)
+    expect(freshEvents([{ type: 'caught', flag: 'polo', turn: 3 }], first.seen).fresh).toEqual([])
+    expect(seen.size).toBe(0)
   })
 })
 
@@ -73,6 +76,12 @@ describe('toastLines', () => {
       { type: 'arrived', flag: 'doria', stop: 20 },
     ], family, place)
     expect(lines).toEqual(['Polo finished.', 'Doria reached Almaliq.'])
+  })
+
+  it('announces a delivered order with its goods and city', () => {
+    const orders = [{ id: 'tana_linen', from: 0, to: 12, item: 'linen', qty: 3, reward: 30 }]
+    const lines = toastLines([{ id: 4, type: 'delivered', flag: 'polo', order: 'tana_linen', stop: 12, reward: 30 }], family, () => 'Urgench', orders)
+    expect(lines).toEqual(['The Polo family delivered 3 Linen to Urgench.'])
   })
 
   it('never shows the same line twice', () => {
@@ -97,7 +106,8 @@ describe('eventLine', () => {
     expect(eventLine({ type: 'arrived', flag: 'polo', stop: 4 }, family, () => 'Astrakhan')).toBe('Polo reached Astrakhan.')
   })
 
-  it('leaves a new turn to the turn counter', () => {
-    expect(eventLine({ type: 'turn', turn: 3 })).toBeNull()
+  it('says nothing for events it does not announce, or an order missing from the config', () => {
+    expect(eventLine({ id: 2, type: 'family_money', flag: 'polo', amount: 3 })).toBeNull()
+    expect(eventLine({ id: 3, type: 'delivered', flag: 'polo', order: 'gone', stop: 12 }, family, () => 'Urgench', [])).toBeNull()
   })
 })

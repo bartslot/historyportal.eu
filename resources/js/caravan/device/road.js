@@ -1,42 +1,34 @@
 /**
- * On the road: where you are, the next stop and what it costs your animals, one big Travel on button
- * (greyed with "Wait for the next turn" once you moved this turn), a village's small stall, and a mini
- * route strip with every team's token. The strip redraws on its own when other teams move, so a tap on
- * Travel on is never lost to a rebuild.
+ * On the road, at the team's own pace: where you are, the next stop, what the rest of the road to the next
+ * city needs (the server's `leg`), one big Travel on button (one stop per tap), the orders you hold, a
+ * village's small stall, and a mini route strip with every team's token. The strip redraws on its own when
+ * other teams move, so a tap on Travel on is never lost to a rebuild.
  */
-import { t, tn } from '../../i18n.js'
-import { LAND_COLOURS, LAND_LABELS, namedAfterLand, stopAt, stopCost, teamsByStop, travelBlocker } from '../shared/format.js'
+import { t } from '../../i18n.js'
+import { LAND_COLOURS, LAND_LABELS, namedAfterLand, stopAt, teamsByStop, travelBlocker } from '../shared/format.js'
 import { flagToken } from '../shared/icons.js'
 import { button, el, landChip, screen } from './ui.js'
 import { baseKey } from './route.js'
 import { villageStall } from './market.js'
+import { legLine } from './leg.js'
+import { orderChips } from './orders.js'
 
 const stopName = (stop) => stop?.name ?? stop?.id ?? ''
 
 /** The stop's land chip, or null when the stop is simply called after its land ("Steppe" in the steppe). */
 const chipFor = (stop) => (stop && !namedAfterLand(stop, t(LAND_LABELS[stop.land] ?? '')) ? landChip(stop.land) : null)
 
-function costLine (ctx, team, index) {
-  const stop = stopAt(ctx.board, index)
-  if (!team.transport || team.transport === 'none') return t('Buy animals at the stable first.')
-  const cost = stopCost(ctx.board, team, index)
-  if (cost === null) return team.transport === 'oxcart' && stop?.land === 'mountains' ? t('An ox-cart cannot climb into the mountains.') : t('Your animals cannot go there.')
-  return tn('Your animals eat :count provision there.|Your animals eat :count provisions there.', cost)
-}
-
-/** The next stop: its name and land, what your animals eat there, and anything waiting on it. */
-export function nextStop (ctx, team) {
+/** The next stop: its name and land, anything waiting on it, and what the road to the next city needs. */
+function nextStop (ctx, team) {
   const index = Number(team.stop) + 1
   const stop = stopAt(ctx.board, index)
   if (!stop) return null
   const box = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-4')
   const head = el('div', 'flex flex-wrap items-center gap-3')
   head.append(el('span', 'text-lg font-semibold', t('Next stop: :name', { name: stopName(stop) })), chipFor(stop) ?? '')
-  box.append(head, el('p', 'text-base', costLine(ctx, team, index)))
-  const cost = stopCost(ctx.board, team, index)
-  if (cost !== null && cost > Number(team.provisions)) {
-    box.appendChild(el('p', 'text-base text-warning', t('Not enough provisions for that stop. A caravan that cannot feed its animals is caught.')))
-  }
+  box.appendChild(head)
+  const line = legLine(team)
+  if (line) box.appendChild(line)
   if (Number.isFinite(stop.toll)) box.appendChild(el('p', 'text-sm text-base-content/80', t('Toll on the bridge: :price silver.', { price: stop.toll })))
   if (stop.card) box.appendChild(el('p', 'text-sm text-base-content/80', t('Something will happen on the way there.')))
   if (stop.shelter && stop.kind !== 'city') box.appendChild(el('p', 'text-sm text-base-content/80', t('A shelter from raiders.')))
@@ -111,9 +103,9 @@ export const road = {
     where.append(el('h1', 'font-history text-3xl font-semibold', t('You are at :name', { name: stopName(stop) })), chipFor(stop) ?? '')
     const blocked = travelBlocker(team, ctx.state)
     const go = el('div', 'flex flex-col gap-2')
-    // One move per turn: the tap names the turn it saw (the server refuses a stale one), and the button is
+    // One stop per tap: the tap names the stop it saw (the server refuses a stale one), and the button is
     // off until the state shows the move, so a double tap cannot become two stops.
-    const travel = (b) => { b.disabled = true; ctx.act('travel', { turn: ctx.state?.turn }, b) }
+    const travel = (b) => { b.disabled = true; ctx.act('travel', { from: team.stop }, b) }
     go.appendChild(button(t('Travel on'), { cls: 'btn-primary w-full text-lg', iconName: 'travel', disabled: !!blocked, data: { action: 'travel' }, onClick: travel }))
     if (blocked) go.appendChild(el('p', 'text-base text-base-content/80', t(blocked)))
     const strip = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-3')
@@ -121,6 +113,6 @@ export const road = {
     const host = el('div', '')
     host.dataset.routeStrip = ''
     strip.appendChild(host)
-    return screen('road', 'mx-auto w-full max-w-5xl', where, nextStop(ctx, team), go, stop?.kind === 'village' ? villageStall(ctx) : null, strip)
+    return screen('road', 'mx-auto w-full max-w-5xl', where, nextStop(ctx, team), go, orderChips(ctx), stop?.kind === 'village' ? villageStall(ctx) : null, strip)
   },
 }

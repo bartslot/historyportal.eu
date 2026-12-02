@@ -1,13 +1,16 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import {
-  signed, flagInfo, swatchBackground, sellPrice, animalSellPrice, stopCost, leaveHealthCost, leaveBlocker,
-  travelBlocker, hudValues, changedKeys, changeList, rankTeams, rankOf, places, teamsByStop, freshEvents, eventKey, pricesAt,
-  takenFlags, raidLoss, namedAfterLand, othersWaiting,
+  signed, flagInfo, swatchBackground, leaveHealthCost, leaveBlocker, travelBlocker, hudValues, changedKeys, changeList,
+  rankTeams, rankOf, places, teamsByStop, freshEvents, eventKey, takenFlags, raidLoss, namedAfterLand,
+  priceHere, priceMoves, tradeAhead, legNeed, nextCity, cityIndex, cityOffers, heldOrders, orderById,
 } from '../shared/format.js'
 import { CARDS, cardText } from '../shared/cards.js'
+import { NEWS, newsText } from '../shared/news.js'
+import { lostOnLeaveLines, lostText, orderChips, orderText } from '../device/orders.js'
+import { legLine } from '../device/leg.js'
 import { CaravanClient, CaravanError, stateUrl, isNewer, refusalText } from '../shared/api.js'
-import { screenFor, baseKey, myTeam } from '../device/route.js'
+import { screenFor, baseKey, priceKey, myTeam } from '../device/route.js'
 
 afterEach(() => vi.useRealTimers())
 
@@ -16,9 +19,13 @@ const board = {
     { i: 0, id: 'tana', land: 'steppe', kind: 'city', name: 'Tana' },
     { i: 1, id: 'q1', land: 'steppe', kind: 'event', name: 'Steppe', card: 'steppe' },
     { i: 2, id: 'astrakhan', land: 'mountains', kind: 'city', name: 'Astrakhan' },
+    { i: 3, id: 'saray', land: 'river', kind: 'city', name: 'Saray' },
   ],
-  prices: { tana: { linen: 3, provisions: 1, horses: 6, camels: null } },
-  eats: { steppe: { oxcart: 3, horses: 1, camels: 2, donkeys: 2 }, mountains: { oxcart: null, horses: 2, camels: 3, donkeys: 1 } },
+  orders: [
+    { id: 'tana_linen', from: 'tana', to: 'saray', item: 'linen', qty: 3, reward: 30 },
+    { id: 'tana_furs', from: 0, to: 2, item: 'furs', qty: 2, reward: 18 },
+    { id: 'astrakhan_cloth', from: 'astrakhan', to: 'saray', item: 'cloth', qty: 2, reward: 16 },
+  ],
 }
 
 describe('format', () => {
@@ -39,31 +46,48 @@ describe('format', () => {
     expect(swatchBackground(['#111', '#222'])).toBe('linear-gradient(180deg, #111 0% 50%, #222 50% 100%)')
   })
 
-  it('prices: sell one under, never under 1, Urgench one up; animals half', () => {
-    expect(sellPrice(5, 'tana')).toBe(4)
-    expect(sellPrice(1, 'tana')).toBe(1)
-    expect(sellPrice(8, 'urgench')).toBe(8)
-    // Provisions sell back one under too (D11), with no Urgench bonus.
-    expect(sellPrice(2, 'urgench', 'provisions')).toBe(1)
-    expect(sellPrice(1, 'tana', 'provisions')).toBe(1)
-    expect(sellPrice(null, 'tana')).toBe(null)
-    expect(animalSellPrice(7)).toBe(3)
-    expect(pricesAt(board, 0).linen).toBe(3)
-    expect(pricesAt(board, 1)).toEqual({})
+  it('reads prices from the server, never the config, and spots the ones that moved', () => {
+    const team = { prices: { here: { linen: { buy: 4, sell: 3 }, camels: { buy: null, sell: 2 } }, next: { city: 3, sell: { linen: 7, cloth: 5, furs: 9 } } } }
+    expect(priceHere(team, 'linen')).toEqual({ buy: 4, sell: 3 })
+    // Sick camels: not sold here, still bought from you.
+    expect(priceHere(team, 'camels')).toEqual({ buy: null, sell: 2 })
+    expect(priceHere({}, 'linen')).toEqual({ buy: null, sell: null })
+    const prev = { linen: { buy: 3, sell: 2 }, cloth: { buy: 5, sell: 4 }, furs: { buy: 6, sell: null } }
+    const next = { linen: { buy: 4, sell: 3 }, cloth: { buy: 5, sell: 3 }, furs: { buy: 6, sell: 5 } }
+    expect(priceMoves(prev, next)).toEqual({ linen: { buy: 'up', sell: 'up' }, cloth: { sell: 'down' } })
+    expect(priceMoves(null, next)).toEqual({})
+    // What a good fetches in the next city, and the gain per unit against buying it here.
+    expect(tradeAhead(team, 'linen')).toEqual({ city: 3, price: 7, diff: 3 })
+    expect(tradeAhead(team, 'cloth')).toEqual({ city: 3, price: 5, diff: null })
+    expect(tradeAhead({ prices: { here: {}, next: null } }, 'linen')).toBe(null)
   })
 
-  it('costs the next stop with the dials, and knows where an ox-cart cannot go', () => {
-    const team = { transport: 'oxcart', pace: 'normal', rations: 'full' }
-    expect(stopCost(board, team, 1)).toBe(3)
-    expect(stopCost(board, { ...team, rations: 'half' }, 1)).toBe(2)
-    expect(stopCost(board, { ...team, pace: 'fast' }, 1)).toBe(2)
-    // A stop always costs at least 1 provision (S14), even when fast pace and half rations bring it to 0.
-    expect(stopCost(board, { ...team, pace: 'fast', rations: 'half', transport: 'horses' }, 1)).toBe(1)
-    expect(stopCost(board, { ...team, pace: 'fast', rations: 'half', transport: 'camels' }, 1)).toBe(1)
-    expect(stopCost(board, team, 2)).toBe(null)
-    expect(stopCost(board, { transport: 'none' }, 1)).toBe(null)
+  it('weighs the leg ahead against the provisions carried', () => {
+    const leg = { to: 2, stops: [1, 2], toll: 0, need: { oxcart: null, horses: 6, camels: 4, donkeys: 3 } }
+    expect(legNeed({ transport: 'horses', provisions: 4, leg })).toEqual({ kind: 'horses', have: 4, need: 6, short: true })
+    expect(legNeed({ transport: 'camels', provisions: 4, leg })).toEqual({ kind: 'camels', have: 4, need: 4, short: false })
+    // An ox-cart cannot climb into the mountains: short whatever it carries.
+    expect(legNeed({ transport: 'oxcart', provisions: 99, leg })).toEqual({ kind: 'oxcart', have: 99, need: null, short: true })
+    expect(legNeed({ transport: 'none', provisions: 4, leg })).toBe(null)
+    expect(legNeed({ transport: 'horses', provisions: 4, leg: null })).toBe(null)
     expect(leaveHealthCost({ pace: 'fast', rations: 'half' })).toBe(2)
     expect(leaveHealthCost({ pace: 'normal', rations: 'full' })).toBe(0)
+  })
+
+  it('finds cities, offers and held orders by index or id', () => {
+    expect(nextCity(board, 0)).toBe(2)
+    expect(nextCity(board, 3)).toBe(-1)
+    expect([cityIndex(board, 'saray'), cityIndex(board, 2), cityIndex(board, 'nowhere')]).toEqual([3, 2, -1])
+    expect(cityOffers(board, 0).map(o => o.id)).toEqual(['tana_linen', 'tana_furs'])
+    expect(orderById(board, 'astrakhan_cloth').qty).toBe(2)
+    expect(orderById(board, { id: 'x', qty: 1 })).toEqual({ id: 'x', qty: 1 })
+    const team = { status: 'city', stop: 3, goods: { linen: 2 }, orders: [{ id: 'tana_linen', from: 0, to: 3, item: 'linen', qty: 3, reward: 30, deposit: 5 }, { id: 'tana_furs', from: 0, to: 'astrakhan', item: 'furs', qty: 2, reward: 18 }] }
+    expect(heldOrders(team, board)).toEqual([
+      { id: 'tana_linen', item: 'linen', qty: 3, reward: 30, deposit: 5, to: 3, have: 2, here: true },
+      { id: 'tana_furs', item: 'furs', qty: 2, reward: 18, deposit: 5, to: 2, have: 0, here: false },
+    ])
+    expect(heldOrders({ ...team, status: 'road' }, board)[0].here).toBe(false)
+    expect(heldOrders({}, board)).toEqual([])
   })
 
   it('says why Leave and Travel on are greyed, in the server\'s words', () => {
@@ -76,16 +100,18 @@ describe('format', () => {
     expect(leaveBlocker({ ...tired, health: 2 }, 'playing')).toBe('Your caravan is too tired for that. Choose a normal pace and full rations.')
     expect(leaveBlocker({ ...tired, health: 3 }, 'playing')).toBe(null)
     expect(leaveBlocker({ ...tired, pace: 'normal', rations: 'full', health: 1 }, 'playing')).toBe(null)
-    expect(travelBlocker({ moved_turn: 3 }, { phase: 'playing', turn: 3 })).toBe('Wait for the next turn.')
-    expect(travelBlocker({ moved_turn: 2 }, { phase: 'playing', turn: 3 })).toBe(null)
-    expect(travelBlocker({ moved_turn: 2, card: { id: 'volga' } }, { phase: 'playing', turn: 3 })).toBe('Choose what to do first.')
+    // Own pace: no turn to wait for.
+    expect(travelBlocker({}, { phase: 'playing' })).toBe(null)
+    expect(travelBlocker({ card: { id: 'volga' } }, { phase: 'playing' })).toBe('Choose what to do first.')
+    expect(travelBlocker({}, { phase: 'lobby' })).toBe('The game has not started yet.')
   })
 
   it('finds the HUD numbers that changed', () => {
-    const a = hudValues({ silver: 40, health: 5, provisions: 0, load: 0, capacity: 4 }, { turn: 1 })
-    const b = { ...a, silver: 37, turn: 2 }
+    const a = hudValues({ silver: 40, health: 5, provisions: 0, load: 0, capacity: 4 })
+    const b = { ...a, silver: 37, load: 1 }
+    expect(Object.keys(a)).not.toContain('turn')
     expect(changedKeys(null, a)).toEqual([])
-    expect(changedKeys(a, b)).toEqual(['silver', 'turn'])
+    expect(changedKeys(a, b)).toEqual(['silver', 'load'])
   })
 
   it('flattens a result\'s changes into chips, dropping zeros', () => {
@@ -132,16 +158,6 @@ describe('format', () => {
     expect(namedAfterLand({ name: '', land: 'steppe' }, '')).toBe(false)
   })
 
-  it('knows when the rest of the class waits for this team (S12)', () => {
-    const st = (teams, phase = 'playing') => ({ phase, turn: 3, teams })
-    const me = { flag: 'a', status: 'city', moved_turn: 2 }
-    expect(othersWaiting(me, st([me, { flag: 'b', status: 'road', moved_turn: 3 }, { flag: 'c', status: 'finished', moved_turn: 1 }]))).toBe(true)
-    expect(othersWaiting(me, st([me, { flag: 'b', status: 'road', moved_turn: 3 }, { flag: 'c', status: 'city', moved_turn: 2 }]))).toBe(false)
-    expect(othersWaiting({ ...me, moved_turn: 3 }, st([me, { flag: 'b', status: 'road', moved_turn: 3 }]))).toBe(false)
-    expect(othersWaiting(me, st([me]))).toBe(false)
-    expect(othersWaiting(me, st([me, { flag: 'b', moved_turn: 3 }], 'lobby'))).toBe(false)
-  })
-
   it('groups teams by stop for the route strip', () => {
     expect(teamsByStop([{ flag: 'a', stop: 1 }, { flag: 'b', stop: 1 }, { flag: 'c', stop: 9 }], 3)).toEqual([[], ['a', 'b'], []])
   })
@@ -156,6 +172,16 @@ describe('format', () => {
     expect(second.seen.has(eventKey(e2))).toBe(true)
     expect(first.seen.has(eventKey(e2))).toBe(false)
   })
+
+  it('tells events apart by id (round 3), even two alike, and falls back without one', () => {
+    const a = { id: 7, type: 'raid', land: 'desert' }
+    const b = { id: 8, type: 'raid', land: 'desert' }
+    expect(eventKey(a)).toBe('id:7')
+    expect(eventKey({ id: 0, type: 'caught' })).toBe('id:0')
+    expect(eventKey({ turn: 2, type: 'raid', land: 'desert' })).toBe('2|raid|desert||')
+    const first = freshEvents([a], new Set())
+    expect(freshEvents([a, b], first.seen).fresh).toEqual([b])
+  })
 })
 
 describe('cards', () => {
@@ -167,6 +193,40 @@ describe('cards', () => {
       expect(JSON.stringify(CARDS[id])).not.toMatch(/—/)
     }
     expect(cardText('unknown').options.a).toBe('Option A')
+  })
+})
+
+describe('news and orders', () => {
+  it('words every news in the spec, no em dash, with :item and :city filled', () => {
+    expect(Object.keys(NEWS).sort()).toEqual(['camel_sickness', 'demand', 'drought', 'glut', 'green_grass', 'horse_fair', 'tax'])
+    for (const words of Object.values(NEWS)) expect(JSON.stringify(words)).not.toMatch(/—/)
+    expect(newsText({ id: 'glut', city: 0, item: 'linen' }, board)).toEqual({ title: 'Too much linen in town.', effect: 'Linen costs 2 less here, to buy and to sell (never under 1).' })
+    // A demand pays in the next city after the one the news came from.
+    expect(newsText({ id: 'demand', city: 0, item: 'furs' }, board).title).toBe('Merchants in Astrakhan want furs.')
+    expect(newsText({ id: 'unknown', city: 0 }, board)).toBe(null)
+    expect(newsText(null, board)).toBe(null)
+  })
+
+  it('shows held orders as chips and words a lost one', () => {
+    const team = { status: 'city', stop: 3, goods: {}, orders: [{ id: 'tana_linen', to: 3, item: 'linen', qty: 3, reward: 30 }, { id: 'tana_furs', to: 2, item: 'furs', qty: 2, reward: 18 }] }
+    const chips = orderChips({ team, board })
+    expect([...chips.querySelectorAll('[data-order-chip]')].map(c => [c.dataset.orderChip, c.textContent])).toEqual([['tana_linen', '3 linen to Saray'], ['tana_furs', '2 furs to Astrakhan']])
+    expect(orderChips({ team: { orders: [] }, board })).toBe(null)
+    expect(orderText(board, board.orders[2])).toBe('2 cloth to Saray')
+    expect(lostText(board, 'tana_furs')).toBe('Your order for 2 furs is lost.')
+    expect(lostText(board, 'nope')).toBe(null)
+    // The gate warns only for the order whose destination is this city.
+    expect(lostOnLeaveLines({ team, board }).map(p => [p.dataset.orderWarn, p.textContent])).toEqual([['tana_linen', 'Leaving now loses your order for 3 linen.']])
+  })
+
+  it('spells out the leg against the provisions, in the error colour when short', () => {
+    const leg = { to: 2, stops: [1, 2], toll: 0, need: { oxcart: null, horses: 6, camels: 4, donkeys: 3 } }
+    const short = legLine({ transport: 'horses', provisions: 4, leg })
+    expect(short.textContent).toBe('You carry 4 provisions. With Horses this road needs 6.')
+    expect(short.className).toContain('text-error')
+    expect(legLine({ transport: 'donkeys', provisions: 4, leg }).className).not.toContain('text-error')
+    expect(legLine({ transport: 'oxcart', provisions: 4, leg }).textContent).toBe('An ox-cart cannot climb into the mountains.')
+    expect(legLine({ transport: 'none', leg })).toBe(null)
   })
 })
 
@@ -305,6 +365,14 @@ describe('device screens', () => {
     const ctx = { team: { flag: 'a', silver: 3, seen_at: 1 }, state: { phase: 'playing', turn: 2 }, view: 'square' }
     expect(baseKey(ctx)).toBe(baseKey({ ...ctx, team: { ...ctx.team, seen_at: 99 } }))
     expect(baseKey(ctx)).not.toBe(baseKey({ ...ctx, team: { ...ctx.team, silver: 4 } }))
+  })
+
+  it('rebuilds only the market and the stable when the class moves a price', () => {
+    const ctx = { team: { flag: 'a', prices: { here: { linen: { buy: 3, sell: 2 } } } }, state: { phase: 'playing' }, view: 'market' }
+    const moved = { ...ctx, team: { ...ctx.team, prices: { here: { linen: { buy: 4, sell: 3 } } } } }
+    expect(baseKey(moved)).toBe(baseKey(ctx))
+    expect(priceKey(moved)).not.toBe(priceKey(ctx))
+    expect(priceKey({ ...ctx, moves: { linen: { buy: 'up' } } })).not.toBe(priceKey(ctx))
   })
 
   it('keeps em dashes and emoji out of every device and shared file', () => {

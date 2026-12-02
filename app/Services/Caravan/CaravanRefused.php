@@ -15,9 +15,9 @@ final class CaravanRefused extends RuntimeException
 {
     /** The contract's refusals (docs/superpowers/specs/2026-12-02-caravan-api-contract.md), then joining's own. */
     public const MESSAGES = [
-        'not_your_turn' => 'Wait for the next turn.',
-        // A tap sent for a turn that is over (a double tap across the turn change): devices refresh silently.
-        'stale_turn' => 'Wait for the next turn.',
+        // A travel sent from a stop the team has already left (a double tap): devices refresh silently.
+        'stale_move' => 'That move already happened.',
+        'orders_full' => 'You already carry two orders.',
         'no_silver' => 'Not enough silver.',
         'bag_full' => 'Your animals cannot carry more.',
         'no_transport' => 'Buy animals at the stable first.',

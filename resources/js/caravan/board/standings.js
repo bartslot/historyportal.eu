@@ -3,9 +3,10 @@
  * of the shared helpers (shared/format.js). Pure; vitest: __tests__/standings.test.js.
  */
 import { t } from '../../i18n.js'
-import { LAND_LABELS, places, compareTeams } from '../shared/format.js'
+import { ITEM_LABELS, LAND_LABELS, places, compareTeams, eventKey } from '../shared/format.js'
 
 export const landName = (land) => (LAND_LABELS[land] ? t(LAND_LABELS[land]) : String(land ?? ''))
+const itemName = (item) => (ITEM_LABELS[item] ? t(ITEM_LABELS[item]) : String(item ?? ''))
 
 const num = (v) => Number(v) || 0
 
@@ -24,18 +25,21 @@ export function liveOrder (teams = []) {
     .map(({ team }) => team)
 }
 
-/**
- * Unfinished teams, on the road or in a city, that have not moved this turn: who the class waits
- * for. The server's own rule for starting the next turn (fix round 2, S12).
- */
-export const waitingFor = (teams = [], turn = 0) =>
-  teams.filter(team => team.status !== 'finished' && num(team.moved_turn) < num(turn)).length
+/** An event's key: its `id` (round 3), or the old key when a server sends none. */
+export const eventId = (e) => (e?.id != null ? `id:${e.id}` : eventKey(e))
+
+/** The events not seen before, and the updated seen set (a new Set; the old one is left alone). */
+export function freshEvents (events, seen) {
+  const list = Array.isArray(events) ? events : []
+  const fresh = list.filter(e => !seen.has(eventId(e)))
+  return { fresh, seen: new Set([...seen, ...list.map(eventId)]) }
+}
 
 /**
- * One line of the toast for an event, or null for those the board shows otherwise (a new turn
- * is the turn counter). `family(flag)` and `place(stopIndex)` name things.
+ * One line of the toast for an event, or null for those the board does not announce.
+ * `family(flag)` and `place(stopIndex)` name things; `orders` is the board config's list of offers.
  */
-export function eventLine (event, family = (f) => f, place = (s) => String(s)) {
+export function eventLine (event, family = (f) => f, place = (s) => String(s), orders = []) {
   switch (event?.type) {
     case 'raid': {
       const results = event.results || []
@@ -51,6 +55,13 @@ export function eventLine (event, family = (f) => f, place = (s) => String(s)) {
     case 'caught': return t(':family was caught.', { family: family(event.flag) })
     case 'arrived': return t(':family reached :city.', { family: family(event.flag), city: place(event.stop) })
     case 'finished': return event.flag ? t(':family finished.', { family: family(event.flag) }) : null
+    case 'delivered': {
+      const order = orders.find(o => o?.id === event.order)
+      if (!order) return null
+      return t('The :family family delivered :count :item to :city.', {
+        family: family(event.flag), count: num(order.qty), item: itemName(order.item), city: place(event.stop),
+      })
+    }
     default: return null
   }
 }
@@ -59,11 +70,11 @@ export function eventLine (event, family = (f) => f, place = (s) => String(s)) {
  * The toast's lines for a batch of events: no line twice, and no "reached Almaliq" when the same
  * team's "finished" is in the batch (tester 12-02 saw both).
  */
-export function toastLines (events = [], family, place) {
+export function toastLines (events = [], family, place, orders = []) {
   const finished = new Set(events.filter(e => e?.type === 'finished' && e.flag).map(e => e.flag))
   const lines = events
     .filter(e => !(e?.type === 'arrived' && finished.has(e.flag)))
-    .map(e => eventLine(e, family, place))
+    .map(e => eventLine(e, family, place, orders))
     .filter(Boolean)
   return [...new Set(lines)]
 }

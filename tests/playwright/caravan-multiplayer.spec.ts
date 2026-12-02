@@ -4,21 +4,26 @@
  * where everyone is").
  *
  * Ten browser contexts are ten tablets: each picks its own merchant flag (two race for the same one, and
- * exactly one gets it, like Mario Kart), shops at Tana, leaves, and travels turn by turn. The board must
- * show every team's token on the stop the server says it is on. Then a raid, then the podium.
+ * exactly one gets it, like Mario Kart), shops at Tana, leaves, and travels at its own pace (round 3: no
+ * turns, nobody waits). One team takes an order and buys 3 linen; another tablet sees Tana's linen go up
+ * by 1 silver. The board must show every team's token on the stop the server says it is on. Then a raid,
+ * then the podium.
  *
  *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=24 PW_BASE_URL=http://127.0.0.1:8011 \
  *     npx playwright test caravan-multiplayer --project=chromium
  *
  * Silent: the config passes --mute-audio and every context gets the stub below.
  */
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 
 const CODE = process.env.CARAVAN_LESSON_CODE;
 const SCENE = process.env.CARAVAN_SCENE ?? '0';
 const TEAMS = 10;
-const TURNS = 4;
+/** Team 0 travels this far on its own while the rest wait at the gate: three road stops before Astrakhan. */
+const SOLO_STOPS = 3;
+/** Every 3 units the class buys raise a good's price by 1 silver (MARKET_STEP). */
+const MARKET_STEP = 3;
 const SHOTS = 'tests/playwright/results/caravan';
 const TRANSPORTS = ['horses', 'donkeys', 'oxcart'];   // Tana sells no camels (CaravanBoard prices)
 
@@ -57,33 +62,71 @@ async function pick (page: Page, flag: string): Promise<number> {
   return response.status();
 }
 
-async function shop (page: Page, team: number): Promise<void> {
-  await page.locator('[data-hotspot="stable"]').click();
-  await expect(page.locator('[data-screen="stable"]')).toBeVisible();
-  expect(await act(page, `[data-transport="${TRANSPORTS[team % TRANSPORTS.length]}"]`)).toBe(200);
-  await page.locator('[data-action="back"]').click();
+/** From Tana's square into one of its places (market, stable, orders, gate). */
+async function visit (page: Page, place: string): Promise<void> {
+  await page.locator(`[data-hotspot="${place}"]`).click();
+  await expect(page.locator(`[data-screen="${place}"]`)).toBeVisible();
+}
 
-  await page.locator('[data-hotspot="market"]').click();
-  await expect(page.locator('[data-screen="market"]')).toBeVisible();
+async function buyAnimals (page: Page, kind: string): Promise<void> {
+  await visit(page, 'stable');
+  expect(await act(page, `[data-transport="${kind}"]`)).toBe(200);
+  await page.locator('[data-action="back"]').click();
+}
+
+/**
+ * A good's buy price on the open market screen (the device renders it from team.prices.here): the
+ * first number in the buy column, under the good's plus button. NaN when there is none.
+ */
+async function buyPrice (page: Page, item: string): Promise<number> {
+  const text = await page.locator(`[data-buy="${item}"]`).locator('xpath=..').innerText();
+  return Number(text.match(/\d+/)?.[0]);
+}
+
+/** Animals (when `kind` is given), food, `linen` units, then out through the gate onto the road. */
+async function shop (page: Page, kind: string | null, linen: number): Promise<void> {
+  if (kind) await buyAnimals(page, kind);
+  await visit(page, 'market');
   for (let i = 0; i < 8; i++) expect(await act(page, '[data-buy="provisions"]')).toBe(200);
-  for (let i = 0; i < 2; i++) expect(await act(page, '[data-buy="linen"]')).toBe(200);
+  for (let i = 0; i < linen; i++) expect(await act(page, '[data-buy="linen"]')).toBe(200);
   await page.locator('[data-action="back"]').click();
 
-  await page.locator('[data-hotspot="gate"]').click();
-  await expect(page.locator('[data-screen="gate"]')).toBeVisible();
+  await visit(page, 'gate');
   expect(await act(page, '[data-action="leave"]')).toBe(200);
   await expect(page.locator('[data-screen="road"]')).toBeVisible();
 }
 
-/** One turn on a device: travel on, and answer the road's card if one comes up. */
-async function travel (page: Page): Promise<void> {
+/**
+ * Up to `stops` taps on Travel, whenever this tablet likes: no turn to wait for. Each tap names the stop
+ * it was shown (`from`, so a double tap moves one stop); a card on the road is answered. Stops early when
+ * the team reaches a city or is caught (no Travel button). Returns the taps the server took.
+ */
+async function travel (page: Page, stops: number): Promise<number> {
+  let moved = 0;
   const button = page.locator('[data-action="travel"]');
-  if (!(await button.isVisible()) || !(await button.isEnabled())) return;
-  await act(page, '[data-action="travel"]');
-  if (await page.locator('[data-screen="card"]').isVisible()) {
-    await act(page, '[data-option="a"]');
-    await page.locator('[data-action="card-ok"]').click();
+  for (let i = 0; i < stops; i++) {
+    // Disabled while its request runs, back once the state shows the move.
+    if (!(await button.isVisible())) break;
+    await expect(button).toBeEnabled({ timeout: 5_000 });
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/act') && r.request().method() === 'POST'),
+      button.click(),
+    ]);
+    const body = response.request().postDataJSON();
+    expect(body.action).toBe('travel');
+    expect(typeof body.from).toBe('number');
+    expect(body).not.toHaveProperty('turn');
+    if (response.status() === 200) moved++;
+    if (await page.locator('[data-screen="card"]').isVisible()) {
+      await act(page, '[data-option="a"]');
+      await page.locator('[data-action="card-ok"]').click();
+    }
   }
+  return moved;
+}
+
+async function serverState (request: APIRequestContext, code: string) {
+  return (await (await request.get(`/caravan/${code}/state`)).json()).state;
 }
 
 test('ten teams and the class board play the caravan game together', async ({ browser, request }) => {
@@ -130,21 +173,49 @@ test('ten teams and the class board play the caravan game together', async ({ br
   for (const page of devices) await expect(page.locator('[data-screen="square"]')).toBeVisible();
   await devices[1].screenshot({ path: `${SHOTS}/device-square.png` });
 
-  await Promise.all(devices.map((page, i) => shop(page, i)));
+  // Own pace: the board has no turn counter and no Next turn.
+  await expect(board.locator('[data-turn], [data-action="next-turn"]')).toHaveCount(0);
+
+  // Tablet 1 looks at Tana's linen before anyone buys.
+  await visit(devices[1], 'market');
+  const linenBefore = await buyPrice(devices[1], 'linen');
+  expect(linenBefore, 'a price in the linen buy column').toBeGreaterThan(0);
+
+  // Tablet 0 takes the order for 3 linen to Urgench (5 silver deposit), then buys the 3 linen.
+  await buyAnimals(devices[0], 'horses');
+  await visit(devices[0], 'orders');
+  expect(await act(devices[0], '[data-order-take="tana_linen"]')).toBe(200);
+  await expect(devices[0].locator('[data-order-drop="tana_linen"]')).toBeVisible();
+  await devices[0].screenshot({ path: `${SHOTS}/device-orders.png` });
+  await devices[0].locator('[data-action="back"]').click();
+  await visit(devices[0], 'market');
+  for (let i = 0; i < MARKET_STEP; i++) expect(await act(devices[0], '[data-buy="linen"]')).toBe(200);
+  await devices[0].locator('[data-action="back"]').click();
+  const held = (await serverState(request, code)).teams.find((t: { flag: string }) => t.flag === flagIds[0]);
+  expect(held.orders.map((o: { id: string }) => o.id)).toEqual(['tana_linen']);
+
+  // The class bought 3 linen: tablet 1's market shows it 1 silver dearer on its next poll.
+  await expect.poll(() => buyPrice(devices[1], 'linen'), { timeout: 10_000 }).toBe(linenBefore + 1);
+  await devices[1].screenshot({ path: `${SHOTS}/device-market-moved.png` });
+  await devices[1].locator('[data-action="back"]').click();
+
+  // Everyone shops and leaves (tablet 0 has its animals and its linen already).
+  await Promise.all(devices.map((page, i) => (i === 0 ? shop(page, null, 0) : shop(page, TRANSPORTS[i % TRANSPORTS.length], 2))));
   await devices[2].screenshot({ path: `${SHOTS}/device-road.png` });
 
-  for (let turn = 0; turn < TURNS; turn++) {
-    const before = Number(await board.locator('[data-turn]').first().getAttribute('data-turn'));
-    await Promise.all(devices.map((page) => travel(page)));
-    // Every unfinished team has moved: the turn advances on its own (S12). A caught team waits in a city
-    // and holds the turn until it leaves, so after 5 s the teacher's button moves the class on.
-    await board.waitForFunction((b) => Number(document.querySelector('[data-turn]')?.getAttribute('data-turn')) > b, before, { timeout: 5_000 })
-      .catch(async () => { await board.locator('[data-action="next-turn"]').click(); });
-  }
+  // Tablet 0 goes on alone: three taps, three moves, while nine teams stand at the gate. Nobody waits.
+  expect(await travel(devices[0], SOLO_STOPS)).toBe(SOLO_STOPS);
+  const solo = await serverState(request, code);
+  const others = solo.teams.filter((t: { flag: string }) => t.flag !== flagIds[0]);
+  expect(others.every((t: { stop: number }) => t.stop === 0)).toBe(true);
+  expect(solo.teams.find((t: { flag: string }) => t.flag === flagIds[0]).stop).toBeGreaterThan(0);
+
+  // Then the others, each as far as it likes (0, 1 or 2 stops), all at the same time.
+  await Promise.all(devices.slice(1).map((page, i) => travel(page, (i + 1) % 3)));
   await board.screenshot({ path: `${SHOTS}/board-map.png` });
 
   // The board shows every team where the server says it is.
-  const state = (await (await request.get(`/caravan/${code}/state`)).json()).state;
+  const state = await serverState(request, code);
   expect(state.teams).toHaveLength(TEAMS);
   await expect.poll(async () => {
     const off: string[] = [];
@@ -159,7 +230,7 @@ test('ten teams and the class board play the caravan game together', async ({ br
   // A raid on the steppe reaches every device and the board.
   await board.locator('[data-action="raid"]').click();
   await board.locator('[data-raid-land="steppe"]').click();
-  await expect.poll(async () => (await (await request.get(`/caravan/${code}/state`)).json()).state.events
+  await expect.poll(async () => (await serverState(request, code)).events
     .some((e: { type: string }) => e.type === 'raid'), { timeout: 10_000 }).toBe(true);
   await board.screenshot({ path: `${SHOTS}/board-raid.png` });
 

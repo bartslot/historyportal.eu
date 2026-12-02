@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 /** A team's tap. Only the shape is checked here; the rules (CaravanRules) judge the move. */
 class ActCaravanRequest extends FormRequest
 {
-    public const ACTIONS = ['buy', 'sell', 'buy_transport', 'sell_transport', 'hire', 'set_dials', 'leave', 'travel', 'choose'];
+    public const ACTIONS = ['buy', 'sell', 'buy_transport', 'sell_transport', 'hire', 'set_dials', 'leave', 'travel', 'choose', 'take_order', 'drop_order', 'deliver'];
 
     public function authorize(): bool
     {
@@ -30,8 +30,9 @@ class ActCaravanRequest extends FormRequest
             'pace' => ['nullable', 'in:normal,fast'],
             'rations' => ['nullable', 'in:full,half'],
             'option' => ['required_if:action,choose', 'nullable', Rule::in(CaravanCards::OPTIONS)],
-            // travel: the turn the device showed, so a double tap moves the team one stop only.
-            'turn' => ['nullable', 'integer', 'min:0'],
+            'order' => ['required_if:action,take_order,drop_order,deliver', 'nullable', Rule::in(array_keys(CaravanBoard::ORDERS))],
+            // travel: the stop the device showed, so a double tap moves the team one stop only.
+            'from' => ['nullable', 'integer', 'min:0'],
             // The device's last seen version; accepted, not used: the rules judge the current state.
             'version' => ['nullable', 'integer', 'min:0'],
         ];

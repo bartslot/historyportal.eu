@@ -45,7 +45,8 @@ final class CaravanGame
             throw new InvalidArgumentException('This scene has no caravan game.');
         }
         $running = CaravanRun::live()->where('scene_id', $scene->id)->latest('id')->first();
-        if ($running !== null && $running->state['phase'] !== 'finished') {
+        // Reading: a game started before round 3 (no market, still in turns) is replaced, not resumed.
+        if ($running !== null && $running->state['phase'] !== 'finished' && isset($running->state['market'])) {
             return $running;
         }
         $this->prune();
@@ -87,15 +88,11 @@ final class CaravanGame
         return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
-    /**
-     * The class screen: start, next_turn (`turn` optional: the turn it showed), raid (in a `land`),
-     * release (a `flag`), end, reset.
-     */
+    /** The class screen: start, raid (in a `land`), release (a `flag`), end, reset. */
     public function teacher(CaravanRun $run, string $action, array $input = []): CaravanRun
     {
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state),
-            'next_turn' => $this->rules->nextTurn($state, $input['turn'] ?? null),
             'raid' => $this->rules->raid($state, (string) ($input['land'] ?? '')),
             'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),
@@ -123,20 +120,26 @@ final class CaravanGame
         });
     }
 
-    /** Everything the class board and the devices show (the board itself comes once, in their config). */
+    /**
+     * Everything the class board and the devices show (the board itself comes once, in their config).
+     * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
+     * `load`, the `leg` to the next city and the `prices` here and in the next city.
+     */
     public function state(CaravanRun $run): array
     {
         $state = $run->state;
+        $market = $state['market'] ?? [];   // a game from before round 3 still answers its last polls
         $teams = array_map(fn (array $t): array => $t + [
             'capacity' => CaravanBoard::capacity($t['transport']),
             'load' => CaravanTeam::load($t),
+            'leg' => CaravanTeam::leg($t),
+            'prices' => ['here' => CaravanPrices::here($t, $market), 'next' => CaravanPrices::next($t, $market)],
         ], $state['teams']);
 
         return [
             'code' => $run->code,
             'version' => $run->version,
             'phase' => $state['phase'],
-            'turn' => $state['turn'],
             'teams' => $teams,
             // A flag the teacher released is free for the next tablet.
             'flags_taken' => array_column(array_filter($teams, fn (array $t): bool => ! ($t['released'] ?? false)), 'flag'),

@@ -3,9 +3,9 @@
  * mounted into the player's #lesson-game-overlay. Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md.
  *
  *   lobby     QR + code, the fifteen flags lighting up as teams pick them, Start, Skip the game
- *   playing   top bar (turn, who the class waits for, the code to join late, Continue the lesson,
- *             End with a confirm, Raid, Next turn), the route map with every team's token, the
- *             standings (each with a key to let a team in again)
+ *   playing   top bar (the code to join late, Continue the lesson, End with a confirm, Raid), the
+ *             route map with every team's token, the standings (each with a key to let a team in
+ *             again). No turns: every team travels at its own pace (round 3).
  *   finished  the podium, Continue the lesson
  *
  * Opening POSTs for the scene's run: the server hands back the live one when there is one (a reload
@@ -14,23 +14,21 @@
  * the tab is hidden; closing stops it and never DELETEs (no lost games, fix round 1): only "Skip the
  * game" in the lobby closes the run for good. Every string goes through textContent.
  */
-import { t, tn } from '../../i18n.js'
+import { t } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { CaravanClient, isNewer } from '../shared/api.js'
-import { LANDS, LAND_COLOURS, freshEvents } from '../shared/format.js'
+import { LANDS, LAND_COLOURS } from '../shared/format.js'
 import { BoardMap } from './map.js'
 import { Scoreboard } from './scoreboard.js'
 import { Lobby, button, joinPanel } from './lobby.js'
 import { renderPodium } from './podium.js'
 import { familyOf } from './flags.js'
 import { heroIcon } from './icons.js'
-import { landName, toastLines, waitingFor } from './standings.js'
+import { freshEvents, landName, toastLines } from './standings.js'
 
 const TOAST_MS = 6000
 const TOAST_LINES = 3
 const DEFAULT_POLL_MS = 1500
-/** Next turn wakes this long after its answer: a double tap lands after a quick answer (tester 12-02). */
-const DOUBLE_TAP_MS = 800
 
 export class CaravanBoard {
   /**
@@ -66,6 +64,7 @@ export class CaravanBoard {
     }
     this._code = body.state.code
     this._stops = body.board?.stops ?? []
+    this._orders = body.board?.orders ?? []
     this._joinUrl = body.device_url || `${this.cfg.device_url}/${this._code}`
     this._apply(body.state)
     this._client = new CaravanClient({
@@ -145,7 +144,7 @@ export class CaravanBoard {
     this.root.dataset.phase = state.phase
     if (state.phase !== this._phase || state.phase === 'finished') this._render()
     else this._refresh()
-    // The podium speaks for itself: a raid toast from the last turn must not sit over it (tester 12-02).
+    // The podium speaks for itself: a raid toast from just before the end must not sit over it (tester 12-02).
     if (state.phase === 'finished') { clearTimeout(this._toastTimer); this._toastEl.classList.add('hidden') }
     else if (!firstState) this._announce(fresh)
   }
@@ -155,7 +154,7 @@ export class CaravanBoard {
     this._phase = phase
     this._showMenu(null)
     this._map?.destroy()
-    this._map = this._scores = this._lobby = this._turn = this._waiting = this._next = null
+    this._map = this._scores = this._lobby = null
     this._menuButtons = {}
     if (phase === 'lobby') {
       this._lobby = new Lobby(this._content, {
@@ -182,23 +181,13 @@ export class CaravanBoard {
   _refresh () {
     const s = this._state
     this._lobby?.update(s)
-    if (this._turn) {
-      const turn = String(Number(s.turn) || 0)
-      this._turn.dataset.turn = turn
-      this._turn.lastChild.textContent = turn
-    }
-    if (this._waiting) {
-      const n = waitingFor(s.teams || [], s.turn)
-      this._waiting.textContent = tn('Waiting for :count team|Waiting for :count teams', n)
-      this._waiting.hidden = !n
-    }
-    this._map?.update(s.teams || [], s.turn)
+    this._map?.update(s.teams || [])
     this._scores?.update(s)
   }
 
   _announce (events) {
     const stops = this._stops || []
-    const lines = toastLines(events, familyOf, (i) => stops[i]?.name ?? '')
+    const lines = toastLines(events, familyOf, (i) => stops[i]?.name ?? '', this._orders || [])
     if (lines.length) this._toast(lines)
   }
 
@@ -218,22 +207,16 @@ export class CaravanBoard {
   _bar () {
     const bar = el('header', 'flex h-14 shrink-0 items-center gap-3 border-b border-panel-hairline px-4')
     if (this.cfg.title) bar.appendChild(el('p', 'min-w-0 truncate text-lg font-semibold', this.cfg.title))
-    this._turn = el('p', 'flex shrink-0 items-baseline gap-2')
-    this._turn.append(el('span', 'text-lg text-panel-label', t('Turn')), el('span', 'text-3xl font-bold tabular-nums', ''))
-    this._waiting = el('p', 'min-w-0 truncate text-lg text-panel-label')
-    this._waiting.hidden = true
     // The code stays at hand during play: a late group, or a released team's new tablet, joins without an end.
     const code = button('', 'btn-outline gap-2 font-mono text-lg tracking-widest', 'show-code', () => this._showCode())
     code.setAttribute('aria-label', t('QR code to join the game'))
     code.append(heroIcon('qr', 'h-5 w-5'), document.createTextNode(this._code))
-    this._next = button(t('Next turn'), 'btn-primary', 'next-turn', () => this._nextTurn())
-    bar.append(this._turn, this._waiting, el('span', 'flex-1'), code,
+    bar.append(el('span', 'flex-1'), code,
       // The player's own controls sit under the board: this is the way back to the lesson that leaves
       // the game running; coming back to the scene picks it up again (fix round 2, B15).
       button(t('Continue the lesson'), 'btn-ghost', 'leave', () => this._finish()),
       this._menuWrap('end', button(t('End'), 'btn-ghost', 'end', () => this._toggleMenu('end')), 'dialog'),
       this._menuWrap('raid', button(t('Raid'), 'btn-outline', 'raid', () => this._toggleMenu('raid')), 'menu'),
-      this._next,
     )
     return bar
   }
@@ -252,14 +235,6 @@ export class CaravanBoard {
     dialog.addEventListener('close', () => dialog.remove())
     this.root.appendChild(dialog)
     dialog.showModal()
-  }
-
-  /** Next turn names the turn it ends, so a second tap cannot end the next one too (stale_turn). */
-  async _nextTurn () {
-    const next = this._next
-    next.disabled = true
-    await this._act({ action: 'next_turn', turn: Number(this._state?.turn) || 0 })
-    setTimeout(() => { next.disabled = false }, DOUBLE_TAP_MS)
   }
 
   /** A top-bar button that opens a panel under it (End's confirm, Raid's land picker). */
@@ -344,7 +319,6 @@ export class CaravanBoard {
       const answer = await res.json().catch(() => ({}))
       if (res.status === 404) this._closedElsewhere()
       else if (res.ok && answer?.state) { this._apply(answer.state); onDone?.() }
-      else if (answer?.error === 'stale_turn') { /* a double tap: the turn already moved on, the poll shows it */ }
       else this._toast([answer?.message ? t(answer.message) : t('That did not work. Try again.')])
     } catch (_) {
       this._toast([t('No connection. Try again.')])

@@ -1,7 +1,8 @@
 # Caravan game: API + front-end contract (shared by the three builders)
 
 Read with `2026-12-02-caravan-game-design.md` (the rules). This file fixes the names so server, device page and class
-board can be built at the same time.
+board can be built at the same time. Round 3 (`2026-12-02-caravan-own-pace-and-city-plans.md`): no turns, prices that
+move, city news, the leg ahead, orders to deliver.
 
 ## Routes (names)
 
@@ -9,11 +10,10 @@ Teacher, web middleware + auth, `canManage($lesson)` (copy `RaceController`):
 - `POST /lesson/{lessonCode}/caravans` name `caravan.store`, body `{scene_id}` -> `{state, board, device_url}`: 200 with
   the scene's live, unfinished run (same code, same teams: the board resumes it), 201 with a new run when there is none
   or it is finished or expired.
-- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|next_turn|raid|release|end|reset, land?, flag?,
-  turn?}` -> `{state}`. `land` is required for `raid`; `flag` is required for `release` (lets that team join again on
-  another tablet: same state, `epoch` + 1 so the old token stops working, `released: true`). `turn` (optional, integer)
-  with `next_turn`: the turn the board showed; a different one -> 422 `{error: 'stale_turn', message}` and nothing
-  changes (a double tap gives one turn).
+- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|raid|release|end|reset, land?, flag?}` ->
+  `{state}`. `land` is required for `raid`; `flag` is required for `release` (lets that team join again on another
+  tablet: same state, `epoch` + 1 so the old token stops working, `released: true`). `start` gives every team Tana's
+  news. There is no `next_turn` (round 3; the form request refuses it).
 - `DELETE /caravans/{code}` name `caravan.destroy` -> 204
 
 Device, public (copy `RaceDeviceController`, misses on unknown codes):
@@ -51,7 +51,8 @@ Throttles (school NAT: all 15 devices share ONE IP): `caravan-read` 2400/min per
 lands: ['steppe','river','desert','road','mountains'], prices: {cityId: {item: n|null}}, capacity: {kind: n},
 eats: {land: {kind: n|null}}, inn: {interpreter: 4, spare_axle: 2}, village: {provisions: 2, sell: 3},
 caught: {provisions: 3, health: 2, silver_min: 10}, start: {silver: 40, health: 5, provisions: 0}, max_health: 5,
-max_teams: 15}`.
+max_teams: 15, orders: [{id, from, to, item, qty, reward, deposit}]}` (`prices` are the base prices; devices show
+`team.prices` from the state; order `from`/`to` are stop indexes).
 Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `public/images/caravan/flags/{id}.svg`
 (integration step; front-ends use `{flag_url}/{id}.svg`).
 
@@ -65,43 +66,57 @@ Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `p
 | `sell_transport` | `{}` | city stable |
 | `hire` | `{item: interpreter|spare_axle}` | Tana inn |
 | `set_dials` | `{pace: normal|fast, rations: full|half}` | city gate |
-| `leave` | `{}` | city; needs transport, not too heavy, and the dials' hearts (fast + half) below health -> status `road` (stays on the same stop) |
-| `travel` | `{turn?}` | road; one stop per turn; pays provisions, at least 1 per stop (provisions < cost: caught, the move is used); may set `card`. `turn` = the turn the device showed; a different one -> `stale_turn`, nothing changes |
+| `leave` | `{}` | city; needs transport, not too heavy, and the dials' hearts (fast + half) below health -> status `road` (stays on the same stop); pays the khan's `tax` (news), loses this city's undelivered orders, ends the `bonus` |
+| `travel` | `{from?}` | road; one stop per tap, at the team's own pace; pays provisions, at least 1 per stop, news included (provisions < cost: caught); may set `card`. `from` = the stop the device showed; a different one -> `stale_move`, nothing changes |
 | `choose` | `{option: a|b|c}` | when `card` is pending |
+| `take_order` | `{order}` | the order's city; deposit 5; at most 2 held; a second tap on a held order changes nothing |
+| `drop_order` | `{order}` | any city; the deposit is lost; not held: nothing changes |
+| `deliver` | `{order}` | the order's destination city with enough goods (`no_goods` while short, `not_here` elsewhere); not held: nothing changes |
 
-On the road every city action (buy, sell, buy_transport, sell_transport, hire, set_dials, leave) is refused with
-`not_in_city`; `travel` in a city with `not_on_road`; any act after the end with `finished`; any act by a team already
+On the road every city action (buy, sell, buy_transport, sell_transport, hire, set_dials, leave, take_order,
+drop_order, deliver) is refused with `not_in_city`; `travel` in a city with `not_on_road`; any act after the end with `finished`; any act by a team already
 in Almaliq while the game runs with `arrived`. `sell_transport` where the stable sells no animals: `not_here`.
 
-Turns: the turn advances by itself once every unfinished team (road and city) has `moved_turn == turn`; travelling
-(arriving and being caught included) counts, leaving does not. A team in a city holds the turn until it leaves and
-travels or the teacher sends `next_turn`.
+Own pace: no turns. A team travels whenever it taps, one stop per tap; `from` keeps a double tap to one stop.
 
-Refusal errors (`error` code -> English `message`): `not_your_turn` "Wait for the next turn.", `no_silver`
+Refusal errors (`error` code -> English `message`): `stale_move` "That move already happened." (a travel from a stop
+the team has already left; devices refresh silently), `orders_full` "You already carry two orders.", `no_silver`
 "Not enough silver.", `bag_full` "Your animals cannot carry more.", `no_transport` "Buy animals at the stable first.",
 `not_here` "That is not sold here.", `card_pending` "Choose what to do first.", `not_playing` "The game has not
 started yet.", `no_goods` "You have none of that.", `mountains_oxcart` "An ox-cart cannot climb into the mountains.",
 `not_in_city` "You can only do that in a city.", `not_on_road` "Leave the city through the gate first.", `too_tired`
 "Your caravan is too tired for that. Choose a normal pace and full rations.", `finished` "This game has ended.",
-`arrived` "Your caravan has reached Almaliq.", `stale_turn` "Wait for the next turn." (a tap for a turn that is over;
-devices refresh silently).
+`arrived` "Your caravan has reached Almaliq.".
 Join and token errors: `flag_taken` "That flag is already taken." (409), `game_full` "The game is full." (409),
 `not_joined` "Pick your flag first." (403).
 
 `result` for `travel`/`choose`: `{moved_to?, paid?, toll?: n, cart_left?: true, card?: {id, land, options}, roll?: 1..6,
-changes?: {silver?, health?, provisions?, goods?: {item: n}}, caught?: bool, arrived?: cityId}`. `toll` is the silver
-actually paid at the bridge and is present only when something was paid (a team with 0 silver crosses free).
+changes?: {silver?, health?, provisions?, goods?: {item: n}}, caught?: bool, arrived?: cityId, news?: {id, city, item?},
+delivered?: [{order, reward}], orders_lost?: [orderId], finished?: true, score?: n}`. `toll` is the silver
+actually paid at the bridge and is present only when something was paid (a team with 0 silver crosses free). `news`:
+the city's news on arriving (not Almaliq). `orders_lost` on arriving in Almaliq (orders not delivered there).
+`result` for `leave`: `{tax?: n, orders_lost?: [orderId]}` (each only when there is something to say). `result` for
+`deliver`: `{delivered: [{order, reward}]}`.
 `card_result` may carry `cancelled_by: 'spare_axle'|'donkeys'` (the card did nothing).
 
 ## State
 
-As in the design spec. Per team also `capacity` (current transport's) and `load` (goods count), so front-ends never
-recompute rules, and `epoch` (int) + `released` (bool). `flags_taken` leaves out released flags. `ranking`: every
+As in the design spec; no `turn` (game or team). Per team also, so front-ends never recompute rules: `capacity`
+(current transport's), `load` (goods count), `epoch` (int) + `released` (bool), and round 3:
+- `news`: `{id: drought|green_grass|horse_fair|glut|demand|tax|camel_sickness, city: stopIndex, item?: linen|cloth|furs}`
+  or null (in the lobby); `bonus`: `{city: stopIndex, item, amount: 3}` or null; `orders`: `[{id, from, to, item, qty,
+  reward, deposit}]`.
+- `leg`: `{to: cityStopIndex, stops: [stopIndex, ...], toll: n, need: {oxcart: n|null, horses: n|null, camels: n|null,
+  donkeys: n|null}}`, null for a team home in Almaliq.
+- `prices`: `{here: {provisions|linen|cloth|furs|oxcart|horses|camels|donkeys: {buy: n|null, sell: n|null}} | null,
+  next: {city: stopIndex, sell: {linen, cloth, furs}} | null}`. `flags_taken` leaves out released flags. `ranking`: every
 team, `[{flag, score: n|null, rank}]` in order (Almaliq first by score then health, then the rest by stop, silver or
-score after the end, health; equal keys share a rank: 1, 1, 3). `events`: last 20 `{turn, type:
-raid|caught|arrived|finished|turn|family_money, land?, flag?, stop?, amount?, results?: [{flag, outcome:
-shelter|robbed|caught|safe, to_stop, rolls, lost?: {silver: n, goods: {linen: n, cloth: n, furs: n}}}]}` (`lost` on
-robbed only, zeros allowed). `family_money` `{flag, amount}`: a team stuck in a city without animals got the silver it
+score after the end, health; equal keys share a rank: 1, 1, 3). `events`: last 20 `{id, type:
+raid|caught|arrived|finished|family_money|delivered, land?, flag?, stop?, amount?, order?, reward?, score?, results?:
+[{flag, outcome: shelter|robbed|caught|safe, to_stop, rolls, lost?: {silver: n, goods: {linen: n, cloth: n, furs:
+n}}}]}` (`lost` on robbed only, zeros allowed). `id` counts up per event and never repeats in a run (devices tell events
+apart by it). `delivered` `{flag, order, stop, reward}`: a team handed in an order (also when it ran from raiders into
+the order's city). `family_money` `{flag, amount}`: a team stuck in a city without animals got the silver it
 was missing for the cheapest animal there (after selling what it carries).
 
 ## Card texts (front-end only)
@@ -116,15 +131,15 @@ Device: `[data-screen="select|lobby|square|market|stable|inn|gate|road|card|caug
 `[data-flag="{id}"]` tiles (with `data-taken` when taken); `[data-action="ready"]`; `[data-hotspot="market|stable|inn|gate"]`;
 `[data-action="back"]`; `[data-buy="{item}"]`, `[data-sell="{item}"]`; `[data-transport="{kind}"]` (buy button);
 `[data-hire="{item}"]`; `[data-dial="pace"][data-value="fast"]` etc.; `[data-action="leave"]`; `[data-action="travel"]`;
-`[data-option="a|b|c"]`; `[data-action="card-ok"]` (close the result); HUD `[data-hud="silver|health|provisions|load|turn"]`
-whose text is the number; one toast `[data-toast]`.
+`[data-option="a|b|c"]`; `[data-action="card-ok"]` (close the result); HUD `[data-hud="silver|health|provisions|load"]`
+whose text is the number; one toast `[data-toast]`. Round 3: `[data-hotspot="orders"]`, `[data-screen="orders"]`,
+`[data-order-take="{id}"]`, `[data-order-drop="{id}"]`, `[data-order-deliver="{id}"]`.
 
 Board: root `[data-caravan-board]` with `data-phase`; `[data-code]` (the code text); lobby tiles
 `[data-lobby-flag="{id}"]` with `data-taken`; tokens `[data-token="{flag}"][data-stop="{n}"]`; buttons
-`[data-action="start|next-turn|raid|end|end-confirm|end-cancel|release|show-code|close-code|leave"]` during play
+`[data-action="start|raid|end|end-confirm|end-cancel|release|show-code|close-code|leave"]` during play
 (`leave` = Continue the lesson while the game runs; `release` rows carry `data-flag`), `[data-action="continue"]` on
-the podium; raid land picker `[data-raid-land="{land}"]`; turn
-`[data-turn]`; scoreboard rows `[data-score-row="{flag}"]`; podium `[data-podium]`.
+the podium; raid land picker `[data-raid-land="{land}"]` (round 3: no `[data-turn]`, no next-turn); scoreboard rows `[data-score-row="{flag}"]`; podium `[data-podium]`.
 
 ## Player wiring
 

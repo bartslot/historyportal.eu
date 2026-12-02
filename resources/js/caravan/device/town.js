@@ -1,31 +1,49 @@
 /**
  * A city: the town square (its picture, the city's name, round hotspots to the Market, Stable, Inn (Tana
- * only) and Gate; they pulse once on a team's first visit), the inn, and the gate (pace and rations as
- * segmented toggles with their cost spelled out, and the big Leave button, greyed with the reason).
+ * only), Orders (not in Almaliq) and Gate; they pulse once on a team's first visit; the city's news as a
+ * card under the picture, the orders the team holds as chips), the inn, and the gate ("The road to :city",
+ * pace and rations as segmented toggles with their cost spelled out, and the big Leave button, greyed with
+ * the reason, with what leaving costs: hearts, an order, the khan's tax).
  */
 import { t, tn } from '../../i18n.js'
-import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, othersWaiting, stopAt } from '../shared/format.js'
+import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, stopAt } from '../shared/format.js'
 import { roundIcon } from '../shared/icons.js'
+import { newsText } from '../shared/news.js'
 import { backBar, button, el, picture, pulse, screen } from './ui.js'
 import { baseKey } from './route.js'
-import { nextStop } from './road.js'
 import { bagMeter } from './market.js'
+import { legPanel } from './leg.js'
+import { lostOnLeaveLines, orderChips } from './orders.js'
 
 const HOTSPOTS = [
   { id: 'market', label: 'Market' },
   { id: 'stable', label: 'Stable' },
   { id: 'inn', label: 'Inn', only: 'tana' },
+  { id: 'orders', label: 'Orders', not: 'almaliq' },
   { id: 'gate', label: 'Gate' },
 ]
 
-/** The square and the gate also redraw when the rest of the class is done and waits for this team. */
-const townKey = (ctx) => `${baseKey(ctx)}|${othersWaiting(ctx.team, ctx.state)}`
+/** This city's news, the team's own (`team.news`), or null when it has none here. */
+const newsHere = (team) => (team.news && Number(team.news.city) === Number(team.stop) ? team.news : null)
 
-/** "The others are waiting for you", or null. */
-function waitingLine (ctx) {
-  return othersWaiting(ctx.team, ctx.state)
-    ? el('p', 'rounded-box border border-primary bg-base-200 p-3 text-base font-semibold', t('The other teams are waiting for you. Leave when you are ready.'))
-    : null
+/** The news card under the square's picture: round icon, the title, one line of effect. */
+function newsCard (ctx) {
+  const news = newsHere(ctx.team)
+  const words = news && newsText(news, ctx.board)
+  if (!words) return null
+  const card = el('div', 'flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-3')
+  card.dataset.news = news.id
+  const text = el('div', 'flex min-w-0 flex-col')
+  text.append(el('span', 'text-lg font-semibold', words.title), el('span', 'text-sm text-base-content/80', words.effect))
+  card.append(roundIcon('news', { cls: 'bg-primary text-primary-content' }), text)
+  return card
+}
+
+/** The khan's tax at this gate: 1 silver per good carried, as far as the silver goes. */
+function taxLine (team) {
+  if (newsHere(team)?.id !== 'tax') return null
+  const count = Math.min(Number(team.load) || 0, Number(team.silver) || 0)
+  return count > 0 ? el('p', 'text-base text-base-content/80', t('The khan\'s tax collectors take :count silver when you leave.', { count })) : null
 }
 
 function hotspot (ctx, h) {
@@ -39,13 +57,14 @@ function hotspot (ctx, h) {
 }
 
 export const square = {
-  key: townKey,
+  key: baseKey,
   render (ctx) {
     const stop = stopAt(ctx.board, ctx.team.stop)
-    const pic = picture(`${ctx.cfg.image_url}/tana-square.webp`, { land: stop?.land, cls: 'aspect-[16/9] max-h-[62vh]' })
+    // 4:3 on a phone: room for the hotspots in two or three rows under the city's name.
+    const pic = picture(`${ctx.cfg.image_url}/tana-square.webp`, { land: stop?.land, cls: 'aspect-[4/3] max-h-[62vh] md:aspect-[16/9]' })
     pic.appendChild(el('h1', 'absolute left-3 top-3 rounded-box bg-base-100 px-4 py-1 font-history text-4xl font-semibold', stop?.name ?? ''))
-    const spots = el('div', 'absolute inset-x-0 bottom-3 flex flex-wrap justify-center gap-3 px-3')
-    const list = HOTSPOTS.filter(h => !h.only || h.only === stop?.id).map(h => hotspot(ctx, h))
+    const spots = el('div', 'absolute inset-x-0 bottom-3 flex flex-wrap justify-center gap-2 px-3 md:gap-3')
+    const list = HOTSPOTS.filter(h => (!h.only || h.only === stop?.id) && h.not !== stop?.id).map(h => hotspot(ctx, h))
     spots.append(...list)
     pic.appendChild(spots)
     if (stop && !ctx.visited.has(stop.id)) {
@@ -56,8 +75,10 @@ export const square = {
     const animals = team.transport && team.transport !== 'none' ? t(KIND_LABELS[team.transport]) : t('none yet')
     const info = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-3')
     info.append(el('p', 'text-base', t('Your animals: :animals', { animals })), bagMeter(team))
+    const chips = orderChips(ctx)
+    if (chips) info.appendChild(chips)
     const hint = el('p', 'text-sm text-base-content/70', t('Buy goods at the market and animals at the stable, then leave through the gate.'))
-    return screen('square', 'mx-auto w-full max-w-6xl', pic, waitingLine(ctx), info, hint)
+    return screen('square', 'mx-auto w-full max-w-6xl', pic, newsCard(ctx), info, hint)
   },
 }
 
@@ -120,7 +141,7 @@ function dial (ctx, name) {
 }
 
 export const gate = {
-  key: townKey,
+  key: baseKey,
   render (ctx) {
     const team = ctx.team
     const blocked = leaveBlocker(team, ctx.state?.phase)
@@ -132,7 +153,8 @@ export const gate = {
     foot.appendChild(leave)
     if (blocked) foot.appendChild(el('p', 'text-base text-base-content/80', t(blocked)))
     else if (hearts > 0) foot.appendChild(el('p', 'text-base text-base-content/80', tn('Leaving like this costs :count heart.|Leaving like this costs :count hearts.', hearts)))
-    return screen('gate', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Gate')), waitingLine(ctx), nextStop(ctx, team), dials, foot)
+    foot.append(...[...lostOnLeaveLines(ctx), taxLine(team)].filter(Boolean))
+    return screen('gate', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Gate')), legPanel(ctx, team), dials, foot)
   },
 }
 

@@ -2,7 +2,7 @@
  * Which screen the team device shows, from the server state and the little the device keeps itself
  * (the town view it walked to, a card result not yet closed, a catch not yet seen). Pure.
  */
-export const TOWN_VIEWS = ['square', 'market', 'stable', 'inn', 'gate']
+export const TOWN_VIEWS = ['square', 'market', 'stable', 'inn', 'orders', 'gate']
 
 /** This tablet's team; a team the teacher released for another tablet is no longer this one's. */
 export function myTeam (state, me) {
@@ -25,8 +25,20 @@ export function screenFor ({ state, board, me, view = 'square', result = null, c
   return TOWN_VIEWS.includes(view) ? view : 'square'
 }
 
-/** What a screen depends on: it is rebuilt only when this changes (other teams' moves do not rebuild your market). */
+/**
+ * What a screen depends on: it is rebuilt only when this changes, so other teams' moves do not rebuild your
+ * screen under a tap. Prices are left out: they move with the whole class's trading (round 3).
+ */
 export function baseKey (ctx) {
-  const { seen_at: _seen, ...team } = ctx.team ?? {}
-  return JSON.stringify([team, ctx.state?.phase, ctx.state?.turn, ctx.view])
+  const { seen_at: _seen, prices: _prices, ...team } = ctx.team ?? {}
+  return JSON.stringify([team, ctx.state?.phase, ctx.view])
+}
+
+/**
+ * The market's and the stable's key: baseKey plus the prices they show and the arrows of prices that just
+ * moved. ponytail: a price another team moved rebuilds the rows, which could swallow a tap landing in that
+ * instant; update the price tags in place (a screen `live`) if teams report lost taps.
+ */
+export function priceKey (ctx) {
+  return JSON.stringify([baseKey(ctx), ctx.team?.prices ?? null, ctx.moves ?? null])
 }

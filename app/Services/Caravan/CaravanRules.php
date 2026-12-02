@@ -11,7 +11,9 @@ use InvalidArgumentException;
  * functions on the game's state array: no database, no clock, dice through the injected roller. The
  * server is the only judge: a device's tap becomes act(), which returns the changed state or throws
  * CaravanRefused. PHP arrays are values, so every function returns a changed copy. A team's own
- * moves are CaravanTeam's; this class keeps the game around them: joining, turns, raids, the end.
+ * moves are CaravanTeam's (orders CaravanOrders'); this class keeps the game around them: joining,
+ * the market every team trades in, raids, the events, the end. There are no turns (round 3): every
+ * team travels at its own pace.
  */
 final class CaravanRules
 {
@@ -27,9 +29,10 @@ final class CaravanRules
         $this->team = new CaravanTeam($roll ?? static fn (int $sides): int => random_int(1, $sides));
     }
 
+    /** `market`: per city, per good, the units the class bought there minus the units it sold (CaravanPrices). */
     public function newGame(): array
     {
-        return ['phase' => 'lobby', 'turn' => 0, 'teams' => [], 'events' => []];
+        return ['phase' => 'lobby', 'teams' => [], 'events' => [], 'event_seq' => 0, 'market' => []];
     }
 
     public function newTeam(string $flag, int $now): array
@@ -40,6 +43,7 @@ final class CaravanRules
     /**
      * A device picks its flag: fixed once taken, at most MAX_TEAMS teams, not after the end. A flag the
      * teacher released is taken over by the first device that joins it (any phase): the team as it was.
+     * A team joining a running game hears Tana's news.
      */
     public function join(array $game, string $flag, int $now): array
     {
@@ -59,7 +63,8 @@ final class CaravanRules
         if (count($game['teams']) >= CaravanBoard::MAX_TEAMS) {
             throw new CaravanRefused('game_full');
         }
-        $game['teams'][] = $this->newTeam($flag, $now);
+        $team = $this->newTeam($flag, $now);
+        $game['teams'][] = $game['phase'] === 'playing' ? $this->team->hearNews($team) : $team;
 
         return $game;
     }
@@ -88,7 +93,9 @@ final class CaravanRules
 
     /**
      * A team's tap. Refused, with nothing changed, unless the game runs, the team still plays and
-     * a pending card is answered first. Returns the new game and what the device shows of it.
+     * a pending card is answered first. A travel sent from a stop the team has already left (`from`,
+     * a double tap) is refused `stale_move`, so one tap moves one stop. Returns the new game and what
+     * the device shows of it.
      *
      * @return array{0: array, 1: array}
      */
@@ -105,44 +112,54 @@ final class CaravanRules
         if ($game['phase'] !== 'playing') {
             throw new CaravanRefused('not_playing');
         }
-        if ($action === 'travel') {
-            $this->sameTurn($game, $input['turn'] ?? null);
+        if ($action === 'travel' && isset($input['from']) && (int) $input['from'] !== $team['stop']) {
+            throw new CaravanRefused('stale_move');
         }
         if ($team['card'] !== null && $action !== 'choose') {
             throw new CaravanRefused('card_pending');
         }
 
-        [$team, $result] = match ($action) {
-            'buy' => [$this->team->buy($team, (string) ($input['item'] ?? '')), []],
-            'sell' => [$this->team->sell($team, (string) ($input['item'] ?? '')), []],
-            'buy_transport' => [$this->team->buyTransport($team, (string) ($input['kind'] ?? '')), []],
-            'sell_transport' => [$this->team->sellTransport($team), []],
-            'hire' => [$this->team->hire($team, (string) ($input['item'] ?? '')), []],
-            'set_dials' => [$this->team->setDials($team, $input), []],
-            'leave' => $this->team->leave($team),
-            'travel' => $this->team->travel($team, $game['turn']),
-            'choose' => $this->team->choose($team, (string) ($input['option'] ?? '')),
+        $market = $game['market'];
+        $item = (string) ($input['item'] ?? '');
+        $order = (string) ($input['order'] ?? '');
+        [$team, $result, $market] = match ($action) {
+            'buy' => $this->team->buy($team, $item, $market),
+            'sell' => $this->team->sell($team, $item, $market),
+            'buy_transport' => [$this->team->buyTransport($team, (string) ($input['kind'] ?? ''), $market), [], $market],
+            'sell_transport' => [$this->team->sellTransport($team), [], $market],
+            'hire' => [$this->team->hire($team, $item), [], $market],
+            'set_dials' => [$this->team->setDials($team, $input), [], $market],
+            'leave' => [...$this->team->leave($team), $market],
+            'travel' => $this->team->travel($team, $market),
+            'choose' => [...$this->team->choose($team, (string) ($input['option'] ?? '')), $market],
+            'take_order' => [CaravanOrders::take($team, $order), [], $market],
+            'drop_order' => [CaravanOrders::drop($team, $order), [], $market],
+            'deliver' => [...CaravanOrders::deliver($team, $order), $market],
             default => throw new InvalidArgumentException("No caravan action '{$action}'."),   // the form request lets none through
         };
         if ($team === $game['teams'][$i]) {
             return [$game, $result];   // a double tap: nothing to log, no new version
         }
-        $detail = $input['item'] ?? $input['kind'] ?? $input['option'] ?? $result['moved_to'] ?? '';
-        $team['log'] = array_slice([...$team['log'], trim("{$game['turn']} {$action} {$detail}")], -self::LOG_KEPT);
+        $detail = $input['item'] ?? $input['kind'] ?? $input['option'] ?? $input['order'] ?? $result['moved_to'] ?? '';
+        $team['log'] = array_slice([...$team['log'], trim("{$game['teams'][$i]['stop']} {$action} {$detail}")], -self::LOG_KEPT);
         $game['teams'][$i] = $team;
+        $game['market'] = $market;
 
         return [$this->afterward($this->record($game, $team, $result)), $result];
     }
 
     // The teacher.
 
+    /** Every team hears Tana's news as the game starts. */
     public function start(array $game): array
     {
         if ($game['phase'] !== 'lobby') {
             return $game;
         }
+        $game['phase'] = 'playing';
+        $game['teams'] = array_map(fn (array $team): array => $this->team->hearNews($team), $game['teams']);
 
-        return $this->event(['phase' => 'playing', 'turn' => 1] + $game, 'turn', []);
+        return $game;
     }
 
     /**
@@ -160,21 +177,10 @@ final class CaravanRules
         return $game;
     }
 
-    /** @param  int|string|null  $turn  the turn the class screen showed; a second tap for the same turn is refused */
-    public function nextTurn(array $game, int|string|null $turn = null): array
-    {
-        if ($game['phase'] !== 'playing') {
-            throw new CaravanRefused('not_playing');
-        }
-        $this->sameTurn($game, $turn);
-        $game['turn']++;
-
-        return $this->event($game, 'turn', []);
-    }
-
     /**
      * Raiders in a land: every team on the road there runs for shelter (CaravanTeam::runForShelter).
-     * Reading: a team is in the land of the stop it stands on.
+     * Reading: a team is in the land of the stop it stands on. Orders a team delivers by running into
+     * their city are `delivered` events of their own, not part of the raid's results.
      */
     public function raid(array $game, string $land): array
     {
@@ -186,7 +192,9 @@ final class CaravanRules
             if ($team['status'] !== 'road' || CaravanBoard::stop($team['stop'])['land'] !== $land) {
                 continue;
             }
-            [$game['teams'][$i], $outcome] = $this->team->runForShelter($team);
+            [$game['teams'][$i], $outcome, $game['market']] = $this->team->runForShelter($team, $game['market']);
+            $game = $this->record($game, $game['teams'][$i], array_intersect_key($outcome, ['delivered' => true]));
+            unset($outcome['delivered']);
             $results[] = ['flag' => $team['flag']] + $outcome;
         }
 
@@ -195,7 +203,8 @@ final class CaravanRules
 
     /**
      * The end: the teacher's End, or every team in Almaliq. Reading: a team still on its way scores
-     * its silver plus what its goods would fetch in Almaliq (the walkthrough's score), its place unchanged.
+     * its silver plus what its goods would fetch in Almaliq (the walkthrough's score), its place
+     * unchanged, at Almaliq's prices now (its demand included), without moving them.
      */
     public function finish(array $game): array
     {
@@ -204,13 +213,17 @@ final class CaravanRules
         }
         $game['phase'] = 'finished';
         foreach ($game['teams'] as $i => $team) {
-            $game['teams'][$i]['score'] ??= $team['silver'] + CaravanTeam::worth($team, 'almaliq');
+            $game['teams'][$i]['score'] ??= $team['silver'] + CaravanPrices::worth($team, CaravanBoard::LAST_STOP, $game['market']);
         }
 
         return $this->event($game, 'finished', []);
     }
 
-    /** Reading: the same match again: the teams keep their flags and start over at Tana, in the lobby. */
+    /**
+     * Reading: the same match again: the teams keep their flags and start over at Tana, in the lobby,
+     * the market back at its base prices. Event ids keep counting, so no device takes a new event
+     * for one it has already shown.
+     */
     public function reset(array $game): array
     {
         $teams = array_map(
@@ -218,7 +231,7 @@ final class CaravanRules
             $game['teams'],
         );
 
-        return ['teams' => $teams] + $this->newGame();
+        return ['teams' => $teams, 'event_seq' => $game['event_seq']] + $this->newGame();
     }
 
     /**
@@ -247,10 +260,16 @@ final class CaravanRules
 
     private function record(array $game, array $team, array $result): array
     {
-        foreach (['caught' => 'stop', 'arrived' => 'stop', 'finished' => 'score'] as $type => $key) {
+        foreach (['caught' => 'stop', 'arrived' => 'stop'] as $type => $key) {
             if (! empty($result[$type])) {
                 $game = $this->event($game, $type, ['flag' => $team['flag'], $key => $team[$key]]);
             }
+        }
+        foreach ($result['delivered'] ?? [] as $delivered) {
+            $game = $this->event($game, 'delivered', ['flag' => $team['flag'], 'order' => $delivered['order'], 'stop' => $team['stop'], 'reward' => $delivered['reward']]);
+        }
+        if (! empty($result['finished'])) {
+            $game = $this->event($game, 'finished', ['flag' => $team['flag'], 'score' => $team['score']]);
         }
 
         return $game;
@@ -258,8 +277,7 @@ final class CaravanRules
 
     /**
      * After every write: every team in Almaliq ends the game; a team stuck in a city without animals
-     * gets its family's money; once every unfinished team has moved this turn (in a city too: a
-     * travel counts, arriving counts, leaving does not) the next turn starts (fix round 2, S11, S12).
+     * gets its family's money (fix round 2, S11).
      */
     private function afterward(array $game): array
     {
@@ -271,28 +289,21 @@ final class CaravanRules
             return $this->finish($game);
         }
         foreach ($playing as $i => $team) {
-            $amount = CaravanTeam::stranded($team);
+            $amount = CaravanTeam::stranded($team, $game['market']);
             if ($amount > 0) {
                 $game['teams'][$i]['silver'] += $amount;
                 $game = $this->event($game, 'family_money', ['flag' => $team['flag'], 'amount' => $amount]);
             }
         }
-        $waiting = array_filter($playing, fn (array $t): bool => $t['moved_turn'] < $game['turn']);
 
-        return $playing !== [] && $waiting === [] ? $this->nextTurn($game) : $game;
+        return $game;
     }
 
-    /** A tap sent for a turn that is over (a double tap across the turn change) changes nothing. */
-    private function sameTurn(array $game, int|string|null $turn): void
-    {
-        if ($turn !== null && (int) $turn !== $game['turn']) {
-            throw new CaravanRefused('stale_turn');
-        }
-    }
-
+    /** Events carry an `id` from the game's counter: devices tell them apart by it. */
     private function event(array $game, string $type, array $extra): array
     {
-        $game['events'] = array_slice([...$game['events'], ['turn' => $game['turn'], 'type' => $type] + $extra], -self::EVENTS_KEPT);
+        $game['event_seq']++;
+        $game['events'] = array_slice([...$game['events'], ['id' => $game['event_seq'], 'type' => $type] + $extra], -self::EVENTS_KEPT);
 
         return $game;
     }

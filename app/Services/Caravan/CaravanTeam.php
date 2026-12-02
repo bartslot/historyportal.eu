@@ -7,10 +7,11 @@ namespace App\Services\Caravan;
 use InvalidArgumentException;
 
 /**
- * One team's moves (docs/superpowers/specs/2026-12-02-caravan-game-design.md): pure functions on a
- * team's array, dice through the injected roller. CaravanRules checks the game around them (phase,
- * pending card) and keeps the turns and events. Readings of the spec where it is silent are marked
- * "Reading:".
+ * One team's moves (docs/superpowers/specs/2026-12-02-caravan-game-design.md, round 3 in
+ * 2026-12-02-caravan-own-pace-and-city-plans.md): pure functions on a team's array, dice through the
+ * injected roller. The moves that trade in a city's market take the game's `market` and return it
+ * changed. CaravanRules checks the game around them (phase, pending card) and keeps the events.
+ * Readings of the spec where it is silent are marked "Reading:".
  */
 final class CaravanTeam
 {
@@ -40,7 +41,9 @@ final class CaravanTeam
             'provisions' => CaravanBoard::START['provisions'],
             'transport' => 'none', 'goods' => array_fill_keys(CaravanBoard::GOODS, 0),
             'interpreter' => false, 'spare_axle' => false, 'pace' => 'normal', 'rations' => 'full',
-            'moved_turn' => 0, 'card' => null, 'card_result' => null, 'score' => null, 'log' => [],
+            'card' => null, 'card_result' => null, 'score' => null, 'log' => [],
+            // Round 3: this city's news, the demand that came due here, the orders carried.
+            'news' => null, 'bonus' => null, 'orders' => [],
             // The teacher's "let this team join again": a new epoch signs a new token (CaravanGame::token).
             'epoch' => 0, 'released' => false,
         ];
@@ -51,48 +54,77 @@ final class CaravanTeam
         return array_sum($team['goods']);
     }
 
-    /** What a team's goods fetch in a city's market. */
-    public static function worth(array $team, string $city): int
-    {
-        $worth = 0;
-        foreach (CaravanBoard::GOODS as $item) {
-            $worth += $team['goods'][$item] * (CaravanBoard::sellPrice($city, $item) ?? 0);
-        }
-
-        return $worth;
-    }
-
     /**
      * What a team in a city without animals is missing for the cheapest animal there, after selling
      * everything it carries here (provisions at the sell-back price, goods at this city's price): its
-     * family sends exactly that (`draft`, fix round 2, S11). 0 when it is not stuck.
+     * family sends exactly that (`draft`, fix round 2, S11). 0 when it is not stuck. Reading: the
+     * team's own prices today (its news included), without moving them.
      */
-    public static function stranded(array $team): int
+    public static function stranded(array $team, array $market): int
     {
         if ($team['status'] !== 'city' || $team['transport'] !== 'none') {
             return 0;
         }
-        $city = CaravanBoard::stop($team['stop'])['id'];
-        $cheapest = CaravanBoard::cheapestAnimal($city) ?? 0;
-        $has = $team['silver'] + $team['provisions'] * (CaravanBoard::sellPrice($city, 'provisions') ?? 0) + self::worth($team, $city);
+        $prices = CaravanPrices::city($team, $team['stop'], $market);
+        $animals = array_filter(array_map(fn (string $kind): ?int => $prices[$kind]['buy'], CaravanBoard::ANIMALS), fn (?int $p): bool => $p !== null);
+        if ($animals === []) {
+            return 0;
+        }
+        $has = $team['silver'] + $team['provisions'] * ($prices['provisions']['sell'] ?? 0) + CaravanPrices::worth($team, $team['stop'], $market);
 
-        return max(0, $cheapest - $has);
+        return max(0, min($animals) - $has);
+    }
+
+    /**
+     * The road from the team's stop to the next city, as the gate shows it: the stops, the toll, and
+     * the provisions each kind of animal would eat on them with this team's dials and news (the cost
+     * travel charges; null where that animal cannot go). null for a team home in Almaliq.
+     *
+     * @return array{to: int, stops: list<int>, toll: int, need: array<string, ?int>}|null
+     */
+    public static function leg(array $team): ?array
+    {
+        $to = $team['status'] === 'finished' ? null : CaravanBoard::nextCity($team['stop']);
+        if ($to === null) {
+            return null;
+        }
+        $stops = array_map(fn (int $i): array => CaravanBoard::stop($i), range($team['stop'] + 1, $to));
+        $need = [];
+        foreach (CaravanBoard::ANIMALS as $kind) {
+            $need[$kind] = 0;
+            foreach ($stops as $stop) {
+                $eats = CaravanBoard::eats($stop['land'], $kind);
+                if ($eats === null) {
+                    $need[$kind] = null;
+                    break;
+                }
+                $need[$kind] += self::cost($team, $eats);
+            }
+        }
+
+        return ['to' => $to, 'stops' => array_column($stops, 'i'), 'toll' => array_sum(array_column($stops, 'toll')), 'need' => $need];
+    }
+
+    /** The team hears the news of the city it stands in (Tana's at the start). */
+    public function hearNews(array $team): array
+    {
+        $team['news'] = CaravanNews::draw($team, $team['stop'], $this->roll);
+
+        return $team;
     }
 
     // The market, the stable, the inn and the gate.
 
-    public function buy(array $team, string $item): array
+    /**
+     * One unit at the team's price here (CaravanPrices::here). A good bought in a city moves its
+     * market up; a village stall and provisions never move.
+     *
+     * @return array{0: array, 1: array, 2: array} the team, what the device shows, the market
+     */
+    public function buy(array $team, string $item, array $market): array
     {
         $isGood = in_array($item, CaravanBoard::GOODS, true);
-        $price = match (true) {
-            ! $isGood && $item !== 'provisions' => null,
-            $this->atVillage($team) => $item === 'provisions' ? CaravanBoard::VILLAGE['provisions'] : null,
-            $team['status'] === 'city' => CaravanBoard::price($this->here($team), $item),
-            default => throw new CaravanRefused('not_in_city'),
-        };
-        if ($price === null) {
-            throw new CaravanRefused('not_here');
-        }
+        $price = $this->priceHere($team, $item, 'buy', $market);
         // Reading: goods need animals to carry them (no_transport before bag_full); provisions do not.
         if ($isGood && $team['transport'] === 'none') {
             throw new CaravanRefused('no_transport');
@@ -102,55 +134,56 @@ final class CaravanTeam
         }
         $this->afford($team, $price);
         $team['silver'] -= $price;
-        if ($isGood) {
-            $team['goods'][$item]++;
-        } else {
+        if (! $isGood) {
             $team['provisions']++;
-        }
 
-        return $team;
+            return [$team, [], $market];
+        }
+        $team['goods'][$item]++;
+
+        return [$team, [], CaravanPrices::trade($market, $this->here($team), $item, 1)];
     }
 
     /**
      * One good, or (in a city) one provision back, so a team that spent everything on food can still
-     * buy animals. A village buys goods only.
+     * buy animals. A village buys goods only. A good sold in a city moves its market down.
+     *
+     * @return array{0: array, 1: array, 2: array} the team, what the device shows, the market
      */
-    public function sell(array $team, string $item): array
+    public function sell(array $team, string $item, array $market): array
     {
-        $price = match (true) {
-            $this->atVillage($team) => in_array($item, CaravanBoard::GOODS, true) ? CaravanBoard::VILLAGE['sell'] : null,
-            $team['status'] === 'city' => CaravanBoard::sellPrice($this->here($team), $item),
-            default => throw new CaravanRefused('not_in_city'),
-        };
-        if ($price === null) {
-            throw new CaravanRefused('not_here');
-        }
+        $price = $this->priceHere($team, $item, 'sell', $market);
         $isProvisions = $item === 'provisions';
         if (($isProvisions ? $team['provisions'] : $team['goods'][$item]) < 1) {
             throw new CaravanRefused('no_goods');
         }
+        $team['silver'] += $price;
         if ($isProvisions) {
             $team['provisions']--;
-        } else {
-            $team['goods'][$item]--;
-        }
-        $team['silver'] += $price;
 
-        return $team;
+            return [$team, [], $market];
+        }
+        $team['goods'][$item]--;
+
+        return [$team, [], $team['status'] === 'city' ? CaravanPrices::trade($market, $this->here($team), $item, -1) : $market];
     }
 
-    /** Buying a different kind sells the old one first, for half this city's price (0 where it sells none). */
-    public function buyTransport(array $team, string $kind): array
+    /**
+     * Buying a different kind sells the old one first, for half this city's price (0 where it sells
+     * none). The price is the team's here: a horse fair halves it, camel sickness sells no camels.
+     */
+    public function buyTransport(array $team, string $kind, array $market): array
     {
-        $city = $this->city($team);
-        $price = in_array($kind, CaravanBoard::ANIMALS, true) ? CaravanBoard::price($city, $kind) : null;
+        $this->city($team);
+        $prices = CaravanPrices::city($team, $team['stop'], $market);
+        $price = in_array($kind, CaravanBoard::ANIMALS, true) ? $prices[$kind]['buy'] : null;
         if ($price === null) {
             throw new CaravanRefused('not_here');
         }
         if ($team['transport'] === $kind) {
             return $team;   // a double tap buys nothing twice
         }
-        $silver = $team['silver'] + CaravanBoard::animalSellPrice($city, $team['transport']);
+        $silver = $team['silver'] + ($prices[$team['transport']]['sell'] ?? 0);
         if ($silver < $price) {
             throw new CaravanRefused('no_silver');
         }
@@ -206,9 +239,10 @@ final class CaravanTeam
     /**
      * Out of the city gate: the team stays on its stop with status road and moves from its next
      * action on. A fast pace and half rations each cost a health point now, refused when that would
-     * take the last of the team's health.
+     * take the last of the team's health. The khan's tax takes a silver per good carried (what the
+     * team has), the orders for this city not delivered are lost, the demand that came due here ends.
      *
-     * @return array{0: array, 1: array}
+     * @return array{0: array, 1: array{tax?: int, orders_lost?: list<string>}}
      */
     public function leave(array $team): array
     {
@@ -226,36 +260,36 @@ final class CaravanTeam
         if ($tired > 0 && $tired >= $team['health']) {
             throw new CaravanRefused('too_tired');
         }
+        $tax = (CaravanNews::at($team, $team['stop'])['id'] ?? null) === 'tax' ? min($team['silver'], self::load($team)) : 0;
+        [$team, $lost] = CaravanOrders::loseHere($team);
         $team['status'] = 'road';
         $team['card_result'] = null;
         $team['health'] -= $tired;
+        $team['silver'] -= $tax;
+        $team['bonus'] = null;
 
-        return [$team, []];
+        return [$team, array_filter(['tax' => $tax, 'orders_lost' => $lost])];
     }
 
     // The road.
 
     /**
-     * One stop on, once per turn: pay the stop's provisions (a team that cannot pay is caught where
-     * it stands; landing on exactly 0 is fine), the bridge's toll, then the city or the stop's card.
+     * One stop on, at the team's own pace: pay the stop's provisions (a team that cannot pay is caught
+     * where it stands; landing on exactly 0 is fine), the bridge's toll, then the city or the stop's card.
      *
-     * @return array{0: array, 1: array}
+     * @return array{0: array, 1: array, 2: array} the team, what the device shows, the market
      */
-    public function travel(array $team, int $turn): array
+    public function travel(array $team, array $market): array
     {
         if ($team['status'] !== 'road') {
             throw new CaravanRefused('not_on_road');
         }
-        if ($team['moved_turn'] >= $turn) {
-            throw new CaravanRefused('not_your_turn');
-        }
         $to = CaravanBoard::stop($team['stop'] + 1);
         $eats = CaravanBoard::eats($to['land'], $team['transport']) ?? throw new CaravanRefused('mountains_oxcart');
-        $cost = $this->cost($team, $eats);
-        $team['moved_turn'] = $turn;
+        $cost = self::cost($team, $eats);
         $team['card_result'] = null;
         if ($team['provisions'] < $cost) {
-            return [$this->caught($team), ['caught' => true]];
+            return [$this->caught($team), ['caught' => true], $market];
         }
         $team['provisions'] -= $cost;
         $team['stop'] = $to['i'];
@@ -267,16 +301,16 @@ final class CaravanTeam
             $result['toll'] = $toll;
         }
         if ($to['kind'] === 'city') {
-            [$team, $arrival] = $this->arrive($team);
+            [$team, $arrival, $market] = $this->arrive($team, $market);
 
-            return [$team, $result + $arrival];
+            return [$team, $result + $arrival, $market];
         }
         if ($to['card'] !== null) {
             [$team, $drawn] = $this->draw($team, $to);
             $result += $drawn;
         }
 
-        return [$team, $result];
+        return [$team, $result, $market];
     }
 
     /**
@@ -322,10 +356,12 @@ final class CaravanTeam
     /**
      * Raiders: run for the nearest shelter the animals reach (the stop the team stands on counts) and
      * wait out the raid for a provision; caught in the open, a die says robbed of half or caught.
+     * Running into a city is arriving there (Reading: news, orders delivered, Almaliq's sale);
+     * `delivered` carries what it delivered.
      *
-     * @return array{0: array, 1: array{outcome: string, to_stop: int, rolls: list<int>, lost?: array}}
+     * @return array{0: array, 1: array{outcome: string, to_stop: int, rolls: list<int>, lost?: array, delivered?: list<array>}, 2: array}
      */
-    public function runForShelter(array $team): array
+    public function runForShelter(array $team, array $market): array
     {
         $kind = $team['transport'];
         $reach = self::RAID_REACH[$kind] ?? 0;
@@ -340,19 +376,21 @@ final class CaravanTeam
                 continue;
             }
             $team['provisions'] = max(0, $team['provisions'] - 1);
+            $arrival = [];
             if ($d > 0) {
                 $team['stop'] = $to['i'];
                 $team['card'] = null;   // it ran away from whatever the card was about
-                [$team] = $to['kind'] === 'city' ? $this->arrive($team) : [$team];
+                [$team, $arrival, $market] = $to['kind'] === 'city' ? $this->arrive($team, $market) : [$team, [], $market];
             }
+            $outcome = ['outcome' => $d === 0 ? 'safe' : 'shelter', 'to_stop' => $team['stop'], 'rolls' => $rolls];
 
-            return [$team, ['outcome' => $d === 0 ? 'safe' : 'shelter', 'to_stop' => $team['stop'], 'rolls' => $rolls]];
+            return [$team, $outcome + array_intersect_key($arrival, ['delivered' => true]), $market];
         }
         $rolls[] = ($this->roll)(6);
         if (end($rolls) > self::RAID_ROBBED_MAX) {
             $team = $this->caught($team);
 
-            return [$team, ['outcome' => 'caught', 'to_stop' => $team['stop'], 'rolls' => $rolls]];
+            return [$team, ['outcome' => 'caught', 'to_stop' => $team['stop'], 'rolls' => $rolls], $market];
         }
         $lost = ['silver' => intdiv($team['silver'], 2), 'goods' => []];
         foreach (CaravanBoard::GOODS as $item) {
@@ -361,16 +399,18 @@ final class CaravanTeam
         }
         $team['silver'] -= $lost['silver'];
 
-        return [$team, ['outcome' => 'robbed', 'to_stop' => $team['stop'], 'rolls' => $rolls, 'lost' => $lost]];
+        return [$team, ['outcome' => 'robbed', 'to_stop' => $team['stop'], 'rolls' => $rolls, 'lost' => $lost], $market];
     }
 
     /**
      * Health back to full, the city remembered (Reading: before its card, so a team caught at Saray
-     * goes free at Saray), the cart left at Otrar, everything sold at Almaliq at its sell prices.
+     * goes free at Saray), the cart left at Otrar, a demand come due, the orders for this city
+     * delivered. Almaliq then buys everything; any other city tells its news (Reading: before its
+     * card) and deals its card.
      *
-     * @return array{0: array, 1: array}
+     * @return array{0: array, 1: array, 2: array} the team, what the device shows, the market
      */
-    private function arrive(array $team): array
+    private function arrive(array $team, array $market): array
     {
         $city = CaravanBoard::stop($team['stop']);
         $team['health'] = CaravanBoard::MAX_HEALTH;
@@ -382,20 +422,45 @@ final class CaravanTeam
             $team['transport'] = 'none';   // carts cannot climb: left behind for nothing
             $result['cart_left'] = true;
         }
+        $news = $team['news'];
+        $team['bonus'] = $news !== null && $news['id'] === 'demand' && CaravanBoard::nextCity($news['city']) === $city['i']
+            ? ['city' => $city['i'], 'item' => $news['item'], 'amount' => CaravanPrices::DEMAND]
+            : null;
+        [$team, $delivered] = CaravanOrders::deliverHere($team);
+        $result += $delivered === [] ? [] : ['delivered' => $delivered];
         if ($city['i'] === CaravanBoard::LAST_STOP) {
-            $team['silver'] += self::worth($team, $city['id']);
-            $team['goods'] = array_fill_keys(CaravanBoard::GOODS, 0);
-            $team['status'] = 'finished';
-            $team['score'] = $team['silver'];
-
-            return [$team, $result + ['finished' => true, 'score' => $team['score']]];
+            return $this->home($team, $result, $market);
         }
+        $team = $this->hearNews($team);
+        $result['news'] = $team['news'];
         if ($city['card'] !== null) {
             [$team, $drawn] = $this->draw($team, $city);
             $result += $drawn;
         }
 
-        return [$team, $result];
+        return [$team, $result, $market];
+    }
+
+    /**
+     * Home in Almaliq: every good sold one unit at a time at the moving price, each unit moving it
+     * (the first family home gets the best prices); orders still held are lost. The silver is the score.
+     *
+     * @return array{0: array, 1: array, 2: array}
+     */
+    private function home(array $team, array $result, array $market): array
+    {
+        $city = CaravanBoard::stop($team['stop']);
+        foreach (CaravanBoard::GOODS as $item) {
+            for (; $team['goods'][$item] > 0; $team['goods'][$item]--) {
+                $team['silver'] += CaravanPrices::city($team, $city['i'], $market)[$item]['sell'] ?? 0;
+                $market = CaravanPrices::trade($market, $city['id'], $item, -1);
+            }
+        }
+        [$team, $lost] = CaravanOrders::loseHere($team);
+        $team['status'] = 'finished';
+        $team['score'] = $team['silver'];
+
+        return [$team, $result + array_filter(['orders_lost' => $lost]) + ['finished' => true, 'score' => $team['score']], $market];
     }
 
     /**
@@ -486,13 +551,15 @@ final class CaravanTeam
 
     /**
      * Provisions a stop costs: fast pace 1 less, then half rations half of that, rounded up; never
-     * less than 1 (fix round 2, S14: fast and half together made every stop free).
+     * less than 1 (fix round 2, S14: fast and half together made every stop free); then the news,
+     * a drought 1 more, good grass 1 less, still never less than 1.
      */
-    private function cost(array $team, int $eats): int
+    private static function cost(array $team, int $eats): int
     {
         $cost = $team['pace'] === 'fast' ? $eats - 1 : $eats;
+        $cost = max(1, $team['rations'] === 'half' ? (int) ceil($cost / 2) : $cost);
 
-        return max(1, $team['rations'] === 'half' ? (int) ceil($cost / 2) : $cost);
+        return max(1, $cost + CaravanNews::roadDelta($team));
     }
 
     private function afford(array $team, int $price): void
@@ -517,8 +584,17 @@ final class CaravanTeam
         return CaravanBoard::stop($team['stop'])['id'];
     }
 
-    private function atVillage(array $team): bool
+    /**
+     * The team's price here to buy or sell one unit of provisions or a good: refused on the road
+     * away from a village, and where it is not traded (`not_here`).
+     */
+    private function priceHere(array $team, string $item, string $side, array $market): int
     {
-        return $team['status'] === 'road' && CaravanBoard::stop($team['stop'])['kind'] === 'village';
+        if (! in_array($item, ['provisions', ...CaravanBoard::GOODS], true)) {
+            throw new CaravanRefused('not_here');
+        }
+        $prices = CaravanPrices::here($team, $market) ?? throw new CaravanRefused('not_in_city');
+
+        return $prices[$item][$side] ?? throw new CaravanRefused('not_here');
     }
 }

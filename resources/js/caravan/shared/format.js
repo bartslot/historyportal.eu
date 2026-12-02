@@ -24,6 +24,8 @@ export const LAND_COLOURS = {
 /** English labels, passed through t() where they are shown. */
 export const LAND_LABELS = { steppe: 'Steppe', river: 'River', desert: 'Desert', road: 'Road', mountains: 'Mountains' }
 export const ITEM_LABELS = { linen: 'Linen', cloth: 'Cloth', furs: 'Furs', provisions: 'Provisions' }
+/** The same goods inside a sentence ("3 linen to Urgench"), passed through t() too. */
+export const ITEM_WORDS = { linen: 'linen', cloth: 'cloth', furs: 'furs' }
 export const KIND_LABELS = { none: 'No animals', oxcart: 'Ox-cart', horses: 'Horses', camels: 'Camels', donkeys: 'Donkeys' }
 export const KIND_IMAGES = { oxcart: 'ox-wagon.webp', horses: 'horse.webp', camels: 'camel.webp', donkeys: 'donkey.webp' }
 
@@ -58,36 +60,98 @@ export function stopAt (board, index) {
   return board?.stops?.[index] ?? null
 }
 
-/** The prices of the city a team stands in ({item: n|null}), or {} on the road. */
-export function pricesAt (board, index) {
-  const stop = stopAt(board, index)
-  return (stop && board?.prices?.[stop.id]) || {}
-}
-
-/** What a city pays for one good or provision: price - 1 (never under 1), Urgench +1 for goods (they sell readily there). */
-export function sellPrice (price, cityId, item = null) {
-  if (!Number.isFinite(price)) return null
-  return Math.max(1, price - 1) + (cityId === 'urgench' && item !== 'provisions' ? 1 : 0)
-}
-
-/** Animals sell for half the city's price, rounded down. */
-export function animalSellPrice (price) {
-  return Number.isFinite(price) ? Math.floor(price / 2) : null
+/** A team's price for one item where it stands (`prices.here`, the server's): {buy, sell}, null where not traded. */
+export function priceHere (team, item) {
+  const p = team?.prices?.here?.[item]
+  const fin = (v) => (Number.isFinite(v) ? v : null)
+  return { buy: fin(p?.buy), sell: fin(p?.sell) }
 }
 
 /**
- * Provisions the team's animals eat entering stop `index`, with the gate dials applied the server's way
- * (CaravanTeam: fast pace one less, then half rations half of that, rounded up; never under 1, S14).
- * null: the animals cannot go there.
+ * Which prices moved between two `prices.here` snapshots of the same place: {item: {buy?: 'up'|'down',
+ * sell?: 'up'|'down'}}, only the ones that changed. A price that appears or goes away is not a move.
  */
-export function stopCost (board, team, index) {
-  const stop = stopAt(board, index)
+export function priceMoves (prev, next) {
+  const out = {}
+  for (const [item, p] of Object.entries(next ?? {})) {
+    for (const side of ['buy', 'sell']) {
+      const a = prev?.[item]?.[side]
+      const b = p?.[side]
+      if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) continue
+      out[item] = { ...out[item], [side]: b > a ? 'up' : 'down' }
+    }
+  }
+  return out
+}
+
+/**
+ * The trade a market row shows for a good: what it fetches in the next city now (`prices.next`) and the
+ * gain per unit against buying it here. {city: stopIndex, price, diff: n|null}, or null without a next city.
+ */
+export function tradeAhead (team, item) {
+  const next = team?.prices?.next
+  const price = next?.sell?.[item]
+  if (!next || !Number.isFinite(price)) return null
+  const buy = priceHere(team, item).buy
+  return { city: next.city, price, diff: buy === null ? null : price - buy }
+}
+
+/**
+ * The leg ahead against what the team carries: {kind, have, need, short}. `need` null: its animals
+ * cannot go (an ox-cart into the mountains), which counts as short. null without animals or a leg.
+ */
+export function legNeed (team) {
   const kind = team?.transport
-  if (!stop || !kind || kind === 'none') return null
-  const base = board?.eats?.[stop.land]?.[kind]
-  if (!Number.isFinite(base)) return null
-  const paced = team.pace === 'fast' ? Math.max(0, base - 1) : base
-  return Math.max(1, team.rations === 'half' ? Math.ceil(paced / 2) : paced)
+  if (!team?.leg || !kind || kind === 'none') return null
+  const need = team.leg.need?.[kind]
+  const have = Number(team.provisions) || 0
+  return Number.isFinite(need) ? { kind, have, need, short: have < need } : { kind, have, need: null, short: true }
+}
+
+/** The first city after stop `index` (where a news's "next city" is). */
+export function nextCity (board, index) {
+  return (board?.stops ?? []).findIndex((s, i) => i > index && s.kind === 'city')
+}
+
+/** A city given as a stop index or a stop id ("urgench"), as its index; -1 when unknown. */
+export function cityIndex (board, ref) {
+  if (Number.isInteger(ref)) return ref
+  return (board?.stops ?? []).findIndex(s => s.id === ref)
+}
+
+/** The deposit an order costs when the board config does not say, and how many a team holds (round 3, draft; the server's rules). */
+export const ORDER_DEPOSIT = 5
+export const MAX_ORDERS = 2
+
+/** An order from the board config's `orders` by id; an order object is returned as it is. */
+export function orderById (board, ref) {
+  if (ref && typeof ref === 'object') return ref
+  return (board?.orders ?? []).find(o => o?.id === ref) ?? null
+}
+
+/** The orders a city offers (board config `orders` whose `from` is that stop). */
+export function cityOffers (board, index) {
+  return (board?.orders ?? []).filter(o => cityIndex(board, o?.from) === index)
+}
+
+/**
+ * A team's held orders as chips and rows: {id, item, qty, reward, deposit, to: stopIndex, have, here},
+ * `here` true in the order's destination city (deliver there, or lose it on leaving).
+ */
+export function heldOrders (team, board) {
+  return (team?.orders ?? []).map(o => {
+    const to = cityIndex(board, o.to)
+    return {
+      id: o.id,
+      item: o.item,
+      qty: Number(o.qty) || 0,
+      reward: Number(o.reward) || 0,
+      deposit: Number(o.deposit ?? ORDER_DEPOSIT) || 0,
+      to,
+      have: Number(team.goods?.[o.item]) || 0,
+      here: team.status === 'city' && to === team.stop,
+    }
+  })
 }
 
 /** Hearts lost when leaving a city with these dials. */
@@ -108,30 +172,17 @@ export function leaveBlocker (team, phase) {
 export function travelBlocker (team, state) {
   if (state?.phase !== 'playing') return 'The game has not started yet.'
   if (team?.card) return 'Choose what to do first.'
-  if (Number(team?.moved_turn) >= Number(state?.turn)) return 'Wait for the next turn.'
   return null
 }
 
-/**
- * The class moves together (S12): the turn waits until every unfinished team has moved. True when this
- * team is the one everybody is waiting for: it has not moved this turn, every other unfinished team has.
- */
-export function othersWaiting (team, state) {
-  const turn = Number(state?.turn)
-  if (state?.phase !== 'playing' || !team || team.status === 'finished' || Number(team.moved_turn) >= turn) return false
-  const others = (state.teams ?? []).filter(tm => tm.flag !== team.flag && tm.status !== 'finished')
-  return others.length > 0 && others.every(tm => Number(tm.moved_turn) >= turn)
-}
-
 /** The numbers the HUD shows. */
-export function hudValues (team, state) {
+export function hudValues (team) {
   return {
     silver: Number(team?.silver) || 0,
     health: Number(team?.health) || 0,
     provisions: Number(team?.provisions) || 0,
     load: Number(team?.load) || 0,
     capacity: Number(team?.capacity) || 0,
-    turn: Number(state?.turn) || 0,
   }
 }
 
@@ -200,8 +251,12 @@ export function teamsByStop (teams, stopCount) {
   return out
 }
 
-/** A stable key for one event (the server keeps the last 20, so an index is not stable). */
+/**
+ * A stable key for one event (the server keeps the last 20, so an index is not stable): its `id` (round 3,
+ * the game's event_seq), or for a state from before ids its turn, type, land, flag and stop.
+ */
 export function eventKey (e) {
+  if (e?.id !== undefined && e?.id !== null) return `id:${e.id}`
   return [e?.turn, e?.type, e?.land ?? '', e?.flag ?? '', e?.stop ?? ''].join('|')
 }
 

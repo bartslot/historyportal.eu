@@ -24,7 +24,7 @@ abstract class CaravanRulesCase extends TestCase
         });
     }
 
-    /** A game in play (turn 1) with one team per entry: flag => overrides of a fresh team at Tana. */
+    /** A game in play with one team per entry: flag => overrides of a fresh team at Tana. */
     protected function game(array $teams = ['contarini' => []], array $over = []): array
     {
         $list = [];
@@ -32,7 +32,7 @@ abstract class CaravanRulesCase extends TestCase
             $list[] = array_replace_recursive(CaravanTeam::fresh($flag, 1000), $team);
         }
 
-        return array_replace(['phase' => 'playing', 'turn' => 1, 'teams' => $list, 'events' => []], $over);
+        return array_replace((new CaravanRules)->newGame(), ['phase' => 'playing', 'teams' => $list], $over);
     }
 
     /** A team on the road at a stop, with animals and food. */
@@ -49,12 +49,20 @@ abstract class CaravanRulesCase extends TestCase
         return [$game, $game['teams'][$rules->find($game, $flag)], $result];
     }
 
-    /** The last event of a type (a turn event may come after it). */
+    /** The last event of a type (other events may come after it). */
     protected function lastEvent(array $game, string $type): ?array
     {
         $events = array_values(array_filter($game['events'], fn (array $e): bool => $e['type'] === $type));
 
         return $events === [] ? null : $events[count($events) - 1];
+    }
+
+    /** An event without its id (the game's counter), to compare what it says. */
+    protected function said(?array $event): ?array
+    {
+        unset($event['id']);
+
+        return $event;
     }
 
     protected function assertRefused(string $error, callable $attempt): void

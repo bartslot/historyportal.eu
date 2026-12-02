@@ -1,7 +1,9 @@
 /**
  * A team's tablet in the caravan game (/caravan/{code}, opened from the class screen's QR). Tana to
- * Almaliq, 1341: pick a merchant family's flag (fixed once ready), shop in the town square, travel the
- * road one stop a turn, answer the event cards. Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md.
+ * Almaliq, 1341: pick a merchant family's flag (fixed once ready), shop in the town square, read the city's
+ * news, take orders, travel the road one stop a tap at the team's own pace, answer the event cards.
+ * Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md and the round 3 spec
+ * (2026-12-02-caravan-own-pace-and-city-plans.md).
  *
  * The server is the only judge: this page renders the state it gets and sends taps. A screen is rebuilt
  * only when what it shows changed (route.js baseKey), so another team's move never swallows a tap here.
@@ -10,7 +12,8 @@
 import { t, tn } from './i18n.js'
 import { safeStorage } from './scene/progress-store.js'
 import { CaravanClient, CaravanError, isNewer, refusalText } from './caravan/shared/api.js'
-import { LAND_LABELS, flagInfo, freshEvents, raidLoss, stopAt } from './caravan/shared/format.js'
+import { LAND_LABELS, flagInfo, freshEvents, priceMoves, raidLoss, stopAt } from './caravan/shared/format.js'
+import { newsText } from './caravan/shared/news.js'
 import { myTeam, screenFor } from './caravan/device/route.js'
 import { createReconnecting, createToast, el, shake } from './caravan/device/ui.js'
 import { hud } from './caravan/device/hud.js'
@@ -20,9 +23,12 @@ import { market } from './caravan/device/market.js'
 import { stable } from './caravan/device/stable.js'
 import { road } from './caravan/device/road.js'
 import { card } from './caravan/device/card.js'
+import { lostText, orders } from './caravan/device/orders.js'
 import { caught, finished, gone, loading } from './caravan/device/end.js'
 
-const SCREENS = { select, lobby, square, market, stable, inn, gate, road, card, caught, finished, gone, loading }
+const SCREENS = { select, lobby, square, market, stable, inn, orders, gate, road, card, caught, finished, gone, loading }
+// How long a moved price keeps its arrow in the market.
+const ARROW_MS = 4000
 const NO_HUD = ['select', 'lobby', 'loading', 'gone']
 
 const cfg = window.CARAVAN_DEVICE
@@ -56,6 +62,8 @@ const ctx = {
   gone: false,
   lost: readStore(movedKey),
   visited: new Set(),
+  // Prices that moved since the last state, {item: {buy?, sell?: 'up'|'down'}}, for ARROW_MS.
+  moves: null,
 }
 let seen = null
 let shown = { hud: '', hudValues: null, screen: '', live: '' }
@@ -119,13 +127,11 @@ function render () {
   }
 }
 
-/** What the class needs to hear about: a new turn, a raid (and what it did to us), a catch, a rival home. */
+/** What the class needs to hear about: a raid (and what it did to us), a catch, a rival home. */
 function announce (e) {
   const mine = ctx.me?.flag
-  // A finished game shows the result; the last turn's news would only cover it.
+  // A finished game shows the result; older news would only cover it.
   if (ctx.state?.phase === 'finished' || myTeam(ctx.state, ctx.me)?.status === 'finished') return
-  // A new turn only matters to a caravan on the road: one in a city is shopping and may leave any time.
-  if (e.type === 'turn') return myTeam(ctx.state, ctx.me)?.status === 'road' ? say(t('Turn :turn. Caravans on the road may move on.', { turn: e.turn })) : undefined
   if (e.type === 'caught' && e.flag === mine) { ctx.caught = true; return }
   if (e.type === 'family_money') return e.flag === mine ? say(t('Your family sent :count silver. Buy animals at the stable.', { count: e.amount })) : undefined
   if (e.type === 'finished' && e.flag && e.flag !== mine) return say(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))
@@ -145,25 +151,57 @@ function robbedText (loss) {
   return tn('Raiders took :silver silver and :count good.|Raiders took :silver silver and :count goods.', loss.goods, { silver: loss.silver })
 }
 
-/** What a travel tap did besides moving: a toll, a city reached, a cart left behind; a cancelled card opens its result. */
-function travelNews (result) {
+/**
+ * What a tap did besides its plain effect: a toll, a city reached, a cart left behind, orders delivered or
+ * lost, the khan's tax; a cancelled card opens its result.
+ */
+function actNews (result) {
   if (!result || result.caught || result.finished) return
   if (result.card_result?.cancelled_by) ctx.result = { ...result.card_result, land: stopAt(cfg.board, result.moved_to)?.land }
+  const list = (v) => (Array.isArray(v) ? v : [])
   const lines = [
     result.toll > 0 && t('You paid :count silver at the bridge.', { count: result.toll }),
     result.arrived && t('You reached :city.', { city: stopName(result.moved_to ?? ctx.team?.stop) }),
     result.cart_left && t('Your ox-cart stays behind in Otrar. You need new animals for the mountains.'),
+    ...list(result.delivered).map(d => t('Order delivered: :count silver.', { count: d?.reward ?? 0 })),
+    ...list(result.orders_lost).map(o => lostText(cfg.board, o)),
+    Number(result.tax) > 0 && t('The khan\'s tax collectors took :count silver.', { count: Number(result.tax) }),
   ].filter(Boolean)
   if (lines.length) say(lines.join(' '), { first: true })
 }
 
+/** A city's news, once, as the toast when it arrives (a new city, or Tana's when the game starts). */
+const newsKey = (team) => (team?.news ? `${team.news.id}|${team.news.city}` : '')
+function announceNews (before, after) {
+  if (!after?.news || newsKey(after) === newsKey(before)) return
+  const words = newsText(after.news, cfg.board)
+  if (words) say(`${words.title} ${words.effect}`)
+}
+
+/** Prices that moved at the same place since the last state show an arrow for a while (market rows). */
+let movesTimer = null
+function markMoves (before, after) {
+  const same = before && after && before.stop === after.stop && before.status === after.status
+  const moves = same ? priceMoves(before.prices?.here, after.prices?.here) : {}
+  if (!Object.keys(moves).length) return
+  ctx.moves = moves
+  clearTimeout(movesTimer)
+  movesTimer = setTimeout(() => { ctx.moves = null; render() }, ARROW_MS)
+}
+
 function apply (state) {
   if (!isNewer(state, ctx.state)) return
+  const hadState = !!ctx.state
+  const before = myTeam(ctx.state, ctx.me)
   ctx.state = state
   const { fresh, seen: next } = freshEvents(state.events, seen ?? new Set())
   if (seen) fresh.forEach(announce)
   seen = next
-  // The result screen wins: last turn's news (a raid toast still up) would cover it.
+  const after = myTeam(state, ctx.me)
+  // Not on the first state after a reload: the square's card shows the news already.
+  if (hadState) announceNews(before, after)
+  markMoves(before, after)
+  // The result screen wins: older news (a raid toast still up) would cover it.
   if (state.phase === 'finished' || myTeam(state, ctx.me)?.status === 'finished') toast.hide()
   const kept = ctx.me && state.teams?.find(tm => tm.flag === ctx.me.flag)
   // The teacher moved this team to another tablet (released it, or another tablet already took it over:
@@ -222,12 +260,12 @@ ctx.act = (action, payload, node) => {
       if (action === 'choose') ctx.result = { id: before.id, land: before.land, option: payload.option, ...(result ?? {}) }
       else if (result?.caught) ctx.caught = true
       if (action === 'leave') ctx.view = 'square'
-      if (action === 'travel') travelNews(result)
+      actNews(result)
       render()
     } catch (err) {
+      // A double tap: that move already happened. Silent; the next state shows it and brings Travel on back.
+      if (err instanceof CaravanError && err.code === 'stale_move') return client.refresh()
       if (action === 'travel' && node) node.disabled = false
-      // A double tap, or a turn that moved on under the tap: nothing happened, the next state shows why.
-      if (err instanceof CaravanError && err.code === 'stale_turn') return client.refresh()
       refused(err, node)
     }
   })

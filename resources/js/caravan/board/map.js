@@ -4,7 +4,7 @@
  * round icon per stop, the city names, and every team as a round flag token on its stop. Teams
  * sharing a stop fan out around it, clear of every stop icon and city name, and a thin leader line
  * ties each token to its stop (a token the crowd pushed aside still points home). A token that
- * moves glides to its new stop; a team that has moved this turn wears a check.
+ * moves glides to its new stop.
  *
  * The map is drawn in pixels for the panel it fills and redrawn when the panel changes size, so
  * icons, tokens and names keep one size whatever the screen. Tokens are HTML over the SVG.
@@ -14,7 +14,6 @@ import { boundsOf, makeProjection, spread, placeTokens, ringPath, roomiest } fro
 import { stopGlyph } from './icons.js'
 import { flagToken } from './flags.js'
 import { LAND_COLOURS, teamsByStop } from '../shared/format.js'
-import { icon } from '../shared/icons.js'
 import { el } from '../../scene/dom.js'
 
 /** The map on paper: content colours, not interface chrome. */
@@ -24,8 +23,6 @@ const GLIDE_MS = 900
 const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 0.8, 0.24, 1)`
 /** Px between a token and the panel's edge. */
 const EDGE = 6
-/** How far past a token's rim its check reaches, as a share of its size. */
-const HALO = 0.2
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const landColour = (land) => LAND_COLOURS[land] ?? LAND_COLOURS.steppe
 
@@ -52,7 +49,6 @@ export class BoardMap {
     this.root.append(this.svg, this.leaders, this.layer, this.labels)
     host.appendChild(this.root)
     this._teams = []
-    this._turn = 0
     this._tokens = new Map()
     this._lines = new Map()
     this._spots = new Map()
@@ -62,10 +58,9 @@ export class BoardMap {
     this._layout()
   }
 
-  /** The teams from a fresh state: tokens move to their stops, movers of `turn` get their check. */
-  update (teams = [], turn = 0) {
+  /** The teams from a fresh state: tokens move to their stops. */
+  update (teams = []) {
     this._teams = teams
-    this._turn = Number(turn) || 0
     this._place(false)
   }
 
@@ -133,11 +128,9 @@ export class BoardMap {
     this.labels.setAttribute('viewBox', `0 0 ${width} ${height}`)
     this.labels.replaceChildren(names)
     this.leaders.setAttribute('viewBox', `0 0 ${width} ${height}`)
-    // A token's check sticks out past its rim, so everything keeps a halo more than the token.
-    const halo = this._size.token * HALO
     this._obstacles = [
-      ...this.stops.map((stop, i) => ({ ...this._points[i], r: this._clear(stop) + halo })),
-      ...[...names.children].flatMap(boxCircles).map(c => ({ ...c, r: c.r + halo })),
+      ...this.stops.map((stop, i) => ({ ...this._points[i], r: this._clear(stop) })),
+      ...[...names.children].flatMap(boxCircles),
     ]
   }
 
@@ -171,10 +164,9 @@ export class BoardMap {
     const spots = placeTokens(groups.map(({ flags, stop }) => ({
       ...this._points[stop],
       count: flags.length,
-      r0: this._clear(this.stops[stop]) + size * (0.5 + HALO) + 2,
+      r0: this._clear(this.stops[stop]) + size * 0.5 + 2,
       angle: roomiest(this._points[stop], this._obstacles, this._size.icon * 4),
     })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, homes: this._points })
-    const moved = new Set(this._teams.filter(t => this._turn > 0 && Number(t.moved_turn) >= this._turn).map(t => t.flag))
     const present = new Set()
     groups.forEach(({ flags, stop }, g) => flags.forEach((flag, k) => {
       const spot = spots[g][k]
@@ -186,7 +178,6 @@ export class BoardMap {
       node.dataset.stop = String(stop)
       node.style.transition = glide ? GLIDE : 'none'
       node.style.transform = `translate(${spot.x - size / 2}px, ${spot.y - size / 2}px)`
-      node.lastChild.hidden = !moved.has(flag)
       this._leader(flag, this._points[stop], this._radius(this.stops[stop]), spot, size / 2, glide)
     }))
     for (const [flag, node] of this._tokens) {
@@ -199,17 +190,11 @@ export class BoardMap {
     }
   }
 
-  /** A team's token: the flag, and the check it wears once it has moved this turn. */
+  /** A team's token: its flag in a circle. */
   _token (flag) {
     const node = el('span', 'absolute left-0 top-0 block')
     node.dataset.token = flag
-    const check = el('span', 'absolute -bottom-[6%] -right-[6%] flex h-[50%] w-[50%] items-center justify-center rounded-full border-2 border-base-100 bg-success text-success-content')
-    const tick = icon('check')
-    tick.setAttribute('class', 'h-[72%] w-[72%]')
-    tick.setAttribute('stroke-width', '3')
-    check.appendChild(tick)
-    check.hidden = true
-    node.append(flagToken(flag, 'h-full w-full border-base-100'), check)
+    node.appendChild(flagToken(flag, 'h-full w-full border-base-100'))
     this._tokens.set(flag, node)
     this.layer.appendChild(node)
     return node

@@ -25,6 +25,30 @@ final class CaravanBoard
 
     public const LAST_STOP = 20;
 
+    /** Units the class buys (or sells) in a city's market that move a good's price there by 1 silver (draft). */
+    public const MARKET_STEP = 3;
+
+    /** Orders a team may carry at once, and the silver it leaves for each until delivery (draft). */
+    public const MAX_ORDERS = 2;
+
+    public const ORDER_DEPOSIT = 5;
+
+    /** Orders every city but Almaliq offers, the same for every team (draft): id => [from, good, qty, to, reward]. */
+    public const ORDERS = [
+        'tana_linen' => ['tana', 'linen', 3, 'urgench', 30],
+        'tana_furs' => ['tana', 'furs', 2, 'saray', 18],
+        'astrakhan_cloth' => ['astrakhan', 'cloth', 2, 'saraichuk', 16],
+        'astrakhan_furs' => ['astrakhan', 'furs', 3, 'otrar', 36],
+        'saray_cloth' => ['saray', 'cloth', 3, 'urgench', 30],
+        'saray_linen' => ['saray', 'linen', 2, 'otrar', 18],
+        'saraichuk_furs' => ['saraichuk', 'furs', 3, 'urgench', 40],
+        'saraichuk_linen' => ['saraichuk', 'linen', 4, 'almaliq', 36],
+        'urgench_cloth' => ['urgench', 'cloth', 3, 'otrar', 30],
+        'urgench_furs' => ['urgench', 'furs', 2, 'almaliq', 30],
+        'otrar_cloth' => ['otrar', 'cloth', 3, 'almaliq', 42],
+        'otrar_linen' => ['otrar', 'linen', 2, 'almaliq', 16],
+    ];
+
     /**
      * [id, lng, lat, land, kind, name] + shelter/card/toll where they apply. `land` is the land you
      * travel through to reach the stop. Coordinates: the walkthrough's $P.
@@ -89,6 +113,9 @@ final class CaravanBoard
     /** Sell price bonus "goods sell readily" while a team visits Urgench. */
     private const URGENCH_BONUS = 1;
 
+    /** @var list<array<string, mixed>>|null built once a request: every price, leg and news reads it */
+    private static ?array $stops = null;
+
     /**
      * Every stop as the front-ends get it. `shelter` is true wherever a raid counts as shelter: a city,
      * a stop on the river (the boat), the dunes, the rocks and the forest village; `kind` tells them apart.
@@ -96,6 +123,11 @@ final class CaravanBoard
      * @return list<array{i: int, id: string, lng: float, lat: float, land: string, kind: string, name: string, shelter: bool, card: ?string, toll: ?int}>
      */
     public static function stops(): array
+    {
+        return self::$stops ??= self::build();
+    }
+
+    private static function build(): array
     {
         $stops = [];
         foreach (self::STOPS as $i => $s) {
@@ -116,21 +148,62 @@ final class CaravanBoard
         return self::stops()[$i];
     }
 
-    public static function price(string $city, string $item): ?int
+    /**
+     * A city's price for one unit. A good's price moves with what the class traded there (`$net` =
+     * units bought minus units sold): 1 silver per MARKET_STEP units, kept between half its base price
+     * (rounded up, at least 1) and double. Provisions and animals never move.
+     */
+    public static function price(string $city, string $item, int $net = 0): ?int
     {
-        return self::PRICES[$city][$item] ?? null;
+        $base = self::PRICES[$city][$item] ?? null;
+        if ($base === null || ! in_array($item, self::GOODS, true)) {
+            return $base;
+        }
+        $drift = ($net <=> 0) * intdiv(abs($net), self::MARKET_STEP);
+
+        return max(max(1, (int) ceil($base / 2)), min($base * 2, $base + $drift));
     }
 
     /**
      * What a city pays for one good or provision: price - 1 (min 1), goods +1 at Urgench. null where it
-     * is not traded.
+     * is not traded. Reading: a good sells at the price its market has once this unit is sold (`$net - 1`),
+     * so buying one and selling it straight back never makes silver, also where a step of the price
+     * falls between the two (with Urgench's +1 that was a loop of free silver).
      */
-    public static function sellPrice(string $city, string $item): ?int
+    public static function sellPrice(string $city, string $item, int $net = 0): ?int
     {
         $isGood = in_array($item, self::GOODS, true);
-        $price = $isGood || $item === 'provisions' ? self::price($city, $item) : null;
+        $price = $isGood || $item === 'provisions' ? self::price($city, $item, $net - 1) : null;
 
         return $price === null ? null : max(1, $price - 1) + ($isGood && $city === 'urgench' ? self::URGENCH_BONUS : 0);
+    }
+
+    /** The first city after a stop, null after Almaliq. */
+    public static function nextCity(int $stop): ?int
+    {
+        foreach (self::stops() as $s) {
+            if ($s['i'] > $stop && $s['kind'] === 'city') {
+                return $s['i'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Every order on offer as the front-ends and the teams get it: `from` and `to` are stop indexes.
+     *
+     * @return array<string, array{id: string, from: int, to: int, item: string, qty: int, reward: int, deposit: int}>
+     */
+    public static function orders(): array
+    {
+        $index = array_column(self::stops(), 'i', 'id');
+        $orders = [];
+        foreach (self::ORDERS as $id => [$from, $item, $qty, $to, $reward]) {
+            $orders[$id] = ['id' => $id, 'from' => $index[$from], 'to' => $index[$to], 'item' => $item, 'qty' => $qty, 'reward' => $reward, 'deposit' => self::ORDER_DEPOSIT];
+        }
+
+        return $orders;
     }
 
     /** The cheapest animal a city's stable sells, null where it sells none (Almaliq). */
@@ -172,6 +245,7 @@ final class CaravanBoard
             'start' => self::START,
             'max_health' => self::MAX_HEALTH,
             'max_teams' => self::MAX_TEAMS,
+            'orders' => array_values(self::orders()),
         ];
     }
 }

@@ -118,7 +118,7 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
 
     public function test_saray_asks_its_toll_on_arrival_and_showing_the_pass_can_get_the_team_caught_there(): void
     {
-        $rules = $this->rules(5);
+        $rules = $this->rules(1, 5);                                            // Saray's news before its card, then the die for the pass
         [$game, $team, $result] = $this->act($rules, $this->game(['contarini' => $this->onRoad(4, ['goods' => ['cloth' => 2]])]), 'travel');
         $this->assertSame(['saray', 'saray_toll', 'river', 5], [$result['arrived'], $team['card']['id'], $team['card']['land'], $team['last_city']]);
         $this->assertRefused('card_pending', fn () => $rules->act($game, 'contarini', 'sell', ['item' => 'cloth']));
@@ -133,8 +133,9 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
     public function test_raiders_send_every_team_on_the_road_in_their_land_running_for_shelter(): void
     {
         // Dice in team order: Pisani's camels are caught in the open (3: robbed); Doria's cart balks (2)
-        // and is caught in the open (6); Grimaldi's donkeys refuse (1) but stand in the dunes.
-        $rules = $this->rules(3, 2, 6, 1);
+        // and is caught in the open (6); Grimaldi's donkeys refuse (1) but stand in the dunes; Zeno runs
+        // into Urgench and hears its news (1).
+        $rules = $this->rules(3, 2, 6, 1, 1);
         $game = $this->game([
             'contarini' => $this->onRoad(8, ['provisions' => 4]),                                    // horses: Emba to the dunes
             'pisani' => $this->onRoad(8, ['transport' => 'camels', 'silver' => 41, 'goods' => ['linen' => 3, 'cloth' => 1]]),

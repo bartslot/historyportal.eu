@@ -7,6 +7,10 @@ multiplayer works. Use industry standard game UI choices." Earlier: "every town 
 sell: click the market and you see the market and a merchant; go to the stable to buy and sell animals." Choices are
 made by clicking, never typing.
 
+Round 3 (Bart, 2026-12-02, `2026-12-02-caravan-own-pace-and-city-plans.md`): no turns, every team goes at its own
+pace; prices that move, city news, the leg ahead at the gate and orders to deliver, so a team plans again in every city.
+This file has the rules as built; the round 3 file has the decisions and the device and board details.
+
 The rules come from the walkthrough lesson (`resources/lessons/caravan-walkthrough.php`, the paper prototype v5).
 Numbers the walkthrough does not give are placeholders in ONE data file, marked `draft`, until Bart sends his price
 list and card deck.
@@ -19,7 +23,7 @@ with an HMAC token, everyone polls. The server is the only judge of the rules (p
 
 | Part | Where |
 |---|---|
-| Rules engine (pure, no DB) | `app/Services/Caravan/CaravanRules.php` + data `app/Services/Caravan/CaravanBoard.php` |
+| Rules engine (pure, no DB) | `app/Services/Caravan/CaravanRules.php`, a team's moves `CaravanTeam.php`, prices `CaravanPrices.php`, news `CaravanNews.php`, orders `CaravanOrders.php`, cards `CaravanCards.php` + data `CaravanBoard.php` |
 | Run storage and actions | `app/Services/Caravan/CaravanGame.php`, model `CaravanRun`, table `caravan_runs` (one row, state JSON, `version`) |
 | Teacher API (lesson managers) | `app/Http/Controllers/Caravan/CaravanController.php` |
 | Device API + page (public, throttled) | `app/Http/Controllers/Caravan/CaravanDeviceController.php`, `resources/views/caravan/device.blade.php` |
@@ -35,8 +39,7 @@ Teacher (auth, `canManage($lesson)`), web routes like the race:
 - `POST /lesson/{lessonCode}/caravans` `{scene_id}` -> 200 with the scene's run when it is live and not finished (a
   reload of the board resumes the same code and teams); otherwise 201 with a new run (deletes the scene's old run,
   prunes expired). Fix round 1, S6.
-- `PATCH /caravans/{code}` `{action: start|next_turn|raid|release|end|reset, land?, flag?, turn?}` -> state (`turn` with
-  next_turn: the turn the board showed; a stale one is refused with `stale_turn`, fix round 2, S13)
+- `PATCH /caravans/{code}` `{action: start|raid|release|end|reset, land?, flag?}` -> state (round 3: no `next_turn`)
 - `DELETE /caravans/{code}` -> 204 (the only explicit close)
 
 Device (public, throttled per run + per IP like `race-*`; unknown codes count as misses like `RaceDeviceController::live`):
@@ -60,7 +63,7 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
 
 ```json
 {
-  "code": "K7QM", "version": 42, "phase": "lobby|playing|finished", "turn": 3,
+  "code": "K7QM", "version": 42, "phase": "lobby|playing|finished",
   "teams": [
     {
       "flag": "contarini", "joined_at": 1733150000, "seen_at": 1733150099,
@@ -70,16 +73,26 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
       "goods": {"linen": 0, "cloth": 3, "furs": 0},
       "interpreter": true, "spare_axle": false,
       "pace": "normal|fast", "rations": "full|half",
-      "moved_turn": 3, "card": null, "card_result": null, "score": null, "log": ["..."],
-      "epoch": 0, "released": false
+      "card": null, "card_result": null, "score": null, "log": ["4 buy linen"],
+      "epoch": 0, "released": false,
+      "news": {"id": "demand", "city": 4, "item": "furs"}, "bonus": null,
+      "orders": [{"id": "astrakhan_furs", "from": 4, "to": 16, "item": "furs", "qty": 3, "reward": 36, "deposit": 5}],
+      "capacity": 7, "load": 3,
+      "leg": {"to": 5, "stops": [5], "toll": 0, "need": {"oxcart": 1, "horses": 1, "camels": 1, "donkeys": 1}},
+      "prices": {"here": {"linen": {"buy": 4, "sell": 3}, "horses": {"buy": 6, "sell": 3}, "...": {}},
+                 "next": {"city": 5, "sell": {"linen": 3, "cloth": 4, "furs": 9}}}
     }
   ],
   "flags_taken": ["contarini"],
   "ranking": [{"flag": "contarini", "score": null, "rank": 1}],
   "board": {"stops": "... from CaravanBoard, sent once in the device/board config, not every poll"},
-  "events": [{"turn": 3, "text_key": "raid", "land": "desert", "results": [...]}]
+  "events": [{"id": 17, "type": "raid", "land": "desert", "results": [...]}]
 }
 ```
+
+The game also stores `event_seq` (the last event id) and `market` (`{city: {linen, cloth, furs: units bought minus
+sold}}`); neither is in the state. `capacity`, `load`, `leg` and `prices` are worked out per poll, never stored. A team's
+log line starts with the stop it was on.
 
 `card` (pending event): `{"id": "broken_axle", "land": "steppe", "options": ["a","b","c"]}`; the texts are front-end
 translation keys (`t()`), the effects stay on the server. `card_result`: `{"id","option","roll":null|1..6,"changes":{"silver":-3}}`.
@@ -130,24 +143,26 @@ Provisions per stop, by the land of the stop entered (`draft` where the walkthro
 | road | 2 | 2 | 1 | 2 |
 | mountains | - | 2 | 3 | 1 |
 
+The leg ahead (`leg`, every unfinished team): from its stop to the next city, the stops, the toll on them and per animal
+the provisions it would eat there with the team's pace, rations and news (the same cost travel charges; null where it
+cannot go, the mountains for the ox-cart). On the road it covers the stops still ahead.
+
 Dials, set at the city gate for the next leg: pace `fast` = each stop costs 1 provision less and the team loses 1 health
 when it leaves; rations `half` = each stop costs half (rounded up) and 1 health on leaving. Both: 2 health. A stop
 always costs at least 1 provision after pace and rations (fix round 2, S14: fast and half together made every stop
-free on a land that suits the animal, Tana to Almaliq on 1 provision).
+free on a land that suits the animal, Tana to Almaliq on 1 provision). Then the news: a drought 1 more, good grass 1
+less, still at least 1.
 Leaving is refused (`too_tired`) when the hearts it costs are at least the team's health (fix round 1, S3): a caught
 team (health 2) cannot leave on fast pace and half rations. A normal pace and full rations cost nothing, so that way
 out is always open.
 
-Turns: the class board's turn counter. A team on the road may move ONE stop per turn (`moved_turn < turn`) and must
-answer its pending card first. Moving pays the stop's provisions; a team whose provisions are less than the stop's
-cost is caught (it does not move, and the move is used). Landing on exactly 0 provisions is fine (fix round 1, S1).
-The class moves together (fix round 2, S12): the turn advances when the teacher taps Next turn, or automatically once
-every unfinished team, on the road AND in a city, has moved this turn (`moved_turn == turn`). A travel counts
-(arriving in a city and being caught are travels); leaving does not, so a team in a city holds the turn until it
-leaves and travels, or the teacher taps Next turn. A team in Almaliq never holds it. Leaving a city does not move the
-team; it moves from the next action on. `travel` and the teacher's `next_turn` take an optional `turn` (the turn the
-device or board showed when tapped); when it differs from the run's turn the tap is refused with `stale_turn` "Wait
-for the next turn." and nothing changes, so a double tap across the turn change counts once (S13).
+Own pace (round 3): there are no turns. A team on the road taps Travel whenever it is ready and moves one stop per
+tap, nobody waits for anybody, the teacher has no Next turn. It must answer its pending card first. Moving pays the
+stop's provisions; a team whose provisions are less than the stop's cost is caught (it does not move). Landing on
+exactly 0 provisions is fine (fix round 1, S1). Leaving a city does not move the team; it moves from the next action on.
+`travel` takes an optional `from` (the stop the device showed): when it differs from the team's stop the tap is
+refused with `stale_move` "That move already happened." and nothing changes, so a double tap moves one stop. Events
+get an `id` from the game's counter `event_seq`; devices tell them apart by it (it keeps counting after a reset).
 
 Caught (a stop the team cannot pay, health at 0, or a card says so; never for provisions reaching 0 through a card or a
 raid shelter, a card takes what provisions there are): back to `last_city`, lose one good (the largest stack, first in
@@ -161,11 +176,22 @@ city's sell price), gets exactly the shortfall from home: silver goes up by what
 stays behind) and after each of the team's city acts. `sell_transport` is refused (`not_here`) in a city whose stable
 sells no animals, so the money cannot be gamed there.
 
-Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the city's card if it has one. Almaliq:
-everything is sold at Almaliq prices; `score` = silver; status `finished`.
+Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the ox-cart left at Otrar, a demand
+come due (below), the orders for this city delivered (below). Almaliq then sells everything one unit at a time at the
+moving price, each unit moving it (the first family home gets the best prices), loses the orders still held,
+`score` = silver, status `finished`. Any other city tells its news (before its card), then deals its card if it has
+one. Running from raiders into a city is arriving there too.
 
-Prices (`draft`, silver). Buy at the price, sell at price minus 1 (min 1). Animals sell for half the city's price
-(rounded down). `-` = not sold there. A city where provisions are sold also buys them back at price minus 1 (min 1, no
+Prices (`draft`, silver), base prices below. Buy at the price, sell at price minus 1 (min 1). Animals sell for half the
+city's base price (rounded down). `-` = not sold there.
+
+Prices that move (round 3, `CaravanBoard::MARKET_STEP = 3`, draft): per city, per good, the game keeps the units all
+teams bought there minus the units they sold (`market`). A good's buy price is `base + sign(net) * intdiv(|net|, 3)`,
+kept between `max(1, ceil(base / 2))` and `base * 2`: every 3 units the class buys raise it by 1 silver, every 3 it
+sells lower it by 1. A good sells at the price its market will have once that unit is sold (the price at `net - 1`)
+minus 1, so buying one and selling it straight back never makes silver (with Urgench's +1 a step of the price
+between the two was a loop of free silver). Provisions, animals and the village stalls never move. The family's money,
+the End's score and `prices` use the current prices without moving them. A city where provisions are sold also buys them back at price minus 1 (min 1, no
 Urgench bonus), so a team that spent everything on food can still buy animals (fix round 1, S2); villages and Almaliq
 do not buy provisions.
 
@@ -181,6 +207,53 @@ do not buy provisions.
 | donkeys | 3 | 3 | 3 | 3 | 3 | 3 | - |
 
 Inn (Tana only): interpreter 4 silver, spare axle 2 silver. Villages: buy provisions for 2 each, sell any good for 3.
+
+Prices in the state (`prices`, per team, so the device never works prices out of the config): `here` = `{item: {buy,
+sell}}` for provisions, linen, cloth, furs and the four animals (animal `sell` = what the stable pays) where the team
+stands: its city (moving prices, its news, its demand) or a village stall on the road; null elsewhere on the road and
+for a team home in Almaliq. `next` = `{city: stopIndex, sell: {linen, cloth, furs}}`, what goods fetch in the next city
+right now with the team's demand; null for a finished team.
+
+City news (round 3, draft, `CaravanNews`): a team hears one piece of news in every city it arrives in except Almaliq,
+and Tana's when the game starts (or when it joins a running game). The die is the injected roller, one roll over the
+news that can happen there: never the team's last news (the same id, whatever its good), camel sickness only where
+camels are sold. A caught team keeps its news. `team.news = {id, city: stopIndex, item?}`, replaced at the next city.
+
+| id | effect |
+|---|---|
+| `drought` | each stop up to the next city (the city stop included) costs 1 provision more |
+| `green_grass` | each stop up to the next city costs 1 provision less (never under 1) |
+| `horse_fair` | animals cost half here (rounded up); the stable still pays half the base price |
+| `glut` | its good costs 2 less here, to buy and to sell (never under 1) |
+| `demand` | its good sells for 3 more in the next city: on arriving there `team.bonus = {city, item, amount: 3}`, cleared on leaving; the merchants who want it also ask 3 more for it, so the bonus pays for goods carried in |
+| `tax` | leaving this city costs 1 silver per good carried (what the team has); `leave` result `tax: n` |
+| `camel_sickness` | no camels for sale here (`buy_transport camels` refused `not_here`) |
+
+`glut` and `demand` draw their good with the die over linen, cloth, furs.
+
+Orders to deliver (round 3, draft, `CaravanBoard::ORDERS`, `CaravanOrders`): every city except Almaliq offers two, the
+same for every team, not exclusive; a team holds at most 2. `take_order` in the order's city pays a deposit of 5
+silver (`not_here`, `orders_full`, `no_silver`; a second tap changes nothing). `drop_order` in any city: gone, the
+deposit lost. Arriving in the order's city with the goods: delivered at once (before Almaliq sells the rest), the goods
+go to the order's merchant (not the market), reward + deposit come back, event `delivered`. Short: the order waits
+while the team is in that city, `deliver` there (refused `no_goods` while short; `not_here` in another city).
+Leaving that city with it undelivered loses it (`orders_lost`); in Almaliq the ones not delivered are lost at once.
+`from` and `to` are stop indexes.
+
+| id | from | bring | to | reward |
+|---|---|---|---|---|
+| `tana_linen` | Tana | 3 linen | Urgench | 30 |
+| `tana_furs` | Tana | 2 furs | Saray | 18 |
+| `astrakhan_cloth` | Astrakhan | 2 cloth | Saraichuk | 16 |
+| `astrakhan_furs` | Astrakhan | 3 furs | Otrar | 36 |
+| `saray_cloth` | Saray | 3 cloth | Urgench | 30 |
+| `saray_linen` | Saray | 2 linen | Otrar | 18 |
+| `saraichuk_furs` | Saraichuk | 3 furs | Urgench | 40 |
+| `saraichuk_linen` | Saraichuk | 4 linen | Almaliq | 36 |
+| `urgench_cloth` | Urgench | 3 cloth | Otrar | 30 |
+| `urgench_furs` | Urgench | 2 furs | Almaliq | 30 |
+| `otrar_cloth` | Otrar | 3 cloth | Almaliq | 42 |
+| `otrar_linen` | Otrar | 2 linen | Almaliq | 16 |
 
 Cards (`draft`; walkthrough cards marked W). Options A/B/C; the server rolls the die where a card says so.
 - steppe deck (q1): Broken axle W (A -2 provisions, B -3 silver, C -1 good; a spare axle cancels the card and is used
@@ -202,7 +275,8 @@ kind, a village with shelter, any stop of the `river` land) within reach: move t
 for it). None: roll 1-4 lose half the silver and half of every good (rounded down; the result says what was taken:
 `lost: {silver, goods: {linen, cloth, furs}}`), 5-6 caught. Results go to `events` and every device.
 
-Score: silver at the end (a team still on the road when the teacher ends the game sells its goods at Almaliq prices).
+Score: silver at the end (a team still on the road when the teacher ends the game scores its goods at Almaliq's
+current prices, its demand included, without moving them).
 Ranking (fix round 1, S4), for every team: first the teams that reached Almaliq, by score, then health; then the
 others by how far they got (stop index), then silver (score after the end), then health. Teams equal on the whole key
 share a place (1, 1, 3). While the game runs, `score` is null for a team still on the road.
@@ -212,10 +286,12 @@ one (the token is HMAC of `caravan:{id}:{code}:{flag}:{epoch}`, so the lost tabl
 `released`. The next join on that flag, from any tablet and in any phase, takes the team over with a new token and
 `released` false. A released flag is not in `flags_taken`. Releasing an unknown flag changes nothing.
 
-Refusals (fix round 1, S5): shop, stable, inn, dials or leave on the road -> `not_in_city`; travel in a city ->
+Refusals (fix round 1, S5): shop, stable, inn, dials, leave or orders on the road -> `not_in_city`; travel in a city ->
 `not_on_road`; any act after the end -> `finished`; any act by a team already in Almaliq while the game still runs ->
 `arrived` "Your caravan has reached Almaliq." (fix round 2, S15); `not_here` only for "That is not sold here." (a
-village selling linen, an inn outside Tana, selling animals where no stable buys them).
+village selling linen, an inn outside Tana, selling animals where no stable buys them, an order taken outside its city
+or delivered outside its destination); `stale_move` for a travel from a stop already left; `orders_full` "You already
+carry two orders.".
 
 ## Device page (a team's tablet or laptop)
 
@@ -225,20 +301,24 @@ Industry standard game UI (Bart: "industry standard game UI choices"):
   **Ready** button confirms. Once confirmed it is fixed for the game (the device remembers it; a reload goes straight
   back). Two devices on the same flag: the second sees "already taken" and the grid updates.
 - **Lobby**: "Waiting for the teacher to start", the team's banner, the other teams joining live.
-- **HUD bar** on every screen (top): the team's flag token, silver, hearts, provisions, bag `used/capacity`, turn.
+- **HUD bar** on every screen (top): the team's flag token, silver, hearts, provisions, bag `used/capacity` (round 3:
+  no turn).
   Round icons with a number beside each; numbers animate when they change.
 - **Town square** (in a city): the city's square picture (Tana art; other cities reuse it with their name until their
   art exists) with four round hotspot buttons: Market, Stable, Inn (Tana) and Gate. Hotspots pulse once on first visit.
-- **Market**: the market picture with the merchant. A row per good: round icon, name, owned, price to buy and to sell,
-  round minus/plus buttons. Provisions row. The bag meter shows capacity. Every tap is one action (server-checked); a
+- **Market**: the market picture with the merchant. A row per good: round icon, name, owned, price to buy and to sell
+  (from `team.prices.here`, an arrow when it moved, "In :city: :price" from `prices.next`), round minus/plus buttons. Provisions row. The bag meter shows capacity. Every tap is one action (server-checked); a
   refused action shakes the button and shows the reason in one toast.
 - **Stable**: the stable picture with the trader; the four animals as cards (picture, carries, eats per land, price);
   your current transport with "Sell for N". Buying a different kind sells the old one first (the card says so).
 - **Inn** (Tana): hire the interpreter, buy a spare axle; health is full in every city.
-- **Gate**: the two dials (pace, rations) as segmented round toggles with their cost spelled out, and a big **Leave**
-  button (disabled with the reason when there is no transport).
+- **Gate**: "The road to :city" from `team.leg` (stops, toll, provisions per animal), the two dials (pace, rations) as
+  segmented round toggles with their cost spelled out, and a big **Leave** button (disabled with the reason when there
+  is no transport).
+- **News** and **Orders** (round 3): this city's news as a card on the square; an `orders` hotspot and screen in every
+  city but Almaliq. Details in the round 3 file.
 - **Road**: where you are and what is next (land, stop, its provisions cost for your animals), one big **Travel on**
-  button (disabled until the next turn: "Wait for the next turn"), a mini route strip with all teams' tokens.
+  button (sends `from`, disabled while its request runs), a mini route strip with all teams' tokens.
 - **Event card**: a modal card (land colour, title, three option buttons A/B/C with their effect); after the choice the
   result shows on the card (die face when rolled) and the HUD numbers change.
 - **Caught**, **Finished** (score, rank, the podium when all have finished).
@@ -253,8 +333,8 @@ Industry standard game UI (Bart: "industry standard game UI choices"):
   `public/map-chart/*.geojson` into a small committed JSON), the route coloured by land, cities as round castle icons,
   event stops as round `?` icons, villages, the bridge, shelters. Every team is a round flag token on its stop; teams on
   the same stop fan out around it. A side list (scoreboard style): flag token, family, silver, hearts, provisions,
-  status. Top bar: turn number, **Next turn**, **Raid** (choose a land), **End**. Event results appear as one toast and
-  in a short log.
+  status. Top bar: the code chip, **Continue the lesson**, **Raid** (choose a land), **End** (round 3: no turn counter,
+  no Next turn). Event results appear as one toast and in a short log.
 - **Podium** at the end: top three on steps, then the list.
 
 ## Not in v1
@@ -268,6 +348,6 @@ the editor (the data file is the source until Bart's list), sound.
   joins on one flag, one wins; token checks; version), the API (403/404/409/422/throttle).
 - vitest: front-end pure helpers (formatting, fan-out positions, projection).
 - Playwright `tests/playwright/caravan-multiplayer.spec.ts`: a teacher context opens the game; 10 device contexts join
-  and pick 10 different flags (two of them race for the same flag: one wins); all shop at Tana and leave; the teacher
-  runs turns; every device travels; the board shows 10 tokens on the right stops; a raid; screenshots of board and a
+  and pick 10 different flags (two of them race for the same flag: one wins); all shop at Tana and leave; every device
+  travels at its own pace; the board shows 10 tokens on the right stops; a raid; screenshots of board and a
   device at each phase. Silent (the suite's mute stub).
