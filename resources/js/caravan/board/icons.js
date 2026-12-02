@@ -1,10 +1,12 @@
 /**
  * The board's glyphs. The map stops are round icons: the caravan line art where it exists
  * (resources/icons/line-art/Silk Road/Caravan: castle = city, bridge), simple shapes for the
- * rest, all in a 100 x 100 box. The scoreboard's columns use Heroicons outline (24, stroke 1.5).
+ * rest, all in a 100 x 100 box. The scoreboard's columns use Heroicons outline (24, stroke 1.5),
+ * provisions the devices' own sack.
  */
 import castleSvg from '../../../icons/line-art/Silk Road/Caravan/np_castle_55045_000000.svg?raw'
 import bridgeSvg from '../../../icons/line-art/Silk Road/Caravan/np_highway-bridge_6909503_000000.svg?raw'
+import { ICONS } from '../shared/icons.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const pathsOf = (svg) => [...svg.matchAll(/\sd="([^"]+)"/g)].map(m => m[1])
@@ -54,7 +56,9 @@ export function stopGlyph (kind, x, y, size, color) {
 const HERO = {
   silver: 'M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125',
   health: 'M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z',
-  provisions: 'M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z',
+  // The devices' sack (shared/icons.js), so provisions read the same on the board and the tablets.
+  provisions: ICONS.provisions,
+  key: 'M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z',
 }
 
 /** A Heroicons outline glyph for a scoreboard column (silver, health, provisions). */

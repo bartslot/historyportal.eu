@@ -4,7 +4,7 @@
  * segmented toggles with their cost spelled out, and the big Leave button, greyed with the reason).
  */
 import { t, tn } from '../../i18n.js'
-import { KIND_LABELS, leaveBlocker, leaveHealthCost, stopAt } from '../shared/format.js'
+import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, stopAt } from '../shared/format.js'
 import { roundIcon } from '../shared/icons.js'
 import { backBar, button, el, picture, pulse, screen } from './ui.js'
 import { baseKey } from './route.js'
@@ -75,7 +75,12 @@ export const inn = {
       innCard(ctx, 'interpreter', t('Interpreter'), t('Talks for you with riders and toll keepers. Some cards cost less.'), prices.interpreter, !!ctx.team.interpreter),
       innCard(ctx, 'spare_axle', t('Spare axle'), t('Fixes a broken axle once, for free.'), prices.spare_axle, !!ctx.team.spare_axle),
     )
-    return screen('inn', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Inn')), cards, el('p', 'text-sm text-base-content/70', t('Your caravan rests in every city: your hearts are full again.')))
+    // A caught caravan is let go here with few hearts: they only fill up again in the next city it reaches.
+    const health = Number(ctx.team.health) || 0
+    const rest = health >= MAX_HEALTH
+      ? t('Your caravan rests in every city: your hearts are full again.')
+      : tn('Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.', health)
+    return screen('inn', 'mx-auto w-full max-w-4xl', backBar(ctx, t('Inn')), cards, el('p', 'text-sm text-base-content/70', rest))
   },
 }
 

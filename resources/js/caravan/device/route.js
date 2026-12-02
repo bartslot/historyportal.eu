@@ -4,8 +4,9 @@
  */
 export const TOWN_VIEWS = ['square', 'market', 'stable', 'inn', 'gate']
 
+/** This tablet's team; a team the teacher released for another tablet is no longer this one's. */
 export function myTeam (state, me) {
-  return (me && state?.teams?.find(tm => tm.flag === me.flag)) || null
+  return (me && state?.teams?.find(tm => tm.flag === me.flag && !tm.released)) || null
 }
 
 export function screenFor ({ state, board, me, view = 'square', result = null, caught = false, gone = false }) {
@@ -14,9 +15,10 @@ export function screenFor ({ state, board, me, view = 'square', result = null, c
   const team = myTeam(state, me)
   if (!team) return 'select'
   if (state.phase === 'lobby') return 'lobby'
+  // The end wins over everything still open: a card, a catch.
+  if (team.status === 'finished' || state.phase === 'finished') return 'finished'
   if (result || team.card) return 'card'
   if (caught || team.status === 'caught') return 'caught'
-  if (team.status === 'finished' || state.phase === 'finished') return 'finished'
   if (team.status === 'road') return 'road'
   const stopId = board?.stops?.[team.stop]?.id
   if (view === 'inn' && stopId && stopId !== 'tana') return 'square'

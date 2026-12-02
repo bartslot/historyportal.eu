@@ -1,6 +1,7 @@
 /**
  * The class board's standings, scoreboard style, under the map: a row per team (flag token, family,
- * where it is, silver, hearts, provisions), furthest along first, read down three columns. The route
+ * where it is, silver, hearts, provisions, and a key that lets the team in again on another
+ * tablet), furthest along first, read down three columns. The route
  * is six times wider than it is tall, so the map takes the full width and the list the band below.
  * Rows are kept and moved, not rebuilt, and slide to their new place when the order changes. Sized
  * from the board's height (cqh) so the numbers read from the back of the class at 720 and 1080.
@@ -10,14 +11,15 @@ import { el } from '../../scene/dom.js'
 import { familyOf, flagToken } from './flags.js'
 import { heroIcon } from './icons.js'
 import { liveOrder } from './standings.js'
+import { button } from './lobby.js'
 
 export const COLUMNS = 3
 /** One row's height, in cqh of the board. */
-export const ROW_CQH = 7.4
+export const ROW_CQH = 6.4
 const SLIDE_MS = 400
 
+// A team on the road shows the stop it is on, like everyone else (fix round 1: "Volga", not "On the road").
 const STATUS = {
-  road: () => t('On the road'),
   caught: () => t('Caught'),
   finished: () => t('Finished'),
 }
@@ -25,8 +27,10 @@ const STATUS = {
 const VALUES = [['silver', () => t('Silver')], ['health', () => t('Health')], ['provisions', () => t('Provisions')]]
 
 export class Scoreboard {
-  constructor (host, stops) {
+  /** @param {HTMLElement} host  @param {object[]} stops  @param {{onRelease: (flag: string) => void}} opts */
+  constructor (host, stops, { onRelease }) {
     this.stops = stops
+    this._onRelease = onRelease
     this._rows = new Map()
     this.root = el('ol', 'grid shrink-0 grid-flow-col gap-x-6 border-t border-panel-hairline px-4')
     this.root.style.fontSize = 'clamp(14px, 2.5cqh, 30px)'
@@ -67,6 +71,12 @@ export class Scoreboard {
       cell.append(icon, n)
       row.appendChild(cell)
     }
+    const key = button('', 'btn-ghost btn-circle btn-sm shrink-0 text-panel-label', 'release', () => this._onRelease(flag))
+    key.dataset.flag = flag
+    key.setAttribute('aria-label', t('Let this team join again on another tablet'))
+    key.title = key.getAttribute('aria-label')
+    key.appendChild(heroIcon('key', 'h-5 w-5'))
+    row.appendChild(key)
     this._rows.set(flag, row)
     return row
   }

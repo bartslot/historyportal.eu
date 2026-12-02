@@ -600,6 +600,27 @@ final class JsTranslations
             ':family was caught.' => __(':family was caught.'),
             ':family reached :city.' => __(':family reached :city.'),
             ':family finished.' => __(':family finished.'),
+            // Fix round 1 (2026-12-02): refusals, connection, road news, release, End confirm.
+            'You can only do that in a city.' => __('You can only do that in a city.'),
+            'Leave the city through the gate first.' => __('Leave the city through the gate first.'),
+            'Your caravan is too tired for that. Choose a normal pace and full rations.' => __('Your caravan is too tired for that. Choose a normal pace and full rations.'),
+            'Too many taps at once. Wait a moment.' => __('Too many taps at once. Wait a moment.'),
+            'Reconnecting…' => __('Reconnecting…'),
+            'You paid :count silver at the bridge.' => __('You paid :count silver at the bridge.'),
+            'Your ox-cart stays behind in Otrar. You need new animals for the mountains.' => __('Your ox-cart stays behind in Otrar. You need new animals for the mountains.'),
+            'Your spare axle fixed it. It is used up now.' => __('Your spare axle fixed it. It is used up now.'),
+            'Your donkeys know the snow. Nothing happens.' => __('Your donkeys know the snow. Nothing happens.'),
+            'Raiders took :silver silver and :goods goods.' => __('Raiders took :silver silver and :goods goods.'),
+            'Raiders found nothing to take.' => __('Raiders found nothing to take.'),
+            'This game is full. Ask your teacher.' => __('This game is full. Ask your teacher.'),
+            'Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.' => __('Your caravan was caught: it has :count heart. Arrive in the next city to rest.|Your caravan was caught: it has :count hearts. Arrive in the next city to rest.'),
+            'End the game for every team?' => __('End the game for every team?'),
+            'End the game' => __('End the game'),
+            'Waiting for :count team|Waiting for :count teams' => __('Waiting for :count team|Waiting for :count teams'),
+            'Let this team join again on another tablet' => __('Let this team join again on another tablet'),
+            ':family can join again on a new tablet.' => __(':family can join again on a new tablet.'),
+            'Or go to :url and type the code' => __('Or go to :url and type the code'),
+            'Cancel' => __('Cancel'),
         ];
     }
 }

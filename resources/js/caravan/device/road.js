@@ -5,13 +5,16 @@
  * Travel on is never lost to a rebuild.
  */
 import { t, tn } from '../../i18n.js'
-import { LAND_COLOURS, stopAt, stopCost, teamsByStop, travelBlocker } from '../shared/format.js'
+import { LAND_COLOURS, LAND_LABELS, namedAfterLand, stopAt, stopCost, teamsByStop, travelBlocker } from '../shared/format.js'
 import { flagToken } from '../shared/icons.js'
 import { button, el, landChip, screen } from './ui.js'
 import { baseKey } from './route.js'
 import { villageStall } from './market.js'
 
 const stopName = (stop) => stop?.name ?? stop?.id ?? ''
+
+/** The stop's land chip, or null when the stop is simply called after its land ("Steppe" in the steppe). */
+const chipFor = (stop) => (stop && !namedAfterLand(stop, t(LAND_LABELS[stop.land] ?? '')) ? landChip(stop.land) : null)
 
 function costLine (ctx, team, index) {
   const stop = stopAt(ctx.board, index)
@@ -28,7 +31,7 @@ export function nextStop (ctx, team) {
   if (!stop) return null
   const box = el('div', 'flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-4')
   const head = el('div', 'flex flex-wrap items-center gap-3')
-  head.append(el('span', 'text-lg font-semibold', t('Next stop: :name', { name: stopName(stop) })), landChip(stop.land))
+  head.append(el('span', 'text-lg font-semibold', t('Next stop: :name', { name: stopName(stop) })), chipFor(stop) ?? '')
   box.append(head, el('p', 'text-base', costLine(ctx, team, index)))
   const cost = stopCost(ctx.board, team, index)
   if (cost !== null && cost > Number(team.provisions)) {
@@ -51,6 +54,24 @@ function tokens (ctx, flags) {
   return col
 }
 
+/**
+ * A stop's name under the strip. Wide: every city, on two alternating lines. Narrow (a phone): only the
+ * first and last city and your own stop (on the second line), so the names never run into each other.
+ */
+function stopLabel (stop, i, count, here, cityNo) {
+  const base = 'h-8 whitespace-nowrap text-center text-xs'
+  const wideLine = cityNo % 2 ? 'md:pt-4' : ''
+  const end = i === 0 ? 'self-start' : i === count - 1 ? 'self-end' : ''
+  if (end) return el('span', `${base} ${end} ${wideLine} text-base-content/70`, stopName(stop))
+  const city = stop.kind === 'city'
+  if (i === here) {
+    const lean = i < count / 4 ? 'self-start md:self-center' : i >= (count * 3) / 4 ? 'self-end md:self-center' : ''
+    const wide = city ? (cityNo % 2 ? '' : 'md:pt-0') : 'md:invisible'
+    return el('span', `${base} ${lean} pt-4 ${wide} font-semibold text-base-content`, stopName(stop))
+  }
+  return el('span', `${base} invisible md:visible ${wideLine} text-base-content/70`, city ? stopName(stop) : '')
+}
+
 /** Every stop as a dot in its land's colour (cities larger, named), every team's token above its stop. */
 export function routeStrip (ctx) {
   const stops = ctx.board?.stops ?? []
@@ -71,8 +92,7 @@ export function routeStrip (ctx) {
     dotRow.appendChild(dot)
     // City names alternate between two lines so neighbours (Astrakhan, Saray, Saraichuk) never overlap.
     const cityNo = stops.slice(0, i).filter(x => x.kind === 'city').length
-    const label = el('span', `h-8 whitespace-nowrap text-center text-xs text-base-content/70 ${cityNo % 2 ? 'pt-4' : ''}`, city ? stopName(stop) : '')
-    col.append(tokens(ctx, by[i]), dotRow, label)
+    col.append(tokens(ctx, by[i]), dotRow, stopLabel(stop, i, stops.length, here, cityNo))
     grid.appendChild(col)
   })
   return grid
@@ -88,7 +108,7 @@ export const road = {
     const team = ctx.team
     const stop = stopAt(ctx.board, team.stop)
     const where = el('div', 'flex flex-wrap items-center gap-3')
-    where.append(el('h1', 'font-history text-3xl font-semibold', t('You are at :name', { name: stopName(stop) })), landChip(stop?.land))
+    where.append(el('h1', 'font-history text-3xl font-semibold', t('You are at :name', { name: stopName(stop) })), chipFor(stop) ?? '')
     const blocked = travelBlocker(team, ctx.state)
     const go = el('div', 'flex flex-col gap-2')
     go.appendChild(button(t('Travel on'), { cls: 'btn-primary w-full text-lg', iconName: 'travel', disabled: !!blocked, data: { action: 'travel' }, onClick: (b) => ctx.act('travel', {}, b) }))

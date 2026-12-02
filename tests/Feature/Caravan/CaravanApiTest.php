@@ -11,7 +11,11 @@ use App\Models\Scene;
 use App\Models\User;
 use App\Services\Caravan\CaravanGame;
 use App\Services\Caravan\CaravanRules;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -58,11 +62,11 @@ class CaravanApiTest extends TestCase
         parent::tearDown();
     }
 
-    private function open(): array
+    private function open(int $status = 201): array
     {
         return $this->actingAs($this->teacher)
             ->postJson(route('caravan.store', $this->lesson->lesson_code), ['scene_id' => $this->scene->id])
-            ->assertCreated()->json();
+            ->assertStatus($status)->json();
     }
 
     private function teacher(string $code, string $action, array $more = []): TestResponse
@@ -92,8 +96,23 @@ class CaravanApiTest extends TestCase
         $this->assertSame(['interpreter' => 4, 'spare_axle' => 2], $game['board']['inn']);
         $this->assertSame(route('caravan.device', $game['state']['code']), $game['device_url']);
 
-        $again = $this->open();                                                         // the scene starts fresh
-        $this->assertNotSame($game['state']['code'], $again['state']['code']);
+    }
+
+    public function test_opening_the_scene_again_comes_back_to_its_live_game_and_only_an_ended_one_is_replaced(): void
+    {
+        $code = $this->open()['state']['code'];
+        $this->join($code, 'contarini');
+
+        $back = $this->open(200);                                                       // a reload of the class board
+        $this->assertSame([$code, 1], [$back['state']['code'], count($back['state']['teams'])]);
+
+        $this->teacher($code, 'end')->assertOk();
+        $fresh = $this->open()['state']['code'];
+        $this->assertNotSame($code, $fresh);
+        $this->assertSame(1, CaravanRun::count());
+
+        Carbon::setTestNow(Carbon::now()->addHours(25));
+        $this->assertNotSame($fresh, $this->open()['state']['code']);                   // an expired game is replaced too
         $this->assertSame(1, CaravanRun::count());
     }
 
@@ -234,10 +253,72 @@ class CaravanApiTest extends TestCase
         $this->assertSame('raid', end($raid['events'])['type']);
         $this->assertSame([['contarini', 'robbed'], ['pisani', 'safe']], array_map(fn (array $r): array => [$r['flag'], $r['outcome']], end($raid['events'])['results']));
 
+        // Half of 22 silver; one bolt of cloth halves to none.
+        $this->assertSame(['silver' => 11, 'goods' => ['linen' => 0, 'cloth' => 0, 'furs' => 0]], end($raid['events'])['results'][0]['lost']);
+
         $end = $this->teacher($code, 'end')->assertOk()->json('state');
         $this->assertSame('finished', $end['phase']);
         $this->assertCount(2, $end['ranking']);
         $this->postJson(route('caravan.join', $code), ['flag' => 'doria'])->assertStatus(410);
+        $this->act($code, 'pisani', $tokens['pisani'], 'travel')->assertStatus(422)
+            ->assertExactJson(['error' => 'finished', 'message' => 'This game has ended.']);
+    }
+
+    public function test_the_teacher_releases_a_flag_so_the_team_goes_on_from_another_tablet(): void
+    {
+        $code = $this->open()['state']['code'];
+        $old = $this->join($code, 'contarini');
+        $this->join($code, 'pisani');
+        $this->teacher($code, 'start');
+        $this->act($code, 'contarini', $old, 'buy_transport', ['kind' => 'horses'])->assertOk();
+
+        $released = $this->teacher($code, 'release', ['flag' => 'contarini'])->assertOk()->json('state');
+        $this->assertSame([1, true, 'horses'], [$released['teams'][0]['epoch'], $released['teams'][0]['released'], $released['teams'][0]['transport']]);
+        $this->assertSame(['pisani'], $released['flags_taken']);
+        $this->act($code, 'contarini', $old, 'buy', ['item' => 'provisions'])->assertForbidden();   // the lost tablet is out
+
+        $new = $this->join($code, 'contarini');
+        $this->assertNotSame($old, $new);
+        $state = $this->act($code, 'contarini', $new, 'buy', ['item' => 'provisions'])->assertOk()->json('state');
+        $this->assertSame([false, 'horses', ['contarini', 'pisani']], [$state['teams'][0]['released'], $state['teams'][0]['transport'], $state['flags_taken']]);
+        $this->postJson(route('caravan.join', $code), ['flag' => 'contarini'])->assertStatus(409);
+        $this->teacher($code, 'release')->assertStatus(422)->assertJsonValidationErrors('flag');
+    }
+
+    public function test_a_tablet_without_a_camera_types_the_code_and_a_wrong_code_gets_a_friendly_page(): void
+    {
+        $this->withoutVite();                                                          // no front-end build in the tests
+        $code = $this->open()['state']['code'];
+        $this->app['auth']->forgetGuards();
+
+        $this->get(route('caravan.enter'))->assertOk()->assertSee('Type the code from the class screen')->assertDontSee('Check the code on the class screen.');
+        $this->get(route('caravan.enter', ['code' => strtolower($code)]))->assertRedirect(route('caravan.device', $code));
+        $this->get(route('caravan.enter', ['code' => 'O0']))->assertOk()->assertSee('Check the code on the class screen.');
+
+        $this->get(route('caravan.device', 'ZZZZ'))->assertNotFound()->assertSee('This game has ended, or the code is wrong.')->assertSee(route('caravan.enter'));
+        Carbon::setTestNow(Carbon::now()->addHours(25));
+        $this->get(route('caravan.device', $code))->assertStatus(410)->assertSee('This game has ended, or the code is wrong.');
+    }
+
+    public function test_guessing_codes_on_the_device_page_still_counts_as_misses(): void
+    {
+        $this->withoutVite();
+        foreach (range(1, 20) as $i) {
+            $this->get(route('caravan.device', 'ZZZZ'))->assertNotFound();
+        }
+
+        $this->get(route('caravan.device', 'ZZZZ'))->assertStatus(429);
+        $this->getJson(route('caravan.state', 'ZZZY'))->assertStatus(429);              // one counter for page and API
+    }
+
+    public function test_a_class_of_fifteen_tablets_and_the_board_fit_inside_the_game_limits(): void
+    {
+        $request = Request::create('/caravan/abcd/state');
+        $request->setRouteResolver(fn (): Route => (new Route('GET', 'caravan/{code}/state', []))->bind($request));
+        $limits = fn (string $name): array => array_map(fn (Limit $l): array => [$l->maxAttempts, $l->key], Arr::wrap(RateLimiter::limiter($name)($request)));
+
+        $this->assertSame([[2400, 'caravan-read-run:ABCD'], [3000, 'caravan-read-ip:127.0.0.1']], $limits('caravan-read'));
+        $this->assertSame([[2400, 'caravan-act:ABCD']], $limits('caravan-act'));
     }
 
     public function test_a_device_reading_with_its_token_marks_its_team_present_without_a_new_version(): void

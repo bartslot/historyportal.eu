@@ -1,7 +1,7 @@
 /**
  * The class board's map geometry, pure (vitest: __tests__/geo.test.js): the projection, stops
  * pushed apart where real geography crowds them (the Volga ferry sits 9 px from Astrakhan), and
- * the fan of team tokens around one stop.
+ * where the team tokens go around their stops.
  */
 
 const RAD = Math.PI / 180
@@ -30,23 +30,11 @@ export function makeProjection (bounds, width, height, pad = 0) {
 
 /**
  * Push points apart until no two are closer than `minDist`, each moving half the overlap. Returns
- * new points; the input is untouched. Two points on the same spot part left and right. With `box`
- * ({x0, y0, x1, y1}) every point is also kept inside it (tokens never leave the map).
- * ponytail: O(n^2) per round, fine for 21 stops or 15 tokens; a grid if a board ever has hundreds.
+ * new points; the input is untouched. Two points on the same spot part left and right.
+ * ponytail: O(n^2) per round, fine for 21 stops; a grid if a board ever has hundreds.
  */
-export function spread (points, minDist, rounds = 60, box = null) {
+export function spread (points, minDist, rounds = 60) {
   const p = points.map(({ x, y }) => ({ x, y }))
-  const keepIn = () => {
-    if (!box) return false
-    let moved = false
-    for (const q of p) {
-      const x = Math.min(box.x1, Math.max(box.x0, q.x))
-      const y = Math.min(box.y1, Math.max(box.y0, q.y))
-      if (x !== q.x || y !== q.y) { q.x = x; q.y = y; moved = true }
-    }
-    return moved
-  }
-  keepIn()
   for (let round = 0; round < rounds; round++) {
     let moved = false
     for (let i = 0; i < p.length; i++) {
@@ -64,32 +52,70 @@ export function spread (points, minDist, rounds = 60, box = null) {
         moved = true
       }
     }
-    if (keepIn()) moved = true
     if (!moved) break
   }
   return p
 }
 
 /**
- * Where `count` tokens of `size` px sit around a stop, as offsets from its centre: rings from
- * `radius` outwards, each ring filled from the top and centred on it, so one team sits straight
- * above the stop and two sit either side of the top. No two tokens overlap (chords >= size + gap).
- * @returns {{x: number, y: number}[]}
+ * Where every stop's team tokens go: each token on the nearest free spot around its stop, ring by
+ * ring outwards from the group's `r0`, and on a ring the angle nearest the group's `angle` first.
+ * Free means inside `box` ({x0, y0, x1, y1}), `size / 2` clear of every `fixed` circle ({x, y, r}:
+ * the stop icons and city names) and `size + gap` from every token placed before it. Greedy in the
+ * order given, so the same teams always land on the same spots. A token with no free spot within
+ * `rings` rings (a full map) takes its first spot anyway.
+ * ponytail: tokens x rings x angles x (fixed + tokens) checks, about 10^5 for fifteen teams.
+ * @param {{x: number, y: number, count: number, r0: number, angle?: number}[]} groups
+ * @returns {{x: number, y: number}[][]} per group, its tokens' centres
  */
-export function fanOut (count, size, radius, gap = Math.max(2, size * 0.12)) {
-  const step = size + gap
-  const out = []
-  for (let ring = 0; out.length < count; ring++) {
-    const r = radius + ring * step
-    const capacity = Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, step / (2 * r)))))
-    const m = Math.min(capacity, count - out.length)
-    const angle = (2 * Math.PI) / capacity
-    for (let j = 0; j < m; j++) {
-      const a = -Math.PI / 2 + (j - (m - 1) / 2) * angle
-      out.push({ x: r * Math.cos(a), y: r * Math.sin(a) })
+export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], rings = 12 } = {}) {
+  const placed = []
+  const inBox = (q) => !box || (q.x >= box.x0 && q.x <= box.x1 && q.y >= box.y0 && q.y <= box.y1)
+  const free = (q) => inBox(q)
+    && fixed.every(f => Math.hypot(q.x - f.x, q.y - f.y) >= f.r + size / 2)
+    && placed.every(p => Math.hypot(q.x - p.x, q.y - p.y) >= size + gap)
+  const step = (size + gap) / 2
+  return groups.map(({ x, y, count, r0, angle = -Math.PI / 2 }) => {
+    const out = []
+    for (let n = 0; n < count; n++) {
+      let spot = null
+      let first = null
+      for (let k = 0; k < rings && !spot; k++) {
+        const r = r0 + k * step
+        const m = Math.max(8, Math.ceil((2 * Math.PI * r) / (size / 3)))
+        for (let j = 0; j < m && !spot; j++) {
+          const turn = (j % 2 ? 1 : -1) * Math.ceil(j / 2)   // 0, +1, -1, +2, -2, ...
+          const a = angle + (turn * 2 * Math.PI) / m
+          const q = { x: x + r * Math.cos(a), y: y + r * Math.sin(a) }
+          if (!first && inBox(q)) first = q
+          if (free(q)) spot = q
+        }
+      }
+      spot = spot ?? first ?? { x, y: y - r0 }
+      placed.push(spot)
+      out.push(spot)
     }
+    return out
+  })
+}
+
+/**
+ * The side of point `p` with the most room: away from the `others` ({x, y}) within `reach`, nearer
+ * ones pushing harder, with a slight lift (above a stop is where the eye looks first). Radians.
+ */
+export function roomiest (p, others, reach, lift = 0.6) {
+  let vx = 0
+  let vy = -lift
+  for (const o of others) {
+    const dx = p.x - o.x
+    const dy = p.y - o.y
+    const d = Math.hypot(dx, dy)
+    if (d < 1 || d > reach) continue
+    const w = 1 - d / reach
+    vx += (dx / d) * w
+    vy += (dy / d) * w
   }
-  return out
+  return Math.atan2(vy, vx)
 }
 
 /** An SVG path for a flat [lng, lat, lng, lat, ...] ring. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { boundsOf, makeProjection, spread, fanOut, ringPath } from '../geo.js'
+import { boundsOf, makeProjection, spread, placeTokens, ringPath, roomiest } from '../geo.js'
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -40,54 +40,55 @@ describe('spread', () => {
     expect(input[1]).toEqual({ x: 109, y: 103 })
   })
 
-  it('keeps points inside a box while parting them (a crowd at the map edge)', () => {
-    const crowd = [{ x: -10, y: 50 }, { x: 5, y: 50 }, { x: 5, y: 52 }]
-    const out = spread(crowd, 30, 200, { x0: 15, y0: 15, x1: 485, y1: 185 })
-    for (const q of out) {
-      expect(q.x).toBeGreaterThanOrEqual(15)
-      expect(q.y).toBeGreaterThanOrEqual(15)
-    }
-    for (let i = 0; i < out.length; i++) {
-      for (let j = i + 1; j < out.length; j++) expect(dist(out[i], out[j])).toBeGreaterThanOrEqual(29)
-    }
-  })
-
   it('parts two stops on the same spot and leaves far ones where they are', () => {
     const out = spread([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 500, y: 0 }], 20)
     expect(dist(out[0], out[1])).toBeGreaterThanOrEqual(19.5)
     expect(out[2]).toEqual({ x: 500, y: 0 })
   })
+
 })
 
-describe('fanOut', () => {
-  it('puts one team straight above its stop', () => {
-    const [only] = fanOut(1, 30, 40)
-    expect(only.x).toBeCloseTo(0, 5)
-    expect(only.y).toBeCloseTo(-40, 5)
+describe('placeTokens', () => {
+  const size = 32
+  const apart = (pts) => pts.every((p, i) => pts.every((q, j) => i === j || dist(p, q) >= size + 2 - 1e-6))
+
+  it('puts one team on its stop\'s chosen side, straight up by default', () => {
+    const [[up]] = placeTokens([{ x: 200, y: 200, count: 1, r0: 40 }], size)
+    expect(up.x).toBeCloseTo(200, 5)
+    expect(up.y).toBeCloseTo(160, 5)
+    const [[right]] = placeTokens([{ x: 200, y: 200, count: 1, r0: 40, angle: 0 }], size)
+    expect(right.x).toBeCloseTo(240, 5)
   })
 
-  it('centres a partial ring on the top', () => {
-    const [a, b] = fanOut(2, 30, 40)
-    expect(a.x).toBeCloseTo(-b.x, 5)
-    expect(a.y).toBeCloseTo(b.y, 5)
-    expect(a.y).toBeLessThan(0)
-  })
-
-  it.each([1, 2, 5, 9, 15])('places %i tokens without any two overlapping', (count) => {
-    const size = 32
-    const out = fanOut(count, size, 36)
+  it.each([1, 2, 5, 9, 15])('places %i tokens of one stop without any two overlapping', (count) => {
+    const [out] = placeTokens([{ x: 300, y: 300, count, r0: 36 }], size)
     expect(out).toHaveLength(count)
-    for (let i = 0; i < out.length; i++) {
-      for (let j = i + 1; j < out.length; j++) expect(dist(out[i], out[j])).toBeGreaterThanOrEqual(size)
-      expect(Math.hypot(out[i].x, out[i].y)).toBeGreaterThanOrEqual(36 - 1e-6)   // clear of the stop icon
+    expect(apart(out)).toBe(true)
+    for (const p of out) expect(dist(p, { x: 300, y: 300 })).toBeGreaterThanOrEqual(36 - 1e-6)
+  })
+
+  it('keeps fifteen teams at a stop by the map edge inside the box (all of Tana at the start)', () => {
+    const box = { x0: 23, y0: 23, x1: 777, y1: 377 }
+    const [out] = placeTokens([{ x: 40, y: 120, count: 15, r0: 36 }], size, { box })
+    expect(apart(out)).toBe(true)
+    for (const p of out) {
+      expect(p.x).toBeGreaterThanOrEqual(box.x0)
+      expect(p.y).toBeGreaterThanOrEqual(box.y0)
     }
   })
 
-  it('keeps fifteen teams at the start within two rings', () => {
-    const size = 32
-    const out = fanOut(15, size, 36)
-    const reach = Math.max(...out.map(p => Math.hypot(p.x, p.y)))
-    expect(reach).toBeLessThanOrEqual(36 + 2 * (size + size * 0.12) + 1e-6)
+  it('never puts a token on another stop or a city name', () => {
+    // The Volga ferry with Saray just above it and Saray's name to its left (tester 12-02).
+    const fixed = [{ x: 100, y: 60, r: 18 }, { x: 70, y: 60, r: 12 }, { x: 55, y: 60, r: 12 }]
+    const out = placeTokens([{ x: 100, y: 100, count: 4, r0: 30 }, { x: 100, y: 60, count: 3, r0: 36 }], size, { fixed })
+    const all = out.flat()
+    expect(apart(all)).toBe(true)
+    for (const p of all) for (const f of fixed) expect(dist(p, f)).toBeGreaterThanOrEqual(f.r + size / 2 - 1e-6)
+  })
+
+  it('lands the same teams on the same spots every time', () => {
+    const groups = [{ x: 100, y: 100, count: 3, r0: 30 }, { x: 160, y: 100, count: 2, r0: 30 }]
+    expect(placeTokens(groups, size)).toEqual(placeTokens(groups, size))
   })
 })
 
@@ -95,5 +96,14 @@ describe('ringPath', () => {
   it('draws a closed path through the projected points', () => {
     expect(ringPath([0, 0, 1, 0, 1, 1], (x, y) => [x * 10, y * 10])).toBe('M0.0 0.0L10.0 0.0L10.0 10.0Z')
     expect(ringPath([], (x, y) => [x, y])).toBe('')
+  })
+})
+
+describe('roomiest', () => {
+  it('points up when nothing is near, and away from a crowded side', () => {
+    expect(roomiest({ x: 0, y: 0 }, [], 100)).toBeCloseTo(-Math.PI / 2)
+    // A neighbour straight above (Saray over the Volga ferry): the fan opens downwards.
+    const a = roomiest({ x: 0, y: 0 }, [{ x: 0, y: -20 }], 100)
+    expect(Math.sin(a)).toBeGreaterThan(0)
   })
 })

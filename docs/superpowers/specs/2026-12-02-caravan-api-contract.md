@@ -6,21 +6,34 @@ board can be built at the same time.
 ## Routes (names)
 
 Teacher, web middleware + auth, `canManage($lesson)` (copy `RaceController`):
-- `POST /lesson/{lessonCode}/caravans` name `caravan.store`, body `{scene_id}` -> 201 `{state, board, device_url}`
-- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|next_turn|raid|end|reset, land?}` -> `{state}`
+- `POST /lesson/{lessonCode}/caravans` name `caravan.store`, body `{scene_id}` -> `{state, board, device_url}`: 200 with
+  the scene's live, unfinished run (same code, same teams: the board resumes it), 201 with a new run when there is none
+  or it is finished or expired.
+- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|next_turn|raid|release|end|reset, land?, flag?}` ->
+  `{state}`. `land` is required for `raid`; `flag` is required for `release` (lets that team join again on another
+  tablet: same state, `epoch` + 1 so the old token stops working, `released: true`).
 - `DELETE /caravans/{code}` name `caravan.destroy` -> 204
 
 Device, public (copy `RaceDeviceController`, misses on unknown codes):
-- `GET /caravan/{code}` name `caravan.device` -> view `caravan.device` with `$config` (below)
+- `GET /caravan` name `caravan.enter` -> view `caravan.enter`: "Type the code from the class screen", a 4-letter input,
+  Go. The form is a GET with `?code=`; a code of the right shape redirects to `/caravan/{CODE}`.
+- `GET /caravan/{code}` name `caravan.device` -> view `caravan.device` with `$config` (below); unknown, deleted or
+  expired code -> view `caravan.gone` ("This game has ended, or the code is wrong." + a link to `caravan.enter`) with
+  status 404 / 410 (unknown codes count as misses).
 - `GET /caravan/{code}/state?since={version}` name `caravan.state` -> `{state}` or `{unchanged: true}` when
   `since == version`. Optional header `X-Caravan-Token` + `?flag=` marks that team `seen_at` (no version bump).
 - `POST /caravan/{code}/join` name `caravan.join`, body `{flag}` (or `{flag, token}` to rejoin) ->
-  `{flag, token, state}`; 409 `{error: 'flag_taken', message}`; 422 unknown flag; 410 when the run is finished/expired.
+  `{flag, token, state}`; 409 `{error: 'flag_taken', message}` or `{error: 'game_full', message}`; 422 unknown flag;
+  410 `{error: 'finished', message}` when the run is finished (a plain 410 when it expired). A released flag joins
+  without a token (in any phase) and gets a new token.
 - `POST /caravan/{code}/act` name `caravan.act`, header `X-Caravan-Token`, body `{flag, action, ...}` ->
-  `{state, result}`; 403 bad token; 422 `{error, message}` (message is plain English; the device shows `t(message)`).
+  `{state, result}`; 403 bad token (also the old token of a released team; `{error: 'not_joined'}` for a signed flag
+  that never joined); 422 `{error, message}` (message is plain English; the device shows `t(message)`).
 
-Throttles (school NAT: all 15 devices share ONE IP): `caravan-read` 1200/min per run and 1500/min per IP;
-`caravan-act` 600/min per run; `caravan-join` 60/min per IP.
+Token: `hash_hmac('sha256', "caravan:{id}:{code}:{flag}:{epoch}", app.key)`, `epoch` = the team's (0 until released).
+
+Throttles (school NAT: all 15 devices share ONE IP): `caravan-read` 2400/min per run and 3000/min per IP;
+`caravan-act` 2400/min per run; `caravan-join` 60/min per IP; `caravan-enter` (the code page) 300/min per IP.
 
 ## `$config` for the device page (`window.CARAVAN_DEVICE`)
 
@@ -35,7 +48,8 @@ Throttles (school NAT: all 15 devices share ONE IP): `caravan-read` 1200/min per
 `CaravanBoard::config()` = `{stops: [{i, id, lng, lat, land, kind, name, shelter: bool, card: deck|null, toll: n|null}],
 lands: ['steppe','river','desert','road','mountains'], prices: {cityId: {item: n|null}}, capacity: {kind: n},
 eats: {land: {kind: n|null}}, inn: {interpreter: 4, spare_axle: 2}, village: {provisions: 2, sell: 3},
-start: {silver: 40, health: 5, provisions: 0}, max_health: 5, max_teams: 15}`.
+caught: {provisions: 3, health: 2, silver_min: 10}, start: {silver: 40, health: 5, provisions: 0}, max_health: 5,
+max_teams: 15}`.
 Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `public/images/caravan/flags/{id}.svg`
 (integration step; front-ends use `{flag_url}/{id}.svg`).
 
@@ -44,28 +58,40 @@ Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `p
 | action | payload | where |
 |---|---|---|
 | `buy` | `{item: linen|cloth|furs|provisions}` (one unit) | city (price) or village (provisions only, 2) |
-| `sell` | `{item: linen|cloth|furs}` (one unit) | city (price - 1, Urgench +1) or village (3) |
+| `sell` | `{item: linen|cloth|furs|provisions}` (one unit) | city (price - 1, min 1; Urgench +1 on goods) or village (goods only, 3); provisions only where the city sells them |
 | `buy_transport` | `{kind: oxcart|horses|camels|donkeys}` | city stable; sells the old kind first (half price) |
 | `sell_transport` | `{}` | city stable |
 | `hire` | `{item: interpreter|spare_axle}` | Tana inn |
 | `set_dials` | `{pace: normal|fast, rations: full|half}` | city gate |
-| `leave` | `{}` | city; needs transport and not too heavy -> status `road` (stays on the same stop) |
-| `travel` | `{}` | road; one stop per turn; pays provisions; may set `card` |
+| `leave` | `{}` | city; needs transport, not too heavy, and the dials' hearts (fast + half) below health -> status `road` (stays on the same stop) |
+| `travel` | `{}` | road; one stop per turn; pays provisions (provisions < cost: caught, the move is used); may set `card` |
+
+On the road every city action (buy, sell, buy_transport, sell_transport, hire, set_dials, leave) is refused with
+`not_in_city`; `travel` in a city with `not_on_road`; any act after the end with `finished`.
 | `choose` | `{option: a|b|c}` | when `card` is pending |
 
 Refusal errors (`error` code -> English `message`): `not_your_turn` "Wait for the next turn.", `no_silver`
 "Not enough silver.", `bag_full` "Your animals cannot carry more.", `no_transport` "Buy animals at the stable first.",
 `not_here` "That is not sold here.", `card_pending` "Choose what to do first.", `not_playing` "The game has not
-started yet.", `no_goods` "You have none of that.", `mountains_oxcart` "An ox-cart cannot climb into the mountains.".
+started yet.", `no_goods` "You have none of that.", `mountains_oxcart` "An ox-cart cannot climb into the mountains.",
+`not_in_city` "You can only do that in a city.", `not_on_road` "Leave the city through the gate first.", `too_tired`
+"Your caravan is too tired for that. Choose a normal pace and full rations.", `finished` "This game has ended.".
+Join and token errors: `flag_taken` "That flag is already taken." (409), `game_full` "The game is full." (409),
+`not_joined` "Pick your flag first." (403).
 
-`result` for `travel`/`choose`: `{moved_to?, paid?, card?: {id, land, options}, roll?: 1..6, changes?: {silver?,
-health?, provisions?, goods?: {item: n}}, caught?: bool, arrived?: cityId}`.
+`result` for `travel`/`choose`: `{moved_to?, paid?, toll?: n, cart_left?: true, card?: {id, land, options}, roll?: 1..6,
+changes?: {silver?, health?, provisions?, goods?: {item: n}}, caught?: bool, arrived?: cityId}`. `toll` is the silver
+actually paid at the bridge and is present only when something was paid (a team with 0 silver crosses free).
+`card_result` may carry `cancelled_by: 'spare_axle'|'donkeys'` (the card did nothing).
 
 ## State
 
 As in the design spec. Per team also `capacity` (current transport's) and `load` (goods count), so front-ends never
-recompute rules. `events`: last 20 `{turn, type: raid|caught|arrived|finished|turn, land?, flag?, stop?,
-results?: [{flag, outcome: shelter|robbed|caught|safe, to_stop}]}`.
+recompute rules, and `epoch` (int) + `released` (bool). `flags_taken` leaves out released flags. `ranking`: every
+team, `[{flag, score: n|null, rank}]` in order (Almaliq first by score then health, then the rest by stop, silver or
+score after the end, health; equal keys share a rank: 1, 1, 3). `events`: last 20 `{turn, type:
+raid|caught|arrived|finished|turn, land?, flag?, stop?, results?: [{flag, outcome: shelter|robbed|caught|safe, to_stop,
+rolls, lost?: {silver: n, goods: {linen: n, cloth: n, furs: n}}}]}` (`lost` on robbed only, zeros allowed).
 
 ## Card texts (front-end only)
 

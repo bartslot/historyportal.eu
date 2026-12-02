@@ -12,9 +12,12 @@ use App\Services\Caravan\CaravanBoard;
 use App\Services\Caravan\CaravanGame;
 use App\Support\Locales;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * A team device in the caravan game: the device page /caravan/{code} (the QR opens it), picking a
@@ -26,11 +29,37 @@ class CaravanDeviceController extends Controller
     /** Unknown codes one address may try per minute (a typo or two, not a scan). */
     private const MISSES_PER_MINUTE = 20;
 
+    /** A code as the class screen shows it: four of the race alphabet (no 0/O, 1/I/L). */
+    private const CODE_PATTERN = '/^[A-HJ-NP-Z2-9]{4}$/';
+
     public function __construct(private readonly CaravanGame $game) {}
 
-    public function show(string $code): View
+    /**
+     * The code page /caravan, for a tablet that cannot scan the QR: type the code, Go. The form sends
+     * ?code= here (no script needed), and a code of the right shape goes on to its game.
+     */
+    public function enter(Request $request): View|RedirectResponse
     {
-        $run = $this->live($code, ['lesson']);
+        $code = strtoupper(trim((string) $request->query('code', '')));
+        if (preg_match(self::CODE_PATTERN, $code) === 1) {
+            return redirect()->route('caravan.device', $code);
+        }
+
+        return view('caravan.enter', ['code' => $code]);
+    }
+
+    /** The device page, or a friendly page (still 404 / 410) when the code is wrong or the game is over. */
+    public function show(string $code): View|Response
+    {
+        try {
+            $run = $this->live($code, ['lesson']);
+        } catch (HttpException $e) {
+            if (! in_array($e->getStatusCode(), [404, 410], true)) {
+                throw $e;
+            }
+
+            return response()->view('caravan.gone', [], $e->getStatusCode());
+        }
         // A pupil's device speaks the lesson's language, not whatever the visitor's browser last had.
         if (Locales::isSupported($run->lesson->language)) {
             app()->setLocale($run->lesson->language);

@@ -21,12 +21,20 @@ export const caught = {
   },
 }
 
-function step (ctx, team, place, height) {
+/** Step heights by place, not by position: two teams sharing first both stand on the tall step. */
+const STEP_HEIGHTS = { 1: 108, 2: 72, 3: 48 }
+
+/** Where the team got to: the ranking counts the road first, so the class sees why 30 silver at Tana ranks low. */
+const whereOf = (ctx, tm) => (tm.status === 'finished' ? t('Finished') : stopAt(ctx.board, tm.stop)?.name ?? '')
+
+function step (ctx, { team, place } = {}) {
   const col = el('div', 'flex w-28 flex-col items-center gap-2')
   if (!team) return col
+  const height = STEP_HEIGHTS[place] ?? STEP_HEIGHTS[3]
   col.append(
     flagToken(ctx.cfg.flag_url, ctx.flags, team.flag, { size: 56, cls: team.flag === ctx.me?.flag ? 'ring-2 ring-primary' : '' }),
     el('span', 'w-full truncate text-center text-sm font-semibold', flagInfo(ctx.flags, team.flag).family),
+    el('span', 'w-full truncate text-center text-sm text-base-content/80', whereOf(ctx, team)),
     el('span', 'text-sm tabular-nums text-base-content/80', t(':count silver', { count: team.score ?? team.silver ?? 0 })),
   )
   const block = el('div', 'flex w-full items-start justify-center rounded-t-box bg-base-300 pt-2 font-history text-3xl font-semibold')
@@ -40,11 +48,11 @@ function podium (ctx) {
   const ranked = places(ctx.state?.teams)
   const steps = el('div', 'flex items-end justify-center gap-2')
   steps.dataset.podium = ''
-  steps.append(step(ctx, ranked[1]?.team, ranked[1]?.place, 72), step(ctx, ranked[0]?.team, ranked[0]?.place, 108), step(ctx, ranked[2]?.team, ranked[2]?.place, 48))
+  steps.append(step(ctx, ranked[1]), step(ctx, ranked[0]), step(ctx, ranked[2]))
   const rest = el('ol', 'flex w-full max-w-md flex-col gap-1')
   ranked.slice(3).forEach(({ team: tm, place }) => {
     const li = el('li', 'flex items-center gap-3 rounded-box bg-base-200 px-3 py-1 text-left')
-    li.append(el('span', 'w-6 text-right font-semibold tabular-nums', place), flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 32 }), el('span', 'flex-1 truncate', flagInfo(ctx.flags, tm.flag).family), el('span', 'tabular-nums', t(':count silver', { count: tm.score ?? tm.silver ?? 0 })))
+    li.append(el('span', 'w-6 text-right font-semibold tabular-nums', place), flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 32 }), el('span', 'flex-1 truncate', flagInfo(ctx.flags, tm.flag).family), el('span', 'shrink-0 truncate text-sm text-base-content/80', whereOf(ctx, tm)), el('span', 'tabular-nums', t(':count silver', { count: tm.score ?? tm.silver ?? 0 })))
     rest.appendChild(li)
   })
   const box = el('div', 'flex w-full flex-col items-center gap-4')
@@ -53,7 +61,7 @@ function podium (ctx) {
 }
 
 export const finished = {
-  key: (ctx) => JSON.stringify([baseKey(ctx), (ctx.state?.teams ?? []).map(tm => [tm.flag, tm.status, tm.score, tm.silver, tm.health])]),
+  key: (ctx) => JSON.stringify([baseKey(ctx), (ctx.state?.teams ?? []).map(tm => [tm.flag, tm.status, tm.stop, tm.score, tm.silver, tm.health])]),
   render (ctx) {
     const teams = ctx.state?.teams ?? []
     const all = ctx.state?.phase === 'finished' || teams.every(tm => tm.status === 'finished')

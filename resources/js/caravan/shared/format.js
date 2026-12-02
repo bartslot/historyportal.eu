@@ -100,6 +100,7 @@ export function leaveBlocker (team, phase) {
   if (phase !== 'playing') return 'The game has not started yet.'
   if (!team?.transport || team.transport === 'none') return 'Buy animals at the stable first.'
   if (Number(team.load) > Number(team.capacity)) return 'Your animals cannot carry more.'
+  if (leaveHealthCost(team) > 0 && leaveHealthCost(team) >= Number(team.health)) return 'Your caravan is too tired for that. Choose a normal pace and full rations.'
   return null
 }
 
@@ -141,23 +142,35 @@ export function changeList (changes) {
   return out
 }
 
-/** Teams in finishing order: score (silver when no score yet) high to low, ties by health. */
+const num = (v) => Number(v) || 0
+const worth = (tm) => (Number.isFinite(tm?.score) ? tm.score : num(tm?.silver))
+
+/**
+ * The ranking (fix round 1, S4, the server's order): teams that reached Almaliq first, by score then
+ * health; then the others by how far they got (stop), then silver (their score once the game is over),
+ * then health. 0 = equal on the whole key, so the two share a place.
+ */
+export function compareTeams (a, b) {
+  const done = (tm) => (tm?.status === 'finished' ? 1 : 0)
+  if (done(a) !== done(b)) return done(b) - done(a)
+  if (done(a)) return worth(b) - worth(a) || num(b.health) - num(a.health)
+  return num(b.stop) - num(a.stop) || worth(b) - worth(a) || num(b.health) - num(a.health)
+}
+
+/** Teams in finishing order (compareTeams). */
 export function rankTeams (teams) {
-  const worth = (tm) => (Number.isFinite(tm?.score) ? tm.score : Number(tm?.silver) || 0)
-  return [...(teams ?? [])].sort((a, b) => worth(b) - worth(a) || (Number(b.health) || 0) - (Number(a.health) || 0))
+  return [...(teams ?? [])].sort(compareTeams)
 }
 
 /**
- * Places in rankTeams' order; teams equal on both score and health share one (1, 1, 3), so the
- * board and every device name the same place. @returns {{team: object, place: number}[]}
+ * Places in rankTeams' order; teams equal on the whole key share one (1, 1, 3), so the board and every
+ * device name the same place. @returns {{team: object, place: number}[]}
  */
 export function places (teams) {
-  const worth = (tm) => (Number.isFinite(tm?.score) ? tm.score : Number(tm?.silver) || 0)
   const sorted = rankTeams(teams)
   let place = 0
   return sorted.map((team, i) => {
-    const prev = sorted[i - 1]
-    if (!prev || worth(prev) !== worth(team) || (Number(prev.health) || 0) !== (Number(team.health) || 0)) place = i + 1
+    if (i === 0 || compareTeams(sorted[i - 1], team) !== 0) place = i + 1
     return { team, place }
   })
 }
@@ -186,4 +199,21 @@ export function freshEvents (events, seen) {
   const list = Array.isArray(events) ? events : []
   const fresh = list.filter(e => !seen.has(eventKey(e)))
   return { fresh, seen: new Set([...seen, ...list.map(eventKey)]) }
+}
+
+/** Flags another tablet may not pick: flags_taken (a released flag is not in it), else the teams not released. */
+export function takenFlags (state) {
+  return new Set(state?.flags_taken ?? (state?.teams ?? []).filter(tm => !tm.released).map(tm => tm.flag))
+}
+
+/** What raiders took from a robbed team, {silver, goods} with goods counted over every kind; null when the server did not say. */
+export function raidLoss (lost) {
+  if (!lost || typeof lost !== 'object') return null
+  return { silver: num(lost.silver), goods: Object.values(lost.goods ?? {}).reduce((sum, n) => sum + num(n), 0) }
+}
+
+/** A stop whose name is just its land's name ("Steppe" in the steppe): its land chip would only repeat it. */
+export function namedAfterLand (stop, ...labels) {
+  const name = String(stop?.name ?? '').trim().toLowerCase()
+  return !!name && [LAND_LABELS[stop?.land], ...labels].some(l => typeof l === 'string' && l.trim().toLowerCase() === name)
 }

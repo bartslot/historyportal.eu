@@ -80,6 +80,12 @@ final class CaravanBoard
 
     public const VILLAGE = ['provisions' => 2, 'sell' => 3];
 
+    /**
+     * A caught team goes free at its last city with these provisions and health (the walkthrough), and
+     * silver raised to at least `silver_min` if it has less: "your family sends money" (draft).
+     */
+    public const CAUGHT = ['provisions' => 3, 'health' => 2, 'silver_min' => 10];
+
     /** Sell price bonus "goods sell readily" while a team visits Urgench. */
     private const URGENCH_BONUS = 1;
 
@@ -115,12 +121,16 @@ final class CaravanBoard
         return self::PRICES[$city][$item] ?? null;
     }
 
-    /** What a city pays for one good: price - 1 (min 1), +1 at Urgench. null where the good is not traded. */
+    /**
+     * What a city pays for one good or provision: price - 1 (min 1), goods +1 at Urgench. null where it
+     * is not traded.
+     */
     public static function sellPrice(string $city, string $item): ?int
     {
-        $price = in_array($item, self::GOODS, true) ? self::price($city, $item) : null;
+        $isGood = in_array($item, self::GOODS, true);
+        $price = $isGood || $item === 'provisions' ? self::price($city, $item) : null;
 
-        return $price === null ? null : max(1, $price - 1) + ($city === 'urgench' ? self::URGENCH_BONUS : 0);
+        return $price === null ? null : max(1, $price - 1) + ($isGood && $city === 'urgench' ? self::URGENCH_BONUS : 0);
     }
 
     /** What a city's stable pays for a team's animals: half its price, rounded down; 0 where it has none. */
@@ -150,6 +160,7 @@ final class CaravanBoard
             'eats' => self::EATS,
             'inn' => self::INN,
             'village' => self::VILLAGE,
+            'caught' => self::CAUGHT,
             'start' => self::START,
             'max_health' => self::MAX_HEALTH,
             'max_teams' => self::MAX_TEAMS,

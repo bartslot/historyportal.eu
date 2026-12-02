@@ -3,32 +3,30 @@
  * of the shared helpers (shared/format.js). Pure; vitest: __tests__/standings.test.js.
  */
 import { t } from '../../i18n.js'
-import { LAND_LABELS, places } from '../shared/format.js'
+import { LAND_LABELS, places, compareTeams } from '../shared/format.js'
 
 export const landName = (land) => (LAND_LABELS[land] ? t(LAND_LABELS[land]) : String(land ?? ''))
 
 const num = (v) => Number(v) || 0
-const worth = (team) => (Number.isFinite(team?.score) ? team.score : num(team?.silver))
 
 /** The podium's places: shared/format.js places() (score, then health; equal on both share one). */
 export const ranked = (teams = []) => places(teams)
 
 /**
- * The live list: finished teams on top by score, then whoever is furthest down the road, then
- * silver; equal teams keep the order they joined in, so rows do not shuffle for nothing.
+ * The live list in the ranking's order (shared compareTeams, the server's S4: finished teams by
+ * score, then the furthest along, silver, health); equal teams keep the order they joined in, so
+ * rows do not shuffle for nothing.
  */
 export function liveOrder (teams = []) {
-  const done = (team) => (team.status === 'finished' ? 1 : 0)
   return teams
     .map((team, i) => ({ team, i }))
-    .sort((a, b) => done(b.team) - done(a.team)
-      || (done(a.team) ? worth(b.team) - worth(a.team) : 0)
-      || num(b.team.stop) - num(a.team.stop)
-      || num(b.team.silver) - num(a.team.silver)
-      || num(a.team.joined_at) - num(b.team.joined_at)
-      || a.i - b.i)
+    .sort((a, b) => compareTeams(a.team, b.team) || num(a.team.joined_at) - num(b.team.joined_at) || a.i - b.i)
     .map(({ team }) => team)
 }
+
+/** Road teams that have not moved this turn: who the class is waiting for. */
+export const waitingFor = (teams = [], turn = 0) =>
+  teams.filter(team => team.status === 'road' && num(team.moved_turn) !== num(turn)).length
 
 /**
  * One line of the toast for an event, or null for those the board shows otherwise (a new turn
@@ -52,4 +50,17 @@ export function eventLine (event, family = (f) => f, place = (s) => String(s)) {
     case 'finished': return event.flag ? t(':family finished.', { family: family(event.flag) }) : null
     default: return null
   }
+}
+
+/**
+ * The toast's lines for a batch of events: no line twice, and no "reached Almaliq" when the same
+ * team's "finished" is in the batch (tester 12-02 saw both).
+ */
+export function toastLines (events = [], family, place) {
+  const finished = new Set(events.filter(e => e?.type === 'finished' && e.flag).map(e => e.flag))
+  const lines = events
+    .filter(e => !(e?.type === 'arrived' && finished.has(e.flag)))
+    .map(e => eventLine(e, family, place))
+    .filter(Boolean)
+  return [...new Set(lines)]
 }

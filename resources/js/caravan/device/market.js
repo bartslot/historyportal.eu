@@ -6,7 +6,7 @@
 import { t } from '../../i18n.js'
 import { GOODS, ITEM_LABELS, pricesAt, sellPrice, stopAt } from '../shared/format.js'
 import { HUD_IMAGES, imgIcon, roundIcon } from '../shared/icons.js'
-import { backBar, el, picture, roundButton, screen } from './ui.js'
+import { NARROW_PICTURE, backBar, el, picture, roundButton, screen } from './ui.js'
 import { baseKey } from './route.js'
 
 function priceTag (label, price) {
@@ -71,7 +71,7 @@ export const market = {
     rows.appendChild(goodsRow(ctx, 'provisions', { owned: team.provisions ?? 0, buy: prices.provisions }))
     rows.appendChild(el('p', 'text-sm text-base-content/70', t('Provisions feed your animals on the road. They take no room in the bag.')))
     const body = el('div', 'grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
-    body.append(picture(`${ctx.cfg.image_url}/tana-market.webp`, { cutout: `${ctx.cfg.image_url}/merchant-tana.webp`, land: stop?.land }), rows)
+    body.append(picture(`${ctx.cfg.image_url}/tana-market.webp`, { cutout: `${ctx.cfg.image_url}/merchant-tana.webp`, land: stop?.land, cls: NARROW_PICTURE }), rows)
     return screen('market', 'mx-auto w-full max-w-6xl', backBar(ctx, t('Market')), body)
   },
 }

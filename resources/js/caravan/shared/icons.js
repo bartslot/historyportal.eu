@@ -22,7 +22,8 @@ export const ICONS = {
   inn: 'm2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25',
   gate: 'M3.75 21V10.5a8.25 8.25 0 0 1 16.5 0V21M2.25 21h19.5M9 21v-6.75a3 3 0 0 1 6 0V21M3.75 10.5h16.5',
   turn: 'M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
-  provisions: 'M9 3h6l-1.5 3h-3L9 3Zm1.5 3C7 8 4.5 11.5 4.5 15.75 4.5 19.2 7.6 21 12 21s7.5-1.8 7.5-5.25C19.5 11.5 17 8 13.5 6M9.75 6h4.5',
+  // An open grain sack, wide with a rolled rim and grain heaped in it: food, never a money bag (silver is the coins).
+  provisions: 'M8.25 6.4c.8-1.35 2.2-2.15 3.75-2.15s2.95.8 3.75 2.15M5.25 8.25c0-1.243 3.022-2.25 6.75-2.25s6.75 1.007 6.75 2.25-3.022 2.25-6.75 2.25-6.75-1.007-6.75-2.25ZM5.25 8.25 4.5 18.75c0 1.243 3.358 2.25 7.5 2.25s7.5-1.007 7.5-2.25l-.75-10.5M9 14.25l1.5 1.5M13.5 13.5l1.5 1.5',
   load: 'm21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9',
   travel: 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3',
   pin: 'M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z',
@@ -51,6 +52,11 @@ export function icon (name, size = 24) {
   path.setAttribute('d', ICONS[name] ?? ICONS.pin)
   svg.appendChild(path)
   return svg
+}
+
+/** The provisions icon (the open grain sack), for the HUD, the market and the class board alike. */
+export function provisionsIcon (size = 24) {
+  return icon('provisions', size)
 }
 
 /** A decorative <img> (alt ''), e.g. the HUD's coins and hearts. */

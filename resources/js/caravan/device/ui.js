@@ -67,6 +67,9 @@ export function landChip (land) {
   return chip
 }
 
+/** Market and stable pictures: on a phone at most a third of the screen, so the rows under them show. */
+export const NARROW_PICTURE = 'aspect-[4/3] max-h-[35vh] md:max-h-none'
+
 /** A picture panel with an optional cut-out figure; a missing picture leaves the plain land colour. */
 export function picture (src, { cutout = null, land = 'steppe', cls = 'aspect-[4/3]' } = {}) {
   const panel = el('div', `relative w-full overflow-hidden rounded-box ${cls}`)
@@ -105,10 +108,13 @@ export function pulse (node) {
   node.animate([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 420, easing: 'cubic-bezier(0.333, 1.567, 0.667, 1)' })
 }
 
-/** The one toast: a single [data-toast] element; a new message replaces the old one. */
-export function createToast (host) {
+/**
+ * The one toast: a single [data-toast] element; a new message replaces the old one. It sits just below
+ * the HUD (`below()` gives the HUD's height: two rows on a phone). `show(text, { error: true })` marks a
+ * refusal, which `clearError()` takes away again once an action succeeds.
+ */
+export function createToast (host, below = () => 0) {
   const box = el('div', 'toast toast-top toast-center z-50 hidden')
-  box.style.top = '72px'
   const alert = el('div', 'alert max-w-md border border-base-300 bg-base-200 text-base text-base-content shadow-none')
   alert.setAttribute('role', 'status')
   alert.setAttribute('aria-live', 'polite')
@@ -116,10 +122,39 @@ export function createToast (host) {
   box.appendChild(alert)
   host.appendChild(box)
   let timer = null
-  return (text) => {
-    alert.textContent = text
-    box.classList.remove('hidden')
-    clearTimeout(timer)
-    timer = setTimeout(() => box.classList.add('hidden'), 3500)
+  let isError = false
+  const hide = () => { box.classList.add('hidden'); isError = false }
+  return {
+    show (text, { error = false } = {}) {
+      alert.textContent = text
+      isError = error
+      box.style.top = `${Math.max(0, below()) + 8}px`
+      box.classList.remove('hidden')
+      clearTimeout(timer)
+      timer = setTimeout(hide, 3500)
+    },
+    clearError () {
+      if (!isError) return
+      clearTimeout(timer)
+      hide()
+    },
+    hide () {
+      clearTimeout(timer)
+      hide()
+    },
+  }
+}
+
+/** A small "Reconnecting…" pill under the HUD while polls fail; `set(on)` shows or hides it. */
+export function createReconnecting (host, below = () => 0) {
+  const pill = el('div', 'fixed left-1/2 z-40 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-base-300 bg-base-200 px-4 py-1 text-sm')
+  pill.dataset.reconnecting = ''
+  pill.setAttribute('role', 'status')
+  pill.append(el('span', 'loading loading-dots loading-xs text-primary'), el('span', '', t('Reconnecting…')))
+  host.appendChild(pill)
+  return (on) => {
+    pill.style.top = `${Math.max(0, below()) + 8}px`
+    pill.classList.toggle('hidden', !on)
+    pill.classList.toggle('flex', on)
   }
 }

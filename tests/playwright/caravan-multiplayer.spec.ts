@@ -162,7 +162,9 @@ test('ten teams and the class board play the caravan game together', async ({ br
     .some((e: { type: string }) => e.type === 'raid'), { timeout: 10_000 }).toBe(true);
   await board.screenshot({ path: `${SHOTS}/board-raid.png` });
 
+  // End asks first: it ends the game on every tablet.
   await board.locator('[data-action="end"]').click();
+  await board.locator('[data-action="end-confirm"]').click();
   await expect(board.locator('[data-podium]')).toBeVisible();
   await board.screenshot({ path: `${SHOTS}/board-podium.png` });
   await expect(devices[0].locator('[data-screen="finished"]')).toBeVisible();

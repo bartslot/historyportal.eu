@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ranked, liveOrder, eventLine } from '../standings.js'
+import { ranked, liveOrder, eventLine, toastLines, waitingFor } from '../standings.js'
 
 const team = (flag, extra = {}) => ({ flag, stop: 0, status: 'city', silver: 40, health: 5, score: null, joined_at: 1, ...extra })
 
@@ -37,6 +37,46 @@ describe('liveOrder', () => {
       team('f', { stop: 4, silver: 20, joined_at: 2 }),
     ])
     expect(order.map(t => t.flag)).toEqual(['e', 'b', 'c', 'f', 'd', 'a'])
+  })
+})
+
+describe('liveOrder ties', () => {
+  it('puts the healthier team first when stop and silver are equal', () => {
+    const order = liveOrder([team('a', { stop: 3, health: 2, joined_at: 1 }), team('b', { stop: 3, health: 5, joined_at: 2 })])
+    expect(order.map(t => t.flag)).toEqual(['b', 'a'])
+  })
+})
+
+describe('waitingFor', () => {
+  it('counts road teams that have not moved this turn', () => {
+    const teams = [
+      team('a', { status: 'road', moved_turn: 4 }),
+      team('b', { status: 'road', moved_turn: 3 }),
+      team('c', { status: 'road', moved_turn: null }),
+      team('d', { status: 'city', moved_turn: 2 }),
+      team('e', { status: 'caught', moved_turn: 2 }),
+    ]
+    expect(waitingFor(teams, 4)).toBe(2)
+    expect(waitingFor([], 4)).toBe(0)
+  })
+})
+
+describe('toastLines', () => {
+  const family = (f) => ({ polo: 'Polo', doria: 'Doria' }[f] ?? f)
+  const place = () => 'Almaliq'
+
+  it('drops a team reaching Almaliq when its finish is in the same batch', () => {
+    const lines = toastLines([
+      { type: 'arrived', flag: 'polo', stop: 20 },
+      { type: 'finished', flag: 'polo' },
+      { type: 'arrived', flag: 'doria', stop: 20 },
+    ], family, place)
+    expect(lines).toEqual(['Polo finished.', 'Doria reached Almaliq.'])
+  })
+
+  it('never shows the same line twice', () => {
+    const lines = toastLines([{ type: 'caught', flag: 'polo', turn: 3 }, { type: 'caught', flag: 'polo', turn: 3 }], family, place)
+    expect(lines).toEqual(['Polo was caught.'])
   })
 })
 

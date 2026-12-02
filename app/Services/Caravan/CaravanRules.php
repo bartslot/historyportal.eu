@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Caravan;
 
+use InvalidArgumentException;
+
 /**
  * The caravan game's rules (docs/superpowers/specs/2026-12-02-caravan-game-design.md) as pure
  * functions on the game's state array: no database, no clock, dice through the injected roller. The
@@ -35,13 +37,23 @@ final class CaravanRules
         return CaravanTeam::fresh($flag, $now);
     }
 
-    /** A device picks its flag: fixed once taken, at most MAX_TEAMS teams, not after the end. */
+    /**
+     * A device picks its flag: fixed once taken, at most MAX_TEAMS teams, not after the end. A flag the
+     * teacher released is taken over by the first device that joins it (any phase): the team as it was.
+     */
     public function join(array $game, string $flag, int $now): array
     {
-        if ($game['phase'] === 'finished') {
-            throw new CaravanRefused('finished');
+        $i = $this->find($game, $flag);
+        if ($i !== null && ($game['teams'][$i]['released'] ?? false)) {
+            $game['teams'][$i]['released'] = false;
+            $game['teams'][$i]['seen_at'] = $now;
+
+            return $game;
         }
-        if ($this->find($game, $flag) !== null) {
+        if ($game['phase'] === 'finished') {
+            throw new CaravanRefused('finished', 410);
+        }
+        if ($i !== null) {
             throw new CaravanRefused('flag_taken');
         }
         if (count($game['teams']) >= CaravanBoard::MAX_TEAMS) {
@@ -84,7 +96,10 @@ final class CaravanRules
     {
         $i = $this->find($game, $flag) ?? throw new CaravanRefused('not_joined');
         $team = $game['teams'][$i];
-        if ($game['phase'] !== 'playing' || $team['status'] === 'finished') {
+        if ($game['phase'] === 'finished' || $team['status'] === 'finished') {
+            throw new CaravanRefused('finished');
+        }
+        if ($game['phase'] !== 'playing') {
             throw new CaravanRefused('not_playing');
         }
         if ($team['card'] !== null && $action !== 'choose') {
@@ -101,7 +116,7 @@ final class CaravanRules
             'leave' => $this->team->leave($team),
             'travel' => $this->team->travel($team, $game['turn']),
             'choose' => $this->team->choose($team, (string) ($input['option'] ?? '')),
-            default => throw new CaravanRefused('not_here'),
+            default => throw new InvalidArgumentException("No caravan action '{$action}'."),   // the form request lets none through
         };
         if ($team === $game['teams'][$i]) {
             return [$game, $result];   // a double tap: nothing to log, no new version
@@ -122,6 +137,21 @@ final class CaravanRules
         }
 
         return $this->event(['phase' => 'playing', 'turn' => 1] + $game, 'turn', []);
+    }
+
+    /**
+     * The teacher lets a team join again on another tablet: the team keeps everything, its epoch goes
+     * up (the old tablet's token stops working) and its flag is free for the next join.
+     */
+    public function release(array $game, string $flag): array
+    {
+        $i = $this->find($game, $flag);
+        if ($i !== null) {
+            $game['teams'][$i]['epoch'] = ($game['teams'][$i]['epoch'] ?? 0) + 1;
+            $game['teams'][$i]['released'] = true;
+        }
+
+        return $game;
     }
 
     public function nextTurn(array $game): array
@@ -184,21 +214,24 @@ final class CaravanRules
     }
 
     /**
-     * Scored teams by score, ties by health.
+     * Every team's place: first the teams that reached Almaliq, by score then health; then the others
+     * by how far they got, then silver (their score after the end), then health. Teams equal on the
+     * whole key share a place (1, 1, 3). `score` is null for a team still on its way while the game runs.
      *
-     * @return list<array{flag: string, score: int, rank: int}>
+     * @return list<array{flag: string, score: ?int, rank: int}>
      */
     public function ranking(array $teams): array
     {
-        $scored = array_values(array_filter($teams, fn (array $t): bool => $t['score'] !== null));
-        usort($scored, fn (array $a, array $b): int => [$b['score'], $b['health']] <=> [$a['score'], $a['health']]);
+        $key = fn (array $t): array => $t['status'] === 'finished'
+            ? [1, $t['score'], $t['health'], 0]
+            : [0, $t['stop'], $t['score'] ?? $t['silver'], $t['health']];
+        $teams = array_values($teams);
+        usort($teams, fn (array $a, array $b): int => $key($b) <=> $key($a));
 
-        // Teams equal on score AND health share a place (1, 1, 3), as the board and devices show it.
         $out = [];
-        foreach ($scored as $i => $t) {
-            $prev = $scored[$i - 1] ?? null;
-            $rank = $prev !== null && [$prev['score'], $prev['health']] === [$t['score'], $t['health']] ? $out[$i - 1]['rank'] : $i + 1;
-            $out[] = ['flag' => $t['flag'], 'score' => $t['score'], 'rank' => $rank];
+        foreach ($teams as $i => $t) {
+            $tied = $i > 0 && $key($teams[$i - 1]) === $key($t);
+            $out[] = ['flag' => $t['flag'], 'score' => $t['score'], 'rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
         }
 
         return $out;

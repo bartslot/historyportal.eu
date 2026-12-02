@@ -2,16 +2,18 @@
  * CaravanBoard: the teacher's big screen for the caravan game (scene kind=game, game_type=caravan),
  * mounted into the player's #lesson-game-overlay. Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md.
  *
- *   lobby     QR + code, the fifteen flags lighting up as teams pick them, Start
- *   playing   top bar (turn, End, Raid, Next turn), the route map with every team's token, the standings
+ *   lobby     QR + code, the fifteen flags lighting up as teams pick them, Start, Skip the game
+ *   playing   top bar (turn, who the class waits for, End with a confirm, Raid, Next turn), the route
+ *             map with every team's token, the standings (each with a key to let a team in again)
  *   finished  the podium, Continue the lesson
  *
- * Opening POSTs a run for the scene (the server deletes the scene's old one); the shared client then
- * polls `{state_url}/{code}/state?since=version`, pausing while the tab is hidden; closing stops it.
- * A run closed before the end is DELETEd, so the devices learn the game is over; a finished one is
- * left for the devices' last screen (the server prunes it). Every string goes through textContent.
+ * Opening POSTs for the scene's run: the server hands back the live one when there is one (a reload
+ * or a chapter jump resumes the game where it was) and starts a new one only after a finished or
+ * expired run. The shared client then polls `{state_url}/{code}/state?since=version`, pausing while
+ * the tab is hidden; closing stops it and never DELETEs (no lost games, fix round 1): only "Skip the
+ * game" in the lobby closes the run for good. Every string goes through textContent.
  */
-import { t } from '../../i18n.js'
+import { t, tn } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { CaravanClient, isNewer } from '../shared/api.js'
 import { LANDS, LAND_COLOURS, freshEvents } from '../shared/format.js'
@@ -20,7 +22,7 @@ import { Scoreboard } from './scoreboard.js'
 import { Lobby, button } from './lobby.js'
 import { renderPodium } from './podium.js'
 import { familyOf } from './flags.js'
-import { landName, eventLine } from './standings.js'
+import { landName, toastLines, waitingFor } from './standings.js'
 
 const TOAST_MS = 6000
 const TOAST_LINES = 3
@@ -35,11 +37,11 @@ export class CaravanBoard {
   constructor (host, cfg) {
     this.host = host
     this.cfg = cfg
-    this._onOutside = (e) => { if (this._raidMenu && !e.target.closest?.('[data-raid-wrap]')) this._showRaid(false) }
-    this._onKey = (e) => { if (e.key === 'Escape') this._showRaid(false) }
+    this._onOutside = (e) => { if (this._menu && !e.target.closest?.('[data-menu-wrap]')) this._showMenu(null) }
+    this._onKey = (e) => { if (e.key === 'Escape') this._showMenu(null) }
   }
 
-  /** Open a run for the scene and show its lobby. `onComplete` continues the lesson. */
+  /** Open (or resume) the scene's run and show its phase. `onComplete` continues the lesson. */
   async open ({ onComplete }) {
     this._onComplete = onComplete
     this._closed = false
@@ -50,7 +52,7 @@ export class CaravanBoard {
       const res = await this._send(this.cfg.store_url, 'POST', { scene_id: this.cfg.sceneId })
       if (res.ok) body = await res.json()
     } catch (_) { body = null }
-    if (this._closed) { if (body?.state?.code) this._delete(body.state.code); return }
+    if (this._closed) return   // left while opening: the run waits on the server for the next visit
     if (!body?.state?.code) {
       this._message(t('The game could not be opened.'), [
         button(t('Continue the lesson'), 'btn-ghost', 'continue', () => this._finish()),
@@ -77,10 +79,9 @@ export class CaravanBoard {
     this._closed = true
     this._client?.stop()
     clearTimeout(this._toastTimer)
-    this._showRaid(false)
+    this._showMenu(null)
     this._map?.destroy()
     this._map = null
-    if (this._code && !this._gone && this._state?.phase !== 'finished') this._delete(this._code)
     this.host.replaceChildren()
     this.host.style.pointerEvents = 'none'
   }
@@ -92,7 +93,9 @@ export class CaravanBoard {
   }
 
   _mount () {
-    this.root = el('section', 'absolute inset-0 flex flex-col overflow-hidden bg-base-100 text-base-content')
+    // clip, not hidden: a clipped box cannot be scrolled by a focus or an overflowing slide, which
+    // once pushed the top bar half out of view (tester 12-02).
+    this.root = el('section', 'absolute inset-0 flex flex-col overflow-clip bg-base-100 text-base-content')
     this.root.style.containerType = 'size'
     this.root.dataset.caravanBoard = ''
     this.root.setAttribute('aria-label', t('Caravan game'))
@@ -112,6 +115,7 @@ export class CaravanBoard {
   /** A line and its buttons, centred: opening, a failure, a run closed elsewhere. */
   _message (text, buttons = []) {
     this._phase = null
+    this._showMenu(null)
     this._map?.destroy()
     this._map = null
     const box = el('div', 'flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center')
@@ -145,25 +149,28 @@ export class CaravanBoard {
   _render () {
     const { phase } = this._state
     this._phase = phase
-    this._showRaid(false)
+    this._showMenu(null)
     this._map?.destroy()
-    this._map = this._scores = this._lobby = this._turn = this._raidButton = null
+    this._map = this._scores = this._lobby = this._turn = this._waiting = null
+    this._menuButtons = {}
     if (phase === 'lobby') {
       this._lobby = new Lobby(this._content, {
         code: this._code,
         joinUrl: this._joinUrl,
+        enterUrl: this.cfg.device_url,
         onStart: () => this._act({ action: 'start' }),
-        onSkip: () => this._finish(),
+        // The one way a run is closed for good: the devices learn the game is over.
+        onSkip: () => { this._delete(this._code); this._finish() },
       })
       this._content.replaceChildren(this._lobby.root)
     } else if (phase === 'finished') {
-      this._content.replaceChildren(renderPodium(this._state, { onContinue: () => this._finish() }))
+      this._content.replaceChildren(renderPodium(this._state, { onContinue: () => this._finish(), stops: this._stops }))
     } else {
       // The route is six times wider than tall: the map takes the full width, the standings the band below.
       const mapHost = el('div', 'relative min-h-0 flex-1')
       this._content.replaceChildren(this._bar(), mapHost)
       this._map = new BoardMap(mapHost, this._stops)
-      this._scores = new Scoreboard(this._content, this._stops)
+      this._scores = new Scoreboard(this._content, this._stops, { onRelease: (flag) => this._release(flag) })
     }
     this._refresh()
   }
@@ -176,13 +183,18 @@ export class CaravanBoard {
       this._turn.dataset.turn = turn
       this._turn.lastChild.textContent = turn
     }
-    this._map?.update(s.teams || [])
+    if (this._waiting) {
+      const n = waitingFor(s.teams || [], s.turn)
+      this._waiting.textContent = tn('Waiting for :count team|Waiting for :count teams', n)
+      this._waiting.hidden = !n
+    }
+    this._map?.update(s.teams || [], s.turn)
     this._scores?.update(s)
   }
 
   _announce (events) {
     const stops = this._stops || []
-    const lines = events.map(e => eventLine(e, familyOf, (i) => stops[i]?.name ?? '')).filter(Boolean)
+    const lines = toastLines(events, familyOf, (i) => stops[i]?.name ?? '')
     if (lines.length) this._toast(lines)
   }
 
@@ -204,37 +216,69 @@ export class CaravanBoard {
     if (this.cfg.title) bar.appendChild(el('p', 'min-w-0 truncate text-lg font-semibold', this.cfg.title))
     this._turn = el('p', 'flex shrink-0 items-baseline gap-2')
     this._turn.append(el('span', 'text-lg text-panel-label', t('Turn')), el('span', 'text-3xl font-bold tabular-nums', ''))
-    bar.append(this._turn, el('span', 'flex-1'))
-
-    const wrap = el('div', 'relative')
-    wrap.dataset.raidWrap = ''
-    this._raidButton = button(t('Raid'), 'btn-outline', 'raid', () => this._showRaid(!this._raidMenu))
-    this._raidButton.setAttribute('aria-haspopup', 'menu')
-    this._raidButton.setAttribute('aria-expanded', 'false')
-    wrap.appendChild(this._raidButton)
-
-    bar.append(
-      button(t('End'), 'btn-ghost', 'end', () => this._act({ action: 'end' })),
-      wrap,
+    this._waiting = el('p', 'shrink-0 text-lg text-panel-label')
+    this._waiting.hidden = true
+    bar.append(this._turn, this._waiting, el('span', 'flex-1'),
+      this._menuWrap('end', button(t('End'), 'btn-ghost', 'end', () => this._toggleMenu('end')), 'dialog'),
+      this._menuWrap('raid', button(t('Raid'), 'btn-outline', 'raid', () => this._toggleMenu('raid')), 'menu'),
       button(t('Next turn'), 'btn-primary', 'next-turn', () => this._act({ action: 'next_turn' })),
     )
     return bar
   }
 
-  /** The land picker under Raid: the five lands, each with its colour on the map. */
-  _showRaid (open) {
-    this._raidMenu?.remove()
-    this._raidMenu = null
-    this._raidButton?.setAttribute('aria-expanded', String(Boolean(open)))
+  /** A top-bar button that opens a panel under it (End's confirm, Raid's land picker). */
+  _menuWrap (name, opener, popup) {
+    const wrap = el('div', 'relative')
+    wrap.dataset.menuWrap = name
+    opener.setAttribute('aria-haspopup', popup)
+    opener.setAttribute('aria-expanded', 'false')
+    wrap.appendChild(opener)
+    this._menuButtons[name] = opener
+    return wrap
+  }
+
+  _toggleMenu (name) { this._showMenu(this._menuName === name ? null : name) }
+
+  /** Open one panel under its button (null closes it); Escape or a tap elsewhere closes it too. */
+  _showMenu (name) {
+    this._menu?.remove()
+    this._menu = this._menuName = null
+    for (const [key, opener] of Object.entries(this._menuButtons ?? {})) opener.setAttribute('aria-expanded', String(key === name))
     document.removeEventListener('pointerdown', this._onOutside)
     document.removeEventListener('keydown', this._onKey)
-    if (!open || !this._raidButton) return
+    const opener = name && this._menuButtons?.[name]
+    if (!opener) return
+    this._menu = name === 'end' ? this._endConfirm() : this._raidMenu()
+    this._menuName = name
+    opener.parentElement.appendChild(this._menu)
+    document.addEventListener('pointerdown', this._onOutside)
+    document.addEventListener('keydown', this._onKey)
+    this._menu.querySelector('button')?.focus({ preventScroll: true })
+  }
+
+  /** End asks first: it ends the game on every tablet at once (fix round 1). */
+  _endConfirm () {
+    const question = t('End the game for every team?')
+    const box = el('div', 'absolute right-0 top-full z-30 mt-2 flex w-80 flex-col gap-4 rounded-box border border-panel-hairline bg-base-200 p-4')
+    box.setAttribute('role', 'alertdialog')
+    box.setAttribute('aria-label', question)
+    const row = el('div', 'flex justify-end gap-2')
+    row.append(
+      button(t('Cancel'), 'btn-ghost', 'end-cancel', () => this._showMenu(null)),
+      button(t('End the game'), 'btn-primary', 'end-confirm', () => { this._showMenu(null); this._act({ action: 'end' }) }),
+    )
+    box.append(el('p', 'text-lg font-semibold', question), row)
+    return box
+  }
+
+  /** The land picker under Raid: the five lands, each with its colour on the map. */
+  _raidMenu () {
     const menu = el('div', 'absolute right-0 top-full z-30 mt-2 flex w-56 flex-col gap-1 rounded-box border border-panel-hairline bg-base-200 p-2')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('aria-label', t('Raid which land?'))
     for (const land of LANDS) {
       const item = button('', 'btn-ghost w-full justify-start gap-3', null, () => {
-        this._showRaid(false)
+        this._showMenu(null)
         this._act({ action: 'raid', land })
       })
       item.dataset.raidLand = land
@@ -244,15 +288,18 @@ export class CaravanBoard {
       item.append(swatch, el('span', '', landName(land)))
       menu.appendChild(item)
     }
-    this._raidButton.parentElement.appendChild(menu)
-    this._raidMenu = menu
-    document.addEventListener('pointerdown', this._onOutside)
-    document.addEventListener('keydown', this._onKey)
+    return menu
+  }
+
+  /** A team's tablet broke or got lost: the key lets the same team (same state) in on another one. */
+  _release (flag) {
+    this._act({ action: 'release', flag }, () => this._toast([t(':family can join again on a new tablet.', { family: familyOf(flag) })]))
   }
 
   // ── Server ───────────────────────────────────────────────────────────────────────────────
 
-  async _act (body) {
+  /** PATCH the run; `onDone` runs after the server said yes and its state is shown. */
+  async _act (body, onDone) {
     if (this._busy || !this._code) return
     this._busy = true
     this.root.setAttribute('aria-busy', 'true')
@@ -260,7 +307,7 @@ export class CaravanBoard {
       const res = await this._send(`${this.cfg.run_url}/${this._code}`, 'PATCH', body)
       const answer = await res.json().catch(() => ({}))
       if (res.status === 404) this._closedElsewhere()
-      else if (res.ok && answer?.state) this._apply(answer.state)
+      else if (res.ok && answer?.state) { this._apply(answer.state); onDone?.() }
       else this._toast([answer?.message ? t(answer.message) : t('That did not work. Try again.')])
     } catch (_) {
       this._toast([t('No connection. Try again.')])

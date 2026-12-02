@@ -9,10 +9,10 @@
  */
 import { t } from './i18n.js'
 import { safeStorage } from './scene/progress-store.js'
-import { CaravanClient, CaravanError, isNewer } from './caravan/shared/api.js'
-import { LAND_LABELS, flagInfo, freshEvents, stopAt } from './caravan/shared/format.js'
+import { CaravanClient, CaravanError, isNewer, refusalText } from './caravan/shared/api.js'
+import { LAND_LABELS, flagInfo, freshEvents, raidLoss, stopAt } from './caravan/shared/format.js'
 import { myTeam, screenFor } from './caravan/device/route.js'
-import { createToast, el, shake } from './caravan/device/ui.js'
+import { createReconnecting, createToast, el, shake } from './caravan/device/ui.js'
 import { hud } from './caravan/device/hud.js'
 import { lobby, select } from './caravan/device/join.js'
 import { gate, inn, square } from './caravan/device/town.js'
@@ -30,10 +30,14 @@ const root = document.querySelector('[data-caravan-device]')
 const store = safeStorage('localStorage')
 const saveKey = `caravan:${cfg.code}`
 
-const hudHost = el('div', '')
+// The wrapper is what sticks: the HUD's own `sticky` only works inside a parent taller than itself.
+const hudHost = el('div', 'sticky top-0 z-20')
 const screenHost = el('div', 'flex flex-1 flex-col')
 root.replaceChildren(hudHost, screenHost)
-const toast = createToast(document.body)
+// Both sit just under the sticky HUD, so they never cover the numbers they talk about.
+const belowHud = () => hudHost.offsetHeight
+const toast = createToast(document.body, belowHud)
+const reconnecting = createReconnecting(document.body, belowHud)
 
 const ctx = {
   cfg,
@@ -54,6 +58,8 @@ let shown = { hud: '', hudValues: null, screen: '', live: '' }
 let queue = Promise.resolve()
 
 const stopName = (index) => stopAt(cfg.board, index)?.name ?? ''
+const say = (text) => toast.show(text)
+const sayError = (text) => toast.show(text, { error: true })
 
 function remember (me) {
   ctx.me = me
@@ -99,17 +105,36 @@ function announce (e) {
   const mine = ctx.me?.flag
   // A finished game shows the result; the last turn's news would only cover it.
   if (ctx.state?.phase === 'finished' || myTeam(ctx.state, ctx.me)?.status === 'finished') return
-  if (e.type === 'turn') return toast(t('Turn :turn. Caravans on the road may move on.', { turn: e.turn }))
+  // A new turn only matters to a caravan on the road: one in a city is shopping and may leave any time.
+  if (e.type === 'turn') return myTeam(ctx.state, ctx.me)?.status === 'road' ? say(t('Turn :turn. Caravans on the road may move on.', { turn: e.turn })) : undefined
   if (e.type === 'caught' && e.flag === mine) { ctx.caught = true; return }
-  if (e.type === 'finished' && e.flag && e.flag !== mine) return toast(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))
+  if (e.type === 'finished' && e.flag && e.flag !== mine) return say(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))
   if (e.type !== 'raid') return
   const land = t(LAND_LABELS[e.land] ?? e.land ?? '')
   const hit = (e.results ?? []).find(r => r.flag === mine)
-  if (!hit) return toast(t('Raiders in the :land!', { land }))
+  if (!hit) return say(t('Raiders in the :land!', { land }))
   if (hit.outcome === 'caught') { ctx.caught = true; return }
-  if (hit.outcome === 'shelter') return toast(t('Raiders! Your caravan ran for shelter at :stop.', { stop: stopName(hit.to_stop) }))
-  if (hit.outcome === 'robbed') return toast(t('Raiders took half your silver and half your goods.'))
-  toast(t('Raiders in the :land, but your caravan got away safely.', { land }))
+  if (hit.outcome === 'shelter') return say(t('Raiders! Your caravan ran for shelter at :stop.', { stop: stopName(hit.to_stop) }))
+  if (hit.outcome === 'robbed') return say(robbedText(raidLoss(hit.lost)))
+  say(t('Raiders in the :land, but your caravan got away safely.', { land }))
+}
+
+function robbedText (loss) {
+  if (!loss) return t('Raiders took half your silver and half your goods.')
+  if (!loss.silver && !loss.goods) return t('Raiders found nothing to take.')
+  return t('Raiders took :silver silver and :goods goods.', loss)
+}
+
+/** What a travel tap did besides moving: a toll, a city reached, a cart left behind; a cancelled card opens its result. */
+function travelNews (result) {
+  if (!result || result.caught || result.finished) return
+  if (result.card_result?.cancelled_by) ctx.result = { ...result.card_result, land: stopAt(cfg.board, result.moved_to)?.land }
+  const lines = [
+    result.toll > 0 && t('You paid :count silver at the bridge.', { count: result.toll }),
+    result.arrived && t('You reached :city.', { city: stopName(result.moved_to ?? ctx.team?.stop) }),
+    result.cart_left && t('Your ox-cart stays behind in Otrar. You need new animals for the mountains.'),
+  ].filter(Boolean)
+  if (lines.length) say(lines.join(' '))
 }
 
 function apply (state) {
@@ -118,6 +143,8 @@ function apply (state) {
   const { fresh, seen: next } = freshEvents(state.events, seen ?? new Set())
   if (seen) fresh.forEach(announce)
   seen = next
+  // The result screen wins: last turn's news (a raid toast still up) would cover it.
+  if (state.phase === 'finished' || myTeam(state, ctx.me)?.status === 'finished') toast.hide()
   // The teacher reset the game: this device's team is gone, so it picks a flag again.
   if (ctx.me && !myTeam(state, ctx.me)) remember(null)
   render()
@@ -127,7 +154,9 @@ const client = new CaravanClient({
   urls: cfg.urls,
   pollMs: cfg.poll_ms ?? 1500,
   onState: apply,
-  onGone: () => { ctx.gone = true; render() },
+  onGone: () => { ctx.gone = true; reconnecting(false); render() },
+  // One missed poll is a blip; two in a row is worth telling the class (and it clears on the next good one).
+  onHealth: (failures) => reconnecting(failures >= 2),
 })
 
 function refused (err, node) {
@@ -136,9 +165,11 @@ function refused (err, node) {
     remember(null)
     client.setTeam(null, null)
     render()
-    return toast(t('This tablet left the game. Choose your flag again.'))
+    return say(t('This tablet left the game. Choose your flag again.'))
   }
-  toast(err instanceof CaravanError && err.message && err.status === 422 ? t(err.message) : t('That did not work. Try again.'))
+  sayError(t(refusalText(err)))
+  // The game ended under this tap: the next poll brings the podium.
+  if (err instanceof CaravanError && err.code === 'finished') client.refresh()
 }
 
 /** One action at a time, in tap order: three taps on plus buy three, one after the other. */
@@ -149,10 +180,11 @@ ctx.act = (action, payload, node) => {
     if (action === 'choose' && !before) return
     try {
       const { result } = await client.act(action, payload)
+      toast.clearError()
       if (action === 'choose') ctx.result = { id: before.id, land: before.land, option: payload.option, ...(result ?? {}) }
       else if (result?.caught) ctx.caught = true
       if (action === 'leave') ctx.view = 'square'
-      if (action === 'travel' && !result?.caught && result?.arrived) toast(t('You reached :city.', { city: stopName(result.moved_to ?? ctx.team?.stop) }))
+      if (action === 'travel') travelNews(result)
       render()
     } catch (err) {
       refused(err, node)
@@ -163,7 +195,13 @@ ctx.act = (action, payload, node) => {
 
 ctx.choose = (option, node) => ctx.act('choose', { option }, node)
 ctx.go = (view) => { ctx.view = view; render() }
-ctx.pick = (flag) => { ctx.selected = flag; render() }
+ctx.pick = (flag) => {
+  ctx.selected = flag
+  render()
+  // On a phone the preview (the banner and Ready) sits under the flag grid: bring it up whole.
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  screenHost.querySelector('[data-action="ready"]')?.parentElement?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+}
 ctx.closeResult = () => { ctx.caught = ctx.caught || !!ctx.result?.caught; ctx.result = null; render() }
 ctx.closeCaught = () => { ctx.caught = false; ctx.view = 'square'; render() }
 
@@ -179,11 +217,12 @@ ctx.ready = async (node) => {
     shake(node)
     if (err instanceof CaravanError && err.status === 409) {
       ctx.selected = null
-      toast(t('Another team took this flag.'))
+      sayError(err.code === 'game_full' ? t(err.message) : t('Another team took this flag.'))
       client.refresh()
       render()
-    } else if (!(err instanceof CaravanError && err.status === 410)) {
-      toast(err instanceof CaravanError && err.message && err.status === 422 ? t(err.message) : t('That did not work. Try again.'))
+    } else if (!(err instanceof CaravanError && err.status === 410 && err.code !== 'finished')) {
+      // A 410 without `finished` is a reset game: the client already shows the gone screen.
+      sayError(t(refusalText(err)))
     }
   }
 }
@@ -194,8 +233,9 @@ if (saved?.flag && saved?.token) {
   remember(saved)
   client.setTeam(saved.flag, saved.token)
   client.join(saved.flag, saved.token).catch((err) => {
-    // Refused (a reset game, a stale token): pick again. A network hiccup keeps the saved team.
-    if (err instanceof CaravanError && err.status >= 400 && err.status < 500 && err.status !== 429) {
+    // Refused (a reset game, a stale token): pick again. A network hiccup keeps the saved team, and so
+    // does a game that ended (the podium still shows this team's place).
+    if (err instanceof CaravanError && err.status >= 400 && err.status < 500 && err.status !== 429 && err.code !== 'finished') {
       remember(null)
       client.setTeam(null, null)
       render()

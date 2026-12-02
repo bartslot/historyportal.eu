@@ -89,6 +89,13 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
         $this->assertSame(8, $team['provisions']);
     }
 
+    public function test_a_card_takes_what_provisions_there_are_and_running_out_is_not_caught(): void
+    {
+        [, $team, $result] = $this->act($this->rules(), $this->holding('broken_axle', ['provisions' => 1]), 'choose', ['option' => 'a']);
+
+        $this->assertSame([0, 'road', 1, false], [$team['provisions'], $team['status'], $team['stop'], isset($result['caught'])]);
+    }
+
     public function test_herders_trade_apples_for_silver_or_a_good(): void
     {
         $rules = $this->rules();
@@ -144,7 +151,7 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
         $this->assertSame(['type' => 'raid', 'land' => 'desert'], array_intersect_key($raid, ['type' => 0, 'land' => 0]));
         $this->assertSame([
             ['flag' => 'contarini', 'outcome' => 'shelter', 'to_stop' => 10, 'rolls' => []],
-            ['flag' => 'pisani', 'outcome' => 'robbed', 'to_stop' => 8, 'rolls' => [3]],
+            ['flag' => 'pisani', 'outcome' => 'robbed', 'to_stop' => 8, 'rolls' => [3], 'lost' => ['silver' => 20, 'goods' => ['linen' => 1, 'cloth' => 0, 'furs' => 0]]],
             ['flag' => 'doria', 'outcome' => 'caught', 'to_stop' => 6, 'rolls' => [2, 6]],
             ['flag' => 'grimaldi', 'outcome' => 'safe', 'to_stop' => 10, 'rolls' => [1]],
             ['flag' => 'spinola', 'outcome' => 'safe', 'to_stop' => 12, 'rolls' => []],

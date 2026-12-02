@@ -4,11 +4,9 @@
  * lobby (your banner, waiting for the teacher, the other teams' flags arriving live).
  */
 import { t, tn } from '../../i18n.js'
-import { flagInfo } from '../shared/format.js'
+import { flagInfo, takenFlags } from '../shared/format.js'
 import { flagBanner, flagToken, roundIcon } from '../shared/icons.js'
 import { button, el, screen } from './ui.js'
-
-const takenFlags = (state) => new Set(state?.flags_taken ?? (state?.teams ?? []).map(tm => tm.flag))
 
 function tile (ctx, id, taken) {
   const info = flagInfo(ctx.flags, id)
@@ -38,8 +36,13 @@ function tile (ctx, id, taken) {
   return b
 }
 
-function preview (ctx) {
+function preview (ctx, full) {
   const panel = el('div', 'flex flex-col items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4 text-center md:w-80 md:shrink-0')
+  // Every family has a tablet already: nothing to pick, and the teacher can free a flag on the board.
+  if (full) {
+    panel.append(roundIcon('lock', { size: 64 }), el('p', 'text-lg font-semibold', t('This game is full. Ask your teacher.')))
+    return panel
+  }
   if (!ctx.selected) {
     panel.append(roundIcon('pin', { size: 64 }), el('p', 'text-base text-base-content/80', t('Tap a flag to choose your merchant family.')))
   } else {
@@ -59,10 +62,12 @@ export const select = {
   key: (ctx) => JSON.stringify([ctx.selected, [...takenFlags(ctx.state)]]),
   render (ctx) {
     const taken = takenFlags(ctx.state)
+    const flags = ctx.flags ?? []
+    const full = flags.length > 0 && flags.every(f => taken.has(f.id))
     const grid = el('div', 'grid flex-1 grid-cols-3 content-start gap-2 sm:grid-cols-4 lg:grid-cols-5')
-    for (const f of ctx.flags ?? []) grid.appendChild(tile(ctx, f.id, taken.has(f.id)))
+    for (const f of flags) grid.appendChild(tile(ctx, f.id, taken.has(f.id)))
     const body = el('div', 'flex flex-col gap-4 md:flex-row md:items-start')
-    body.append(grid, preview(ctx))
+    body.append(grid, preview(ctx, full))
     return screen('select', 'mx-auto w-full max-w-6xl', el('h1', 'font-history text-3xl font-semibold', t('Choose your merchant family')), body)
   },
 }

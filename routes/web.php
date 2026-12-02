@@ -157,6 +157,7 @@ Route::middleware(['auth', 'throttle:30,1'])->group(function () {
     Route::patch('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'update'])->name('caravan.update');
     Route::delete('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'destroy'])->name('caravan.destroy');
 });
+Route::get('/caravan', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'enter'])->middleware('throttle:caravan-enter')->name('caravan.enter');
 Route::get('/caravan/{code}', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'show'])->middleware('throttle:caravan-read')->name('caravan.device');
 Route::get('/caravan/{code}/state', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'state'])->middleware('throttle:caravan-read')->name('caravan.state');
 Route::post('/caravan/{code}/join', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'join'])->middleware('throttle:caravan-join')->name('caravan.join');

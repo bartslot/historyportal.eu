@@ -21,6 +21,17 @@ export class CaravanError extends Error {
   }
 }
 
+/**
+ * What to tell the team when a call fails (English, for t()): the server's own words for a refusal,
+ * a plain line for too many taps, no connection, or anything else.
+ */
+export function refusalText (err) {
+  if (!(err instanceof CaravanError)) return 'No connection. Try again.'
+  if (err.status === 429) return 'Too many taps at once. Wait a moment.'
+  if (err.code && err.message && [403, 409, 410, 422].includes(err.status)) return err.message
+  return 'That did not work. Try again.'
+}
+
 /** The poll URL: the version this client has, and the team's flag when it has one (marks the team seen). */
 export function stateUrl (base, since, flag) {
   const q = new URLSearchParams()
@@ -37,9 +48,10 @@ export function isNewer (next, current) {
 }
 
 export class CaravanClient {
-  constructor ({ urls, pollMs = 1500, fetchFn = globalThis.fetch?.bind(globalThis), doc = globalThis.document, onState = () => {}, onGone = () => {} }) {
-    Object.assign(this, { urls, pollMs, fetchFn, doc, onState, onGone })
+  constructor ({ urls, pollMs = 1500, fetchFn = globalThis.fetch?.bind(globalThis), doc = globalThis.document, onState = () => {}, onGone = () => {}, onHealth = () => {} }) {
+    Object.assign(this, { urls, pollMs, fetchFn, doc, onState, onGone, onHealth })
     this.version = null
+    this.failures = 0
     this.flag = null
     this.token = null
     this._delay = pollMs
@@ -107,6 +119,9 @@ export class CaravanClient {
     } finally {
       this._busy = false
     }
+    // Consecutive failed polls, for a "reconnecting" sign; 0 again after the first good one.
+    this.failures = ok ? 0 : this.failures + 1
+    this.onHealth(this.failures)
     this._delay = nextDelay(this._delay, ok, this.pollMs)
     this._schedule(this._delay)
   }
@@ -120,7 +135,8 @@ export class CaravanClient {
     const res = await this._request(url, { method: 'POST', body: JSON.stringify(payload) })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      if (res.status === 404 || res.status === 410) { this.stop(); this.onGone(res.status) }
+      // An act after the teacher's End is a 410 `finished`: the game is still there to show, not gone.
+      if ((res.status === 404 || res.status === 410) && body?.error !== 'finished') { this.stop(); this.onGone(res.status) }
       throw new CaravanError(res.status, body?.error ?? '', body?.message ?? '')
     }
     return body

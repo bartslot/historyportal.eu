@@ -6,7 +6,7 @@
 import { t } from '../../i18n.js'
 import { KINDS, KIND_IMAGES, KIND_LABELS, LANDS, LAND_COLOURS, LAND_LABELS, animalSellPrice, pricesAt, stopAt } from '../shared/format.js'
 import { roundIcon } from '../shared/icons.js'
-import { backBar, button, el, picture, screen } from './ui.js'
+import { NARROW_PICTURE, backBar, button, el, picture, screen } from './ui.js'
 import { baseKey } from './route.js'
 
 function eatsChips (ctx, kind) {
@@ -82,7 +82,7 @@ export const stable = {
     const side = el('div', 'flex flex-col gap-2')
     side.append(yours(ctx, prices), cards)
     const body = el('div', 'grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
-    body.append(picture(`${ctx.cfg.image_url}/tana-stable.webp`, { cutout: `${ctx.cfg.image_url}/trader-tana.webp`, land: stop?.land }), side)
+    body.append(picture(`${ctx.cfg.image_url}/tana-stable.webp`, { cutout: `${ctx.cfg.image_url}/trader-tana.webp`, land: stop?.land, cls: NARROW_PICTURE }), side)
     return screen('stable', 'mx-auto w-full max-w-6xl', backBar(ctx, t('Stable')), body)
   },
 }

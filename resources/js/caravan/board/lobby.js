@@ -6,21 +6,40 @@ import QRCode from 'qrcode'
 import { t, tn } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { FLAG_LIST, flagOf, flagPicture } from './flags.js'
+import { takenFlags } from '../shared/format.js'
 
 const QR_PX = 512
 
-/** A DaisyUI button (44 px) with its Playwright hook `data-action` when it has one. */
+/**
+ * A DaisyUI button with its Playwright hook `data-action` when it has one: 44 px, or 32 px with
+ * btn-sm (DaisyUI's default is 40, a third size the board does not use).
+ */
 export function button (label, cls, action, onClick) {
   const b = el('button', `btn shadow-none ${cls}`, label)
   b.type = 'button'
+  if (!/\bbtn-sm\b/.test(cls)) { b.style.setProperty('--size', '44px'); b.style.setProperty('--fontsize', '1rem') }
   if (action) b.dataset.action = action
   b.addEventListener('click', onClick)
   return b
 }
 
+/** "Or go to example.com/caravan and type the code", the address in bold, large enough for the back row. */
+function joinLine (enterUrl) {
+  const mark = '\u0000'
+  const [before, after = ''] = t('Or go to :url and type the code', { url: mark }).split(mark)
+  const line = el('p', 'max-w-full font-semibold leading-snug text-panel-label')
+  line.style.fontSize = 'clamp(28px, 4.4cqh, 44px)'
+  line.append(document.createTextNode(before), el('strong', 'whitespace-nowrap text-base-content', String(enterUrl).replace(/^https?:\/\//, '')), document.createTextNode(after))
+  return line
+}
+
 export class Lobby {
-  /** @param {HTMLElement} host  @param {{code: string, joinUrl: string, onStart: Function, onSkip: Function}} opts */
-  constructor (host, { code, joinUrl, onStart, onSkip }) {
+  /**
+   * @param {HTMLElement} host
+   * @param {{code: string, joinUrl: string, enterUrl: string, onStart: Function, onSkip: Function}} opts
+   *   joinUrl goes in the QR; enterUrl is the page where a tablet types the code
+   */
+  constructor (host, { code, joinUrl, enterUrl, onStart, onSkip }) {
     this._tiles = new Map()
     this.root = el('div', 'grid h-full min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[4cqw] p-[4cqh]')
 
@@ -35,7 +54,7 @@ export class Lobby {
     const codeText = el('p', 'font-mono font-bold leading-none tracking-[0.2em]', code)
     codeText.style.fontSize = 'clamp(40px, 12cqh, 140px)'
     codeText.dataset.code = ''
-    join.append(qr, el('p', 'max-w-full truncate text-lg text-panel-hint', joinUrl.replace(/^https?:\/\//, '')), codeText)
+    join.append(qr, codeText, joinLine(enterUrl))
 
     const flags = el('div', 'flex min-h-0 flex-col justify-center gap-[3cqh]')
     const grid = el('div', 'grid grid-cols-5 gap-[1.5cqh]')
@@ -63,7 +82,7 @@ export class Lobby {
   }
 
   update (state) {
-    const taken = new Set(state.flags_taken ?? (state.teams || []).map(team => team.flag))
+    const taken = takenFlags(state)   // a released flag lights down until its team joins again
     for (const [id, tile] of this._tiles) {
       const on = taken.has(id)
       tile.toggleAttribute('data-taken', on)

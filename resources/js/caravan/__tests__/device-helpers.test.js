@@ -2,11 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import {
   signed, flagInfo, swatchBackground, sellPrice, animalSellPrice, stopCost, leaveHealthCost, leaveBlocker,
-  travelBlocker, hudValues, changedKeys, changeList, rankTeams, rankOf, teamsByStop, freshEvents, eventKey, pricesAt,
+  travelBlocker, hudValues, changedKeys, changeList, rankTeams, rankOf, places, teamsByStop, freshEvents, eventKey, pricesAt,
+  takenFlags, raidLoss, namedAfterLand,
 } from '../shared/format.js'
 import { CARDS, cardText } from '../shared/cards.js'
-import { CaravanClient, CaravanError, stateUrl, isNewer } from '../shared/api.js'
-import { screenFor, baseKey } from '../device/route.js'
+import { CaravanClient, CaravanError, stateUrl, isNewer, refusalText } from '../shared/api.js'
+import { screenFor, baseKey, myTeam } from '../device/route.js'
 
 afterEach(() => vi.useRealTimers())
 
@@ -66,6 +67,11 @@ describe('format', () => {
     expect(leaveBlocker({ transport: 'horses', load: 5, capacity: 4 }, 'playing')).toBe('Your animals cannot carry more.')
     expect(leaveBlocker({ transport: 'horses', load: 4, capacity: 4 }, 'playing')).toBe(null)
     expect(leaveBlocker({ transport: 'horses' }, 'lobby')).toBe('The game has not started yet.')
+    // Fix round 1 (D3): the hearts the dials cost may not reach the caravan's health.
+    const tired = { transport: 'horses', load: 0, capacity: 4, pace: 'fast', rations: 'half' }
+    expect(leaveBlocker({ ...tired, health: 2 }, 'playing')).toBe('Your caravan is too tired for that. Choose a normal pace and full rations.')
+    expect(leaveBlocker({ ...tired, health: 3 }, 'playing')).toBe(null)
+    expect(leaveBlocker({ ...tired, pace: 'normal', rations: 'full', health: 1 }, 'playing')).toBe(null)
     expect(travelBlocker({ moved_turn: 3 }, { phase: 'playing', turn: 3 })).toBe('Wait for the next turn.')
     expect(travelBlocker({ moved_turn: 2 }, { phase: 'playing', turn: 3 })).toBe(null)
     expect(travelBlocker({ moved_turn: 2, card: { id: 'volga' } }, { phase: 'playing', turn: 3 })).toBe('Choose what to do first.')
@@ -93,6 +99,33 @@ describe('format', () => {
   it('gives teams equal on score and health the same place, like the class board', () => {
     const teams = [{ flag: 'a', score: 30, health: 5 }, { flag: 'b', score: 30, health: 5 }, { flag: 'c', score: 30, health: 2 }]
     expect(['a', 'b', 'c'].map(f => rankOf(teams, f))).toEqual([1, 1, 3])
+  })
+
+  it('ranks the server\'s way (S4): home teams by score and health, then the rest by stop, silver, health', () => {
+    const teams = [
+      { flag: 'road-far', status: 'road', stop: 9, silver: 5, health: 5 },
+      { flag: 'home-low', status: 'finished', stop: 12, score: 40, health: 5 },
+      { flag: 'road-rich', status: 'road', stop: 4, silver: 90, health: 5 },
+      { flag: 'home-high', status: 'finished', stop: 12, score: 80, health: 1 },
+      { flag: 'road-rich-tired', status: 'city', stop: 4, silver: 90, health: 2 },
+      { flag: 'road-far-twin', status: 'road', stop: 9, silver: 5, health: 5 },
+    ]
+    expect(rankTeams(teams).map(x => x.flag)).toEqual(['home-high', 'home-low', 'road-far', 'road-far-twin', 'road-rich', 'road-rich-tired'])
+    expect(places(teams).map(p => p.place)).toEqual([1, 2, 3, 3, 5, 6])
+    // After the teacher's End, a team still on the road is ranked by its score in place of its silver.
+    expect(rankTeams([{ flag: 'x', stop: 3, silver: 99, score: 10 }, { flag: 'y', stop: 3, silver: 1, score: 20 }]).map(x => x.flag)).toEqual(['y', 'x'])
+  })
+
+  it('frees a released flag, reads what raiders took, and spots a stop named after its land', () => {
+    expect([...takenFlags({ flags_taken: ['a'], teams: [{ flag: 'a' }, { flag: 'b' }] })]).toEqual(['a'])
+    expect([...takenFlags({ teams: [{ flag: 'a' }, { flag: 'b', released: true }] })]).toEqual(['a'])
+    expect(raidLoss({ silver: 12, goods: { linen: 1, cloth: 0, furs: 2 } })).toEqual({ silver: 12, goods: 3 })
+    expect(raidLoss({ silver: 0, goods: {} })).toEqual({ silver: 0, goods: 0 })
+    expect(raidLoss(undefined)).toBe(null)
+    expect(namedAfterLand({ name: 'Steppe', land: 'steppe' })).toBe(true)
+    expect(namedAfterLand({ name: 'Woestijn', land: 'desert' }, 'Woestijn')).toBe(true)
+    expect(namedAfterLand({ name: 'Ural bridge', land: 'desert' }, 'Woestijn')).toBe(false)
+    expect(namedAfterLand({ name: '', land: 'steppe' }, '')).toBe(false)
   })
 
   it('groups teams by stop for the route strip', () => {
@@ -174,6 +207,41 @@ describe('api', () => {
     c.stop()
   })
 
+  it('counts failed polls in a row for the reconnecting sign, and clears the count on a good one', async () => {
+    vi.useFakeTimers()
+    const answers = [() => Promise.reject(new Error('offline')), () => reply(500, {}), () => reply(200, { state: { version: 2 } })]
+    const fetchFn = vi.fn(() => (answers.shift() ?? (() => reply(200, { unchanged: true })))())
+    const onHealth = vi.fn()
+    const c = new CaravanClient({ urls: { state: '/s' }, pollMs: 1000, fetchFn, doc: doc(), onHealth })
+    c.start()
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(onHealth.mock.calls.slice(0, 3).map(([n]) => n)).toEqual([1, 2, 0])
+    c.stop()
+  })
+
+  it('keeps showing a game the teacher ended (410 finished) but gives up on a gone one', async () => {
+    const onGone = vi.fn()
+    const fetchFn = vi.fn()
+      .mockReturnValueOnce(reply(410, { error: 'finished', message: 'This game has ended.' }))
+      .mockReturnValueOnce(reply(410, {}))
+    const c = new CaravanClient({ urls: { act: '/act' }, fetchFn, doc: doc(), onGone })
+    c.setTeam('a', 't')
+    const ended = await c.act('travel').catch(e => e)
+    expect([ended.status, ended.code]).toEqual([410, 'finished'])
+    expect(onGone).not.toHaveBeenCalled()
+    await c.act('travel').catch(e => e)
+    expect(onGone).toHaveBeenCalledWith(410)
+  })
+
+  it('words a refusal for the class: the server\'s own message, too many taps, or no connection', () => {
+    expect(refusalText(new CaravanError(422, 'too_tired', 'Your caravan is too tired for that. Choose a normal pace and full rations.'))).toBe('Your caravan is too tired for that. Choose a normal pace and full rations.')
+    expect(refusalText(new CaravanError(409, 'game_full', 'The game is full.'))).toBe('The game is full.')
+    expect(refusalText(new CaravanError(429))).toBe('Too many taps at once. Wait a moment.')
+    expect(refusalText(new CaravanError(500))).toBe('That did not work. Try again.')
+    expect(refusalText(new TypeError('Failed to fetch'))).toBe('No connection. Try again.')
+  })
+
   it('sends acts with the team token and turns a refusal into a CaravanError', async () => {
     const fetchFn = vi.fn()
       .mockReturnValueOnce(reply(200, { state: { version: 9 }, result: { roll: 4 } }))
@@ -211,6 +279,12 @@ describe('device screens', () => {
     expect(screenFor({ state: state({ status: 'city', stop: 2 }), board, me, view: 'inn' })).toBe('square')
     expect(screenFor({ state: state({ status: 'city', stop: 0 }), board, me, view: 'inn' })).toBe('inn')
     expect(screenFor({ state: state({ status: 'city' }), me, gone: true })).toBe('gone')
+    // The end wins over a catch or a card still open (fix round 1, D1).
+    expect(screenFor({ state: state({ status: 'city' }, 'finished'), me, caught: true })).toBe('finished')
+    expect(screenFor({ state: state({ status: 'road', card: { id: 'volga' } }, 'finished'), me })).toBe('finished')
+    // A team the teacher released belongs to no tablet: this one picks a flag again.
+    expect(myTeam(state({ status: 'city', released: true }), me)).toBe(null)
+    expect(screenFor({ state: state({ status: 'city', released: true }), me })).toBe('select')
   })
 
   it('does not rebuild a screen for a team\'s seen_at', () => {

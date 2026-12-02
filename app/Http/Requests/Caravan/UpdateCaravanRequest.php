@@ -8,7 +8,7 @@ use App\Services\Caravan\CaravanBoard;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** The class screen runs the game: start, next turn, a raid in a land, end, reset. */
+/** The class screen runs the game: start, next turn, a raid in a land, let a team back in, end, reset. */
 class UpdateCaravanRequest extends FormRequest
 {
     public function authorize(): bool
@@ -20,8 +20,9 @@ class UpdateCaravanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'action' => ['required', 'in:start,next_turn,raid,end,reset'],
+            'action' => ['required', 'in:start,next_turn,raid,release,end,reset'],
             'land' => ['required_if:action,raid', 'nullable', Rule::in(CaravanBoard::LANDS)],
+            'flag' => ['required_if:action,release', 'nullable', 'string', 'max:40'],
         ];
     }
 }

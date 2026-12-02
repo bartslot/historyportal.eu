@@ -17,8 +17,8 @@ use Illuminate\Http\Response;
 use InvalidArgumentException;
 
 /**
- * The teacher's side of the caravan game: open it from the class screen, start, next turn, raid, end,
- * reset, close. Only someone who may manage the lesson.
+ * The teacher's side of the caravan game: open it from the class screen (or get the running one back),
+ * start, next turn, raid, let a team back in, end, reset, close. Only someone who may manage the lesson.
  */
 class CaravanController extends Controller
 {
@@ -39,12 +39,12 @@ class CaravanController extends Controller
             'state' => $this->game->state($run),
             'board' => CaravanBoard::config(),
             'device_url' => route('caravan.device', $run->code),
-        ], 201);
+        ], $run->wasRecentlyCreated ? 201 : 200);
     }
 
     public function update(UpdateCaravanRequest $request, string $code): JsonResponse
     {
-        $run = $this->game->teacher($this->managed($request, $code), (string) $request->input('action'), $request->input('land'));
+        $run = $this->game->teacher($this->managed($request, $code), (string) $request->input('action'), $request->input('land'), $request->input('flag'));
 
         return response()->json(['state' => $this->game->state($run)]);
     }

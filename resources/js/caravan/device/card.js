@@ -79,8 +79,21 @@ function optionButton (ctx, option, text) {
   return b
 }
 
+/** A card the caravan's own kit cancelled before anyone chose (the server's `cancelled_by`). */
+const CANCELLED = {
+  spare_axle: 'Your spare axle fixed it. It is used up now.',
+  donkeys: 'Your donkeys know the snow. Nothing happens.',
+}
+
 function outcome (ctx, res, words) {
   const box = el('div', 'flex flex-col gap-3')
+  if (res.cancelled_by) {
+    box.append(
+      el('p', 'text-lg font-semibold', t(CANCELLED[res.cancelled_by] ?? 'Nothing happened. Your caravan rides on.')),
+      button(t('OK'), { cls: 'btn-primary w-full text-lg', data: { action: 'card-ok' }, onClick: () => ctx.closeResult() }),
+    )
+    return box
+  }
   const chosen = el('div', 'flex items-center gap-3 rounded-box border border-primary p-3 text-base')
   chosen.append(letter(res.option), el('span', 'flex-1', t(words.options[res.option] ?? '')))
   box.appendChild(chosen)

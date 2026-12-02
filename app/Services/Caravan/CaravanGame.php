@@ -34,14 +34,21 @@ final class CaravanGame
 
     public function __construct(private readonly CaravanRules $rules) {}
 
+    /**
+     * The scene's game: the one still running (a reload or a chapter jump on the class screen must not
+     * lose it), else a new one in place of a finished or expired one. `wasRecentlyCreated` tells which.
+     */
     public function open(Lesson $lesson, int $sceneId): CaravanRun
     {
         $scene = Scene::where('lesson_id', $lesson->id)->whereKey($sceneId)->first();
         if ($scene === null || $scene->game_type !== 'caravan') {
             throw new InvalidArgumentException('This scene has no caravan game.');
         }
+        $running = CaravanRun::live()->where('scene_id', $scene->id)->latest('id')->first();
+        if ($running !== null && $running->state['phase'] !== 'finished') {
+            return $running;
+        }
         $this->prune();
-        // One game per scene at a time: a teacher who opens it again starts fresh.
         CaravanRun::where('scene_id', $scene->id)->delete();
 
         return CaravanRun::create([
@@ -61,8 +68,8 @@ final class CaravanGame
      */
     public function join(CaravanRun $run, string $flag, ?string $token): array
     {
-        [$run] = $this->write($run, function (array $state) use ($run, $flag, $token): array {
-            $mine = $this->rules->find($state, $flag) !== null && $this->validToken($run, $flag, $token);
+        [$run] = $this->write($run, function (array $state, CaravanRun $locked) use ($flag, $token): array {
+            $mine = $this->rules->find($state, $flag) !== null && $this->validToken($locked, $flag, $token);
 
             return [$mine ? $state : $this->rules->join($state, $flag, Carbon::now()->getTimestamp()), null];
         });
@@ -80,13 +87,14 @@ final class CaravanGame
         return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
-    /** The class screen: start, next_turn, raid (in a land), end, reset. */
-    public function teacher(CaravanRun $run, string $action, ?string $land = null): CaravanRun
+    /** The class screen: start, next_turn, raid (in a land), release (a flag), end, reset. */
+    public function teacher(CaravanRun $run, string $action, ?string $land = null, ?string $flag = null): CaravanRun
     {
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state),
             'next_turn' => $this->rules->nextTurn($state),
             'raid' => $this->rules->raid($state, (string) $land),
+            'release' => $this->rules->release($state, (string) $flag),
             'end' => $this->rules->finish($state),
             'reset' => $this->rules->reset($state),
         }, null]);
@@ -127,19 +135,24 @@ final class CaravanGame
             'phase' => $state['phase'],
             'turn' => $state['turn'],
             'teams' => $teams,
-            'flags_taken' => array_column($teams, 'flag'),
+            // A flag the teacher released is free for the next tablet.
+            'flags_taken' => array_column(array_filter($teams, fn (array $t): bool => ! ($t['released'] ?? false)), 'flag'),
             'events' => $state['events'],
             'ranking' => $this->rules->ranking($teams),
         ];
     }
 
     /**
-     * The proof a device took a flag: a signature of run + flag, given at join and required to act.
-     * Nothing is stored; a code read off the board is not enough to forge it.
+     * The proof a device took a flag: a signature of run + flag + the team's epoch, given at join and
+     * required to act. Nothing is stored; a code read off the board is not enough to forge it, and the
+     * teacher's release (a new epoch) retires the old tablet's token.
      */
     public function token(CaravanRun $run, string $flag): string
     {
-        return hash_hmac('sha256', "caravan:{$run->id}:{$run->code}:{$flag}", (string) config('app.key'));
+        $i = $this->rules->find($run->state, $flag);
+        $epoch = $i === null ? 0 : (int) ($run->state['teams'][$i]['epoch'] ?? 0);
+
+        return hash_hmac('sha256', "caravan:{$run->id}:{$run->code}:{$flag}:{$epoch}", (string) config('app.key'));
     }
 
     public function validToken(CaravanRun $run, string $flag, ?string $token): bool
@@ -180,14 +193,14 @@ final class CaravanGame
      * One change to a run's state under a lock on its row; the version goes up only when something
      * changed. A refusal thrown inside rolls back and writes nothing.
      *
-     * @param  callable(array): array{0: array, 1: mixed}  $change
+     * @param  callable(array, CaravanRun): array{0: array, 1: mixed}  $change  the locked state (and its run)
      * @return array{0: CaravanRun, 1: mixed}
      */
     private function write(CaravanRun $run, callable $change): array
     {
         return DB::transaction(function () use ($run, $change): array {
             $locked = CaravanRun::whereKey($run->id)->lockForUpdate()->firstOrFail();
-            [$state, $result] = $change($locked->state);
+            [$state, $result] = $change($locked->state, $locked);
             if ($state !== $locked->state) {
                 $locked->state = $state;
                 $locked->version = $locked->version + 1;

@@ -20,6 +20,9 @@ final class CaravanRefused extends RuntimeException
         'bag_full' => 'Your animals cannot carry more.',
         'no_transport' => 'Buy animals at the stable first.',
         'not_here' => 'That is not sold here.',
+        'not_in_city' => 'You can only do that in a city.',
+        'not_on_road' => 'Leave the city through the gate first.',
+        'too_tired' => 'Your caravan is too tired for that. Choose a normal pace and full rations.',
         'card_pending' => 'Choose what to do first.',
         'not_playing' => 'The game has not started yet.',
         'no_goods' => 'You have none of that.',
@@ -30,16 +33,17 @@ final class CaravanRefused extends RuntimeException
         'not_joined' => 'Pick your flag first.',
     ];
 
-    private const STATUS = ['flag_taken' => 409, 'game_full' => 409, 'finished' => 410, 'not_joined' => 403];
+    private const STATUS = ['flag_taken' => 409, 'game_full' => 409, 'not_joined' => 403];
 
-    public function __construct(public readonly string $error)
+    /** @param  ?int  $status  where one code answers differently (`finished`: 410 to a join, 422 to an act) */
+    public function __construct(public readonly string $error, private readonly ?int $status = null)
     {
         parent::__construct(self::MESSAGES[$error]);
     }
 
     public function status(): int
     {
-        return self::STATUS[$this->error] ?? 422;
+        return $this->status ?? self::STATUS[$this->error] ?? 422;
     }
 
     public function render(): JsonResponse

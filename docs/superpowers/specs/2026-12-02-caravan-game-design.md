@@ -32,15 +32,22 @@ with an HMAC token, everyone polls. The server is the only judge of the rules (p
 ## Routes
 
 Teacher (auth, `canManage($lesson)`), web routes like the race:
-- `POST /lesson/{lessonCode}/caravans` `{scene_id}` -> 201 state (opens a run, deletes the scene's old run, prunes expired)
-- `PATCH /caravans/{code}` `{action: start|next_turn|raid|end|reset, land?}` -> state
-- `DELETE /caravans/{code}` -> 204
+- `POST /lesson/{lessonCode}/caravans` `{scene_id}` -> 200 with the scene's run when it is live and not finished (a
+  reload of the board resumes the same code and teams); otherwise 201 with a new run (deletes the scene's old run,
+  prunes expired). Fix round 1, S6.
+- `PATCH /caravans/{code}` `{action: start|next_turn|raid|release|end|reset, land?, flag?}` -> state
+- `DELETE /caravans/{code}` -> 204 (the only explicit close)
 
 Device (public, throttled per run + per IP like `race-*`; unknown codes count as misses like `RaceDeviceController::live`):
-- `GET /caravan/{code}` -> device page (locale = the lesson's language)
+- `GET /caravan` -> the code page (`caravan.enter`): "Type the code from the class screen", a 4-letter input, Go ->
+  `/caravan/{CODE}` (a plain GET form with `?code=`, no script needed). Fix round 1, S10.
+- `GET /caravan/{code}` -> device page (locale = the lesson's language); an unknown, deleted or expired code gets the
+  friendly gone page ("This game has ended, or the code is wrong." + a link to the code page), still 404 / 410, and
+  unknown codes still count as misses
 - `GET /caravan/{code}/state` (header `X-Caravan-Token` + `?flag=` optional: marks the team seen) -> state
 - `POST /caravan/{code}/join` `{flag}` -> `{flag, token, state}`; 409 when the flag is taken (a flag is fixed once taken;
-  a device that lost its token re-joins with `{flag, token}` it kept in localStorage)
+  a device that lost its token re-joins with `{flag, token}` it kept in localStorage; a flag the teacher released joins
+  again without a token)
 - `POST /caravan/{code}/act` header token, `{flag, action, ...payload, version?}` -> `{state, result}`; 422 with a
   readable `message` when the rules refuse
 
@@ -62,10 +69,12 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
       "goods": {"linen": 0, "cloth": 3, "furs": 0},
       "interpreter": true, "spare_axle": false,
       "pace": "normal|fast", "rations": "full|half",
-      "moved_turn": 3, "card": null, "card_result": null, "score": null, "log": ["..."]
+      "moved_turn": 3, "card": null, "card_result": null, "score": null, "log": ["..."],
+      "epoch": 0, "released": false
     }
   ],
   "flags_taken": ["contarini"],
+  "ranking": [{"flag": "contarini", "score": null, "rank": 1}],
   "board": {"stops": "... from CaravanBoard, sent once in the device/board config, not every poll"},
   "events": [{"turn": 3, "text_key": "raid", "land": "desert", "results": [...]}]
 }
@@ -122,20 +131,28 @@ Provisions per stop, by the land of the stop entered (`draft` where the walkthro
 
 Dials, set at the city gate for the next leg: pace `fast` = each stop costs 1 provision less (min 0) and the team loses
 1 health when it leaves; rations `half` = each stop costs half (rounded up) and 1 health on leaving. Both: 2 health.
+Leaving is refused (`too_tired`) when the hearts it costs are at least the team's health (fix round 1, S3): a caught
+team (health 2) cannot leave on fast pace and half rations. A normal pace and full rations cost nothing, so that way
+out is always open.
 
 Turns: the class board's turn counter. A team on the road may move ONE stop per turn (`moved_turn < turn`) and must
-answer its pending card first. Moving pays the stop's provisions; a team that cannot pay is caught. The turn advances
+answer its pending card first. Moving pays the stop's provisions; a team whose provisions are less than the stop's
+cost is caught (it does not move, and the move is used). Landing on exactly 0 provisions is fine (fix round 1, S1). The turn advances
 when the teacher taps Next turn, or automatically once every team with status `road` has moved this turn (teams in a
 city never block). Leaving a city does not move the team; it moves from the next action on.
 
-Caught (provisions or health at 0, or a card says so): back to `last_city`, lose one good (the largest stack), provisions
-3, health 2, status `city`.
+Caught (a stop the team cannot pay, health at 0, or a card says so; never for provisions reaching 0 through a card or a
+raid shelter, a card takes what provisions there are): back to `last_city`, lose one good (the largest stack, first in
+the order linen, cloth, furs on a tie), provisions 3, health 2, silver raised to at least 10 when below ("your family
+sends money", `draft`, `CaravanBoard::CAUGHT`), status `city` (fix round 1, S1 + S2).
 
 Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the city's card if it has one. Almaliq:
 everything is sold at Almaliq prices; `score` = silver; status `finished`.
 
 Prices (`draft`, silver). Buy at the price, sell at price minus 1 (min 1). Animals sell for half the city's price
-(rounded down). `-` = not sold there.
+(rounded down). `-` = not sold there. A city where provisions are sold also buys them back at price minus 1 (min 1, no
+Urgench bonus), so a team that spent everything on food can still buy animals (fix round 1, S2); villages and Almaliq
+do not buy provisions.
 
 | | Tana | Astrakhan | Saray | Saraichuk | Urgench | Otrar | Almaliq |
 |---|---|---|---|---|---|---|---|
@@ -166,10 +183,23 @@ Cards (`draft`; walkthrough cards marked W). Options A/B/C; the server rolls the
 
 Raid (teacher, `PATCH action=raid land=desert`): every team on the road in that land runs for shelter: horses 2 stops
 forward, camels 1, donkeys 1 (roll 1: they refuse, 0), oxcart 1 (roll 1-2: too slow, 0). A shelter (city, `shelter`
-kind, a village with shelter, any stop of the `river` land) within reach: move there, -1 provision. None: roll 1-4 lose
-half the silver and half of every good (rounded down), 5-6 caught. Results go to `events` and every device.
+kind, a village with shelter, any stop of the `river` land) within reach: move there, -1 provision (min 0, never caught
+for it). None: roll 1-4 lose half the silver and half of every good (rounded down; the result says what was taken:
+`lost: {silver, goods: {linen, cloth, furs}}`), 5-6 caught. Results go to `events` and every device.
 
-Score: silver at the end. Ranking by score, ties by health.
+Score: silver at the end (a team still on the road when the teacher ends the game sells its goods at Almaliq prices).
+Ranking (fix round 1, S4), for every team: first the teams that reached Almaliq, by score, then health; then the
+others by how far they got (stop index), then silver (score after the end), then health. Teams equal on the whole key
+share a place (1, 1, 3). While the game runs, `score` is null for a team still on the road.
+
+Letting a team back in (fix round 1, S7): `PATCH action=release flag=x` keeps the team's state, raises its `epoch` by
+one (the token is HMAC of `caravan:{id}:{code}:{flag}:{epoch}`, so the lost tablet's token stops working) and marks it
+`released`. The next join on that flag, from any tablet and in any phase, takes the team over with a new token and
+`released` false. A released flag is not in `flags_taken`. Releasing an unknown flag changes nothing.
+
+Refusals (fix round 1, S5): shop, stable, inn, dials or leave on the road -> `not_in_city`; travel in a city ->
+`not_on_road`; any act after the end -> `finished`; `not_here` only for "That is not sold here." (a village selling
+linen, an inn outside Tana).
 
 ## Device page (a team's tablet or laptop)
 

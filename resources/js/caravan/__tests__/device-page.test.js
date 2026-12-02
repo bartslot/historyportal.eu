@@ -88,6 +88,13 @@ describe('device page', () => {
     expect($('[data-flag="doria"]').hasAttribute('data-taken')).toBe(true)
     expect($('[data-action="ready"]').disabled).toBe(true)
 
+    // Every flag taken: nothing to pick (D4); a freed flag opens again.
+    server.bump({ flags_taken: ['doria', 'contarini'] })
+    await vi.waitFor(() => expect($('[data-screen]').textContent).toContain('This game is full. Ask your teacher.'))
+    expect($('[data-action="ready"]')).toBe(null)
+    server.bump({ flags_taken: ['doria'] })
+    await vi.waitFor(() => expect($('[data-flag="contarini"]').hasAttribute('data-taken')).toBe(false))
+
     click('[data-flag="contarini"]')
     click('[data-action="ready"]')
     await screenIs('lobby')
@@ -115,6 +122,10 @@ describe('device page', () => {
     server.next.push({ refuse: { error: 'no_silver', message: 'Not enough silver.' } })
     click('[data-buy="furs"]')
     await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Not enough silver.'))
+    // The next tap that works takes the refusal away (D1).
+    server.next.push({ team: { goods: { linen: 2, cloth: 0, furs: 0 }, silver: 28, load: 2 } })
+    click('[data-buy="linen"]')
+    await vi.waitFor(() => expect($('[data-toast]').classList.contains('hidden')).toBe(true))
 
     click('[data-action="back"]')
     click('[data-hotspot="inn"]')
@@ -145,6 +156,17 @@ describe('device page', () => {
     await screenIs('road')
     expect($('[data-action="travel"]').disabled).toBe(true)
     expect($('[data-route-strip] [data-flag-token="contarini"]')).toBeTruthy()
+
+    // A toll and a card the caravan's own spare axle cancels (D2).
+    server.bump({ turn: 2 })
+    await vi.waitFor(() => expect($('[data-action="travel"]').disabled).toBe(false))
+    server.next.push({ team: { stop: 2, moved_turn: 2, silver: 27, spare_axle: false }, result: { moved_to: 2, paid: 1, toll: 1, card_result: { id: 'broken_axle', option: null, roll: null, changes: [], cancelled_by: 'spare_axle' } } })
+    click('[data-action="travel"]')
+    await screenIs('card')
+    expect($('[data-screen]').textContent).toContain('Your spare axle fixed it. It is used up now.')
+    expect($('[data-toast]').textContent).toBe('You paid 1 silver at the bridge.')
+    click('[data-action="card-ok"]')
+    await screenIs('road')
 
     server.bump({ events: [{ turn: 1, type: 'caught', flag: 'contarini' }] }, { status: 'city', stop: 0 })
     await screenIs('caught')
