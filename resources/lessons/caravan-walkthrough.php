@@ -62,6 +62,19 @@ $MOUNTAINS = ['otrar', 'q4', 'village3', 'q5', 'almaliq'];
 $ALL = array_values(array_unique([...$STEPPE, ...$RIVER, ...$DESERT, ...$ROAD, ...$MOUNTAINS]));
 // The journey's waypoints: the whole road, the desert with its dunes and well.
 $ROUTE = $ALL;
+// Its legs: [depart, arrive, transport, from, to]. Days follow Pegolotti's handbook.
+$LEGS = [
+    ['1341-04-01', '1341-04-25', 'horse', 'tana', 'astrakhan'],
+    ['1341-04-28', '1341-04-29', 'sea', 'astrakhan', 'saray'],
+    ['1341-05-01', '1341-05-09', 'horse', 'saray', 'saraichuk'],
+    ['1341-05-12', '1341-05-20', 'camel', 'saraichuk', 'q2'],
+    ['1341-05-20', '1341-05-23', 'camel', 'q2', 'dunes'],
+    ['1341-05-23', '1341-06-01', 'camel', 'dunes', 'urgench'],
+    ['1341-06-10', '1341-07-18', 'camel', 'urgench', 'otrar'],
+    ['1341-07-25', '1341-09-08', 'horse', 'otrar', 'almaliq'],
+];
+// Where each leg lands, as the journey names it on the map and in its date chip.
+$landfall = fn (string $k): string => ['q2' => 'The desert'][$k] ?? ucfirst($k);
 $label = fn (string $name, string $key): array => ['text' => $name, 'lng' => $P[$key][0], 'lat' => $P[$key][1]];
 $cityLabels = fn (string ...$keys): array => array_map(fn ($k) => $label(ucfirst($k), $k), $keys);
 
@@ -128,17 +141,8 @@ $spec = [
             'legs' => array_map(fn (array $l) => [
                 'depart' => $l[0], 'arrive' => $l[1], 'transport' => $l[2],
                 'wp' => [array_search($l[3], $ROUTE, true), array_search($l[4], $ROUTE, true)],
-                'title' => ucfirst($l[4]),
-            ], [
-                ['1341-04-01', '1341-04-25', 'horse', 'tana', 'astrakhan'],
-                ['1341-04-28', '1341-04-29', 'sea', 'astrakhan', 'saray'],
-                ['1341-05-01', '1341-05-09', 'horse', 'saray', 'saraichuk'],
-                ['1341-05-12', '1341-05-20', 'camel', 'saraichuk', 'q2'],
-                ['1341-05-20', '1341-05-23', 'camel', 'q2', 'dunes'],
-                ['1341-05-23', '1341-06-01', 'camel', 'dunes', 'urgench'],
-                ['1341-06-10', '1341-07-18', 'camel', 'urgench', 'otrar'],
-                ['1341-07-25', '1341-09-08', 'horse', 'otrar', 'almaliq'],
-            ]),
+                'title' => $landfall($l[4]),
+            ], $LEGS),
         ],
     ],
 
@@ -434,8 +438,11 @@ $spec = [
 // A travel scene plays one leg of the journey instead: the traveller sets off at the first number
 // (seconds into the narration) and arrives at the second. The journey map draws no place names of
 // its own, so the scene's names ride along as small labels pinned to the map.
-$journey = function (array $scene): array {
+$journey = function (array $scene) use ($LEGS, $landfall): array {
     [$leg, $from, $to] = $scene['leg'];
+    // The journey names the place a leg lands on itself; a second label would draw it twice.
+    $arrives = $landfall($LEGS[$leg][4]);
+    $scene['labels'] = array_values(array_filter($scene['labels'], fn (array $l) => $l['text'] !== $arrives));
     $names = array_map(fn (array $l, int $i) => [
         'id' => "place-{$i}", 'text' => $l['text'], 'lng' => $l['lng'], 'lat' => $l['lat'], 'anchor' => 'map',
         'x' => 0, 'y' => 0, 'w' => 14, 'font' => 'sans', 'size' => 'sm',
