@@ -34,6 +34,7 @@ import { stageAdvance, stageFloorMs } from './scene/stage-auto.js'
 import { isTopAnchored, normalizeFit, PORTRAIT_TOP_CSS } from './scene/background-fit.js'
 import { isClipartLayer, backdropLayers } from './scene/layer-filters.js'
 import { attachLoop, setLoopsPaused } from './scene/picture-loop.js'
+import { setYouTubePaused, YT_STATE } from './scene/youtube-control.js'
 import { fitToPlate, plateAspect } from './scene/plate-box.js'
 import { outgoingStages, hideFlatLayers } from './scene/stage-handoff.js'
 import { sceneMode } from './scene/split-layout.js'
@@ -814,8 +815,7 @@ Alpine.data('lessonGame', (lesson) => ({
       this.soundBlocked = false
       this._unlockSound()
       if (lesson.scenes?.some(hasStageSound)) { _stageSound.unlock(this.audioMuted ? 0 : this.volumeLevel); _stageSound.resume() }
-      _music?.resume?.()
-      _ambience?.resume?.()
+      if (!this._filmHoldsSound) { _music?.resume?.(); _ambience?.resume?.() }
       if (!this.playbackPaused) this._audio?.play().catch(e => console.warn('lesson-player: still blocked', e))
     },
 
@@ -848,16 +848,59 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _embedBg: null,   // mounted Sketchfab-3D / video background (see scene/embed-bg.js)
 
+    _film: null,      // the video scene's YouTube controller, while one is on stage
+    _filmTick: null,
+    _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
+
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
+      this._film = null
+      clearInterval(this._filmTick); this._filmTick = null
     },
 
     // A Sketchfab 3D model or a video (YouTube/Vimeo/…) as the full-bleed scene background.
-    _showEmbedBg (embed) {
+    // A YouTube video is driven by the lesson's transport (scene/youtube-control.js): our play/pause,
+    // the chapter bar, mute and volume. In a video scene it is the film and has its sound; behind
+    // any other scene it is a muted moving picture that only follows play/pause.
+    _showEmbedBg (embed, { film = false } = {}) {
       const bg = document.getElementById('background-layer')
       if (!bg) return
       this._hideEmbedBg()
-      this._embedBg = mountEmbedBg(bg, embed)
+      const epoch = this._playEpoch
+      this._embedBg = mountEmbedBg(bg, embed, {
+        lessonControl: film
+          ? { onReady: (h) => this._filmReady(h, embed, epoch), onState: (state) => this._filmState(state, epoch) }
+          : {},
+      })
+      if (film && this._embedBg?.video) this._film = this._embedBg.video
+    },
+
+    _filmReady (h, embed, epoch) {
+      if (epoch !== this._playEpoch || h !== this._film) return
+      h.setSound({ level: this.volumeLevel, muted: this.audioMuted })
+      // A film set not to autoplay waits for the class: the big play glyph is the way in.
+      if (embed.autoplay === false && !this.playbackPaused) this.setPlaybackPaused(true)
+      else if (!this.playbackPaused) h.play()   // unmuted from here on: the lesson's click allows it
+      clearInterval(this._filmTick)
+      this._filmTick = setInterval(() => {
+        if (this._film === h) this.sceneProgress = h.progress()
+      }, 250)
+    },
+
+    // The film stopped by itself (the browser refused sound without a click, or it reached its end
+    // while the lesson thinks it is playing): show the play glyph so one press starts it again.
+    _filmState (state, epoch) {
+      if (epoch !== this._playEpoch || !this._film) return
+      if (state === YT_STATE.PAUSED && !this.playbackPaused) this.setPlaybackPaused(true)
+      if (state === YT_STATE.ENDED) this.sceneProgress = 1
+    },
+
+    /** A film's own sound replaces the music bed and the ambience for as long as it is on stage. */
+    _holdSoundForFilm (on) {
+      if (on === this._filmHoldsSound) return
+      this._filmHoldsSound = on
+      if (on) { _music?.pause(); _ambience?.pause() }
+      else if (!this.playbackPaused) { _music?.resume(); _ambience?.resume() }
     },
 
     // `still`: a lesson scene. Only the title screen drifts; a scene moves by its shot camera.
@@ -1683,6 +1726,14 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // The scene under the pointer; only a narrated scene has a time to land on.
     clickSegment (c, e) {
+      // The film on stage is its own chapter: a click on its segment scrubs the video.
+      if (this._film?.ready && c.index === this._sceneIndex && c.last === this._sceneIndex) {
+        const r = e.currentTarget.getBoundingClientRect()
+        const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+        this._film.seek(f)
+        this.sceneProgress = f
+        return
+      }
       const p = pointInChapter(c, this._offsetAt(c, e))
       const scene = _sceneQueue[p.index]
       this.goToChapter(p.index, scene?.audio_url && !scene.timeline?.estimated ? p.time : 0)
@@ -1773,6 +1824,7 @@ Alpine.data('lessonGame', (lesson) => ({
         this.playbackPaused = false
         try { _voyageInstance?.setPaused?.(false) } catch (_) { /* map gone */ }
         setLoopsPaused(false)
+        setYouTubePaused(false)
       }
 
       // The outgoing scene's place/date must not linger on the next one — a voyage leg republishes
@@ -1879,10 +1931,11 @@ Alpine.data('lessonGame', (lesson) => ({
       // Works for flat AND game scenes (quiz/debate); map/voyage own their whole stage so skip them.
       const _embed = scene.config && scene.config.bg_embed
       if (_embed && _embed.src && scene.kind !== 'map' && scene.kind !== 'voyage') {
-        this._showEmbedBg(_embed)
+        this._showEmbedBg(_embed, { film: scene.kind === 'video' })
       } else {
         this._hideEmbedBg()
       }
+      this._holdSoundForFilm(scene.kind === 'video' && !!_embed?.src)
 
       // The picture is painted on the page: a soft irregular edge with paper around it, unless the
       // scene turned it off. Maps, films and embeds keep their plain full-bleed frame.
@@ -3693,6 +3746,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // The scene picture's moving version (a background video) stops on the same frame and goes on
       // from there (picture-loop.js), including in a layered shot.
       setLoopsPaused(this.playbackPaused)
+      // A YouTube video on the stage, film or moving background, the same (youtube-control.js).
+      setYouTubePaused(this.playbackPaused)
 
       // A silent scene's hold and a timed map's hold wait with the class instead of moving on.
       for (const hold of [this._noAudioHold, _mapTimer, this._chapterCardHold, this._leadInHold, this._preVoiceHold]) {
@@ -3709,8 +3764,12 @@ Alpine.data('lessonGame', (lesson) => ({
 
       // Pausing the lesson pauses everything the lesson is making, music included — a bed still
       // playing over a frozen picture is how you get a teacher hunting for a second stop button.
+      // A video scene keeps them held either way: the film has its own sound.
       if (this.playbackPaused) { _music?.pause(); _ambience?.pause(); _stageSound.pause() }
-      else { _music?.resume(); _ambience?.resume(); _stageSound.resume() }
+      else {
+        if (!this._filmHoldsSound) { _music?.resume(); _ambience?.resume() }
+        _stageSound.resume()
+      }
     },
 
     _attachAudioListeners () {
@@ -3773,6 +3832,7 @@ Alpine.data('lessonGame', (lesson) => ({
       Sfx.setVolume(level)
       _stageSound.setLevel(level)
       if (this._choicesAudio) this._choicesAudio.volume = level
+      this._film?.setSound({ level: this.volumeLevel, muted: this.audioMuted })
     },
 
     // ── Subtitles ──────────────────────────────────────────────────────
@@ -4158,6 +4218,9 @@ Alpine.data('lessonGame', (lesson) => ({
         if (isControl(e.target)) return
         if (wakeOnly) return
         if (this.drawing) return                    // a tap while drawing picks a mark, never plays
+        // A film is not paused by a tap on it: choices or buttons may sit over it (Bart, 2026-12-02).
+        // The deck's play/pause, Space and K still drive it.
+        if (this._film) return
 
         this.togglePlayback()
       })
