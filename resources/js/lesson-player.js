@@ -849,13 +849,12 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _embedBg: null,   // mounted Sketchfab-3D / video background (see scene/embed-bg.js)
 
-    filmOn: false,    // a YouTube film is on stage, driven by our transport (controller: _film)
     _filmTick: null,
     _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
 
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
-      _film = null; this.filmOn = false
+      _film = null
       clearInterval(this._filmTick); this._filmTick = null
     },
 
@@ -875,7 +874,7 @@ Alpine.data('lessonGame', (lesson) => ({
       })
       this._embedBg = mounted
       // Kept off `this`: Alpine would hand back a proxy, and onReady compares the raw controller.
-      if (film && mounted?.video) { _film = mounted.video; this.filmOn = true }
+      if (film && mounted?.video) _film = mounted.video
     },
 
     _filmReady (h, embed, epoch) {

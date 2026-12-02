@@ -11,10 +11,12 @@
  * holds all of them with one call, including ones mounted while it is held.
  */
 
+import { clamp } from '../anim/keyframes.js'
+
 const API_SRC = 'https://www.youtube.com/iframe_api'
 
-/** YT.PlayerState values (the API's own numbers). */
-export const YT_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 }
+/** The YT.PlayerState values the lesson reads (the API's own numbers). */
+export const YT_STATE = { ENDED: 0, PAUSED: 2 }
 
 const YOUTUBE_EMBED = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\//i
 
@@ -46,7 +48,7 @@ export function lessonYouTubeSrc (src, origin = (typeof location !== 'undefined'
 let apiPromise = null
 
 /** Load the IFrame Player API once per page. */
-export function loadYouTubeApi () {
+function loadYouTubeApi () {
   if (typeof window === 'undefined') return Promise.reject(new Error('no window'))
   if (window.YT?.Player) return Promise.resolve(window.YT)
   if (apiPromise) return apiPromise
@@ -95,34 +97,31 @@ export function controlYouTube (iframe, opts = {}) {
   const end = Number(opts.end ?? q.get('end')) || 0
 
   const call = (fn, ...args) => { try { return player?.[fn]?.(...args) } catch (_) { return undefined } }
+  // Where the clip stops (the teacher's end, else the video's length), or 0 before it is known.
+  const span = () => {
+    const stop = end > start ? end : Number(call('getDuration')) || 0
+    return player && stop > start ? stop : 0
+  }
 
   const h = {
     iframe,
     get ready () { return !!player },
     play () { if (player) call('playVideo'); else wantPlaying = true },
     pause () { if (player) call('pauseVideo'); else wantPlaying = false },
-    state () { return player ? call('getPlayerState') : YT_STATE.UNSTARTED },
     /** 0-1 through the clip (between the teacher's start and end, when set). */
     progress () {
-      if (!player) return 0
-      const d = Number(call('getDuration')) || 0
-      const stop = end > start ? end : d
-      if (!(stop > start)) return 0
-      const t = Number(call('getCurrentTime')) || 0
-      return Math.min(1, Math.max(0, (t - start) / (stop - start)))
+      const stop = span()
+      return stop ? clamp(((Number(call('getCurrentTime')) || 0) - start) / (stop - start), 0, 1) : 0
     },
     /** Jump to a point 0-1 through the clip. */
     seek (fraction) {
-      if (!player) return
-      const d = Number(call('getDuration')) || 0
-      const stop = end > start ? end : d
-      if (!(stop > start)) return
-      call('seekTo', start + Math.min(1, Math.max(0, Number(fraction) || 0)) * (stop - start), true)
+      const stop = span()
+      if (stop) call('seekTo', start + clamp(Number(fraction) || 0, 0, 1) * (stop - start), true)
     },
     /** The lesson's volume: 0-1, and muted wins. */
     setSound ({ level = 1, muted = false } = {}) {
       if (!player) return
-      call('setVolume', Math.round(Math.min(1, Math.max(0, level)) * 100))
+      call('setVolume', Math.round(clamp(level, 0, 1) * 100))
       muted || level === 0 ? call('mute') : call('unMute')
     },
     destroy () {
