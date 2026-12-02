@@ -60,6 +60,8 @@ $DESERT = ['saraichuk', 'ural', 'emba', 'q2', 'dunes', 'well', 'urgench'];
 $ROAD = ['urgench', 'otrar'];
 $MOUNTAINS = ['otrar', 'q4', 'village3', 'q5', 'almaliq'];
 $ALL = array_values(array_unique([...$STEPPE, ...$RIVER, ...$DESERT, ...$ROAD, ...$MOUNTAINS]));
+// The journey's waypoints: the whole road, the desert with its dunes and well.
+$ROUTE = $ALL;
 $label = fn (string $name, string $key): array => ['text' => $name, 'lng' => $P[$key][0], 'lat' => $P[$key][1]];
 $cityLabels = fn (string ...$keys): array => array_map(fn ($k) => $label(ucfirst($k), $k), $keys);
 
@@ -104,6 +106,41 @@ $spec = [
     'language' => 'en',
     'grade_level' => '7',
     'avatar' => 'grandfather-joe',
+
+    // The Red team's journey, played leg by leg by the travel scenes: the 3D horse, the galley up the
+    // Volga, the camel across the desert (resources/js/timemap/transports.json). There is no ox or
+    // donkey model yet, so the Blue team's cart and the mountain donkeys stay drawn icons, and the
+    // last leg (donkeys, Otrar to Almaliq) is never played. Days follow Pegolotti's handbook.
+    'game_config' => [
+        'voyage' => 'caravan-1341',
+        'voyage_map' => ['cities' => false, 'borders' => false, 'ship_scale' => 2.5, 'ocean_zoom' => 20],
+        'voyage_def' => [
+            'id' => 'caravan-1341',
+            'name' => 'Tana to Almaliq',
+            'years' => '1341',
+            'year_start' => 1341,
+            'year_end' => 1341,
+            'show_from' => 1300,
+            'show_to' => 1400,
+            'label_at' => 0,
+            'waypoints' => array_map(fn (string $k) => $P[$k], $ROUTE),
+            'fleet' => [['name' => 'Red team', 'masts' => 2, 'flagship' => true]],
+            'legs' => array_map(fn (array $l) => [
+                'depart' => $l[0], 'arrive' => $l[1], 'transport' => $l[2],
+                'wp' => [array_search($l[3], $ROUTE, true), array_search($l[4], $ROUTE, true)],
+                'title' => ucfirst($l[4]),
+            ], [
+                ['1341-04-01', '1341-04-25', 'horse', 'tana', 'astrakhan'],
+                ['1341-04-28', '1341-04-29', 'sea', 'astrakhan', 'saray'],
+                ['1341-05-01', '1341-05-09', 'horse', 'saray', 'saraichuk'],
+                ['1341-05-12', '1341-05-20', 'camel', 'saraichuk', 'q2'],
+                ['1341-05-20', '1341-05-23', 'camel', 'q2', 'dunes'],
+                ['1341-05-23', '1341-06-01', 'camel', 'dunes', 'urgench'],
+                ['1341-06-10', '1341-07-18', 'camel', 'urgench', 'otrar'],
+                ['1341-07-25', '1341-09-08', 'horse', 'otrar', 'almaliq'],
+            ]),
+        ],
+    ],
 
     'scenes' => [
         [
@@ -183,6 +220,7 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'One stop each turn', 'location' => 'The steppe', 'year' => 1341,
+            'leg' => [0, 1, 24],
             'labels' => [...$cityLabels('tana', 'astrakhan'), $label('Village', 'village1'), $label('Volga ferry', 'volga')],
             'route' => $STEPPE,
             'script' => $s['turn'],
@@ -253,6 +291,7 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'Caught at Saray', 'location' => 'Saray', 'year' => 1341,
+            'leg' => [1, 1, $at($s['caught'], 'At Saray') / 1000],
             'labels' => $cityLabels('astrakhan', 'saray', 'saraichuk'),
             'route' => $RIVER,
             'script' => $s['caught'],
@@ -267,6 +306,7 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'The bridge of boats', 'location' => 'Saraichuk', 'year' => 1341,
+            'leg' => [2, 0.5, 5],
             'labels' => [...$cityLabels('saraichuk'), $label('Ural bridge', 'ural'), ...$cityLabels('urgench')],
             'route' => $DESERT,
             'script' => $s['bridge'],
@@ -296,12 +336,12 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'Raiders', 'location' => 'The desert', 'year' => 1341,
+            'leg' => [3, 0.5, 7],
             'labels' => [...$cityLabels('saraichuk', 'urgench'), $label('Dunes', 'dunes')],
             'route' => $DESERT,
             'script' => $s['raiders'],
             'layers' => [
                 $castle($P['saraichuk']), $castle($P['urgench']),
-                $camel($P['q2'], ['ambient' => 'bob']),
                 $ox([54.6, 45.7]),
             ],
             'extra_config' => ['texts' => [
@@ -311,13 +351,12 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'Out in the open', 'location' => 'The desert', 'year' => 1341,
+            'leg' => [4, 0.5, 4],
             'labels' => [...$cityLabels('saraichuk', 'urgench'), $label('Dunes', 'dunes')],
             'route' => $DESERT,
             'script' => $s['raid'],
             'layers' => [
                 $castle($P['saraichuk']), $castle($P['urgench']),
-                $camel($P['q2'], ['anim_until' => 2]),
-                $camel($P['dunes'], $pop(1500, ['ambient' => 'bob'])),
                 $ox([54.6, 45.7], ['anim_out' => 'fade', 'anim_until' => (int) ceil($at($s['raid'], 'Blue rolled a three') / 1000) + 3]),
             ],
             'extra_config' => ['texts' => [
@@ -326,6 +365,7 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'The great market', 'location' => 'Urgench', 'year' => 1341,
+            'leg' => [5, 0.5, 8],
             'labels' => $cityLabels('urgench', 'otrar'),
             'route' => $ROAD,
             'script' => $s['urgench'],
@@ -336,6 +376,7 @@ $spec = [
         ],
         [
             'type' => 'map', 'chapter' => 'Into the mountains', 'location' => 'Otrar', 'year' => 1341,
+            'leg' => [6, 0.5, 6],
             'labels' => $cityLabels('otrar', 'almaliq'),
             'route' => $MOUNTAINS,
             'script' => $s['otrar'],
@@ -392,7 +433,28 @@ $spec = [
 // Map scenes hold still on their stretch of road: the names and the route are drawn on the map
 // (focus pins would send the camera on a tour away from the icons), and each scene moves on when
 // Grandfather Joe has finished it.
-$spec['scenes'] = array_map(function (array $scene) use ($P): array {
+// A travel scene plays one leg of the journey instead: the traveller sets off at the first number
+// (seconds into the narration) and arrives at the second. The journey map draws no place names of
+// its own, so the scene's names ride along as small labels pinned to the map.
+$journey = function (array $scene): array {
+    [$leg, $from, $to] = $scene['leg'];
+    $names = array_map(fn (array $l, int $i) => [
+        'id' => "place-{$i}", 'text' => $l['text'], 'lng' => $l['lng'], 'lat' => $l['lat'], 'anchor' => 'map',
+        'x' => 0, 'y' => 0, 'w' => 14, 'font' => 'sans', 'size' => 'sm',
+    ], $scene['labels'], array_keys($scene['labels']));
+    $extra = (array) ($scene['extra_config'] ?? []);
+    $extra['texts'] = [...($extra['texts'] ?? []), ...$names];
+    $extra['timeline'] = ['sail' => ['start' => round($from, 2), 'end' => round($to, 2)]];
+    unset($scene['labels'], $scene['route']);
+
+    // An empty title keeps the landfall from opening a gallery card over the map.
+    return ['type' => 'voyage', 'voyage' => 'caravan-1341', 'leg' => $leg, 'title' => '', 'extra_config' => $extra] + $scene;
+};
+
+$spec['scenes'] = array_map(function (array $scene) use ($P, $journey): array {
+    if (isset($scene['leg'])) {
+        return $journey($scene);
+    }
     if ($scene['type'] !== 'map') {
         return $scene;
     }
