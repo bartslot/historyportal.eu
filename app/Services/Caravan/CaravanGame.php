@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Caravan;
+
+use App\Models\CaravanRun;
+use App\Models\Lesson;
+use App\Models\Scene;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * The caravan game on team devices, stored: the class screen opens a run for its caravan scene, team
+ * devices join with a flag and act with a token, everyone polls. Every write runs under a lock on the
+ * run's row and raises its version, so two devices taking one flag at once: exactly one wins.
+ *
+ * Nothing personal is stored: a team is a flag, devices are not recorded. A run is replaced when its
+ * scene opens a new one and gone after config caravan.ttl_hours; every new run prunes expired ones.
+ */
+final class CaravanGame
+{
+    /** Codes pupils type: no 0/O, 1/I/L, so a code read off the board is the code that works (as the race). */
+    private const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+    private const CODE_LENGTH = 4;
+
+    /** A reading device marks its team present at most this often (s): a locked write each time. */
+    private const SEEN_EVERY = 5;
+
+    /** @var list<array<string, mixed>>|null */
+    private ?array $flags = null;
+
+    public function __construct(private readonly CaravanRules $rules) {}
+
+    public function open(Lesson $lesson, int $sceneId): CaravanRun
+    {
+        $scene = Scene::where('lesson_id', $lesson->id)->whereKey($sceneId)->first();
+        if ($scene === null || $scene->game_type !== 'caravan') {
+            throw new InvalidArgumentException('This scene has no caravan game.');
+        }
+        $this->prune();
+        // One game per scene at a time: a teacher who opens it again starts fresh.
+        CaravanRun::where('scene_id', $scene->id)->delete();
+
+        return CaravanRun::create([
+            'lesson_id' => $lesson->id,
+            'scene_id' => $scene->id,
+            'code' => $this->freshCode(),
+            'state' => $this->rules->newGame(),
+            'version' => 0,
+            'expires_at' => Carbon::now()->addHours((int) config('caravan.ttl_hours', 24)),
+        ]);
+    }
+
+    /**
+     * Take a flag, or take it back: a device that kept its token rejoins its own team.
+     *
+     * @return array{0: CaravanRun, 1: string}
+     */
+    public function join(CaravanRun $run, string $flag, ?string $token): array
+    {
+        [$run] = $this->write($run, function (array $state) use ($run, $flag, $token): array {
+            $mine = $this->rules->find($state, $flag) !== null && $this->validToken($run, $flag, $token);
+
+            return [$mine ? $state : $this->rules->join($state, $flag, Carbon::now()->getTimestamp()), null];
+        });
+
+        return [$run, $this->token($run, $flag)];
+    }
+
+    /**
+     * A team's tap, judged by the rules on the locked state.
+     *
+     * @return array{0: CaravanRun, 1: array}
+     */
+    public function act(CaravanRun $run, string $flag, string $action, array $input): array
+    {
+        return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
+    }
+
+    /** The class screen: start, next_turn, raid (in a land), end, reset. */
+    public function teacher(CaravanRun $run, string $action, ?string $land = null): CaravanRun
+    {
+        [$run] = $this->write($run, fn (array $state): array => [match ($action) {
+            'start' => $this->rules->start($state),
+            'next_turn' => $this->rules->nextTurn($state),
+            'raid' => $this->rules->raid($state, (string) $land),
+            'end' => $this->rules->finish($state),
+            'reset' => $this->rules->reset($state),
+        }, null]);
+
+        return $run;
+    }
+
+    /** A reading device with its token: its team counts as present. No version bump (nothing to redraw). */
+    public function markSeen(CaravanRun $run, string $flag): CaravanRun
+    {
+        $i = $this->rules->find($run->state, $flag);
+        $now = Carbon::now()->getTimestamp();
+        if ($i === null || $run->state['teams'][$i]['seen_at'] > $now - self::SEEN_EVERY) {
+            return $run;
+        }
+
+        return DB::transaction(function () use ($run, $flag, $now): CaravanRun {
+            $locked = CaravanRun::whereKey($run->id)->lockForUpdate()->firstOrFail();
+            $locked->state = $this->rules->seen($locked->state, $flag, $now);
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    /** Everything the class board and the devices show (the board itself comes once, in their config). */
+    public function state(CaravanRun $run): array
+    {
+        $state = $run->state;
+        $teams = array_map(fn (array $t): array => $t + [
+            'capacity' => CaravanBoard::capacity($t['transport']),
+            'load' => CaravanTeam::load($t),
+        ], $state['teams']);
+
+        return [
+            'code' => $run->code,
+            'version' => $run->version,
+            'phase' => $state['phase'],
+            'turn' => $state['turn'],
+            'teams' => $teams,
+            'flags_taken' => array_column($teams, 'flag'),
+            'events' => $state['events'],
+            'ranking' => $this->rules->ranking($teams),
+        ];
+    }
+
+    /**
+     * The proof a device took a flag: a signature of run + flag, given at join and required to act.
+     * Nothing is stored; a code read off the board is not enough to forge it.
+     */
+    public function token(CaravanRun $run, string $flag): string
+    {
+        return hash_hmac('sha256', "caravan:{$run->id}:{$run->code}:{$flag}", (string) config('app.key'));
+    }
+
+    public function validToken(CaravanRun $run, string $flag, ?string $token): bool
+    {
+        return is_string($token) && $token !== '' && hash_equals($this->token($run, $flag), $token);
+    }
+
+    /**
+     * The merchant families' flags (config caravan.flags_path, a JSON array of {id, ...}); empty
+     * while the file is missing.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function flags(): array
+    {
+        if ($this->flags === null) {
+            $path = (string) config('caravan.flags_path');
+            $list = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+            $this->flags = array_values(array_filter(is_array($list) ? $list : [], fn ($f): bool => is_array($f) && is_string($f['id'] ?? null)));
+        }
+
+        return $this->flags;
+    }
+
+    /** @return list<string> */
+    public function flagIds(): array
+    {
+        return array_column($this->flags(), 'id');
+    }
+
+    /** Delete every run past its time. Runs before each new game. */
+    public function prune(): int
+    {
+        return CaravanRun::where('expires_at', '<', Carbon::now())->delete();
+    }
+
+    /**
+     * One change to a run's state under a lock on its row; the version goes up only when something
+     * changed. A refusal thrown inside rolls back and writes nothing.
+     *
+     * @param  callable(array): array{0: array, 1: mixed}  $change
+     * @return array{0: CaravanRun, 1: mixed}
+     */
+    private function write(CaravanRun $run, callable $change): array
+    {
+        return DB::transaction(function () use ($run, $change): array {
+            $locked = CaravanRun::whereKey($run->id)->lockForUpdate()->firstOrFail();
+            [$state, $result] = $change($locked->state);
+            if ($state !== $locked->state) {
+                $locked->state = $state;
+                $locked->version = $locked->version + 1;
+                $locked->save();
+            }
+
+            return [$locked, $result];
+        });
+    }
+
+    private function freshCode(): string
+    {
+        do {
+            $code = '';
+            for ($i = 0; $i < self::CODE_LENGTH; $i++) {
+                $code .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
+            }
+        } while (CaravanRun::where('code', $code)->exists());
+
+        return $code;
+    }
+}
