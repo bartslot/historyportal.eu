@@ -303,6 +303,14 @@
             'device_url'     => url('/race'),
             'screen_poll_ms' => (int) config('race.screen_poll_ms'),
         ] : null,
+        // The caravan game's class board (caravan/board): only a lesson manager opens a run.
+        'caravan'               => auth()->user()?->canManage($lesson) ? [
+            'store_url'  => route('caravan.store', ['lessonCode' => $lesson->lesson_code]),
+            'run_url'    => url('/caravans'),
+            'device_url' => url('/caravan'),
+            'state_url'  => url('/caravan'),
+            'poll_ms'    => 1500,
+        ] : null,
     ];
 @endphp
 {{-- The lesson payload is the heaviest thing on this page (mostly per-character narration timings:

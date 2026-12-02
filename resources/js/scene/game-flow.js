@@ -9,7 +9,7 @@ const STRATEGY_TYPES = ['strategy', 'debate']
  * @param {object} scene             the game scene
  * @param {Array}  lessonQuestions   the lesson's own unscoped quiz questions (legacy fallback)
  * @param {?string} lessonGameType   the lesson's game_type, for scenes saved without one
- * @returns {{ flow: 'quiz'|'predict'|'team'|'strategy'|'skip', questions?: Array }}
+ * @returns {{ flow: 'quiz'|'predict'|'team'|'caravan'|'strategy'|'skip', questions?: Array }}
  */
 export function gameFlowFor (scene, lessonQuestions = [], lessonGameType = null) {
   const type = scene?.game_type || lessonGameType
@@ -20,6 +20,8 @@ export function gameFlowFor (scene, lessonQuestions = [], lessonGameType = null)
   // A predict moment without a question has nothing to ask the class.
   if (type === 'predict') return { flow: String(scene.config?.predict?.question ?? '').trim() ? 'predict' : 'skip' }
   if (type === 'team') return { flow: scene.config?.team ? 'team' : 'skip' }
+  // The caravan game runs on the teams' devices; the player skips it where no board can open one.
+  if (type === 'caravan') return { flow: 'caravan' }
   return { flow: STRATEGY_TYPES.includes(type) ? 'strategy' : 'skip' }
 }
 

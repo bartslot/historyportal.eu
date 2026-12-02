@@ -1860,6 +1860,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // through a chapter jump left the card painted over every later scene.
       this._quizOverlay?.hide()
       this._teamGame?.hide()
+      this._caravan?.close()
+      this._caravan = null
       this._predict?.hide()
       this.debriefOpen = false
       this._powerMeter?.hide()
@@ -2862,6 +2864,7 @@ Alpine.data('lessonGame', (lesson) => ({
         if (flow === 'quiz') { this._beginQuizFlow(questions, scene.quiz_shuffle, scene.id ?? null); return }
         if (flow === 'predict') { this._beginPredictFlow(index, scene); return }
         if (flow === 'team') { this._beginTeamFlow(scene); return }
+        if (flow === 'caravan') { this._beginCaravanFlow(scene); return }
         if (flow === 'strategy') { this._beginGameFlow(scene); return }
         this.canResumeAfterGame = false
       }
@@ -3123,6 +3126,20 @@ Alpine.data('lessonGame', (lesson) => ({
       const interaction = _sceneQueue.slice(0, index).filter(s => s.config?.moment?.race?.enabled
         || (s.kind === 'game' && s.game_type === 'team')).length
       this._teamGame.show({ config: { ...team, ...crewed, interaction }, solo: this.playSolo, onComplete: () => this._resumeAfterQuiz() })
+    },
+
+    // The caravan game (caravan/board): the class board opens a run the teams join on their devices.
+    // Only a lesson manager has lesson.caravan; for pupils and guests the scene passes by.
+    async _beginCaravanFlow (scene) {
+      const host = document.getElementById('lesson-game-overlay')
+      if (!host || !lesson.caravan) { this._resumeAfterQuiz(); return }
+      const index = this._sceneIndex
+      const { CaravanBoard } = await import('./caravan/board/index.js')
+      // A chapter jump during the import has moved the class on; the game must not open over it.
+      if (this._sceneIndex !== index) return
+      this._caravan?.close()
+      this._caravan = new CaravanBoard(host, { ...lesson.caravan, sceneId: scene.id, title: scene.config?.caravan?.title })
+      this._caravan.open({ onComplete: () => { this._caravan = null; this._resumeAfterQuiz() } })
     },
 
     // ── Predict moment (scene game_type=predict; scene/PredictMoment.js) ─────────────────
