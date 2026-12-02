@@ -454,6 +454,12 @@ $spec = [
                 'misconceptions' => ['Buy as many goods as possible and worry about food later.'],
             ],
         ],
+        [
+            // The game itself on the teams' devices (App\Services\Caravan); the board shows the map.
+            'type' => 'caravan', 'chapter' => 'Play the road', 'title' => 'Tana to Almaliq',
+            'location' => 'Tana', 'year' => 1341,
+            'script' => 'Every team is a merchant family now. Scan the code, pick your family\'s flag, and wait at Tana for the start.',
+        ],
     ],
 ];
 
