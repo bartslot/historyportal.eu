@@ -3336,5 +3336,8 @@
     "Lat": "Br.",
     "Long": "L.",
     "Health": "Gezondheid",
-    "Silver": "Zilver"
+    "Silver": "Zilver",
+    "Roll the die": "Gooi de dobbelsteen",
+    "You rolled :number": "Je gooide :number",
+    "Clear the die": "Dobbelsteen weghalen"
 }

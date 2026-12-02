@@ -3294,5 +3294,8 @@
     "Lat": "Br.",
     "Long": "L.",
     "Health": "Gesundheit",
-    "Silver": "Silber"
+    "Silver": "Silber",
+    "Roll the die": "Würfeln",
+    "You rolled :number": "Du hast :number gewürfelt",
+    "Clear the die": "Würfel wegnehmen"
 }

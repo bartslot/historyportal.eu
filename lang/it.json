@@ -3294,5 +3294,8 @@
     "Lat": "Lat.",
     "Long": "Long.",
     "Health": "Salute",
-    "Silver": "Argento"
+    "Silver": "Argento",
+    "Roll the die": "Tira il dado",
+    "You rolled :number": "Hai fatto :number",
+    "Clear the die": "Togli il dado"
 }
