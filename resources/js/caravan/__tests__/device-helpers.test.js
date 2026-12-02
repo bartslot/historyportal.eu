@@ -90,6 +90,11 @@ describe('format', () => {
     expect(rankOf(teams, 'zz')).toBe(null)
   })
 
+  it('gives teams equal on score and health the same place, like the class board', () => {
+    const teams = [{ flag: 'a', score: 30, health: 5 }, { flag: 'b', score: 30, health: 5 }, { flag: 'c', score: 30, health: 2 }]
+    expect(['a', 'b', 'c'].map(f => rankOf(teams, f))).toEqual([1, 1, 3])
+  })
+
   it('groups teams by stop for the route strip', () => {
     expect(teamsByStop([{ flag: 'a', stop: 1 }, { flag: 'b', stop: 1 }, { flag: 'c', stop: 9 }], 3)).toEqual([[], ['a', 'b'], []])
   })

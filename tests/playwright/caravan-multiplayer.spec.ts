@@ -13,15 +13,14 @@
  * Silent: the config passes --mute-audio and every context gets the stub below.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
-import flags from '../../resources/icons/flags/flags.json';
+import { mkdirSync, readFileSync } from 'node:fs';
 
 const CODE = process.env.CARAVAN_LESSON_CODE;
 const SCENE = process.env.CARAVAN_SCENE ?? '0';
 const TEAMS = 10;
 const TURNS = 4;
 const SHOTS = 'tests/playwright/results/caravan';
-const TRANSPORTS = ['horses', 'camels', 'donkeys', 'oxcart'];
+const TRANSPORTS = ['horses', 'donkeys', 'oxcart'];   // Tana sells no camels (CaravanBoard prices)
 
 const SILENT = `(() => {
   const O = window.AudioContext; if (O) O.prototype.resume = function () { return this.suspend() }
@@ -29,7 +28,7 @@ const SILENT = `(() => {
   HTMLMediaElement.prototype.play = function () { this.muted = true; return p.call(this) }
 })()`;
 
-const flagIds = (flags as Array<{ id: string }>).map((f) => f.id);
+const flagIds = (JSON.parse(readFileSync('resources/icons/flags/flags.json', 'utf8')) as Array<{ id: string }>).map((f) => f.id);
 
 async function device (browser: Browser, code: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
@@ -99,6 +98,9 @@ test('ten teams and the class board play the caravan game together', async ({ br
   await board.goto(`/lesson/${CODE}?scene=${SCENE}`, { waitUntil: 'networkidle' });
   await board.evaluate(() => { try { sessionStorage.clear(); } catch { /* none */ } });
   await board.locator('[data-title-rail-item]').first().click();
+  // The walkthrough's predict scenes ask "Devices in class?" first: paper is fine, the game has its own devices.
+  const devicesStart = board.getByRole('button', { name: 'Start', exact: true });
+  if (await devicesStart.isVisible({ timeout: 5_000 }).catch(() => false)) await devicesStart.click();
   const root = board.locator('[data-caravan-board]');
   await expect(root).toBeVisible({ timeout: 120_000 });
   const code = (await board.locator('[data-code]').first().innerText()).trim();

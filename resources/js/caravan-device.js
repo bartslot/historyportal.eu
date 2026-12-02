@@ -97,6 +97,8 @@ function render () {
 /** What the class needs to hear about: a new turn, a raid (and what it did to us), a catch, a rival home. */
 function announce (e) {
   const mine = ctx.me?.flag
+  // A finished game shows the result; the last turn's news would only cover it.
+  if (ctx.state?.phase === 'finished' || myTeam(ctx.state, ctx.me)?.status === 'finished') return
   if (e.type === 'turn') return toast(t('Turn :turn. Caravans on the road may move on.', { turn: e.turn }))
   if (e.type === 'caught' && e.flag === mine) { ctx.caught = true; return }
   if (e.type === 'finished' && e.flag && e.flag !== mine) return toast(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))

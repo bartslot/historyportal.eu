@@ -3,26 +3,15 @@
  * of the shared helpers (shared/format.js). Pure; vitest: __tests__/standings.test.js.
  */
 import { t } from '../../i18n.js'
-import { LAND_LABELS, rankTeams } from '../shared/format.js'
+import { LAND_LABELS, places } from '../shared/format.js'
 
 export const landName = (land) => (LAND_LABELS[land] ? t(LAND_LABELS[land]) : String(land ?? ''))
 
 const num = (v) => Number(v) || 0
 const worth = (team) => (Number.isFinite(team?.score) ? team.score : num(team?.silver))
 
-/**
- * The podium's places: rankTeams' order (score, then health), and teams equal on both share one.
- * @returns {{team: object, place: number}[]}
- */
-export function ranked (teams = []) {
-  const sorted = rankTeams(teams)
-  let place = 0
-  return sorted.map((team, i) => {
-    const prev = sorted[i - 1]
-    if (!prev || worth(prev) !== worth(team) || num(prev.health) !== num(team.health)) place = i + 1
-    return { team, place }
-  })
-}
+/** The podium's places: shared/format.js places() (score, then health; equal on both share one). */
+export const ranked = (teams = []) => places(teams)
 
 /**
  * The live list: finished teams on top by score, then whoever is furthest down the road, then

@@ -37,7 +37,9 @@ export class BoardMap {
     this.root.style.background = PAPER.sea
     this.svg = svgEl('svg', { class: 'absolute inset-0 h-full w-full', 'aria-hidden': 'true' })
     this.layer = el('div', 'pointer-events-none absolute inset-0')
-    this.root.append(this.svg, this.layer)
+    // City names above the tokens: fifteen teams in Tana covered the word Tana (test run 12-02).
+    this.labels = svgEl('svg', { class: 'pointer-events-none absolute inset-0 h-full w-full', 'aria-hidden': 'true' })
+    this.root.append(this.svg, this.layer, this.labels)
     host.appendChild(this.root)
     this._teams = []
     this._tokens = new Map()
@@ -87,7 +89,7 @@ export class BoardMap {
       road.appendChild(svgEl('line', { ...seg, stroke: landColour(this.stops[i].land) }))
     })
     const stops = svgEl('g')
-    const names = svgEl('g', { 'font-size': font, 'font-weight': 600, 'text-anchor': 'middle', fill: PAPER.ink, stroke: PAPER.land, 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' })
+    const names = svgEl('g', { 'font-size': font, 'font-weight': 600, 'text-anchor': 'middle', fill: PAPER.ink, stroke: PAPER.land, 'stroke-width': 6, 'paint-order': 'stroke', 'stroke-linejoin': 'round' })
     this.stops.forEach((stop, i) => {
       const { x, y } = this._points[i]
       const r = this._radius(stop)
@@ -112,7 +114,9 @@ export class BoardMap {
         names.appendChild(label)
       }
     })
-    this.svg.replaceChildren(land, lakes, casing, road, stops, names)
+    this.svg.replaceChildren(land, lakes, casing, road, stops)
+    this.labels.setAttribute('viewBox', `0 0 ${width} ${height}`)
+    this.labels.replaceChildren(names)
   }
 
   _radius (stop) { return this._size.icon * (isCity(stop) ? 0.65 : 0.5) }

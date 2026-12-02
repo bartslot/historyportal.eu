@@ -250,6 +250,13 @@ class CaravanRulesTest extends CaravanRulesCase
         $this->assertSame(['b', 'a'], array_column($this->rules()->ranking($teams), 'flag'));
     }
 
+    public function test_teams_equal_on_score_and_health_share_a_place(): void
+    {
+        $teams = [['flag' => 'a', 'score' => 30, 'health' => 5], ['flag' => 'b', 'score' => 30, 'health' => 5], ['flag' => 'c', 'score' => 30, 'health' => 2]];
+
+        $this->assertSame([1, 1, 3], array_column($this->rules()->ranking($teams), 'rank'));
+    }
+
     public function test_the_teachers_end_scores_a_team_still_on_its_way_with_its_goods_at_almaliq_prices(): void
     {
         $game = $this->rules()->finish($this->game(['contarini' => $this->onRoad(8, ['silver' => 12, 'goods' => ['furs' => 2]])]));

@@ -147,10 +147,24 @@ export function rankTeams (teams) {
   return [...(teams ?? [])].sort((a, b) => worth(b) - worth(a) || (Number(b.health) || 0) - (Number(a.health) || 0))
 }
 
-/** 1-based place of a flag in the ranking, or null. */
+/**
+ * Places in rankTeams' order; teams equal on both score and health share one (1, 1, 3), so the
+ * board and every device name the same place. @returns {{team: object, place: number}[]}
+ */
+export function places (teams) {
+  const worth = (tm) => (Number.isFinite(tm?.score) ? tm.score : Number(tm?.silver) || 0)
+  const sorted = rankTeams(teams)
+  let place = 0
+  return sorted.map((team, i) => {
+    const prev = sorted[i - 1]
+    if (!prev || worth(prev) !== worth(team) || (Number(prev.health) || 0) !== (Number(team.health) || 0)) place = i + 1
+    return { team, place }
+  })
+}
+
+/** 1-based place of a flag (shared on a tie), or null. */
 export function rankOf (teams, flag) {
-  const i = rankTeams(teams).findIndex(tm => tm.flag === flag)
-  return i < 0 ? null : i + 1
+  return places(teams).find(p => p.team.flag === flag)?.place ?? null
 }
 
 /** Flags per stop index, in the server's team order: [[flag, ...], ...] with one entry per stop. */

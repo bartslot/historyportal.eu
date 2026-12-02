@@ -3,7 +3,7 @@
  * podium once every team is in), the game gone (the teacher closed it), and loading.
  */
 import { t } from '../../i18n.js'
-import { flagInfo, rankOf, rankTeams, stopAt } from '../shared/format.js'
+import { flagInfo, places, rankOf, stopAt } from '../shared/format.js'
 import { flagToken, roundIcon } from '../shared/icons.js'
 import { button, el, screen } from './ui.js'
 import { baseKey } from './route.js'
@@ -37,14 +37,14 @@ function step (ctx, team, place, height) {
 }
 
 function podium (ctx) {
-  const ranked = rankTeams(ctx.state?.teams)
+  const ranked = places(ctx.state?.teams)
   const steps = el('div', 'flex items-end justify-center gap-2')
   steps.dataset.podium = ''
-  steps.append(step(ctx, ranked[1], 2, 72), step(ctx, ranked[0], 1, 108), step(ctx, ranked[2], 3, 48))
+  steps.append(step(ctx, ranked[1]?.team, ranked[1]?.place, 72), step(ctx, ranked[0]?.team, ranked[0]?.place, 108), step(ctx, ranked[2]?.team, ranked[2]?.place, 48))
   const rest = el('ol', 'flex w-full max-w-md flex-col gap-1')
-  ranked.slice(3).forEach((tm, i) => {
+  ranked.slice(3).forEach(({ team: tm, place }) => {
     const li = el('li', 'flex items-center gap-3 rounded-box bg-base-200 px-3 py-1 text-left')
-    li.append(el('span', 'w-6 text-right font-semibold tabular-nums', i + 4), flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 32 }), el('span', 'flex-1 truncate', flagInfo(ctx.flags, tm.flag).family), el('span', 'tabular-nums', t(':count silver', { count: tm.score ?? tm.silver ?? 0 })))
+    li.append(el('span', 'w-6 text-right font-semibold tabular-nums', place), flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 32 }), el('span', 'flex-1 truncate', flagInfo(ctx.flags, tm.flag).family), el('span', 'tabular-nums', t(':count silver', { count: tm.score ?? tm.silver ?? 0 })))
     rest.appendChild(li)
   })
   const box = el('div', 'flex w-full flex-col items-center gap-4')

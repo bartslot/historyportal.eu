@@ -137,7 +137,9 @@ export class CaravanBoard {
     this.root.dataset.phase = state.phase
     if (state.phase !== this._phase || state.phase === 'finished') this._render()
     else this._refresh()
-    if (!firstState) this._announce(fresh)
+    // The podium speaks for itself: a raid toast from the last turn must not sit over it (tester 12-02).
+    if (state.phase === 'finished') { clearTimeout(this._toastTimer); this._toastEl.classList.add('hidden') }
+    else if (!firstState) this._announce(fresh)
   }
 
   _render () {

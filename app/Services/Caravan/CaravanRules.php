@@ -193,7 +193,15 @@ final class CaravanRules
         $scored = array_values(array_filter($teams, fn (array $t): bool => $t['score'] !== null));
         usort($scored, fn (array $a, array $b): int => [$b['score'], $b['health']] <=> [$a['score'], $a['health']]);
 
-        return array_map(fn (array $t, int $i): array => ['flag' => $t['flag'], 'score' => $t['score'], 'rank' => $i + 1], $scored, array_keys($scored));
+        // Teams equal on score AND health share a place (1, 1, 3), as the board and devices show it.
+        $out = [];
+        foreach ($scored as $i => $t) {
+            $prev = $scored[$i - 1] ?? null;
+            $rank = $prev !== null && [$prev['score'], $prev['health']] === [$t['score'], $t['health']] ? $out[$i - 1]['rank'] : $i + 1;
+            $out[] = ['flag' => $t['flag'], 'score' => $t['score'], 'rank' => $rank];
+        }
+
+        return $out;
     }
 
     private function record(array $game, array $team, array $result): array
