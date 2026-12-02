@@ -26,10 +26,10 @@ export const YT_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFER
 export const showsYouTubeChrome = (state) =>
   state === YT_STATE.UNSTARTED || state === YT_STATE.CUED || state === YT_STATE.ENDED
 
-/** The video's own still (hqdefault always exists), for the cover. */
-export function youTubeStill (src) {
+/** The video's own still, for the cover: hqdefault (480 px) always exists, maxresdefault (1280 px) on most HD videos. */
+export function youTubeStill (src, size = 'hqdefault') {
   const id = /\/embed\/([\w-]{6,})/.exec(String(src || ''))?.[1]
-  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+  return id ? `https://i.ytimg.com/vi/${id}/${size}.jpg` : null
 }
 
 const YOUTUBE_EMBED = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\//i

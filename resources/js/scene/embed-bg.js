@@ -89,7 +89,13 @@ function filmCover(src) {
     el.dataset.filmCover = ''
     const still = youTubeStill(src)
     el.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:#000 center/cover no-repeat;opacity:1;transition:opacity 200ms;'
-    if (still) el.style.backgroundImage = `url("${still}")`
+    if (!still) return el
+    el.style.backgroundImage = `url("${still}")`
+    // The 480 px still is soft on a full stage: swap in the 1280 px one where the video has it
+    // (a missing one answers with a 120 px grey placeholder).
+    const sharp = new Image()
+    sharp.onload = () => { if (sharp.naturalWidth > 120) el.style.backgroundImage = `url("${sharp.src}")` }
+    sharp.src = youTubeStill(src, 'maxresdefault')
     return el
 }
 
