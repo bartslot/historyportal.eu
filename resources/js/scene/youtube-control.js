@@ -1,0 +1,155 @@
+/**
+ * youtube-control.js — a YouTube video on the lesson stage, driven by the lesson's own transport.
+ *
+ * The class never touches the video itself: YouTube's control bar is off (controls=0), its keyboard
+ * is off, and the iframe takes no pointer events, so a click lands on whatever the lesson puts over
+ * it (choice buttons, the stage) instead of pausing the film (Bart, 2026-12-02). Play, pause, seek,
+ * mute and volume all come from the player through the official IFrame Player API:
+ * https://developers.google.com/youtube/iframe_api_reference
+ *
+ * Same shape as picture-loop.js: every video this page made is in one set, so the lesson's pause
+ * holds all of them with one call, including ones mounted while it is held.
+ */
+
+import { clamp } from '../anim/keyframes.js'
+
+const API_SRC = 'https://www.youtube.com/iframe_api'
+
+/** The YT.PlayerState values the lesson reads (the API's own numbers). */
+export const YT_STATE = { ENDED: 0, PAUSED: 2 }
+
+const YOUTUBE_EMBED = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\//i
+
+/** Is this iframe src a YouTube embed? */
+export function isYouTubeSrc (src) {
+  return typeof src === 'string' && YOUTUBE_EMBED.test(src)
+}
+
+/**
+ * The embed URL with YouTube's own chrome stripped and the API switched on. Whatever the teacher
+ * set (autoplay, mute, start, end, loop) is kept; an older lesson saved with controls=1 loses it.
+ */
+export function lessonYouTubeSrc (src, origin = (typeof location !== 'undefined' ? location.origin : '')) {
+  if (!isYouTubeSrc(src)) return src
+  let url
+  try { url = new URL(src) } catch (_) { return src }
+  const p = url.searchParams
+  p.set('enablejsapi', '1')
+  p.set('controls', '0')        // no play/pause bar
+  p.set('disablekb', '1')       // no YouTube keys: Space and K belong to the lesson
+  p.set('fs', '0')
+  p.set('iv_load_policy', '3')  // no annotations
+  p.set('rel', '0')
+  p.set('playsinline', '1')
+  if (origin) p.set('origin', origin)
+  return url.toString()
+}
+
+let apiPromise = null
+
+/** Load the IFrame Player API once per page. */
+function loadYouTubeApi () {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no window'))
+  if (window.YT?.Player) return Promise.resolve(window.YT)
+  if (apiPromise) return apiPromise
+  apiPromise = new Promise((resolve, reject) => {
+    const before = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      try { before?.() } catch (_) { /* someone else's hook */ }
+      resolve(window.YT)
+    }
+    const s = document.createElement('script')
+    s.src = API_SRC
+    s.async = true
+    s.onerror = () => { apiPromise = null; reject(new Error('YouTube API failed to load')) }
+    document.head.appendChild(s)
+  })
+  return apiPromise
+}
+
+const LIVE = new Set()
+let held = false
+
+const live = () => {
+  for (const h of LIVE) if (!h.iframe.isConnected) { LIVE.delete(h); h.destroy() }
+  return [...LIVE]
+}
+
+/** Hold (pause) or release every lesson-driven YouTube video on the page. */
+export function setYouTubePaused (pause) {
+  held = !!pause
+  for (const h of live()) held ? h.pause() : h.play()
+}
+
+/**
+ * Take over a YouTube iframe that is already in the page (its src from lessonYouTubeSrc).
+ *
+ * @param {HTMLIFrameElement} iframe
+ * @param {{onReady?: (h) => void, onState?: (state:number, h) => void, start?: number, end?: number}} [opts]
+ */
+export function controlYouTube (iframe, opts = {}) {
+  let player = null
+  let gone = false
+  let wantPlaying = null   // a play/pause asked for before the player was ready
+
+  const q = (() => { try { return new URL(iframe.src).searchParams } catch (_) { return new URLSearchParams() } })()
+  const start = Number(opts.start ?? q.get('start')) || 0
+  const end = Number(opts.end ?? q.get('end')) || 0
+
+  const call = (fn, ...args) => { try { return player?.[fn]?.(...args) } catch (_) { return undefined } }
+  // Where the clip stops (the teacher's end, else the video's length), or 0 before it is known.
+  const span = () => {
+    const stop = end > start ? end : Number(call('getDuration')) || 0
+    return player && stop > start ? stop : 0
+  }
+
+  const h = {
+    iframe,
+    get ready () { return !!player },
+    play () { if (player) call('playVideo'); else wantPlaying = true },
+    pause () { if (player) call('pauseVideo'); else wantPlaying = false },
+    /** 0-1 through the clip (between the teacher's start and end, when set). */
+    progress () {
+      const stop = span()
+      return stop ? clamp(((Number(call('getCurrentTime')) || 0) - start) / (stop - start), 0, 1) : 0
+    },
+    /** Jump to a point 0-1 through the clip. */
+    seek (fraction) {
+      const stop = span()
+      if (stop) call('seekTo', start + clamp(Number(fraction) || 0, 0, 1) * (stop - start), true)
+    },
+    /** The lesson's volume: 0-1, and muted wins. */
+    setSound ({ level = 1, muted = false } = {}) {
+      if (!player) return
+      call('setVolume', Math.round(clamp(level, 0, 1) * 100))
+      muted || level === 0 ? call('mute') : call('unMute')
+    },
+    destroy () {
+      if (gone) return
+      gone = true
+      LIVE.delete(h)
+      // YT.Player#destroy replaces the iframe it was built on; ours is removed by its owner anyway.
+      player = null
+    },
+  }
+  LIVE.add(h)
+
+  loadYouTubeApi().then((YT) => {
+    if (gone || !iframe.isConnected) return
+    // eslint-disable-next-line no-new
+    new YT.Player(iframe, {
+      events: {
+        onReady: (e) => {
+          if (gone) return
+          player = e.target
+          if (held || wantPlaying === false) call('pauseVideo')
+          else if (wantPlaying === true) call('playVideo')
+          opts.onReady?.(h)
+        },
+        onStateChange: (e) => { if (!gone) opts.onState?.(e.data, h) },
+      },
+    })
+  }).catch((e) => console.warn('youtube-control:', e.message))
+
+  return h
+}
