@@ -111,6 +111,32 @@ $redBlue = fn (string $red, string $blue): array => [
     $box('blue', $blue, 68, 14, 28, ['color' => '#93c5fd']),
 ];
 
+// A team's hearts and silver over the stage (resources/js/scene/TeamHud.js). Steps land on the word
+// that says so. Silver left out = hearts only, for a scene that explains a health rule.
+$hud = fn (string $script, ?int $health, ?int $silver, array $steps = []): array => array_filter([
+    'health' => $health,
+    'silver' => $silver,
+    'steps' => array_map(fn (array $st) => ['at' => round($at($script, $st[0]) / 1000, 2)] + $st[1], $steps),
+], fn ($v) => $v !== null && $v !== []);
+
+// By chapter. The Red team's purse follows the boxes (Silver left 11) up to the interpreter; after
+// that the script never says which boat, ferry or toll Red paid, so the purse stops there.
+$HUD = [
+    'What you start with' => $hud($s['start'], 5, 40),
+    'Shopping at Tana' => $hud($s['shop'], 5, 40, [
+        ['six silver', ['silver' => 34]], ['four more', ['silver' => 30]],
+        ['Eight provisions', ['silver' => 22]], ['three bales of cloth', ['silver' => 11]],
+    ]),
+    'One stop each turn' => $hud($s['turn'], 5, 11),
+    'The interpreter' => $hud($s['interpreter'], 5, 11, [['interpreter talked', ['silver' => 10]]]),
+    'In a city' => $hud($s['city'], 3, null, [['goes back to five', ['health' => 5]]]),
+    'Pace and rations' => $hud($s['dials'], 5, null, [
+        ['but you lose a health point', ['health' => 4]], ['costs a health point too', ['health' => 3]],
+        ['reach zero', ['health' => 0]],
+    ]),
+    'Caught at Saray' => $hud($s['caught'], 5, null, [['its health to two', ['health' => 2]]]),
+];
+
 $spec = [
     'key' => 'caravan-walkthrough',
     'title' => 'How to play the caravan game',
@@ -456,7 +482,17 @@ $journey = function (array $scene) use ($LEGS, $landfall): array {
     return ['type' => 'voyage', 'voyage' => 'caravan-1341', 'leg' => $leg, 'title' => '', 'extra_config' => $extra] + $scene;
 };
 
-$spec['scenes'] = array_map(function (array $scene) use ($P, $journey): array {
+$chapters = array_column($spec['scenes'], 'chapter');
+foreach (array_keys($HUD) as $chapter) {
+    if (! in_array($chapter, $chapters, true)) {
+        throw new InvalidArgumentException("caravan-walkthrough: no scene has the chapter '{$chapter}' for its hud.");
+    }
+}
+
+$spec['scenes'] = array_map(function (array $scene) use ($P, $journey, $HUD): array {
+    if (isset($HUD[$scene['chapter'] ?? ''])) {
+        $scene['extra_config'] = ['hud' => $HUD[$scene['chapter']]] + ($scene['extra_config'] ?? []);
+    }
     if (isset($scene['leg'])) {
         return $journey($scene);
     }
