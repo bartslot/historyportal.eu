@@ -16,7 +16,21 @@ import { clamp } from '../anim/keyframes.js'
 const API_SRC = 'https://www.youtube.com/iframe_api'
 
 /** The YT.PlayerState values the lesson reads (the API's own numbers). */
-export const YT_STATE = { ENDED: 0, PAUSED: 2 }
+export const YT_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 }
+
+/**
+ * States in which YouTube draws over its own picture even with controls=0: the big play button
+ * before the first play, the suggestions at the end. The lesson covers those (embed-bg.js), so the
+ * only play button on the stage is the lesson's (Bart, 2026-12-02).
+ */
+export const showsYouTubeChrome = (state) =>
+  state === YT_STATE.UNSTARTED || state === YT_STATE.CUED || state === YT_STATE.ENDED
+
+/** The video's own still (hqdefault always exists), for the cover. */
+export function youTubeStill (src) {
+  const id = /\/embed\/([\w-]{6,})/.exec(String(src || ''))?.[1]
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+}
 
 const YOUTUBE_EMBED = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\//i
 

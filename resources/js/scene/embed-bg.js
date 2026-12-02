@@ -6,7 +6,7 @@
  * background frames identically in both — what the teacher sets up is what the class sees.
  */
 
-import { isYouTubeSrc, lessonYouTubeSrc, controlYouTube } from './youtube-control.js'
+import { isYouTubeSrc, lessonYouTubeSrc, controlYouTube, showsYouTubeChrome, youTubeStill } from './youtube-control.js'
 
 const VIDEO_ASPECT = 16 / 9
 
@@ -56,10 +56,21 @@ export function mountEmbedBg(host, embed, opts = {}) {
     }
 
     wrap.appendChild(iframe)
+    // A driven film: its still covers YouTube's own play button (before the first play) and its
+    // end screen. Gone while the film plays or is paused on a frame.
+    const cover = driven ? filmCover(embed.src) : null
+    if (cover) wrap.appendChild(cover)
     host.appendChild(wrap)
 
+    const control = opts.lessonControl || {}
     const video = driven
-        ? controlYouTube(iframe, { start: embed.start, end: embed.end, ...opts.lessonControl })
+        ? controlYouTube(iframe, {
+            start: embed.start, end: embed.end, ...control,
+            onState: (state, h) => {
+                cover.style.opacity = showsYouTubeChrome(state) ? '1' : '0'
+                control.onState?.(state, h)
+            },
+        })
         : null
 
     return {
@@ -71,6 +82,15 @@ export function mountEmbedBg(host, embed, opts = {}) {
             wrap.remove()
         },
     }
+}
+
+function filmCover(src) {
+    const el = document.createElement('div')
+    el.dataset.filmCover = ''
+    const still = youTubeStill(src)
+    el.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:#000 center/cover no-repeat;opacity:1;transition:opacity 200ms;'
+    if (still) el.style.backgroundImage = `url("${still}")`
+    return el
 }
 
 /**

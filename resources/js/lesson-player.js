@@ -851,10 +851,12 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _filmTick: null,
     _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
+    filmPlaying: false,       // the video scene's film is running: the chrome idles away as on YouTube
 
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
       _film = null
+      this.filmPlaying = false
       clearInterval(this._filmTick); this._filmTick = null
     },
 
@@ -893,6 +895,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // while the lesson thinks it is playing): show the play glyph so one press starts it again.
     _filmState (state, epoch) {
       if (epoch !== this._playEpoch || !_film) return
+      this.filmPlaying = state === YT_STATE.PLAYING || state === YT_STATE.BUFFERING
       if (state === YT_STATE.PAUSED && !this.playbackPaused) this.setPlaybackPaused(true)
       if (state === YT_STATE.ENDED) this.sceneProgress = 1
     },
@@ -3626,11 +3629,14 @@ Alpine.data('lessonGame', (lesson) => ({
      * "Playing" for the overlay is broader than narration: on a voyage the ship sailing
      * between stops IS playback (showMapContinue only turns true at a landfall). The
      * player chrome hides while this is true and the pointer is away from the edges.
-     * A stage slide (interactive map, video, a landfall or gallery counting down) never counts:
+     * A stage slide (interactive map, a landfall or gallery counting down) never counts, a film only while it runs:
      * its Next stays in reach, so the deck stays up even while its narration plays.
      */
     get isPlaying () {
-      if (this.playbackPaused || this.showMapContinue) return false
+      if (this.playbackPaused) return false
+      // A running film is a stage slide that still idles the chrome away (Bart, 2026-12-02); a move brings Next back.
+      if (this.filmPlaying) return true
+      if (this.showMapContinue) return false
       if (this.audioPlaying || this.chapterCardOn) return true
       return this._sails
         && (this.phase === 'INTRO' || this.phase === 'GAME_ACTIVE')
