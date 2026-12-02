@@ -18,7 +18,7 @@ import { icon } from '../shared/icons.js'
 import { el } from '../../scene/dom.js'
 
 /** The map on paper: content colours, not interface chrome. */
-const PAPER = { sea: '#a9c3d3', land: '#efe6d2', coast: '#b9ab8b', ink: '#1f2937', city: '#0f172a', castle: '#fbbf24' }
+const PAPER = { sea: '#a9c3d3', land: '#efe6d2', coast: '#b9ab8b', ink: '#1f2937', city: '#0f172a', castle: '#f59e0b' }
 const NS = 'http://www.w3.org/2000/svg'
 const GLIDE_MS = 900
 const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 0.8, 0.24, 1)`

@@ -121,7 +121,9 @@ whose text is the number; one toast `[data-toast]`.
 
 Board: root `[data-caravan-board]` with `data-phase`; `[data-code]` (the code text); lobby tiles
 `[data-lobby-flag="{id}"]` with `data-taken`; tokens `[data-token="{flag}"][data-stop="{n}"]`; buttons
-`[data-action="start|next-turn|raid|end|continue"]`; raid land picker `[data-raid-land="{land}"]`; turn
+`[data-action="start|next-turn|raid|end|end-confirm|end-cancel|release|show-code|close-code|leave"]` during play
+(`leave` = Continue the lesson while the game runs; `release` rows carry `data-flag`), `[data-action="continue"]` on
+the podium; raid land picker `[data-raid-land="{land}"]`; turn
 `[data-turn]`; scoreboard rows `[data-score-row="{flag}"]`; podium `[data-podium]`.
 
 ## Player wiring

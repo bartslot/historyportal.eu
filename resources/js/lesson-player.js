@@ -4198,6 +4198,12 @@ Alpine.data('lessonGame', (lesson) => ({
         // Find), so leave those alone.
         if (e.metaKey || e.ctrlKey || e.altKey) return
 
+        // An open dialog owns its keys: Esc closes it (the caravan board's code window).
+        if (e.target.closest?.('dialog[open]')) return
+        // The caravan board is the class's game screen: an arrow (a presenter clicker) would leave
+        // it, Space would pause a lesson nobody hears, and Esc belongs to its menus. F and M still work.
+        if (this._caravan && e.code !== 'KeyF' && e.code !== 'KeyM') return
+
         // The Audio & Subtitles panel owns the arrows, Enter and Esc while it is open (ccKeydown).
         if (this.ccOpen) { this.ccKeydown(e); return }
 
