@@ -1,0 +1,152 @@
+[
+  {
+    "id": "corner",
+    "family": "Corner",
+    "city": "Venice",
+    "blazon": "Per pale or and azure",
+    "colours": ["#E8B84A", "#3E6BA8"],
+    "pattern": "per-pale",
+    "source": "https://it.wikipedia.org/wiki/Corner_(famiglia)",
+    "note": null
+  },
+  {
+    "id": "dandolo",
+    "family": "Dandolo",
+    "city": "Venice",
+    "blazon": "Per fess argent and gules",
+    "colours": ["#F7F3EA", "#C8453B"],
+    "pattern": "per-fess",
+    "source": "https://it.wikipedia.org/wiki/Dandolo_(famiglia)",
+    "note": null
+  },
+  {
+    "id": "mocenigo",
+    "family": "Mocenigo",
+    "city": "Venice",
+    "blazon": "Per fess azure and argent, two roses counterchanged, each buttoned of its field",
+    "colours": ["#3E6BA8", "#F7F3EA"],
+    "pattern": "per-fess-roses",
+    "source": "https://it.wikipedia.org/wiki/Mocenigo",
+    "note": "Roses drawn as plain five-petal roses."
+  },
+  {
+    "id": "polo",
+    "family": "Polo",
+    "city": "Venice",
+    "blazon": "Gules, on a bend or three jackdaws sable, beaked and armed gules",
+    "colours": ["#C8453B", "#E8B84A", "#2B2622"],
+    "pattern": "bend-charged",
+    "source": "https://it.wikipedia.org/wiki/Polo_(famiglia)",
+    "note": "Sources disagree on the colours. This follows Marco Barbaro's genealogy of 1566 (and it.wikipedia). Ramusio gives azure with a bend argent; a 15th-century manuscript gives argent with no bend (both cited by Yule, The Book of Ser Marco Polo, vol. 1, https://archive.org/details/bookofsermarcopo01polo). Birds simplified to silhouettes; red claws omitted. Marco died in 1324; his family was still in Venice."
+  },
+  {
+    "id": "venier",
+    "family": "Venier",
+    "city": "Venice",
+    "blazon": "Barry gules and argent",
+    "colours": ["#C8453B", "#F7F3EA"],
+    "pattern": "barry",
+    "source": "https://it.wikipedia.org/wiki/Venier",
+    "note": "The source gives no number of bars; drawn as six pieces."
+  },
+  {
+    "id": "doria",
+    "family": "Doria",
+    "city": "Genoa",
+    "blazon": "Per fess or and argent, over all an eagle displayed sable, beaked, legged and crowned gules",
+    "colours": ["#E8B84A", "#F7F3EA", "#2B2622"],
+    "pattern": "per-fess-eagle",
+    "source": "https://it.wikipedia.org/wiki/Doria",
+    "note": "Eagle simplified to a flat silhouette; red tongue omitted."
+  },
+  {
+    "id": "grimaldi",
+    "family": "Grimaldi",
+    "city": "Genoa",
+    "blazon": "Fusily argent and gules",
+    "colours": ["#F7F3EA", "#C8453B"],
+    "pattern": "fusily",
+    "source": "https://it.wikipedia.org/wiki/Grimaldi_(famiglia)",
+    "note": null
+  },
+  {
+    "id": "spinola",
+    "family": "Spinola",
+    "city": "Genoa",
+    "blazon": "Or, a fess chequy of three rows argent and gules, supporting a barrel tap gules palewise",
+    "colours": ["#E8B84A", "#C8453B", "#F7F3EA"],
+    "pattern": "fess-chequy",
+    "source": "https://it.wikipedia.org/wiki/Spinola",
+    "note": "The spina di botte (barrel tap) is drawn as a simple peg."
+  },
+  {
+    "id": "lomellini",
+    "family": "Lomellini",
+    "city": "Genoa",
+    "blazon": "Per fess purpure and or",
+    "colours": ["#7E3F72", "#E8B84A"],
+    "pattern": "per-fess",
+    "source": "https://it.wikipedia.org/wiki/Lomellini_(famiglia)",
+    "note": "The source says Italian heraldic 'porpora' means a dark red, so the purple is a reddish plum, kept clear of the red and the blue."
+  },
+  {
+    "id": "de-mari",
+    "family": "De Mari",
+    "city": "Genoa",
+    "blazon": "Bendy wavy or and sable",
+    "colours": ["#E8B84A", "#2B2622"],
+    "pattern": "bendy-wavy",
+    "source": "https://it.wikipedia.org/wiki/De_Mari_(famiglia)",
+    "note": "it.wikipedia gives no count. The Heraldry Institute (a commercial armorial, https://www.heraldrysinstitute.com/lang/it/cognomi/Mari/Italia/idc/882634/) gives four nebuly bends sable on or; drawn as four plain wavy bends."
+  },
+  {
+    "id": "bardi",
+    "family": "Bardi",
+    "city": "Florence",
+    "blazon": "Or, five lozenges gules in bend",
+    "colours": ["#E8B84A", "#C8453B"],
+    "pattern": "lozenges-in-bend",
+    "source": "https://it.wikipedia.org/wiki/Bardi_(famiglia)",
+    "note": "Some versions have seven lozenges; the five-lozenge version is used, upright and joined as carved in Ognissanti, Florence. Pegolotti's own company."
+  },
+  {
+    "id": "peruzzi",
+    "family": "Peruzzi",
+    "city": "Florence",
+    "blazon": "Azure, six pears or, stalked and leaved, 3, 2, 1",
+    "colours": ["#3E6BA8", "#E8B84A"],
+    "pattern": "pears",
+    "source": "https://it.wikipedia.org/wiki/Peruzzi",
+    "note": "Leaves drawn gold as in the main blazon; one later quartering gives them green."
+  },
+  {
+    "id": "alberti",
+    "family": "Alberti",
+    "city": "Florence",
+    "blazon": "Azure, four chains argent from the corners, joined at the centre by an annulet argent",
+    "colours": ["#3E6BA8", "#F7F3EA"],
+    "pattern": "chains-saltire",
+    "source": "https://sigecweb.beniculturali.it/sigec/item/print/ICCD5625073",
+    "note": "Silver chains follow the Italian heritage catalogue (arms carved c. 1397 on Palazzo Davizzi, Florence). it.wikipedia (https://it.wikipedia.org/wiki/Alberti_(famiglia)) gives the chains gold."
+  },
+  {
+    "id": "capponi",
+    "family": "Capponi",
+    "city": "Florence",
+    "blazon": "Per bend sable and argent",
+    "colours": ["#2B2622", "#F7F3EA"],
+    "pattern": "per-bend",
+    "source": "https://it.wikipedia.org/wiki/Capponi_(famiglia)",
+    "note": null
+  },
+  {
+    "id": "albizzi",
+    "family": "Albizzi",
+    "city": "Florence",
+    "blazon": "Sable, two concentric annulets or",
+    "colours": ["#2B2622", "#E8B84A"],
+    "pattern": "annulets",
+    "source": "https://it.wikipedia.org/wiki/Albizzi",
+    "note": null
+  }
+]
