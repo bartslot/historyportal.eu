@@ -276,7 +276,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-nRVXUSvo.css",
+    "file": "assets/app-ZG9_ROjL.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -427,7 +427,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-DhByt9hv.js",
+    "file": "assets/lesson-player-GGhA0UR0.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -462,6 +462,7 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "_TextOverlayLayer-TQ-b5Eob.js",
+      "resources/js/scene/TeamHud.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
       "resources/js/scene/QuizOverlay.js",
@@ -578,6 +579,15 @@
     "isDynamicEntry": true,
     "imports": [
       "_dom-DByCrY2T.js",
+      "_i18n-DoByrmTl.js"
+    ]
+  },
+  "resources/js/scene/TeamHud.js": {
+    "file": "assets/TeamHud-I3uwKucO.js",
+    "name": "TeamHud",
+    "src": "resources/js/scene/TeamHud.js",
+    "isDynamicEntry": true,
+    "imports": [
       "_i18n-DoByrmTl.js"
     ]
   },
