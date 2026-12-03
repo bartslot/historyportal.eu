@@ -14,7 +14,7 @@ const cityName = (ctx, id) => t(cityOf(ctx.board, id)?.name ?? id)
 
 function takenBy (ctx, taken) {
   const team = ctx.state.teams.find(tm => tm.flag === taken.flag) ?? { flag: taken.flag }
-  const who = el('span', 'flex min-w-0 max-w-[55%] shrink items-center gap-2 text-sm text-base-content/80')
+  const who = el('span', 'flex min-w-0 max-w-[42%] shrink items-center gap-2 text-sm text-base-content/80')
   who.append(
     animalBadge(ctx.cfg.image_url, taken.animal, { size: 32, label: t(ANIMAL_LABELS[taken.animal]) }),
     flagToken(ctx.cfg.flag_url, ctx.flags, taken.flag, { size: 32 }),

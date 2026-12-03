@@ -21,7 +21,7 @@ function row (ctx, { road, to, animal, ok, why }) {
   const head = el('div', 'flex items-center gap-3')
   head.appendChild(el('span', 'min-w-0 flex-1 text-lg font-semibold', t('To :city', { city: cityName(ctx, to) })))
   if (isNewSeal(ctx, to)) {
-    const chip = el('span', 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-sm font-semibold text-primary-content')
+    const chip = el('span', 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-primary px-3 text-sm font-semibold text-primary')
     chip.dataset.newSeal = ''
     chip.append(icon('seal', 18), el('span', '', t('New seal')))
     head.appendChild(chip)
