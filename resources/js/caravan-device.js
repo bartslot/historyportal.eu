@@ -95,6 +95,8 @@ function render () {
 
   const key = `${name}|${s.key(ctx)}`
   if (key === shown.screen) return
+  // A focused field removed with its screen can leave iPhone Safari's keyboard space and bar mid-page (Bart, 2026-12-03).
+  if (screenHost.contains(document.activeElement)) document.activeElement.blur()
   screenHost.replaceChildren(s.render(ctx))
   // Another screen starts at its top; the same screen rebuilt keeps its place.
   const page = document.scrollingElement

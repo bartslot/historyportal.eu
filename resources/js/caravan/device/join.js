@@ -104,6 +104,8 @@ export const name = {
     Object.assign(input, { type: 'text', maxLength: 16, placeholder: info.family, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' })
     input.style.height = '44px'
     input.setAttribute('autocapitalize', 'words')
+    // iOS swaps a typed team name for a dictionary word on Go ("BearsBears" became "Bears ears").
+    input.setAttribute('autocorrect', 'off')
     input.setAttribute('aria-label', t('Name your team'))
     input.dataset.teamName = ''
     const error = el('p', 'min-h-6 text-base text-error')
