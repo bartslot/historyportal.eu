@@ -150,8 +150,10 @@ final class CaravanRules
         $team['log'] = array_slice([...$team['log'], trim("{$game['teams'][$i]['stop']} {$action} {$detail}")], -self::LOG_KEPT);
         $game['teams'][$i] = $team;
         $game['market'] = $market;
+        // S52: the family pays on arriving in a city (caught included), else only a team without animals.
+        $due = ! empty($result['arrived']) || ! empty($result['caught']) || $team['transport'] === 'none';
 
-        return [$this->afterward($this->record($game, $team, $result)), $result];
+        return [$this->afterward($this->record($game, $team, $result), $due ? [$flag] : []), $result];
     }
 
     // The teacher.
@@ -195,17 +197,21 @@ final class CaravanRules
             throw new CaravanRefused('not_playing');
         }
         $results = [];
+        $due = [];
         foreach ($game['teams'] as $i => $team) {
             if ($team['status'] !== 'road' || CaravanBoard::stop($team['stop'])['land'] !== $land) {
                 continue;
             }
             [$game['teams'][$i], $outcome, $game['market']] = $this->team->runForShelter($team, $game['market']);
+            if ($game['teams'][$i]['status'] === 'city') {
+                $due[] = $team['flag'];   // ran into a city or was caught: arrived in one
+            }
             $game = $this->record($game, $game['teams'][$i], array_intersect_key($outcome, ['delivered' => true]));
             unset($outcome['delivered']);
             $results[] = ['flag' => $team['flag']] + $outcome;
         }
 
-        return $this->afterward($this->event($game, 'raid', ['land' => $land, 'results' => $results]));
+        return $this->afterward($this->event($game, 'raid', ['land' => $land, 'results' => $results]), $due);
     }
 
     /**
@@ -284,11 +290,15 @@ final class CaravanRules
     }
 
     /**
-     * After every write: every team in Almaliq ends the game; a team in a city that cannot pay the
-     * cheapest way on gets its family's money (fix round 4, S41: on arrival, after being caught, after
-     * every act).
+     * After every write: every team in Almaliq ends the game; the `$due` teams (fix round 5, S52: the
+     * team that arrived in a city, caught included, or acted without animals) that cannot go on get
+     * their family's money (CaravanTeam::stranded). Not after buying goods or taking an order with
+     * animals: that paid the spread of a pumped price and order deposits. Reading: a team without
+     * animals is paid after any of its acts (it cannot leave to be caught), its inn and deposits too.
+     *
+     * @param  list<string>  $due  flags
      */
-    private function afterward(array $game): array
+    private function afterward(array $game, array $due = []): array
     {
         if ($game['phase'] !== 'playing') {
             return $game;
@@ -298,10 +308,10 @@ final class CaravanRules
             return $this->finish($game);
         }
         foreach ($playing as $i => $team) {
-            $amount = CaravanTeam::stranded($team, $game['market']);
-            if ($amount > 0) {
-                $game['teams'][$i]['silver'] += $amount;
-                $game = $this->event($game, 'family_money', ['flag' => $team['flag'], 'amount' => $amount]);
+            $money = in_array($team['flag'], $due, true) ? CaravanTeam::stranded($team, $game['market']) : null;
+            if ($money !== null) {
+                $game['teams'][$i]['silver'] += $money['amount'];
+                $game = $this->event($game, 'family_money', ['flag' => $team['flag']] + $money);
             }
         }
 

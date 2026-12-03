@@ -3557,7 +3557,6 @@
     "Animals cost half here (rounded up).": "Dieren kosten hier de helft (naar boven afgerond).",
     "Too much :item in town.": "Te veel :item in de stad.",
     "Merchants in :city want :item.": "Kooplieden in :city willen :item.",
-    ":item sells for 3 more in the next city (:city).": ":item levert 3 meer op in de volgende stad (:city).",
     "The khan's tax collectors are at the gate.": "De belastinginners van de khan staan bij de poort.",
     "Sickness among the camels.": "Ziekte onder de kamelen.",
     "You carry :have provisions. With :animals this road needs :need.": "Je hebt :have proviand. Met :animals heeft deze weg :need nodig.",
@@ -3589,7 +3588,6 @@
     "You already carry two orders.": "Je hebt al twee opdrachten.",
     "That move already happened.": "Die zet is al gedaan.",
     "The :family family delivered :count :item to :city.": "De familie :family leverde :count :item in :city.",
-    "Best price ahead: :city, :price": "Beste prijs verderop: :city, :price",
     "+:count each": "+:count per stuk",
     "Not enough provisions for this road. Leave anyway?": "Niet genoeg proviand voor deze weg. Toch vertrekken?",
     "Buy provisions": "Proviand kopen",
@@ -3598,5 +3596,8 @@
     "Each stop to the next city costs 1 less provision.": "Elke stop tot de volgende stad kost 1 proviand minder.",
     ":item costs 2 less here.": ":item kost hier 2 minder.",
     "Leaving costs 1 silver for every good you carry.": "Vertrekken kost 1 zilver voor elke handelswaar die je meedraagt.",
-    "No camels for sale here.": "Hier zijn geen kamelen te koop."
+    "No camels for sale here.": "Hier zijn geen kamelen te koop.",
+    "In :city they pay 3 more for :item.": "In :city betalen ze 3 meer voor :item.",
+    "Your family sent :count silver. Buy provisions for the road.": "Je familie stuurde :count zilver. Koop proviand voor de weg.",
+    "In :city: :price": "In :city: :price"
 }

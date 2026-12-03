@@ -3557,7 +3557,6 @@
     "Animals cost half here (rounded up).": "Los animales cuestan la mitad aquí (redondeado hacia arriba).",
     "Too much :item in town.": "Demasiado :item en la ciudad.",
     "Merchants in :city want :item.": "Los mercaderes de :city quieren :item.",
-    ":item sells for 3 more in the next city (:city).": ":item se vende por 3 más en la próxima ciudad (:city).",
     "The khan's tax collectors are at the gate.": "Los recaudadores del kan están en la puerta.",
     "Sickness among the camels.": "Enfermedad entre los camellos.",
     "You carry :have provisions. With :animals this road needs :need.": "Llevas :have provisiones. Con :animals este camino necesita :need.",
@@ -3589,7 +3588,6 @@
     "You already carry two orders.": "Ya llevas dos encargos.",
     "That move already happened.": "Ese movimiento ya se hizo.",
     "The :family family delivered :count :item to :city.": "La familia :family entregó :count :item en :city.",
-    "Best price ahead: :city, :price": "Mejor precio más adelante: :city, :price",
     "+:count each": "+:count cada uno",
     "Not enough provisions for this road. Leave anyway?": "No hay provisiones suficientes para este camino. ¿Salir de todos modos?",
     "Buy provisions": "Comprar provisiones",
@@ -3598,5 +3596,8 @@
     "Each stop to the next city costs 1 less provision.": "Cada parada hasta la próxima ciudad cuesta 1 provisión menos.",
     ":item costs 2 less here.": ":item cuesta 2 menos aquí.",
     "Leaving costs 1 silver for every good you carry.": "Salir cuesta 1 de plata por cada mercancía que llevas.",
-    "No camels for sale here.": "Aquí no se venden camellos."
+    "No camels for sale here.": "Aquí no se venden camellos.",
+    "In :city they pay 3 more for :item.": "En :city pagan 3 más por :item.",
+    "Your family sent :count silver. Buy provisions for the road.": "Tu familia envió :count de plata. Compra provisiones para el camino.",
+    "In :city: :price": "En :city: :price"
 }

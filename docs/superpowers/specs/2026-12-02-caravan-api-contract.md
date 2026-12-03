@@ -4,7 +4,9 @@ Read with `2026-12-02-caravan-game-design.md` (the rules). This file fixes the n
 board can be built at the same time. Round 3 (`2026-12-02-caravan-own-pace-and-city-plans.md`): no turns, prices that
 move, city news, the leg ahead, orders to deliver. Fix round 4 (`2026-12-03-caravan-fixes-round-4.md`, server
 S41-S47): the family's money for the cheapest way on, caught costs something, a step that grows with the class, new
-goods prices and 60 start silver, the End where the team stands, refusals kept out of the log, `prices.best`.
+goods prices and 60 start silver, the End where the team stands, refusals kept out of the log. Fix round 5
+(`2026-12-03-caravan-fixes-round-5.md`, S51-S54): the family pays for the team's own animals, only on arrival or while
+it has no animals, `family_money.for`; `prices.best` dropped.
 
 ## Routes (names)
 
@@ -112,18 +114,18 @@ As in the design spec; no `turn` (game or team). Per team also, so front-ends ne
 - `leg`: `{to: cityStopIndex, stops: [stopIndex, ...], toll: n, need: {oxcart: n|null, horses: n|null, camels: n|null,
   donkeys: n|null}}`, null for a team home in Almaliq.
 - `prices`: `{here: {provisions|linen|cloth|furs|oxcart|horses|camels|donkeys: {buy: n|null, sell: n|null}} | null,
-  next: {city: stopIndex, sell: {linen, cloth, furs}} | null, best: {linen|cloth|furs: {city: stopIndex, sell: n} |
-  null} | null}`. `best` (round 4): per good the city after the team's stop that pays most right now, its demand
-  included, a tie to the nearer city; null for a team home in Almaliq. `flags_taken` leaves out released flags. `ranking`: every
+  next: {city: stopIndex, sell: {linen, cloth, furs}} | null}` (no `best` since round 5). `flags_taken` leaves out released flags. `ranking`: every
 team, `[{flag, score: n|null, rank}]` in order (Almaliq first by score then health, then the rest by stop, silver or
 score after the end, health; equal keys share a rank: 1, 1, 3). `events`: last 20 `{id, type:
-raid|caught|arrived|finished|family_money|delivered, land?, flag?, stop?, amount?, order?, reward?, score?, results?:
+raid|caught|arrived|finished|family_money|delivered, land?, flag?, stop?, amount?, for?, order?, reward?, score?, results?:
 [{flag, outcome: shelter|robbed|caught|safe, to_stop, rolls, lost?: {silver: n, goods: {linen: n, cloth: n, furs:
 n}}}]}` (`lost` on robbed only, zeros allowed). `id` counts up per event and never repeats in a run (devices tell events
 apart by it). `delivered` `{flag, order, stop, reward}`: a team handed in an order (also when it ran from raiders into
-the order's city). `family_money` `{flag, amount}`: a team in a city that could not pay the cheapest way on
-(an animal it can go with + the provisions it eats on the leg at a normal pace and full rations, after selling its
-goods here) got exactly the silver it was missing (round 4, S41; also after being caught).
+the order's city). `family_money` `{flag, amount, for: provisions|animals}`: a team in a city that could not go
+on, after selling its goods here, got exactly the silver it was missing: `provisions` = the food its own animals eat on
+the leg (normal pace, full rations, its news); `animals` = it has none (or they cannot go on): the cheapest animal here
+plus its food. Paid on arriving in a city (caught included) and after a city act only while the team has no animals
+(round 5, S51-S53).
 
 ## Card texts (front-end only)
 

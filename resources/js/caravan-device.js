@@ -137,7 +137,7 @@ function announce (e) {
   // A finished game shows the result; older news would only cover it.
   if (ctx.state?.phase === 'finished' || myTeam(ctx.state, ctx.me)?.status === 'finished') return
   if (e.type === 'caught' && e.flag === mine) { ctx.caught = true; return }
-  if (e.type === 'family_money') return e.flag === mine ? say(t('Your family sent :count silver. Buy animals at the stable.', { count: e.amount })) : undefined
+  if (e.type === 'family_money') return e.flag === mine ? say(familyText(e)) : undefined
   if (e.type === 'finished' && e.flag && e.flag !== mine) return say(t('The :family family reached Almaliq.', { family: flagInfo(ctx.flags, e.flag).family }))
   if (e.type !== 'raid') return
   const land = t(LAND_LABELS[e.land] ?? e.land ?? '')
@@ -147,6 +147,13 @@ function announce (e) {
   if (hit.outcome === 'shelter') return say(t('Raiders! Your caravan ran for shelter at :stop.', { stop: stopName(hit.to_stop) }))
   if (hit.outcome === 'robbed') return say(robbedText(raidLoss(hit.lost)))
   say(t('Raiders in the :land, but your caravan got away safely.', { land }))
+}
+
+/** The family's silver, and what it is for (`for`: 'provisions' or 'animals', fix round 5 D52). */
+function familyText (e) {
+  return e.for === 'provisions'
+    ? t('Your family sent :count silver. Buy provisions for the road.', { count: e.amount })
+    : t('Your family sent :count silver. Buy animals at the stable.', { count: e.amount })
 }
 
 function robbedText (loss) {

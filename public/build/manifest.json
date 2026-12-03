@@ -176,8 +176,8 @@
     "file": "assets/i18n-DoByrmTl.js",
     "name": "i18n"
   },
-  "_icons-DbHlTmUF.js": {
-    "file": "assets/icons-DbHlTmUF.js",
+  "_icons-ClhmRhXj.js": {
+    "file": "assets/icons-ClhmRhXj.js",
     "name": "icons",
     "imports": [
       "resources/js/scene/race-sync.js"
@@ -407,27 +407,27 @@
     ]
   },
   "resources/js/caravan-device.js": {
-    "file": "assets/caravan-device-B6mq6eVq.js",
+    "file": "assets/caravan-device-CGBi3tqK.js",
     "name": "caravan-device",
     "src": "resources/js/caravan-device.js",
     "isEntry": true,
     "imports": [
       "_i18n-DoByrmTl.js",
       "_progress-store-fwFt4ANk.js",
-      "_icons-DbHlTmUF.js",
+      "_icons-ClhmRhXj.js",
       "_dom-DByCrY2T.js",
       "resources/js/scene/race-sync.js"
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-Bth-s8vE.js",
+    "file": "assets/index-DyyVMa2X.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_i18n-DoByrmTl.js",
       "_dom-DByCrY2T.js",
-      "_icons-DbHlTmUF.js",
+      "_icons-ClhmRhXj.js",
       "resources/js/lesson-player.js",
       "resources/js/scene/race-sync.js",
       "_vite-helpers-DqutJMZx.js",
@@ -534,7 +534,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CHofw4HC.js",
+    "file": "assets/lesson-player-QgHvKDzA.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,

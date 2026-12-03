@@ -416,7 +416,9 @@ final class JsTranslations
     private static function caravan(): array
     {
         return [
-            'Best price ahead: :city, :price' => __('Best price ahead: :city, :price'),
+            'In :city they pay 3 more for :item.' => __('In :city they pay 3 more for :item.'),
+            'Your family sent :count silver. Buy provisions for the road.' => __('Your family sent :count silver. Buy provisions for the road.'),
+            'In :city: :price' => __('In :city: :price'),
             '+:count each' => __('+:count each'),
             'Not enough provisions for this road. Leave anyway?' => __('Not enough provisions for this road. Leave anyway?'),
             'Buy provisions' => __('Buy provisions'),
@@ -437,7 +439,6 @@ final class JsTranslations
             'Animals cost half here (rounded up).' => __('Animals cost half here (rounded up).'),
             'Too much :item in town.' => __('Too much :item in town.'),
             'Merchants in :city want :item.' => __('Merchants in :city want :item.'),
-            ':item sells for 3 more in the next city (:city).' => __(':item sells for 3 more in the next city (:city).'),
             'The khan\'s tax collectors are at the gate.' => __('The khan\'s tax collectors are at the gate.'),
             'Sickness among the camels.' => __('Sickness among the camels.'),
             'You carry :have provisions. With :animals this road needs :need.' => __('You carry :have provisions. With :animals this road needs :need.'),

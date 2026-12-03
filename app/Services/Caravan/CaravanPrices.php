@@ -100,34 +100,6 @@ final class CaravanPrices
         return ['city' => $to, 'sell' => array_combine(CaravanBoard::GOODS, array_map(fn (string $item): ?int => $prices[$item]['sell'], CaravanBoard::GOODS))];
     }
 
-    /**
-     * Per good, the city ahead where it sells for most right now, its demand included (fix round 4,
-     * S47); null once the team is home. Reading: a tie goes to the nearer city.
-     *
-     * @return array<string, array{city: int, sell: int}|null>|null
-     */
-    public static function best(array $team, array $market): ?array
-    {
-        if ($team['status'] === 'finished') {
-            return null;
-        }
-        $best = array_fill_keys(CaravanBoard::GOODS, null);
-        foreach (CaravanBoard::stops() as $stop) {
-            if ($stop['kind'] !== 'city' || $stop['i'] <= $team['stop']) {
-                continue;
-            }
-            $prices = self::city($team, $stop['i'], $market);
-            foreach (CaravanBoard::GOODS as $item) {
-                $sell = $prices[$item]['sell'];
-                if ($sell !== null && $sell > ($best[$item]['sell'] ?? 0)) {
-                    $best[$item] = ['city' => $stop['i'], 'sell' => $sell];
-                }
-            }
-        }
-
-        return $best;
-    }
-
     /** What a team's goods fetch in the city at `$stop` at today's prices, without moving them. */
     public static function worth(array $team, int $stop, array $market): int
     {

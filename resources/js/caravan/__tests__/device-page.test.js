@@ -29,7 +29,7 @@ const board = {
 
 // The round 3 state a team carries: the server's prices where it stands, the leg ahead, news, orders.
 const TANA = { provisions: { buy: 1, sell: 1 }, linen: { buy: 3, sell: 2 }, cloth: { buy: 4, sell: 3 }, furs: { buy: 5, sell: 4 }, oxcart: { buy: 2, sell: 1 }, horses: { buy: 6, sell: 3 }, camels: { buy: null, sell: 2 }, donkeys: { buy: 3, sell: 1 } }
-const prices = (here, next = { city: 3, sell: { linen: 6, cloth: 5, furs: 7 } }) => ({ here, next, best: { linen: { city: 3, sell: 6 }, cloth: { city: 3, sell: 5 }, furs: { city: 3, sell: 4 } } })
+const prices = (here, next = { city: 3, sell: { linen: 6, cloth: 5, furs: 4 } }) => ({ here, next })
 const leg = (need) => ({ to: 3, stops: [1, 2, 3], toll: 0, need })
 
 const server = {
@@ -140,9 +140,9 @@ describe('device page', () => {
     await screenIs('market')
     // Provisions come first and can be sold back (D11).
     expect($('[data-screen="market"] [data-sell]').dataset.sell).toBe('provisions')
-    // Where linen sells best ahead, and the gain per unit against buying it here; furs gain nothing, so no number (D41).
-    expect($('[data-trade="linen"]').textContent).toBe('Best price ahead: Astrakhan, 6+3 each')
-    expect($('[data-trade="furs"]').textContent).toBe('Best price ahead: Astrakhan, 4')
+    // What linen fetches in the next city, and the gain per unit against buying it here; furs gain nothing, so no number (D51).
+    expect($('[data-trade="linen"]').textContent).toBe('In Astrakhan: 6+3 each')
+    expect($('[data-trade="furs"]').textContent).toBe('In Astrakhan: 4')
     expect($('[data-screen="market"] .text-error')).toBe(null)
     server.next.push({ team: {} })
     click('[data-sell="provisions"]')
@@ -271,6 +271,9 @@ describe('device page', () => {
     // What raiders took, with the goods counted in the right form (D15).
     server.bump({ events: [{ id: 3, type: 'raid', land: 'steppe', results: [{ flag: 'contarini', outcome: 'robbed', to_stop: 0, rolls: [5, 2], lost: { silver: 5, goods: { linen: 1, cloth: 0, furs: 0 } } }] }] })
     await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Raiders took 5 silver and 1 good.'))
+    // The family's silver says what it is for (D52): provisions here, animals when `for` is missing (above).
+    server.bump({ events: [{ id: 4, type: 'family_money', flag: 'contarini', amount: 5, for: 'provisions' }] })
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Your family sent 5 silver. Buy provisions for the road.'))
 
     server.bump({ phase: 'finished' }, { status: 'finished', score: 55 })
     await screenIs('finished')

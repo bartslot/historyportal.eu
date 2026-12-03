@@ -123,7 +123,7 @@ final class CaravanGame
     /**
      * Everything the class board and the devices show (the board itself comes once, in their config).
      * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
-     * `load`, the `leg` to the next city and the `prices` here, in the next city and the `best` city ahead per good.
+     * `load`, the `leg` to the next city and the `prices` here and in the next city.
      */
     public function state(CaravanRun $run): array
     {
@@ -133,7 +133,7 @@ final class CaravanGame
             'capacity' => CaravanBoard::capacity($t['transport']),
             'load' => CaravanTeam::load($t),
             'leg' => CaravanTeam::leg($t),
-            'prices' => ['here' => CaravanPrices::here($t, $market), 'next' => CaravanPrices::next($t, $market), 'best' => CaravanPrices::best($t, $market)],
+            'prices' => ['here' => CaravanPrices::here($t, $market), 'next' => CaravanPrices::next($t, $market)],
         ], $state['teams']);
 
         return [

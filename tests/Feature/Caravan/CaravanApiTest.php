@@ -305,7 +305,7 @@ class CaravanApiTest extends TestCase
         $this->assertSame(['to' => 4, 'stops' => [1, 2, 3, 4], 'toll' => 0, 'need' => ['oxcart' => 16, 'horses' => 8, 'camels' => 12, 'donkeys' => 12]], $team['leg']);
         $this->assertSame([['buy' => 3, 'sell' => 2], ['buy' => 6, 'sell' => 3], ['buy' => null, 'sell' => null]], [$team['prices']['here']['linen'], $team['prices']['here']['horses'], $team['prices']['here']['camels']]);
         $this->assertSame(['city' => 4, 'sell' => ['linen' => 4, 'cloth' => 3, 'furs' => 6]], $team['prices']['next']);
-        $this->assertSame(['linen' => ['city' => 16, 'sell' => 8], 'cloth' => ['city' => 20, 'sell' => 11], 'furs' => ['city' => 20, 'sell' => 12]], $team['prices']['best']);
+        $this->assertSame(['here', 'next'], array_keys($team['prices']));                // round 5: no `best`
         $this->assertSame([null, []], [$team['bonus'], $team['orders']]);
 
         $this->act($code, 'contarini', $contarini, 'buy_transport', ['kind' => 'horses'])->assertOk();

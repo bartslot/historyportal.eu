@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import {
   signed, flagInfo, swatchBackground, leaveHealthCost, leaveBlocker, travelBlocker, hudValues, changedKeys, changeList,
   rankTeams, rankOf, places, teamsByStop, freshEvents, eventKey, takenFlags, raidLoss, namedAfterLand,
-  priceHere, priceMoves, bestAhead, legNeed, nextCity, cityIndex, cityOffers, heldOrders, orderById,
+  priceHere, priceMoves, tradeAhead, legNeed, nextCity, cityIndex, cityOffers, heldOrders, orderById,
 } from '../shared/format.js'
 import { CARDS, cardText } from '../shared/cards.js'
 import { NEWS, newsText } from '../shared/news.js'
@@ -47,7 +47,7 @@ describe('format', () => {
   })
 
   it('reads prices from the server, never the config, and spots the ones that moved', () => {
-    const team = { prices: { here: { linen: { buy: 4, sell: 3 }, furs: { buy: 9, sell: 8 }, camels: { buy: null, sell: 2 } }, next: { city: 3, sell: { linen: 7, cloth: 5, furs: 9 } }, best: { linen: { city: 3, sell: 7 }, cloth: { city: 2, sell: 5 }, furs: { city: 3, sell: 9 } } } }
+    const team = { prices: { here: { linen: { buy: 4, sell: 3 }, furs: { buy: 9, sell: 8 }, camels: { buy: null, sell: 2 } }, next: { city: 3, sell: { linen: 7, cloth: 5, furs: 9 } } } }
     expect(priceHere(team, 'linen')).toEqual({ buy: 4, sell: 3 })
     // Sick camels: not sold here, still bought from you.
     expect(priceHere(team, 'camels')).toEqual({ buy: null, sell: 2 })
@@ -56,11 +56,11 @@ describe('format', () => {
     const next = { linen: { buy: 4, sell: 3 }, cloth: { buy: 5, sell: 3 }, furs: { buy: 6, sell: 5 } }
     expect(priceMoves(prev, next)).toEqual({ linen: { buy: 'up', sell: 'up' }, cloth: { sell: 'down' } })
     expect(priceMoves(null, next)).toEqual({})
-    // The best price ahead (D41), and the gain per unit only when it beats buying here: never a loss.
-    expect(bestAhead(team, 'linen')).toEqual({ city: 3, price: 7, gain: 3 })
-    expect(bestAhead(team, 'cloth')).toEqual({ city: 2, price: 5, gain: null })
-    expect(bestAhead(team, 'furs')).toEqual({ city: 3, price: 9, gain: null })
-    expect(bestAhead({ prices: { here: {}, best: null } }, 'linen')).toBe(null)
+    // What it fetches in the next city (D51), and the gain per unit only when it beats buying here: never a loss.
+    expect(tradeAhead(team, 'linen')).toEqual({ city: 3, price: 7, gain: 3 })
+    expect(tradeAhead(team, 'cloth')).toEqual({ city: 3, price: 5, gain: null })
+    expect(tradeAhead(team, 'furs')).toEqual({ city: 3, price: 9, gain: null })
+    expect(tradeAhead({ prices: { here: {}, next: null } }, 'linen')).toBe(null)
   })
 
   it('weighs the leg ahead against the provisions carried', () => {
@@ -203,7 +203,7 @@ describe('news and orders', () => {
     for (const words of Object.values(NEWS)) expect(JSON.stringify(words)).not.toMatch(/—/)
     expect(newsText({ id: 'glut', city: 0, item: 'linen' }, board)).toEqual({ title: 'Too much linen in town.', effect: 'Linen costs 2 less here.' })
     // A demand pays in the next city after the one the news came from.
-    expect(newsText({ id: 'demand', city: 0, item: 'furs' }, board).title).toBe('Merchants in Astrakhan want furs.')
+    expect(newsText({ id: 'demand', city: 0, item: 'furs' }, board)).toEqual({ title: 'Merchants in Astrakhan want furs.', effect: 'In Astrakhan they pay 3 more for furs.' })
     expect(newsText({ id: 'unknown', city: 0 }, board)).toBe(null)
     expect(newsText(null, board)).toBe(null)
   })

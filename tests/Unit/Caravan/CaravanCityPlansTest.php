@@ -328,18 +328,6 @@ class CaravanCityPlansTest extends CaravanRulesCase
         $this->assertSame(['city' => 12, 'sell' => ['linen' => 6, 'cloth' => 9, 'furs' => 10]], CaravanPrices::next($team($this->onRoad(11)), []));   // Urgench's +1
         $this->assertSame(['city' => 16, 'sell' => ['linen' => 7, 'cloth' => 5, 'furs' => 8]], CaravanPrices::next($team($this->onRoad(13)), ['otrar' => ['linen' => -4]]));
         $home = $team(['stop' => 20, 'status' => 'finished']);
-        $this->assertSame([null, null, null], [CaravanPrices::here($home, []), CaravanPrices::next($home, []), CaravanPrices::best($home, [])]);
-    }
-
-    public function test_the_best_place_to_sell_is_the_city_ahead_that_pays_most_for_each_good_right_now(): void
-    {
-        $team = fn (array $over): array => $this->game(['contarini' => $over])['teams'][0];
-        $best = fn (string $item, int $city, int $sell): array => [$item => ['city' => $city, 'sell' => $sell]];
-
-        $this->assertSame($best('linen', 16, 8) + $best('cloth', 20, 11) + $best('furs', 20, 12), CaravanPrices::best($team([]), []));   // Otrar for linen, Almaliq for the rest
-        $linen = fn (array $market): array => CaravanPrices::best($team([]), $market)['linen'];
-        $this->assertSame([['city' => 16, 'sell' => 8], ['city' => 20, 'sell' => 9]], [$linen(['almaliq' => ['linen' => 4]]), $linen(['almaliq' => ['linen' => 7]])]);   // a tie goes to the nearer city
-        $this->assertSame($best('furs', 16, 11), array_intersect_key(CaravanPrices::best($team(['stop' => 12, 'last_city' => 12, 'transport' => 'camels'] + $this->news('demand', 12, 'furs')), ['almaliq' => ['furs' => -9]]), ['furs' => 0]));   // a demand counts
-        $this->assertSame($best('cloth', 20, 11), array_intersect_key(CaravanPrices::best($team($this->onRoad(18)), []), ['cloth' => 0]));   // only cities still ahead
+        $this->assertSame([null, null], [CaravanPrices::here($home, []), CaravanPrices::next($home, [])]);
     }
 }

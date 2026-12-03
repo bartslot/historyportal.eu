@@ -11,7 +11,7 @@ export const NEWS = {
   green_grass: { title: 'Good grass on the road ahead.', effect: 'Each stop to the next city costs 1 less provision.' },
   horse_fair: { title: 'A horse fair in town.', effect: 'Animals cost half here (rounded up).' },
   glut: { title: 'Too much :item in town.', effect: ':item costs 2 less here.' },
-  demand: { title: 'Merchants in :city want :item.', effect: ':item sells for 3 more in the next city (:city).' },
+  demand: { title: 'Merchants in :city want :item.', effect: 'In :city they pay 3 more for :item.' },
   tax: { title: 'The khan\'s tax collectors are at the gate.', effect: 'Leaving costs 1 silver for every good you carry.' },
   camel_sickness: { title: 'Sickness among the camels.', effect: 'No camels for sale here.' },
 }

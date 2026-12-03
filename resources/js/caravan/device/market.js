@@ -2,11 +2,11 @@
  * The market (the market picture and its merchant; provisions first, then a row per good, round minus to
  * sell and plus to buy, one unit a tap) and the same rows as a village's small stall on the road. Prices
  * are the server's (`team.prices.here`: they move as the class trades); one that changed shows a small
- * arrow for a few seconds (`ctx.moves`), and each good says where ahead it sells best.
+ * arrow for a few seconds (`ctx.moves`), and each good says what it fetches in the next city.
  * A row that cannot be afforded is dimmed but stays tappable: the server's refusal says why.
  */
 import { t } from '../../i18n.js'
-import { GOODS, ITEM_LABELS, bestAhead, priceHere, stopAt } from '../shared/format.js'
+import { GOODS, ITEM_LABELS, priceHere, stopAt, tradeAhead } from '../shared/format.js'
 import { HUD_IMAGES, icon, imgIcon, roundIcon } from '../shared/icons.js'
 import { NARROW_PICTURE, backBar, el, picture, roundButton, screen } from './ui.js'
 import { priceKey } from './route.js'
@@ -41,28 +41,34 @@ function control (ctx, kind, item, price, dim) {
 }
 
 /**
- * "Best price ahead: Urgench, 10" and, only when that beats buying here, a green "+4 each". Never a red
- * number: on goods a team already holds, "-3" read as "you lose 3" (fix round 4, D41).
+ * "In Astrakhan: 6" and, only when that beats buying here, a green "+3 each" (fix round 5, D51: the next city,
+ * not the best one ahead, which sent every team to Almaliq). Never a red number: on goods a team already
+ * holds, "-3" read as "you lose 3" (D41). One line, under the whole row.
  */
 function tradeLine (ctx, item) {
-  const ahead = bestAhead(ctx.team, item)
+  const ahead = tradeAhead(ctx.team, item)
   if (!ahead) return null
-  const line = el('span', 'flex flex-wrap items-center gap-x-2 text-sm text-base-content/80 tabular-nums')
+  const line = el('p', 'flex items-center gap-x-2 whitespace-nowrap pl-14 text-sm text-base-content/80 tabular-nums')
   line.dataset.trade = item
-  line.appendChild(el('span', '', t('Best price ahead: :city, :price', { city: stopAt(ctx.board, ahead.city)?.name ?? '', price: ahead.price })))
+  line.appendChild(el('span', '', t('In :city: :price', { city: stopAt(ctx.board, ahead.city)?.name ?? '', price: ahead.price })))
   if (ahead.gain) line.appendChild(el('span', 'font-semibold text-success', t('+:count each', { count: ahead.gain })))
   return line
 }
 
-/** One row: the good's round icon, its name and what you own, then sell (minus) and buy (plus). */
+/**
+ * One row: the good's round icon, its name and what you own, then sell (minus) and buy (plus); the trade
+ * line, when there is one, below them across the row (the name column is too narrow on a phone).
+ */
 export function goodsRow (ctx, item, { owned, buy, sell = undefined, trade = null }) {
-  const row = el('div', 'flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-3')
+  const row = el('div', 'flex flex-col gap-1 rounded-box border border-base-300 bg-base-200 p-3')
+  const main = el('div', 'flex items-center gap-3')
   const name = el('div', 'flex min-w-0 flex-1 flex-col')
   name.append(el('span', 'text-lg font-semibold', t(ITEM_LABELS[item])), el('span', 'text-sm text-base-content/70', t('You have :count', { count: owned })))
-  if (trade) name.appendChild(trade)
-  row.append(roundIcon(item), name)
-  if (sell !== undefined) row.appendChild(control(ctx, 'sell', item, sell, owned <= 0))
-  row.appendChild(control(ctx, 'buy', item, buy, Number(ctx.team.silver) < buy))
+  main.append(roundIcon(item), name)
+  if (sell !== undefined) main.appendChild(control(ctx, 'sell', item, sell, owned <= 0))
+  main.appendChild(control(ctx, 'buy', item, buy, Number(ctx.team.silver) < buy))
+  row.appendChild(main)
+  if (trade) row.appendChild(trade)
   return row
 }
 

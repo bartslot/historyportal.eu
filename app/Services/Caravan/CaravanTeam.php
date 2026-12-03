@@ -55,27 +55,32 @@ final class CaravanTeam
     }
 
     /**
-     * What a team in a city is missing for the cheapest way on to the next city, after selling the
-     * goods it carries at this city's prices: its family sends exactly that (fix round 4, S41). Each
-     * way is an animal the team can go with (its own, or one this stable sells it today) and the
-     * provisions that animal eats on the leg at a normal pace and full rations with the team's news.
-     * 0 when it is not stuck, and for a team home in Almaliq.
+     * What a team in a city is missing to go on to the next city, after selling the goods it carries
+     * at this city's prices: its family sends exactly that. A team whose own animals can go on is
+     * missing the provisions they eat on the leg at a normal pace and full rations with its news
+     * (fix round 5, S51: pricing a switch of animal looped a team that kept its horses). A team
+     * without animals, or whose animals cannot go on, is missing the cheapest way: an animal this
+     * stable sells it today (less what it pays for its own) plus that animal's provisions (S41).
+     * null when it is not stuck, and for a team home in Almaliq.
      *
      * Reading: provisions beyond what a way needs count at the sell-back price, as goods do. Without
      * that a team could buy food it does not need, take its family's money for the animal, sell the
      * food back where it buys and sells for 1 (Tana) and repeat: free silver.
+     *
+     * @return array{amount: int, for: 'provisions'|'animals'}|null
      */
-    public static function stranded(array $team, array $market): int
+    public static function stranded(array $team, array $market): ?array
     {
         $leg = $team['status'] === 'city' ? self::leg(['pace' => 'normal', 'rations' => 'full'] + $team) : null;
         if ($leg === null) {
-            return 0;
+            return null;
         }
         $prices = CaravanPrices::city($team, $team['stop'], $market);
         $food = $prices['provisions'];
         $ownSells = $prices[$team['transport']]['sell'] ?? 0;
+        $ownGoes = ($leg['need'][$team['transport']] ?? null) !== null;
         $ways = [];
-        foreach ($leg['need'] as $kind => $need) {
+        foreach ($ownGoes ? [$team['transport'] => $leg['need'][$team['transport']]] : $leg['need'] as $kind => $need) {
             $switch = $kind === $team['transport'] ? 0 : ($prices[$kind]['buy'] === null ? null : $prices[$kind]['buy'] - $ownSells);
             if ($need === null || $switch === null) {
                 continue;
@@ -83,11 +88,9 @@ final class CaravanTeam
             $short = $need - $team['provisions'];
             $ways[] = $switch + $short * ($short > 0 ? $food['buy'] : $food['sell']);
         }
-        if ($ways === []) {
-            return 0;   // no animal can go from here: never the case on this board
-        }
+        $amount = $ways === [] ? 0 : min($ways) - $team['silver'] - CaravanPrices::worth($team, $team['stop'], $market);
 
-        return max(0, min($ways) - $team['silver'] - CaravanPrices::worth($team, $team['stop'], $market));
+        return $amount > 0 ? ['amount' => $amount, 'for' => $ownGoes ? 'provisions' : 'animals'] : null;
     }
 
     /**

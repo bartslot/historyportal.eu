@@ -80,8 +80,7 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
       "capacity": 7, "load": 3,
       "leg": {"to": 5, "stops": [5], "toll": 0, "need": {"oxcart": 1, "horses": 1, "camels": 1, "donkeys": 1}},
       "prices": {"here": {"linen": {"buy": 5, "sell": 4}, "horses": {"buy": 6, "sell": 3}, "...": {}},
-                 "next": {"city": 5, "sell": {"linen": 3, "cloth": 6, "furs": 10}},
-                 "best": {"linen": {"city": 16, "sell": 8}, "cloth": {"city": 20, "sell": 11}, "furs": {"city": 20, "sell": 12}}}
+                 "next": {"city": 5, "sell": {"linen": 3, "cloth": 6, "furs": 10}}}
     }
   ],
   "flags_taken": ["contarini"],
@@ -171,17 +170,23 @@ raid shelter, a card takes what provisions there are): back to `last_city`, lose
 the order linen, cloth, furs on a tie), health 2, status `city`; it keeps the provisions and silver it had: no free
 food, no silver floor (fix round 4, S42, `CaravanBoard::CAUGHT = {health: 2}`). The family's money is the only net.
 
-Nobody is ever stuck (fix round 4, S41, replaces round 2's S11 and the caught silver floor): a team in a city (not
-Almaliq) that cannot pay the cheapest way on, even after selling its goods at this city's prices, gets exactly the
-shortfall from home, event `family_money {flag, amount}`. A way = an animal it can go with (its own, or one this stable
-sells it today, news included) + the provisions that animal eats on the leg to the next city at a normal pace and full
-rations with the team's news (`leg.need`; null = cannot go). Its cost = switch cost (0 for its own animal, else the buy
-price minus what the stable pays for its own) + the provisions it is short at the buy price here. Reading: provisions
-beyond a way's need count at the sell-back price (as goods do), so buying food it does not need and selling it back
-where both are 1 (Tana) is no loop of free silver. The family sends `min(ways) - (silver + goods worth here)` when that
-is above 0. Checked after every write while the game runs: on arriving in a city, after being caught, after each of
-the team's city acts. `sell_transport` is refused (`not_here`) in a city whose stable sells no animals; selling its
-animals and buying them back gains nothing (the family pays the loss, no more).
+Nobody is ever stuck (fix round 4, S41, replaces round 2's S11 and the caught silver floor; fix round 5, S51-S53): a
+team in a city (not Almaliq) that cannot go on, even after selling its goods at this city's prices, gets exactly the
+shortfall from home, event `family_money {flag, amount, for: provisions|animals}`.
+- Its own animals can go on: `for: provisions`, it lacks the provisions they eat on the leg to the next city at a
+  normal pace and full rations with its news (`leg.need`), at the buy price here (S51: pricing a switch of animal, the
+  ox-cart for 2 against horses the stable buys for 3, gave a team that kept its horses 1 silver, and it looped).
+- No animals, or animals that cannot go on (an ox-cart before the mountains): `for: animals`, the cheapest way = an
+  animal this stable sells it today (news included) minus what the stable pays for its own, plus that animal's
+  provisions for the leg. Reading: provisions beyond a way's need count at the sell-back price (as goods do), so buying
+  food it does not need and selling it back where both are 1 (Tana) is no loop of free silver.
+The family sends `cost - (silver + goods worth here)` when that is above 0. When (S52): on arriving in a city (being
+caught included, a raid's shelter or capture too), and after a city act only while the team has no animals (it sold
+them, or left its cart at Otrar, and cannot leave). Not after buying goods or taking an order with animals: that paid
+the spread of a pumped price and order deposits; such a team leaves short, is caught and is paid its food only.
+Reading: a team without animals is paid after any of its acts, its deposits and the inn too, since it cannot leave to
+be caught. `sell_transport` is refused (`not_here`) in a city whose stable sells no animals; selling its animals and
+buying them back gains nothing (the family pays the loss, no more).
 
 Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the ox-cart left at Otrar, a demand
 come due (below), the orders for this city delivered (below). Almaliq then sells everything one unit at a time at the
@@ -224,9 +229,8 @@ Prices in the state (`prices`, per team, so the device never works prices out of
 sell}}` for provisions, linen, cloth, furs and the four animals (animal `sell` = what the stable pays) where the team
 stands: its city (moving prices, its news, its demand) or a village stall on the road; null elsewhere on the road and
 for a team home in Almaliq. `next` = `{city: stopIndex, sell: {linen, cloth, furs}}`, what goods fetch in the next city
-right now with the team's demand; null for a finished team. `best` (fix round 4, S47) = `{linen: {city: stopIndex,
-sell}, cloth: ..., furs: ...}`, per good the city after the team's stop that pays most for it right now (its demand
-included; Reading: a tie goes to the nearer city); null for a finished team.
+right now with the team's demand; null for a finished team. (Round 4's `best` was dropped in round 5, S54: "best
+price ahead" sent teams to Almaliq with their goods.)
 
 City news (round 3, draft, `CaravanNews`): a team hears one piece of news in every city it arrives in except Almaliq,
 and Tana's when the game starts (or when it joins a running game). The die is the injected roller, one roll over the

@@ -282,7 +282,7 @@ class CaravanRulesTest extends CaravanRulesCase
 
         [$game, $team] = $this->act($rules, $this->game(['contarini' => $cart]), 'travel');
         $this->assertSame([16, 'none', 9, 1], [$team['last_city'], $team['transport'], $team['silver'], $team['provisions']]);   // donkeys 3 + 3 provisions at 2
-        $this->assertSame(['type' => 'family_money', 'flag' => 'contarini', 'amount' => 8], $this->said($this->lastEvent($game, 'family_money')));
+        $this->assertSame(['type' => 'family_money', 'flag' => 'contarini', 'amount' => 8, 'for' => 'animals'], $this->said($this->lastEvent($game, 'family_money')));
 
         [$game] = $this->act($rules, $game, 'buy_transport', ['kind' => 'donkeys']);
         foreach (range(1, 3) as $n) {
@@ -296,17 +296,18 @@ class CaravanRulesTest extends CaravanRulesCase
         $this->assertSame(4, $team['silver']);                                   // its cloth fetches 5 at Otrar: 5 less from home
     }
 
-    public function test_the_family_money_is_checked_after_every_city_act_and_cannot_be_gamed(): void
+    public function test_a_team_without_animals_gets_the_cheapest_animal_and_its_food_after_every_city_act(): void
     {
         $rules = $this->rules();
         $saraichuk = $this->game(['contarini' => ['stop' => 6, 'last_city' => 6, 'silver' => 3]]);   // camels 4 + 6 provisions at 2
 
         [$game, $team] = $this->act($rules, $saraichuk, 'buy', ['item' => 'provisions']);
         $this->assertSame([14, 1], [$team['silver'], $team['provisions']]);
-        $this->assertSame(13, $this->lastEvent($game, 'family_money')['amount']);
-        $tana = fn (array $over): int => CaravanTeam::stranded($this->game(['contarini' => $over])['teams'][0], []);
-        $this->assertSame([0, 1, 0], [$tana(['silver' => 10]), $tana(['silver' => 9]), $tana(['silver' => 0, 'goods' => ['cloth' => 2]])]);   // horses 6 + 4 provisions; goods count
-        $this->assertSame([0, 0], [$tana($this->onRoad(2, ['transport' => 'none', 'silver' => 0])), $tana(['stop' => 20, 'status' => 'finished', 'silver' => 0])]);
+        $this->assertSame(['type' => 'family_money', 'flag' => 'contarini', 'amount' => 13, 'for' => 'animals'], $this->said($this->lastEvent($game, 'family_money')));
+        $stranded = fn (array $over): ?array => CaravanTeam::stranded($this->game(['contarini' => $over])['teams'][0], []);
+        $this->assertSame([null, 1, null], [$stranded(['silver' => 10]), $stranded(['silver' => 9])['amount'], $stranded(['silver' => 0, 'goods' => ['cloth' => 2]])]);   // Tana: horses 6 + 4 provisions; goods count
+        $this->assertSame([null, null], [$stranded($this->onRoad(2, ['transport' => 'none', 'silver' => 0])), $stranded(['stop' => 20, 'status' => 'finished', 'silver' => 0])]);
+        $this->assertSame(['amount' => 11, 'for' => 'animals'], $stranded(['stop' => 16, 'last_city' => 16, 'transport' => 'oxcart', 'silver' => 0]));   // a cart cannot climb: donkeys 3 + 4 provisions
 
         // Food it does not need counts at the sell-back price: no silver from buying it and selling it back.
         [$game] = $this->act($rules, $this->game(['contarini' => ['silver' => 10]]), 'buy', ['item' => 'provisions']);
@@ -327,25 +328,48 @@ class CaravanRulesTest extends CaravanRulesCase
         $this->assertSame(3, CaravanBoard::cheapestAnimal('otrar'));
     }
 
-    /** The tester's lock (fix round 4, S41): caught again and again at Saraichuk, never more than 8 food. */
-    public function test_a_caught_team_gets_money_from_its_family_for_the_cheapest_way_on_so_it_is_never_stuck(): void
+    /**
+     * The tester's locks: caught again and again at Saraichuk by drought or camel sickness (round 4,
+     * S41), then a team that kept its horses looping 746 times on a family's 1 silver (round 5, S51).
+     */
+    public function test_a_caught_team_that_keeps_its_horses_gets_their_food_from_its_family_so_it_is_never_stuck(): void
     {
         $rules = $this->rules();
-        foreach (['drought' => ['camels', 22, 12], 'camel_sickness' => ['donkeys', 21, 12]] as $news => [$kind, $amount, $need]) {
+        $astrakhan = $this->game(['contarini' => $this->onRoad(4, ['last_city' => 4, 'provisions' => 0, 'silver' => 0])]);
+        [$game, $team] = $this->act($rules, $astrakhan, 'travel');                    // the river to Saray costs a horse 1
+        $this->assertSame(['type' => 'family_money', 'flag' => 'contarini', 'amount' => 1, 'for' => 'provisions'], $this->said($this->lastEvent($game, 'family_money')));
+        $this->assertSame([4, 'horses', 1], [$team['stop'], $team['transport'], $team['silver']]);   // not the cart swap that was "free" (2 - 3 + 1)
+
+        foreach (['drought' => [45, 24], 'camel_sickness' => [33, 18]] as $news => [$amount, $need]) {
             $broke = $this->game(['contarini' => $this->onRoad(9, ['last_city' => 6, 'provisions' => 0, 'silver' => 3, 'news' => ['id' => $news, 'city' => 6]])]);
 
             [$game, $team] = $this->act($rules, $broke, 'travel');
             $this->assertSame([6, 'city', 0, 3 + $amount], [$team['stop'], $team['status'], $team['provisions'], $team['silver']]);
-            $this->assertSame($amount, $this->lastEvent($game, 'family_money')['amount']);
+            $this->assertSame(['amount' => $amount, 'for' => 'provisions'], array_intersect_key($this->lastEvent($game, 'family_money'), ['amount' => 0, 'for' => 0]));
 
-            [$game] = $this->act($rules, $game, 'buy_transport', ['kind' => $kind]);   // swapping its horses costs 1 or nothing
             foreach (range(1, $need) as $n) {
                 [$game, $team] = $this->act($rules, $game, 'buy', ['item' => 'provisions']);
             }
-            $this->assertSame([0, $need], [$team['silver'], CaravanTeam::leg($team)['need'][$kind]]);
+            $this->assertSame([0, $need], [$team['silver'], CaravanTeam::leg($team)['need']['horses']]);
             [, $team] = $this->act($rules, $game, 'leave');
-            $this->assertSame(['road', $need], [$team['status'], $team['provisions']]);   // the whole desert paid for
+            $this->assertSame(['road', 'horses', $need], [$team['status'], $team['transport'], $team['provisions']]);   // the whole desert paid for
         }
+    }
+
+    /** Fix round 5, S52: the family pays on arriving (caught included), not after buying goods or taking an order. */
+    public function test_a_broke_team_with_animals_cannot_pump_a_price_or_have_its_deposits_paid(): void
+    {
+        $rules = $this->rules();
+        $paid = $this->game(['contarini' => ['stop' => 6, 'last_city' => 6, 'transport' => 'horses', 'silver' => 36, 'provisions' => 0]]);   // just what 18 provisions cost
+
+        [$game, $team] = $this->act($rules, $paid, 'buy', ['item' => 'linen']);
+        [$game, $team] = $this->act($rules, $game, 'take_order', ['order' => 'saraichuk_linen']);
+        $this->assertSame([36 - 7 - 5, null], [$team['silver'], $this->lastEvent($game, 'family_money')]);   // no spread, no deposit from home
+
+        [$game] = $this->act($rules, $game, 'leave');
+        [$game, $team, $result] = $this->act($rules, $game, 'travel');                 // no food: caught at the Ural bridge
+        $this->assertSame([true, 6, 0], [$result['caught'], $team['stop'], $team['goods']['linen']]);   // the linen is lost
+        $this->assertSame(['amount' => 36 - 24, 'for' => 'provisions'], array_intersect_key($this->lastEvent($game, 'family_money'), ['amount' => 0, 'for' => 0]));   // the food only
     }
 
     public function test_landing_on_the_last_provision_is_fine_only_a_stop_the_team_cannot_pay_catches_it(): void
