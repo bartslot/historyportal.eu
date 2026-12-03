@@ -65,7 +65,7 @@ function headline (ctx) {
 }
 
 function line (ctx) {
-  const p = el('p', 'text-base', headline(ctx))
+  const p = el('p', 'min-h-[2lh] text-base', headline(ctx))
   p.dataset.layLine = ''
   return p
 }
