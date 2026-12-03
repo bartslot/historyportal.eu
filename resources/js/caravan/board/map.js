@@ -8,7 +8,8 @@
  * glides to its new city.
  *
  * Drawn in pixels for the panel it fills and redrawn when the panel changes size, so icons, tokens and
- * names keep one size whatever the screen. Tokens and animal pictures are HTML over the SVG.
+ * names keep one size whatever the screen. Tokens and animal pictures are HTML over the SVG. Tokens keep
+ * off the road lines too (G1): dots along every road are obstacles, like the animal spots.
  */
 import COAST from './coastlines.json'
 import { t } from '../../i18n.js'
@@ -146,15 +147,19 @@ export class BoardMap {
       // Every road's animal spot, laid or not, so a token never jumps when an animal arrives under it.
       ...this._badges.map(p => ({ ...p, r: animal / 2 + 2 })),
       ...[...names.children].flatMap(boxCircles),
+      // Every road's line, laid or not, so a token never sits on a road (G1).
+      ...this.roads.flatMap(rd => roadDots(this._points[this._index.get(rd.a)], this._points[this._index.get(rd.b)], r, this._size.token / 4, this._lineWidth() / 2 + 1)),
     ]
   }
 
   _radius () { return this._size.icon * 0.65 }
 
+  _lineWidth () { return Math.max(4, this._size.icon * 0.2) }
+
   /** A laid road: ink, with its animal's picture at its middle. An empty one: thin and grey. */
   _paintRoads () {
     if (!this._roadLines) return
-    const line = Math.max(4, this._size.icon * 0.2)
+    const line = this._lineWidth()
     const keep = new Set()
     this.roads.forEach((r, k) => {
       const laid = this._laid[r.id]
@@ -278,6 +283,20 @@ function labelSpot (side, x, y, r, font) {
   if (side === 'left') return { x: x - r - font * 0.3, y: y + font * 0.35, 'text-anchor': 'end' }
   if (side === 'right') return { x: x + r + font * 0.3, y: y + font * 0.35, 'text-anchor': 'start' }
   return { x, y: y + r + font * 1.05 }
+}
+
+/**
+ * A road as a row of dots of radius `r`, `step` apart, from rim to rim of its two city icons (radius
+ * `skip`), for placeTokens()' fixed obstacles. With a step of a quarter token a token can graze the line by
+ * well under a pixel between two dots.
+ */
+function roadDots (a, b, skip, step, r) {
+  const len = Math.hypot(b.x - a.x, b.y - a.y)
+  const n = Math.max(0, Math.floor((len - 2 * skip) / step))
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const d = skip + (n ? k * (len - 2 * skip) / n : (len - 2 * skip) / 2)
+    return { x: a.x + (b.x - a.x) * d / len, y: a.y + (b.y - a.y) * d / len, r }
+  })
 }
 
 /** A city name's box as a row of circles, for placeTokens()' fixed obstacles. */
