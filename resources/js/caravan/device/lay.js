@@ -65,7 +65,7 @@ function headline (ctx) {
 }
 
 function line (ctx) {
-  const p = el('p', 'min-h-[2lh] text-base', headline(ctx))
+  const p = el('p', 'min-h-[3em] text-base', headline(ctx))   // two lines at line-height 1.5 (lh needs Safari 16.4)
   p.dataset.layLine = ''
   return p
 }
