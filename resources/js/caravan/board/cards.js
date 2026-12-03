@@ -1,7 +1,7 @@
 /**
  * The class board's team cards under the map, Kahoot style (B3): one card per team in the ranking's order,
  * five across, so fifteen fit a 16:9 screen in three rows. One 44 px row, so the map gets the room (F3):
- * the place, the flag, the name button (F13: the team's name, under it its seal count, in the lay phase a
+ * the place, the flag, the name button (44 px at every size, F13 + G4: the team's name, under it its seal count, in the lay phase a
  * check once it has laid, and the city it is in) and the key that lets the team in again on another tablet.
  * The family shows on the flag and as the name's tooltip. Tapping a typed name offers Reset name. Cards are
  * kept and moved, not rebuilt, and slide to their new place when the order changes. Sized from the board's
@@ -67,11 +67,11 @@ export class TeamCards {
     node.dataset.scoreRow = flag   // the scoreboard's hook, kept for older tests
     const rank = el('span', 'w-[1.3em] shrink-0 text-center text-[1.15em] font-bold tabular-nums text-panel-label')
     // The name opens Reset name when the players typed one (the teacher's answer to a rude name).
-    const who = el('button', 'flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center text-left')
+    const who = el('button', 'flex h-11 min-w-0 flex-1 flex-col items-start justify-center overflow-hidden text-left leading-[1.15]')
     who.type = 'button'
-    const name = el('span', 'w-full truncate text-[1.2em] font-bold')
+    const name = el('span', 'w-full truncate text-[1.1em] font-bold')
     // Under the name: the seals, the laid check, then the city (cut first when the card is narrow).
-    const line = el('span', 'flex w-full min-w-0 items-center gap-[0.6em] text-[length:max(13px,0.8em)] tabular-nums')
+    const line = el('span', 'flex w-full min-w-0 items-center gap-[0.6em] text-[length:max(13px,0.7em)] tabular-nums')
     const seals = el('span', 'flex shrink-0 items-center gap-[0.25em] font-semibold')
     seals.dataset.cardSeals = ''
     const sealCountNode = el('span', '')
