@@ -84,7 +84,8 @@ class CaravanDeviceController extends Controller
     /** The game, or {unchanged: true} when ?since is its version. A device with its token marks its team present. */
     public function state(Request $request, string $code): JsonResponse
     {
-        $run = $this->live($code);
+        // Before `since`: a phase past its time ends now and is news to every reader (S6).
+        $run = $this->game->tick($this->live($code));
         $flag = (string) $request->query('flag', '');
         if ($flag !== '' && $this->game->validToken($run, $flag, $request->header('X-Caravan-Token'))) {
             $run = $this->game->markSeen($run, $flag);

@@ -16,33 +16,26 @@ use RuntimeException;
  */
 final class CaravanRefused extends RuntimeException implements ShouldntReport
 {
-    /** The contract's refusals (docs/superpowers/specs/2026-12-02-caravan-api-contract.md), then joining's own. */
+    /** v2's refusals (docs/superpowers/specs/2026-12-03-silk-road-routes-game-design.md, S4 and S5), then joining's own. */
     public const MESSAGES = [
-        // A travel sent from a stop the team has already left (a double tap): devices refresh silently.
-        'stale_move' => 'That move already happened.',
-        'orders_full' => 'You already carry two orders.',
-        'no_silver' => 'Not enough silver.',
-        'bag_full' => 'Your animals cannot carry more.',
-        'no_transport' => 'Buy animals at the stable first.',
-        'not_here' => 'That is not sold here.',
-        'not_in_city' => 'You can only do that in a city.',
-        'not_on_road' => 'Leave the city through the gate first.',
-        'too_tired' => 'Your caravan is too tired for that. Choose a normal pace and full rations.',
-        'card_pending' => 'Choose what to do first.',
-        'not_playing' => 'The game has not started yet.',
-        'no_goods' => 'You have none of that.',
-        'mountains_oxcart' => 'An ox-cart cannot climb into the mountains.',
+        'wrong_phase' => 'You cannot do that now.',
+        'no_road' => 'There is no road there.',
+        'bad_animal' => 'That animal is not in the game.',
+        'already_laid' => 'You have already laid an animal this round.',
+        'road_taken' => 'Another team already laid an animal on that road.',
+        'no_animal' => 'No animal on this road.',
+        'no_card' => 'You have no card for that animal.',
         'flag_taken' => 'That flag is already taken.',
         'game_full' => 'The game is full.',
         'finished' => 'This game has ended.',
-        'arrived' => 'Your caravan has reached Almaliq.',
         'not_joined' => 'Pick your flag first.',
         'name_taken' => 'Another team already has that name.',
     ];
 
-    private const STATUS = ['flag_taken' => 409, 'game_full' => 409, 'name_taken' => 409, 'not_joined' => 403];
+    /** Every refusal is a conflict with the game as it is (409), but a device that never joined. */
+    private const STATUS = ['not_joined' => 403];
 
-    /** @param  ?int  $status  where one code answers differently (`finished`: 410 to a join, 422 to an act) */
+    /** @param  ?int  $status  where one code answers differently (`finished`: 410 to a join, 409 to an act) */
     public function __construct(public readonly string $error, private readonly ?int $status = null)
     {
         parent::__construct(self::MESSAGES[$error]);
@@ -50,7 +43,7 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
 
     public function status(): int
     {
-        return $this->status ?? self::STATUS[$this->error] ?? 422;
+        return $this->status ?? self::STATUS[$this->error] ?? 409;
     }
 
     public function render(): JsonResponse

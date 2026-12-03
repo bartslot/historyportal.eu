@@ -14,8 +14,6 @@ use App\Services\Caravan\CaravanRules;
  */
 class CaravanClassScreenTest extends CaravanRulesCase
 {
-    private const NOW = 1_733_200_000;
-
     private function lobby(): array
     {
         return (new CaravanRules)->newGame();
@@ -56,8 +54,8 @@ class CaravanClassScreenTest extends CaravanRulesCase
 
     public function test_a_team_let_in_again_keeps_its_name_and_a_reset_game_too(): void
     {
-        $rules = $this->rules(1);
-        $game = $rules->start($rules->join($this->lobby(), 'contarini', self::NOW, 'Wolves'));
+        $rules = $this->rules(1, 1, 1, 1, 1);   // the start deals five cards
+        $game = $rules->start($rules->join($this->lobby(), 'contarini', self::NOW, 'Wolves'), self::NOW);
         $released = $rules->release($game, 'contarini');
 
         $this->assertSame('Wolves', $rules->join($released, 'contarini', self::NOW, 'Sharks')['teams'][0]['name']);
@@ -79,12 +77,12 @@ class CaravanClassScreenTest extends CaravanRulesCase
 
     public function test_a_team_from_a_game_started_before_names_still_plays(): void
     {
-        $old = $this->game(['contarini' => ['transport' => 'horses']]);
+        $old = $this->game();
         unset($old['teams'][0]['name']);
-        $rules = $this->rules(1);   // the joining team hears Tana's news
+        $rules = $this->rules(1, 1, 1, 1, 1);   // the late team's hand
 
-        [$played] = $rules->act($old, 'contarini', 'buy', ['item' => 'linen']);
-        $this->assertSame(1, $played['teams'][0]['goods']['linen']);
+        [$played] = $rules->act($old, 'contarini', 'lay', ['road' => 'tana-saray', 'animal' => 'horses']);
+        $this->assertTrue($played['teams'][0]['laid']);
         $this->assertNull($rules->resetName($old, 'contarini')['teams'][0]['name']);
         $this->assertNull($rules->reset($old)['teams'][0]['name']);
         $this->assertSame(['contarini', 'pisani'], array_column($rules->join($old, 'pisani', self::NOW, 'Wolves')['teams'], 'flag'));

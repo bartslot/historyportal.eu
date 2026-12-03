@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Caravan;
 
-use App\Services\Caravan\CaravanBoard;
-use App\Services\Caravan\CaravanCards;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** A team's tap. Only the shape is checked here; the rules (CaravanRules) judge the move. */
+/**
+ * A team's tap: `lay` {road, animal} or `move` {city}. Only the shape is checked here; the rules
+ * (CaravanRules) judge the move and refuse an unknown road, animal or city in the game's own words.
+ */
 class ActCaravanRequest extends FormRequest
 {
-    public const ACTIONS = ['buy', 'sell', 'buy_transport', 'sell_transport', 'hire', 'set_dials', 'leave', 'travel', 'choose', 'take_order', 'drop_order', 'deliver'];
+    public const ACTIONS = ['lay', 'move'];
 
     public function authorize(): bool
     {
@@ -25,16 +26,9 @@ class ActCaravanRequest extends FormRequest
         return [
             'flag' => ['required', 'string', 'max:40'],
             'action' => ['required', Rule::in(self::ACTIONS)],
-            'item' => ['required_if:action,buy,sell,hire', 'nullable', Rule::in([...CaravanBoard::GOODS, 'provisions', ...array_keys(CaravanBoard::INN)])],
-            'kind' => ['required_if:action,buy_transport', 'nullable', Rule::in(CaravanBoard::ANIMALS)],
-            'pace' => ['nullable', 'in:normal,fast'],
-            'rations' => ['nullable', 'in:full,half'],
-            'option' => ['required_if:action,choose', 'nullable', Rule::in(CaravanCards::OPTIONS)],
-            'order' => ['required_if:action,take_order,drop_order,deliver', 'nullable', Rule::in(array_keys(CaravanBoard::ORDERS))],
-            // travel: the stop the device showed, so a double tap moves the team one stop only.
-            'from' => ['nullable', 'integer', 'min:0'],
-            // The device's last seen version; accepted, not used: the rules judge the current state.
-            'version' => ['nullable', 'integer', 'min:0'],
+            'road' => ['required_if:action,lay', 'nullable', 'string', 'max:40'],
+            'animal' => ['required_if:action,lay', 'nullable', 'string', 'max:20'],
+            'city' => ['required_if:action,move', 'nullable', 'string', 'max:40'],
         ];
     }
 }

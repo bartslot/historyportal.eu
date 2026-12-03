@@ -45,9 +45,9 @@ final class CaravanGame
             throw new InvalidArgumentException('This scene has no caravan game.');
         }
         $running = CaravanRun::live()->where('scene_id', $scene->id)->latest('id')->first();
-        // Reading: a game started before round 3 (no market, still in turns) is replaced, not resumed.
-        if ($running !== null && $running->state['phase'] !== 'finished' && isset($running->state['market'])) {
-            return $running;
+        // A game of the old rules (no `round`) is replaced, not resumed.
+        if ($running !== null && $running->state['phase'] !== 'finished' && isset($running->state['round'])) {
+            return $this->tick($running);
         }
         $this->prune();
         CaravanRun::where('scene_id', $scene->id)->delete();
@@ -89,12 +89,13 @@ final class CaravanGame
         return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
-    /** The class screen: start, raid (in a `land`), release or reset_name (a `flag`), end, reset. */
+    /** The class screen: start, next (ends the phase now), release or reset_name (a `flag`), end, reset. */
     public function teacher(CaravanRun $run, string $action, array $input = []): CaravanRun
     {
+        $now = Carbon::now()->getTimestamp();
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
-            'start' => $this->rules->start($state),
-            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? '')),
+            'start' => $this->rules->start($state, $now),
+            'next' => $this->rules->next($state, $now),
             'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
             'reset_name' => $this->rules->resetName($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),
@@ -123,27 +124,37 @@ final class CaravanGame
     }
 
     /**
+     * S6: a phase past its time ends on the first read after it, inside the locked write (so fifteen
+     * tablets polling at that second end it once). Every write ticks first too (write()).
+     */
+    public function tick(CaravanRun $run): CaravanRun
+    {
+        if (! $this->rules->due($run->state, Carbon::now()->getTimestamp())) {
+            return $run;
+        }
+        [$run] = $this->write($run, fn (array $state): array => [$state, null]);
+
+        return $run;
+    }
+
+    /**
      * Everything the class board and the devices show (the board itself comes once, in their config).
-     * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
-     * `load`, the `leg` to the next city and the `prices` here and in the next city. A team from a
-     * game started before team names answers `name` null.
+     * `now` is the server's clock, so a screen counts down to `ends_at` whatever its own clock says.
+     * A team from a game started before team names answers `name` null.
      */
     public function state(CaravanRun $run): array
     {
         $state = $run->state;
-        $market = $state['market'] ?? [];   // a game from before round 3 still answers its last polls
-        $teams = array_map(fn (array $t): array => $t + [
-            'name' => null,
-            'capacity' => CaravanBoard::capacity($t['transport']),
-            'load' => CaravanTeam::load($t),
-            'leg' => CaravanTeam::leg($t),
-            'prices' => ['here' => CaravanPrices::here($t, $market), 'next' => CaravanPrices::next($t, $market)],
-        ], $state['teams']);
+        $teams = array_map(fn (array $t): array => $t + ['name' => null], $state['teams']);
 
         return [
             'code' => $run->code,
             'version' => $run->version,
             'phase' => $state['phase'],
+            'round' => $state['round'] ?? 0,
+            'ends_at' => $state['ends_at'] ?? null,
+            'now' => Carbon::now()->getTimestamp(),
+            'roads' => (object) ($state['roads'] ?? []),
             'teams' => $teams,
             // A flag the teacher released is free for the next tablet.
             'flags_taken' => array_column(array_filter($teams, fn (array $t): bool => ! ($t['released'] ?? false)), 'flag'),
@@ -200,8 +211,9 @@ final class CaravanGame
     }
 
     /**
-     * One change to a run's state under a lock on its row; the version goes up only when something
-     * changed. A refusal thrown inside rolls back and writes nothing.
+     * One change to a run's state under a lock on its row, after the clock (S6: a phase past its time
+     * ends first, so a lay sent a second late is judged in the travel phase); the version goes up only
+     * when something changed. A refusal thrown inside rolls back and writes nothing.
      *
      * @param  callable(array, CaravanRun): array{0: array, 1: mixed}  $change  the locked state (and its run)
      * @return array{0: CaravanRun, 1: mixed}
@@ -210,7 +222,7 @@ final class CaravanGame
     {
         return DB::transaction(function () use ($run, $change): array {
             $locked = CaravanRun::whereKey($run->id)->lockForUpdate()->firstOrFail();
-            [$state, $result] = $change($locked->state, $locked);
+            [$state, $result] = $change($this->rules->tick($locked->state, Carbon::now()->getTimestamp()), $locked);
             if ($state !== $locked->state) {
                 $locked->state = $state;
                 $locked->version = $locked->version + 1;

@@ -901,7 +901,7 @@ class LessonComposer
 
     /**
      * The caravan board game on team devices (App\Services\Caravan): the class screen opens a run and
-     * the teams play it on their own devices. The rules, prices and cards live in CaravanBoard, so the
+     * the teams play it on their own devices. The map and its numbers live in CaravanBoard, so the
      * scene carries only an optional title. An optional `script` is the narrated intro.
      *
      * @param  array<string,mixed>  $s

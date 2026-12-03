@@ -89,19 +89,23 @@ class CaravanApiTest extends TestCase
             ->postJson(route('caravan.act', $code), ['flag' => $flag, 'action' => $action] + $more);
     }
 
+    /** Every card a horse card: a hand of five horses. */
+    private function horses(): void
+    {
+        $this->app->bind(CaravanRules::class, fn (): CaravanRules => new CaravanRules(fn (int $sides): int => 2));
+    }
+
     public function test_the_teacher_opens_a_game_in_the_lobby_with_the_board_and_the_device_link(): void
     {
         $game = $this->open();
 
         $this->assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{4}$/', $game['state']['code']);
-        $this->assertSame(['lobby', 0, []], [$game['state']['phase'], $game['state']['version'], $game['state']['teams']]);
-        $this->assertArrayNotHasKey('turn', $game['state']);                           // own pace: no turns
-        $this->assertCount(21, $game['board']['stops']);
-        $this->assertSame(['interpreter' => 4, 'spare_axle' => 2], $game['board']['inn']);
-        $this->assertCount(12, $game['board']['orders']);
-        $this->assertSame(['id' => 'tana_linen', 'from' => 0, 'to' => 12, 'item' => 'linen', 'qty' => 3, 'reward' => 30, 'deposit' => 5], $game['board']['orders'][0]);
+        $this->assertSame(['lobby', 0, 0, null, [], []], [$game['state']['phase'], $game['state']['version'], $game['state']['round'], $game['state']['ends_at'], $game['state']['roads'], $game['state']['teams']]);
+        $this->assertSame(['cities', 'roads', 'animals', 'rounds'], array_keys($game['board']));
+        $this->assertSame([10, 12, ['camels', 'horses', 'donkeys'], 3], [count($game['board']['cities']), count($game['board']['roads']), $game['board']['animals'], $game['board']['rounds']]);
+        $this->assertSame(['id' => 'tana', 'name' => 'Tana', 'lng' => 39.42, 'lat' => 47.11], $game['board']['cities'][0]);
+        $this->assertSame(['id' => 'tana-astrakhan', 'a' => 'tana', 'b' => 'astrakhan'], $game['board']['roads'][0]);
         $this->assertSame(route('caravan.device', $game['state']['code']), $game['device_url']);
-
     }
 
     public function test_opening_the_scene_again_comes_back_to_its_live_game_and_only_an_ended_one_is_replaced(): void
@@ -122,6 +126,16 @@ class CaravanApiTest extends TestCase
         $this->assertSame(1, CaravanRun::count());
     }
 
+    public function test_a_running_game_of_the_old_rules_is_replaced_on_open(): void
+    {
+        $code = $this->open()['state']['code'];
+        $run = CaravanRun::firstOrFail();
+        $run->update(['state' => ['phase' => 'playing', 'teams' => [], 'events' => [], 'event_seq' => 0, 'market' => []]]);
+
+        $this->assertNotSame($code, $this->open()['state']['code']);
+        $this->assertSame(1, CaravanRun::count());
+    }
+
     public function test_only_who_manages_the_lesson_runs_its_game_and_only_from_a_caravan_scene(): void
     {
         $code = $this->open()['state']['code'];
@@ -133,7 +147,7 @@ class CaravanApiTest extends TestCase
 
         $story = Scene::create(['lesson_id' => $this->lesson->id, 'order' => 2, 'kind' => 'narration', 'status' => 'ready']);
         $this->actingAs($this->teacher)->postJson(route('caravan.store', $this->lesson->lesson_code), ['scene_id' => $story->id])->assertStatus(422);
-        $this->teacher($code, 'raid')->assertStatus(422)->assertJsonValidationErrors('land');
+        $this->teacher($code, 'raid')->assertStatus(422)->assertJsonValidationErrors('action');   // no raids in v2
 
         $this->actingAs($this->teacher)->deleteJson(route('caravan.destroy', $code))->assertNoContent();
         $this->assertSame(0, CaravanRun::count());
@@ -181,9 +195,10 @@ class CaravanApiTest extends TestCase
         $this->join($code, 'contarini');
         $pisani = $this->join($code, 'pisani');
 
-        $this->act($code, 'contarini', null, 'buy', ['item' => 'provisions'])->assertForbidden();
-        $this->act($code, 'contarini', $pisani, 'buy', ['item' => 'provisions'])->assertForbidden();
-        $this->act($code, 'doria', app(CaravanGame::class)->token(CaravanRun::firstOrFail(), 'doria'), 'buy', ['item' => 'provisions'])
+        $lay = ['road' => 'tana-saray', 'animal' => 'horses'];
+        $this->act($code, 'contarini', null, 'lay', $lay)->assertForbidden();
+        $this->act($code, 'contarini', $pisani, 'lay', $lay)->assertForbidden();
+        $this->act($code, 'doria', app(CaravanGame::class)->token(CaravanRun::firstOrFail(), 'doria'), 'lay', $lay)
             ->assertForbidden()->assertJsonPath('error', 'not_joined');                // signed, but never joined
     }
 
@@ -191,34 +206,34 @@ class CaravanApiTest extends TestCase
     {
         $code = $this->open()['state']['code'];
         $token = $this->join($code, 'contarini');
+        $lay = ['road' => 'tana-saray', 'animal' => 'horses'];
 
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertStatus(422)
-            ->assertExactJson(['error' => 'not_playing', 'message' => 'The game has not started yet.']);
-        $this->teacher($code, 'start')->assertOk()->assertJsonPath('state.phase', 'playing');
+        $this->act($code, 'contarini', $token, 'lay', $lay)->assertStatus(409)
+            ->assertExactJson(['error' => 'wrong_phase', 'message' => 'You cannot do that now.']);
+        $this->teacher($code, 'start')->assertOk()->assertJsonPath('state.phase', 'lay');
         $version = $this->getJson(route('caravan.state', $code))->json('state.version');
 
-        $this->act($code, 'contarini', $token, 'leave')->assertStatus(422)
-            ->assertExactJson(['error' => 'no_transport', 'message' => 'Buy animals at the stable first.']);
-        $this->act($code, 'contarini', $token, 'buy')->assertStatus(422)->assertJsonValidationErrors('item');
-        $this->act($code, 'contarini', $token, 'fly')->assertStatus(422)->assertJsonValidationErrors('action');
+        $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-kashgar', 'animal' => 'horses'])->assertStatus(409)
+            ->assertExactJson(['error' => 'no_road', 'message' => 'There is no road there.']);
+        $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-saray', 'animal' => 'elephants'])->assertStatus(409)->assertJsonPath('error', 'bad_animal');
+        $this->act($code, 'contarini', $token, 'move', ['city' => 'saray'])->assertStatus(409)->assertJsonPath('error', 'wrong_phase');
+        $this->act($code, 'contarini', $token, 'lay')->assertStatus(422)->assertJsonValidationErrors(['road', 'animal']);
+        $this->act($code, 'contarini', $token, 'move')->assertStatus(422)->assertJsonValidationErrors('city');
+        $this->act($code, 'contarini', $token, 'buy')->assertStatus(422)->assertJsonValidationErrors('action');
         $this->assertSame($version, $this->getJson(route('caravan.state', $code))->json('state.version'));
     }
 
     public function test_a_poll_at_the_current_version_is_answered_unchanged(): void
     {
-        $this->app->bind(CaravanRules::class, fn (): CaravanRules => new CaravanRules(fn (int $sides): int => 1));   // Tana's news: a drought, not a horse fair
         $code = $this->open()['state']['code'];
         $token = $this->join($code, 'contarini');
         $this->teacher($code, 'start');
         $version = $this->getJson(route('caravan.state', $code))->json('state.version');
 
         $this->getJson(route('caravan.state', $code).'?since='.$version)->assertExactJson(['unchanged' => true]);
-        $acted = $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();
-        $this->assertSame([$version + 1, 54, 4], [$acted->json('state.version'), $acted->json('state.teams.0.silver'), $acted->json('state.teams.0.capacity')]);
+        $acted = $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertOk();
+        $this->assertSame([$version + 1, true], [$acted->json('state.version'), $acted->json('state.teams.0.laid')]);
         $this->getJson(route('caravan.state', $code).'?since='.$version)->assertJsonPath('state.version', $version + 1);
-
-        $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();   // a double tap
-        $this->getJson(route('caravan.state', $code).'?since='.($version + 1))->assertExactJson(['unchanged' => true]);
     }
 
     public function test_a_sixteenth_team_is_refused(): void
@@ -232,91 +247,83 @@ class CaravanApiTest extends TestCase
         $this->assertCount(15, $this->getJson(route('caravan.state', $code))->json('state.teams'));
     }
 
-    public function test_a_class_shops_travels_at_its_own_pace_and_the_teacher_runs_a_raid_and_the_end(): void
+    public function test_a_class_lays_animals_travels_on_them_collects_seals_and_the_teacher_ends_the_game(): void
     {
-        // Every die shows 1: Tana's news is a drought; the steppe deals a Broken axle, which Contarini's spare axle cancels.
-        $this->app->bind(CaravanRules::class, fn (): CaravanRules => new CaravanRules(fn (int $sides): int => 1));
+        $this->horses();
+        Carbon::setTestNow('2026-12-03 10:00:00');
         $code = $this->open()['state']['code'];
         $tokens = ['contarini' => $this->join($code, 'contarini'), 'pisani' => $this->join($code, 'pisani')];
-        $this->teacher($code, 'start')->assertOk()->assertJsonPath('state.teams.0.news', ['id' => 'drought', 'city' => 0]);
 
-        foreach ($tokens as $flag => $token) {
-            $this->act($code, $flag, $token, 'buy_transport', ['kind' => 'horses'])->assertOk();
-            foreach (range(1, 6) as $i) {
-                $this->act($code, $flag, $token, 'buy', ['item' => 'provisions'])->assertOk();
-            }
-            $this->act($code, $flag, $token, 'buy', ['item' => 'cloth'])->assertOk();
-            $this->act($code, $flag, $token, 'hire', ['item' => 'spare_axle'])->assertOk();
-            $this->act($code, $flag, $token, 'set_dials', ['pace' => 'normal', 'rations' => 'full'])->assertOk();
-            $this->act($code, $flag, $token, 'leave')->assertOk()->assertJsonPath('state.teams.'.($flag === 'pisani' ? 1 : 0).'.status', 'road');
-        }
+        $start = $this->teacher($code, 'start')->assertOk()->json('state');
+        $this->assertSame(['lay', 1, Carbon::now()->getTimestamp() + 60, Carbon::now()->getTimestamp()], [$start['phase'], $start['round'], $start['ends_at'], $start['now']]);
+        $this->assertSame(['camels' => 0, 'horses' => 5, 'donkeys' => 0], $start['teams'][0]['hand']);
 
-        $this->act($code, 'contarini', $tokens['contarini'], 'travel', ['from' => 0])->assertOk()
-            ->assertJsonPath('result.moved_to', 1)->assertJsonPath('result.paid', 2)->assertJsonPath('result.card_result.cancelled_by', 'spare_axle');
+        $this->act($code, 'contarini', $tokens['contarini'], 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertOk()
+            ->assertJsonPath('state.roads', ['tana-saray' => ['animal' => 'horses', 'flag' => 'contarini']]);
+        $this->act($code, 'pisani', $tokens['pisani'], 'lay', ['road' => 'tana-saray', 'animal' => 'camels'])->assertStatus(409)
+            ->assertExactJson(['error' => 'road_taken', 'message' => 'Another team already laid an animal on that road.']);
+        $this->act($code, 'contarini', $tokens['contarini'], 'lay', ['road' => 'tana-astrakhan', 'animal' => 'camels'])->assertStatus(409)->assertJsonPath('error', 'already_laid');
+        $this->act($code, 'pisani', $tokens['pisani'], 'lay', ['road' => 'saray-saraichuk', 'animal' => 'horses'])->assertOk();
 
-        $raid = $this->teacher($code, 'raid', ['land' => 'steppe'])->assertOk()->json('state');
-        $this->assertSame(['raid', true], [end($raid['events'])['type'], is_int(end($raid['events'])['id'])]);
-        $this->assertSame([['contarini', 'robbed'], ['pisani', 'safe']], array_map(fn (array $r): array => [$r['flag'], $r['outcome']], end($raid['events'])['results']));
-        // Half of 40 silver; one bolt of cloth halves to none.
-        $this->assertSame(['silver' => 20, 'goods' => ['linen' => 0, 'cloth' => 0, 'furs' => 0]], end($raid['events'])['results'][0]['lost']);
+        $travel = $this->teacher($code, 'next')->assertOk()->json('state');               // the teacher ends the lay now
+        $this->assertSame(['travel', Carbon::now()->getTimestamp() + 90], [$travel['phase'], $travel['ends_at']]);
 
-        // Nobody waits: Contarini goes on while Pisani still stands at Tana's gate.
-        $this->act($code, 'contarini', $tokens['contarini'], 'travel', ['from' => 1])->assertOk()->assertJsonPath('result.moved_to', 2);
-        $this->assertSame([2, 0], array_column(CaravanRun::firstOrFail()->state['teams'], 'stop'));
+        // Pisani rides on Contarini's horses, then on its own: two seals.
+        $this->act($code, 'pisani', $tokens['pisani'], 'move', ['city' => 'saray'])->assertOk()->assertJsonPath('result.seal', 'saray');
+        $moved = $this->act($code, 'pisani', $tokens['pisani'], 'move', ['city' => 'saraichuk'])->assertOk()->json('state');
+        $this->assertSame(['saraichuk', ['saray', 'saraichuk'], 3], [$moved['teams'][1]['city'], $moved['teams'][1]['seals'], $moved['teams'][1]['hand']['horses']]);
+        $this->act($code, 'contarini', $tokens['contarini'], 'move', ['city' => 'astrakhan'])->assertStatus(409)
+            ->assertExactJson(['error' => 'no_animal', 'message' => 'No animal on this road.']);
+        $this->assertSame([['flag' => 'pisani', 'seals' => 2, 'rank' => 1], ['flag' => 'contarini', 'seals' => 0, 'rank' => 2]], $moved['ranking']);
+        $this->assertSame(['seal', 'pisani', 'saraichuk'], [end($moved['events'])['type'], end($moved['events'])['flag'], end($moved['events'])['city']]);
 
         $end = $this->teacher($code, 'end')->assertOk()->json('state');
-        $this->assertSame('finished', $end['phase']);
-        $this->assertCount(2, $end['ranking']);
+        $this->assertSame(['finished', null], [$end['phase'], $end['ends_at']]);
         $this->postJson(route('caravan.join', $code), ['flag' => 'doria'])->assertStatus(410);
-        $this->act($code, 'pisani', $tokens['pisani'], 'travel')->assertStatus(422)
+        $this->act($code, 'pisani', $tokens['pisani'], 'move', ['city' => 'saray'])->assertStatus(409)
             ->assertExactJson(['error' => 'finished', 'message' => 'This game has ended.']);
     }
 
-    public function test_a_double_tap_on_travel_sends_the_stop_and_moves_once_and_there_is_no_next_turn(): void
+    public function test_a_read_past_the_phase_time_ends_the_phase_for_every_reader(): void
     {
-        $this->app->bind(CaravanRules::class, fn (): CaravanRules => new CaravanRules(fn (int $sides): int => 1));
+        $this->horses();
+        Carbon::setTestNow('2026-12-03 10:00:00');
         $code = $this->open()['state']['code'];
         $token = $this->join($code, 'contarini');
-        $this->teacher($code, 'start');
-        $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();
-        foreach (range(1, 3) as $i) {
-            $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk();
-        }
-        $this->act($code, 'contarini', $token, 'leave')->assertOk();
+        $version = $this->teacher($code, 'start')->json('state.version');
 
-        $this->act($code, 'contarini', $token, 'travel', ['from' => 0])->assertOk()->assertJsonPath('state.teams.0.stop', 1);
-        $version = CaravanRun::firstOrFail()->version;
-        $this->act($code, 'contarini', $token, 'travel', ['from' => 0])->assertStatus(422)
-            ->assertExactJson(['error' => 'stale_move', 'message' => 'That move already happened.']);
-        $this->act($code, 'contarini', $token, 'travel', ['from' => 'two'])->assertStatus(422)->assertJsonValidationErrors('from');
-        $this->teacher($code, 'next_turn')->assertStatus(422)->assertJsonValidationErrors('action');
-        $this->assertSame([1, $version], [CaravanRun::firstOrFail()->state['teams'][0]['stop'], CaravanRun::firstOrFail()->version]);
+        Carbon::setTestNow(Carbon::now()->addSeconds(59));
+        $this->getJson(route('caravan.state', $code).'?since='.$version)->assertExactJson(['unchanged' => true]);
+        Carbon::setTestNow(Carbon::now()->addSeconds(2));
+        $read = $this->getJson(route('caravan.state', $code).'?since='.$version)->assertOk()->json('state');   // a tablet asking since its version
+        $this->assertSame(['travel', $version + 1, Carbon::now()->getTimestamp() + 90], [$read['phase'], $read['version'], $read['ends_at']]);
+        $this->getJson(route('caravan.state', $code).'?since='.($version + 1))->assertExactJson(['unchanged' => true]);   // ended once
+
+        // A lay sent a second late is judged in the travel phase.
+        $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertStatus(409)->assertJsonPath('error', 'wrong_phase');
+
+        // Travel over: round 2 with a fresh hand; after round 3 the game is over.
+        Carbon::setTestNow(Carbon::now()->addSeconds(91));
+        $round2 = $this->getJson(route('caravan.state', $code))->json('state');
+        $this->assertSame(['lay', 2, [], ['camels' => 0, 'horses' => 5, 'donkeys' => 0]], [$round2['phase'], $round2['round'], $round2['roads'], $round2['teams'][0]['hand']]);
+        foreach (range(1, 3) as $i) {
+            $this->teacher($code, 'next')->assertOk();
+        }
+        $this->assertSame(['travel', 3], [($s = $this->getJson(route('caravan.state', $code))->json('state'))['phase'], $s['round']]);
+        $this->teacher($code, 'next')->assertOk()->assertJsonPath('state.phase', 'finished');
     }
 
-    public function test_the_state_gives_each_team_its_news_the_leg_ahead_and_prices_that_follow_the_class(): void
+    public function test_a_team_that_joins_late_gets_a_hand_and_may_lay(): void
     {
-        $this->app->bind(CaravanRules::class, fn (): CaravanRules => new CaravanRules(fn (int $sides): int => 1));
+        $this->horses();
         $code = $this->open()['state']['code'];
-        $contarini = $this->join($code, 'contarini');
-        $this->join($code, 'pisani');
-        $team = $this->teacher($code, 'start')->assertOk()->json('state.teams.1');
+        $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
 
-        $this->assertSame(['id' => 'drought', 'city' => 0], $team['news']);
-        $this->assertSame(['to' => 4, 'stops' => [1, 2, 3, 4], 'toll' => 0, 'need' => ['oxcart' => 16, 'horses' => 8, 'camels' => 12, 'donkeys' => 12]], $team['leg']);
-        $this->assertSame([['buy' => 3, 'sell' => 2], ['buy' => 6, 'sell' => 3], ['buy' => null, 'sell' => null]], [$team['prices']['here']['linen'], $team['prices']['here']['horses'], $team['prices']['here']['camels']]);
-        $this->assertSame(['city' => 4, 'sell' => ['linen' => 4, 'cloth' => 3, 'furs' => 6]], $team['prices']['next']);
-        $this->assertSame(['here', 'next'], array_keys($team['prices']));                // round 5: no `best`
-        $this->assertSame([null, []], [$team['bonus'], $team['orders']]);
-
-        $this->act($code, 'contarini', $contarini, 'buy_transport', ['kind' => 'horses'])->assertOk();
-        foreach (range(1, 3) as $i) {
-            $this->act($code, 'contarini', $contarini, 'buy', ['item' => 'linen'])->assertOk();
-        }
-        $this->getJson(route('caravan.state', $code))->assertJsonPath('state.teams.1.prices.here.linen', ['buy' => 4, 'sell' => 2]);   // another tablet sees the price move
-
-        $fast = $this->act($code, 'contarini', $contarini, 'set_dials', ['pace' => 'fast', 'rations' => 'full'])->assertOk();
-        $this->assertSame(12, $fast->json('state.teams.0.leg.need.oxcart'));          // the gate follows the dials
-        $this->assertSame(['0 buy_transport horses', '0 buy linen'], array_slice($fast->json('state.teams.0.log'), 0, 2));   // the stop, not a turn
+        $late = $this->join($code, 'pisani');
+        $state = $this->getJson(route('caravan.state', $code))->json('state');
+        $this->assertSame(['tana', ['camels' => 0, 'horses' => 5, 'donkeys' => 0], false], [$state['teams'][1]['city'], $state['teams'][1]['hand'], $state['teams'][1]['laid']]);
+        $this->act($code, 'pisani', $late, 'lay', ['road' => 'tana-astrakhan', 'animal' => 'donkeys'])->assertOk();
     }
 
     public function test_a_refusal_is_an_answer_not_an_incident_and_writes_nothing_to_the_log(): void
@@ -326,30 +333,12 @@ class CaravanApiTest extends TestCase
         $this->teacher($code, 'start');
         Log::spy();
 
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'cloth'])->assertStatus(422)->assertJsonPath('error', 'no_transport');
+        $this->act($code, 'contarini', $token, 'move', ['city' => 'saray'])->assertStatus(409)->assertJsonPath('error', 'wrong_phase');
 
         Log::shouldNotHaveReceived('error');
         Exceptions::fake();
-        $this->act($code, 'contarini', $token, 'leave')->assertStatus(422)->assertJsonPath('error', 'no_transport');
+        $this->act($code, 'contarini', $token, 'lay', ['road' => 'nowhere', 'animal' => 'horses'])->assertStatus(409)->assertJsonPath('error', 'no_road');
         Exceptions::assertNotReported(CaravanRefused::class);
-    }
-
-    public function test_a_team_takes_an_order_at_tana_and_drops_it(): void
-    {
-        $code = $this->open()['state']['code'];
-        $token = $this->join($code, 'contarini');
-        $this->teacher($code, 'start');
-
-        $taken = $this->act($code, 'contarini', $token, 'take_order', ['order' => 'tana_linen'])->assertOk()->json('state');
-        $this->assertSame([55, ['tana_linen']], [$taken['teams'][0]['silver'], array_column($taken['teams'][0]['orders'], 'id')]);
-        $this->act($code, 'contarini', $token, 'take_order', ['order' => 'tana_linen'])->assertOk()->assertJsonPath('state.version', $taken['version']);   // a double tap
-        $this->act($code, 'contarini', $token, 'take_order', ['order' => 'astrakhan_cloth'])->assertStatus(422)
-            ->assertExactJson(['error' => 'not_here', 'message' => 'That is not sold here.']);
-        $this->act($code, 'contarini', $token, 'take_order')->assertStatus(422)->assertJsonValidationErrors('order');
-        $this->act($code, 'contarini', $token, 'deliver', ['order' => 'medici_gold'])->assertStatus(422)->assertJsonValidationErrors('order');
-
-        $this->act($code, 'contarini', $token, 'drop_order', ['order' => 'tana_linen'])->assertOk()
-            ->assertJsonPath('state.teams.0.orders', [])->assertJsonPath('state.teams.0.silver', 55);   // the deposit is lost
     }
 
     public function test_the_teacher_releases_a_flag_so_the_team_goes_on_from_another_tablet(): void
@@ -357,18 +346,20 @@ class CaravanApiTest extends TestCase
         $code = $this->open()['state']['code'];
         $old = $this->join($code, 'contarini');
         $this->join($code, 'pisani');
+        $this->horses();
         $this->teacher($code, 'start');
-        $this->act($code, 'contarini', $old, 'buy_transport', ['kind' => 'horses'])->assertOk();
+        $this->act($code, 'contarini', $old, 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertOk();
+        $this->teacher($code, 'next');
 
         $released = $this->teacher($code, 'release', ['flag' => 'contarini'])->assertOk()->json('state');
-        $this->assertSame([1, true, 'horses'], [$released['teams'][0]['epoch'], $released['teams'][0]['released'], $released['teams'][0]['transport']]);
+        $this->assertSame([1, true, true], [$released['teams'][0]['epoch'], $released['teams'][0]['released'], $released['teams'][0]['laid']]);
         $this->assertSame(['pisani'], $released['flags_taken']);
-        $this->act($code, 'contarini', $old, 'buy', ['item' => 'provisions'])->assertForbidden();   // the lost tablet is out
+        $this->act($code, 'contarini', $old, 'move', ['city' => 'saray'])->assertForbidden();   // the lost tablet is out
 
         $new = $this->join($code, 'contarini');
         $this->assertNotSame($old, $new);
-        $state = $this->act($code, 'contarini', $new, 'buy', ['item' => 'provisions'])->assertOk()->json('state');
-        $this->assertSame([false, 'horses', ['contarini', 'pisani']], [$state['teams'][0]['released'], $state['teams'][0]['transport'], $state['flags_taken']]);
+        $state = $this->act($code, 'contarini', $new, 'move', ['city' => 'saray'])->assertOk()->json('state');
+        $this->assertSame([false, ['saray'], ['contarini', 'pisani']], [$state['teams'][0]['released'], $state['teams'][0]['seals'], $state['flags_taken']]);
         $this->postJson(route('caravan.join', $code), ['flag' => 'contarini'])->assertStatus(409);
         $this->teacher($code, 'release')->assertStatus(422)->assertJsonValidationErrors('flag');
     }
@@ -398,7 +389,7 @@ class CaravanApiTest extends TestCase
         $this->teacher($code, 'reset_name', ['flag' => 'contarini'])->assertOk()->assertJsonPath('state.teams.0.name', null);
         $this->teacher($code, 'reset_name')->assertStatus(422)->assertJsonValidationErrors('flag');
         $this->teacher($code, 'end')->assertOk();
-        $this->teacher($code, 'reset_name', ['flag' => 'contarini'])->assertStatus(422)->assertJsonPath('error', 'finished');
+        $this->teacher($code, 'reset_name', ['flag' => 'contarini'])->assertStatus(409)->assertJsonPath('error', 'finished');
         $this->actingAs(User::factory()->create())->patchJson(route('caravan.update', $code), ['action' => 'reset_name', 'flag' => 'contarini'])->assertForbidden();
     }
 
@@ -413,7 +404,7 @@ class CaravanApiTest extends TestCase
         $run->update(['state' => $state]);
 
         $this->getJson(route('caravan.state', $code))->assertOk()->assertJsonPath('state.teams.0.name', null);
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()->assertJsonPath('state.teams.0.provisions', 1);
+        $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertOk()->assertJsonPath('state.teams.0.laid', true);
     }
 
     public function test_a_tablet_without_a_camera_types_the_code_and_a_wrong_code_gets_a_friendly_page(): void
@@ -480,6 +471,7 @@ class CaravanApiTest extends TestCase
             && $config['locale'] === 'nl'
             && $config['urls']['act'] === route('caravan.act', $code)
             && count($config['flags']) === 16
-            && count($config['board']['stops']) === 21);
+            && count($config['board']['cities']) === 10
+            && $config['board']['animals'] === ['camels', 'horses', 'donkeys']);
     }
 }
