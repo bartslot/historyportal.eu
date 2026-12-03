@@ -10,6 +10,10 @@
  * must show every team's token at the city the server says. Next again: round 2, a new hand of 5, empty
  * roads. End: the podium on the board, the place on every tablet.
  *
+ * A second test fills the board for its hardest screen (F3): fifteen teams and every road laid, at 1280x720
+ * and 1920x1080. No city name, animal or city icon may overlap another, names stay 24 px or more, and the
+ * fifteen cards fit under the map with 44 px name buttons. It saves the screenshots the tester looks at.
+ *
  *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=18034 PW_BASE_URL=http://localhost:8021 \
  *     npx playwright test caravan-multiplayer --project=chromium
  *
@@ -105,13 +109,9 @@ async function tokensOff (board: Page, teams: Team[]): Promise<string[]> {
   return off;
 }
 
-test('ten teams and the class board play the caravan game v2 together', async ({ browser, request }) => {
-  test.skip(!CODE, 'set CARAVAN_LESSON_CODE (and CARAVAN_SCENE) to a lesson with a caravan game scene');
-  test.setTimeout(360_000);
-  mkdirSync(SHOTS, { recursive: true });
-
-  // The teacher's board: the lesson player on the caravan scene.
-  const teacherContext = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+/** The teacher's board: the lesson player on the caravan scene, with a fresh game and its code. */
+async function openBoard (browser: Browser, viewport: { width: number, height: number }) {
+  const teacherContext = await browser.newContext({ viewport });
   await teacherContext.addInitScript(SILENT);
   const board = await teacherContext.newPage();
   await board.goto(`/lesson/${CODE}?scene=${SCENE}`, { waitUntil: 'networkidle' });
@@ -124,6 +124,15 @@ test('ten teams and the class board play the caravan game v2 together', async ({
   await expect(root).toBeVisible({ timeout: 120_000 });
   const code = (await board.locator('[data-code]').first().innerText()).trim();
   expect(code).toMatch(/^[A-Z2-9]{4}$/);
+  return { board, root, code };
+}
+
+test('ten teams and the class board play the caravan game v2 together', async ({ browser, request }) => {
+  test.skip(!CODE, 'set CARAVAN_LESSON_CODE (and CARAVAN_SCENE) to a lesson with a caravan game scene');
+  test.setTimeout(360_000);
+  mkdirSync(SHOTS, { recursive: true });
+
+  const { board, root, code } = await openBoard(browser, { width: 1920, height: 1080 });
 
   // Ten tablets join. Teams 8 and 9 both want flag 8 at the same moment: one gets it, the other picks again.
   const devices = await Promise.all(Array.from({ length: TEAMS }, () => device(browser, code)));
@@ -205,6 +214,7 @@ test('ten teams and the class board play the caravan game v2 together', async ({
   await board.screenshot({ path: `${SHOTS}/board-lay.png` });
 
   // Next: the travel phase. Tablet 0 rides to Saray, tablet 1 to Astrakhan, each on the animal it laid.
+  // If the 45 s clock ended the lay phase first, Next names lay and changes nothing (F1).
   await board.locator('[data-action="next"]').click();
   await expect(root).toHaveAttribute('data-phase', 'travel');
   await expect(board.locator('header [data-phase]')).toHaveText('Travel');
@@ -226,14 +236,16 @@ test('ten teams and the class board play the caravan game v2 together', async ({
   // The board shows every team where the server says it is, and the seals on the cards.
   await expect.poll(() => tokensOff(board, moved.teams), { timeout: 10_000 }).toEqual([]);
   await expect(board.locator(`[data-card="${flagIds[0]}"] [data-card-seals]`)).toHaveText('1');
-  await expect(board.locator('[data-toast]')).toContainText('reached');
+  // F4: nothing over the map; the seals are on the cards.
+  await expect(board.locator('[data-toast]')).toBeHidden();
   for (const team of moved.teams) {
     await expect(board.locator(`[data-card="${team.flag}"]`)).toContainText(team.name ?? familyOf(team.flag));
   }
   expect(moved.teams.find((t) => t.flag === rude)!.name).toBeNull();
   await board.screenshot({ path: `${SHOTS}/board-travel.png` });
 
-  // Next again: round 2, a new hand of 5, the roads empty.
+  // Next again: round 2, a new hand of 5, the roads empty. The board still shows travel (60 s), so Next ends it.
+  await expect(root).toHaveAttribute('data-phase', 'travel');
   await board.locator('[data-action="next"]').click();
   await expect(root).toHaveAttribute('data-phase', 'lay');
   await expect(board.locator('[data-round]')).toHaveText('Round 2 of 3');
@@ -254,4 +266,156 @@ test('ten teams and the class board play the caravan game v2 together', async ({
   await devices[0].screenshot({ path: `${SHOTS}/device-finished.png` });
 
   for (const page of [board, ...devices]) await page.context().close();
+});
+
+/** Fifteen of the merchant families (the tester's set), each with a 16-character name, the longest allowed. */
+const FIFTEEN = ['corner', 'dandolo', 'mocenigo', 'polo', 'venier', 'doria', 'grimaldi', 'spinola', 'lomellini', 'de-mari', 'bardi', 'peruzzi', 'alberti', 'capponi', 'albizzi'];
+const longName = (i: number): string => `The Silk Road ${String(i + 1).padStart(2, '0')}`;
+
+type Box = { kind: string, id: string, x: number, y: number, w: number, h: number };
+
+/** Every city name, laid animal and city icon on the board's map, as page boxes, and the names' font sizes. */
+async function mapBoxes (board: Page): Promise<{ boxes: Box[], fonts: number[] }> {
+  return board.evaluate(() => {
+    const box = (kind: string, id: string, n: Element) => { const r = n.getBoundingClientRect(); return { kind, id, x: r.x, y: r.y, w: r.width, h: r.height }; };
+    const labels = [...document.querySelectorAll('text[data-city]')];
+    return {
+      boxes: [
+        ...labels.map((n) => box('label', (n as SVGElement).dataset.city ?? '', n)),
+        ...[...document.querySelectorAll('[data-road-animal]')].map((n) => box('animal', (n as HTMLElement).dataset.roadAnimal ?? '', n)),
+        ...[...document.querySelectorAll('circle[data-city-icon]')].map((n) => box('icon', n.getAttribute('data-city-icon') ?? '', n)),
+      ],
+      fonts: labels.map((n) => parseFloat(getComputedStyle(n).fontSize)),
+    };
+  });
+}
+
+/** How far two shapes overlap, in px (0 when apart): icons and animals are circles, names are boxes. */
+function depth (a: Box, b: Box): number {
+  const round = (s: Box) => s.kind !== 'label';
+  if (round(a) && round(b)) {
+    const d = Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2));
+    return Math.max(0, a.w / 2 + b.w / 2 - d);
+  }
+  if (round(a) || round(b)) {
+    const [c, r] = round(a) ? [a, b] : [b, a];
+    const cx = c.x + c.w / 2;
+    const cy = c.y + c.h / 2;
+    const d = Math.hypot(cx - Math.max(r.x, Math.min(cx, r.x + r.w)), cy - Math.max(r.y, Math.min(cy, r.y + r.h)));
+    return Math.max(0, c.w / 2 - d);
+  }
+  const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0 ? Math.min(dx, dy) : 0;
+}
+
+/** Every pair of shapes that overlaps by more than a pixel. */
+function overlaps (boxes: Box[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const d = depth(boxes[i], boxes[j]);
+      if (d > 1) out.push(`${boxes[i].kind}:${boxes[i].id} x ${boxes[j].kind}:${boxes[j].id} (${Math.round(d)} px)`);
+    }
+  }
+  return out;
+}
+
+/** The board at one size: no overlaps, names 24 px or more, fifteen cards on screen, 44 px name buttons. */
+async function checkBoard (board: Page, size: { width: number, height: number }, shot: string) {
+  expect(board.viewportSize()).toEqual(size);
+  await expect(board.locator('[data-road-animal]')).toHaveCount(12);
+  await board.waitForTimeout(400); // the map settles its tokens
+  const { boxes, fonts } = await mapBoxes(board);
+  expect(boxes.filter((b) => b.kind === 'label')).toHaveLength(10);
+  expect(Math.min(...fonts)).toBeGreaterThanOrEqual(24);
+  expect(overlaps(boxes)).toEqual([]);
+  const cards = await board.locator('[data-card]').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().bottom));
+  expect(cards).toHaveLength(15);
+  expect(Math.max(...cards)).toBeLessThanOrEqual(size.height);
+  const names = await board.locator('[data-card] button:not([data-action])').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
+  expect(Math.min(...names)).toBeGreaterThanOrEqual(44);
+  await board.screenshot({ path: `${SHOTS}/${shot}` });
+}
+
+test('the board map stays readable with fifteen teams and every road laid', async ({ browser }) => {
+  test.skip(!CODE, 'set CARAVAN_LESSON_CODE (and CARAVAN_SCENE) to a lesson with a caravan game scene');
+  test.setTimeout(240_000);
+  mkdirSync(SHOTS, { recursive: true });
+  const { board, root, code } = await openBoard(browser, { width: 1280, height: 720 });
+
+  // Fifteen teams join from one tablet's page (its CSRF token), as fifteen tablets would.
+  const tablet = await device(browser, code);
+  const joined = await tablet.evaluate(async ({ code, flags, names }) => {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    const out: Array<{ flag: string, token: string }> = [];
+    for (let i = 0; i < flags.length; i++) {
+      const res = await fetch(`/caravan/${code}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify({ flag: flags[i], name: names[i] }) });
+      const body = await res.json();
+      out.push({ flag: body.flag, token: body.token });
+    }
+    return out;
+  }, { code, flags: FIFTEEN, names: FIFTEEN.map((_, i) => longName(i)) });
+  expect(joined.every((j) => j.token)).toBe(true);
+  await expect(board.locator('[data-tile]')).toHaveCount(15);
+  await board.screenshot({ path: `${SHOTS}/board-15-lobby-720.png` });
+
+  // The tablet becomes the first team: it opens on its lobby.
+  await tablet.evaluate(({ code, flag, token }) => localStorage.setItem(`caravan:${code}`, JSON.stringify({ flag, token, epoch: 0 })), { code, ...joined[0] });
+  await tablet.reload();
+  await expect(tablet.locator('[data-screen="lobby"]')).toBeVisible();
+  await tablet.screenshot({ path: `${SHOTS}/device-15-lobby-390.png` });
+
+  // Start, then teams 2-12 lay on eleven roads; the tablet sees its own roads first, one still free.
+  await board.locator('[data-action="start"]').click();
+  await expect(root).toHaveAttribute('data-phase', 'lay');
+  await expect(tablet.locator('[data-screen="lay"]')).toBeVisible();
+  const roads = await tablet.evaluate(() => (window as unknown as { CARAVAN_DEVICE: { board: { roads: Array<{ id: string }> } } }).CARAVAN_DEVICE.board.roads.map((r) => r.id));
+  expect(roads).toHaveLength(12);
+  const mine = 'tana-saray';
+  const others = roads.filter((r) => r !== mine);
+  const statuses = await tablet.evaluate(async ({ code, teams, roads, animals }) => {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    const state = (await (await fetch(`/caravan/${code}/state`)).json()).state as { teams: Array<{ flag: string, hand: Record<string, number> }> };
+    return Promise.all(roads.map(async (road: string, i: number) => {
+      const team = teams[i];
+      const hand = state.teams.find((t) => t.flag === team.flag)?.hand ?? {};
+      const animal = animals.find((a: string) => (hand[a] ?? 0) > 0);
+      const res = await fetch(`/caravan/${code}/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Caravan-Token': team.token }, body: JSON.stringify({ flag: team.flag, action: 'lay', road, animal }) });
+      return res.status;
+    }));
+  }, { code, teams: joined.slice(1, 12), roads: others, animals: ANIMALS });
+  expect(statuses.every((s) => s === 200)).toBe(true);
+  await expect(tablet.locator('[data-road][data-taken]')).toHaveCount(11);
+  await expect(tablet.locator('[data-screen="lay"] h1')).toHaveText('You are in Tana.');
+  await expect(tablet.locator('[data-roads="near"] li[data-road]')).toHaveCount(2);
+  const heights = await tablet.locator('li[data-road]').evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().height)))]);
+  expect(heights).toEqual([56]); // F8: one height, long names cut
+  await tablet.screenshot({ path: `${SHOTS}/device-15-lay-390.png`, fullPage: true });
+  expect(await lay(tablet, mine)).toBe(200);
+
+  // The hardest board: every road laid, fifteen tokens in Tana.
+  await checkBoard(board, { width: 1280, height: 720 }, 'board-15-lay-720.png');
+  // The same game on a 1080 screen (the player is full screen, so a second board rather than a resize).
+  const big = await openBoard(browser, { width: 1920, height: 1080 });
+  expect(big.code).toBe(code);
+  await checkBoard(big.board, { width: 1920, height: 1080 }, 'board-15-lay-1080.png');
+  await big.board.context().close();
+
+  // Travel (the clock may have ended lay already: Next names lay then and changes nothing).
+  await board.locator('[data-action="next"]').click();
+  await expect(root).toHaveAttribute('data-phase', 'travel');
+  await expect(tablet.locator('[data-screen="travel"]')).toBeVisible();
+  await expect(tablet.locator('[data-new-seal]').first()).toBeVisible();
+  await tablet.screenshot({ path: `${SHOTS}/device-15-travel-390.png`, fullPage: true });
+  await checkBoard(board, { width: 1280, height: 720 }, 'board-15-travel-720.png');
+  await expect(board.locator('[data-toast]')).toBeHidden();
+
+  // End: the podium says "seals" after each count (F5), and the next run gets a fresh game.
+  await board.locator('[data-action="end"]').click();
+  await board.locator('[data-action="end-confirm"]').click();
+  await expect(board.locator('[data-podium]')).toContainText('seals');
+  await board.screenshot({ path: `${SHOTS}/board-15-podium-720.png` });
+
+  for (const page of [board, tablet]) await page.context().close();
 });
