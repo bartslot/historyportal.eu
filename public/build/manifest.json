@@ -350,7 +350,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BI29rFvs.js",
+    "file": "assets/app-CusRppM2.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -421,7 +421,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-CPMpYHzc.js",
+    "file": "assets/index-y80Ggwmz.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -471,7 +471,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-DuFw6Q4b.js",
+    "file": "assets/cutout-dialog-BFHuo9O-.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -536,7 +536,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-F5ydM2wK.js",
+    "file": "assets/lesson-player-K29eECRa.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -696,7 +696,7 @@
     ]
   },
   "resources/js/scene/TeamHud.js": {
-    "file": "assets/TeamHud-I3uwKucO.js",
+    "file": "assets/TeamHud-IFm6MLSO.js",
     "name": "TeamHud",
     "src": "resources/js/scene/TeamHud.js",
     "isDynamicEntry": true,
@@ -734,7 +734,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BTFnKVmh.js",
+    "file": "assets/index-ByyYHuM0.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -867,7 +867,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-CmYRl0Gp.js",
+    "file": "assets/recorder-B26BIp5k.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
