@@ -22,11 +22,13 @@ status/stop/card, not which screen a tablet is on, and keeps no "last action".
   orders. Stored as `team.screen`; only in a city (on the road or finished it is a 200 no-op). Arriving in a city
   (caught included) sets `square`. It bumps the version like any act (the board must see it). Not a move: no stale
   checks, no family money, no events.
-- **S64 What a team just did.** `team.last = {action, item, count, at}` after: buy, sell, buy_transport,
+- **S64** *Dropped by the owner while it was built: the caravan rules are to be replaced by a new game on the
+  same platform, so only what carries over stays (names, reset name, name step, lobby, cards, names on the board).*
+  `team.last = {action, item, count, at}` after: buy, sell, buy_transport,
   sell_transport, hire, take_order, drop_order, deliver (also the automatic delivery on arrival), choose (with the
   card's result), caught, arrived, family_money. The same action + item again in the same city adds to `count`
   ("bought 3 linen"), anything else replaces it. `item` is the good, animal kind, inn item or order id.
-- Old running games have none of these keys: every reader defaults (`name` null, `screen` null, `last` null).
+- Old running games have no `name`: every reader defaults it to null.
 - Tests for every rule (unit + the API feature test); update the API contract doc.
 
 ## Device (D)
@@ -47,13 +49,13 @@ status/stop/card, not which screen a tablet is on, and keeps no "last action".
   offers "Reset name" (S62). Hooks: `[data-tile="{flag}"]`, `[data-action="reset-name"]`.
 - **B62 Playing: team cards.** The route map stays as the top band (shorter: it shows where everyone is). The
   scoreboard rows become cards in ranking order (the existing order and its keep-and-move-with-a-slide logic): rank,
-  flag, name (largest), family (small), a status line with an icon, the last-action line, silver, hearts, and the key
+  flag, name (largest), family (small), a status line with an icon, silver, hearts, and the key
   (let in again) as now. Fifteen cards fit a 16:9 screen (5 x 3) and read from the back of the class at 720 and 1080.
-  Hooks: `[data-card="{flag}"]`, `[data-card-status]`, `[data-card-last]`.
+  Hooks: `[data-card="{flag}"]`, `[data-card-status]`.
   - Status line: finished "Home in Almaliq"; a card "{card title}: choosing"; road "Road to {city}, {n} of {m}";
-    city "In {city}" (the `screen` variants were dropped with S63); just caught "Caught, back in {city}"; a team without a tablet (released)
-    "Waiting for a tablet".
-  - Last-action line: "bought 3 linen", "sold 2 furs", "bought horses", "sold the ox-cart", "hired an interpreter",
+    city "In {city}" (the `screen` variants were dropped with S63, "Caught, back in {city}" with S64); a team
+    without a tablet (released) "Waiting for a tablet".
+  - *Dropped with S64.* Last-action line: "bought 3 linen", "sold 2 furs", "bought horses", "sold the ox-cart", "hired an interpreter",
     "packed a spare axle", "took an order", "dropped an order", "delivered 3 furs (+40)", "chose A" plus the card's
     result in a few words, "was caught", "reached Almaliq", "family sent 5 silver". Coloured by mood (gain success,
     loss error, card warning), fading to muted after 15 s.

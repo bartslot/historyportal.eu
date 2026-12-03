@@ -7,8 +7,9 @@ S41-S47): the family's money for the cheapest way on, caught costs something, a 
 goods prices and 60 start silver, the End where the team stands, refusals kept out of the log. Fix round 5
 (`2026-12-03-caravan-fixes-round-5.md`, S51-S54): the family pays for the team's own animals, only on arrival or while
 it has no animals, `family_money.for`; `prices.best` dropped. Class screen round
-(`2026-12-03-caravan-class-screen-and-team-names.md`, S61, S62, S64): team names, the teacher's `reset_name`,
-`team.name` / `team.last`. S63 (`look`, `team.screen`) was dropped by the owner: the city screens are to be simplified.
+(`2026-12-03-caravan-class-screen-and-team-names.md`, S61, S62): team names, the teacher's `reset_name`,
+`team.name`. S63 (`look`, `team.screen`) and S64 (`team.last`) were dropped by the owner: the rules are to be
+replaced by a new game on the same platform.
 
 ## Routes (names)
 
@@ -120,15 +121,8 @@ As in the design spec; no `turn` (game or team). Per team also, so front-ends ne
   reward, deposit}]`.
 - `leg`: `{to: cityStopIndex, stops: [stopIndex, ...], toll: n, need: {oxcart: n|null, horses: n|null, camels: n|null,
   donkeys: n|null}}`, null for a team home in Almaliq.
-- Class screen round (S61, S64; a game started before it answers both null):
+- Class screen round (S61; a game started before it answers null):
   - `name`: the typed team name or null.
-  - `last`: what the team just did, or null: `{action, item, count, at, stop}`, `at` a unix timestamp, `stop` where.
-    `action` / `item`: `buy`|`sell` + good or provisions, `buy_transport` + kind, `sell_transport` + the kind sold,
-    `hire` + interpreter|spare_axle, `take_order`|`drop_order`|`deliver` + order id (also the automatic delivery
-    on arrival), `choose` + option (adds `card`: card id, `changes`: the card's changes), `caught` + the city id it
-    is back in, `arrived` + city id, `family_money` + `provisions|animals` (`count` = the silver). The same action
-    and item again at the same stop adds to `count`; anything else replaces it. On arriving, the city first, its
-    deliveries after; a catch or the family's money after that.
 - `prices`: `{here: {provisions|linen|cloth|furs|oxcart|horses|camels|donkeys: {buy: n|null, sell: n|null}} | null,
   next: {city: stopIndex, sell: {linen, cloth, furs}} | null}` (no `best` since round 5). `flags_taken` leaves out released flags. `ranking`: every
 team, `[{flag, score: n|null, rank}]` in order (Almaliq first by score then health, then the rest by stop, silver or
@@ -166,7 +160,7 @@ offers `[data-action="reset-name"]`; tokens `[data-token="{flag}"][data-stop="{n
 `[data-action="start|raid|end|end-confirm|end-cancel|release|show-code|close-code|leave"]` during play
 (`leave` = Continue the lesson while the game runs; `release` rows carry `data-flag`), `[data-action="continue"]` on
 the podium; raid land picker `[data-raid-land="{land}"]` (round 3: no `[data-turn]`, no next-turn); team cards (class screen round, in place of the scoreboard rows) `[data-card="{flag}"]`, also
-`[data-score-row="{flag}"]`, with `[data-card-status]` and `[data-card-last]`; podium `[data-podium]`.
+`[data-score-row="{flag}"]`, with `[data-card-status]`; podium `[data-podium]`.
 
 ## Player wiring
 

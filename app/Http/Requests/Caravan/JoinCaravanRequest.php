@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 /**
  * A team device picks its merchant family's flag (with the token it kept, to rejoin) and may bring the
  * name its players typed. Public: pupils have no account. The name is only bounded here; the rules clean
- * it (CaravanActivity::cleanName, at most 16 characters) and refuse one another team has.
+ * it (CaravanNames::clean, at most 16 characters) and refuse one another team has.
  */
 class JoinCaravanRequest extends FormRequest
 {

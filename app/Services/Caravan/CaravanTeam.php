@@ -46,8 +46,8 @@ final class CaravanTeam
             'news' => null, 'bonus' => null, 'orders' => [],
             // The teacher's "let this team join again": a new epoch signs a new token (CaravanGame::token).
             'epoch' => 0, 'released' => false,
-            // The class screen (CaravanActivity): the typed name and what the team just did.
-            'name' => null, 'last' => null,
+            // The name its players typed (CaravanNames), shown on the class screen.
+            'name' => null,
         ];
     }
 

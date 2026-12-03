@@ -390,18 +390,6 @@ class CaravanApiTest extends TestCase
             ->assertJsonPath('state.teams.0.name', 'The Wolves of th');               // let in again with its token: its own name
     }
 
-    public function test_the_state_says_what_each_team_just_did(): void
-    {
-        $code = $this->open()['state']['code'];
-        $token = $this->join($code, 'contarini');
-        $this->teacher($code, 'start');
-        Carbon::setTestNow(Carbon::createFromTimestamp(1_733_200_000));
-
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk();
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()
-            ->assertJsonPath('state.teams.0.last', ['action' => 'buy', 'item' => 'provisions', 'count' => 2, 'at' => 1_733_200_000, 'stop' => 0]);
-    }
-
     public function test_the_teacher_resets_a_rude_name_until_the_end(): void
     {
         $code = $this->open()['state']['code'];
@@ -421,12 +409,11 @@ class CaravanApiTest extends TestCase
         $this->teacher($code, 'start');
         $run = CaravanRun::firstOrFail();
         $state = $run->state;
-        unset($state['teams'][0]['name'], $state['teams'][0]['last']);
+        unset($state['teams'][0]['name']);
         $run->update(['state' => $state]);
 
-        $team = $this->getJson(route('caravan.state', $code))->assertOk()->json('state.teams.0');
-        $this->assertSame([null, null], [$team['name'], $team['last']]);
-        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()->assertJsonPath('state.teams.0.last.action', 'buy');
+        $this->getJson(route('caravan.state', $code))->assertOk()->assertJsonPath('state.teams.0.name', null);
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()->assertJsonPath('state.teams.0.provisions', 1);
     }
 
     public function test_a_tablet_without_a_camera_types_the_code_and_a_wrong_code_gets_a_friendly_page(): void

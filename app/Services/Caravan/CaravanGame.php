@@ -86,7 +86,7 @@ final class CaravanGame
      */
     public function act(CaravanRun $run, string $flag, string $action, array $input): array
     {
-        return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input, Carbon::now()->getTimestamp()));
+        return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
     /** The class screen: start, raid (in a `land`), release or reset_name (a `flag`), end, reset. */
@@ -94,7 +94,7 @@ final class CaravanGame
     {
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state),
-            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? ''), Carbon::now()->getTimestamp()),
+            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? '')),
             'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
             'reset_name' => $this->rules->resetName($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),
@@ -126,14 +126,14 @@ final class CaravanGame
      * Everything the class board and the devices show (the board itself comes once, in their config).
      * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
      * `load`, the `leg` to the next city and the `prices` here and in the next city. A team from a
-     * game started before the class screen round answers `name` and `last` null.
+     * game started before team names answers `name` null.
      */
     public function state(CaravanRun $run): array
     {
         $state = $run->state;
         $market = $state['market'] ?? [];   // a game from before round 3 still answers its last polls
         $teams = array_map(fn (array $t): array => $t + [
-            'name' => null, 'last' => null,
+            'name' => null,
             'capacity' => CaravanBoard::capacity($t['transport']),
             'load' => CaravanTeam::load($t),
             'leg' => CaravanTeam::leg($t),

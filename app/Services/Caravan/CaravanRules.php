@@ -43,7 +43,7 @@ final class CaravanRules
     /**
      * A device picks its flag: fixed once taken, at most MAX_TEAMS teams, not after the end. A flag the
      * teacher released is taken over by the first device that joins it (any phase): the team as it was,
-     * its name too. A new team may bring a name (CaravanActivity::cleanName), one no other team has.
+     * its name too. A new team may bring a name (CaravanNames::clean), one no other team has.
      * A team joining a running game hears Tana's news, and the market's step grows with the class.
      */
     public function join(array $game, string $flag, int $now, ?string $name = null): array
@@ -64,8 +64,8 @@ final class CaravanRules
         if (count($game['teams']) >= CaravanBoard::MAX_TEAMS) {
             throw new CaravanRefused('game_full');
         }
-        $name = CaravanActivity::cleanName($name);
-        if ($name !== null && CaravanActivity::nameTaken($game['teams'], $name, $flag)) {
+        $name = CaravanNames::clean($name);
+        if ($name !== null && CaravanNames::taken($game['teams'], $name, $flag)) {
             throw new CaravanRefused('name_taken');
         }
         $team = ['name' => $name] + $this->newTeam($flag, $now);
@@ -105,12 +105,12 @@ final class CaravanRules
     /**
      * A team's tap. Refused, with nothing changed, unless the game runs, the team still plays and
      * a pending card is answered first. A travel sent from a stop the team has already left (`from`,
-     * a double tap) is refused `stale_move`, so one tap moves one stop. What the team did goes into
-     * its `last` at `$now`. Returns the new game and what the device shows of it.
+     * a double tap) is refused `stale_move`, so one tap moves one stop. Returns the new game and what
+     * the device shows of it.
      *
      * @return array{0: array, 1: array}
      */
-    public function act(array $game, string $flag, string $action, array $input = [], int $now = 0): array
+    public function act(array $game, string $flag, string $action, array $input = []): array
     {
         $i = $this->find($game, $flag) ?? throw new CaravanRefused('not_joined');
         $team = $game['teams'][$i];
@@ -153,13 +153,12 @@ final class CaravanRules
         }
         $detail = $input['item'] ?? $input['kind'] ?? $input['option'] ?? $input['order'] ?? $result['moved_to'] ?? '';
         $team['log'] = array_slice([...$team['log'], trim("{$game['teams'][$i]['stop']} {$action} {$detail}")], -self::LOG_KEPT);
-        $team = CaravanActivity::afterAct($game['teams'][$i], $team, $action, $input, $result, $now);
         $game['teams'][$i] = $team;
         $game['market'] = $market;
         // S52: the family pays on arriving in a city (caught included), else only a team without animals.
         $due = ! empty($result['arrived']) || ! empty($result['caught']) || $team['transport'] === 'none';
 
-        return [$this->afterward($this->record($game, $team, $result), $due ? [$flag] : [], $now), $result];
+        return [$this->afterward($this->record($game, $team, $result), $due ? [$flag] : []), $result];
     }
 
     // The teacher.
@@ -211,7 +210,7 @@ final class CaravanRules
      * Reading: a team is in the land of the stop it stands on. Orders a team delivers by running into
      * their city are `delivered` events of their own, not part of the raid's results.
      */
-    public function raid(array $game, string $land, int $now = 0): array
+    public function raid(array $game, string $land): array
     {
         if ($game['phase'] !== 'playing') {
             throw new CaravanRefused('not_playing');
@@ -223,21 +222,15 @@ final class CaravanRules
                 continue;
             }
             [$game['teams'][$i], $outcome, $game['market']] = $this->team->runForShelter($team, $game['market']);
-            $ran = $game['teams'][$i];
-            if ($ran['status'] === 'city') {
+            if ($game['teams'][$i]['status'] === 'city') {
                 $due[] = $team['flag'];   // ran into a city or was caught: arrived in one
             }
-            $game['teams'][$i] = CaravanActivity::happened($ran, [
-                'arrived' => $outcome['outcome'] === 'shelter' && CaravanBoard::stop($ran['stop'])['kind'] === 'city' ? CaravanBoard::stop($ran['stop'])['id'] : null,
-                'delivered' => $outcome['delivered'] ?? [],
-                'caught' => $outcome['outcome'] === 'caught',
-            ], $now);
             $game = $this->record($game, $game['teams'][$i], array_intersect_key($outcome, ['delivered' => true]));
             unset($outcome['delivered']);
             $results[] = ['flag' => $team['flag']] + $outcome;
         }
 
-        return $this->afterward($this->event($game, 'raid', ['land' => $land, 'results' => $results]), $due, $now);
+        return $this->afterward($this->event($game, 'raid', ['land' => $land, 'results' => $results]), $due);
     }
 
     /**
@@ -324,7 +317,7 @@ final class CaravanRules
      *
      * @param  list<string>  $due  flags
      */
-    private function afterward(array $game, array $due = [], int $now = 0): array
+    private function afterward(array $game, array $due = []): array
     {
         if ($game['phase'] !== 'playing') {
             return $game;
@@ -337,7 +330,6 @@ final class CaravanRules
             $money = in_array($team['flag'], $due, true) ? CaravanTeam::stranded($team, $game['market']) : null;
             if ($money !== null) {
                 $game['teams'][$i]['silver'] += $money['amount'];
-                $game['teams'][$i] = CaravanActivity::did($game['teams'][$i], 'family_money', $money['for'], $now, $money['amount']);
                 $game = $this->event($game, 'family_money', ['flag' => $team['flag']] + $money);
             }
         }
