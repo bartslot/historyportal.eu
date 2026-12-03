@@ -37,16 +37,17 @@ class CaravanRulesTest extends CaravanRulesCase
         }
         $this->assertSame('tana-saray', CaravanBoard::roadBetween('saray', 'tana')['id']);
         $this->assertNull(CaravanBoard::roadBetween('tana', 'kashgar'));
-        $this->assertSame(['cities', 'roads', 'animals', 'rounds'], array_keys(CaravanBoard::config()));
+        $this->assertSame(['cities', 'roads', 'animals', 'rounds', 'start'], array_keys(CaravanBoard::config()));
+        $this->assertSame(['lay' => 45, 'travel' => 60], CaravanBoard::PHASE_SECONDS);   // F10
     }
 
     // S3: start.
 
-    public function test_the_start_opens_round_one_lay_for_a_minute_and_deals_five_cards_to_every_team(): void
+    public function test_the_start_opens_round_one_lay_and_deals_five_cards_to_every_team(): void
     {
         $game = $this->rules(1, 1, 2, 3, 3, 2, 2, 2, 2, 1)->start($this->lobby('contarini', 'pisani'), self::NOW);
 
-        $this->assertSame(['lay', 1, self::NOW + 60, []], [$game['phase'], $game['round'], $game['ends_at'], $game['roads']]);
+        $this->assertSame(['lay', 1, self::NOW + self::LAY, []], [$game['phase'], $game['round'], $game['ends_at'], $game['roads']]);
         $this->assertSame(['camels' => 2, 'horses' => 1, 'donkeys' => 2], $game['teams'][0]['hand']);
         $this->assertSame(['camels' => 1, 'horses' => 4, 'donkeys' => 0], $game['teams'][1]['hand']);
         $this->assertSame([false, [], 'tana'], [$game['teams'][0]['laid'], $game['teams'][0]['seals'], $game['teams'][0]['city']]);
@@ -94,6 +95,7 @@ class CaravanRulesTest extends CaravanRulesCase
         [$game, $team, $result] = $this->act($rules, $game, 'move', ['city' => 'saray']);   // on Pisani's horses
         $this->assertSame(['saray', ['camels' => 2, 'horses' => 1, 'donkeys' => 1], ['saray'], ['seal' => 'saray']], [$team['city'], $team['hand'], $team['seals'], $result]);
         $this->assertSame(['id' => 1, 'type' => 'seal', 'flag' => 'contarini', 'city' => 'saray'], end($game['events']));
+        $this->assertSame(1, $team['sealed_at']);                                            // F5: when it got this many seals
 
         [$game, $team] = $this->act($rules, $game, 'move', ['city' => 'saraichuk']);        // as many moves as the cards allow
         [$game, $team, $result] = $this->act($rules, $game, 'move', ['city' => 'saray']);   // back: no second seal
@@ -125,14 +127,14 @@ class CaravanRulesTest extends CaravanRulesCase
         $rules = $this->rules(3, 3, 3, 3, 3);
         $game = $this->game(['contarini' => ['laid' => true, 'city' => 'saray', 'seals' => ['saray']]], ['roads' => ['tana-saray' => ['animal' => 'horses', 'flag' => 'contarini']]]);
 
-        $this->assertFalse($rules->due($game, self::NOW + 59));
-        $this->assertSame($game, $rules->tick($game, self::NOW + 59));
-        $travel = $rules->tick($game, self::NOW + 61);
-        $this->assertSame(['travel', 1, self::NOW + 61 + 90], [$travel['phase'], $travel['round'], $travel['ends_at']]);
+        $this->assertFalse($rules->due($game, self::NOW + self::LAY - 1));
+        $this->assertSame($game, $rules->tick($game, self::NOW + self::LAY - 1));
+        $travel = $rules->tick($game, self::NOW + self::LAY + 1);
+        $this->assertSame(['travel', 1, self::NOW + self::LAY + 1 + self::TRAVEL], [$travel['phase'], $travel['round'], $travel['ends_at']]);
         $this->assertSame($game['roads'], $travel['roads']);
 
         $round2 = $rules->tick($travel, self::NOW + 200);
-        $this->assertSame(['lay', 2, self::NOW + 260, []], [$round2['phase'], $round2['round'], $round2['ends_at'], $round2['roads']]);
+        $this->assertSame(['lay', 2, self::NOW + 200 + self::LAY, []], [$round2['phase'], $round2['round'], $round2['ends_at'], $round2['roads']]);
         $team = $round2['teams'][0];
         // Unused cards are gone, a fresh hand; the team stays where it got to with its seals.
         $this->assertSame([['camels' => 0, 'horses' => 0, 'donkeys' => 5], false, 'saray', ['saray']], [$team['hand'], $team['laid'], $team['city'], $team['seals']]);
@@ -143,13 +145,27 @@ class CaravanRulesTest extends CaravanRulesCase
         $rules = $this->rules();
         $last = $this->game(['contarini' => []], ['phase' => 'travel', 'round' => 3]);
 
-        $this->assertSame(['finished', null], [($end = $rules->tick($last, self::NOW + 60))['phase'], $end['ends_at']]);
+        $this->assertSame(['finished', null], [($end = $rules->tick($last, self::NOW + self::LAY))['phase'], $end['ends_at']]);
         $this->assertSame($end, $rules->tick($end, self::NOW + 9999));
         $this->assertSame('travel', $rules->next($this->game(), self::NOW + 5)['phase']);   // long before its time
-        $this->assertSame(self::NOW + 95, $rules->next($this->game(), self::NOW + 5)['ends_at']);
+        $this->assertSame(self::NOW + 5 + self::TRAVEL, $rules->next($this->game(), self::NOW + 5)['ends_at']);
         $lobby = $this->lobby('contarini');
         $this->assertSame([$lobby, $lobby], [$rules->next($lobby, self::NOW), $rules->tick($lobby, self::NOW)]);
         $this->assertSame('finished', $rules->finish($this->game())['phase']);              // the teacher's End
+    }
+
+    public function test_the_teachers_next_ends_only_the_phase_it_names(): void
+    {
+        $rules = $this->rules();
+        $lay3 = $this->game(['contarini' => []], ['round' => 3]);
+
+        $travel3 = $rules->nextFrom($lay3, '3:lay', self::NOW);
+        $this->assertSame(['travel', 3], [$travel3['phase'], $travel3['round']]);
+        // F1: a Next that names a phase already over (the clock ended it, or another Next did) ends nothing.
+        $this->assertSame($travel3, $rules->nextFrom($travel3, '3:lay', self::NOW));
+        $this->assertSame($lay3, $rules->nextFrom($lay3, '2:travel', self::NOW));
+        $this->assertSame($lay3, $rules->nextFrom($lay3, '', self::NOW));
+        $this->assertSame('finished', $rules->nextFrom($travel3, '3:travel', self::NOW)['phase']);
     }
 
     // S7: a late team.
@@ -169,20 +185,23 @@ class CaravanRulesTest extends CaravanRulesCase
 
     // S8: the ranking.
 
-    public function test_the_ranking_counts_seals_and_equal_seals_share_a_place(): void
+    public function test_the_ranking_counts_seals_and_on_equal_seals_the_first_to_reach_them_is_ahead(): void
     {
         $game = $this->game([
-            'contarini' => ['seals' => ['saray']],
-            'pisani' => ['seals' => ['saray', 'astrakhan', 'saraichuk']],
-            'doria' => ['seals' => ['astrakhan']],
+            'contarini' => ['seals' => ['saray'], 'sealed_at' => 5],
+            'pisani' => ['seals' => ['saray', 'astrakhan', 'saraichuk'], 'sealed_at' => 9],
+            'doria' => ['seals' => ['astrakhan'], 'sealed_at' => 3],
             'polo' => [],
+            'venier' => [],
         ]);
 
+        // F5: Doria reached one seal before Contarini; only teams with no seal share a place.
         $this->assertSame([
             ['flag' => 'pisani', 'seals' => 3, 'rank' => 1],
-            ['flag' => 'contarini', 'seals' => 1, 'rank' => 2],
             ['flag' => 'doria', 'seals' => 1, 'rank' => 2],
+            ['flag' => 'contarini', 'seals' => 1, 'rank' => 3],
             ['flag' => 'polo', 'seals' => 0, 'rank' => 4],
+            ['flag' => 'venier', 'seals' => 0, 'rank' => 4],
         ], $this->rules()->ranking($game['teams']));
     }
 

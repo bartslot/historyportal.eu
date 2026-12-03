@@ -9,6 +9,7 @@ use App\Models\CaravanRun;
 use App\Models\Lesson;
 use App\Models\Scene;
 use App\Models\User;
+use App\Services\Caravan\CaravanBoard;
 use App\Services\Caravan\CaravanGame;
 use App\Services\Caravan\CaravanRefused;
 use App\Services\Caravan\CaravanRules;
@@ -72,8 +73,14 @@ class CaravanApiTest extends TestCase
             ->assertStatus($status)->json();
     }
 
+    /** A Next without `from` names the phase the game is in now (as the board shows it). */
     private function teacher(string $code, string $action, array $more = []): TestResponse
     {
+        if ($action === 'next' && ! array_key_exists('from', $more)) {
+            $now = $this->getJson(route('caravan.state', $code))->json('state');
+            $more['from'] = "{$now['round']}:{$now['phase']}";
+        }
+
         return $this->actingAs($this->teacher)->patchJson(route('caravan.update', $code), ['action' => $action] + $more);
     }
 
@@ -101,10 +108,10 @@ class CaravanApiTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{4}$/', $game['state']['code']);
         $this->assertSame(['lobby', 0, 0, null, [], []], [$game['state']['phase'], $game['state']['version'], $game['state']['round'], $game['state']['ends_at'], $game['state']['roads'], $game['state']['teams']]);
-        $this->assertSame(['cities', 'roads', 'animals', 'rounds'], array_keys($game['board']));
+        $this->assertSame(['cities', 'roads', 'animals', 'rounds', 'start'], array_keys($game['board']));
         $this->assertSame([10, 12, ['camels', 'horses', 'donkeys'], 3], [count($game['board']['cities']), count($game['board']['roads']), $game['board']['animals'], $game['board']['rounds']]);
-        $this->assertSame(['id' => 'tana', 'name' => 'Tana', 'lng' => 39.42, 'lat' => 47.11], $game['board']['cities'][0]);
-        $this->assertSame(['id' => 'tana-astrakhan', 'a' => 'tana', 'b' => 'astrakhan'], $game['board']['roads'][0]);
+        $this->assertSame(['id' => 'tana', 'name' => 'Tana', 'lng' => 39.42, 'lat' => 47.11, 'label' => 'below'], $game['board']['cities'][0]);
+        $this->assertSame(['tana-astrakhan', 'tana', 'astrakhan'], [$game['board']['roads'][0]['id'], $game['board']['roads'][0]['a'], $game['board']['roads'][0]['b']]);
         $this->assertSame(route('caravan.device', $game['state']['code']), $game['device_url']);
     }
 
@@ -255,7 +262,7 @@ class CaravanApiTest extends TestCase
         $tokens = ['contarini' => $this->join($code, 'contarini'), 'pisani' => $this->join($code, 'pisani')];
 
         $start = $this->teacher($code, 'start')->assertOk()->json('state');
-        $this->assertSame(['lay', 1, Carbon::now()->getTimestamp() + 60, Carbon::now()->getTimestamp()], [$start['phase'], $start['round'], $start['ends_at'], $start['now']]);
+        $this->assertSame(['lay', 1, Carbon::now()->getTimestamp() + CaravanBoard::PHASE_SECONDS['lay'], Carbon::now()->getTimestamp()], [$start['phase'], $start['round'], $start['ends_at'], $start['now']]);
         $this->assertSame(['camels' => 0, 'horses' => 5, 'donkeys' => 0], $start['teams'][0]['hand']);
 
         $this->act($code, 'contarini', $tokens['contarini'], 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertOk()
@@ -266,7 +273,7 @@ class CaravanApiTest extends TestCase
         $this->act($code, 'pisani', $tokens['pisani'], 'lay', ['road' => 'saray-saraichuk', 'animal' => 'horses'])->assertOk();
 
         $travel = $this->teacher($code, 'next')->assertOk()->json('state');               // the teacher ends the lay now
-        $this->assertSame(['travel', Carbon::now()->getTimestamp() + 90], [$travel['phase'], $travel['ends_at']]);
+        $this->assertSame(['travel', Carbon::now()->getTimestamp() + CaravanBoard::PHASE_SECONDS['travel']], [$travel['phase'], $travel['ends_at']]);
 
         // Pisani rides on Contarini's horses, then on its own: two seals.
         $this->act($code, 'pisani', $tokens['pisani'], 'move', ['city' => 'saray'])->assertOk()->assertJsonPath('result.seal', 'saray');
@@ -292,18 +299,18 @@ class CaravanApiTest extends TestCase
         $token = $this->join($code, 'contarini');
         $version = $this->teacher($code, 'start')->json('state.version');
 
-        Carbon::setTestNow(Carbon::now()->addSeconds(59));
+        Carbon::setTestNow(Carbon::now()->addSeconds(CaravanBoard::PHASE_SECONDS['lay'] - 1));
         $this->getJson(route('caravan.state', $code).'?since='.$version)->assertExactJson(['unchanged' => true]);
         Carbon::setTestNow(Carbon::now()->addSeconds(2));
         $read = $this->getJson(route('caravan.state', $code).'?since='.$version)->assertOk()->json('state');   // a tablet asking since its version
-        $this->assertSame(['travel', $version + 1, Carbon::now()->getTimestamp() + 90], [$read['phase'], $read['version'], $read['ends_at']]);
+        $this->assertSame(['travel', $version + 1, Carbon::now()->getTimestamp() + CaravanBoard::PHASE_SECONDS['travel']], [$read['phase'], $read['version'], $read['ends_at']]);
         $this->getJson(route('caravan.state', $code).'?since='.($version + 1))->assertExactJson(['unchanged' => true]);   // ended once
 
         // A lay sent a second late is judged in the travel phase.
         $this->act($code, 'contarini', $token, 'lay', ['road' => 'tana-saray', 'animal' => 'horses'])->assertStatus(409)->assertJsonPath('error', 'wrong_phase');
 
         // Travel over: round 2 with a fresh hand; after round 3 the game is over.
-        Carbon::setTestNow(Carbon::now()->addSeconds(91));
+        Carbon::setTestNow(Carbon::now()->addSeconds(CaravanBoard::PHASE_SECONDS['travel'] + 1));
         $round2 = $this->getJson(route('caravan.state', $code))->json('state');
         $this->assertSame(['lay', 2, [], ['camels' => 0, 'horses' => 5, 'donkeys' => 0]], [$round2['phase'], $round2['round'], $round2['roads'], $round2['teams'][0]['hand']]);
         foreach (range(1, 3) as $i) {
@@ -311,6 +318,30 @@ class CaravanApiTest extends TestCase
         }
         $this->assertSame(['travel', 3], [($s = $this->getJson(route('caravan.state', $code))->json('state'))['phase'], $s['round']]);
         $this->teacher($code, 'next')->assertOk()->assertJsonPath('state.phase', 'finished');
+    }
+
+    public function test_a_next_sent_as_the_clock_ended_the_phase_and_three_nexts_at_once_end_one_phase(): void
+    {
+        $this->horses();
+        Carbon::setTestNow('2026-12-03 10:00:00');
+        $code = $this->open()['state']['code'];
+        $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
+
+        // The board still shows round 1's lay when its time runs out: its Next must not also end the travel.
+        Carbon::setTestNow(Carbon::now()->addSeconds(CaravanBoard::PHASE_SECONDS['lay']));
+        $late = $this->teacher($code, 'next', ['from' => '1:lay'])->assertOk()->json('state');
+        $this->assertSame(['travel', 1], [$late['phase'], $late['round']]);
+
+        // Three boards (or three taps) send Next for round 1's travel at once: one phase ends.
+        $versions = [];
+        foreach (range(1, 3) as $i) {
+            $versions[] = $this->teacher($code, 'next', ['from' => '1:travel'])->assertOk()->json('state.version');
+        }
+        $state = $this->getJson(route('caravan.state', $code))->json('state');
+        $this->assertSame(['lay', 2], [$state['phase'], $state['round']]);
+        $this->assertSame([$late['version'] + 1, $late['version'] + 1, $late['version'] + 1], $versions);
+        $this->teacher($code, 'next', ['from' => null])->assertStatus(422)->assertJsonValidationErrors('from');
     }
 
     public function test_a_team_that_joins_late_gets_a_hand_and_may_lay(): void

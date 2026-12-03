@@ -89,13 +89,13 @@ final class CaravanGame
         return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
     }
 
-    /** The class screen: start, next (ends the phase now), release or reset_name (a `flag`), end, reset. */
+    /** The class screen: start, next (ends the phase named in `from` now), release or reset_name (a `flag`), end, reset. */
     public function teacher(CaravanRun $run, string $action, array $input = []): CaravanRun
     {
         $now = Carbon::now()->getTimestamp();
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state, $now),
-            'next' => $this->rules->next($state, $now),
+            'next' => $this->rules->nextFrom($state, (string) ($input['from'] ?? ''), $now),
             'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
             'reset_name' => $this->rules->resetName($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),

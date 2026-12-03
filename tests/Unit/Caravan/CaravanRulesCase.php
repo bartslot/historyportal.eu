@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan;
 
+use App\Services\Caravan\CaravanBoard;
 use App\Services\Caravan\CaravanRefused;
 use App\Services\Caravan\CaravanRules;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +13,10 @@ use PHPUnit\Framework\TestCase;
 abstract class CaravanRulesCase extends TestCase
 {
     protected const NOW = 1_733_200_000;
+
+    protected const LAY = CaravanBoard::PHASE_SECONDS['lay'];
+
+    protected const TRAVEL = CaravanBoard::PHASE_SECONDS['travel'];
 
     /** Rules whose die rolls exactly these numbers, in order; a roll nobody planned fails the test. */
     protected function rules(int ...$rolls): CaravanRules
@@ -25,7 +30,7 @@ abstract class CaravanRulesCase extends TestCase
         });
     }
 
-    /** A game in a phase (round 1, ending in a minute) with one team per entry: flag => overrides of a fresh team in Tana. */
+    /** A game in a phase (round 1, ending after the lay time) with one team per entry: flag => overrides of a fresh team in Tana. */
     protected function game(array $teams = ['contarini' => []], array $over = []): array
     {
         $rules = new CaravanRules;
@@ -34,7 +39,7 @@ abstract class CaravanRulesCase extends TestCase
             $list[] = array_replace($rules->newTeam($flag, 1000), ['hand' => ['camels' => 2, 'horses' => 2, 'donkeys' => 1]], $team);
         }
 
-        return array_replace($rules->newGame(), ['phase' => 'lay', 'round' => 1, 'ends_at' => self::NOW + 60, 'teams' => $list], $over);
+        return array_replace($rules->newGame(), ['phase' => 'lay', 'round' => 1, 'ends_at' => self::NOW + self::LAY, 'teams' => $list], $over);
     }
 
     /** @return array{0: array, 1: array, 2: array} the game, the team, the result */

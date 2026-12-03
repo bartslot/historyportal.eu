@@ -74,7 +74,7 @@ class RateLimitServiceProvider extends ServiceProvider
             Limit::perMinute(3000)->by('caravan-read-ip:'.$request->ip()),
         ]);
         RateLimiter::for('caravan-act', fn (Request $request) => Limit::perMinute(2400)->by('caravan-act:'.$code($request)));
-        RateLimiter::for('caravan-join', fn (Request $request) => Limit::perMinute(60)->by('caravan-join-ip:'.$request->ip()));
+        RateLimiter::for('caravan-join', fn (Request $request) => Limit::perMinute(300)->by('caravan-join-ip:'.$request->ip()));
         // The code page: a class opens it at once from one address.
         RateLimiter::for('caravan-enter', fn (Request $request) => Limit::perMinute(300)->by('caravan-enter:'.$request->ip()));
     }

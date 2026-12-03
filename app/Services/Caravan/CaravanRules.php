@@ -167,6 +167,8 @@ final class CaravanRules
         if ($seal !== null) {
             $team['seals'][] = $seal;
             $game = $this->event($game, 'seal', ['flag' => $team['flag'], 'city' => $seal]);
+            // F5: when it reached this many seals, in the game's event order (the tie-break).
+            $team['sealed_at'] = $game['event_seq'];
         }
         $game['teams'][$i] = $team;
 
@@ -207,6 +209,15 @@ final class CaravanRules
         }
 
         return $game['round'] < CaravanBoard::ROUNDS ? $this->layPhase($game, $game['round'] + 1, $now) : $this->finish($game);
+    }
+
+    /**
+     * The teacher's Next (F1): ends the phase only when `from` ("{round}:{phase}") is still the phase after
+     * the clock, so a Next tapped as the countdown hit 0, or three Nexts at once, end one phase, not two.
+     */
+    public function nextFrom(array $game, string $from, int $now): array
+    {
+        return $from === "{$game['round']}:{$game['phase']}" ? $this->next($game, $now) : $game;
     }
 
     /**
@@ -259,19 +270,24 @@ final class CaravanRules
     }
 
     /**
-     * S8: every team's place by its number of seals; equal seals share the place (1, 1, 3).
+     * S8 + F5: every team's place by its number of seals; on equal seals, the team that reached that number
+     * first (its `sealed_at`, the game's event order) is ahead. Only teams with no seal share a place.
      *
      * @return list<array{flag: string, seals: int, rank: int}>
      */
     public function ranking(array $teams): array
     {
-        $rows = array_map(fn (array $t): array => ['flag' => $t['flag'], 'seals' => count($t['seals'] ?? [])], array_values($teams));
-        usort($rows, fn (array $a, array $b): int => $b['seals'] <=> $a['seals']);
+        $rows = array_map(fn (array $t): array => [
+            'flag' => $t['flag'],
+            'seals' => count($t['seals'] ?? []),
+            'at' => $t['sealed_at'] ?? PHP_INT_MAX,
+        ], array_values($teams));
+        usort($rows, fn (array $a, array $b): int => [$b['seals'], $a['at']] <=> [$a['seals'], $b['at']]);
 
         $out = [];
         foreach ($rows as $i => $row) {
-            $tied = $i > 0 && $rows[$i - 1]['seals'] === $row['seals'];
-            $out[] = $row + ['rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
+            $tied = $i > 0 && [$rows[$i - 1]['seals'], $rows[$i - 1]['at']] === [$row['seals'], $row['at']];
+            $out[] = ['flag' => $row['flag'], 'seals' => $row['seals'], 'rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
         }
 
         return $out;
