@@ -97,6 +97,21 @@ describe('placeTokens', () => {
     }))
   })
 
+  it('keeps tokens off the roads while there is room further out', () => {
+    const road = { x: 100, y: 100, r: 35 }   // soft: covers the first two rings
+    const [[p]] = placeTokens([{ x: 100, y: 100, count: 1, r0: 30 }], size, { soft: [road] })
+    expect(dist(p, road)).toBeGreaterThanOrEqual(road.r + size / 2 - 1e-6)
+  })
+
+  it('on a full map lets a road give way before a name (tester 12-03: a token under "Saray")', () => {
+    const name = { x: 100, y: 60, r: 14 }   // fixed: the name right above the stop
+    const roads = [{ x: 100, y: 100, r: 500 }]   // soft: no spot anywhere is off a road
+    const [out] = placeTokens([{ x: 100, y: 100, count: 3, r0: 30 }], size, { fixed: [name], soft: roads })
+    expect(apart(out)).toBe(true)
+    for (const p of out) expect(dist(p, name)).toBeGreaterThanOrEqual(name.r + size / 2 - 1e-6)
+    expect(dist(out[0], { x: 100, y: 100 })).toBeCloseTo(30, 5)   // the nearest such spot, not far away
+  })
+
   it('lands the same teams on the same spots every time', () => {
     const groups = [{ x: 100, y: 100, count: 3, r0: 30 }, { x: 160, y: 100, count: 2, r0: 30 }]
     expect(placeTokens(groups, size)).toEqual(placeTokens(groups, size))

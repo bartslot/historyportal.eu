@@ -64,26 +64,29 @@ export function spread (points, minDist, rounds = 60) {
  * the stop icons and city names), `size + gap` from every token placed before it, and no nearer any
  * of `homes` (every stop's centre) than its own stop, so a token never reads as another stop's
  * (tester 12-02: Astrakhan's teams by Saray). Greedy in the order given, so the same teams always
- * land on the same spots. A token with no free spot within `rings` rings (a full map) takes its
- * first spot on its own side anyway.
+ * land on the same spots. `soft` circles (the roads) count as well, but they are the first to give
+ * way: a token with no free spot within `rings` rings (a full map) takes the nearest spot only a soft
+ * circle is on, and only when there is none of those either its first spot on its own side anyway
+ * (tester 12-03: a token under "Saray" when the roads left Saray no room).
  * ponytail: tokens x rings x angles x (fixed + tokens) checks, about 10^5 for fifteen teams.
  * @param {{x: number, y: number, count: number, r0: number, angle?: number}[]} groups
  * @returns {{x: number, y: number}[][]} per group, its tokens' centres
  */
-export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], homes = [], rings = 12 } = {}) {
+export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], soft = [], homes = [], rings = 12 } = {}) {
   const placed = []
   const home = (q, own) => {
     const mine = Math.hypot(q.x - own.x, q.y - own.y)
     return homes.every(h => Math.hypot(q.x - h.x, q.y - h.y) >= mine - 1e-6)
   }
   const inBox = (q) => !box || (q.x >= box.x0 && q.x <= box.x1 && q.y >= box.y0 && q.y <= box.y1)
-  const free = (q) => fixed.every(f => Math.hypot(q.x - f.x, q.y - f.y) >= f.r + size / 2)
-    && placed.every(p => Math.hypot(q.x - p.x, q.y - p.y) >= size + gap)
+  const clear = (q, circles) => circles.every(f => Math.hypot(q.x - f.x, q.y - f.y) >= f.r + size / 2)
+  const hard = (q) => clear(q, fixed) && placed.every(p => Math.hypot(q.x - p.x, q.y - p.y) >= size + gap)
   const step = (size + gap) / 2
   return groups.map(({ x, y, count, r0, angle = -Math.PI / 2 }) => {
     const out = []
     for (let n = 0; n < count; n++) {
       let spot = null
+      let near = null   // the nearest spot only a soft circle is on
       let first = null
       for (let k = 0; k < rings && !spot; k++) {
         const r = r0 + k * step
@@ -94,10 +97,12 @@ export function placeTokens (groups, size, { gap = 2, box = null, fixed = [], ho
           const q = { x: x + r * Math.cos(a), y: y + r * Math.sin(a) }
           if (!inBox(q) || !home(q, { x, y })) continue
           first = first ?? q
-          if (free(q)) spot = q
+          if (!hard(q)) continue
+          near = near ?? q
+          if (clear(q, soft)) spot = q
         }
       }
-      spot = spot ?? first ?? { x, y: y - r0 }
+      spot = spot ?? near ?? first ?? { x, y: y - r0 }
       placed.push(spot)
       out.push(spot)
     }

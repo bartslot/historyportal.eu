@@ -147,9 +147,10 @@ export class BoardMap {
       // Every road's animal spot, laid or not, so a token never jumps when an animal arrives under it.
       ...this._badges.map(p => ({ ...p, r: animal / 2 + 2 })),
       ...[...names.children].flatMap(boxCircles),
-      // Every road's line, laid or not, so a token never sits on a road (G1).
-      ...this.roads.flatMap(rd => roadDots(this._points[this._index.get(rd.a)], this._points[this._index.get(rd.b)], r, this._size.token / 4, this._lineWidth() / 2 + 1)),
     ]
+    // Every road's line, laid or not, so a token never sits on a road (G1); on a full map the first to
+    // give way, before a name, an animal or an icon (H1).
+    this._roadDots = this.roads.flatMap(rd => roadDots(this._points[this._index.get(rd.a)], this._points[this._index.get(rd.b)], r, this._size.token / 4, this._lineWidth() / 2 + 1))
   }
 
   _radius () { return this._size.icon * 0.65 }
@@ -205,8 +206,8 @@ export class BoardMap {
       ...this._points[city],
       count: flags.length,
       r0: this._radius() + 3 + size * 0.5 + 2,
-      angle: roomiest(this._points[city], this._obstacles, this._size.icon * 4),
-    })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, homes: this._points })
+      angle: roomiest(this._points[city], [...this._obstacles, ...this._roadDots], this._size.icon * 4),
+    })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, soft: this._roadDots, homes: this._points })
     const present = new Set()
     const byFlag = new Map(this._teams.map(team => [team.flag, team]))
     groups.forEach(({ flags, city }, g) => flags.forEach((flag, k) => {
@@ -287,7 +288,7 @@ function labelSpot (side, x, y, r, font) {
 
 /**
  * A road as a row of dots of radius `r`, `step` apart, from rim to rim of its two city icons (radius
- * `skip`), for placeTokens()' fixed obstacles. With a step of a quarter token a token can graze the line by
+ * `skip`), for placeTokens()' soft obstacles. With a step of a quarter token a token can graze the line by
  * well under a pixel between two dots.
  */
 function roadDots (a, b, skip, step, r) {
