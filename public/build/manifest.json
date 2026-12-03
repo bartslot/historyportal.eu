@@ -350,7 +350,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CjYEWfkf.js",
+    "file": "assets/app-CusRppM2.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -367,6 +367,7 @@
       "_water-DnxkwYWx.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
+      "resources/js/scene/TeamHud.js",
       "_dom-DByCrY2T.js",
       "_comic-america-DKlp7hw_.js"
     ],
@@ -420,7 +421,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-DyyVMa2X.js",
+    "file": "assets/index-Rl584YhI.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -470,7 +471,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-C2UgE-we.js",
+    "file": "assets/cutout-dialog-BFHuo9O-.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -492,7 +493,8 @@
       "_sail-clip-CFVcg56q.js",
       "_water-DnxkwYWx.js",
       "_tuner-CTMYYJl-.js",
-      "resources/js/editor/draw-layer.js"
+      "resources/js/editor/draw-layer.js",
+      "resources/js/scene/TeamHud.js"
     ]
   },
   "resources/js/editor/draw-layer.js": {
@@ -534,7 +536,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-QgHvKDzA.js",
+    "file": "assets/lesson-player-D0KO6Oov.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -694,7 +696,7 @@
     ]
   },
   "resources/js/scene/TeamHud.js": {
-    "file": "assets/TeamHud-I3uwKucO.js",
+    "file": "assets/TeamHud-IFm6MLSO.js",
     "name": "TeamHud",
     "src": "resources/js/scene/TeamHud.js",
     "isDynamicEntry": true,
@@ -732,7 +734,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-DZ46pwBK.js",
+    "file": "assets/index-ByyYHuM0.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -763,7 +765,8 @@
       "_sail-clip-CFVcg56q.js",
       "_water-DnxkwYWx.js",
       "_tuner-CTMYYJl-.js",
-      "resources/js/editor/draw-layer.js"
+      "resources/js/editor/draw-layer.js",
+      "resources/js/scene/TeamHud.js"
     ],
     "dynamicImports": [
       "resources/js/scene/SplitStage.js",
@@ -864,7 +867,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-BMDMsUtH.js",
+    "file": "assets/recorder-B26BIp5k.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -883,7 +886,8 @@
       "_sail-clip-CFVcg56q.js",
       "_water-DnxkwYWx.js",
       "_tuner-CTMYYJl-.js",
-      "resources/js/editor/draw-layer.js"
+      "resources/js/editor/draw-layer.js",
+      "resources/js/scene/TeamHud.js"
     ]
   },
   "resources/js/timemap/index.js": {
