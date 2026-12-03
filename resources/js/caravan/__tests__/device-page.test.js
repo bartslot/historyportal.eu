@@ -122,7 +122,7 @@ describe('device page', () => {
     expect(JSON.parse(localStorage.getItem('caravan:K7QM'))).toEqual({ flag: 'contarini', token: 'tok', epoch: 0 })
     expect($('[data-screen="lobby"] h1').textContent).toBe('Wolves')
     // F9: the game in three lines.
-    expect($$('[data-screen="lobby"] [data-rules] li').map(n => n.textContent)).toEqual(['1Lay an animal on a road from your city.', '2In Travel, pay 1 card of that animal to go along that road.', '3Every new city gives a seal.'])
+    expect($$('[data-screen="lobby"] [data-rules] li').map(n => n.textContent)).toEqual(['1Lay an animal on any road. Roads from your city help you most.', '2In Travel, go along a road with an animal: pay 1 card of that animal.', '3Every new city gives a seal.'])
 
     // Start: the lay phase, a hand of 5, every road a row with the three animals; the bar ticks the seconds
     // on the server's clock (`now`), not this one's.

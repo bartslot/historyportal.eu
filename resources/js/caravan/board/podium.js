@@ -1,7 +1,8 @@
 /**
  * The end of the game: the top three on steps (second, first, third), everyone else in a list
  * below, and Continue lesson. Places come from ranked() (shared places(): by seals, then who reached
- * them first, S8 and F5); equal places stand on equal steps. Each count says "seals" (F5). The steps take the height the list and the button leave (fix round
+ * them first, S8 and F5); equal places stand on equal steps. Each count says "seals" (F5). When teams on the
+ * steps have the same seals on different places, one line under them says why (G5). The steps take the height the list and the button leave (fix round
  * 1: at 1280x720 with fifteen teams the list covered them), capped at the sizes they have on an
  * empty screen.
  */
@@ -43,6 +44,9 @@ function step ({ team, place }) {
   return col
 }
 
+/** Two teams on the steps with the same seals but not the same place: the time broke the tie. */
+const timeBroken = (top) => top.some((a, i) => top.slice(i + 1).some(b => sealCount(a.team) === sealCount(b.team) && a.place !== b.place))
+
 export function renderPodium (state, { onContinue }) {
   const rows = ranked(state.teams || [])
   const root = el('div', 'flex h-full min-h-0 flex-col items-center justify-end gap-[3cqh] p-[4cqh]')
@@ -67,6 +71,11 @@ export function renderPodium (state, { onContinue }) {
   const go = button(t('Continue the lesson'), 'btn-primary min-w-48 shrink-0', 'continue', () => onContinue())
 
   root.append(steps)
+  if (timeBroken(top)) {
+    const why = el('p', 'shrink-0 text-lg text-panel-hint', t('Same seals: the team that got there first is ahead.'))
+    why.dataset.tieBreak = ''
+    root.append(why)
+  }
   if (rows.length > 3) root.append(rest)
   root.append(go)
   return root

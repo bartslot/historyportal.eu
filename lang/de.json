@@ -3404,7 +3404,8 @@
     "Other roads": "Andere Wege",
     "No moves left. The game ends after this round.": "Du kannst nicht mehr weiter. Das Spiel endet nach dieser Runde.",
     "New seal": "Neues Siegel",
-    "Lay an animal on a road from your city.": "Leg ein Tier auf einen Weg ab deiner Stadt.",
-    "In Travel, pay 1 card of that animal to go along that road.": "Beim Reisen zahlst du 1 Karte dieses Tiers, um diesen Weg zu gehen.",
-    "Every new city gives a seal.": "Jede neue Stadt bringt ein Siegel."
+    "Every new city gives a seal.": "Jede neue Stadt bringt ein Siegel.",
+    "Lay an animal on any road. Roads from your city help you most.": "Leg ein Tier auf einen beliebigen Weg. Wege ab deiner Stadt helfen dir am meisten.",
+    "In Travel, go along a road with an animal: pay 1 card of that animal.": "Beim Reisen gehst du über einen Weg mit einem Tier: Zahl 1 Karte dieses Tiers.",
+    "Same seals: the team that got there first is ahead.": "Gleich viele Siegel: Das Team, das zuerst dort war, liegt vorn."
 }

@@ -3446,7 +3446,8 @@
     "Other roads": "Andere wegen",
     "No moves left. The game ends after this round.": "Je kunt niet meer verder. Het spel stopt na deze ronde.",
     "New seal": "Nieuw zegel",
-    "Lay an animal on a road from your city.": "Leg een dier op een weg vanuit jouw stad.",
-    "In Travel, pay 1 card of that animal to go along that road.": "Bij Reizen betaal je 1 kaart van dat dier om over die weg te gaan.",
-    "Every new city gives a seal.": "Elke nieuwe stad geeft een zegel."
+    "Every new city gives a seal.": "Elke nieuwe stad geeft een zegel.",
+    "Lay an animal on any road. Roads from your city help you most.": "Leg een dier op een weg naar keuze. Wegen vanuit jouw stad helpen je het meest.",
+    "In Travel, go along a road with an animal: pay 1 card of that animal.": "Bij Reizen ga je over een weg met een dier: betaal 1 kaart van dat dier.",
+    "Same seals: the team that got there first is ahead.": "Evenveel zegels: het team dat er het eerst was, staat hoger."
 }

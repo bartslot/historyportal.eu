@@ -3404,7 +3404,8 @@
     "Other roads": "Autres routes",
     "No moves left. The game ends after this round.": "Tu ne peux plus avancer. La partie se termine après cette manche.",
     "New seal": "Nouveau sceau",
-    "Lay an animal on a road from your city.": "Pose un animal sur une route qui part de ta ville.",
-    "In Travel, pay 1 card of that animal to go along that road.": "Pendant le Voyage, paie 1 carte de cet animal pour suivre cette route.",
-    "Every new city gives a seal.": "Chaque nouvelle ville donne un sceau."
+    "Every new city gives a seal.": "Chaque nouvelle ville donne un sceau.",
+    "Lay an animal on any road. Roads from your city help you most.": "Pose un animal sur n'importe quelle route. Les routes qui partent de ta ville t'aident le plus.",
+    "In Travel, go along a road with an animal: pay 1 card of that animal.": "Pendant le Voyage, suis une route avec un animal : paie 1 carte de cet animal.",
+    "Same seals: the team that got there first is ahead.": "Autant de sceaux : l'équipe arrivée la première passe devant."
 }

@@ -16,8 +16,8 @@ export const ANIMAL_IMAGES = { camels: 'camel.webp', horses: 'horse.webp', donke
 export const PHASE_LABELS = { lay: 'Lay your animals', travel: 'Travel' }
 /** F9: the whole game in three lines, on the tablet's and the board's lobby. */
 export const RULES = [
-  'Lay an animal on a road from your city.',
-  'In Travel, pay 1 card of that animal to go along that road.',
+  'Lay an animal on any road. Roads from your city help you most.',
+  'In Travel, go along a road with an animal: pay 1 card of that animal.',
   'Every new city gives a seal.',
 ]
 

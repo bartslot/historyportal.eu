@@ -5,6 +5,7 @@ vi.mock('qrcode', () => ({ default: { toCanvas: () => Promise.resolve() } }))
 
 const { TeamCards } = await import('../cards.js')
 const { Lobby } = await import('../lobby.js')
+const { renderPodium } = await import('../podium.js')
 
 const cities = [{ id: 'tana', name: 'Tana' }, { id: 'saray', name: 'Saray' }]
 const team = (flag, extra = {}) => ({ flag, name: null, city: 'tana', hand: { camels: 2, horses: 2, donkeys: 1 }, laid: false, seals: [], joined_at: 1, ...extra })
@@ -103,5 +104,22 @@ describe('Lobby', () => {
     $('[data-tile="polo"] button').click()
     $('[data-action="reset-name"]').click()
     expect(onResetName).toHaveBeenCalledWith('polo')
+  })
+})
+
+describe('renderPodium', () => {
+  const podium = (teams) => document.body.appendChild(renderPodium({ teams }, { onContinue: () => {} }))
+
+  it('says why equal seals stand on different steps (G5)', () => {
+    podium([team('polo', { seals: ['saray'], sealed_at: 4 }), team('doria', { seals: ['saray'], sealed_at: 2 }), team('bardi')])
+    expect($('[data-tie-break]').textContent).toBe('Same seals: the team that got there first is ahead.')
+  })
+
+  it('says nothing when the seals differ or the place is shared', () => {
+    podium([team('polo', { seals: ['saray', 'otrar'], sealed_at: 4 }), team('doria', { seals: ['saray'], sealed_at: 2 }), team('bardi')])
+    expect($('[data-tie-break]')).toBeNull()
+    document.body.replaceChildren()
+    podium([team('polo'), team('doria'), team('bardi')])
+    expect($('[data-tie-break]')).toBeNull()
   })
 })
