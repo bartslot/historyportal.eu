@@ -1382,6 +1382,7 @@ export const animationTimeline = (config = {}) => ({
     const frame = sampleFrame(live, this.time)
     const map = window.__lessonMap
     window.__balloons?.time?.(this.time)
+    window.__teamHud?.time?.(this.time)
     this.applyAppearances()
 
     for (const [target, values] of Object.entries(frame)) {
