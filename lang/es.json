@@ -3370,7 +3370,6 @@
     "The game could not be opened.": "No se ha podido abrir el juego.",
     "Try again": "Intentar de nuevo",
     "Caravan game": "Juego de la caravana",
-    "and :count more": "y :count más",
     "No connection. Try again.": "Sin conexión. Inténtalo de nuevo.",
     "This game has been closed.": "Este juego se ha cerrado.",
     "QR code to join the game": "Código QR para unirse al juego",
@@ -3402,7 +3401,6 @@
     "In :city": "En :city",
     "Waiting for a tablet": "Esperando una tableta",
     ":team can join again on a new tablet.": "El equipo :team puede volver en una tableta nueva.",
-    ":team reached :city.": "El equipo :team ha llegado a :city.",
     ":count seal|:count seals": ":count sello|:count sellos",
     "All roads are taken. Travel comes next.": "Todos los caminos están ocupados. Luego toca viajar.",
     "Almaliq": "Almaliq",
@@ -3443,5 +3441,12 @@
     "Your seals": "Tus sellos",
     "camels": "camellos",
     "donkeys": "burros",
-    "horses": "caballos"
+    "horses": "caballos",
+    "Roads from :city": "Caminos desde :city",
+    "Other roads": "Otros caminos",
+    "No moves left. The game ends after this round.": "Ya no puedes avanzar. El juego termina después de esta ronda.",
+    "New seal": "Sello nuevo",
+    "Lay an animal on a road from your city.": "Pon un animal en un camino que sale de tu ciudad.",
+    "In Travel, pay 1 card of that animal to go along that road.": "Al Viajar, paga 1 carta de ese animal para ir por ese camino.",
+    "Every new city gives a seal.": "Cada ciudad nueva da un sello."
 }

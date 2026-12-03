@@ -3328,7 +3328,6 @@
     "The game could not be opened.": "La partie n'a pas pu s'ouvrir.",
     "Try again": "Réessayer",
     "Caravan game": "Jeu de la caravane",
-    "and :count more": "et :count de plus",
     "No connection. Try again.": "Pas de connexion. Réessaie.",
     "This game has been closed.": "Cette partie a été fermée.",
     "QR code to join the game": "Code QR pour rejoindre la partie",
@@ -3360,7 +3359,6 @@
     "In :city": "À :city",
     "Waiting for a tablet": "Attend une tablette",
     ":team can join again on a new tablet.": "L'équipe :team peut revenir sur une nouvelle tablette.",
-    ":team reached :city.": "L'équipe :team est arrivée à :city.",
     ":count seal|:count seals": ":count sceau|:count sceaux",
     "All roads are taken. Travel comes next.": "Toutes les routes sont prises. Ensuite, on voyage.",
     "Almaliq": "Almaliq",
@@ -3401,5 +3399,12 @@
     "Your seals": "Tes sceaux",
     "camels": "chameaux",
     "donkeys": "ânes",
-    "horses": "chevaux"
+    "horses": "chevaux",
+    "Roads from :city": "Routes depuis :city",
+    "Other roads": "Autres routes",
+    "No moves left. The game ends after this round.": "Tu ne peux plus avancer. La partie se termine après cette manche.",
+    "New seal": "Nouveau sceau",
+    "Lay an animal on a road from your city.": "Pose un animal sur une route qui part de ta ville.",
+    "In Travel, pay 1 card of that animal to go along that road.": "Pendant le Voyage, paie 1 carte de cet animal pour suivre cette route.",
+    "Every new city gives a seal.": "Chaque nouvelle ville donne un sceau."
 }
