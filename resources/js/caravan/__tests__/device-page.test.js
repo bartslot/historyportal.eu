@@ -3,6 +3,7 @@
  * taps send the right actions, refusals toast the server's message. Not the rules (the server's tests own
  * those), only that the page walks select -> lobby -> square -> market/stable/inn/orders/gate -> road -> card
  * -> caught -> finished, at the team's own pace (round 3: no turns, server prices, news, the leg, orders).
+ * Class screen round: the name step after Ready, the name in the lobby and the HUD.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 
@@ -37,6 +38,7 @@ const server = {
   state: null,
   next: [],
   acts: [],
+  joins: [],
   reset () {
     this.state = { code: 'K7QM', version: 1, phase: 'lobby', teams: [], flags_taken: ['doria'], events: [] }
   },
@@ -61,12 +63,14 @@ function fakeFetch (url, init = {}) {
     return ok(since === server.state.version ? { unchanged: true } : { state: server.state })
   }
   if (url === '/join') {
+    server.joins.push(body)
     if (body.flag === 'doria') return no(409, { error: 'flag_taken', message: 'Another team took this flag.' })
+    if (body.name === 'Bears') return no(409, { error: 'name_taken', message: 'Another team already has that name.' })
     server.state = {
       ...server.state,
       version: server.state.version + 1,
       flags_taken: [...server.state.flags_taken, body.flag],
-      teams: [{ flag: body.flag, stop: 0, last_city: 0, status: 'city', silver: 40, health: 5, provisions: 0, transport: 'none', goods: { linen: 0, cloth: 0, furs: 0 }, pace: 'normal', rations: 'full', card: null, load: 0, capacity: 0, prices: prices(TANA), leg: leg({ oxcart: 9, horses: 3, camels: 6, donkeys: 6 }), news: null, orders: [] }],
+      teams: [{ flag: body.flag, name: body.name ?? null, stop: 0, last_city: 0, status: 'city', silver: 40, health: 5, provisions: 0, transport: 'none', goods: { linen: 0, cloth: 0, furs: 0 }, pace: 'normal', rations: 'full', card: null, load: 0, capacity: 0, prices: prices(TANA), leg: leg({ oxcart: 9, horses: 3, camels: 6, donkeys: 6 }), news: null, orders: [] }],
     }
     return ok({ flag: body.flag, token: 'tok', state: server.state })
   }
@@ -110,14 +114,32 @@ describe('device page', () => {
 
     click('[data-flag="contarini"]')
     click('[data-action="ready"]')
+    // Ready opens the name step (D61): one field, the family as its placeholder, at most 16 characters.
+    await screenIs('name')
+    expect(server.joins).toEqual([])
+    const field = $('[data-team-name]')
+    expect([field.placeholder, field.maxLength, field.autocomplete]).toEqual(['Contarini', 16, 'off'])
+    expect($('[data-action="name-go"]').style.height).toBe('44px')
+    // A name another team has: the server's words under the field, and the flag stays chosen.
+    field.value = 'Bears'
+    click('[data-action="name-go"]')
+    await vi.waitFor(() => expect($('[data-name-error]').textContent).toBe('Another team already has that name.'))
+    expect($('[data-screen]').dataset.screen).toBe('name')
+    field.value = '  Wolves '
+    click('[data-action="name-go"]')
     await screenIs('lobby')
+    expect(server.joins.at(-1)).toEqual({ flag: 'contarini', name: 'Wolves' })
     expect(JSON.parse(localStorage.getItem('caravan:K7QM'))).toEqual({ flag: 'contarini', token: 'tok', epoch: 0 })
+    // The lobby shows the name, the family under it.
+    expect($('[data-screen="lobby"] h1').textContent).toBe('Wolves')
+    expect($('[data-screen="lobby"]').textContent).toContain('Contarini')
 
     // The game starts with Tana's news: a card under the square's picture, and once as the toast.
     server.bump({ phase: 'playing' }, { news: { id: 'tax', city: 0 } })
     await screenIs('square')
     expect([...document.querySelectorAll('[data-hotspot]')].map(n => n.dataset.hotspot)).toEqual(['market', 'stable', 'inn', 'orders', 'gate'])
     expect($('[data-hud="silver"]').textContent).toBe('40')
+    expect($('header').textContent).toContain('Wolves')
     // Own pace: no turn in the HUD.
     expect($('[data-hud="turn"]')).toBe(null)
     expect($('[data-news="tax"]').textContent).toContain('The khan\'s tax collectors are at the gate.')

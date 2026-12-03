@@ -1,7 +1,8 @@
 /**
  * Before the road: the character select (Mario Kart style: a grid of the merchant families' flags, a tap
- * selects and shows the banner large, Ready confirms; a taken flag is dimmed with a lock and a tick) and the
- * lobby (your banner, waiting for the teacher, the other teams' flags arriving live).
+ * selects and shows the banner large, Ready confirms; a taken flag is dimmed with a lock and a tick), the
+ * team's name (typed after Ready, D61: the class screen shows it) and the lobby (your banner and name,
+ * waiting for the teacher, the other teams arriving live).
  */
 import { t, tn } from '../../i18n.js'
 import { flagInfo, takenFlags } from '../shared/format.js'
@@ -85,15 +86,54 @@ export const select = {
   },
 }
 
+/** A team as the class sees it: the name its players typed, else its family. */
+export const teamLabel = (ctx, team) => team?.name || flagInfo(ctx.flags, team?.flag).family
+
+/**
+ * "Name your team": one field (at most 16 characters, the family as the placeholder) and Go. An empty field
+ * joins without a name. A name another team has shows the server's words under the field; the flag stays
+ * chosen (caravan-device.js nameGo).
+ */
+export const name = {
+  key: (ctx) => String(ctx.selected),
+  render (ctx) {
+    const info = flagInfo(ctx.flags, ctx.selected)
+    const form = el('form', 'flex w-full max-w-md flex-col gap-2')
+    form.noValidate = true
+    const input = el('input', 'input input-bordered w-full text-lg')
+    Object.assign(input, { type: 'text', maxLength: 16, placeholder: info.family, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' })
+    input.style.height = '44px'
+    input.setAttribute('autocapitalize', 'words')
+    input.setAttribute('aria-label', t('Name your team'))
+    input.dataset.teamName = ''
+    const error = el('p', 'min-h-6 text-base text-error')
+    error.dataset.nameError = ''
+    error.setAttribute('aria-live', 'polite')
+    const go = button(t('Go'), { cls: 'btn-primary w-full text-lg', data: { action: 'name-go' } })
+    go.type = 'submit'
+    input.addEventListener('input', () => { error.textContent = '' })
+    form.append(input, error, go)
+    form.addEventListener('submit', (e) => { e.preventDefault(); ctx.nameGo(go, input.value) })
+    // The tablet's keyboard comes up at once: typing is the only thing to do here.
+    setTimeout(() => input.focus({ preventScroll: true }), 0)
+    return screen('name', 'mx-auto w-full max-w-4xl items-center justify-center text-center',
+      flagBanner(ctx.cfg.flag_url, ctx.flags, ctx.selected, 'h-32 w-48'),
+      el('h1', 'font-history text-4xl font-semibold', t('Name your team')),
+      form,
+    )
+  },
+}
+
 export const lobby = {
-  key: (ctx) => JSON.stringify([ctx.me?.flag, (ctx.state?.teams ?? []).map(tm => tm.flag)]),
+  key: (ctx) => JSON.stringify([ctx.me?.flag, (ctx.state?.teams ?? []).map(tm => [tm.flag, tm.name ?? null])]),
   render (ctx) {
     const info = flagInfo(ctx.flags, ctx.me.flag)
     const teams = ctx.state?.teams ?? []
+    const mine = teams.find(tm => tm.flag === ctx.me.flag)
     const others = el('div', 'flex flex-wrap justify-center gap-3')
     for (const tm of teams) {
       const item = el('div', 'flex w-24 flex-col items-center gap-1')
-      item.append(flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 56, cls: tm.flag === ctx.me.flag ? 'ring-2 ring-primary' : '' }), el('span', 'w-full truncate text-center text-sm', flagInfo(ctx.flags, tm.flag).family))
+      item.append(flagToken(ctx.cfg.flag_url, ctx.flags, tm.flag, { size: 56, cls: tm.flag === ctx.me.flag ? 'ring-2 ring-primary' : '' }), el('span', 'w-full truncate text-center text-sm', teamLabel(ctx, tm)))
       others.appendChild(item)
     }
     const wait = el('p', 'flex items-center gap-3 text-xl')
@@ -102,7 +142,8 @@ export const lobby = {
     return screen('lobby', 'mx-auto w-full max-w-4xl items-center justify-center text-center',
       badge,
       flagBanner(ctx.cfg.flag_url, ctx.flags, ctx.me.flag, 'h-48 w-72'),
-      el('h1', 'font-history text-4xl font-semibold', info.family),
+      el('h1', 'font-history text-4xl font-semibold', teamLabel(ctx, mine ?? ctx.me)),
+      mine?.name ? el('p', 'text-base font-semibold text-base-content/80', info.family) : null,
       info.city ? el('p', 'text-lg text-base-content/80', t('Merchants of :city', { city: info.city })) : null,
       wait,
       el('h2', 'mt-4 text-sm font-semibold uppercase tracking-widest text-base-content/70', tn(':count team is ready|:count teams are ready', teams.length)),

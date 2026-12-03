@@ -81,7 +81,7 @@ describe('toastLines', () => {
   it('announces a delivered order with its goods and city', () => {
     const orders = [{ id: 'tana_linen', from: 0, to: 12, item: 'linen', qty: 3, reward: 30 }]
     const lines = toastLines([{ id: 4, type: 'delivered', flag: 'polo', order: 'tana_linen', stop: 12, reward: 30 }], family, () => 'Urgench', orders)
-    expect(lines).toEqual(['The Polo family delivered 3 Linen to Urgench.'])
+    expect(lines).toEqual(['The Polo team delivered 3 Linen to Urgench.'])
   })
 
   it('never shows the same line twice', () => {

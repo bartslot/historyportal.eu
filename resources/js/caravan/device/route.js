@@ -9,11 +9,12 @@ export function myTeam (state, me) {
   return (me && state?.teams?.find(tm => tm.flag === me.flag && !tm.released)) || null
 }
 
-export function screenFor ({ state, board, me, view = 'square', result = null, caught = false, gone = false }) {
+export function screenFor ({ state, board, me, view = 'square', result = null, caught = false, gone = false, naming = false }) {
   if (gone) return 'gone'
   if (!state) return 'loading'
   const team = myTeam(state, me)
-  if (!team) return 'select'
+  // After Ready, before the team exists: the players type their team's name (D61).
+  if (!team) return naming ? 'name' : 'select'
   if (state.phase === 'lobby') return 'lobby'
   // The end wins over everything still open: a card, a catch.
   if (team.status === 'finished' || state.phase === 'finished') return 'finished'

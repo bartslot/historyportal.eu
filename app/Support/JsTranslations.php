@@ -416,6 +416,23 @@ final class JsTranslations
     private static function caravan(): array
     {
         return [
+            // Class screen round: team names, the Kahoot lobby, the team cards, names in the toasts.
+            'Another team already has that name.' => __('Another team already has that name.'),
+            'Name your team' => __('Name your team'),
+            'Join at :url' => __('Join at :url'),
+            'Waiting for teams' => __('Waiting for teams'),
+            'Reset name' => __('Reset name'),
+            'In :city' => __('In :city'),
+            'Road to :city, :n of :m' => __('Road to :city, :n of :m'),
+            ':card: choosing' => __(':card: choosing'),
+            'Home in :city' => __('Home in :city'),
+            'Waiting for a tablet' => __('Waiting for a tablet'),
+            'The :team team delivered :count :item to :city.' => __('The :team team delivered :count :item to :city.'),
+            ':team can join again on a new tablet.' => __(':team can join again on a new tablet.'),
+            ':team was caught.' => __(':team was caught.'),
+            ':team reached :city.' => __(':team reached :city.'),
+            ':team finished.' => __(':team finished.'),
+            'Go' => __('Go'),
             'In :city they pay 3 more for :item.' => __('In :city they pay 3 more for :item.'),
             'Your family sent :count silver. Buy provisions for the road.' => __('Your family sent :count silver. Buy provisions for the road.'),
             'In :city: :price' => __('In :city: :price'),
@@ -469,7 +486,6 @@ final class JsTranslations
             'The khan\'s tax collectors take :count silver when you leave.' => __('The khan\'s tax collectors take :count silver when you leave.'),
             'You already carry two orders.' => __('You already carry two orders.'),
             'That move already happened.' => __('That move already happened.'),
-            'The :family family delivered :count :item to :city.' => __('The :family family delivered :count :item to :city.'),
             'The :family family reached Almaliq.' => __('The :family family reached Almaliq.'),
             'Steppe' => __('Steppe'),
             'River' => __('River'),
@@ -649,9 +665,6 @@ final class JsTranslations
             'Finished' => __('Finished'),
             'Raid: :land. Nobody was on that road.' => __('Raid: :land. Nobody was on that road.'),
             'Raid: :land. :safe safe, :robbed robbed, :caught caught.' => __('Raid: :land. :safe safe, :robbed robbed, :caught caught.'),
-            ':family was caught.' => __(':family was caught.'),
-            ':family reached :city.' => __(':family reached :city.'),
-            ':family finished.' => __(':family finished.'),
             // Fix round 1 (2026-12-02): refusals, connection, road news, release, End confirm.
             'You can only do that in a city.' => __('You can only do that in a city.'),
             'Leave the city through the gate first.' => __('Leave the city through the gate first.'),
@@ -668,7 +681,6 @@ final class JsTranslations
             'End the game for every team?' => __('End the game for every team?'),
             'End the game' => __('End the game'),
             'Let this team join again on another tablet' => __('Let this team join again on another tablet'),
-            ':family can join again on a new tablet.' => __(':family can join again on a new tablet.'),
             'Or go to :url and type the code' => __('Or go to :url and type the code'),
             'Cancel' => __('Cancel'),
             // Fix round 2: arrived, family money, a team moved to another tablet, the class waiting.

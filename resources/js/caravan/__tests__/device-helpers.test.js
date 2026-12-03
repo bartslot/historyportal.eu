@@ -344,6 +344,9 @@ describe('device screens', () => {
   it('routes the device to the right screen', () => {
     expect(screenFor({ state: null })).toBe('loading')
     expect(screenFor({ state: state(null), me })).toBe('select')
+    // After Ready the team names itself before it exists (D61); once it does, naming is over.
+    expect(screenFor({ state: state(null), me, naming: true })).toBe('name')
+    expect(screenFor({ state: state({ status: 'city' }, 'lobby'), me, naming: true })).toBe('lobby')
     expect(screenFor({ state: state({ status: 'city' }, 'lobby'), me })).toBe('lobby')
     expect(screenFor({ state: state({ status: 'road', card: { id: 'volga' } }), me })).toBe('card')
     expect(screenFor({ state: state({ status: 'road' }), me, result: { id: 'volga' } })).toBe('card')

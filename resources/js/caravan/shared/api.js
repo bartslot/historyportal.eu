@@ -4,7 +4,7 @@
  *
  *   poll     GET state?since=version on its own clock; `{unchanged: true}` costs nothing. Backs off on
  *            errors, pauses while the tab is hidden, stops for good on 404/410 (onGone).
- *   join     POST join {flag} or {flag, token} (rejoin) -> {flag, token, state}
+ *   join     POST join {flag}, {flag, name} or {flag, token} (rejoin) -> {flag, token, state}
  *   act      POST act {flag, action, ...payload} with the team token -> {state, result}
  *
  * A refused call throws a CaravanError carrying the HTTP status, the server's `error` code and its
@@ -81,8 +81,8 @@ export class CaravanClient {
   /** Ask now instead of waiting for the clock (after a 409, say). */
   refresh () { this._schedule(0) }
 
-  async join (flag, token = null) {
-    const body = await this._send(this.urls.join, token ? { flag, token } : { flag })
+  async join (flag, token = null, name = null) {
+    const body = await this._send(this.urls.join, token ? { flag, token } : name ? { flag, name } : { flag })
     this.setTeam(body.flag, body.token)
     this._take(body.state)
     return body

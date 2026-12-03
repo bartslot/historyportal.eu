@@ -1,5 +1,5 @@
 /**
- * The HUD bar over every in-game screen: the team's flag token, then silver, hearts, provisions, the bag
+ * The HUD bar over every in-game screen: the team's flag token and name, then silver, hearts, provisions, the bag
  * (load of capacity), each a round 44 px badge with its number; no turn, every team goes at its own pace.
  * `[data-hud=key]` holds only the number (Playwright reads it). A number that changed pulses once. On a
  * phone (390 px) the badges are 32 px and the gaps tighter, so the bar stays one row (fix round 4, D43).
@@ -31,7 +31,10 @@ export function hud (ctx, team, prev) {
   const info = flagInfo(ctx.flags, team.flag)
   const bar = el('header', 'sticky top-0 z-10 flex flex-nowrap items-center gap-x-3 border-b border-base-300 bg-base-200 px-3 py-2 md:gap-x-5 md:px-4')
   const who = el('div', 'mr-auto flex min-w-0 items-center gap-3')
-  who.append(flagToken(ctx.cfg.flag_url, ctx.flags, team.flag, { size: null, cls: 'size-8 md:size-11' }), el('span', 'hidden truncate font-history text-xl font-semibold md:inline', info.family))
+  // The team's name, the family under it in small (D61); the family alone without a name.
+  const label = el('div', 'hidden min-w-0 flex-col leading-tight md:flex')
+  label.append(...[el('span', 'truncate font-history text-xl font-semibold', team.name || info.family), team.name && el('span', 'truncate text-xs text-base-content/70', info.family)].filter(Boolean))
+  who.append(flagToken(ctx.cfg.flag_url, ctx.flags, team.flag, { size: null, cls: 'size-8 md:size-11' }), label)
   bar.append(
     who,
     stat('silver', badge(imgIcon(HUD_IMAGES.silver, 22)), v.silver, t('Silver')),

@@ -117,6 +117,13 @@
       "_scene-links-BX8uJZ6_.js"
     ]
   },
+  "_cards-BIKk3J0A.js": {
+    "file": "assets/cards-BIKk3J0A.js",
+    "name": "cards",
+    "imports": [
+      "resources/js/scene/race-sync.js"
+    ]
+  },
   "_clip-W780-tgz.js": {
     "file": "assets/clip-W780-tgz.js",
     "name": "clip"
@@ -175,13 +182,6 @@
   "_i18n-DoByrmTl.js": {
     "file": "assets/i18n-DoByrmTl.js",
     "name": "i18n"
-  },
-  "_icons-ClhmRhXj.js": {
-    "file": "assets/icons-ClhmRhXj.js",
-    "name": "icons",
-    "imports": [
-      "resources/js/scene/race-sync.js"
-    ]
   },
   "_load-image-DngxJD_v.js": {
     "file": "assets/load-image-DngxJD_v.js",
@@ -341,7 +341,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-D70yfvwE.css",
+    "file": "assets/app-B0T6zA52.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -408,27 +408,27 @@
     ]
   },
   "resources/js/caravan-device.js": {
-    "file": "assets/caravan-device-CGBi3tqK.js",
+    "file": "assets/caravan-device-ByXBApIo.js",
     "name": "caravan-device",
     "src": "resources/js/caravan-device.js",
     "isEntry": true,
     "imports": [
       "_i18n-DoByrmTl.js",
       "_progress-store-fwFt4ANk.js",
-      "_icons-ClhmRhXj.js",
+      "_cards-BIKk3J0A.js",
       "_dom-DByCrY2T.js",
       "resources/js/scene/race-sync.js"
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-Rl584YhI.js",
+    "file": "assets/index-CwKHMkSz.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_i18n-DoByrmTl.js",
       "_dom-DByCrY2T.js",
-      "_icons-ClhmRhXj.js",
+      "_cards-BIKk3J0A.js",
       "resources/js/lesson-player.js",
       "resources/js/scene/race-sync.js",
       "_vite-helpers-DqutJMZx.js",
@@ -536,7 +536,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-D0KO6Oov.js",
+    "file": "assets/lesson-player-DjyG17P6.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,

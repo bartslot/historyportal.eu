@@ -13,6 +13,7 @@ import COAST from './coastlines.json'
 import { boundsOf, makeProjection, spread, placeTokens, ringPath, roomiest } from './geo.js'
 import { stopGlyph } from './icons.js'
 import { flagToken } from './flags.js'
+import { teamName } from './activity.js'
 import { LAND_COLOURS, teamsByStop } from '../shared/format.js'
 import { el } from '../../scene/dom.js'
 
@@ -168,6 +169,7 @@ export class BoardMap {
       angle: roomiest(this._points[stop], this._obstacles, this._size.icon * 4),
     })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, homes: this._points })
     const present = new Set()
+    const byFlag = new Map(this._teams.map(team => [team.flag, team]))
     groups.forEach(({ flags, stop }, g) => flags.forEach((flag, k) => {
       const spot = spots[g][k]
       present.add(flag)
@@ -176,6 +178,9 @@ export class BoardMap {
       const glide = !(still || fresh || this._still)
       node.style.width = node.style.height = `${size}px`
       node.dataset.stop = String(stop)
+      // The team's typed name on its token (B63): a tooltip and what a screen reader says.
+      node.title = teamName(byFlag.get(flag) ?? { flag })
+      node.firstChild?.setAttribute('aria-label', node.title)
       node.style.transition = glide ? GLIDE : 'none'
       node.style.transform = `translate(${spot.x - size / 2}px, ${spot.y - size / 2}px)`
       this._leader(flag, this._points[stop], this._radius(this.stops[stop]), spot, size / 2, glide)

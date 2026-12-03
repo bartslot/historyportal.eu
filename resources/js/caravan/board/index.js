@@ -2,10 +2,11 @@
  * CaravanBoard: the teacher's big screen for the caravan game (scene kind=game, game_type=caravan),
  * mounted into the player's #lesson-game-overlay. Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md.
  *
- *   lobby     QR + code, the fifteen flags lighting up as teams pick them, Start, Skip the game
+ *   lobby     Kahoot style: the join address, the code and QR on top, a tile per team that joined
+ *             (its typed name, Reset name on a tap), Start, Skip the game
  *   playing   top bar (the code to join late, Continue the lesson, End with a confirm, Raid), the
- *             route map with every team's token, the standings (each with a key to let a team in
- *             again). No turns: every team travels at its own pace (round 3).
+ *             route map with every team's token, a card per team in ranking order (where it is,
+ *             silver, hearts, a key to let it in again). No turns: every team travels at its own pace.
  *   finished  the podium, Continue the lesson
  *
  * Opening POSTs for the scene's run: the server hands back the live one when there is one (a reload
@@ -19,10 +20,10 @@ import { el } from '../../scene/dom.js'
 import { CaravanClient, isNewer } from '../shared/api.js'
 import { LANDS, LAND_COLOURS } from '../shared/format.js'
 import { BoardMap } from './map.js'
-import { Scoreboard } from './scoreboard.js'
+import { TeamCards } from './cards.js'
 import { Lobby, button, joinPanel } from './lobby.js'
 import { renderPodium } from './podium.js'
-import { familyOf } from './flags.js'
+import { teamName } from './activity.js'
 import { heroIcon } from './icons.js'
 import { freshEvents, landName, toastLines } from './standings.js'
 
@@ -162,6 +163,7 @@ export class CaravanBoard {
         joinUrl: this._joinUrl,
         enterUrl: this.cfg.device_url,
         onStart: () => this._act({ action: 'start' }),
+        onResetName: (flag) => this._resetName(flag),
         // The one way a run is closed for good: the devices learn the game is over.
         onSkip: () => { this._delete(this._code); this._finish() },
       })
@@ -169,11 +171,15 @@ export class CaravanBoard {
     } else if (phase === 'finished') {
       this._content.replaceChildren(renderPodium(this._state, { onContinue: () => this._finish(), stops: this._stops }))
     } else {
-      // The route is six times wider than tall: the map takes the full width, the standings the band below.
+      // The route is six times wider than tall: the map takes the full width, the team cards the band below.
       const mapHost = el('div', 'relative min-h-0 flex-1')
       this._content.replaceChildren(this._bar(), mapHost)
       this._map = new BoardMap(mapHost, this._stops)
-      this._scores = new Scoreboard(this._content, this._stops, { onRelease: (flag) => this._release(flag) })
+      this._scores = new TeamCards(this._content, {
+        stops: this._stops,
+        onRelease: (flag) => this._release(flag),
+        onResetName: (flag) => this._resetName(flag),
+      })
     }
     this._refresh()
   }
@@ -187,7 +193,7 @@ export class CaravanBoard {
 
   _announce (events) {
     const stops = this._stops || []
-    const lines = toastLines(events, familyOf, (i) => stops[i]?.name ?? '', this._orders || [])
+    const lines = toastLines(events, (flag) => this._teamName(flag), (i) => stops[i]?.name ?? '', this._orders || [])
     if (lines.length) this._toast(lines)
   }
 
@@ -304,8 +310,14 @@ export class CaravanBoard {
 
   /** A team's tablet broke or got lost: the key lets the same team (same state) in on another one. */
   _release (flag) {
-    this._act({ action: 'release', flag }, () => this._toast([t(':family can join again on a new tablet.', { family: familyOf(flag) })]))
+    this._act({ action: 'release', flag }, () => this._toast([t(':team can join again on a new tablet.', { team: this._teamName(flag) })]))
   }
+
+  /** The teacher's answer to a rude name: the team goes by its family again (S62). */
+  _resetName (flag) { this._act({ action: 'reset_name', flag }) }
+
+  /** A flag's team as the class knows it: its typed name, else its family. */
+  _teamName (flag) { return teamName(this._state?.teams?.find(team => team.flag === flag) ?? { flag }) }
 
   // ── Server ───────────────────────────────────────────────────────────────────────────────
 

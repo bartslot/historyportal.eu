@@ -4,12 +4,13 @@
  * where everyone is").
  *
  * Ten browser contexts are ten tablets: each picks its own merchant flag (two race for the same one, and
- * exactly one gets it, like Mario Kart), shops at Tana, leaves, and travels at its own pace (round 3: no
+ * exactly one gets it, like Mario Kart) and types its team's name; the board's lobby shows a tile per team
+ * with that name, and the teacher resets one. Then each shops at Tana, leaves, and travels at its own pace (round 3: no
  * turns, nobody waits). One team takes an order and buys 3 linen; another tablet sees Tana's linen go up
- * by 1 silver. The board must show every team's token on the stop the server says it is on. Then a raid,
- * then the podium.
+ * by 1 silver. The board must show every team's token on the stop the server says it is on, and a card per
+ * team with its name and a status line. Then a raid, then the podium.
  *
- *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=24 PW_BASE_URL=http://127.0.0.1:8011 \
+ *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=18034 PW_BASE_URL=http://127.0.0.1:8021 \
  *     npx playwright test caravan-multiplayer --project=chromium
  *
  * Silent: the config passes --mute-audio and every context gets the stub below.
@@ -33,7 +34,11 @@ const SILENT = `(() => {
   HTMLMediaElement.prototype.play = function () { this.muted = true; return p.call(this) }
 })()`;
 
-const flagIds = (JSON.parse(readFileSync('resources/icons/flags/flags.json', 'utf8')) as Array<{ id: string }>).map((f) => f.id);
+const flags = JSON.parse(readFileSync('resources/icons/flags/flags.json', 'utf8')) as Array<{ id: string, family: string }>;
+const flagIds = flags.map((f) => f.id);
+const familyOf = (id: string): string => flags.find((f) => f.id === id)?.family ?? id;
+/** The name tablet `i` types on the name step. */
+const teamName = (i: number): string => `Team ${i + 1}`;
 
 async function device (browser: Browser, code: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
@@ -53,11 +58,15 @@ async function act (page: Page, selector: string): Promise<number> {
   return response.status();
 }
 
-async function pick (page: Page, flag: string): Promise<number> {
+/** Flag, Ready, then the name step: types `name` and taps Go, which joins. */
+async function pick (page: Page, flag: string, name: string): Promise<number> {
   await page.locator(`[data-flag="${flag}"]`).click();
+  await page.locator('[data-action="ready"]').click();
+  await expect(page.locator('[data-screen="name"]')).toBeVisible();
+  await page.locator('[data-team-name]').fill(name);
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/join')),
-    page.locator('[data-action="ready"]').click(),
+    page.locator('[data-action="name-go"]').click(),
   ]);
   return response.status();
 }
@@ -158,18 +167,40 @@ test('ten teams and the class board play the caravan game together', async ({ br
 
   // Ten tablets join. Teams 8 and 9 both want flag 8 at the same moment: one gets it, the other picks again.
   const devices = await Promise.all(Array.from({ length: TEAMS }, () => device(browser, code)));
-  for (let i = 0; i < 8; i++) expect(await pick(devices[i], flagIds[i])).toBe(200);
-  const raced = await Promise.all([pick(devices[8], flagIds[8]), pick(devices[9], flagIds[8])]);
+  for (let i = 0; i < 8; i++) expect(await pick(devices[i], flagIds[i], teamName(i))).toBe(200);
+  const raced = await Promise.all([pick(devices[8], flagIds[8], teamName(8)), pick(devices[9], flagIds[8], teamName(9))]);
   expect([...raced].sort()).toEqual([200, 409]);
-  const loserPage = raced[0] === 409 ? devices[8] : devices[9];
+  const loser = raced[0] === 409 ? 8 : 9;
+  const loserPage = devices[loser];
   await expect(loserPage.locator('[data-screen="select"]')).toBeVisible();
   await expect(loserPage.locator(`[data-flag="${flagIds[8]}"][data-taken]`)).toBeVisible();
-  expect(await pick(loserPage, flagIds[10])).toBe(200);
+  // A name another team has (whatever its case) is refused on the name step; the tablet keeps its flag.
+  expect(await pick(loserPage, flagIds[10], teamName(0).toUpperCase())).toBe(409);
+  await expect(loserPage.locator('[data-name-error]')).toHaveText(/\S/);
+  await loserPage.locator('[data-team-name]').fill(teamName(loser));
+  const [named] = await Promise.all([
+    loserPage.waitForResponse((r) => r.url().includes('/join')),
+    loserPage.locator('[data-action="name-go"]').click(),
+  ]);
+  expect(named.status()).toBe(200);
 
   for (const page of devices) await expect(page.locator('[data-screen="lobby"]')).toBeVisible();
+  for (let i = 0; i < TEAMS; i++) await expect(devices[i].locator('[data-screen="lobby"] h1')).toHaveText(teamName(i));
+
+  // The board's lobby: a tile per team that joined, with the name it typed.
+  await expect(board.locator('[data-tile]')).toHaveCount(TEAMS);
   await expect(board.locator('[data-lobby-flag][data-taken]')).toHaveCount(TEAMS);
+  const joined = (await serverState(request, code)).teams as Array<{ flag: string, name: string | null }>;
+  for (const team of joined) await expect(board.locator(`[data-tile="${team.flag}"]`)).toContainText(team.name ?? '');
   await devices[0].screenshot({ path: `${SHOTS}/device-lobby.png` });
   await board.screenshot({ path: `${SHOTS}/board-lobby.png` });
+
+  // The teacher resets a rude name: the tile goes back to the family.
+  const rude = flagIds[1];
+  await board.locator(`[data-tile="${rude}"] button`).first().click();
+  await board.locator('[data-action="reset-name"]').click();
+  await expect(board.locator(`[data-tile="${rude}"]`)).toContainText(familyOf(rude));
+  await expect(board.locator(`[data-tile="${rude}"]`)).not.toContainText(teamName(1));
 
   // A flag is fixed once taken: a reload goes straight back in as the same team.
   await devices[0].reload();
@@ -244,6 +275,15 @@ test('ten teams and the class board play the caravan game together', async ({ br
     return off;
   }, { timeout: 10_000 }).toEqual([]);
   expect(Math.max(...state.teams.map((t: { stop: number }) => t.stop))).toBeGreaterThan(0);
+
+  // A card per team: its name (the family when it has none) and a status line.
+  await expect(board.locator('[data-card]')).toHaveCount(TEAMS);
+  for (const team of state.teams as Array<{ flag: string, name: string | null }>) {
+    const card = board.locator(`[data-card="${team.flag}"]`);
+    await expect(card).toContainText(team.name ?? familyOf(team.flag));
+    await expect(card.locator('[data-card-status]')).toHaveText(/\S/);
+  }
+  expect(state.teams.find((t: { flag: string }) => t.flag === rude).name).toBeNull();
 
   // A raid on the steppe reaches every device and the board.
   await board.locator('[data-action="raid"]').click();

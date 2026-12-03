@@ -9,6 +9,7 @@
 import { t } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { familyOf, flagToken } from './flags.js'
+import { teamName } from './activity.js'
 import { heroIcon } from './icons.js'
 import { ranked } from './standings.js'
 import { button } from './lobby.js'
@@ -41,8 +42,10 @@ function step ({ team, place }, stops) {
   block.style.height = size.step
   block.style.fontSize = 'clamp(28px, 7cqh, 80px)'
   block.textContent = String(place)
-  col.append(token, el('p', 'w-full truncate text-center text-xl font-semibold', familyOf(team.flag)),
-    el('p', 'w-full truncate text-center text-lg text-panel-hint', whereOf(team, stops)), silver(team, 'text-xl'), block)
+  col.append(token, el('p', 'w-full truncate text-center text-xl font-semibold', teamName(team)))
+  // The family as the second line where there is room (B63): only when the team typed a name.
+  if (team.name) col.append(el('p', 'w-full truncate text-center text-base text-panel-hint', familyOf(team.flag)))
+  col.append(el('p', 'w-full truncate text-center text-lg text-panel-hint', whereOf(team, stops)), silver(team, 'text-xl'), block)
   return col
 }
 
@@ -62,7 +65,7 @@ export function renderPodium (state, { onContinue, stops = [] }) {
     const li = el('li', 'flex h-11 min-w-0 items-center gap-3 border-b border-panel-hairline text-lg')
     li.append(el('span', 'w-8 text-right font-semibold tabular-nums text-panel-hint', String(place)),
       flagToken(team.flag, 'h-8 w-8 border-base-content'),
-      el('span', 'min-w-0 flex-1 truncate font-semibold', familyOf(team.flag)),
+      el('span', 'min-w-0 flex-1 truncate font-semibold', teamName(team)),
       el('span', 'shrink-0 truncate text-base text-panel-hint', whereOf(team, stops)),
       silver(team, ''))
     rest.appendChild(li)

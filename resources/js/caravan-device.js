@@ -1,7 +1,8 @@
 /**
  * A team's tablet in the caravan game (/caravan/{code}, opened from the class screen's QR). Tana to
- * Almaliq, 1341: pick a merchant family's flag (fixed once ready), shop in the town square, read the city's
- * news, take orders, travel the road one stop a tap at the team's own pace, answer the event cards.
+ * Almaliq, 1341: pick a merchant family's flag (fixed once ready) and name the team, shop in the town square,
+ * read the city's news, take orders, travel the road one stop a tap at the team's own pace, answer the event
+ * cards.
  * Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md and the round 3 spec
  * (2026-12-02-caravan-own-pace-and-city-plans.md).
  *
@@ -17,7 +18,7 @@ import { newsText } from './caravan/shared/news.js'
 import { myTeam, screenFor } from './caravan/device/route.js'
 import { createReconnecting, createToast, el, shake } from './caravan/device/ui.js'
 import { hud } from './caravan/device/hud.js'
-import { lobby, select } from './caravan/device/join.js'
+import { lobby, name as nameScreen, select } from './caravan/device/join.js'
 import { gate, inn, square } from './caravan/device/town.js'
 import { market } from './caravan/device/market.js'
 import { stable } from './caravan/device/stable.js'
@@ -26,10 +27,10 @@ import { card } from './caravan/device/card.js'
 import { lostText, orders } from './caravan/device/orders.js'
 import { caught, finished, gone, loading } from './caravan/device/end.js'
 
-const SCREENS = { select, lobby, square, market, stable, inn, orders, gate, road, card, caught, finished, gone, loading }
+const SCREENS = { select, name: nameScreen, lobby, square, market, stable, inn, orders, gate, road, card, caught, finished, gone, loading }
 // How long a moved price keeps its arrow in the market.
 const ARROW_MS = 4000
-const NO_HUD = ['select', 'lobby', 'loading', 'gone']
+const NO_HUD = ['select', 'name', 'lobby', 'loading', 'gone']
 
 const cfg = window.CARAVAN_DEVICE
 const root = document.querySelector('[data-caravan-device]')
@@ -57,6 +58,8 @@ const ctx = {
   me: null,
   view: 'square',
   selected: null,
+  // Ready was tapped: the name step shows until the join answers (D61).
+  naming: false,
   result: null,
   caught: false,
   gone: false,
@@ -103,7 +106,7 @@ function render () {
 
   if (ctx.team && !NO_HUD.includes(name)) {
     const { node, values } = hud(ctx, ctx.team, shown.hudValues)
-    const key = JSON.stringify(values)
+    const key = JSON.stringify([values, ctx.team.name ?? null])
     if (key !== shown.hud) {
       hudHost.replaceChildren(node)
       shown = { ...shown, hud: key, hudValues: values }
@@ -295,17 +298,33 @@ ctx.pick = (flag) => {
 ctx.closeResult = () => { ctx.caught = ctx.caught || !!ctx.result?.caught; ctx.result = null; render() }
 ctx.closeCaught = () => { ctx.caught = false; ctx.view = 'square'; render() }
 
-ctx.ready = async (node) => {
+/** Ready on the flag select: a new team names itself first (D61); a team the teacher let in again keeps its name. */
+ctx.ready = (node) => {
   if (!ctx.selected) return
+  if (ctx.state?.teams?.some(tm => tm.flag === ctx.selected && tm.released)) return joinTeam(node, null)
+  ctx.naming = true
+  render()
+}
+ctx.nameGo = (node, typed) => joinTeam(node, String(typed ?? '').trim() || null)
+
+async function joinTeam (node, teamName) {
   node.disabled = true
   try {
-    const body = await client.join(ctx.selected)
+    const body = await client.join(ctx.selected, null, teamName)
+    ctx.naming = false
     remember({ flag: body.flag, token: body.token, epoch: epochOf(body.state, body.flag) })
     render()
   } catch (err) {
     node.disabled = false
     shake(node)
+    // Another team has that name: say so under the field and keep the flag.
+    if (err instanceof CaravanError && err.code === 'name_taken') {
+      const line = screenHost.querySelector('[data-name-error]')
+      if (line) line.textContent = t(err.message)
+      return
+    }
     if (err instanceof CaravanError && err.status === 409) {
+      ctx.naming = false
       ctx.selected = null
       sayError(err.code === 'game_full' ? t(err.message) : t('Another team took this flag.'))
       client.refresh()

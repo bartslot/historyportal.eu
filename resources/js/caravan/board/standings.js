@@ -37,9 +37,9 @@ export function freshEvents (events, seen) {
 
 /**
  * One line of the toast for an event, or null for those the board does not announce.
- * `family(flag)` and `place(stopIndex)` name things; `orders` is the board config's list of offers.
+ * `name(flag)` names a team (its typed name, else its family), `place(stopIndex)` a stop; `orders` is the board config's list of offers.
  */
-export function eventLine (event, family = (f) => f, place = (s) => String(s), orders = []) {
+export function eventLine (event, name = (f) => f, place = (s) => String(s), orders = []) {
   switch (event?.type) {
     case 'raid': {
       const results = event.results || []
@@ -52,14 +52,14 @@ export function eventLine (event, family = (f) => f, place = (s) => String(s), o
         caught: count('caught'),
       })
     }
-    case 'caught': return t(':family was caught.', { family: family(event.flag) })
-    case 'arrived': return t(':family reached :city.', { family: family(event.flag), city: place(event.stop) })
-    case 'finished': return event.flag ? t(':family finished.', { family: family(event.flag) }) : null
+    case 'caught': return t(':team was caught.', { team: name(event.flag) })
+    case 'arrived': return t(':team reached :city.', { team: name(event.flag), city: place(event.stop) })
+    case 'finished': return event.flag ? t(':team finished.', { team: name(event.flag) }) : null
     case 'delivered': {
       const order = orders.find(o => o?.id === event.order)
       if (!order) return null
-      return t('The :family family delivered :count :item to :city.', {
-        family: family(event.flag), count: num(order.qty), item: itemName(order.item), city: place(event.stop),
+      return t('The :team team delivered :count :item to :city.', {
+        team: name(event.flag), count: num(order.qty), item: itemName(order.item), city: place(event.stop),
       })
     }
     default: return null
@@ -70,11 +70,11 @@ export function eventLine (event, family = (f) => f, place = (s) => String(s), o
  * The toast's lines for a batch of events: no line twice, and no "reached Almaliq" when the same
  * team's "finished" is in the batch (tester 12-02 saw both).
  */
-export function toastLines (events = [], family, place, orders = []) {
+export function toastLines (events = [], name, place, orders = []) {
   const finished = new Set(events.filter(e => e?.type === 'finished' && e.flag).map(e => e.flag))
   const lines = events
     .filter(e => !(e?.type === 'arrived' && finished.has(e.flag)))
-    .map(e => eventLine(e, family, place, orders))
+    .map(e => eventLine(e, name, place, orders))
     .filter(Boolean)
   return [...new Set(lines)]
 }
