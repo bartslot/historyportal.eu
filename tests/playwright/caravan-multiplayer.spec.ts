@@ -11,8 +11,10 @@
  * roads. End: the podium on the board, the place on every tablet.
  *
  * A second test fills the board for its hardest screen (F3): fifteen teams and every road laid, at 1280x720
- * and 1920x1080. No city name, animal or city icon may overlap another, names stay 24 px or more, and the
- * fifteen cards fit under the map with 44 px name buttons. It saves the screenshots the tester looks at.
+ * and 1920x1080, in lay (fifteen tokens in Tana) and in travel (the teams spread out). No city name, animal,
+ * city icon or team token may overlap another, no token may sit on a road (G1), names stay 24 px or more,
+ * and the fifteen cards fit under the map with name buttons of exactly 44 px (G4). The podium explains a
+ * tie broken by time (G5). It saves the screenshots the tester looks at.
  *
  *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=18034 PW_BASE_URL=http://localhost:8021 \
  *     npx playwright test caravan-multiplayer --project=chromium
@@ -273,21 +275,49 @@ const FIFTEEN = ['corner', 'dandolo', 'mocenigo', 'polo', 'venier', 'doria', 'gr
 const longName = (i: number): string => `The Silk Road ${String(i + 1).padStart(2, '0')}`;
 
 type Box = { kind: string, id: string, x: number, y: number, w: number, h: number };
+type Segment = { id: string, x1: number, y1: number, x2: number, y2: number, w: number };
 
-/** Every city name, laid animal and city icon on the board's map, as page boxes, and the names' font sizes. */
-async function mapBoxes (board: Page): Promise<{ boxes: Box[], fonts: number[] }> {
+/**
+ * Every city name, laid animal, city icon and team token on the board's map as page boxes, every road as a
+ * page segment with its width, and the names' font sizes.
+ */
+async function mapBoxes (board: Page): Promise<{ boxes: Box[], roads: Segment[], fonts: number[] }> {
   return board.evaluate(() => {
     const box = (kind: string, id: string, n: Element) => { const r = n.getBoundingClientRect(); return { kind, id, x: r.x, y: r.y, w: r.width, h: r.height }; };
     const labels = [...document.querySelectorAll('text[data-city]')];
+    const lines = [...document.querySelectorAll('line[data-road]')] as SVGLineElement[];
+    const at = (n: SVGLineElement, k: string) => Number(n.getAttribute(k));
     return {
       boxes: [
         ...labels.map((n) => box('label', (n as SVGElement).dataset.city ?? '', n)),
         ...[...document.querySelectorAll('[data-road-animal]')].map((n) => box('animal', (n as HTMLElement).dataset.roadAnimal ?? '', n)),
         ...[...document.querySelectorAll('circle[data-city-icon]')].map((n) => box('icon', n.getAttribute('data-city-icon') ?? '', n)),
+        ...[...document.querySelectorAll('[data-token]')].map((n) => box('token', (n as HTMLElement).dataset.token ?? '', n)),
       ],
+      roads: lines.map((n) => {
+        const o = n.ownerSVGElement!.getBoundingClientRect();
+        return { id: n.dataset.road ?? '', x1: o.x + at(n, 'x1'), y1: o.y + at(n, 'y1'), x2: o.x + at(n, 'x2'), y2: o.y + at(n, 'y2'), w: at(n, 'stroke-width') };
+      }),
       fonts: labels.map((n) => parseFloat(getComputedStyle(n).fontSize)),
     };
   });
+}
+
+/** Tokens that sit on a road line by more than a pixel (G1). */
+function onRoads (boxes: Box[], roads: Segment[]): string[] {
+  const out: string[] = [];
+  for (const t of boxes.filter((b) => b.kind === 'token')) {
+    const cx = t.x + t.w / 2;
+    const cy = t.y + t.h / 2;
+    for (const r of roads) {
+      const dx = r.x2 - r.x1;
+      const dy = r.y2 - r.y1;
+      const k = Math.max(0, Math.min(1, ((cx - r.x1) * dx + (cy - r.y1) * dy) / (dx * dx + dy * dy)));
+      const d = t.w / 2 + r.w / 2 - Math.hypot(cx - (r.x1 + k * dx), cy - (r.y1 + k * dy));
+      if (d > 1) out.push(`token:${t.id} x road:${r.id} (${Math.round(d)} px)`);
+    }
+  }
+  return out;
 }
 
 /** How far two shapes overlap, in px (0 when apart): icons and animals are circles, names are boxes. */
@@ -325,16 +355,18 @@ function overlaps (boxes: Box[]): string[] {
 async function checkBoard (board: Page, size: { width: number, height: number }, shot: string) {
   expect(board.viewportSize()).toEqual(size);
   await expect(board.locator('[data-road-animal]')).toHaveCount(12);
-  await board.waitForTimeout(400); // the map settles its tokens
-  const { boxes, fonts } = await mapBoxes(board);
+  await board.waitForTimeout(1_200); // a moved token glides 900 ms to its city
+  const { boxes, roads, fonts } = await mapBoxes(board);
   expect(boxes.filter((b) => b.kind === 'label')).toHaveLength(10);
+  expect(boxes.filter((b) => b.kind === 'token')).toHaveLength(15);
   expect(Math.min(...fonts)).toBeGreaterThanOrEqual(24);
   expect(overlaps(boxes)).toEqual([]);
+  expect(onRoads(boxes, roads)).toEqual([]);
   const cards = await board.locator('[data-card]').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().bottom));
   expect(cards).toHaveLength(15);
   expect(Math.max(...cards)).toBeLessThanOrEqual(size.height);
   const names = await board.locator('[data-card] button:not([data-action])').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
-  expect(Math.min(...names)).toBeGreaterThanOrEqual(44);
+  expect([...new Set(names.map((h) => Math.round(h)))]).toEqual([44]);
   await board.screenshot({ path: `${SHOTS}/${shot}` });
 }
 
@@ -392,7 +424,12 @@ test('the board map stays readable with fifteen teams and every road laid', asyn
   const heights = await tablet.locator('li[data-road]').evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().height)))]);
   expect(heights).toEqual([56]); // F8: one height, long names cut
   await tablet.screenshot({ path: `${SHOTS}/device-15-lay-390.png`, fullPage: true });
+  // G3: the rows stay put when the line above them turns into "Your ... are on ...".
+  const tops = () => tablet.locator('li[data-road]').evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)));
+  const before = await tops();
   expect(await lay(tablet, mine)).toBe(200);
+  await expect(tablet.locator('[data-lay-line]')).toContainText('Tana – Saray');
+  expect(await tops()).toEqual(before);
 
   // The hardest board: every road laid, fifteen tokens in Tana.
   await checkBoard(board, { width: 1280, height: 720 }, 'board-15-lay-720.png');
@@ -400,7 +437,6 @@ test('the board map stays readable with fifteen teams and every road laid', asyn
   const big = await openBoard(browser, { width: 1920, height: 1080 });
   expect(big.code).toBe(code);
   await checkBoard(big.board, { width: 1920, height: 1080 }, 'board-15-lay-1080.png');
-  await big.board.context().close();
 
   // Travel (the clock may have ended lay already: Next names lay then and changes nothing).
   await board.locator('[data-action="next"]').click();
@@ -408,14 +444,44 @@ test('the board map stays readable with fifteen teams and every road laid', asyn
   await expect(tablet.locator('[data-screen="travel"]')).toBeVisible();
   await expect(tablet.locator('[data-new-seal]').first()).toBeVisible();
   await tablet.screenshot({ path: `${SHOTS}/device-15-travel-390.png`, fullPage: true });
+
+  // The teams spread out: team i rides to up to i % 4 new cities, so tokens stand all along the route.
+  const spread = await tablet.evaluate(async ({ code, teams, roads }) => {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    type S = { roads: Record<string, { animal: string }>, teams: Array<{ flag: string, city: string, hand: Record<string, number>, seals: string[] }>, ranking: Array<{ flag: string, seals: number, rank: number }> };
+    let state = (await (await fetch(`/caravan/${code}/state`)).json()).state as S;
+    for (let i = 0; i < teams.length; i++) {
+      for (let m = 0; m < i % 4; m++) {
+        const me = state.teams.find((t) => t.flag === teams[i].flag)!;
+        const options = roads.filter((r: { a: string, b: string }) => r.a === me.city || r.b === me.city)
+          .map((r: { id: string, a: string, b: string }) => ({ to: r.a === me.city ? r.b : r.a, animal: state.roads[r.id]?.animal }))
+          .filter((o: { to: string, animal?: string }) => o.animal && me.hand[o.animal] > 0 && o.to !== 'tana' && !me.seals.includes(o.to));
+        if (!options.length) break;
+        const res = await fetch(`/caravan/${code}/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Caravan-Token': teams[i].token }, body: JSON.stringify({ flag: teams[i].flag, action: 'move', city: options[i % options.length].to }) });
+        if (!res.ok) break;
+        state = (await res.json()).state as S;
+      }
+    }
+    return state;
+  }, { code, teams: joined, roads: await tablet.evaluate(() => (window as unknown as { CARAVAN_DEVICE: { board: { roads: unknown[] } } }).CARAVAN_DEVICE.board.roads) });
+  expect(new Set(spread.teams.map((t) => t.city)).size).toBeGreaterThan(3);
+  for (const page of [board, big.board]) await expect.poll(() => tokensOff(page, spread.teams as Team[]), { timeout: 10_000 }).toEqual([]);
   await checkBoard(board, { width: 1280, height: 720 }, 'board-15-travel-720.png');
+  await checkBoard(big.board, { width: 1920, height: 1080 }, 'board-15-travel-1080.png');
   await expect(board.locator('[data-toast]')).toBeHidden();
 
-  // End: the podium says "seals" after each count (F5), and the next run gets a fresh game.
+  // End: the podium says "seals" after each count (F5); equal seals on different steps get their reason
+  // (G5). The next run gets a fresh game.
+  const top = spread.ranking.slice(0, 3);
+  const timeBroken = top.some((a, i) => top.slice(i + 1).some((b) => a.seals === b.seals && a.rank !== b.rank));
   await board.locator('[data-action="end"]').click();
   await board.locator('[data-action="end-confirm"]').click();
-  await expect(board.locator('[data-podium]')).toContainText('seals');
+  for (const page of [board, big.board]) {
+    await expect(page.locator('[data-podium]')).toContainText('seals');
+    await expect(page.locator('[data-tie-break]')).toHaveCount(timeBroken ? 1 : 0);
+  }
   await board.screenshot({ path: `${SHOTS}/board-15-podium-720.png` });
+  await big.board.screenshot({ path: `${SHOTS}/board-15-podium-1080.png` });
 
-  for (const page of [board, tablet]) await page.context().close();
+  for (const page of [board, big.board, tablet]) await page.context().close();
 });
