@@ -21,17 +21,16 @@ describe('TeamCards', () => {
     return { cards, onRelease, onResetName }
   }
 
-  it('shows a card per team in ranking order with its name, family, city and seals', () => {
+  it('shows a card per team in ranking order with its name, city and seals, the family as the tooltip', () => {
     const { cards } = mount()
     cards.update({ phase: 'travel', teams: [team('polo', { name: 'Wolves' }), team('doria', { city: 'saray', seals: ['saray'] })] })
 
     expect($$('[data-card]').map(c => c.dataset.card)).toEqual(['doria', 'polo'])   // most seals first
     expect($('[data-card="polo"]').textContent).toContain('Wolves')
-    expect($('[data-card="polo"]').textContent).toContain('Polo')                     // the family under the name
+    expect($('[data-card="polo"] button').title).toBe('Polo')                         // the family, also on the flag
     expect($('[data-card="polo"] [data-card-status]').textContent).toBe('In Tana')
     expect($('[data-card="doria"] [data-card-status]').textContent).toBe('In Saray')
-    expect($('[data-card="doria"] .invisible').textContent).toBe('Doria')            // no typed name: the family line keeps its room
-    expect($('[data-card="polo"] .invisible')).toBeNull()
+    expect($('[data-card="doria"]').textContent).toContain('Doria')                  // no typed name: the family is the name
     expect($('[data-card="doria"] [data-card-seals]').textContent).toBe('1')
     expect($('[data-card="doria"] [data-card-seals]').getAttribute('aria-label')).toBe('1 seal')
     expect($('[data-card="polo"] [data-card-seals]').textContent).toBe('0')

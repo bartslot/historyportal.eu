@@ -2,7 +2,8 @@
  * The map on the class board (B2): land and seas (coastlines.json, tools/caravan/make-coastlines.mjs),
  * the ten cities as round castle icons with their names, the twelve roads as straight lines, and every
  * team as a round flag token by its city. A road with an animal on it is drawn in ink with the animal's
- * round picture at its middle; an empty road is thin and grey. Teams sharing a city fan out around it,
+ * round picture at its middle; where roads crowd, the road's `badge` offset (in badge sizes) moves the
+ * picture and a thin tie joins it to its road. An empty road is thin and grey. Each city's name sits on the side its `label` says (CaravanBoard), at 24 px or more (F3). Teams sharing a city fan out around it,
  * clear of every icon and name, and a thin leader line ties each token to its city. A token that moves
  * glides to its new city.
  *
@@ -28,6 +29,8 @@ const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 0.8, 0.24, 1)`
 /** Px between a token and the panel's edge. */
 const EDGE = 6
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+/** F3: a city name reads from the back of the class. */
+const MIN_LABEL_PX = 24
 
 function svgEl (tag, attrs = {}) {
   const node = document.createElementNS(NS, tag)
@@ -80,14 +83,16 @@ export class BoardMap {
     const { width, height } = this.root.getBoundingClientRect()
     if (!width || !height || !this.cities.length) return
     const unit = Math.min(width / 1.5, height) / 20
-    this._size = { icon: clamp(unit * 1.2, 24, 52), token: clamp(unit * 1.5, 34, 60), animal: clamp(unit * 1.4, 30, 56), font: Math.max(16, unit * 0.65) }
+    this._size = { icon: clamp(unit * 1.2, 24, 52), token: clamp(unit * 1.5, 34, 60), animal: clamp(unit * 1.4, 30, 56), font: Math.max(MIN_LABEL_PX, unit * 0.8) }
     const project = makeProjection(boundsOf(this.cities), width, height, this._size.token * 2.2)
     const raw = this.cities.map((c) => { const [x, y] = project(c.lng, c.lat); return { x, y } })
-    this._points = spread(raw, this._size.icon * 1.3 + 4)
-    this._mids = this.roads.map(r => {
+    this._points = spread(raw, this._size.icon * 1.3 + 8)
+    // Each road's animal at its middle, moved by the road's own offset where roads crowd (F3).
+    this._badges = this.roads.map(r => {
       const a = this._points[this._index.get(r.a)]
       const b = this._points[this._index.get(r.b)]
-      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      const [dx, dy] = r.badge ?? [0, 0]
+      return { x: (a.x + b.x) / 2 + dx * this._size.animal, y: (a.y + b.y) / 2 + dy * this._size.animal }
     })
     this._draw(width, height, project)
     this._paintRoads()
@@ -109,18 +114,25 @@ export class BoardMap {
       this._roadLines.set(r.id, line)
       roads.appendChild(line)
     })
+    // The tie from a moved animal to its road's middle, shown while the road has an animal.
+    this._ties = new Map()
+    this.roads.forEach((r, k) => {
+      if (!r.badge) return
+      const a = this._points[this._index.get(r.a)]
+      const b = this._points[this._index.get(r.b)]
+      const tie = svgEl('line', { x1: (a.x + b.x) / 2, y1: (a.y + b.y) / 2, x2: this._badges[k].x, y2: this._badges[k].y, stroke: PAPER.ink, 'stroke-width': 2, 'stroke-linecap': 'round' })
+      this._ties.set(r.id, tie)
+      roads.appendChild(tie)
+    })
     const cities = svgEl('g')
     const names = svgEl('g', { 'font-size': font, 'font-weight': 600, 'text-anchor': 'middle', fill: PAPER.ink, stroke: PAPER.land, 'stroke-width': 6, 'paint-order': 'stroke', 'stroke-linejoin': 'round' })
     const r = this._radius()
     this.cities.forEach((city, i) => {
       const { x, y } = this._points[i]
-      cities.appendChild(svgEl('circle', { cx: x, cy: y, r, fill: PAPER.city, stroke: PAPER.castle, 'stroke-width': 3 }))
+      cities.appendChild(svgEl('circle', { cx: x, cy: y, r, fill: PAPER.city, stroke: PAPER.castle, 'stroke-width': 3, 'data-city-icon': city.id }))
       const g = r * 1.2
       cities.appendChild(cityGlyph(x - g / 2, y - g / 2, g, PAPER.castle))
-      // Under the icon, or beside it when another city sits just under it (Saray over Astrakhan).
-      const label = this._cityBelow(i)
-        ? svgEl('text', { x: x - r - font * 0.4, y: y + font * 0.35, 'text-anchor': 'end' })
-        : svgEl('text', { x, y: y + r + font * 1.05 })
+      const label = svgEl('text', labelSpot(city.label, x, y, r, font))
       label.textContent = t(city.name)
       label.dataset.city = city.id
       names.appendChild(label)
@@ -131,20 +143,13 @@ export class BoardMap {
     this.leaders.setAttribute('viewBox', `0 0 ${width} ${height}`)
     this._obstacles = [
       ...this._points.map(p => ({ ...p, r: r + 3 })),
-      // Every road's middle, laid or not, so a token never jumps when an animal arrives under it.
-      ...this._mids.map(p => ({ ...p, r: animal / 2 + 2 })),
+      // Every road's animal spot, laid or not, so a token never jumps when an animal arrives under it.
+      ...this._badges.map(p => ({ ...p, r: animal / 2 + 2 })),
       ...[...names.children].flatMap(boxCircles),
     ]
   }
 
   _radius () { return this._size.icon * 0.65 }
-
-  /** Whether another city sits just under city i (Saray over Astrakhan): its name goes beside it. */
-  _cityBelow (i) {
-    const p = this._points[i]
-    const reach = this._size.icon * 2.5
-    return this._points.some((q, j) => j !== i && q.y > p.y && Math.hypot(q.x - p.x, q.y - p.y) < reach && q.y - p.y > Math.abs(q.x - p.x))
-  }
 
   /** A laid road: ink, with its animal's picture at its middle. An empty one: thin and grey. */
   _paintRoads () {
@@ -157,6 +162,7 @@ export class BoardMap {
       node.setAttribute('stroke', laid ? PAPER.ink : PAPER.empty)
       node.setAttribute('stroke-width', laid ? line : 2)
       node.toggleAttribute('data-laid', !!laid)
+      this._ties.get(r.id)?.style.setProperty('display', laid ? '' : 'none')
       if (!laid) return
       keep.add(r.id)
       const size = this._size.animal
@@ -168,7 +174,7 @@ export class BoardMap {
         badge.dataset.roadAnimal = r.id
         this.animals.appendChild(badge)
       }
-      const { x, y } = this._mids[k]
+      const { x, y } = this._badges[k]
       Object.assign(badge.style, { width: `${size}px`, height: `${size}px`, transform: `translate(${x - size / 2}px, ${y - size / 2}px)` })
     })
     for (const badge of [...this.animals.children]) if (!keep.has(badge.dataset.roadAnimal)) badge.remove()
@@ -264,6 +270,14 @@ export class BoardMap {
     line.style.transition = `opacity 250ms ease ${GLIDE_MS}ms`
     line.style.opacity = '1'
   }
+}
+
+/** Where a city's name goes: under its icon (the default), above, left or right of it. */
+function labelSpot (side, x, y, r, font) {
+  if (side === 'above') return { x, y: y - r - font * 0.35 }
+  if (side === 'left') return { x: x - r - font * 0.3, y: y + font * 0.35, 'text-anchor': 'end' }
+  if (side === 'right') return { x: x + r + font * 0.3, y: y + font * 0.35, 'text-anchor': 'start' }
+  return { x, y: y + r + font * 1.05 }
 }
 
 /** A city name's box as a row of circles, for placeTokens()' fixed obstacles. */

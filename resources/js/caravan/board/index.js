@@ -233,7 +233,9 @@ export class CaravanBoard {
     // The code stays at hand during play: a late group, or a released team's new tablet, joins without an end.
     const code = button('', 'btn-outline gap-2 font-mono text-lg tracking-widest', 'show-code', () => this._showCode())
     code.setAttribute('aria-label', t('QR code to join the game'))
-    code.append(heroIcon('qr', 'h-5 w-5'), document.createTextNode(this._code))
+    const codeText = el('span', '', this._code)
+    codeText.dataset.code = ''
+    code.append(heroIcon('qr', 'h-5 w-5'), codeText)
     bar.append(words, seconds, el('span', 'flex-1'), code,
       // The player's own controls sit under the board: this is the way back to the lesson that leaves
       // the game running; coming back to the scene picks it up again (fix round 2, B15).

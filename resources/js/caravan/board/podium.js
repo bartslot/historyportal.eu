@@ -1,7 +1,7 @@
 /**
  * The end of the game: the top three on steps (second, first, third), everyone else in a list
- * below, and Continue lesson. Places come from ranked() (shared places(): by seals, S8); equal
- * places stand on equal steps. The steps take the height the list and the button leave (fix round
+ * below, and Continue lesson. Places come from ranked() (shared places(): by seals, then who reached
+ * them first, S8 and F5); equal places stand on equal steps. Each count says "seals" (F5). The steps take the height the list and the button leave (fix round
  * 1: at 1280x720 with fifteen teams the list covered them), capped at the sizes they have on an
  * empty screen.
  */
@@ -23,8 +23,7 @@ const STEP = {
 
 function seals (team, cls) {
   const s = el('span', `inline-flex items-center gap-1 font-semibold tabular-nums ${cls}`)
-  s.append(heroIcon('seal', 'h-[1em] w-[1em]'), document.createTextNode(String(sealCount(team))))
-  s.setAttribute('aria-label', tn(':count seal|:count seals', sealCount(team)))
+  s.append(heroIcon('seal', 'h-[1em] w-[1em]'), document.createTextNode(tn(':count seal|:count seals', sealCount(team))))
   return s
 }
 

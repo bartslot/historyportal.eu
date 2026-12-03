@@ -10,7 +10,7 @@ import { t, tn } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { familyOf, flagToken } from './flags.js'
 import { teamName } from './activity.js'
-import { takenFlags } from '../shared/format.js'
+import { RULES, takenFlags } from '../shared/format.js'
 
 const QR_PX = 512
 
@@ -123,6 +123,16 @@ export class Lobby {
     where.append(document.createTextNode(before), el('strong', 'whitespace-nowrap text-base-content', String(enterUrl).replace(/^https?:\/\//, '')), document.createTextNode(after))
     top.append(where, codeText(code, 'clamp(48px, 15cqh, 170px)'), qrCode(joinUrl, 'min(24cqh, 22cqw)'))
 
+    // F9: the whole game in three lines, so the class knows what Start leads to.
+    const rules = el('ol', 'flex shrink-0 flex-wrap justify-center gap-x-[3cqw] gap-y-1 px-[4cqw] pt-[2cqh] font-semibold')
+    rules.style.fontSize = 'clamp(16px, 2.6cqh, 30px)'
+    rules.dataset.rules = ''
+    RULES.forEach((line, i) => {
+      const li = el('li', 'flex items-baseline gap-[0.4em]')
+      li.append(el('span', 'tabular-nums text-panel-label', `${i + 1}`), el('span', '', t(line)))
+      rules.appendChild(li)
+    })
+
     this._grid = el('div', 'grid min-h-0 flex-1 auto-rows-min content-center gap-[1.6cqh] overflow-clip px-[4cqw] py-[3cqh]')
     this._grid.style.gridTemplateColumns = 'repeat(5, minmax(0, 1fr))'
     this._grid.style.fontSize = 'clamp(16px, 2.8cqh, 32px)'
@@ -134,7 +144,7 @@ export class Lobby {
     const foot = el('div', 'flex shrink-0 items-center gap-3 border-t border-panel-hairline px-[4cqw] py-[2cqh]')
     foot.append(this._count, el('span', 'flex-1'), button(t('Skip the game'), 'btn-ghost', 'skip', () => onSkip()), this._start)
 
-    this.root.append(top, this._grid, foot)
+    this.root.append(top, rules, this._grid, foot)
     host.appendChild(this.root)
   }
 
