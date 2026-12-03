@@ -2,7 +2,8 @@
 /**
  * The class board booted against an in-memory server: the header (round, phase, the countdown on the
  * server's clock), the map (a line per road, the laid animal at its middle, each team's token at its
- * city), the seal toast, and Next and End sending their PATCH. The rules are the server's tests.
+ * city), seals on the cards with nothing over the map (F4), and Next (naming its phase, F1) and End sending
+ * their PATCH. The rules are the server's tests.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 
@@ -96,15 +97,16 @@ describe('class board', () => {
     // Next: the travel phase, the countdown starts again.
     $('[data-action="next"]').click()
     await vi.waitFor(() => expect($('header [data-phase]').textContent).toBe('Travel'))
-    expect(server.patches.at(-1)).toEqual({ url: '/caravan/K7QM', body: { action: 'next' } })
+    expect(server.patches.at(-1)).toEqual({ url: '/caravan/K7QM', body: { action: 'next', from: '1:lay' } })
     expect(Number($('[data-seconds]').textContent)).toBeGreaterThan(85)
     expect($('[data-card="polo"] [data-card-laid]').classList.contains('hidden')).toBe(true)
 
-    // A team travels to Saray and takes its seal: the token moves, the class reads it in the toast.
-    server.bump({ events: [{ id: 1, type: 'seal', flag: 'polo', city: 'saray' }] }, { city: 'saray', seals: ['saray'] })
+    // A team travels to Saray and takes its seal: the token moves, the card counts it, no toast over the map.
+    server.bump({ events: [{ id: 1, type: 'seal', flag: 'polo', city: 'saray' }] }, { city: 'saray', seals: ['saray'], sealed_at: 1 })
     await vi.waitFor(() => expect($('[data-token="polo"]').dataset.city).toBe('saray'))
-    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('Wolves reached Saray.'))
     expect($('[data-card="polo"] [data-card-seals]').textContent).toBe('1')
+    await new Promise(r => setTimeout(r, 50))
+    expect($('[data-toast]')?.textContent ?? '').toBe('')
 
     // End asks first, then ends the game for every team: the podium.
     $('[data-action="end"]').click()

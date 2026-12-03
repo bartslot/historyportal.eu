@@ -14,6 +14,12 @@ export const ANIMAL_LABELS = { camels: 'Camels', horses: 'Horses', donkeys: 'Don
 export const ANIMAL_WORDS = { camels: 'camels', horses: 'horses', donkeys: 'donkeys' }
 export const ANIMAL_IMAGES = { camels: 'camel.webp', horses: 'horse.webp', donkeys: 'donkey.webp' }
 export const PHASE_LABELS = { lay: 'Lay your animals', travel: 'Travel' }
+/** F9: the whole game in three lines, on the tablet's and the board's lobby. */
+export const RULES = [
+  'Lay an animal on a road from your city.',
+  'In Travel, pay 1 card of that animal to go along that road.',
+  'Every new city gives a seal.',
+]
 
 /** One merchant family from flags.json, with safe fallbacks for a missing or partial entry. */
 export function flagInfo (flags, id) {
@@ -85,14 +91,23 @@ export function secondsLeft (endsAt, offset = 0, nowMs = Date.now()) {
 
 export const sealCount = (team) => (Array.isArray(team?.seals) ? team.seals.length : 0)
 
-/** The ranking (S8): most seals first; 0 = equal seals, so the two share a place. */
+const sealedAt = (team) => (Number.isFinite(team?.sealed_at) ? team.sealed_at : Infinity)
+
+/**
+ * The ranking (S8, F5): most seals first; on equal seals, the team that reached them first (its
+ * `sealed_at`, the server's event order). 0 only for teams that never got a seal: they share a place.
+ */
 export function compareTeams (a, b) {
-  return sealCount(b) - sealCount(a)
+  const bySeals = sealCount(b) - sealCount(a)
+  if (bySeals) return bySeals
+  const x = sealedAt(a)
+  const y = sealedAt(b)
+  return x === y ? 0 : x < y ? -1 : 1
 }
 
 /**
- * Places by seals, in the given order for equal seals; equal seals share one (1, 1, 3), so the board and
- * every device name the same place. @returns {{team: object, place: number}[]}
+ * Places by seals, then who reached them first; teams with no seal share one (1, 2, 3, 3), so the board
+ * and every device name the same place as the server. @returns {{team: object, place: number}[]}
  */
 export function places (teams) {
   const sorted = [...(teams ?? [])].sort(compareTeams)
@@ -106,16 +121,6 @@ export function places (teams) {
 /** 1-based place of a flag (shared on a tie), or null. */
 export function rankOf (teams, flag) {
   return places(teams).find(p => p.team.flag === flag)?.place ?? null
-}
-
-/** A stable key for one event: its `id` (the game's event_seq). */
-export const eventKey = (e) => `id:${e?.id}`
-
-/** The events not seen before, and the updated seen set (a new Set; the old one is left alone). */
-export function freshEvents (events, seen) {
-  const list = Array.isArray(events) ? events : []
-  const fresh = list.filter(e => !seen.has(eventKey(e)))
-  return { fresh, seen: new Set([...seen, ...list.map(eventKey)]) }
 }
 
 /** Flags another tablet may not pick: flags_taken (a released flag is not in it), else the teams not released. */

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import {
   ANIMALS, flagInfo, swatchBackground, cityOf, roadLabel, roadsFrom, travelOptions, laidBy, clockOffset, secondsLeft,
-  sealCount, places, rankOf, freshEvents, eventKey, takenFlags,
+  sealCount, places, rankOf, takenFlags,
 } from '../shared/format.js'
 import { CaravanClient, CaravanError, stateUrl, isNewer, refusalText } from '../shared/api.js'
 import { screenFor, myTeam } from '../device/route.js'
@@ -95,11 +95,14 @@ describe('format', () => {
     expect(rankOf(teams, 'zz')).toBe(null)
   })
 
-  it('reports each event once, by its id', () => {
-    const first = freshEvents([{ id: 1, type: 'seal' }], new Set())
-    expect(first.fresh).toHaveLength(1)
-    const again = freshEvents([{ id: 1, type: 'seal' }, { id: 2, type: 'seal' }], first.seen)
-    expect(again.fresh.map(eventKey)).toEqual(['id:2'])
+  it('on equal seals, the team that reached them first ranks higher; only a true tie shares (F5)', () => {
+    const teams = [
+      { flag: 'late', seals: ['saray'], sealed_at: 5 },
+      { flag: 'early', seals: ['astrakhan'], sealed_at: 3 },
+      { flag: 'none1', seals: [] },
+      { flag: 'none2' },
+    ]
+    expect(places(teams).map(p => [p.team.flag, p.place])).toEqual([['early', 1], ['late', 2], ['none1', 3], ['none2', 3]])
   })
 
   it('frees a released flag', () => {

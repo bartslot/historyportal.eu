@@ -19,17 +19,15 @@
 import { t } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { CaravanClient, isNewer } from '../shared/api.js'
-import { PHASE_LABELS, clockOffset, freshEvents, secondsLeft } from '../shared/format.js'
+import { PHASE_LABELS, clockOffset, secondsLeft } from '../shared/format.js'
 import { BoardMap } from './map.js'
 import { TeamCards } from './cards.js'
 import { Lobby, button, joinPanel } from './lobby.js'
 import { renderPodium } from './podium.js'
-import { cityName, teamName } from './activity.js'
+import { teamName } from './activity.js'
 import { heroIcon } from './icons.js'
-import { toastLines } from './standings.js'
 
 const TOAST_MS = 6000
-const TOAST_LINES = 3
 const DEFAULT_POLL_MS = 1500
 const CLOCK_MS = 250
 
@@ -139,10 +137,6 @@ export class CaravanBoard {
 
   _apply (state) {
     if (this._closed || this._gone || !isNewer(state, this._state)) return
-    // The first state is history: the board announces only what happens while it is open.
-    const { fresh, seen } = freshEvents(state.events, this._seen ?? new Set())
-    const firstState = !this._state
-    this._seen = seen
     this._state = state
     this._offset = clockOffset(state)
     // An answer to the teacher's own tap is the newest state too: the next poll asks from there.
@@ -154,7 +148,6 @@ export class CaravanBoard {
     else this._refresh()
     // The podium speaks for itself: a toast from just before the end must not sit over it (tester 12-02).
     if (state.phase === 'finished') { clearTimeout(this._toastTimer); this._toastEl.classList.add('hidden') }
-    else if (!firstState) this._announce(fresh)
   }
 
   _render () {
@@ -210,17 +203,12 @@ export class CaravanBoard {
     if (node && left !== null && node.textContent !== String(left)) node.textContent = String(left)
   }
 
-  _announce (events) {
-    const lines = toastLines(events, (flag) => this._teamName(flag), (id) => cityName(this._board?.cities, id))
-    if (lines.length) this._toast(lines)
-  }
-
-  /** The one toast: the newest lines, the rest counted. */
-  _toast (lines) {
-    const shown = lines.slice(-TOAST_LINES)
-    const more = lines.length - shown.length
-    this._toastEl.replaceChildren(...shown.map(line => el('p', '', line)))
-    if (more > 0) this._toastEl.appendChild(el('p', 'text-panel-hint', t('and :count more', { count: more })))
+  /**
+   * The one toast, for the teacher's own taps only (a team let in again, a refusal): the game's seals show
+   * on the team cards, never over the map (F4).
+   */
+  _toast (line) {
+    this._toastEl.textContent = line
     this._toastEl.classList.remove('hidden')
     clearTimeout(this._toastTimer)
     this._toastTimer = setTimeout(() => this._toastEl.classList.add('hidden'), TOAST_MS)
@@ -250,8 +238,9 @@ export class CaravanBoard {
       // The player's own controls sit under the board: this is the way back to the lesson that leaves
       // the game running; coming back to the scene picks it up again (fix round 2, B15).
       button(t('Continue the lesson'), 'btn-ghost', 'leave', () => this._finish()),
-      button(t('Next'), 'btn-primary min-w-28', 'next', () => this._act({ action: 'next' })),
-      this._menuWrap('end', button(t('End'), 'btn-ghost', 'end', () => this._toggleMenu('end')), 'dialog'),
+      // F1: Next names the phase it ends; one the clock (or another tap) already ended ends nothing.
+      button(t('Next'), 'btn-primary min-w-28', 'next', () => this._act({ action: 'next', from: `${this._state.round}:${this._state.phase}` })),
+      this._menuWrap('end', button(t('Stop'), 'btn-ghost', 'end', () => this._toggleMenu('end')), 'dialog'),
     )
     return bar
   }
@@ -319,7 +308,7 @@ export class CaravanBoard {
 
   /** A team's tablet broke or got lost: the key lets the same team (same state) in on another one. */
   _release (flag) {
-    this._act({ action: 'release', flag }, () => this._toast([t(':team can join again on a new tablet.', { team: this._teamName(flag) })]))
+    this._act({ action: 'release', flag }, () => this._toast(t(':team can join again on a new tablet.', { team: this._teamName(flag) })))
   }
 
   /** The teacher's answer to a rude name: the team goes by its family again (S62). */
@@ -340,9 +329,9 @@ export class CaravanBoard {
       const answer = await res.json().catch(() => ({}))
       if (res.status === 404) this._closedElsewhere()
       else if (res.ok && answer?.state) { this._apply(answer.state); onDone?.() }
-      else this._toast([answer?.message ? t(answer.message) : t('That did not work. Try again.')])
+      else this._toast(answer?.message ? t(answer.message) : t('That did not work. Try again.'))
     } catch (_) {
-      this._toast([t('No connection. Try again.')])
+      this._toast(t('No connection. Try again.'))
     } finally {
       this._busy = false
       this.root.removeAttribute('aria-busy')
