@@ -341,7 +341,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-UZ_I6NSB.css",
+    "file": "assets/app-DLvCnkSd.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -408,7 +408,7 @@
     ]
   },
   "resources/js/caravan-device.js": {
-    "file": "assets/caravan-device-DN-fG3M3.js",
+    "file": "assets/caravan-device-CE0K5M7A.js",
     "name": "caravan-device",
     "src": "resources/js/caravan-device.js",
     "isEntry": true,
@@ -421,7 +421,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-BpYRsoSV.js",
+    "file": "assets/index-BmlAhylR.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -536,7 +536,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-dLS3MhfG.js",
+    "file": "assets/lesson-player-BEgpxdPq.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
