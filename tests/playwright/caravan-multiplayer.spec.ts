@@ -11,10 +11,10 @@
  * roads. End: the podium on the board, the place on every tablet.
  *
  * A second test fills the board for its hardest screen (F3): fifteen teams and every road laid, at 1280x720
- * and 1920x1080, in lay (fifteen tokens in Tana) and in travel (the teams spread out). No city name, animal,
- * city icon or team token may overlap another, no token may sit on a road (G1), names stay 24 px or more,
- * and the fifteen cards fit under the map with name buttons of exactly 44 px (G4). The podium explains a
- * tie broken by time (G5). It saves the screenshots the tester looks at.
+ * and 1920x1080, in lay (fifteen tokens in Tana) and in travel (the teams spread out, the same every run).
+ * No city name, animal, city icon or team token may overlap another, no token may sit on a road (G1), names
+ * stay 24 px or more, and the fifteen cards fit under the map with name buttons of exactly 44 px (G4). The
+ * podium explains a tie broken by time (G5). It saves the screenshots the tester looks at.
  *
  *   CARAVAN_LESSON_CODE=DSFKRJ CARAVAN_SCENE=18034 PW_BASE_URL=http://localhost:8021 \
  *     npx playwright test caravan-multiplayer --project=chromium
@@ -273,6 +273,16 @@ test('ten teams and the class board play the caravan game v2 together', async ({
 /** Fifteen of the merchant families (the tester's set), each with a 16-character name, the longest allowed. */
 const FIFTEEN = ['corner', 'dandolo', 'mocenigo', 'polo', 'venier', 'doria', 'grimaldi', 'spinola', 'lomellini', 'de-mari', 'bardi', 'peruzzi', 'alberti', 'capponi', 'albizzi'];
 const longName = (i: number): string => `The Silk Road ${String(i + 1).padStart(2, '0')}`;
+/**
+ * The animal laid on the roads out of Tana, when the team laying it holds one (the tablet lays its first
+ * animal, mostly camels, on Tana – Saray): different animals, so almost every hand can ride them.
+ */
+const ROUTE_ANIMALS: Record<string, string> = { 'tana-astrakhan': 'horses', 'astrakhan-saray': 'donkeys', 'saray-saraichuk': 'horses', 'saraichuk-urgench': 'donkeys' };
+/**
+ * Where the teams stand in travel, the same every run (H1): the tokens' spots depend only on how many stand
+ * in each city, so a fixed count lays them out the same whatever the hands. The rest stay in Tana.
+ */
+const SPREAD: Array<[string, number]> = [['urgench', 1], ['saraichuk', 3], ['astrakhan', 3], ['saray', 4]];
 
 type Box = { kind: string, id: string, x: number, y: number, w: number, h: number };
 type Segment = { id: string, x1: number, y1: number, x2: number, y2: number, w: number };
@@ -406,17 +416,17 @@ test('the board map stays readable with fifteen teams and every road laid', asyn
   expect(roads).toHaveLength(12);
   const mine = 'tana-saray';
   const others = roads.filter((r) => r !== mine);
-  const statuses = await tablet.evaluate(async ({ code, teams, roads, animals }) => {
+  const statuses = await tablet.evaluate(async ({ code, teams, roads, animals, prefer }) => {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
     const state = (await (await fetch(`/caravan/${code}/state`)).json()).state as { teams: Array<{ flag: string, hand: Record<string, number> }> };
     return Promise.all(roads.map(async (road: string, i: number) => {
       const team = teams[i];
       const hand = state.teams.find((t) => t.flag === team.flag)?.hand ?? {};
-      const animal = animals.find((a: string) => (hand[a] ?? 0) > 0);
+      const animal = (hand[prefer[road]] ?? 0) > 0 ? prefer[road] : animals.find((a: string) => (hand[a] ?? 0) > 0);
       const res = await fetch(`/caravan/${code}/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Caravan-Token': team.token }, body: JSON.stringify({ flag: team.flag, action: 'lay', road, animal }) });
       return res.status;
     }));
-  }, { code, teams: joined.slice(1, 12), roads: others, animals: ANIMALS });
+  }, { code, teams: joined.slice(1, 12), roads: others, animals: ANIMALS, prefer: ROUTE_ANIMALS });
   expect(statuses.every((s) => s === 200)).toBe(true);
   await expect(tablet.locator('[data-road][data-taken]')).toHaveCount(11);
   await expect(tablet.locator('[data-screen="lay"] h1')).toHaveText('You are in Tana.');
@@ -445,26 +455,43 @@ test('the board map stays readable with fifteen teams and every road laid', asyn
   await expect(tablet.locator('[data-new-seal]').first()).toBeVisible();
   await tablet.screenshot({ path: `${SHOTS}/device-15-travel-390.png`, fullPage: true });
 
-  // The teams spread out: team i rides to up to i % 4 new cities, so tokens stand all along the route.
-  const spread = await tablet.evaluate(async ({ code, teams, roads }) => {
+  // The teams spread out, the same way every run (SPREAD): each place, deepest first, goes to the first team
+  // whose cards pay for a ride there, and that team rides the shortest way.
+  const spread = await tablet.evaluate(async ({ code, teams, roads, plan }) => {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
     type S = { roads: Record<string, { animal: string }>, teams: Array<{ flag: string, city: string, hand: Record<string, number>, seals: string[] }>, ranking: Array<{ flag: string, seals: number, rank: number }> };
     let state = (await (await fetch(`/caravan/${code}/state`)).json()).state as S;
-    for (let i = 0; i < teams.length; i++) {
-      for (let m = 0; m < i % 4; m++) {
-        const me = state.teams.find((t) => t.flag === teams[i].flag)!;
-        const options = roads.filter((r: { a: string, b: string }) => r.a === me.city || r.b === me.city)
-          .map((r: { id: string, a: string, b: string }) => ({ to: r.a === me.city ? r.b : r.a, animal: state.roads[r.id]?.animal }))
-          .filter((o: { to: string, animal?: string }) => o.animal && me.hand[o.animal] > 0 && o.to !== 'tana' && !me.seals.includes(o.to));
-        if (!options.length) break;
-        const res = await fetch(`/caravan/${code}/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Caravan-Token': teams[i].token }, body: JSON.stringify({ flag: teams[i].flag, action: 'move', city: options[i % options.length].to }) });
-        if (!res.ok) break;
-        state = (await res.json()).state as S;
+    const ride = (hand: Record<string, number>, to: string): string[] | null => {
+      const queue = [{ at: 'tana', left: hand, path: [] as string[] }];
+      while (queue.length) {
+        const { at, left, path } = queue.shift()!;
+        if (at === to) return path;
+        for (const r of roads as Array<{ id: string, a: string, b: string }>) {
+          const next = r.a === at ? r.b : r.b === at ? r.a : null;
+          const animal = state.roads[r.id]?.animal;
+          if (next && animal && left[animal] > 0 && next !== 'tana' && !path.includes(next)) queue.push({ at: next, left: { ...left, [animal]: left[animal] - 1 }, path: [...path, next] });
+        }
+      }
+      return null;
+    };
+    const handOf = (flag: string) => state.teams.find((t) => t.flag === flag)!.hand;
+    const free = [...teams];
+    for (const [city, count] of plan) {
+      for (let n = 0; n < count; n++) {
+        const k = free.findIndex((t) => ride(handOf(t.flag), city));
+        if (k < 0) throw new Error(`no team's cards pay for a ride to ${city}`);
+        const [team] = free.splice(k, 1);
+        for (const to of ride(handOf(team.flag), city)!) {
+          const res = await fetch(`/caravan/${code}/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Caravan-Token': team.token }, body: JSON.stringify({ flag: team.flag, action: 'move', city: to }) });
+          if (!res.ok) throw new Error(`${team.flag} to ${to}: ${res.status}`);
+          state = (await res.json()).state as S;
+        }
       }
     }
     return state;
-  }, { code, teams: joined, roads: await tablet.evaluate(() => (window as unknown as { CARAVAN_DEVICE: { board: { roads: unknown[] } } }).CARAVAN_DEVICE.board.roads) });
-  expect(new Set(spread.teams.map((t) => t.city)).size).toBeGreaterThan(3);
+  }, { code, teams: joined, plan: SPREAD, roads: await tablet.evaluate(() => (window as unknown as { CARAVAN_DEVICE: { board: { roads: unknown[] } } }).CARAVAN_DEVICE.board.roads) });
+  const perCity = spread.teams.reduce<Record<string, number>>((c, t) => ({ ...c, [t.city]: (c[t.city] ?? 0) + 1 }), {});
+  expect(perCity).toEqual({ ...Object.fromEntries(SPREAD), tana: 15 - SPREAD.reduce((n, [, k]) => n + k, 0) });
   for (const page of [board, big.board]) await expect.poll(() => tokensOff(page, spread.teams as Team[]), { timeout: 10_000 }).toEqual([]);
   await checkBoard(board, { width: 1280, height: 720 }, 'board-15-travel-720.png');
   await checkBoard(big.board, { width: 1920, height: 1080 }, 'board-15-travel-1080.png');
