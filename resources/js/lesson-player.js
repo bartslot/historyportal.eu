@@ -3139,7 +3139,10 @@ Alpine.data('lessonGame', (lesson) => ({
       if (this._sceneIndex !== index) return
       this._caravan?.close()
       this._caravan = new CaravanBoard(host, { ...lesson.caravan, sceneId: scene.id, title: scene.config?.caravan?.title })
-      this._caravan.open({ onComplete: () => { this._caravan = null; this._resumeAfterQuiz() } })
+      // Bart, 2026-12-03: "the sound is really annoying". No music or ambience under the class game:
+      // held like a film's (the next scene's own hold lets them go again after a chapter jump).
+      this._holdSoundForFilm(true)
+      this._caravan.open({ onComplete: () => { this._caravan = null; this._holdSoundForFilm(false); this._resumeAfterQuiz() } })
     },
 
     // ── Predict moment (scene game_type=predict; scene/PredictMoment.js) ─────────────────
