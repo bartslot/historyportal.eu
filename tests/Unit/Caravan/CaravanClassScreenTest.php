@@ -11,7 +11,7 @@ use App\Services\Caravan\CaravanRules;
 
 /**
  * What the class screen shows of a team (docs/superpowers/specs/2026-12-03-caravan-class-screen-and-team-names.md):
- * the name its players typed (S61, S62), the city place its tablet is on (S63) and what it just did (S64).
+ * the name its players typed (S61, S62) and what it just did (S64).
  */
 class CaravanClassScreenTest extends CaravanRulesCase
 {
@@ -51,7 +51,7 @@ class CaravanClassScreenTest extends CaravanRulesCase
         $game = $rules->join($game, 'doria', self::NOW);
 
         $this->assertSame(['Wolves', null, null], array_column($game['teams'], 'name'));
-        $this->assertSame([null, null], [$game['teams'][0]['screen'], $game['teams'][0]['last']]);
+        $this->assertNull($game['teams'][0]['last']);
     }
 
     public function test_a_name_another_team_has_is_refused_whatever_its_case_and_the_flag_stays_free(): void
@@ -87,47 +87,6 @@ class CaravanClassScreenTest extends CaravanRulesCase
         $this->assertRefused('finished', fn () => $rules->resetName($rules->finish($game), 'contarini'));
     }
 
-    // S63: which screen a team is on.
-
-    public function test_look_notes_the_city_place_and_nothing_else(): void
-    {
-        $rules = $this->rules();
-        $game = $this->game(['contarini' => ['transport' => 'none', 'silver' => 0]]);   // broke, no animals: no family money for a look
-
-        [$looked, $team, $result] = $this->did($rules, $game, 'look', ['screen' => 'market']);
-
-        $this->assertSame(['market', [], [], 0], [$team['screen'], $result, $looked['events'], $team['silver']]);
-        $this->assertSame([[], null], [$team['log'], $team['last']]);
-        $this->assertSame($looked, $rules->act($looked, 'contarini', 'look', ['screen' => 'market'])[0]);   // the same screen again
-    }
-
-    public function test_look_on_the_road_in_almaliq_in_the_lobby_or_after_the_end_changes_nothing(): void
-    {
-        $rules = $this->rules();
-        foreach ([
-            $this->game(['contarini' => $this->onRoad(2)]),
-            $this->game(['contarini' => ['stop' => 20, 'status' => 'finished', 'score' => 50]]),
-            $this->game(['contarini' => []], ['phase' => 'lobby']),
-            $this->game(['contarini' => []], ['phase' => 'finished']),
-            $this->game(['contarini' => ['card' => ['id' => 'broken_axle', 'land' => 'steppe', 'options' => ['a', 'b', 'c']]]], ['phase' => 'finished']),
-        ] as $game) {
-            $this->assertSame([$game, []], $rules->act($game, 'contarini', 'look', ['screen' => 'stable']));
-        }
-        $game = $this->game();
-        $this->assertSame($game, $rules->act($game, 'contarini', 'look', ['screen' => 'throne_room'])[0]);
-    }
-
-    public function test_arriving_in_a_city_or_being_caught_puts_the_team_on_the_square(): void
-    {
-        $road = $this->onRoad(3, ['screen' => 'gate']);
-        [, $team] = $this->did($this->rules(1), $this->game(['contarini' => $road]), 'travel');
-        $this->assertSame([4, 'square'], [$team['stop'], $team['screen']]);
-
-        $hungry = $this->onRoad(2, ['screen' => 'market', 'provisions' => 0, 'last_city' => 0]);
-        [, $team] = $this->did($this->rules(), $this->game(['contarini' => $hungry]), 'travel');
-        $this->assertSame([0, 'square'], [$team['stop'], $team['screen']]);
-    }
-
     // S64: what a team just did.
 
     public function test_buying_the_same_good_again_in_the_same_city_counts_up_and_anything_else_replaces_it(): void
@@ -136,7 +95,6 @@ class CaravanClassScreenTest extends CaravanRulesCase
         $game = $this->game(['contarini' => ['transport' => 'oxcart']]);
 
         [$game] = $this->did($rules, $game, 'buy', ['item' => 'linen'], self::NOW);
-        [$game] = $this->did($rules, $game, 'look', ['screen' => 'market'], self::NOW + 1);   // a look is not an act
         [$game, $team] = $this->did($rules, $game, 'buy', ['item' => 'linen'], self::NOW + 2);
         $this->assertSame(['action' => 'buy', 'item' => 'linen', 'count' => 2, 'at' => self::NOW + 2, 'stop' => 0], $team['last']);
 
@@ -205,7 +163,7 @@ class CaravanClassScreenTest extends CaravanRulesCase
 
         $fed = $this->onRoad(2, ['provisions' => 0, 'silver' => 50, 'last_city' => 0]);
         [, $team] = $this->did($this->rules(), $this->game(['contarini' => $fed]), 'travel');
-        $this->assertSame(['caught', 'tana', 'square'], [$team['last']['action'], $team['last']['item'], $team['screen']]);
+        $this->assertSame(['caught', 'tana', 0], [$team['last']['action'], $team['last']['item'], $team['stop']]);
     }
 
     public function test_a_raid_writes_down_a_catch_and_a_run_into_a_city(): void
@@ -215,18 +173,17 @@ class CaravanClassScreenTest extends CaravanRulesCase
         $this->assertSame(['caught', 'tana', self::NOW], [$game['teams'][0]['last']['action'], $game['teams'][0]['last']['item'], $game['teams'][0]['last']['at']]);
 
         $game = $this->rules(1)->raid($this->game(['contarini' => $this->onRoad(3)]), 'steppe', self::NOW);
-        $this->assertSame(['arrived', 'astrakhan', 'square'], [$game['teams'][0]['last']['action'], $game['teams'][0]['last']['item'], $game['teams'][0]['screen']]);
+        $this->assertSame(['arrived', 'astrakhan', 4], [$game['teams'][0]['last']['action'], $game['teams'][0]['last']['item'], $game['teams'][0]['stop']]);
     }
 
     public function test_a_team_from_a_game_started_before_this_round_still_plays(): void
     {
         $old = $this->game(['contarini' => ['transport' => 'horses']]);
-        unset($old['teams'][0]['name'], $old['teams'][0]['screen'], $old['teams'][0]['last']);
+        unset($old['teams'][0]['name'], $old['teams'][0]['last']);
         $rules = $this->rules(1);   // the joining team hears Tana's news
 
         [, $team] = $this->did($rules, $old, 'buy', ['item' => 'linen']);
         $this->assertSame(['buy', 1], [$team['last']['action'], $team['last']['count']]);
-        $this->assertSame('stable', $rules->act($old, 'contarini', 'look', ['screen' => 'stable'])[0]['teams'][0]['screen']);
         $this->assertNull($rules->resetName($old, 'contarini')['teams'][0]['name']);
         $this->assertSame(['contarini', 'pisani'], array_column($rules->join($old, 'pisani', self::NOW, 'Wolves')['teams'], 'flag'));
     }

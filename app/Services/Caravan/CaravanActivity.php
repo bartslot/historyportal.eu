@@ -6,16 +6,13 @@ namespace App\Services\Caravan;
 
 /**
  * What the class screen shows of a team besides its numbers (docs/superpowers/specs/2026-12-03-caravan-class-screen-and-team-names.md):
- * the name the players typed (S61), the screen its tablet is on in a city (S63) and what it just did
- * (S64). Pure functions on a team's array. A game started before this round has none of these keys:
- * every reader here defaults them (name, screen and last null).
+ * the name the players typed (S61) and what it just did (S64). Pure functions on a team's array. A game
+ * started before this round has neither key: every reader here defaults them (name and last null).
+ * The owner dropped S63 (which city screen a tablet shows): the city screens are to be simplified.
  */
 final class CaravanActivity
 {
     public const NAME_MAX = 16;
-
-    /** The city places a tablet can be on, as `look` sends them. */
-    public const SCREENS = ['square', 'market', 'stable', 'inn', 'gate', 'orders'];
 
     /**
      * A typed name made safe to show on the class screen: trimmed, control and invisible characters
@@ -45,20 +42,6 @@ final class CaravanActivity
         }
 
         return false;
-    }
-
-    /**
-     * The team's tablet shows a city place (S63). Only a team in a city has one; on the road or home
-     * in Almaliq it changes nothing.
-     */
-    public static function look(array $team, string $screen): array
-    {
-        if ($team['status'] !== 'city' || ! in_array($screen, self::SCREENS, true)) {
-            return $team;
-        }
-        $team['screen'] = $screen;
-
-        return $team;
     }
 
     /**

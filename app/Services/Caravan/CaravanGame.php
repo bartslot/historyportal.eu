@@ -126,14 +126,14 @@ final class CaravanGame
      * Everything the class board and the devices show (the board itself comes once, in their config).
      * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
      * `load`, the `leg` to the next city and the `prices` here and in the next city. A team from a
-     * game started before the class screen round answers `name`, `screen` and `last` null.
+     * game started before the class screen round answers `name` and `last` null.
      */
     public function state(CaravanRun $run): array
     {
         $state = $run->state;
         $market = $state['market'] ?? [];   // a game from before round 3 still answers its last polls
         $teams = array_map(fn (array $t): array => $t + [
-            'name' => null, 'screen' => null, 'last' => null,
+            'name' => null, 'last' => null,
             'capacity' => CaravanBoard::capacity($t['transport']),
             'load' => CaravanTeam::load($t),
             'leg' => CaravanTeam::leg($t),

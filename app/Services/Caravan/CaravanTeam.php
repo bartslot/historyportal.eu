@@ -46,8 +46,8 @@ final class CaravanTeam
             'news' => null, 'bonus' => null, 'orders' => [],
             // The teacher's "let this team join again": a new epoch signs a new token (CaravanGame::token).
             'epoch' => 0, 'released' => false,
-            // The class screen (CaravanActivity): the typed name, the city place its tablet shows, what it just did.
-            'name' => null, 'screen' => null, 'last' => null,
+            // The class screen (CaravanActivity): the typed name and what the team just did.
+            'name' => null, 'last' => null,
         ];
     }
 
@@ -437,7 +437,6 @@ final class CaravanTeam
         $team['last_city'] = $city['i'];
         $team['status'] = 'city';
         $team['card'] = null;
-        $team['screen'] = 'square';   // a tablet comes into a city on its square
         $result = ['arrived' => $city['id']];
         if ($city['id'] === 'otrar' && $team['transport'] === 'oxcart') {
             $team['transport'] = 'none';   // carts cannot climb: left behind for nothing
@@ -516,7 +515,6 @@ final class CaravanTeam
         $team['stop'] = $team['last_city'];
         $team['status'] = 'city';
         $team['card'] = null;
-        $team['screen'] = 'square';
         $team['goods'] = $this->loseOne($team['goods']);
         $team['health'] = CaravanBoard::CAUGHT['health'];
 

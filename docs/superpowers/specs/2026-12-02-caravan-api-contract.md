@@ -7,8 +7,8 @@ S41-S47): the family's money for the cheapest way on, caught costs something, a 
 goods prices and 60 start silver, the End where the team stands, refusals kept out of the log. Fix round 5
 (`2026-12-03-caravan-fixes-round-5.md`, S51-S54): the family pays for the team's own animals, only on arrival or while
 it has no animals, `family_money.for`; `prices.best` dropped. Class screen round
-(`2026-12-03-caravan-class-screen-and-team-names.md`, S61-S64): team names, the teacher's `reset_name`, the
-device's `look`, `team.name` / `team.screen` / `team.last`.
+(`2026-12-03-caravan-class-screen-and-team-names.md`, S61, S62, S64): team names, the teacher's `reset_name`,
+`team.name` / `team.last`. S63 (`look`, `team.screen`) was dropped by the owner: the city screens are to be simplified.
 
 ## Routes (names)
 
@@ -83,7 +83,6 @@ Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `p
 | `take_order` | `{order}` | the order's city; deposit 5; at most 2 held; a second tap on a held order changes nothing |
 | `drop_order` | `{order}` | any city; the deposit is lost; not held: nothing changes |
 | `deliver` | `{order}` | the order's destination city with enough goods (`no_goods` while short, `not_here` elsewhere); not held: nothing changes |
-| `look` | `{screen: square|market|stable|inn|gate|orders}` | the city place the tablet shows (S63), stored as `team.screen`; a new screen bumps the version (the board sees it). Not a move: no stale or card checks, no log, no events, no family money. In the lobby, on the road, home in Almaliq or after the end: a 200 that changes nothing |
 
 On the road every city action (buy, sell, buy_transport, sell_transport, hire, set_dials, leave, take_order,
 drop_order, deliver) is refused with `not_in_city`; `travel` in a city with `not_on_road`; any act after the end with `finished`; any act by a team already
@@ -121,10 +120,8 @@ As in the design spec; no `turn` (game or team). Per team also, so front-ends ne
   reward, deposit}]`.
 - `leg`: `{to: cityStopIndex, stops: [stopIndex, ...], toll: n, need: {oxcart: n|null, horses: n|null, camels: n|null,
   donkeys: n|null}}`, null for a team home in Almaliq.
-- Class screen round (S61-S64; a game started before it answers all three null):
+- Class screen round (S61, S64; a game started before it answers both null):
   - `name`: the typed team name or null.
-  - `screen`: `square|market|stable|inn|gate|orders` or null; set by `look` in a city, `square` on arriving in a
-    city (caught included). Only meaningful while `status` is `city`.
   - `last`: what the team just did, or null: `{action, item, count, at, stop}`, `at` a unix timestamp, `stop` where.
     `action` / `item`: `buy`|`sell` + good or provisions, `buy_transport` + kind, `sell_transport` + the kind sold,
     `hire` + interpreter|spare_axle, `take_order`|`drop_order`|`deliver` + order id (also the automatic delivery

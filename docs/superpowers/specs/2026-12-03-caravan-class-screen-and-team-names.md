@@ -17,7 +17,8 @@ status/stop/card, not which screen a tablet is on, and keeps no "last action".
   again with its key keeps its name. Stored as `team.name` (null = none).
 - **S62 Teacher resets a name.** `PATCH /caravans/{code}` action `reset_name {flag}` sets `team.name` to null (the
   teacher's answer to a rude name). Any phase but finished.
-- **S63 Which screen a team is on.** Device action `look {screen}`, screen in square | market | stable | inn | gate |
+- **S63 Which screen a team is on.** *Dropped by the owner while it was built: the city screens are to be
+  simplified first. A team in a city shows "In {city}" (or "Caught, back in {city}" right after a catch).* Device action `look {screen}`, screen in square | market | stable | inn | gate |
   orders. Stored as `team.screen`; only in a city (on the road or finished it is a 200 no-op). Arriving in a city
   (caught included) sets `square`. It bumps the version like any act (the board must see it). Not a move: no stale
   checks, no family money, no events.
@@ -34,7 +35,7 @@ status/stop/card, not which screen a tablet is on, and keeps no "last action".
   placeholder the family's label, autocomplete off) and "Go" (44 px). Go with an empty field joins without a name.
   `name_taken` shows its message under the field and keeps the flag. The lobby screen and the HUD show the name, the
   family under it in small.
-- **D62** Send `look` when the tablet's screen changes in a city (not on re-renders, not twice for the same screen).
+- **D62** *Dropped with S63.* Send `look` when the tablet's screen changes in a city (not on re-renders, not twice for the same screen).
   A failed `look` is ignored silently (it is cosmetic).
 - Hooks: `[data-team-name]` (the input), `[data-action="name-go"]`, `[data-name-error]`.
 
@@ -50,8 +51,7 @@ status/stop/card, not which screen a tablet is on, and keeps no "last action".
   (let in again) as now. Fifteen cards fit a 16:9 screen (5 x 3) and read from the back of the class at 720 and 1080.
   Hooks: `[data-card="{flag}"]`, `[data-card-status]`, `[data-card-last]`.
   - Status line: finished "Home in Almaliq"; a card "{card title}: choosing"; road "Road to {city}, {n} of {m}";
-    city by `screen`: "In {city}" (square), "At the {city} market", "At the {city} stable", "At the inn",
-    "At the {city} gate", "Looking at orders"; just caught "Caught, back in {city}"; a team without a tablet (released)
+    city "In {city}" (the `screen` variants were dropped with S63); just caught "Caught, back in {city}"; a team without a tablet (released)
     "Waiting for a tablet".
   - Last-action line: "bought 3 linen", "sold 2 furs", "bought horses", "sold the ox-cart", "hired an interpreter",
     "packed a spare axle", "took an order", "dropped an order", "delivered 3 furs (+40)", "chose A" plus the card's

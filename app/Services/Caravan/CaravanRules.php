@@ -105,9 +105,8 @@ final class CaravanRules
     /**
      * A team's tap. Refused, with nothing changed, unless the game runs, the team still plays and
      * a pending card is answered first. A travel sent from a stop the team has already left (`from`,
-     * a double tap) is refused `stale_move`, so one tap moves one stop. `look` (the tablet's city
-     * place) is not a move: it only notes the screen. What the team did goes into its `last` at
-     * `$now`. Returns the new game and what the device shows of it.
+     * a double tap) is refused `stale_move`, so one tap moves one stop. What the team did goes into
+     * its `last` at `$now`. Returns the new game and what the device shows of it.
      *
      * @return array{0: array, 1: array}
      */
@@ -115,14 +114,6 @@ final class CaravanRules
     {
         $i = $this->find($game, $flag) ?? throw new CaravanRefused('not_joined');
         $team = $game['teams'][$i];
-        if ($action === 'look') {
-            // Cosmetic: in the lobby, on the road or after the end it changes nothing and says nothing.
-            if ($game['phase'] === 'playing') {
-                $game['teams'][$i] = CaravanActivity::look($team, (string) ($input['screen'] ?? ''));
-            }
-
-            return [$game, []];
-        }
         if ($game['phase'] === 'finished') {
             throw new CaravanRefused('finished');
         }
