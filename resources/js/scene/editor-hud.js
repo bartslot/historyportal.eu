@@ -24,7 +24,7 @@ function stageView () {
   // the scene's edge (z-45). It takes no clicks.
   host.style.cssText = 'position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:39; display:none;'
   root.appendChild(host)
-  view = new TeamHud(host)
+  view = new TeamHud(host, { scaleOffsets: true })   // a small copy of the class's screen: the corners shrink too
   shown = null
   return view
 }

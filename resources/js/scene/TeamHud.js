@@ -40,8 +40,13 @@ export function hudAt (hud, time) {
 }
 
 export class TeamHud {
-  constructor (host) {
+  /**
+   * opts.scaleOffsets: the corner distances shrink with the hud too. The editor's stage is a small copy of
+   * the class's screen, where fixed distances pushed the hearts down onto the scene's text boxes.
+   */
+  constructor (host, { scaleOffsets = false } = {}) {
     this.host = host
+    this._scaleOffsets = scaleOffsets
     this._hud = null
     this._key = ''
   }
@@ -121,5 +126,10 @@ export class TeamHud {
     const w = this.host.clientWidth
     const s = w > 0 ? clamp(w / FRAME_W, MIN_SCALE, 1) : 1
     for (const el of this.host.children) el.style.scale = String(s)
+    const k = this._scaleOffsets ? s : 1
+    const hearts = this.host.querySelector('[data-hud-hearts]')
+    if (hearts) Object.assign(hearts.style, { top: `${HEART.top * k}px`, right: `${HEART.right * k}px` })
+    const badge = this.host.querySelector('[data-hud-silver]')
+    if (badge) Object.assign(badge.style, { right: `${BADGE.right * k}px`, bottom: `${BADGE.bottom * k}px` })
   }
 }

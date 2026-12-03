@@ -50,6 +50,19 @@ describe('TeamHud', () => {
     expect(host.querySelector('[data-silver]')).toBeNull()
   })
 
+  it('keeps the design\'s corner distances in the player, and shrinks them with the stage in the editor', () => {
+    const at = (opts) => {
+      const host = document.createElement('div')
+      Object.defineProperty(host, 'clientWidth', { value: 767.25 })   // 0.75 of the design's 1023 px
+      new TeamHud(host, opts).set(hud)
+      const hearts = host.querySelector('[data-hud-hearts]').style
+      const badge = host.querySelector('[data-hud-silver]').style
+      return { scale: hearts.scale, top: hearts.top, right: hearts.right, bottom: badge.bottom }
+    }
+    expect(at()).toEqual({ scale: '0.75', top: '46px', right: '63px', bottom: '105px' })
+    expect(at({ scaleOffsets: true })).toEqual({ scale: '0.75', top: '34.5px', right: '47.25px', bottom: '78.75px' })
+  })
+
   it('hides itself on a scene without a hud', () => {
     const host = document.createElement('div')
     const view = new TeamHud(host)
