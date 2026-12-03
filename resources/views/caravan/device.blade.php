@@ -10,9 +10,9 @@
     <x-js-lang />
     <script>window.CARAVAN_DEVICE = @json($config, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);</script>
 </head>
-{{-- A team's tablet in the caravan game (CaravanDeviceController): pick a merchant family's flag, shop in the
-     town square, travel the road, answer the event cards. Everything inside is built by caravan-device.js with
-     textContent; the server state is the only truth. --}}
+{{-- A team's tablet in the caravan game (CaravanDeviceController): pick a merchant family's flag, lay an
+     animal on a road, travel on the roads' animals with matching cards. Everything inside is built by
+     caravan-device.js with textContent; the server state is the only truth. --}}
 <body class="h-full bg-base-100 text-base-content">
     <main class="flex min-h-full flex-col" data-caravan-device>
         <noscript><p class="p-4">{{ __('This game needs JavaScript.') }}</p></noscript>
