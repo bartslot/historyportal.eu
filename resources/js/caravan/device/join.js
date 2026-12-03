@@ -2,10 +2,10 @@
  * Before the road: the character select (Mario Kart style: a grid of the merchant families' flags, a tap
  * selects and shows the banner large, Ready confirms; a taken flag is dimmed with a lock and a tick), the
  * team's name (typed after Ready, D61: the class screen shows it) and the lobby (your banner and name,
- * waiting for the teacher, the other teams arriving live).
+ * the three rules lines (F9), waiting for the teacher, the other teams arriving live).
  */
 import { t, tn } from '../../i18n.js'
-import { flagInfo, takenFlags } from '../shared/format.js'
+import { RULES, flagInfo, takenFlags } from '../shared/format.js'
 import { flagBanner, flagToken, roundIcon } from '../shared/icons.js'
 import { button, el, screen } from './ui.js'
 
@@ -124,6 +124,17 @@ export const name = {
   },
 }
 
+function rules () {
+  const list = el('ol', 'flex w-full max-w-md flex-col gap-1 text-left text-base')
+  list.dataset.rules = ''
+  RULES.forEach((line, i) => {
+    const li = el('li', 'flex items-baseline gap-2')
+    li.append(el('span', 'font-semibold tabular-nums text-base-content/70', `${i + 1}`), el('span', '', t(line)))
+    list.appendChild(li)
+  })
+  return list
+}
+
 export const lobby = {
   key: (ctx) => JSON.stringify([ctx.me?.flag, (ctx.state?.teams ?? []).map(tm => [tm.flag, tm.name ?? null])]),
   render (ctx) {
@@ -145,6 +156,7 @@ export const lobby = {
       el('h1', 'font-history text-4xl font-semibold', teamLabel(ctx, mine ?? ctx.me)),
       mine?.name ? el('p', 'text-base font-semibold text-base-content/80', info.family) : null,
       info.city ? el('p', 'text-lg text-base-content/80', t('Merchants of :city', { city: info.city })) : null,
+      rules(),
       wait,
       el('h2', 'mt-4 text-sm font-semibold uppercase tracking-widest text-base-content/70', tn(':count team is ready|:count teams are ready', teams.length)),
       others,

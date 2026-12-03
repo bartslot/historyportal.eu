@@ -1,7 +1,8 @@
 /**
- * D1, the lay phase: "Lay one animal on a road." Every road of the board as a row (`[data-road]`) with the
- * three animal buttons (`[data-lay]`, 44 px); a taken road shows the animal and the team that laid it,
- * greyed. After laying, the row stays and the line says where your animal is.
+ * D1, the lay phase. The top line says where the team is (F2), then "Roads from {city}" (highlighted) and
+ * "Other roads". Every road is a row (`[data-road]`) of one height (F8) with the three animal buttons
+ * (`[data-lay]`, 44 px); a taken road shows the animal and the team that laid it, greyed, names cut with an
+ * ellipsis. After laying, the row stays and the line under the top line says where your animal is.
  */
 import { t } from '../../i18n.js'
 import { ANIMALS, ANIMAL_LABELS, ANIMAL_WORDS, cityOf, laidBy, roadLabel } from '../shared/format.js'
@@ -13,7 +14,7 @@ const cityName = (ctx, id) => t(cityOf(ctx.board, id)?.name ?? id)
 
 function takenBy (ctx, taken) {
   const team = ctx.state.teams.find(tm => tm.flag === taken.flag) ?? { flag: taken.flag }
-  const who = el('span', 'flex min-w-0 items-center gap-2 text-sm text-base-content/80')
+  const who = el('span', 'flex min-w-0 max-w-[55%] shrink items-center gap-2 text-sm text-base-content/80')
   who.append(
     animalBadge(ctx.cfg.image_url, taken.animal, { size: 32, label: t(ANIMAL_LABELS[taken.animal]) }),
     flagToken(ctx.cfg.flag_url, ctx.flags, taken.flag, { size: 32 }),
@@ -22,12 +23,14 @@ function takenBy (ctx, taken) {
   return who
 }
 
-function row (ctx, road) {
+function row (ctx, road, near) {
   const taken = ctx.state.roads?.[road.id]
-  const li = el('li', `flex min-h-14 items-center gap-3 rounded-box border border-base-300 px-3 py-1.5 ${taken ? 'bg-base-200' : ''}`)
+  const edge = near ? 'border-2 border-primary' : 'border border-base-300'
+  const li = el('li', `flex h-14 items-center gap-3 overflow-hidden rounded-box ${edge} px-3 ${taken ? 'bg-base-200' : ''}`)
   li.dataset.road = road.id
+  if (near) li.dataset.near = ''
   if (taken) li.dataset.taken = ''
-  li.appendChild(el('span', `min-w-0 flex-1 text-base font-semibold ${taken ? 'text-base-content/70' : ''}`, roadLabel(road, id => cityName(ctx, id))))
+  li.appendChild(el('span', `min-w-0 flex-1 truncate text-base font-semibold ${taken ? 'text-base-content/70' : ''}`, roadLabel(road, id => cityName(ctx, id))))
   if (taken) {
     li.appendChild(takenBy(ctx, taken))
     return li
@@ -61,11 +64,32 @@ function headline (ctx) {
   return t('Lay one animal on a road.')
 }
 
+function line (ctx) {
+  const p = el('p', 'text-base', headline(ctx))
+  p.dataset.layLine = ''
+  return p
+}
+
+function section (ctx, title, roads, near) {
+  const list = el('ul', 'flex flex-col gap-2')
+  for (const road of roads) list.appendChild(row(ctx, road, near))
+  const part = el('section', 'flex flex-col gap-2')
+  part.dataset.roads = near ? 'near' : 'other'
+  part.append(el('h2', 'text-base font-semibold text-base-content/80', title), list)
+  return part
+}
+
 export const lay = {
-  key: (ctx) => JSON.stringify([ctx.state.round, ctx.team.laid, ctx.state.roads, ctx.state.teams.map(tm => tm.name ?? null)]),
+  key: (ctx) => JSON.stringify([ctx.state.round, ctx.team.city, ctx.team.laid, ctx.state.roads, ctx.state.teams.map(tm => tm.name ?? null)]),
   render (ctx) {
-    const list = el('ul', 'flex flex-col gap-2')
-    for (const road of ctx.board.roads ?? []) list.appendChild(row(ctx, road))
-    return screen('lay', 'mx-auto w-full max-w-2xl', el('h1', 'text-xl font-semibold', headline(ctx)), list)
+    const city = cityName(ctx, ctx.team.city)
+    const roads = ctx.board.roads ?? []
+    const isNear = r => r.a === ctx.team.city || r.b === ctx.team.city
+    return screen('lay', 'mx-auto w-full max-w-2xl',
+      el('h1', 'text-xl font-semibold', t('You are in :city.', { city })),
+      line(ctx),
+      section(ctx, t('Roads from :city', { city }), roads.filter(isNear), true),
+      section(ctx, t('Other roads'), roads.filter(r => !isNear(r)), false),
+    )
   },
 }

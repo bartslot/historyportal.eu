@@ -20,6 +20,7 @@ const board = {
   ],
   animals: ['camels', 'horses', 'donkeys'],
   rounds: 3,
+  start: 'tana',
 }
 const NOW = Math.floor(Date.now() / 1000)
 
@@ -120,6 +121,8 @@ describe('device page', () => {
     expect(server.joins.at(-1)).toEqual({ flag: 'contarini', name: 'Wolves' })
     expect(JSON.parse(localStorage.getItem('caravan:K7QM'))).toEqual({ flag: 'contarini', token: 'tok', epoch: 0 })
     expect($('[data-screen="lobby"] h1').textContent).toBe('Wolves')
+    // F9: the game in three lines.
+    expect($$('[data-screen="lobby"] [data-rules] li').map(n => n.textContent)).toEqual(['1Lay an animal on a road from your city.', '2In Travel, pay 1 card of that animal to go along that road.', '3Every new city gives a seal.'])
 
     // Start: the lay phase, a hand of 5, every road a row with the three animals; the bar ticks the seconds
     // on the server's clock (`now`), not this one's.
@@ -132,9 +135,15 @@ describe('device page', () => {
     const seconds = Number($('[data-seconds]').textContent)
     expect(seconds).toBeGreaterThan(55)
     expect(seconds).toBeLessThanOrEqual(60)
-    expect($$('li[data-road]').map(n => n.dataset.road)).toEqual(['tana-saray', 'tana-astrakhan', 'astrakhan-saray'])
+    // F2: where the team is, its own roads first and highlighted, then the others.
+    expect($('[data-screen="lay"] h1').textContent).toBe('You are in Tana.')
+    expect($('[data-lay-line]').textContent).toBe('Lay one animal on a road.')
+    expect($('[data-roads="near"] h2').textContent).toBe('Roads from Tana')
+    expect($$('[data-roads="near"] li[data-road]').map(n => n.dataset.road)).toEqual(['tana-saray', 'tana-astrakhan'])
+    expect($$('[data-roads="near"] li[data-near]').length).toBe(2)
+    expect($('[data-roads="other"] h2').textContent).toBe('Other roads')
+    expect($$('[data-roads="other"] li[data-road]').map(n => n.dataset.road)).toEqual(['astrakhan-saray'])
     expect($$('[data-road="tana-saray"] [data-lay]').map(n => n.dataset.lay)).toEqual(['camels', 'horses', 'donkeys'])
-    expect($('[data-screen="lay"] h1').textContent).toBe('Lay one animal on a road.')
 
     // Another team lays first: that row shows its animal and team, without buttons.
     server.state = { ...server.state, version: server.state.version + 1, teams: [...server.state.teams, { flag: 'doria', name: 'Bears', city: 'tana', hand: {}, laid: true, seals: [] }], roads: { 'tana-astrakhan': { animal: 'camels', flag: 'doria' } } }
@@ -152,7 +161,7 @@ describe('device page', () => {
     // Laid: the line says where, every animal button is off.
     server.next.push({ patch: { roads: { ...server.state.roads, 'tana-saray': { animal: 'horses', flag: 'contarini' } } }, team: { laid: true } })
     click('[data-road="tana-saray"] [data-lay="horses"]')
-    await vi.waitFor(() => expect($('[data-screen="lay"] h1').textContent).toBe('Your horses are on Tana – Saray. Wait for the travel.'))
+    await vi.waitFor(() => expect($('[data-lay-line]').textContent).toBe('Your horses are on Tana – Saray. Wait for the travel.'))
     expect($$('[data-lay]').every(n => n.disabled)).toBe(true)
 
     // Travel: a row per road from Tana; Go where the team holds the animal's card, the reason where not.
@@ -165,6 +174,9 @@ describe('device page', () => {
     expect($('[data-move="astrakhan"]').disabled).toBe(false)
     expect($('[data-move="astrakhan"]').textContent).toBe('Go, 1 camel card')
     expect($('[data-screen="travel"]').textContent).toContain('No seals yet.')
+    // F11: both cities would be a new seal.
+    expect($('[data-road="tana-saray"] [data-new-seal]').textContent).toBe('New seal')
+    expect($('[data-road="tana-astrakhan"] [data-new-seal]')).toBeTruthy()
 
     // Without camel cards the Astrakhan row says why, greyed.
     server.bump({}, { hand: { camels: 0, horses: 2, donkeys: 1 } })
@@ -180,6 +192,12 @@ describe('device page', () => {
     // From Saray: back to Tana on the horses, Astrakhan has no animal.
     expect($('[data-move="tana"]').disabled).toBe(false)
     expect($('[data-move="astrakhan"]').textContent).toBe('No animal on this road.')
+    // Tana is the start, Saray is sealed: neither is new; Astrakhan still is.
+    expect($('[data-road="tana-saray"] [data-new-seal]')).toBe(null)
+    expect($('[data-road="astrakhan-saray"] [data-new-seal]')).toBeTruthy()
+    // F6: stuck in the last round, the line says the game ends.
+    server.bump({ round: 3 }, { hand: { camels: 0, horses: 0, donkeys: 0 } })
+    await vi.waitFor(() => expect($('[data-screen="travel"]').textContent).toContain('No moves left. The game ends after this round.'))
 
     // The end: the place by seals.
     server.bump({ phase: 'finished', ends_at: null })
