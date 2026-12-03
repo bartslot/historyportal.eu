@@ -29,7 +29,7 @@ const board = {
 
 // The round 3 state a team carries: the server's prices where it stands, the leg ahead, news, orders.
 const TANA = { provisions: { buy: 1, sell: 1 }, linen: { buy: 3, sell: 2 }, cloth: { buy: 4, sell: 3 }, furs: { buy: 5, sell: 4 }, oxcart: { buy: 2, sell: 1 }, horses: { buy: 6, sell: 3 }, camels: { buy: null, sell: 2 }, donkeys: { buy: 3, sell: 1 } }
-const prices = (here, next = { city: 3, sell: { linen: 6, cloth: 5, furs: 7 } }) => ({ here, next })
+const prices = (here, next = { city: 3, sell: { linen: 6, cloth: 5, furs: 7 } }) => ({ here, next, best: { linen: { city: 3, sell: 6 }, cloth: { city: 3, sell: 5 }, furs: { city: 3, sell: 4 } } })
 const leg = (need) => ({ to: 3, stops: [1, 2, 3], toll: 0, need })
 
 const server = {
@@ -121,7 +121,10 @@ describe('device page', () => {
     // Own pace: no turn in the HUD.
     expect($('[data-hud="turn"]')).toBe(null)
     expect($('[data-news="tax"]').textContent).toContain('The khan\'s tax collectors are at the gate.')
-    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('The khan\'s tax collectors are at the gate. Leaving this city costs 1 silver per good you carry (what you have).'))
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('The khan\'s tax collectors are at the gate. Leaving costs 1 silver for every good you carry.'))
+    // At the bottom of the screen, never over the city's name (D43), and taps go through it.
+    expect($('[data-toast]').className).toContain('toast-bottom')
+    expect($('[data-toast]').className).toContain('pointer-events-none')
 
     click('[data-hotspot="stable"]')
     await screenIs('stable')
@@ -137,8 +140,10 @@ describe('device page', () => {
     await screenIs('market')
     // Provisions come first and can be sold back (D11).
     expect($('[data-screen="market"] [data-sell]').dataset.sell).toBe('provisions')
-    // What linen fetches in the next city, and the gain per unit against buying it here.
-    expect($('[data-trade="linen"]').textContent).toBe('In Astrakhan: 6+3')
+    // Where linen sells best ahead, and the gain per unit against buying it here; furs gain nothing, so no number (D41).
+    expect($('[data-trade="linen"]').textContent).toBe('Best price ahead: Astrakhan, 6+3 each')
+    expect($('[data-trade="furs"]').textContent).toBe('Best price ahead: Astrakhan, 4')
+    expect($('[data-screen="market"] .text-error')).toBe(null)
     server.next.push({ team: {} })
     click('[data-sell="provisions"]')
     await vi.waitFor(() => expect(server.acts.at(-1)).toEqual({ flag: 'contarini', action: 'sell', item: 'provisions' }))
@@ -189,9 +194,22 @@ describe('device page', () => {
     click('[data-dial="pace"][data-value="fast"]')
     await vi.waitFor(() => expect($('[data-dial="pace"][data-value="fast"]').className).toContain('btn-primary'))
     expect($('[data-leg-need="camels"]').textContent).toContain('3')
-    server.next.push({ team: { status: 'road', silver: 21, prices: prices(null) }, result: { tax: 2 } })
+    // Short of provisions: Leave asks first (D42). Buy provisions goes to the market, sending nothing.
+    const acts = server.acts.length
     click('[data-action="leave"]')
+    expect($('[data-dialog="leave-short"]').hasAttribute('open')).toBe(true)
+    expect($('[data-dialog="leave-short"]').textContent).toContain('Not enough provisions for this road. Leave anyway?')
+    click('[data-action="buy-provisions"]')
+    await screenIs('market')
+    expect(server.acts.length).toBe(acts)
+    click('[data-action="back"]')
+    click('[data-hotspot="gate"]')
+    await screenIs('gate')
+    click('[data-action="leave"]')
+    server.next.push({ team: { status: 'road', silver: 21, prices: prices(null) }, result: { tax: 2 } })
+    click('[data-action="leave-anyway"]')
     await screenIs('road')
+    expect(server.acts.at(-1)).toEqual({ flag: 'contarini', action: 'leave' })
     await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('The khan\'s tax collectors took 2 silver.'))
     expect($('[data-order-chip="tana_linen"]')).toBeTruthy()
 
@@ -241,7 +259,7 @@ describe('device page', () => {
     server.next.push({ team: { stop: 3, status: 'city', silver: 55, goods: { linen: 0, cloth: 0, furs: 0 }, load: 0, orders: [], news: { id: 'drought', city: 3 } }, result: { moved_to: 3, arrived: 'astrakhan', delivered: [{ order: 'tana_linen', reward: 30 }] } })
     click('[data-action="travel"]')
     await screenIs('square')
-    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('You reached Astrakhan. Order delivered: 30 silver. Dry wells on the road ahead. Each stop up to the next city costs 1 provision more.'))
+    await vi.waitFor(() => expect($('[data-toast]').textContent).toBe('You reached Astrakhan. Order delivered: 30 silver. Dry wells on the road ahead. Each stop to the next city costs 1 more provision.'))
     expect($('[data-news="drought"]')).toBeTruthy()
     expect($('[data-order-chip]')).toBe(null)
 

@@ -78,13 +78,15 @@ export function imgIcon (src, size = 24) {
   return img
 }
 
-/** A round badge (default 44 px) holding a line icon name, or any node. */
+/** A round badge (default 44 px; `size: null` leaves the size to `cls`) holding a line icon name, or any node. */
 export function roundIcon (content, { size = 44, cls = 'bg-base-300 text-base-content' } = {}) {
   const badge = document.createElement('span')
   badge.className = `inline-flex shrink-0 items-center justify-center rounded-full ${cls}`
-  badge.style.width = `${size}px`
-  badge.style.height = `${size}px`
-  badge.appendChild(typeof content === 'string' ? icon(content, Math.round(size * 0.55)) : content)
+  if (size) {
+    badge.style.width = `${size}px`
+    badge.style.height = `${size}px`
+  }
+  badge.appendChild(typeof content === 'string' ? icon(content, Math.round((size || 44) * 0.55)) : content)
   return badge
 }
 
@@ -117,13 +119,15 @@ export function flagBanner (flagUrl, flags, id, cls = 'h-20 w-28') {
   return img
 }
 
-/** A family as a round token (default 44 px): the banner cropped into a circle, or its swatch. */
+/** A family as a round token (default 44 px; `size: null` leaves the size to `cls`): the banner cropped into a circle, or its swatch. */
 export function flagToken (flagUrl, flags, id, { size = 44, cls = '' } = {}) {
   const info = flagInfo(flags, id)
   const token = document.createElement('span')
   token.className = `inline-block shrink-0 overflow-hidden rounded-full bg-base-300 ${cls}`
-  token.style.width = `${size}px`
-  token.style.height = `${size}px`
+  if (size) {
+    token.style.width = `${size}px`
+    token.style.height = `${size}px`
+  }
   token.dataset.flagToken = id
   const img = document.createElement('img')
   img.src = `${flagUrl}/${encodeURIComponent(id)}.svg`

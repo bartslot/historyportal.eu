@@ -109,12 +109,15 @@ export function pulse (node) {
 }
 
 /**
- * The one toast: a single [data-toast] element; a new message replaces the old one. It sits just below
- * the HUD (`below()` gives the HUD's height: two rows on a phone). `show(text, { error: true })` marks a
- * refusal, which `clearError()` takes away again once an action succeeds.
+ * The one toast: a single [data-toast] element; a new message replaces the old one. It sits at the bottom
+ * of the screen, so it never covers the HUD or a city's name (fix round 4, D43), and lets taps through to
+ * whatever is under it. `show(text, { error: true })` marks a refusal, which `clearError()` takes away
+ * again once an action succeeds.
  */
-export function createToast (host, below = () => 0) {
-  const box = el('div', 'toast toast-top toast-center z-50 hidden')
+export function createToast (host) {
+  const box = el('div', 'toast toast-bottom toast-center pointer-events-none z-50 hidden')
+  // Clear of a phone's home bar.
+  box.style.marginBottom = 'env(safe-area-inset-bottom)'
   const alert = el('div', 'alert max-w-md border border-base-300 bg-base-200 text-base text-base-content shadow-none')
   alert.setAttribute('role', 'status')
   alert.setAttribute('aria-live', 'polite')
@@ -128,7 +131,6 @@ export function createToast (host, below = () => 0) {
     show (text, { error = false } = {}) {
       alert.textContent = text
       isError = error
-      box.style.top = `${Math.max(0, below()) + 8}px`
       box.classList.remove('hidden')
       clearTimeout(timer)
       timer = setTimeout(hide, 3500)

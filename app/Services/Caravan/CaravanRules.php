@@ -43,7 +43,7 @@ final class CaravanRules
     /**
      * A device picks its flag: fixed once taken, at most MAX_TEAMS teams, not after the end. A flag the
      * teacher released is taken over by the first device that joins it (any phase): the team as it was.
-     * A team joining a running game hears Tana's news.
+     * A team joining a running game hears Tana's news, and the market's step grows with the class.
      */
     public function join(array $game, string $flag, int $now): array
     {
@@ -64,7 +64,13 @@ final class CaravanRules
             throw new CaravanRefused('game_full');
         }
         $team = $this->newTeam($flag, $now);
-        $game['teams'][] = $game['phase'] === 'playing' ? $this->team->hearNews($team) : $team;
+        if ($game['phase'] !== 'playing') {
+            $game['teams'][] = $team;
+
+            return $game;
+        }
+        $game['teams'][] = $this->team->hearNews($team);
+        $game['market'] = CaravanPrices::stepped($game['market'], count($game['teams']));
 
         return $game;
     }
@@ -150,7 +156,7 @@ final class CaravanRules
 
     // The teacher.
 
-    /** Every team hears Tana's news as the game starts. */
+    /** Every team hears Tana's news as the game starts; the market's step is set for the class. */
     public function start(array $game): array
     {
         if ($game['phase'] !== 'lobby') {
@@ -158,6 +164,7 @@ final class CaravanRules
         }
         $game['phase'] = 'playing';
         $game['teams'] = array_map(fn (array $team): array => $this->team->hearNews($team), $game['teams']);
+        $game['market'] = CaravanPrices::stepped($game['market'], count($game['teams']));
 
         return $game;
     }
@@ -202,9 +209,10 @@ final class CaravanRules
     }
 
     /**
-     * The end: the teacher's End, or every team in Almaliq. Reading: a team still on its way scores
-     * its silver plus what its goods would fetch in Almaliq (the walkthrough's score), its place
-     * unchanged, at Almaliq's prices now (its demand included), without moving them.
+     * The end: the teacher's End, or every team in Almaliq. A team still on its way scores its silver
+     * plus what its goods fetch where it stands: its city, on the road its last city (fix round 4,
+     * S45; Almaliq's prices let a team that never left Tana score 75), at that city's prices now (its
+     * news there included), without moving them.
      */
     public function finish(array $game): array
     {
@@ -213,7 +221,7 @@ final class CaravanRules
         }
         $game['phase'] = 'finished';
         foreach ($game['teams'] as $i => $team) {
-            $game['teams'][$i]['score'] ??= $team['silver'] + CaravanPrices::worth($team, CaravanBoard::LAST_STOP, $game['market']);
+            $game['teams'][$i]['score'] ??= $team['silver'] + CaravanPrices::worth($team, $team['last_city'], $game['market']);
         }
 
         return $this->event($game, 'finished', []);
@@ -276,8 +284,9 @@ final class CaravanRules
     }
 
     /**
-     * After every write: every team in Almaliq ends the game; a team stuck in a city without animals
-     * gets its family's money (fix round 2, S11).
+     * After every write: every team in Almaliq ends the game; a team in a city that cannot pay the
+     * cheapest way on gets its family's money (fix round 4, S41: on arrival, after being caught, after
+     * every act).
      */
     private function afterward(array $game): array
     {

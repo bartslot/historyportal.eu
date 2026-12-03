@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Services\Caravan;
 
+use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
 /**
  * The rules say no. Carries the error code the devices know and a plain English message (the device
- * shows `t(message)`); Laravel renders it as `{error, message}` with its status.
+ * shows `t(message)`); Laravel renders it as `{error, message}` with its status. A normal answer, not
+ * an incident: ShouldntReport keeps it out of the log (fix round 4, S46: a test session wrote 30 MB of
+ * stack traces). Reading: not report() returning false, which Laravel answers by logging it anyway.
  */
-final class CaravanRefused extends RuntimeException
+final class CaravanRefused extends RuntimeException implements ShouldntReport
 {
     /** The contract's refusals (docs/superpowers/specs/2026-12-02-caravan-api-contract.md), then joining's own. */
     public const MESSAGES = [

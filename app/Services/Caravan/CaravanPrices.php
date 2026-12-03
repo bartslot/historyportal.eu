@@ -6,7 +6,8 @@ namespace App\Services\Caravan;
 
 /**
  * Prices as one team meets them (round 3, docs/superpowers/specs/2026-12-02-caravan-own-pace-and-city-plans.md):
- * the city's moving market (`market` = {city: {good: units bought minus sold}}), then the team's news
+ * the city's moving market (`market` = {city: {good: units bought minus sold}}, plus `step`: units per
+ * silver for this class, round 4), then the team's news
  * there and the demand for one of its goods. Pure; the market itself changes only through trade().
  * The rules, the family's money, the score and the state the devices show all read these, so a
  * price a device shows is the price the server charges.
@@ -30,6 +31,7 @@ final class CaravanPrices
         $city = CaravanBoard::stop($stop)['id'];
         $news = CaravanNews::at($team, $stop);
         $demanded = self::demanded($team, $stop);
+        $step = (int) ($market['step'] ?? CaravanBoard::MARKET_STEP);
         $prices = [];
         foreach (['provisions', ...CaravanBoard::GOODS] as $item) {
             $net = (int) ($market[$city][$item] ?? 0);
@@ -37,8 +39,8 @@ final class CaravanPrices
             // goods carried in, not for buying and selling on the spot (that was a loop of free silver).
             $shift = ($item === $demanded ? self::DEMAND : 0) - ($news !== null && $news['id'] === 'glut' && $news['item'] === $item ? self::GLUT : 0);
             $prices[$item] = [
-                'buy' => self::shifted(CaravanBoard::price($city, $item, $net), $shift),
-                'sell' => self::shifted(CaravanBoard::sellPrice($city, $item, $net), $shift),
+                'buy' => self::shifted(CaravanBoard::price($city, $item, $net, $step), $shift),
+                'sell' => self::shifted(CaravanBoard::sellPrice($city, $item, $net, $step), $shift),
             ];
         }
         foreach (CaravanBoard::ANIMALS as $kind) {
@@ -98,6 +100,34 @@ final class CaravanPrices
         return ['city' => $to, 'sell' => array_combine(CaravanBoard::GOODS, array_map(fn (string $item): ?int => $prices[$item]['sell'], CaravanBoard::GOODS))];
     }
 
+    /**
+     * Per good, the city ahead where it sells for most right now, its demand included (fix round 4,
+     * S47); null once the team is home. Reading: a tie goes to the nearer city.
+     *
+     * @return array<string, array{city: int, sell: int}|null>|null
+     */
+    public static function best(array $team, array $market): ?array
+    {
+        if ($team['status'] === 'finished') {
+            return null;
+        }
+        $best = array_fill_keys(CaravanBoard::GOODS, null);
+        foreach (CaravanBoard::stops() as $stop) {
+            if ($stop['kind'] !== 'city' || $stop['i'] <= $team['stop']) {
+                continue;
+            }
+            $prices = self::city($team, $stop['i'], $market);
+            foreach (CaravanBoard::GOODS as $item) {
+                $sell = $prices[$item]['sell'];
+                if ($sell !== null && $sell > ($best[$item]['sell'] ?? 0)) {
+                    $best[$item] = ['city' => $stop['i'], 'sell' => $sell];
+                }
+            }
+        }
+
+        return $best;
+    }
+
     /** What a team's goods fetch in the city at `$stop` at today's prices, without moving them. */
     public static function worth(array $team, int $stop, array $market): int
     {
@@ -108,6 +138,15 @@ final class CaravanPrices
         }
 
         return $worth;
+    }
+
+    /**
+     * The market with the step for a class of `$teams` (S43). Reading: set as the game starts and
+     * again whenever a team joins a running game; a released team still counts.
+     */
+    public static function stepped(array $market, int $teams): array
+    {
+        return ['step' => CaravanBoard::marketStep($teams)] + $market;
     }
 
     /** The market after units of a good changed hands in a city (+ bought, - sold). */

@@ -85,15 +85,16 @@ export function priceMoves (prev, next) {
 }
 
 /**
- * The trade a market row shows for a good: what it fetches in the next city now (`prices.next`) and the
- * gain per unit against buying it here. {city: stopIndex, price, diff: n|null}, or null without a next city.
+ * The trade a market row shows for a good (fix round 4, D41): the best price it fetches in any city ahead
+ * (`prices.best`, the server's) and the gain per unit against buying it here, only when there is one.
+ * {city: stopIndex, price, gain: n|null}, or null when no city ahead buys it.
  */
-export function tradeAhead (team, item) {
-  const next = team?.prices?.next
-  const price = next?.sell?.[item]
-  if (!next || !Number.isFinite(price)) return null
+export function bestAhead (team, item) {
+  const best = team?.prices?.best?.[item]
+  if (!best || !Number.isFinite(best.sell)) return null
   const buy = priceHere(team, item).buy
-  return { city: next.city, price, diff: buy === null ? null : price - buy }
+  const gain = buy === null ? null : best.sell - buy
+  return { city: best.city, price: best.sell, gain: gain > 0 ? gain : null }
 }
 
 /**

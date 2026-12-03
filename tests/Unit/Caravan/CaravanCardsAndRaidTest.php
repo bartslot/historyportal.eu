@@ -124,7 +124,7 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
         $this->assertRefused('card_pending', fn () => $rules->act($game, 'contarini', 'sell', ['item' => 'cloth']));
 
         [, $team, $result] = $this->act($rules, $game, 'choose', ['option' => 'c']);
-        $this->assertSame([5, true, 5, 'city', 3, 2, 1], [$result['roll'], $result['caught'], $team['stop'], $team['status'], $team['provisions'], $team['health'], $team['goods']['cloth']]);
+        $this->assertSame([5, true, 5, 'city', 9, 2, 1], [$result['roll'], $result['caught'], $team['stop'], $team['status'], $team['provisions'], $team['health'], $team['goods']['cloth']]);
 
         [, $team] = $this->act($this->rules(), $this->holding('saray_toll', ['interpreter' => true, 'status' => 'city', 'stop' => 5]), 'choose', ['option' => 'a']);
         $this->assertSame(39, $team['silver']);
@@ -162,7 +162,7 @@ class CaravanCardsAndRaidTest extends CaravanRulesCase
         [$contarini, $pisani, $doria, $grimaldi, , $zeno, $cornaro] = $game['teams'];
         $this->assertSame(3, $contarini['provisions']);                          // waiting it out costs a provision
         $this->assertSame([21, ['linen' => 2, 'cloth' => 1, 'furs' => 0]], [$pisani['silver'], $pisani['goods']]);
-        $this->assertSame(['city', 1, 3], [$doria['status'], $doria['goods']['cloth'], $doria['provisions']]);
+        $this->assertSame(['city', 1, 10], [$doria['status'], $doria['goods']['cloth'], $doria['provisions']]);   // caught keeps its food (S42)
         $this->assertSame(9, $grimaldi['provisions']);
         $this->assertSame(['city', 5, 12], [$zeno['status'], $zeno['health'], $zeno['last_city']]);   // ran into Urgench
         $this->assertSame([6, 'city', 0], [$cornaro['stop'], $cornaro['status'], $cornaro['provisions']]);

@@ -2,11 +2,11 @@
  * The market (the market picture and its merchant; provisions first, then a row per good, round minus to
  * sell and plus to buy, one unit a tap) and the same rows as a village's small stall on the road. Prices
  * are the server's (`team.prices.here`: they move as the class trades); one that changed shows a small
- * arrow for a few seconds (`ctx.moves`), and each good says what it fetches in the next city.
+ * arrow for a few seconds (`ctx.moves`), and each good says where ahead it sells best.
  * A row that cannot be afforded is dimmed but stays tappable: the server's refusal says why.
  */
 import { t } from '../../i18n.js'
-import { GOODS, ITEM_LABELS, priceHere, signed, stopAt, tradeAhead } from '../shared/format.js'
+import { GOODS, ITEM_LABELS, bestAhead, priceHere, stopAt } from '../shared/format.js'
 import { HUD_IMAGES, icon, imgIcon, roundIcon } from '../shared/icons.js'
 import { NARROW_PICTURE, backBar, el, picture, roundButton, screen } from './ui.js'
 import { priceKey } from './route.js'
@@ -40,18 +40,17 @@ function control (ctx, kind, item, price, dim) {
   return col
 }
 
-/** "In Urgench: 8  +3": what the good fetches in the next city, and the gain per unit against buying here. */
+/**
+ * "Best price ahead: Urgench, 10" and, only when that beats buying here, a green "+4 each". Never a red
+ * number: on goods a team already holds, "-3" read as "you lose 3" (fix round 4, D41).
+ */
 function tradeLine (ctx, item) {
-  const ahead = tradeAhead(ctx.team, item)
+  const ahead = bestAhead(ctx.team, item)
   if (!ahead) return null
   const line = el('span', 'flex flex-wrap items-center gap-x-2 text-sm text-base-content/80 tabular-nums')
   line.dataset.trade = item
-  line.appendChild(el('span', '', t('In :city: :price', { city: stopAt(ctx.board, ahead.city)?.name ?? '', price: ahead.price })))
-  if (ahead.diff !== null) {
-    const diff = el('span', `font-semibold ${ahead.diff > 0 ? 'text-success' : ahead.diff < 0 ? 'text-error' : ''}`, signed(ahead.diff))
-    diff.title = t('Per unit, against buying here')
-    line.appendChild(diff)
-  }
+  line.appendChild(el('span', '', t('Best price ahead: :city, :price', { city: stopAt(ctx.board, ahead.city)?.name ?? '', price: ahead.price })))
+  if (ahead.gain) line.appendChild(el('span', 'font-semibold text-success', t('+:count each', { count: ahead.gain })))
   return line
 }
 

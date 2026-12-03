@@ -22,8 +22,8 @@ const SCENE = process.env.CARAVAN_SCENE ?? '0';
 const TEAMS = 10;
 /** Team 0 travels this far on its own while the rest wait at the gate: three road stops before Astrakhan. */
 const SOLO_STOPS = 3;
-/** Every 3 units the class buys raise a good's price by 1 silver (MARKET_STEP). */
-const MARKET_STEP = 3;
+/** Units the class buys to raise a good's price by 1 silver: grows with the class (round 4, S43). */
+const marketStep = (teams: number): number => Math.max(3, Math.ceil(1.5 * teams));
 const SHOTS = 'tests/playwright/results/caravan';
 const TRANSPORTS = ['horses', 'donkeys', 'oxcart'];   // Tana sells no camels (CaravanBoard prices)
 
@@ -92,7 +92,14 @@ async function shop (page: Page, kind: string | null, linen: number): Promise<vo
   await page.locator('[data-action="back"]').click();
 
   await visit(page, 'gate');
-  expect(await act(page, '[data-action="leave"]')).toBe(200);
+  // Short of food for the road (an ox-cart eats 3 a steppe stop): Leave asks first (round 4, D42).
+  if (await page.locator('[data-leg-short="true"]').isVisible()) {
+    await page.locator('[data-action="leave"]').first().click();
+    await expect(page.locator('[data-dialog="leave-short"]')).toBeVisible();
+    expect(await act(page, '[data-action="leave-anyway"]')).toBe(200);
+  } else {
+    expect(await act(page, '[data-action="leave"]')).toBe(200);
+  }
   await expect(page.locator('[data-screen="road"]')).toBeVisible();
 }
 
@@ -176,9 +183,10 @@ test('ten teams and the class board play the caravan game together', async ({ br
   // Own pace: the board has no turn counter and no Next turn.
   await expect(board.locator('[data-turn], [data-action="next-turn"]')).toHaveCount(0);
 
-  // Tablet 1 looks at Tana's linen before anyone buys.
-  await visit(devices[1], 'market');
-  const linenBefore = await buyPrice(devices[1], 'linen');
+  // The last tablet looks at Tana's linen before anyone buys.
+  const watcher = devices[devices.length - 1];
+  await visit(watcher, 'market');
+  const linenBefore = await buyPrice(watcher, 'linen');
   expect(linenBefore, 'a price in the linen buy column').toBeGreaterThan(0);
 
   // Tablet 0 takes the order for 3 linen to Urgench (5 silver deposit), then buys the 3 linen.
@@ -189,19 +197,29 @@ test('ten teams and the class board play the caravan game together', async ({ br
   await devices[0].screenshot({ path: `${SHOTS}/device-orders.png` });
   await devices[0].locator('[data-action="back"]').click();
   await visit(devices[0], 'market');
-  for (let i = 0; i < MARKET_STEP; i++) expect(await act(devices[0], '[data-buy="linen"]')).toBe(200);
+  for (let i = 0; i < 3; i++) expect(await act(devices[0], '[data-buy="linen"]')).toBe(200);
   await devices[0].locator('[data-action="back"]').click();
   const held = (await serverState(request, code)).teams.find((t: { flag: string }) => t.flag === flagIds[0]);
   expect(held.orders.map((o: { id: string }) => o.id)).toEqual(['tana_linen']);
 
-  // The class bought 3 linen: tablet 1's market shows it 1 silver dearer on its next poll.
-  await expect.poll(() => buyPrice(devices[1], 'linen'), { timeout: 10_000 }).toBe(linenBefore + 1);
-  await devices[1].screenshot({ path: `${SHOTS}/device-market-moved.png` });
-  await devices[1].locator('[data-action="back"]').click();
+  // More tablets buy 3 linen each (on ox-carts) until the class has bought one market step.
+  const traders = devices.slice(1, Math.ceil(marketStep(devices.length) / 3));
+  await Promise.all(traders.map(async (page) => {
+    await buyAnimals(page, 'oxcart');
+    await visit(page, 'market');
+    for (let i = 0; i < 3; i++) expect(await act(page, '[data-buy="linen"]')).toBe(200);
+    await page.locator('[data-action="back"]').click();
+  }));
 
-  // Everyone shops and leaves (tablet 0 has its animals and its linen already).
-  await Promise.all(devices.map((page, i) => (i === 0 ? shop(page, null, 0) : shop(page, TRANSPORTS[i % TRANSPORTS.length], 2))));
-  await devices[2].screenshot({ path: `${SHOTS}/device-road.png` });
+  // The watcher's market shows linen 1 silver dearer on its next poll.
+  await expect.poll(() => buyPrice(watcher, 'linen'), { timeout: 10_000 }).toBe(linenBefore + 1);
+  await watcher.screenshot({ path: `${SHOTS}/device-market-moved.png` });
+  await watcher.locator('[data-action="back"]').click();
+
+  // Everyone shops and leaves (tablet 0 and the traders have their animals and linen already;
+  // the ox-carts are short of food for the steppe, so their Leave asks first).
+  await Promise.all(devices.map((page, i) => (i <= traders.length ? shop(page, null, 0) : shop(page, TRANSPORTS[i % TRANSPORTS.length], 2))));
+  await devices[devices.length - 2].screenshot({ path: `${SHOTS}/device-road.png` });
 
   // Tablet 0 goes on alone: three taps, three moves, while nine teams stand at the gate. Nobody waits.
   expect(await travel(devices[0], SOLO_STOPS)).toBe(SOLO_STOPS);

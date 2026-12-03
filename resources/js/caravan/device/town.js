@@ -3,10 +3,11 @@
  * only), Orders (not in Almaliq) and Gate; they pulse once on a team's first visit; the city's news as a
  * card under the picture, the orders the team holds as chips), the inn, and the gate ("The road to :city",
  * pace and rations as segmented toggles with their cost spelled out, and the big Leave button, greyed with
- * the reason, with what leaving costs: hearts, an order, the khan's tax).
+ * the reason, with what leaving costs: hearts, an order, the khan's tax; leaving short of provisions asks
+ * first, fix round 4 D42).
  */
 import { t, tn } from '../../i18n.js'
-import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, stopAt } from '../shared/format.js'
+import { KIND_LABELS, MAX_HEALTH, leaveBlocker, leaveHealthCost, legNeed, stopAt } from '../shared/format.js'
 import { roundIcon } from '../shared/icons.js'
 import { newsText } from '../shared/news.js'
 import { backBar, button, el, picture, pulse, screen } from './ui.js'
@@ -140,6 +141,37 @@ function dial (ctx, name) {
   return box
 }
 
+/** jsdom (vitest) has no showModal: the open attribute stands in. */
+const openDialog = (d) => (d.showModal ? d.showModal() : d.setAttribute('open', ''))
+const closeDialog = (d) => (d.close ? d.close() : d.removeAttribute('open'))
+
+/** The leg needs more provisions than the team carries (an animal that cannot go is the server's refusal). */
+const shortOfFood = (team) => {
+  const need = legNeed(team)
+  return !!need && need.need !== null && need.short
+}
+
+/**
+ * Leaving short of provisions (fix round 4, D42: most catches came from leaving short with only a red line as
+ * warning): "Buy provisions" goes to the market, "Leave anyway" leaves; Escape or a tap beside it stays.
+ */
+function shortDialog (ctx, leave) {
+  const dialog = el('dialog', 'modal modal-bottom sm:modal-middle')
+  dialog.dataset.dialog = 'leave-short'
+  const box = el('div', 'modal-box flex flex-col gap-4 shadow-none')
+  const actions = el('div', 'flex flex-wrap gap-2')
+  actions.append(
+    button(t('Buy provisions'), { cls: 'btn-neutral flex-1', iconName: 'market', data: { action: 'buy-provisions' }, onClick: () => { closeDialog(dialog); ctx.go('market') } }),
+    button(t('Leave anyway'), { cls: 'btn-primary flex-1', iconName: 'travel', data: { action: 'leave-anyway' }, onClick: () => { closeDialog(dialog); ctx.act('leave', {}, leave) } }),
+  )
+  box.append(el('p', 'text-lg font-semibold', t('Not enough provisions for this road. Leave anyway?')), actions)
+  const backdrop = el('form', 'modal-backdrop')
+  backdrop.method = 'dialog'
+  backdrop.appendChild(el('button', '', t('Close')))
+  dialog.append(box, backdrop)
+  return dialog
+}
+
 export const gate = {
   key: baseKey,
   render (ctx) {
@@ -148,9 +180,18 @@ export const gate = {
     const hearts = leaveHealthCost(team)
     const dials = el('div', 'grid gap-4 sm:grid-cols-2')
     dials.append(dial(ctx, 'pace'), dial(ctx, 'rations'))
-    const leave = button(t('Leave the city'), { cls: 'btn-primary w-full text-lg', iconName: 'travel', disabled: !!blocked, data: { action: 'leave' }, onClick: (b) => ctx.act('leave', {}, b) })
+    let confirm = null
+    const leave = button(t('Leave the city'), {
+      cls: 'btn-primary w-full text-lg',
+      iconName: 'travel',
+      disabled: !!blocked,
+      data: { action: 'leave' },
+      onClick: (b) => (confirm ? openDialog(confirm) : ctx.act('leave', {}, b)),
+    })
+    confirm = shortOfFood(team) ? shortDialog(ctx, leave) : null
     const foot = el('div', 'flex flex-col gap-2')
     foot.appendChild(leave)
+    if (confirm) foot.appendChild(confirm)
     if (blocked) foot.appendChild(el('p', 'text-base text-base-content/80', t(blocked)))
     else if (hearts > 0) foot.appendChild(el('p', 'text-base text-base-content/80', tn('Leaving like this costs :count heart.|Leaving like this costs :count hearts.', hearts)))
     foot.append(...[...lostOnLeaveLines(ctx), taxLine(team)].filter(Boolean))

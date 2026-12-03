@@ -17,7 +17,8 @@ final class CaravanBoard
 
     public const ANIMALS = ['oxcart', 'horses', 'camels', 'donkeys'];
 
-    public const START = ['silver' => 40, 'health' => 5, 'provisions' => 0];
+    /** Fix round 4, S44: 60 silver (was 40), so there is money to trade after food and animals. */
+    public const START = ['silver' => 60, 'health' => 5, 'provisions' => 0];
 
     public const MAX_HEALTH = 5;
 
@@ -25,7 +26,11 @@ final class CaravanBoard
 
     public const LAST_STOP = 20;
 
-    /** Units the class buys (or sells) in a city's market that move a good's price there by 1 silver (draft). */
+    /**
+     * Units the class buys (or sells) in a city's market that move a good's price there by 1 silver, at
+     * least (draft). Fix round 4, S43: it grows with the class (marketStep), so the rush at Tana is no
+     * tapping race.
+     */
     public const MARKET_STEP = 3;
 
     /** Orders a team may carry at once, and the silver it leaves for each until delivery (draft). */
@@ -77,15 +82,19 @@ final class CaravanBoard
         ['almaliq', 80.85, 44.05, 'mountains', 'city', 'Almaliq'],
     ];
 
-    /** Silver (draft). Buy at the price, sell at price - 1 (min 1); animals sell for half. null = not sold there. */
+    /**
+     * Silver (draft). Buy at the price, sell at price - 1 (min 1); animals sell for half. null = not sold
+     * there. Fix round 4, S44: every city has its own bargain (Tana furs, Astrakhan cloth, Saray linen,
+     * Saraichuk furs, Urgench linen, Otrar cloth), so each leg has a good worth carrying on.
+     */
     private const PRICES = [
-        'tana' => ['linen' => 3, 'cloth' => 4, 'furs' => 5, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => null, 'donkeys' => 3],
-        'astrakhan' => ['linen' => 4, 'cloth' => 5, 'furs' => 6, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => 5, 'donkeys' => 3],
-        'saray' => ['linen' => 4, 'cloth' => 5, 'furs' => 7, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => 5, 'donkeys' => 3],
-        'saraichuk' => ['linen' => 5, 'cloth' => 6, 'furs' => 7, 'provisions' => 2, 'oxcart' => 3, 'horses' => 6, 'camels' => 4, 'donkeys' => 3],
-        'urgench' => ['linen' => 8, 'cloth' => 7, 'furs' => 10, 'provisions' => 2, 'oxcart' => 3, 'horses' => 7, 'camels' => 4, 'donkeys' => 3],
-        'otrar' => ['linen' => 7, 'cloth' => 8, 'furs' => 9, 'provisions' => 2, 'oxcart' => null, 'horses' => 7, 'camels' => 5, 'donkeys' => 3],
-        'almaliq' => ['linen' => 7, 'cloth' => 11, 'furs' => 12, 'provisions' => null, 'oxcart' => null, 'horses' => null, 'camels' => null, 'donkeys' => null],
+        'tana' => ['linen' => 3, 'cloth' => 6, 'furs' => 4, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => null, 'donkeys' => 3],
+        'astrakhan' => ['linen' => 5, 'cloth' => 4, 'furs' => 7, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => 5, 'donkeys' => 3],
+        'saray' => ['linen' => 4, 'cloth' => 7, 'furs' => 8, 'provisions' => 1, 'oxcart' => 2, 'horses' => 6, 'camels' => 5, 'donkeys' => 3],
+        'saraichuk' => ['linen' => 7, 'cloth' => 6, 'furs' => 6, 'provisions' => 2, 'oxcart' => 3, 'horses' => 6, 'camels' => 4, 'donkeys' => 3],
+        'urgench' => ['linen' => 6, 'cloth' => 9, 'furs' => 10, 'provisions' => 2, 'oxcart' => 3, 'horses' => 7, 'camels' => 4, 'donkeys' => 3],
+        'otrar' => ['linen' => 9, 'cloth' => 6, 'furs' => 9, 'provisions' => 2, 'oxcart' => null, 'horses' => 7, 'camels' => 5, 'donkeys' => 3],
+        'almaliq' => ['linen' => 8, 'cloth' => 12, 'furs' => 13, 'provisions' => null, 'oxcart' => null, 'horses' => null, 'camels' => null, 'donkeys' => null],
     ];
 
     /** Goods an animal kind carries (provisions do not count). */
@@ -105,10 +114,11 @@ final class CaravanBoard
     public const VILLAGE = ['provisions' => 2, 'sell' => 3];
 
     /**
-     * A caught team goes free at its last city with these provisions and health (the walkthrough), and
-     * silver raised to at least `silver_min` if it has less: "your family sends money" (draft).
+     * A caught team goes free at its last city with this health (the walkthrough). Fix round 4, S42: no
+     * free provisions and no silver floor any more; the family's money (CaravanTeam::stranded) is the
+     * only safety net.
      */
-    public const CAUGHT = ['provisions' => 3, 'health' => 2, 'silver_min' => 10];
+    public const CAUGHT = ['health' => 2];
 
     /** Sell price bonus "goods sell readily" while a team visits Urgench. */
     private const URGENCH_BONUS = 1;
@@ -150,16 +160,16 @@ final class CaravanBoard
 
     /**
      * A city's price for one unit. A good's price moves with what the class traded there (`$net` =
-     * units bought minus units sold): 1 silver per MARKET_STEP units, kept between half its base price
+     * units bought minus units sold): 1 silver per `$step` units, kept between half its base price
      * (rounded up, at least 1) and double. Provisions and animals never move.
      */
-    public static function price(string $city, string $item, int $net = 0): ?int
+    public static function price(string $city, string $item, int $net = 0, int $step = self::MARKET_STEP): ?int
     {
         $base = self::PRICES[$city][$item] ?? null;
         if ($base === null || ! in_array($item, self::GOODS, true)) {
             return $base;
         }
-        $drift = ($net <=> 0) * intdiv(abs($net), self::MARKET_STEP);
+        $drift = ($net <=> 0) * intdiv(abs($net), max(1, $step));
 
         return max(max(1, (int) ceil($base / 2)), min($base * 2, $base + $drift));
     }
@@ -170,12 +180,18 @@ final class CaravanBoard
      * so buying one and selling it straight back never makes silver, also where a step of the price
      * falls between the two (with Urgench's +1 that was a loop of free silver).
      */
-    public static function sellPrice(string $city, string $item, int $net = 0): ?int
+    public static function sellPrice(string $city, string $item, int $net = 0, int $step = self::MARKET_STEP): ?int
     {
         $isGood = in_array($item, self::GOODS, true);
-        $price = $isGood || $item === 'provisions' ? self::price($city, $item, $net - 1) : null;
+        $price = $isGood || $item === 'provisions' ? self::price($city, $item, $net - 1, $step) : null;
 
         return $price === null ? null : max(1, $price - 1) + ($isGood && $city === 'urgench' ? self::URGENCH_BONUS : 0);
+    }
+
+    /** Units per silver for a class of `$teams` (S43): max(MARKET_STEP, ceil(1.5 x teams)); 12 teams: 18. */
+    public static function marketStep(int $teams): int
+    {
+        return max(self::MARKET_STEP, (int) ceil(1.5 * $teams));
     }
 
     /** The first city after a stop, null after Almaliq. */

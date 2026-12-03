@@ -43,9 +43,9 @@ const readStore = (key) => { try { return store?.getItem(key) ?? null } catch (_
 const hudHost = el('div', 'sticky top-0 z-20')
 const screenHost = el('div', 'flex flex-1 flex-col')
 root.replaceChildren(hudHost, screenHost)
-// Both sit just under the sticky HUD, so they never cover the numbers they talk about.
+// The reconnecting pill sits just under the sticky HUD; the toast at the bottom of the screen.
 const belowHud = () => hudHost.offsetHeight
-const toast = createToast(document.body, belowHud)
+const toast = createToast(document.body)
 const reconnecting = createReconnecting(document.body, belowHud)
 
 const ctx = {
@@ -66,7 +66,7 @@ const ctx = {
   moves: null,
 }
 let seen = null
-let shown = { hud: '', hudValues: null, screen: '', live: '' }
+let shown = { hud: '', hudValues: null, screen: '', name: '', live: '' }
 let queue = Promise.resolve()
 
 const stopName = (index) => stopAt(cfg.board, index)?.name ?? ''
@@ -116,7 +116,11 @@ function render () {
   const key = `${name}|${s.key(ctx)}`
   if (key !== shown.screen) {
     screenHost.replaceChildren(s.render(ctx))
-    shown = { ...shown, screen: key, live: '' }
+    // Another screen starts at its top, so its title is never under the sticky HUD (fix round 4, D43). The
+    // same screen rebuilt (a buy in the market) keeps its place.
+    const page = document.scrollingElement
+    if (name !== shown.name && page?.scrollTop > 0) page.scrollTop = 0
+    shown = { ...shown, screen: key, name, live: '' }
   }
   if (s.live) {
     const live = s.liveKey(ctx)

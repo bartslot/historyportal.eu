@@ -10,6 +10,7 @@ use App\Models\Lesson;
 use App\Models\Scene;
 use App\Models\User;
 use App\Services\Caravan\CaravanGame;
+use App\Services\Caravan\CaravanRefused;
 use App\Services\Caravan\CaravanRules;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,6 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -211,7 +214,7 @@ class CaravanApiTest extends TestCase
 
         $this->getJson(route('caravan.state', $code).'?since='.$version)->assertExactJson(['unchanged' => true]);
         $acted = $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();
-        $this->assertSame([$version + 1, 34, 4], [$acted->json('state.version'), $acted->json('state.teams.0.silver'), $acted->json('state.teams.0.capacity')]);
+        $this->assertSame([$version + 1, 54, 4], [$acted->json('state.version'), $acted->json('state.teams.0.silver'), $acted->json('state.teams.0.capacity')]);
         $this->getJson(route('caravan.state', $code).'?since='.$version)->assertJsonPath('state.version', $version + 1);
 
         $this->act($code, 'contarini', $token, 'buy_transport', ['kind' => 'horses'])->assertOk();   // a double tap
@@ -254,8 +257,8 @@ class CaravanApiTest extends TestCase
         $raid = $this->teacher($code, 'raid', ['land' => 'steppe'])->assertOk()->json('state');
         $this->assertSame(['raid', true], [end($raid['events'])['type'], is_int(end($raid['events'])['id'])]);
         $this->assertSame([['contarini', 'robbed'], ['pisani', 'safe']], array_map(fn (array $r): array => [$r['flag'], $r['outcome']], end($raid['events'])['results']));
-        // Half of 22 silver; one bolt of cloth halves to none.
-        $this->assertSame(['silver' => 11, 'goods' => ['linen' => 0, 'cloth' => 0, 'furs' => 0]], end($raid['events'])['results'][0]['lost']);
+        // Half of 40 silver; one bolt of cloth halves to none.
+        $this->assertSame(['silver' => 20, 'goods' => ['linen' => 0, 'cloth' => 0, 'furs' => 0]], end($raid['events'])['results'][0]['lost']);
 
         // Nobody waits: Contarini goes on while Pisani still stands at Tana's gate.
         $this->act($code, 'contarini', $tokens['contarini'], 'travel', ['from' => 1])->assertOk()->assertJsonPath('result.moved_to', 2);
@@ -301,7 +304,8 @@ class CaravanApiTest extends TestCase
         $this->assertSame(['id' => 'drought', 'city' => 0], $team['news']);
         $this->assertSame(['to' => 4, 'stops' => [1, 2, 3, 4], 'toll' => 0, 'need' => ['oxcart' => 16, 'horses' => 8, 'camels' => 12, 'donkeys' => 12]], $team['leg']);
         $this->assertSame([['buy' => 3, 'sell' => 2], ['buy' => 6, 'sell' => 3], ['buy' => null, 'sell' => null]], [$team['prices']['here']['linen'], $team['prices']['here']['horses'], $team['prices']['here']['camels']]);
-        $this->assertSame(['city' => 4, 'sell' => ['linen' => 3, 'cloth' => 4, 'furs' => 5]], $team['prices']['next']);
+        $this->assertSame(['city' => 4, 'sell' => ['linen' => 4, 'cloth' => 3, 'furs' => 6]], $team['prices']['next']);
+        $this->assertSame(['linen' => ['city' => 16, 'sell' => 8], 'cloth' => ['city' => 20, 'sell' => 11], 'furs' => ['city' => 20, 'sell' => 12]], $team['prices']['best']);
         $this->assertSame([null, []], [$team['bonus'], $team['orders']]);
 
         $this->act($code, 'contarini', $contarini, 'buy_transport', ['kind' => 'horses'])->assertOk();
@@ -315,6 +319,21 @@ class CaravanApiTest extends TestCase
         $this->assertSame(['0 buy_transport horses', '0 buy linen'], array_slice($fast->json('state.teams.0.log'), 0, 2));   // the stop, not a turn
     }
 
+    public function test_a_refusal_is_an_answer_not_an_incident_and_writes_nothing_to_the_log(): void
+    {
+        $code = $this->open()['state']['code'];
+        $token = $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
+        Log::spy();
+
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'cloth'])->assertStatus(422)->assertJsonPath('error', 'no_transport');
+
+        Log::shouldNotHaveReceived('error');
+        Exceptions::fake();
+        $this->act($code, 'contarini', $token, 'leave')->assertStatus(422)->assertJsonPath('error', 'no_transport');
+        Exceptions::assertNotReported(CaravanRefused::class);
+    }
+
     public function test_a_team_takes_an_order_at_tana_and_drops_it(): void
     {
         $code = $this->open()['state']['code'];
@@ -322,7 +341,7 @@ class CaravanApiTest extends TestCase
         $this->teacher($code, 'start');
 
         $taken = $this->act($code, 'contarini', $token, 'take_order', ['order' => 'tana_linen'])->assertOk()->json('state');
-        $this->assertSame([35, ['tana_linen']], [$taken['teams'][0]['silver'], array_column($taken['teams'][0]['orders'], 'id')]);
+        $this->assertSame([55, ['tana_linen']], [$taken['teams'][0]['silver'], array_column($taken['teams'][0]['orders'], 'id')]);
         $this->act($code, 'contarini', $token, 'take_order', ['order' => 'tana_linen'])->assertOk()->assertJsonPath('state.version', $taken['version']);   // a double tap
         $this->act($code, 'contarini', $token, 'take_order', ['order' => 'astrakhan_cloth'])->assertStatus(422)
             ->assertExactJson(['error' => 'not_here', 'message' => 'That is not sold here.']);
@@ -330,7 +349,7 @@ class CaravanApiTest extends TestCase
         $this->act($code, 'contarini', $token, 'deliver', ['order' => 'medici_gold'])->assertStatus(422)->assertJsonValidationErrors('order');
 
         $this->act($code, 'contarini', $token, 'drop_order', ['order' => 'tana_linen'])->assertOk()
-            ->assertJsonPath('state.teams.0.orders', [])->assertJsonPath('state.teams.0.silver', 35);   // the deposit is lost
+            ->assertJsonPath('state.teams.0.orders', [])->assertJsonPath('state.teams.0.silver', 55);   // the deposit is lost
     }
 
     public function test_the_teacher_releases_a_flag_so_the_team_goes_on_from_another_tablet(): void

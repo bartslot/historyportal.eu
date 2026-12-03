@@ -55,24 +55,39 @@ final class CaravanTeam
     }
 
     /**
-     * What a team in a city without animals is missing for the cheapest animal there, after selling
-     * everything it carries here (provisions at the sell-back price, goods at this city's price): its
-     * family sends exactly that (`draft`, fix round 2, S11). 0 when it is not stuck. Reading: the
-     * team's own prices today (its news included), without moving them.
+     * What a team in a city is missing for the cheapest way on to the next city, after selling the
+     * goods it carries at this city's prices: its family sends exactly that (fix round 4, S41). Each
+     * way is an animal the team can go with (its own, or one this stable sells it today) and the
+     * provisions that animal eats on the leg at a normal pace and full rations with the team's news.
+     * 0 when it is not stuck, and for a team home in Almaliq.
+     *
+     * Reading: provisions beyond what a way needs count at the sell-back price, as goods do. Without
+     * that a team could buy food it does not need, take its family's money for the animal, sell the
+     * food back where it buys and sells for 1 (Tana) and repeat: free silver.
      */
     public static function stranded(array $team, array $market): int
     {
-        if ($team['status'] !== 'city' || $team['transport'] !== 'none') {
+        $leg = $team['status'] === 'city' ? self::leg(['pace' => 'normal', 'rations' => 'full'] + $team) : null;
+        if ($leg === null) {
             return 0;
         }
         $prices = CaravanPrices::city($team, $team['stop'], $market);
-        $animals = array_filter(array_map(fn (string $kind): ?int => $prices[$kind]['buy'], CaravanBoard::ANIMALS), fn (?int $p): bool => $p !== null);
-        if ($animals === []) {
-            return 0;
+        $food = $prices['provisions'];
+        $ownSells = $prices[$team['transport']]['sell'] ?? 0;
+        $ways = [];
+        foreach ($leg['need'] as $kind => $need) {
+            $switch = $kind === $team['transport'] ? 0 : ($prices[$kind]['buy'] === null ? null : $prices[$kind]['buy'] - $ownSells);
+            if ($need === null || $switch === null) {
+                continue;
+            }
+            $short = $need - $team['provisions'];
+            $ways[] = $switch + $short * ($short > 0 ? $food['buy'] : $food['sell']);
         }
-        $has = $team['silver'] + $team['provisions'] * ($prices['provisions']['sell'] ?? 0) + CaravanPrices::worth($team, $team['stop'], $market);
+        if ($ways === []) {
+            return 0;   // no animal can go from here: never the case on this board
+        }
 
-        return max(0, min($animals) - $has);
+        return max(0, min($ways) - $team['silver'] - CaravanPrices::worth($team, $team['stop'], $market));
     }
 
     /**
@@ -487,8 +502,8 @@ final class CaravanTeam
     }
 
     /**
-     * Free again at the last city: one good lost (the largest stack), provisions 3, health 2, and
-     * silver topped up to CAUGHT silver_min, so a caught team can always buy its way back on the road.
+     * Free again at the last city: one good lost (the largest stack), health 2, the provisions and
+     * silver it had (fix round 4, S42). Its family's money (stranded) puts it back on the road.
      */
     private function caught(array $team): array
     {
@@ -496,9 +511,7 @@ final class CaravanTeam
         $team['status'] = 'city';
         $team['card'] = null;
         $team['goods'] = $this->loseOne($team['goods']);
-        $team['provisions'] = CaravanBoard::CAUGHT['provisions'];
         $team['health'] = CaravanBoard::CAUGHT['health'];
-        $team['silver'] = max($team['silver'], CaravanBoard::CAUGHT['silver_min']);
 
         return $team;
     }

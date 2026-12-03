@@ -24,12 +24,15 @@ abstract class CaravanRulesCase extends TestCase
         });
     }
 
-    /** A game in play with one team per entry: flag => overrides of a fresh team at Tana. */
+    /**
+     * A game in play with one team per entry: flag => overrides of a fresh team at Tana. The teams
+     * hold 40 silver, the old start (round 4 starts with 60), so the sums in these tests stay short.
+     */
     protected function game(array $teams = ['contarini' => []], array $over = []): array
     {
         $list = [];
         foreach ($teams as $flag => $team) {
-            $list[] = array_replace_recursive(CaravanTeam::fresh($flag, 1000), $team);
+            $list[] = array_replace_recursive(CaravanTeam::fresh($flag, 1000), ['silver' => 40], $team);
         }
 
         return array_replace((new CaravanRules)->newGame(), ['phase' => 'playing', 'teams' => $list], $over);

@@ -79,8 +79,9 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
       "orders": [{"id": "astrakhan_furs", "from": 4, "to": 16, "item": "furs", "qty": 3, "reward": 36, "deposit": 5}],
       "capacity": 7, "load": 3,
       "leg": {"to": 5, "stops": [5], "toll": 0, "need": {"oxcart": 1, "horses": 1, "camels": 1, "donkeys": 1}},
-      "prices": {"here": {"linen": {"buy": 4, "sell": 3}, "horses": {"buy": 6, "sell": 3}, "...": {}},
-                 "next": {"city": 5, "sell": {"linen": 3, "cloth": 4, "furs": 9}}}
+      "prices": {"here": {"linen": {"buy": 5, "sell": 4}, "horses": {"buy": 6, "sell": 3}, "...": {}},
+                 "next": {"city": 5, "sell": {"linen": 3, "cloth": 6, "furs": 10}},
+                 "best": {"linen": {"city": 16, "sell": 8}, "cloth": {"city": 20, "sell": 11}, "furs": {"city": 20, "sell": 12}}}
     }
   ],
   "flags_taken": ["contarini"],
@@ -91,7 +92,7 @@ flag at the same moment: exactly one wins, the other gets 409. `version` increme
 ```
 
 The game also stores `event_seq` (the last event id) and `market` (`{city: {linen, cloth, furs: units bought minus
-sold}}`); neither is in the state. `capacity`, `load`, `leg` and `prices` are worked out per poll, never stored. A team's
+sold}}`, plus `step`, round 4); neither is in the state. `capacity`, `load`, `leg` and `prices` are worked out per poll, never stored. A team's
 log line starts with the stop it was on.
 
 `card` (pending event): `{"id": "broken_axle", "land": "steppe", "options": ["a","b","c"]}`; the texts are front-end
@@ -99,7 +100,8 @@ translation keys (`t()`), the effects stay on the server. `card_result`: `{"id",
 
 ## Rules (CaravanRules)
 
-Start (Tana, stop 0): 40 silver, 5 health, 0 provisions, transport none, no goods, status `city`.
+Start (Tana, stop 0): 60 silver (fix round 4, S44; was 40), 5 health, 0 provisions, transport none, no goods, status
+`city`.
 
 Route (CaravanBoard::STOPS), 21 stops, each `{id, lng, lat, land, kind}`; `land` is the land you travel through to reach
 the stop:
@@ -166,15 +168,20 @@ get an `id` from the game's counter `event_seq`; devices tell them apart by it (
 
 Caught (a stop the team cannot pay, health at 0, or a card says so; never for provisions reaching 0 through a card or a
 raid shelter, a card takes what provisions there are): back to `last_city`, lose one good (the largest stack, first in
-the order linen, cloth, furs on a tie), provisions 3, health 2, silver raised to at least 10 when below ("your family
-sends money", `draft`, `CaravanBoard::CAUGHT`), status `city` (fix round 1, S1 + S2).
+the order linen, cloth, furs on a tie), health 2, status `city`; it keeps the provisions and silver it had: no free
+food, no silver floor (fix round 4, S42, `CaravanBoard::CAUGHT = {health: 2}`). The family's money is the only net.
 
-Nobody stranded in a city (fix round 2, S11, `draft`): a team in a city with no animals that cannot afford the cheapest
-animal sold there, even after selling everything it carries here (provisions at the sell-back price, goods at this
-city's sell price), gets exactly the shortfall from home: silver goes up by what it is missing, event `family_money
-{flag, amount}`. Checked after every write while the game runs, so on arriving in a city (Otrar, where the ox-cart
-stays behind) and after each of the team's city acts. `sell_transport` is refused (`not_here`) in a city whose stable
-sells no animals, so the money cannot be gamed there.
+Nobody is ever stuck (fix round 4, S41, replaces round 2's S11 and the caught silver floor): a team in a city (not
+Almaliq) that cannot pay the cheapest way on, even after selling its goods at this city's prices, gets exactly the
+shortfall from home, event `family_money {flag, amount}`. A way = an animal it can go with (its own, or one this stable
+sells it today, news included) + the provisions that animal eats on the leg to the next city at a normal pace and full
+rations with the team's news (`leg.need`; null = cannot go). Its cost = switch cost (0 for its own animal, else the buy
+price minus what the stable pays for its own) + the provisions it is short at the buy price here. Reading: provisions
+beyond a way's need count at the sell-back price (as goods do), so buying food it does not need and selling it back
+where both are 1 (Tana) is no loop of free silver. The family sends `min(ways) - (silver + goods worth here)` when that
+is above 0. Checked after every write while the game runs: on arriving in a city, after being caught, after each of
+the team's city acts. `sell_transport` is refused (`not_here`) in a city whose stable sells no animals; selling its
+animals and buying them back gains nothing (the family pays the loss, no more).
 
 Arriving in a city: health back to 5, `last_city` = this stop, status `city`, the ox-cart left at Otrar, a demand
 come due (below), the orders for this city delivered (below). Almaliq then sells everything one unit at a time at the
@@ -185,21 +192,26 @@ one. Running from raiders into a city is arriving there too.
 Prices (`draft`, silver), base prices below. Buy at the price, sell at price minus 1 (min 1). Animals sell for half the
 city's base price (rounded down). `-` = not sold there.
 
-Prices that move (round 3, `CaravanBoard::MARKET_STEP = 3`, draft): per city, per good, the game keeps the units all
-teams bought there minus the units they sold (`market`). A good's buy price is `base + sign(net) * intdiv(|net|, 3)`,
-kept between `max(1, ceil(base / 2))` and `base * 2`: every 3 units the class buys raise it by 1 silver, every 3 it
-sells lower it by 1. A good sells at the price its market will have once that unit is sold (the price at `net - 1`)
+Prices that move (round 3, draft): per city, per good, the game keeps the units all teams bought there minus the units
+they sold (`market`). A good's buy price is `base + sign(net) * intdiv(|net|, step)`, kept between `max(1, ceil(base /
+2))` and `base * 2`: every `step` units the class buys raise it by 1 silver, every `step` it sells lower it by 1. The
+step grows with the class (fix round 4, S43, `CaravanBoard::marketStep`): `max(3, ceil(1.5 * teams))`, 18 for 12 teams,
+so the rush at Tana is no tapping race. Reading: `market.step` is set as the game starts and again whenever a team
+joins a running game (a released team still counts); 3 before the start. A good sells at the price its market will have once that unit is sold (the price at `net - 1`)
 minus 1, so buying one and selling it straight back never makes silver (with Urgench's +1 a step of the price
 between the two was a loop of free silver). Provisions, animals and the village stalls never move. The family's money,
 the End's score and `prices` use the current prices without moving them. A city where provisions are sold also buys them back at price minus 1 (min 1, no
 Urgench bonus), so a team that spent everything on food can still buy animals (fix round 1, S2); villages and Almaliq
 do not buy provisions.
 
+Every city has its own bargain (fix round 4, S44): Tana furs, Astrakhan cloth, Saray linen, Saraichuk furs, Urgench
+linen, Otrar cloth, so each leg has a good worth carrying on and it changes from city to city.
+
 | | Tana | Astrakhan | Saray | Saraichuk | Urgench | Otrar | Almaliq |
 |---|---|---|---|---|---|---|---|
-| linen | 3 | 4 | 4 | 5 | 8 | 7 | 7 |
-| cloth | 4 | 5 | 5 | 6 | 7 | 8 | 11 |
-| furs | 5 | 6 | 7 | 7 | 10 | 9 | 12 |
+| linen | 3 | 5 | 4 | 7 | 6 | 9 | 8 |
+| cloth | 6 | 4 | 7 | 6 | 9 | 6 | 12 |
+| furs | 4 | 7 | 8 | 6 | 10 | 9 | 13 |
 | provisions | 1 | 1 | 1 | 2 | 2 | 2 | - |
 | oxcart | 2 | 2 | 2 | 3 | 3 | - | - |
 | horses | 6 | 6 | 6 | 6 | 7 | 7 | - |
@@ -212,7 +224,9 @@ Prices in the state (`prices`, per team, so the device never works prices out of
 sell}}` for provisions, linen, cloth, furs and the four animals (animal `sell` = what the stable pays) where the team
 stands: its city (moving prices, its news, its demand) or a village stall on the road; null elsewhere on the road and
 for a team home in Almaliq. `next` = `{city: stopIndex, sell: {linen, cloth, furs}}`, what goods fetch in the next city
-right now with the team's demand; null for a finished team.
+right now with the team's demand; null for a finished team. `best` (fix round 4, S47) = `{linen: {city: stopIndex,
+sell}, cloth: ..., furs: ...}`, per good the city after the team's stop that pays most for it right now (its demand
+included; Reading: a tie goes to the nearer city); null for a finished team.
 
 City news (round 3, draft, `CaravanNews`): a team hears one piece of news in every city it arrives in except Almaliq,
 and Tana's when the game starts (or when it joins a running game). The die is the injected roller, one roll over the
@@ -275,8 +289,9 @@ kind, a village with shelter, any stop of the `river` land) within reach: move t
 for it). None: roll 1-4 lose half the silver and half of every good (rounded down; the result says what was taken:
 `lost: {silver, goods: {linen, cloth, furs}}`), 5-6 caught. Results go to `events` and every device.
 
-Score: silver at the end (a team still on the road when the teacher ends the game scores its goods at Almaliq's
-current prices, its demand included, without moving them).
+Score: silver at the end. A team still on its way when the teacher ends the game scores its silver plus its goods at
+the prices where it stands: its city, on the road its last city (fix round 4, S45; Almaliq's prices let a team that
+bought furs at Tana and never left score 75), its news there included, without moving them.
 Ranking (fix round 1, S4), for every team: first the teams that reached Almaliq, by score, then health; then the
 others by how far they got (stop index), then silver (score after the end), then health. Teams equal on the whole key
 share a place (1, 1, 3). While the game runs, `score` is null for a team still on the road.
