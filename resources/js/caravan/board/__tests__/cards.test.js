@@ -6,12 +6,8 @@ vi.mock('qrcode', () => ({ default: { toCanvas: () => Promise.resolve() } }))
 const { TeamCards } = await import('../cards.js')
 const { Lobby } = await import('../lobby.js')
 
-const stops = [
-  { i: 0, id: 'tana', kind: 'city', name: 'Tana' },
-  { i: 1, id: 'q1', kind: 'event', name: 'Steppe' },
-  { i: 2, id: 'astrakhan', kind: 'city', name: 'Astrakhan' },
-]
-const team = (flag, extra = {}) => ({ flag, name: null, stop: 0, last_city: 0, status: 'city', card: null, silver: 60, health: 5, joined_at: 1, ...extra })
+const cities = [{ id: 'tana', name: 'Tana' }, { id: 'saray', name: 'Saray' }]
+const team = (flag, extra = {}) => ({ flag, name: null, city: 'tana', hand: { camels: 2, horses: 2, donkeys: 1 }, laid: false, seals: [], joined_at: 1, ...extra })
 const $ = (sel) => document.querySelector(sel)
 const $$ = (sel) => [...document.querySelectorAll(sel)]
 
@@ -21,31 +17,42 @@ describe('TeamCards', () => {
   const mount = () => {
     const onRelease = vi.fn()
     const onResetName = vi.fn()
-    const cards = new TeamCards(document.body, { stops, onRelease, onResetName })
+    const cards = new TeamCards(document.body, { cities, onRelease, onResetName })
     return { cards, onRelease, onResetName }
   }
 
-  it('shows a card per team in ranking order with its name, family, status, silver and hearts', () => {
+  it('shows a card per team in ranking order with its name, family, city and seals', () => {
     const { cards } = mount()
-    cards.update({ teams: [team('polo', { name: 'Wolves' }), team('doria', { status: 'road', stop: 1, silver: 40 })] })
+    cards.update({ phase: 'travel', teams: [team('polo', { name: 'Wolves' }), team('doria', { city: 'saray', seals: ['saray'] })] })
 
-    expect($$('[data-card]').map(c => c.dataset.card)).toEqual(['doria', 'polo'])   // further along first
+    expect($$('[data-card]').map(c => c.dataset.card)).toEqual(['doria', 'polo'])   // most seals first
     expect($('[data-card="polo"]').textContent).toContain('Wolves')
     expect($('[data-card="polo"]').textContent).toContain('Polo')                     // the family under the name
     expect($('[data-card="polo"] [data-card-status]').textContent).toBe('In Tana')
-    expect($('[data-card="doria"] [data-card-status]').textContent).toBe('Road to Astrakhan, 1 of 2')
-    expect($('[data-card="doria"]').textContent).toContain('Doria')
+    expect($('[data-card="doria"] [data-card-status]').textContent).toBe('In Saray')
     expect($('[data-card="doria"] .invisible').textContent).toBe('Doria')            // no typed name: the family line keeps its room
     expect($('[data-card="polo"] .invisible')).toBeNull()
-    expect($('[data-card="doria"]').textContent).toContain('40')
-    expect($('[data-card="doria"]').textContent).toContain('5')
+    expect($('[data-card="doria"] [data-card-seals]').textContent).toBe('1')
+    expect($('[data-card="doria"] [data-card-seals]').getAttribute('aria-label')).toBe('1 seal')
+    expect($('[data-card="polo"] [data-card-seals]').textContent).toBe('0')
+  })
+
+  it('checks a team that laid its animal, only in the lay phase', () => {
+    const { cards } = mount()
+    const laid = (flag) => !$(`[data-card="${flag}"] [data-card-laid]`).classList.contains('hidden')
+    cards.update({ phase: 'lay', teams: [team('polo', { laid: true }), team('doria')] })
+    expect(laid('polo')).toBe(true)
+    expect($('[data-card="polo"] [data-card-laid]').textContent).toBe('Laid')
+    expect(laid('doria')).toBe(false)
+    cards.update({ phase: 'travel', teams: [team('polo', { laid: true }), team('doria')] })
+    expect(laid('polo')).toBe(false)
   })
 
   it('keeps a card and fills it again, dims a team without a tablet, and drops a team that left', () => {
     const { cards } = mount()
-    cards.update({ teams: [team('polo'), team('doria')] })
+    cards.update({ phase: 'lay', teams: [team('polo'), team('doria')] })
     const polo = $('[data-card="polo"]')
-    cards.update({ teams: [team('polo', { released: true, name: 'Wolves' })] })
+    cards.update({ phase: 'lay', teams: [team('polo', { released: true, name: 'Wolves' })] })
 
     expect($('[data-card="polo"]')).toBe(polo)
     expect(polo.classList.contains('opacity-60')).toBe(true)
@@ -55,7 +62,7 @@ describe('TeamCards', () => {
 
   it('lets the teacher in again with the key and reset a typed name, not a family', () => {
     const { cards, onRelease, onResetName } = mount()
-    cards.update({ teams: [team('polo', { name: 'Rude' }), team('doria')] })
+    cards.update({ phase: 'lay', teams: [team('polo', { name: 'Rude' }), team('doria')] })
 
     $('[data-card="polo"] [data-action="release"]').click()
     expect(onRelease).toHaveBeenCalledWith('polo')
