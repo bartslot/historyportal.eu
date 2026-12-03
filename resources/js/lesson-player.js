@@ -57,6 +57,8 @@ const CHROME_IDLE = { idleMs: 1000, fadeInMs: 150, fadeOutMs: 400, topBandPx: 88
 
 // How long the challenge clock owns the middle of the stage before it shrinks to the corner HUD.
 const BIG_TIMER_MS = 5000
+/** How long a rolled die stays on the stage before it clears itself (scene/dice-roll.js). */
+const DICE_SHOW_MS = 8000
 /** Seconds of picture before the narrator starts a scene (Bart 11-24: "it needs a good second"). */
 const NARRATOR_LEAD_IN_MS = 1000
 // Two minutes left turns the clock red. Otherwise the brand amber, as on the corner HUD: the same
@@ -360,6 +362,10 @@ Alpine.data('lessonGame', (lesson) => ({
     chaptersOpen:      false,
     // Drawing over the lesson in class (editor/draw-layer.js): the teacher's own marks, never saved
     drawing:           false,
+    // The deck's die (scene/dice-roll.js): out on the stage, the number it landed on, where it lies (0-1)
+    diceOpen:          false,
+    diceValue:         null,
+    diceAt:            { x: 0.5, y: 0.5 },
     drawTool:          'pen',
     drawColour:        DRAW_COLOURS[0],
     drawWidth:         DRAW_WIDTHS[1],
@@ -851,10 +857,12 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _filmTick: null,
     _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
+    filmPlaying: false,       // the video scene's film is running: the chrome idles away as on YouTube
 
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
       _film = null
+      this.filmPlaying = false
       clearInterval(this._filmTick); this._filmTick = null
     },
 
@@ -880,6 +888,7 @@ Alpine.data('lessonGame', (lesson) => ({
     _filmReady (h, embed, epoch) {
       if (epoch !== this._playEpoch || h !== _film) return
       h.setSound({ level: this.volumeLevel, muted: this.audioMuted })
+      h.setCaptions(this.captionsOn, this.captionLang)
       // A film set not to autoplay waits for the class: the big play glyph is the way in.
       if (embed.autoplay === false && !this.playbackPaused) this.setPlaybackPaused(true)
       else if (!this.playbackPaused) h.play()   // unmuted from here on: the lesson's click allows it
@@ -893,6 +902,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // while the lesson thinks it is playing): show the play glyph so one press starts it again.
     _filmState (state, epoch) {
       if (epoch !== this._playEpoch || !_film) return
+      this.filmPlaying = state === YT_STATE.PLAYING || state === YT_STATE.BUFFERING
       if (state === YT_STATE.PAUSED && !this.playbackPaused) this.setPlaybackPaused(true)
       if (state === YT_STATE.ENDED) this.sceneProgress = 1
     },
@@ -1850,6 +1860,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // through a chapter jump left the card painted over every later scene.
       this._quizOverlay?.hide()
       this._teamGame?.hide()
+      this._caravan?.close()
+      this._caravan = null
       this._predict?.hide()
       this.debriefOpen = false
       this._powerMeter?.hide()
@@ -2852,6 +2864,7 @@ Alpine.data('lessonGame', (lesson) => ({
         if (flow === 'quiz') { this._beginQuizFlow(questions, scene.quiz_shuffle, scene.id ?? null); return }
         if (flow === 'predict') { this._beginPredictFlow(index, scene); return }
         if (flow === 'team') { this._beginTeamFlow(scene); return }
+        if (flow === 'caravan') { this._beginCaravanFlow(scene); return }
         if (flow === 'strategy') { this._beginGameFlow(scene); return }
         this.canResumeAfterGame = false
       }
@@ -3113,6 +3126,20 @@ Alpine.data('lessonGame', (lesson) => ({
       const interaction = _sceneQueue.slice(0, index).filter(s => s.config?.moment?.race?.enabled
         || (s.kind === 'game' && s.game_type === 'team')).length
       this._teamGame.show({ config: { ...team, ...crewed, interaction }, solo: this.playSolo, onComplete: () => this._resumeAfterQuiz() })
+    },
+
+    // The caravan game (caravan/board): the class board opens a run the teams join on their devices.
+    // Only a lesson manager has lesson.caravan; for pupils and guests the scene passes by.
+    async _beginCaravanFlow (scene) {
+      const host = document.getElementById('lesson-game-overlay')
+      if (!host || !lesson.caravan) { this._resumeAfterQuiz(); return }
+      const index = this._sceneIndex
+      const { CaravanBoard } = await import('./caravan/board/index.js')
+      // A chapter jump during the import has moved the class on; the game must not open over it.
+      if (this._sceneIndex !== index) return
+      this._caravan?.close()
+      this._caravan = new CaravanBoard(host, { ...lesson.caravan, sceneId: scene.id, title: scene.config?.caravan?.title })
+      this._caravan.open({ onComplete: () => { this._caravan = null; this._resumeAfterQuiz() } })
     },
 
     // ── Predict moment (scene game_type=predict; scene/PredictMoment.js) ─────────────────
@@ -3626,11 +3653,14 @@ Alpine.data('lessonGame', (lesson) => ({
      * "Playing" for the overlay is broader than narration: on a voyage the ship sailing
      * between stops IS playback (showMapContinue only turns true at a landfall). The
      * player chrome hides while this is true and the pointer is away from the edges.
-     * A stage slide (interactive map, video, a landfall or gallery counting down) never counts:
+     * A stage slide (interactive map, a landfall or gallery counting down) never counts, a film only while it runs:
      * its Next stays in reach, so the deck stays up even while its narration plays.
      */
     get isPlaying () {
-      if (this.playbackPaused || this.showMapContinue) return false
+      if (this.playbackPaused) return false
+      // A running film is a stage slide that still idles the chrome away (Bart, 2026-12-02); a move brings Next back.
+      if (this.filmPlaying) return true
+      if (this.showMapContinue) return false
       if (this.audioPlaying || this.chapterCardOn) return true
       return this._sails
         && (this.phase === 'INTRO' || this.phase === 'GAME_ACTIVE')
@@ -3676,7 +3706,7 @@ Alpine.data('lessonGame', (lesson) => ({
     /** True when the player chrome (top bar, deck, scrims, centre glyph) is faded out. */
     get chromeHidden () {
       if (this.overlayOwnsStage) return true
-      return this.isPlaying && !this.chromeAwake && !this.zoneHover && !this.chromeFocus && !this.chaptersOpen && !this.ccOpen && !this.drawing
+      return this.isPlaying && !this.chromeAwake && !this.zoneHover && !this.chromeFocus && !this.chaptersOpen && !this.ccOpen && !this.drawing && !this.diceOpen
     },
 
     /** Draw over the lesson (pen, line, arrow): marks stay until the scene changes; a tap selects one to delete. */
@@ -3700,13 +3730,38 @@ Alpine.data('lessonGame', (lesson) => ({
     drawClear () { this._draw?.clear() },
     stopDraw () { this._draw?.destroy(); this._draw = null; this.drawing = false; this.drawPicked = false },
 
+    /** Throw the die over the stage (Bart, 2026-12-02). Another tap throws again; the lesson plays on. */
+    async rollDie () {
+      const host = document.getElementById('lesson-stage')
+      if (!host) return
+      if (!this._dice) {
+        const { mountDice } = await import('./scene/dice-roll.js')
+        this._dice ??= mountDice(host)
+      }
+      clearTimeout(this._diceTimer)
+      this.diceOpen = true
+      this.diceValue = null
+      const result = await this._dice.roll()
+      if (!result) return   // a newer throw, or a clear, took over
+      this.diceValue = result.value
+      this.diceAt = { x: result.x, y: result.y }
+      this._diceTimer = setTimeout(() => this.clearDie(), DICE_SHOW_MS)
+    },
+    clearDie () {
+      clearTimeout(this._diceTimer)
+      this._dice?.clear()
+      this.diceOpen = false
+      this.diceValue = null
+    },
+
     /**
      * The centre glyph: up while paused and for a moment after a press. Never just because the
      * mouse moved (Bart, 2026-10-21: "only if you click on the story to pause it, then it shows").
      */
     get centreGlyphShown () {
-      // Choice buttons own the middle of the stage: the big play button would sit over them.
-      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices) return false
+      // Choice buttons own the middle of the stage: the big play button would sit over them. So does a die: a tap
+      // there clears it (data-dice-clear), never plays the lesson on (fresh tester 12-02).
+      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices || this.diceOpen) return false
       return this.playbackPaused || this.playbackGlyph
     },
 
@@ -4125,6 +4180,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // Someone who needs captions needs them in every lesson, so the choice outlives this one.
       try { localStorage.setItem('lp:captions', this.captionsOn ? '1' : '0') } catch (_) { /* private mode */ }
       this._captionLanguageChanged()
+      _film?.setCaptions(this.captionsOn, this.captionLang)   // the film's own captions follow the CC button
     },
 
     toggleCaptions () {
@@ -4141,6 +4197,12 @@ Alpine.data('lessonGame', (lesson) => ({
         // deck (voyages keep A/B too). A modifier means the key belongs to the browser (⌘F is
         // Find), so leave those alone.
         if (e.metaKey || e.ctrlKey || e.altKey) return
+
+        // An open dialog owns its keys: Esc closes it (the caravan board's code window).
+        if (e.target.closest?.('dialog[open]')) return
+        // The caravan board is the class's game screen: an arrow (a presenter clicker) would leave
+        // it, Space would pause a lesson nobody hears, and Esc belongs to its menus. F and M still work.
+        if (this._caravan && e.code !== 'KeyF' && e.code !== 'KeyM') return
 
         // The Audio & Subtitles panel owns the arrows, Enter and Esc while it is open (ccKeydown).
         if (this.ccOpen) { this.ccKeydown(e); return }
@@ -4162,6 +4224,7 @@ Alpine.data('lessonGame', (lesson) => ({
           this.togglePlayback()
         } else if (e.code === 'Escape') {
           e.preventDefault()
+          if (this.diceOpen) { this.clearDie(); return }
           this.stopAudio()
         } else if (e.code === 'KeyM') {
           e.preventDefault()

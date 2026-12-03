@@ -2,7 +2,8 @@
   "//": "Eager bytes (entry + static imports) per Vite entry, recorded from main's build before the 2.5D stage. check-chunk-budget.mjs fails an entry that grows more than `tolerance`, or a `lazy` chunk reached statically.",
   "tolerance": 0.05,
   "lazy": [
-    "babylon"
+    "babylon",
+    "babylon-dice"
   ],
   "entries": {
     "resources/js/app.js": 483120,

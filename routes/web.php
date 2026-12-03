@@ -150,6 +150,19 @@ Route::get('/race/{code}/state', [\App\Http\Controllers\Race\RaceDeviceControlle
 Route::post('/race/{code}/join', [\App\Http\Controllers\Race\RaceDeviceController::class, 'join'])->middleware('throttle:race-join')->name('race.join');
 Route::post('/race/{code}/push', [\App\Http\Controllers\Race\RaceDeviceController::class, 'push'])->middleware('throttle:race-push')->name('race.push');
 
+// Caravan game on team devices (CaravanGame): the class screen opens and runs it (lesson managers
+// only); the QR opens the device page on a team's tablet, which picks a flag, acts and polls.
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/lesson/{lessonCode}/caravans', [\App\Http\Controllers\Caravan\CaravanController::class, 'store'])->name('caravan.store');
+    Route::patch('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'update'])->name('caravan.update');
+    Route::delete('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'destroy'])->name('caravan.destroy');
+});
+Route::get('/caravan', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'enter'])->middleware('throttle:caravan-enter')->name('caravan.enter');
+Route::get('/caravan/{code}', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'show'])->middleware('throttle:caravan-read')->name('caravan.device');
+Route::get('/caravan/{code}/state', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'state'])->middleware('throttle:caravan-read')->name('caravan.state');
+Route::post('/caravan/{code}/join', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'join'])->middleware('throttle:caravan-join')->name('caravan.join');
+Route::post('/caravan/{code}/act', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'act'])->middleware('throttle:caravan-act')->name('caravan.act');
+
 // Live test sessions (P1): an adult tester opts in with ?test=CODE and the page records clicks and
 // screen (resources/js/test-session/). Opening one is for teachers and admins; the recorder's
 // calls are public because the tester may not be signed in, so the open code is the key, and they

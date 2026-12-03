@@ -446,14 +446,19 @@ $spec = [
             'type' => 'predict', 'chapter' => 'Your plan', 'location' => 'Tana', 'year' => 1341,
             'script' => 'Now it is your turn. Your team stands at Tana with forty silver. Make your plan.',
             'question' => 'Your team is at Tana with 40 silver. What do you buy, and why?',
-            'outcome' => 'Play the first round and see how your plan holds up.',
-            'debrief' => 'What would your team buy differently next time, and why?',
+            // No outcome or debrief: the round they play next is what happens (Bart, 2026-12-02).
             'mode' => 'paper', 'seconds' => 120,
             'rubric' => [
                 'key_cause' => 'Buy for the land ahead: horses for the steppe, and enough provisions for the stops times what the animals eat there.',
                 'concepts' => ['the land ahead', 'provisions per stop', 'interpreter', 'bag slots', 'changing animals'],
                 'misconceptions' => ['Buy as many goods as possible and worry about food later.'],
             ],
+        ],
+        [
+            // The game itself on the teams' devices (App\Services\Caravan); the board shows the map.
+            'type' => 'caravan', 'chapter' => 'Play the road', 'title' => 'Tana to Almaliq',
+            'location' => 'Tana', 'year' => 1341,
+            'script' => 'Every team is a merchant family now. Scan the code, pick your family\'s flag, and wait at Tana for the start.',
         ],
     ],
 ];

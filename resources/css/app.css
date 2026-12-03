@@ -1384,11 +1384,13 @@ html[data-inspector-w] aside[data-resizable-drawer] {
 /* ─── Player subtitles ──────────────────────────────────────────────────
    Netflix's defaults: white text at ~3.2% of the stage height (never under 16px), a 60% black
    backdrop that hugs each line (box-decoration-break repeats it per line), at most two lines of
-   ~42 characters (captions.js cuts the cues; 23em is that width at this weight). Bottom centre,
-   lifted over the deck while it shows. The backdrop is for legibility on a bright sky, so it is
-   content, not chrome. Scripts get their own system fonts: no webfont download for CJK/Arabic. */
+   ~42 characters (captions.js cuts the cues; 23em is that width at this weight). Bottom centre on
+   YouTube's caption line (2% of the stage, measured on a film scene; Bart, 2026-12-02), so a
+   narrated scene and a film put their subtitles in one place. Lifted over the deck while it shows.
+   The backdrop is for legibility on a bright sky, so it is content, not chrome. Scripts get their
+   own system fonts: no webfont download for CJK/Arabic. */
 .lp-cc {
-    bottom: max(1.5rem, 5vh);
+    bottom: max(0.5rem, 2%);
     width: min(90vw, 60rem);
     transition: bottom 200ms var(--ease-enter);
 }

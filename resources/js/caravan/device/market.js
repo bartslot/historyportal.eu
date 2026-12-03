@@ -1,0 +1,92 @@
+/**
+ * The market (the market picture and its merchant; provisions first, then a row per good, round minus to
+ * sell and plus to buy, one unit a tap) and the same rows as a village's small stall on the road.
+ * A row that cannot be afforded is dimmed but stays tappable: the server's refusal says why.
+ */
+import { t } from '../../i18n.js'
+import { GOODS, ITEM_LABELS, pricesAt, sellPrice, stopAt } from '../shared/format.js'
+import { HUD_IMAGES, imgIcon, roundIcon } from '../shared/icons.js'
+import { NARROW_PICTURE, backBar, el, picture, roundButton, screen } from './ui.js'
+import { baseKey } from './route.js'
+
+function priceTag (label, price) {
+  const tag = el('span', 'flex items-center gap-1 text-sm text-base-content/80 tabular-nums')
+  tag.append(el('span', '', label), imgIcon(HUD_IMAGES.silver, 14), el('span', 'font-semibold text-base-content', price))
+  return tag
+}
+
+function control (ctx, kind, item, price, dim) {
+  const col = el('div', 'flex w-20 flex-col items-center gap-1')
+  if (!Number.isFinite(price)) {
+    col.appendChild(el('span', 'text-center text-sm text-base-content/60', t('Not sold here')))
+    return col
+  }
+  const isBuy = kind === 'buy'
+  const label = t(isBuy ? 'Buy :item' : 'Sell :item', { item: t(ITEM_LABELS[item]) })
+  const b = roundButton(isBuy ? 'plus' : 'minus', label, {
+    cls: `${isBuy ? 'btn-primary' : 'btn-neutral'} ${dim ? 'opacity-50' : ''}`,
+    data: { [kind]: item },
+    onClick: (btn) => ctx.act(kind, { item }, btn),
+  })
+  col.append(b, priceTag(isBuy ? t('Buy') : t('Sell'), price))
+  return col
+}
+
+/** One row: the good's round icon, its name and what you own, then sell (minus) and buy (plus). */
+export function goodsRow (ctx, item, { owned, buy, sell = undefined }) {
+  const row = el('div', 'flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-3')
+  const name = el('div', 'flex min-w-0 flex-1 flex-col')
+  name.append(el('span', 'text-lg font-semibold', t(ITEM_LABELS[item])), el('span', 'text-sm text-base-content/70', t('You have :count', { count: owned })))
+  row.append(roundIcon(item), name)
+  if (sell !== undefined) row.appendChild(control(ctx, 'sell', item, sell, owned <= 0))
+  row.appendChild(control(ctx, 'buy', item, buy, Number(ctx.team.silver) < buy))
+  return row
+}
+
+/** The bag: goods carried of what the animals can carry. */
+export function bagMeter (team) {
+  const box = el('div', 'flex flex-col gap-1')
+  const cap = Number(team.capacity) || 0
+  box.appendChild(el('span', 'text-sm text-base-content/80', cap > 0
+    ? t('Bag: :load of :capacity goods', { load: team.load ?? 0, capacity: cap })
+    : t('No animals yet. Buy some at the stable to carry goods.')))
+  const bar = el('progress', 'progress progress-primary h-3 w-full')
+  bar.max = Math.max(1, cap)
+  bar.value = Math.min(Number(team.load) || 0, bar.max)
+  box.appendChild(bar)
+  return box
+}
+
+export const market = {
+  key: baseKey,
+  render (ctx) {
+    const team = ctx.team
+    const stop = stopAt(ctx.board, team.stop)
+    const prices = pricesAt(ctx.board, team.stop)
+    const rows = el('div', 'flex flex-col gap-2')
+    // Provisions first, with a sell button too: on a phone the row shows without scrolling, and a team that
+    // spent everything on food can sell some back for animals.
+    rows.appendChild(goodsRow(ctx, 'provisions', { owned: team.provisions ?? 0, buy: prices.provisions, sell: sellPrice(prices.provisions, stop?.id, 'provisions') }))
+    rows.appendChild(el('p', 'text-sm text-base-content/70', t('Provisions feed your animals on the road. They take no room in the bag.')))
+    rows.appendChild(bagMeter(team))
+    for (const item of GOODS) {
+      rows.appendChild(goodsRow(ctx, item, { owned: team.goods?.[item] ?? 0, buy: prices[item], sell: sellPrice(prices[item], stop?.id, item) }))
+    }
+    const body = el('div', 'grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
+    body.append(picture(`${ctx.cfg.image_url}/tana-market.webp`, { cutout: `${ctx.cfg.image_url}/merchant-tana.webp`, land: stop?.land, cls: NARROW_PICTURE }), rows)
+    return screen('market', 'mx-auto w-full max-w-6xl', backBar(ctx, t('Market')), body)
+  },
+}
+
+/** A village on the road: provisions for sale, any good bought from you at one price. */
+export function villageStall (ctx) {
+  const village = ctx.board?.village ?? {}
+  const team = ctx.team
+  const box = el('div', 'flex flex-col gap-2')
+  box.appendChild(el('h2', 'text-sm font-semibold uppercase tracking-widest text-base-content/70', t('Village market')))
+  box.appendChild(goodsRow(ctx, 'provisions', { owned: team.provisions ?? 0, buy: village.provisions }))
+  for (const item of GOODS) {
+    if ((team.goods?.[item] ?? 0) > 0) box.appendChild(goodsRow(ctx, item, { owned: team.goods[item], buy: null, sell: village.sell }))
+  }
+  return box
+}
