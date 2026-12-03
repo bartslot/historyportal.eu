@@ -99,7 +99,7 @@ class CaravanDeviceController extends Controller
     public function join(JoinCaravanRequest $request, string $code): JsonResponse
     {
         $flag = (string) $request->input('flag');
-        [$run, $token] = $this->game->join($this->live($code), $flag, $request->input('token'));
+        [$run, $token] = $this->game->join($this->live($code), $flag, $request->input('token'), $request->input('name'));
 
         return response()->json(['flag' => $flag, 'token' => $token, 'state' => $this->game->state($run)]);
     }

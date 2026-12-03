@@ -37,9 +37,10 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'finished' => 'This game has ended.',
         'arrived' => 'Your caravan has reached Almaliq.',
         'not_joined' => 'Pick your flag first.',
+        'name_taken' => 'Another team already has that name.',
     ];
 
-    private const STATUS = ['flag_taken' => 409, 'game_full' => 409, 'not_joined' => 403];
+    private const STATUS = ['flag_taken' => 409, 'game_full' => 409, 'name_taken' => 409, 'not_joined' => 403];
 
     /** @param  ?int  $status  where one code answers differently (`finished`: 410 to a join, 422 to an act) */
     public function __construct(public readonly string $error, private readonly ?int $status = null)

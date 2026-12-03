@@ -63,16 +63,17 @@ final class CaravanGame
     }
 
     /**
-     * Take a flag, or take it back: a device that kept its token rejoins its own team.
+     * Take a flag (a new team may bring a `name`), or take it back: a device that kept its token
+     * rejoins its own team as it is.
      *
      * @return array{0: CaravanRun, 1: string}
      */
-    public function join(CaravanRun $run, string $flag, ?string $token): array
+    public function join(CaravanRun $run, string $flag, ?string $token, ?string $name = null): array
     {
-        [$run] = $this->write($run, function (array $state, CaravanRun $locked) use ($flag, $token): array {
+        [$run] = $this->write($run, function (array $state, CaravanRun $locked) use ($flag, $token, $name): array {
             $mine = $this->rules->find($state, $flag) !== null && $this->validToken($locked, $flag, $token);
 
-            return [$mine ? $state : $this->rules->join($state, $flag, Carbon::now()->getTimestamp()), null];
+            return [$mine ? $state : $this->rules->join($state, $flag, Carbon::now()->getTimestamp(), $name), null];
         });
 
         return [$run, $this->token($run, $flag)];
@@ -85,16 +86,17 @@ final class CaravanGame
      */
     public function act(CaravanRun $run, string $flag, string $action, array $input): array
     {
-        return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input));
+        return $this->write($run, fn (array $state): array => $this->rules->act($state, $flag, $action, $input, Carbon::now()->getTimestamp()));
     }
 
-    /** The class screen: start, raid (in a `land`), release (a `flag`), end, reset. */
+    /** The class screen: start, raid (in a `land`), release or reset_name (a `flag`), end, reset. */
     public function teacher(CaravanRun $run, string $action, array $input = []): CaravanRun
     {
         [$run] = $this->write($run, fn (array $state): array => [match ($action) {
             'start' => $this->rules->start($state),
-            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? '')),
+            'raid' => $this->rules->raid($state, (string) ($input['land'] ?? ''), Carbon::now()->getTimestamp()),
             'release' => $this->rules->release($state, (string) ($input['flag'] ?? '')),
+            'reset_name' => $this->rules->resetName($state, (string) ($input['flag'] ?? '')),
             'end' => $this->rules->finish($state),
             'reset' => $this->rules->reset($state),
         }, null]);
@@ -123,13 +125,15 @@ final class CaravanGame
     /**
      * Everything the class board and the devices show (the board itself comes once, in their config).
      * Per team also what the rules work out, so the front-ends never recompute them: `capacity`,
-     * `load`, the `leg` to the next city and the `prices` here and in the next city.
+     * `load`, the `leg` to the next city and the `prices` here and in the next city. A team from a
+     * game started before the class screen round answers `name`, `screen` and `last` null.
      */
     public function state(CaravanRun $run): array
     {
         $state = $run->state;
         $market = $state['market'] ?? [];   // a game from before round 3 still answers its last polls
         $teams = array_map(fn (array $t): array => $t + [
+            'name' => null, 'screen' => null, 'last' => null,
             'capacity' => CaravanBoard::capacity($t['transport']),
             'load' => CaravanTeam::load($t),
             'leg' => CaravanTeam::leg($t),

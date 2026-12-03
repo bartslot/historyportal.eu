@@ -373,6 +373,79 @@ class CaravanApiTest extends TestCase
         $this->teacher($code, 'release')->assertStatus(422)->assertJsonValidationErrors('flag');
     }
 
+    public function test_a_team_joins_with_the_name_it_typed_and_a_name_in_use_is_refused(): void
+    {
+        $code = $this->open()['state']['code'];
+
+        $joined = $this->postJson(route('caravan.join', $code), ['flag' => 'contarini', 'name' => "  The\u{200B} Wolves of the Steppe  "])->assertOk();
+        $this->assertSame('The Wolves of th', $joined->json('state.teams.0.name'));   // cleaned, at most 16 characters
+        $this->postJson(route('caravan.join', $code), ['flag' => 'pisani', 'name' => 'the wolves of th'])->assertStatus(409)
+            ->assertExactJson(['error' => 'name_taken', 'message' => 'Another team already has that name.']);
+        $this->postJson(route('caravan.join', $code), ['flag' => 'pisani', 'name' => str_repeat('a', 65)])->assertStatus(422)->assertJsonValidationErrors('name');
+        $this->assertSame(['contarini'], $this->getJson(route('caravan.state', $code))->json('state.flags_taken'));   // the flag stayed free
+
+        $this->postJson(route('caravan.join', $code), ['flag' => 'pisani', 'name' => ''])->assertOk()->assertJsonPath('state.teams.1.name', null);
+        $token = $joined->json('token');
+        $this->postJson(route('caravan.join', $code), ['flag' => 'contarini', 'token' => $token, 'name' => 'Sharks'])->assertOk()
+            ->assertJsonPath('state.teams.0.name', 'The Wolves of th');               // let in again with its token: its own name
+    }
+
+    public function test_a_tablet_says_which_city_place_it_shows_and_the_board_sees_it(): void
+    {
+        $code = $this->open()['state']['code'];
+        $token = $this->join($code, 'contarini');
+        $this->act($code, 'contarini', $token, 'look', ['screen' => 'market'])->assertOk()->assertJsonPath('state.teams.0.screen', null);   // the lobby: cosmetic, nothing
+        $this->teacher($code, 'start');
+        $version = $this->getJson(route('caravan.state', $code))->json('state.version');
+
+        $this->act($code, 'contarini', $token, 'look', ['screen' => 'market'])->assertOk()
+            ->assertJsonPath('state.teams.0.screen', 'market')->assertJsonPath('state.version', $version + 1);
+        $this->act($code, 'contarini', $token, 'look', ['screen' => 'market'])->assertOk()->assertJsonPath('state.version', $version + 1);
+        $this->act($code, 'contarini', $token, 'look', ['screen' => 'palace'])->assertStatus(422)->assertJsonValidationErrors('screen');
+        $this->act($code, 'contarini', $token, 'look')->assertStatus(422)->assertJsonValidationErrors('screen');
+        $this->act($code, 'contarini', null, 'look', ['screen' => 'gate'])->assertForbidden();
+    }
+
+    public function test_the_state_says_what_each_team_just_did(): void
+    {
+        $code = $this->open()['state']['code'];
+        $token = $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
+        Carbon::setTestNow(Carbon::createFromTimestamp(1_733_200_000));
+
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk();
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()
+            ->assertJsonPath('state.teams.0.last', ['action' => 'buy', 'item' => 'provisions', 'count' => 2, 'at' => 1_733_200_000, 'stop' => 0]);
+    }
+
+    public function test_the_teacher_resets_a_rude_name_until_the_end(): void
+    {
+        $code = $this->open()['state']['code'];
+        $this->postJson(route('caravan.join', $code), ['flag' => 'contarini', 'name' => 'Rude'])->assertOk();
+
+        $this->teacher($code, 'reset_name', ['flag' => 'contarini'])->assertOk()->assertJsonPath('state.teams.0.name', null);
+        $this->teacher($code, 'reset_name')->assertStatus(422)->assertJsonValidationErrors('flag');
+        $this->teacher($code, 'end')->assertOk();
+        $this->teacher($code, 'reset_name', ['flag' => 'contarini'])->assertStatus(422)->assertJsonPath('error', 'finished');
+        $this->actingAs(User::factory()->create())->patchJson(route('caravan.update', $code), ['action' => 'reset_name', 'flag' => 'contarini'])->assertForbidden();
+    }
+
+    public function test_a_game_started_before_names_and_screens_still_answers_and_plays(): void
+    {
+        $code = $this->open()['state']['code'];
+        $token = $this->join($code, 'contarini');
+        $this->teacher($code, 'start');
+        $run = CaravanRun::firstOrFail();
+        $state = $run->state;
+        unset($state['teams'][0]['name'], $state['teams'][0]['screen'], $state['teams'][0]['last']);
+        $run->update(['state' => $state]);
+
+        $team = $this->getJson(route('caravan.state', $code))->assertOk()->json('state.teams.0');
+        $this->assertSame([null, null, null], [$team['name'], $team['screen'], $team['last']]);
+        $this->act($code, 'contarini', $token, 'look', ['screen' => 'stable'])->assertOk()->assertJsonPath('state.teams.0.screen', 'stable');
+        $this->act($code, 'contarini', $token, 'buy', ['item' => 'provisions'])->assertOk()->assertJsonPath('state.teams.0.last.action', 'buy');
+    }
+
     public function test_a_tablet_without_a_camera_types_the_code_and_a_wrong_code_gets_a_friendly_page(): void
     {
         $this->withoutVite();                                                          // no front-end build in the tests

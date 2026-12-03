@@ -6,7 +6,9 @@ move, city news, the leg ahead, orders to deliver. Fix round 4 (`2026-12-03-cara
 S41-S47): the family's money for the cheapest way on, caught costs something, a step that grows with the class, new
 goods prices and 60 start silver, the End where the team stands, refusals kept out of the log. Fix round 5
 (`2026-12-03-caravan-fixes-round-5.md`, S51-S54): the family pays for the team's own animals, only on arrival or while
-it has no animals, `family_money.for`; `prices.best` dropped.
+it has no animals, `family_money.for`; `prices.best` dropped. Class screen round
+(`2026-12-03-caravan-class-screen-and-team-names.md`, S61-S64): team names, the teacher's `reset_name`, the
+device's `look`, `team.name` / `team.screen` / `team.last`.
 
 ## Routes (names)
 
@@ -14,9 +16,10 @@ Teacher, web middleware + auth, `canManage($lesson)` (copy `RaceController`):
 - `POST /lesson/{lessonCode}/caravans` name `caravan.store`, body `{scene_id}` -> `{state, board, device_url}`: 200 with
   the scene's live, unfinished run (same code, same teams: the board resumes it), 201 with a new run when there is none
   or it is finished or expired.
-- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|raid|release|end|reset, land?, flag?}` ->
-  `{state}`. `land` is required for `raid`; `flag` is required for `release` (lets that team join again on another
-  tablet: same state, `epoch` + 1 so the old token stops working, `released: true`). `start` gives every team Tana's
+- `PATCH /caravans/{code}` name `caravan.update`, body `{action: start|raid|release|reset_name|end|reset, land?, flag?}`
+  -> `{state}`. `land` is required for `raid`; `flag` is required for `release` (lets that team join again on another
+  tablet: same state, `epoch` + 1 so the old token stops working, `released: true`) and `reset_name` (the team's
+  `name` back to null, the teacher's answer to a rude name; any phase but finished, after the end 422 `finished`). `start` gives every team Tana's
   news. There is no `next_turn` (round 3; the form request refuses it).
 - `DELETE /caravans/{code}` name `caravan.destroy` -> 204
 
@@ -28,10 +31,14 @@ Device, public (copy `RaceDeviceController`, misses on unknown codes):
   status 404 / 410 (unknown codes count as misses).
 - `GET /caravan/{code}/state?since={version}` name `caravan.state` -> `{state}` or `{unchanged: true}` when
   `since == version`. Optional header `X-Caravan-Token` + `?flag=` marks that team `seen_at` (no version bump).
-- `POST /caravan/{code}/join` name `caravan.join`, body `{flag}` (or `{flag, token}` to rejoin) ->
-  `{flag, token, state}`; 409 `{error: 'flag_taken', message}` or `{error: 'game_full', message}`; 422 unknown flag;
+- `POST /caravan/{code}/join` name `caravan.join`, body `{flag, name?}` (or `{flag, token}` to rejoin) ->
+  `{flag, token, state}`; 409 `{error: 'flag_taken', message}`, `{error: 'game_full', message}` or
+  `{error: 'name_taken', message}`; 422 unknown flag or a `name` over 64 characters;
   410 `{error: 'finished', message}` when the run is finished (a plain 410 when it expired). A released flag joins
-  without a token (in any phase) and gets a new token.
+  without a token (in any phase) and gets a new token. `name` (S61): trimmed, control and zero-width characters
+  taken out, white space collapsed, at most 16 characters; empty after that = no name (the family's label shows);
+  unique per game, case-insensitive. A team let in again (its token, or a released flag) keeps its name and
+  ignores the one sent.
 - `POST /caravan/{code}/act` name `caravan.act`, header `X-Caravan-Token`, body `{flag, action, ...}` ->
   `{state, result}`; 403 bad token (also the old token of a released team; `{error: 'not_joined'}` for a signed flag
   that never joined); 422 `{error, message}` (message is plain English; the device shows `t(message)`).
@@ -76,6 +83,7 @@ Flags are served as files: the SVGs in `resources/icons/flags/` are copied to `p
 | `take_order` | `{order}` | the order's city; deposit 5; at most 2 held; a second tap on a held order changes nothing |
 | `drop_order` | `{order}` | any city; the deposit is lost; not held: nothing changes |
 | `deliver` | `{order}` | the order's destination city with enough goods (`no_goods` while short, `not_here` elsewhere); not held: nothing changes |
+| `look` | `{screen: square|market|stable|inn|gate|orders}` | the city place the tablet shows (S63), stored as `team.screen`; a new screen bumps the version (the board sees it). Not a move: no stale or card checks, no log, no events, no family money. In the lobby, on the road, home in Almaliq or after the end: a 200 that changes nothing |
 
 On the road every city action (buy, sell, buy_transport, sell_transport, hire, set_dials, leave, take_order,
 drop_order, deliver) is refused with `not_in_city`; `travel` in a city with `not_on_road`; any act after the end with `finished`; any act by a team already
@@ -93,7 +101,7 @@ started yet.", `no_goods` "You have none of that.", `mountains_oxcart` "An ox-ca
 `arrived` "Your caravan has reached Almaliq.". A refusal is a normal 422 answer, never reported to the log
 (`CaravanRefused implements ShouldntReport`, round 4 S46).
 Join and token errors: `flag_taken` "That flag is already taken." (409), `game_full` "The game is full." (409),
-`not_joined` "Pick your flag first." (403).
+`name_taken` "Another team already has that name." (409), `not_joined` "Pick your flag first." (403).
 
 `result` for `travel`/`choose`: `{moved_to?, paid?, toll?: n, cart_left?: true, card?: {id, land, options}, roll?: 1..6,
 changes?: {silver?, health?, provisions?, goods?: {item: n}}, caught?: bool, arrived?: cityId, news?: {id, city, item?},
@@ -113,6 +121,17 @@ As in the design spec; no `turn` (game or team). Per team also, so front-ends ne
   reward, deposit}]`.
 - `leg`: `{to: cityStopIndex, stops: [stopIndex, ...], toll: n, need: {oxcart: n|null, horses: n|null, camels: n|null,
   donkeys: n|null}}`, null for a team home in Almaliq.
+- Class screen round (S61-S64; a game started before it answers all three null):
+  - `name`: the typed team name or null.
+  - `screen`: `square|market|stable|inn|gate|orders` or null; set by `look` in a city, `square` on arriving in a
+    city (caught included). Only meaningful while `status` is `city`.
+  - `last`: what the team just did, or null: `{action, item, count, at, stop}`, `at` a unix timestamp, `stop` where.
+    `action` / `item`: `buy`|`sell` + good or provisions, `buy_transport` + kind, `sell_transport` + the kind sold,
+    `hire` + interpreter|spare_axle, `take_order`|`drop_order`|`deliver` + order id (also the automatic delivery
+    on arrival), `choose` + option (adds `card`: card id, `changes`: the card's changes), `caught` + the city id it
+    is back in, `arrived` + city id, `family_money` + `provisions|animals` (`count` = the silver). The same action
+    and item again at the same stop adds to `count`; anything else replaces it. On arriving, the city first, its
+    deliveries after; a catch or the family's money after that.
 - `prices`: `{here: {provisions|linen|cloth|furs|oxcart|horses|camels|donkeys: {buy: n|null, sell: n|null}} | null,
   next: {city: stopIndex, sell: {linen, cloth, furs}} | null}` (no `best` since round 5). `flags_taken` leaves out released flags. `ranking`: every
 team, `[{flag, score: n|null, rank}]` in order (Almaliq first by score then health, then the rest by stop, silver or
@@ -141,13 +160,16 @@ Device: `[data-screen="select|lobby|square|market|stable|inn|gate|road|card|caug
 `[data-hire="{item}"]`; `[data-dial="pace"][data-value="fast"]` etc.; `[data-action="leave"]`; `[data-action="travel"]`;
 `[data-option="a|b|c"]`; `[data-action="card-ok"]` (close the result); HUD `[data-hud="silver|health|provisions|load"]`
 whose text is the number; one toast `[data-toast]`. Round 3: `[data-hotspot="orders"]`, `[data-screen="orders"]`,
-`[data-order-take="{id}"]`, `[data-order-drop="{id}"]`, `[data-order-deliver="{id}"]`.
+`[data-order-take="{id}"]`, `[data-order-drop="{id}"]`, `[data-order-deliver="{id}"]`. Class screen round: after Ready
+`[data-screen="name"]` with the input `[data-team-name]`, `[data-action="name-go"]` and `[data-name-error]`.
 
-Board: root `[data-caravan-board]` with `data-phase`; `[data-code]` (the code text); lobby tiles
-`[data-lobby-flag="{id}"]` with `data-taken`; tokens `[data-token="{flag}"][data-stop="{n}"]`; buttons
+Board: root `[data-caravan-board]` with `data-phase`; `[data-code]` (the code text); lobby tiles (class screen round:
+only the teams that joined) `[data-tile="{flag}"]`, also `[data-lobby-flag="{id}"]` with `data-taken`, tapping one
+offers `[data-action="reset-name"]`; tokens `[data-token="{flag}"][data-stop="{n}"]`; buttons
 `[data-action="start|raid|end|end-confirm|end-cancel|release|show-code|close-code|leave"]` during play
 (`leave` = Continue the lesson while the game runs; `release` rows carry `data-flag`), `[data-action="continue"]` on
-the podium; raid land picker `[data-raid-land="{land}"]` (round 3: no `[data-turn]`, no next-turn); scoreboard rows `[data-score-row="{flag}"]`; podium `[data-podium]`.
+the podium; raid land picker `[data-raid-land="{land}"]` (round 3: no `[data-turn]`, no next-turn); team cards (class screen round, in place of the scoreboard rows) `[data-card="{flag}"]`, also
+`[data-score-row="{flag}"]`, with `[data-card-status]` and `[data-card-last]`; podium `[data-podium]`.
 
 ## Player wiring
 

@@ -18,7 +18,8 @@ use InvalidArgumentException;
 
 /**
  * The teacher's side of the caravan game: open it from the class screen (or get the running one back),
- * start, raid, let a team back in, end, reset, close. Only someone who may manage the lesson.
+ * start, raid, let a team back in, reset a team's name, end, reset, close. Only someone who may manage
+ * the lesson.
  */
 class CaravanController extends Controller
 {
