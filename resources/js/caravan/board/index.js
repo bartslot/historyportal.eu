@@ -1,13 +1,14 @@
 /**
  * CaravanBoard: the teacher's big screen for the caravan game (scene kind=game, game_type=caravan),
- * mounted into the player's #lesson-game-overlay. Contract: docs/superpowers/specs/2026-12-02-caravan-api-contract.md.
+ * mounted into the player's #lesson-game-overlay. v2: docs/superpowers/specs/2026-12-03-silk-road-routes-game-design.md.
  *
- *   lobby     Kahoot style: the join address, the code and QR on top, a tile per team that joined
- *             (its typed name, Reset name on a tap), Start, Skip the game
- *   playing   top bar (the code to join late, Continue the lesson, End with a confirm, Raid), the
- *             route map with every team's token, a card per team in ranking order (where it is,
- *             silver, hearts, a key to let it in again). No turns: every team travels at its own pace.
- *   finished  the podium, Continue the lesson
+ *   lobby        Kahoot style: the join address, the code and QR on top, a tile per team that joined
+ *                (its typed name, Reset name on a tap), Start, Skip the game
+ *   lay, travel  the header (B1: "Round 2 of 3", the phase, a big countdown, the code to join late,
+ *                Continue the lesson, Next, End with a confirm), the map (B2: cities, roads, the animals
+ *                laid on them, every team's token) and a card per team in ranking order (B3: city,
+ *                seals, a check once laid, a key to let it in again)
+ *   finished     the podium by seals, Continue the lesson
  *
  * Opening POSTs for the scene's run: the server hands back the live one when there is one (a reload
  * or a chapter jump resumes the game where it was) and starts a new one only after a finished or
@@ -18,18 +19,22 @@
 import { t } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { CaravanClient, isNewer } from '../shared/api.js'
-import { LANDS, LAND_COLOURS } from '../shared/format.js'
+import { PHASE_LABELS, clockOffset, freshEvents, secondsLeft } from '../shared/format.js'
 import { BoardMap } from './map.js'
 import { TeamCards } from './cards.js'
 import { Lobby, button, joinPanel } from './lobby.js'
 import { renderPodium } from './podium.js'
-import { teamName } from './activity.js'
+import { cityName, teamName } from './activity.js'
 import { heroIcon } from './icons.js'
-import { freshEvents, landName, toastLines } from './standings.js'
+import { toastLines } from './standings.js'
 
 const TOAST_MS = 6000
 const TOAST_LINES = 3
 const DEFAULT_POLL_MS = 1500
+const CLOCK_MS = 250
+
+/** The phases with the map: lay and travel are one view, so a phase change only redraws the header. */
+const viewOf = (phase) => (phase === 'lay' || phase === 'travel' ? 'play' : phase)
 
 export class CaravanBoard {
   /**
@@ -64,8 +69,7 @@ export class CaravanBoard {
       return
     }
     this._code = body.state.code
-    this._stops = body.board?.stops ?? []
-    this._orders = body.board?.orders ?? []
+    this._board = { cities: body.board?.cities ?? [], roads: body.board?.roads ?? [], rounds: body.board?.rounds ?? 3 }
     this._joinUrl = body.device_url || `${this.cfg.device_url}/${this._code}`
     this._apply(body.state)
     this._client = new CaravanClient({
@@ -76,6 +80,7 @@ export class CaravanBoard {
     })
     this._client.version = Number(body.state.version) || 0
     this._client.start()
+    this._clock = setInterval(() => this._tickClock(), CLOCK_MS)
   }
 
   close () {
@@ -83,6 +88,7 @@ export class CaravanBoard {
     this._closed = true
     this._client?.stop()
     clearTimeout(this._toastTimer)
+    clearInterval(this._clock)
     this._showMenu(null)
     this._map?.destroy()
     this._map = null
@@ -112,13 +118,13 @@ export class CaravanBoard {
     this.root.append(this._content, this._toastEl)
     this.host.replaceChildren(this.root)
     this.host.style.pointerEvents = 'auto'
-    this._phase = null
+    this._view = null
     this._state = null
   }
 
   /** A line and its buttons, centred: opening, a failure, a run closed elsewhere. */
   _message (text, buttons = []) {
-    this._phase = null
+    this._view = null
     this._showMenu(null)
     this._map?.destroy()
     this._map = null
@@ -138,24 +144,25 @@ export class CaravanBoard {
     const firstState = !this._state
     this._seen = seen
     this._state = state
+    this._offset = clockOffset(state)
     // An answer to the teacher's own tap is the newest state too: the next poll asks from there.
     if (this._client) this._client.version = Number(state.version) || this._client.version
     // The podium is final: nothing left to poll for.
     if (state.phase === 'finished') this._client?.stop()
     this.root.dataset.phase = state.phase
-    if (state.phase !== this._phase || state.phase === 'finished') this._render()
+    if (viewOf(state.phase) !== this._view || state.phase === 'finished') this._render()
     else this._refresh()
-    // The podium speaks for itself: a raid toast from just before the end must not sit over it (tester 12-02).
+    // The podium speaks for itself: a toast from just before the end must not sit over it (tester 12-02).
     if (state.phase === 'finished') { clearTimeout(this._toastTimer); this._toastEl.classList.add('hidden') }
     else if (!firstState) this._announce(fresh)
   }
 
   _render () {
     const { phase } = this._state
-    this._phase = phase
+    this._view = viewOf(phase)
     this._showMenu(null)
     this._map?.destroy()
-    this._map = this._scores = this._lobby = null
+    this._map = this._scores = this._lobby = this._head = null
     this._menuButtons = {}
     if (phase === 'lobby') {
       this._lobby = new Lobby(this._content, {
@@ -169,14 +176,14 @@ export class CaravanBoard {
       })
       this._content.replaceChildren(this._lobby.root)
     } else if (phase === 'finished') {
-      this._content.replaceChildren(renderPodium(this._state, { onContinue: () => this._finish(), stops: this._stops }))
+      this._content.replaceChildren(renderPodium(this._state, { onContinue: () => this._finish() }))
     } else {
-      // The route is six times wider than tall: the map takes the full width, the team cards the band below.
+      // The map is about four times wider than tall: it takes the full width, the team cards the band below.
       const mapHost = el('div', 'relative min-h-0 flex-1')
       this._content.replaceChildren(this._bar(), mapHost)
-      this._map = new BoardMap(mapHost, this._stops)
+      this._map = new BoardMap(mapHost, this._board)
       this._scores = new TeamCards(this._content, {
-        stops: this._stops,
+        cities: this._board.cities,
         onRelease: (flag) => this._release(flag),
         onResetName: (flag) => this._resetName(flag),
       })
@@ -187,13 +194,24 @@ export class CaravanBoard {
   _refresh () {
     const s = this._state
     this._lobby?.update(s)
-    this._map?.update(s.teams || [])
+    this._map?.update(s)
     this._scores?.update(s)
+    if (this._head) {
+      this._head.round.textContent = t('Round :n of :m', { n: s.round, m: this._board.rounds })
+      this._head.phase.textContent = t(PHASE_LABELS[s.phase] ?? '')
+      this._tickClock()
+    }
+  }
+
+  /** The big countdown, every CLOCK_MS from the server's ends_at. */
+  _tickClock () {
+    const left = secondsLeft(this._state?.ends_at, this._offset)
+    const node = this._head?.seconds
+    if (node && left !== null && node.textContent !== String(left)) node.textContent = String(left)
   }
 
   _announce (events) {
-    const stops = this._stops || []
-    const lines = toastLines(events, (flag) => this._teamName(flag), (i) => stops[i]?.name ?? '', this._orders || [])
+    const lines = toastLines(events, (flag) => this._teamName(flag), (id) => cityName(this._board?.cities, id))
     if (lines.length) this._toast(lines)
   }
 
@@ -210,19 +228,30 @@ export class CaravanBoard {
 
   // ── Top bar ──────────────────────────────────────────────────────────────────────────────
 
+  /** B1: "Round 2 of 3", the phase, the big countdown, then the code, Continue the lesson, Next and End. */
   _bar () {
-    const bar = el('header', 'flex h-14 shrink-0 items-center gap-3 border-b border-panel-hairline px-4')
-    if (this.cfg.title) bar.appendChild(el('p', 'min-w-0 truncate text-lg font-semibold', this.cfg.title))
+    const bar = el('header', 'flex shrink-0 items-center gap-4 border-b border-panel-hairline px-4 py-2')
+    const round = el('p', 'text-lg font-semibold text-panel-label')
+    round.dataset.round = ''
+    const phase = el('p', 'min-w-0 truncate text-2xl font-bold')
+    phase.dataset.phase = ''
+    const words = el('div', 'flex min-w-0 flex-col leading-tight')
+    words.append(round, phase)
+    const seconds = el('p', 'font-history font-bold leading-none tabular-nums')
+    seconds.style.fontSize = 'clamp(40px, 7cqh, 88px)'
+    seconds.dataset.seconds = ''
+    seconds.setAttribute('aria-label', t('Seconds left'))
+    this._head = { round, phase, seconds }
     // The code stays at hand during play: a late group, or a released team's new tablet, joins without an end.
     const code = button('', 'btn-outline gap-2 font-mono text-lg tracking-widest', 'show-code', () => this._showCode())
     code.setAttribute('aria-label', t('QR code to join the game'))
     code.append(heroIcon('qr', 'h-5 w-5'), document.createTextNode(this._code))
-    bar.append(el('span', 'flex-1'), code,
+    bar.append(words, seconds, el('span', 'flex-1'), code,
       // The player's own controls sit under the board: this is the way back to the lesson that leaves
       // the game running; coming back to the scene picks it up again (fix round 2, B15).
       button(t('Continue the lesson'), 'btn-ghost', 'leave', () => this._finish()),
+      button(t('Next'), 'btn-primary min-w-28', 'next', () => this._act({ action: 'next' })),
       this._menuWrap('end', button(t('End'), 'btn-ghost', 'end', () => this._toggleMenu('end')), 'dialog'),
-      this._menuWrap('raid', button(t('Raid'), 'btn-outline', 'raid', () => this._toggleMenu('raid')), 'menu'),
     )
     return bar
   }
@@ -243,7 +272,7 @@ export class CaravanBoard {
     dialog.showModal()
   }
 
-  /** A top-bar button that opens a panel under it (End's confirm, Raid's land picker). */
+  /** A top-bar button that opens a panel under it (End's confirm). */
   _menuWrap (name, opener, popup) {
     const wrap = el('div', 'relative')
     wrap.dataset.menuWrap = name
@@ -265,7 +294,7 @@ export class CaravanBoard {
     document.removeEventListener('keydown', this._onKey)
     const opener = name && this._menuButtons?.[name]
     if (!opener) return
-    this._menu = name === 'end' ? this._endConfirm() : this._raidMenu()
+    this._menu = this._endConfirm()
     this._menuName = name
     opener.parentElement.appendChild(this._menu)
     document.addEventListener('pointerdown', this._onOutside)
@@ -286,26 +315,6 @@ export class CaravanBoard {
     )
     box.append(el('p', 'text-lg font-semibold', question), row)
     return box
-  }
-
-  /** The land picker under Raid: the five lands, each with its colour on the map. */
-  _raidMenu () {
-    const menu = el('div', 'absolute right-0 top-full z-30 mt-2 flex w-56 flex-col gap-1 rounded-box border border-panel-hairline bg-base-200 p-2')
-    menu.setAttribute('role', 'menu')
-    menu.setAttribute('aria-label', t('Raid which land?'))
-    for (const land of LANDS) {
-      const item = button('', 'btn-ghost w-full justify-start gap-3', null, () => {
-        this._showMenu(null)
-        this._act({ action: 'raid', land })
-      })
-      item.dataset.raidLand = land
-      item.setAttribute('role', 'menuitem')
-      const swatch = el('span', 'h-4 w-4 shrink-0 rounded-full border border-base-content')
-      swatch.style.background = LAND_COLOURS[land]
-      item.append(swatch, el('span', '', landName(land)))
-      menu.appendChild(item)
-    }
-    return menu
   }
 
   /** A team's tablet broke or got lost: the key lets the same team (same state) in on another one. */

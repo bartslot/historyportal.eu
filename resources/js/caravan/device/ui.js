@@ -1,12 +1,10 @@
 /**
  * The device's building blocks: buttons (every one 44 or 32 px tall, set here once), the screen root with
- * its `data-screen` hook, the back bar, a picture panel that falls back to a land colour, the one toast,
- * and the two motions (a refused tap shakes, a changed number pulses). Flat: no shadows anywhere.
+ * its `data-screen` hook, the one toast, the reconnecting pill, and the shake of a refused tap. Flat: no
+ * shadows anywhere.
  */
 import { t } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
-import { icon, roundIcon } from '../shared/icons.js'
-import { LAND_COLOURS, LAND_LABELS } from '../shared/format.js'
 
 export { el }
 
@@ -20,28 +18,19 @@ function hooks (node, data = {}) {
 
 /**
  * A DaisyUI button, exactly `size` px tall (44 or 32). `onClick(button)` gets the button so a refusal can
- * shake it. `iconName` puts a line icon before the label.
+ * shake it. `content` (a node) goes before the label.
  */
-export function button (label, { size = 44, cls = 'btn-neutral', data, onClick, iconName, disabled = false, aria } = {}) {
+export function button (label, { size = 44, cls = 'btn-neutral', data, onClick, content, disabled = false, aria } = {}) {
   const b = el('button', `btn shadow-none ${cls}`)
   b.type = 'button'
   b.style.height = `${size}px`
   b.style.minHeight = `${size}px`
-  if (iconName) b.appendChild(icon(iconName, size >= 44 ? 22 : 18))
+  if (content) b.appendChild(content)
   if (label) b.appendChild(el('span', '', label))
   if (aria) b.setAttribute('aria-label', aria)
   b.disabled = disabled
   hooks(b, data)
   if (onClick) b.addEventListener('click', () => onClick(b))
-  return b
-}
-
-/** A round icon button, `size` px wide and tall; `label` is its accessible name. */
-export function roundButton (iconName, label, opts = {}) {
-  const size = opts.size ?? 44
-  const b = button('', { ...opts, size, iconName, aria: label, cls: `btn-circle ${opts.cls ?? 'btn-neutral'}` })
-  b.style.width = `${size}px`
-  b.title = label
   return b
 }
 
@@ -53,59 +42,9 @@ export function screen (name, cls, ...children) {
   return s
 }
 
-/** "< Market": the round back button to the town square and the place's name. */
-export function backBar (ctx, title) {
-  const row = el('div', 'flex items-center gap-3')
-  row.append(roundButton('back', t('Back to the square'), { data: { action: 'back' }, onClick: () => ctx.go('square') }), el('h1', 'font-history text-3xl font-semibold', title))
-  return row
-}
-
-/** A small land chip: its colour and name. */
-export function landChip (land) {
-  const chip = el('span', 'inline-flex h-8 items-center rounded-full px-3 text-sm font-semibold text-primary-content', t(LAND_LABELS[land] ?? land ?? ''))
-  chip.style.background = LAND_COLOURS[land] ?? '#94a3b8'
-  return chip
-}
-
-/** Market and stable pictures: on a phone at most a third of the screen, so the rows under them show. */
-export const NARROW_PICTURE = 'aspect-[4/3] max-h-[35vh] md:max-h-none'
-
-/** A picture panel with an optional cut-out figure; a missing picture leaves the plain land colour. */
-export function picture (src, { cutout = null, land = 'steppe', cls = 'aspect-[4/3]' } = {}) {
-  const panel = el('div', `relative w-full overflow-hidden rounded-box ${cls}`)
-  panel.style.background = LAND_COLOURS[land] ?? LAND_COLOURS.steppe
-  const img = el('img', 'absolute inset-0 h-full w-full select-none object-cover')
-  img.src = src
-  img.alt = ''
-  img.draggable = false
-  img.addEventListener('error', () => img.remove(), { once: true })
-  panel.appendChild(img)
-  if (cutout) {
-    const fig = el('img', 'absolute bottom-0 left-2 h-[85%] w-auto select-none object-contain')
-    fig.src = cutout
-    fig.alt = ''
-    fig.draggable = false
-    fig.addEventListener('error', () => fig.remove(), { once: true })
-    panel.appendChild(fig)
-  }
-  return panel
-}
-
-/** An icon in a round badge with a line of text beside it. */
-export function iconLine (iconName, text, cls = 'text-base') {
-  const row = el('div', `flex items-center gap-3 ${cls}`)
-  row.append(roundIcon(iconName), el('span', '', text))
-  return row
-}
-
 export function shake (node) {
   if (!node?.animate || reduced()) return
   node.animate([{ translate: '0' }, { translate: '-6px' }, { translate: '6px' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 320, easing: 'ease-in-out' })
-}
-
-export function pulse (node) {
-  if (!node?.animate || reduced()) return
-  node.animate([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 420, easing: 'cubic-bezier(0.333, 1.567, 0.667, 1)' })
 }
 
 /**

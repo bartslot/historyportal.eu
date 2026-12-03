@@ -1,14 +1,15 @@
 /**
- * The class board's team cards under the route map, Kahoot style (B62): one card per team in the ranking's
- * order, five across, so fifteen fit a 16:9 screen in three rows. A card: the place, the flag, the team's
- * name (largest) with its family under it, where it is, silver and hearts, and the key that lets the team in
- * again on another tablet. Tapping a typed name offers Reset name. Cards are kept and moved, not rebuilt, and slide
- * to their new place when the order changes. Sized from the board's height (cqh), so they read from the
- * back of the class at 720 and 1080.
+ * The class board's team cards under the map, Kahoot style (B3): one card per team in the ranking's order,
+ * five across, so fifteen fit a 16:9 screen in three rows. A card: the place, the flag, the team's name
+ * (largest) with its family under it, the city it is in, its seal count, in the lay phase a check once it
+ * has laid, and the key that lets the team in again on another tablet. Tapping a typed name offers Reset
+ * name. Cards are kept and moved, not rebuilt, and slide to their new place when the order changes. Sized
+ * from the board's height (cqh), so they read from the back of the class at 720 and 1080.
  */
-import { t } from '../../i18n.js'
+import { t, tn } from '../../i18n.js'
 import { el } from '../../scene/dom.js'
 import { icon } from '../shared/icons.js'
+import { sealCount } from '../shared/format.js'
 import { familyOf, flagToken } from './flags.js'
 import { heroIcon } from './icons.js'
 import { liveOrder } from './standings.js'
@@ -18,12 +19,10 @@ import { button, offerReset } from './lobby.js'
 export const COLUMNS = 5
 const SLIDE_MS = 400
 
-/** The status line's icon: the device's line icons, the key for a team waiting for its tablet. */
-const STATUS_ICON = { finished: 'trophy', card: 'caught', road: 'travel', city: 'pin' }
-
+/** The status line's icon: a pin for the city, the key for a team waiting for its tablet. */
 function statusIcon (kind) {
   if (kind === 'waiting') return heroIcon('key', 'h-[1.1em] w-[1.1em] shrink-0 text-panel-label')
-  const glyph = icon(STATUS_ICON[kind] ?? 'pin', 24)
+  const glyph = icon('pin', 24)
   glyph.setAttribute('class', 'h-[1.1em] w-[1.1em] shrink-0 text-panel-label')
   return glyph
 }
@@ -31,10 +30,10 @@ function statusIcon (kind) {
 export class TeamCards {
   /**
    * @param {HTMLElement} host
-   * @param {{stops: object[], onRelease: (flag: string) => void, onResetName: (flag: string) => void}} opts
+   * @param {{cities: object[], onRelease: (flag: string) => void, onResetName: (flag: string) => void}} opts
    */
-  constructor (host, { stops, onRelease, onResetName }) {
-    this.stops = stops
+  constructor (host, { cities, onRelease, onResetName }) {
+    this.cities = cities
     this._onRelease = onRelease
     this._onResetName = onResetName
     this._cards = new Map()
@@ -55,7 +54,7 @@ export class TeamCards {
     }
     order.forEach((team, i) => {
       const card = this._cards.get(team.flag) ?? this._card(team.flag)
-      this._fill(card, team, rank.get(team.flag) ?? i + 1)
+      this._fill(card, team, rank.get(team.flag) ?? i + 1, state.phase)
       this.root.appendChild(card.node)   // appending in order moves a kept card into its place
     })
     this._slide(before)
@@ -84,37 +83,40 @@ export class TeamCards {
     const status = el('p', 'flex min-w-0 items-center gap-[0.4em]')
     status.dataset.cardStatus = ''
     const stats = el('div', 'mt-auto flex items-center gap-[1em] tabular-nums')
-    const silver = el('span', 'text-[1.1em] font-semibold')
-    const hearts = el('span', 'text-[1.1em] font-semibold')
-    const cell = (glyph, value, label) => {
-      const c = el('span', 'flex items-center gap-[0.3em]')
-      c.setAttribute('aria-label', label)
-      c.append(heroIcon(glyph, 'h-[1em] w-[1em] text-panel-label'), value)
-      return c
-    }
-    stats.append(cell('silver', silver, t('Silver')), cell('health', hearts, t('Hearts')))
+    const seals = el('span', 'flex items-center gap-[0.3em] text-[1.1em] font-semibold')
+    seals.dataset.cardSeals = ''
+    const sealCountNode = el('span', '')
+    seals.append(heroIcon('seal', 'h-[1em] w-[1em] text-panel-label'), sealCountNode)
+    // In the lay phase: a check once the team has laid its animal.
+    const laid = el('span', 'ml-auto hidden items-center gap-[0.3em] text-[1em] font-semibold text-success')
+    laid.dataset.cardLaid = ''
+    laid.append(heroIcon('check', 'h-[1.1em] w-[1.1em]'), el('span', '', t('Laid')))
+    stats.append(seals, laid)
     node.append(head, status, stats)
-    const card = { node, rank, name, family, status, silver, hearts, team: null }
+    const card = { node, rank, name, family, status, seals, sealCount: sealCountNode, laid, team: null }
     this._cards.set(flag, card)
     return card
   }
 
   _named (flag) { return !!this._cards.get(flag)?.team?.name }
 
-  _fill (card, team, place) {
+  _fill (card, team, place, phase) {
     card.team = team
     card.rank.textContent = String(place)
     card.name.textContent = teamName(team)
     // The family line keeps its height when there is no typed name, so every card's lines sit level.
     card.family.textContent = familyOf(team.flag)
     card.family.classList.toggle('invisible', !team.name)
-    const status = statusLine(team, this.stops)
+    const status = statusLine(team, this.cities)
     if (card.status.dataset.kind !== status.kind || card.status.lastChild?.textContent !== status.text) {
       card.status.dataset.kind = status.kind
       card.status.replaceChildren(statusIcon(status.kind), el('span', 'min-w-0 truncate', status.text))
     }
-    card.silver.textContent = String(Number(team.silver) || 0)
-    card.hearts.textContent = String(Number(team.health) || 0)
+    card.sealCount.textContent = String(sealCount(team))
+    card.seals.setAttribute('aria-label', tn(':count seal|:count seals', sealCount(team)))
+    const laid = phase === 'lay' && !!team.laid
+    card.laid.classList.toggle('hidden', !laid)
+    card.laid.classList.toggle('flex', laid)
     card.node.classList.toggle('opacity-60', !!team.released)
   }
 

@@ -1,31 +1,33 @@
 /**
- * The route map on the class board: land and seas (coastlines.json, tools/caravan/make-coastlines.mjs),
- * the road coloured by the land it crosses (the same colours as the devices, shared/format.js), a
- * round icon per stop, the city names, and every team as a round flag token on its stop. Teams
- * sharing a stop fan out around it, clear of every stop icon and city name, and a thin leader line
- * ties each token to its stop (a token the crowd pushed aside still points home). A token that
- * moves glides to its new stop.
+ * The map on the class board (B2): land and seas (coastlines.json, tools/caravan/make-coastlines.mjs),
+ * the ten cities as round castle icons with their names, the twelve roads as straight lines, and every
+ * team as a round flag token by its city. A road with an animal on it is drawn in ink with the animal's
+ * round picture at its middle; an empty road is thin and grey. Teams sharing a city fan out around it,
+ * clear of every icon and name, and a thin leader line ties each token to its city. A token that moves
+ * glides to its new city.
  *
- * The map is drawn in pixels for the panel it fills and redrawn when the panel changes size, so
- * icons, tokens and names keep one size whatever the screen. Tokens are HTML over the SVG.
+ * Drawn in pixels for the panel it fills and redrawn when the panel changes size, so icons, tokens and
+ * names keep one size whatever the screen. Tokens and animal pictures are HTML over the SVG.
  */
 import COAST from './coastlines.json'
+import { t } from '../../i18n.js'
 import { boundsOf, makeProjection, spread, placeTokens, ringPath, roomiest } from './geo.js'
-import { stopGlyph } from './icons.js'
+import { cityGlyph } from './icons.js'
 import { flagToken } from './flags.js'
 import { teamName } from './activity.js'
-import { LAND_COLOURS, teamsByStop } from '../shared/format.js'
+import { ANIMAL_LABELS } from '../shared/format.js'
+import { animalBadge } from '../shared/icons.js'
 import { el } from '../../scene/dom.js'
 
 /** The map on paper: content colours, not interface chrome. */
-const PAPER = { sea: '#a9c3d3', land: '#efe6d2', coast: '#b9ab8b', ink: '#1f2937', city: '#0f172a', castle: '#f59e0b' }
+const PAPER = { sea: '#a9c3d3', land: '#efe6d2', coast: '#b9ab8b', ink: '#1f2937', city: '#0f172a', castle: '#f59e0b', empty: '#9aa3ad' }
 const NS = 'http://www.w3.org/2000/svg'
+export const IMAGE_URL = '/images/caravan'
 const GLIDE_MS = 900
 const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 0.8, 0.24, 1)`
 /** Px between a token and the panel's edge. */
 const EDGE = 6
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
-const landColour = (land) => LAND_COLOURS[land] ?? LAND_COLOURS.steppe
 
 function svgEl (tag, attrs = {}) {
   const node = document.createElementNS(NS, tag)
@@ -33,23 +35,25 @@ function svgEl (tag, attrs = {}) {
   return node
 }
 
-const isCity = (stop) => stop?.kind === 'city'
-
 export class BoardMap {
-  /** @param {HTMLElement} host  @param {Array<{lng:number,lat:number,land:string,kind:string,name?:string,shelter?:boolean}>} stops */
-  constructor (host, stops) {
-    this.stops = stops
+  /** @param {HTMLElement} host  @param {{cities: {id, name, lng, lat}[], roads: {id, a, b}[]}} board */
+  constructor (host, { cities, roads }) {
+    this.cities = cities
+    this.roads = roads
+    this._index = new Map(cities.map((c, i) => [c.id, i]))
     // clip, not hidden: nothing may scroll the map, not even a focus or a token gliding past the edge.
     this.root = el('div', 'relative h-full w-full overflow-clip')
     this.root.style.background = PAPER.sea
     this.svg = svgEl('svg', { class: 'absolute inset-0 h-full w-full', 'aria-hidden': 'true' })
     this.leaders = svgEl('svg', { class: 'pointer-events-none absolute inset-0 h-full w-full', 'aria-hidden': 'true' })
+    this.animals = el('div', 'pointer-events-none absolute inset-0')
     this.layer = el('div', 'pointer-events-none absolute inset-0')
-    // City names above the tokens: fifteen teams in Tana covered the word Tana (test run 12-02).
+    // City names above the tokens: fifteen teams in Tana must not cover the word Tana.
     this.labels = svgEl('svg', { class: 'pointer-events-none absolute inset-0 h-full w-full', 'aria-hidden': 'true' })
-    this.root.append(this.svg, this.leaders, this.layer, this.labels)
+    this.root.append(this.svg, this.leaders, this.animals, this.layer, this.labels)
     host.appendChild(this.root)
     this._teams = []
+    this._laid = {}
     this._tokens = new Map()
     this._lines = new Map()
     this._spots = new Map()
@@ -59,9 +63,11 @@ export class BoardMap {
     this._layout()
   }
 
-  /** The teams from a fresh state: tokens move to their stops. */
-  update (teams = []) {
+  /** A fresh state: the animals on the roads, the tokens to their cities. */
+  update ({ teams = [], roads = {} } = {}) {
     this._teams = teams
+    this._laid = roads ?? {}
+    this._paintRoads()
     this._place(false)
   }
 
@@ -72,118 +78,140 @@ export class BoardMap {
 
   _layout () {
     const { width, height } = this.root.getBoundingClientRect()
-    if (!width || !height || !this.stops.length) return
+    if (!width || !height || !this.cities.length) return
     const unit = Math.min(width / 1.5, height) / 20
-    // A token at least 34 px at 1280x720 (fix round 1); the margin leaves room for a fan at Tana.
-    this._size = { icon: clamp(unit * 1.1, 22, 48), token: clamp(unit * 1.5, 34, 60), font: Math.max(14, unit * 0.6) }
-    const project = makeProjection(boundsOf(this.stops), width, height, this._size.token * 2.2)
-    const raw = this.stops.map((s) => { const [x, y] = project(s.lng, s.lat); return { x, y } })
+    this._size = { icon: clamp(unit * 1.2, 24, 52), token: clamp(unit * 1.5, 34, 60), animal: clamp(unit * 1.4, 30, 56), font: Math.max(16, unit * 0.65) }
+    const project = makeProjection(boundsOf(this.cities), width, height, this._size.token * 2.2)
+    const raw = this.cities.map((c) => { const [x, y] = project(c.lng, c.lat); return { x, y } })
     this._points = spread(raw, this._size.icon * 1.3 + 4)
+    this._mids = this.roads.map(r => {
+      const a = this._points[this._index.get(r.a)]
+      const b = this._points[this._index.get(r.b)]
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    })
     this._draw(width, height, project)
+    this._paintRoads()
     this._place(true)
   }
 
   _draw (width, height, project) {
-    const { icon, font } = this._size
-    const line = Math.max(4, icon * 0.22)
+    const { icon, font, animal } = this._size
     this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
     const land = svgEl('path', { d: COAST.land.map(r => ringPath(r, project)).join(''), fill: PAPER.land, 'fill-rule': 'evenodd', stroke: PAPER.coast, 'stroke-width': 1 })
     const lakes = svgEl('path', { d: COAST.lakes.map(r => ringPath(r, project)).join(''), fill: PAPER.sea, stroke: PAPER.coast, 'stroke-width': 1 })
-    // The road: an ink casing under the land colours, so the pale ones (desert) read on paper.
-    const casing = svgEl('g', { stroke: PAPER.ink, 'stroke-width': line + 3, 'stroke-linecap': 'round' })
-    const road = svgEl('g', { 'stroke-width': line, 'stroke-linecap': 'round' })
-    this._points.forEach((p, i) => {
-      if (!i) return
-      const a = this._points[i - 1]
-      const seg = { x1: a.x, y1: a.y, x2: p.x, y2: p.y }
-      casing.appendChild(svgEl('line', seg))
-      road.appendChild(svgEl('line', { ...seg, stroke: landColour(this.stops[i].land) }))
+    const roads = svgEl('g', { 'stroke-linecap': 'round' })
+    this._roadLines = new Map()
+    this.roads.forEach((r) => {
+      const a = this._points[this._index.get(r.a)]
+      const b = this._points[this._index.get(r.b)]
+      const line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+      line.dataset.road = r.id
+      this._roadLines.set(r.id, line)
+      roads.appendChild(line)
     })
-    const stops = svgEl('g')
+    const cities = svgEl('g')
     const names = svgEl('g', { 'font-size': font, 'font-weight': 600, 'text-anchor': 'middle', fill: PAPER.ink, stroke: PAPER.land, 'stroke-width': 6, 'paint-order': 'stroke', 'stroke-linejoin': 'round' })
-    this.stops.forEach((stop, i) => {
+    const r = this._radius()
+    this.cities.forEach((city, i) => {
       const { x, y } = this._points[i]
-      const r = this._radius(stop)
-      const city = isCity(stop)
-      stops.appendChild(svgEl('circle', { cx: x, cy: y, r, fill: city ? PAPER.city : landColour(stop.land), stroke: city ? landColour(stop.land) : PAPER.ink, 'stroke-width': city ? 3 : 2 }))
+      cities.appendChild(svgEl('circle', { cx: x, cy: y, r, fill: PAPER.city, stroke: PAPER.castle, 'stroke-width': 3 }))
       const g = r * 1.2
-      stops.appendChild(stopGlyph(stop.kind, x - g / 2, y - g / 2, g, city ? PAPER.castle : PAPER.ink))
-      if (stop.shelter && stop.kind !== 'shelter') {
-        const b = r * 0.5
-        const bx = x + r * 0.78
-        const by = y + r * 0.78
-        stops.appendChild(svgEl('circle', { cx: bx, cy: by, r: b, fill: landColour(stop.land), stroke: PAPER.ink, 'stroke-width': 1.5 }))
-        stops.appendChild(stopGlyph('shelter', bx - b * 0.65, by - b * 0.65, b * 1.3, PAPER.ink))
-      }
-      if (city && stop.name) {
-        // Under the icon, or beside it when the nearest stop is under it (Saray sits above
-        // Astrakhan); the tokens fan out above.
-        const label = this._cityBelow(i)
-          ? svgEl('text', { x: x - r - font * 0.4, y: y + font * 0.35, 'text-anchor': 'end' })
-          : svgEl('text', { x, y: y + r + font * 1.05 })
-        label.textContent = stop.name
-        names.appendChild(label)
-      }
+      cities.appendChild(cityGlyph(x - g / 2, y - g / 2, g, PAPER.castle))
+      // Under the icon, or beside it when another city sits just under it (Saray over Astrakhan).
+      const label = this._cityBelow(i)
+        ? svgEl('text', { x: x - r - font * 0.4, y: y + font * 0.35, 'text-anchor': 'end' })
+        : svgEl('text', { x, y: y + r + font * 1.05 })
+      label.textContent = t(city.name)
+      label.dataset.city = city.id
+      names.appendChild(label)
     })
-    this.svg.replaceChildren(land, lakes, casing, road, stops)
+    this.svg.replaceChildren(land, lakes, roads, cities)
     this.labels.setAttribute('viewBox', `0 0 ${width} ${height}`)
     this.labels.replaceChildren(names)
     this.leaders.setAttribute('viewBox', `0 0 ${width} ${height}`)
     this._obstacles = [
-      ...this.stops.map((stop, i) => ({ ...this._points[i], r: this._clear(stop) })),
+      ...this._points.map(p => ({ ...p, r: r + 3 })),
+      // Every road's middle, laid or not, so a token never jumps when an animal arrives under it.
+      ...this._mids.map(p => ({ ...p, r: animal / 2 + 2 })),
       ...[...names.children].flatMap(boxCircles),
     ]
   }
 
-  _radius (stop) { return this._size.icon * (isCity(stop) ? 0.65 : 0.5) }
+  _radius () { return this._size.icon * 0.65 }
 
-  /** How far a token keeps from a stop's centre: its icon, and the shelter badge on its rim. */
-  _clear (stop) { return this._radius(stop) * (stop.shelter && stop.kind !== 'shelter' ? 1.4 : 1) + 3 }
-
-  /** Whether another city sits just under stop i (Saray over Astrakhan): its name goes beside it. */
+  /** Whether another city sits just under city i (Saray over Astrakhan): its name goes beside it. */
   _cityBelow (i) {
     const p = this._points[i]
     const reach = this._size.icon * 2.5
-    return this._points.some((q, j) => j !== i && isCity(this.stops[j]) && q.y > p.y
-      && Math.hypot(q.x - p.x, q.y - p.y) < reach && q.y - p.y > Math.abs(q.x - p.x))
+    return this._points.some((q, j) => j !== i && q.y > p.y && Math.hypot(q.x - p.x, q.y - p.y) < reach && q.y - p.y > Math.abs(q.x - p.x))
+  }
+
+  /** A laid road: ink, with its animal's picture at its middle. An empty one: thin and grey. */
+  _paintRoads () {
+    if (!this._roadLines) return
+    const line = Math.max(4, this._size.icon * 0.2)
+    const keep = new Set()
+    this.roads.forEach((r, k) => {
+      const laid = this._laid[r.id]
+      const node = this._roadLines.get(r.id)
+      node.setAttribute('stroke', laid ? PAPER.ink : PAPER.empty)
+      node.setAttribute('stroke-width', laid ? line : 2)
+      node.toggleAttribute('data-laid', !!laid)
+      if (!laid) return
+      keep.add(r.id)
+      const size = this._size.animal
+      let badge = this.animals.querySelector(`[data-road-animal="${r.id}"]`)
+      if (badge?.dataset.animal !== laid.animal) {
+        badge?.remove()
+        badge = animalBadge(IMAGE_URL, laid.animal, { size: null, cls: 'absolute left-0 top-0 border-2 bg-base-100', label: t(ANIMAL_LABELS[laid.animal] ?? '') })
+        badge.style.borderColor = PAPER.ink
+        badge.dataset.roadAnimal = r.id
+        this.animals.appendChild(badge)
+      }
+      const { x, y } = this._mids[k]
+      Object.assign(badge.style, { width: `${size}px`, height: `${size}px`, transform: `translate(${x - size / 2}px, ${y - size / 2}px)` })
+    })
+    for (const badge of [...this.animals.children]) if (!keep.has(badge.dataset.roadAnimal)) badge.remove()
   }
 
   /**
-   * Every team's token around its stop, on the stop's emptiest side, each on the nearest spot that
-   * is inside the panel, off every stop icon, city name and other token, and nearer its own stop
-   * than any other (geo.placeTokens), so Volga's teams never sit by Saray and fifteen in Tana never
-   * leave the map.
+   * Every team's token around its city, on the city's emptiest side, each on the nearest spot inside the
+   * panel, off every icon, name, road middle and other token, and nearer its own city than any other
+   * (geo.placeTokens).
    */
   _place (still) {
     if (!this._points) return
     const size = this._size.token
     const { width, height } = this.root.getBoundingClientRect()
     const half = size / 2 + EDGE
-    const groups = teamsByStop(this._teams, this.stops.length)
-      .map((flags, stop) => ({ flags, stop }))
-      .filter(g => g.flags.length)
-    const spots = placeTokens(groups.map(({ flags, stop }) => ({
-      ...this._points[stop],
+    const byCity = this.cities.map(() => [])
+    for (const team of this._teams) {
+      const i = this._index.get(team.city)
+      if (i !== undefined) byCity[i].push(team.flag)
+    }
+    const groups = byCity.map((flags, city) => ({ flags, city })).filter(g => g.flags.length)
+    const spots = placeTokens(groups.map(({ flags, city }) => ({
+      ...this._points[city],
       count: flags.length,
-      r0: this._clear(this.stops[stop]) + size * 0.5 + 2,
-      angle: roomiest(this._points[stop], this._obstacles, this._size.icon * 4),
+      r0: this._radius() + 3 + size * 0.5 + 2,
+      angle: roomiest(this._points[city], this._obstacles, this._size.icon * 4),
     })), size, { box: { x0: half, y0: half, x1: width - half, y1: height - half }, fixed: this._obstacles, homes: this._points })
     const present = new Set()
     const byFlag = new Map(this._teams.map(team => [team.flag, team]))
-    groups.forEach(({ flags, stop }, g) => flags.forEach((flag, k) => {
+    groups.forEach(({ flags, city }, g) => flags.forEach((flag, k) => {
       const spot = spots[g][k]
       present.add(flag)
       const fresh = !this._tokens.has(flag)
       const node = this._tokens.get(flag) ?? this._token(flag)
       const glide = !(still || fresh || this._still)
       node.style.width = node.style.height = `${size}px`
-      node.dataset.stop = String(stop)
-      // The team's typed name on its token (B63): a tooltip and what a screen reader says.
+      node.dataset.city = this.cities[city].id
+      // The team's typed name on its token: a tooltip and what a screen reader says.
       node.title = teamName(byFlag.get(flag) ?? { flag })
       node.firstChild?.setAttribute('aria-label', node.title)
       node.style.transition = glide ? GLIDE : 'none'
       node.style.transform = `translate(${spot.x - size / 2}px, ${spot.y - size / 2}px)`
-      this._leader(flag, this._points[stop], this._radius(this.stops[stop]), spot, size / 2, glide)
+      this._leader(flag, this._points[city], this._radius(), spot, size / 2, glide)
     }))
     for (const [flag, node] of this._tokens) {
       if (present.has(flag)) continue
@@ -206,10 +234,10 @@ export class BoardMap {
   }
 
   /**
-   * The thin line from a stop's rim to its token's rim. While a token glides the line would point
-   * at where it is going, so it fades out and back in once the token has arrived.
+   * The thin line from a city's rim to its token's rim. While a token glides the line would point at
+   * where it is going, so it fades out and back in once the token has arrived.
    */
-  _leader (flag, stop, stopR, spot, tokenR, glide) {
+  _leader (flag, city, cityR, spot, tokenR, glide) {
     let line = this._lines.get(flag)
     if (!line) {
       line = svgEl('line', { stroke: PAPER.ink, 'stroke-width': 2, 'stroke-linecap': 'round' })
@@ -218,16 +246,16 @@ export class BoardMap {
     }
     const was = this._spots.get(flag)
     this._spots.set(flag, spot)
-    const dx = spot.x - stop.x
-    const dy = spot.y - stop.y
+    const dx = spot.x - city.x
+    const dy = spot.y - city.y
     const d = Math.hypot(dx, dy) || 1
     const ux = dx / d
     const uy = dy / d
-    line.setAttribute('x1', stop.x + ux * stopR)
-    line.setAttribute('y1', stop.y + uy * stopR)
+    line.setAttribute('x1', city.x + ux * cityR)
+    line.setAttribute('y1', city.y + uy * cityR)
     line.setAttribute('x2', spot.x - ux * tokenR)
     line.setAttribute('y2', spot.y - uy * tokenR)
-    line.style.display = d - stopR - tokenR > 3 ? '' : 'none'
+    line.style.display = d - cityR - tokenR > 3 ? '' : 'none'
     const shifted = was && Math.hypot(was.x - spot.x, was.y - spot.y) > 0.5
     if (!glide || !shifted) { line.style.transition = 'none'; line.style.opacity = '1'; return }
     line.style.transition = 'none'
