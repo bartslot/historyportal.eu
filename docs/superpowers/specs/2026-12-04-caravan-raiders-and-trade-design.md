@@ -1,5 +1,7 @@
 # Caravan v2.1: raiders, guards and trade (2026-12-04)
 
+**Superseded** the same day by `2026-12-04-caravan-v3-tables-turns-routes-design.md` (tables, turns, routes). Never built.
+
 Bart, 2026-12-04, on top of v2 (`2026-12-03-silk-road-routes-game-design.md`, live as e69f9d802):
 
 - "I want what happens during the trip a roll of the dice"
