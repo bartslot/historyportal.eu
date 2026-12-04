@@ -304,7 +304,7 @@ final class CaravanRules
         $game = $this->amuletBack($this->event($game, 'round', ['round' => $round]));
         $game = $this->deal($game, $start);
 
-        return $this->beginStep($game, 'trade', $start, $now);
+        return $this->beginStep($game, CaravanBoard::steps($game)[0], $start, $now);
     }
 
     /** The Amulet goes back into the stack each round (after the starter is chosen): whoever draws its card holds it. */
@@ -319,10 +319,36 @@ final class CaravanRules
         return $this->event($game, 'amulet_back', ['from' => $from]);
     }
 
-    /** T2: the Amulet holder, else the seat the button is on (it moves one seat each round, like poker's dealer). */
+    /** T2: the Amulet holder, else the seat the button is on (it moves one seat each round, like poker's dealer); with `catchup_order` the team lowest in score, a tie to the later seat. */
     private function starter(array $game): string
     {
-        return $game['amulet'] ?? $game['seats'][$game['button'] % count($game['seats'])];
+        if ($game['amulet'] !== null) {
+            return $game['amulet'];
+        }
+        if ($game['options']['catchup_order'] ?? false) {
+            $scores = $this->scores($game);
+            $lowest = array_keys($scores, min($scores), true);
+
+            return (string) end($lowest);
+        }
+
+        return $game['seats'][$game['button'] % count($game['seats'])];
+    }
+
+    /** @return array<string, int> flag => score, in seat order */
+    private function scores(array $game): array
+    {
+        $by = array_column($this->ranking($game['teams']), 'score', 'flag');
+
+        return array_merge(array_flip($game['seats']), $by);
+    }
+
+    /** The teams highest in score (all of them when tied at the top); nobody before any seal or silver. @return list<string> */
+    private function leaders(array $game): array
+    {
+        $scores = $this->scores($game);
+
+        return max($scores) > 0 ? array_keys($scores, max($scores), true) : [];
     }
 
     /** @return list<string> the seats clockwise, `$first` first */
@@ -382,15 +408,19 @@ final class CaravanRules
         return ($team['released'] ?? false) || $team['seen_at'] < $now - CaravanBoard::AWAY_SECONDS;
     }
 
-    /** Every seat had its turn: lay goes round again (LAY_LAPS), else the next step; travel from the Amulet holder (whoever drew or bought it this round). */
+    /** Every seat had its turn: lay goes round again (LAY_LAPS), else the next step (CaravanBoard::steps); travel from the Amulet holder (whoever drew or bought it this round). */
     private function afterLap(array $game, int $lap, int $now): array
     {
-        return match ($game['phase']) {
-            'trade' => $this->beginStep($game, 'lay', $game['start'], $now),
-            'lay' => $lap < CaravanBoard::LAY_LAPS
-                ? $this->beginTurn($game, 0, $lap + 1, $now)
-                : $this->beginStep($game, 'travel', $game['amulet'] ?? $game['start'], $now),
-            'travel' => $this->endRound($game, $now),
+        if ($game['phase'] === 'lay' && $lap < CaravanBoard::LAY_LAPS) {
+            return $this->beginTurn($game, 0, $lap + 1, $now);
+        }
+        $steps = CaravanBoard::steps($game);
+        $next = $steps[array_search($game['phase'], $steps, true) + 1] ?? null;
+
+        return match ($next) {
+            null => $this->endRound($game, $now),
+            'travel' => $this->beginStep($game, 'travel', $game['amulet'] ?? $game['start'], $now),
+            default => $this->beginStep($game, $next, $game['start'], $now),
         };
     }
 
@@ -430,6 +460,13 @@ final class CaravanRules
         }
         $order = $this->clockwise($game['seats'], $first);
         $draws = array_fill_keys($order, CaravanBoard::handOf($game));
+        if ($game['options']['catchup_draw'] ?? false) {
+            // The teams lowest in score draw one more (none when all are level: nobody is behind).
+            $scores = $this->scores($game);
+            foreach ($scores as $flag => $score) {
+                $draws[$flag] += $score === min($scores) && min($scores) < max($scores) ? 1 : 0;
+            }
+        }
         if ($game['options']['families'] ?? false) {
             foreach ($order as $flag) {
                 [$stack, $taken] = $this->takeFamily($stack, $game['teams'][$this->find($game, $flag)], $game['seats']);
@@ -437,7 +474,7 @@ final class CaravanRules
                 $draws[$flag] -= $taken['n'];
             }
         }
-        for ($c = 0; $c < CaravanBoard::handOf($game); $c++) {
+        for ($c = 0, $rounds = max($draws); $c < $rounds; $c++) {
             foreach ($order as $flag) {
                 if ($draws[$flag] === 0 || $stack === []) {
                     continue;

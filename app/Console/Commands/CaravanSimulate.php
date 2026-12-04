@@ -18,7 +18,10 @@ use InvalidArgumentException;
 final class CaravanSimulate extends Command
 {
     /** Variant name => the rules option it switches on. */
-    private const VARIANTS = ['families' => 'families', 'trade-pays' => 'trade_pays'];
+    private const VARIANTS = [
+        'families' => 'families', 'trade-pays' => 'trade_pays', 'lay-first' => 'lay_first', 'catchup-order' => 'catchup_order',
+        'catchup-draw' => 'catchup_draw', 'raiders-leader' => 'raiders_leader', 'amulet-not-leader' => 'amulet_not_leader',
+    ];
 
     protected $signature = 'caravan:simulate
         {--games=200 : how many games}
@@ -26,7 +29,7 @@ final class CaravanSimulate extends Command
         {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}
         {--rounds= : rounds per game, 2 to 16 (default: CaravanBoard::ROUNDS)}
         {--hand= : cards dealt a team a round, 1 to 10 (default: CaravanBoard::HAND)}
-        {--variant= : trade options, comma separated: none, families, trade-pays (default: the game\'s rules, CaravanBoard::OPTIONS)}';
+        {--variant= : options, comma separated: none, families, trade-pays, lay-first, catchup-order, catchup-draw, raiders-leader, amulet-not-leader (default: the game\'s rules, CaravanBoard::OPTIONS)}';
 
     protected $description = 'Play caravan v3 tables with bots, purely in code: the balance and any broken rule';
 

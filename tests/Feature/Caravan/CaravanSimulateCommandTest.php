@@ -51,6 +51,14 @@ final class CaravanSimulateCommandTest extends TestCase
         $this->artisan('caravan:simulate', ['--hand' => 'many'])->assertFailed();
     }
 
+    public function test_it_plays_the_five_catch_up_options(): void
+    {
+        $this->artisan('caravan:simulate', ['--games' => 3, '--variant' => 'lay-first,catchup-order,catchup-draw,raiders-leader,amulet-not-leader'])
+            ->expectsOutputToContain('Variant: lay-first,catchup-order,catchup-draw,raiders-leader,amulet-not-leader')
+            ->expectsOutputToContain('Broken rules: 0')
+            ->assertSuccessful();
+    }
+
     public function test_an_unknown_variant_is_an_error(): void
     {
         $this->artisan('caravan:simulate', ['--variant' => 'free-gold'])->assertFailed();

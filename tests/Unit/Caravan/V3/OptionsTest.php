@@ -33,11 +33,12 @@ final class OptionsTest extends RulesCase
 
     public function test_no_options_play_the_games_rules_and_each_key_overrides_alone(): void
     {
-        $this->assertSame(['families' => false, 'trade_pays' => true], CaravanBoard::OPTIONS);
+        $off = ['lay_first' => false, 'catchup_order' => false, 'catchup_draw' => false, 'raiders_leader' => false, 'amulet_not_leader' => false];
+        $this->assertSame(['families' => false, 'trade_pays' => true] + $off, CaravanBoard::OPTIONS);
         $this->assertSame(CaravanBoard::OPTIONS, (new CaravanRules)->newGame()['options']);
-        $this->assertSame(['families' => true, 'trade_pays' => true], (new CaravanRules(null, ['families' => true]))->newGame()['options']);
-        $this->assertSame(['families' => false, 'trade_pays' => false], (new CaravanRules(null, ['trade_pays' => false]))->newGame()['options']);
-        $this->assertSame(['families' => false, 'trade_pays' => false], $this->baseRules()->newGame()['options']);
+        $this->assertSame(['families' => true, 'trade_pays' => true] + $off, (new CaravanRules(null, ['families' => true]))->newGame()['options']);
+        $this->assertSame(['families' => false, 'trade_pays' => false] + $off, (new CaravanRules(null, ['trade_pays' => false]))->newGame()['options']);
+        $this->assertSame(['families' => false, 'trade_pays' => false] + $off, $this->baseRules()->newGame()['options']);
     }
 
     public function test_an_unknown_option_is_refused(): void
@@ -73,7 +74,7 @@ final class OptionsTest extends RulesCase
         }
         $this->assertSame(['camels', 'horses', 'donkeys', 'boats'], array_column($game['teams'], 'breeds'));
         $reset = $rules->reset($game);
-        $this->assertSame(['families' => true, 'trade_pays' => true], $reset['options']);
+        $this->assertSame(['families' => true, 'trade_pays' => true, 'lay_first' => false, 'catchup_order' => false, 'catchup_draw' => false, 'raiders_leader' => false, 'amulet_not_leader' => false], $reset['options']);
         $this->assertSame(['camels', 'horses', 'donkeys', 'boats'], array_column($reset['teams'], 'breeds'));
     }
 

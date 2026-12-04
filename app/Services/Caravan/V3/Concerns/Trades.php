@@ -161,6 +161,9 @@ trait Trades
         if ($game['amulet'] === $flag) {
             throw new CaravanRefused('already_yours');
         }
+        if (($game['options']['amulet_not_leader'] ?? false) && in_array($flag, $this->leaders($game), true)) {
+            throw new CaravanRefused('leader_no_amulet');
+        }
         if (array_sum($pay) !== CaravanBoard::AMULET_PRICE) {
             throw new CaravanRefused('bad_price');
         }

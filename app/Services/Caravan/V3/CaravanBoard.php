@@ -39,7 +39,7 @@ final class CaravanBoard
     /** The range a table may set `rounds` and `hand` to. */
     public const TUNING = ['rounds' => [2, 16], 'hand' => [1, 10]];
 
-    /** A round's steps after the draw, in order. */
+    /** The names of a round's steps after the draw; their order is steps(). */
     public const STEPS = ['trade', 'lay', 'travel'];
 
     public const LAY_LAPS = 2;
@@ -71,7 +71,12 @@ final class CaravanBoard
      * "Yes, make default"); families went off once cards were kept (Bart, 2026-12-04: "we should turn families off"):
      * two teams breed camels, the first one dealt drains them, and camels are the only way to the far east.
      */
-    public const OPTIONS = ['families' => false, 'trade_pays' => true];
+    public const OPTIONS = [
+        'families' => false, 'trade_pays' => true,
+        // To bot-test, all off (docs/superpowers/specs/2026-12-04-caravan-v3-goods-orders-catchup-design.md, J3 and C): the round is lay, trade, travel;
+        // the lowest in score starts; the lowest draw a card more; raiders strike the leader; the leader cannot buy the Amulet.
+        'lay_first' => false, 'catchup_order' => false, 'catchup_draw' => false, 'raiders_leader' => false, 'amulet_not_leader' => false,
+    ];
 
     /** Which animals walk which land (M2). */
     public const LAND = [
@@ -299,6 +304,12 @@ final class CaravanBoard
         }
 
         return $memo[$key] = $dist;
+    }
+
+    /** A round's steps after the draw, in this table's order: trade, lay, travel; with `lay_first` lay, trade, travel. @return list<string> */
+    public static function steps(array $game): array
+    {
+        return ($game['options']['lay_first'] ?? false) ? ['lay', 'trade', 'travel'] : ['trade', 'lay', 'travel'];
     }
 
     /** The rounds this table plays (its tuning, else the default). */

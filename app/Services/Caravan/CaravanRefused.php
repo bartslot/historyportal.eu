@@ -48,6 +48,7 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'no_holder' => 'Nobody holds the Amulet. It is in the stack.',
         'bad_price' => 'That is not the price of the Amulet.',
         'bad_fare' => 'A boat costs one Boat card.',
+        'leader_no_amulet' => 'The team in the lead cannot buy the Amulet.',
         'none_left' => 'The stack has no more of those cards.',
     ];
 

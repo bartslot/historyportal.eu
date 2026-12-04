@@ -104,12 +104,16 @@ trait LaysAndTravels
         return [$this->raid($game, $flag), $value];
     }
 
-    /** R3: every team at once. A guard is spent and keeps its team safe; else horses lose fewer cards; picked at random. */
+    /** R3: every team at once (with `raiders_leader` the team or teams highest in score). A guard is spent and keeps its team safe; else horses lose fewer cards; picked at random. */
     private function raid(array $game, string $by): array
     {
         $losses = [];
         $guarded = [];
+        $scores = $this->scores($game);
         foreach ($game['teams'] as $i => $team) {
+            if (($game['options']['raiders_leader'] ?? false) && $scores[$team['flag']] < max($scores)) {
+                continue;
+            }
             if ($team['hand']['guards'] > 0) {
                 $game['teams'][$i]['hand']['guards']--;
                 $guarded[] = $team['flag'];
