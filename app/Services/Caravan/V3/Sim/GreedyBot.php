@@ -41,55 +41,81 @@ final class GreedyBot implements CaravanBot
         };
     }
 
+    /** Take an answer that gives it a needed card; else offer spare for need; else the Amulet; else the market. */
     public function answer(array $game, string $flag, array $offer): ?array
     {
         $me = self::team($game, $flag);
-        $need = $this->need($game, $me);
-        $useful = $need !== null && ($offer['give'][$need] ?? 0) > 0 && ! isset($offer['want'][$need]);
-        $fair = array_sum($offer['want']) <= array_sum($offer['give']);
-        $yes = $this->trades && $useful && $fair && self::holds($me['hand'], $offer['want']);
-
-        return ['respond', ['offer' => $offer['id'], 'answer' => $yes ? 'accept' : 'decline']];
-    }
-
-    /** Confirm a yes; else the Amulet when a boat is ahead; else the market; else one offer; then Done. */
-    private function trade(array $game, array $me): array
-    {
-        $offer = $game['offer'];
-        if ($offer !== null && $offer['from'] === $me['flag']) {
-            foreach ($offer['answers'] as $with => $reply) {
-                if ($reply['answer'] === 'accept') {
-                    return ['confirm', ['with' => (string) $with, 'answer' => $reply['id']]];
-                }
+        $shop = new ShoppingList($game, $me);
+        $needs = $shop->needs();
+        $spare = $shop->spare();
+        $reply = ['decline', []];
+        if ($this->trades) {
+            $gives = array_intersect_key($offer['give'], $needs) !== [];
+            $keeps = self::covers($spare, $offer['want']);
+            if ($keeps && ($gives || array_sum($offer['give']) > array_sum($offer['want']))) {
+                $reply = ['accept', []];
+            } elseif ($gives && array_intersect_key($offer['want'], $needs) !== [] && ($kind = $shop->spareKind()) !== null) {
+                $reply = ['counter', ['give' => [$kind => 1], 'want' => [array_key_first(array_intersect_key($offer['give'], $needs)) => 1]]];
             }
         }
-        $need = $this->need($game, $me);
-        if ($this->buysAmulet && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($me)) {
+
+        return ['respond', ['offer' => $offer['id'], 'answer' => $reply[0]] + $reply[1]];
+    }
+
+    /** Confirm a useful yes; else one offer; else the Amulet when a boat is ahead; else the market; then Done. */
+    private function trade(array $game, array $me): array
+    {
+        $shop = new ShoppingList($game, $me);
+        $need = array_key_first($shop->needs());
+        $offer = $game['offer'];
+        if ($offer !== null && $offer['from'] === $me['flag'] && ($with = $this->confirmable($offer, $shop)) !== null) {
+            return ['confirm', $with];
+        }
+        $kind = $shop->spareKind();
+        if ($this->trades && $need !== null && $kind !== null && $this->offeredOn !== $game['turn_seq']) {
+            $this->offeredOn = $game['turn_seq'];
+            // Two for one when the way stays closed without that card and it holds three of the spare kind.
+            $n = $me['hand'][$need] === 0 && $shop->spare()[$kind] >= 3 ? 2 : 1;
+
+            return ['offer', ['give' => [$kind => $n], 'want' => [$need => 1]]];
+        }
+        if ($this->buysAmulet && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me)) {
             return ['amulet', ['pay' => self::cheapest($me['hand'], CaravanBoard::AMULET_PRICE, $need)]];
         }
         $rate = CaravanBoard::city($me['city'])['rate'] ?? null;
         // A good rate is always worth it; a poor one only when the way ahead is closed without that card.
         $worth = $rate !== null && ($rate[0] <= $rate[1] || ($need !== null && $me['hand'][$need] === 0));
-        if ($need !== null && $worth && ! $game['turn']['bought'] && self::spare($me['hand'], $need) >= $rate[0]) {
-            return ['market', ['give' => self::cheapest($me['hand'], $rate[0], $need), 'take' => [$need => $rate[1]]]];
-        }
-        $kind = self::spareKind($me['hand'], $need);
-        if ($this->trades && $need !== null && $kind !== null && $this->offeredOn !== $game['turn_seq']) {
-            $this->offeredOn = $game['turn_seq'];
-
-            return ['offer', ['give' => [$kind => 1], 'want' => [$need => 1]]];
+        if ($need !== null && $worth && ! $game['turn']['bought'] && array_sum($shop->spare()) >= $rate[0]) {
+            return ['market', ['give' => self::cheapest($me['hand'], $rate[0], $need, $shop->spare()), 'take' => [$need => $rate[1]]]];
         }
 
         return ['done', []];
     }
 
-    /** An animal it holds cards of on the next free road of its way; else Pass. */
+    /** The confirm input for the first answer that gives it a needed card for spare ones; null when none does. */
+    private function confirmable(array $offer, ShoppingList $shop): ?array
+    {
+        $needs = $shop->needs();
+        foreach ($offer['answers'] as $with => $reply) {
+            [$gives, $gets] = match ($reply['answer']) {
+                'accept' => [$offer['give'], $offer['want']],
+                'counter' => [$reply['want'], $reply['give']],
+                default => [null, null],
+            };
+            if ($gives !== null && array_intersect_key($gets, $needs) !== [] && self::covers($shop->spare(), $gives)) {
+                return ['with' => (string) $with, 'answer' => $reply['id']];
+            }
+        }
+
+        return null;
+    }
+
+    /** The first free road of its way: the animal its list asks for, held or not (a lay costs no card); else one it holds. */
     private function lay(array $game, array $me): array
     {
-        foreach ($this->roadsAhead($me, 3) as $road) {
-            $animal = isset($game['roads'][$road['id']]) ? null : self::bestAnimal($me['hand'], $road['land']);
-            if ($animal !== null) {
-                return ['lay', ['road' => $road['id'], 'animal' => $animal]];
+        foreach ((new ShoppingList($game, $me))->roads as $road) {
+            if (! $road['laid']) {
+                return ['lay', ['road' => $road['id'], 'animal' => $road['animal']]];
             }
         }
 
@@ -99,7 +125,7 @@ final class GreedyBot implements CaravanBot
     /** The journey that reaches a new town or comes closer to the nearest one, a boat first; else Done. */
     private function travel(array $game, array $me): array
     {
-        $target = $this->target($me);
+        $target = ShoppingList::target($me);
         $toTarget = $target !== null ? CaravanBoard::distances($target) : [];
         $best = null;
         $bestScore = 0;
@@ -120,69 +146,14 @@ final class GreedyBot implements CaravanBot
             : ['move', ['city' => $best['to'], 'by' => $best['boat'] !== null ? 'boat' : 'road']];
     }
 
-    /** The card the next roads of its way call for and it lacks; null when it has what it needs. */
-    private function need(array $game, array $me): ?string
-    {
-        $lands = array_column($this->roadsAhead($me, 3), 'land');
-        if (in_array('desert', $lands, true) && $me['hand']['camels'] === 0) {
-            return 'camels';
-        }
-        if (in_array('mountains', $lands, true) && $me['hand']['donkeys'] === 0) {
-            return 'donkeys';
-        }
-        if ($game['raiders'] === CaravanBoard::RAIDER_STEPS - 1 && $me['hand']['guards'] === 0) {
-            return 'guards';
-        }
-        // Short of animals: camels walk the most land.
-        if (array_sum($me['hand']) - $me['hand']['guards'] < 3) {
-            return 'camels';
-        }
-
-        return null;
-    }
-
-    /** The nearest city without its seal (ties: the order of CITIES). */
-    private function target(array $me): ?string
-    {
-        $dist = CaravanBoard::distances($me['city']);
-        $best = null;
-        foreach (CaravanBoard::CITIES as $city) {
-            $id = $city['id'];
-            if ($id === CaravanBoard::START || CaravanBoard::isVillage($id) || $id === $me['city'] || in_array($id, $me['seals'], true)) {
-                continue;
-            }
-            if ($best === null || $dist[$id] < $dist[$best]) {
-                $best = $id;
-            }
-        }
-
-        return $best;
-    }
-
-    /** @return list<array> the first `$n` land roads on its shortest way to the target */
-    private function roadsAhead(array $me, int $n): array
-    {
-        $target = $this->target($me);
-        if ($target === null) {
-            return [];
-        }
-        $path = self::path($me['city'], $target);
-        $roads = [];
-        for ($k = 1; $k < count($path) && count($roads) < $n; $k++) {
-            $roads[] = CaravanBoard::roadBetween($path[$k - 1], $path[$k]);
-        }
-
-        return array_values(array_filter($roads));
-    }
-
     /** Whether one of its next two journeys could be a boat. */
-    private function boatAhead(array $me): bool
+    private function boatAhead(array $game, array $me): bool
     {
-        $target = $this->target($me);
+        $target = ShoppingList::target($me);
         if ($target === null) {
             return false;
         }
-        $path = self::path($me['city'], $target);
+        $path = ShoppingList::path($me['city'], $target, $game['boats']);
         for ($k = 1; $k < min(count($path), 3); $k++) {
             if (CaravanBoard::boatBetween($path[$k - 1], $path[$k]) !== null) {
                 return true;
@@ -190,25 +161,6 @@ final class GreedyBot implements CaravanBot
         }
 
         return false;
-    }
-
-    /** @return list<string> the towns on a shortest way, `$from` first */
-    private static function path(string $from, string $to): array
-    {
-        $dist = CaravanBoard::distances($to);
-        $path = [$from];
-        while ($from !== $to) {
-            foreach (CaravanBoard::edges($from) as $edge) {
-                if ($dist[$edge['to']] === $dist[$from] - 1) {
-                    $from = $edge['to'];
-
-                    break;
-                }
-            }
-            $path[] = $from;
-        }
-
-        return $path;
     }
 
     private static function canTake(array $game, array $me, array $edge): bool
@@ -221,19 +173,6 @@ final class GreedyBot implements CaravanBot
         return $animal !== null && $me['hand'][$animal] > 0;
     }
 
-    /** Of the animals that walk this land, the one it holds most cards of; null when it holds none. */
-    private static function bestAnimal(array $hand, string $land): ?string
-    {
-        $best = null;
-        foreach (CaravanBoard::LAND[$land] as $animal) {
-            if ($hand[$animal] > 0 && ($best === null || $hand[$animal] > $hand[$best])) {
-                $best = $animal;
-            }
-        }
-
-        return $best;
-    }
-
     private static function team(array $game, string $flag): array
     {
         foreach ($game['teams'] as $team) {
@@ -244,7 +183,8 @@ final class GreedyBot implements CaravanBot
         throw new LogicException("No team {$flag}.");
     }
 
-    private static function holds(array $hand, array $cards): bool
+    /** Whether `$hand` holds every card in `$cards`. */
+    private static function covers(array $hand, array $cards): bool
     {
         foreach ($cards as $kind => $n) {
             if (($hand[$kind] ?? 0) < $n) {
@@ -255,38 +195,20 @@ final class GreedyBot implements CaravanBot
         return true;
     }
 
-    /** Cards it can give away: all but the kind it needs. */
-    private static function spare(array $hand, ?string $need): int
+    /** `$n` cards to give, from the kinds it holds most of (`$from`, else the whole hand), the needed kind last. */
+    private static function cheapest(array $hand, int $n, ?string $need, ?array $from = null): array
     {
-        return array_sum($hand) - ($need !== null ? $hand[$need] : 0);
-    }
-
-    /** The animal it holds most of (two or more), never the kind it needs. */
-    private static function spareKind(array $hand, ?string $need): ?string
-    {
-        $best = null;
-        foreach ($hand as $kind => $n) {
-            if ($kind !== $need && $kind !== 'guards' && $n >= 2 && ($best === null || $n > $hand[$best])) {
-                $best = $kind;
-            }
-        }
-
-        return $best;
-    }
-
-    /** `$n` cards to give, from the kinds it holds most of, the needed kind last. Callers check it holds `$n`. */
-    private static function cheapest(array $hand, int $n, ?string $need): array
-    {
+        $from ??= $hand;
         $pay = [];
         for ($k = 0; $k < $n; $k++) {
             $kind = null;
-            foreach ($hand as $c => $count) {
-                if ($c !== $need && $count > 0 && ($kind === null || $count > $hand[$kind])) {
+            foreach ($from as $c => $count) {
+                if ($c !== $need && $count > 0 && ($kind === null || $count > $from[$kind])) {
                     $kind = $c;
                 }
             }
             $kind ??= $need;
-            $hand[$kind]--;
+            $from[$kind] = ($from[$kind] ?? 0) - 1;
             $pay[$kind] = ($pay[$kind] ?? 0) + 1;
         }
 
