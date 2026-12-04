@@ -66,4 +66,35 @@ final class SimulationTest extends TestCase
             $this->assertStringContainsString($part, $lines);
         }
     }
+
+    /** A two-team game as the report reads it: `$events` and the final seals and silver of a and b. */
+    private static function played(array $events, array $final): array
+    {
+        $teams = [];
+        foreach ($final as $flag => [$seals, $silver]) {
+            $teams[] = ['flag' => $flag, 'seals' => $seals, 'silver' => $silver, 'city' => 'astrakhan', 'sealed_at' => 1];
+        }
+        $events = array_map(fn (array $e, int $id): array => $e + ['id' => $id], $events, range(1, count($events)));
+
+        return ['game' => ['teams' => $teams, 'seats' => array_keys($final)], 'stats' => ['events' => $events, 'seconds' => 60, 'refused' => [], 'timeouts' => 0], 'violations' => []];
+    }
+
+    public function test_the_report_measures_the_leader_after_round_two_and_the_final_gap(): void
+    {
+        $strategies = ['a' => 'greedy', 'b' => 'greedy'];
+        $round = fn (int $n): array => ['type' => 'round', 'round' => $n];
+        $seal = fn (string $flag): array => ['type' => 'seal', 'flag' => $flag, 'city' => 'derbent'];
+        $sell = fn (string $flag, int $silver): array => ['type' => 'sell', 'flag' => $flag, 'silver' => $silver, 'cards' => []];
+        $report = new CaravanReport;
+        // a leads after round 2 (3 points to 2) and wins 10 to 6: the gap is 4.
+        $report->add(self::played([$round(1), $seal('a'), $sell('b', 2), $round(2), $round(3), $sell('a', 7), $sell('b', 4)], ['a' => [['derbent'], 7], 'b' => [[], 6]]), $strategies);
+        // b is ahead after round 2 but a wins 9 to 4: the gap is 5.
+        $report->add(self::played([$round(1), $sell('b', 5), $round(2), $seal('a'), $round(3), $seal('a')], ['a' => [['x', 'y'], 3], 'b' => [[], 4]]), $strategies);
+        // A tie after round 2 counts as nobody leading: the game is left out of the share.
+        $report->add(self::played([$round(1), $seal('a'), $sell('b', 3), $round(2), $round(3)], ['a' => [['derbent'], 0], 'b' => [[], 3]]), $strategies);
+        $lines = implode("\n", $report->lines());
+
+        $this->assertStringContainsString('Leader after round 2 wins: 50% (2 games with a leader)', $lines);
+        $this->assertStringContainsString('final gap, first to last: avg 3.0 points', $lines);   // (4 + 5 + 0) / 3
+    }
 }

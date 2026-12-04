@@ -7,6 +7,7 @@ namespace Tests\Unit\Caravan\V3;
 use App\Services\Caravan\V3\CaravanBoard;
 use App\Services\Caravan\V3\CaravanRules;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** One journey a round (J1) and the table's `rounds` and `hand` (J2). */
 final class TuningTest extends RulesCase
@@ -44,7 +45,7 @@ final class TuningTest extends RulesCase
         $this->assertSame([3, 2], [CaravanBoard::roundsOf($game), CaravanBoard::handOf($game)]);
     }
 
-    /** @dataProvider badTuning */
+    #[DataProvider('badTuning')]
     public function test_tuning_is_strict(array $tuning): void
     {
         $this->expectException(InvalidArgumentException::class);
