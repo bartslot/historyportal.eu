@@ -120,13 +120,15 @@ final class TurnsTest extends RulesCase
 
     public function test_reset_keeps_the_teams_their_names_and_seats_and_clears_the_rest(): void
     {
-        $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saray'], 'epoch' => 2], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7]);
+        $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saray'], 'epoch' => 2], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7, 'turn_seq' => 5, 'offer_seq' => 3]);
         $reset = (new CaravanRules)->reset($game);
 
         $this->assertSame(['lobby', ['contarini', 'pisani'], null, 0, 7], [$reset['phase'], $reset['seats'], $reset['amulet'], $reset['raiders'], $reset['event_seq']]);
         $this->assertSame(['Wolves', [], 'tana'], [$reset['teams'][0]['name'], $reset['teams'][0]['seals'], $reset['teams'][0]['city']]);
         $this->assertSame(2, $reset['teams'][0]['epoch']);
         $this->assertSame(0, $reset['teams'][1]['epoch']);
+        // Turn and offer ids keep counting, so a Next or an answer sent just before the reset matches nothing after it.
+        $this->assertSame([5, 3], [$reset['turn_seq'], $reset['offer_seq']]);
     }
 
     public function test_a_travel_step_where_no_team_can_travel_goes_straight_to_the_next_round(): void

@@ -199,7 +199,7 @@ final class CaravanRules
         return ['phase' => 'finished', 'ends_at' => null, 'turn' => null, 'offer' => null] + $game;
     }
 
-    /** The same match again: flags, names and seats kept, everyone back in Tana in the lobby; event ids keep counting. */
+    /** The same match again: flags, names and seats kept, everyone back in Tana in the lobby; event, turn and offer ids keep counting (a stale tap matches nothing). */
     public function reset(array $game): array
     {
         $teams = array_map(
@@ -207,7 +207,9 @@ final class CaravanRules
             $game['teams'],
         );
 
-        return ['teams' => $teams, 'seats' => array_column($teams, 'flag'), 'event_seq' => $game['event_seq']] + $this->newGame();
+        $counters = ['event_seq' => $game['event_seq'], 'turn_seq' => $game['turn_seq'], 'offer_seq' => $game['offer_seq']];
+
+        return ['teams' => $teams, 'seats' => array_column($teams, 'flag')] + $counters + $this->newGame();
     }
 
     /**
