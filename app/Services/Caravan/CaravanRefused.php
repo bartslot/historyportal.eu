@@ -16,7 +16,7 @@ use RuntimeException;
  */
 final class CaravanRefused extends RuntimeException implements ShouldntReport
 {
-    /** v2's refusals (docs/superpowers/specs/2026-12-03-silk-road-routes-game-design.md, S4 and S5), then joining's own. */
+    /** v2's refusals (S4, S5), joining's own, then v3's. */
     public const MESSAGES = [
         'wrong_phase' => 'You cannot do that now.',
         'no_road' => 'There is no road there.',
@@ -30,6 +30,22 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'finished' => 'This game has ended.',
         'not_joined' => 'Pick your flag first.',
         'name_taken' => 'Another team already has that name.',
+        // v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md, T and R).
+        'not_your_turn' => 'It is not your turn.',
+        'wrong_land' => 'That animal cannot walk this land.',
+        'boat_gone' => 'Another team already took this boat.',
+        'empty' => 'Pick cards to give and cards you want.',
+        'bad_card' => 'That card is not in the game.',
+        'no_offer' => 'There is no offer to answer.',
+        'stale_offer' => 'That offer has changed.',
+        'own_offer' => 'This is your own offer.',
+        'bad_answer' => 'Accept, decline or counter.',
+        'no_answer' => 'That team did not accept or counter.',
+        'no_market' => 'This town has no market.',
+        'already_bought' => 'You already traded with the market this turn.',
+        'bad_rate' => 'That is not the rate of this town.',
+        'already_yours' => 'You already have the Amulet.',
+        'bad_price' => 'That is not the price of the Amulet.',
     ];
 
     /** Every refusal is a conflict with the game as it is (409), but a device that never joined. */
