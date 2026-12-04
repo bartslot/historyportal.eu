@@ -38,7 +38,8 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 1. A class of 24 plays in **teams of 2 on laptops**, at **3 tables of 4 teams**. Each table is its own game.
 2. **4 rounds** of four steps, the teams taking turns clockwise: **draw, trade, lay, travel**.
 3. **Draw** (automatic): every team gets **6 cards** from a shuffled stack of camels, horses, donkeys, guards and
-   the one **Amulet** card.
+   the one **Amulet** card. **Teams keep their unused cards** from round to round, all of them (Bart, 2026-12-04:
+   "yes you should keep the cards"); the stack is the paper deck less what the teams hold.
 4. **Trade:** on its turn a team makes offers to the whole table; the others accept, decline or counter. Teams not
    on turn never trade with each other. On its turn a team may also buy once from its city's market (a poor rate near
    Astrakhan, a good one far east; villages have none) and may buy the **Amulet**.
@@ -56,8 +57,12 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
    animal; 3 of its 6 cards each round are that animal) and **trade pays** (after a trade between two teams, each
    draws one bonus card, once a round per team, not when the same animal goes both ways). `CaravanBoard::OPTIONS`;
    a table can switch either off.
-8. Every new town gives a **seal**. Most seals after 4 rounds wins.
-9. The class screen shows **one table full screen**; the teacher switches between tables.
+9. **Silver:** on its trade turn a team may sell cards for silver in a city, never in a village (Bart: "you can sell
+   the cards for silver (only in cities)"): "close to home 1 card for 1 silver. 1 card for 2 silver.. Far east 1
+   for 3". As often as it likes.
+10. Every new town gives a **seal**. **Score = 3 points a seal + silver** (`SEAL_POINTS`, a draft); highest score
+   after 4 rounds wins.
+11. The class screen shows **one table full screen**; the teacher switches between tables.
 
 ## Map (M)
 
@@ -92,6 +97,9 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
 - **M5 Markets.** Each city's rate by its fewest journeys from Astrakhan, boats counted: 1: give 3, get 1
   (Saraichuk, Derbent, Mangyshlak). 2 or 3: give 2, get 1 (Baku, Tabriz, Astarabad, Urgench, Jend). 4: give 1, get 1
   (Bukhara, Chach). 5 or more: give 1, get 2 (Otrar, Merv, Samarkand, Kashgar). Checked by a test against the graph.
+- **M6 Silver.** Each city's `silver` per card sold, by the same journeys: 0 to 2: 1 (Astrakhan, Saraichuk, Derbent,
+  Mangyshlak, Baku); 3 to 4: 2 (Tabriz, Astarabad, Urgench, Jend, Bukhara, Chach); 5 or more: 3 (Otrar, Merv,
+  Samarkand, Kashgar). Villages null. Checked by a test against the graph.
 - **M6 Names** are real places of the region (a village may be a well, a ford or a small town), placed for play,
   not for geography.
 
@@ -108,7 +116,9 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
   button). Trade and lay go clockwise from the starting team; travel goes clockwise from the Amulet holder at the
   moment travel begins (a team that bought the Amulet this round travels first), else from the starting team.
   State: `seats` (flags), `button` (seat index), `amulet` (flag or null), `turn = {step, flag, lap, ends_at}`.
-- **T3 Round.** 1. **Draw:** a new stack each round, shuffled with the injected die: `STACK = ['camels' => 11,
+- **T3 Round.** 1. **Draw:** the round's stack is the paper deck less every card the teams keep (kept cards are
+  out of it; spent and sold cards are back in; the Amulet is always in it), shuffled with the injected die; a stack
+  that runs out deals nothing more; the `round` event carries `dealt`. The deck: `STACK = ['camels' => 11,
   'horses' => 11, 'donkeys' => 9, 'guards' => 8, 'amulet' => 1]` (40 cards; 4 teams draw 24, so the Amulet comes out
   in about 6 rounds in 10). Every team gets `HAND = 6` cards, dealt one at a time around the table. The Amulet card
   counts as one of the six: the team takes the Amulet at once (from the holder, or from the lord) and keeps five
@@ -116,7 +126,7 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
   Done. 3. **Lay:** `LAY_LAPS = 2` times around; a turn lays one animal (refused: `not_your_turn`, `no_road`,
   `road_taken`, `bad_animal`, `wrong_land`) or passes. 4. **Travel:** one turn each; the team moves as often as its
   cards allow; Done ends the turn, and it ends by itself when no journey the team can pay for is left. Round end:
-  roads clear, boats come back, unused cards (guards too) are gone.
+  roads clear, boats come back, teams keep their unused cards (guards too).
 - **T4 Timers.** `TRADE_SECONDS = 30` (online Catan's "Very Fast" turn at colonist.io; its 60 s default,
   https://colonist.io/patch-notes, would make a 28-minute game), `LAY_SECONDS = 15`, `TRAVEL_SECONDS = 30`. Time
   up passes the turn (the existing tick on every read and write). The teacher's Next ends the current turn. At most
@@ -148,14 +158,20 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
   - Two teams not on turn cannot trade: no action allows it. Event `trade {from, to, gave, got}`.
 - **R5 Market** `market {give: {kind: n}, take: {kind: n}}` on the team's own trade turn, once (`bought` flag per
   turn), at the market of the town it stands in: the counts must match the town's rate exactly (e.g. 3 cards for 1,
-  or 1 card for 2); any kinds. Refused: `not_your_turn`, `no_market`, `already_bought`, `bad_rate`, `bad_card`,
-  `no_card`.
+  or 1 card for 2); any kinds, but only cards still in the paper stack (the cards handed in go back first).
+  Refused: `not_your_turn`, `no_market`, `already_bought`, `bad_rate`, `bad_card`, `no_card`, `none_left`.
+  The trade bonus (option `trade_pays`) also draws only from the cards still in the stack; none left, no bonus.
 - **R6 The Amulet** `amulet {pay: {kind: n}}` on the team's own trade turn, at any stop (the start and villages too, the lord of the
   region holds court everywhere): `AMULET_PRICE = 2` cards of its choice, a gift to the lord; the team takes the
   Amulet from the team that holds it (nobody holds it: refused `no_holder`; it is in the stack, only the draw brings
   it out). Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`, `no_holder`,
   `already_yours`, `bad_price`, `no_card`. Event `amulet {from, to}`. Drawn as a paiza, the metal pass Mongol khans
   gave travellers for first right at the relay stations; called the Amulet on screen.
+- **R7 Sell** `sell {cards: {kind: n}}` on the team's own trade turn, in a city (`silver` not null; the start city
+  too), any cards it holds except the Amulet, as often as it likes; separate from the market buy. The team's
+  `silver` grows by cards x the city's `silver`. Refused: `not_your_turn`, `wrong_phase`, `no_market` (a village),
+  `empty`, `no_card`, `bad_card`. Event `sell {flag, cards, silver}`. Ranking: score (seals x `SEAL_POINTS` +
+  silver), then seals, then who reached that seal count first.
 - `ActCaravanRequest::ACTIONS` gains `done` (Pass in lay, Done in trade and travel), `offer`, `respond`, `confirm`,
   `market`, `amulet`.
 
