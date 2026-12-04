@@ -17,22 +17,38 @@ Replaces `2026-12-04-caravan-raiders-and-trade-design.md` (v2.1, never built) an
 - "We can switch the maps, fullscreen maps. The observer (teacher screen can switch between games played). The kids
   are on laptops. [...] the camera is focused on the player [...] The kids can zoom out to see the full map"
 - "dump the tablet or phone screen idea. they will see a map like Catan online"
+- Confirmed: "Laying stays as in v2: it costs no card, but only an animal that fits the land can go on a road."
+- "So there are 3 turns per round. Draw (automatically), Trading/buying, Laying (strategy step). Then the players
+  will go on their route. Use online catan's timers how long players can trade. Only the player who's turn it is can
+  trade with others and others can do counter trades but not trade among non active players" (chose: trade with the
+  whole table, not only the same town)
+- "Seat order. When a new round Starts, the first team in the order will start, always clockwise: like poker. A
+  player or team can buy the Amulet. Pay for the Amulet and you bring a gift to the lord of the region. This will
+  grant you an Amulet making your team start next round. With the amulet you also are first on the ferry. So if
+  another team wants to take a ferry instead of the first team, they can buy the Amulet too, and it will change
+  ownership."
+- "The Amulet can be bought in towns, but also gets drawn from the stack."
 
 Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 
-## The game in eight lines
+## The game in short
 
 1. A class of 24 plays in **teams of 2 on laptops**, at **3 tables of 4 teams**. Each table is its own game.
-2. **4 rounds.** Each round every team gets **6 cards**: camels, horses, donkeys and guards, at random.
-3. **Lay:** teams take turns, twice around the table. A turn lays one animal on a free road whose land suits it.
-4. **Travel:** each team takes one turn. A journey costs one card of the animal on that road. A **boat** is free,
-   takes one team per round and then is gone until the next round.
-5. **Every land journey rolls the die.** Each 6 brings the raiders one step closer. On the third 6 they hit every
-   team at the table: a guard keeps a team safe; horses in hand lose 2 cards; anyone else loses 4.
-6. **Trade:** give cards to a team in your town at any time; trade with the town's market once per travel turn.
-   The market's rate is poor near Tana and good far east.
-7. Every new town gives a **seal**. Most seals after 4 rounds wins.
-8. The class screen shows **one table full screen**; the teacher switches between tables.
+2. **4 rounds** of four steps, the teams taking turns clockwise: **draw, trade, lay, travel**.
+3. **Draw** (automatic): every team gets **6 cards** from a shuffled stack of camels, horses, donkeys, guards and
+   the one **Amulet** card.
+4. **Trade:** on its turn a team makes offers to the whole table; the others accept, decline or counter. Teams not
+   on turn never trade with each other. On its turn a team may also buy once from its town's market (a poor rate near
+   Tana, a good one far east) and may buy the **Amulet**.
+5. **Lay** (the strategy step): twice around the table, one animal per turn on a free road whose land suits it. No
+   card is spent.
+6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** is free and takes the
+   first team that uses it this round. Every land journey **rolls the die**: each 6 brings the raiders a step closer;
+   on the third 6 they hit every team at the table (a guard keeps you safe; horses in hand lose 2 cards; others 4).
+7. **The Amulet:** its holder travels first (so first on the boats) and starts the next round. A team gets it by
+   drawing the Amulet card, or by buying it in any town on its trade turn, and takes it from whoever holds it. While nobody holds it, the start moves one seat clockwise each round, like the dealer in poker.
+8. Every new town gives a **seal**. Most seals after 4 rounds wins.
+9. The class screen shows **one table full screen**; the teacher switches between tables.
 
 ## Map (M)
 
@@ -75,22 +91,33 @@ every road has a kind of land, and boats on water.
   empty tables before Start. `MAX_TEAMS = 5` per table (a class of 28 makes 14 teams). One Start starts every table;
   Next, End and Reset act on all tables. Everything else in this spec happens inside one table's game, so
   `CaravanRules` never knows about the others.
-- **T2 Order.** Join order is the seat order. Round 1 starts with the first team; each round the first seat moves on
-  by one. `state.turn = {flag, ends_at, lap}`; `state.order` holds the flags in seat order for this round.
-- **T3 Round.** Deal (6 cards each, `HAND = 6`), then **lay**: seats in order, `LAY_LAPS = 2` times around; a turn
-  lays one animal (refused: `not_your_turn`, `no_road`, `road_taken`, `bad_animal`, `wrong_land`) or passes. Then
-  **travel**: seats in order, one turn each; the team moves as often as its cards allow and ends with Done. Then
-  the round ends: roads clear, boats come back, unused cards (guards too) are gone.
-- **T4 Timers.** A lay turn has `LAY_SECONDS = 15`, a travel turn `TRAVEL_SECONDS = 45`. Time up passes the turn
-  (the existing tick on every read and write). The teacher's Next ends the current turn. At most
-  8 x 15 + 4 x 45 = 300 s a round, 20 minutes a game (a table of 5: 375 s, 25 minutes).
+- **T2 Order.** Join order is the seat order, clockwise. The round's **starting team** is the Amulet holder; while
+  nobody holds the Amulet, it is the first seat in round 1 and moves one seat clockwise each round (the poker
+  button). Trade and lay go clockwise from the starting team; travel goes clockwise from the Amulet holder at the
+  moment travel begins (a team that bought the Amulet this round travels first), else from the starting team.
+  State: `seats` (flags), `button` (seat index), `amulet` (flag or null), `turn = {step, flag, lap, ends_at}`.
+- **T3 Round.** 1. **Draw:** a new stack each round, shuffled with the injected die: `STACK = ['camels' => 11,
+  'horses' => 11, 'donkeys' => 9, 'guards' => 8, 'amulet' => 1]` (40 cards; 4 teams draw 24, so the Amulet comes out
+  in about 6 rounds in 10). Every team gets `HAND = 6` cards, dealt one at a time around the table. The Amulet card
+  counts as one of the six: the team takes the Amulet at once (from the holder, or from the lord) and keeps five
+  cards to play; drawing it while already holding it changes nothing. A table of 5 draws 30 of the 40. 2. **Trade:** one turn each (R4 to R6), ended by
+  Done. 3. **Lay:** `LAY_LAPS = 2` times around; a turn lays one animal (refused: `not_your_turn`, `no_road`,
+  `road_taken`, `bad_animal`, `wrong_land`) or passes. 4. **Travel:** one turn each; the team moves as often as its
+  cards allow; Done ends the turn, and it ends by itself when no journey the team can pay for is left. Round end:
+  roads clear, boats come back, unused cards (guards too) are gone.
+- **T4 Timers.** `TRADE_SECONDS = 30` (online Catan's "Very Fast" turn at colonist.io; its 60 s default,
+  https://colonist.io/patch-notes, would make a 28-minute game), `LAY_SECONDS = 15`, `TRAVEL_SECONDS = 30`. Time
+  up passes the turn (the existing tick on every read and write). The teacher's Next ends the current turn. At most
+  4 x 30 + 8 x 15 + 4 x 30 = 360 s a round, 24 minutes a game; usually 16 to 20, as turns end early (a table of 5:
+  at most 30 minutes).
 - **T5 A team that left.** A team not seen for 30 s has its turns passed at once; it plays again when it is back.
   `ROUNDS = 4`.
 
 ## Travel, die, raiders, trade (R)
 
 - **R1 Move** `move {city}` on the team's own travel turn: along a land road with an animal on it, paying one card
-  of that animal; or along a boat no team took this round, paying nothing. Refused: `not_your_turn`, `no_road`,
+  of that animal; or along a boat no team took this round, paying nothing (the travel order decides who reaches a
+  boat first, so the Amulet holder is first on the boats). Refused: `not_your_turn`, `no_road`,
   `no_animal`, `no_card`, `boat_gone`. A new town gives its seal (v2).
 - **R2 Die.** Every land journey rolls `($this->roll)(6)` on the server; a boat rolls nothing. The answer carries
   `roll`; event `roll {flag, value}`. A 6 adds 1 to `raiders` (0..2) and logs `raiders {step}`.
@@ -98,12 +125,24 @@ every road has a kind of land, and boats on water.
   card spends one and loses nothing; else with a horse card loses `RAID_LOSS_HORSES = 2`; else loses
   `RAID_LOSS = 4`; cards picked at random, never more than it holds. `raiders` back to 0. Event
   `raid {by, losses: {flag: n}, guarded: [flag]}`.
-- **R4 Give** `give {to, card}` at any time in a round (anyone's turn): one card to a team in the same town.
-  Refused: `wrong_phase`, `no_team`, `self`, `not_here`, `bad_card`, `no_card`. Event `give {from, to, card}`.
-- **R5 Market** `market {give: [cards], take: [cards]}` on the team's own travel turn, once (`traded` flag per
-  turn): the counts must match the town's rate exactly (e.g. 3 cards for 1, or 1 card for 2); any kinds.
-  Refused: `not_your_turn`, `no_market`, `already_traded`, `bad_rate`, `bad_card`, `no_card`.
-- `ActCaravanRequest::ACTIONS` gains `pass`, `done`, `give`, `market` with their fields.
+- **R4 Trade offers** (Catan), only on the active team's trade turn, with any team at the table (no same-town rule):
+  - `offer {give: {kind: n}, want: {kind: n}}` by the active team: one open offer to every other team; a new offer
+    replaces it. Refused: `not_your_turn`, `empty`, `bad_card`, `no_card` (it must hold what it gives).
+  - `respond {offer, answer, give?, want?}` by another team: `accept`, `decline`, or `counter` with its own give and
+    want. Refused: `no_offer`, `stale_offer` (the offer was replaced), `own_offer`, `no_card`.
+  - `confirm {with}` by the active team: one team that accepted or countered; the cards swap if both still hold
+    them, and the offer closes. Refused: `no_answer`, `no_card`. Any number of trades per turn.
+  - Two teams not on turn cannot trade: no action allows it. Event `trade {from, to, gave, got}`.
+- **R5 Market** `market {give: {kind: n}, take: {kind: n}}` on the team's own trade turn, once (`bought` flag per
+  turn), at the market of the town it stands in: the counts must match the town's rate exactly (e.g. 3 cards for 1,
+  or 1 card for 2); any kinds. Refused: `not_your_turn`, `no_market`, `already_bought`, `bad_rate`, `bad_card`,
+  `no_card`.
+- **R6 The Amulet** `amulet {pay: {kind: n}}` on the team's own trade turn, in any town (Tana too, the lord of the
+  region holds court in every town): `AMULET_PRICE = 2` cards of its choice, a gift to the lord; the team takes the
+  Amulet from whoever holds it. Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`,
+  `already_yours`, `bad_price`, `no_card`. Event `amulet {from, to}`. Drawn as a paiza, the metal pass Mongol khans
+  gave travellers for first right at the relay stations; called the Amulet on screen.
+- `ActCaravanRequest::ACTIONS` gains `pass`, `done`, `offer`, `respond`, `confirm`, `market`, `amulet`.
 
 ## The laptop screen (L)
 
@@ -111,29 +150,32 @@ Laptops only: the tablet and phone layouts go. Below 1024 px wide the page says 
 Joining stays: historyportal.eu/caravan, type the table's code, pick a family's flag, name the team, lobby.
 
 - **L1 Layout**, an online board game: the map fills the middle; a right column (about 300 px) holds the
-  four teams (flag, name, seals, cards in hand, a ring on whose turn it is), the raider track and a short log
-  (rolls, boats, raids, gifts); a bottom bar holds this team's hand (camel, horse, donkey, guard with counts),
-  Trade, Pass or Done, and the die. Top left: round, lay or travel, seconds left. Our own look: the brand kit and
+  four teams (flag, name, seals, cards in hand, a ring on whose turn it is, the Amulet by its holder), the raider
+  track and a short log (rolls, boats, raids, trades); a bottom bar holds this team's hand (camel, horse, donkey,
+  guard with counts), the step's buttons and the die. Top left: round, step (trade, lay, travel), seconds left. Our own look: the brand kit and
   the v2 board's paper map, nothing taken from another game's art.
 - **L2 Map and camera.** The v2 board map (`board/map.js`, SVG from `coastlines.json`) moves to
   `caravan/shared/map.js` and gains a camera (SVG viewBox). It starts on this team's caravan; when a token travels
   the view glides along so the next towns come into sight. Zoom with pinch, scroll or the minus and plus buttons;
   "Whole map" and "My caravan" buttons (44 px). The map draws land colours under the roads, boat lines in blue,
   each town's market rate under its name.
-- **L3 My turn.** Lay (as v2, no card spent): free roads light up; click one, then an animal that suits its land
-  (the others greyed). Travel: towns one
-  journey away that this team can pay for light up; click to go; the die tumbles (CSS, about 1 s, reduced motion:
-  the number at once) and lands on the server's roll. Market: in Trade, pick cards to give and take at the town's
-  rate.
-- **L4 Not my turn.** The same map, live: other tokens glide as they travel. Trade's Give works; everything else
-  waits. "Bears are laying" / "Bears are travelling" in the top bar.
+- **L3 My turn.** Trade: an offer panel over the bottom bar (what we give, what we want, a stepper per card),
+  "Offer to the table"; each team's answer shows by its row in the right column (accepted, declined, or its
+  counter); click a team to trade with it. "Market" (the town's rate, once) and "Buy the Amulet" (2 cards) beside
+  it; Done. Lay (as v2, no card spent): free roads light up; click one, then an animal that suits its land (the
+  others greyed); Pass. Travel: towns one journey away that this team can pay for light up; click to go; the die
+  tumbles (CSS, about 1 s, reduced motion: the number at once) and lands on the server's roll; Done.
+- **L4 Not my turn.** The same map, live: other tokens glide as they travel. During another team's trade turn its
+  open offer shows as a card above the bottom bar: Accept, Decline, Counter (the same panel, filled in reverse).
+  Otherwise "Bears are trading" / "laying" / "travelling" in the top bar.
 - **L5 Messages** (the existing single toast): "A 6! The raiders come closer.", "The raiders came!" then "Your guard
-  kept you safe." / "Your horses outran them: you lost 2 cards." / "You lost 4 cards.", "{team} gave you 1
-  donkey.", "{team} took the boat."
+  kept you safe." / "Your horses outran them: you lost 2 cards." / "You lost 4 cards.", "You traded with {team}.",
+  "{team} bought the Amulet.", "{team} took the boat."
 
 ## The class screen (B)
 
-- **B1** One table full screen: the same map module showing the whole map, the right column as on the laptops.
+- **B1** One table full screen: the same map module showing the whole map, the right column as on the laptops
+  (with the open offer and its answers during a trade turn).
 - **B2** Tabs "Table 1 / 2 / 3" across the top, each with whose turn it is there; the teacher clicks to switch. A raid
   at another table flashes its tab.
 - **B3** Lobby: each table's code large, the teams arriving per table, the Tables stepper, Start.
@@ -143,13 +185,16 @@ Joining stays: historyportal.eu/caravan, type the table's code, pick a family's 
 
 - New strings in English plus nl/de/fr/es/it (`JsTranslations::caravan`, `lang/*.json`, `php artisan lang:audit`).
   No "—" and no emoji in UI text; controls 32 or 44 px; DaisyUI classes and theme tokens; readable text 12 px or more.
-- Unit tests (fixed `$roll`): seat order and rotation, two lay laps, passing on time and on absence, wrong land,
-  boats (free, one team, back next round), rolls and the raider track, every raid case, give and market with every
-  refusal and every rate, the rates against the road graph. API feature tests for the new actions and for 3 tables.
+- Unit tests (fixed `$roll`): seat order, the button moving clockwise, the Amulet holder starting and travelling
+  first (also when bought or drawn this round), the stack (counts, the Amulet card taking a hand slot), the four
+  steps, two lay laps, passing on time and on absence, a travel turn
+  ending by itself, wrong land, boats (free, one team, back next round), rolls and the raider track, every raid case,
+  offer, respond, confirm and their refusals (no trade between teams not on turn), market at every rate, the
+  Amulet changing hands, the rates against the road graph. API feature tests for the new actions and for 3 tables.
   vitest: camera (follow, zoom limits, whole map), what lights up on a turn, trade sheet, die, tabs.
   Playwright: 4 bots at one table play 4 rounds; a forced raid; the teacher switches tables.
 - The tester plays a full game with 4 bots and reports: minutes per game (target 20), seals per team, raids per game,
-  boats used, market trades.
+  boats used, trades and market buys per turn, how often the Amulet changes hands.
 - Builder plus a separate fresh tester (AI pair); deploy on green after Bart's go.
 
 ## Build order
@@ -162,6 +207,6 @@ Each part gets its own plan and lands on its own; the game is switched to v3 onl
 
 ## Not in this round
 
-Tablet and phone layouts, upstream and downstream on rivers, silver, offers the other team must accept, guards that
-last between rounds, more than 4 tables, a 3D die. The how-to-play lesson (KRZVIA walkthrough) is rewritten once
+Tablet and phone layouts, upstream and downstream on rivers, silver, trades between teams not on turn, a rising
+Amulet price, guards that last between rounds, more than 4 tables, a 3D die. The how-to-play lesson (KRZVIA walkthrough) is rewritten once
 these rules hold.
