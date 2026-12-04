@@ -469,7 +469,8 @@ final class CaravanRules
     {
         $out = [];
         foreach (is_array($raw) ? $raw : [] as $kind => $n) {
-            if (is_string($kind) && is_numeric($n) && (int) $n > 0) {
+            // Whole counts only: 1 or a form's "1"; a fraction or "1.0" is no card.
+            if (is_string($kind) && (is_int($n) || (is_string($n) && ctype_digit($n))) && (int) $n > 0) {
                 $out[$kind] = (int) $n;
             }
         }

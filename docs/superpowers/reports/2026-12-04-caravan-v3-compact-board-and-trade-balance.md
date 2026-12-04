@@ -61,3 +61,29 @@ Before today (old map, old bots): 0.0 trades.
 1. Which trade option: families, trade pays, or both (my pick: both).
 2. The Amulet fix (holder starts next round, then the Amulet goes back into the stack), now that boats make it stronger.
 3. Whether to bot-test laying before trading.
+
+## After Bart's calls (1fefeb4dc, c33906c45)
+
+Bart: "Yes, make default". Both options are on by default (`CaravanBoard::OPTIONS`), and the Amulet fix is in: the
+holder starts the next round, then the Amulet goes back into the stack (`amulet_back`); whoever draws it holds it;
+it can be bought only from its holder (else `no_holder`).
+
+Four greedy bots, 100 games, seed 7, defaults: wins by seat **25 / 25 / 25 / 25 %**, 8.1 trades, 15.2 bonus cards,
+2.2 Amulet draws a game. With no options the first seat still wins 37 %.
+
+Mixed bots, 40 games, seed 1:
+
+| Option | Trades | Amulet bot wins | Greedy | Loner | Amulet bought |
+|---|---|---|---|---|---|
+| none | 0.5 | 60 % (was 75) | 11 % | 18 % | 0.7 a game |
+| both (default) | 4.4 | 62 % (was 85) | 15 % | 8 % | 0.6 a game |
+
+The fix takes the edge off (85 to 62 %), but buying the Amulet still pays: for 2 cards (`AMULET_PRICE`) the buyer
+travels first and takes the free Caspian boats (13 boat journeys a game). Levers to test next, one at a time:
+a higher price (3 or 4 cards), a boat costs one card of any kind, or the team that bought the Amulet this round may
+not sail.
+
+A fresh tester ran 600 more games (2 to 5 teams, random fuzzers, every option mix) against the new Amulet rules:
+0 broken rules, ledger balanced, starter, `amulet_back` and travel order right every round. One loose input check:
+a count of 1.9 or "1.0" was read as 1 card; now only whole counts are cards (a form's "1" still is). Open: a released
+holder keeps the Amulet and still starts the next round (the spec does not say).

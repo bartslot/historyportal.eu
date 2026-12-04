@@ -94,6 +94,9 @@ final class TradeTest extends RulesCase
 
         $this->assertRefused('empty', $offer([], ['guards' => 1]));
         $this->assertRefused('empty', $offer(['camels' => -2], ['guards' => 1]));                  // a negative count is no card
+        $this->assertRefused('empty', $offer(['camels' => 1.9], ['guards' => 1]));                 // nor is a fraction
+        $this->assertRefused('empty', $offer(['camels' => '1.0'], ['guards' => 1]));
+        $this->assertSame(['camels' => 1], $offer(['camels' => '1'], ['guards' => 1])()[0]['offer']['give']);   // a form's "1" is one card
         $this->assertRefused('empty', $offer(['camels' => 1], []));                                // no gifts
         $this->assertRefused('no_card', $offer(['camels' => 5], ['guards' => 1]));
         $this->assertRefused('bad_card', $offer(['camels' => 1], ['silver' => 1]));
