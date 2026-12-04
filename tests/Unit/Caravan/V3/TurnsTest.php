@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Caravan\V3;
+
+use App\Services\Caravan\V3\CaravanRules;
+
+/** Spec T2 to T5: seats, the button, the steps, the laps, the clock, a team that is away, the end, joining, reset. */
+final class TurnsTest extends RulesCase
+{
+    private function lobby(string ...$flags): array
+    {
+        $rules = new CaravanRules;
+        $game = $rules->newGame();
+        foreach ($flags as $flag) {
+            $game = $rules->join($game, $flag, self::NOW);
+        }
+
+        return $game;
+    }
+
+    public function test_the_start_deals_six_cards_from_the_stack_and_opens_the_first_seats_trade_turn(): void
+    {
+        $game = $this->unshuffled()->start($this->lobby('contarini', 'pisani'), self::NOW);
+
+        $this->assertSame(['trade', 1, 'contarini', self::NOW + 30, 1], [$game['phase'], $game['round'], $game['turn']['flag'], $game['ends_at'], $game['turn_seq']]);
+        // Dealt one at a time from the top of the unshuffled stack: the Amulet card, then guards, then donkeys.
+        $this->assertSame(self::hand(donkeys: 1, guards: 4), $game['teams'][0]['hand']);
+        $this->assertSame(self::hand(donkeys: 2, guards: 4), $game['teams'][1]['hand']);
+        $this->assertSame('contarini', $game['amulet']);
+        $this->assertSame(['round', 'amulet'], self::types($game));
+        $this->assertSame([null, 'contarini', true], [$game['events'][1]['from'], $game['events'][1]['to'], $game['events'][1]['drawn']]);
+        $this->assertSame($this->lobby(), $this->unshuffled()->start($this->lobby(), self::NOW));     // nobody to play
+        $this->assertSame($game, $this->unshuffled()->start($game, self::NOW + 5));                    // started once
+    }
+
+    public function test_turns_go_clockwise_through_trade_two_lay_laps_and_travel_then_the_button_moves(): void
+    {
+        $rules = $this->unshuffled();
+        $game = $this->game();
+        $seen = [];
+        for ($k = 0; $k < 8; $k++) {
+            $seen[] = "{$game['phase']} {$game['turn']['flag']} {$game['turn']['lap']}";
+            [$game] = $this->act($rules, $game, 'done', [], $game['turn']['flag']);
+        }
+
+        $this->assertSame([
+            'trade contarini 1', 'trade pisani 1',
+            'lay contarini 1', 'lay pisani 1', 'lay contarini 2', 'lay pisani 2',
+            'travel contarini 1', 'travel pisani 1',
+        ], $seen);
+        // Round 2: the button on the second seat, so pisani starts, and the unshuffled stack hands it the Amulet card.
+        $this->assertSame(['trade', 2, 1, 'pisani', 'pisani', 'pisani'], [$game['phase'], $game['round'], $game['button'], $game['start'], $game['turn']['flag'], $game['amulet']]);
+        $this->assertSame([[], []], [$game['roads'], $game['boats']]);
+    }
+
+    public function test_the_clock_passes_a_turn_and_the_teachers_next_ends_only_the_turn_it_names(): void
+    {
+        $rules = new CaravanRules;
+        $game = $this->game();
+
+        $this->assertSame($game, $rules->tick($game, self::NOW + 29));
+        $game = $rules->tick($game, self::NOW + 30);
+        $this->assertSame(['pisani', 2, self::NOW + 60], [$game['turn']['flag'], $game['turn_seq'], $game['ends_at']]);
+
+        $this->assertSame($game, $rules->nextFrom($game, '1', self::NOW + 31));        // a Next for a turn already over
+        $game = $rules->nextFrom($game, '2', self::NOW + 31);
+        $this->assertSame(['lay', 'contarini', 3, self::NOW + 46], [$game['phase'], $game['turn']['flag'], $game['turn_seq'], $game['ends_at']]);
+    }
+
+    public function test_a_team_away_for_thirty_seconds_has_its_turns_passed_while_others_are_here(): void
+    {
+        $rules = new CaravanRules;
+        $here = ['seen_at' => self::NOW];
+        $game = $this->game(['contarini' => $here, 'pisani' => ['seen_at' => self::NOW - 31], 'doria' => $here]);
+
+        [$skipped] = $this->act($rules, $game, 'done');
+        $this->assertSame('doria', $skipped['turn']['flag']);
+        [$back] = $this->act($rules, $rules->seen($game, 'pisani', self::NOW), 'done');
+        $this->assertSame('pisani', $back['turn']['flag']);
+        [$all] = $this->act($rules, $this->game(['contarini' => [], 'pisani' => [], 'doria' => []]), 'done');
+        $this->assertSame('pisani', $all['turn']['flag']);                                 // a whole table away skips nobody
+    }
+
+    public function test_only_the_team_on_turn_ends_it(): void
+    {
+        $rules = new CaravanRules;
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $this->game(), 'done', [], 'pisani'));
+        $this->assertRefused('wrong_phase', fn () => $this->act($rules, $this->game(over: ['phase' => 'lobby', 'turn' => null]), 'done'));
+        $this->assertRefused('not_joined', fn () => $this->act($rules, $this->game(), 'done', [], 'doria'));
+    }
+
+    public function test_the_last_turn_of_round_four_ends_the_game(): void
+    {
+        $game = $this->game(over: ['phase' => 'travel', 'round' => 4, 'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 1, 'bought' => false]]);
+        [$game] = $this->act(new CaravanRules, $game, 'done', [], 'pisani');
+
+        $this->assertSame(['finished', null, null], [$game['phase'], $game['turn'], $game['ends_at']]);
+        $this->assertRefused('finished', fn () => $this->act(new CaravanRules, $game, 'done'));
+    }
+
+    public function test_a_team_joining_a_running_game_sits_last_and_plays_from_the_next_step(): void
+    {
+        $rules = new CaravanRules;
+        // Joined long ago like the others: a joiner seen just now would make the rest count as away (T5).
+        $game = $rules->join($this->game(), 'doria', 1000);
+
+        $this->assertSame([['contarini', 'pisani', 'doria'], ['contarini', 'pisani']], [$game['seats'], $game['order']]);
+        $this->assertSame(self::hand(), self::team($game, 'doria')['hand']);                // it draws at the next round
+        [$game] = $this->act($rules, $game, 'done');
+        [$game] = $this->act($rules, $game, 'done', [], 'pisani');
+        $this->assertSame(['lay', ['contarini', 'pisani', 'doria']], [$game['phase'], $game['order']]);
+    }
+
+    public function test_a_table_holds_five_teams(): void
+    {
+        $this->assertRefused('game_full', fn () => (new CaravanRules)->join($this->lobby('a', 'b', 'c', 'd', 'e'), 'f', self::NOW));
+    }
+
+    public function test_reset_keeps_the_teams_their_names_and_seats_and_clears_the_rest(): void
+    {
+        $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saray']], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7]);
+        $reset = (new CaravanRules)->reset($game);
+
+        $this->assertSame(['lobby', ['contarini', 'pisani'], null, 0, 7], [$reset['phase'], $reset['seats'], $reset['amulet'], $reset['raiders'], $reset['event_seq']]);
+        $this->assertSame(['Wolves', [], 'tana'], [$reset['teams'][0]['name'], $reset['teams'][0]['seals'], $reset['teams'][0]['city']]);
+    }
+
+    public function test_most_seals_wins_and_on_equal_seals_who_got_there_first(): void
+    {
+        $rows = (new CaravanRules)->ranking([
+            ['flag' => 'a', 'seals' => ['saray'], 'sealed_at' => 5],
+            ['flag' => 'b', 'seals' => ['saray', 'caffa'], 'sealed_at' => 9],
+            ['flag' => 'c', 'seals' => ['astrakhan'], 'sealed_at' => 3],
+            ['flag' => 'd', 'seals' => []],
+        ]);
+
+        $this->assertSame([['b', 1], ['c', 2], ['a', 3], ['d', 4]], array_map(fn (array $r): array => [$r['flag'], $r['rank']], $rows));
+    }
+}

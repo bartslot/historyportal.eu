@@ -1,0 +1,422 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Caravan\V3;
+
+use App\Services\Caravan\CaravanNames;
+use App\Services\Caravan\CaravanRefused;
+use App\Services\Caravan\V3\Concerns\LaysAndTravels;
+use App\Services\Caravan\V3\Concerns\Trades;
+use InvalidArgumentException;
+
+/**
+ * The caravan game's rules, v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md), for
+ * one table, as pure functions on its state array: no database, no clock (`$now` comes in, unix seconds), every
+ * chance through the injected die. A tap becomes act(), which returns the changed state or throws CaravanRefused.
+ * PHP arrays are values, so every function returns a changed copy and a refusal changes nothing.
+ *
+ * Four rounds of draw, trade, lay and travel, the teams taking turns clockwise from the round's starting team.
+ * This file: joining, the turns and the clock, the draw, the Amulet changing hands. Lay and travel:
+ * Concerns\LaysAndTravels. Offers, the market and buying the Amulet: Concerns\Trades.
+ */
+final class CaravanRules
+{
+    use LaysAndTravels;
+    use Trades;
+
+    private const EVENTS_KEPT = 30;
+
+    /** @var callable(int): int */
+    private $roll;
+
+    /** @param  (callable(int): int)|null  $roll  a die with that many sides, 1..n */
+    public function __construct(?callable $roll = null)
+    {
+        $this->roll = $roll ?? static fn (int $sides): int => random_int(1, $sides);
+    }
+
+    public function newGame(): array
+    {
+        return [
+            'phase' => 'lobby', 'round' => 0, 'ends_at' => null,
+            'seats' => [], 'button' => 0, 'start' => null, 'order' => [], 'turn' => null, 'turn_seq' => 0,
+            'amulet' => null, 'roads' => [], 'boats' => [], 'raiders' => 0, 'offer' => null, 'offer_seq' => 0,
+            'teams' => [], 'events' => [], 'event_seq' => 0,
+        ];
+    }
+
+    public function newTeam(string $flag, int $now, ?string $name = null): array
+    {
+        return [
+            'flag' => $flag, 'name' => $name, 'joined_at' => $now, 'seen_at' => $now, 'epoch' => 0, 'released' => false,
+            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [],
+        ];
+    }
+
+    /** @return array<string, int> */
+    public static function emptyHand(): array
+    {
+        return array_fill_keys(CaravanBoard::CARDS, 0);
+    }
+
+    /**
+     * A device picks its flag (as v2): fixed once taken, at most MAX_TEAMS, not after the end; a flag the teacher
+     * released goes to the first device that joins it. A new team takes the next seat; joining a running game, it
+     * plays from the next step and draws at the next round.
+     */
+    public function join(array $game, string $flag, int $now, ?string $name = null): array
+    {
+        $i = $this->find($game, $flag);
+        if ($i !== null && ($game['teams'][$i]['released'] ?? false)) {
+            $game['teams'][$i]['released'] = false;
+            $game['teams'][$i]['seen_at'] = $now;
+
+            return $game;
+        }
+        if ($game['phase'] === 'finished') {
+            throw new CaravanRefused('finished', 410);
+        }
+        if ($i !== null) {
+            throw new CaravanRefused('flag_taken');
+        }
+        if (count($game['teams']) >= CaravanBoard::MAX_TEAMS) {
+            throw new CaravanRefused('game_full');
+        }
+        $name = CaravanNames::clean($name);
+        if ($name !== null && CaravanNames::taken($game['teams'], $name, $flag)) {
+            throw new CaravanRefused('name_taken');
+        }
+        $game['teams'][] = $this->newTeam($flag, $now, $name);
+        $game['seats'][] = $flag;
+
+        return $game;
+    }
+
+    public function find(array $game, string $flag): ?int
+    {
+        foreach ($game['teams'] as $i => $team) {
+            if ($team['flag'] === $flag) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /** A device that only reads: its team counts as present. */
+    public function seen(array $game, string $flag, int $now): array
+    {
+        $i = $this->find($game, $flag);
+        if ($i !== null) {
+            $game['teams'][$i]['seen_at'] = $now;
+        }
+
+        return $game;
+    }
+
+    /**
+     * A team's tap. Returns the new game and what the device shows of it (a journey's seal and roll).
+     *
+     * @return array{0: array, 1: array}
+     */
+    public function act(array $game, string $flag, string $action, array $input, int $now): array
+    {
+        $i = $this->find($game, $flag) ?? throw new CaravanRefused('not_joined');
+        if ($game['phase'] === 'finished') {
+            throw new CaravanRefused('finished');
+        }
+
+        return match ($action) {
+            'done' => [$this->done($game, $i, $now), []],
+            'lay' => [$this->lay($game, $i, (string) ($input['road'] ?? ''), (string) ($input['animal'] ?? ''), $now), []],
+            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', $now),
+            'offer' => [$this->offer($game, $i, self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
+            'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), (string) ($input['answer'] ?? ''), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
+            'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? '')), []],
+            'market' => [$this->market($game, $i, self::cards($input['give'] ?? []), self::cards($input['take'] ?? [])), []],
+            'amulet' => [$this->buyAmulet($game, $i, self::cards($input['pay'] ?? [])), []],
+            default => throw new InvalidArgumentException("No caravan action '{$action}'."),
+        };
+    }
+
+    // The clock and the teacher.
+
+    /** Round 1 begins (it needs a team). */
+    public function start(array $game, int $now): array
+    {
+        return $game['phase'] === 'lobby' && $game['teams'] !== [] ? $this->beginRound($game, 1, $now) : $game;
+    }
+
+    /** Whether the turn is past its time (T4). */
+    public function due(array $game, int $now): bool
+    {
+        return in_array($game['phase'], CaravanBoard::STEPS, true) && $game['ends_at'] !== null && $now >= $game['ends_at'];
+    }
+
+    /** A turn past its time is passed; every read and write runs this first. */
+    public function tick(array $game, int $now): array
+    {
+        return $this->due($game, $now) ? $this->endTurn($game, $now) : $game;
+    }
+
+    /** The teacher's Next ends the turn it names (`turn_seq`): a Next sent as the clock ran out ends one turn, not two. */
+    public function nextFrom(array $game, string $from, int $now): array
+    {
+        return in_array($game['phase'], CaravanBoard::STEPS, true) && $from === (string) $game['turn_seq']
+            ? $this->endTurn($game, $now)
+            : $game;
+    }
+
+    /** The teacher lets a team join again on another tablet (as v2): a new epoch, the flag free for the next join. */
+    public function release(array $game, string $flag): array
+    {
+        $i = $this->find($game, $flag);
+        if ($i !== null) {
+            $game['teams'][$i]['epoch'] = ($game['teams'][$i]['epoch'] ?? 0) + 1;
+            $game['teams'][$i]['released'] = true;
+        }
+
+        return $game;
+    }
+
+    /** The teacher's answer to a rude name: the team goes by its family again. Not after the end. */
+    public function resetName(array $game, string $flag): array
+    {
+        if ($game['phase'] === 'finished') {
+            throw new CaravanRefused('finished');
+        }
+        $i = $this->find($game, $flag);
+        if ($i !== null) {
+            $game['teams'][$i]['name'] = null;
+        }
+
+        return $game;
+    }
+
+    public function finish(array $game): array
+    {
+        return ['phase' => 'finished', 'ends_at' => null, 'turn' => null, 'offer' => null] + $game;
+    }
+
+    /** The same match again: flags, names and seats kept, everyone back in Tana in the lobby; event ids keep counting. */
+    public function reset(array $game): array
+    {
+        $teams = array_map(
+            fn (array $t): array => ['seen_at' => $t['seen_at']] + $this->newTeam($t['flag'], $t['joined_at'], $t['name']),
+            $game['teams'],
+        );
+
+        return ['teams' => $teams, 'seats' => array_column($teams, 'flag'), 'event_seq' => $game['event_seq']] + $this->newGame();
+    }
+
+    /**
+     * Most seals first; on equal seals, the team that reached that number first (its `sealed_at`). Only teams with
+     * no seal share a place.
+     *
+     * @return list<array{flag: string, seals: int, rank: int}>
+     */
+    public function ranking(array $teams): array
+    {
+        $rows = array_map(fn (array $t): array => [
+            'flag' => $t['flag'],
+            'seals' => count($t['seals'] ?? []),
+            'at' => $t['sealed_at'] ?? PHP_INT_MAX,
+        ], array_values($teams));
+        usort($rows, fn (array $a, array $b): int => [$b['seals'], $a['at']] <=> [$a['seals'], $b['at']]);
+
+        $out = [];
+        foreach ($rows as $i => $row) {
+            $tied = $i > 0 && [$rows[$i - 1]['seals'], $rows[$i - 1]['at']] === [$row['seals'], $row['at']];
+            $out[] = ['flag' => $row['flag'], 'seals' => $row['seals'], 'rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
+        }
+
+        return $out;
+    }
+
+    // The turns.
+
+    /** The team ends its own turn: Pass in lay, Done in trade and travel. */
+    private function done(array $game, int $i, int $now): array
+    {
+        if (! in_array($game['phase'], CaravanBoard::STEPS, true)) {
+            throw new CaravanRefused('wrong_phase');
+        }
+        $this->mustBeTurn($game, $i, $game['phase']);
+
+        return $this->endTurn($game, $now);
+    }
+
+    private function mustBeTurn(array $game, int $i, string $step): void
+    {
+        if ($game['phase'] !== $step) {
+            throw new CaravanRefused('wrong_phase');
+        }
+        if (($game['turn']['flag'] ?? null) !== $game['teams'][$i]['flag']) {
+            throw new CaravanRefused('not_your_turn');
+        }
+    }
+
+    /** T3: roads, boats and the offer cleared, a fresh draw, then the trade step from the starting team. */
+    private function beginRound(array $game, int $round, int $now): array
+    {
+        $start = $this->starter($game);
+        $game = ['round' => $round, 'start' => $start, 'roads' => [], 'boats' => [], 'offer' => null] + $game;
+        $game = $this->deal($this->event($game, 'round', ['round' => $round]), $start);
+
+        return $this->beginStep($game, 'trade', $start, $now);
+    }
+
+    /** T2: the Amulet holder, else the seat the button is on (it moves one seat each round, like poker's dealer). */
+    private function starter(array $game): string
+    {
+        return $game['amulet'] ?? $game['seats'][$game['button'] % count($game['seats'])];
+    }
+
+    /** @return list<string> the seats clockwise, `$first` first */
+    private function clockwise(array $seats, string $first): array
+    {
+        $at = (int) array_search($first, $seats, true);
+
+        return [...array_slice($seats, $at), ...array_slice($seats, 0, $at)];
+    }
+
+    private function beginStep(array $game, string $step, string $first, int $now): array
+    {
+        return $this->beginTurn(['phase' => $step, 'order' => $this->clockwise($game['seats'], $first)] + $game, 0, 1, $now);
+    }
+
+    /**
+     * The turn at `order[$index]` in lap `$lap`, passing a team that is away (T5) and, in travel, a team with no
+     * journey it can pay for. Past the end of the order: the next lap, the next step or the next round.
+     */
+    private function beginTurn(array $game, int $index, int $lap, int $now): array
+    {
+        for ($n = count($game['order']); $index < $n; $index++) {
+            if ($this->plays($game, $game['order'][$index], $now)) {
+                return [
+                    'turn' => ['flag' => $game['order'][$index], 'index' => $index, 'lap' => $lap, 'bought' => false],
+                    'turn_seq' => $game['turn_seq'] + 1,
+                    'ends_at' => $now + CaravanBoard::SECONDS[$game['phase']],
+                    'offer' => null,
+                ] + $game;
+            }
+        }
+
+        return $this->afterLap($game, $lap, $now);
+    }
+
+    private function plays(array $game, string $flag, int $now): bool
+    {
+        $team = $game['teams'][$this->find($game, $flag)];
+        if ($game['phase'] === 'travel' && ! $this->canTravel($game, $team)) {
+            return false;
+        }
+        if (! $this->away($team, $now)) {
+            return true;
+        }
+        // A whole table away (a test, a wifi drop) skips nobody: the clock runs the turns.
+        foreach ($game['teams'] as $other) {
+            if (! $this->away($other, $now)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function away(array $team, int $now): bool
+    {
+        return ($team['released'] ?? false) || $team['seen_at'] < $now - CaravanBoard::AWAY_SECONDS;
+    }
+
+    /** Every seat had its turn: lay goes round again (LAY_LAPS), else the next step; travel from the Amulet holder. */
+    private function afterLap(array $game, int $lap, int $now): array
+    {
+        return match ($game['phase']) {
+            'trade' => $this->beginStep($game, 'lay', $game['start'], $now),
+            'lay' => $lap < CaravanBoard::LAY_LAPS
+                ? $this->beginTurn($game, 0, $lap + 1, $now)
+                : $this->beginStep($game, 'travel', $game['amulet'] ?? $game['start'], $now),
+            'travel' => $this->endRound($game, $now),
+        };
+    }
+
+    private function endRound(array $game, int $now): array
+    {
+        if ($game['round'] >= CaravanBoard::ROUNDS) {
+            return $this->finish($game);
+        }
+        $game['button'] = ($game['button'] + 1) % count($game['seats']);
+
+        return $this->beginRound($game, $game['round'] + 1, $now);
+    }
+
+    /** The turn is over (Done, a lay, the clock, the teacher, no journey left): the next one. */
+    private function endTurn(array $game, int $now): array
+    {
+        return $this->beginTurn($game, $game['turn']['index'] + 1, $game['turn']['lap'], $now);
+    }
+
+    /**
+     * T3 draw: a fresh STACK shuffled with the die (Fisher-Yates), every hand emptied (unused cards are gone), then
+     * HAND cards each, one at a time round the table from the starting team. The Amulet card counts as one of the
+     * six: its team takes the Amulet at once.
+     */
+    private function deal(array $game, string $first): array
+    {
+        $stack = [];
+        foreach (CaravanBoard::STACK as $kind => $n) {
+            array_push($stack, ...array_fill(0, $n, $kind));
+        }
+        for ($k = count($stack) - 1; $k > 0; $k--) {
+            $j = ($this->roll)($k + 1) - 1;
+            [$stack[$k], $stack[$j]] = [$stack[$j], $stack[$k]];
+        }
+        $game['teams'] = array_map(fn (array $t): array => ['hand' => self::emptyHand()] + $t, $game['teams']);
+        $order = $this->clockwise($game['seats'], $first);
+        for ($c = 0; $c < CaravanBoard::HAND; $c++) {
+            foreach ($order as $flag) {
+                $card = array_pop($stack);
+                if ($card === 'amulet') {
+                    $game = $this->takeAmulet($game, $flag, true);
+                } else {
+                    $game['teams'][$this->find($game, $flag)]['hand'][$card]++;
+                }
+            }
+        }
+
+        return $game;
+    }
+
+    /** The Amulet goes to `$flag`, drawn or bought; the event says so (also when its holder draws the card again). */
+    private function takeAmulet(array $game, string $flag, bool $drawn): array
+    {
+        $from = $game['amulet'];
+        $game['amulet'] = $flag;
+
+        return $this->event($game, 'amulet', ['from' => $from, 'to' => $flag, 'drawn' => $drawn]);
+    }
+
+    /** Cards from a request: kind => count above 0. Unknown kinds stay, so the rules refuse them by name. */
+    private static function cards(mixed $raw): array
+    {
+        $out = [];
+        foreach (is_array($raw) ? $raw : [] as $kind => $n) {
+            if (is_string($kind) && is_numeric($n) && (int) $n > 0) {
+                $out[$kind] = (int) $n;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Events carry an `id` from the game's counter: screens tell them apart by it. */
+    private function event(array $game, string $type, array $extra): array
+    {
+        $game['event_seq']++;
+        $game['events'] = array_slice([...$game['events'], ['id' => $game['event_seq'], 'type' => $type] + $extra], -self::EVENTS_KEPT);
+
+        return $game;
+    }
+}
