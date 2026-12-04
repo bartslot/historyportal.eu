@@ -7,8 +7,8 @@ namespace App\Services\Caravan\V3\Sim;
 use App\Services\Caravan\V3\CaravanBoard;
 
 /**
- * What one team's way asks of its hand. The way is the shortest one (journeys, boats counted) to the nearest city
- * without its seal. The list is a card per land road for the first few roads: the animal already laid on it, else
+ * What one team's way asks of its hand. The way is the shortest one (journeys, boats counted) to the city worth
+ * the most per journey (seal and silver). The list is a card per land road for the first few roads: the animal already laid on it, else
  * camels for desert, donkeys for mountains, and on empty steppe the animal the hand holds most of; plus a guard when
  * the raiders are one step from a raid. Needs are the list minus the hand; spare is the hand minus the list.
  */
@@ -16,6 +16,9 @@ final class ShoppingList
 {
     /** Land roads of the way the list looks at. */
     public const ROADS = 3;
+
+    /** Cards a team expects to sell in a city it reaches. */
+    private const SELL_GUESS = 2;
 
     /** @var list<array{id: string, animal: string, laid: bool}> the first land roads of the way, the animal each one asks for */
     public readonly array $roads;
@@ -65,18 +68,25 @@ final class ShoppingList
         return array_key_first($spare);
     }
 
-    /** The nearest city without its seal (ties: the order of CITIES); villages and the start are never targets. */
+    /**
+     * The city worth the most per journey: (SEAL_POINTS if no seal there yet) + silver x SELL_GUESS, over the journeys
+     * from here. Ties: fewer journeys, then the order of CITIES. Villages, the start and its own city are never targets.
+     */
     public static function target(array $me): ?string
     {
         $dist = CaravanBoard::distances($me['city']);
         $best = null;
+        $bestScore = 0.0;
         foreach (CaravanBoard::CITIES as $city) {
             $id = $city['id'];
-            if ($id === CaravanBoard::START || $city['village'] || $id === $me['city'] || in_array($id, $me['seals'], true)) {
+            if ($id === CaravanBoard::START || $city['village'] || $id === $me['city']) {
                 continue;
             }
-            if ($best === null || $dist[$id] < $dist[$best]) {
+            $value = (in_array($id, $me['seals'], true) ? 0 : CaravanBoard::SEAL_POINTS) + $city['silver'] * self::SELL_GUESS;
+            $score = $value / $dist[$id];
+            if ($best === null || $score > $bestScore || ($score === $bestScore && $dist[$id] < $dist[$best])) {
                 $best = $id;
+                $bestScore = $score;
             }
         }
 

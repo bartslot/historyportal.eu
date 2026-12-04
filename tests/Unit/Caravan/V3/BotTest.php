@@ -43,13 +43,41 @@ final class BotTest extends RulesCase
 
     public function test_mountains_want_donkeys_and_a_laid_animal_wins_over_the_land(): void
     {
-        $game = $this->bound('chach', 'kashgar', self::hand(donkeys: 1, camels: 2));
+        $game = $this->bound('samarkand', 'kashgar', self::hand(donkeys: 1, camels: 2));
         $this->assertSame(['donkeys' => 2], (new ShoppingList($game, $game['teams'][0]))->list);
 
         $game = $this->bound('astrakhan', 'saraichuk', self::hand(camels: 1, horses: 3));   // one steppe road: the animal held most
         $this->assertSame(['horses' => 1], (new ShoppingList($game, $game['teams'][0]))->list);
         $game['roads']['astrakhan-saraichuk'] = ['animal' => 'donkeys', 'flag' => 'b'];
         $this->assertSame(['donkeys' => 1], (new ShoppingList($game, $game['teams'][0]))->list);
+    }
+
+    public function test_with_no_seals_the_target_is_the_best_value_per_journey_not_the_nearest(): void
+    {
+        // From Astrakhan: saraichuk, derbent, mangyshlak = (3 + 2 x 1) / 1 = 5; baku 5/2; tabriz 7/3; otrar 9/5. Tie at 5: order of CITIES.
+        $this->assertSame('saraichuk', ShoppingList::target(['city' => 'astrakhan', 'seals' => []]));
+        // From Derbent: baku (3 + 2) / 1 = 5 beats the astrakhan-side corner it left; astrakhan is START, never a target.
+        $this->assertSame('baku', ShoppingList::target(['city' => 'derbent', 'seals' => []]));
+    }
+
+    public function test_a_sealed_city_still_attracts_when_its_silver_is_high_enough(): void
+    {
+        $all = array_column(array_filter(CaravanBoard::CITIES, fn (array $c): bool => ! $c['village']), 'id');
+        $seals = array_values(array_diff($all, [CaravanBoard::START, 'otrar']));
+
+        // Every seal is held: chach (2 silver x 2 / 1 journey = 4) is worth more than any other sealed city from Otrar.
+        $this->assertSame('chach', ShoppingList::target(['city' => 'otrar', 'seals' => $seals]));
+    }
+
+    public function test_a_village_the_start_and_its_own_city_are_never_targets(): void
+    {
+        foreach (CaravanBoard::CITIES as $from) {
+            $target = ShoppingList::target(['city' => $from['id'], 'seals' => []]);
+            $this->assertNotNull($target);
+            $this->assertFalse(CaravanBoard::isVillage($target));
+            $this->assertNotSame(CaravanBoard::START, $target);
+            $this->assertNotSame($from['id'], $target);
+        }
     }
 
     public function test_a_guard_is_listed_only_when_a_raid_is_one_step_away(): void
