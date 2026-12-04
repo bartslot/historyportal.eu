@@ -30,7 +30,7 @@ trait LaysAndTravels
     }
 
     /**
-     * R1 to R3: one journey on the team's travel turn. By land: a road with an animal, one card of it, then the die.
+     * R1 to R3: a journey on the team's travel turn (it may make several while it can pay). By land: a road with an animal, one card of it, then the die.
      * By boat: free, no die, and the boat is gone for the round. A new town gives its seal. The turn ends by itself
      * when no journey the team can pay for is left.
      *

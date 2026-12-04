@@ -120,11 +120,23 @@ final class TurnsTest extends RulesCase
 
     public function test_reset_keeps_the_teams_their_names_and_seats_and_clears_the_rest(): void
     {
-        $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saray']], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7]);
+        $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saray'], 'epoch' => 2], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7]);
         $reset = (new CaravanRules)->reset($game);
 
         $this->assertSame(['lobby', ['contarini', 'pisani'], null, 0, 7], [$reset['phase'], $reset['seats'], $reset['amulet'], $reset['raiders'], $reset['event_seq']]);
         $this->assertSame(['Wolves', [], 'tana'], [$reset['teams'][0]['name'], $reset['teams'][0]['seals'], $reset['teams'][0]['city']]);
+        $this->assertSame(2, $reset['teams'][0]['epoch']);
+        $this->assertSame(0, $reset['teams'][1]['epoch']);
+    }
+
+    public function test_a_travel_step_where_no_team_can_travel_goes_straight_to_the_next_round(): void
+    {
+        $game = $this->game(['contarini' => ['city' => 'otrar'], 'pisani' => ['city' => 'otrar']], [
+            'phase' => 'lay', 'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 2, 'bought' => false],
+        ]);
+        [$game] = $this->act($this->unshuffled(), $game, 'done', [], 'pisani');
+
+        $this->assertSame(['trade', 2], [$game['phase'], $game['round']]);
     }
 
     public function test_most_seals_wins_and_on_equal_seals_who_got_there_first(): void

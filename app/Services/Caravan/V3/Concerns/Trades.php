@@ -56,20 +56,25 @@ trait Trades
             $this->mustHold($game['teams'][$i]['hand'], $give);
             $this->mustBeCards($want);
         }
-        $game['offer']['answers'][$flag] = $answer === 'counter' ? ['answer' => 'counter', 'give' => $give, 'want' => $want] : ['answer' => $answer];
+        $game['offer_seq']++;
+        $reply = ['id' => $game['offer_seq'], 'answer' => $answer];
+        $game['offer']['answers'][$flag] = $answer === 'counter' ? $reply + ['give' => $give, 'want' => $want] : $reply;
 
         return $game;
     }
 
-    /** R4: the team on turn trades with one team that accepted or countered; both must still hold their cards. */
-    private function confirm(array $game, int $i, string $with): array
+    /** R4: the team on turn trades with one team that accepted or countered, naming the answer it saw; both must still hold their cards. */
+    private function confirm(array $game, int $i, string $with, int $answerId): array
     {
         $this->mustBeTurn($game, $i, 'trade');
         $offer = $game['offer'] ?? throw new CaravanRefused('no_offer');
-        $reply = $offer['answers'][$with] ?? ['answer' => 'none'];
+        $reply = $offer['answers'][$with] ?? ['answer' => 'none', 'id' => 0];
         $j = $this->find($game, $with);
         if ($j === null || ! in_array($reply['answer'], ['accept', 'counter'], true)) {
             throw new CaravanRefused('no_answer');
+        }
+        if ($reply['id'] !== $answerId) {
+            throw new CaravanRefused('stale_offer');
         }
         // What the team on turn gives and gets: its own offer, or the counter seen from its side.
         [$gives, $gets] = $reply['answer'] === 'accept' ? [$offer['give'], $offer['want']] : [$reply['want'], $reply['give']];

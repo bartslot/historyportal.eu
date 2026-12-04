@@ -132,8 +132,9 @@ every road has a kind of land, and boats on water.
     replaces it. Refused: `not_your_turn`, `empty`, `bad_card`, `no_card` (it must hold what it gives).
   - `respond {offer, answer, give?, want?}` by another team: `accept`, `decline`, or `counter` with its own give and
     want. Refused: `no_offer`, `stale_offer` (the offer was replaced), `own_offer`, `bad_answer`, `no_card`.
-  - `confirm {with}` by the active team: one team that accepted or countered; the cards swap if both still hold
-    them, and the offer closes. Refused: `no_answer`, `no_card`. Any number of trades per turn.
+  - `confirm {with, answer}` by the active team: one team that accepted or countered; the cards swap if both still hold
+    them, and the offer closes. The confirm names the answer it saw (every answer has an id), so an answer changed in the
+    meantime is refused (`stale_offer`). Refused: `no_answer`, `stale_offer`, `no_card`. Any number of trades per turn.
   - Two teams not on turn cannot trade: no action allows it. Event `trade {from, to, gave, got}`.
 - **R5 Market** `market {give: {kind: n}, take: {kind: n}}` on the team's own trade turn, once (`bought` flag per
   turn), at the market of the town it stands in: the counts must match the town's rate exactly (e.g. 3 cards for 1,

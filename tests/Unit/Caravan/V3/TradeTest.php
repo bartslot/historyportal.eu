@@ -27,7 +27,7 @@ final class TradeTest extends RulesCase
 
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'decline'], 'doria');
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
-        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'pisani']);
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'pisani', 'answer' => 3]);
 
         $this->assertSame(self::hand(camels: 1, horses: 2, donkeys: 1, guards: 1), $team['hand']);
         $this->assertSame(self::hand(camels: 2), self::team($game, 'pisani')['hand']);
@@ -42,7 +42,7 @@ final class TradeTest extends RulesCase
         $rules = new CaravanRules;
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'counter', 'give' => ['donkeys' => 1], 'want' => ['horses' => 1]], 'doria');
-        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'doria']);
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'doria', 'answer' => 2]);
 
         $this->assertSame(self::hand(camels: 2, horses: 1, donkeys: 2), $team['hand']);
         $this->assertSame(self::hand(horses: 1, donkeys: 1), self::team($game, 'doria')['hand']);
@@ -56,14 +56,27 @@ final class TradeTest extends RulesCase
         [$declined] = $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'decline'], 'doria');
 
         $this->assertRefused('not_your_turn', fn () => $this->act($rules, $table, 'offer', ['give' => ['camels' => 1], 'want' => ['donkeys' => 1]], 'pisani'));
-        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $open, 'confirm', ['with' => 'doria'], 'pisani'));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $open, 'confirm', ['with' => 'doria', 'answer' => 2], 'pisani'));
         $this->assertRefused('no_offer', fn () => $this->act($rules, $table, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani'));
         $this->assertRefused('own_offer', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'accept']));
         $this->assertRefused('stale_offer', fn () => $this->act($rules, $open, 'respond', ['offer' => 9, 'answer' => 'accept'], 'pisani'));
         $this->assertRefused('bad_answer', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'maybe'], 'pisani'));
         $this->assertRefused('no_card', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'accept'], 'doria'));
-        $this->assertRefused('no_answer', fn () => $this->act($rules, $declined, 'confirm', ['with' => 'doria']));
+        $this->assertRefused('no_answer', fn () => $this->act($rules, $declined, 'confirm', ['with' => 'doria', 'answer' => 2]));
         $this->assertRefused('wrong_phase', fn () => $this->act($rules, array_replace($open, ['phase' => 'lay']), 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani'));
+    }
+
+    public function test_a_confirm_names_the_answer_it_saw_so_a_changed_answer_is_refused(): void
+    {
+        $rules = new CaravanRules;
+        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');                 // answer 2
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'counter', 'give' => ['guards' => 1], 'want' => ['camels' => 1]], 'pisani');   // answer 3
+
+        $this->assertRefused('stale_offer', fn () => $this->act($rules, $game, 'confirm', ['with' => 'pisani', 'answer' => 2]));
+        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 1), self::team($game, 'contarini')['hand']);
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'pisani', 'answer' => 3]);
+        $this->assertSame(self::hand(camels: 1, horses: 2, donkeys: 1, guards: 1), $team['hand']);
     }
 
     public function test_a_yes_is_checked_again_when_the_trade_is_made(): void
@@ -73,7 +86,7 @@ final class TradeTest extends RulesCase
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
         [$game] = $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 2]]);              // the camels went to the lord
 
-        $this->assertRefused('no_card', fn () => $this->act($rules, $game, 'confirm', ['with' => 'pisani']));
+        $this->assertRefused('no_card', fn () => $this->act($rules, $game, 'confirm', ['with' => 'pisani', 'answer' => 2]));
     }
 
     public function test_an_offer_gives_and_wants_cards_of_the_game_and_gives_only_what_the_team_holds(): void

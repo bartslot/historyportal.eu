@@ -59,7 +59,7 @@ final class GreedyBot implements CaravanBot
         if ($offer !== null && $offer['from'] === $me['flag']) {
             foreach ($offer['answers'] as $with => $reply) {
                 if ($reply['answer'] === 'accept') {
-                    return ['confirm', ['with' => (string) $with]];
+                    return ['confirm', ['with' => (string) $with, 'answer' => $reply['id']]];
                 }
             }
         }

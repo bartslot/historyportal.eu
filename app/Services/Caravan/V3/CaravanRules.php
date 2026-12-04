@@ -133,7 +133,7 @@ final class CaravanRules
             'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', $now),
             'offer' => [$this->offer($game, $i, self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
             'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), (string) ($input['answer'] ?? ''), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
-            'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? '')), []],
+            'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],
             'market' => [$this->market($game, $i, self::cards($input['give'] ?? []), self::cards($input['take'] ?? [])), []],
             'amulet' => [$this->buyAmulet($game, $i, self::cards($input['pay'] ?? [])), []],
             default => throw new InvalidArgumentException("No caravan action '{$action}'."),
@@ -203,7 +203,7 @@ final class CaravanRules
     public function reset(array $game): array
     {
         $teams = array_map(
-            fn (array $t): array => ['seen_at' => $t['seen_at']] + $this->newTeam($t['flag'], $t['joined_at'], $t['name']),
+            fn (array $t): array => ['seen_at' => $t['seen_at'], 'epoch' => $t['epoch'] ?? 0] + $this->newTeam($t['flag'], $t['joined_at'], $t['name']),
             $game['teams'],
         );
 
