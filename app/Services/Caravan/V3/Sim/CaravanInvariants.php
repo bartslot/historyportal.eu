@@ -27,6 +27,12 @@ final class CaravanInvariants
         if ($game['seats'] !== $flags) {
             $bad[] = 'seats are not the teams in join order';
         }
+        foreach (array_diff_key(CaravanBoard::STACK, ['amulet' => 0]) as $kind => $n) {
+            $held = array_sum(array_map(fn (array $t): int => $t['hand'][$kind] ?? 0, $game['teams']));
+            if ($held > $n) {
+                $bad[] = "{$held} {$kind} held, the stack has {$n}";
+            }
+        }
         foreach ($game['teams'] as $i => $team) {
             $bad = [...$bad, ...self::team($team, $towns)];
             if (($before['teams'][$i]['silver'] ?? 0) > $team['silver']) {

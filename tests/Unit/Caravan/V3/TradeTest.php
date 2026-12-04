@@ -111,6 +111,18 @@ final class TradeTest extends RulesCase
         $this->assertSame([null, 'pisani'], [$game['offer'], $game['turn']['flag']]);
     }
 
+    public function test_the_market_hands_out_only_cards_still_in_the_stack(): void
+    {
+        // Pisani holds all 8 guards: the paper stack has none left, so the market cannot give one.
+        $game = $this->game(['contarini' => ['city' => 'saraichuk'], 'pisani' => ['hand' => self::hand(guards: 8)]]);
+        $this->assertRefused('none_left', fn () => $this->act($this->baseRules(), $game, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]));
+
+        // Cards handed in go back into the stack first: giving the last free camels and taking a camel works.
+        $camels = $this->game(['contarini' => ['city' => 'saraichuk', 'hand' => self::hand(camels: 3)], 'pisani' => ['hand' => self::hand(camels: 8)]]);
+        [, $team] = $this->act($this->baseRules(), $camels, 'market', ['give' => ['camels' => 3], 'take' => ['camels' => 1]]);
+        $this->assertSame(self::hand(camels: 1), $team['hand']);
+    }
+
     public function test_the_market_trades_once_a_turn_at_the_towns_rate(): void
     {
         $rules = $this->baseRules();

@@ -442,6 +442,23 @@ final class CaravanRules
         return $game;
     }
 
+    /**
+     * The cards still in the paper stack: STACK less every card the teams hold, never below 0, the Amulet left out.
+     * The market and the trade bonus hand out only these.
+     *
+     * @return array<string, int>
+     */
+    public static function supply(array $game): array
+    {
+        $held = self::held($game);
+        $out = [];
+        foreach (array_diff_key(CaravanBoard::STACK, ['amulet' => 0]) as $kind => $n) {
+            $out[$kind] = max(0, $n - ($held[$kind] ?? 0));
+        }
+
+        return $out;
+    }
+
     /** @return array<string, int> every kind of card all the teams hold together */
     private static function held(array $game): array
     {

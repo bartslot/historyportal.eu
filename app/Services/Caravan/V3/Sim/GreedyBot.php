@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Caravan\V3\Sim;
 
 use App\Services\Caravan\V3\CaravanBoard;
+use App\Services\Caravan\V3\CaravanRules;
 use LogicException;
 
 /**
@@ -92,7 +93,7 @@ final class GreedyBot implements CaravanBot
         $rate = CaravanBoard::city($me['city'])['rate'] ?? null;
         // A good rate is always worth it; a poor one only when the way ahead is closed without that card.
         $worth = $rate !== null && ($rate[0] <= $rate[1] || ($need !== null && $me['hand'][$need] === 0));
-        if ($need !== null && $worth && ! $game['turn']['bought'] && array_sum($shop->spare()) >= $rate[0]) {
+        if ($need !== null && $worth && ! $game['turn']['bought'] && array_sum($shop->spare()) >= $rate[0] && CaravanRules::supply($game)[$need] >= $rate[1]) {
             return ['market', ['give' => self::cheapest($me['hand'], $rate[0], $need, $shop->spare()), 'take' => [$need => $rate[1]]]];
         }
 

@@ -129,6 +129,26 @@ final class OptionsTest extends RulesCase
         }
     }
 
+    public function test_the_bonus_draws_only_cards_still_in_the_stack_and_none_when_it_is_empty(): void
+    {
+        // Every camel, horse and donkey is held; one guard is with pisani: the stack holds 7 guards and nothing else.
+        $rules = $this->withOptions(['trade_pays' => true], 1, 1);
+        $game = $this->game(
+            ['contarini' => ['hand' => self::hand(camels: 11, horses: 6)], 'pisani' => ['hand' => self::hand(horses: 5, donkeys: 9, guards: 1)]],
+            ['options' => ['families' => false, 'trade_pays' => true]],
+        );
+        $game = $this->swap($rules, $game, ['camels' => 1], ['guards' => 1], 1);
+        $this->assertSame(['guards', 'guards'], array_column(array_slice($game['events'], -2), 'card'));
+
+        // All 39 cards held: no bonus card, and the die is not rolled.
+        $full = $this->game(
+            ['contarini' => ['hand' => self::hand(camels: 11, horses: 11, guards: 4)], 'pisani' => ['hand' => self::hand(donkeys: 9, guards: 4)]],
+            ['options' => ['families' => false, 'trade_pays' => true]],
+        );
+        $full = $this->swap($this->withOptions(['trade_pays' => true]), $full, ['camels' => 1], ['guards' => 1], 1);
+        $this->assertSame('trade', self::lastEvent($full)['type']);
+    }
+
     public function test_an_option_is_true_or_false_never_a_string(): void
     {
         $this->expectException(InvalidArgumentException::class);

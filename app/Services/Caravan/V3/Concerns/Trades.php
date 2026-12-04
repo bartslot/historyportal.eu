@@ -102,7 +102,11 @@ trait Trades
         if (($game['teams'][$k]['bonus_round'] ?? 0) === $game['round']) {
             return $game;
         }
-        $cards = array_diff_key(CaravanBoard::STACK, ['amulet' => 0]);
+        // Only cards still in the paper stack; with none left there is no bonus card.
+        $cards = array_filter(self::supply($game));
+        if ($cards === []) {
+            return $game;
+        }
         // Clamped, so even a die that rolls out of range lands on a real card, never the Amulet.
         $pick = min(max(($this->roll)(array_sum($cards)), 1), array_sum($cards));
         foreach ($cards as $kind => $n) {
@@ -132,7 +136,15 @@ trait Trades
         }
         $this->mustHold($game['teams'][$i]['hand'], $give);
         $this->mustBeCards($take);
-        $game['teams'][$i]['hand'] = self::plus(self::minus($game['teams'][$i]['hand'], $give), $take);
+        // The cards handed in go back into the stack first; the market gives only what the stack still has.
+        $game['teams'][$i]['hand'] = self::minus($game['teams'][$i]['hand'], $give);
+        $left = self::supply($game);
+        foreach ($take as $kind => $n) {
+            if ($n > $left[$kind]) {
+                throw new CaravanRefused('none_left');
+            }
+        }
+        $game['teams'][$i]['hand'] = self::plus($game['teams'][$i]['hand'], $take);
         $game['turn']['bought'] = true;
 
         return $this->event($game, 'market', ['flag' => $game['teams'][$i]['flag'], 'gave' => $give, 'got' => $take]);
