@@ -41,6 +41,10 @@ final class ShoppingList
         foreach ($roads as $road) {
             $list[$road['animal']] = ($list[$road['animal']] ?? 0) + 1;
         }
+        $boats = self::boatLegs($game, $me);
+        if ($boats > 0) {
+            $list['boats'] = $boats * CaravanBoard::BOAT_FARE;
+        }
         if ($game['raiders'] === CaravanBoard::RAIDER_STEPS - 1) {
             $list['guards'] = 1;
         }
@@ -114,6 +118,23 @@ final class ShoppingList
         }
 
         return $path;
+    }
+
+    /** Free boat legs among the first ROADS journeys of its way: each one asks for a Boat card. */
+    private static function boatLegs(array $game, array $me): int
+    {
+        $target = self::target($me);
+        if ($target === null) {
+            return 0;
+        }
+        $path = self::path($me['city'], $target, $game['boats']);
+        $legs = 0;
+        for ($k = 1; $k < min(count($path), self::ROADS + 1); $k++) {
+            $between = CaravanBoard::boatBetween($path[$k - 1], $path[$k]);
+            $legs += $between !== null && ! isset($game['boats'][$between['id']]) ? 1 : 0;
+        }
+
+        return $legs;
     }
 
     /** @return list<array> the first land roads of its way (a boat is no road) */

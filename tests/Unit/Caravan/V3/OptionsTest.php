@@ -46,6 +46,24 @@ final class OptionsTest extends RulesCase
         new CaravanRules(null, ['bonus' => true]);
     }
 
+    public function test_four_teams_breed_four_kinds_and_a_fifth_breeds_camels_again(): void
+    {
+        $rules = $this->withOptions(['families' => true]);
+        $game = $rules->newGame();
+        foreach (['a', 'b', 'c', 'd', 'e'] as $flag) {
+            $game = $rules->join($game, $flag, self::NOW);
+        }
+        $this->assertSame(['camels', 'horses', 'donkeys', 'boats', 'camels'], array_column($game['teams'], 'breeds'));
+    }
+
+    public function test_families_deal_a_boats_breeding_team_three_boat_cards(): void
+    {
+        $rules = new CaravanRules(static fn (int $sides): int => $sides, ['families' => true]);
+        $game = $this->started($rules, ['a', 'b', 'c', 'd']);
+        $this->assertSame('boats', $game['teams'][3]['breeds']);
+        $this->assertGreaterThanOrEqual(3, $game['teams'][3]['hand']['boats']);
+    }
+
     public function test_reset_keeps_the_options_and_the_breeds(): void
     {
         $rules = $this->withOptions(['families' => true, 'trade_pays' => true]);
@@ -53,10 +71,10 @@ final class OptionsTest extends RulesCase
         foreach (['a', 'b', 'c', 'd'] as $flag) {
             $game = $rules->join($game, $flag, self::NOW);
         }
-        $this->assertSame(['camels', 'horses', 'donkeys', 'camels'], array_column($game['teams'], 'breeds'));
+        $this->assertSame(['camels', 'horses', 'donkeys', 'boats'], array_column($game['teams'], 'breeds'));
         $reset = $rules->reset($game);
         $this->assertSame(['families' => true, 'trade_pays' => true], $reset['options']);
-        $this->assertSame(['camels', 'horses', 'donkeys', 'camels'], array_column($reset['teams'], 'breeds'));
+        $this->assertSame(['camels', 'horses', 'donkeys', 'boats'], array_column($reset['teams'], 'breeds'));
     }
 
     public function test_families_deal_three_of_the_own_animal_and_the_hand_stays_six(): void
@@ -106,22 +124,22 @@ final class OptionsTest extends RulesCase
 
     public function test_a_confirmed_trade_draws_one_bonus_card_for_each_team_once_a_round(): void
     {
-        $rules = $this->withOptions(['trade_pays' => true], 3, 35);   // 3 is a camel, 35 a guard (weights 11/11/9/8)
+        $rules = $this->withOptions(['trade_pays' => true], 3, 35);   // 3 is a camel, 35 a Boat card (weights 11/11/9/8/9; the last card of the stack takes any roll too high)
         $game = $this->swap($rules, $this->tradeTable($rules), ['camels' => 1], ['guards' => 1], 1);
 
         $this->assertSame(['trade', 'bonus', 'bonus'], array_slice(self::types($game), -3));
         $this->assertSame(['bonus', 'contarini', 'camels'], [$game['events'][1]['type'], $game['events'][1]['flag'], $game['events'][1]['card']]);
         $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 1, guards: 1), self::team($game, 'contarini')['hand']);
-        $this->assertSame(self::hand(camels: 2, guards: 1), self::team($game, 'pisani')['hand']);   // camel in, guard out, guard bonus
+        $this->assertSame(self::hand(camels: 2, boats: 1), self::team($game, 'pisani')['hand']);   // camel in, guard out, boat bonus
 
         // The next trade this round pays nothing: the die is not rolled (the rules would fail on it).
-        $again = $this->swap($rules, $game, ['horses' => 1], ['guards' => 1], 2);
+        $again = $this->swap($rules, $game, ['horses' => 1], ['boats' => 1], 2);
         $this->assertSame(['trade'], array_slice(self::types($again), -1));
     }
 
     public function test_a_die_out_of_range_never_pays_the_amulet(): void
     {
-        foreach ([[999, 'guards'], [0, 'camels']] as [$roll, $card]) {
+        foreach ([[999, 'boats'], [0, 'camels']] as [$roll, $card]) {
             $rules = $this->withOptions(['trade_pays' => true], $roll, $roll);
             $game = $this->swap($rules, $this->tradeTable($rules), ['camels' => 1], ['guards' => 1], 1);
             $this->assertSame([$card, $card], array_column(array_slice($game['events'], -2), 'card'));
@@ -131,7 +149,7 @@ final class OptionsTest extends RulesCase
 
     public function test_the_bonus_draws_only_cards_still_in_the_stack_and_none_when_it_is_empty(): void
     {
-        // Every camel, horse and donkey is held; one guard is with pisani: the stack holds 7 guards and nothing else.
+        // Every camel, horse and donkey is held; one guard is with pisani: the stack holds 7 guards and 9 Boat cards, and a roll of 1 picks the first kind left (guards).
         $rules = $this->withOptions(['trade_pays' => true], 1, 1);
         $game = $this->game(
             ['contarini' => ['hand' => self::hand(camels: 11, horses: 6)], 'pisani' => ['hand' => self::hand(horses: 5, donkeys: 9, guards: 1)]],
@@ -140,9 +158,9 @@ final class OptionsTest extends RulesCase
         $game = $this->swap($rules, $game, ['camels' => 1], ['guards' => 1], 1);
         $this->assertSame(['guards', 'guards'], array_column(array_slice($game['events'], -2), 'card'));
 
-        // All 39 cards held: no bonus card, and the die is not rolled.
+        // All 48 cards held: no bonus card, and the die is not rolled.
         $full = $this->game(
-            ['contarini' => ['hand' => self::hand(camels: 11, horses: 11, guards: 4)], 'pisani' => ['hand' => self::hand(donkeys: 9, guards: 4)]],
+            ['contarini' => ['hand' => self::hand(camels: 11, horses: 11, guards: 4)], 'pisani' => ['hand' => self::hand(donkeys: 9, guards: 4, boats: 9)]],
             ['options' => ['families' => false, 'trade_pays' => true]],
         );
         $full = $this->swap($this->withOptions(['trade_pays' => true]), $full, ['camels' => 1], ['guards' => 1], 1);

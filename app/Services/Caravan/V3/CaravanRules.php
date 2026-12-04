@@ -106,7 +106,7 @@ final class CaravanRules
         if ($name !== null && CaravanNames::taken($game['teams'], $name, $flag)) {
             throw new CaravanRefused('name_taken');
         }
-        $game['teams'][] = ['breeds' => CaravanBoard::ANIMALS[count($game['teams']) % count(CaravanBoard::ANIMALS)]] + $this->newTeam($flag, $now, $name);
+        $game['teams'][] = ['breeds' => CaravanBoard::BREEDS[count($game['teams']) % count(CaravanBoard::BREEDS)]] + $this->newTeam($flag, $now, $name);
         $game['seats'][] = $flag;
 
         return $game;
@@ -149,7 +149,7 @@ final class CaravanRules
         return match ($action) {
             'done' => [$this->done($game, $i, $now), []],
             'lay' => [$this->lay($game, $i, (string) ($input['road'] ?? ''), (string) ($input['animal'] ?? ''), $now), []],
-            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', self::cards($input['pay'] ?? []), $now),
+            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', $now),
             'offer' => [$this->offer($game, $i, self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
             'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), (string) ($input['answer'] ?? ''), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
             'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],
@@ -480,7 +480,7 @@ final class CaravanRules
      */
     private function takeFamily(array $stack, array $team, array $seats): array
     {
-        $kind = $team['breeds'] ?? CaravanBoard::ANIMALS[(int) array_search($team['flag'], $seats, true) % count(CaravanBoard::ANIMALS)];
+        $kind = $team['breeds'] ?? CaravanBoard::BREEDS[(int) array_search($team['flag'], $seats, true) % count(CaravanBoard::BREEDS)];
         $n = 0;
         for ($k = count($stack) - 1; $k >= 0 && $n < self::FAMILY_SHARE; $k--) {
             if ($stack[$k] === $kind) {

@@ -25,6 +25,12 @@ final class SellTest extends RulesCase
         }
     }
 
+    public function test_a_boat_card_sells_for_silver_like_any_card(): void
+    {
+        [, $team] = $this->act($this->baseRules(), $this->at('tabriz', [], self::hand(boats: 2)), 'sell', ['cards' => ['boats' => 1]]);
+        $this->assertSame([self::hand(boats: 1), 2], [$team['hand'], $team['silver']]);
+    }
+
     public function test_it_sells_as_often_as_it_likes_in_a_turn_and_guards_too(): void
     {
         $rules = $this->baseRules();
@@ -82,9 +88,9 @@ final class SellTest extends RulesCase
     {
         $game = $this->lobbyWith(['contarini' => self::hand(camels: 2, horses: 2, donkeys: 1), 'pisani' => self::hand(camels: 2, horses: 2, donkeys: 1)]);
 
-        // Unshuffled, dealt from the top: the Amulet, then guards, then donkeys. Kept cards are not in that stack.
-        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 2, guards: 4), $game['teams'][0]['hand']);
-        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 3, guards: 4), $game['teams'][1]['hand']);
+        // Unshuffled, dealt from the top: the Amulet, then Boat cards, then guards. Kept cards are not in that stack.
+        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 1, guards: 1, boats: 4), $game['teams'][0]['hand']);
+        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 1, guards: 1, boats: 5), $game['teams'][1]['hand']);
         $this->assertSame(11, $game['events'][0]['dealt']);
         foreach (CaravanBoard::CARDS as $kind) {
             $this->assertLessThanOrEqual(CaravanBoard::STACK[$kind], array_sum(array_column(array_column($game['teams'], 'hand'), $kind)), $kind);
@@ -93,10 +99,10 @@ final class SellTest extends RulesCase
 
     public function test_a_stack_that_runs_short_deals_fewer_cards_without_error(): void
     {
-        $game = $this->lobbyWith(['contarini' => self::hand(camels: 11, horses: 11, donkeys: 9, guards: 8), 'pisani' => self::hand()]);
+        $game = $this->lobbyWith(['contarini' => self::hand(camels: 11, horses: 11, donkeys: 9, guards: 8, boats: 9), 'pisani' => self::hand()]);
         $this->assertSame(['contarini', self::hand(), 0], [$game['amulet'], $game['teams'][1]['hand'], $game['events'][0]['dealt']]);
 
-        $game = $this->lobbyWith(['contarini' => self::hand(camels: 11, horses: 11, donkeys: 9, guards: 6), 'pisani' => self::hand()]);
+        $game = $this->lobbyWith(['contarini' => self::hand(camels: 11, horses: 11, donkeys: 9, guards: 6, boats: 9), 'pisani' => self::hand()]);
         $this->assertSame(['contarini', self::hand(guards: 1), 2], [$game['amulet'], $game['teams'][1]['hand'], $game['events'][0]['dealt']]);
     }
 

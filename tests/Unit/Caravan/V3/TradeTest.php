@@ -35,6 +35,16 @@ final class TradeTest extends RulesCase
         $this->assertSame(['trade', 'contarini'], [$game['phase'], $game['turn']['flag']]);   // trading does not end the turn
     }
 
+    public function test_a_boat_card_is_traded_like_any_card(): void
+    {
+        $rules = $this->baseRules();
+        $game = $this->table(['teams' => array_map(fn (array $t): array => $t['flag'] === 'pisani' ? ['hand' => self::hand(boats: 1)] + $t : $t, $this->table()['teams'])]);
+        [$game] = $this->act($rules, $game, 'offer', ['give' => ['camels' => 1], 'want' => ['boats' => 1]]);
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'pisani', 'answer' => $game['offer']['answers']['pisani']['id']]);
+        $this->assertSame(self::hand(camels: 1, horses: 2, donkeys: 1, boats: 1), $team['hand']);
+    }
+
     public function test_a_counter_offer_is_traded_as_the_answering_team_put_it(): void
     {
         $rules = $this->baseRules();

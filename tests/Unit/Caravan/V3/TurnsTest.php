@@ -25,9 +25,9 @@ final class TurnsTest extends RulesCase
         $game = $this->unshuffled()->start($this->lobby('contarini', 'pisani'), self::NOW);
 
         $this->assertSame(['trade', 1, 'contarini', self::NOW + 30, 1], [$game['phase'], $game['round'], $game['turn']['flag'], $game['ends_at'], $game['turn_seq']]);
-        // Dealt one at a time from the top of the unshuffled stack: the Amulet card, then guards, then donkeys.
-        $this->assertSame(self::hand(donkeys: 1, guards: 4), $game['teams'][0]['hand']);
-        $this->assertSame(self::hand(donkeys: 2, guards: 4), $game['teams'][1]['hand']);
+        // Dealt one at a time from the top of the unshuffled stack: the Amulet card, then boats, then guards.
+        $this->assertSame(self::hand(guards: 1, boats: 4), $game['teams'][0]['hand']);
+        $this->assertSame(self::hand(guards: 1, boats: 5), $game['teams'][1]['hand']);
         $this->assertSame('contarini', $game['amulet']);
         $this->assertSame(['round', 'amulet'], self::types($game));
         $this->assertSame([null, 'contarini', true], [$game['events'][1]['from'], $game['events'][1]['to'], $game['events'][1]['drawn']]);
@@ -38,7 +38,7 @@ final class TurnsTest extends RulesCase
     public function test_turns_go_clockwise_through_trade_two_lay_laps_and_travel_then_the_button_moves(): void
     {
         $rules = $this->unshuffled();
-        $game = $this->game();
+        $game = $this->game(['contarini' => ['hand' => self::hand(camels: 2, horses: 2, donkeys: 1, boats: 1)], 'pisani' => ['hand' => self::hand(camels: 2, horses: 2, donkeys: 1, boats: 1)]]);
         $seen = [];
         for ($k = 0; $k < 8; $k++) {
             $seen[] = "{$game['phase']} {$game['turn']['flag']} {$game['turn']['lap']}";
@@ -56,7 +56,7 @@ final class TurnsTest extends RulesCase
     }
 
     /** @return list<int> a die that buries the Amulet card at the bottom of a stack of `$size` (hands are kept, so it shrinks): nobody draws it with up to four teams */
-    private static function buried(int $size = 30): array
+    private static function buried(int $size = 39): array
     {
         return [1, ...range($size - 1, 2)];
     }
@@ -92,7 +92,7 @@ final class TurnsTest extends RulesCase
 
     public function test_nobody_holding_the_amulet_sends_nothing_back_and_the_button_rotates(): void
     {
-        $rules = $this->rules(...self::buried(30), ...self::buried(18));   // 40 less the 10 cards held, then less 22
+        $rules = $this->rules(...self::buried(39), ...self::buried(27));   // 49 less the 10 cards held, then less 22
         $game = $this->game();
         $starters = [$game['start']];
         for ($k = 0; $k < 2; $k++) {

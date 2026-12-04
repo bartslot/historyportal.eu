@@ -83,9 +83,9 @@ final class BoardTest extends TestCase
         $this->assertFalse(CaravanBoard::fits('camels', 'sea'));
     }
 
-    public function test_the_stack_is_forty_cards_with_one_amulet_and_deals_a_table_of_five(): void
+    public function test_the_stack_is_forty_nine_cards_with_one_amulet_and_deals_a_table_of_five(): void
     {
-        $this->assertSame(40, array_sum(CaravanBoard::STACK));
+        $this->assertSame(49, array_sum(CaravanBoard::STACK));
         $this->assertSame([...CaravanBoard::CARDS, 'amulet'], array_keys(CaravanBoard::STACK));
         $this->assertSame(1, CaravanBoard::STACK['amulet']);
         $this->assertGreaterThanOrEqual(CaravanBoard::HAND * CaravanBoard::MAX_TEAMS, array_sum(CaravanBoard::STACK));
@@ -94,7 +94,7 @@ final class BoardTest extends TestCase
     public function test_the_config_carries_what_a_screen_draws(): void
     {
         $this->assertSame(
-            ['cities', 'roads', 'boats', 'land', 'animals', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare', 'seal_points'],
+            ['cities', 'roads', 'boats', 'land', 'animals', 'breeds', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare', 'seal_points'],
             array_keys(CaravanBoard::config()),
         );
     }

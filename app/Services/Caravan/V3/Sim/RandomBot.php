@@ -35,7 +35,7 @@ final class RandomBot implements CaravanBot
         return match ($this->one(self::ACTIONS)) {
             'done' => ['done', []],
             'lay' => ['lay', ['road' => $this->one([...array_column(CaravanBoard::ROADS, 'id'), 'nowhere']), 'animal' => $this->one([...CaravanBoard::ANIMALS, 'guards'])]],
-            'move' => ['move', ['city' => $this->one(array_column(CaravanBoard::CITIES, 'id')), 'by' => $this->one(['road', 'boat']), 'pay' => $this->cards()]],
+            'move' => ['move', ['city' => $this->one(array_column(CaravanBoard::CITIES, 'id')), 'by' => $this->one(['road', 'boat'])]],
             'offer' => ['offer', ['give' => $this->cards(), 'want' => $this->cards()]],
             'respond' => $this->answer($game, $flag, $game['offer'] ?? ['id' => 0]),
             'confirm' => ['confirm', ['with' => $this->one(array_column($game['teams'], 'flag')), 'answer' => ($this->pick)(6)]],

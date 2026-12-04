@@ -64,9 +64,9 @@ abstract class RulesCase extends TestCase
     }
 
     /** A hand: the named counts, the rest 0. */
-    protected static function hand(int $camels = 0, int $horses = 0, int $donkeys = 0, int $guards = 0): array
+    protected static function hand(int $camels = 0, int $horses = 0, int $donkeys = 0, int $guards = 0, int $boats = 0): array
     {
-        return ['camels' => $camels, 'horses' => $horses, 'donkeys' => $donkeys, 'guards' => $guards];
+        return ['camels' => $camels, 'horses' => $horses, 'donkeys' => $donkeys, 'guards' => $guards, 'boats' => $boats];
     }
 
     /** @return array{0: array, 1: array, 2: array} the game, the acting team, the result */

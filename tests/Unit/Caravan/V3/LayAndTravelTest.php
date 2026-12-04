@@ -59,36 +59,54 @@ final class LayAndTravelTest extends RulesCase
         $this->assertRefused('wrong_phase', fn () => $this->act($rules, $this->game(), 'move', ['city' => 'saraichuk']));
     }
 
-    public function test_a_boat_costs_one_card_of_the_teams_choice_rolls_no_die_and_carries_one_team_a_round(): void
+    public function test_a_boat_costs_one_boat_card_rolls_no_die_and_carries_one_team_a_round(): void
     {
         $rules = $this->rules();                                   // no roll may happen
-        $game = $this->game(over: ['phase' => 'travel', 'roads' => ['astrakhan-terek' => ['animal' => 'horses', 'flag' => 'pisani']], 'boats' => ['derbent-baku' => 'pisani']]);
-        [$game, $team, $result] = $this->act($rules, $game, 'move', ['city' => 'derbent', 'by' => 'boat', 'pay' => ['horses' => 1]]);
+        $game = $this->game(['contarini' => ['hand' => self::hand(camels: 2, boats: 2)], 'pisani' => []], ['phase' => 'travel', 'roads' => ['astrakhan-terek' => ['animal' => 'horses', 'flag' => 'pisani']], 'boats' => ['derbent-baku' => 'pisani']]);
+        [$game, $team, $result] = $this->act($rules, $game, 'move', ['city' => 'derbent', 'by' => 'boat']);
 
-        $this->assertSame(['derbent', ['derbent'], self::hand(camels: 2, horses: 1, donkeys: 1)], [$team['city'], $team['seals'], $team['hand']]);
+        $this->assertSame(['derbent', ['derbent'], self::hand(camels: 2, boats: 1)], [$team['city'], $team['seals'], $team['hand']]);
         $this->assertSame(['seal' => 'derbent', 'roll' => null], $result);
         $boat = array_values(array_filter($game['events'], fn (array $e): bool => $e['type'] === 'boat'))[0];
-        $this->assertSame(['contarini', 'astrakhan-derbent', ['horses' => 1]], [$boat['flag'], $boat['boat'], $boat['paid']]);
+        $this->assertSame(['contarini', 'astrakhan-derbent', ['boats' => 1]], [$boat['flag'], $boat['boat'], $boat['paid']]);
         $this->assertSame(['derbent-baku' => 'pisani', 'astrakhan-derbent' => 'contarini'], $game['boats']);
         // In Derbent with no animal on its roads and both boats gone, no journey is left: the turn passes by itself.
         $this->assertSame('pisani', $game['turn']['flag']);
-        $this->assertRefused('boat_gone', fn () => $this->act($rules, $game, 'move', ['city' => 'derbent', 'by' => 'boat', 'pay' => ['camels' => 1]], 'pisani'));
+        $this->assertRefused('boat_gone', fn () => $this->act($rules, $game, 'move', ['city' => 'derbent', 'by' => 'boat'], 'pisani'));
     }
 
-    public function test_the_boat_fare_is_one_card_the_team_holds_a_guard_too_never_the_amulet(): void
+    public function test_only_a_boat_card_pays_a_boat_whatever_else_the_hand_holds(): void
     {
-        $game = $this->game(['contarini' => ['hand' => self::hand(guards: 1)], 'pisani' => []], ['phase' => 'travel']);
-        $boat = fn (array $pay): \Closure => fn () => $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat', 'pay' => $pay]);
+        $game = $this->game(['contarini' => ['hand' => self::hand(camels: 3, horses: 1, donkeys: 1, guards: 2)], 'pisani' => []], ['phase' => 'travel']);
+        $this->assertRefused('bad_fare', fn () => $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat']));
+        // a camel cannot pay, however the client words it
+        $this->assertRefused('bad_fare', fn () => $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat', 'pay' => ['camels' => 1]]));
+        $this->assertSame('A boat costs one Boat card.', \App\Services\Caravan\CaravanRefused::MESSAGES['bad_fare']);
 
-        $this->assertRefused('bad_fare', $boat([]));
-        $this->assertRefused('bad_fare', $boat(['guards' => 2]));
-        $this->assertRefused('bad_fare', $boat(['guards' => 0.5]));
-        $this->assertRefused('no_card', $boat(['camels' => 1]));
-        $this->assertRefused('bad_card', $boat(['amulet' => 1]));
+        $game = $this->game(['contarini' => ['hand' => self::hand(guards: 1, boats: 1)], 'pisani' => ['hand' => self::hand(boats: 1)]], ['phase' => 'travel']);
+        [$game, $team] = $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat']);
+        $this->assertSame(['derbent', self::hand(guards: 1)], [$team['city'], $team['hand']]);   // exactly one Boat card went
+        $this->assertSame('pisani', $game['turn']['flag']);       // Derbent still has a boat, but no Boat card: the turn passes
+    }
 
-        [$game, $team] = $boat(['guards' => 1])();
-        $this->assertSame(['derbent', self::hand()], [$team['city'], $team['hand']]);
-        $this->assertSame('pisani', $game['turn']['flag']);       // Derbent still has a boat, but no card: the turn passes
+    public function test_boats_cannot_be_laid_on_a_road(): void
+    {
+        $game = $this->game(over: ['phase' => 'lay']);
+        $this->assertRefused('bad_animal', fn () => $this->act($this->baseRules(), $game, 'lay', ['road' => 'astrakhan-terek', 'animal' => 'boats']));
+    }
+
+    public function test_a_boat_leg_counts_as_a_journey_only_with_a_boat_card_in_hand(): void
+    {
+        // Contarini in Derbent holds guards only: the boat to Baku is free, but there is no Boat card, so the travel step passes it by.
+        $game = $this->game(['contarini' => ['hand' => self::hand(guards: 3), 'city' => 'astrakhan'], 'pisani' => ['hand' => self::hand(guards: 1)]], ['phase' => 'lay',
+            'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 2, 'bought' => false]]);
+        [$game] = $this->act($this->unshuffled(), $game, 'done', [], 'pisani');
+        $this->assertSame(['trade', 2], [$game['phase'], $game['round']]);
+
+        $game = $this->game(['contarini' => ['hand' => self::hand(boats: 1)], 'pisani' => ['hand' => self::hand(guards: 1)]], ['phase' => 'lay',
+            'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 2, 'bought' => false]]);
+        [$game] = $this->act($this->unshuffled(), $game, 'done', [], 'pisani');
+        $this->assertSame(['travel', 'contarini'], [$game['phase'], $game['turn']['flag']]);
     }
 
     public function test_the_start_city_and_a_village_give_no_seal_and_a_town_seals_once(): void
@@ -112,8 +130,8 @@ final class LayAndTravelTest extends RulesCase
 
     public function test_by_boat_astrakhan_to_derbent_is_one_journey_by_land_two(): void
     {
-        $game = $this->game(over: ['phase' => 'travel']);
-        [, $team] = $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat', 'pay' => ['camels' => 1]]);
+        $game = $this->game(['contarini' => ['hand' => self::hand(boats: 1)], 'pisani' => ['hand' => self::hand(boats: 1)]], ['phase' => 'travel']);
+        [, $team] = $this->act($this->rules(), $game, 'move', ['city' => 'derbent', 'by' => 'boat']);
         $this->assertSame('derbent', $team['city']);
 
         $land = $this->game(over: ['phase' => 'travel', 'roads' => [

@@ -18,10 +18,13 @@ final class CaravanBoard
     public const ANIMALS = ['camels', 'horses', 'donkeys'];
 
     /** What a hand holds. The one Amulet card in the stack is never kept: drawing it hands the team the Amulet. */
-    public const CARDS = ['camels', 'horses', 'donkeys', 'guards'];
+    public const CARDS = ['camels', 'horses', 'donkeys', 'guards', 'boats'];
+
+    /** The kinds a team can breed with `families`: the animals, and boats (Bart, 2026-12-04: "a boat is also transportation. that could be the next animal"). */
+    public const BREEDS = ['camels', 'horses', 'donkeys', 'boats'];
 
     /** The stack, new and shuffled every round (T3). */
-    public const STACK = ['camels' => 11, 'horses' => 11, 'donkeys' => 9, 'guards' => 8, 'amulet' => 1];
+    public const STACK = ['camels' => 11, 'horses' => 11, 'donkeys' => 9, 'guards' => 8, 'boats' => 9, 'amulet' => 1];
 
     public const START = 'astrakhan';
 
@@ -53,7 +56,7 @@ final class CaravanBoard
     /** A seal is worth this many points of score; a silver coin is worth one (Bart, 2026-12-04: silver counts next to seals). A draft the bots tune. */
     public const SEAL_POINTS = 3;
 
-    /** A boat costs one card of the team's choice (Bart, 2026-12-04: "boats do need a card. you pay for transport"). */
+    /** A boat costs one Boat card, and only a Boat card (Bart, 2026-12-04: "boats do need a card. you pay for transport"; "Only a Boat card"). */
     public const BOAT_FARE = 1;
 
     /**
@@ -261,7 +264,7 @@ final class CaravanBoard
     {
         return [
             'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'land' => self::LAND,
-            'animals' => self::ANIMALS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
+            'animals' => self::ANIMALS, 'breeds' => self::BREEDS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
             'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE, 'seal_points' => self::SEAL_POINTS,
         ];
     }

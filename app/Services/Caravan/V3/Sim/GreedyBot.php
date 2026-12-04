@@ -103,8 +103,7 @@ final class GreedyBot implements CaravanBot
     }
 
     /**
-     * Spare cards to sell for silver here (selling is not trading with teams: the loner does it too). A boat on its
-     * way keeps one spare card for the fare. At 2 or 3 silver a card all of it goes; at 1 only what is spare beyond
+     * Spare cards to sell for silver here (selling is not trading with teams: the loner does it too). At 2 or 3 silver a card all of it goes; at 1 only what is spare beyond
      * two; in the last round all of it, wherever a city pays.
      *
      * @return array<string, int>
@@ -117,7 +116,7 @@ final class GreedyBot implements CaravanBot
         }
         $spare = $shop->spare();
         $last = $game['round'] === CaravanBoard::ROUNDS;
-        $keep = ($this->boatAhead($game, $me) && ! $last ? 1 : 0) + ($price === 1 && ! $last ? 2 : 0);
+        $keep = $price === 1 && ! $last ? 2 : 0;
         $sell = [];
         for ($left = array_sum($spare) - $keep; $left > 0; $left--) {
             $kind = array_search(max($spare), $spare, true);
@@ -202,7 +201,7 @@ final class GreedyBot implements CaravanBot
         return $best === null
             ? ['done', []]
             : ['move', ['city' => $best['to']] + ($best['boat'] !== null
-                ? ['by' => 'boat', 'pay' => self::cheapest($me['hand'], CaravanBoard::BOAT_FARE, null)]
+                ? ['by' => 'boat']
                 : ['by' => 'road'])];
     }
 
@@ -226,7 +225,7 @@ final class GreedyBot implements CaravanBot
     private static function canTake(array $game, array $me, array $edge): bool
     {
         if ($edge['boat'] !== null) {
-            return ! isset($game['boats'][$edge['boat']]) && array_sum($me['hand']) >= CaravanBoard::BOAT_FARE;
+            return ! isset($game['boats'][$edge['boat']]) && $me['hand']['boats'] >= CaravanBoard::BOAT_FARE;
         }
         $animal = $game['roads'][$edge['road']]['animal'] ?? null;
 
