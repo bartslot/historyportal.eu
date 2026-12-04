@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Caravan\V3;
+
+use App\Services\Caravan\V3\CaravanRules;
+
+/** Spec R4 to R6: Catan trading (the team on turn with the whole table), the market, the Amulet. */
+final class TradeTest extends RulesCase
+{
+    /** Contarini on turn (2 camels, 2 horses, 1 donkey); pisani holds a camel and a guard; doria two donkeys. */
+    private function table(array $over = []): array
+    {
+        return $this->game([
+            'contarini' => [],
+            'pisani' => ['hand' => self::hand(camels: 1, guards: 1)],
+            'doria' => ['hand' => self::hand(donkeys: 2)],
+        ], $over);
+    }
+
+    public function test_the_team_on_turn_offers_to_the_table_and_trades_with_a_team_that_accepted(): void
+    {
+        $rules = new CaravanRules;
+        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
+        $this->assertSame(['id' => 1, 'from' => 'contarini', 'give' => ['camels' => 1], 'want' => ['guards' => 1], 'answers' => []], $game['offer']);
+
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'decline'], 'doria');
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'pisani']);
+
+        $this->assertSame(self::hand(camels: 1, horses: 2, donkeys: 1, guards: 1), $team['hand']);
+        $this->assertSame(self::hand(camels: 2), self::team($game, 'pisani')['hand']);
+        $this->assertNull($game['offer']);
+        $trade = self::lastEvent($game);
+        $this->assertSame(['trade', 'contarini', 'pisani', ['camels' => 1], ['guards' => 1]], [$trade['type'], $trade['from'], $trade['to'], $trade['gave'], $trade['got']]);
+        $this->assertSame(['trade', 'contarini'], [$game['phase'], $game['turn']['flag']]);   // trading does not end the turn
+    }
+
+    public function test_a_counter_offer_is_traded_as_the_answering_team_put_it(): void
+    {
+        $rules = new CaravanRules;
+        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'counter', 'give' => ['donkeys' => 1], 'want' => ['horses' => 1]], 'doria');
+        [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'doria']);
+
+        $this->assertSame(self::hand(camels: 2, horses: 1, donkeys: 2), $team['hand']);
+        $this->assertSame(self::hand(horses: 1, donkeys: 1), self::team($game, 'doria')['hand']);
+    }
+
+    public function test_only_the_team_on_turn_offers_and_confirms_and_the_others_only_answer_its_open_offer(): void
+    {
+        $rules = new CaravanRules;
+        $table = $this->table();
+        [$open] = $this->act($rules, $table, 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
+        [$declined] = $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'decline'], 'doria');
+
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $table, 'offer', ['give' => ['camels' => 1], 'want' => ['donkeys' => 1]], 'pisani'));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $open, 'confirm', ['with' => 'doria'], 'pisani'));
+        $this->assertRefused('no_offer', fn () => $this->act($rules, $table, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani'));
+        $this->assertRefused('own_offer', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'accept']));
+        $this->assertRefused('stale_offer', fn () => $this->act($rules, $open, 'respond', ['offer' => 9, 'answer' => 'accept'], 'pisani'));
+        $this->assertRefused('bad_answer', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'maybe'], 'pisani'));
+        $this->assertRefused('no_card', fn () => $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'accept'], 'doria'));
+        $this->assertRefused('no_answer', fn () => $this->act($rules, $declined, 'confirm', ['with' => 'doria']));
+        $this->assertRefused('wrong_phase', fn () => $this->act($rules, array_replace($open, ['phase' => 'lay']), 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani'));
+    }
+
+    public function test_a_yes_is_checked_again_when_the_trade_is_made(): void
+    {
+        $rules = new CaravanRules;
+        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 2], 'want' => ['guards' => 1]]);
+        [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
+        [$game] = $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 2]]);              // the camels went to the lord
+
+        $this->assertRefused('no_card', fn () => $this->act($rules, $game, 'confirm', ['with' => 'pisani']));
+    }
+
+    public function test_an_offer_gives_and_wants_cards_of_the_game_and_gives_only_what_the_team_holds(): void
+    {
+        $rules = new CaravanRules;
+        $offer = fn (array $give, array $want): \Closure => fn () => $this->act($rules, $this->table(), 'offer', ['give' => $give, 'want' => $want]);
+
+        $this->assertRefused('empty', $offer([], ['guards' => 1]));
+        $this->assertRefused('empty', $offer(['camels' => -2], ['guards' => 1]));                  // a negative count is no card
+        $this->assertRefused('empty', $offer(['camels' => 1], []));                                // no gifts
+        $this->assertRefused('no_card', $offer(['camels' => 5], ['guards' => 1]));
+        $this->assertRefused('bad_card', $offer(['camels' => 1], ['silver' => 1]));
+    }
+
+    public function test_the_open_offer_closes_when_the_turn_ends(): void
+    {
+        $rules = new CaravanRules;
+        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
+        [$game] = $this->act($rules, $game, 'done');
+
+        $this->assertSame([null, 'pisani'], [$game['offer'], $game['turn']['flag']]);
+    }
+
+    public function test_the_market_trades_once_a_turn_at_the_towns_rate(): void
+    {
+        $rules = new CaravanRules;
+        $saray = $this->game(['contarini' => ['city' => 'saray'], 'pisani' => []]);
+        [$game, $team] = $this->act($rules, $saray, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]);
+
+        $this->assertSame(self::hand(horses: 1, donkeys: 1, guards: 1), $team['hand']);
+        $this->assertTrue($game['turn']['bought']);
+        $this->assertSame(['market', ['camels' => 2, 'horses' => 1], ['guards' => 1]], [self::lastEvent($game)['type'], self::lastEvent($game)['gave'], self::lastEvent($game)['got']]);
+        $this->assertRefused('already_bought', fn () => $this->act($rules, $game, 'market', ['give' => ['horses' => 1, 'donkeys' => 1, 'guards' => 1], 'take' => ['camels' => 1]]));
+        $this->assertRefused('no_market', fn () => $this->act($rules, $this->game(), 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]));
+        $this->assertRefused('bad_rate', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 2], 'take' => ['guards' => 1]]));
+        $this->assertRefused('bad_card', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['silver' => 1]]));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 3], 'take' => ['guards' => 1]], 'pisani'));
+    }
+
+    public function test_a_market_far_east_gives_two_cards_for_one(): void
+    {
+        $kashgar = $this->game(['contarini' => ['city' => 'kashgar'], 'pisani' => []]);
+        [, $team] = $this->act(new CaravanRules, $kashgar, 'market', ['give' => ['donkeys' => 1], 'take' => ['guards' => 2]]);
+
+        $this->assertSame(self::hand(camels: 2, horses: 2, guards: 2), $team['hand']);
+    }
+
+    public function test_the_amulet_costs_two_cards_in_any_town_and_is_taken_from_its_holder(): void
+    {
+        $rules = new CaravanRules;
+        [$game, $team] = $this->act($rules, $this->table(['amulet' => 'doria']), 'amulet', ['pay' => ['camels' => 1, 'horses' => 1]]);
+
+        $this->assertSame(['contarini', self::hand(camels: 1, horses: 1, donkeys: 1)], [$game['amulet'], $team['hand']]);
+        $event = self::lastEvent($game);
+        $this->assertSame(['amulet', 'doria', 'contarini', false], [$event['type'], $event['from'], $event['to'], $event['drawn']]);
+        $this->assertRefused('already_yours', fn () => $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 1, 'donkeys' => 1]]));
+        $this->assertRefused('bad_price', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['camels' => 1]]));
+        $this->assertRefused('no_card', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['guards' => 2]]));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['camels' => 1, 'guards' => 1]], 'pisani'));
+    }
+
+    public function test_the_amulet_holder_travels_first_and_starts_the_next_round(): void
+    {
+        $rules = $this->unshuffled();
+        $game = $this->game(['contarini' => [], 'pisani' => [], 'doria' => []], [
+            'phase' => 'lay', 'amulet' => 'doria', 'roads' => ['tana-saray' => ['animal' => 'horses', 'flag' => 'pisani']],
+            'turn' => ['flag' => 'doria', 'index' => 2, 'lap' => 2, 'bought' => false],
+        ]);
+
+        [$game] = $this->act($rules, $game, 'done', [], 'doria');
+        $this->assertSame(['travel', ['doria', 'contarini', 'pisani']], [$game['phase'], $game['order']]);   // from the Amulet, not the start
+
+        foreach (['doria', 'contarini', 'pisani'] as $flag) {
+            [$game] = $this->act($rules, $game, 'done', [], $flag);
+        }
+        $this->assertSame([2, 1, 'doria', 'doria'], [$game['round'], $game['button'], $game['start'], $game['turn']['flag']]);
+    }
+}

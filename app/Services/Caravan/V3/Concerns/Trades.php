@@ -4,5 +4,158 @@ declare(strict_types=1);
 
 namespace App\Services\Caravan\V3\Concerns;
 
-/** CaravanRules' trade step (spec R4 to R6). */
-trait Trades {}
+use App\Services\Caravan\CaravanRefused;
+use App\Services\Caravan\V3\CaravanBoard;
+
+/**
+ * CaravanRules' trade step (spec R4 to R6). Catan trading: only the team on turn offers, to the whole table; the
+ * others accept, decline or counter; the team on turn picks one answer. Teams not on turn never trade with each
+ * other: no action lets them. Cards are kind => count.
+ */
+trait Trades
+{
+    /** R4: a new offer replaces the open one; it must give and want something, and give only cards the team holds. */
+    private function offer(array $game, int $i, array $give, array $want): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        if ($give === [] || $want === []) {
+            throw new CaravanRefused('empty');
+        }
+        $this->mustHold($game['teams'][$i]['hand'], $give);
+        $this->mustBeCards($want);
+        $game['offer_seq']++;
+        $game['offer'] = ['id' => $game['offer_seq'], 'from' => $game['teams'][$i]['flag'], 'give' => $give, 'want' => $want, 'answers' => []];
+
+        return $game;
+    }
+
+    /** R4: another team answers the open offer: accept (it must hold what is wanted), decline, or counter (its own give and want). */
+    private function respond(array $game, int $i, int $offerId, string $answer, array $give, array $want): array
+    {
+        if ($game['phase'] !== 'trade') {
+            throw new CaravanRefused('wrong_phase');
+        }
+        $offer = $game['offer'] ?? throw new CaravanRefused('no_offer');
+        $flag = $game['teams'][$i]['flag'];
+        if ($offer['from'] === $flag) {
+            throw new CaravanRefused('own_offer');
+        }
+        if ($offer['id'] !== $offerId) {
+            throw new CaravanRefused('stale_offer');
+        }
+        if (! in_array($answer, ['accept', 'decline', 'counter'], true)) {
+            throw new CaravanRefused('bad_answer');
+        }
+        if ($answer === 'accept') {
+            $this->mustHold($game['teams'][$i]['hand'], $offer['want']);
+        }
+        if ($answer === 'counter') {
+            if ($give === [] || $want === []) {
+                throw new CaravanRefused('empty');
+            }
+            $this->mustHold($game['teams'][$i]['hand'], $give);
+            $this->mustBeCards($want);
+        }
+        $game['offer']['answers'][$flag] = $answer === 'counter' ? ['answer' => 'counter', 'give' => $give, 'want' => $want] : ['answer' => $answer];
+
+        return $game;
+    }
+
+    /** R4: the team on turn trades with one team that accepted or countered; both must still hold their cards. */
+    private function confirm(array $game, int $i, string $with): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        $offer = $game['offer'] ?? throw new CaravanRefused('no_offer');
+        $reply = $offer['answers'][$with] ?? ['answer' => 'none'];
+        $j = $this->find($game, $with);
+        if ($j === null || ! in_array($reply['answer'], ['accept', 'counter'], true)) {
+            throw new CaravanRefused('no_answer');
+        }
+        // What the team on turn gives and gets: its own offer, or the counter seen from its side.
+        [$gives, $gets] = $reply['answer'] === 'accept' ? [$offer['give'], $offer['want']] : [$reply['want'], $reply['give']];
+        $this->mustHold($game['teams'][$i]['hand'], $gives);
+        $this->mustHold($game['teams'][$j]['hand'], $gets);
+        $game['teams'][$i]['hand'] = self::plus(self::minus($game['teams'][$i]['hand'], $gives), $gets);
+        $game['teams'][$j]['hand'] = self::plus(self::minus($game['teams'][$j]['hand'], $gets), $gives);
+        $game['offer'] = null;
+
+        return $this->event($game, 'trade', ['from' => $game['teams'][$i]['flag'], 'to' => $with, 'gave' => $gives, 'got' => $gets]);
+    }
+
+    /** R5: once a trade turn, at the market of the team's town: exactly the town's rate, any kinds. */
+    private function market(array $game, int $i, array $give, array $take): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        $rate = CaravanBoard::city($game['teams'][$i]['city'])['rate'] ?? null;
+        if ($rate === null) {
+            throw new CaravanRefused('no_market');
+        }
+        if ($game['turn']['bought']) {
+            throw new CaravanRefused('already_bought');
+        }
+        if (array_sum($give) !== $rate[0] || array_sum($take) !== $rate[1]) {
+            throw new CaravanRefused('bad_rate');
+        }
+        $this->mustHold($game['teams'][$i]['hand'], $give);
+        $this->mustBeCards($take);
+        $game['teams'][$i]['hand'] = self::plus(self::minus($game['teams'][$i]['hand'], $give), $take);
+        $game['turn']['bought'] = true;
+
+        return $this->event($game, 'market', ['flag' => $game['teams'][$i]['flag'], 'gave' => $give, 'got' => $take]);
+    }
+
+    /** R6: AMULET_PRICE cards of the team's choice, a gift to the lord, in any town; the Amulet is its own from now. */
+    private function buyAmulet(array $game, int $i, array $pay): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        $flag = $game['teams'][$i]['flag'];
+        if ($game['amulet'] === $flag) {
+            throw new CaravanRefused('already_yours');
+        }
+        if (array_sum($pay) !== CaravanBoard::AMULET_PRICE) {
+            throw new CaravanRefused('bad_price');
+        }
+        $this->mustHold($game['teams'][$i]['hand'], $pay);
+        $game['teams'][$i]['hand'] = self::minus($game['teams'][$i]['hand'], $pay);
+
+        return $this->takeAmulet($game, $flag, false);
+    }
+
+    /** Cards a team gives: cards of the game, and in its hand. */
+    private function mustHold(array $hand, array $cards): void
+    {
+        $this->mustBeCards($cards);
+        foreach ($cards as $kind => $n) {
+            if ($hand[$kind] < $n) {
+                throw new CaravanRefused('no_card');
+            }
+        }
+    }
+
+    private function mustBeCards(array $cards): void
+    {
+        foreach (array_keys($cards) as $kind) {
+            if (! in_array($kind, CaravanBoard::CARDS, true)) {
+                throw new CaravanRefused('bad_card');
+            }
+        }
+    }
+
+    private static function plus(array $hand, array $cards): array
+    {
+        foreach ($cards as $kind => $n) {
+            $hand[$kind] += $n;
+        }
+
+        return $hand;
+    }
+
+    private static function minus(array $hand, array $cards): array
+    {
+        foreach ($cards as $kind => $n) {
+            $hand[$kind] -= $n;
+        }
+
+        return $hand;
+    }
+}
