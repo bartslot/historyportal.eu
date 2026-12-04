@@ -47,8 +47,14 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** is free and takes the
    first team that uses it this round. Every land journey **rolls the die**: each 6 brings the raiders a step closer;
    on the third 6 they hit every team at the table (a guard keeps you safe; horses in hand lose 2 cards; others 4).
-7. **The Amulet:** its holder travels first (so first on the boats) and starts the next round. A team gets it by
-   drawing the Amulet card, or by buying it in any town on its trade turn, and takes it from whoever holds it. While nobody holds it, the start moves one seat clockwise each round, like the dealer in poker.
+7. **The Amulet:** its holder travels first (so first on the boats) and starts the next round. At the start of
+   every round it goes back into the stack (nobody holds it); a team gets it by drawing the Amulet card, or by
+   buying it on its trade turn from the team that holds it. While nobody holds it, the start moves one seat
+   clockwise each round, like the dealer in poker.
+8. **Trade options, on by default** (Bart, 2026-12-04: "Yes, make default"): **families** (every team breeds one
+   animal; 3 of its 6 cards each round are that animal) and **trade pays** (after a trade between two teams, each
+   draws one bonus card, once a round per team, not when the same animal goes both ways). `CaravanBoard::OPTIONS`;
+   a table can switch either off.
 8. Every new town gives a **seal**. Most seals after 4 rounds wins.
 9. The class screen shows **one table full screen**; the teacher switches between tables.
 
@@ -95,7 +101,8 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
   empty tables before Start. `MAX_TEAMS = 5` per table (a class of 28 makes 14 teams). One Start starts every table;
   Next, End and Reset act on all tables. Everything else in this spec happens inside one table's game, so
   `CaravanRules` never knows about the others.
-- **T2 Order.** Join order is the seat order, clockwise. The round's **starting team** is the Amulet holder; while
+- **T2 Order.** Join order is the seat order, clockwise. The round's **starting team** is the Amulet holder at the end of
+  the last round (the Amulet then goes back into the stack, event `amulet_back`); while
   nobody holds the Amulet, it is the first seat in round 1 and moves one seat clockwise each round (the poker
   button). Trade and lay go clockwise from the starting team; travel goes clockwise from the Amulet holder at the
   moment travel begins (a team that bought the Amulet this round travels first), else from the starting team.
@@ -144,7 +151,8 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
   `no_card`.
 - **R6 The Amulet** `amulet {pay: {kind: n}}` on the team's own trade turn, at any stop (the start and villages too, the lord of the
   region holds court everywhere): `AMULET_PRICE = 2` cards of its choice, a gift to the lord; the team takes the
-  Amulet from whoever holds it. Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`,
+  Amulet from the team that holds it (nobody holds it: refused `no_holder`; it is in the stack, only the draw brings
+  it out). Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`, `no_holder`,
   `already_yours`, `bad_price`, `no_card`. Event `amulet {from, to}`. Drawn as a paiza, the metal pass Mongol khans
   gave travellers for first right at the relay stations; called the Amulet on screen.
 - `ActCaravanRequest::ACTIONS` gains `done` (Pass in lay, Done in trade and travel), `offer`, `respond`, `confirm`,
