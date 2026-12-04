@@ -13,8 +13,11 @@ final class CaravanReport
     /** @var list<array> */
     private array $games = [];
 
-    /** @param  string  $variant  the trade options played, for the first line */
-    public function __construct(private readonly string $variant = 'none') {}
+    /**
+     * @param  string  $variant  the options played, for the first line
+     * @param  array<string, int>  $tuning  the table's `rounds` and `hand`, for the first line; each key not given is the board's
+     */
+    public function __construct(private readonly string $variant = 'none', private readonly array $tuning = []) {}
 
     /** @param  array<string, string>  $strategies  flag => bot name */
     public function add(array $result, array $strategies): void
@@ -47,6 +50,7 @@ final class CaravanReport
             'raids' => count($raids),
             'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
             'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
+            'journeys' => count($of('roll')) + count($of('boat')) + count($of('path')),
             'boats' => count($of('boat')),
             'paths' => count($of('path')),
             'trades' => count($of('trade')),
@@ -67,7 +71,7 @@ final class CaravanReport
         $avg = fn (string $key): float => array_sum(array_column($this->games, $key)) / $n;
         $minutes = array_column($this->games, 'minutes') ?: [0];
         $lines = [
-            'Variant: '.$this->variant,
+            sprintf('Variant: %s | Rounds: %d, hand: %d', $this->variant, $this->tuning['rounds'] ?? CaravanBoard::ROUNDS, $this->tuning['hand'] ?? CaravanBoard::HAND),
             'Games: '.count($this->games),
             sprintf('Minutes per game: avg %.1f, min %.1f, max %.1f (every action counted as %s seconds: a guess until a class plays)',
                 array_sum($minutes) / $n, min($minutes), max($minutes), json_encode(CaravanSimulator::THINK)),
@@ -86,8 +90,8 @@ final class CaravanReport
                     ucfirst($by), $key, $share('won'), $mean($list, 'score'), $mean($list, 'seals'), $mean($list, 'silver'), $share('far'), count($list));
             }
         }
-        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, paths %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
-            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('paths'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
+        $lines[] = sprintf('Per game: journeys %.1f, raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, paths %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
+            $avg('journeys'), $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('paths'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
         $lines[] = sprintf('Timeouts per game: %.1f; refusals of sensible bots: %d', $avg('timeouts'), $this->sensibleRefusals());
         $violations = array_merge(...array_column($this->games, 'violations'));
         $lines[] = 'Broken rules: '.count($violations);

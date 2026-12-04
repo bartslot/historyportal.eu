@@ -115,7 +115,7 @@ final class GreedyBot implements CaravanBot
             return [];
         }
         $spare = $shop->spare();
-        $last = $game['round'] === CaravanBoard::ROUNDS;
+        $last = $game['round'] === CaravanBoard::roundsOf($game);
         $keep = $price === 1 && ! $last ? 2 : 0;
         $sell = [];
         for ($left = array_sum($spare) - $keep; $left > 0; $left--) {
@@ -193,7 +193,7 @@ final class GreedyBot implements CaravanBot
             }
             $new = $edge['to'] !== CaravanBoard::START && ! CaravanBoard::isVillage($edge['to']) && ! in_array($edge['to'], $me['seals'], true);
             $closer = $target !== null ? $toTarget[$me['city']] - $toTarget[$edge['to']] : 0;
-            // A camp ends the turn, so it comes last: every other journey scores above it.
+            // A camp is a stop (no seal, no market), so it comes last: every other journey scores above it.
             $score = ($new ? 10 : 0) + $closer + ($edge['boat'] !== null ? 1 : 0) - (CaravanBoard::isCamp($edge['to']) ? 0.5 : 0);
             if (($new || $closer > 0) && $score > $bestScore) {
                 [$best, $bestScore] = [$edge, $score];

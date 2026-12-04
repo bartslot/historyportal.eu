@@ -30,9 +30,8 @@ trait LaysAndTravels
     }
 
     /**
-     * R1 to R3: a journey on the team's travel turn (it may make several while it can pay). By land: a road with an animal, one card of it, then the die.
-     * By boat: BOAT_FARE Boat cards (taken from the hand by itself, no other card pays), no die, and the boat is gone for the round. A new city gives its seal. The turn ends by itself
-     * when no journey the team can pay for is left.
+     * R1 to R3: one journey on the team's travel turn (J1: it makes at most one a round). By land: a road with an animal, one card of it, then the die.
+     * By boat: BOAT_FARE Boat cards (taken from the hand by itself, no other card pays), no die, and the boat is gone for the round. A new city gives its seal. The turn ends with the journey.
      *
      * @return array{0: array, 1: array{seal: ?string, roll: ?int}}
      */
@@ -69,14 +68,9 @@ trait LaysAndTravels
         if (! $byBoat && ! isset($path)) {
             [$game, $roll] = $this->rollDie($game, $team['flag']);
         }
-        if (isset($path) && CaravanBoard::isCamp($city)) {
-            return [$this->endTurn($game, $now), ['seal' => $seal, 'roll' => null]];
-        }
-        if (! $this->canTravel($game, $game['teams'][$i])) {
-            $game = $this->endTurn($game, $now);
-        }
 
-        return [$game, ['seal' => $seal, 'roll' => $roll]];
+        // One journey a round: the turn ends with it.
+        return [$this->endTurn($game, $now), ['seal' => $seal, 'roll' => $roll]];
     }
 
     /** A city reached for the first time gives its seal; the start city and the villages give none. @return array{0: array, 1: ?string} */

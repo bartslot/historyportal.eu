@@ -41,7 +41,7 @@ final class LayAndTravelTest extends RulesCase
         $this->assertSame(['saraichuk', ['saraichuk'], 1], [$team['city'], $team['seals'], $team['hand']['horses']]);
         $this->assertSame(['seal' => 'saraichuk', 'roll' => 3], $result);
         $this->assertSame(['seal', 'roll'], self::types($game));
-        $this->assertSame([0, 'contarini'], [$game['raiders'], $game['turn']['flag']]);   // a horse left for the road back
+        $this->assertSame([0, 'pisani'], [$game['raiders'], $game['turn']['flag']]);   // one journey a round: the turn ended
     }
 
     public function test_a_journey_is_refused_without_a_road_an_animal_or_its_card(): void
@@ -109,17 +109,17 @@ final class LayAndTravelTest extends RulesCase
         $this->assertSame(['travel', 'contarini'], [$game['phase'], $game['turn']['flag']]);
     }
 
-    public function test_walking_a_river_path_into_a_camp_is_free_rolls_no_die_and_ends_the_turn(): void
+    public function test_walking_a_river_path_into_a_camp_is_free_and_rolls_no_die(): void
     {
-        $game = $this->game(['contarini' => ['city' => 'jend', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand(boats: 1)]], ['phase' => 'travel']);
+        $game = $this->game(['contarini' => ['city' => 'jend', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand(horses: 1)]], ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAICHUK]);
         [$game, $team, $result] = $this->act($this->rules(), $game, 'move', ['city' => 'syr-camp']);   // no roll may happen
 
         $this->assertSame(['syr-camp', [], ['seal' => null, 'roll' => null], self::hand()], [$team['city'], $team['seals'], $result, $team['hand']]);
         $this->assertSame(['path', 'contarini', 'jend-syr-camp'], [self::lastEvent($game)['type'], self::lastEvent($game)['flag'], self::lastEvent($game)['path']]);
-        $this->assertSame('pisani', $game['turn']['flag']);        // the camp ended its travel turn
+        $this->assertSame('pisani', $game['turn']['flag']);        // a journey ends the travel turn, a camp is no exception
 
         // Next round it walks on from the camp for free, and Chach gives its seal.
-        $next = $this->game(['contarini' => ['city' => 'syr-camp', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand()]], ['phase' => 'travel']);
+        $next = $this->game(['contarini' => ['city' => 'syr-camp', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand(horses: 1)]], ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAICHUK]);
         [, $team, $result] = $this->act($this->rules(), $next, 'move', ['city' => 'chach']);
         $this->assertSame(['chach', 'chach', ['chach']], [$team['city'], $result['seal'], $team['seals']]);
     }
@@ -147,7 +147,8 @@ final class LayAndTravelTest extends RulesCase
         [$game, $team, $result] = $this->act($this->rules(2), $game, 'move', ['city' => 'astrakhan']);
         $this->assertSame([null, ['saraichuk']], [$result['seal'], $team['seals']]);
 
-        [, $team, $result] = $this->act($this->rules(2), $game, 'move', ['city' => 'saraichuk']);
+        $back = $this->game(['contarini' => ['city' => 'astrakhan', 'seals' => ['saraichuk']], 'pisani' => []], ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAICHUK]);
+        [, $team, $result] = $this->act($this->rules(2), $back, 'move', ['city' => 'saraichuk']);
         $this->assertSame([null, ['saraichuk']], [$result['seal'], $team['seals']]);
     }
 
@@ -170,9 +171,10 @@ final class LayAndTravelTest extends RulesCase
             'astrakhan-terek' => ['animal' => 'horses', 'flag' => 'pisani'], 'terek-derbent' => ['animal' => 'horses', 'flag' => 'pisani'],
         ]]);
         $this->assertRefused('no_road', fn () => $this->act($this->rules(), $land, 'move', ['city' => 'derbent']));
-        [$land, $team] = $this->act($this->rules(3), $land, 'move', ['city' => 'terek']);
+        [, $team] = $this->act($this->rules(3), $land, 'move', ['city' => 'terek']);
         $this->assertSame('terek', $team['city']);
-        [, $team] = $this->act($this->rules(3), $land, 'move', ['city' => 'derbent']);
+        $second = $this->game(['contarini' => ['city' => 'terek'], 'pisani' => []], ['phase' => 'travel', 'roads' => $land['roads']]);
+        [, $team] = $this->act($this->rules(3), $second, 'move', ['city' => 'derbent']);
         $this->assertSame('derbent', $team['city']);
     }
 
@@ -190,7 +192,7 @@ final class LayAndTravelTest extends RulesCase
             'contarini' => ['hand' => self::hand(camels: 2, horses: 2)],
             'pisani' => ['hand' => self::hand(camels: 3, guards: 1)],
             'doria' => ['hand' => self::hand(camels: 2, donkeys: 1)],
-        ], ['phase' => 'travel', 'raiders' => 2, 'roads' => self::HORSES_TO_SARAICHUK]);
+        ], ['phase' => 'travel', 'raiders' => 2, 'roads' => self::HORSES_TO_SARAICHUK + ['astrakhan-terek' => ['animal' => 'camels', 'flag' => 'doria']]]);
 
         // The 6, then each lost card picked at random (a 1: the first card in the hand).
         [$game] = $this->act($this->rules(6, 1, 1, 1, 1, 1), $game, 'move', ['city' => 'saraichuk']);
@@ -200,6 +202,6 @@ final class LayAndTravelTest extends RulesCase
         $this->assertSame(self::hand(), self::team($game, 'doria')['hand']);                   // 4 to lose, it held 3
         $raid = self::lastEvent($game);
         $this->assertSame(['raid', 'contarini', ['contarini' => 2, 'doria' => 3], ['pisani']], [$raid['type'], $raid['by'], $raid['losses'], $raid['guarded']]);
-        $this->assertSame([0, 'contarini'], [$game['raiders'], $game['turn']['flag']]);
+        $this->assertSame([0, 'pisani'], [$game['raiders'], $game['turn']['flag']]);
     }
 }

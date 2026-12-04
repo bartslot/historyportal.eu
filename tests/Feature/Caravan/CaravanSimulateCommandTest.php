@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Caravan;
 
+use App\Services\Caravan\V3\CaravanBoard;
 use Tests\TestCase;
 
 final class CaravanSimulateCommandTest extends TestCase
@@ -38,6 +39,16 @@ final class CaravanSimulateCommandTest extends TestCase
             ->expectsOutputToContain('Variant: families,trade-pays')
             ->expectsOutputToContain('Broken rules: 0')
             ->assertSuccessful();
+    }
+
+    public function test_the_header_names_the_rounds_and_hand_and_they_can_be_set(): void
+    {
+        $this->artisan('caravan:simulate', ['--games' => 2])
+            ->expectsOutputToContain('Rounds: '.CaravanBoard::ROUNDS.', hand: '.CaravanBoard::HAND)->assertSuccessful();
+        $this->artisan('caravan:simulate', ['--games' => 2, '--rounds' => 3, '--hand' => 4])
+            ->expectsOutputToContain('Rounds: 3, hand: 4')->expectsOutputToContain('Broken rules: 0')->assertSuccessful();
+        $this->artisan('caravan:simulate', ['--rounds' => 1])->assertFailed();
+        $this->artisan('caravan:simulate', ['--hand' => 'many'])->assertFailed();
     }
 
     public function test_an_unknown_variant_is_an_error(): void

@@ -62,7 +62,7 @@ final class SimulationTest extends TestCase
         $report->add($result, $strategies);
         $lines = implode("\n", $report->lines());
 
-        foreach (['Games: 1', 'Strategy greedy', 'Strategy amulet', 'Strategy loner', 'Seat 1', 'Seat 4', 'Per game: raids', 'score ', 'silver per team', 'sales ', 'Broken rules: 0'] as $part) {
+        foreach (['Games: 1', 'Strategy greedy', 'Strategy amulet', 'Strategy loner', 'Seat 1', 'Seat 4', 'Per game: journeys', 'raids ', 'score ', 'silver per team', 'sales ', 'Broken rules: 0'] as $part) {
             $this->assertStringContainsString($part, $lines);
         }
     }

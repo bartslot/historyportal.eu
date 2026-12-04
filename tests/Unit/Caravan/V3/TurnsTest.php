@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan\V3;
 
+use App\Services\Caravan\V3\CaravanBoard;
 use App\Services\Caravan\V3\CaravanRules;
 
 /** Spec T2 to T5: seats, the button, the steps, the laps, the clock, a team that is away, the end, joining, reset. */
@@ -141,9 +142,9 @@ final class TurnsTest extends RulesCase
         $this->assertRefused('not_joined', fn () => $this->act($rules, $this->game(), 'done', [], 'doria'));
     }
 
-    public function test_the_last_turn_of_round_four_ends_the_game(): void
+    public function test_the_last_turn_of_the_last_round_ends_the_game(): void
     {
-        $game = $this->game(over: ['phase' => 'travel', 'round' => 4, 'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 1, 'bought' => false]]);
+        $game = $this->game(over: ['phase' => 'travel', 'round' => CaravanBoard::ROUNDS, 'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 1, 'bought' => false]]);
         [$game] = $this->act($this->baseRules(), $game, 'done', [], 'pisani');
 
         $this->assertSame(['finished', null, null], [$game['phase'], $game['turn'], $game['ends_at']]);

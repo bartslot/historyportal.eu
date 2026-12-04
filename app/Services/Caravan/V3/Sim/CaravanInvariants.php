@@ -21,7 +21,7 @@ final class CaravanInvariants
         if (! in_array($game['phase'], ['lobby', ...CaravanBoard::STEPS, 'finished'], true)) {
             $bad[] = "phase {$game['phase']}";
         }
-        if ($game['round'] < 0 || $game['round'] > CaravanBoard::ROUNDS) {
+        if ($game['round'] < 0 || $game['round'] > CaravanBoard::roundsOf($game)) {
             $bad[] = "round {$game['round']}";
         }
         if ($game['seats'] !== $flags) {

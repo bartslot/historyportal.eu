@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Caravan\V3\CaravanBoard;
+use App\Services\Caravan\V3\CaravanRules;
 use App\Services\Caravan\V3\Sim\CaravanReport;
 use App\Services\Caravan\V3\Sim\CaravanSimulator;
 use Illuminate\Console\Command;
+use InvalidArgumentException;
 
 /**
  * Bart, 2026-12-04: "we need to test it out first, to balance the game, with bots. This can be purely in code."
@@ -22,6 +24,8 @@ final class CaravanSimulate extends Command
         {--games=200 : how many games}
         {--seed=1 : the first game\'s seed; game n plays seed + n}
         {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}
+        {--rounds= : rounds per game, 2 to 16 (default: CaravanBoard::ROUNDS)}
+        {--hand= : cards dealt a team a round, 1 to 10 (default: CaravanBoard::HAND)}
         {--variant= : trade options, comma separated: none, families, trade-pays (default: the game\'s rules, CaravanBoard::OPTIONS)}';
 
     protected $description = 'Play caravan v3 tables with bots, purely in code: the balance and any broken rule';
@@ -47,12 +51,26 @@ final class CaravanSimulate extends Command
         foreach ($variant as $v) {
             $options[self::VARIANTS[$v]] = true;
         }
+        $tuning = [];
+        foreach (['rounds', 'hand'] as $key) {
+            $set = trim((string) $this->option($key));
+            if ($set !== '') {
+                $tuning[$key] = ctype_digit($set) ? (int) $set : $set;
+            }
+        }
+        try {
+            new CaravanRules(null, [], $tuning);
+        } catch (InvalidArgumentException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $name = $variant === [] ? 'none' : implode(',', $variant);
-        $report = new CaravanReport($given === '' ? $name." (the game's rules)" : $name);
+        $report = new CaravanReport($given === '' ? $name." (the game's rules)" : $name, $tuning);
         $first = (int) $this->option('seed');
         $games = max(1, (int) $this->option('games'));
         for ($g = 0; $g < $games; $g++) {
-            [$result, $strategies] = CaravanSimulator::seeded($first + $g, $bots, $g, $options);
+            [$result, $strategies] = CaravanSimulator::seeded($first + $g, $bots, $g, $options, $tuning);
             $report->add($result, $strategies);
         }
         foreach ($report->lines() as $line) {

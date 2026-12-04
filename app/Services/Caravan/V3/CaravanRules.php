@@ -16,7 +16,7 @@ use InvalidArgumentException;
  * chance through the injected die. A tap becomes act(), which returns the changed state or throws CaravanRefused.
  * PHP arrays are values, so every function returns a changed copy and a refusal changes nothing.
  *
- * Four rounds of draw, trade, lay and travel, the teams taking turns clockwise from the round's starting team.
+ * Rounds (the table's `rounds`) of draw, trade, lay and travel, the teams taking turns clockwise from the round's starting team.
  * This file: joining, the turns and the clock, the draw, the Amulet changing hands. Lay and travel:
  * Concerns\LaysAndTravels. Offers, the market and buying the Amulet: Concerns\Trades.
  */
@@ -33,14 +33,18 @@ final class CaravanRules
     /** @var callable(int): int */
     private $roll;
 
-    /** @var array{families: bool, trade_pays: bool} */
+    /** @var array<string, bool> */
     private array $options;
+
+    /** @var array{rounds: int, hand: int} */
+    private array $tuning;
 
     /**
      * @param  (callable(int): int)|null  $roll  a die with that many sides, 1..n
      * @param  array<string, bool>  $options  `families` (each team breeds one animal), `trade_pays` (a trade draws a bonus card); each key not given plays as CaravanBoard::OPTIONS
+     * @param  array<string, int>  $tuning  `rounds` and `hand` of this table, whole numbers within CaravanBoard::TUNING; each key not given plays as CaravanBoard::ROUNDS and HAND
      */
-    public function __construct(?callable $roll = null, array $options = [])
+    public function __construct(?callable $roll = null, array $options = [], array $tuning = [])
     {
         $this->roll = $roll ?? static fn (int $sides): int => random_int(1, $sides);
         $unknown = array_diff(array_keys($options), array_keys(CaravanBoard::OPTIONS));
@@ -53,6 +57,17 @@ final class CaravanRules
             }
         }
         $this->options = array_replace(CaravanBoard::OPTIONS, $options);
+        $unknown = array_diff(array_keys($tuning), array_keys(CaravanBoard::TUNING));
+        if ($unknown !== []) {
+            throw new InvalidArgumentException('No caravan setting '.implode(', ', $unknown).'.');
+        }
+        foreach ($tuning as $key => $n) {
+            [$low, $high] = CaravanBoard::TUNING[$key];
+            if (! is_int($n) || $n < $low || $n > $high) {
+                throw new InvalidArgumentException("Caravan setting {$key} is a whole number from {$low} to {$high}.");
+            }
+        }
+        $this->tuning = array_replace(['rounds' => CaravanBoard::ROUNDS, 'hand' => CaravanBoard::HAND], $tuning);
     }
 
     public function newGame(): array
@@ -61,7 +76,7 @@ final class CaravanRules
             'phase' => 'lobby', 'round' => 0, 'ends_at' => null,
             'seats' => [], 'button' => 0, 'start' => null, 'order' => [], 'turn' => null, 'turn_seq' => 0,
             'amulet' => null, 'roads' => [], 'boats' => [], 'raiders' => 0, 'offer' => null, 'offer_seq' => 0,
-            'teams' => [], 'events' => [], 'event_seq' => 0, 'options' => $this->options,
+            'teams' => [], 'events' => [], 'event_seq' => 0, 'options' => $this->options, 'tuning' => $this->tuning,
         ];
     }
 
@@ -229,7 +244,7 @@ final class CaravanRules
 
         $counters = ['event_seq' => $game['event_seq'], 'turn_seq' => $game['turn_seq'], 'offer_seq' => $game['offer_seq']];
 
-        return ['teams' => $teams, 'seats' => array_column($teams, 'flag'), 'options' => $game['options'] ?? $this->options] + $counters + $this->newGame();
+        return ['teams' => $teams, 'seats' => array_column($teams, 'flag'), 'options' => $game['options'] ?? $this->options, 'tuning' => $game['tuning'] ?? $this->tuning] + $counters + $this->newGame();
     }
 
     /**
@@ -381,7 +396,7 @@ final class CaravanRules
 
     private function endRound(array $game, int $now): array
     {
-        if ($game['round'] >= CaravanBoard::ROUNDS) {
+        if ($game['round'] >= CaravanBoard::roundsOf($game)) {
             return $this->finish($game);
         }
         $game['button'] = ($game['button'] + 1) % count($game['seats']);
@@ -414,7 +429,7 @@ final class CaravanRules
             [$stack[$k], $stack[$j]] = [$stack[$j], $stack[$k]];
         }
         $order = $this->clockwise($game['seats'], $first);
-        $draws = array_fill_keys($order, CaravanBoard::HAND);
+        $draws = array_fill_keys($order, CaravanBoard::handOf($game));
         if ($game['options']['families'] ?? false) {
             foreach ($order as $flag) {
                 [$stack, $taken] = $this->takeFamily($stack, $game['teams'][$this->find($game, $flag)], $game['seats']);
@@ -422,7 +437,7 @@ final class CaravanRules
                 $draws[$flag] -= $taken['n'];
             }
         }
-        for ($c = 0; $c < CaravanBoard::HAND; $c++) {
+        for ($c = 0; $c < CaravanBoard::handOf($game); $c++) {
             foreach ($order as $flag) {
                 if ($draws[$flag] === 0 || $stack === []) {
                     continue;

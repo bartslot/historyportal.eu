@@ -30,7 +30,14 @@ final class CaravanBoard
 
     public const HAND = 6;
 
-    public const ROUNDS = 4;
+    /**
+     * Rounds a table plays unless it sets `rounds` (2 to 16). Draft: Bart, 2026-12-04, "moving cost 1 round": a team
+     * makes one journey a round, so a game needs more rounds than the four it had.
+     */
+    public const ROUNDS = 8;
+
+    /** The range a table may set `rounds` and `hand` to. */
+    public const TUNING = ['rounds' => [2, 16], 'hand' => [1, 10]];
 
     /** A round's steps after the draw, in order. */
     public const STEPS = ['trade', 'lay', 'travel'];
@@ -292,6 +299,18 @@ final class CaravanBoard
         }
 
         return $memo[$key] = $dist;
+    }
+
+    /** The rounds this table plays (its tuning, else the default). */
+    public static function roundsOf(array $game): int
+    {
+        return $game['tuning']['rounds'] ?? self::ROUNDS;
+    }
+
+    /** The cards a team is dealt a round at this table (its tuning, else the default). */
+    public static function handOf(array $game): int
+    {
+        return $game['tuning']['hand'] ?? self::HAND;
     }
 
     /** The board as a screen gets it, once (not in every poll). */
