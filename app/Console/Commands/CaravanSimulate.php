@@ -22,7 +22,7 @@ final class CaravanSimulate extends Command
         {--games=200 : how many games}
         {--seed=1 : the first game\'s seed; game n plays seed + n}
         {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}
-        {--variant= : trade options, comma separated: none, families, trade-pays (default: the game\'s rules, both on)}';
+        {--variant= : trade options, comma separated: none, families, trade-pays (default: the game\'s rules, CaravanBoard::OPTIONS)}';
 
     protected $description = 'Play caravan v3 tables with bots, purely in code: the balance and any broken rule';
 
@@ -35,7 +35,7 @@ final class CaravanSimulate extends Command
             return self::FAILURE;
         }
         $given = trim((string) $this->option('variant'));
-        $variant = $given === '' ? array_keys(self::VARIANTS) : array_values(array_filter(array_map('trim', explode(',', $given))));
+        $variant = $given === '' ? array_keys(array_filter(self::VARIANTS, fn (string $option): bool => CaravanBoard::OPTIONS[$option])) : array_values(array_filter(array_map('trim', explode(',', $given))));
         $variant = $variant === ['none'] ? [] : $variant;
         $unknown = array_diff($variant, array_keys(self::VARIANTS));
         if ($unknown !== []) {

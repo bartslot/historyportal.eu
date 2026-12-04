@@ -33,10 +33,10 @@ final class OptionsTest extends RulesCase
 
     public function test_no_options_play_the_games_rules_and_each_key_overrides_alone(): void
     {
-        $this->assertSame(['families' => true, 'trade_pays' => true], CaravanBoard::OPTIONS);
+        $this->assertSame(['families' => false, 'trade_pays' => true], CaravanBoard::OPTIONS);
         $this->assertSame(CaravanBoard::OPTIONS, (new CaravanRules)->newGame()['options']);
-        $this->assertSame(['families' => false, 'trade_pays' => true], (new CaravanRules(null, ['families' => false]))->newGame()['options']);
-        $this->assertSame(['families' => true, 'trade_pays' => false], (new CaravanRules(null, ['trade_pays' => false]))->newGame()['options']);
+        $this->assertSame(['families' => true, 'trade_pays' => true], (new CaravanRules(null, ['families' => true]))->newGame()['options']);
+        $this->assertSame(['families' => false, 'trade_pays' => false], (new CaravanRules(null, ['trade_pays' => false]))->newGame()['options']);
         $this->assertSame(['families' => false, 'trade_pays' => false], $this->baseRules()->newGame()['options']);
     }
 

@@ -53,10 +53,12 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
    every round it goes back into the stack (nobody holds it); a team gets it by drawing the Amulet card, or by
    buying it on its trade turn from the team that holds it. While nobody holds it, the start moves one seat
    clockwise each round, like the dealer in poker.
-8. **Trade options, on by default** (Bart, 2026-12-04: "Yes, make default"): **families** (every team breeds one
-   animal; 3 of its 6 cards each round are that animal) and **trade pays** (after a trade between two teams, each
-   draws one bonus card, once a round per team, not when the same animal goes both ways). `CaravanBoard::OPTIONS`;
-   a table can switch either off.
+8. **Trade options** (`CaravanBoard::OPTIONS`; a table can switch either one): **trade pays**, on by default (after a
+   trade between two teams, each draws one bonus card, once a round per team, not when the same animal goes both
+   ways), and **families**, off by default (every team breeds one animal; 3 of its 6 cards each round are that
+   animal). Both were on (Bart: "Yes, make default"); families went off once cards were kept (Bart: "we should turn
+   families off"): with 4 teams two breed camels, the first one dealt drains the 11 camels, and only camels cross the
+   desert to the far east (seat 1 won 51 to 55 % of bot games, the donkey family 7 to 8 %).
 9. **Silver:** on its trade turn a team may sell cards for silver in a city, never in a village (Bart: "you can sell
    the cards for silver (only in cities)"): "close to home 1 card for 1 silver. 1 card for 2 silver.. Far east 1
    for 3". As often as it likes.

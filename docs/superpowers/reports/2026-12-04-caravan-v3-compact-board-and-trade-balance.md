@@ -147,7 +147,21 @@ Mixed bots, trade pays only (seed 1): amulet bot 22 %, greedy 36 %, loner 5 %. *
 **Families now decide the game.** The money is in the far east (3 silver a card) behind desert roads that only
 camels cross. With 4 teams and 3 animals, seats 1 and 4 both breed camels and share 11 camels in a deck that no
 longer resets; seat 1 is dealt first and starves seat 4; seat 3 breeds donkeys (mountains), the least useful. With
-families off, average scores are within 3 points; the remaining seat spread is mostly tie-breaks between bots that
-play alike (the tie goes to more seals).
+families off, average scores are within 3 to 4 points.
 
-Decision for Bart: families off by default (trade pays alone), now that cards are kept and silver counts.
+### Families off by default (Bart: "we should turn families off")
+
+`CaravanBoard::OPTIONS` is now families off, trade pays on; `caravan:simulate` with no `--variant` follows it. A table
+can still switch families on. 135 tests green, 0 broken rules in 1,500 games below.
+
+| Run, 300 games, seed 1000 (5000) | Result |
+|---|---|
+| 4 greedy, wins by seat | 17 / 39 / 22 / 22 % (18 / 39 / 25 / 18 %), 6.8 trades, 9.2 minutes |
+| 3 greedy | 29 / 50 / 21 % |
+| 5 greedy | 19 / 36 / 20 / 13 / 12 % |
+| Mixed bots, seed 1 | amulet bot 24 %, greedy 36 %, loner 5 %, Amulet bought 0.2 a game |
+
+**Open: seat 2 wins too often** (36 to 50 % at every table size), though seat 1 has the higher average score (49.6
+against 49.3). Not tie-breaks: the top score is tied in only 30 of 300 games, and seat 2 wins about 110 games
+outright. Seat 1 ends with the most silver and the fewest seals, seat 2 with the most seals: something in the order
+of turns (who travels or lays right after whom) favours the second seat. Not yet found.

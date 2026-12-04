@@ -56,8 +56,12 @@ final class CaravanBoard
     /** A boat costs one card of the team's choice (Bart, 2026-12-04: "boats do need a card. you pay for transport"). */
     public const BOAT_FARE = 1;
 
-    /** The game's rules (Bart, 2026-12-04, "Yes, make default"): the trade options a table plays with unless it says otherwise. */
-    public const OPTIONS = ['families' => true, 'trade_pays' => true];
+    /**
+     * The game's rules: the trade options a table plays with unless it says otherwise. Both were on (Bart, 2026-12-04,
+     * "Yes, make default"); families went off once cards were kept (Bart, 2026-12-04: "we should turn families off"):
+     * two teams breed camels, the first one dealt drains them, and camels are the only way to the far east.
+     */
+    public const OPTIONS = ['families' => false, 'trade_pays' => true];
 
     /** Which animals walk which land (M2). */
     public const LAND = [

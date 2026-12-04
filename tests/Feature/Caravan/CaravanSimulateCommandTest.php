@@ -26,7 +26,7 @@ final class CaravanSimulateCommandTest extends TestCase
     public function test_it_plays_the_games_rules_by_default_and_names_a_variant(): void
     {
         $this->artisan('caravan:simulate', ['--games' => 2])
-            ->expectsOutputToContain("Variant: families,trade-pays (the game's rules)")
+            ->expectsOutputToContain("Variant: trade-pays (the game's rules)")
             ->assertSuccessful();
         $this->artisan('caravan:simulate', ['--games' => 2, '--variant' => 'none'])
             ->expectsOutputToContain('Variant: none')->assertSuccessful();
