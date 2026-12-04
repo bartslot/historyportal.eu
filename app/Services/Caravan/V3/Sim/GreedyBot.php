@@ -64,7 +64,7 @@ final class GreedyBot implements CaravanBot
         return ['respond', ['offer' => $offer['id'], 'answer' => $reply[0]] + $reply[1]];
     }
 
-    /** Confirm a useful yes; else one offer; else the Amulet when a boat is ahead; else the market; then Done. */
+    /** Confirm a useful yes; else one offer; else the Amulet when a boat is ahead; else the market; then spare cards for silver; then Done. */
     private function trade(array $game, array $me): array
     {
         $shop = new ShoppingList($game, $me);
@@ -96,7 +96,35 @@ final class GreedyBot implements CaravanBot
             return ['market', ['give' => self::cheapest($me['hand'], $rate[0], $need, $shop->spare()), 'take' => [$need => $rate[1]]]];
         }
 
-        return ['done', []];
+        $sale = $this->sale($game, $me, $shop);
+
+        return $sale === [] ? ['done', []] : ['sell', ['cards' => $sale]];
+    }
+
+    /**
+     * Spare cards to sell for silver here (selling is not trading with teams: the loner does it too). A boat on its
+     * way keeps one spare card for the fare. At 2 or 3 silver a card all of it goes; at 1 only what is spare beyond
+     * two; in the last round all of it, wherever a city pays.
+     *
+     * @return array<string, int>
+     */
+    private function sale(array $game, array $me, ShoppingList $shop): array
+    {
+        $price = CaravanBoard::city($me['city'])['silver'] ?? null;
+        if ($price === null) {
+            return [];
+        }
+        $spare = $shop->spare();
+        $last = $game['round'] === CaravanBoard::ROUNDS;
+        $keep = ($this->boatAhead($game, $me) && ! $last ? 1 : 0) + ($price === 1 && ! $last ? 2 : 0);
+        $sell = [];
+        for ($left = array_sum($spare) - $keep; $left > 0; $left--) {
+            $kind = array_search(max($spare), $spare, true);
+            $spare[$kind]--;
+            $sell[$kind] = ($sell[$kind] ?? 0) + 1;
+        }
+
+        return $sell;
     }
 
     /** The confirm input for the first answer that gives it a needed card for spare ones (or, with `trade_pays`, any 1-for-1 swap of two kinds that earns its bonus); null when none does. */

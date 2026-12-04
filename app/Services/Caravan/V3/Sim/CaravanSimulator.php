@@ -63,6 +63,7 @@ final class CaravanSimulator
         $stats = ['actions' => 0, 'timeouts' => 0, 'refused' => [], 'events' => []];
         $violations = [];
         $seen = 0;
+        $before = null;
         while (true) {
             $new = array_values(array_filter($game['events'], fn (array $e): bool => $e['id'] > $seen));
             if ($new !== [] && $new[0]['id'] !== $seen + 1) {
@@ -70,10 +71,11 @@ final class CaravanSimulator
             }
             $seen = $new === [] ? $seen : $new[count($new) - 1]['id'];
             $stats['events'] = [...$stats['events'], ...$new];
-            $violations = [...$violations, ...CaravanInvariants::check($game), ...$ledger->follow($new, $game)];
+            $violations = [...$violations, ...CaravanInvariants::check($game, $before), ...$ledger->follow($new, $game)];
             if ($game['phase'] === 'finished' || $stats['actions'] >= self::MAX_ACTIONS) {
                 break;
             }
+            $before = $game;
             [$game, $now] = $this->step($game, $now, $stats);
             $stats['actions']++;
         }

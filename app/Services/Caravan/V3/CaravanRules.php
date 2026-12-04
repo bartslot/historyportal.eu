@@ -69,7 +69,7 @@ final class CaravanRules
     {
         return [
             'flag' => $flag, 'name' => $name, 'joined_at' => $now, 'seen_at' => $now, 'epoch' => 0, 'released' => false,
-            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [],
+            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [], 'silver' => 0,
         ];
     }
 
@@ -155,6 +155,7 @@ final class CaravanRules
             'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],
             'market' => [$this->market($game, $i, self::cards($input['give'] ?? []), self::cards($input['take'] ?? [])), []],
             'amulet' => [$this->buyAmulet($game, $i, self::cards($input['pay'] ?? [])), []],
+            'sell' => [$this->sell($game, $i, self::cards($input['cards'] ?? [])), []],
             default => throw new InvalidArgumentException("No caravan action '{$action}'."),
         };
     }
@@ -232,24 +233,26 @@ final class CaravanRules
     }
 
     /**
-     * Most seals first; on equal seals, the team that reached that number first (its `sealed_at`). Only teams with
-     * no seal share a place.
+     * Score first (a seal is SEAL_POINTS, a silver coin one), then more seals, then the team that reached its seal
+     * count first (its `sealed_at`). Teams equal in all three share a place.
      *
-     * @return list<array{flag: string, seals: int, rank: int}>
+     * @return list<array{flag: string, seals: int, silver: int, score: int, rank: int}>
      */
     public function ranking(array $teams): array
     {
-        $rows = array_map(fn (array $t): array => [
-            'flag' => $t['flag'],
-            'seals' => count($t['seals'] ?? []),
-            'at' => $t['sealed_at'] ?? PHP_INT_MAX,
-        ], array_values($teams));
-        usort($rows, fn (array $a, array $b): int => [$b['seals'], $a['at']] <=> [$a['seals'], $b['at']]);
+        $rows = array_map(function (array $t): array {
+            $seals = count($t['seals'] ?? []);
+            $silver = (int) ($t['silver'] ?? 0);
+
+            return ['flag' => $t['flag'], 'seals' => $seals, 'silver' => $silver, 'score' => $seals * CaravanBoard::SEAL_POINTS + $silver, 'at' => $t['sealed_at'] ?? PHP_INT_MAX];
+        }, array_values($teams));
+        $key = fn (array $r): array => [$r['score'], $r['seals'], $r['at']];
+        usort($rows, fn (array $a, array $b): int => [$b['score'], $b['seals'], $a['at']] <=> [$a['score'], $a['seals'], $b['at']]);
 
         $out = [];
         foreach ($rows as $i => $row) {
-            $tied = $i > 0 && [$rows[$i - 1]['seals'], $rows[$i - 1]['at']] === [$row['seals'], $row['at']];
-            $out[] = ['flag' => $row['flag'], 'seals' => $row['seals'], 'rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
+            $tied = $i > 0 && $key($rows[$i - 1]) === $key($row);
+            $out[] = ['flag' => $row['flag'], 'seals' => $row['seals'], 'silver' => $row['silver'], 'score' => $row['score'], 'rank' => $tied ? $out[$i - 1]['rank'] : $i + 1];
         }
 
         return $out;
@@ -393,21 +396,23 @@ final class CaravanRules
     }
 
     /**
-     * T3 draw: a fresh STACK shuffled with the die (Fisher-Yates), every hand emptied (unused cards are gone), then
-     * HAND cards each, one at a time round the table from the starting team. The Amulet card counts as one of the
-     * six: its team takes the Amulet at once.
+     * T3 draw: the stack is the STACK less every card the teams keep (kept cards are out of it, spent and sold ones
+     * are back in, and a kind the market or a bonus piled up past its count leaves none; the Amulet is always in it), shuffled with the die (Fisher-Yates), then HAND cards each, one at a
+     * time round the table from the starting team. Hands are not emptied. The Amulet card counts as one of the six:
+     * its team takes the Amulet at once. A stack that runs out deals nothing more. The round event says how many
+     * cards were dealt (`dealt`, the Amulet not counted), for the ledger.
      */
     private function deal(array $game, string $first): array
     {
+        $held = self::held($game);
         $stack = [];
         foreach (CaravanBoard::STACK as $kind => $n) {
-            array_push($stack, ...array_fill(0, $n, $kind));
+            array_push($stack, ...array_fill(0, max(0, $n - ($held[$kind] ?? 0)), $kind));
         }
         for ($k = count($stack) - 1; $k > 0; $k--) {
             $j = ($this->roll)($k + 1) - 1;
             [$stack[$k], $stack[$j]] = [$stack[$j], $stack[$k]];
         }
-        $game['teams'] = array_map(fn (array $t): array => ['hand' => self::emptyHand()] + $t, $game['teams']);
         $order = $this->clockwise($game['seats'], $first);
         $draws = array_fill_keys($order, CaravanBoard::HAND);
         if ($game['options']['families'] ?? false) {
@@ -419,7 +424,7 @@ final class CaravanRules
         }
         for ($c = 0; $c < CaravanBoard::HAND; $c++) {
             foreach ($order as $flag) {
-                if ($draws[$flag] === 0) {
+                if ($draws[$flag] === 0 || $stack === []) {
                     continue;
                 }
                 $draws[$flag]--;
@@ -431,8 +436,23 @@ final class CaravanRules
                 }
             }
         }
+        $at = array_key_last(array_filter($game['events'], fn (array $e): bool => $e['type'] === 'round'));
+        $game['events'][$at]['dealt'] = array_sum(self::held($game)) - array_sum($held);
 
         return $game;
+    }
+
+    /** @return array<string, int> every kind of card all the teams hold together */
+    private static function held(array $game): array
+    {
+        $held = [];
+        foreach ($game['teams'] as $team) {
+            foreach ($team['hand'] as $kind => $n) {
+                $held[$kind] = ($held[$kind] ?? 0) + $n;
+            }
+        }
+
+        return $held;
     }
 
     /**

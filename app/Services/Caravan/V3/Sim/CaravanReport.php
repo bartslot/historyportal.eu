@@ -30,6 +30,8 @@ final class CaravanReport
                 'strategy' => $strategies[$row['flag']],
                 'seat' => array_search($row['flag'], $game['seats'], true) + 1,
                 'seals' => $row['seals'],
+                'silver' => $row['silver'],
+                'score' => $row['score'],
                 'won' => $row['rank'] === 1,
                 'far' => array_intersect($team['seals'], $far) !== [],
             ];
@@ -40,6 +42,8 @@ final class CaravanReport
         $this->games[] = [
             'minutes' => $result['stats']['seconds'] / 60,
             'teams' => $teams,
+            'silver' => array_sum(array_column($teams, 'silver')) / max(1, count($teams)),
+            'sales' => count($of('sell')),
             'raids' => count($raids),
             'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
             'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
@@ -75,13 +79,14 @@ final class CaravanReport
             }
             ksort($groups);
             foreach ($groups as $key => $list) {
+                $mean = fn (array $rows, string $field): float => array_sum(array_column($rows, $field)) / count($rows);
                 $share = fn (string $field): float => 100 * count(array_filter($list, fn (array $t): bool => $t[$field])) / count($list);
-                $lines[] = sprintf('%s %s: wins %.0f%%, seals %.1f, far east %.0f%% (%d teams)',
-                    ucfirst($by), $key, $share('won'), array_sum(array_column($list, 'seals')) / count($list), $share('far'), count($list));
+                $lines[] = sprintf('%s %s: wins %.0f%%, score %.1f, seals %.1f, silver %.1f, far east %.0f%% (%d teams)',
+                    ucfirst($by), $key, $share('won'), $mean($list, 'score'), $mean($list, 'seals'), $mean($list, 'silver'), $share('far'), count($list));
             }
         }
-        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, trades %.1f, market buys %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
-            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('trades'), $avg('markets'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
+        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
+            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
         $lines[] = sprintf('Timeouts per game: %.1f; refusals of sensible bots: %d', $avg('timeouts'), $this->sensibleRefusals());
         $violations = array_merge(...array_column($this->games, 'violations'));
         $lines[] = 'Broken rules: '.count($violations);

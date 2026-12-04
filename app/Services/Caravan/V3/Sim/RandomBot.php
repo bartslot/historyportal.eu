@@ -14,7 +14,7 @@ use Closure;
  */
 final class RandomBot implements CaravanBot
 {
-    private const ACTIONS = ['done', 'lay', 'move', 'offer', 'respond', 'confirm', 'market', 'amulet'];
+    private const ACTIONS = ['done', 'lay', 'move', 'offer', 'respond', 'confirm', 'market', 'amulet', 'sell'];
 
     private const KINDS = [...CaravanBoard::CARDS, 'silver'];
 
@@ -41,6 +41,7 @@ final class RandomBot implements CaravanBot
             'confirm' => ['confirm', ['with' => $this->one(array_column($game['teams'], 'flag')), 'answer' => ($this->pick)(6)]],
             'market' => ['market', ['give' => $this->cards(), 'take' => $this->cards()]],
             'amulet' => ['amulet', ['pay' => $this->cards()]],
+            'sell' => ['sell', ['cards' => $this->cards()]],
         };
     }
 

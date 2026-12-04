@@ -7,7 +7,7 @@ namespace App\Services\Caravan\V3;
 /**
  * The caravan board, v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md, M): an adapted,
  * compact board on the Silk Road of the 1340s: fifteen cities and thirteen villages between them, thirty-eight roads
- * that each cross one kind of land, eight boats between cities, a market rate per city, and every number of the game.
+ * that each cross one kind of land, eight boats between cities, a market rate and a silver price per city, and every number of the game.
  * Not the real map: Bart, 2026-12-04, "it's not very important to make the map super realistic ... I want to make it
  * more compact and more routes in between. Some routes sea and rivers are faster, you go further." and "You can add
  * villages in between cities." So a boat skips the villages a land way would pass. Pure data. Every number is a draft
@@ -50,6 +50,9 @@ final class CaravanBoard
 
     public const AMULET_PRICE = 2;
 
+    /** A seal is worth this many points of score; a silver coin is worth one (Bart, 2026-12-04: silver counts next to seals). A draft the bots tune. */
+    public const SEAL_POINTS = 3;
+
     /** A boat costs one card of the team's choice (Bart, 2026-12-04: "boats do need a card. you pay for transport"). */
     public const BOAT_FARE = 1;
 
@@ -66,38 +69,40 @@ final class CaravanBoard
     /**
      * M1 + M5. Fifteen cities and thirteen villages on one list (`village`). `rate`: the market's [give, take], by the
      * fewest journeys from Astrakhan, boats counted (BoardTest checks it); the start city and every village have none.
+     * `silver`: what one card sells for in that city (Bart, 2026-12-04: "close to home 1 card for 1 silver. 1 card for 2 silver.. Far east 1 for 3"):
+     * 1 within two journeys of Astrakhan, 2 within four, 3 beyond; a village buys nothing (BoardTest checks it).
      * `x`, `y`: board units on a 1260 x 900 board. `label`: the side of its icon the board writes the name on.
      * A village is a stop on the way: no seal, no market.
      */
     public const CITIES = [
-        ['id' => 'astrakhan', 'name' => 'Astrakhan', 'x' => 290, 'y' => 110, 'label' => 'below', 'village' => false, 'rate' => null],
-        ['id' => 'saraichuk', 'name' => 'Saraichuk', 'x' => 530, 'y' => 80, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
-        ['id' => 'derbent', 'name' => 'Derbent', 'x' => 200, 'y' => 330, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
-        ['id' => 'baku', 'name' => 'Baku', 'x' => 235, 'y' => 500, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
-        ['id' => 'tabriz', 'name' => 'Tabriz', 'x' => 70, 'y' => 600, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
-        ['id' => 'mangyshlak', 'name' => 'Mangyshlak', 'x' => 470, 'y' => 300, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
-        ['id' => 'astarabad', 'name' => 'Astarabad', 'x' => 450, 'y' => 725, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
-        ['id' => 'urgench', 'name' => 'Urgench', 'x' => 680, 'y' => 440, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
-        ['id' => 'jend', 'name' => 'Jend', 'x' => 820, 'y' => 195, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
-        ['id' => 'otrar', 'name' => 'Otrar', 'x' => 990, 'y' => 280, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
-        ['id' => 'merv', 'name' => 'Merv', 'x' => 650, 'y' => 700, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
-        ['id' => 'bukhara', 'name' => 'Bukhara', 'x' => 850, 'y' => 565, 'label' => 'below', 'village' => false, 'rate' => [1, 1]],
-        ['id' => 'samarkand', 'name' => 'Samarkand', 'x' => 985, 'y' => 615, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
-        ['id' => 'chach', 'name' => 'Chach', 'x' => 1080, 'y' => 385, 'label' => 'below', 'village' => false, 'rate' => [1, 1]],
-        ['id' => 'kashgar', 'name' => 'Kashgar', 'x' => 1190, 'y' => 575, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
-        ['id' => 'terek', 'name' => 'Terek ford', 'x' => 215, 'y' => 210, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'shamakhi', 'name' => 'Shamakhi', 'x' => 120, 'y' => 430, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'gilan', 'name' => 'Gilan', 'x' => 255, 'y' => 690, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'emba', 'name' => 'Emba well', 'x' => 525, 'y' => 195, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'ustyurt', 'name' => 'Ustyurt', 'x' => 585, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'irgiz', 'name' => 'Irgiz', 'x' => 690, 'y' => 115, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'kyzylkum', 'name' => 'Kyzylkum well', 'x' => 835, 'y' => 385, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'sauran', 'name' => 'Sauran', 'x' => 920, 'y' => 205, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'dehistan', 'name' => 'Dehistan', 'x' => 560, 'y' => 600, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'amul', 'name' => 'Amul', 'x' => 765, 'y' => 640, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'jizzakh', 'name' => 'Jizzakh', 'x' => 1030, 'y' => 490, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'osh', 'name' => 'Osh', 'x' => 1135, 'y' => 470, 'label' => 'above', 'village' => true, 'rate' => null],
-        ['id' => 'naryn', 'name' => 'Naryn', 'x' => 1185, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'astrakhan', 'name' => 'Astrakhan', 'x' => 290, 'y' => 110, 'label' => 'below', 'village' => false, 'rate' => null, 'silver' => 1],
+        ['id' => 'saraichuk', 'name' => 'Saraichuk', 'x' => 530, 'y' => 80, 'label' => 'below', 'village' => false, 'rate' => [3, 1], 'silver' => 1],
+        ['id' => 'derbent', 'name' => 'Derbent', 'x' => 200, 'y' => 330, 'label' => 'below', 'village' => false, 'rate' => [3, 1], 'silver' => 1],
+        ['id' => 'baku', 'name' => 'Baku', 'x' => 235, 'y' => 500, 'label' => 'below', 'village' => false, 'rate' => [2, 1], 'silver' => 1],
+        ['id' => 'tabriz', 'name' => 'Tabriz', 'x' => 70, 'y' => 600, 'label' => 'below', 'village' => false, 'rate' => [2, 1], 'silver' => 2],
+        ['id' => 'mangyshlak', 'name' => 'Mangyshlak', 'x' => 470, 'y' => 300, 'label' => 'below', 'village' => false, 'rate' => [3, 1], 'silver' => 1],
+        ['id' => 'astarabad', 'name' => 'Astarabad', 'x' => 450, 'y' => 725, 'label' => 'below', 'village' => false, 'rate' => [2, 1], 'silver' => 2],
+        ['id' => 'urgench', 'name' => 'Urgench', 'x' => 680, 'y' => 440, 'label' => 'below', 'village' => false, 'rate' => [2, 1], 'silver' => 2],
+        ['id' => 'jend', 'name' => 'Jend', 'x' => 820, 'y' => 195, 'label' => 'below', 'village' => false, 'rate' => [2, 1], 'silver' => 2],
+        ['id' => 'otrar', 'name' => 'Otrar', 'x' => 990, 'y' => 280, 'label' => 'below', 'village' => false, 'rate' => [1, 2], 'silver' => 3],
+        ['id' => 'merv', 'name' => 'Merv', 'x' => 650, 'y' => 700, 'label' => 'below', 'village' => false, 'rate' => [1, 2], 'silver' => 3],
+        ['id' => 'bukhara', 'name' => 'Bukhara', 'x' => 850, 'y' => 565, 'label' => 'below', 'village' => false, 'rate' => [1, 1], 'silver' => 2],
+        ['id' => 'samarkand', 'name' => 'Samarkand', 'x' => 985, 'y' => 615, 'label' => 'below', 'village' => false, 'rate' => [1, 2], 'silver' => 3],
+        ['id' => 'chach', 'name' => 'Chach', 'x' => 1080, 'y' => 385, 'label' => 'below', 'village' => false, 'rate' => [1, 1], 'silver' => 2],
+        ['id' => 'kashgar', 'name' => 'Kashgar', 'x' => 1190, 'y' => 575, 'label' => 'below', 'village' => false, 'rate' => [1, 2], 'silver' => 3],
+        ['id' => 'terek', 'name' => 'Terek ford', 'x' => 215, 'y' => 210, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'shamakhi', 'name' => 'Shamakhi', 'x' => 120, 'y' => 430, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'gilan', 'name' => 'Gilan', 'x' => 255, 'y' => 690, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'emba', 'name' => 'Emba well', 'x' => 525, 'y' => 195, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'ustyurt', 'name' => 'Ustyurt', 'x' => 585, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'irgiz', 'name' => 'Irgiz', 'x' => 690, 'y' => 115, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'kyzylkum', 'name' => 'Kyzylkum well', 'x' => 835, 'y' => 385, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'sauran', 'name' => 'Sauran', 'x' => 920, 'y' => 205, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'dehistan', 'name' => 'Dehistan', 'x' => 560, 'y' => 600, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'amul', 'name' => 'Amul', 'x' => 765, 'y' => 640, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'jizzakh', 'name' => 'Jizzakh', 'x' => 1030, 'y' => 490, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'osh', 'name' => 'Osh', 'x' => 1135, 'y' => 470, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'naryn', 'name' => 'Naryn', 'x' => 1185, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
     ];
 
     /** M3: `id` is "a-b". Desert roads need camels, mountain roads donkeys. */
@@ -253,7 +258,7 @@ final class CaravanBoard
         return [
             'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'land' => self::LAND,
             'animals' => self::ANIMALS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
-            'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE,
+            'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE, 'seal_points' => self::SEAL_POINTS,
         ];
     }
 

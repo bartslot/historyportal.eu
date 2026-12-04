@@ -158,6 +158,25 @@ trait Trades
         return $this->takeAmulet($game, $flag, false);
     }
 
+    /** Bart, 2026-12-04: "you can sell the cards for silver (only in cities)": any cards it holds, at the town's silver price each, on its own trade turn, as often as it likes. */
+    private function sell(array $game, int $i, array $cards): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        $price = CaravanBoard::city($game['teams'][$i]['city'])['silver'] ?? null;
+        if ($price === null) {
+            throw new CaravanRefused('no_market');
+        }
+        if ($cards === []) {
+            throw new CaravanRefused('empty');
+        }
+        $this->mustHold($game['teams'][$i]['hand'], $cards);
+        $silver = array_sum($cards) * $price;
+        $game['teams'][$i]['hand'] = self::minus($game['teams'][$i]['hand'], $cards);
+        $game['teams'][$i]['silver'] += $silver;
+
+        return $this->event($game, 'sell', ['flag' => $game['teams'][$i]['flag'], 'cards' => $cards, 'silver' => $silver]);
+    }
+
     /** Cards a team gives: cards of the game, and in its hand. */
     private function mustHold(array $hand, array $cards): void
     {

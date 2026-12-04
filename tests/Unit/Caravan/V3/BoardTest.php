@@ -94,8 +94,23 @@ final class BoardTest extends TestCase
     public function test_the_config_carries_what_a_screen_draws(): void
     {
         $this->assertSame(
-            ['cities', 'roads', 'boats', 'land', 'animals', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare'],
+            ['cities', 'roads', 'boats', 'land', 'animals', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare', 'seal_points'],
             array_keys(CaravanBoard::config()),
         );
+    }
+
+    public function test_one_card_sells_for_silver_by_the_journeys_from_astrakhan_and_a_village_buys_nothing(): void
+    {
+        $dist = CaravanBoard::distances(CaravanBoard::START);
+        foreach (CaravanBoard::CITIES as $city) {
+            $silver = match (true) {
+                $city['village'] => null,
+                $dist[$city['id']] <= 2 => 1,
+                $dist[$city['id']] <= 4 => 2,
+                default => 3,
+            };
+            $this->assertSame($silver, $city['silver'], "{$city['id']} is {$dist[$city['id']]} journeys from Astrakhan");
+        }
+        $this->assertSame(3, CaravanBoard::SEAL_POINTS);
     }
 }

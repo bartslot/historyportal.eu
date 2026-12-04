@@ -7,8 +7,8 @@ namespace App\Services\Caravan\V3\Sim;
 use App\Services\Caravan\V3\CaravanBoard;
 
 /**
- * Every card accounted for. From the events alone it knows how many cards the hands must hold: a fresh draw sets
- * it, the drawn Amulet card is one fewer, a land journey pays one, the market changes it by its rate, buying the
+ * Every card accounted for. From the events alone it knows how many cards the hands must hold: a round's draw adds the cards it dealt (kept
+ * cards stay, the Amulet card is no hand card), a sale takes the cards sold, a land journey pays one, the market changes it by its rate, buying the
  * Amulet costs its price, a raid takes the losses and the guards spent; trades between teams change nothing. Any
  * difference means a rule made or lost a card.
  */
@@ -21,12 +21,13 @@ final class CaravanLedger
     {
         foreach ($events as $e) {
             $this->expected += match ($e['type']) {
-                'round' => CaravanBoard::HAND * count($game['teams']) - $this->expected,
-                'amulet' => $e['drawn'] ? -1 : -CaravanBoard::AMULET_PRICE,
+                'round' => $e['dealt'],
+                'amulet' => $e['drawn'] ? 0 : -CaravanBoard::AMULET_PRICE,
                 'roll' => -1,
                 'bonus' => 1,
                 'boat' => -array_sum($e['paid']),
                 'market' => array_sum($e['got']) - array_sum($e['gave']),
+                'sell' => -array_sum($e['cards']),
                 'raid' => -array_sum($e['losses']) - count($e['guarded']),
                 default => 0,
             };

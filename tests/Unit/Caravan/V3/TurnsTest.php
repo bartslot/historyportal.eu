@@ -55,10 +55,10 @@ final class TurnsTest extends RulesCase
         $this->assertSame([[], []], [$game['roads'], $game['boats']]);
     }
 
-    /** @return list<int> a die that buries the Amulet card at the bottom of the stack: nobody draws it with up to four teams */
-    private static function buried(): array
+    /** @return list<int> a die that buries the Amulet card at the bottom of a stack of `$size` (hands are kept, so it shrinks): nobody draws it with up to four teams */
+    private static function buried(int $size = 30): array
     {
-        return [1, ...range(39, 2)];
+        return [1, ...range($size - 1, 2)];
     }
 
     private function playRound(CaravanRules $rules, array $game): array
@@ -92,7 +92,7 @@ final class TurnsTest extends RulesCase
 
     public function test_nobody_holding_the_amulet_sends_nothing_back_and_the_button_rotates(): void
     {
-        $rules = $this->rules(...self::buried(), ...self::buried());
+        $rules = $this->rules(...self::buried(30), ...self::buried(18));   // 40 less the 10 cards held, then less 22
         $game = $this->game();
         $starters = [$game['start']];
         for ($k = 0; $k < 2; $k++) {

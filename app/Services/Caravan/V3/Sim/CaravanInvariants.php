@@ -9,8 +9,11 @@ use App\Services\Caravan\V3\CaravanBoard;
 /** What must be true of every v3 table state, whatever the teams do. Each line found is a broken rule. */
 final class CaravanInvariants
 {
-    /** @return list<string> */
-    public static function check(array $game): array
+    /**
+     * @param  array|null  $before  the state one action earlier: silver only ever goes up
+     * @return list<string>
+     */
+    public static function check(array $game, ?array $before = null): array
     {
         $bad = [];
         $flags = array_column($game['teams'], 'flag');
@@ -24,8 +27,11 @@ final class CaravanInvariants
         if ($game['seats'] !== $flags) {
             $bad[] = 'seats are not the teams in join order';
         }
-        foreach ($game['teams'] as $team) {
+        foreach ($game['teams'] as $i => $team) {
             $bad = [...$bad, ...self::team($team, $towns)];
+            if (($before['teams'][$i]['silver'] ?? 0) > $team['silver']) {
+                $bad[] = "{$team['flag']} lost silver";
+            }
         }
         if ($game['amulet'] !== null && ! in_array($game['amulet'], $flags, true)) {
             $bad[] = "the Amulet is with {$game['amulet']}";
@@ -78,6 +84,9 @@ final class CaravanInvariants
             if (! is_int($n) || $n < 0) {
                 $bad[] = "{$team['flag']} holds {$n} {$kind}";
             }
+        }
+        if (! is_int($team['silver']) || $team['silver'] < 0) {
+            $bad[] = "{$team['flag']} has {$team['silver']} silver";
         }
         if (! in_array($team['city'], $towns, true)) {
             $bad[] = "{$team['flag']} stands in {$team['city']}";
