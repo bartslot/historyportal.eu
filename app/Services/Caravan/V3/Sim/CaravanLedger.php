@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Caravan\V3\Sim;
+
+use App\Services\Caravan\V3\CaravanBoard;
+
+/**
+ * Every card accounted for. From the events alone it knows how many cards the hands must hold: a fresh draw sets
+ * it, the drawn Amulet card is one fewer, a land journey pays one, the market changes it by its rate, buying the
+ * Amulet costs its price, a raid takes the losses and the guards spent; trades between teams change nothing. Any
+ * difference means a rule made or lost a card.
+ */
+final class CaravanLedger
+{
+    private int $expected = 0;
+
+    /** @param  list<array>  $events  the events new since the last call @return list<string> */
+    public function follow(array $events, array $game): array
+    {
+        foreach ($events as $e) {
+            $this->expected += match ($e['type']) {
+                'round' => CaravanBoard::HAND * count($game['teams']) - $this->expected,
+                'amulet' => $e['drawn'] ? -1 : -CaravanBoard::AMULET_PRICE,
+                'roll' => -1,
+                'market' => array_sum($e['got']) - array_sum($e['gave']),
+                'raid' => -array_sum($e['losses']) - count($e['guarded']),
+                default => 0,
+            };
+        }
+        if (! in_array($game['phase'], CaravanBoard::STEPS, true)) {
+            return [];
+        }
+        $held = array_sum(array_map(fn (array $t): int => array_sum($t['hand']), $game['teams']));
+
+        return $held === $this->expected ? [] : ["the hands hold {$held} cards, the events say {$this->expected}"];
+    }
+}
