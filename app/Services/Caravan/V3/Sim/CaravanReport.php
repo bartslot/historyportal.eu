@@ -48,6 +48,7 @@ final class CaravanReport
             'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
             'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
             'boats' => count($of('boat')),
+            'paths' => count($of('path')),
             'trades' => count($of('trade')),
             'bonuses' => count($of('bonus')),
             'markets' => count($of('market')),
@@ -85,8 +86,8 @@ final class CaravanReport
                     ucfirst($by), $key, $share('won'), $mean($list, 'score'), $mean($list, 'seals'), $mean($list, 'silver'), $share('far'), count($list));
             }
         }
-        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
-            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
+        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, paths %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
+            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('paths'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
         $lines[] = sprintf('Timeouts per game: %.1f; refusals of sensible bots: %d', $avg('timeouts'), $this->sensibleRefusals());
         $violations = array_merge(...array_column($this->games, 'violations'));
         $lines[] = 'Broken rules: '.count($violations);

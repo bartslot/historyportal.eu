@@ -10,12 +10,19 @@ use PHPUnit\Framework\TestCase;
 /** The v3 board (spec M1 to M5, compact board): cities, villages, roads with their land, boats, market rates, the stack. */
 final class BoardTest extends TestCase
 {
-    public function test_the_board_is_fifteen_cities_thirteen_villages_thirty_eight_roads_and_eight_boats(): void
+    public function test_the_board_is_fifteen_cities_thirteen_villages_two_camps_thirty_eight_roads_eight_boats_and_four_path_legs(): void
     {
         $ids = array_column(CaravanBoard::CITIES, 'id');
         $villages = array_column(array_filter(CaravanBoard::CITIES, fn (array $c): bool => $c['village']), 'id');
-        $this->assertCount(28, $ids);
-        $this->assertCount(13, $villages);
+        $this->assertCount(30, $ids);
+        $this->assertCount(15, $villages);                 // thirteen villages and the two camps
+        $this->assertSame(['syr-camp', 'amu-camp'], array_column(array_filter(CaravanBoard::CITIES, fn (array $c): bool => $c['camp'] ?? false), 'id'));
+        $this->assertCount(4, CaravanBoard::PATHS);
+        foreach (CaravanBoard::PATHS as $path) {
+            $this->assertSame("{$path['a']}-{$path['b']}", $path['id']);
+            $this->assertContains($path['a'], $ids);
+            $this->assertContains($path['b'], $ids);
+        }
         $this->assertCount(38, CaravanBoard::ROADS);
         $this->assertCount(8, CaravanBoard::BOATS);
         foreach (CaravanBoard::ROADS as $road) {
@@ -46,7 +53,7 @@ final class BoardTest extends TestCase
     public function test_every_stop_has_two_ways_out_and_is_reachable_from_astrakhan(): void
     {
         $dist = CaravanBoard::distances(CaravanBoard::START);
-        $this->assertCount(28, $dist);
+        $this->assertCount(30, $dist);
         foreach (CaravanBoard::CITIES as $city) {
             $this->assertGreaterThanOrEqual(2, count(CaravanBoard::edges($city['id'])), "{$city['id']} is a dead end");
         }
@@ -94,7 +101,7 @@ final class BoardTest extends TestCase
     public function test_the_config_carries_what_a_screen_draws(): void
     {
         $this->assertSame(
-            ['cities', 'roads', 'boats', 'land', 'animals', 'breeds', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare', 'seal_points'],
+            ['cities', 'roads', 'boats', 'paths', 'land', 'animals', 'breeds', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare', 'seal_points'],
             array_keys(CaravanBoard::config()),
         );
     }
@@ -112,5 +119,17 @@ final class BoardTest extends TestCase
             $this->assertSame($silver, $city['silver'], "{$city['id']} is {$dist[$city['id']]} journeys from Astrakhan");
         }
         $this->assertSame(3, CaravanBoard::SEAL_POINTS);
+    }
+
+    public function test_a_river_path_runs_beside_each_river_boat_only_and_adds_no_shortcut(): void
+    {
+        $rivers = array_column(array_filter(CaravanBoard::BOATS, fn (array $b): bool => str_ends_with($b['water'], 'Darya')), 'id');
+        $this->assertSame(['jend-chach', 'urgench-bukhara'], $rivers);
+        $this->assertSame('jend-syr-camp', CaravanBoard::pathBetween('syr-camp', 'jend')['id']);
+        $this->assertNull(CaravanBoard::pathBetween('jend', 'chach'));
+        $this->assertTrue(CaravanBoard::isCamp('amu-camp'));
+        $this->assertFalse(CaravanBoard::isCamp('terek'));
+        $this->assertSame(2, CaravanBoard::distances('jend', false)['chach']);   // on foot along the river
+        $this->assertSame(1, CaravanBoard::distances('jend')['chach']);          // by boat
     }
 }

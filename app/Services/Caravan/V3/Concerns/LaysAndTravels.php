@@ -52,8 +52,11 @@ trait LaysAndTravels
             $game['teams'][$i]['hand'] = self::minus($team['hand'], $pay);
             $game['boats'][$boat['id']] = $team['flag'];
             $game = $this->event($game, 'boat', ['flag' => $team['flag'], 'boat' => $boat['id'], 'paid' => $pay]);
+        } elseif (CaravanBoard::roadBetween($team['city'], $city) === null) {
+            $path = CaravanBoard::pathBetween($team['city'], $city) ?? throw new CaravanRefused('no_road');
+            $game = $this->event($game, 'path', ['flag' => $team['flag'], 'path' => $path['id']]);
         } else {
-            $road = CaravanBoard::roadBetween($team['city'], $city) ?? throw new CaravanRefused('no_road');
+            $road = CaravanBoard::roadBetween($team['city'], $city);
             $animal = $game['roads'][$road['id']]['animal'] ?? throw new CaravanRefused('no_animal');
             if ($team['hand'][$animal] < 1) {
                 throw new CaravanRefused('no_card');
@@ -63,8 +66,11 @@ trait LaysAndTravels
         $game['teams'][$i]['city'] = $city;
         [$game, $seal] = $this->seal($game, $i, $city);
         $roll = null;
-        if (! $byBoat) {
+        if (! $byBoat && ! isset($path)) {
             [$game, $roll] = $this->rollDie($game, $team['flag']);
+        }
+        if (isset($path) && CaravanBoard::isCamp($city)) {
+            return [$this->endTurn($game, $now), ['seal' => $seal, 'roll' => null]];
         }
         if (! $this->canTravel($game, $game['teams'][$i])) {
             $game = $this->endTurn($game, $now);
@@ -149,6 +155,9 @@ trait LaysAndTravels
     {
         foreach (CaravanBoard::edges($team['city']) as $edge) {
             if ($edge['boat'] !== null && ! isset($game['boats'][$edge['boat']]) && $team['hand']['boats'] >= CaravanBoard::BOAT_FARE) {
+                return true;
+            }
+            if ($edge['path'] !== null) {
                 return true;
             }
             $animal = $edge['road'] !== null ? ($game['roads'][$edge['road']]['animal'] ?? null) : null;

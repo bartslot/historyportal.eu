@@ -183,7 +183,8 @@ final class GreedyBot implements CaravanBot
     private function travel(array $game, array $me): array
     {
         $target = ShoppingList::target($me);
-        $toTarget = $target !== null ? CaravanBoard::distances($target) : [];
+        // With no Boat card in hand the river is shut to it: it measures the way on foot, so a river path counts.
+        $toTarget = $target !== null ? CaravanBoard::distances($target, $me['hand']['boats'] >= CaravanBoard::BOAT_FARE) : [];
         $best = null;
         $bestScore = 0;
         foreach (CaravanBoard::edges($me['city']) as $edge) {
@@ -192,7 +193,8 @@ final class GreedyBot implements CaravanBot
             }
             $new = $edge['to'] !== CaravanBoard::START && ! CaravanBoard::isVillage($edge['to']) && ! in_array($edge['to'], $me['seals'], true);
             $closer = $target !== null ? $toTarget[$me['city']] - $toTarget[$edge['to']] : 0;
-            $score = ($new ? 10 : 0) + $closer + ($edge['boat'] !== null ? 1 : 0);
+            // A camp ends the turn, so it comes last: every other journey scores above it.
+            $score = ($new ? 10 : 0) + $closer + ($edge['boat'] !== null ? 1 : 0) - (CaravanBoard::isCamp($edge['to']) ? 0.5 : 0);
             if (($new || $closer > 0) && $score > $bestScore) {
                 [$best, $bestScore] = [$edge, $score];
             }
@@ -226,6 +228,9 @@ final class GreedyBot implements CaravanBot
     {
         if ($edge['boat'] !== null) {
             return ! isset($game['boats'][$edge['boat']]) && $me['hand']['boats'] >= CaravanBoard::BOAT_FARE;
+        }
+        if ($edge['path'] !== null) {
+            return true;
         }
         $animal = $game['roads'][$edge['road']]['animal'] ?? null;
 

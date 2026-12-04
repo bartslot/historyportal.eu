@@ -110,6 +110,8 @@ final class CaravanBoard
         ['id' => 'jizzakh', 'name' => 'Jizzakh', 'x' => 1030, 'y' => 490, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
         ['id' => 'osh', 'name' => 'Osh', 'x' => 1135, 'y' => 470, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
         ['id' => 'naryn', 'name' => 'Naryn', 'x' => 1185, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'syr-camp', 'name' => 'Syr Darya camp', 'x' => 950, 'y' => 290, 'label' => 'above', 'village' => true, 'camp' => true, 'rate' => null, 'silver' => null],
+        ['id' => 'amu-camp', 'name' => 'Amu Darya camp', 'x' => 765, 'y' => 500, 'label' => 'above', 'village' => true, 'camp' => true, 'rate' => null, 'silver' => null],
     ];
 
     /** M3: `id` is "a-b". Desert roads need camels, mountain roads donkeys. */
@@ -166,6 +168,18 @@ final class CaravanBoard
         ['id' => 'urgench-bukhara', 'a' => 'urgench', 'b' => 'bukhara', 'water' => 'Amu Darya'],
     ];
 
+    /**
+     * Bart, 2026-12-04: "along a river, there's also a path, but the path takes 1 extra round. the river takes a boat card
+     * and is faster". A walking way beside each river boat, two legs with a camp halfway. A leg costs nothing (no card, no
+     * animal, no die) and walking into the camp ends the team's travel turn. Nothing is laid on a path.
+     */
+    public const PATHS = [
+        ['id' => 'jend-syr-camp', 'a' => 'jend', 'b' => 'syr-camp', 'river' => 'Syr Darya'],
+        ['id' => 'syr-camp-chach', 'a' => 'syr-camp', 'b' => 'chach', 'river' => 'Syr Darya'],
+        ['id' => 'urgench-amu-camp', 'a' => 'urgench', 'b' => 'amu-camp', 'river' => 'Amu Darya'],
+        ['id' => 'amu-camp-bukhara', 'a' => 'amu-camp', 'b' => 'bukhara', 'river' => 'Amu Darya'],
+    ];
+
     /** @return array{id: string, a: string, b: string, land: string}|null */
     public static function road(string $id): ?array
     {
@@ -190,6 +204,18 @@ final class CaravanBoard
         return self::between(self::BOATS, $a, $b);
     }
 
+    /** The river path between two towns, either way round. */
+    public static function pathBetween(string $a, string $b): ?array
+    {
+        return self::between(self::PATHS, $a, $b);
+    }
+
+    /** A camp halfway along a path: a village where the travel turn ends. */
+    public static function isCamp(string $id): bool
+    {
+        return (self::city($id)['camp'] ?? false) === true;
+    }
+
     public static function city(string $id): ?array
     {
         foreach (self::CITIES as $city) {
@@ -212,21 +238,26 @@ final class CaravanBoard
     }
 
     /**
-     * Every journey out of a town, by road or by boat.
+     * Every journey out of a town, by road, by boat or along a river path.
      *
-     * @return list<array{to: string, road: ?string, boat: ?string, land: ?string}>
+     * @return list<array{to: string, road: ?string, boat: ?string, path: ?string, land: ?string}>
      */
     public static function edges(string $city): array
     {
         $out = [];
         foreach (self::ROADS as $road) {
             if (in_array($city, [$road['a'], $road['b']], true)) {
-                $out[] = ['to' => $road['a'] === $city ? $road['b'] : $road['a'], 'road' => $road['id'], 'boat' => null, 'land' => $road['land']];
+                $out[] = ['to' => $road['a'] === $city ? $road['b'] : $road['a'], 'road' => $road['id'], 'boat' => null, 'path' => null, 'land' => $road['land']];
             }
         }
         foreach (self::BOATS as $boat) {
             if (in_array($city, [$boat['a'], $boat['b']], true)) {
-                $out[] = ['to' => $boat['a'] === $city ? $boat['b'] : $boat['a'], 'road' => null, 'boat' => $boat['id'], 'land' => null];
+                $out[] = ['to' => $boat['a'] === $city ? $boat['b'] : $boat['a'], 'road' => null, 'boat' => $boat['id'], 'path' => null, 'land' => null];
+            }
+        }
+        foreach (self::PATHS as $path) {
+            if (in_array($city, [$path['a'], $path['b']], true)) {
+                $out[] = ['to' => $path['a'] === $city ? $path['b'] : $path['a'], 'road' => null, 'boat' => null, 'path' => $path['id'], 'land' => null];
             }
         }
 
@@ -234,21 +265,25 @@ final class CaravanBoard
     }
 
     /**
-     * The fewest journeys from a town to every town (breadth first; the map never changes, so each answer is kept).
+     * The fewest journeys from a town to every town, boats left out when `$byBoat` is false (breadth first; the map never changes, so each answer is kept).
      *
      * @return array<string, int>
      */
-    public static function distances(string $from): array
+    public static function distances(string $from, bool $byBoat = true): array
     {
         static $memo = [];
-        if (isset($memo[$from])) {
-            return $memo[$from];
+        $key = $from.($byBoat ? '' : '|walking');
+        if (isset($memo[$key])) {
+            return $memo[$key];
         }
         $dist = [$from => 0];
         $queue = [$from];
         while ($queue !== []) {
             $town = array_shift($queue);
             foreach (self::edges($town) as $edge) {
+                if (! $byBoat && $edge['boat'] !== null) {
+                    continue;
+                }
                 if (! isset($dist[$edge['to']])) {
                     $dist[$edge['to']] = $dist[$town] + 1;
                     $queue[] = $edge['to'];
@@ -256,14 +291,14 @@ final class CaravanBoard
             }
         }
 
-        return $memo[$from] = $dist;
+        return $memo[$key] = $dist;
     }
 
     /** The board as a screen gets it, once (not in every poll). */
     public static function config(): array
     {
         return [
-            'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'land' => self::LAND,
+            'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'paths' => self::PATHS, 'land' => self::LAND,
             'animals' => self::ANIMALS, 'breeds' => self::BREEDS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
             'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE, 'seal_points' => self::SEAL_POINTS,
         ];

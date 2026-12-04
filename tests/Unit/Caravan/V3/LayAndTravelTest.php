@@ -109,6 +109,38 @@ final class LayAndTravelTest extends RulesCase
         $this->assertSame(['travel', 'contarini'], [$game['phase'], $game['turn']['flag']]);
     }
 
+    public function test_walking_a_river_path_into_a_camp_is_free_rolls_no_die_and_ends_the_turn(): void
+    {
+        $game = $this->game(['contarini' => ['city' => 'jend', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand(boats: 1)]], ['phase' => 'travel']);
+        [$game, $team, $result] = $this->act($this->rules(), $game, 'move', ['city' => 'syr-camp']);   // no roll may happen
+
+        $this->assertSame(['syr-camp', [], ['seal' => null, 'roll' => null], self::hand()], [$team['city'], $team['seals'], $result, $team['hand']]);
+        $this->assertSame(['path', 'contarini', 'jend-syr-camp'], [self::lastEvent($game)['type'], self::lastEvent($game)['flag'], self::lastEvent($game)['path']]);
+        $this->assertSame('pisani', $game['turn']['flag']);        // the camp ended its travel turn
+
+        // Next round it walks on from the camp for free, and Chach gives its seal.
+        $next = $this->game(['contarini' => ['city' => 'syr-camp', 'hand' => self::hand()], 'pisani' => ['hand' => self::hand()]], ['phase' => 'travel']);
+        [, $team, $result] = $this->act($this->rules(), $next, 'move', ['city' => 'chach']);
+        $this->assertSame(['chach', 'chach', ['chach']], [$team['city'], $result['seal'], $team['seals']]);
+    }
+
+    public function test_a_camp_has_no_market_no_sale_and_nothing_is_laid_on_a_path(): void
+    {
+        $game = $this->game(['contarini' => ['city' => 'amu-camp'], 'pisani' => []]);
+        $this->assertRefused('no_market', fn () => $this->act($this->rules(), $game, 'sell', ['cards' => ['camels' => 1]]));
+        $this->assertRefused('no_market', fn () => $this->act($this->rules(), $game, 'market', ['give' => ['camels' => 1], 'take' => ['horses' => 1]]));
+        $lay = $this->game(over: ['phase' => 'lay']);
+        $this->assertRefused('no_road', fn () => $this->act($this->rules(), $lay, 'lay', ['road' => 'jend-syr-camp', 'animal' => 'camels']));
+    }
+
+    public function test_the_boat_still_sails_beside_the_path_and_a_non_neighbour_is_no_road(): void
+    {
+        $game = $this->game(['contarini' => ['city' => 'urgench', 'hand' => self::hand(boats: 1)], 'pisani' => ['hand' => self::hand(boats: 1)]], ['phase' => 'travel']);
+        [, $team] = $this->act($this->rules(), $game, 'move', ['city' => 'bukhara', 'by' => 'boat']);
+        $this->assertSame(['bukhara', self::hand()], [$team['city'], $team['hand']]);
+        $this->assertRefused('no_road', fn () => $this->act($this->rules(), $game, 'move', ['city' => 'bukhara']));
+    }
+
     public function test_the_start_city_and_a_village_give_no_seal_and_a_town_seals_once(): void
     {
         $game = $this->game(['contarini' => ['city' => 'saraichuk', 'seals' => ['saraichuk']], 'pisani' => []], ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAICHUK]);
