@@ -80,7 +80,7 @@ final class TradeTest extends RulesCase
     public function test_a_yes_is_checked_again_when_the_trade_is_made(): void
     {
         $rules = $this->baseRules();
-        [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 2], 'want' => ['guards' => 1]]);
+        [$game] = $this->act($rules, $this->table(['amulet' => 'doria']), 'offer', ['give' => ['camels' => 2], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
         [$game] = $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 2]]);              // the camels went to the lord
 
@@ -142,9 +142,28 @@ final class TradeTest extends RulesCase
         $event = self::lastEvent($game);
         $this->assertSame(['amulet', 'doria', 'contarini', false], [$event['type'], $event['from'], $event['to'], $event['drawn']]);
         $this->assertRefused('already_yours', fn () => $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 1, 'donkeys' => 1]]));
-        $this->assertRefused('bad_price', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['camels' => 1]]));
-        $this->assertRefused('no_card', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['guards' => 2]]));
-        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $this->table(), 'amulet', ['pay' => ['camels' => 1, 'guards' => 1]], 'pisani'));
+        $held = $this->table(['amulet' => 'doria']);
+        $this->assertRefused('bad_price', fn () => $this->act($rules, $held, 'amulet', ['pay' => ['camels' => 1]]));
+        $this->assertRefused('no_card', fn () => $this->act($rules, $held, 'amulet', ['pay' => ['guards' => 2]]));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $held, 'amulet', ['pay' => ['camels' => 1, 'guards' => 1]], 'pisani'));
+    }
+
+    public function test_the_amulet_cannot_be_bought_when_nobody_holds_it(): void
+    {
+        $game = $this->table();
+        $this->assertNull($game['amulet']);
+        $this->assertRefused('no_holder', fn () => $this->act($this->baseRules(), $game, 'amulet', ['pay' => ['camels' => 1, 'horses' => 1]]));
+    }
+
+    public function test_travel_starts_with_the_start_team_when_nobody_holds_the_amulet(): void
+    {
+        $game = $this->game(['contarini' => [], 'pisani' => [], 'doria' => []], [
+            'phase' => 'lay', 'start' => 'pisani', 'roads' => ['astrakhan-saraichuk' => ['animal' => 'horses', 'flag' => 'contarini']],
+            'turn' => ['flag' => 'doria', 'index' => 2, 'lap' => 2, 'bought' => false],
+        ]);
+
+        [$game] = $this->act($this->baseRules(), $game, 'done', [], 'doria');
+        $this->assertSame(['travel', ['pisani', 'doria', 'contarini']], [$game['phase'], $game['order']]);
     }
 
     public function test_the_amulet_holder_travels_first_and_starts_the_next_round(): void

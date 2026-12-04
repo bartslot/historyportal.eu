@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan\V3;
 
+use App\Services\Caravan\V3\CaravanRules;
+
 /** Spec T2 to T5: seats, the button, the steps, the laps, the clock, a team that is away, the end, joining, reset. */
 final class TurnsTest extends RulesCase
 {
@@ -51,6 +53,56 @@ final class TurnsTest extends RulesCase
         // Round 2: the button on the second seat, so pisani starts, and the unshuffled stack hands it the Amulet card.
         $this->assertSame(['trade', 2, 1, 'pisani', 'pisani', 'pisani'], [$game['phase'], $game['round'], $game['button'], $game['start'], $game['turn']['flag'], $game['amulet']]);
         $this->assertSame([[], []], [$game['roads'], $game['boats']]);
+    }
+
+    /** @return list<int> a die that buries the Amulet card at the bottom of the stack: nobody draws it with up to four teams */
+    private static function buried(): array
+    {
+        return [1, ...range(39, 2)];
+    }
+
+    private function playRound(CaravanRules $rules, array $game): array
+    {
+        $round = $game['round'];
+        while ($game['round'] === $round && $game['phase'] !== 'finished') {
+            [$game] = $this->act($rules, $game, 'done', [], $game['turn']['flag']);
+        }
+
+        return $game;
+    }
+
+    public function test_the_amulet_goes_back_into_the_stack_at_the_round_start_and_its_holder_starts(): void
+    {
+        $game = $this->playRound($this->rules(...self::buried()), $this->game(over: ['amulet' => 'pisani']));
+
+        $this->assertSame([2, 'pisani', 'pisani', null], [$game['round'], $game['start'], $game['turn']['flag'], $game['amulet']]);
+        $this->assertSame(['round', 'amulet_back'], array_slice(self::types($game), -2));
+        $this->assertSame('pisani', self::lastEvent($game)['from']);
+        $this->assertSame(1, $game['button']);
+    }
+
+    public function test_a_drawn_amulet_is_held_again(): void
+    {
+        $game = $this->playRound($this->unshuffled(), $this->game(over: ['amulet' => 'pisani']));
+
+        $this->assertSame(['round', 'amulet_back', 'amulet'], array_slice(self::types($game), -3));
+        $this->assertSame([null, 'pisani', true], [self::lastEvent($game)['from'], self::lastEvent($game)['to'], self::lastEvent($game)['drawn']]);
+        $this->assertSame('pisani', $game['amulet']);
+    }
+
+    public function test_nobody_holding_the_amulet_sends_nothing_back_and_the_button_rotates(): void
+    {
+        $rules = $this->rules(...self::buried(), ...self::buried());
+        $game = $this->game();
+        $starters = [$game['start']];
+        for ($k = 0; $k < 2; $k++) {
+            $game = $this->playRound($rules, $game);
+            $starters[] = $game['start'];
+        }
+
+        $this->assertSame(['contarini', 'pisani', 'contarini'], $starters);
+        $this->assertNotContains('amulet_back', self::types($game));
+        $this->assertNull($game['amulet']);
     }
 
     public function test_the_clock_passes_a_turn_and_the_teachers_next_ends_only_the_turn_it_names(): void

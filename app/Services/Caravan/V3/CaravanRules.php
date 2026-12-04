@@ -283,9 +283,22 @@ final class CaravanRules
     {
         $start = $this->starter($game);
         $game = ['round' => $round, 'start' => $start, 'roads' => [], 'boats' => [], 'offer' => null] + $game;
-        $game = $this->deal($this->event($game, 'round', ['round' => $round]), $start);
+        $game = $this->amuletBack($this->event($game, 'round', ['round' => $round]));
+        $game = $this->deal($game, $start);
 
         return $this->beginStep($game, 'trade', $start, $now);
+    }
+
+    /** The Amulet goes back into the stack each round (after the starter is chosen): whoever draws its card holds it. */
+    private function amuletBack(array $game): array
+    {
+        if ($game['amulet'] === null) {
+            return $game;
+        }
+        $from = $game['amulet'];
+        $game['amulet'] = null;
+
+        return $this->event($game, 'amulet_back', ['from' => $from]);
     }
 
     /** T2: the Amulet holder, else the seat the button is on (it moves one seat each round, like poker's dealer). */
@@ -351,7 +364,7 @@ final class CaravanRules
         return ($team['released'] ?? false) || $team['seen_at'] < $now - CaravanBoard::AWAY_SECONDS;
     }
 
-    /** Every seat had its turn: lay goes round again (LAY_LAPS), else the next step; travel from the Amulet holder. */
+    /** Every seat had its turn: lay goes round again (LAY_LAPS), else the next step; travel from the Amulet holder (whoever drew or bought it this round). */
     private function afterLap(array $game, int $lap, int $now): array
     {
         return match ($game['phase']) {

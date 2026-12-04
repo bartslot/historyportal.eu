@@ -86,7 +86,7 @@ final class GreedyBot implements CaravanBot
 
             return ['offer', $swap];
         }
-        if ($this->buysAmulet && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me)) {
+        if ($this->buysAmulet && $game['amulet'] !== null && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me)) {
             return ['amulet', ['pay' => self::cheapest($me['hand'], CaravanBoard::AMULET_PRICE, $need)]];
         }
         $rate = CaravanBoard::city($me['city'])['rate'] ?? null;

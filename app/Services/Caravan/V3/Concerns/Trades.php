@@ -138,11 +138,14 @@ trait Trades
         return $this->event($game, 'market', ['flag' => $game['teams'][$i]['flag'], 'gave' => $give, 'got' => $take]);
     }
 
-    /** R6: AMULET_PRICE cards of the team's choice, a gift to the lord, in any town; the Amulet is its own from now. */
+    /** R6: AMULET_PRICE cards of the team's choice, a gift to the lord, in any town, to take it from the team that holds it (nobody does at a round's start: it went back into the stack). */
     private function buyAmulet(array $game, int $i, array $pay): array
     {
         $this->mustBeTurn($game, $i, 'trade');
         $flag = $game['teams'][$i]['flag'];
+        if ($game['amulet'] === null) {
+            throw new CaravanRefused('no_holder');
+        }
         if ($game['amulet'] === $flag) {
             throw new CaravanRefused('already_yours');
         }

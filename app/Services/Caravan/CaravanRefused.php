@@ -45,6 +45,7 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'already_bought' => 'You already traded with the market this turn.',
         'bad_rate' => 'That is not the rate of this town.',
         'already_yours' => 'You already have the Amulet.',
+        'no_holder' => 'Nobody holds the Amulet. It is in the stack.',
         'bad_price' => 'That is not the price of the Amulet.',
     ];
 
