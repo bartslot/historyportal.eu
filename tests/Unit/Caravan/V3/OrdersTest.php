@@ -115,7 +115,7 @@ final class OrdersTest extends RulesCase
         $this->assertFalse(OrderPlan::fits($game, $game['teams'][0]));
         $this->assertNull(OrderPlan::destination($game, $game['teams'][0]));
         $game = $at('astrakhan', self::order('silk', 3), 1, 12);
-        $this->assertSame('samarkand', OrderPlan::destination($game, $game['teams'][0]));
+        $this->assertSame('bukhara', OrderPlan::destination($game, $game['teams'][0]));   // the nearest silk source
         $game = $at('astrakhan', $spices(), 6, 8);                       // too late now
         $this->assertNull(OrderPlan::destination($game, $game['teams'][0]));
         $game = $at('astrakhan', self::order('spices', 3, true), 1, 12);

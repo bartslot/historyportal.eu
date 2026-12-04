@@ -190,3 +190,25 @@ won every tie as trade partner. Fixed: answers come in a shuffled, seeded order 
 Measured on scratch copies (2,000 games, seed 1000): lay before trade alone 33 / 26 / 21 / 19 %; with the shuffle
 26 / 26 / 25 / 23 %; 3 teams 38 / 29 / 33 (seat 1 starts rounds 1 and 4); 5 teams 25 / 21 / 19 / 17 / 18; stuck
 in round 1 falls to 1 to 3 %. Lay before trade changes Bart's round order: his call.
+
+## One journey a round, goods, the Khan's orders, defaults (629b827ca to the defaults commit)
+
+Bart chose "every journey takes a round", trade goods (glass, silk, spices, bought with silver at the source, sold
+far away), the Khan's orders (bring n silk or spices home to Astrakhan for 10 or 6 silver each) and asked for
+rubber-banding. Built: one journey a round; rounds and hand as table settings; five options off by default (lay
+first, last goes first, catch-up draw, raiders hunt the leader, the leader cannot buy the Amulet); goods; orders.
+A fresh tester: 500 fuzzed games, 120,000 actions, 0 broken rules; five findings fixed in 252a18ee8 (the lay-first
+spice drop was a bot laying toward a seal before buying: 51 to 84 %).
+
+Silk orders were never delivered at 8 or 10 rounds (Samarkand is 5 journeys out). Defaults now (Bart: "Yes, set
+defaults"): **10 rounds, one lay lap, Bukhara also sells silk.** Four greedy bots, 300 games:
+
+| Seed | Wins by seat | Minutes | Orders delivered | Leader after round 2 wins | Final gap |
+|---|---|---|---|---|---|
+| 1000 | 28 / 27 / 21 / 24 % | 17.3 | 66 % (silk 45, spices 86) | 27 % | 23.6 |
+| 5000 | 29 / 24 / 25 / 22 % | 17.3 | 64 % (silk 41, spices 87) | 27 % | 23.8 |
+
+3 teams 38 / 30 / 32 % (12.9 minutes; seat 1 starts rounds 1, 4, 7 and 10), 5 teams 21 / 21 / 20 / 20 / 18 % (22.2
+minutes). Mixed bots: amulet 11 %, greedy 42 %, loner 4 %. About 28 goods bought a game, and goods bring 76 of
+about 120 silver per team. With goods and orders the seats are fair without a catch-up rule; the catch-up options
+change the spread by a few points only (they stay off).

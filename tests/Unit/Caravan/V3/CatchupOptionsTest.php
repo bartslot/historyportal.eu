@@ -69,7 +69,7 @@ final class CatchupOptionsTest extends RulesCase
             $game = $rules->act($game, $game['turn']['flag'], 'done', [], self::NOW)[0];
         }
 
-        $this->assertSame(['lay a', 'lay b', 'lay a', 'lay b', 'trade a', 'trade b', 'travel a', 'travel b'], $seen);
+        $this->assertSame(['lay a', 'lay b', 'trade a', 'trade b', 'travel a', 'travel b'], $seen);
         $this->assertSame(['lay', 'a'], [$game['phase'], $game['turn']['flag']]);
     }
 

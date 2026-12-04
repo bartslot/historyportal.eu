@@ -31,8 +31,11 @@ final class CaravanBoard
     /** Trade goods (docs/superpowers/specs/2026-12-04-caravan-v3-goods-orders-catchup-design.md, G): not cards, never dealt, held apart from the hand. */
     public const GOODS = ['glass', 'silk', 'spices'];
 
-    /** Where each good is bought (Bart, 2026-12-04: "real trade goods ... like silk or venetian glass"). */
-    public const GOOD_SOURCES = ['glass' => ['astrakhan'], 'silk' => ['kashgar', 'samarkand'], 'spices' => ['tabriz', 'merv']];
+    /**
+     * Where each good is bought (Bart, 2026-12-04: "real trade goods ... like silk or venetian glass"). Bukhara sells
+     * silk too (Bart, 2026-12-04, "Yes, set defaults"): 4 journeys out, so a silk order fits in 10 rounds.
+     */
+    public const GOOD_SOURCES = ['glass' => ['astrakhan'], 'silk' => ['kashgar', 'samarkand', 'bukhara'], 'spices' => ['tabriz', 'merv']];
 
     /** Silver a good costs at its source, and how many of each good a table holds in all. Drafts the bots tune. */
     public const GOOD_PRICE = 2;
@@ -59,10 +62,11 @@ final class CaravanBoard
     public const HAND = 6;
 
     /**
-     * Rounds a table plays unless it sets `rounds` (2 to 16). Draft: Bart, 2026-12-04, "moving cost 1 round": a team
-     * makes one journey a round, so a game needs more rounds than the four it had.
+     * Rounds a table plays unless it sets `rounds` (2 to 16). Bart, 2026-12-04, "moving cost 1 round": a team makes
+     * one journey a round, so a game needs more rounds than the four it had; 10 lets a silk order out and back
+     * (Bart: "Yes, set defaults"; bots: about 17 minutes a game).
      */
-    public const ROUNDS = 8;
+    public const ROUNDS = 10;
 
     /** The range a table may set `rounds` and `hand` to. */
     public const TUNING = ['rounds' => [2, 16], 'hand' => [1, 10]];
@@ -70,7 +74,8 @@ final class CaravanBoard
     /** The names of a round's steps after the draw; their order is steps(). */
     public const STEPS = ['trade', 'lay', 'travel'];
 
-    public const LAY_LAPS = 2;
+    /** Laps of the lay step: one (Bart, 2026-12-04, "Yes, set defaults"): with one journey a round a second lap was all passes. */
+    public const LAY_LAPS = 1;
 
     /** Seconds per turn (T4); trade is online Catan's "Very Fast" turn. */
     public const SECONDS = ['trade' => 30, 'lay' => 15, 'travel' => 30];

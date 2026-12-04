@@ -36,19 +36,19 @@ final class TurnsTest extends RulesCase
         $this->assertSame($game, $this->unshuffled()->start($game, self::NOW + 5));                    // started once
     }
 
-    public function test_turns_go_clockwise_through_trade_two_lay_laps_and_travel_then_the_button_moves(): void
+    public function test_turns_go_clockwise_through_trade_one_lay_lap_and_travel_then_the_button_moves(): void
     {
         $rules = $this->unshuffled();
         $game = $this->game(['contarini' => ['hand' => self::hand(camels: 2, horses: 2, donkeys: 1, boats: 1)], 'pisani' => ['hand' => self::hand(camels: 2, horses: 2, donkeys: 1, boats: 1)]]);
         $seen = [];
-        for ($k = 0; $k < 8; $k++) {
+        for ($k = 0; $k < 6; $k++) {
             $seen[] = "{$game['phase']} {$game['turn']['flag']} {$game['turn']['lap']}";
             [$game] = $this->act($rules, $game, 'done', [], $game['turn']['flag']);
         }
 
         $this->assertSame([
             'trade contarini 1', 'trade pisani 1',
-            'lay contarini 1', 'lay pisani 1', 'lay contarini 2', 'lay pisani 2',
+            'lay contarini 1', 'lay pisani 1',
             'travel contarini 1', 'travel pisani 1',
         ], $seen);
         // Round 2: the button on the second seat, so pisani starts, and the unshuffled stack hands it the Amulet card.

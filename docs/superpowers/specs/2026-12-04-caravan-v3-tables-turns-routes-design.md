@@ -36,14 +36,14 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 ## The game in short
 
 1. A class of 24 plays in **teams of 2 on laptops**, at **3 tables of 4 teams**. Each table is its own game.
-2. **4 rounds** of four steps, the teams taking turns clockwise: **draw, trade, lay, travel**.
+2. **10 rounds** (was 4; one journey a round, see the goods, orders and catch-up spec, J) of four steps, the teams taking turns clockwise: **draw, trade, lay, travel**.
 3. **Draw** (automatic): every team gets **6 cards** from a shuffled stack of camels, horses, donkeys, guards and
    the one **Amulet** card. **Teams keep their unused cards** from round to round, all of them (Bart, 2026-12-04:
    "yes you should keep the cards"); the stack is the paper deck less what the teams hold.
 4. **Trade:** on its turn a team makes offers to the whole table; the others accept, decline or counter. Teams not
    on turn never trade with each other. On its turn a team may also buy once from its city's market (a poor rate near
    Astrakhan, a good one far east; villages have none) and may buy the **Amulet**.
-5. **Lay** (the strategy step): twice around the table, one animal per turn on a free road whose land suits it. No
+5. **Lay** (the strategy step): once around the table (was twice; Bart, 2026-12-04, "Yes, set defaults"), one animal per turn on a free road whose land suits it. No
    card is spent.
 6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** costs one card of the
    team's choice (any animal or a guard; Bart: "boats do need a card. you pay for transport") and takes the first

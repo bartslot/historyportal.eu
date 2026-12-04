@@ -23,7 +23,8 @@ far away, and bring the Khan's order home.
 - **J2** Fewest journeys from Astrakhan: Saraichuk, Derbent, Mangyshlak 1; Baku 2; Tabriz, Astarabad, Urgench,
   Jend 3; Bukhara, Chach 4; Otrar, Merv, Samarkand 5; Kashgar 6 (on foot: Samarkand 6, Kashgar 7). A round trip to
   Tabriz is 6 rounds, to Samarkand 10 to 12. **Rounds and the hand become table settings** (`rounds`, `hand`),
-  bot-tested 6 to 12 rounds and 2 to 6 cards. Default draft: 8 rounds, 6 cards.
+  bot-tested 6 to 12 rounds and 2 to 6 cards. **Defaults (Bart, 2026-12-04, "Yes, set defaults"): 10 rounds, 6
+  cards, one lay lap** (with one journey a round the second lap was all passes), about 17 minutes a game.
 - **J3 Lay first** (`lay_first`, an option to bot-test): the round is lay, trade, travel. Diagnosis 2026-12-04:
   round 1 is a race for the one road out of Astrakhan that reaches a city in one journey; the starter lays it after
   trading has closed and always walks it. Measured on copies: seats 26 / 26 / 25 / 23 % with lay first.
@@ -33,7 +34,8 @@ far away, and bring the Khan's order home.
 - **G1 Three goods**, kept apart from the cards (they are not dealt, not in the hand, not laid, not paid for
   journeys): **Venetian glass** from the west, **silk** from the east, **spices** from the south.
 - **G2 Buy** on the team's own trade turn, standing in a source city, with silver, as many as its silver and the
-  supply allow. Sources: glass in Astrakhan; silk in Kashgar and Samarkand; spices in Tabriz and Merv. Price 2
+  supply allow. Sources: glass in Astrakhan; silk in Kashgar, Samarkand and Bukhara (Bukhara added with the defaults: 4 journeys
+  out, so a silk order fits in 10 rounds; silk then sells for at most 4 in Astrakhan); spices in Tabriz and Merv. Price 2
   silver (*draft*). Supply 8 of each (*draft*; paper: tokens).
 - **G3 Sell** on the team's own trade turn in any city (never a village or camp), for more the further it is from
   the good's nearest source: 0 to 2 journeys 2 silver, 3 to 4 journeys 4, 5 or more 6 (*draft*). So glass pays in

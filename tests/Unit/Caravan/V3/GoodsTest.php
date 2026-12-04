@@ -25,13 +25,13 @@ final class GoodsTest extends RulesCase
     public function test_the_board_has_three_goods_with_sources_prices_and_supply(): void
     {
         $this->assertSame(['glass', 'silk', 'spices'], CaravanBoard::GOODS);
-        $this->assertSame(['glass' => ['astrakhan'], 'silk' => ['kashgar', 'samarkand'], 'spices' => ['tabriz', 'merv']], CaravanBoard::GOOD_SOURCES);
+        $this->assertSame(['glass' => ['astrakhan'], 'silk' => ['kashgar', 'samarkand', 'bukhara'], 'spices' => ['tabriz', 'merv']], CaravanBoard::GOOD_SOURCES);
         $this->assertSame([2, 8, 4], [CaravanBoard::GOOD_PRICE, CaravanBoard::GOOD_SUPPLY, CaravanBoard::START_SILVER]);
     }
 
     public function test_a_good_sells_for_more_the_further_it_is_from_its_nearest_source(): void
     {
-        $this->assertSame([2, 6, 4], [CaravanBoard::goodPrice('astrakhan', 'glass'), CaravanBoard::goodPrice('astrakhan', 'silk'), CaravanBoard::goodPrice('astrakhan', 'spices')]);
+        $this->assertSame([2, 4, 4], [CaravanBoard::goodPrice('astrakhan', 'glass'), CaravanBoard::goodPrice('astrakhan', 'silk'), CaravanBoard::goodPrice('astrakhan', 'spices')]);
         $this->assertSame([6, 2, 2], [CaravanBoard::goodPrice('kashgar', 'glass'), CaravanBoard::goodPrice('kashgar', 'silk'), CaravanBoard::goodPrice('samarkand', 'silk')]);
         $this->assertSame([null, null], [CaravanBoard::goodPrice('terek', 'silk'), CaravanBoard::goodPrice('syr-camp', 'glass')]);
         foreach (CaravanBoard::CITIES as $city) {
@@ -49,7 +49,7 @@ final class GoodsTest extends RulesCase
         $this->assertSame(['glass', 'silk', 'spices'], $config['goods']);
         $this->assertSame(CaravanBoard::GOOD_SOURCES, $config['good_sources']);
         $this->assertSame([2, 8], [$config['good_price'], $config['good_supply']]);
-        $this->assertSame(['glass' => 2, 'silk' => 6, 'spices' => 4], $config['good_prices']['astrakhan']);
+        $this->assertSame(['glass' => 2, 'silk' => 4, 'spices' => 4], $config['good_prices']['astrakhan']);
         $this->assertArrayNotHasKey('terek', $config['good_prices']);
     }
 
@@ -105,8 +105,8 @@ final class GoodsTest extends RulesCase
     {
         [$game, $team] = $this->act($this->baseRules(), $this->at('astrakhan', 0, self::goods(silk: 2, glass: 1)), 'sell', ['goods' => ['silk' => 2, 'glass' => 1]]);
 
-        $this->assertSame([14, self::goods()], [$team['silver'], $team['goods']]);   // silk 6 x 2 + glass 2
-        $this->assertSame(['sell', ['silk' => 2, 'glass' => 1], 14, 14], [self::lastEvent($game)['type'], self::lastEvent($game)['goods'], self::lastEvent($game)['silver'], self::lastEvent($game)['goods_silver']]);
+        $this->assertSame([10, self::goods()], [$team['silver'], $team['goods']]);   // silk 4 x 2 (Bukhara is 4 journeys away) + glass 2
+        $this->assertSame(['sell', ['silk' => 2, 'glass' => 1], 10, 10], [self::lastEvent($game)['type'], self::lastEvent($game)['goods'], self::lastEvent($game)['silver'], self::lastEvent($game)['goods_silver']]);
 
         [, $team] = $this->act($this->baseRules(), $this->at('astrakhan', 0, self::goods(glass: 1)), 'sell', ['cards' => ['camels' => 1], 'goods' => ['glass' => 1]]);
         $this->assertSame([1 + 2, self::hand(camels: 1, horses: 2, donkeys: 1)], [$team['silver'], $team['hand']]);
