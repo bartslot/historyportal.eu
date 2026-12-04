@@ -31,7 +31,7 @@ trait LaysAndTravels
 
     /**
      * R1 to R3: a journey on the team's travel turn (it may make several while it can pay). By land: a road with an animal, one card of it, then the die.
-     * By boat: free, no die, and the boat is gone for the round. A new town gives its seal. The turn ends by itself
+     * By boat: free, no die, and the boat is gone for the round. A new city gives its seal. The turn ends by itself
      * when no journey the team can pay for is left.
      *
      * @return array{0: array, 1: array{seal: ?string, roll: ?int}}
@@ -68,11 +68,11 @@ trait LaysAndTravels
         return [$game, ['seal' => $seal, 'roll' => $roll]];
     }
 
-    /** A town reached for the first time gives its seal; Tana gives none. @return array{0: array, 1: ?string} */
+    /** A city reached for the first time gives its seal; the start city and the villages give none. @return array{0: array, 1: ?string} */
     private function seal(array $game, int $i, string $city): array
     {
         $team = $game['teams'][$i];
-        if ($city === CaravanBoard::START || in_array($city, $team['seals'], true)) {
+        if ($city === CaravanBoard::START || CaravanBoard::isVillage($city) || in_array($city, $team['seals'], true)) {
             return [$game, null];
         }
         $game['teams'][$i]['seals'][] = $city;

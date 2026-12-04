@@ -113,23 +113,24 @@ final class TradeTest extends RulesCase
     public function test_the_market_trades_once_a_turn_at_the_towns_rate(): void
     {
         $rules = new CaravanRules;
-        $saray = $this->game(['contarini' => ['city' => 'saray'], 'pisani' => []]);
-        [$game, $team] = $this->act($rules, $saray, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]);
+        $saraichuk = $this->game(['contarini' => ['city' => 'saraichuk'], 'pisani' => []]);
+        [$game, $team] = $this->act($rules, $saraichuk, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]);
 
         $this->assertSame(self::hand(horses: 1, donkeys: 1, guards: 1), $team['hand']);
         $this->assertTrue($game['turn']['bought']);
         $this->assertSame(['market', ['camels' => 2, 'horses' => 1], ['guards' => 1]], [self::lastEvent($game)['type'], self::lastEvent($game)['gave'], self::lastEvent($game)['got']]);
         $this->assertRefused('already_bought', fn () => $this->act($rules, $game, 'market', ['give' => ['horses' => 1, 'donkeys' => 1, 'guards' => 1], 'take' => ['camels' => 1]]));
+        $this->assertRefused('no_market', fn () => $this->act($rules, $this->game(['contarini' => ['city' => 'terek'], 'pisani' => []]), 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]));   // a village has no market
         $this->assertRefused('no_market', fn () => $this->act($rules, $this->game(), 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]));
-        $this->assertRefused('bad_rate', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 2], 'take' => ['guards' => 1]]));
-        $this->assertRefused('bad_card', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['silver' => 1]]));
-        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $saray, 'market', ['give' => ['camels' => 3], 'take' => ['guards' => 1]], 'pisani'));
+        $this->assertRefused('bad_rate', fn () => $this->act($rules, $saraichuk, 'market', ['give' => ['camels' => 2], 'take' => ['guards' => 1]]));
+        $this->assertRefused('bad_card', fn () => $this->act($rules, $saraichuk, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['silver' => 1]]));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $saraichuk, 'market', ['give' => ['camels' => 3], 'take' => ['guards' => 1]], 'pisani'));
     }
 
     public function test_a_market_far_east_gives_two_cards_for_one(): void
     {
-        $kashgar = $this->game(['contarini' => ['city' => 'kashgar'], 'pisani' => []]);
-        [, $team] = $this->act(new CaravanRules, $kashgar, 'market', ['give' => ['donkeys' => 1], 'take' => ['guards' => 2]]);
+        $otrar = $this->game(['contarini' => ['city' => 'otrar'], 'pisani' => []]);
+        [, $team] = $this->act(new CaravanRules, $otrar, 'market', ['give' => ['donkeys' => 1], 'take' => ['guards' => 2]]);
 
         $this->assertSame(self::hand(camels: 2, horses: 2, guards: 2), $team['hand']);
     }
@@ -152,7 +153,7 @@ final class TradeTest extends RulesCase
     {
         $rules = $this->unshuffled();
         $game = $this->game(['contarini' => [], 'pisani' => [], 'doria' => []], [
-            'phase' => 'lay', 'amulet' => 'doria', 'roads' => ['tana-saray' => ['animal' => 'horses', 'flag' => 'pisani']],
+            'phase' => 'lay', 'amulet' => 'doria', 'roads' => ['astrakhan-saraichuk' => ['animal' => 'horses', 'flag' => 'pisani']],
             'turn' => ['flag' => 'doria', 'index' => 2, 'lap' => 2, 'bought' => false],
         ]);
 

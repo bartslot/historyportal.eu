@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Caravan\V3;
 
 /**
- * The caravan board, v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md, M): fifteen
- * towns on Pegolotti's route of 1340, twenty-two roads that each cross one kind of land, three boats, a market
- * rate per town, and every number of the game. Pure data. Every number is a draft the bots tune
- * (php artisan caravan:simulate); this file is their one home.
+ * The caravan board, v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md, M): an adapted,
+ * compact board on the Silk Road of the 1340s: fifteen cities and thirteen villages between them, thirty-eight roads
+ * that each cross one kind of land, eight boats between cities, a market rate per city, and every number of the game.
+ * Not the real map: Bart, 2026-12-04, "it's not very important to make the map super realistic ... I want to make it
+ * more compact and more routes in between. Some routes sea and rivers are faster, you go further." and "You can add
+ * villages in between cities." So a boat skips the villages a land way would pass. Pure data. Every number is a draft
+ * the bots tune (php artisan caravan:simulate); this file is their one home.
  */
 final class CaravanBoard
 {
@@ -20,7 +23,7 @@ final class CaravanBoard
     /** The stack, new and shuffled every round (T3). */
     public const STACK = ['camels' => 11, 'horses' => 11, 'donkeys' => 9, 'guards' => 8, 'amulet' => 1];
 
-    public const START = 'tana';
+    public const START = 'astrakhan';
 
     public const HAND = 6;
 
@@ -55,58 +58,94 @@ final class CaravanBoard
     ];
 
     /**
-     * M1 + M5. `rate`: the market's [give, take], by the fewest journeys from Tana (BoardTest checks it); Tana has
-     * none. `label`: the side of its icon the board writes the name on.
+     * M1 + M5. Fifteen cities and thirteen villages on one list (`village`). `rate`: the market's [give, take], by the
+     * fewest journeys from Astrakhan, boats counted (BoardTest checks it); the start city and every village have none.
+     * `x`, `y`: board units on a 1260 x 900 board. `label`: the side of its icon the board writes the name on.
+     * A village is a stop on the way: no seal, no market.
      */
     public const CITIES = [
-        ['id' => 'caffa', 'name' => 'Caffa', 'lng' => 35.38, 'lat' => 45.03, 'label' => 'below', 'rate' => [3, 1]],
-        ['id' => 'tana', 'name' => 'Tana', 'lng' => 39.42, 'lat' => 47.11, 'label' => 'below', 'rate' => null],
-        ['id' => 'astrakhan', 'name' => 'Astrakhan', 'lng' => 48.03, 'lat' => 46.35, 'label' => 'below', 'rate' => [3, 1]],
-        ['id' => 'saray', 'name' => 'Saray', 'lng' => 47.40, 'lat' => 47.15, 'label' => 'above', 'rate' => [3, 1]],
-        ['id' => 'saraichuk', 'name' => 'Saraichuk', 'lng' => 51.73, 'lat' => 47.47, 'label' => 'above', 'rate' => [2, 1]],
-        ['id' => 'urgench', 'name' => 'Urgench', 'lng' => 59.16, 'lat' => 42.33, 'label' => 'left', 'rate' => [2, 1]],
-        ['id' => 'otrar', 'name' => 'Otrar', 'lng' => 68.30, 'lat' => 42.85, 'label' => 'above', 'rate' => [2, 1]],
-        ['id' => 'merv', 'name' => 'Merv', 'lng' => 61.84, 'lat' => 37.66, 'label' => 'below', 'rate' => [1, 1]],
-        ['id' => 'bukhara', 'name' => 'Bukhara', 'lng' => 64.42, 'lat' => 39.77, 'label' => 'left', 'rate' => [1, 1]],
-        ['id' => 'chach', 'name' => 'Chach', 'lng' => 69.28, 'lat' => 41.31, 'label' => 'right', 'rate' => [1, 1]],
-        ['id' => 'taraz', 'name' => 'Taraz', 'lng' => 71.37, 'lat' => 42.90, 'label' => 'above', 'rate' => [1, 1]],
-        ['id' => 'samarkand', 'name' => 'Samarkand', 'lng' => 66.98, 'lat' => 39.67, 'label' => 'below', 'rate' => [1, 2]],
-        ['id' => 'almaliq', 'name' => 'Almaliq', 'lng' => 80.85, 'lat' => 44.05, 'label' => 'above', 'rate' => [1, 2]],
-        ['id' => 'kashgar', 'name' => 'Kashgar', 'lng' => 75.99, 'lat' => 39.47, 'label' => 'below', 'rate' => [1, 2]],
-        ['id' => 'aksu', 'name' => 'Aksu', 'lng' => 80.26, 'lat' => 41.17, 'label' => 'right', 'rate' => [1, 2]],
+        ['id' => 'astrakhan', 'name' => 'Astrakhan', 'x' => 290, 'y' => 110, 'label' => 'below', 'village' => false, 'rate' => null],
+        ['id' => 'saraichuk', 'name' => 'Saraichuk', 'x' => 530, 'y' => 80, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
+        ['id' => 'derbent', 'name' => 'Derbent', 'x' => 200, 'y' => 330, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
+        ['id' => 'baku', 'name' => 'Baku', 'x' => 235, 'y' => 500, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
+        ['id' => 'tabriz', 'name' => 'Tabriz', 'x' => 70, 'y' => 600, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
+        ['id' => 'mangyshlak', 'name' => 'Mangyshlak', 'x' => 470, 'y' => 300, 'label' => 'below', 'village' => false, 'rate' => [3, 1]],
+        ['id' => 'astarabad', 'name' => 'Astarabad', 'x' => 450, 'y' => 725, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
+        ['id' => 'urgench', 'name' => 'Urgench', 'x' => 680, 'y' => 440, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
+        ['id' => 'jend', 'name' => 'Jend', 'x' => 820, 'y' => 195, 'label' => 'below', 'village' => false, 'rate' => [2, 1]],
+        ['id' => 'otrar', 'name' => 'Otrar', 'x' => 990, 'y' => 280, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
+        ['id' => 'merv', 'name' => 'Merv', 'x' => 650, 'y' => 700, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
+        ['id' => 'bukhara', 'name' => 'Bukhara', 'x' => 850, 'y' => 565, 'label' => 'below', 'village' => false, 'rate' => [1, 1]],
+        ['id' => 'samarkand', 'name' => 'Samarkand', 'x' => 985, 'y' => 615, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
+        ['id' => 'chach', 'name' => 'Chach', 'x' => 1080, 'y' => 385, 'label' => 'below', 'village' => false, 'rate' => [1, 1]],
+        ['id' => 'kashgar', 'name' => 'Kashgar', 'x' => 1190, 'y' => 575, 'label' => 'below', 'village' => false, 'rate' => [1, 2]],
+        ['id' => 'terek', 'name' => 'Terek ford', 'x' => 215, 'y' => 210, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'shamakhi', 'name' => 'Shamakhi', 'x' => 120, 'y' => 430, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'gilan', 'name' => 'Gilan', 'x' => 255, 'y' => 690, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'emba', 'name' => 'Emba well', 'x' => 525, 'y' => 195, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'ustyurt', 'name' => 'Ustyurt', 'x' => 585, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'irgiz', 'name' => 'Irgiz', 'x' => 690, 'y' => 115, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'kyzylkum', 'name' => 'Kyzylkum well', 'x' => 835, 'y' => 385, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'sauran', 'name' => 'Sauran', 'x' => 920, 'y' => 205, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'dehistan', 'name' => 'Dehistan', 'x' => 560, 'y' => 600, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'amul', 'name' => 'Amul', 'x' => 765, 'y' => 640, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'jizzakh', 'name' => 'Jizzakh', 'x' => 1030, 'y' => 490, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'osh', 'name' => 'Osh', 'x' => 1135, 'y' => 470, 'label' => 'above', 'village' => true, 'rate' => null],
+        ['id' => 'naryn', 'name' => 'Naryn', 'x' => 1185, 'y' => 330, 'label' => 'above', 'village' => true, 'rate' => null],
     ];
 
-    /** M3: `id` is "a-b". Desert and mountain roads after Pegolotti (camel wagons, pack donkeys). */
+    /** M3: `id` is "a-b". Desert roads need camels, mountain roads donkeys. */
     public const ROADS = [
-        ['id' => 'caffa-tana', 'a' => 'caffa', 'b' => 'tana', 'land' => 'steppe'],
-        ['id' => 'tana-astrakhan', 'a' => 'tana', 'b' => 'astrakhan', 'land' => 'steppe'],
-        ['id' => 'tana-saray', 'a' => 'tana', 'b' => 'saray', 'land' => 'steppe'],
-        ['id' => 'astrakhan-saray', 'a' => 'astrakhan', 'b' => 'saray', 'land' => 'steppe'],
-        ['id' => 'saray-saraichuk', 'a' => 'saray', 'b' => 'saraichuk', 'land' => 'steppe'],
         ['id' => 'astrakhan-saraichuk', 'a' => 'astrakhan', 'b' => 'saraichuk', 'land' => 'steppe'],
-        ['id' => 'saraichuk-otrar', 'a' => 'saraichuk', 'b' => 'otrar', 'land' => 'steppe'],
+        ['id' => 'derbent-baku', 'a' => 'derbent', 'b' => 'baku', 'land' => 'steppe'],
         ['id' => 'bukhara-samarkand', 'a' => 'bukhara', 'b' => 'samarkand', 'land' => 'steppe'],
-        ['id' => 'samarkand-chach', 'a' => 'samarkand', 'b' => 'chach', 'land' => 'steppe'],
-        ['id' => 'chach-otrar', 'a' => 'chach', 'b' => 'otrar', 'land' => 'steppe'],
-        ['id' => 'otrar-taraz', 'a' => 'otrar', 'b' => 'taraz', 'land' => 'steppe'],
-        ['id' => 'chach-taraz', 'a' => 'chach', 'b' => 'taraz', 'land' => 'steppe'],
-        ['id' => 'saraichuk-urgench', 'a' => 'saraichuk', 'b' => 'urgench', 'land' => 'desert'],
-        ['id' => 'urgench-otrar', 'a' => 'urgench', 'b' => 'otrar', 'land' => 'desert'],
-        ['id' => 'urgench-bukhara', 'a' => 'urgench', 'b' => 'bukhara', 'land' => 'desert'],
-        ['id' => 'urgench-merv', 'a' => 'urgench', 'b' => 'merv', 'land' => 'desert'],
-        ['id' => 'merv-bukhara', 'a' => 'merv', 'b' => 'bukhara', 'land' => 'desert'],
-        ['id' => 'kashgar-aksu', 'a' => 'kashgar', 'b' => 'aksu', 'land' => 'desert'],
-        ['id' => 'taraz-almaliq', 'a' => 'taraz', 'b' => 'almaliq', 'land' => 'mountains'],
-        ['id' => 'samarkand-kashgar', 'a' => 'samarkand', 'b' => 'kashgar', 'land' => 'mountains'],
-        ['id' => 'chach-kashgar', 'a' => 'chach', 'b' => 'kashgar', 'land' => 'mountains'],
-        ['id' => 'aksu-almaliq', 'a' => 'aksu', 'b' => 'almaliq', 'land' => 'mountains'],
+        ['id' => 'otrar-chach', 'a' => 'otrar', 'b' => 'chach', 'land' => 'steppe'],
+        ['id' => 'astrakhan-terek', 'a' => 'astrakhan', 'b' => 'terek', 'land' => 'steppe'],
+        ['id' => 'terek-derbent', 'a' => 'terek', 'b' => 'derbent', 'land' => 'steppe'],
+        ['id' => 'derbent-shamakhi', 'a' => 'derbent', 'b' => 'shamakhi', 'land' => 'mountains'],
+        ['id' => 'baku-shamakhi', 'a' => 'baku', 'b' => 'shamakhi', 'land' => 'steppe'],
+        ['id' => 'shamakhi-tabriz', 'a' => 'shamakhi', 'b' => 'tabriz', 'land' => 'mountains'],
+        ['id' => 'tabriz-gilan', 'a' => 'tabriz', 'b' => 'gilan', 'land' => 'mountains'],
+        ['id' => 'gilan-baku', 'a' => 'gilan', 'b' => 'baku', 'land' => 'steppe'],
+        ['id' => 'gilan-astarabad', 'a' => 'gilan', 'b' => 'astarabad', 'land' => 'steppe'],
+        ['id' => 'saraichuk-emba', 'a' => 'saraichuk', 'b' => 'emba', 'land' => 'steppe'],
+        ['id' => 'emba-mangyshlak', 'a' => 'emba', 'b' => 'mangyshlak', 'land' => 'desert'],
+        ['id' => 'mangyshlak-ustyurt', 'a' => 'mangyshlak', 'b' => 'ustyurt', 'land' => 'desert'],
+        ['id' => 'saraichuk-ustyurt', 'a' => 'saraichuk', 'b' => 'ustyurt', 'land' => 'desert'],
+        ['id' => 'ustyurt-urgench', 'a' => 'ustyurt', 'b' => 'urgench', 'land' => 'desert'],
+        ['id' => 'saraichuk-irgiz', 'a' => 'saraichuk', 'b' => 'irgiz', 'land' => 'steppe'],
+        ['id' => 'irgiz-jend', 'a' => 'irgiz', 'b' => 'jend', 'land' => 'steppe'],
+        ['id' => 'urgench-kyzylkum', 'a' => 'urgench', 'b' => 'kyzylkum', 'land' => 'desert'],
+        ['id' => 'jend-kyzylkum', 'a' => 'jend', 'b' => 'kyzylkum', 'land' => 'desert'],
+        ['id' => 'kyzylkum-otrar', 'a' => 'kyzylkum', 'b' => 'otrar', 'land' => 'desert'],
+        ['id' => 'kyzylkum-bukhara', 'a' => 'kyzylkum', 'b' => 'bukhara', 'land' => 'desert'],
+        ['id' => 'jend-sauran', 'a' => 'jend', 'b' => 'sauran', 'land' => 'steppe'],
+        ['id' => 'sauran-otrar', 'a' => 'sauran', 'b' => 'otrar', 'land' => 'steppe'],
+        ['id' => 'astarabad-dehistan', 'a' => 'astarabad', 'b' => 'dehistan', 'land' => 'desert'],
+        ['id' => 'dehistan-urgench', 'a' => 'dehistan', 'b' => 'urgench', 'land' => 'desert'],
+        ['id' => 'dehistan-merv', 'a' => 'dehistan', 'b' => 'merv', 'land' => 'steppe'],
+        ['id' => 'merv-amul', 'a' => 'merv', 'b' => 'amul', 'land' => 'desert'],
+        ['id' => 'amul-bukhara', 'a' => 'amul', 'b' => 'bukhara', 'land' => 'steppe'],
+        ['id' => 'amul-urgench', 'a' => 'amul', 'b' => 'urgench', 'land' => 'desert'],
+        ['id' => 'samarkand-jizzakh', 'a' => 'samarkand', 'b' => 'jizzakh', 'land' => 'steppe'],
+        ['id' => 'jizzakh-chach', 'a' => 'jizzakh', 'b' => 'chach', 'land' => 'steppe'],
+        ['id' => 'chach-osh', 'a' => 'chach', 'b' => 'osh', 'land' => 'mountains'],
+        ['id' => 'samarkand-osh', 'a' => 'samarkand', 'b' => 'osh', 'land' => 'mountains'],
+        ['id' => 'osh-kashgar', 'a' => 'osh', 'b' => 'kashgar', 'land' => 'mountains'],
+        ['id' => 'chach-naryn', 'a' => 'chach', 'b' => 'naryn', 'land' => 'mountains'],
+        ['id' => 'naryn-kashgar', 'a' => 'naryn', 'b' => 'kashgar', 'land' => 'mountains'],
     ];
 
-    /** M4: each beside a land road; free, one team a round. The Sea of Azov, the Volga, and Pegolotti's water way. */
+    /** M4: city to city, over water; free, one team a round. No land road need run beside one. */
     public const BOATS = [
-        ['id' => 'caffa-tana', 'a' => 'caffa', 'b' => 'tana'],
-        ['id' => 'astrakhan-saray', 'a' => 'astrakhan', 'b' => 'saray'],
-        ['id' => 'saray-saraichuk', 'a' => 'saray', 'b' => 'saraichuk'],
+        ['id' => 'astrakhan-derbent', 'a' => 'astrakhan', 'b' => 'derbent', 'water' => 'Caspian'],
+        ['id' => 'derbent-baku', 'a' => 'derbent', 'b' => 'baku', 'water' => 'Caspian'],
+        ['id' => 'astrakhan-mangyshlak', 'a' => 'astrakhan', 'b' => 'mangyshlak', 'water' => 'Caspian'],
+        ['id' => 'baku-mangyshlak', 'a' => 'baku', 'b' => 'mangyshlak', 'water' => 'Caspian'],
+        ['id' => 'baku-astarabad', 'a' => 'baku', 'b' => 'astarabad', 'water' => 'Caspian'],
+        ['id' => 'urgench-jend', 'a' => 'urgench', 'b' => 'jend', 'water' => 'Aral Sea'],
+        ['id' => 'jend-chach', 'a' => 'jend', 'b' => 'chach', 'water' => 'Syr Darya'],
+        ['id' => 'urgench-bukhara', 'a' => 'urgench', 'b' => 'bukhara', 'water' => 'Amu Darya'],
     ];
 
     /** @return array{id: string, a: string, b: string, land: string}|null */
@@ -142,6 +181,11 @@ final class CaravanBoard
         }
 
         return null;
+    }
+
+    public static function isVillage(string $id): bool
+    {
+        return (self::city($id)['village'] ?? false) === true;
     }
 
     public static function fits(string $animal, string $land): bool

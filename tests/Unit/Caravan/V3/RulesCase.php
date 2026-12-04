@@ -34,7 +34,7 @@ abstract class RulesCase extends TestCase
 
     /**
      * A table in round 1 at a step (trade unless `$over` says), the first team on turn. `$teams`: flag => overrides
-     * of a fresh team in Tana holding 2 camels, 2 horses and 1 donkey. Every team was last seen long ago, so the
+     * of a fresh team in Astrakhan holding 2 camels, 2 horses and 1 donkey. Every team was last seen long ago, so the
      * whole table counts as away and nobody's turn is skipped (TurnsTest tests T5 on its own).
      */
     protected function game(array $teams = ['contarini' => [], 'pisani' => []], array $over = []): array

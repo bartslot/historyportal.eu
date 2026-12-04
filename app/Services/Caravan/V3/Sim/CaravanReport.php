@@ -29,7 +29,6 @@ final class CaravanReport
                 'seals' => $row['seals'],
                 'won' => $row['rank'] === 1,
                 'far' => array_intersect($team['seals'], $far) !== [],
-                'caffa' => in_array('caffa', $team['seals'], true),
             ];
         }
         $raids = $of('raid');
@@ -72,8 +71,8 @@ final class CaravanReport
             ksort($groups);
             foreach ($groups as $key => $list) {
                 $share = fn (string $field): float => 100 * count(array_filter($list, fn (array $t): bool => $t[$field])) / count($list);
-                $lines[] = sprintf('%s %s: wins %.0f%%, seals %.1f, far east %.0f%%, Caffa %.0f%% (%d teams)',
-                    ucfirst($by), $key, $share('won'), array_sum(array_column($list, 'seals')) / count($list), $share('far'), $share('caffa'), count($list));
+                $lines[] = sprintf('%s %s: wins %.0f%%, seals %.1f, far east %.0f%% (%d teams)',
+                    ucfirst($by), $key, $share('won'), array_sum(array_column($list, 'seals')) / count($list), $share('far'), count($list));
             }
         }
         $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, trades %.1f, market buys %.1f, Amulet drawn away %.1f, bought %.1f',

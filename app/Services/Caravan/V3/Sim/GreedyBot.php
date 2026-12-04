@@ -8,7 +8,7 @@ use App\Services\Caravan\V3\CaravanBoard;
 use LogicException;
 
 /**
- * A sensible team: it heads for the nearest town without its seal, lays animals on its own way, buys what that way
+ * A sensible team: it heads for the nearest city without its seal, lays animals on its own way, buys what that way
  * needs (camels for desert, donkeys for mountains, a guard when the raiders are close), takes a fair 1-for-1 that
  * gives it what it needs, and travels only when that brings it closer or to a new town. Three flavours:
  * greedy (all of that), amulet (also buys the Amulet when a boat is ahead), loner (never trades with teams).
@@ -107,7 +107,7 @@ final class GreedyBot implements CaravanBot
             if (! self::canTake($game, $me, $edge)) {
                 continue;
             }
-            $new = $edge['to'] !== CaravanBoard::START && ! in_array($edge['to'], $me['seals'], true);
+            $new = $edge['to'] !== CaravanBoard::START && ! CaravanBoard::isVillage($edge['to']) && ! in_array($edge['to'], $me['seals'], true);
             $closer = $target !== null ? $toTarget[$me['city']] - $toTarget[$edge['to']] : 0;
             $score = ($new ? 10 : 0) + $closer + ($edge['boat'] !== null ? 1 : 0);
             if (($new || $closer > 0) && $score > $bestScore) {
@@ -141,14 +141,14 @@ final class GreedyBot implements CaravanBot
         return null;
     }
 
-    /** The nearest town without its seal (ties: the order of CITIES). */
+    /** The nearest city without its seal (ties: the order of CITIES). */
     private function target(array $me): ?string
     {
         $dist = CaravanBoard::distances($me['city']);
         $best = null;
         foreach (CaravanBoard::CITIES as $city) {
             $id = $city['id'];
-            if ($id === CaravanBoard::START || $id === $me['city'] || in_array($id, $me['seals'], true)) {
+            if ($id === CaravanBoard::START || CaravanBoard::isVillage($id) || $id === $me['city'] || in_array($id, $me['seals'], true)) {
                 continue;
             }
             if ($best === null || $dist[$id] < $dist[$best]) {
