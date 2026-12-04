@@ -83,6 +83,23 @@ travels first and takes the free Caspian boats (13 boat journeys a game). Levers
 a higher price (3 or 4 cards), a boat costs one card of any kind, or the team that bought the Amulet this round may
 not sail.
 
+### A higher Amulet price (Bart: "Higher price")
+
+Mixed bots (`greedy, amulet, loner, greedy`), defaults on, 100 games per seed, `AMULET_PRICE` changed for the run only:
+
+| Price | Amulet bot wins, seed 1 | seed 2 | Bought a game |
+|---|---|---|---|
+| 2 (now) | 57 % | 55 % | 0.7 to 0.8 |
+| 3 | 57 % | 55 % | same |
+| 4 | 56 % | 51 % | same |
+| 5 | 55 % | 50 % | same |
+
+**A higher price does not work.** Every round deals a fresh stack and empties every hand, so cards left at the end
+of a round are lost anyway. A team rarely needs more than 2 or 3 of its 6 or 7 cards (boats are free), so it pays
+even 5 cards with cards it would have lost. The edge is the turn order on free boats, not the price. Price 2 and 3
+gave byte-identical games on seed 1: the extra card was never one the buyer needed. Next lever to test: a boat costs
+one card, or the buyer may not sail that round.
+
 A fresh tester ran 600 more games (2 to 5 teams, random fuzzers, every option mix) against the new Amulet rules:
 0 broken rules, ledger balanced, starter, `amulet_back` and travel order right every round. One loose input check:
 a count of 1.9 or "1.0" was read as 1 card; now only whole counts are cards (a form's "1" still is). Open: a released
