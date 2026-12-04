@@ -123,3 +123,31 @@ A fresh tester ran 600 more games (2 to 5 teams, random fuzzers, every option mi
 0 broken rules, ledger balanced, starter, `amulet_back` and travel order right every round. One loose input check:
 a count of 1.9 or "1.0" was read as 1 card; now only whole counts are cards (a form's "1" still is). Open: a released
 holder keeps the Amulet and still starts the next round (the spec does not say).
+
+## Keep cards, sell for silver (a5ea775ad, 7dab116c1, 1b58361fe)
+
+Bart: "yes you should keep the cards, but you can sell the cards for silver (only in cities)". Built: hands carry
+over (the stack is the paper deck less what teams hold), `sell` in cities at 1 / 2 / 3 silver a card by distance,
+score = 3 points a seal + silver. The market and the trade bonus hand out only cards still in the stack. The bots
+now pick their way by seals and silver per journey (before: nearest city, so they never went east). A fresh tester:
+2,800 games, 0 broken rules.
+
+Seal value 3, 5 or 8 changes little: the amulet bot wins about half its games at any value (before the bots weighed
+silver).
+
+Four greedy bots, 300 games, seeds 1000 and 5000 (seeds close together share most games; use far apart seeds):
+
+| Option | Seat 1 | Seat 2 | Seat 3 | Seat 4 | Average score |
+|---|---|---|---|---|---|
+| families + trade pays (default) | 51 to 55 % | 21 to 24 % | 7 to 8 % | 17 to 18 % | 52 / 44 / 40 / 48 |
+| trade pays only | 17 to 18 % | 39 % | 22 to 25 % | 18 to 22 % | 49 / 49 / 48 / 46 |
+
+Mixed bots, trade pays only (seed 1): amulet bot 22 %, greedy 36 %, loner 5 %. **The Amulet no longer wins.**
+
+**Families now decide the game.** The money is in the far east (3 silver a card) behind desert roads that only
+camels cross. With 4 teams and 3 animals, seats 1 and 4 both breed camels and share 11 camels in a deck that no
+longer resets; seat 1 is dealt first and starves seat 4; seat 3 breeds donkeys (mountains), the least useful. With
+families off, average scores are within 3 points; the remaining seat spread is mostly tie-breaks between bots that
+play alike (the tie goes to more seals).
+
+Decision for Bart: families off by default (trade pays alone), now that cards are kept and silver counts.
