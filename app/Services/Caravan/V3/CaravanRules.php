@@ -219,7 +219,7 @@ final class CaravanRules
         return ['phase' => 'finished', 'ends_at' => null, 'turn' => null, 'offer' => null] + $game;
     }
 
-    /** The same match again: flags, names and seats kept, everyone back in Tana in the lobby; event, turn and offer ids keep counting (a stale tap matches nothing). */
+    /** The same match again: flags, names and seats kept, everyone back in Astrakhan in the lobby; event, turn and offer ids keep counting (a stale tap matches nothing). */
     public function reset(array $game): array
     {
         $teams = array_map(

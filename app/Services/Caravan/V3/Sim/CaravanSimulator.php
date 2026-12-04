@@ -101,8 +101,11 @@ final class CaravanSimulator
         }
         $game = $this->send($game, $flag, $action, $at, $stats);
         if ($action[0] === 'offer' && ($game['offer']['from'] ?? null) === $flag) {
-            foreach ($this->bots as $other => $bot) {
-                $answer = $other === $flag ? null : $bot->answer($game, (string) $other, $game['offer']);
+            // The others answer in a shuffled order (seeded by mt_srand): in seat order the first seat won every tie as trade partner.
+            $others = array_keys($this->bots);
+            shuffle($others);
+            foreach ($others as $other) {
+                $answer = $other === $flag ? null : $this->bots[$other]->answer($game, (string) $other, $game['offer']);
                 if ($answer !== null) {
                     $game = $this->send($game, (string) $other, $answer, $at, $stats);
                 }
