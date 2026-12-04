@@ -165,3 +165,28 @@ can still switch families on. 135 tests green, 0 broken rules in 1,500 games bel
 against 49.3). Not tie-breaks: the top score is tied in only 30 of 300 games, and seat 2 wins about 110 games
 outright. Seat 1 ends with the most silver and the fewest seals, seat 2 with the most seals: something in the order
 of turns (who travels or lays right after whom) favours the second seat. Not yet found.
+
+## Boat cards, river paths, and why the first seat wins (1697ac22b, 10f7d46bb)
+
+Bart chose a Boat card as the fourth kind ("a boat is also transportation"): only a Boat card pays a boat (9 in the
+stack), families breed four kinds. River paths ("along a river, there's also a path, but the path takes 1 extra
+round"): Syr Darya and Amu Darya get a free path with a camp halfway; entering the camp ends the travel turn. A
+fresh tester: 1,500 own games plus 8 simulator runs, 2 to 5 teams, 0 broken rules. Side effect kept on purpose: a
+team at a river town can always walk the free path, so its travel turn ends with Done, not by itself.
+
+The first seat then won 51 to 56 %. Hand size 4 to 8 and Boat cards 0 to 18 do not change it (40 to 64 %).
+
+**Root cause (diagnosis, 2,000 instrumented games):** round 1 is a race for the openings out of Astrakhan. Only one
+road reaches a city in one journey (Astrakhan to Saraichuk); the boats to Derbent and Mangyshlak take one team each.
+The round's starter lays that road with the animal it holds most of, after trading has closed, so it always walks
+it (2,000 of 2,000 games); the others walk it only if they happen to hold that animal (37 to 43 %) and 11 to 18 %
+sit in Astrakhan all round. The opening decides the game: Saraichuk openers end on 45 to 47 points, boat openers
+39 to 40, stuck teams 30. It is round 1 alone: starting round 1 at seat 2 moves the edge to seat 2. Before Boat
+cards the best opening was the Derbent boat, taken by the next team after the starter: the old seat-2 edge.
+
+A second, simulator-only cause: bots answered offers in seat order and the first acceptable answer won, so seat 1
+won every tie as trade partner. Fixed: answers come in a shuffled, seeded order (4 greedy: 45 / 20 / 19 / 17 %).
+
+Measured on scratch copies (2,000 games, seed 1000): lay before trade alone 33 / 26 / 21 / 19 %; with the shuffle
+26 / 26 / 25 / 23 %; 3 teams 38 / 29 / 33 (seat 1 starts rounds 1 and 4); 5 teams 25 / 21 / 19 / 17 / 18; stuck
+in round 1 falls to 1 to 3 %. Lay before trade changes Bart's round order: his call.
