@@ -113,6 +113,22 @@ final class OptionsTest extends RulesCase
         $this->assertSame(['trade'], array_slice(self::types($again), -1));
     }
 
+    public function test_a_die_out_of_range_never_pays_the_amulet(): void
+    {
+        foreach ([[999, 'guards'], [0, 'camels']] as [$roll, $card]) {
+            $rules = $this->withOptions(['trade_pays' => true], $roll, $roll);
+            $game = $this->swap($rules, $this->tradeTable($rules), ['camels' => 1], ['guards' => 1], 1);
+            $this->assertSame([$card, $card], array_column(array_slice($game['events'], -2), 'card'));
+            $this->assertArrayNotHasKey('amulet', self::team($game, 'contarini')['hand']);
+        }
+    }
+
+    public function test_an_option_is_true_or_false_never_a_string(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new CaravanRules(null, ['families' => 'false']);
+    }
+
     public function test_a_swap_of_the_same_kind_pays_nothing(): void
     {
         $rules = $this->withOptions(['trade_pays' => true]);   // no rolls planned: any roll fails

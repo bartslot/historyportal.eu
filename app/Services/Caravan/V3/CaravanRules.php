@@ -50,7 +50,12 @@ final class CaravanRules
         if ($unknown !== []) {
             throw new InvalidArgumentException('No caravan option '.implode(', ', $unknown).'.');
         }
-        $this->options = array_map('boolval', $options + array_fill_keys(self::OPTIONS, false));
+        foreach ($options as $key => $on) {
+            if (! is_bool($on)) {
+                throw new InvalidArgumentException("Caravan option {$key} is true or false.");
+            }
+        }
+        $this->options = $options + array_fill_keys(self::OPTIONS, false);
     }
 
     public function newGame(): array

@@ -102,11 +102,10 @@ trait Trades
         if (($game['teams'][$k]['bonus_round'] ?? 0) === $game['round']) {
             return $game;
         }
-        $pick = ($this->roll)(array_sum(array_diff_key(CaravanBoard::STACK, ['amulet' => 0])));
-        foreach (CaravanBoard::STACK as $kind => $n) {
-            if ($kind === 'amulet') {
-                continue;
-            }
+        $cards = array_diff_key(CaravanBoard::STACK, ['amulet' => 0]);
+        // Clamped, so even a die that rolls out of range lands on a real card, never the Amulet.
+        $pick = min(max(($this->roll)(array_sum($cards)), 1), array_sum($cards));
+        foreach ($cards as $kind => $n) {
             if (($pick -= $n) <= 0) {
                 break;
             }
