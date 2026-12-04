@@ -172,7 +172,9 @@ final class GreedyBot implements CaravanBot
 
         return $best === null
             ? ['done', []]
-            : ['move', ['city' => $best['to'], 'by' => $best['boat'] !== null ? 'boat' : 'road']];
+            : ['move', ['city' => $best['to']] + ($best['boat'] !== null
+                ? ['by' => 'boat', 'pay' => self::cheapest($me['hand'], CaravanBoard::BOAT_FARE, null)]
+                : ['by' => 'road'])];
     }
 
     /** Whether one of its next two journeys could be a boat. */
@@ -195,7 +197,7 @@ final class GreedyBot implements CaravanBot
     private static function canTake(array $game, array $me, array $edge): bool
     {
         if ($edge['boat'] !== null) {
-            return ! isset($game['boats'][$edge['boat']]);
+            return ! isset($game['boats'][$edge['boat']]) && array_sum($me['hand']) >= CaravanBoard::BOAT_FARE;
         }
         $animal = $game['roads'][$edge['road']]['animal'] ?? null;
 

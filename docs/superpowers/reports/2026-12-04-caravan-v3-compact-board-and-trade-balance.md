@@ -100,6 +100,25 @@ even 5 cards with cards it would have lost. The edge is the turn order on free b
 gave byte-identical games on seed 1: the extra card was never one the buyer needed. Next lever to test: a boat costs
 one card, or the buyer may not sail that round.
 
+### Boats cost a card (Bart: "boats do need a card. you pay for transport")
+
+Built: a boat costs `BOAT_FARE` = 1 card of the team's choice (any animal or a guard, never the Amulet), still no
+die, still one team a round. A team with no card left has no boat journey, so its turn passes.
+
+| Run, defaults on, 100 games | Before | Boats cost a card |
+|---|---|---|
+| 4 greedy, seats 1 / 2 / 3 / 4 (seed 7) | 25 / 25 / 25 / 25 % | 25 / 25 / 26 / 24 % |
+| Amulet bot wins (seed 1 / seed 2) | 57 / 55 % | 57 / 52 % |
+| Boat journeys a game (mixed) | 13.7 | 13.7 |
+
+Control: with a plain bot in the amulet bot's seat, that seat wins 23 % (seed 1) and 15 % (seed 2). So buying the
+Amulet (0.7 times a game) is worth about +35 points, and neither the price nor the fare touches it.
+
+**The root cause is the deal, not the Amulet.** Hands are emptied every round, and a team needs 2 or 3 of its 6 or
+7 cards. The rest would be lost anyway, so any price in cards (Amulet, boat, market) is paid with cards worth
+nothing. Fixes that touch the root: unused cards stay in the hand for the next round (up to a limit), or a smaller
+hand. A fix that touches only the Amulet: the team that bought it this round may not sail.
+
 A fresh tester ran 600 more games (2 to 5 teams, random fuzzers, every option mix) against the new Amulet rules:
 0 broken rules, ledger balanced, starter, `amulet_back` and travel order right every round. One loose input check:
 a count of 1.9 or "1.0" was read as 1 card; now only whole counts are cards (a form's "1" still is). Open: a released

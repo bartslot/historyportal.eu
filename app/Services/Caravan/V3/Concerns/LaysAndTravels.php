@@ -31,12 +31,12 @@ trait LaysAndTravels
 
     /**
      * R1 to R3: a journey on the team's travel turn (it may make several while it can pay). By land: a road with an animal, one card of it, then the die.
-     * By boat: free, no die, and the boat is gone for the round. A new city gives its seal. The turn ends by itself
+     * By boat: BOAT_FARE cards of the team's choice (`pay`), no die, and the boat is gone for the round. A new city gives its seal. The turn ends by itself
      * when no journey the team can pay for is left.
      *
      * @return array{0: array, 1: array{seal: ?string, roll: ?int}}
      */
-    private function move(array $game, int $i, string $city, bool $byBoat, int $now): array
+    private function move(array $game, int $i, string $city, bool $byBoat, array $pay, int $now): array
     {
         $this->mustBeTurn($game, $i, 'travel');
         $team = $game['teams'][$i];
@@ -45,8 +45,13 @@ trait LaysAndTravels
             if (isset($game['boats'][$boat['id']])) {
                 throw new CaravanRefused('boat_gone');
             }
+            if (array_sum($pay) !== CaravanBoard::BOAT_FARE) {
+                throw new CaravanRefused('bad_fare');
+            }
+            $this->mustHold($team['hand'], $pay);
+            $game['teams'][$i]['hand'] = self::minus($team['hand'], $pay);
             $game['boats'][$boat['id']] = $team['flag'];
-            $game = $this->event($game, 'boat', ['flag' => $team['flag'], 'boat' => $boat['id']]);
+            $game = $this->event($game, 'boat', ['flag' => $team['flag'], 'boat' => $boat['id'], 'paid' => $pay]);
         } else {
             $road = CaravanBoard::roadBetween($team['city'], $city) ?? throw new CaravanRefused('no_road');
             $animal = $game['roads'][$road['id']]['animal'] ?? throw new CaravanRefused('no_animal');
@@ -139,11 +144,11 @@ trait LaysAndTravels
         return [$hand, $lost];
     }
 
-    /** Whether a journey is left this team can pay for: a road with an animal it holds a card of, or a free boat. */
+    /** Whether a journey is left this team can pay for: a road with an animal it holds a card of, or a boat no team took and the fare. */
     private function canTravel(array $game, array $team): bool
     {
         foreach (CaravanBoard::edges($team['city']) as $edge) {
-            if ($edge['boat'] !== null && ! isset($game['boats'][$edge['boat']])) {
+            if ($edge['boat'] !== null && ! isset($game['boats'][$edge['boat']]) && array_sum($team['hand']) >= CaravanBoard::BOAT_FARE) {
                 return true;
             }
             $animal = $edge['road'] !== null ? ($game['roads'][$edge['road']]['animal'] ?? null) : null;

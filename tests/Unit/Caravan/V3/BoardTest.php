@@ -94,7 +94,7 @@ final class BoardTest extends TestCase
     public function test_the_config_carries_what_a_screen_draws(): void
     {
         $this->assertSame(
-            ['cities', 'roads', 'boats', 'land', 'animals', 'cards', 'rounds', 'start', 'seconds', 'amulet_price'],
+            ['cities', 'roads', 'boats', 'land', 'animals', 'cards', 'rounds', 'start', 'seconds', 'amulet_price', 'boat_fare'],
             array_keys(CaravanBoard::config()),
         );
     }

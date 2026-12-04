@@ -149,7 +149,7 @@ final class CaravanRules
         return match ($action) {
             'done' => [$this->done($game, $i, $now), []],
             'lay' => [$this->lay($game, $i, (string) ($input['road'] ?? ''), (string) ($input['animal'] ?? ''), $now), []],
-            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', $now),
+            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', self::cards($input['pay'] ?? []), $now),
             'offer' => [$this->offer($game, $i, self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
             'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), (string) ($input['answer'] ?? ''), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
             'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],

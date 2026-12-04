@@ -25,6 +25,7 @@ final class CaravanLedger
                 'amulet' => $e['drawn'] ? -1 : -CaravanBoard::AMULET_PRICE,
                 'roll' => -1,
                 'bonus' => 1,
+                'boat' => -array_sum($e['paid']),
                 'market' => array_sum($e['got']) - array_sum($e['gave']),
                 'raid' => -array_sum($e['losses']) - count($e['guarded']),
                 default => 0,

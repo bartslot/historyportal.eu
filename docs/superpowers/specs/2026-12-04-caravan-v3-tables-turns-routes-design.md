@@ -44,8 +44,9 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
    Astrakhan, a good one far east; villages have none) and may buy the **Amulet**.
 5. **Lay** (the strategy step): twice around the table, one animal per turn on a free road whose land suits it. No
    card is spent.
-6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** is free and takes the
-   first team that uses it this round. Every land journey **rolls the die**: each 6 brings the raiders a step closer;
+6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** costs one card of the
+   team's choice (any animal or a guard; Bart: "boats do need a card. you pay for transport") and takes the first
+   team that uses it this round. Every land journey **rolls the die**: each 6 brings the raiders a step closer;
    on the third 6 they hit every team at the table (a guard keeps you safe; horses in hand lose 2 cards; others 4).
 7. **The Amulet:** its holder travels first (so first on the boats) and starts the next round. At the start of
    every round it goes back into the stack (nobody holds it); a team gets it by drawing the Amulet card, or by
@@ -87,7 +88,7 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
 - **M4 Boats (8), city to city.** Caspian: Astrakhan–Derbent and Derbent–Baku (Bart's), Astrakhan–Mangyshlak,
   Baku–Mangyshlak, Baku–Astarabad. Aral Sea: Urgench–Jend. Syr Darya: Jend–Chach (past Sauran and Otrar). Amu
   Darya: Urgench–Bukhara. A boat skips the villages a land way passes, so water goes further in one journey
-  (Astrakhan to Mangyshlak: 1 journey by boat, 3 by land). Free, one team a round.
+  (Astrakhan to Mangyshlak: 1 journey by boat, 3 by land). One card of the team's choice, one team a round.
 - **M5 Markets.** Each city's rate by its fewest journeys from Astrakhan, boats counted: 1: give 3, get 1
   (Saraichuk, Derbent, Mangyshlak). 2 or 3: give 2, get 1 (Baku, Tabriz, Astarabad, Urgench, Jend). 4: give 1, get 1
   (Bukhara, Chach). 5 or more: give 1, get 2 (Otrar, Merv, Samarkand, Kashgar). Checked by a test against the graph.
@@ -126,10 +127,10 @@ road has a kind of land, and boats on water. Picture: `assets/caravan-map/compac
 
 ## Travel, die, raiders, trade (R)
 
-- **R1 Move** `move {city, by}` (`by`: road or boat, where a town has both) on the team's own travel turn: along a land road with an animal on it, paying one card
-  of that animal; or along a boat no team took this round, paying nothing (the travel order decides who reaches a
+- **R1 Move** `move {city, by, pay}` (`by`: road or boat, where a town has both) on the team's own travel turn: along a land road with an animal on it, paying one card
+  of that animal; or along a boat no team took this round, paying `BOAT_FARE` = 1 card of its choice in `pay` (the travel order decides who reaches a
   boat first, so the Amulet holder is first on the boats). Refused: `not_your_turn`, `no_road`,
-  `no_animal`, `no_card`, `boat_gone`. A new town gives its seal (v2).
+  `no_animal`, `no_card`, `boat_gone`, `bad_fare`, `bad_card`. Event `boat {flag, boat, paid}`. A new town gives its seal (v2).
 - **R2 Die.** Every land journey rolls `($this->roll)(6)` on the server; a boat rolls nothing. The answer carries
   `roll`; event `roll {flag, value}`. A 6 adds 1 to `raiders` (0..2) and logs `raiders {step}`.
 - **R3 Raid.** The third 6 (`RAIDER_STEPS = 3`), in the same locked write: every team at the table with a guard
@@ -209,7 +210,7 @@ Joining stays: historyportal.eu/caravan, type the table's code, pick a family's 
 - Unit tests (fixed `$roll`): seat order, the button moving clockwise, the Amulet holder starting and travelling
   first (also when bought or drawn this round), the stack (counts, the Amulet card taking a hand slot), the four
   steps, two lay laps, passing on time and on absence, a travel turn
-  ending by itself, wrong land, boats (free, one team, back next round), rolls and the raider track, every raid case,
+  ending by itself, wrong land, boats (one card, one team, back next round), rolls and the raider track, every raid case,
   offer, respond, confirm and their refusals (no trade between teams not on turn), market at every rate, the
   Amulet changing hands, the rates against the road graph. API feature tests for the new actions and for 3 tables.
   vitest: camera (follow, zoom limits, whole map), what lights up on a turn, trade sheet, die, tabs.

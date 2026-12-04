@@ -50,6 +50,9 @@ final class CaravanBoard
 
     public const AMULET_PRICE = 2;
 
+    /** A boat costs one card of the team's choice (Bart, 2026-12-04: "boats do need a card. you pay for transport"). */
+    public const BOAT_FARE = 1;
+
     /** The game's rules (Bart, 2026-12-04, "Yes, make default"): the trade options a table plays with unless it says otherwise. */
     public const OPTIONS = ['families' => true, 'trade_pays' => true];
 
@@ -250,7 +253,7 @@ final class CaravanBoard
         return [
             'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'land' => self::LAND,
             'animals' => self::ANIMALS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
-            'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE,
+            'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE,
         ];
     }
 
