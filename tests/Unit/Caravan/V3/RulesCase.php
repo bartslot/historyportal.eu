@@ -14,10 +14,19 @@ abstract class RulesCase extends TestCase
 {
     protected const NOW = 1_733_200_000;
 
-    /** Rules whose die rolls exactly these numbers, in order; a roll nobody planned fails the test. */
+    /** The base rules: both trade options off (the game itself plays with CaravanBoard::OPTIONS). */
+    protected const BASE = ['families' => false, 'trade_pays' => false];
+
+    /** The base rules with a die (default: its top side). */
+    protected function baseRules(?callable $roll = null): CaravanRules
+    {
+        return new CaravanRules($roll ?? static fn (int $sides): int => $sides, self::BASE);
+    }
+
+    /** Base rules whose die rolls exactly these numbers, in order; a roll nobody planned fails the test. */
     protected function rules(int ...$rolls): CaravanRules
     {
-        return new CaravanRules(function (int $sides) use (&$rolls): int {
+        return $this->baseRules(function (int $sides) use (&$rolls): int {
             $this->assertNotEmpty($rolls, "An unexpected roll of a {$sides}-sided die.");
             $roll = array_shift($rolls);
             $this->assertLessThanOrEqual($sides, $roll);
@@ -29,7 +38,7 @@ abstract class RulesCase extends TestCase
     /** Rules whose die always rolls its top side: the shuffle leaves the stack as STACK lists it, the Amulet card on top. */
     protected function unshuffled(): CaravanRules
     {
-        return new CaravanRules(static fn (int $sides): int => $sides);
+        return $this->baseRules();
     }
 
     /**
@@ -39,7 +48,7 @@ abstract class RulesCase extends TestCase
      */
     protected function game(array $teams = ['contarini' => [], 'pisani' => []], array $over = []): array
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $list = [];
         foreach ($teams as $flag => $team) {
             $list[] = array_replace($rules->newTeam($flag, 1000), ['hand' => self::hand(camels: 2, horses: 2, donkeys: 1)], $team);

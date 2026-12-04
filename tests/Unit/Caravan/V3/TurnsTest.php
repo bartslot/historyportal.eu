@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan\V3;
 
-use App\Services\Caravan\V3\CaravanRules;
-
 /** Spec T2 to T5: seats, the button, the steps, the laps, the clock, a team that is away, the end, joining, reset. */
 final class TurnsTest extends RulesCase
 {
     private function lobby(string ...$flags): array
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $game = $rules->newGame();
         foreach ($flags as $flag) {
             $game = $rules->join($game, $flag, self::NOW);
@@ -57,7 +55,7 @@ final class TurnsTest extends RulesCase
 
     public function test_the_clock_passes_a_turn_and_the_teachers_next_ends_only_the_turn_it_names(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $game = $this->game();
 
         $this->assertSame($game, $rules->tick($game, self::NOW + 29));
@@ -71,7 +69,7 @@ final class TurnsTest extends RulesCase
 
     public function test_a_team_away_for_thirty_seconds_has_its_turns_passed_while_others_are_here(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $here = ['seen_at' => self::NOW];
         $game = $this->game(['contarini' => $here, 'pisani' => ['seen_at' => self::NOW - 31], 'doria' => $here]);
 
@@ -85,7 +83,7 @@ final class TurnsTest extends RulesCase
 
     public function test_only_the_team_on_turn_ends_it(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $this->assertRefused('not_your_turn', fn () => $this->act($rules, $this->game(), 'done', [], 'pisani'));
         $this->assertRefused('wrong_phase', fn () => $this->act($rules, $this->game(over: ['phase' => 'lobby', 'turn' => null]), 'done'));
         $this->assertRefused('not_joined', fn () => $this->act($rules, $this->game(), 'done', [], 'doria'));
@@ -94,15 +92,15 @@ final class TurnsTest extends RulesCase
     public function test_the_last_turn_of_round_four_ends_the_game(): void
     {
         $game = $this->game(over: ['phase' => 'travel', 'round' => 4, 'turn' => ['flag' => 'pisani', 'index' => 1, 'lap' => 1, 'bought' => false]]);
-        [$game] = $this->act(new CaravanRules, $game, 'done', [], 'pisani');
+        [$game] = $this->act($this->baseRules(), $game, 'done', [], 'pisani');
 
         $this->assertSame(['finished', null, null], [$game['phase'], $game['turn'], $game['ends_at']]);
-        $this->assertRefused('finished', fn () => $this->act(new CaravanRules, $game, 'done'));
+        $this->assertRefused('finished', fn () => $this->act($this->baseRules(), $game, 'done'));
     }
 
     public function test_a_team_joining_a_running_game_sits_last_and_plays_from_the_next_step(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         // Joined long ago like the others: a joiner seen just now would make the rest count as away (T5).
         $game = $rules->join($this->game(), 'doria', 1000);
 
@@ -115,13 +113,13 @@ final class TurnsTest extends RulesCase
 
     public function test_a_table_holds_five_teams(): void
     {
-        $this->assertRefused('game_full', fn () => (new CaravanRules)->join($this->lobby('a', 'b', 'c', 'd', 'e'), 'f', self::NOW));
+        $this->assertRefused('game_full', fn () => $this->baseRules()->join($this->lobby('a', 'b', 'c', 'd', 'e'), 'f', self::NOW));
     }
 
     public function test_reset_keeps_the_teams_their_names_and_seats_and_clears_the_rest(): void
     {
         $game = $this->game(['contarini' => ['name' => 'Wolves', 'seals' => ['saraichuk'], 'epoch' => 2], 'pisani' => []], ['amulet' => 'pisani', 'raiders' => 2, 'event_seq' => 7, 'turn_seq' => 5, 'offer_seq' => 3]);
-        $reset = (new CaravanRules)->reset($game);
+        $reset = $this->baseRules()->reset($game);
 
         $this->assertSame(['lobby', ['contarini', 'pisani'], null, 0, 7], [$reset['phase'], $reset['seats'], $reset['amulet'], $reset['raiders'], $reset['event_seq']]);
         $this->assertSame(['Wolves', [], 'astrakhan'], [$reset['teams'][0]['name'], $reset['teams'][0]['seals'], $reset['teams'][0]['city']]);
@@ -143,7 +141,7 @@ final class TurnsTest extends RulesCase
 
     public function test_most_seals_wins_and_on_equal_seals_who_got_there_first(): void
     {
-        $rows = (new CaravanRules)->ranking([
+        $rows = $this->baseRules()->ranking([
             ['flag' => 'a', 'seals' => ['saraichuk'], 'sealed_at' => 5],
             ['flag' => 'b', 'seals' => ['saraichuk', 'derbent'], 'sealed_at' => 9],
             ['flag' => 'c', 'seals' => ['astrakhan'], 'sealed_at' => 3],

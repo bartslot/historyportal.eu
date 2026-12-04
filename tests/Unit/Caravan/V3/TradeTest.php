@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan\V3;
 
-use App\Services\Caravan\V3\CaravanRules;
-
 /** Spec R4 to R6: Catan trading (the team on turn with the whole table), the market, the Amulet. */
 final class TradeTest extends RulesCase
 {
@@ -21,7 +19,7 @@ final class TradeTest extends RulesCase
 
     public function test_the_team_on_turn_offers_to_the_table_and_trades_with_a_team_that_accepted(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         $this->assertSame(['id' => 1, 'from' => 'contarini', 'give' => ['camels' => 1], 'want' => ['guards' => 1], 'answers' => []], $game['offer']);
 
@@ -39,7 +37,7 @@ final class TradeTest extends RulesCase
 
     public function test_a_counter_offer_is_traded_as_the_answering_team_put_it(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'counter', 'give' => ['donkeys' => 1], 'want' => ['horses' => 1]], 'doria');
         [$game, $team] = $this->act($rules, $game, 'confirm', ['with' => 'doria', 'answer' => 2]);
@@ -50,7 +48,7 @@ final class TradeTest extends RulesCase
 
     public function test_only_the_team_on_turn_offers_and_confirms_and_the_others_only_answer_its_open_offer(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $table = $this->table();
         [$open] = $this->act($rules, $table, 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         [$declined] = $this->act($rules, $open, 'respond', ['offer' => 1, 'answer' => 'decline'], 'doria');
@@ -68,7 +66,7 @@ final class TradeTest extends RulesCase
 
     public function test_a_confirm_names_the_answer_it_saw_so_a_changed_answer_is_refused(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');                 // answer 2
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'counter', 'give' => ['guards' => 1], 'want' => ['camels' => 1]], 'pisani');   // answer 3
@@ -81,7 +79,7 @@ final class TradeTest extends RulesCase
 
     public function test_a_yes_is_checked_again_when_the_trade_is_made(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 2], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'respond', ['offer' => 1, 'answer' => 'accept'], 'pisani');
         [$game] = $this->act($rules, $game, 'amulet', ['pay' => ['camels' => 2]]);              // the camels went to the lord
@@ -91,7 +89,7 @@ final class TradeTest extends RulesCase
 
     public function test_an_offer_gives_and_wants_cards_of_the_game_and_gives_only_what_the_team_holds(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $offer = fn (array $give, array $want): \Closure => fn () => $this->act($rules, $this->table(), 'offer', ['give' => $give, 'want' => $want]);
 
         $this->assertRefused('empty', $offer([], ['guards' => 1]));
@@ -103,7 +101,7 @@ final class TradeTest extends RulesCase
 
     public function test_the_open_offer_closes_when_the_turn_ends(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game] = $this->act($rules, $this->table(), 'offer', ['give' => ['camels' => 1], 'want' => ['guards' => 1]]);
         [$game] = $this->act($rules, $game, 'done');
 
@@ -112,7 +110,7 @@ final class TradeTest extends RulesCase
 
     public function test_the_market_trades_once_a_turn_at_the_towns_rate(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $saraichuk = $this->game(['contarini' => ['city' => 'saraichuk'], 'pisani' => []]);
         [$game, $team] = $this->act($rules, $saraichuk, 'market', ['give' => ['camels' => 2, 'horses' => 1], 'take' => ['guards' => 1]]);
 
@@ -130,14 +128,14 @@ final class TradeTest extends RulesCase
     public function test_a_market_far_east_gives_two_cards_for_one(): void
     {
         $otrar = $this->game(['contarini' => ['city' => 'otrar'], 'pisani' => []]);
-        [, $team] = $this->act(new CaravanRules, $otrar, 'market', ['give' => ['donkeys' => 1], 'take' => ['guards' => 2]]);
+        [, $team] = $this->act($this->baseRules(), $otrar, 'market', ['give' => ['donkeys' => 1], 'take' => ['guards' => 2]]);
 
         $this->assertSame(self::hand(camels: 2, horses: 2, guards: 2), $team['hand']);
     }
 
     public function test_the_amulet_costs_two_cards_in_any_town_and_is_taken_from_its_holder(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         [$game, $team] = $this->act($rules, $this->table(['amulet' => 'doria']), 'amulet', ['pay' => ['camels' => 1, 'horses' => 1]]);
 
         $this->assertSame(['contarini', self::hand(camels: 1, horses: 1, donkeys: 1)], [$game['amulet'], $team['hand']]);

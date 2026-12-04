@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Caravan\V3;
 
-use App\Services\Caravan\V3\CaravanRules;
-
 /** Spec T3 lay, R1 to R3: laying on the right land, journeys by road and by boat, seals, the die, the raid. */
 final class LayAndTravelTest extends RulesCase
 {
@@ -13,7 +11,7 @@ final class LayAndTravelTest extends RulesCase
 
     public function test_a_lay_puts_an_animal_that_suits_the_land_on_a_free_road_and_passes_the_turn(): void
     {
-        [$game, $team] = $this->act(new CaravanRules, $this->game(over: ['phase' => 'lay']), 'lay', ['road' => 'astrakhan-saraichuk', 'animal' => 'horses']);
+        [$game, $team] = $this->act($this->baseRules(), $this->game(over: ['phase' => 'lay']), 'lay', ['road' => 'astrakhan-saraichuk', 'animal' => 'horses']);
 
         $this->assertSame(['astrakhan-saraichuk' => ['animal' => 'horses', 'flag' => 'contarini']], $game['roads']);
         $this->assertSame(['lay', 'pisani'], [$game['phase'], $game['turn']['flag']]);
@@ -22,7 +20,7 @@ final class LayAndTravelTest extends RulesCase
 
     public function test_a_lay_is_refused_off_turn_off_step_off_the_map_or_on_the_wrong_land(): void
     {
-        $rules = new CaravanRules;
+        $rules = $this->baseRules();
         $lay = $this->game(over: ['phase' => 'lay', 'roads' => ['astrakhan-saraichuk' => ['animal' => 'camels', 'flag' => 'pisani']]]);
         $try = fn (array $input, string $flag = 'contarini', ?array $game = null): \Closure => fn () => $this->act($rules, $game ?? $lay, 'lay', $input, $flag);
 

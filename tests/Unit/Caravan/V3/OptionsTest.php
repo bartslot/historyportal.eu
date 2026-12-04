@@ -31,11 +31,17 @@ final class OptionsTest extends RulesCase
         return $rules->start($game, self::NOW);
     }
 
-    public function test_options_default_off_are_validated_and_stored_in_the_state(): void
+    public function test_no_options_play_the_games_rules_and_each_key_overrides_alone(): void
     {
-        $this->assertSame(['families' => false, 'trade_pays' => false], (new CaravanRules)->newGame()['options']);
-        $on = new CaravanRules(null, ['families' => true]);
-        $this->assertSame(['families' => true, 'trade_pays' => false], $on->newGame()['options']);
+        $this->assertSame(['families' => true, 'trade_pays' => true], CaravanBoard::OPTIONS);
+        $this->assertSame(CaravanBoard::OPTIONS, (new CaravanRules)->newGame()['options']);
+        $this->assertSame(['families' => false, 'trade_pays' => true], (new CaravanRules(null, ['families' => false]))->newGame()['options']);
+        $this->assertSame(['families' => true, 'trade_pays' => false], (new CaravanRules(null, ['trade_pays' => false]))->newGame()['options']);
+        $this->assertSame(['families' => false, 'trade_pays' => false], $this->baseRules()->newGame()['options']);
+    }
+
+    public function test_an_unknown_option_is_refused(): void
+    {
         $this->expectException(InvalidArgumentException::class);
         new CaravanRules(null, ['bonus' => true]);
     }
@@ -80,7 +86,7 @@ final class OptionsTest extends RulesCase
 
     public function test_without_families_the_deal_is_the_old_one(): void
     {
-        $plain = $this->started(new CaravanRules(static fn (int $sides): int => $sides), ['a', 'b', 'c']);
+        $plain = $this->started($this->baseRules(), ['a', 'b', 'c']);
         $off = $this->started(new CaravanRules(static fn (int $sides): int => $sides, ['families' => false]), ['a', 'b', 'c']);
         $this->assertSame(array_column($plain['teams'], 'hand'), array_column($off['teams'], 'hand'));
     }

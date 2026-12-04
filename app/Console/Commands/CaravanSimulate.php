@@ -22,7 +22,7 @@ final class CaravanSimulate extends Command
         {--games=200 : how many games}
         {--seed=1 : the first game\'s seed; game n plays seed + n}
         {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}
-        {--variant= : trade options, comma separated: families, trade-pays}';
+        {--variant= : trade options, comma separated: none, families, trade-pays (default: the game\'s rules, both on)}';
 
     protected $description = 'Play caravan v3 tables with bots, purely in code: the balance and any broken rule';
 
@@ -34,15 +34,21 @@ final class CaravanSimulate extends Command
 
             return self::FAILURE;
         }
-        $variant = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('variant')))));
+        $given = trim((string) $this->option('variant'));
+        $variant = $given === '' ? array_keys(self::VARIANTS) : array_values(array_filter(array_map('trim', explode(',', $given))));
+        $variant = $variant === ['none'] ? [] : $variant;
         $unknown = array_diff($variant, array_keys(self::VARIANTS));
         if ($unknown !== []) {
-            $this->error('No variant '.implode(', ', $unknown).'. Use '.implode(' and/or ', array_keys(self::VARIANTS)).'.');
+            $this->error('No variant '.implode(', ', $unknown).'. Use none, or '.implode(' and/or ', array_keys(self::VARIANTS)).'.');
 
             return self::FAILURE;
         }
-        $options = array_fill_keys(array_map(fn (string $v): string => self::VARIANTS[$v], $variant), true);
-        $report = new CaravanReport($variant === [] ? 'none' : implode(',', $variant));
+        $options = array_fill_keys(self::VARIANTS, false);
+        foreach ($variant as $v) {
+            $options[self::VARIANTS[$v]] = true;
+        }
+        $name = $variant === [] ? 'none' : implode(',', $variant);
+        $report = new CaravanReport($given === '' ? $name." (the game's rules)" : $name);
         $first = (int) $this->option('seed');
         $games = max(1, (int) $this->option('games'));
         for ($g = 0; $g < $games; $g++) {

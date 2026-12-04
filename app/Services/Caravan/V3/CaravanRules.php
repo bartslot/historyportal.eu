@@ -30,9 +30,6 @@ final class CaravanRules
     /** Cards a team's own animal takes of its hand each round, with the `families` option. */
     public const FAMILY_SHARE = 3;
 
-    /** The options a table can play with (both off: the rules as they were). */
-    private const OPTIONS = ['families', 'trade_pays'];
-
     /** @var callable(int): int */
     private $roll;
 
@@ -41,12 +38,12 @@ final class CaravanRules
 
     /**
      * @param  (callable(int): int)|null  $roll  a die with that many sides, 1..n
-     * @param  array<string, bool>  $options  `families` (each team breeds one animal), `trade_pays` (a trade draws a bonus card)
+     * @param  array<string, bool>  $options  `families` (each team breeds one animal), `trade_pays` (a trade draws a bonus card); each key not given plays as CaravanBoard::OPTIONS
      */
     public function __construct(?callable $roll = null, array $options = [])
     {
         $this->roll = $roll ?? static fn (int $sides): int => random_int(1, $sides);
-        $unknown = array_diff(array_keys($options), self::OPTIONS);
+        $unknown = array_diff(array_keys($options), array_keys(CaravanBoard::OPTIONS));
         if ($unknown !== []) {
             throw new InvalidArgumentException('No caravan option '.implode(', ', $unknown).'.');
         }
@@ -55,7 +52,7 @@ final class CaravanRules
                 throw new InvalidArgumentException("Caravan option {$key} is true or false.");
             }
         }
-        $this->options = $options + array_fill_keys(self::OPTIONS, false);
+        $this->options = array_replace(CaravanBoard::OPTIONS, $options);
     }
 
     public function newGame(): array

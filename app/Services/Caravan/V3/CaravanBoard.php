@@ -50,6 +50,9 @@ final class CaravanBoard
 
     public const AMULET_PRICE = 2;
 
+    /** The game's rules (Bart, 2026-12-04, "Yes, make default"): the trade options a table plays with unless it says otherwise. */
+    public const OPTIONS = ['families' => true, 'trade_pays' => true];
+
     /** Which animals walk which land (M2). */
     public const LAND = [
         'steppe' => ['camels', 'horses', 'donkeys'],
