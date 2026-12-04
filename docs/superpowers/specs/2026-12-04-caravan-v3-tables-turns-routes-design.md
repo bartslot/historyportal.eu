@@ -28,6 +28,8 @@ Replaces `2026-12-04-caravan-raiders-and-trade-design.md` (v2.1, never built) an
   another team wants to take a ferry instead of the first team, they can buy the Amulet too, and it will change
   ownership."
 - "The Amulet can be bought in towns, but also gets drawn from the stack."
+- "we need to test it out first, to balance the game, with bots. This can be purely in code. so I want to make sure
+  the game doesn't break and there are loopholes."
 
 Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 
@@ -115,7 +117,7 @@ every road has a kind of land, and boats on water.
 
 ## Travel, die, raiders, trade (R)
 
-- **R1 Move** `move {city}` on the team's own travel turn: along a land road with an animal on it, paying one card
+- **R1 Move** `move {city, by}` (`by`: road or boat, where a town has both) on the team's own travel turn: along a land road with an animal on it, paying one card
   of that animal; or along a boat no team took this round, paying nothing (the travel order decides who reaches a
   boat first, so the Amulet holder is first on the boats). Refused: `not_your_turn`, `no_road`,
   `no_animal`, `no_card`, `boat_gone`. A new town gives its seal (v2).
@@ -129,7 +131,7 @@ every road has a kind of land, and boats on water.
   - `offer {give: {kind: n}, want: {kind: n}}` by the active team: one open offer to every other team; a new offer
     replaces it. Refused: `not_your_turn`, `empty`, `bad_card`, `no_card` (it must hold what it gives).
   - `respond {offer, answer, give?, want?}` by another team: `accept`, `decline`, or `counter` with its own give and
-    want. Refused: `no_offer`, `stale_offer` (the offer was replaced), `own_offer`, `no_card`.
+    want. Refused: `no_offer`, `stale_offer` (the offer was replaced), `own_offer`, `bad_answer`, `no_card`.
   - `confirm {with}` by the active team: one team that accepted or countered; the cards swap if both still hold
     them, and the offer closes. Refused: `no_answer`, `no_card`. Any number of trades per turn.
   - Two teams not on turn cannot trade: no action allows it. Event `trade {from, to, gave, got}`.
@@ -142,7 +144,8 @@ every road has a kind of land, and boats on water.
   Amulet from whoever holds it. Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`,
   `already_yours`, `bad_price`, `no_card`. Event `amulet {from, to}`. Drawn as a paiza, the metal pass Mongol khans
   gave travellers for first right at the relay stations; called the Amulet on screen.
-- `ActCaravanRequest::ACTIONS` gains `pass`, `done`, `offer`, `respond`, `confirm`, `market`, `amulet`.
+- `ActCaravanRequest::ACTIONS` gains `done` (Pass in lay, Done in trade and travel), `offer`, `respond`, `confirm`,
+  `market`, `amulet`.
 
 ## The laptop screen (L)
 
@@ -168,6 +171,13 @@ Joining stays: historyportal.eu/caravan, type the table's code, pick a family's 
 - **L4 Not my turn.** The same map, live: other tokens glide as they travel. During another team's trade turn its
   open offer shows as a card above the bottom bar: Accept, Decline, Counter (the same panel, filled in reverse).
   Otherwise "Bears are trading" / "laying" / "travelling" in the top bar.
+- **L6 Board art** (Bart, 2026-12-04, sharing an illustrated Silk Road board: "something like this board"). We
+  take its feel, not its art or its made-up coast: the land painted so a road's land reads at a glance (steppe,
+  desert, mountains, water), towns as small drawn cities, roads as winding paths with a round stop at their middle
+  (where the laid animal stands), boat routes as dashed lines across the water with a ship, a frame with a legend.
+  The real geography of 1340 stays (Black Sea, Sea of Azov, Caspian, Aral, the Don, Volga, Amu Darya, Syr Darya).
+  One painted picture made with the history-lines skill (ink pass, then colour), with the SVG roads, stops and tokens
+  on top; the camera pans and zooms over it. Its own plan, with the laptop screen.
 - **L5 Messages** (the existing single toast): "A 6! The raiders come closer.", "The raiders came!" then "Your guard
   kept you safe." / "Your horses outran them: you lost 2 cards." / "You lost 4 cards.", "You traded with {team}.",
   "{team} bought the Amulet.", "{team} took the boat."
@@ -199,11 +209,15 @@ Joining stays: historyportal.eu/caravan, type the table's code, pick a family's 
 
 ## Build order
 
-1. **Server:** map data (M), tables (T1), turns (T2 to T5), travel, die, raids, trade (R). Tests.
-2. **Laptop screen** (L) with the shared map and camera.
-3. **Class screen** (B).
+1. **Rules and bots, purely in code:** map data (M), turns (T2 to T5), travel, die, raids, trade (R) as pure PHP
+   beside v2 (`App\Services\Caravan\V3`), and a bot simulator (`php artisan caravan:simulate`) that plays whole
+   games, checks every card and every rule after each action, and reports the balance. Tuned until Bart is happy
+   with the numbers. Live v2 is untouched.
+2. **Server:** tables (T1), the HTTP actions, v3 replaces v2's rules.
+3. **Laptop screen** (L) with the shared map and camera.
+4. **Class screen** (B).
 
-Each part gets its own plan and lands on its own; the game is switched to v3 only when all three are green.
+Each part gets its own plan and lands on its own; the game is switched to v3 only when parts 2 to 4 are green.
 
 ## Not in this round
 
