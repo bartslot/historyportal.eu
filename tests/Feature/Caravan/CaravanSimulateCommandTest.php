@@ -22,4 +22,18 @@ final class CaravanSimulateCommandTest extends TestCase
         $this->artisan('caravan:simulate', ['--bots' => 'greedy'])->assertFailed();
         $this->artisan('caravan:simulate', ['--bots' => 'greedy,greedy,greedy,greedy,greedy,greedy'])->assertFailed();
     }
+
+    public function test_it_plays_a_trade_variant_and_names_it(): void
+    {
+        $this->artisan('caravan:simulate', ['--games' => 3, '--variant' => 'families,trade-pays'])
+            ->expectsOutputToContain('Variant: families,trade-pays')
+            ->expectsOutputToContain('Broken rules: 0')
+            ->assertSuccessful();
+        $this->artisan('caravan:simulate', ['--games' => 2])->expectsOutputToContain('Variant: none')->assertSuccessful();
+    }
+
+    public function test_an_unknown_variant_is_an_error(): void
+    {
+        $this->artisan('caravan:simulate', ['--variant' => 'free-gold'])->assertFailed();
+    }
 }

@@ -27,13 +27,30 @@ final class CaravanRules
 
     private const EVENTS_KEPT = 30;
 
+    /** Cards a team's own animal takes of its hand each round, with the `families` option. */
+    public const FAMILY_SHARE = 3;
+
+    /** The options a table can play with (both off: the rules as they were). */
+    private const OPTIONS = ['families', 'trade_pays'];
+
     /** @var callable(int): int */
     private $roll;
 
-    /** @param  (callable(int): int)|null  $roll  a die with that many sides, 1..n */
-    public function __construct(?callable $roll = null)
+    /** @var array{families: bool, trade_pays: bool} */
+    private array $options;
+
+    /**
+     * @param  (callable(int): int)|null  $roll  a die with that many sides, 1..n
+     * @param  array<string, bool>  $options  `families` (each team breeds one animal), `trade_pays` (a trade draws a bonus card)
+     */
+    public function __construct(?callable $roll = null, array $options = [])
     {
         $this->roll = $roll ?? static fn (int $sides): int => random_int(1, $sides);
+        $unknown = array_diff(array_keys($options), self::OPTIONS);
+        if ($unknown !== []) {
+            throw new InvalidArgumentException('No caravan option '.implode(', ', $unknown).'.');
+        }
+        $this->options = array_map('boolval', $options + array_fill_keys(self::OPTIONS, false));
     }
 
     public function newGame(): array
@@ -42,7 +59,7 @@ final class CaravanRules
             'phase' => 'lobby', 'round' => 0, 'ends_at' => null,
             'seats' => [], 'button' => 0, 'start' => null, 'order' => [], 'turn' => null, 'turn_seq' => 0,
             'amulet' => null, 'roads' => [], 'boats' => [], 'raiders' => 0, 'offer' => null, 'offer_seq' => 0,
-            'teams' => [], 'events' => [], 'event_seq' => 0,
+            'teams' => [], 'events' => [], 'event_seq' => 0, 'options' => $this->options,
         ];
     }
 
@@ -87,7 +104,7 @@ final class CaravanRules
         if ($name !== null && CaravanNames::taken($game['teams'], $name, $flag)) {
             throw new CaravanRefused('name_taken');
         }
-        $game['teams'][] = $this->newTeam($flag, $now, $name);
+        $game['teams'][] = ['breeds' => CaravanBoard::ANIMALS[count($game['teams']) % count(CaravanBoard::ANIMALS)]] + $this->newTeam($flag, $now, $name);
         $game['seats'][] = $flag;
 
         return $game;
@@ -203,13 +220,13 @@ final class CaravanRules
     public function reset(array $game): array
     {
         $teams = array_map(
-            fn (array $t): array => ['seen_at' => $t['seen_at'], 'epoch' => $t['epoch'] ?? 0] + $this->newTeam($t['flag'], $t['joined_at'], $t['name']),
+            fn (array $t): array => ['seen_at' => $t['seen_at'], 'epoch' => $t['epoch'] ?? 0, 'breeds' => $t['breeds'] ?? null] + $this->newTeam($t['flag'], $t['joined_at'], $t['name']),
             $game['teams'],
         );
 
         $counters = ['event_seq' => $game['event_seq'], 'turn_seq' => $game['turn_seq'], 'offer_seq' => $game['offer_seq']];
 
-        return ['teams' => $teams, 'seats' => array_column($teams, 'flag')] + $counters + $this->newGame();
+        return ['teams' => $teams, 'seats' => array_column($teams, 'flag'), 'options' => $game['options'] ?? $this->options] + $counters + $this->newGame();
     }
 
     /**
@@ -377,8 +394,20 @@ final class CaravanRules
         }
         $game['teams'] = array_map(fn (array $t): array => ['hand' => self::emptyHand()] + $t, $game['teams']);
         $order = $this->clockwise($game['seats'], $first);
+        $draws = array_fill_keys($order, CaravanBoard::HAND);
+        if ($game['options']['families'] ?? false) {
+            foreach ($order as $flag) {
+                [$stack, $taken] = $this->takeFamily($stack, $game['teams'][$this->find($game, $flag)], $game['seats']);
+                $game['teams'][$this->find($game, $flag)]['hand'][$taken['kind']] += $taken['n'];
+                $draws[$flag] -= $taken['n'];
+            }
+        }
         for ($c = 0; $c < CaravanBoard::HAND; $c++) {
             foreach ($order as $flag) {
+                if ($draws[$flag] === 0) {
+                    continue;
+                }
+                $draws[$flag]--;
                 $card = array_pop($stack);
                 if ($card === 'amulet') {
                     $game = $this->takeAmulet($game, $flag, true);
@@ -389,6 +418,26 @@ final class CaravanRules
         }
 
         return $game;
+    }
+
+    /**
+     * `families`: up to FAMILY_SHARE cards of the team's own animal out of the stack, from the top (fewer when the
+     * stack has run out of that animal). A team without `breeds` (an old state) breeds by its seat.
+     *
+     * @return array{0: list<string>, 1: array{kind: string, n: int}}
+     */
+    private function takeFamily(array $stack, array $team, array $seats): array
+    {
+        $kind = $team['breeds'] ?? CaravanBoard::ANIMALS[(int) array_search($team['flag'], $seats, true) % count(CaravanBoard::ANIMALS)];
+        $n = 0;
+        for ($k = count($stack) - 1; $k >= 0 && $n < self::FAMILY_SHARE; $k--) {
+            if ($stack[$k] === $kind) {
+                array_splice($stack, $k, 1);
+                $n++;
+            }
+        }
+
+        return [$stack, ['kind' => $kind, 'n' => $n]];
     }
 
     /** The Amulet goes to `$flag`, drawn or bought; the event says so (also when its holder draws the card again). */

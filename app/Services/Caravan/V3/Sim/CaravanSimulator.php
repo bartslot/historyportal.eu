@@ -29,9 +29,10 @@ final class CaravanSimulator
      * One seeded game. The bots sit rotated by `$rotate` seats, so over many games every strategy plays every seat.
      *
      * @param  list<string>  $names  bot names (CaravanBots), one per team
+     * @param  array<string, bool>  $options  the rules' trade options (`families`, `trade_pays`)
      * @return array{0: array, 1: array<string, string>} the result, and flag => strategy
      */
-    public static function seeded(int $seed, array $names, int $rotate = 0): array
+    public static function seeded(int $seed, array $names, int $rotate = 0, array $options = []): array
     {
         mt_srand($seed);
         $pick = static fn (int $n): int => mt_rand(0, $n - 1);
@@ -46,7 +47,7 @@ final class CaravanSimulator
             $strategies[$flag] = $name;
         }
 
-        return [(new self(new CaravanRules($die), $bots))->play(), $strategies];
+        return [(new self(new CaravanRules($die, $options), $bots))->play(), $strategies];
     }
 
     /** @return array{game: array, stats: array, violations: list<string>} */

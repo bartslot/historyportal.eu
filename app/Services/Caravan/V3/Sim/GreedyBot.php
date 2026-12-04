@@ -54,6 +54,8 @@ final class GreedyBot implements CaravanBot
             $keeps = self::covers($spare, $offer['want']);
             if ($keeps && ($gives || array_sum($offer['give']) > array_sum($offer['want']))) {
                 $reply = ['accept', []];
+            } elseif (self::swapsForBonus($game, $me, $offer) && $keeps) {
+                $reply = ['accept', []];
             } elseif ($gives && array_intersect_key($offer['want'], $needs) !== [] && ($kind = $shop->spareKind()) !== null) {
                 $reply = ['counter', ['give' => [$kind => 1], 'want' => [array_key_first(array_intersect_key($offer['give'], $needs)) => 1]]];
             }
@@ -68,7 +70,7 @@ final class GreedyBot implements CaravanBot
         $shop = new ShoppingList($game, $me);
         $need = array_key_first($shop->needs());
         $offer = $game['offer'];
-        if ($offer !== null && $offer['from'] === $me['flag'] && ($with = $this->confirmable($offer, $shop)) !== null) {
+        if ($offer !== null && $offer['from'] === $me['flag'] && ($with = $this->confirmable($game, $me, $offer, $shop)) !== null) {
             return ['confirm', $with];
         }
         $kind = $shop->spareKind();
@@ -78,6 +80,11 @@ final class GreedyBot implements CaravanBot
             $n = $me['hand'][$need] === 0 && $shop->spare()[$kind] >= 3 ? 2 : 1;
 
             return ['offer', ['give' => [$kind => $n], 'want' => [$need => 1]]];
+        }
+        if ($this->trades && $this->offeredOn !== $game['turn_seq'] && ($swap = self::bonusSwap($game, $me, $shop)) !== null) {
+            $this->offeredOn = $game['turn_seq'];
+
+            return ['offer', $swap];
         }
         if ($this->buysAmulet && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me)) {
             return ['amulet', ['pay' => self::cheapest($me['hand'], CaravanBoard::AMULET_PRICE, $need)]];
@@ -92,8 +99,8 @@ final class GreedyBot implements CaravanBot
         return ['done', []];
     }
 
-    /** The confirm input for the first answer that gives it a needed card for spare ones; null when none does. */
-    private function confirmable(array $offer, ShoppingList $shop): ?array
+    /** The confirm input for the first answer that gives it a needed card for spare ones (or, with `trade_pays`, any 1-for-1 swap of two kinds that earns its bonus); null when none does. */
+    private function confirmable(array $game, array $me, array $offer, ShoppingList $shop): ?array
     {
         $needs = $shop->needs();
         foreach ($offer['answers'] as $with => $reply) {
@@ -102,12 +109,34 @@ final class GreedyBot implements CaravanBot
                 'counter' => [$reply['want'], $reply['give']],
                 default => [null, null],
             };
-            if ($gives !== null && array_intersect_key($gets, $needs) !== [] && self::covers($shop->spare(), $gives)) {
+            $bonus = $gives !== null && self::swapsForBonus($game, $me, ['give' => $gives, 'want' => $gets]);
+            if ($gives !== null && ($bonus || array_intersect_key($gets, $needs) !== []) && self::covers($shop->spare(), $gives)) {
                 return ['with' => (string) $with, 'answer' => $reply['id']];
             }
         }
 
         return null;
+    }
+
+    /** `trade_pays`, bonus not yet drawn this round: a 1-for-1 offer or counter of two different kinds earns it. */
+    private static function swapsForBonus(array $game, array $me, array $offer): bool
+    {
+        return ($game['options']['trade_pays'] ?? false)
+            && ($me['bonus_round'] ?? 0) !== $game['round']
+            && array_sum($offer['give']) === 1 && array_sum($offer['want']) === 1
+            && array_intersect_key($offer['give'], $offer['want']) === [];
+    }
+
+    /** One spare card for a different kind it also has spare, or lacks; null when the bonus is out of reach. */
+    private static function bonusSwap(array $game, array $me, ShoppingList $shop): ?array
+    {
+        $give = $shop->spareKind();
+        if ($give === null || ! self::swapsForBonus($game, $me, ['give' => [$give => 1], 'want' => ['x' => 1]])) {
+            return null;
+        }
+        $want = array_key_first(array_diff_key($shop->needs(), [$give => 1])) ?? array_key_first(array_diff_key($me['hand'], [$give => 1]));
+
+        return ['give' => [$give => 1], 'want' => [$want => 1]];
     }
 
     /** The first free road of its way: the animal its list asks for, held or not (a lay costs no card); else one it holds. */

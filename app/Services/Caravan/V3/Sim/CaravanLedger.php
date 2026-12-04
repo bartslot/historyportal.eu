@@ -24,6 +24,7 @@ final class CaravanLedger
                 'round' => CaravanBoard::HAND * count($game['teams']) - $this->expected,
                 'amulet' => $e['drawn'] ? -1 : -CaravanBoard::AMULET_PRICE,
                 'roll' => -1,
+                'bonus' => 1,
                 'market' => array_sum($e['got']) - array_sum($e['gave']),
                 'raid' => -array_sum($e['losses']) - count($e['guarded']),
                 default => 0,

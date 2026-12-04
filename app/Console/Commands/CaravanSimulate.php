@@ -15,10 +15,14 @@ use Illuminate\Console\Command;
  */
 final class CaravanSimulate extends Command
 {
+    /** Variant name => the rules option it switches on. */
+    private const VARIANTS = ['families' => 'families', 'trade-pays' => 'trade_pays'];
+
     protected $signature = 'caravan:simulate
         {--games=200 : how many games}
         {--seed=1 : the first game\'s seed; game n plays seed + n}
-        {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}';
+        {--bots=greedy,amulet,loner,greedy : one bot per team, 2 to 5 (greedy, amulet, loner, random)}
+        {--variant= : trade options, comma separated: families, trade-pays}';
 
     protected $description = 'Play caravan v3 tables with bots, purely in code: the balance and any broken rule';
 
@@ -30,11 +34,19 @@ final class CaravanSimulate extends Command
 
             return self::FAILURE;
         }
-        $report = new CaravanReport;
+        $variant = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('variant')))));
+        $unknown = array_diff($variant, array_keys(self::VARIANTS));
+        if ($unknown !== []) {
+            $this->error('No variant '.implode(', ', $unknown).'. Use '.implode(' and/or ', array_keys(self::VARIANTS)).'.');
+
+            return self::FAILURE;
+        }
+        $options = array_fill_keys(array_map(fn (string $v): string => self::VARIANTS[$v], $variant), true);
+        $report = new CaravanReport($variant === [] ? 'none' : implode(',', $variant));
         $first = (int) $this->option('seed');
         $games = max(1, (int) $this->option('games'));
         for ($g = 0; $g < $games; $g++) {
-            [$result, $strategies] = CaravanSimulator::seeded($first + $g, $bots, $g);
+            [$result, $strategies] = CaravanSimulator::seeded($first + $g, $bots, $g, $options);
             $report->add($result, $strategies);
         }
         foreach ($report->lines() as $line) {

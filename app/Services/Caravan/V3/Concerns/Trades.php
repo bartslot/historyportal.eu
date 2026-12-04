@@ -84,7 +84,37 @@ trait Trades
         $game['teams'][$j]['hand'] = self::plus(self::minus($game['teams'][$j]['hand'], $gets), $gives);
         $game['offer'] = null;
 
-        return $this->event($game, 'trade', ['from' => $game['teams'][$i]['flag'], 'to' => $with, 'gave' => $gives, 'got' => $gets]);
+        $game = $this->event($game, 'trade', ['from' => $game['teams'][$i]['flag'], 'to' => $with, 'gave' => $gives, 'got' => $gets]);
+
+        // `trade_pays`: dealing made merchants rich, unless it only swapped a kind for the same kind.
+        if (($game['options']['trade_pays'] ?? false) && array_intersect_key($gives, $gets) === []) {
+            foreach ([$i, $j] as $k) {
+                $game = $this->bonus($game, $k);
+            }
+        }
+
+        return $game;
+    }
+
+    /** One bonus card, drawn like the stack without the Amulet, for a team that has not had one this round. */
+    private function bonus(array $game, int $k): array
+    {
+        if (($game['teams'][$k]['bonus_round'] ?? 0) === $game['round']) {
+            return $game;
+        }
+        $pick = ($this->roll)(array_sum(array_diff_key(CaravanBoard::STACK, ['amulet' => 0])));
+        foreach (CaravanBoard::STACK as $kind => $n) {
+            if ($kind === 'amulet') {
+                continue;
+            }
+            if (($pick -= $n) <= 0) {
+                break;
+            }
+        }
+        $game['teams'][$k]['hand'][$kind]++;
+        $game['teams'][$k]['bonus_round'] = $game['round'];
+
+        return $this->event($game, 'bonus', ['flag' => $game['teams'][$k]['flag'], 'card' => $kind]);
     }
 
     /** R5: once a trade turn, at the market of the team's town: exactly the town's rate, any kinds. */
