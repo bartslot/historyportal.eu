@@ -1,0 +1,63 @@
+# Caravan v3: compact board and the two trade options, bot balance (2026-12-04)
+
+Plan: `docs/superpowers/plans/2026-12-04-caravan-v3-compact-board-and-trade.md`. Branch `feat/caravan-v3`,
+fd981d80c to 00187521c. Not merged, not deployed.
+
+## Built
+
+- **Compact board** (Bart: "remove Tana and Caffa ... more compact and more routes in between. Some routes sea and
+  rivers are faster, you go further" and "You can add villages in between cities"): 15 cities, 13 villages (a stop:
+  no seal, no market), 38 roads, 8 boats city to city. Start Astrakhan. Picture:
+  `docs/superpowers/specs/assets/caravan-map/compact-board-villages.webp`.
+- **Bots that shop:** each works out what its next roads cost, what it lacks and what is spare, offers spare for
+  need, accepts useful deals and gifts, and counters.
+- **Two trade options**, off by default, side by side in `php artisan caravan:simulate --variant=...`:
+  - `families`: every team breeds one animal; 3 of its 6 cards each round are that animal.
+  - `trade_pays`: after a trade, each side draws one bonus card (once a round per team, not for a same-kind swap).
+- 114 caravan tests green. A fresh tester ran 600 of its own games (125,000 actions) plus 800 simulator games with
+  random fuzzers: 0 broken rules. It found one latent hole (a die out of range could pay the Amulet as a bonus) and
+  a loose option check ("false" switched an option on); both fixed in 00187521c.
+
+## Trades per game
+
+Four sensible bots, 100 games each (`--bots=greedy,greedy,greedy,greedy --seed=7`):
+
+| Option | Trades | Bonus cards | Minutes | Wins by seat 1 / 2 / 3 / 4 |
+|---|---|---|---|---|
+| none | 0.6 | 0 | 7.0 | 40 / 22 / 20 / 18 % |
+| families | 1.4 | 0 | 7.1 | 24 / 32 / 29 / 15 % |
+| trade pays | 8.1 | 15.6 | 8.3 | 34 / 26 / 20 / 20 % |
+| both | 8.2 | 15.3 | 8.3 | 26 / 25 / 25 / 24 % |
+
+Mixed bots, 40 games each (`greedy, amulet, loner, greedy`, seed 1):
+
+| Option | Trades | Amulet bot wins | Greedy | Loner |
+|---|---|---|---|---|
+| none | 0.3 | 75 % | 9 % | 8 % |
+| families | 1.3 | 55 % | 18 % | 10 % |
+| trade pays | 4.3 | 70 % | 8 % | 15 % |
+| both | 4.4 | 85 % | 5 % | 5 % |
+
+Before today (old map, old bots): 0.0 trades.
+
+## What the numbers say
+
+1. **Trade pays makes the table trade** (8 a game with four bots); families alone barely does (1.4). Both together
+   give the fairest seats (24 to 26 % each) for about one minute more per game.
+2. **Why need alone does not drive trade:** the trade step comes before the lay step, so when teams trade, no road
+   has an animal yet; only desert (camels) and mountains (donkeys) are certain. And boats are free and carry about
+   13 journeys a game, so a team needs few cards. Laying first, then trading, would give every team a real shopping
+   list; that is a change to Bart's round order, so it is not built (a bot test is cheap).
+3. **Trade pays is a free card for a 1-for-1 swap of two different kinds**: every team can get it every round
+   (+1 card, a 7-card hand). That is the point (talk and deal), but it is a reward for trading, not a hard choice.
+4. **The Amulet still decides the game** (55 to 85 %). New today: the first traveller takes the Caspian boats, so
+   the Amulet holder can sail Astrakhan, Derbent, Baku, Astarabad in one turn for 3 seals with no card and no die.
+   The fix proposed earlier still stands: the holder starts the next round, then the Amulet goes back into the stack.
+5. Far east (Otrar, Merv, Samarkand, Kashgar) is reached in 0 to 5 % of team games; bots get 4 to 5 cities in 4
+   rounds. Games run 7 to 8.3 simulated minutes against a 16 to 20 minute target (bot think times are a guess).
+
+## Decisions for Bart
+
+1. Which trade option: families, trade pays, or both (my pick: both).
+2. The Amulet fix (holder starts next round, then the Amulet goes back into the stack), now that boats make it stronger.
+3. Whether to bot-test laying before trading.
