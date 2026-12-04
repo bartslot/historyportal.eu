@@ -40,8 +40,8 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 3. **Draw** (automatic): every team gets **6 cards** from a shuffled stack of camels, horses, donkeys, guards and
    the one **Amulet** card.
 4. **Trade:** on its turn a team makes offers to the whole table; the others accept, decline or counter. Teams not
-   on turn never trade with each other. On its turn a team may also buy once from its town's market (a poor rate near
-   Tana, a good one far east) and may buy the **Amulet**.
+   on turn never trade with each other. On its turn a team may also buy once from its city's market (a poor rate near
+   Astrakhan, a good one far east; villages have none) and may buy the **Amulet**.
 5. **Lay** (the strategy step): twice around the table, one animal per turn on a free road whose land suits it. No
    card is spent.
 6. **Travel:** one turn each. A journey costs one card of the animal on that road. A **boat** is free and takes the
@@ -54,13 +54,20 @@ Still KISS: every number is a constant in `CaravanBoard`, tuned by the tester.
 
 ## Map (M)
 
-Our own map of the 1340 route in Pegolotti's *Pratica della mercatura*
-(https://depts.washington.edu/silkroad/texts/pegol.html), built the Elfenland way: many ways to each town,
-every road has a kind of land, and boats on water.
+**Changed 2026-12-04, the same day** (Bart: "it's not very important to make the map super realistic. remove Tana
+and Caffa. there are not enough routes there.. it's an adaption. Now everything is very wide spread. I want to make
+it more compact and more routes in between. Some routes sea and rivers are faster, you go further." and "You can add
+villages in between cities."). The first map (Pegolotti's route, start Tana, 15 towns, 22 roads, 3 boats) is
+replaced by a compact board around the Caspian and the Aral, built the Elfenland way: many ways to each city, every
+road has a kind of land, and boats on water. Picture: `assets/caravan-map/compact-board-villages.webp`; data:
+`CaravanBoard` (from `assets/caravan-map/compact.py`).
 
-- **M1 Towns (15).** Pegolotti's: Tana (start), Astrakhan, Saray, Saraichuk, Urgench, Otrar, Almaliq. Kept from v2:
-  Bukhara, Samarkand, Kashgar. New: Caffa (35.38, 45.03), Merv (61.84, 37.66), Chach (Tashkent; 69.28, 41.31),
-  Taraz (71.37, 42.90), Aksu (80.26, 41.17). Longitude, latitude; v2 towns keep their coordinates.
+- **M1 Cities (15).** Astrakhan (start), Saraichuk, Derbent, Baku, Tabriz, Mangyshlak, Astarabad, Urgench, Jend,
+  Otrar, Merv, Bukhara, Samarkand, Chach, Kashgar. A city gives its seal the first time a team arrives (not the
+  start) and has a market. Positions are board units (x, y on a 1260 x 900 board), not longitude and latitude.
+- **M1b Villages (13).** Stops between cities: Terek ford, Shamakhi, Gilan, Emba well, Ustyurt, Irgiz, Kyzylkum
+  well, Sauran, Dehistan, Amul, Jizzakh, Osh, Naryn. No seal, no market. Several sit where three or four roads meet,
+  so there are more routes in between. Going city to city by land is mostly two journeys.
 - **M2 Land.** Three kinds; each animal walks some of them:
 
   | Land | Camel | Horse | Donkey |
@@ -69,22 +76,17 @@ every road has a kind of land, and boats on water.
   | Desert | yes | | |
   | Mountains | | | yes |
 
-- **M3 Roads (22).** Steppe: Caffa–Tana, Tana–Astrakhan, Tana–Saray, Astrakhan–Saray, Saray–Saraichuk,
-  Astrakhan–Saraichuk, Saraichuk–Otrar (Pegolotti's direct way), Bukhara–Samarkand, Samarkand–Chach, Chach–Otrar,
-  Otrar–Taraz, Chach–Taraz. Desert: Saraichuk–Urgench and Urgench–Otrar (Pegolotti: camel wagons), Urgench–Bukhara,
-  Urgench–Merv, Merv–Bukhara, Kashgar–Aksu. Mountains: Taraz–Almaliq (Pegolotti: pack donkeys), Samarkand–Kashgar,
-  Chach–Kashgar, Aksu–Almaliq. Caffa is a side trip west (one neighbour). The far east needs donkeys or camels.
-  v2's Otrar–Almaliq, Samarkand–Otrar and Kashgar–Almaliq go (towns now sit between).
-- **M4 Boats (3).** Caffa–Tana (Sea of Azov, the Genoese ships), Astrakhan–Saray (the Volga; Pegolotti: "a day by
-  river"), Saray–Saraichuk (Pegolotti: "by land or by water; but by water [...] less cost"). A boat line is drawn
-  beside its land road.
-- **M5 Markets.** Each town's rate, by its fewest roads from Tana: 1 road: give 3, get 1 (Caffa, Astrakhan, Saray).
-  2 or 3: give 2, get 1 (Saraichuk, Urgench, Otrar). 4: give 1, get 1 (Merv, Bukhara, Chach, Taraz). 5 or more:
-  give 1, get 2 (Samarkand, Almaliq, Kashgar, Aksu). Tana has no market (everyone starts there). Each town shows
-  its rate on the map. `CaravanBoard::CITIES` gets a `rate` [give, take]; computed once by hand, checked by a test
-  against the road graph.
-- **M6 Accuracy pass** before the map is drawn: the tester checks each new town, the land of each road and the boats
-  against a second source and notes it in the plan. A road that fails is changed in this spec first.
+- **M3 Roads (38).** Steppe 18, desert 12 (Ustyurt, Kyzylkum, Karakum), mountains 8 (Caucasus, Elburz, Tian Shan).
+  Each road is one journey and costs one card of the animal laid on it. No dead ends: every stop has two ways out.
+- **M4 Boats (8), city to city.** Caspian: Astrakhan–Derbent and Derbent–Baku (Bart's), Astrakhan–Mangyshlak,
+  Baku–Mangyshlak, Baku–Astarabad. Aral Sea: Urgench–Jend. Syr Darya: Jend–Chach (past Sauran and Otrar). Amu
+  Darya: Urgench–Bukhara. A boat skips the villages a land way passes, so water goes further in one journey
+  (Astrakhan to Mangyshlak: 1 journey by boat, 3 by land). Free, one team a round.
+- **M5 Markets.** Each city's rate by its fewest journeys from Astrakhan, boats counted: 1: give 3, get 1
+  (Saraichuk, Derbent, Mangyshlak). 2 or 3: give 2, get 1 (Baku, Tabriz, Astarabad, Urgench, Jend). 4: give 1, get 1
+  (Bukhara, Chach). 5 or more: give 1, get 2 (Otrar, Merv, Samarkand, Kashgar). Checked by a test against the graph.
+- **M6 Names** are real places of the region (a village may be a well, a ford or a small town), placed for play,
+  not for geography.
 
 ## Tables and turns (T)
 
@@ -140,8 +142,8 @@ every road has a kind of land, and boats on water.
   turn), at the market of the town it stands in: the counts must match the town's rate exactly (e.g. 3 cards for 1,
   or 1 card for 2); any kinds. Refused: `not_your_turn`, `no_market`, `already_bought`, `bad_rate`, `bad_card`,
   `no_card`.
-- **R6 The Amulet** `amulet {pay: {kind: n}}` on the team's own trade turn, in any town (Tana too, the lord of the
-  region holds court in every town): `AMULET_PRICE = 2` cards of its choice, a gift to the lord; the team takes the
+- **R6 The Amulet** `amulet {pay: {kind: n}}` on the team's own trade turn, at any stop (the start and villages too, the lord of the
+  region holds court everywhere): `AMULET_PRICE = 2` cards of its choice, a gift to the lord; the team takes the
   Amulet from whoever holds it. Separate from the market buy (R5). Or drawn: see T3. Refused: `not_your_turn`,
   `already_yours`, `bad_price`, `no_card`. Event `amulet {from, to}`. Drawn as a paiza, the metal pass Mongol khans
   gave travellers for first right at the relay stations; called the Amulet on screen.
