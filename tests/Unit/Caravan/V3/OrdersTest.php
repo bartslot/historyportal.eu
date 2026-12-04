@@ -121,7 +121,7 @@ final class OrdersTest extends RulesCase
         $game = $at('astrakhan', self::order('spices', 3, true), 1, 12);
         $this->assertNull(OrderPlan::destination($game, $game['teams'][0]));   // delivered
         $game = $at('tabriz', $spices(), 3, 8);
-        $this->assertNull(OrderPlan::destination($game, $game['teams'][0]));   // standing at the source: buy first
+        $this->assertSame('astrakhan', OrderPlan::destination($game, $game['teams'][0]));   // standing at the source, able to pay: buy, then the way on is home (lay_first lays before the buy)
         $this->assertTrue(OrderPlan::fits($game, $game['teams'][0]));
     }
 

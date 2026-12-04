@@ -98,7 +98,7 @@ final class GreedyBot implements CaravanBot
 
             return ['offer', $swap];
         }
-        if ($this->buysAmulet && $game['amulet'] !== null && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me)) {
+        if ($this->buysAmulet && $game['amulet'] !== null && $game['amulet'] !== $me['flag'] && array_sum($me['hand']) >= 4 && $this->boatAhead($game, $me) && ! self::barredAsLeader($game, $me['flag'])) {
             return ['amulet', ['pay' => self::cheapest($me['hand'], CaravanBoard::AMULET_PRICE, $need)]];
         }
         $rate = CaravanBoard::city($me['city'])['rate'] ?? null;
@@ -333,5 +333,16 @@ final class GreedyBot implements CaravanBot
         }
 
         return $pay;
+    }
+
+    /** With `amulet_not_leader` the team highest in score may not buy the Amulet (nobody leads while all are level). */
+    private static function barredAsLeader(array $game, string $flag): bool
+    {
+        if (! ($game['options']['amulet_not_leader'] ?? false)) {
+            return false;
+        }
+        $scores = array_column((new CaravanRules)->ranking($game['teams']), 'score', 'flag');
+
+        return max($scores) > min($scores) && ($scores[$flag] ?? 0) === max($scores);
     }
 }

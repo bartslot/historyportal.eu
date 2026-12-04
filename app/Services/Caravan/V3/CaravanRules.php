@@ -163,15 +163,15 @@ final class CaravanRules
 
         return match ($action) {
             'done' => [$this->done($game, $i, $now), []],
-            'lay' => [$this->lay($game, $i, (string) ($input['road'] ?? ''), (string) ($input['animal'] ?? ''), $now), []],
-            'move' => $this->move($game, $i, (string) ($input['city'] ?? ''), ($input['by'] ?? 'road') === 'boat', $now),
+            'lay' => [$this->lay($game, $i, self::text($input, 'road'), self::text($input, 'animal'), $now), []],
+            'move' => $this->move($game, $i, self::text($input, 'city'), ($input['by'] ?? 'road') === 'boat', $now),
             'offer' => [$this->offer($game, $i, self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
-            'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), (string) ($input['answer'] ?? ''), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
-            'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],
+            'respond' => [$this->respond($game, $i, (int) ($input['offer'] ?? 0), self::text($input, 'answer'), self::cards($input['give'] ?? []), self::cards($input['want'] ?? [])), []],
+            'confirm' => [$this->confirm($game, $i, self::text($input, 'with'), (int) ($input['answer'] ?? 0)), []],
             'market' => [$this->market($game, $i, self::cards($input['give'] ?? []), self::cards($input['take'] ?? [])), []],
             'amulet' => [$this->buyAmulet($game, $i, self::cards($input['pay'] ?? [])), []],
             'sell' => [$this->sell($game, $i, self::cards($input['cards'] ?? []), self::cards($input['goods'] ?? [])), []],
-            'buy' => [$this->buy($game, $i, (string) ($input['good'] ?? ''), self::cards([(string) ($input['good'] ?? '') => $input['n'] ?? 0])), []],
+            'buy' => [$this->buy($game, $i, self::text($input, 'good'), self::cards([self::text($input, 'good') => $input['n'] ?? 0])), []],
             default => throw new InvalidArgumentException("No caravan action '{$action}'."),
         };
     }
@@ -354,12 +354,20 @@ final class CaravanRules
         return $game['seats'][$game['button'] % count($game['seats'])];
     }
 
+    /** A text field of an action; anything that is not a plain value (an array, an object) is refused, never a PHP warning. */
+    private static function text(array $input, string $key): string
+    {
+        $value = $input[$key] ?? '';
+
+        return is_scalar($value) ? (string) $value : throw new CaravanRefused('bad_input');
+    }
+
     /** @return array<string, int> flag => score, in seat order */
     private function scores(array $game): array
     {
         $by = array_column($this->ranking($game['teams']), 'score', 'flag');
 
-        return array_merge(array_flip($game['seats']), $by);
+        return array_replace(array_flip($game['seats']), $by);
     }
 
     /** The teams highest in score (all of them when tied at the top); nobody while all scores are equal (the start: every team has the same silver). @return list<string> */
@@ -367,7 +375,7 @@ final class CaravanRules
     {
         $scores = $this->scores($game);
 
-        return max($scores) > min($scores) ? array_keys($scores, max($scores), true) : [];
+        return max($scores) > min($scores) ? array_map('strval', array_keys($scores, max($scores), true)) : [];
     }
 
     /** @return list<string> the seats clockwise, `$first` first */
@@ -488,7 +496,7 @@ final class CaravanRules
         }
         if ($game['options']['families'] ?? false) {
             foreach ($order as $flag) {
-                [$stack, $taken] = $this->takeFamily($stack, $game['teams'][$this->find($game, $flag)], $game['seats']);
+                [$stack, $taken] = $this->takeFamily($stack, $game['teams'][$this->find($game, $flag)], $game['seats'], min(self::FAMILY_SHARE, $draws[$flag]));
                 $game['teams'][$this->find($game, $flag)]['hand'][$taken['kind']] += $taken['n'];
                 $draws[$flag] -= $taken['n'];
             }
@@ -549,11 +557,11 @@ final class CaravanRules
      *
      * @return array{0: list<string>, 1: array{kind: string, n: int}}
      */
-    private function takeFamily(array $stack, array $team, array $seats): array
+    private function takeFamily(array $stack, array $team, array $seats, int $share): array
     {
         $kind = $team['breeds'] ?? CaravanBoard::BREEDS[(int) array_search($team['flag'], $seats, true) % count(CaravanBoard::BREEDS)];
         $n = 0;
-        for ($k = count($stack) - 1; $k >= 0 && $n < self::FAMILY_SHARE; $k--) {
+        for ($k = count($stack) - 1; $k >= 0 && $n < $share; $k--) {
             if ($stack[$k] === $kind) {
                 array_splice($stack, $k, 1);
                 $n++;

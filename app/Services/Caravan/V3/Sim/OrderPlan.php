@@ -67,8 +67,13 @@ final class OrderPlan
             return null;
         }
         [$stop] = self::stop($me, self::open($me));
+        if ($stop !== $me['city']) {
+            return $stop;
+        }
+        // At the source with the goods still to buy (with lay_first the lay comes before the buy): the way on is home.
+        $canPay = self::reserve($game, $me) <= $me['silver'] + array_sum($me['hand']) * (CaravanBoard::city($me['city'])['silver'] ?? 0);
 
-        return $stop === $me['city'] ? null : $stop;
+        return $stop !== CaravanBoard::START && $canPay ? CaravanBoard::START : null;
     }
 
     /** Silver the team must keep to buy what its order still lacks. */

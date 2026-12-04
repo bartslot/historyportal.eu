@@ -47,6 +47,7 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'already_yours' => 'You already have the Amulet.',
         'no_holder' => 'Nobody holds the Amulet. It is in the stack.',
         'bad_price' => 'That is not the price of the Amulet.',
+        'bad_input' => 'The game does not understand that.',
         'bad_fare' => 'A boat costs one Boat card.',
         'leader_no_amulet' => 'The team in the lead cannot buy the Amulet.',
         'not_source' => 'You cannot buy that here.',
