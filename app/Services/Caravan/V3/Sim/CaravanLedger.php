@@ -26,6 +26,7 @@ final class CaravanLedger
             $this->goods += match ($e['type']) {
                 'buy' => $e['n'],
                 'sell' => -array_sum($e['goods'] ?? []),
+                'order' => -$e['n'],
                 default => 0,
             };
             $this->expected += match ($e['type']) {

@@ -84,7 +84,7 @@ final class CaravanRules
     {
         return [
             'flag' => $flag, 'name' => $name, 'joined_at' => $now, 'seen_at' => $now, 'epoch' => 0, 'released' => false,
-            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [], 'silver' => CaravanBoard::START_SILVER, 'goods' => array_fill_keys(CaravanBoard::GOODS, 0),
+            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [], 'silver' => CaravanBoard::START_SILVER, 'goods' => array_fill_keys(CaravanBoard::GOODS, 0), 'order' => null,
         ];
     }
 
@@ -181,7 +181,25 @@ final class CaravanRules
     /** Round 1 begins (it needs a team). */
     public function start(array $game, int $now): array
     {
-        return $game['phase'] === 'lobby' && $game['teams'] !== [] ? $this->beginRound($game, 1, $now) : $game;
+        return $game['phase'] === 'lobby' && $game['teams'] !== [] ? $this->beginRound($this->dealOrders($game), 1, $now) : $game;
+    }
+
+    /** O1: every team draws one order card from the shuffled deck (Fisher-Yates with the die, like the stack), in seat order. Secret from the other teams: hiding is the screens' job. */
+    private function dealOrders(array $game): array
+    {
+        $deck = CaravanBoard::ORDERS;
+        for ($k = count($deck) - 1; $k > 0; $k--) {
+            $j = ($this->roll)($k + 1) - 1;
+            [$deck[$k], $deck[$j]] = [$deck[$j], $deck[$k]];
+        }
+        foreach ($game['teams'] as $i => $team) {
+            $card = array_pop($deck);
+            if ($card !== null) {
+                $game['teams'][$i]['order'] = $card + ['reward' => $card['n'] * CaravanBoard::ORDER_REWARD[$card['good']], 'done' => false];
+            }
+        }
+
+        return $game;
     }
 
     /** Whether the turn is past its time (T4). */

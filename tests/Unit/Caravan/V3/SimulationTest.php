@@ -92,9 +92,27 @@ final class SimulationTest extends TestCase
         $report->add(self::played([$round(1), $sell('b', 5), $round(2), $seal('a'), $round(3), $seal('a')], ['a' => [['x', 'y'], 3], 'b' => [[], 4]]), $strategies);
         // A tie after round 2 counts as nobody leading: the game is left out of the share.
         $report->add(self::played([$round(1), $seal('a'), $sell('b', 3), $round(2), $round(3)], ['a' => [['derbent'], 0], 'b' => [[], 3]]), $strategies);
+        // b buys goods with its silver in round 1 and a delivers an order in round 2: a, 3 + 10 = 13, leads b, 2 - 4 = -2; a wins 13 to -2.
+        $report->add(self::played([$round(1), $seal('a'), $sell('b', 2), ['type' => 'buy', 'flag' => 'b', 'silver' => 4, 'good' => 'silk', 'n' => 2], ['type' => 'order', 'flag' => 'a', 'reward' => 10, 'good' => 'silk', 'n' => 2, 'round' => 2], $round(2), $round(3)], ['a' => [['derbent'], 10], 'b' => [[], 0]]), $strategies);
         $lines = implode("\n", $report->lines());
 
-        $this->assertStringContainsString('Leader after round 2 wins: 50% (2 games with a leader)', $lines);
-        $this->assertStringContainsString('final gap, first to last: avg 3.0 points', $lines);   // (4 + 5 + 0) / 3
+        $this->assertStringContainsString('Leader after round 2 wins: 67% (3 games with a leader)', $lines);
+        $this->assertStringContainsString('final gap, first to last: avg 5.5 points', $lines);   // (4 + 5 + 0 + 13) / 4
+    }
+
+    public function test_the_report_counts_orders_delivered_by_good_and_the_round(): void
+    {
+        $strategies = ['a' => 'greedy', 'b' => 'greedy'];
+        $silk = ['good' => 'silk', 'n' => 3, 'reward' => 30, 'done' => true];
+        $spices = ['good' => 'spices', 'n' => 3, 'reward' => 18, 'done' => false];
+        $report = new CaravanReport;
+        $played = self::played([['type' => 'order', 'flag' => 'a', 'good' => 'silk', 'n' => 3, 'reward' => 30, 'round' => 7]], ['a' => [[], 30], 'b' => [[], 4]]);
+        $played['game']['teams'][0]['order'] = $silk;
+        $played['game']['teams'][1]['order'] = $spices;
+        $report->add($played, $strategies);
+        $lines = implode("\n", $report->lines());
+
+        $this->assertStringContainsString('Orders delivered: 50% of 2 teams (silk 100% of 1, spices 0% of 1), average round of delivery 7.0', $lines);
+        $this->assertStringContainsString('Goods per game: bought', $lines);
     }
 }

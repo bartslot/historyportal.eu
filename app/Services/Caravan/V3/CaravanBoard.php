@@ -42,6 +42,17 @@ final class CaravanBoard
     /** Silver each team starts with, so it can buy glass in round 1. A draft. */
     public const START_SILVER = 4;
 
+    /**
+     * The Khan's orders (spec O): a deck of 8, one dealt to each team at the start. "The Khan in Astrakhan has ordered 3 silk": bring them home
+     * to Astrakhan for ORDER_REWARD silver a good (Bart, 2026-12-04: "A king has ordered Y and awaits your return in Astrakhan"). Drafts.
+     */
+    public const ORDERS = [
+        ['good' => 'silk', 'n' => 2], ['good' => 'silk', 'n' => 2], ['good' => 'silk', 'n' => 3], ['good' => 'silk', 'n' => 3],
+        ['good' => 'spices', 'n' => 3], ['good' => 'spices', 'n' => 3], ['good' => 'spices', 'n' => 4], ['good' => 'spices', 'n' => 4],
+    ];
+
+    public const ORDER_REWARD = ['silk' => 10, 'spices' => 6];
+
     /** What a good sells for by the fewest journeys from its nearest source: [up to this many journeys, silver]. A draft. */
     public const GOOD_BANDS = [[2, 2], [4, 4], [PHP_INT_MAX, 6]];
 

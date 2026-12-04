@@ -74,10 +74,14 @@ final class ShoppingList
 
     /**
      * The city worth the most per journey: (SEAL_POINTS if no seal there yet) + silver x SELL_GUESS, over the journeys
-     * from here. Ties: fewer journeys, then the order of CITIES. Villages, the start and its own city are never targets.
+     * from here (`$game` given: the order's way first). Ties: fewer journeys, then the order of CITIES. Villages, the start and its own city are never targets.
      */
-    public static function target(array $me): ?string
+    public static function target(array $me, ?array $game = null): ?string
     {
+        // The Khan's order, while it still fits the rounds left, is the way (Astrakhan is no target of its own).
+        if ($game !== null && ($stop = OrderPlan::destination($game, $me)) !== null) {
+            return $stop;
+        }
         $dist = CaravanBoard::distances($me['city']);
         $best = null;
         $bestScore = 0.0;
@@ -123,7 +127,7 @@ final class ShoppingList
     /** Free boat legs among the first ROADS journeys of its way: each one asks for a Boat card. */
     private static function boatLegs(array $game, array $me): int
     {
-        $target = self::target($me);
+        $target = self::target($me, $game);
         if ($target === null) {
             return 0;
         }
@@ -140,7 +144,7 @@ final class ShoppingList
     /** @return list<array> the first land roads of its way (a boat is no road) */
     private static function ahead(array $game, array $me): array
     {
-        $target = self::target($me);
+        $target = self::target($me, $game);
         if ($target === null) {
             return [];
         }

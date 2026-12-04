@@ -69,8 +69,25 @@ trait LaysAndTravels
             [$game, $roll] = $this->rollDie($game, $team['flag']);
         }
 
+        $game = $this->deliver($game, $i);
+
         // One journey a round: the turn ends with it.
         return [$this->endTurn($game, $now), ['seal' => $seal, 'roll' => $roll]];
+    }
+
+    /** O2: arriving in Astrakhan holding the goods of its order, the team hands them in at once and takes the reward. One order a team; a failed one costs nothing. */
+    private function deliver(array $game, int $i): array
+    {
+        $team = $game['teams'][$i];
+        $order = $team['order'] ?? null;
+        if ($team['city'] !== CaravanBoard::START || $order === null || $order['done'] || $team['goods'][$order['good']] < $order['n']) {
+            return $game;
+        }
+        $game['teams'][$i]['goods'][$order['good']] -= $order['n'];
+        $game['teams'][$i]['silver'] += $order['reward'];
+        $game['teams'][$i]['order']['done'] = true;
+
+        return $this->event($game, 'order', ['flag' => $team['flag'], 'good' => $order['good'], 'n' => $order['n'], 'reward' => $order['reward'], 'round' => $game['round']]);
     }
 
     /** A city reached for the first time gives its seal; the start city and the villages give none. @return array{0: array, 1: ?string} */

@@ -122,6 +122,10 @@ final class CaravanInvariants
                 $bad[] = "{$team['flag']} holds {$n} {$good}";
             }
         }
+        $order = $team['order'] ?? null;
+        if ($order !== null && (! isset(CaravanBoard::ORDER_REWARD[$order['good']]) || $order['n'] < 2 || $order['n'] > 4 || $order['reward'] !== $order['n'] * CaravanBoard::ORDER_REWARD[$order['good']] || ! is_bool($order['done']))) {
+            $bad[] = "{$team['flag']} holds a bad order";
+        }
         if (! in_array($team['city'], $towns, true)) {
             $bad[] = "{$team['flag']} stands in {$team['city']}";
         }

@@ -55,6 +55,8 @@ final class CaravanReport
             'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
             'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
             'journeys' => count($of('roll')) + count($of('boat')) + count($of('path')),
+            'orders' => array_values(array_filter(array_map(fn (array $t): ?array => $t['order'] ?? null, $game['teams']))),
+            'order_rounds' => array_column($of('order'), 'round'),
             'goods_bought' => array_sum(array_column($of('buy'), 'n')),
             'goods_sold' => array_sum(array_map(fn (array $e): int => array_sum($e['goods'] ?? []), $of('sell'))),
             'goods_silver' => array_sum(array_column($of('sell'), 'goods_silver')),
@@ -99,6 +101,13 @@ final class CaravanReport
         }
         $led = array_filter(array_column($this->games, 'leader_won'), fn (mixed $won): bool => $won !== null);
         $lines[] = sprintf('Leader after round 2 wins: %.0f%% (%d games with a leader); final gap, first to last: avg %.1f points', 100 * count(array_filter($led)) / max(1, count($led)), count($led), $avg('gap'));
+        $orders = array_merge(...array_column($this->games, 'orders'));
+        $rounds = array_merge(...array_column($this->games, 'order_rounds'));
+        $share = function (array $list): string {
+            return sprintf('%.0f%% of %d', 100 * count(array_filter($list, fn (array $o): bool => $o['done'])) / max(1, count($list)), count($list));
+        };
+        $of = fn (string $good): array => array_filter($orders, fn (array $o): bool => $o['good'] === $good);
+        $lines[] = sprintf('Orders delivered: %s teams (silk %s, spices %s), average round of delivery %.1f', $share($orders), $share($of('silk')), $share($of('spices')), array_sum($rounds) / max(1, count($rounds)));
         $lines[] = sprintf('Goods per game: bought %.1f, sold %.1f, silver from goods %.1f', $avg('goods_bought'), $avg('goods_sold'), $avg('goods_silver'));
         $lines[] = sprintf('Per game: journeys %.1f, raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, paths %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
             $avg('journeys'), $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('paths'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
@@ -113,7 +122,7 @@ final class CaravanReport
     }
 
     /**
-     * The team alone at the top of the score when round `$rounds` ended, from the events (a seal is SEAL_POINTS, a sale its silver); null
+     * The team alone at the top of the score when round `$rounds` ended, from the events (a seal is SEAL_POINTS, a sale its silver, a purchase costs its silver, an order pays its reward; the start silver is the same for all); null
      * when the top is shared. A game shorter than that counts to its end.
      *
      * @param  list<array>  $events
@@ -129,6 +138,8 @@ final class CaravanReport
             $score[$e['flag'] ?? ''] = ($score[$e['flag'] ?? ''] ?? 0) + match ($e['type']) {
                 'seal' => CaravanBoard::SEAL_POINTS,
                 'sell' => $e['silver'],
+                'buy' => -$e['silver'],
+                'order' => $e['reward'],
                 default => 0,
             };
         }

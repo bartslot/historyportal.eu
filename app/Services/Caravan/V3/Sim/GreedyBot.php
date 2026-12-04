@@ -16,6 +16,14 @@ use LogicException;
  */
 final class GreedyBot implements CaravanBot
 {
+    /** Goods bought beyond the order's (or glass held in all), and the lowest price a bot sells a good for. */
+    private const GOODS_EXTRA = 4;
+
+    private const GOOD_SELL_MIN = 4;
+
+    /** Glass is bought only with this many journeys left to carry it somewhere it pays. */
+    private const GLASS_ROUNDS = 4;
+
     /** The turn it last made an offer on: one offer a turn. */
     private int $offeredOn = -1;
 
@@ -74,6 +82,9 @@ final class GreedyBot implements CaravanBot
         if ($offer !== null && $offer['from'] === $me['flag'] && ($with = $this->confirmable($game, $me, $offer, $shop)) !== null) {
             return ['confirm', $with];
         }
+        if (($goods = $this->goods($game, $me, $shop)) !== null) {
+            return $goods;
+        }
         $kind = $shop->spareKind();
         if ($this->trades && $need !== null && $kind !== null && $this->offeredOn !== $game['turn_seq']) {
             $this->offeredOn = $game['turn_seq'];
@@ -100,6 +111,50 @@ final class GreedyBot implements CaravanBot
         $sale = $this->sale($game, $me, $shop);
 
         return $sale === [] ? ['done', []] : ['sell', ['cards' => $sale]];
+    }
+
+    /**
+     * Goods: at the source of its order's good, buy what the order lacks (and up to GOODS_EXTRA more to sell on the way home), selling spare cards first
+     * when the silver falls short; sell goods where they pay GOOD_SELL_MIN or more (all of them in the last round) but keep the order's; in Astrakhan
+     * spend silver beyond the order's on glass while there is time to sell it.
+     */
+    private function goods(array $game, array $me, ShoppingList $shop): ?array
+    {
+        $price = CaravanBoard::GOOD_PRICE;
+        $held = fn (string $good): int => array_sum(array_column(array_column($game['teams'], 'goods'), $good));
+        $missing = OrderPlan::missing($game, $me);
+        if ($missing > 0) {
+            $good = $me['order']['good'];
+            $room = CaravanBoard::GOOD_SUPPLY - $held($good);
+            if ($room >= $missing && $me['silver'] >= $missing * $price) {
+                $extra = min(self::GOODS_EXTRA, intdiv($me['silver'] - $missing * $price, $price), $room - $missing);
+
+                return ['buy', ['good' => $good, 'n' => $missing + $extra]];
+            }
+            if ($room >= $missing && array_sum($shop->spare()) > 0 && (CaravanBoard::city($me['city'])['silver'] ?? null) !== null) {
+                return ['sell', ['cards' => $shop->spare()]];
+            }
+        }
+        $last = $game['round'] === CaravanBoard::roundsOf($game);
+        $sell = [];
+        foreach (CaravanBoard::GOODS as $good) {
+            $n = $me['goods'][$good] - OrderPlan::keep($game, $me, $good);
+            $at = CaravanBoard::goodPrice($me['city'], $good);
+            if ($n > 0 && $at !== null && ($at >= self::GOOD_SELL_MIN || $last)) {
+                $sell[$good] = $n;
+            }
+        }
+        if ($sell !== []) {
+            return ['sell', ['cards' => [], 'goods' => $sell]];
+        }
+        if ($me['city'] === CaravanBoard::START && OrderPlan::left($game) >= self::GLASS_ROUNDS) {
+            $n = min(self::GOODS_EXTRA - $me['goods']['glass'], intdiv($me['silver'] - OrderPlan::reserve($game, $me), $price), CaravanBoard::GOOD_SUPPLY - $held('glass'));
+            if ($n > 0) {
+                return ['buy', ['good' => 'glass', 'n' => $n]];
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -182,16 +237,17 @@ final class GreedyBot implements CaravanBot
     /** The journey that reaches a new town or comes closer to the nearest one, a boat first; else Done. */
     private function travel(array $game, array $me): array
     {
-        $target = ShoppingList::target($me);
+        $target = ShoppingList::target($me, $game);
         // With no Boat card in hand the river is shut to it: it measures the way on foot, so a river path counts.
         $toTarget = $target !== null ? CaravanBoard::distances($target, $me['hand']['boats'] >= CaravanBoard::BOAT_FARE) : [];
+        $forced = OrderPlan::destination($game, $me) !== null;   // on the Khan's errand a new seal is no reason to turn aside
         $best = null;
         $bestScore = 0;
         foreach (CaravanBoard::edges($me['city']) as $edge) {
             if (! self::canTake($game, $me, $edge)) {
                 continue;
             }
-            $new = $edge['to'] !== CaravanBoard::START && ! CaravanBoard::isVillage($edge['to']) && ! in_array($edge['to'], $me['seals'], true);
+            $new = ! $forced && $edge['to'] !== CaravanBoard::START && ! CaravanBoard::isVillage($edge['to']) && ! in_array($edge['to'], $me['seals'], true);
             $closer = $target !== null ? $toTarget[$me['city']] - $toTarget[$edge['to']] : 0;
             // A camp is a stop (no seal, no market), so it comes last: every other journey scores above it.
             $score = ($new ? 10 : 0) + $closer + ($edge['boat'] !== null ? 1 : 0) - (CaravanBoard::isCamp($edge['to']) ? 0.5 : 0);
@@ -210,7 +266,7 @@ final class GreedyBot implements CaravanBot
     /** Whether one of its next two journeys could be a boat. */
     private function boatAhead(array $game, array $me): bool
     {
-        $target = ShoppingList::target($me);
+        $target = ShoppingList::target($me, $game);
         if ($target === null) {
             return false;
         }
