@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Caravan\V3\Sim;
+
+use App\Services\Caravan\V3\CaravanBoard;
+use App\Services\Caravan\V3\CaravanRules;
+
+/** The balance over many bot games: length, wins by strategy and by seat, what happened per game, broken rules. */
+final class CaravanReport
+{
+    /** @var list<array> */
+    private array $games = [];
+
+    /** @param  array<string, string>  $strategies  flag => bot name */
+    public function add(array $result, array $strategies): void
+    {
+        $game = $result['game'];
+        $events = $result['stats']['events'];
+        $of = fn (string $type): array => array_values(array_filter($events, fn (array $e): bool => $e['type'] === $type));
+        $far = array_column(array_filter(CaravanBoard::CITIES, fn (array $c): bool => $c['rate'] === [1, 2]), 'id');
+        $teams = [];
+        foreach ((new CaravanRules)->ranking($game['teams']) as $row) {
+            $team = $game['teams'][array_search($row['flag'], array_column($game['teams'], 'flag'), true)];
+            $teams[] = [
+                'strategy' => $strategies[$row['flag']],
+                'seat' => array_search($row['flag'], $game['seats'], true) + 1,
+                'seals' => $row['seals'],
+                'won' => $row['rank'] === 1,
+                'far' => array_intersect($team['seals'], $far) !== [],
+                'caffa' => in_array('caffa', $team['seals'], true),
+            ];
+        }
+        $raids = $of('raid');
+        $amulets = $of('amulet');
+        $sensible = array_keys(array_filter($strategies, fn (string $s): bool => $s !== 'random'));
+        $this->games[] = [
+            'minutes' => $result['stats']['seconds'] / 60,
+            'teams' => $teams,
+            'raids' => count($raids),
+            'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
+            'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
+            'boats' => count($of('boat')),
+            'trades' => count($of('trade')),
+            'markets' => count($of('market')),
+            'drawn' => count(array_filter($amulets, fn (array $e): bool => $e['drawn'] && $e['from'] !== $e['to'])),
+            'bought' => count(array_filter($amulets, fn (array $e): bool => ! $e['drawn'])),
+            'timeouts' => $result['stats']['timeouts'],
+            'refused' => array_sum(array_map(fn (string $flag): int => array_sum($result['stats']['refused'][$flag] ?? []), $sensible)),
+            'violations' => $result['violations'],
+        ];
+    }
+
+    /** @return list<string> */
+    public function lines(): array
+    {
+        $n = max(1, count($this->games));
+        $avg = fn (string $key): float => array_sum(array_column($this->games, $key)) / $n;
+        $minutes = array_column($this->games, 'minutes') ?: [0];
+        $lines = [
+            'Games: '.count($this->games),
+            sprintf('Minutes per game: avg %.1f, min %.1f, max %.1f (every action counted as %s seconds: a guess until a class plays)',
+                array_sum($minutes) / $n, min($minutes), max($minutes), json_encode(CaravanSimulator::THINK)),
+        ];
+        $teams = array_merge(...array_column($this->games, 'teams'));
+        foreach (['strategy', 'seat'] as $by) {
+            $groups = [];
+            foreach ($teams as $team) {
+                $groups[$team[$by]][] = $team;
+            }
+            ksort($groups);
+            foreach ($groups as $key => $list) {
+                $share = fn (string $field): float => 100 * count(array_filter($list, fn (array $t): bool => $t[$field])) / count($list);
+                $lines[] = sprintf('%s %s: wins %.0f%%, seals %.1f, far east %.0f%%, Caffa %.0f%% (%d teams)',
+                    ucfirst($by), $key, $share('won'), array_sum(array_column($list, 'seals')) / count($list), $share('far'), $share('caffa'), count($list));
+            }
+        }
+        $lines[] = sprintf('Per game: raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, trades %.1f, market buys %.1f, Amulet drawn away %.1f, bought %.1f',
+            $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('trades'), $avg('markets'), $avg('drawn'), $avg('bought'));
+        $lines[] = sprintf('Timeouts per game: %.1f; refusals of sensible bots: %d', $avg('timeouts'), $this->sensibleRefusals());
+        $violations = array_merge(...array_column($this->games, 'violations'));
+        $lines[] = 'Broken rules: '.count($violations);
+        foreach (array_slice(array_values(array_unique($violations)), 0, 10) as $violation) {
+            $lines[] = "  {$violation}";
+        }
+
+        return $lines;
+    }
+
+    public function sensibleRefusals(): int
+    {
+        return array_sum(array_column($this->games, 'refused'));
+    }
+
+    public function broken(): int
+    {
+        return count(array_merge(...array_column($this->games, 'violations')));
+    }
+}
