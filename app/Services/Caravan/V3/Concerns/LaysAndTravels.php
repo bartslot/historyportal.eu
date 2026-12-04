@@ -4,11 +4,141 @@ declare(strict_types=1);
 
 namespace App\Services\Caravan\V3\Concerns;
 
+use App\Services\Caravan\CaravanRefused;
 use App\Services\Caravan\V3\CaravanBoard;
 
 /** CaravanRules' lay and travel steps (spec T3, R1 to R3). */
 trait LaysAndTravels
 {
+    /** T3: one animal on a free road whose land suits it; no card is spent. The lay ends the turn. */
+    private function lay(array $game, int $i, string $roadId, string $animal, int $now): array
+    {
+        $this->mustBeTurn($game, $i, 'lay');
+        $road = CaravanBoard::road($roadId) ?? throw new CaravanRefused('no_road');
+        if (! in_array($animal, CaravanBoard::ANIMALS, true)) {
+            throw new CaravanRefused('bad_animal');
+        }
+        if (isset($game['roads'][$roadId])) {
+            throw new CaravanRefused('road_taken');
+        }
+        if (! CaravanBoard::fits($animal, $road['land'])) {
+            throw new CaravanRefused('wrong_land');
+        }
+        $game['roads'][$roadId] = ['animal' => $animal, 'flag' => $game['teams'][$i]['flag']];
+
+        return $this->endTurn($game, $now);
+    }
+
+    /**
+     * R1 to R3: one journey on the team's travel turn. By land: a road with an animal, one card of it, then the die.
+     * By boat: free, no die, and the boat is gone for the round. A new town gives its seal. The turn ends by itself
+     * when no journey the team can pay for is left.
+     *
+     * @return array{0: array, 1: array{seal: ?string, roll: ?int}}
+     */
+    private function move(array $game, int $i, string $city, bool $byBoat, int $now): array
+    {
+        $this->mustBeTurn($game, $i, 'travel');
+        $team = $game['teams'][$i];
+        if ($byBoat) {
+            $boat = CaravanBoard::boatBetween($team['city'], $city) ?? throw new CaravanRefused('no_road');
+            if (isset($game['boats'][$boat['id']])) {
+                throw new CaravanRefused('boat_gone');
+            }
+            $game['boats'][$boat['id']] = $team['flag'];
+            $game = $this->event($game, 'boat', ['flag' => $team['flag'], 'boat' => $boat['id']]);
+        } else {
+            $road = CaravanBoard::roadBetween($team['city'], $city) ?? throw new CaravanRefused('no_road');
+            $animal = $game['roads'][$road['id']]['animal'] ?? throw new CaravanRefused('no_animal');
+            if ($team['hand'][$animal] < 1) {
+                throw new CaravanRefused('no_card');
+            }
+            $game['teams'][$i]['hand'][$animal]--;
+        }
+        $game['teams'][$i]['city'] = $city;
+        [$game, $seal] = $this->seal($game, $i, $city);
+        $roll = null;
+        if (! $byBoat) {
+            [$game, $roll] = $this->rollDie($game, $team['flag']);
+        }
+        if (! $this->canTravel($game, $game['teams'][$i])) {
+            $game = $this->endTurn($game, $now);
+        }
+
+        return [$game, ['seal' => $seal, 'roll' => $roll]];
+    }
+
+    /** A town reached for the first time gives its seal; Tana gives none. @return array{0: array, 1: ?string} */
+    private function seal(array $game, int $i, string $city): array
+    {
+        $team = $game['teams'][$i];
+        if ($city === CaravanBoard::START || in_array($city, $team['seals'], true)) {
+            return [$game, null];
+        }
+        $game['teams'][$i]['seals'][] = $city;
+        $game = $this->event($game, 'seal', ['flag' => $team['flag'], 'city' => $city]);
+        // When it reached this many seals, in the game's event order (the tie-break).
+        $game['teams'][$i]['sealed_at'] = $game['event_seq'];
+
+        return [$game, $city];
+    }
+
+    /** R2: the server's die; a 6 brings the raiders a step closer and the third 6 is the raid. @return array{0: array, 1: int} */
+    private function rollDie(array $game, string $flag): array
+    {
+        $value = ($this->roll)(6);
+        $game = $this->event($game, 'roll', ['flag' => $flag, 'value' => $value]);
+        if ($value !== 6) {
+            return [$game, $value];
+        }
+        $game['raiders']++;
+        if ($game['raiders'] < CaravanBoard::RAIDER_STEPS) {
+            return [$this->event($game, 'raiders', ['step' => $game['raiders']]), $value];
+        }
+
+        return [$this->raid($game, $flag), $value];
+    }
+
+    /** R3: every team at once. A guard is spent and keeps its team safe; else horses lose fewer cards; picked at random. */
+    private function raid(array $game, string $by): array
+    {
+        $losses = [];
+        $guarded = [];
+        foreach ($game['teams'] as $i => $team) {
+            if ($team['hand']['guards'] > 0) {
+                $game['teams'][$i]['hand']['guards']--;
+                $guarded[] = $team['flag'];
+
+                continue;
+            }
+            $loss = $team['hand']['horses'] > 0 ? CaravanBoard::RAID_LOSS_HORSES : CaravanBoard::RAID_LOSS;
+            [$game['teams'][$i]['hand'], $losses[$team['flag']]] = $this->lose($team['hand'], $loss);
+        }
+        $game['raiders'] = 0;
+
+        return $this->event($game, 'raid', ['by' => $by, 'losses' => $losses, 'guarded' => $guarded]);
+    }
+
+    /** Up to `$n` cards picked at random from a hand. @return array{0: array, 1: int} the hand, how many went */
+    private function lose(array $hand, int $n): array
+    {
+        $lost = 0;
+        while ($lost < $n && array_sum($hand) > 0) {
+            $pick = ($this->roll)(array_sum($hand));
+            foreach ($hand as $kind => $count) {
+                if ($pick <= $count) {
+                    $hand[$kind]--;
+
+                    break;
+                }
+                $pick -= $count;
+            }
+            $lost++;
+        }
+
+        return [$hand, $lost];
+    }
+
     /** Whether a journey is left this team can pay for: a road with an animal it holds a card of, or a free boat. */
     private function canTravel(array $game, array $team): bool
     {

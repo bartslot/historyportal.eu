@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Caravan\V3;
+
+use App\Services\Caravan\V3\CaravanRules;
+
+/** Spec T3 lay, R1 to R3: laying on the right land, journeys by road and by boat, seals, the die, the raid. */
+final class LayAndTravelTest extends RulesCase
+{
+    private const HORSES_TO_SARAY = ['tana-saray' => ['animal' => 'horses', 'flag' => 'pisani']];
+
+    public function test_a_lay_puts_an_animal_that_suits_the_land_on_a_free_road_and_passes_the_turn(): void
+    {
+        [$game, $team] = $this->act(new CaravanRules, $this->game(over: ['phase' => 'lay']), 'lay', ['road' => 'tana-saray', 'animal' => 'horses']);
+
+        $this->assertSame(['tana-saray' => ['animal' => 'horses', 'flag' => 'contarini']], $game['roads']);
+        $this->assertSame(['lay', 'pisani'], [$game['phase'], $game['turn']['flag']]);
+        $this->assertSame(self::hand(camels: 2, horses: 2, donkeys: 1), $team['hand']);          // no card spent
+    }
+
+    public function test_a_lay_is_refused_off_turn_off_step_off_the_map_or_on_the_wrong_land(): void
+    {
+        $rules = new CaravanRules;
+        $lay = $this->game(over: ['phase' => 'lay', 'roads' => ['tana-saray' => ['animal' => 'camels', 'flag' => 'pisani']]]);
+        $try = fn (array $input, string $flag = 'contarini', ?array $game = null): \Closure => fn () => $this->act($rules, $game ?? $lay, 'lay', $input, $flag);
+
+        $this->assertRefused('not_your_turn', $try(['road' => 'tana-astrakhan', 'animal' => 'horses'], 'pisani'));
+        $this->assertRefused('wrong_phase', $try(['road' => 'tana-astrakhan', 'animal' => 'horses'], 'contarini', $this->game()));
+        $this->assertRefused('no_road', $try(['road' => 'tana-kashgar', 'animal' => 'horses']));
+        $this->assertRefused('bad_animal', $try(['road' => 'tana-astrakhan', 'animal' => 'guards']));
+        $this->assertRefused('road_taken', $try(['road' => 'tana-saray', 'animal' => 'horses']));
+        $this->assertRefused('wrong_land', $try(['road' => 'saraichuk-urgench', 'animal' => 'horses']));   // desert: camels only
+        $this->assertRefused('wrong_land', $try(['road' => 'taraz-almaliq', 'animal' => 'camels']));       // mountains: donkeys only
+    }
+
+    public function test_a_land_journey_pays_one_card_rolls_the_die_and_gives_a_new_towns_seal(): void
+    {
+        $game = $this->game(over: ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAY]);
+        [$game, $team, $result] = $this->act($this->rules(3), $game, 'move', ['city' => 'saray']);
+
+        $this->assertSame(['saray', ['saray'], 1], [$team['city'], $team['seals'], $team['hand']['horses']]);
+        $this->assertSame(['seal' => 'saray', 'roll' => 3], $result);
+        $this->assertSame(['seal', 'roll'], self::types($game));
+        $this->assertSame([0, 'contarini'], [$game['raiders'], $game['turn']['flag']]);   // a horse left for the road back
+    }
+
+    public function test_a_journey_is_refused_without_a_road_an_animal_or_its_card(): void
+    {
+        $rules = $this->rules();
+        $donkeys = ['tana-saray' => ['animal' => 'donkeys', 'flag' => 'pisani']];
+        $travel = $this->game(over: ['phase' => 'travel', 'roads' => $donkeys]);
+        $poor = $this->game(['contarini' => ['hand' => self::hand(camels: 1)], 'pisani' => []], ['phase' => 'travel', 'roads' => $donkeys]);
+
+        $this->assertRefused('no_road', fn () => $this->act($rules, $travel, 'move', ['city' => 'kashgar']));
+        $this->assertRefused('no_road', fn () => $this->act($rules, $travel, 'move', ['city' => 'astrakhan', 'by' => 'boat']));
+        $this->assertRefused('no_animal', fn () => $this->act($rules, $travel, 'move', ['city' => 'astrakhan']));
+        $this->assertRefused('no_card', fn () => $this->act($rules, $poor, 'move', ['city' => 'saray']));
+        $this->assertRefused('not_your_turn', fn () => $this->act($rules, $travel, 'move', ['city' => 'saray'], 'pisani'));
+        $this->assertRefused('wrong_phase', fn () => $this->act($rules, $this->game(), 'move', ['city' => 'saray']));
+    }
+
+    public function test_a_boat_is_free_rolls_no_die_and_carries_one_team_a_round(): void
+    {
+        $rules = $this->rules();                                   // no roll may happen
+        $game = $this->game(over: ['phase' => 'travel', 'roads' => ['tana-astrakhan' => ['animal' => 'horses', 'flag' => 'pisani']]]);
+        [$game, $team, $result] = $this->act($rules, $game, 'move', ['city' => 'caffa', 'by' => 'boat']);
+
+        $this->assertSame(['caffa', ['caffa'], self::hand(camels: 2, horses: 2, donkeys: 1)], [$team['city'], $team['seals'], $team['hand']]);
+        $this->assertSame(['seal' => 'caffa', 'roll' => null], $result);
+        $this->assertSame(['caffa-tana' => 'contarini'], $game['boats']);
+        // In Caffa with no animal on its road and the boat gone, no journey is left: the turn passes by itself.
+        $this->assertSame('pisani', $game['turn']['flag']);
+        $this->assertRefused('boat_gone', fn () => $this->act($rules, $game, 'move', ['city' => 'caffa', 'by' => 'boat'], 'pisani'));
+    }
+
+    public function test_tana_gives_no_seal_and_a_town_seals_once(): void
+    {
+        $game = $this->game(['contarini' => ['city' => 'saray', 'seals' => ['saray']], 'pisani' => []], ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAY]);
+        [$game, $team, $result] = $this->act($this->rules(2), $game, 'move', ['city' => 'tana']);
+        $this->assertSame([null, ['saray']], [$result['seal'], $team['seals']]);
+
+        [, $team, $result] = $this->act($this->rules(2), $game, 'move', ['city' => 'saray']);
+        $this->assertSame([null, ['saray']], [$result['seal'], $team['seals']]);
+    }
+
+    public function test_a_six_brings_the_raiders_one_step_closer(): void
+    {
+        [$game] = $this->act($this->rules(6), $this->game(over: ['phase' => 'travel', 'roads' => self::HORSES_TO_SARAY]), 'move', ['city' => 'saray']);
+
+        $this->assertSame([1, ['seal', 'roll', 'raiders']], [$game['raiders'], self::types($game)]);
+        $this->assertSame(1, self::lastEvent($game)['step']);
+    }
+
+    public function test_the_third_six_raids_every_team_a_guard_keeps_safe_and_horses_lose_less(): void
+    {
+        $game = $this->game([
+            'contarini' => ['hand' => self::hand(camels: 2, horses: 2)],
+            'pisani' => ['hand' => self::hand(camels: 3, guards: 1)],
+            'doria' => ['hand' => self::hand(camels: 2, donkeys: 1)],
+        ], ['phase' => 'travel', 'raiders' => 2, 'roads' => self::HORSES_TO_SARAY]);
+
+        // The 6, then each lost card picked at random (a 1: the first card in the hand).
+        [$game] = $this->act($this->rules(6, 1, 1, 1, 1, 1), $game, 'move', ['city' => 'saray']);
+
+        $this->assertSame(self::hand(horses: 1), self::team($game, 'contarini')['hand']);     // paid a horse, then lost 2: it had horses
+        $this->assertSame(self::hand(camels: 3), self::team($game, 'pisani')['hand']);        // its guard spent, nothing lost
+        $this->assertSame(self::hand(), self::team($game, 'doria')['hand']);                   // 4 to lose, it held 3
+        $raid = self::lastEvent($game);
+        $this->assertSame(['raid', 'contarini', ['contarini' => 2, 'doria' => 3], ['pisani']], [$raid['type'], $raid['by'], $raid['losses'], $raid['guarded']]);
+        $this->assertSame([0, 'contarini'], [$game['raiders'], $game['turn']['flag']]);
+    }
+}
