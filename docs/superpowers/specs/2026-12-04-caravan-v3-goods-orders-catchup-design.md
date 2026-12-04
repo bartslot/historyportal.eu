@@ -14,6 +14,20 @@ Bart, 2026-12-04:
 The arc of a game becomes out and back: leave Astrakhan with Venetian glass to sell on the way, buy silk or spices
 far away, and bring the Khan's order home.
 
+## One journey a round (J)
+
+- **J1** Bart: "If you are on route, you can sell and buy, but not move. moving cost 1 round." He chose: every
+  journey takes a round. In the travel step each team makes at most one journey (road, boat or river path), then
+  its turn ends; it may pass. Selling, buying and trading stay in the trade step. The river camp needs no rule of its
+  own any more: the path is two journeys, so two rounds, the boat one.
+- **J2** Fewest journeys from Astrakhan: Saraichuk, Derbent, Mangyshlak 1; Baku 2; Tabriz, Astarabad, Urgench,
+  Jend 3; Bukhara, Chach 4; Otrar, Merv, Samarkand 5; Kashgar 6 (on foot: Samarkand 6, Kashgar 7). A round trip to
+  Tabriz is 6 rounds, to Samarkand 10 to 12. **Rounds and the hand become table settings** (`rounds`, `hand`),
+  bot-tested 6 to 12 rounds and 2 to 6 cards. Default draft: 8 rounds, 6 cards.
+- **J3 Lay first** (`lay_first`, an option to bot-test): the round is lay, trade, travel. Diagnosis 2026-12-04:
+  round 1 is a race for the one road out of Astrakhan that reaches a city in one journey; the starter lays it after
+  trading has closed and always walks it. Measured on copies: seats 26 / 26 / 25 / 23 % with lay first.
+
 ## Goods (G)
 
 - **G1 Three goods**, kept apart from the cards (they are not dealt, not in the hand, not laid, not paid for
