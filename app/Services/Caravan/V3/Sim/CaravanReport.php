@@ -55,6 +55,9 @@ final class CaravanReport
             'guarded' => array_sum(array_map(fn (array $e): int => count($e['guarded']), $raids)),
             'lost' => array_sum(array_map(fn (array $e): int => array_sum($e['losses']), $raids)),
             'journeys' => count($of('roll')) + count($of('boat')) + count($of('path')),
+            'goods_bought' => array_sum(array_column($of('buy'), 'n')),
+            'goods_sold' => array_sum(array_map(fn (array $e): int => array_sum($e['goods'] ?? []), $of('sell'))),
+            'goods_silver' => array_sum(array_column($of('sell'), 'goods_silver')),
             'boats' => count($of('boat')),
             'paths' => count($of('path')),
             'trades' => count($of('trade')),
@@ -96,6 +99,7 @@ final class CaravanReport
         }
         $led = array_filter(array_column($this->games, 'leader_won'), fn (mixed $won): bool => $won !== null);
         $lines[] = sprintf('Leader after round 2 wins: %.0f%% (%d games with a leader); final gap, first to last: avg %.1f points', 100 * count(array_filter($led)) / max(1, count($led)), count($led), $avg('gap'));
+        $lines[] = sprintf('Goods per game: bought %.1f, sold %.1f, silver from goods %.1f', $avg('goods_bought'), $avg('goods_sold'), $avg('goods_silver'));
         $lines[] = sprintf('Per game: journeys %.1f, raids %.1f, guard saves %.1f, cards lost %.1f, boats %.1f, paths %.1f, trades %.1f, market buys %.1f, sales %.1f, silver per team %.1f, bonuses %.1f, Amulet drawn %.1f, bought %.1f',
             $avg('journeys'), $avg('raids'), $avg('guarded'), $avg('lost'), $avg('boats'), $avg('paths'), $avg('trades'), $avg('markets'), $avg('sales'), $avg('silver'), $avg('bonuses'), $avg('drawn'), $avg('bought'));
         $lines[] = sprintf('Timeouts per game: %.1f; refusals of sensible bots: %d', $avg('timeouts'), $this->sensibleRefusals());

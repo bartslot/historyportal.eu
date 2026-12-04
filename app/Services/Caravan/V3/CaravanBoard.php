@@ -28,6 +28,23 @@ final class CaravanBoard
 
     public const START = 'astrakhan';
 
+    /** Trade goods (docs/superpowers/specs/2026-12-04-caravan-v3-goods-orders-catchup-design.md, G): not cards, never dealt, held apart from the hand. */
+    public const GOODS = ['glass', 'silk', 'spices'];
+
+    /** Where each good is bought (Bart, 2026-12-04: "real trade goods ... like silk or venetian glass"). */
+    public const GOOD_SOURCES = ['glass' => ['astrakhan'], 'silk' => ['kashgar', 'samarkand'], 'spices' => ['tabriz', 'merv']];
+
+    /** Silver a good costs at its source, and how many of each good a table holds in all. Drafts the bots tune. */
+    public const GOOD_PRICE = 2;
+
+    public const GOOD_SUPPLY = 8;
+
+    /** Silver each team starts with, so it can buy glass in round 1. A draft. */
+    public const START_SILVER = 4;
+
+    /** What a good sells for by the fewest journeys from its nearest source: [up to this many journeys, silver]. A draft. */
+    public const GOOD_BANDS = [[2, 2], [4, 4], [PHP_INT_MAX, 6]];
+
     public const HAND = 6;
 
     /**
@@ -306,6 +323,47 @@ final class CaravanBoard
         return $memo[$key] = $dist;
     }
 
+    /**
+     * What one good sells for in a city: by the fewest journeys (boats counted) from the city to the good's nearest source, GOOD_BANDS;
+     * null in a village or camp, which buy nothing. Worked out once per city and good.
+     */
+    public static function goodPrice(string $city, string $good): ?int
+    {
+        static $memo = [];
+        $key = "{$city}|{$good}";
+        if (array_key_exists($key, $memo)) {
+            return $memo[$key];
+        }
+        $memo[$key] = null;
+        if (self::city($city) !== null && ! self::isVillage($city)) {
+            $near = min(array_map(fn (string $source): int => self::distances($source)[$city], self::GOOD_SOURCES[$good]));
+            foreach (self::GOOD_BANDS as [$journeys, $silver]) {
+                if ($near <= $journeys) {
+                    $memo[$key] = $silver;
+
+                    break;
+                }
+            }
+        }
+
+        return $memo[$key];
+    }
+
+    /** @return array<string, array<string, int>> city => good => silver, the cities only */
+    public static function goodPrices(): array
+    {
+        $out = [];
+        foreach (self::CITIES as $city) {
+            if (! $city['village']) {
+                foreach (self::GOODS as $good) {
+                    $out[$city['id']][$good] = self::goodPrice($city['id'], $good);
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** A round's steps after the draw, in this table's order: trade, lay, travel; with `lay_first` lay, trade, travel. @return list<string> */
     public static function steps(array $game): array
     {
@@ -331,6 +389,7 @@ final class CaravanBoard
             'cities' => self::CITIES, 'roads' => self::ROADS, 'boats' => self::BOATS, 'paths' => self::PATHS, 'land' => self::LAND,
             'animals' => self::ANIMALS, 'breeds' => self::BREEDS, 'cards' => self::CARDS, 'rounds' => self::ROUNDS, 'start' => self::START,
             'seconds' => self::SECONDS, 'amulet_price' => self::AMULET_PRICE, 'boat_fare' => self::BOAT_FARE, 'seal_points' => self::SEAL_POINTS,
+            'goods' => self::GOODS, 'good_sources' => self::GOOD_SOURCES, 'good_prices' => self::goodPrices(), 'good_price' => self::GOOD_PRICE, 'good_supply' => self::GOOD_SUPPLY,
         ];
     }
 

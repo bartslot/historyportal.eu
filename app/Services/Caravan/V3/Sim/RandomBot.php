@@ -14,7 +14,7 @@ use Closure;
  */
 final class RandomBot implements CaravanBot
 {
-    private const ACTIONS = ['done', 'lay', 'move', 'offer', 'respond', 'confirm', 'market', 'amulet', 'sell'];
+    private const ACTIONS = ['done', 'lay', 'move', 'offer', 'respond', 'confirm', 'market', 'amulet', 'sell', 'buy'];
 
     private const KINDS = [...CaravanBoard::CARDS, 'silver'];
 
@@ -41,7 +41,8 @@ final class RandomBot implements CaravanBot
             'confirm' => ['confirm', ['with' => $this->one(array_column($game['teams'], 'flag')), 'answer' => ($this->pick)(6)]],
             'market' => ['market', ['give' => $this->cards(), 'take' => $this->cards()]],
             'amulet' => ['amulet', ['pay' => $this->cards()]],
-            'sell' => ['sell', ['cards' => $this->cards()]],
+            'sell' => ['sell', ['cards' => $this->cards()] + ($this->one([true, false]) ? ['goods' => $this->cards(CaravanBoard::GOODS)] : [])],
+            'buy' => ['buy', ['good' => $this->one([...CaravanBoard::GOODS, 'pearls']), 'n' => $this->one([0, 1, 2, 3, 9, -1])]],
         };
     }
 
@@ -61,15 +62,16 @@ final class RandomBot implements CaravanBot
     }
 
     /** One to three random cards; now and then a kind that is not in the game or a negative count. */
-    private function cards(): array
+    private function cards(?array $kinds = null): array
     {
+        $kinds ??= self::KINDS;
         $cards = [];
         for ($k = ($this->pick)(3); $k >= 0; $k--) {
-            $kind = $this->one(self::KINDS);
+            $kind = $this->one($kinds);
             $cards[$kind] = ($cards[$kind] ?? 0) + 1;
         }
         if (($this->pick)(10) === 0) {
-            $cards[$this->one(self::KINDS)] = -2;
+            $cards[$this->one($kinds)] = -2;
         }
 
         return $cards;

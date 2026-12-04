@@ -69,12 +69,12 @@ final class SellTest extends RulesCase
         $this->assertSame(['flag' => 'c', 'seals' => 2, 'silver' => 1, 'score' => 7, 'rank' => 1], $rows[0]);
     }
 
-    public function test_a_new_team_has_no_silver_and_reset_clears_it(): void
+    public function test_a_new_team_has_the_start_silver_and_reset_restores_it(): void
     {
         $rules = $this->baseRules();
-        $this->assertSame(0, $rules->newTeam('a', 1)['silver']);
+        $this->assertSame(CaravanBoard::START_SILVER, $rules->newTeam('a', 1)['silver']);
         $reset = $rules->reset($this->at('tabriz', ['teams' => [['silver' => 9] + $this->at('tabriz')['teams'][0]]]));
-        $this->assertSame(0, $reset['teams'][0]['silver']);
+        $this->assertSame(CaravanBoard::START_SILVER, $reset['teams'][0]['silver']);
     }
 
     private function lobbyWith(array $hands): array

@@ -49,6 +49,9 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'bad_price' => 'That is not the price of the Amulet.',
         'bad_fare' => 'A boat costs one Boat card.',
         'leader_no_amulet' => 'The team in the lead cannot buy the Amulet.',
+        'not_source' => 'You cannot buy that here.',
+        'no_silver' => 'Not enough silver.',
+        'no_goods_left' => 'There is no more of that good.',
         'none_left' => 'The stack has no more of those cards.',
     ];
 

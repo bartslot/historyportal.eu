@@ -173,23 +173,68 @@ trait Trades
         return $this->takeAmulet($game, $flag, false);
     }
 
-    /** Bart, 2026-12-04: "you can sell the cards for silver (only in cities)": any cards it holds, at the town's silver price each, on its own trade turn, as often as it likes. */
-    private function sell(array $game, int $i, array $cards): array
+    /**
+     * Bart, 2026-12-04: "you can sell the cards for silver (only in cities)": any cards it holds, at the town's silver price each, on its own trade turn,
+     * as often as it likes. `$goods` (kind => count) sell in the same tap at the town's price for each good (CaravanBoard::goodPrice).
+     */
+    private function sell(array $game, int $i, array $cards, array $goods = []): array
     {
         $this->mustBeTurn($game, $i, 'trade');
-        $price = CaravanBoard::city($game['teams'][$i]['city'])['silver'] ?? null;
+        $team = $game['teams'][$i];
+        $price = CaravanBoard::city($team['city'])['silver'] ?? null;
         if ($price === null) {
             throw new CaravanRefused('no_market');
         }
-        if ($cards === []) {
+        if ($cards === [] && $goods === []) {
             throw new CaravanRefused('empty');
         }
-        $this->mustHold($game['teams'][$i]['hand'], $cards);
-        $silver = array_sum($cards) * $price;
-        $game['teams'][$i]['hand'] = self::minus($game['teams'][$i]['hand'], $cards);
+        $this->mustHold($team['hand'], $cards);
+        foreach ($goods as $good => $n) {
+            if (! in_array($good, CaravanBoard::GOODS, true)) {
+                throw new CaravanRefused('bad_card');
+            }
+            if ($team['goods'][$good] < $n) {
+                throw new CaravanRefused('no_card');
+            }
+        }
+        $fromGoods = 0;
+        foreach ($goods as $good => $n) {
+            $fromGoods += $n * CaravanBoard::goodPrice($team['city'], $good);
+            $game['teams'][$i]['goods'][$good] -= $n;
+        }
+        $silver = array_sum($cards) * $price + $fromGoods;
+        $game['teams'][$i]['hand'] = self::minus($team['hand'], $cards);
         $game['teams'][$i]['silver'] += $silver;
 
-        return $this->event($game, 'sell', ['flag' => $game['teams'][$i]['flag'], 'cards' => $cards, 'silver' => $silver]);
+        return $this->event($game, 'sell', ['flag' => $team['flag'], 'cards' => $cards, 'goods' => $goods, 'silver' => $silver, 'goods_silver' => $fromGoods]);
+    }
+
+    /** G2: `$want` is the good and its count (empty: no whole count was sent). On the team's own trade turn, in a source city of the good, with the silver, from what the table's supply still holds. */
+    private function buy(array $game, int $i, string $good, array $want): array
+    {
+        $this->mustBeTurn($game, $i, 'trade');
+        if (! in_array($good, CaravanBoard::GOODS, true)) {
+            throw new CaravanRefused('bad_card');
+        }
+        if ($want === []) {
+            throw new CaravanRefused('empty');
+        }
+        $n = $want[$good];
+        $team = $game['teams'][$i];
+        if (! in_array($team['city'], CaravanBoard::GOOD_SOURCES[$good], true)) {
+            throw new CaravanRefused('not_source');
+        }
+        if (CaravanBoard::GOOD_SUPPLY - array_sum(array_column(array_column($game['teams'], 'goods'), $good)) < $n) {
+            throw new CaravanRefused('no_goods_left');
+        }
+        $cost = $n * CaravanBoard::GOOD_PRICE;
+        if ($team['silver'] < $cost) {
+            throw new CaravanRefused('no_silver');
+        }
+        $game['teams'][$i]['silver'] -= $cost;
+        $game['teams'][$i]['goods'][$good] += $n;
+
+        return $this->event($game, 'buy', ['flag' => $team['flag'], 'good' => $good, 'n' => $n, 'silver' => $cost]);
     }
 
     /** Cards a team gives: cards of the game, and in its hand. */

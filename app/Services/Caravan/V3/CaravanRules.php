@@ -84,7 +84,7 @@ final class CaravanRules
     {
         return [
             'flag' => $flag, 'name' => $name, 'joined_at' => $now, 'seen_at' => $now, 'epoch' => 0, 'released' => false,
-            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [], 'silver' => 0,
+            'city' => CaravanBoard::START, 'hand' => self::emptyHand(), 'seals' => [], 'silver' => CaravanBoard::START_SILVER, 'goods' => array_fill_keys(CaravanBoard::GOODS, 0),
         ];
     }
 
@@ -170,7 +170,8 @@ final class CaravanRules
             'confirm' => [$this->confirm($game, $i, (string) ($input['with'] ?? ''), (int) ($input['answer'] ?? 0)), []],
             'market' => [$this->market($game, $i, self::cards($input['give'] ?? []), self::cards($input['take'] ?? [])), []],
             'amulet' => [$this->buyAmulet($game, $i, self::cards($input['pay'] ?? [])), []],
-            'sell' => [$this->sell($game, $i, self::cards($input['cards'] ?? [])), []],
+            'sell' => [$this->sell($game, $i, self::cards($input['cards'] ?? []), self::cards($input['goods'] ?? [])), []],
+            'buy' => [$this->buy($game, $i, (string) ($input['good'] ?? ''), self::cards([(string) ($input['good'] ?? '') => $input['n'] ?? 0])), []],
             default => throw new InvalidArgumentException("No caravan action '{$action}'."),
         };
     }
@@ -343,12 +344,12 @@ final class CaravanRules
         return array_merge(array_flip($game['seats']), $by);
     }
 
-    /** The teams highest in score (all of them when tied at the top); nobody before any seal or silver. @return list<string> */
+    /** The teams highest in score (all of them when tied at the top); nobody while all scores are equal (the start: every team has the same silver). @return list<string> */
     private function leaders(array $game): array
     {
         $scores = $this->scores($game);
 
-        return max($scores) > 0 ? array_keys($scores, max($scores), true) : [];
+        return max($scores) > min($scores) ? array_keys($scores, max($scores), true) : [];
     }
 
     /** @return list<string> the seats clockwise, `$first` first */

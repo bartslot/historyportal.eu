@@ -35,8 +35,12 @@ final class CaravanInvariants
         }
         foreach ($game['teams'] as $i => $team) {
             $bad = [...$bad, ...self::team($team, $towns)];
-            if (($before['teams'][$i]['silver'] ?? 0) > $team['silver']) {
-                $bad[] = "{$team['flag']} lost silver";
+            $bad = [...$bad, ...self::silverSpent($team, $before['teams'][$i] ?? null)];
+        }
+        foreach (CaravanBoard::GOODS as $good) {
+            $held = array_sum(array_map(fn (array $t): int => $t['goods'][$good] ?? 0, $game['teams']));
+            if ($held > CaravanBoard::GOOD_SUPPLY) {
+                $bad[] = "{$held} {$good} held, the supply is ".CaravanBoard::GOOD_SUPPLY;
             }
         }
         if ($game['amulet'] !== null && ! in_array($game['amulet'], $flags, true)) {
@@ -79,6 +83,22 @@ final class CaravanInvariants
         return $bad;
     }
 
+    /**
+     * Silver only goes down by buying goods: the goods it holds went up by n and its silver down by GOOD_PRICE x n.
+     *
+     * @return list<string>
+     */
+    private static function silverSpent(array $team, ?array $before): array
+    {
+        $drop = ($before['silver'] ?? 0) - $team['silver'];
+        if ($drop <= 0) {
+            return [];
+        }
+        $bought = array_sum($team['goods'] ?? []) - array_sum($before['goods'] ?? []);
+
+        return $bought > 0 && $drop === $bought * CaravanBoard::GOOD_PRICE ? [] : ["{$team['flag']} lost silver"];
+    }
+
     /** @return list<string> */
     private static function team(array $team, array $towns): array
     {
@@ -93,6 +113,14 @@ final class CaravanInvariants
         }
         if (! is_int($team['silver']) || $team['silver'] < 0) {
             $bad[] = "{$team['flag']} has {$team['silver']} silver";
+        }
+        if (array_keys($team['goods'] ?? []) !== CaravanBoard::GOODS) {
+            $bad[] = "{$team['flag']} holds goods ".implode(',', array_keys($team['goods'] ?? []));
+        }
+        foreach ($team['goods'] ?? [] as $good => $n) {
+            if (! is_int($n) || $n < 0) {
+                $bad[] = "{$team['flag']} holds {$n} {$good}";
+            }
         }
         if (! in_array($team['city'], $towns, true)) {
             $bad[] = "{$team['flag']} stands in {$team['city']}";
