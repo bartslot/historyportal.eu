@@ -14,6 +14,7 @@ HERE = Path(__file__).parent
 BOARD_VIEW = '170 110 820 450'   # x y w h on map.webp: Venice to Hormuz
 WHOLE_VIEW = '0 0 2000 1038'
 SPACING = 24      # map pixels between road spaces (one move each)
+BIG = 1.8         # towns and their labels, scaled up so the board reads across a classroom
 # The painting decides the land of each space, and the land decides the card (v4 rule).
 LAND = {'steppe': ('#7d9a2c', 'horse'), 'desert': ('#d9892b', 'camel'),
         'mountains': ('#5b4b8a', 'donkey'), 'water': ('#1f5f99', 'boat')}
@@ -21,13 +22,13 @@ LAND = {'steppe': ('#7d9a2c', 'horse'), 'desert': ('#d9892b', 'camel'),
 # Label offsets in map pixels (dx, dy, text-anchor); default is right of the marker.
 LABEL = {
     'constantinople': (0, -8, 'middle'), 'sinope': (0, -6, 'middle'), 'trebizond': (0, -8, 'middle'),
-    'konya': (0, 11, 'middle'), 'kayseri': (6, -3, 'start'), 'sivas': (0, -6, 'middle'),
-    'erzincan': (0, 9, 'middle'), 'erzurum': (0, -6, 'middle'),
-    'ayas': (-6, 4, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (6, 3, 'start'), 'acre': (-6, 2, 'end'),
-    'mosul': (5, -6, 'start'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
-    'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'kashan': (-6, 2, 'end'), 'isfahan': (-8, 3, 'end'),
+    'konya': (-8, 3, 'end'), 'kayseri': (-6, -4, 'end'), 'sivas': (0, 11, 'middle'),
+    'erzincan': (0, 9, 'middle'), 'erzurum': (4, -6, 'start'),
+    'ayas': (-5, -6, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (4, 11, 'start'), 'acre': (-6, 2, 'end'),
+    'mosul': (0, -8, 'middle'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
+    'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'kashan': (7, 3, 'start'), 'isfahan': (-8, 3, 'end'),
     'yazd': (6, 2, 'start'), 'kerman': (6, 2, 'start'), 'shiraz': (-6, 3, 'end'), 'kish': (0, 9, 'middle'),
-    'hormuz': (8, 3, 'start'), 'venice': (-7, 3, 'end'), 'durazzo': (4, -6, 'start'),
+    'hormuz': (8, 3, 'start'), 'venice': (0, -8, 'middle'), 'durazzo': (4, -6, 'start'), 'ragusa': (4, -6, 'start'),
     'thessalonica': (0, 10, 'middle'), 'modon': (-6, 3, 'end'), 'negroponte': (-6, -3, 'end'),
 }
 
@@ -137,14 +138,16 @@ def space_layer(roads: list, sea: list) -> str:
 def marker(key: str, x: float, y: float) -> str:
     name, _, _, kind, sells = TOWNS[key]
     dx, dy, anchor = LABEL.get(key, (6, 2, 'start'))
+    dx, dy = dx * BIG, dy * BIG
     if kind == 'city':
-        shape = f'<rect class="city" x="{x - 4.5:.1f}" y="{y - 4.5:.1f}" width="9" height="9"/>'
+        h = 4.5 * BIG
+        shape = f'<rect class="city" x="{x - h:.1f}" y="{y - h:.1f}" width="{2 * h:.1f}" height="{2 * h:.1f}"/>'
     else:
-        shape = f'<circle class="{kind}" cx="{x:.1f}" cy="{y:.1f}" r="3.2"/>'
+        shape = f'<circle class="{kind}" cx="{x:.1f}" cy="{y:.1f}" r="{3.2 * BIG:.1f}"/>'
     label = f'<text class="label {kind}-label" x="{x + dx:.1f}" y="{y + dy:.1f}" text-anchor="{anchor}">{name}</text>'
     good = ''
     if sells:
-        gy = y + dy + (5.5 if kind == 'city' else 5)
+        gy = y + dy + (5.5 if kind == 'city' else 5) * BIG
         good = (f'<text class="good" x="{x + dx:.1f}" y="{gy:.1f}" text-anchor="{anchor}" '
                 f'fill="{GOODS[sells]}">{sells}</text>')
     return f'<g class="town" data-key="{key}">{shape}{label}{good}</g>'
@@ -177,15 +180,15 @@ def page() -> str:
   .river {{ fill: none; stroke: #1f5f99; stroke-width: 1.2; stroke-dasharray: 1 2.2; stroke-linecap: round;
             marker-mid: url(#down); marker-end: url(#down); }}
   .space {{ stroke: #1d140a; stroke-width: 0.9; }}
-  .city {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: 1.6; }}
-  .village {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: 1.3; }}
-  .port {{ fill: #f4ead2; stroke: #173a5e; stroke-width: 1.6; }}
+  .city {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: {1.6 * BIG:.1f}; }}
+  .village {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: {1.3 * BIG:.1f}; }}
+  .port {{ fill: #f4ead2; stroke: #173a5e; stroke-width: {1.6 * BIG:.1f}; }}
   .label {{ font-family: Georgia, serif; fill: #1d140a; paint-order: stroke; stroke: #f6efdd;
-            stroke-width: 2.2; stroke-linejoin: round; }}
-  .city-label {{ font-size: 8.5px; font-weight: bold; }}
-  .village-label, .port-label {{ font-size: 6.5px; }}
-  .good {{ font-family: Georgia, serif; font-size: 5.5px; font-style: italic; paint-order: stroke;
-           stroke: #f6efdd; stroke-width: 1.8; stroke-linejoin: round; }}
+            stroke-width: {2.2 * BIG:.1f}; stroke-linejoin: round; }}
+  .city-label {{ font-size: {8.5 * BIG:.1f}px; font-weight: bold; }}
+  .village-label, .port-label {{ font-size: {6.5 * BIG:.1f}px; }}
+  .good {{ font-family: Georgia, serif; font-size: {5.5 * BIG:.1f}px; font-style: italic; paint-order: stroke;
+           stroke: #f6efdd; stroke-width: {1.8 * BIG:.1f}; stroke-linejoin: round; }}
   .legend {{ display: flex; gap: 14px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; font-size: 13px; }}
   .legend li {{ display: flex; align-items: center; gap: 6px; }}
   .sw {{ display: inline-block; width: 12px; height: 12px; border-radius: 2px; }}

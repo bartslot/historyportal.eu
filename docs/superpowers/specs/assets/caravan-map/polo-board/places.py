@@ -16,7 +16,12 @@ Accuracy pass (2026-12-05):
 - The Venetian sea road: down the Adriatic to Durazzo, on to Modon (Venetian since 1207, "the eyes of the
   Republic"), then by Negroponte (a Venetian bailo) to Constantinople, or past Crete to Acre.
 - The land road is the Via Egnatia: Durazzo, Ohrid, Thessalonica (the St Demetrius fair), Philippi, Rhaidestos,
-  Constantinople."""
+  Constantinople.
+- Ragusa (Dubrovnik), a port under Venice from 1205 to 1358, was a stop of the Venetian convoys that coasted down
+  Dalmatia: the coastal lane to Durazzo costs one stop more than the open-sea crossing. No coast road: in 1290 the
+  Dinaric mountains drop straight into the sea, and Dalmatia travelled by ship.
+- Sinope was the Seljuk port of the Black Sea (taken 1214 for its trade), tied to Sivas by the caravan road past the
+  Duragan Han (1266), Amasya and Tokat."""
 
 # key: (name, lng, lat, kind, sells)   kind: city (walled, big market) | village | port (village on the water)
 TOWNS = {
@@ -50,6 +55,7 @@ TOWNS = {
     'durazzo': ('Durazzo', 19.45, 41.32, 'port', None),
     'modon': ('Modon', 21.70, 36.82, 'port', None),
     'negroponte': ('Negroponte', 23.60, 38.46, 'port', None),
+    'ragusa': ('Ragusa', 18.09, 42.65, 'port', None),
 }
 
 # Land roads: (from, to, [real waypoints (lng, lat) the road passed through]).
@@ -85,6 +91,7 @@ ROADS = [
     ('thessalonica', 'constantinople', [(23.85, 40.82), (24.29, 41.01), (25.40, 41.12), (26.38, 40.92),
                                         (27.51, 40.98), (28.25, 41.08)]),  # Amphipolis, Philippi, Mosynopolis,
     #   Kypsela, Rhaidestos, Selymbria
+    ('sinope', 'sivas', [(35.06, 41.42), (35.83, 40.65), (36.55, 40.31)]),           # Duragan Han, Amasya, Tokat
 ]
 
 # Sea lanes (a boat card pays the whole crossing). Waypoints are PIXELS on map.webp, read off the painting's own
@@ -94,7 +101,9 @@ SEA = [
     ('sinope', 'trebizond', [(584, 216)]),
     ('constantinople', 'negroponte', [(464, 237), (448, 241), (436, 243), (422, 262), (410, 276), (398, 286)]),
     ('negroponte', 'ayas', [(398, 286), (416, 293), (436, 310), (460, 326), (492, 333), (522, 330), (550, 323)]),
-    ('venice', 'durazzo', [(236, 146), (252, 162), (272, 180), (293, 200), (314, 218)]),
+    ('venice', 'durazzo', [(237, 152), (248, 166), (262, 182), (276, 198), (298, 214), (318, 223)]),  # open sea
+    ('venice', 'ragusa', [(240, 141), (252, 153), (262, 162), (270, 172), (286, 183), (296, 192), (306, 198)]),
+    ('ragusa', 'durazzo', [(318, 206), (324, 215)]),                                   # down the Dalmatian coast
     ('durazzo', 'modon', [(324, 240), (322, 252), (330, 268), (344, 290), (355, 304)]),
     ('modon', 'negroponte', [(366, 323), (380, 326), (392, 322), (398, 308), (403, 296), (399, 287)]),
     ('modon', 'acre', [(358, 318), (372, 336), (395, 352), (432, 354), (470, 360), (505, 368), (535, 378)]),
