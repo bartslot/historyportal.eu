@@ -56,6 +56,27 @@ class RateLimitServiceProvider extends ServiceProvider
         $this->quizScoring();
         $this->signingIn();
         $this->anonymousWrites();
+        $this->caravanGame();
+    }
+
+    /**
+     * The caravan game on team devices. A school is ONE address, so all fifteen devices of a class
+     * share the per-address limits, and the game's own buckets are per run (its code): sized for
+     * fifteen tablets tapping and polling every 1.5 s at once, with the class board on top.
+     */
+    private function caravanGame(): void
+    {
+        $code = fn (Request $request): string => strtoupper((string) $request->route('code'));
+
+        RateLimiter::for('caravan-read', fn (Request $request) => [
+            Limit::perMinute(2400)->by('caravan-read-run:'.$code($request)),
+            // Above the run's own limit, or the shared school address would cap a class first.
+            Limit::perMinute(3000)->by('caravan-read-ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('caravan-act', fn (Request $request) => Limit::perMinute(2400)->by('caravan-act:'.$code($request)));
+        RateLimiter::for('caravan-join', fn (Request $request) => Limit::perMinute(300)->by('caravan-join-ip:'.$request->ip()));
+        // The code page: a class opens it at once from one address.
+        RateLimiter::for('caravan-enter', fn (Request $request) => Limit::perMinute(300)->by('caravan-enter:'.$request->ip()));
     }
 
     /**

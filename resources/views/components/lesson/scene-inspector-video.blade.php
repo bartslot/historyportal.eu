@@ -43,10 +43,14 @@
                 <span class="text-2xs text-slate-300">{{ __('Autoplay (muted)') }}</span>
                 <input type="checkbox" x-model="autoplay" @change="save()" class="toggle toggle-sm toggle-warning" />
             </label>
-            <label class="flex items-center justify-between gap-2">
-                <span class="text-2xs text-slate-300">{{ __('Show controls') }}</span>
-                <input type="checkbox" x-model="controls" @change="save()" class="toggle toggle-sm toggle-warning" />
-            </label>
+            {{-- A YouTube film is driven by the lesson's own play/pause and chapter bar, with
+                 YouTube's bar always hidden (youtube-control.js), so there is nothing to switch. --}}
+            @if (($embed['provider'] ?? '') !== 'youtube')
+                <label class="flex items-center justify-between gap-2">
+                    <span class="text-2xs text-slate-300">{{ __('Show controls') }}</span>
+                    <input type="checkbox" x-model="controls" @change="save()" class="toggle toggle-sm toggle-warning" />
+                </label>
+            @endif
             <div class="flex items-center justify-between gap-2">
                 <span class="text-2xs text-slate-300">{{ __('Fit') }}</span>
                 <div class="inline-flex overflow-hidden rounded-lg border border-slate-700/60">

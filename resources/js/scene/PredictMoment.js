@@ -126,6 +126,8 @@ export class PredictMoment {
   }
 
   get _solo () { return !!this.opts.solo }
+  /** On to the consequence, or on with the lesson when no why follows. */
+  get _doneLabel () { return this._phase === 'why' || !this.cfg.debrief ? t('Continue the lesson') : t('Show what happened') }
   /** The board types answers unless the class said every child has their own device. */
   get _boardTypes () { return !this._solo && this.opts.devices !== 'solo' && !!this.opts.storeUrl }
 
@@ -137,6 +139,8 @@ export class PredictMoment {
 
   /** Step 2, after the consequence: what you thought next to what happened, then WHY. */
   debrief ({ sceneId, config, predictions = [], onDone }) {
+    // No why question: a plan the class makes before a game, where nothing has happened yet (Bart, 2026-12-02).
+    if (!readPredict(config).debrief) { onDone?.(); return }
     this._predictions = predictions
     this._start(sceneId, config, onDone, 'why')
   }
@@ -242,7 +246,7 @@ export class PredictMoment {
     if (mine) {
       if (this._phase === 'why') body.appendChild(this._feedbackCard(mine))
       else append(body, this._savedLine({ ...mine, label: t('You thought') }), el('p', 'text-lg text-base-content/70', t('Your prediction is saved.')))
-      this._footer(body, button(this._phase === 'why' ? t('Continue the lesson') : t('Show what happened'), 'btn-primary btn-lg', () => this._finish()))
+      this._footer(body, button(this._doneLabel, 'btn-primary btn-lg', () => this._finish()))
       return
     }
     const { area, field } = this._textBox(t('Your answer'))
@@ -290,7 +294,7 @@ export class PredictMoment {
       : null
     if (typeToggle) typeToggle.dataset.predictType = ''
     this._footer(body, typeToggle,
-      button(this._phase === 'why' ? t('Continue the lesson') : t('Show what happened'), 'btn-primary btn-lg', () => this._finish()))
+      button(this._doneLabel, 'btn-primary btn-lg', () => this._finish()))
   }
 
   _textBox (label) {
