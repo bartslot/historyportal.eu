@@ -874,7 +874,6 @@ class LessonChat extends Component
             'era' => $this->era,
             'source_mode' => 'internet',
             'avatar_id' => Narrator::where('is_active', true)->orderBy('sort_order')->value('id'),
-            'lesson_code' => strtoupper(Str::random(6)),
             'status' => LessonStatus::Draft,
             'wizard_step' => 3,
             ...$storyAttributes,
@@ -914,7 +913,6 @@ class LessonChat extends Component
             'subject' => 'history',
             'grade_level' => $this->gradeLevel,
             'avatar_id' => Narrator::where('is_active', true)->orderBy('sort_order')->value('id'),
-            'lesson_code' => strtoupper(Str::random(6)),
             'status' => LessonStatus::Draft,
             'wizard_step' => 4,
         ]);

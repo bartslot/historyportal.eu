@@ -24,6 +24,8 @@ final class LessonVersion
         'narration_edit_characters', 'generation_attempts', 'error_message',
         // Where the scenes sit on the editor's story map: layout, not content.
         'story_map',
+        // The code the class types to open it: an address, not content.
+        'lesson_code',
     ];
 
     /** Scene columns that are bookkeeping: a job saying "generating" or "failed" changes nothing yet. */
