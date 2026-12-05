@@ -35,7 +35,7 @@
 # is left alone — HTML must never be cached here, because it carries the CSRF token and the session.
 <IfModule mod_headers.c>
     # Fingerprinted build output: safe to cache forever, because the name changes when the bytes do.
-    <FilesMatch "\.(js|css|wasm)$">
+    <FilesMatch "\.(js|css)$">
         <If "%{REQUEST_URI} =~ m#^/build/#">
             Header set Cache-Control "public, max-age=31536000, immutable"
         </If>
@@ -73,12 +73,7 @@ FileETag None
     AddOutputFilterByType DEFLATE application/json image/svg+xml
     # The chart's .geojson (2.7 MB raw, ~0.8 MB compressed), under either type a server may give it.
     AddOutputFilterByType DEFLATE application/geo+json
-    # Havok's physics for the die (build/assets/HavokPhysics-*.wasm, 2 MB raw).
-    AddOutputFilterByType DEFLATE application/wasm
 </IfModule>
 <IfModule mod_mime.c>
     AddType application/geo+json .geojson
-    # Without it the wasm came with no Content-Type: the browser refused to compile it while it streamed and
-    # fetched it a second time (fresh tester 12-02).
-    AddType application/wasm .wasm
 </IfModule>

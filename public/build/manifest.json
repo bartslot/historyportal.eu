@@ -50,8 +50,8 @@
       "_team-colours-JOtUsqOj.js"
     ]
   },
-  "_TextOverlayLayer-5cyC9tgy.js": {
-    "file": "assets/TextOverlayLayer-5cyC9tgy.js",
+  "_TextOverlayLayer-C22irBAi.js": {
+    "file": "assets/TextOverlayLayer-C22irBAi.js",
     "name": "TextOverlayLayer",
     "isDynamicEntry": true,
     "imports": [
@@ -59,7 +59,7 @@
       "_comic-america-DKlp7hw_.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
-      "_big-countdown-DYfWNzhl.js"
+      "_big-countdown-DnW4b8RG.js"
     ]
   },
   "_alpha-mask-C1RIm4VB.js": {
@@ -70,27 +70,16 @@
     "file": "assets/ambient-CnaWjG1w.js",
     "name": "ambient"
   },
-  "_babylon-C4GyW8Gn.js": {
-    "file": "assets/babylon-C4GyW8Gn.js",
+  "_babylon-0CLL6keC.js": {
+    "file": "assets/babylon-0CLL6keC.js",
     "name": "babylon",
     "isDynamicEntry": true,
     "imports": [
       "_vite-helpers-DqutJMZx.js"
     ]
   },
-  "_babylon-dice-BAle1vP3.js": {
-    "file": "assets/babylon-dice-BAle1vP3.js",
-    "name": "babylon-dice",
-    "imports": [
-      "_babylon-C4GyW8Gn.js",
-      "_vite-helpers-DqutJMZx.js"
-    ],
-    "assets": [
-      "assets/HavokPhysics-BqNY-4N9.wasm"
-    ]
-  },
-  "_big-countdown-DYfWNzhl.js": {
-    "file": "assets/big-countdown-DYfWNzhl.js",
+  "_big-countdown-DnW4b8RG.js": {
+    "file": "assets/big-countdown-DnW4b8RG.js",
     "name": "big-countdown",
     "imports": [
       "_vite-helpers-DqutJMZx.js",
@@ -99,7 +88,7 @@
       "_easing-HS2C6-zA.js"
     ],
     "dynamicImports": [
-      "_engine-CNddCdqp.js"
+      "_engine-4xlfdp72.js"
     ]
   },
   "_border-sweep-CXcOeeNb.js": {
@@ -129,20 +118,6 @@
     "file": "assets/config-DwQUN7uY.js",
     "name": "config"
   },
-  "_dice-world-CBCYJDEK.js": {
-    "file": "assets/dice-world-CBCYJDEK.js",
-    "name": "dice-world",
-    "isDynamicEntry": true,
-    "imports": [
-      "_babylon-C4GyW8Gn.js",
-      "_babylon-dice-BAle1vP3.js",
-      "_vite-helpers-DqutJMZx.js"
-    ],
-    "dynamicImports": [
-      "node_modules/@planarally/dice/dist/systems/dx/index.js",
-      "node_modules/@planarally/dice/dist/systems/dx/3d.js"
-    ]
-  },
   "_dom-DByCrY2T.js": {
     "file": "assets/dom-DByCrY2T.js",
     "name": "dom"
@@ -151,13 +126,13 @@
     "file": "assets/easing-HS2C6-zA.js",
     "name": "easing"
   },
-  "_engine-CNddCdqp.js": {
-    "file": "assets/engine-CNddCdqp.js",
+  "_engine-4xlfdp72.js": {
+    "file": "assets/engine-4xlfdp72.js",
     "name": "engine",
     "isDynamicEntry": true,
     "imports": [
       "_vite-helpers-DqutJMZx.js",
-      "_babylon-C4GyW8Gn.js",
+      "_babylon-0CLL6keC.js",
       "_water-DnxkwYWx.js",
       "_puppet-sheet-B0KaX9MG.js",
       "_config-DwQUN7uY.js",
@@ -166,10 +141,10 @@
       "_projection-CL24asTn.js"
     ],
     "dynamicImports": [
-      "_babylon-C4GyW8Gn.js",
+      "_babylon-0CLL6keC.js",
       "resources/js/scene/stage25d/splat-reveal.js",
-      "_babylon-C4GyW8Gn.js",
-      "_babylon-C4GyW8Gn.js"
+      "_babylon-0CLL6keC.js",
+      "_babylon-0CLL6keC.js"
     ]
   },
   "_i18n-DoByrmTl.js": {
@@ -305,35 +280,6 @@
     "src": "engine-mvp/src/sound/player.ts",
     "isDynamicEntry": true
   },
-  "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm": {
-    "file": "assets/HavokPhysics-BqNY-4N9.wasm",
-    "src": "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"
-  },
-  "node_modules/@planarally/dice/dist/systems/dx/3d.js": {
-    "file": "assets/3d-CWMDuXwK.js",
-    "name": "3d",
-    "src": "node_modules/@planarally/dice/dist/systems/dx/3d.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_babylon-C4GyW8Gn.js",
-      "_dice-world-CBCYJDEK.js",
-      "node_modules/@planarally/dice/dist/systems/dx/index.js",
-      "_vite-helpers-DqutJMZx.js",
-      "_babylon-dice-BAle1vP3.js"
-    ]
-  },
-  "node_modules/@planarally/dice/dist/systems/dx/index.js": {
-    "file": "assets/index-ekomFJWu.js",
-    "name": "index",
-    "src": "node_modules/@planarally/dice/dist/systems/dx/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_dice-world-CBCYJDEK.js",
-      "_babylon-C4GyW8Gn.js",
-      "_vite-helpers-DqutJMZx.js",
-      "_babylon-dice-BAle1vP3.js"
-    ]
-  },
   "node_modules/three/build/three.module.js": {
     "file": "assets/three.module-CpB-wl7P.js",
     "name": "three.module",
@@ -350,7 +296,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CusRppM2.js",
+    "file": "assets/app-fe8CQPJB.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -421,7 +367,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-IOAaJiaV.js",
+    "file": "assets/index-DyNBXTQR.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -440,7 +386,7 @@
       "_sail-clip-CFVcg56q.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_ambient-CnaWjG1w.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
@@ -471,7 +417,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-BFHuo9O-.js",
+    "file": "assets/cutout-dialog-Bw760Q-P.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -536,7 +482,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CyrruKU6.js",
+    "file": "assets/lesson-player-xsp7_i1X.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -549,7 +495,7 @@
       "_sail-clip-CFVcg56q.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
       "_progress-store-fwFt4ANk.js",
@@ -571,7 +517,7 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
-      "_TextOverlayLayer-5cyC9tgy.js",
+      "_TextOverlayLayer-C22irBAi.js",
       "resources/js/scene/TeamHud.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
@@ -584,8 +530,7 @@
       "resources/js/scene/race-lobby.js",
       "resources/js/scene/race-sync.js",
       "resources/js/scene/race-stage.js",
-      "resources/js/editor/draw-layer.js",
-      "resources/js/scene/dice-roll.js"
+      "resources/js/editor/draw-layer.js"
     ]
   },
   "resources/js/race-device.js": {
@@ -610,13 +555,13 @@
     ]
   },
   "resources/js/scene/ArtworkOverlay.js": {
-    "file": "assets/ArtworkOverlay-B9A-SJR0.js",
+    "file": "assets/ArtworkOverlay-O_d6yEpn.js",
     "name": "ArtworkOverlay",
     "src": "resources/js/scene/ArtworkOverlay.js",
     "isDynamicEntry": true,
     "imports": [
       "_scene-links-BX8uJZ6_.js",
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_i18n-DoByrmTl.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
@@ -629,12 +574,12 @@
     ]
   },
   "resources/js/scene/ParallaxScene.js": {
-    "file": "assets/ParallaxScene-Bu2gX2o7.js",
+    "file": "assets/ParallaxScene-CmkgKR0j.js",
     "name": "ParallaxScene",
     "src": "resources/js/scene/ParallaxScene.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -647,12 +592,12 @@
     ]
   },
   "resources/js/scene/QuizOverlay.js": {
-    "file": "assets/QuizOverlay-u9xtsqR6.js",
+    "file": "assets/QuizOverlay-DHHRgHWM.js",
     "name": "QuizOverlay",
     "src": "resources/js/scene/QuizOverlay.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_i18n-DoByrmTl.js",
       "_vite-helpers-DqutJMZx.js",
       "_ambient-CnaWjG1w.js",
@@ -661,7 +606,7 @@
     ]
   },
   "resources/js/scene/SplitStage.js": {
-    "file": "assets/SplitStage-aNzZtV8T.js",
+    "file": "assets/SplitStage-CD0kdoam.js",
     "name": "SplitStage",
     "src": "resources/js/scene/SplitStage.js",
     "isDynamicEntry": true,
@@ -670,7 +615,7 @@
       "_i18n-DoByrmTl.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_BalloonLayer-C-gpfOdZ.js",
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -710,18 +655,6 @@
     "src": "resources/js/scene/card-place.js",
     "isDynamicEntry": true
   },
-  "resources/js/scene/dice-roll.js": {
-    "file": "assets/dice-roll-Bp6FglcR.js",
-    "name": "dice-roll",
-    "src": "resources/js/scene/dice-roll.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vite-helpers-DqutJMZx.js"
-    ],
-    "dynamicImports": [
-      "_dice-world-CBCYJDEK.js"
-    ]
-  },
   "resources/js/scene/diorama/DioramaStage.js": {
     "file": "assets/DioramaStage-Bd1yCGsl.js",
     "name": "DioramaStage",
@@ -734,15 +667,15 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-ByyYHuM0.js",
+    "file": "assets/index-Bm0unG6t.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DYfWNzhl.js",
+      "_big-countdown-DnW4b8RG.js",
       "resources/js/scene/QuizOverlay.js",
       "_i18n-DoByrmTl.js",
-      "_TextOverlayLayer-5cyC9tgy.js",
+      "_TextOverlayLayer-C22irBAi.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/avatar-3d.js",
@@ -832,13 +765,13 @@
     "isDynamicEntry": true
   },
   "resources/js/scene/stage25d/splat-reveal.js": {
-    "file": "assets/splat-reveal-DeYhdWPv.js",
+    "file": "assets/splat-reveal-CyH9wdoX.js",
     "name": "splat-reveal",
     "src": "resources/js/scene/stage25d/splat-reveal.js",
     "isDynamicEntry": true,
     "imports": [
-      "_babylon-C4GyW8Gn.js",
-      "_engine-CNddCdqp.js",
+      "_babylon-0CLL6keC.js",
+      "_engine-4xlfdp72.js",
       "_vite-helpers-DqutJMZx.js",
       "_water-DnxkwYWx.js",
       "_scene-animation-C_juPhwG.js",
@@ -867,7 +800,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-B26BIp5k.js",
+    "file": "assets/recorder-CAc9m9n5.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
