@@ -3,25 +3,6 @@ import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
-// The Babylon modules the app reaches without going through the die (scene/dice-world.js), walked once per build.
-let stageBabylon = null
-function babylonOutsideDice ({ getModuleIds, getModuleInfo }) {
-    if (stageBabylon) return stageBabylon
-    const isDice = (id) => id.endsWith('/resources/js/scene/dice-world.js')
-    const queue = [...getModuleIds()].filter(id => !id.includes('/node_modules/') && !isDice(id))
-    const seen = new Set(queue)
-    while (queue.length) {
-        const info = getModuleInfo(queue.pop())
-        for (const dep of [...(info?.importedIds ?? []), ...(info?.dynamicallyImportedIds ?? [])]) {
-            if (seen.has(dep) || isDice(dep)) continue
-            seen.add(dep)
-            queue.push(dep)
-        }
-    }
-    stageBabylon = new Set([...seen].filter(id => id.includes('/node_modules/@babylonjs/')))
-    return stageBabylon
-}
-
 export default defineConfig(({ mode }) => ({
     plugins: [
         laravel({
@@ -47,21 +28,15 @@ export default defineConfig(({ mode }) => ({
         rollupOptions: {
             output: {
                 // Babylon is its own chunk, reached only through the dynamic import in scene/stage25d/mount.js.
-                manualChunks: (id, meta) => {
+                manualChunks: (id) => {
                     // Vite's shared helpers (the dynamic-import preloader, CJS interop) would otherwise be hoisted
                     // INTO the babylon chunk, which then loads eagerly on every page that preloads anything.
                     if (id.includes('vite/preload-helper') || id.includes('vite/modulepreload-polyfill') || id.includes('commonjsHelpers')) return 'vite-helpers'
-                    if (!id.includes('/node_modules/@babylonjs/')) return undefined
-                    // What only the die uses (physics, Havok, the .babylon loader) gets its own chunk, so a 2.5D stage
-                    // scene does not download the dice's 1.5 MB (scene/dice-world.js).
-                    return babylonOutsideDice(meta).has(id) ? 'babylon' : 'babylon-dice'
+                    return id.includes('/node_modules/@babylonjs/') ? 'babylon' : undefined
                 },
             },
         },
     },
-    // Havok finds its wasm next to its own module (new URL(..., import.meta.url)); the dev pre-bundle would move
-    // the module away from the wasm. The build copies the wasm as an asset on its own.
-    optimizeDeps: { exclude: ['@babylonjs/havok'] },
     server: {
         host: '127.0.0.1',
         port: 5173,

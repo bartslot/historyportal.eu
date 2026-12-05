@@ -57,8 +57,6 @@ const CHROME_IDLE = { idleMs: 1000, fadeInMs: 150, fadeOutMs: 400, topBandPx: 88
 
 // How long the challenge clock owns the middle of the stage before it shrinks to the corner HUD.
 const BIG_TIMER_MS = 5000
-/** How long a rolled die stays on the stage before it clears itself (scene/dice-roll.js). */
-const DICE_SHOW_MS = 8000
 /** Seconds of picture before the narrator starts a scene (Bart 11-24: "it needs a good second"). */
 const NARRATOR_LEAD_IN_MS = 1000
 // Two minutes left turns the clock red. Otherwise the brand amber, as on the corner HUD: the same
@@ -362,10 +360,6 @@ Alpine.data('lessonGame', (lesson) => ({
     chaptersOpen:      false,
     // Drawing over the lesson in class (editor/draw-layer.js): the teacher's own marks, never saved
     drawing:           false,
-    // The deck's die (scene/dice-roll.js): out on the stage, the number it landed on, where it lies (0-1)
-    diceOpen:          false,
-    diceValue:         null,
-    diceAt:            { x: 0.5, y: 0.5 },
     drawTool:          'pen',
     drawColour:        DRAW_COLOURS[0],
     drawWidth:         DRAW_WIDTHS[1],
@@ -3709,7 +3703,7 @@ Alpine.data('lessonGame', (lesson) => ({
     /** True when the player chrome (top bar, deck, scrims, centre glyph) is faded out. */
     get chromeHidden () {
       if (this.overlayOwnsStage) return true
-      return this.isPlaying && !this.chromeAwake && !this.zoneHover && !this.chromeFocus && !this.chaptersOpen && !this.ccOpen && !this.drawing && !this.diceOpen
+      return this.isPlaying && !this.chromeAwake && !this.zoneHover && !this.chromeFocus && !this.chaptersOpen && !this.ccOpen && !this.drawing
     },
 
     /** Draw over the lesson (pen, line, arrow): marks stay until the scene changes; a tap selects one to delete. */
@@ -3733,38 +3727,13 @@ Alpine.data('lessonGame', (lesson) => ({
     drawClear () { this._draw?.clear() },
     stopDraw () { this._draw?.destroy(); this._draw = null; this.drawing = false; this.drawPicked = false },
 
-    /** Throw the die over the stage (Bart, 2026-12-02). Another tap throws again; the lesson plays on. */
-    async rollDie () {
-      const host = document.getElementById('lesson-stage')
-      if (!host) return
-      if (!this._dice) {
-        const { mountDice } = await import('./scene/dice-roll.js')
-        this._dice ??= mountDice(host)
-      }
-      clearTimeout(this._diceTimer)
-      this.diceOpen = true
-      this.diceValue = null
-      const result = await this._dice.roll()
-      if (!result) return   // a newer throw, or a clear, took over
-      this.diceValue = result.value
-      this.diceAt = { x: result.x, y: result.y }
-      this._diceTimer = setTimeout(() => this.clearDie(), DICE_SHOW_MS)
-    },
-    clearDie () {
-      clearTimeout(this._diceTimer)
-      this._dice?.clear()
-      this.diceOpen = false
-      this.diceValue = null
-    },
-
     /**
      * The centre glyph: up while paused and for a moment after a press. Never just because the
      * mouse moved (Bart, 2026-10-21: "only if you click on the story to pause it, then it shows").
      */
     get centreGlyphShown () {
-      // Choice buttons own the middle of the stage: the big play button would sit over them. So does a die: a tap
-      // there clears it (data-dice-clear), never plays the lesson on (fresh tester 12-02).
-      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices || this.diceOpen) return false
+      // Choice buttons own the middle of the stage: the big play button would sit over them.
+      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices) return false
       return this.playbackPaused || this.playbackGlyph
     },
 
@@ -4227,7 +4196,6 @@ Alpine.data('lessonGame', (lesson) => ({
           this.togglePlayback()
         } else if (e.code === 'Escape') {
           e.preventDefault()
-          if (this.diceOpen) { this.clearDie(); return }
           this.stopAudio()
         } else if (e.code === 'KeyM') {
           e.preventDefault()

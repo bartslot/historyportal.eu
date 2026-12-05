@@ -365,18 +365,6 @@
         <button type="button" class="btn btn-sm btn-primary" @click="stopDraw()">{{ __('Done') }}</button>
     </div>
 
-    {{-- The deck's die (rollDie, scene/dice-roll.js): the die itself is a canvas at z-30. While it is out, a tap on
-         the stage clears it (and does not pause the lesson); the number sits on a quiet plate above the die, or
-         below it near the top edge. z-31: over the die, under the deck (z-40), so the Dice button throws again. --}}
-    <button type="button" x-show="diceOpen" x-cloak data-dice-clear @click.stop="clearDie()"
-            class="absolute inset-0 cursor-default" style="z-index:31" aria-label="{{ __('Clear the die') }}">
-        <span x-show="diceValue" data-dice-value
-              class="lp-quiet-plate absolute text-white font-extrabold tabular-nums leading-none"
-              :style="`left:${diceAt.x * 100}%; top:${diceAt.y * 100 + (diceAt.y < 0.25 ? 8 : -8)}%; transform:translate(-50%, ${diceAt.y < 0.25 ? '0' : '-100%'}); font-size:max(40px, 9vh)`"
-              x-text="diceValue"></span>
-    </button>
-    <p class="sr-only" aria-live="polite" x-text="diceValue ? @js(__('You rolled :number')).replace(':number', diceValue) : ''"></p>
-
     {{-- Teacher text annotations per scene (links open an iframe modal). z-31: above the map stage
          (z-20) so text a teacher placed on a voyage/history map is visible, below the quiz overlay. --}}
     <div id="lesson-text-overlay" lang="{{ $contentLang }}" class="absolute inset-0 z-31 pointer-events-none"></div>
@@ -866,20 +854,6 @@
                                     class="group relative flex h-10 w-10 items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                                     :class="drawing ? 'bg-white/10 text-white' : 'text-white/85 hover:text-white'">
                                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"/></svg>
-                            </button>
-
-                            {{-- Roll the die over the stage (rollDie). Another tap throws again. --}}
-                            <button type="button" x-show="!currentIsGame" @click="rollDie()"
-                                    data-tooltip="{{ __('Roll the die') }}" aria-label="{{ __('Roll the die') }}" data-dice-button
-                                    class="group relative flex h-10 w-10 items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                                    :class="diceOpen ? 'bg-white/10 text-white' : 'text-white/85 hover:text-white'">
-                                <svg class="h-6 w-6 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95"
-                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                    <rect x="3.75" y="3.75" width="16.5" height="16.5" rx="3"/>
-                                    <circle cx="8.25" cy="8.25" r="1.25" fill="currentColor" stroke="none"/>
-                                    <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/>
-                                    <circle cx="15.75" cy="15.75" r="1.25" fill="currentColor" stroke="none"/>
-                                </svg>
                             </button>
 
                             {{-- Subtitles — opens the Audio & Subtitles panel above (C does too). The
