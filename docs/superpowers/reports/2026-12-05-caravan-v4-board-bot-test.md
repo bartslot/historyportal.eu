@@ -75,3 +75,31 @@ everyone the same single payout. Ideas to test next:
 
 Rerun: `python3 v4sim.py --games 2000 --saturate --bandits fivesix --loot goods --bots greedy,careful`
 (`--line` for one line; `--rounds`, `--coins`, `--hand`, `--boats`, `--teams` to vary).
+
+## Region bandits (tested 2026-12-05, dropped by Bart)
+
+Bart asked for bandits that block roads, so the board got 6 regions, one for each die number (`v4board.REGIONS`). The bandits
+held one region at a time. Its roads were closed, and teams caught there lost half their goods. The bots tested
+four ways to move the bandits: the die every round (roam), on a 5-6 (roam56), the last-placed team on a 5-6 (rival), or on a 6 (rival6).
+They also tested three outcomes for a caught team: back to its last town, flee to the nearest town, or held until the bandits move on.
+Each row below is 2,000 games, 18 rounds, with the voyage rule (below):
+
+| bandits | caught team | teams with no delivery | deliveries | caught a team | bandit moves a game |
+|---|---|---|---|---|---|
+| a 5 or 6 robs everyone on a road (old) | stays | 3% | 1.08 | | 6.0 |
+| roam | back to last town | 17% | 0.85 | 0.81 | 15.2 |
+| roam | held | 7% | 0.96 | 0.72 | 15.2 |
+| rival | back to last town | 17% | 0.86 | 0.55 | 3.9 |
+| rival | flees | 13% | 0.92 | 0.50 | 3.7 |
+| roam56 | flees | 7% | 0.99 | 0.24 | 5.2 |
+
+Bart decided after this: robbers do not block roads. What still holds for the next board:
+
+1. **One boat card pays a whole crossing, port to port.** By the end of a game the stack is empty (0.1 cards left),
+   and boats cannot be bought. Teams then got stuck at sea. With the rule, teams that never deliver dropped from 12% to 7% (roam, held) and from 21% to 13% (rival, flees).
+2. Sending a caught team back costs too much: 17 to 25% of teams never deliver.
+3. Bot fixes kept in `v4sim.py`: a bot no longer sails out without boats for the whole crossing; options `--voyage`, `--limit`
+   (a hand limit of 8 changed nothing), `--escort` (small effect). A separate reviewer checked the new code. Card count,
+   closed roads and pathfinding hold.
+4. This board favoured some objective cards in every mode (Sultaniya to Astrakhan won 37 to 46%, Tabriz to Urgench 11 to 14%).
+   The next board needs the same check.

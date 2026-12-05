@@ -49,6 +49,17 @@ OBJECTIVES = [('silk', 'rasht', 'urgench'), ('silk', 'shamakhi', 'urgench'), ('s
               ('spices', 'tabriz', 'astrakhan'), ('spices', 'sultaniya', 'urgench'), ('spices', 'sultaniya', 'astrakhan'),
               ('glass', 'saray', 'tabriz'), ('glass', 'astrakhan', 'tabriz')]
 CARD = {'s': 'horse', 'd': 'camel', 'm': 'donkey', 'w': 'boat', 'r': 'ferry'}
+# Bandit regions, numbered for the die (Bart, 2026-12-05: bandits block a region, so its routes close and teams go
+# round). Each region holds the land routes of one stretch of the ring. Whichever region the bandits hold, every town can
+# still be reached another way: through another region or by sea. No bandits on the sea or the ferry.
+REGIONS = {1: ('VOLGA', [('saray', 'astrakhan'), ('astrakhan', 'saraichuk')]),
+           2: ('TEREK', [('astrakhan', 'derbent'), ('saray', 'shamakhi'), ('derbent', 'shamakhi')]),
+           3: ('SHIRVAN', [('derbent', 'baku'), ('shamakhi', 'baku'), ('shamakhi', 'tabriz'), ('baku', 'ardabil')]),
+           4: ('AZERBAIJAN', [('tabriz', 'ardabil'), ('ardabil', 'rasht'), ('tabriz', 'sultaniya'), ('rasht', 'sultaniya')]),
+           5: ('MAZANDARAN', [('rasht', 'astarabad'), ('sultaniya', 'astarabad'), ('astarabad', 'urgench')]),
+           6: ('USTYURT', [('urgench', 'mangyshlak'), ('urgench', 'saraichuk'), ('mangyshlak', 'saraichuk')])}
+REGION_LABEL = {1: (49.4, 48.05), 2: (44.15, 42.95), 3: (44.4, 40.25), 4: (43.9, 36.9), 5: (57.0, 37.6), 6: (56.4, 46.3)}
+REGION_COL = {1: '#7b4fa0', 2: '#d2691e', 3: '#1f8a7a', 4: '#5d4037', 5: '#c0392b', 6: '#4a5a6a'}
 
 
 def inside(pt, poly):
@@ -78,6 +89,19 @@ def layout():
             land[chain[j + 1]] = 'r' if l == 'r' else land_at(xy[chain[j + 1]])
         chains.append((chain, c, lands))
     return xy, land, chains
+
+
+def regions():
+    """The region number of every road space (sea, ferry and towns have none)."""
+    _, _, chains = layout()
+    by_route = {pair: r for r, (_, pairs) in REGIONS.items() for pair in pairs}
+    out = {}
+    for chain, _, lands in chains:
+        r = by_route.get((chain[0], chain[-1]))
+        for n, l in zip(chain[1:-1], lands):
+            if r and l != 'r':
+                out[n] = r
+    return out
 
 
 def graph():
@@ -147,8 +171,8 @@ AREAS = {
            (61.5, 36.6), (63.2, 37.4), (64.8, 38.6), (65.2, 40.0), (65.2, 43.6), (62.4, 44.6), (60.6, 43.1), (59.2, 43.4), (58.4, 45.4),
            (56.4, 46.0), (54.0, 45.6), (52.6, 45.3), (51.4, 44.9)]]}
 OASES = [[(58.4, 41.2), (59.9, 41.0), (61.0, 41.8), (60.4, 42.9), (59.0, 42.9), (58.2, 42.1)], [(61.3, 37.2), (62.4, 37.3), (62.4, 38.0), (61.4, 38.0)]]
-LABELS = [('1  KIPCHAK STEPPE', 55.0, 47.6, '#3e6b30'), ('2  CAUCASUS', 45.2, 41.45, '#8e2f52'), ('3  PERSIA', 46.5, 36.6, '#8e2f52'),
-          ('Karakum', 59.4, 38.9, '#8a6a10'), ('4  USTYURT', 55.9, 42.6, '#8a6a10'), ('5  CASPIAN SEA', 51.2, 41.0, '#2c5f8f'), ('ARAL SEA', 59.9, 45.0, '#2c5f8f'),
+LABELS = [('KIPCHAK STEPPE', 55.0, 47.6, '#3e6b30'), ('CAUCASUS', 45.1, 41.6, '#8e2f52'), ('PERSIA', 47.2, 36.1, '#8e2f52'),
+          ('Karakum', 59.4, 38.9, '#8a6a10'), ('USTYURT', 55.9, 42.6, '#8a6a10'), ('CASPIAN SEA', 51.2, 41.0, '#2c5f8f'), ('ARAL SEA', 59.9, 45.0, '#2c5f8f'),
           ('Mughan steppe', 46.6, 39.75, '#3e6b30'), ('Khwarazm', 60.3, 41.4, '#3e6b30')]
 
 
@@ -165,6 +189,21 @@ def near(pts, m=4):
     return any(L0 - m <= p[0] <= L1 + m and B0 - m <= p[1] <= B1 + m for p in pts)
 
 
+def convex_hull(pts):
+    pts = sorted(set(pts))
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
 def curve(a, b, bend):
     (x1, y1), (x2, y2) = a, b
     dx, dy = x2 - x1, y2 - y1
@@ -178,9 +217,9 @@ def on(a, c, b, t):
 
 def draw(out):
     xy, land, chains = layout()
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H + 170}" width="{W}" height="{H + 170}" font-family="Georgia, serif">',
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H + 200}" width="{W}" height="{H + 200}" font-family="Georgia, serif">',
          f'<defs><clipPath id="c"><rect width="{W}" height="{H}"/></clipPath></defs>',
-         f'<rect width="{W}" height="{H + 170}" fill="#fbf8f1"/><g clip-path="url(#c)"><rect width="{W}" height="{H}" fill="{TINT["w"]}"/>']
+         f'<rect width="{W}" height="{H + 200}" fill="#fbf8f1"/><g clip-path="url(#c)"><rect width="{W}" height="{H}" fill="{TINT["w"]}"/>']
     land_paths = []
     for f in json.load(open(NE + 'ne_50m_land.geojson'))['features']:
         for p in polys(f):
@@ -211,8 +250,19 @@ def draw(out):
                     s.append(f'<path d="{ring(line, False)}" fill="none" stroke="#5b93c4" stroke-width="2"/>')
     for t, lng, lat, c in LABELS:
         x, y = P(lng, lat)
-        big = t[0].isdigit()
+        big = t.isupper()
         s.append(f'<text x="{x:.0f}" y="{y:.0f}" font-size="{20 if big else 14}" fill="{c}" font-style="italic" letter-spacing="{3 if big else 1}" text-anchor="middle" opacity=".9">{t}</text>')
+    # Bandit regions: a broad band in the region's colour under each of its roads, and its die number.
+    by_route = {pair: r for r, (_, pairs) in REGIONS.items() for pair in pairs}
+    for chain, c, lands in chains:
+        r = by_route.get((chain[0], chain[-1]))
+        if r and 'r' not in lands:
+            (x1, y1), (x2, y2) = xy[chain[0]], xy[chain[-1]]
+            s.append(f'<path d="M{x1:.1f},{y1:.1f} Q{c[0]:.1f},{c[1]:.1f} {x2:.1f},{y2:.1f}" fill="none" stroke="{REGION_COL[r]}" stroke-width="22" stroke-linecap="round" opacity=".38"/>')
+    for r, (name, _) in REGIONS.items():
+        lx, ly = P(*REGION_LABEL[r])
+        s.append(f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="15" fill="{REGION_COL[r]}"/><text x="{lx:.1f}" y="{ly + 6:.1f}" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle">{r}</text>')
+        s.append(f'<text x="{lx + 22:.1f}" y="{ly + 6:.1f}" font-size="15" font-weight="bold" letter-spacing="2" fill="{REGION_COL[r]}" paint-order="stroke" stroke="#fbf8f1" stroke-width="4">{name}</text>')
     # Routes and their spaces.
     spaces = []
     for chain, c, lands in chains:
@@ -263,7 +313,8 @@ def draw(out):
     s.append(f'<rect x="24" y="{y1 - 14}" width="28" height="28" fill="#fbf8f1" stroke="#2b2118" stroke-width="4" stroke-dasharray="6 3"/><text x="62" y="{y1 + 5}" font-size="15" fill="#2b2118">walled city: animals, protection, buys goods</text>')
     s.append(f'<circle cx="430" cy="{y1}" r="12" fill="#fbf8f1" stroke="#2b2118" stroke-width="4" stroke-dasharray="5 2.5"/><text x="452" y="{y1 + 5}" font-size="15" fill="#2b2118">walled village: animals, protection</text>')
     s.append(f'<text x="24" y="{y1 + 40}" font-size="15" fill="#2b2118">Every space costs one card of its land; towns are free. Each team sets out from the X on its objective card.</text>')
-    s.append(f'<text x="24" y="{y1 + 72}" font-size="13" fill="#6b5d4f">Draft for Caravan v4, after Bart\'s playtest map. Real coasts, rivers and towns of 1340 (Natural Earth, public domain). Three routes between neighbouring lands: inland, coast, sea.</text>')
+    s.append(f'<circle cx="38" cy="{y1 + 70}" r="13" fill="#1f8a7a"/><text x="38" y="{y1 + 76}" font-size="15" font-weight="bold" fill="#fbf8f1" text-anchor="middle">3</text><text x="62" y="{y1 + 75}" font-size="15" fill="#2b2118">bandit region (roads in its colour): while the bandits hold it, its roads are closed. No bandits at sea or on the ferry.</text>')
+    s.append(f'<text x="24" y="{y1 + 108}" font-size="13" fill="#6b5d4f">Draft for Caravan v4, after Bart\'s playtest map. Real coasts, rivers and towns of 1340 (Natural Earth, public domain). Three routes between neighbouring lands: inland, coast, sea.</text>')
     s.append('</svg>')
     open(out, 'w').write('\n'.join(s))
 
