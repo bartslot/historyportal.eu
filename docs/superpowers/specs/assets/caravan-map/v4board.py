@@ -43,10 +43,11 @@ ROUTES = [
     ('mangyshlak', 'middle-sea', '', 0), ('middle-sea', 'south-sea', '', 0), ('baku', 'south-sea', '', 0),
     ('rasht', 'south-sea', '', 0), ('astarabad', 'south-sea', '', 0)]
 # Objectives: buy the good at X, deliver it to the city Y on the other side of the sea.
-# Each team sets out from its X (draft): X -> Y is 7 to 9 moves by land (Shamakhi's 11, or 7 by boat).
-OBJECTIVES = [('silk', 'rasht', 'astrakhan'), ('silk', 'rasht', 'urgench'), ('silk', 'shamakhi', 'urgench'),
-              ('spices', 'tabriz', 'urgench'), ('spices', 'tabriz', 'astrakhan'), ('spices', 'sultaniya', 'urgench'),
-              ('glass', 'saray', 'tabriz'), ('glass', 'saray', 'urgench')]
+# Each team sets out from its X (draft). Every Y is a far market (6 or more moves from the good's nearest source), so
+# every objective pays the same; X -> Y is 7 to 11 moves by land, 4 to 7 with boats.
+OBJECTIVES = [('silk', 'rasht', 'urgench'), ('silk', 'shamakhi', 'urgench'), ('spices', 'tabriz', 'urgench'),
+              ('spices', 'tabriz', 'astrakhan'), ('spices', 'sultaniya', 'urgench'), ('spices', 'sultaniya', 'astrakhan'),
+              ('glass', 'saray', 'tabriz'), ('glass', 'astrakhan', 'tabriz')]
 CARD = {'s': 'horse', 'd': 'camel', 'm': 'donkey', 'w': 'boat', 'r': 'ferry'}
 
 

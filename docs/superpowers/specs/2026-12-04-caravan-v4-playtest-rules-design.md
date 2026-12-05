@@ -44,9 +44,17 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 - Some cities buy silk and sell spices. **A city that a team traded silk with now has silk to trade** (markets that
   grow with play).
 
+## Board and bot test (2026-12-05)
+
+- Board: Bart's map redrawn on the real 1340 map (`assets/caravan-map/v4board.py`, `v4-board-draft.webp`), approved by
+  Bart for testing. Five lands, three routes between neighbours (inland, coast, sea), Volga ferry downstream only.
+- Bot test: `reports/2026-12-05-caravan-v4-board-bot-test.md`. Recommended: bandits strike on a 5 or 6 after each round
+  and take half the goods (not coins); 8 coins, 7 cards, 6 boats, 15 rounds, growing markets. Open: one trip fills the
+  game, so payouts do not yet separate the teams.
+
 ## Open (to settle before or with the bots)
 
-1. The map: Bart's test map, its areas and the three routes between them. A photo is the fastest way in.
+1. ~~The map~~: done, see above.
 2. Goods prices at X, and how "twice the value" at Y is counted.
 3. Animal prices in coins, and what "buy protection" in a city buys (a guard card?).
 4. Ferries: which waters, how far a ferry goes, how many teams ride it.
