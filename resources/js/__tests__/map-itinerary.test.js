@@ -181,6 +181,27 @@ describe('renderItineraryPins', () => {
     expect(host.children).toHaveLength(0)
   })
 
+  it('shows exactly the stops a scrubbed timeline has reached, back and forth', () => {
+    const host = document.createElement('div')
+    const pins = renderItineraryPins(fakeMap(), host, [
+      { lng: 12, lat: 45, name: 'Venice', number: null },
+      { lng: 56, lat: 27, name: 'Hormuz', number: 4 },
+      { lng: 70, lat: 37, name: 'Pamir', number: 5 },
+      { lng: 56, lat: 27, name: 'Hormuz', number: 11 },
+    ])
+    const els = host.querySelectorAll('[data-stop-pin]')
+    pins.showOnly(new Set([0, 1, 3]))
+    expect(els[1].querySelector('[data-number]').textContent).toBe('4 · 11')
+    expect(els[2].style.opacity).toBe('0')
+    pins.showOnly(new Set([0, 1]))
+    expect(els[1].querySelector('[data-number]').textContent).toBe('4')
+    pins.showOnly(new Set([0]))
+    expect(els[1].style.opacity).toBe('0')
+    pins.revealAll()
+    expect(els[2].style.opacity).toBe('1')
+    expect(els[1].querySelector('[data-number]').textContent).toBe('4 · 11')
+  })
+
   it('never draws the old white pill', () => {
     const host = document.createElement('div')
     renderItineraryPins(fakeMap(), host, [{ lng: 1, lat: 1, name: 'A', number: 1 }])

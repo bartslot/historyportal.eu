@@ -113,7 +113,7 @@ export function itinerarySchedule (count, totalMs = null, opts = {}) {
  * @param {Array<{lng:number, lat:number, name?:string, number?:number|null}>} stops
  * @param {{ hidden?: boolean, onDrop?: Function|null }} [opts] hidden: start invisible, for a tour that reveals as it
  *   goes; onDrop: the editor's stop drag
- * @returns {{ reveal(i:number):void, revealAll():void, highlight(i:number|null):void, destroy():void }}
+ * @returns {{ reveal(i:number):void, revealAll():void, showOnly(indices:Set<number>):void, highlight(i:number|null):void, destroy():void }}
  */
 /**
  * On the globe, is this place on the far side of the earth? map.project() still gives the far side a spot on screen
@@ -168,6 +168,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
     pins.push(pin)
   })
   const elements = [...new Set(pins)]
+  let partial = hidden   // only the stops reached so far are up (a reveal under way, or a timeline being scrubbed)
   // A pin is built with a name slot; a stop with no name (the start, a numbered landfall nobody named) drops it.
   elements.forEach((el) => { const name = el.querySelector('[data-name]'); if (name && !name.textContent) name.remove() })
 
@@ -175,7 +176,7 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
   const paintComic = (el) => {
     const dot = el.querySelector('.lp-stop-pin-dot')
     // Not reached yet (still hidden): the ring already wears its first number, so it pops in finished.
-    const reached = el._members.filter((i) => !hidden || el._shown.has(i))
+    const reached = el._members.filter((i) => !partial || el._shown.has(i))
     const nums = (reached.length ? reached : el._members.slice(0, 1)).map((i) => list[i].number).filter((n) => n != null)
     if (nums.length) {
       dot.dataset.number = ''
@@ -272,8 +273,18 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDro
       )
     },
     revealAll () {
+      partial = false
       pins.forEach((p, i) => { p.style.opacity = '1'; p._shown.add(i) })
       elements.forEach(paintComic)
+    },
+    /** Exactly these stops up and the rest down, with no pop: a timeline scrubbed back and forth over the journey. */
+    showOnly (indices) {
+      partial = true
+      elements.forEach((el) => {
+        el._shown = new Set(el._members.filter((i) => indices.has(i)))
+        el.style.opacity = el._shown.size ? '1' : '0'
+        paintComic(el)
+      })
     },
     /** Swell the stop the camera is sitting on, so the class knows which name is being spoken. */
     highlight (i) {
