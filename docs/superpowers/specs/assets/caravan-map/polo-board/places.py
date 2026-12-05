@@ -17,9 +17,10 @@ Accuracy pass (2026-12-05):
   Republic"), then by Negroponte (a Venetian bailo) to Constantinople, or past Crete to Acre.
 - The land road is the Via Egnatia: Durazzo, Ohrid, Thessalonica (the St Demetrius fair), Philippi, Rhaidestos,
   Constantinople.
-- Ragusa (Dubrovnik), a port under Venice from 1205 to 1358, was a stop of the Venetian convoys that coasted down
-  Dalmatia: the coastal lane to Durazzo costs one stop more than the open-sea crossing. No coast road: in 1290 the
-  Dinaric mountains drop straight into the sea, and Dalmatia travelled by ship.
+- Ragusa (Dubrovnik), a walled port city under Venice from 1205 to 1358, is the extra stop on the land way round the
+  Adriatic (Bart, 2026-12-05: Venice needs a land route). The road follows the old Roman coast road of the Tabula
+  Peutingeriana (Aquileia, Tarsatica, Senia, Iader, Salona, Narona, Epidaurum, Scodra, Dyrrachium); by 1290 a slow
+  mountain track, so its spaces read as mountains. Drawn as a city, not a port: on this board a port means a boat.
 - Sinope was the Seljuk port of the Black Sea (taken 1214 for its trade), tied to Sivas by the caravan road past the
   Duragan Han (1266), Amasya and Tokat."""
 
@@ -55,7 +56,7 @@ TOWNS = {
     'durazzo': ('Durazzo', 19.45, 41.32, 'port', None),
     'modon': ('Modon', 21.70, 36.82, 'port', None),
     'negroponte': ('Negroponte', 23.60, 38.46, 'port', None),
-    'ragusa': ('Ragusa', 18.09, 42.65, 'port', None),
+    'ragusa': ('Ragusa', 18.09, 42.65, 'city', None),
 }
 
 # Land roads: (from, to, [real waypoints (lng, lat) the road passed through]).
@@ -92,6 +93,10 @@ ROADS = [
                                         (27.51, 40.98), (28.25, 41.08)]),  # Amphipolis, Philippi, Mosynopolis,
     #   Kypsela, Rhaidestos, Selymbria
     ('sinope', 'sivas', [(35.06, 41.42), (35.83, 40.65), (36.55, 40.31)]),           # Duragan Han, Amasya, Tokat
+    ('venice', 'ragusa', [(12.75, 45.70), (13.37, 45.80), (14.05, 45.62), (14.50, 45.33), (15.08, 44.95),
+                          (15.42, 44.10), (16.52, 43.56), (17.62, 43.07)]),  # Altinum, Aquileia, Karst, Tarsatica,
+    #   Senia, Iader, Salona, Narona (nudged inland where the painted coast bulges)
+    ('ragusa', 'durazzo', [(18.80, 42.43), (19.51, 42.07), (19.66, 41.78)]),         # Cattaro, Scutari, Lissus
 ]
 
 # Sea lanes (a boat card pays the whole crossing). Waypoints are PIXELS on map.webp, read off the painting's own
@@ -102,8 +107,6 @@ SEA = [
     ('constantinople', 'negroponte', [(464, 237), (448, 241), (436, 243), (422, 262), (410, 276), (398, 286)]),
     ('negroponte', 'ayas', [(398, 286), (416, 293), (436, 310), (460, 326), (492, 333), (522, 330), (550, 323)]),
     ('venice', 'durazzo', [(237, 152), (248, 166), (262, 182), (276, 198), (298, 214), (318, 223)]),  # open sea
-    ('venice', 'ragusa', [(240, 141), (252, 153), (262, 162), (270, 172), (286, 183), (296, 192), (306, 198)]),
-    ('ragusa', 'durazzo', [(318, 206), (324, 215)]),                                   # down the Dalmatian coast
     ('durazzo', 'modon', [(324, 240), (322, 252), (330, 268), (344, 290), (355, 304)]),
     ('modon', 'negroponte', [(366, 323), (380, 326), (392, 322), (398, 308), (403, 296), (399, 287)]),
     ('modon', 'acre', [(358, 318), (372, 336), (395, 352), (432, 354), (470, 360), (505, 368), (535, 378)]),
