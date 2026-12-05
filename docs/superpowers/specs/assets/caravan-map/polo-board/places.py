@@ -9,7 +9,14 @@ Accuracy pass (2026-12-05):
   silk cloth of Tabriz and Yazd ("yasdi"), Indian spices landed at Hormuz, Gulf pearls through Kish (Qais).
 - Roads are the Seljuk caravan road across Anatolia, the Trebizond road, the Great Khorasan Road (Baghdad to
   Hamadan), the desert road by Palmyra, and Polo's way south: Yazd, Kerman, Camadi (Jiroft), down to Hormuz.
-- Ferry: the Tigris carried goods downstream from Mosul to Baghdad and Basra; upstream went by land."""
+- Ferry: the Tigris carried goods downstream from Mosul to Baghdad and Basra; upstream went by land.
+- Venice (added 2026-12-05): the Polos sailed from Venice to Acre in 1271 and came home in 1295 by Trebizond,
+  Constantinople and Negroponte. Venice sells glass: the glassmakers' guild statute (Capitulare de fiolaris) is
+  dated 1271; the furnaces moved to Murano in 1291.
+- The Venetian sea road: down the Adriatic to Durazzo, on to Modon (Venetian since 1207, "the eyes of the
+  Republic"), then by Negroponte (a Venetian bailo) to Constantinople, or past Crete to Acre.
+- The land road is the Via Egnatia: Durazzo, Ohrid, Thessalonica (the St Demetrius fair), Philippi, Rhaidestos,
+  Constantinople."""
 
 # key: (name, lng, lat, kind, sells)   kind: city (walled, big market) | village | port (village on the water)
 TOWNS = {
@@ -38,6 +45,11 @@ TOWNS = {
     'yazd': ('Yazd', 54.37, 31.90, 'village', 'silk'),
     'kerman': ('Kerman', 57.08, 30.28, 'village', None),
     'shiraz': ('Shiraz', 52.54, 29.61, 'village', None),
+    'venice': ('Venice', 12.34, 45.44, 'city', 'glass'),
+    'thessalonica': ('Thessalonica', 22.94, 40.64, 'city', None),
+    'durazzo': ('Durazzo', 19.45, 41.32, 'port', None),
+    'modon': ('Modon', 21.70, 36.82, 'port', None),
+    'negroponte': ('Negroponte', 23.60, 38.46, 'port', None),
 }
 
 # Land roads: (from, to, [real waypoints (lng, lat) the road passed through]).
@@ -68,6 +80,11 @@ ROADS = [
     ('yazd', 'kerman', [(55.27, 30.87)]),                                            # Anar
     ('kerman', 'hormuz', [(57.74, 28.67)]),                                          # Jiroft (Polo's Camadi)
     ('shiraz', 'hormuz', [(54.34, 27.68)]),                                          # Lar
+    ('durazzo', 'thessalonica', [(20.08, 41.11), (20.80, 41.12), (21.33, 41.03), (22.05, 40.80)]),  # Via Egnatia:
+    #   Elbasan, Ohrid, Heraclea, Edessa
+    ('thessalonica', 'constantinople', [(23.85, 40.82), (24.29, 41.01), (25.40, 41.12), (26.38, 40.92),
+                                        (27.51, 40.98), (28.25, 41.08)]),  # Amphipolis, Philippi, Mosynopolis,
+    #   Kypsela, Rhaidestos, Selymbria
 ]
 
 # Sea lanes (a boat card pays the whole crossing). Waypoints are PIXELS on map.webp, read off the painting's own
@@ -75,8 +92,12 @@ ROADS = [
 SEA = [
     ('constantinople', 'sinope', [(494, 221), (525, 206)]),
     ('sinope', 'trebizond', [(584, 216)]),
-    ('constantinople', 'ayas', [(464, 237), (448, 241), (436, 243), (422, 262), (420, 290), (436, 310), (460, 326),
-                                (492, 333), (522, 330), (550, 323)]),
+    ('constantinople', 'negroponte', [(464, 237), (448, 241), (436, 243), (422, 262), (410, 276), (398, 286)]),
+    ('negroponte', 'ayas', [(398, 286), (416, 293), (436, 310), (460, 326), (492, 333), (522, 330), (550, 323)]),
+    ('venice', 'durazzo', [(236, 146), (252, 162), (272, 180), (293, 200), (314, 218)]),
+    ('durazzo', 'modon', [(324, 240), (322, 252), (330, 268), (344, 290), (355, 304)]),
+    ('modon', 'negroponte', [(366, 323), (380, 326), (392, 322), (398, 308), (403, 296), (399, 287)]),
+    ('modon', 'acre', [(358, 318), (372, 336), (395, 352), (432, 354), (470, 360), (505, 368), (535, 378)]),
     ('ayas', 'acre', [(559, 333), (550, 361)]),
     ('basra', 'kish', [(752, 440), (775, 462), (805, 485)]),
     ('kish', 'hormuz', [(855, 500)]),

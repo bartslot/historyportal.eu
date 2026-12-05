@@ -11,7 +11,7 @@ from georef import project
 from places import GOODS, LAND_FIX, RIVER, ROADS, SEA, TOWNS
 
 HERE = Path(__file__).parent
-BOARD_VIEW = '405 180 585 380'   # x y w h on map.webp: Constantinople to Hormuz
+BOARD_VIEW = '170 110 820 450'   # x y w h on map.webp: Venice to Hormuz
 WHOLE_VIEW = '0 0 2000 1038'
 SPACING = 24      # map pixels between road spaces (one move each)
 # The painting decides the land of each space, and the land decides the card (v4 rule).
@@ -27,7 +27,8 @@ LABEL = {
     'mosul': (5, -6, 'start'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
     'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'kashan': (-6, 2, 'end'), 'isfahan': (-8, 3, 'end'),
     'yazd': (6, 2, 'start'), 'kerman': (6, 2, 'start'), 'shiraz': (-6, 3, 'end'), 'kish': (0, 9, 'middle'),
-    'hormuz': (8, 3, 'start'),
+    'hormuz': (8, 3, 'start'), 'venice': (-7, 3, 'end'), 'durazzo': (4, -6, 'start'),
+    'thessalonica': (0, 10, 'middle'), 'modon': (-6, 3, 'end'), 'negroponte': (-6, -3, 'end'),
 }
 
 
@@ -161,7 +162,7 @@ def page() -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Caravan board: Constantinople to Hormuz</title>
+<title>Caravan board: Venice to Hormuz</title>
 <style>
   html, body {{ margin: 0; height: 100%; background: #0f172a; color: #e8e2d4; font: 14px/1.4 Georgia, serif; }}
   .wrap {{ display: flex; flex-direction: column; height: 100%; }}
@@ -196,7 +197,7 @@ def page() -> str:
 <body>
 <div class="wrap">
 <header>
-  <h1>Constantinople to Hormuz, around 1290</h1>
+  <h1>Venice to Hormuz, around 1290</h1>
   <button id="toggle" aria-pressed="true">Layer</button>
   <button id="zoom" aria-pressed="false">Whole map</button>
   <ul class="legend">

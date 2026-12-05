@@ -24,6 +24,21 @@ CONTROL = [
     ('Qatar north tip', 51.22, 26.17, 793, 508),
     ('Musandam tip', 56.38, 26.38, 868, 502),
     ('Bandar Abbas shore', 56.27, 27.18, 868, 487),
+    # West, added for Venice (2026-12-05), read off the same painting
+    ('Gulf of Trieste head', 13.55, 45.78, 243, 130),
+    ('Po delta', 12.55, 44.95, 231, 146),
+    ('Istria tip (Kamenjak)', 13.91, 44.77, 250, 151),
+    ('Kvarner head (Rijeka)', 14.44, 45.33, 258, 139),
+    ('Gargano (Vieste)', 16.18, 41.88, 284, 213),
+    ('Heel tip (Leuca)', 18.37, 39.80, 315, 254),
+    ('Bojana mouth', 19.37, 41.85, 333, 216),
+    ('Thermaic Gulf head', 22.94, 40.63, 380, 240),
+    ('Dardanelles mouth', 26.20, 40.03, 430, 249),
+    ('Cape Akritas', 21.88, 36.72, 364, 311),
+    ('Cape Matapan', 22.48, 36.38, 375, 319),
+    ('Cape Malea', 23.20, 36.44, 384, 318),
+    ('Crete west tip', 23.52, 35.35, 391, 338),
+    ('Crete east tip (Sidero)', 26.31, 35.30, 431, 343),
 ]
 
 
