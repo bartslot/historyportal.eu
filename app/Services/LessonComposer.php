@@ -227,6 +227,7 @@ class LessonComposer
                 'quiz' => $this->quizScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'team' => $this->teamScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'predict' => $this->predictScene($lesson, $sceneSpec, $order, ++$gameIndex),
+                'caravan' => $this->caravanScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'gallery' => $this->galleryScene($lesson, $sceneSpec, $order),
                 'map' => $this->mapScene($lesson, $sceneSpec, $order),
                 'voyage' => $this->voyageScene($lesson, $sceneSpec, $order),
@@ -889,6 +890,40 @@ class LessonComposer
             'script_segment' => $s['script'] ?? $predict['question'],
             'status' => 'pending',
             'config' => ['predict' => $predict],
+        ]);
+
+        if (! empty($s['backdrop'])) {
+            $this->library->attachLibraryBackdrop($scene, (string) $s['backdrop'], $order);
+        }
+
+        return $scene;
+    }
+
+    /**
+     * The caravan board game on team devices (App\Services\Caravan): the class screen opens a run and
+     * the teams play it on their own devices. The map and its numbers live in CaravanBoard, so the
+     * scene carries only an optional title. An optional `script` is the narrated intro.
+     *
+     * @param  array<string,mixed>  $s
+     */
+    private function caravanScene(Lesson $lesson, array $s, int $order, int $gameIndex): Scene
+    {
+        $title = trim(strip_tags((string) ($s['title'] ?? '')));
+
+        $scene = $lesson->scenes()->create([
+            'order' => $order,
+            'kind' => 'game',
+            'game_type' => 'caravan',
+            'game_segment_index' => $gameIndex,
+            // The chapter bar's estimate: a class plays the road for about half an hour.
+            'duration_seconds' => 1800,
+            'background_color' => '#0f172a',
+            'chapter_name' => $s['chapter'] ?? ($title !== '' ? $title : null),
+            'location' => $s['location'] ?? null,
+            'year' => $s['year'] ?? null,
+            'script_segment' => $s['script'] ?? null,
+            'status' => 'pending',
+            'config' => ['caravan' => array_filter(['title' => $title])],
         ]);
 
         if (! empty($s['backdrop'])) {

@@ -715,6 +715,7 @@
                 // The Choices layer (config.links / config.ending): a row in the object list when the scene has one.
                 choices: (Array.isArray(_vcfg.links) && _vcfg.links.length > 0) || _vcfg.ending === true,
                 links: Array.isArray(_vcfg.links) ? _vcfg.links : [],   // the stage's picture of the card (choices-preview.js)
+                hud: _vcfg.hud ?? null,   // the team's hearts and silver over the stage (editor-hud.js)
                 // The background moves (SceneLoop): its row wears the video glyph.
                 loop: !!p.imageLoop,
             }

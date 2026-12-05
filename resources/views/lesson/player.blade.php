@@ -303,6 +303,14 @@
             'device_url'     => url('/race'),
             'screen_poll_ms' => (int) config('race.screen_poll_ms'),
         ] : null,
+        // The caravan game's class board (caravan/board): only a lesson manager opens a run.
+        'caravan'               => auth()->user()?->canManage($lesson) ? [
+            'store_url'  => route('caravan.store', ['lessonCode' => $lesson->lesson_code]),
+            'run_url'    => url('/caravans'),
+            'device_url' => url('/caravan'),
+            'state_url'  => url('/caravan'),
+            'poll_ms'    => 1500,
+        ] : null,
     ];
 @endphp
 {{-- The lesson payload is the heaviest thing on this page (mostly per-character narration timings:
@@ -370,6 +378,8 @@
     {{-- Speech balloons of a scene told in lines (BalloonLayer.js): above the figures and texts,
          below the subtitles and the player chrome. --}}
     <div id="lesson-balloons" lang="{{ $contentLang }}" class="absolute inset-0 pointer-events-none" style="z-index:33"></div>
+    {{-- A team's hearts and silver (TeamHud.js), for a scene that sets config.hud. --}}
+    <div id="lesson-hud" class="absolute inset-0 pointer-events-none" style="z-index:33; display:none"></div>
 
     {{-- Quiz question cards (QuizOverlay mounts here during quiz segments). --}}
     <div id="lesson-game-overlay" lang="{{ $contentLang }}" class="absolute inset-0 z-30 pointer-events-none"></div>

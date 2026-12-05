@@ -30,9 +30,9 @@
         "vitest": "^4.1.6"
     },
     "dependencies": {
-        "@babylonjs/core": "9.28.0",
-        "@babylonjs/loaders": "9.28.0",
-        "@babylonjs/materials": "9.28.0",
+        "@babylonjs/core": "9.38.1",
+        "@babylonjs/loaders": "9.38.1",
+        "@babylonjs/materials": "9.38.1",
         "alpinejs": "^3.15.12",
         "earcut": "3.2.3",
         "flickity": "^3.0.0",

@@ -41,6 +41,11 @@ describe('gameFlowFor', () => {
     expect(playsPredict([empty, real])).toBe(true)
   })
 
+  it('runs a caravan scene on the class board', () => {
+    expect(gameFlowFor({ kind: 'game', game_type: 'caravan', config: { caravan: {} } })).toEqual({ flow: 'caravan' })
+    expect(gameFlowFor({ kind: 'game', game_type: 'caravan' })).toEqual({ flow: 'caravan' })
+  })
+
   it('only a strategy or debate scene opens the strategy brief', () => {
     expect(gameFlowFor({ game_type: 'strategy' }).flow).toBe('strategy')
     expect(gameFlowFor({ game_type: 'debate' }).flow).toBe('strategy')

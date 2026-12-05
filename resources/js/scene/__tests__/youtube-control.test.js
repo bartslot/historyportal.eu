@@ -11,7 +11,7 @@ function fakeYT () {
     Player: class {
       constructor (el, { events }) {
         this.el = el; this.calls = []; this.events = events; players.push(this)
-        for (const fn of ['playVideo', 'pauseVideo', 'seekTo', 'setVolume', 'mute', 'unMute']) this[fn] = (...a) => this.calls.push([fn, ...a])
+        for (const fn of ['playVideo', 'pauseVideo', 'seekTo', 'setVolume', 'mute', 'unMute', 'loadModule', 'unloadModule', 'setOption']) this[fn] = (...a) => this.calls.push([fn, ...a])
         this.getDuration = () => 100
         this.getCurrentTime = () => 25
         this.getPlayerState = () => 1
@@ -69,6 +69,26 @@ describe('controlYouTube', () => {
     expect(yt.calls.at(-1)).toEqual(['mute'])
   })
 
+  it("YouTube's captions follow the lesson's subtitles, and stay that way when the film starts", async () => {
+    const players = fakeYT()
+    const f = document.createElement('iframe')
+    f.src = 'https://www.youtube.com/embed/abcdefghijk?enablejsapi=1'
+    document.body.appendChild(f)
+    const h = controlYouTube(f)
+    h.setCaptions(false)   // asked before the player is ready
+    await flush()
+    const yt = players[0]
+    const captionCalls = () => yt.calls.filter(c => /Module|setOption/.test(c[0]))
+
+    expect(captionCalls()).toEqual([['unloadModule', 'captions']])
+    // YouTube loads its captions again when playback starts (the viewer's own YouTube setting).
+    yt.events.onStateChange({ data: 1 })
+    expect(captionCalls().at(-1)).toEqual(['unloadModule', 'captions'])
+
+    h.setCaptions(true, 'nl')
+    expect(captionCalls().slice(-2)).toEqual([['loadModule', 'captions'], ['setOption', 'captions', 'track', { languageCode: 'nl' }]])
+  })
+
   it('a video mounted while the lesson is paused arrives paused', async () => {
     const players = fakeYT()
     setYouTubePaused(true)
@@ -93,12 +113,34 @@ describe('mountEmbedBg with lessonControl', () => {
     expect(bg.video).not.toBeNull()
   })
 
+  it("covers YouTube's own play button until the film plays, and its end screen after", async () => {
+    const players = fakeYT()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const onState = vi.fn()
+    mountEmbedBg(host, { kind: 'video', id: 'abcdefghijk', src: 'https://www.youtube.com/embed/abcdefghijk' }, { lessonControl: { onState } })
+    await flush()
+    const cover = host.querySelector('[data-film-cover]')
+    const state = (n) => players[0].events.onStateChange({ data: n })
+
+    expect(cover.style.backgroundImage).toContain('i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')
+    expect(cover.style.opacity).toBe('1')
+    state(1)   // playing
+    expect(cover.style.opacity).toBe('0')
+    state(2)   // paused: the frame stays, nothing of YouTube's shows
+    expect(cover.style.opacity).toBe('0')
+    state(0)   // ended: YouTube's end screen
+    expect(cover.style.opacity).toBe('1')
+    expect(onState).toHaveBeenCalledTimes(3)
+  })
+
   it('without lessonControl (the wizard canvas) nothing changes', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const src = 'https://www.youtube.com/embed/abcdefghijk?controls=1'
     const bg = mountEmbedBg(host, { kind: 'video', src })
     expect(host.querySelector('iframe').src).toBe(src)
+    expect(host.querySelector('[data-film-cover]')).toBeNull()
     expect(bg.video).toBeNull()
   })
 })

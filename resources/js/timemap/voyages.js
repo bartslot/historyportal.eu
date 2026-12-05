@@ -62,13 +62,25 @@ export const smooth = (points, per = SAMPLES_PER_SEGMENT) => {
 /** Smoothed route + era window + fleet/legs per voyage — consumed by voyage-ships.js and the
  *  voyage tour. `legs[].wp` are [start,end] indexes into the RAW waypoints; the tour smooths
  *  each slice itself so leg boundaries stay exactly on waypoints. */
-export const voyageRoutes = () => voyagesData.voyages.map((v) => ({
+const routeOf = (v) => ({
   id: v.id, qid: v.qid, name: v.name,
   show_from: v.show_from, show_to: v.show_to,
   fleet: v.fleet, legs: v.legs, unknown: v.unknown,
   coords: smooth(v.waypoints),
   waypoints: v.waypoints,
-}));
+});
+
+/**
+ * The catalogue's journeys, plus a lesson's own (game_config.voyage_def) when the catalogue has no
+ * journey by that id: the caravan road from Tana to Almaliq exists only in its lesson. A def with a
+ * catalogue id is an edited copy of that journey, which the renderer applies to it instead.
+ */
+export const voyageRoutes = (def = null) => {
+  const routes = voyagesData.voyages.map(routeOf);
+  const own = def?.id && Array.isArray(def.waypoints) && def.waypoints.length >= 2 && !routes.some((v) => v.id === def.id);
+
+  return own ? [...routes, routeOf(def)] : routes;
+};
 
 /** Smooth a raw-waypoint slice (used by the tour for per-leg tracks). */
 
