@@ -23,15 +23,17 @@ from PIL import Image
 
 import build
 import polosim
-from polosim import ANIMAL, CITIES, EDGES, PAY, PRODUCERS, REGION_OF, REGIONS, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, CITIES, EDGES, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
+UI = MEDIA / 'ui'                               # coins.webp (Bart's silver coins, 2026-12-06)
 CARDS = MEDIA / 'cards/final'
 PAINTED = MEDIA / 'board/terrain-gpt.svg'      # ChatGPT's paint-over of the flat board (terrain_maps.py gpt)
 # Card picture numbers from specs/2026-12-06-caravan-v4-card-art.md
 PICTURE = {'horse': '01', 'camel': '02', 'donkey': '03', 'boat': '04a', 'knight': '05', 'fortify': '06',
-           'pass_mountains': '07', 'pass_steppe': '08', 'pass_desert': '09',
+           'pass_mountains': '07', 'pass_steppe': '08', 'pass_desert': '09', 'bandits': '10',
+           'glass': '11', 'silk': '12', 'spices': '13', 'jade': '14',
            'venice': '15', 'constantinople': '16', 'konya': '17', 'aleppo': '18', 'tabriz': '19', 'baghdad': '20',
            'isfahan': '21', 'hormuz': '22', 'damascus': '23', 'trebizond': '24', 'thessalonica': '25', 'ragusa': '26'}
 NAMES = {'you': 'You', 'han': 'Han builder', 'traveller': 'Traveller', 'eco': 'Trader', 'warlord': 'Warlord',
@@ -79,6 +81,7 @@ class Table(Game):
         self.fortified = self.rewarding = False
         self.draws_left, self.rnd, self.cur, self.over = 0, 0, 0, False
         rng = random.Random(seed)
+        self.gid = seed
         seats = bots + ['you']
         rng.shuffle(seats)
         super().__init__(seats, rng, polosim.options([]))
@@ -104,26 +107,76 @@ class Table(Game):
         self.rewarding = False
 
     def enter(self, t: Team, to: str) -> int:
+        frm, paid = t.town, getattr(self, 'paid', None)
         tax = super().enter(t, to)
         self.trail.append((to, tax))
+        if paid:
+            land, n, by_pass = paid
+            kind = 'water' if land == 'water' else 'land'
+            line = LINES.get((frm, to, kind)) or []
+            self.step('travel', t, frm=frm, to=to, land=land, animal=ANIMAL[land], n=n,
+                      card=PASS[land] if by_pass else ANIMAL[land], by_pass=by_pass, tax=tax, owner=self.owner.get(to),
+                      line=[[round(x, 1), round(y, 1)] for x, y in line[::3] + line[-1:]])
+        self.paid = None
         return tax
+
+    def pay(self, t: Team, land: str, n: int) -> bool:
+        before = t.spec[PASS[land]] if land in PASS else 0
+        ok = super().pay(t, land, n)
+        self.paid = (land, n, land in PASS and t.spec[PASS[land]] < before) if ok else None
+        return ok
+
+    def pick_one(self, t: Team):
+        hand, row = Counter(t.hand), Counter(self.row)
+        super().pick_one(t)
+        got = list((t.hand - hand).elements())
+        if got:
+            from_row = Counter(self.row) != row
+            self.step('draw', t, card=got[0] if from_row else None, row=from_row)
+
+    def buy_card(self, t: Team, animal: str) -> bool:
+        ok = super().buy_card(t, animal)
+        if ok:
+            self.step('buycard', t, card=animal, price=STUCK)
+        return ok
+
+    def take_town(self, t: Team, town: str):
+        super().take_town(t, town)
+        self.step('claim', t, town=town, card='knight')
+
+    def deliver(self, t: Team) -> bool:
+        n0, coins = len(self.steps_()), t.coins
+        dest, cargo = t.obj if t.obj else (None, None)
+        ok = super().deliver(t)
+        if ok:
+            self.step('deliver', t, town=dest, card=dest, cargo=dict(cargo), pay=t.coins - coins)
+            steps = self.steps_()
+            if n0 < len(steps) - 1:                       # show the delivery before the reward cards it brought
+                ids = [x['id'] for x in steps[n0:]]
+                steps.insert(n0, steps.pop())
+                for x, i in zip(steps[n0:], ids):
+                    x['id'] = i
+        return ok
 
     def take_special(self, t: Team, card: str):
         super().take_special(t, card)
         self.trail.append(('card', card, self.rewarding))
+        self.step('special', t, card=card, reward=self.rewarding, price=0 if self.rewarding else self.opt.knight)
 
     def buy_goods(self, t: Team) -> int:
         before = Counter(t.carry)
         n = super().buy_goods(t)
         if n:
             self.trail.append(('goods', t.carry - before))
+            got = t.carry - before
+            self.step('goods', t, town=t.town, goods=dict(got), card=next(iter(got)))
         return n
 
     def bandits(self, r: int):
         region = self.strike[r]
         before = {t.i: (t.spec['knight'], Counter(t.carry)) for t in self.teams}
         super().bandits(r)
-        hit = []
+        hit, hits = [], []
         for t in self.teams:
             if REGION_OF[t.town] != region:
                 continue
@@ -132,11 +185,33 @@ class Table(Game):
             lost = carry - t.carry
             if t.spec['knight'] < k:
                 hit.append(f'{who} {"lose" if you else "loses"} a knight')
+                hits.append({'who': t.i, 'knight': True})
             elif lost:
                 hit.append(f'{who} {"lose" if you else "loses"} {cargo_text(lost)} in {name(t.town)}')
+                hits.append({'who': t.i, 'lost': dict(lost)})
             else:
                 hit.append(f'{who} {"are" if you else "is"} safe')
+                hits.append({'who': t.i, 'safe': True})
         self.say(f'Bandits strike the {name(region)} region: ' + ('; '.join(hit) if hit else 'nobody there') + '.')
+        self.step('bandits', None, region=region, towns=REGIONS[region], card='bandits', hits=hits)
+
+    # steps: what the page plays back ----------------------------------------------------------------------------
+    def steps_(self) -> list:
+        return self.__dict__.setdefault('steps', [])
+
+    def step(self, kind: str, t, **data):
+        """One thing that happened, with every seat as it was right after it."""
+        self.stepn = getattr(self, 'stepn', 0) + 1
+        steps = self.steps_()
+        steps.append({'id': self.stepn, 'kind': kind, 'who': t.i if t is not None else None, 'round': self.rnd + 1,
+                      **data, 'seats': [self.seat(x) for x in self.teams], 'evn': getattr(self, 'evn', 0)})
+        del steps[:-300]
+
+    def seat(self, x) -> dict:
+        """What a team's seat on the page shows."""
+        return {'town': x.town, 'coins': x.coins, 'cards': sum(x.hand.values()), 'spec': dict(+x.spec),
+                'carry': dict(+x.carry), 'deliveries': x.deliveries, 'score': self.score(x)[0],
+                'owns': sorted(k for k, o in self.owner.items() if o == x.i)}
 
     # flow -------------------------------------------------------------------------------------------------------
     def say(self, text: str):
@@ -161,6 +236,7 @@ class Table(Game):
                     self.end_turn()
                     continue
                 return
+            self.step('turn', t)
             self.bot_turn(t)
             self.next_seat()
 
@@ -168,6 +244,7 @@ class Table(Game):
         self.turn_on, self.moved, self.dealt, self.stopped, self.auto_end, self.gave_up = True, False, False, False, False, False
         self.fortified = False
         self.draws_left = self.opt.draw
+        self.step('turn', self.you)
         if self.deliver(self.you):
             self.say(f'You deliver in {name(self.you.town)}.')
 
@@ -192,6 +269,7 @@ class Table(Game):
             return
         for t in self.teams:
             t.taxed_at = None
+        self.step('round', None, n=self.rnd + 1)
 
     def winners(self) -> list:
         """Most points; a tie goes to more deliveries (polosim's score)."""
@@ -255,7 +333,9 @@ class Table(Game):
         if not self.rewards or not 0 <= i < len(self.srow):
             raise Nope('No reward card to choose.')
         card = self.srow[i]
+        self.rewarding = True
         self.take_special(self.you, card)
+        self.rewarding = False
         self.rewards -= 1
         self.say(f'You take a {SPECIAL_NAME[card]} card as reward.')
 
@@ -284,6 +364,7 @@ class Table(Game):
         self.you.hand[card] += 1
         self.refill()
         self.draws_left -= 1
+        self.step('draw', self.you, card=card, row=i is not None)
 
     def go(self, to: str):
         t = self.you
@@ -323,6 +404,7 @@ class Table(Game):
         self.stock[t.town][good] -= 1
         t.carry[good] += 1
         self.pay_market(t, VALUE[good])
+        self.step('goods', t, town=t.town, goods={good: 1}, card=good)
         if self.moved:
             self.stopped = True           # buying on arrival ends the journey (polosim --buy arrive)
         else:
@@ -491,9 +573,7 @@ class Table(Game):
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
             'you': t.i, 'cur': self.cur, 'cap': self.opt.cap, 'cappts': self.opt.cappts,
             'teams': [{'i': x.i, 'persona': x.persona, 'name': NAMES[x.persona], 'colour': COLOUR[x.persona],
-                       'town': x.town, 'coins': x.coins, 'cards': sum(x.hand.values()), 'spec': dict(+x.spec),
-                       'carry': dict(+x.carry), 'deliveries': x.deliveries, 'score': self.score(x)[0],
-                       'owns': sorted(k for k, o in self.owner.items() if o == x.i)} for x in self.teams],
+                       **self.seat(x)} for x in self.teams],
             'hand': dict(+t.hand), 'obj': self.objective(t.obj) if t.obj else None,
             'offer': [self.objective(o) for o in self.offer] if self.offer else None, 'rewards': self.rewards,
             'here': {'town': here, 'name': name(here), 'city': TOWNS[here][3] == 'city', 'goods': goods,
@@ -514,6 +594,7 @@ class Table(Game):
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
                        if can_trade and t.spec['fortify'] and not self.fortified else [],
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
+            'steps': self.steps_()[-100:], 'stepn': getattr(self, 'stepn', 0), 'gid': getattr(self, 'gid', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
             'value': VALUE, 'pay': PAY,
         }
@@ -585,6 +666,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith('/board.svg'):
             style = 'painted' if self.path.endswith('style=painted') else 'flat'
             return self.send(200, board_svg(style).encode(), 'image/svg+xml')
+        if self.path.startswith('/ui/') and re.fullmatch(r'/ui/[a-z-]+\.webp', self.path):
+            f = UI / self.path[4:]
+            return self.send(200, f.read_bytes(), 'image/webp') if f.exists() else self.send(404, b'', 'text/plain')
         if self.path.startswith('/card/'):
             pic = picture(self.path[len('/card/'):])
             if pic:

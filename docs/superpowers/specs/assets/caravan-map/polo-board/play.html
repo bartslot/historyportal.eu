@@ -16,8 +16,48 @@
   #prompt { flex: 1; font-weight: 600; }
   #prompt.err { color: #ff8a8a; }
   main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
-  #board { min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #board svg { width: 100%; height: 100%; }
+  #board { min-height: 0; position: relative; padding: 78px 10px; overflow: hidden; }
+  #map { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  #map svg { width: 100%; height: 100%; }
+  .seat { position: absolute; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; min-width: 220px;
+          max-width: 280px; padding: 6px 12px 6px 8px; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--c);
+          border-radius: 10px; transition: outline-color .2s; outline: 2px solid transparent; }
+  .seat.tl { top: 8px; left: 10px; } .seat.tr { top: 8px; right: 10px; } .seat.bl { bottom: 8px; left: 10px; } .seat.br { bottom: 8px; right: 10px; }
+  .seat.bc { bottom: 8px; left: 50%; transform: translateX(-50%); }
+  .seat.active { outline-color: var(--amber); }
+  .seat .coin { grid-row: span 3; display: flex; align-items: center; gap: 4px; position: relative; }
+  .seat .coin img { width: 46px; display: block; }
+  .seat .coin b { font: 700 24px Georgia, serif; color: #f2e6c8; min-width: 30px; }
+  .seat.you .coin img { width: 70px; } .seat.you .coin b { font-size: 32px; }
+  .seat .sname { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .seat .smeta { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .chips span { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+  .delta { position: absolute; right: -6px; top: -12px; font: 700 16px system-ui; animation: rise 1.4s cubic-bezier(.2,0,0,1) forwards; pointer-events: none; }
+  .delta.up { color: #6ee7a0; } .delta.down { color: #f87171; }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-20px); opacity: 0; } }
+  #banner { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; z-index: 3;
+            padding: 8px 18px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); font: bold 17px Georgia, serif; pointer-events: none; }
+  #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
+  #reveal { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 10px;
+            padding: 12px 18px 14px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line); border-radius: 12px; z-index: 3;
+            pointer-events: none; max-width: 72%; }
+  #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
+  #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
+  #reveal .cards { gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .tc.rv { width: 124px; } .tc.rv .cname { font-size: 15px; }
+  .tc.flip { animation: flip .45s cubic-bezier(.2,0,0,1); }
+  @keyframes rvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes drop { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+  .blink { animation: blink 2s steps(1, end) forwards; }
+  @keyframes blink { 0% { opacity: .85; } 17% { opacity: .15; } 33% { opacity: .85; } 50% { opacity: .15; } 67% { opacity: .85; } 83% { opacity: .15; } 100% { opacity: 0; } }
+  body.playing footer, body.playing aside, body.playing #map { pointer-events: none; }
+  body.playing footer { opacity: .7; }
+  #skipbtn[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    #banner.on, #reveal.on, .tc.flip, .delta { animation: none; }
+    .blink { animation: none; opacity: .7; }
+  }
   aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px 12px; background: var(--panel); }
   aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 14px 0 6px; }
   aside h2:first-child { margin-top: 0; }
@@ -89,15 +129,14 @@
   <h1>Caravan</h1>
   <span id="round"></span>
   <span id="prompt"></span>
+  <button id="skipbtn" hidden>Skip</button>
   <button class="main" id="endbtn">End turn</button>
   <button id="mapbtn">Flat map</button>
   <button id="newbtn">New game</button>
 </header>
 <main>
-  <div id="board"></div>
+  <div id="board"><div id="map"></div><div id="seats"></div><div id="banner"></div><div id="reveal"></div></div>
   <aside>
-    <h2>Teams</h2>
-    <table id="teams"></table>
     <h2 id="herehead">Here</h2>
     <div id="here"></div>
     <h2>Bandits</h2>
@@ -139,6 +178,10 @@ const SPECIAL = { knight: ['Knight', '#8b1e1e'], fortify: ['Fortify', '#6b4f2a']
 const BOTS = { balanced: 'All-rounder', han: 'Han builder', eco: 'Trader', warlord: 'Warlord', traveller: 'Traveller' };
 const $ = id => document.getElementById(id);
 let S = null, svg = null, errTimer = null;
+// playback of what happened (steps from the server): queue, the coins and towns shown so far, the seat in play
+let playing = false, queue = [], lastStep = null, view = null, activeSeat = null, skip = false, wake = [];
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOLD = 2000;      // Bart, 2026-12-06: show the card 2 seconds; the region blinks black 2 seconds
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -185,7 +228,7 @@ function flash(msg, ms = 4000) {
 
 function prompt() {
   if (!S || $('prompt').className === 'err') return;
-  const me = S.teams[S.you];
+  if (playing) { $('prompt').textContent = 'The others are playing. Skip jumps to the end.'; return; }
   const text = {
     draw: `Take ${S.draws_left} transport card${S.draws_left > 1 ? 's' : ''}: click a face-up card or the stack.`,
     act: S.moved ? (S.stopped ? 'You stopped here. Buy more goods or end your turn.' : 'Travel on (click a ringed town), buy goods here, or end your turn.')
@@ -200,28 +243,52 @@ function prompt() {
 }
 
 function render(s) {
-  const fresh = S && s.evn > S.evn ? s.events.slice(0, s.evn - S.evn) : [];
+  const prev = S;
+  if (prev && s.gid !== prev.gid && s.steps.length) {         // new game: play the bots who go before you
+    queue = s.steps.slice(); lastStep = s.stepn;
+    view = { seats: s.steps[0].seats, evn: 0, round: 1, strike: s.strike };
+  }
+  else if (lastStep === null || !prev || s.gid !== prev.gid || s.stepn < lastStep) { lastStep = s.stepn; queue = []; }
+  else if (s.stepn > lastStep) {
+    if (!playing) view = { seats: prev.teams, evn: prev.evn, round: prev.round, strike: prev.strike };
+    queue.push(...s.steps.filter(x => x.id > lastStep));
+    lastStep = s.stepn;
+  }
   S = s;
-  const hit = fresh.find(e => /You lose/.test(e));
-  if (hit) flash(hit.replace(/^R\d+: /, ''), 9000);
-  $('round').textContent = `Round ${s.round} of ${s.rounds}`;
   prompt();
-  renderTeams(); renderHere(); renderCards(); renderBoard(); renderModal();
-  $('bandits').textContent = `This round: the ${s.towns[s.strike.now].name} region (${s.regions[s.strike.now].join(', ')}), red on the map.` +
-    (s.strike.next ? ` Next round: ${s.towns[s.strike.next].name} region, dashed red.` : '') +
-    ' End a round there and they take half your goods, or a knight card if you have one.';
-  $('log').replaceChildren(...s.events.map(e => el('div', { class: /You lose/.test(e) ? 'bad' : null }, e)));
-  $('endbtn').disabled = s.phase !== 'act';
+  renderSeats(); renderHere(); renderCards(); renderBoard(); renderLog(); if (!playing) renderModal();
+  $('endbtn').disabled = s.phase !== 'act' || playing;
+  if (queue.length && !playing) play();
 }
 
-function renderTeams() {
-  const head = el('tr', {}, ...['Team', 'Coins', 'Cards', 'Knights', 'Capitals', 'Score'].map(h => el('th', {}, h)));
-  const rows = S.teams.map(t => el('tr', { class: t.i === S.cur && S.phase !== 'over' ? 'cur' : '' },
-    el('td', {}, el('span', { class: 'dot', style: `background:${t.colour}` }), t.name),
-    el('td', {}, String(t.coins)), el('td', {}, String(t.cards)), el('td', {}, String(t.spec.knight || 0)),
-    el('td', { title: t.owns.map(k => S.towns[k].name).join(', ') }, t.owns.map(k => S.towns[k].name).join(', ') || '0'),
-    el('td', {}, String(t.score))));
-  $('teams').replaceChildren(head, ...rows);
+// while the page plays back, view holds the seats, log, round and bandits as they were at the step on screen
+const strikeNow = () => view ? view.strike : S.strike;
+function renderLog() {
+  const n = view ? view.evn : S.evn, s = strikeNow();
+  $('round').textContent = `Round ${view ? view.round : S.round} of ${S.rounds}`;
+  $('log').replaceChildren(...S.events.filter((e, j) => S.evn - j <= n).map(e => el('div', { class: /You lose/.test(e) ? 'bad' : null }, e)));
+  $('bandits').textContent = `This round: the ${S.towns[s.now].name} region (${S.regions[s.now].join(', ')}), red on the map.` +
+    (s.next ? ` Next round: ${S.towns[s.next].name} region, dashed red.` : '') +
+    ' End a round there and they take half your goods, or a knight card if you have one.';
+}
+
+const shownCoins = {};
+function renderSeats() {
+  const bots = S.teams.filter(t => t.i !== S.you), spots = ['tl', 'tr', 'br', 'bl'];
+  const active = playing ? activeSeat : (S.phase === 'over' ? null : S.cur);
+  $('seats').replaceChildren(...S.teams.map(team => {
+    const t = view ? { ...team, ...view.seats[team.i] } : team, me = t.i === S.you, coins = t.coins, town = t.town;
+    const knights = t.spec.knight || 0, owns = t.owns.map(k => S.towns[k].name);
+    const meta = [S.towns[town].name, `${t.cards} cards`, knights ? `${knights} knight${knights > 1 ? 's' : ''}` : '', owns.length ? 'owns ' + owns.join(', ') : '']
+      .filter(Boolean).join(', ');
+    const coin = el('div', { class: 'coin', title: `${coins} coins` }, el('img', { src: '/ui/coins.webp', alt: 'coins' }), el('b', {}, String(coins)));
+    const was = shownCoins[t.i];
+    if (was !== undefined && was !== coins) coin.append(el('span', { class: `delta ${coins > was ? 'up' : 'down'}` }, `${coins > was ? '+' : ''}${coins - was}`));
+    shownCoins[t.i] = coins;
+    const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { style: `background:${GOODS[g]}` }, `${n} ${g}`)));
+    return el('div', { class: `seat ${me ? 'bc you' : spots[bots.indexOf(team)]} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}` },
+      coin, el('div', { class: 'sname' }, me ? 'You' : t.name, ` (${t.score} points)`), el('div', { class: 'smeta', title: meta }, meta), chips);
+  }));
 }
 
 function renderHere() {
@@ -364,15 +431,17 @@ function renderBoard() {
   let ov = svg.querySelector('#ov');
   if (ov) ov.remove();
   ov = sv('g', { id: 'ov' });
+  const strike = strikeNow(), owner = {};
+  for (const t of view ? view.seats.map((x, i) => ({ ...x, i })) : S.teams) for (const k of t.owns) owner[k] = t.i;
   for (const t of Object.values(S.towns)) {
-    if (t.region === S.strike.now)
+    if (t.region === strike.now)
       ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'rgba(185,28,28,.32)', stroke: '#b91c1c', 'stroke-width': 2, 'pointer-events': 'none' }));
-    else if (t.region === S.strike.next)
+    else if (t.region === strike.next)
       ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'none', stroke: '#b91c1c', 'stroke-width': 2, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }));
   }
   for (const [k, t] of Object.entries(S.towns)) {
-    if (t.owner === null) continue;
-    const c = S.teams[t.owner].colour;
+    if (owner[k] === undefined) continue;
+    const c = S.teams[owner[k]].colour;
     ov.append(sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: '#000', 'stroke-width': 5.5 }),
               sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: c, 'stroke-width': 3.5 }));
     if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '3 2' }));
@@ -388,7 +457,7 @@ function renderBoard() {
                   sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: GOODS[good], 'stroke-width': 3.5, 'stroke-dasharray': '5 3' }));
       }
   }
-  if (S.route && S.route.line.length) {
+  if (!playing && S.route && S.route.line.length) {
     const pts = S.route.line.map(p => p.join(',')).join(' '), c = S.teams[S.you].colour, t = S.towns[S.route.to];
     const line = { points: pts, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' };
     ov.append(sv('polyline', { ...line, stroke: '#fff', 'stroke-width': 10, opacity: .85 }),
@@ -400,7 +469,7 @@ function renderBoard() {
     if (seen[r.to] && seen[r.to].ok) continue;
     seen[r.to] = r;
   }
-  for (const r of Object.values(seen)) {
+  for (const r of playing ? [] : Object.values(seen)) {
     const t = S.towns[r.to];
     const ring = sv('circle', { cx: t.x, cy: t.y, r: 15, class: 'reach', fill: r.ok ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.15)',
       stroke: LAND[r.land], 'stroke-width': r.ok ? 4 : 2, 'stroke-dasharray': r.ok ? 'none' : '3 3' });
@@ -409,25 +478,195 @@ function renderBoard() {
     ring.addEventListener('click', () => act({ type: 'move', to: r.to }));
     ov.append(ring);
   }
+  svg.append(ov);
+  renderPawns();
+}
+
+function renderPawns() {
+  if (!svg) return;
+  let g = svg.querySelector('#pawns');
+  if (g) g.remove();
+  g = sv('g', { id: 'pawns', 'pointer-events': 'none' });
   const at = {};
-  for (const t of S.teams) (at[t.town] = at[t.town] || []).push(t);
+  for (const t of S.teams) { const town = view ? view.seats[t.i].town : t.town; (at[town] = at[town] || []).push(t); }
   for (const [town, ts] of Object.entries(at)) {
     const p = S.towns[town];
     ts.forEach((t, j) => {
       const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 10 : 0;
       const x = p.x + d * Math.cos(a), y = p.y - 13 + d * Math.sin(a) - (ts.length > 1 ? 4 : 0);
-      ov.append(sv('circle', { cx: x, cy: y, r: t.persona === 'you' ? 8 : 6.5, fill: t.colour, stroke: '#000', 'stroke-width': 1.8, 'pointer-events': 'none' }));
+      g.append(sv('circle', { id: 'pawn-' + t.i, cx: x, cy: y, r: t.persona === 'you' ? 8 : 6.5, fill: t.colour, stroke: '#000', 'stroke-width': 1.8 }));
     });
   }
-  svg.append(ov);
+  svg.append(g);
+}
+
+// playback ----------------------------------------------------------------------------------------------------------
+const sleep = ms => skip ? Promise.resolve() : new Promise(r => { const id = setTimeout(r, ms); wake.push(() => { clearTimeout(id); r(); }); });
+function skipNow() { skip = true; wake.splice(0).forEach(f => f()); }
+const who = i => i === S.you ? 'You' : S.teams[i].name;
+const verb = (i, base, s = base + 's') => i === S.you ? base : s;
+const town = k => S.towns[k].name;
+const goodsText = g => Object.entries(g).map(([k, n]) => `${n} ${k}`).join(' and ');
+const plural = (n, a) => `${n} ${a}${n > 1 ? 's' : ''}`;
+const rv = { cls: 'rv' };
+const cityCard = k => card({ key: k, name: town(k), frame: '#b5893a', cls: 'rv' });
+const goodCard = g => card({ key: g, name: cap(g), frame: GOODS[g], cls: 'rv' });
+const backCard = () => card({ key: 'back', name: 'Stack', frame: '#2b2118', cls: 'back rv' });
+
+function reveal(caption, cards) {
+  const r = $('reveal');
+  r.className = '';
+  r.replaceChildren(el('div', { class: 'cap' }, caption), el('div', { class: 'cards' }, ...cards));
+  void r.offsetWidth;
+  r.className = 'on';
+}
+function hideReveal() { $('reveal').className = ''; }
+function banner(text, colour) {
+  const b = $('banner');
+  b.className = '';
+  b.replaceChildren(...(colour ? [el('span', { class: 'dot', style: `background:${colour}` })] : []), text);
+  void b.offsetWidth;
+  b.className = 'on';
+}
+function setActive(i) { activeSeat = i; renderSeats(); }
+function applyStep(st) {
+  view = { ...view, seats: st.seats, evn: st.evn, round: st.round, ...(st.kind === 'round' ? { strike: S.strike } : {}) };
+  if (st.kind === 'bandits') flashHit(st);
+  renderSeats(); renderLog(); renderBoard();
+}
+function flashHit(st) {
+  const h = st.hits.find(h => h.who === S.you && (h.knight || h.lost));
+  if (h) flash(`Bandits in the ${town(st.region)} region: you lose ${h.knight ? 'a knight card' : goodsText(h.lost)}.`, 9000);
+}
+function blinkTowns(keys, filled) {
+  if (!svg) return;
+  const g = sv('g', { 'pointer-events': 'none' });
+  for (const k of keys) {
+    const t = S.towns[k];
+    g.append(sv('circle', filled ? { cx: t.x, cy: t.y, r: 28, fill: '#000', class: 'blink' }
+                                 : { cx: t.x, cy: t.y, r: 22, fill: 'none', stroke: '#000', 'stroke-width': 6, class: 'blink' }));
+  }
+  svg.append(g);
+  setTimeout(() => g.remove(), HOLD);
+}
+function walk(i, line, ms) {
+  const pawn = svg && svg.querySelector('#pawn-' + i);
+  if (!pawn || !line || line.length < 2 || REDUCED || skip) return Promise.resolve();
+  const run = [0];
+  for (let k = 1; k < line.length; k++) run.push(run[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]));
+  const total = run[run.length - 1] || 1, ease = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+  return new Promise(done => {
+    const t0 = performance.now();
+    const frame = now => {
+      const f = Math.min(1, (now - t0) / ms), d = ease(f) * total;
+      let k = 1;
+      while (k < run.length - 1 && run[k] < d) k++;
+      const u = (d - run[k - 1]) / ((run[k] - run[k - 1]) || 1);
+      pawn.setAttribute('cx', line[k - 1][0] + u * (line[k][0] - line[k - 1][0]));
+      pawn.setAttribute('cy', line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - 13);
+      if (f < 1 && !skip) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function showStep(st) {
+  const me = st.who === S.you, t = st.who === null ? null : S.teams[st.who];
+  const t0 = performance.now(), hold = async ms => { await sleep(Math.max(0, ms - (performance.now() - t0))); };
+  switch (st.kind) {
+    case 'turn':
+      setActive(st.who); banner(me ? 'Your turn' : `${t.name}'s turn`, t.colour); applyStep(st);
+      return hold(me ? 900 : 700);
+    case 'round':
+      banner(`Round ${st.n}`); applyStep(st);
+      return hold(900);
+    case 'draw': {
+      const group = [st];
+      while (queue[0] && queue[0].kind === 'draw' && queue[0].who === st.who) group.push(queue.shift());
+      const shown = me ? group.filter(g => !g.row) : group;
+      if (shown.length) {
+        reveal(me ? `You drew ${shown.map(g => 'a ' + g.card).join(' and ')} from the stack`
+                  : `${t.name} takes ${shown.map(g => g.row ? 'a ' + g.card : 'a card from the stack').join(' and ')}`,
+               shown.map(g => g.card ? animalCard(g.card, { cls: `rv ${me ? 'flip' : ''}` }) : backCard()));
+        await hold(me ? 1500 : HOLD);
+      }
+      applyStep(group[group.length - 1]);
+      return;
+    }
+    case 'travel': {
+      const pays = st.by_pass ? 'a free passage card' : plural(st.n, st.animal);
+      const tax = st.tax ? `, ${st.tax} coin tax to ${who(st.owner)}` : '';
+      if (!me) reveal(`${t.name} travels ${town(st.frm)} to ${town(st.to)}: pays ${pays}${tax}`,
+                      st.by_pass ? [specialCard(st.card, rv)] : Array.from({ length: st.n }, () => animalCard(st.animal, rv)));
+      await walk(st.who, st.line, me ? 650 : 1000);
+      applyStep(st);
+      if (!me) { blinkTowns([st.to]); await hold(HOLD); }
+      return;
+    }
+    case 'goods':
+      applyStep(st);
+      if (me) return;
+      reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}`,
+             Object.entries(st.goods).flatMap(([g, n]) => Array.from({ length: n }, () => goodCard(g))));
+      blinkTowns([st.town]);
+      return hold(HOLD);
+    case 'special':
+      applyStep(st);
+      if (me) return;
+      reveal(st.reward ? `${t.name} gets a ${SPECIAL[st.card][0]} card as reward` : `${t.name} buys a ${SPECIAL[st.card][0]} card for ${st.price} coins`,
+             [specialCard(st.card, rv)]);
+      return hold(HOLD);
+    case 'buycard':
+      applyStep(st);
+      if (me) return;
+      reveal(`${t.name} buys a ${st.card} card for ${st.price} coins`, [animalCard(st.card, rv)]);
+      return hold(HOLD);
+    case 'claim':
+      applyStep(st);
+      reveal(`${who(st.who)} ${verb(st.who, 'take')} ${town(st.town)}`, [cityCard(st.town), specialCard('knight', rv)]);
+      blinkTowns([st.town]);
+      return hold(me ? 1500 : HOLD);
+    case 'deliver':
+      applyStep(st);
+      reveal(`${who(st.who)} ${verb(st.who, 'deliver')} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCard(st.town)]);
+      blinkTowns([st.town]);
+      return hold(HOLD);
+    case 'bandits': {
+      applyStep(st);   // flashes your loss
+      const hits = st.hits.map(h => `${who(h.who)} ${h.knight ? verb(h.who, 'lose') + ' a knight'
+        : h.lost ? verb(h.who, 'lose') + ' ' + goodsText(h.lost) : (h.who === S.you ? 'are' : 'is') + ' safe'}`);
+      reveal(`Bandits strike the ${town(st.region)} region: ${hits.length ? hits.join('; ') : 'nobody there'}`,
+             [card({ key: 'bandits', name: 'Bandits', frame: '#3b2a1a', cls: 'rv' })]);
+      blinkTowns(st.towns, true);
+      return hold(HOLD);
+    }
+    default:
+      applyStep(st);
+  }
+}
+
+async function play() {
+  playing = true; skip = false;
+  document.body.classList.add('playing'); $('skipbtn').hidden = false; $('endbtn').disabled = true;
+  prompt(); renderBoard();
+  while (queue.length) {
+    const st = queue.shift();
+    if (skip) { applyStep(st); continue; }
+    await showStep(st);
+    if (!['turn', 'round'].includes(st.kind)) hideReveal();
+  }
+  hideReveal(); $('banner').className = '';
+  playing = false; view = null; activeSeat = null; skip = false;
+  document.body.classList.remove('playing'); $('skipbtn').hidden = true;
+  render(S);
 }
 
 async function loadBoard() {
   const style = localStorage.getItem('caravanBoard') || 'painted';
   $('mapbtn').textContent = style === 'painted' ? 'Show flat map' : 'Show painted map';
   const text = await (await fetch('/board.svg?style=' + style)).text();
-  $('board').innerHTML = text;
-  svg = $('board').querySelector('svg');
+  $('map').innerHTML = text;
+  svg = $('map').querySelector('svg');
   svg.removeAttribute('width'); svg.removeAttribute('height');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svg.querySelectorAll('g.town').forEach(g => g.addEventListener('click', () => {
@@ -444,6 +683,7 @@ async function boot() {
   });
   $('newbtn').addEventListener('click', newGame);
   $('endbtn').addEventListener('click', () => act({ type: 'end' }));
+  $('skipbtn').addEventListener('click', skipNow);
   api('/api/state');
 }
 boot();
