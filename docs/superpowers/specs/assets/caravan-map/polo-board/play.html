@@ -30,7 +30,8 @@
   .seat .coin b { font: 700 24px Georgia, serif; color: #f2e6c8; min-width: 30px; }
   .seat.you .coin img { width: 70px; } .seat.you .coin b { font-size: 32px; }
   .seat .sname { font-weight: 700; font-size: 14px; white-space: nowrap; }
-  .seat .smeta { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .smeta { font-size: 12px; color: var(--mute); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .note.bad { color: #f87171; font-weight: 700; }
   .seat .chips span { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
   .delta { position: absolute; right: -6px; top: -12px; font: 700 16px system-ui; animation: rise 1.4s cubic-bezier(.2,0,0,1) forwards; pointer-events: none; }
   .delta.up { color: #6ee7a0; } .delta.down { color: #f87171; }
@@ -38,7 +39,7 @@
   #banner { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; z-index: 3;
             padding: 8px 18px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); font: bold 17px Georgia, serif; pointer-events: none; }
   #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
-  #reveal { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 10px;
+  #reveal { position: absolute; left: 16px; bottom: 88px; display: none; flex-direction: column; align-items: center; gap: 10px;
             padding: 12px 18px 14px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line); border-radius: 12px; z-index: 3;
             pointer-events: none; width: max-content; max-width: 72%; }
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
@@ -46,7 +47,7 @@
   #reveal .cards { gap: 10px; flex-wrap: wrap; justify-content: center; }
   .tc.rv { width: 124px; } .tc.rv .cname { font-size: 15px; }
   .tc.flip { animation: flip .45s cubic-bezier(.2,0,0,1); }
-  @keyframes rvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes rvin { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes drop { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
   .blink { animation: blink 2s steps(1, end) forwards; }
@@ -243,21 +244,29 @@ function prompt() {
 }
 
 function render(s) {
-  const prev = S;
-  if (prev && s.gid !== prev.gid && s.steps.length) {         // new game: play the bots who go before you
+  const prev = S, fresh = !prev || s.gid !== prev.gid;
+  if (prev && fresh) { for (const k in shownCoins) delete shownCoins[k]; $('banner').className = ''; hideReveal(); activeSeat = null; }
+  if (prev && fresh && s.steps.length) {                      // new game: play the bots who go before you
     queue = s.steps.slice(); lastStep = s.stepn;
     view = { seats: s.steps[0].seats, evn: 0, round: 1, strike: s.strike };
   }
-  else if (lastStep === null || !prev || s.gid !== prev.gid || s.stepn < lastStep) { lastStep = s.stepn; queue = []; }
+  else if (lastStep === null || fresh || s.stepn < lastStep) { lastStep = s.stepn; queue = []; }
   else if (s.stepn > lastStep) {
-    if (!playing) view = { seats: prev.teams, evn: prev.evn, round: prev.round, strike: prev.strike };
-    queue.push(...s.steps.filter(x => x.id > lastStep));
+    const steps = s.steps.filter(x => x.id > lastStep);
     lastStep = s.stepn;
+    if (!playing && steps.every(x => x.who === s.you)) peek(steps);      // your own moves: shown at once, no replay
+    else {
+      if (!playing) view = { seats: prev.teams, evn: prev.evn, round: prev.round, strike: prev.strike };
+      queue.push(...steps);
+    }
   }
   S = s;
+  const replay = playing || queue.length > 0;
   prompt();
-  renderSeats(); renderHere(); renderCards(); renderBoard(); renderLog(); if (!playing) renderModal();
-  $('endbtn').disabled = s.phase !== 'act' || playing;
+  renderSeats(); renderBoard(); renderLog();
+  if (!replay || fresh) { renderHere(); renderCards(); }     // the card rows and your panel wait for the replay
+  if (!replay) renderModal();                                 // so does a reward or objective choice
+  $('endbtn').disabled = s.phase !== 'act' || replay;
   if (queue.length && !playing) play();
 }
 
@@ -287,7 +296,7 @@ function renderSeats() {
     shownCoins[t.i] = coins;
     const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { style: `background:${GOODS[g]}` }, `${n} ${g}`)));
     return el('div', { class: `seat ${me ? 'bc you' : spots[bots.indexOf(team)]} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}` },
-      coin, el('div', { class: 'sname' }, me ? 'You' : t.name, ` (${t.score} points)`), el('div', { class: 'smeta', title: meta }, meta), chips);
+      coin, el('div', { class: 'sname', title: `Points: coins plus ${S.cappts} for every capital owned` }, me ? 'You' : t.name, ` (${t.score} points)`), el('div', { class: 'smeta', title: meta }, meta), chips);
   }));
 }
 
@@ -414,23 +423,25 @@ function renderModal() {
 }
 
 function newGame() {
+  if (playing) skipNow();
   const boxes = Object.entries(BOTS).map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', value: k, checked: k !== 'traveller' || null }), n));
   const last = localStorage.getItem('caravanHome') || 'venice';
   const homes = S.homes.map(h => el('label', {}, el('input', { type: 'radio', name: 'home', value: h.town, checked: h.town === last || null }),
     el('span', { class: 'dot', style: `background:${GOODS[h.good]}` }), `${h.name} (${h.good})`));
   const start = el('button', { class: 'main', onclick: () => {
     const bots = [...$('modalbox').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
-    if (!bots.length || bots.length > 4) return flash('Pick 1 to 4 bots.');
+    if (!bots.length || bots.length > 4) { err.textContent = 'Pick 1 to 4 bots.'; return; }
     const home = ($('modalbox').querySelector('input[name=home]:checked') || {}).value;
     if (home) localStorage.setItem('caravanHome', home);
-    delete $('modal').dataset.keep; api('/api/new', { bots, home });
+    delete $('modal').dataset.keep; $('modal').className = ''; api('/api/new', { bots, home });
   } }, 'Start');
+  const err = el('div', { class: 'note bad' });
   $('modalbox').replaceChildren(el('h2', {}, 'New game'),
     el('div', { class: 'note' }, 'Your home city. You own it: the others pay you 1 coin to come in. You start there with its goods and a first trip.'),
     el('div', { class: 'bots' }, ...homes),
     el('div', { class: 'note', style: 'margin-top:12px' }, 'Pick 1 to 4 bots to play against.'),
-    el('div', { class: 'bots' }, ...boxes), el('div', { class: 'row', style: 'margin-top:10px' }, start,
-      el('button', { onclick: () => { delete $('modal').dataset.keep; render(S); } }, 'Cancel')));
+    el('div', { class: 'bots' }, ...boxes), err, el('div', { class: 'row', style: 'margin-top:10px' }, start,
+      el('button', { onclick: () => { delete $('modal').dataset.keep; $('modal').className = ''; render(S); } }, 'Cancel')));
   delete $('modal').dataset.zoom; $('modal').dataset.keep = '1'; $('modal').className = 'on';
 }
 
@@ -465,11 +476,6 @@ function renderBoard() {
               sv('polyline', { ...line, stroke: c, 'stroke-width': 5 }),
               sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 4, 'pointer-events': 'none' }));
   }
-  for (const k of Object.keys(S.regions)) {          // on top of the goal and route rings, under the travel rings
-    const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
-    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': '3 2', 'pointer-events': 'none' }));
-    ov.append(cityPiece(t.x, t.y, c));
-  }
   const seen = {};
   for (const r of S.reach) {
     if (seen[r.to] && seen[r.to].ok) continue;
@@ -484,16 +490,21 @@ function renderBoard() {
     ring.addEventListener('click', () => act({ type: 'move', to: r.to }));
     ov.append(ring);
   }
+  for (const k of Object.keys(S.regions)) {          // on top of every ring; clicks go through to the ring below
+    const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
+    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': '3 2', 'pointer-events': 'none' }));
+    ov.append(cityPiece(t.x, t.y, c));
+  }
   svg.append(ov);
   renderPawns();
 }
 
 // Bart, 2026-12-06: a city piece like a board game's, on every capital: white when nobody owns it, else the owner's colour
 const PIECE = [['M-2 0L4-4L4-15L-2-11Z', 'side'], ['M-7-18L-1-22L4-15L-2-11Z', 'top'], ['M-12 0L-2 0L-2-11L-7-18L-12-11Z', 'front'],
-               ['M-2-7L10-7L16-11L4-11Z', 'top'], ['M-2 0L10 0L10-7L-2-7Z', 'front'], ['M10 0L16-4L16-11L10-7Z', 'side']];
+               ['M-2-7L6-7L12-11L4-11Z', 'top'], ['M-2 0L6 0L6-7L-2-7Z', 'front'], ['M6 0L12-4L12-11L6-7Z', 'side']];
 function cityPiece(x, y, c) {
   const fill = { front: c, side: `color-mix(in srgb, ${c} 66%, #000)`, top: `color-mix(in srgb, ${c} 78%, #fff)` };
-  const g = sv('g', { transform: `translate(${x - 2.5} ${y + 11}) scale(1.25)`, 'pointer-events': 'none', class: 'piece' });
+  const g = sv('g', { transform: `translate(${x - 2} ${y + 10}) scale(1.15)`, 'pointer-events': 'none', class: 'piece' });
   for (const [d, face] of PIECE) g.append(sv('path', { d, style: `fill:${fill[face]}`, stroke: '#000', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
   return g;
 }
@@ -511,7 +522,10 @@ function renderPawns() {
     ts.forEach((t, j) => {
       const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 10 : 0;
       const x = p.x + d * Math.cos(a), y = p.y - lift(town) + d * Math.sin(a) - (ts.length > 1 ? 4 : 0);
-      g.append(sv('circle', { id: 'pawn-' + t.i, cx: x, cy: y, r: t.persona === 'you' ? 8 : 6.5, fill: t.colour, stroke: '#000', 'stroke-width': 1.8 }));
+      const r = t.persona === 'you' ? 8 : 6.5, pawn = sv('g', { id: 'pawn-' + t.i, transform: `translate(${x} ${y})` });
+      pawn.append(sv('circle', { r: r + 2.4, fill: '#fff', stroke: '#000', 'stroke-width': 1.2 }),     // white ring: a pawn on its own piece stays visible
+                  sv('circle', { r, fill: t.colour, stroke: '#000', 'stroke-width': 1.2 }));
+      g.append(pawn);
     });
   }
   svg.append(g);
@@ -519,7 +533,14 @@ function renderPawns() {
 
 // playback ----------------------------------------------------------------------------------------------------------
 const sleep = ms => skip ? Promise.resolve() : new Promise(r => { const id = setTimeout(r, ms); wake.push(() => { clearTimeout(id); r(); }); });
-function skipNow() { skip = true; wake.splice(0).forEach(f => f()); }
+function skipNow() { skip = true; wake.splice(0).forEach(f => f()); document.querySelectorAll('.blink').forEach(b => b.remove()); }
+let peekTimer = null;
+function peek(steps) {           // your own stack draw: the card shows 1.5 s, the page stays yours to click
+  const drawn = steps.filter(x => x.kind === 'draw' && !x.row && x.card);
+  if (!drawn.length) return;
+  reveal(`You drew ${drawn.map(g => 'a ' + g.card).join(' and ')} from the stack`, drawn.map(g => animalCard(g.card, { cls: 'rv flip' })));
+  clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, 1500);
+}
 const who = i => i === S.you ? 'You' : S.teams[i].name;
 const verb = (i, base, s = base + 's') => i === S.you ? base : s;
 const town = k => S.towns[k].name;
@@ -579,8 +600,7 @@ function walk(i, line, ms, from, to) {
       let k = 1;
       while (k < run.length - 1 && run[k] < d) k++;
       const u = (d - run[k - 1]) / ((run[k] - run[k - 1]) || 1);
-      pawn.setAttribute('cx', line[k - 1][0] + u * (line[k][0] - line[k - 1][0]));
-      pawn.setAttribute('cy', line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - (lift(from) + (lift(to) - lift(from)) * ease(f)));
+      pawn.setAttribute('transform', `translate(${line[k - 1][0] + u * (line[k][0] - line[k - 1][0])} ${line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - (lift(from) + (lift(to) - lift(from)) * ease(f))})`);
       if (f < 1 && !skip) requestAnimationFrame(frame); else done();
     };
     requestAnimationFrame(frame);
@@ -630,21 +650,21 @@ async function showStep(st) {
     case 'goods':
       applyStep(st);
       if (me) return;
-      reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}`,
+      reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}` +
+             (st.owner != null ? `: ${st.paid} coin${st.paid > 1 ? 's' : ''} to ${st.owner === S.you ? 'you' : S.teams[st.owner].name}, who owns the market` : ''),
              Object.entries(st.goods).flatMap(([g, n]) => Array.from({ length: n }, () => goodCard(g))));
       blinkTowns([st.town]);
       return hold(HOLD);
-    case 'special':
-      applyStep(st);
+    case 'special': case 'buycard': {         // cards bought in one go show together
+      const group = [st], cards = ['special', 'buycard'];
+      while (queue[0] && cards.includes(queue[0].kind) && queue[0].who === st.who) group.push(queue.shift());
+      applyStep(group[group.length - 1]);
       if (me) return;
-      reveal(st.reward ? `${t.name} gets a ${SPECIAL[st.card][0]} card as reward` : `${t.name} buys a ${SPECIAL[st.card][0]} card for ${st.price} coins`,
-             [specialCard(st.card, rv)]);
+      const what = g => g.kind === 'buycard' ? `buys a ${g.card} card for ${g.price} coins`
+        : g.reward ? `gets a ${SPECIAL[g.card][0]} card as reward` : `buys a ${SPECIAL[g.card][0]} card for ${g.price} coins`;
+      reveal(`${t.name} ${group.map(what).join(', ')}`, group.map(g => g.kind === 'buycard' ? animalCard(g.card, rv) : specialCard(g.card, rv)));
       return hold(HOLD);
-    case 'buycard':
-      applyStep(st);
-      if (me) return;
-      reveal(`${t.name} buys a ${st.card} card for ${st.price} coins`, [animalCard(st.card, rv)]);
-      return hold(HOLD);
+    }
     case 'claim':
       applyStep(st);
       reveal(`${who(st.who)} ${verb(st.who, 'take')} ${town(st.town)}`, [cityCard(st.town), specialCard('knight', rv)]);
@@ -656,6 +676,7 @@ async function showStep(st) {
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'bandits': {
+      setActive(null); banner(`End of round ${st.round}: bandits`);
       applyStep(st);   // flashes your loss
       const hits = st.hits.map(h => `${who(h.who)} ${h.knight ? verb(h.who, 'lose') + ' a knight'
         : h.lost ? verb(h.who, 'lose') + ' ' + goodsText(h.lost) : (h.who === S.you ? 'are' : 'is') + ' safe'}`);
@@ -670,7 +691,7 @@ async function showStep(st) {
 }
 
 async function play() {
-  playing = true; skip = false;
+  playing = true; skip = false; clearTimeout(peekTimer);
   document.body.classList.add('playing'); $('skipbtn').hidden = false; $('endbtn').disabled = true;
   prompt(); renderBoard();
   while (queue.length) {

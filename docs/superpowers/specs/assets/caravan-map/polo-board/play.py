@@ -185,8 +185,13 @@ class Table(Game):
         if n:
             self.trail.append(('goods', t.carry - before))
             got = t.carry - before
-            self.step('goods', t, town=t.town, goods=dict(got), card=next(iter(got)))
+            self.step('goods', t, town=t.town, goods=dict(got), card=next(iter(got)), **self.market_to(t, got))
         return n
+
+    def market_to(self, t: Team, got) -> dict:
+        """Who the goods money went to: the region capital's owner, or nobody (the bank)."""
+        o = self.market_owner(t.town)
+        return {'owner': o if o not in (None, t.i) else None, 'paid': sum(VALUE[g] * n for g, n in got.items())}
 
     def bandits(self, r: int):
         region = self.strike[r]
@@ -317,6 +322,9 @@ class Table(Game):
             parts.append('buys a transport card')
         self.say(f'{NAMES[t.persona]} ' + (', '.join(parts) if parts else 'waits and draws cards')
                  + f'. Coins {coins} > {t.coins}.')
+        steps = self.steps_()
+        if steps and steps[-1]['who'] == t.i:
+            steps[-1]['evn'] = self.evn       # the turn's line shows with its last step, not with the next turn
 
     # your actions -----------------------------------------------------------------------------------------------
     def act(self, a: dict):
@@ -420,7 +428,7 @@ class Table(Game):
         self.stock[t.town][good] -= 1
         t.carry[good] += 1
         self.pay_market(t, VALUE[good])
-        self.step('goods', t, town=t.town, goods={good: 1}, card=good)
+        self.step('goods', t, town=t.town, goods={good: 1}, card=good, **self.market_to(t, {good: 1}))
         if self.moved:
             self.stopped = True           # buying on arrival ends the journey (polosim --buy arrive)
         else:
