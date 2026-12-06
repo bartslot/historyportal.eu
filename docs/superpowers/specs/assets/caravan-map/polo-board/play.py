@@ -121,24 +121,27 @@ class Table(Game):
 
     def bandits(self, r: int):
         region = self.strike[r]
-        before = {t.i: (t.spec['knight'], sum(t.carry.values())) for t in self.teams}
+        before = {t.i: (t.spec['knight'], Counter(t.carry)) for t in self.teams}
         super().bandits(r)
         hit = []
         for t in self.teams:
             if REGION_OF[t.town] != region:
                 continue
-            k, g = before[t.i]
+            k, carry = before[t.i]
+            who, you = NAMES[t.persona], t is self.you
+            lost = carry - t.carry
             if t.spec['knight'] < k:
-                hit.append(f'{NAMES[t.persona]} lose a knight')
-            elif sum(t.carry.values()) < g:
-                hit.append(f'{NAMES[t.persona]} lose {g - sum(t.carry.values())} goods')
+                hit.append(f'{who} {"lose" if you else "loses"} a knight')
+            elif lost:
+                hit.append(f'{who} {"lose" if you else "loses"} {cargo_text(lost)} in {name(t.town)}')
             else:
-                hit.append(f'{NAMES[t.persona]} are safe')
+                hit.append(f'{who} {"are" if you else "is"} safe')
         self.say(f'Bandits strike the {name(region)} region: ' + ('; '.join(hit) if hit else 'nobody there') + '.')
 
     # flow -------------------------------------------------------------------------------------------------------
     def say(self, text: str):
         self.events.append(f'R{self.rnd + 1}: {text}')
+        self.evn = getattr(self, 'evn', 0) + 1     # events ever said: the page finds the new ones
         del self.events[:-60]
 
     def pending(self) -> bool:
@@ -408,6 +411,21 @@ class Table(Game):
                 for x, y in LINES[s['from'], s['to'], 'water' if s['land'] == 'water' else 'land']]
         return {'to': to, 'name': name(to), 'why': why, 'steps': steps, 'line': line}
 
+    def danger(self) -> str | None:
+        """What this round's bandits will take from you if you end the round where you are; None when safe."""
+        t, region = self.you, self.strike[self.rnd]
+        if REGION_OF[t.town] != region:
+            return None
+        if self.owner.get(region) == t.i or self.owner.get(t.town) == t.i or t.taxed_at == t.town:
+            return None
+        if t.spec['knight']:
+            return 'a knight card'
+        lose, out = sum(t.carry.values()) // 2, Counter()
+        for g in sorted(t.carry, key=lambda g: -VALUE[g]):
+            k = min(lose, t.carry[g])
+            out[g], lose = k, lose - k
+        return cargo_text(+out) or None
+
     def where_to_buy(self) -> dict:
         """For each good your objective still needs: the towns that have it now, nearest first."""
         t = self.you
@@ -495,7 +513,7 @@ class Table(Game):
             'buycards': sorted(self.missing_cards()) if can_trade else [],
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
                        if can_trade and t.spec['fortify'] and not self.fortified else [],
-            'sources': self.where_to_buy(), 'route': self.guide(),
+            'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
             'value': VALUE, 'pay': PAY,
         }

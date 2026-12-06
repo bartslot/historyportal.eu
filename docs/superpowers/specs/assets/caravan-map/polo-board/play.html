@@ -67,6 +67,8 @@
   .bigobj ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
   .way { border-left: 3px solid #dc2626; padding: 4px 10px; margin: 2px 0 10px; font-size: 13px; line-height: 1.5; }
   .coins { color: #f2b33d; text-transform: none; letter-spacing: 0; font-weight: 700; }
+  .danger { background: rgba(185, 28, 28, .18); border-left: 3px solid #f87171; padding: 6px 10px; margin: 2px 0 10px; font-size: 13px; }
+  #log .bad { color: #f87171; font-weight: 700; }
   #spechint { font-size: 12px; color: var(--mute); max-width: 260px; margin-top: 4px; }
   .goods span { display: inline-block; margin-right: 6px; }
   .ok { color: #6ee7a0; }
@@ -176,9 +178,9 @@ async function api(path, body) {
   render(j);
 }
 const act = a => api('/api/act', a);
-function flash(msg) {
+function flash(msg, ms = 4000) {
   const p = $('prompt'); p.textContent = msg; p.className = 'err';
-  clearTimeout(errTimer); errTimer = setTimeout(() => { p.className = ''; prompt(); }, 4000);
+  clearTimeout(errTimer); errTimer = setTimeout(() => { p.className = ''; prompt(); }, ms);
 }
 
 function prompt() {
@@ -198,13 +200,17 @@ function prompt() {
 }
 
 function render(s) {
+  const fresh = S && s.evn > S.evn ? s.events.slice(0, s.evn - S.evn) : [];
   S = s;
+  const hit = fresh.find(e => /You lose/.test(e));
+  if (hit) flash(hit.replace(/^R\d+: /, ''), 9000);
   $('round').textContent = `Round ${s.round} of ${s.rounds}`;
   prompt();
   renderTeams(); renderHere(); renderCards(); renderBoard(); renderModal();
-  $('bandits').textContent = `This round: the ${s.towns[s.strike.now].name} region (${s.regions[s.strike.now].join(', ')}).` +
-    (s.strike.next ? ` Next round: ${s.towns[s.strike.next].name} region.` : '');
-  $('log').replaceChildren(...s.events.map(e => el('div', {}, e)));
+  $('bandits').textContent = `This round: the ${s.towns[s.strike.now].name} region (${s.regions[s.strike.now].join(', ')}), red on the map.` +
+    (s.strike.next ? ` Next round: ${s.towns[s.strike.next].name} region, dashed red.` : '') +
+    ' End a round there and they take half your goods, or a knight card if you have one.';
+  $('log').replaceChildren(...s.events.map(e => el('div', { class: /You lose/.test(e) ? 'bad' : null }, e)));
   $('endbtn').disabled = s.phase !== 'act';
 }
 
@@ -225,6 +231,8 @@ function renderHere() {
   const owner = h.owner !== null ? S.teams[h.owner].name : null;
   box.push(el('div', { class: 'note' }, (h.capital ? 'Capital of its region. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : (h.capital ? 'Nobody owns it.' : ''))));
   if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: your cargo cannot be bought here.'));
+  if (S.danger) box.push(el('div', { class: 'danger' }, el('b', {}, 'Bandits strike here at the end of this round. '),
+    `Stay and you lose ${S.danger}. Travel out of the red towns before you end your turn.`));
   if (S.route) box.push(wayBox(S.route));
   for (const g of h.goods) {
     const can = trading && g.need > 0 && g.stock > 0 && me.coins >= g.price && !h.goal;
@@ -356,6 +364,12 @@ function renderBoard() {
   let ov = svg.querySelector('#ov');
   if (ov) ov.remove();
   ov = sv('g', { id: 'ov' });
+  for (const t of Object.values(S.towns)) {
+    if (t.region === S.strike.now)
+      ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'rgba(185,28,28,.32)', stroke: '#b91c1c', 'stroke-width': 2, 'pointer-events': 'none' }));
+    else if (t.region === S.strike.next)
+      ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'none', stroke: '#b91c1c', 'stroke-width': 2, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }));
+  }
   for (const [k, t] of Object.entries(S.towns)) {
     if (t.owner === null) continue;
     const c = S.teams[t.owner].colour;
