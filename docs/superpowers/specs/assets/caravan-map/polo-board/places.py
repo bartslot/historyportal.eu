@@ -9,6 +9,8 @@ Accuracy pass (2026-12-05):
   silk cloth of Tabriz and Yazd ("yasdi"), Indian spices landed at Hormuz, Gulf pearls through Kish (Qais).
 - Roads are the Seljuk caravan road across Anatolia, the Trebizond road, the Great Khorasan Road (Baghdad to
   Hamadan), the desert road by Palmyra, and Polo's way south: Yazd, Kerman, Camadi (Jiroft), down to Hormuz.
+- Four goods only (Bart, 2026-12-06): glass (Venice, Aleppo, Damascus), silk (Yazd, Isfahan), spices (Hormuz),
+  jade (Tabriz: Khotan jade sold in the Ilkhan capital; Khotan itself is off the board). Carpets and pearls are out.
 - Ferry: the Tigris carried goods downstream from Mosul to Baghdad and Basra; upstream went by land.
 - Venice (added 2026-12-05): the Polos sailed from Venice to Acre in 1271 and came home in 1295 by Trebizond,
   Constantinople and Negroponte. Venice sells glass: the glassmakers' guild statute (Capitulare de fiolaris) is
@@ -35,13 +37,13 @@ roads give the towns with two ways out a third:
 # key: (name, lng, lat, kind, sells)   kind: city (walled, big market) | village | port (village on the water)
 TOWNS = {
     'constantinople': ('Constantinople', 28.98, 41.01, 'city', None),
-    'konya': ('Konya', 32.48, 37.87, 'city', 'carpets'),
+    'konya': ('Konya', 32.48, 37.87, 'city', None),
     'trebizond': ('Trebizond', 39.72, 41.00, 'city', None),
     'aleppo': ('Aleppo', 37.16, 36.20, 'city', 'glass'),
     'damascus': ('Damascus', 36.29, 33.51, 'city', 'glass'),
-    'tabriz': ('Tabriz', 46.29, 38.08, 'city', 'silk'),
+    'tabriz': ('Tabriz', 46.29, 38.08, 'city', 'jade'),
     'baghdad': ('Baghdad', 44.36, 33.31, 'city', None),
-    'isfahan': ('Isfahan', 51.67, 32.65, 'city', None),
+    'isfahan': ('Isfahan', 51.67, 32.65, 'city', 'silk'),
     'hormuz': ('Hormuz', 56.95, 27.12, 'city', 'spices'),
     'sinope': ('Sinope', 35.15, 42.02, 'port', None),
     'kayseri': ('Kayseri', 35.49, 38.72, 'village', None),
@@ -51,7 +53,7 @@ TOWNS = {
     'acre': ('Acre', 35.08, 32.93, 'port', None),
     'mosul': ('Mosul', 43.13, 36.34, 'village', None),
     'basra': ('Basra', 47.81, 30.51, 'port', None),
-    'kish': ('Kish', 53.98, 26.53, 'port', 'pearls'),
+    'kish': ('Kish', 53.98, 26.53, 'port', None),
     'hamadan': ('Hamadan', 48.51, 34.80, 'village', None),
     'saveh': ('Saveh', 50.36, 35.02, 'village', None),
     'kashan': ('Kashan', 51.43, 33.98, 'village', None),
@@ -139,6 +141,16 @@ LAND_FIX = {
     ('damascus', 'baghdad'): ['desert'] * 4,            # the Syrian desert by Palmyra, painted half green
     ('konya', 'ayas'): ['mountains'],                   # the Cilician Gates, a pass over the Taurus
     ('basra', 'shiraz'): ['steppe', 'mountains', 'mountains'],   # Khuzistan plain, then the Kazerun passes
+    # Accuracy pass for the terrain boards (2026-12-06): the painting's colours put these roads in the wrong land.
+    ('constantinople', 'konya'): ['steppe'] * 2,        # Nicaea, Dorylaeum, Philomelion: the Anatolian plateau steppe
+    ('erzurum', 'tabriz'): ['mountains'] * 3,           # the Armenian highland past Ararat (Polo's Noah's mountain)
+    ('ayas', 'kayseri'): ['mountains'],                 # by Sis over the Taurus and Anti-Taurus
+    ('kashan', 'yazd'): ['desert'],                     # Nain and the edge of the great salt desert
+    ('yazd', 'kerman'): ['desert'],                     # Polo's seven days from Yazd, desert and scrub
+    ('kerman', 'hormuz'): ['mountains'] * 2,            # Polo's long descent from Kerman by Camadi to the Hormuz plain
+    ('shiraz', 'hormuz'): ['mountains'] * 3,            # across the southern Zagros by Lar
+    ('durazzo', 'thessalonica'): ['mountains'],         # the Via Egnatia over the Candavian mountains by Ohrid
+    ('thessalonica', 'constantinople'): ['steppe'] * 3, # the Via Egnatia across the Thracian plain
 }
 
-GOODS = {'silk': '#b02a6b', 'spices': '#b5401f', 'glass': '#1f6f9a', 'carpets': '#8a5a14', 'pearls': '#4d6b75'}
+GOODS = {'glass': '#1f6f9a', 'silk': '#b02a6b', 'spices': '#b5401f', 'jade': '#2f7d5b'}

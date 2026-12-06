@@ -16,14 +16,18 @@ like a pokémon card or a magic card. We then create the game together with chat
 
 ## The pictures (27)
 
+Each transport card shows the land it pays for, the same colour as its roads on the board (Bart, 2026-12-06:
+"a camel card shows the desert, a donkey in the mountains, a horse on the steppe"): horse steppe green, donkey
+mountains grey, camel desert orange, boat sea blue.
+
 One picture per kind of card. The city pictures serve both the objective cards and the capital (ownership) cards.
 
 | # | Card | In the deck | Picture (pass 1 subject) | Ink |
 |---|---|---|---|---|
 | **Transport** |||||
-| 1 | Horse | 24 | A Turkoman horse with a light pack and a Persian rider on a dusty caravan road, three-quarter view, low hills behind | 10-14% |
-| 2 | Camel | 16 | A string of three loaded dromedaries tied nose to tail, a cameleer walking ahead holding the lead rope, cloth bales and rolled bolts on the saddles | 10-14% |
-| 3 | Donkey | 26 | A Persian donkey with full panniers led by a boy on a stony track, a mud-brick village wall behind | 10-14% |
+| 1 | Horse | 24 | A Turkoman horse and rider on the open STEPPE: wide grass plain, big sky, no mountains | 5-8% |
+| 2 | Camel | 16 | A string of three loaded dromedaries and a cameleer crossing the DESERT: flat sand, low dunes, empty horizon | 5-8% |
+| 3 | Donkey | 26 | A Persian donkey with full panniers led on a steep stony MOUNTAIN path, rocky slopes and peaks behind | 8-12% |
 | 4a | Boat (Mediterranean, Black Sea) | 7 | A Venetian merchant galley of about 1290 under one lateen sail, oars out, two steering oars at the stern, cargo bales amidships, a coast with a walled town far behind | 5-8% (sea) |
 | 4b | Boat (Gulf) | 7 | A sewn Gulf ship at the Hormuz shore: planks stitched with cord, one mast, one sail, one steering oar, no deck, cargo under hides, horses being led aboard on a plank | 5-8% (sea) |
 | **Special cards** |||||

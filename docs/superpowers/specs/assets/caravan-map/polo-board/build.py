@@ -18,8 +18,8 @@ SPACING = 24      # map pixels between land samples on a road; 3 or more samples
 BIG = 1.8         # towns and their labels, scaled up so the board reads across a classroom
 # The painting decides the land of a road, and the land decides the card (v4 rule). A road is paid whole: 1 card, 2 for
 # a long road, never stopped on (Bart, 2026-12-06: "Less stops, more choice").
-LAND = {'steppe': ('#7d9a2c', 'horse'), 'desert': ('#d9892b', 'camel'),
-        'mountains': ('#5b4b8a', 'donkey'), 'water': ('#1f5f99', 'boat')}
+LAND = {'steppe': ('#3f8f2a', 'horse'), 'desert': ('#e07418', 'camel'),     # Bart, 2026-12-06: green, orange,
+        'mountains': ('#6e6e6e', 'donkey'), 'water': ('#1d5fa3', 'boat')}  # mountains grey, sea blue
 
 # Label offsets in map pixels (dx, dy, text-anchor); default is right of the marker.
 LABEL = {
