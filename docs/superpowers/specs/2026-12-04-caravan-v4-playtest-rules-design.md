@@ -136,3 +136,18 @@ capital a turn and give up an objective once a turn.
 4. Ferries: which waters, how far a ferry goes, how many teams ride it.
 5. How many rounds a game lasts, and whether a team that has delivered draws a new objective.
 6. Growing markets: what exactly a city gets after a team trades goods there.
+
+## Far goals pay more (2026-12-06)
+
+Bart, playing against the bots: "Venice is so far off and not very connected I don't want to go there ever", and
+Aleppo and Damascus sell glass next to each other. An objective paid the same for a goal next door as for one across
+the board. Bart chose: far goals pay more.
+
+- A delivery pays its goods plus 1 coin for every card of reach: the cheapest way, in cards, from the nearest market of
+  the farthest good to the goal city (`polosim.reach`, `--far 1`). Silk to Venice: 10 becomes 18.
+- Bot test, 1500 games each: far 0 / 1 / 2 gives a winner of 46 / 62 / 77 points and Venice 3.5% / 4.6% / 5.0% of all
+  deliveries. Far 2 halves what capitals are worth next to coins (warlord wins 11%); far 1 keeps the bots in balance.
+- Venice is still a corner: the extra pay makes a Venice goal worth taking, not a place to visit for glass.
+
+Also from the same playtest: a route guide (red line to the next stop, the steps written out), restock and resale
+shown in the panel, coins shown by your hand, and the game saved to disk so a server restart keeps it.

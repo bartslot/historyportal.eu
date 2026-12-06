@@ -380,7 +380,7 @@ class Table(Game):
         self.bank_in += self.opt.knight
         card = self.srow[i]
         self.take_special(t, card)
-        self.say(f'You buy a {SPECIAL_NAME[card]} card.')
+        self.say(f'You buy a {SPECIAL_NAME[card]} card for {self.opt.knight} coins (coins {t.coins + self.opt.knight} > {t.coins}).')
 
     def missing_cards(self) -> set:
         """Animals you lack for a road out of your town (a free passage card does not count as lacking)."""
@@ -451,7 +451,8 @@ class Table(Game):
 
     def objective(self, o) -> dict:
         dest, cargo = o
-        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': sum(PAY[g] * n for g, n in cargo.items()),
+        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': polosim.obj_pay(o, self.opt.far),
+                'far': self.opt.far * polosim.reach(o),
                 'cost': sum(VALUE[g] * n for g, n in cargo.items())}
 
     def state(self) -> dict:
@@ -517,6 +518,9 @@ def table() -> Table:
     if GAME['table'] is None:
         try:
             GAME['table'] = pickle.loads(SAVE.read_bytes())
+            for k, v in vars(polosim.options([])).items():     # rules added since the save keep their default
+                if not hasattr(GAME['table'].opt, k):
+                    setattr(GAME['table'].opt, k, v)
         except (OSError, pickle.UnpicklingError, AttributeError, EOFError):
             GAME['table'] = Table(DEFAULT_BOTS, random.randrange(10**6))
             save()

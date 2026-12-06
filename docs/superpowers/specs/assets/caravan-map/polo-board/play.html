@@ -66,6 +66,7 @@
   .bigobj > div { max-width: 360px; }
   .bigobj ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
   .way { border-left: 3px solid #dc2626; padding: 4px 10px; margin: 2px 0 10px; font-size: 13px; line-height: 1.5; }
+  .coins { color: #f2b33d; text-transform: none; letter-spacing: 0; font-weight: 700; }
   #spechint { font-size: 12px; color: var(--mute); max-width: 260px; margin-top: 4px; }
   .goods span { display: inline-block; margin-right: 6px; }
   .ok { color: #6ee7a0; }
@@ -108,6 +109,7 @@
         <li>Travel: a road costs 1 card of its land, 2 for a long road (split band). Sea and river: 1 boat. Go as far as your cards pay.</li>
         <li>Buy your goods when you arrive in a town; buying stops your journey. Cargo must come from another town than its goal.</li>
         <li>A town that makes a good gets 1 back at the end of every round (Hormuz 2 spices), up to 3 (Tabriz 2 jade). Goods delivered to a city go on sale there.</li>
+        <li>Far goals pay more: 1 extra coin for every card between the nearest market of a good and the goal city.</li>
         <li>Arrive at the goal city with the cargo: it pays at once, you get special cards (1, then 2, then 3) and a new objective.</li>
         <li>Trade (in your town, all in one turn): buy goods, special cards in cities, take the capital with knights, fortify one capital, buy a card you miss for a road from here (2 coins), give up an objective you cannot pay.</li>
         <li>Capitals: 1 knight takes a free one, 2 a rival's, 3 if fortified. At most 2 a team. Goods bought in its region pay the owner. Entering a rival's town costs 1 coin tax.</li>
@@ -119,7 +121,7 @@
 </main>
 <footer>
   <div class="group"><h3>Face up</h3><div class="cards" id="market"></div></div>
-  <div class="group"><h3>Your cards</h3><div class="cards" id="hand"></div></div>
+  <div class="group"><h3>Your cards <span id="mycoins" class="coins"></span></h3><div class="cards" id="hand"></div></div>
   <div class="group"><h3>Special cards for sale</h3><div class="cards" id="specials"></div><div id="spechint"></div></div>
   <div class="group"><h3>Your special cards</h3><div class="cards" id="myspec"></div></div>
   <div class="group"><h3>Your objective</h3><div class="cards" id="objective"></div></div>
@@ -264,6 +266,7 @@ function renderCards() {
   const draw = S.phase === 'draw';
   $('market').replaceChildren(...S.row.map((a, i) => animalCard(a, { pick: draw ? () => act({ type: 'draw', i }) : null })),
     card({ key: 'back', name: 'Stack', frame: '#2b2118', sub: `${S.stack} left`, cls: 'back', pick: draw && S.stack ? () => act({ type: 'draw', i: null }) : null }));
+  $('mycoins').textContent = `(${S.teams[S.you].coins} coins)`;
   $('hand').replaceChildren(...ANIMALS.map(a => animalCard(a, { count: S.hand[a] || 0, zero: !S.hand[a] })));
   const buy = S.here.city && S.here.can_trade && S.teams[S.you].coins >= S.price;
   $('specials').replaceChildren(...S.srow.map((k, i) => specialCard(k, { sub: `${S.price} coins`,
@@ -306,7 +309,7 @@ function showObjective() {
   });
   $('modalbox').replaceChildren(el('h2', {}, `Bring your cargo to ${o.name}`),
     el('div', { class: 'row bigobj' }, big, el('div', {}, el('ul', {}, ...lines),
-      el('div', { class: 'note' }, `Pays ${o.pay} coins when you arrive. The goods cost ${o.cost}.`),
+      el('div', { class: 'note' }, `Pays ${o.pay} coins when you arrive${o.far ? ` (${o.far} of it for the distance)` : ''}. The goods cost ${o.cost}.`),
       el('div', { class: 'note' }, 'On the map: the gold disc is the goal, the dashed rings sell what you still need.'),
       el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { onclick: closeZoom }, 'Close')))));
   const m = $('modal');

@@ -147,6 +147,18 @@ def make_objectives(rng: random.Random, n: int = 40) -> deque:
     return out
 
 
+def reach(obj: tuple) -> int:
+    """Cards from the nearest market of the farthest good to the goal city: how far the objective sends you."""
+    dest, cargo = obj
+    return max(min(DIST[p][dest] for p, v in PRODUCERS.items() if v[0] == g and p != dest) for g in cargo)
+
+
+def obj_pay(obj: tuple, far: int) -> int:
+    """Goods pay plus far coins for every card of reach: a long trip pays more (Bart, 2026-12-06: Venice was never
+    worth the trip)."""
+    return sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)
+
+
 def obj_len(start: str, obj: tuple) -> int:
     pos, total = start, 0
     for g in obj[1]:
@@ -319,7 +331,7 @@ class Game:
 
         def score(o):
             length = obj_len(t.town, o)
-            return -length if t.persona == 'traveller' else sum((PAY[g] - VALUE[g]) * n for g, n in o[1].items()) / (length + 2)
+            return -length if t.persona == 'traveller' else (obj_pay(o, self.opt.far) - sum(VALUE[g] * n for g, n in o[1].items())) / (length + 2)
         best = max(cands, key=score)
         cands.remove(best)
         self.objs.extend(cands)
@@ -399,7 +411,7 @@ class Game:
         dest, cargo = t.obj
         if t.town != dest or self.missing(t):
             return False
-        pay = sum(PAY[g] * n for g, n in cargo.items())
+        pay = obj_pay(t.obj, self.opt.far)
         t.coins += pay
         self.bank_out += pay
         t.carry -= cargo
@@ -445,7 +457,7 @@ class Game:
             return
         price, p = self.opt.knight, t.persona
         goods_due = sum(VALUE[g] * n for g, n in self.missing(t).items())
-        cargo_worth = sum(PAY[g] * n for g, n in t.obj[1].items())
+        cargo_worth = obj_pay(t.obj, self.opt.far)
 
         def want(card: str) -> bool:
             if card == 'knight':
@@ -616,6 +628,7 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--tax', type=int, default=1)
     ap.add_argument('--townpts', type=int, default=0)
     ap.add_argument('--sell', action='store_true')
+    ap.add_argument('--far', type=int, default=1)       # coins per card of reach on delivery (Bart, 2026-12-06)
     return ap.parse_args(argv)
 
 
@@ -644,7 +657,7 @@ def main():
     seats_of = Counter(bots)
     print(f"{opt.games} games, {len(bots)} teams, {opt.rounds} rounds, cap {opt.cap or '-'}, reward {opt.reward}, "
           f"bandits {opt.bandits}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
-          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, "
+          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, far {opt.far}, "
           f"market {opt.market}, row {opt.row}")
     print(f"{'persona':10s} {'win%':>5s} " + ' '.join(f'{k[:9]:>9s}' for k in keys))
     for p in seats_of:
