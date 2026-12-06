@@ -90,6 +90,8 @@ Bart's idea, to bot-test:
 - **Special cards** (like Catan's), bought with coins: knights (one card, also called army): take over a rival's town, or keep the bandits off you: a
   knight in hand protects you, but you lose it when the bandits target you, free passage over
   mountains, steppe or desert.
+- **Taking a town** (Bart, 2026-12-06): 1 knight takes an unclaimed town, 2 knights a town another team owns. The owner
+  can **fortify** it with a special card: +1, so 3 knights. "So buying knights becomes important."
 - Rewards: 1 special card for your first delivery, 2 for the second, 3 for the third.
 - Open: jade came from Khotan, far east of this board (al-Biruni's yashm); which board town sells it.
 
