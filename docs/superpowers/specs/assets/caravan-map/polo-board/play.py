@@ -11,6 +11,7 @@ import base64
 import functools
 import io
 import json
+import pickle
 import random
 import re
 import threading
@@ -23,7 +24,7 @@ from PIL import Image
 import build
 import polosim
 from polosim import ANIMAL, CITIES, EDGES, PAY, PRODUCERS, REGION_OF, REGIONS, STUCK, VALUE, Game, Team
-from places import TOWNS
+from places import RIVER, ROADS, SEA, TOWNS
 
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
 CARDS = MEDIA / 'cards/final'
@@ -41,6 +42,20 @@ SPECIAL_NAME = {'knight': 'Knight', 'fortify': 'Fortify', 'pass_mountains': 'Fre
                 'pass_steppe': 'Free passage: steppe', 'pass_desert': 'Free passage: desert'}
 DEFAULT_BOTS = ['balanced', 'han', 'eco', 'warlord']
 XY = build.town_xy()
+
+
+def road_lines() -> dict:
+    """(from, to, 'land' or 'water') -> the drawn line of that road, in board pixels, both ways (river downstream)."""
+    out = {}
+    for edges, cls, kind, px in ((ROADS, 'road', 'land', False), (SEA, 'sea', 'water', True), (RIVER, 'river', 'water', False)):
+        for (a, b, _), (_, line) in zip(edges, build.links(edges, XY, cls, pixels=px)):
+            out[a, b, kind] = line
+            if edges is not RIVER:
+                out[b, a, kind] = line[::-1]
+    return out
+
+
+LINES = road_lines()
 
 
 class Nope(Exception):
@@ -372,6 +387,27 @@ class Table(Game):
         t = self.you
         return {ANIMAL[land] for _, land, n in EDGES[t.town] if not self.can_pay(t, land, n)}
 
+    def guide(self) -> dict | None:
+        """The way to your next stop: the nearest town selling a good you still need, else your goal city."""
+        t = self.you
+        if not t.obj:
+            return None
+        sources = self.where_to_buy()
+        stops = [(s['town'], g) for g, towns in sources.items() for s in towns]
+        if self.missing(t) and not stops:
+            return None
+        to, why = min(stops, key=lambda s: polosim.DIST[t.town][s[0]]) if stops else (t.obj[0], 'goal')
+        _, prev = polosim.dijkstra(t.town)
+        steps, x = [], to
+        while x != t.town:
+            u, land, n = prev[x]
+            steps.append({'from': u, 'to': x, 'name': name(x), 'land': land, 'animal': ANIMAL[land], 'n': n})
+            x = u
+        steps.reverse()
+        line = [[round(x, 1), round(y, 1)] for s in steps
+                for x, y in LINES[s['from'], s['to'], 'water' if s['land'] == 'water' else 'land']]
+        return {'to': to, 'name': name(to), 'why': why, 'steps': steps, 'line': line}
+
     def where_to_buy(self) -> dict:
         """For each good your objective still needs: the towns that have it now, nearest first."""
         t = self.you
@@ -426,7 +462,8 @@ class Table(Game):
             for to, land, n in EDGES[t.town]:
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ok': self.can_pay(t, land, n)})
         here, need = t.town, (self.missing(t) if t.obj else Counter())
-        goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g]}
+        back = {PRODUCERS[here][0]: PRODUCERS[here][2]} if here in PRODUCERS else {}
+        goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g], 'back': back.get(g, 0)}
                  for g in VALUE if self.stock[here][g] or need[g]]
         can_trade = ph == 'act' and not self.moved
         return {
@@ -457,7 +494,7 @@ class Table(Game):
             'buycards': sorted(self.missing_cards()) if can_trade else [],
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
                        if can_trade and t.spec['fortify'] and not self.fortified else [],
-            'sources': self.where_to_buy(),
+            'sources': self.where_to_buy(), 'route': self.guide(),
             'won': [x.i for x in self.winners()] if self.over else [],
             'value': VALUE, 'pay': PAY,
         }
@@ -467,6 +504,23 @@ class Table(Game):
 LOCK = threading.Lock()
 GAME = {'table': None}
 HERE = Path(__file__).parent
+SAVE = Path.home() / '.cache/caravan-play-8765.pickle'    # the game survives a server restart; one per port
+
+
+def save():
+    SAVE.parent.mkdir(parents=True, exist_ok=True)
+    SAVE.write_bytes(pickle.dumps(GAME['table']))
+
+
+def table() -> Table:
+    """The game in play: the saved one after a restart, else a new one."""
+    if GAME['table'] is None:
+        try:
+            GAME['table'] = pickle.loads(SAVE.read_bytes())
+        except (OSError, pickle.UnpicklingError, AttributeError, EOFError):
+            GAME['table'] = Table(DEFAULT_BOTS, random.randrange(10**6))
+            save()
+    return GAME['table']
 
 
 @functools.lru_cache(maxsize=2)    # ponytail: read once; restart the server after redrawing the board
@@ -516,9 +570,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, b'', 'text/plain')
         if self.path == '/api/state':
             with LOCK:
-                if GAME['table'] is None:
-                    GAME['table'] = Table(DEFAULT_BOTS, random.randrange(10**6))
-                return self.json(200, GAME['table'].state())
+                return self.json(200, table().state())
         self.send(404, b'not found', 'text/plain')
 
     def do_POST(self):
@@ -535,8 +587,8 @@ class Handler(BaseHTTPRequestHandler):
                     asked = body.get('bots')
                     bots = [b for b in asked if b in NAMES and b != 'you'][:4] if isinstance(asked, list) else []
                     GAME['table'] = Table(bots or DEFAULT_BOTS, random.randrange(10**6))
-                elif self.path == '/api/act' and GAME['table']:
-                    GAME['table'].act(body)
+                elif self.path == '/api/act':
+                    table().act(body)
                 else:
                     return self.json(404, {'error': 'Unknown request.'})
             except Nope as e:
@@ -544,6 +596,7 @@ class Handler(BaseHTTPRequestHandler):
             except (KeyError, ValueError, TypeError) as e:
                 state = GAME['table'].state() if GAME['table'] else None
                 return self.json(400, {'error': f'Bad action ({e}).', 'state': state})
+            save()
             return self.json(200, GAME['table'].state())
 
     def log_message(self, *args):
@@ -554,6 +607,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8765)
     port = ap.parse_args().port
+    global SAVE
+    SAVE = SAVE.with_name(f'caravan-play-{port}.pickle')
     print(f'Caravan: open http://localhost:{port}  (Ctrl+C stops)')
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
 

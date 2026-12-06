@@ -65,6 +65,7 @@
   .bigobj { align-items: flex-start; gap: 22px; flex-wrap: nowrap; }
   .bigobj > div { max-width: 360px; }
   .bigobj ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
+  .way { border-left: 3px solid #dc2626; padding: 4px 10px; margin: 2px 0 10px; font-size: 13px; line-height: 1.5; }
   #spechint { font-size: 12px; color: var(--mute); max-width: 260px; margin-top: 4px; }
   .goods span { display: inline-block; margin-right: 6px; }
   .ok { color: #6ee7a0; }
@@ -106,6 +107,7 @@
         <li>Your turn: take 2 transport cards, face up or from the stack. Then travel or trade, never both.</li>
         <li>Travel: a road costs 1 card of its land, 2 for a long road (split band). Sea and river: 1 boat. Go as far as your cards pay.</li>
         <li>Buy your goods when you arrive in a town; buying stops your journey. Cargo must come from another town than its goal.</li>
+        <li>A town that makes a good gets 1 back at the end of every round (Hormuz 2 spices), up to 3 (Tabriz 2 jade). Goods delivered to a city go on sale there.</li>
         <li>Arrive at the goal city with the cargo: it pays at once, you get special cards (1, then 2, then 3) and a new objective.</li>
         <li>Trade (in your town, all in one turn): buy goods, special cards in cities, take the capital with knights, fortify one capital, buy a card you miss for a road from here (2 coins), give up an objective you cannot pay.</li>
         <li>Capitals: 1 knight takes a free one, 2 a rival's, 3 if fortified. At most 2 a team. Goods bought in its region pay the owner. Entering a rival's town costs 1 coin tax.</li>
@@ -221,10 +223,11 @@ function renderHere() {
   const owner = h.owner !== null ? S.teams[h.owner].name : null;
   box.push(el('div', { class: 'note' }, (h.capital ? 'Capital of its region. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : (h.capital ? 'Nobody owns it.' : ''))));
   if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: your cargo cannot be bought here.'));
+  if (S.route) box.push(wayBox(S.route));
   for (const g of h.goods) {
     const can = trading && g.need > 0 && g.stock > 0 && me.coins >= g.price && !h.goal;
     const why = can || h.goal ? '' : !g.need ? (S.obj && S.obj.cargo[g.good] ? ' (you have enough)' : ' (not on your card)')
-      : !g.stock ? ' (sold out)' : me.coins < g.price ? ' (not enough coins)' : S.phase === 'draw' ? ' (take your 2 cards first)' : '';
+      : !g.stock ? (g.back ? ` (sold out, ${g.back} more at the end of the round)` : ' (sold out)') : me.coins < g.price ? ' (not enough coins)' : S.phase === 'draw' ? ' (take your 2 cards first)' : '';
     box.push(el('div', { class: 'row' }, el('button', { disabled: !can, onclick: () => act({ type: 'goods', good: g.good }) }, `Buy ${g.good} (${g.price})`),
       el('span', { class: 'note' }, `${g.stock} for sale${g.need ? `, you need ${g.need}` : ''}${why}`)));
   }
@@ -246,6 +249,15 @@ function renderHere() {
     box.push(el('div', { class: 'note' }, `${cap(g)} for sale: ${where || 'nowhere right now'}.`));
   }
   $('here').replaceChildren(...box);
+}
+
+function wayBox(r) {
+  const plural = (n, a) => `${n} ${a}${n > 1 ? 's' : ''}`;
+  if (!r.steps.length)
+    return el('div', { class: 'way' }, el('b', {}, r.why === 'goal' ? 'You are at your goal city.' : `Buy ${r.why} here.`));
+  return el('div', { class: 'way' }, el('b', {}, `Next stop: ${r.name}, ${r.why === 'goal' ? 'your goal city' : 'for ' + r.why}`),
+    ...r.steps.map(st => el('div', {}, `${S.towns[st.from].name} to ${st.name}: ${plural(st.n, st.animal)}`)),
+    el('div', { class: 'note' }, 'Follow the red line on the map.'));
 }
 
 function renderCards() {
@@ -358,6 +370,13 @@ function renderBoard() {
         ov.append(sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: '#fff', 'stroke-width': 6 }),
                   sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: GOODS[good], 'stroke-width': 3.5, 'stroke-dasharray': '5 3' }));
       }
+  }
+  if (S.route && S.route.line.length) {
+    const pts = S.route.line.map(p => p.join(',')).join(' '), c = S.teams[S.you].colour, t = S.towns[S.route.to];
+    const line = { points: pts, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' };
+    ov.append(sv('polyline', { ...line, stroke: '#fff', 'stroke-width': 10, opacity: .85 }),
+              sv('polyline', { ...line, stroke: c, 'stroke-width': 5 }),
+              sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 4, 'pointer-events': 'none' }));
   }
   const seen = {};
   for (const r of S.reach) {
