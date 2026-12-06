@@ -57,6 +57,15 @@
   .tc.back { background: repeating-linear-gradient(45deg, #2b2118 0 6px, #3a2d20 6px 12px); color: #fbf6ea; justify-content: center; align-items: center; }
   .tc.back .cname { color: #fbf6ea; }
   .tc.obj { width: 104px; }
+  .tc.zoom { cursor: zoom-in; box-shadow: 0 0 0 2px #f2b33d; }
+  .tc.zoom:hover { transform: translateY(-3px); }
+  .tc.big { width: 300px; cursor: zoom-out; }
+  .tc.big .cname { font-size: 22px; padding-top: 8px; }
+  .tc.big .sub { font-size: 15px; padding: 4px 10px 10px; }
+  .bigobj { align-items: flex-start; gap: 22px; flex-wrap: nowrap; }
+  .bigobj > div { max-width: 360px; }
+  .bigobj ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
+  #spechint { font-size: 12px; color: var(--mute); max-width: 260px; margin-top: 4px; }
   .goods span { display: inline-block; margin-right: 6px; }
   .ok { color: #6ee7a0; }
   #modal { position: fixed; inset: 0; background: rgba(5, 10, 20, .72); display: none; align-items: center; justify-content: center; z-index: 5; }
@@ -109,12 +118,13 @@
 <footer>
   <div class="group"><h3>Face up</h3><div class="cards" id="market"></div></div>
   <div class="group"><h3>Your cards</h3><div class="cards" id="hand"></div></div>
-  <div class="group"><h3>Special cards for sale</h3><div class="cards" id="specials"></div></div>
+  <div class="group"><h3>Special cards for sale</h3><div class="cards" id="specials"></div><div id="spechint"></div></div>
   <div class="group"><h3>Your special cards</h3><div class="cards" id="myspec"></div></div>
   <div class="group"><h3>Your objective</h3><div class="cards" id="objective"></div></div>
 </footer>
-<div id="modal"><div class="box" id="modalbox"></div></div>
+<div id="modal" onclick="if (event.target === this && this.dataset.zoom) closeZoom()"><div class="box" id="modalbox"></div></div>
 <script>
+const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
 const LAND = { steppe: '#3f8f2a', mountains: '#6e6e6e', desert: '#e07418', water: '#1d5fa3' };
 const ANIMAL_LAND = { horse: 'steppe', donkey: 'mountains', camel: 'desert', boat: 'water' };
 const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
@@ -246,15 +256,49 @@ function renderCards() {
   const buy = S.here.city && S.here.can_trade && S.teams[S.you].coins >= S.price;
   $('specials').replaceChildren(...S.srow.map((k, i) => specialCard(k, { sub: `${S.price} coins`,
     pick: buy ? () => act({ type: 'special', i }) : null })));
-  const mine = Object.entries(S.teams[S.you].spec);
+  const me = S.teams[S.you];
+  $('spechint').textContent = buy ? 'Click a card to buy it. Buying is trading: no travel this turn.'
+    : !S.here.city ? 'Sold in cities only (square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
+    : S.phase === 'draw' ? 'Take your 2 cards first, then click a card.' : S.moved ? 'You travelled this turn: buy next turn.' : '';
+  const mine = Object.entries(me.spec);
   $('myspec').replaceChildren(...(mine.length ? mine.map(([k, n]) => specialCard(k, { count: n })) : [el('span', { class: 'note' }, 'None yet')]));
-  $('objective').replaceChildren(S.obj ? objectiveCard(S.obj, true) : el('span', { class: 'note' }, 'Choosing'));
+  let oc = el('span', { class: 'note' }, 'Choosing');
+  if (S.obj) {
+    oc = objectiveCard(S.obj, true);
+    oc.classList.add('zoom'); oc.title = 'Click to see it bigger';
+    oc.addEventListener('click', showObjective);
+  }
+  $('objective').replaceChildren(oc);
 }
 
 function objectiveCard(o, mine, pick = null) {
   const carry = S.teams[S.you].carry;
   const goods = Object.entries(o.cargo).map(([g, n]) => mine ? `${g} ${Math.min(carry[g] || 0, n)}/${n}` : `${n} ${g}`).join(', ');
   return card({ key: o.dest, name: 'To ' + o.name, frame: '#b5893a', sub: `${goods}. Pays ${o.pay}, costs ${o.cost}.`, cls: 'obj', pick });
+}
+
+function closeZoom() {
+  const m = $('modal');
+  delete m.dataset.keep; delete m.dataset.zoom; render(S);
+}
+
+function showObjective() {
+  const o = S.obj, carry = S.teams[S.you].carry;
+  if (!o) return;
+  const big = objectiveCard(o, true);
+  big.classList.add('big'); big.addEventListener('click', closeZoom);
+  const lines = Object.entries(o.cargo).map(([g, n]) => {
+    const have = Math.min(carry[g] || 0, n);
+    const where = (S.sources[g] || []).map(s => `${s.name} ${s.stock}`).join(', ');
+    return el('li', {}, `${cap(g)} ${have}/${n}` + (have >= n ? ': done' : `: buy in ${where || 'nowhere right now'}`));
+  });
+  $('modalbox').replaceChildren(el('h2', {}, `Bring your cargo to ${o.name}`),
+    el('div', { class: 'row bigobj' }, big, el('div', {}, el('ul', {}, ...lines),
+      el('div', { class: 'note' }, `Pays ${o.pay} coins when you arrive. The goods cost ${o.cost}.`),
+      el('div', { class: 'note' }, 'On the map: the gold disc is the goal, the dashed rings sell what you still need.'),
+      el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { onclick: closeZoom }, 'Close')))));
+  const m = $('modal');
+  m.dataset.keep = m.dataset.zoom = '1'; m.className = 'on';
 }
 
 function renderModal() {
@@ -289,7 +333,7 @@ function newGame() {
   $('modalbox').replaceChildren(el('h2', {}, 'New game'), el('div', { class: 'note' }, 'Pick 1 to 4 bots to play against.'),
     el('div', { class: 'bots' }, ...boxes), el('div', { class: 'row', style: 'margin-top:10px' }, start,
       el('button', { onclick: () => { delete $('modal').dataset.keep; render(S); } }, 'Cancel')));
-  $('modal').dataset.keep = '1'; $('modal').className = 'on';
+  delete $('modal').dataset.zoom; $('modal').dataset.keep = '1'; $('modal').className = 'on';
 }
 
 function renderBoard() {
@@ -305,8 +349,15 @@ function renderBoard() {
     if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '3 2' }));
   }
   if (S.obj) {
-    const g = S.towns[S.obj.dest];
-    ov.append(sv('circle', { cx: g.x, cy: g.y, r: 20, fill: 'none', stroke: '#f2b33d', 'stroke-width': 3, 'stroke-dasharray': '6 3' }));
+    const g = S.towns[S.obj.dest], off = { fill: 'none', 'pointer-events': 'none' };
+    ov.append(sv('circle', { cx: g.x, cy: g.y, r: 24, fill: 'rgba(242,179,61,.45)', stroke: '#000', 'stroke-width': 7, 'pointer-events': 'none' }),
+              sv('circle', { cx: g.x, cy: g.y, r: 24, ...off, stroke: '#f2b33d', 'stroke-width': 4.5 }));
+    for (const [good, towns] of Object.entries(S.sources))
+      for (const s of towns) {
+        const t = S.towns[s.town];
+        ov.append(sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: '#fff', 'stroke-width': 6 }),
+                  sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: GOODS[good], 'stroke-width': 3.5, 'stroke-dasharray': '5 3' }));
+      }
   }
   const seen = {};
   for (const r of S.reach) {
