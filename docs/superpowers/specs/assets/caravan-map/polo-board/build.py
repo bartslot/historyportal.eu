@@ -3,6 +3,7 @@ Writes index.html next to this file, with map.webp inlined so the page opens any
 Run: python3 build.py"""
 import base64
 import math
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image
@@ -13,9 +14,10 @@ from places import GOODS, LAND_FIX, RIVER, ROADS, SEA, TOWNS
 HERE = Path(__file__).parent
 BOARD_VIEW = '170 110 820 450'   # x y w h on map.webp: Venice to Hormuz
 WHOLE_VIEW = '0 0 2000 1038'
-SPACING = 24      # map pixels between road spaces (one move each)
+SPACING = 24      # map pixels between land samples on a road; 3 or more samples make a long road (2 cards)
 BIG = 1.8         # towns and their labels, scaled up so the board reads across a classroom
-# The painting decides the land of each space, and the land decides the card (v4 rule).
+# The painting decides the land of a road, and the land decides the card (v4 rule). A road is paid whole: 1 card, 2 for
+# a long road, never stopped on (Bart, 2026-12-06: "Less stops, more choice").
 LAND = {'steppe': ('#7d9a2c', 'horse'), 'desert': ('#d9892b', 'camel'),
         'mountains': ('#5b4b8a', 'donkey'), 'water': ('#1f5f99', 'boat')}
 
@@ -23,8 +25,8 @@ LAND = {'steppe': ('#7d9a2c', 'horse'), 'desert': ('#d9892b', 'camel'),
 LABEL = {
     'constantinople': (0, -8, 'middle'), 'sinope': (0, -6, 'middle'), 'trebizond': (0, -8, 'middle'),
     'konya': (-8, 3, 'end'), 'kayseri': (-6, -4, 'end'), 'sivas': (0, 11, 'middle'),
-    'erzincan': (0, 9, 'middle'), 'erzurum': (4, -6, 'start'),
-    'ayas': (-5, -6, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (4, 11, 'start'), 'acre': (-6, 2, 'end'),
+    'erzurum': (4, -6, 'start'),
+    'ayas': (-7, 7, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (4, 11, 'start'), 'acre': (-6, 2, 'end'),
     'mosul': (0, -8, 'middle'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
     'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'kashan': (7, 3, 'start'), 'isfahan': (-8, 3, 'end'),
     'yazd': (6, 2, 'start'), 'kerman': (6, 2, 'start'), 'shiraz': (-6, 3, 'end'), 'kish': (0, 9, 'middle'),
@@ -119,20 +121,45 @@ def links(edges: list, at: dict, cls: str, pixels: bool = False) -> list:
     return out
 
 
-def dot(x: float, y: float, land: str) -> str:
-    return f'<circle class="space" cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="{LAND[land][0]}"><title>{land}: {LAND[land][1]}</title></circle>'
+HARD = {'water': 4, 'mountains': 3, 'desert': 2, 'steppe': 1}
+PIP_GAP = 5.5 * BIG   # map pixels between the two cards of a long road
+PIP_AT = {('hamadan', 'isfahan'): 0.68}   # where along a road its cards sit when the middle is under a label
 
 
-def space_layer(roads: list, sea: list) -> str:
+def road_cost(lands: list) -> list:
+    """The cards a whole road costs: its main land (a tie goes to the harder), once, or twice for a long road."""
+    main = max(Counter(lands).items(), key=lambda kv: (kv[1], HARD[kv[0]]))[0]
+    return [main] * (1 if len(lands) <= 2 else 2)
+
+
+def along(line: list, frac: float, shift: float = 0.0) -> tuple:
+    """The point at frac of the line's length, moved shift pixels further along it."""
+    run = [0.0]
+    for (x0, y0), (x1, y1) in zip(line, line[1:]):
+        run.append(run[-1] + math.hypot(x1 - x0, y1 - y0))
+    target = min(max(run[-1] * frac + shift, 0.0), run[-1])
+    j = next(i for i in range(len(run) - 1) if run[i + 1] >= target)
+    f = (target - run[j]) / ((run[j + 1] - run[j]) or 1)
+    return line[j][0] + f * (line[j + 1][0] - line[j][0]), line[j][1] + f * (line[j + 1][1] - line[j][1])
+
+
+def pip(x: float, y: float, land: str) -> str:
+    return (f'<circle class="pip" cx="{x:.1f}" cy="{y:.1f}" r="{2.4 * BIG:.1f}" fill="{LAND[land][0]}">'
+            f'<title>{land}: {LAND[land][1]}</title></circle>')
+
+
+def cost_layer(roads: list, sea: list) -> str:
+    """One pip per card a road costs, in the middle of the road."""
     im = Image.open(HERE / 'map.webp').convert('RGB')
     hsv = im.convert('HSV')
-    dots = []
+    pips = []
     for (a, b, _), (_, line) in zip(ROADS, roads):
-        pts = spaces_on(line)
-        lands = LAND_FIX.get((a, b)) or [land_at(im, hsv, x, y) for x, y in pts]
-        dots += [dot(x, y, land) for (x, y), land in zip(pts, lands)]
-    dots += [dot(*line[len(line) // 2], 'water') for _, line in sea]   # one boat card pays a whole crossing
-    return '\n'.join(dots)
+        lands = LAND_FIX.get((a, b)) or [land_at(im, hsv, x, y) for x, y in spaces_on(line)]
+        cost = road_cost(lands)
+        offsets = [0.0] if len(cost) == 1 else [-PIP_GAP / 2, PIP_GAP / 2]
+        pips += [pip(*along(line, PIP_AT.get((a, b), 0.5), d), land) for d, land in zip(offsets, cost)]
+    pips += [pip(*along(line, 0.5), 'water') for _, line in sea]   # one boat card pays a whole crossing
+    return '\n'.join(pips)
 
 
 def marker(key: str, x: float, y: float) -> str:
@@ -179,7 +206,7 @@ def page() -> str:
   .sea {{ fill: none; stroke: #173a5e; stroke-width: 1.3; stroke-dasharray: 4 3; }}
   .river {{ fill: none; stroke: #1f5f99; stroke-width: 1.2; stroke-dasharray: 1 2.2; stroke-linecap: round;
             marker-mid: url(#down); marker-end: url(#down); }}
-  .space {{ stroke: #1d140a; stroke-width: 0.9; }}
+  .pip {{ stroke: #f6efdd; stroke-width: {0.7 * BIG:.1f}; }}
   .city {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: {1.6 * BIG:.1f}; }}
   .village {{ fill: #f4ead2; stroke: #2b1d10; stroke-width: {1.3 * BIG:.1f}; }}
   .port {{ fill: #f4ead2; stroke: #173a5e; stroke-width: {1.6 * BIG:.1f}; }}
@@ -225,7 +252,7 @@ def page() -> str:
     <g class="sea-lanes">{''.join(d for d, _ in sea)}</g>
     <g class="river-lanes">{''.join(d for d, _ in river)}</g>
     <g class="roads">{''.join(d for d, _ in roads)}</g>
-    <g class="spaces">{space_layer(roads, sea)}</g>
+    <g class="costs">{cost_layer(roads, sea)}</g>
     <g class="towns">{towns}</g>
   </g>
 </svg>

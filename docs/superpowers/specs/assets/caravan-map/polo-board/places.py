@@ -22,7 +22,15 @@ Accuracy pass (2026-12-05):
   Peutingeriana (Aquileia, Tarsatica, Senia, Iader, Salona, Narona, Epidaurum, Scodra, Dyrrachium); by 1290 a slow
   mountain track, so its spaces read as mountains. Drawn as a city, not a port: on this board a port means a boat.
 - Sinope was the Seljuk port of the Black Sea (taken 1214 for its trade), tied to Sivas by the caravan road past the
-  Duragan Han (1266), Amasya and Tokat."""
+  Duragan Han (1266), Amasya and Tokat.
+
+Fewer stops, more choice (Bart, 2026-12-06: "Less stops, more choice"): a road is paid whole and never stopped on, so
+every town is a choice. Erzincan (Polo's Arzinga) is a pass-through on the Sivas to Erzurum road, not a stop. Four real
+roads give the towns with two ways out a third:
+- Konya to Ayas over the Cilician Gates (Eregli, the Gates, Tarsus, Adana), the Via Tauri into Armenian Cilicia.
+- Hamadan to Isfahan by Karaj of Abu Dulaf and Golpayegan, a road of the Arab geographers (Ibn Khurradadhbih).
+- Yazd to Shiraz by Abarkuh and Dehbid.
+- Basra to Shiraz by Ahvaz, Arrajan and the Kazerun passes, the old road from Iraq into Fars."""
 
 # key: (name, lng, lat, kind, sells)   kind: city (walled, big market) | village | port (village on the water)
 TOWNS = {
@@ -38,7 +46,6 @@ TOWNS = {
     'sinope': ('Sinope', 35.15, 42.02, 'port', None),
     'kayseri': ('Kayseri', 35.49, 38.72, 'village', None),
     'sivas': ('Sivas', 37.02, 39.75, 'village', None),
-    'erzincan': ('Erzincan', 39.49, 39.75, 'village', None),
     'erzurum': ('Erzurum', 41.27, 39.90, 'village', None),
     'ayas': ('Ayas', 35.79, 36.77, 'port', None),
     'acre': ('Acre', 35.08, 32.93, 'port', None),
@@ -64,8 +71,7 @@ ROADS = [
     ('constantinople', 'konya', [(29.72, 40.43), (30.52, 39.78), (31.42, 38.36)]),   # Nicaea, Dorylaeum, Philomelion
     ('konya', 'kayseri', [(34.03, 38.37)]),                                          # Aksaray (Seljuk caravan road)
     ('kayseri', 'sivas', []),
-    ('sivas', 'erzincan', []),
-    ('erzincan', 'erzurum', []),
+    ('sivas', 'erzurum', [(39.49, 39.75)]),                                         # by Erzincan
     ('erzurum', 'trebizond', [(40.23, 40.26)]),                                      # Bayburt
     ('erzurum', 'tabriz', [(44.08, 39.55), (44.95, 38.55)]),                         # Bayazid, Khoy
     ('ayas', 'kayseri', [(35.82, 37.45)]),                                           # Sis, Armenian capital
@@ -97,6 +103,11 @@ ROADS = [
                           (15.42, 44.10), (16.52, 43.56), (17.62, 43.07)]),  # Altinum, Aquileia, Karst, Tarsatica,
     #   Senia, Iader, Salona, Narona (nudged inland where the painted coast bulges)
     ('ragusa', 'durazzo', [(18.80, 42.43), (19.51, 42.07), (19.66, 41.78)]),         # Cattaro, Scutari, Lissus
+    ('konya', 'ayas', [(34.05, 37.51), (34.79, 37.28), (34.89, 36.92), (35.32, 37.00)]),  # Eregli, Cilician Gates,
+    #   Tarsus, Adana
+    ('hamadan', 'isfahan', [(49.70, 34.05), (50.29, 33.45)]),                         # Karaj, Golpayegan
+    ('yazd', 'shiraz', [(53.28, 31.13), (53.23, 30.35)]),                             # Abarkuh, Dehbid
+    ('basra', 'shiraz', [(48.67, 31.32), (50.24, 30.60), (51.65, 29.62)]),            # Ahvaz, Arrajan, Kazerun
 ]
 
 # Sea lanes (a boat card pays the whole crossing). Waypoints are PIXELS on map.webp, read off the painting's own
@@ -122,6 +133,12 @@ RIVER = [
 ]
 
 # Where the painting misleads the land reader (build.land_at): (from, to) -> the land of each space in order.
-LAND_FIX = {('erzurum', 'trebizond'): ['mountains']}   # the Pontic pass reads orange-brown on the painting
+LAND_FIX = {
+    ('erzurum', 'trebizond'): ['mountains'],            # the Pontic pass reads orange-brown on the painting
+    ('sivas', 'erzurum'): ['mountains', 'mountains'],   # the upper Euphrates gorges by Erzincan
+    ('damascus', 'baghdad'): ['desert'] * 4,            # the Syrian desert by Palmyra, painted half green
+    ('konya', 'ayas'): ['mountains'],                   # the Cilician Gates, a pass over the Taurus
+    ('basra', 'shiraz'): ['steppe', 'mountains', 'mountains'],   # Khuzistan plain, then the Kazerun passes
+}
 
 GOODS = {'silk': '#b02a6b', 'spices': '#b5401f', 'glass': '#1f6f9a', 'carpets': '#8a5a14', 'pearls': '#4d6b75'}

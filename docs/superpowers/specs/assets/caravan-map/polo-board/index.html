@@ -17,7 +17,7 @@
   .sea { fill: none; stroke: #173a5e; stroke-width: 1.3; stroke-dasharray: 4 3; }
   .river { fill: none; stroke: #1f5f99; stroke-width: 1.2; stroke-dasharray: 1 2.2; stroke-linecap: round;
             marker-mid: url(#down); marker-end: url(#down); }
-  .space { stroke: #1d140a; stroke-width: 0.9; }
+  .pip { stroke: #f6efdd; stroke-width: 1.3; }
   .city { fill: #f4ead2; stroke: #2b1d10; stroke-width: 2.9; }
   .village { fill: #f4ead2; stroke: #2b1d10; stroke-width: 2.3; }
   .port { fill: #f4ead2; stroke: #173a5e; stroke-width: 2.9; }
@@ -62,78 +62,64 @@
   <g id="layer">
     <g class="sea-lanes"><path class="sea" d="M474.0,231.2 C477.3,229.5 485.5,225.2 494.0,221.0 C502.5,216.8 514.8,208.0 525.0,206.0 C535.2,204.0 550.0,208.5 555.0,209.0"/><path class="sea" d="M555.0,209.0 C559.8,210.2 571.7,211.8 584.0,216.0 C596.3,220.2 621.3,231.4 628.7,234.5"/><path class="sea" d="M474.0,231.2 C472.3,232.2 468.3,235.4 464.0,237.0 C459.7,238.6 452.7,240.0 448.0,241.0 C443.3,242.0 440.3,239.5 436.0,243.0 C431.7,246.5 426.3,256.5 422.0,262.0 C417.7,267.5 414.0,272.0 410.0,276.0 C406.0,280.0 401.6,285.3 398.0,286.0 C394.4,286.7 389.8,281.1 388.1,280.1"/><path class="sea" d="M388.1,280.1 C389.8,281.1 393.4,283.8 398.0,286.0 C402.6,288.2 409.7,289.0 416.0,293.0 C422.3,297.0 428.7,304.5 436.0,310.0 C443.3,315.5 450.7,322.2 460.0,326.0 C469.3,329.8 481.7,332.3 492.0,333.0 C502.3,333.7 512.3,331.7 522.0,330.0 C531.7,328.3 542.1,325.4 550.0,323.0 C557.9,320.6 566.3,316.6 569.6,315.4"/><path class="sea" d="M227.2,135.9 C228.9,138.6 233.5,147.0 237.0,152.0 C240.5,157.0 243.8,161.0 248.0,166.0 C252.2,171.0 257.3,176.7 262.0,182.0 C266.7,187.3 270.0,192.7 276.0,198.0 C282.0,203.3 291.0,209.8 298.0,214.0 C305.0,218.2 312.1,221.0 318.0,223.0 C323.9,225.0 330.8,225.7 333.3,226.2"/><path class="sea" d="M333.3,226.2 C331.8,228.5 325.9,235.7 324.0,240.0 C322.1,244.3 321.0,247.3 322.0,252.0 C323.0,256.7 326.3,261.7 330.0,268.0 C333.7,274.3 339.8,284.0 344.0,290.0 C348.2,296.0 352.2,300.9 355.0,304.0 C357.8,307.1 360.0,308.0 361.0,308.8"/><path class="sea" d="M361.0,308.8 C361.8,311.2 362.8,320.1 366.0,323.0 C369.2,325.9 375.7,326.2 380.0,326.0 C384.3,325.8 389.0,325.0 392.0,322.0 C395.0,319.0 396.2,312.3 398.0,308.0 C399.8,303.7 402.8,299.5 403.0,296.0 C403.2,292.5 401.5,289.7 399.0,287.0 C396.5,284.3 389.9,281.2 388.1,280.1"/><path class="sea" d="M361.0,308.8 C360.5,310.4 356.2,313.5 358.0,318.0 C359.8,322.5 365.8,330.3 372.0,336.0 C378.2,341.7 385.0,349.0 395.0,352.0 C405.0,355.0 419.5,352.7 432.0,354.0 C444.5,355.3 457.8,357.7 470.0,360.0 C482.2,362.3 494.2,365.0 505.0,368.0 C515.8,371.0 526.6,374.8 535.0,378.0 C543.4,381.2 552.1,385.7 555.6,387.2"/><path class="sea" d="M569.6,315.4 C567.8,318.3 562.3,325.4 559.0,333.0 C555.7,340.6 550.6,352.0 550.0,361.0 C549.4,370.0 554.6,382.8 555.6,387.2"/><path class="sea" d="M729.5,416.6 C733.3,420.5 744.4,432.4 752.0,440.0 C759.6,447.6 766.2,454.5 775.0,462.0 C783.8,469.5 795.2,478.6 805.0,485.0 C814.8,491.4 829.2,498.0 834.1,500.7"/><path class="sea" d="M834.1,500.7 C837.6,500.5 847.8,502.1 855.0,500.0 C862.2,497.9 873.7,489.8 877.5,487.8"/></g>
     <g class="river-lanes"><path class="river" d="M673.4,316.4 C673.5,318.9 672.9,326.3 673.6,331.5 C674.4,336.6 677.0,343.5 678.0,347.3 C679.1,351.1 679.0,351.4 679.9,354.3 C680.8,357.2 682.5,362.1 683.4,364.6 C684.2,367.1 684.8,368.7 685.1,369.6"/><path class="river" d="M685.1,369.6 C687.0,371.5 692.6,378.3 696.8,381.4 C700.9,384.5 705.8,383.7 709.9,388.2 C713.9,392.6 717.8,403.3 721.1,408.1 C724.3,412.8 728.1,415.2 729.5,416.6"/></g>
-    <g class="roads"><path class="road" d="M474.0,231.2 C475.7,233.0 480.9,238.3 484.5,242.1 C488.1,246.0 491.6,247.7 495.6,254.3 C499.5,260.9 503.7,275.7 508.2,281.9 C512.8,288.0 520.4,289.6 522.8,291.2"/><path class="road" d="M522.8,291.2 C526.3,289.5 537.0,283.8 544.1,281.2 C551.1,278.6 561.5,276.5 565.0,275.6"/><path class="road" d="M565.0,275.6 C568.7,272.3 583.2,259.3 586.8,256.0"/><path class="road" d="M586.8,256.0 C593.1,256.2 618.5,257.0 624.8,257.1"/><path class="road" d="M624.8,257.1 C629.3,256.7 647.4,254.8 651.9,254.4"/><path class="road" d="M651.9,254.4 C649.3,253.3 640.3,251.4 636.5,248.1 C632.6,244.8 630.0,236.8 628.7,234.5"/><path class="road" d="M651.9,254.4 C658.7,255.5 683.9,256.9 692.6,261.1 C701.2,265.3 698.8,274.7 703.8,279.5 C708.8,284.4 719.4,288.4 722.6,290.2"/><path class="road" d="M569.6,315.4 C569.7,313.1 571.3,308.6 570.6,301.9 C569.8,295.3 566.0,280.0 565.0,275.6"/><path class="road" d="M569.6,315.4 C571.0,316.6 574.7,321.1 578.0,322.9 C581.2,324.6 587.1,325.3 589.0,325.7"/><path class="road" d="M589.0,325.7 C587.7,329.1 582.6,341.2 581.2,345.8 C579.7,350.3 581.4,348.1 580.0,353.1 C578.6,358.1 574.0,371.9 572.9,375.7"/><path class="road" d="M572.9,375.7 C570.0,377.6 558.4,385.3 555.6,387.2"/><path class="road" d="M589.0,325.7 C591.1,323.2 597.0,312.8 601.6,310.4 C606.1,307.9 608.7,312.1 616.3,311.1 C624.0,310.1 637.9,303.4 647.5,304.3 C657.0,305.2 669.1,314.4 673.4,316.4"/><path class="road" d="M673.4,316.4 C675.5,316.9 677.9,321.9 685.8,319.4 C693.6,317.0 714.4,306.7 720.5,301.9 C726.7,297.0 722.2,292.1 722.6,290.2"/><path class="road" d="M673.4,316.4 C676.1,319.1 687.0,328.7 689.7,332.3 C692.5,335.9 690.7,331.8 689.9,338.0 C689.1,344.2 685.9,364.3 685.1,369.6"/><path class="road" d="M685.1,369.6 C685.0,371.9 684.8,380.2 684.6,383.9 C684.3,387.6 676.2,386.3 683.7,391.7 C691.2,397.2 721.9,412.4 729.5,416.6"/><path class="road" d="M572.9,375.7 C577.8,372.2 587.2,356.4 602.5,354.6 C617.8,352.8 650.9,362.2 664.6,364.7 C678.4,367.2 681.7,368.7 685.1,369.6"/><path class="road" d="M685.1,369.6 C691.8,366.9 714.9,357.3 725.3,353.5 C735.7,349.7 743.8,347.9 747.5,346.8"/><path class="road" d="M747.5,346.8 C752.1,346.2 770.9,344.1 775.5,343.6"/><path class="road" d="M722.6,290.2 C727.4,294.7 743.0,311.8 751.3,317.4 C759.7,323.1 768.6,319.7 772.6,324.1 C776.7,328.4 775.1,340.3 775.5,343.6"/><path class="road" d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 789.1,358.2 790.3,360.0"/><path class="road" d="M790.3,360.0 C790.8,363.8 792.6,378.8 793.0,382.6"/><path class="road" d="M790.3,360.0 C792.7,361.7 800.4,366.8 804.7,370.0 C808.9,373.2 810.6,374.7 816.0,379.1 C821.3,383.6 833.2,393.9 836.7,396.8"/><path class="road" d="M793.0,382.6 C795.7,387.1 806.5,400.5 809.1,409.9 C811.7,419.4 808.7,434.5 808.6,439.4"/><path class="road" d="M836.7,396.8 C839.2,400.1 844.4,411.2 851.6,416.3 C858.8,421.4 875.0,425.6 879.6,427.5"/><path class="road" d="M879.6,427.5 C881.3,432.6 890.0,448.0 889.7,458.1 C889.3,468.1 879.5,482.8 877.5,487.8"/><path class="road" d="M808.6,439.4 C813.7,445.9 827.8,470.0 839.3,478.0 C850.7,486.1 871.1,486.2 877.5,487.8"/><path class="road" d="M333.3,226.2 C334.7,226.9 338.7,229.7 341.7,230.4 C344.7,231.1 348.6,230.2 351.4,230.5 C354.2,230.8 355.7,231.3 358.4,232.3 C361.1,233.4 364.2,235.6 367.8,236.8 C371.4,238.1 378.0,239.3 380.0,239.8"/><path class="road" d="M380.0,239.8 C382.3,239.1 390.3,237.1 393.8,235.8 C397.2,234.4 396.7,232.9 400.7,231.8 C404.8,230.6 412.6,228.7 418.1,228.7 C423.6,228.8 427.9,231.7 433.5,232.1 C439.0,232.5 446.5,231.7 451.5,231.3 C456.4,230.9 459.2,229.7 463.0,229.7 C466.8,229.7 472.2,230.9 474.0,231.2"/><path class="road" d="M555.0,209.0 C554.9,210.9 552.4,216.0 554.5,220.6 C556.5,225.3 563.2,232.8 567.2,236.8 C571.3,240.7 575.6,241.2 578.8,244.4 C582.1,247.6 585.5,254.1 586.8,256.0"/><path class="road" d="M227.2,135.9 C228.0,135.1 230.0,132.1 232.2,131.1 C234.4,130.0 237.2,129.2 240.4,129.5 C243.5,129.9 248.1,131.6 251.2,133.2 C254.3,134.7 256.1,136.6 259.0,139.0 C261.8,141.4 265.7,143.0 268.2,147.5 C270.6,152.0 269.8,160.8 273.4,166.0 C277.1,171.3 284.5,174.8 290.1,178.8 C295.7,182.8 303.0,186.8 307.0,190.2 C310.9,193.6 312.9,197.7 314.1,199.2"/><path class="road" d="M314.1,199.2 C315.9,200.0 321.4,202.1 324.9,204.2 C328.4,206.3 333.2,209.6 335.2,211.8 C337.2,214.0 337.3,215.1 337.0,217.5 C336.7,219.9 333.9,224.8 333.3,226.2"/></g>
-    <g class="spaces"><circle class="space" cx="492.6" cy="250.1" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="504.0" cy="273.9" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="543.2" cy="281.5" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="575.9" cy="265.8" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="605.8" cy="256.6" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="638.4" cy="255.8" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="636.9" cy="248.4" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="673.1" cy="256.8" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="693.7" cy="261.7" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="704.1" cy="279.7" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="569.5" cy="295.3" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="578.0" cy="322.9" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="580.6" cy="350.5" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="564.2" cy="381.4" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="605.4" cy="309.7" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="628.8" cy="307.7" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="652.2" cy="305.3" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="693.6" cy="316.4" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="713.1" cy="306.6" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="688.2" cy="330.5" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="688.2" cy="349.4" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="684.1" cy="392.0" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="706.6" cy="404.7" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="590.5" cy="359.2" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="613.8" cy="354.7" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="637.8" cy="358.8" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="661.4" cy="364.1" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="705.6" cy="361.2" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="726.2" cy="353.1" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="761.5" cy="345.2" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="742.0" cy="309.6" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="765.9" cy="321.5" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="784.0" cy="350.8" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="791.7" cy="371.3" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="814.2" cy="377.6" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="804.4" cy="399.6" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="810.1" cy="419.0" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="854.0" cy="417.8" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="887.8" cy="447.5" r="2.8" fill="#d9892b"><title>desert: camel</title></circle>
-<circle class="space" cx="887.1" cy="468.5" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="821.3" cy="457.8" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="835.5" cy="475.0" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="855.4" cy="484.4" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="356.8" cy="231.7" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="402.4" cy="231.3" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="426.1" cy="230.4" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="450.1" cy="231.4" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="559.0" cy="227.6" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="573.8" cy="241.1" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="248.9" cy="132.1" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="267.8" cy="147.0" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="276.3" cy="169.2" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="296.4" cy="183.0" r="2.8" fill="#5b4b8a"><title>mountains: donkey</title></circle>
-<circle class="space" cx="331.8" cy="208.8" r="2.8" fill="#7d9a2c"><title>steppe: horse</title></circle>
-<circle class="space" cx="508.9" cy="212.7" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="584.0" cy="216.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="429.0" cy="251.8" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="460.0" cy="326.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="268.5" cy="190.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="330.0" cy="268.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="395.4" cy="315.5" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="432.0" cy="354.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="553.5" cy="346.5" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="775.0" cy="462.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle>
-<circle class="space" cx="855.0" cy="500.0" r="2.8" fill="#1f5f99"><title>water: boat</title></circle></g>
+    <g class="roads"><path class="road" d="M474.0,231.2 C475.7,233.0 480.9,238.3 484.5,242.1 C488.1,246.0 491.6,247.7 495.6,254.3 C499.5,260.9 503.7,275.7 508.2,281.9 C512.8,288.0 520.4,289.6 522.8,291.2"/><path class="road" d="M522.8,291.2 C526.3,289.5 537.0,283.8 544.1,281.2 C551.1,278.6 561.5,276.5 565.0,275.6"/><path class="road" d="M565.0,275.6 C568.7,272.3 583.2,259.3 586.8,256.0"/><path class="road" d="M586.8,256.0 C593.1,256.2 614.0,257.4 624.8,257.1 C635.7,256.9 647.4,254.8 651.9,254.4"/><path class="road" d="M651.9,254.4 C649.3,253.3 640.3,251.4 636.5,248.1 C632.6,244.8 630.0,236.8 628.7,234.5"/><path class="road" d="M651.9,254.4 C658.7,255.5 683.9,256.9 692.6,261.1 C701.2,265.3 698.8,274.7 703.8,279.5 C708.8,284.4 719.4,288.4 722.6,290.2"/><path class="road" d="M569.6,315.4 C569.7,313.1 571.3,308.6 570.6,301.9 C569.8,295.3 566.0,280.0 565.0,275.6"/><path class="road" d="M569.6,315.4 C571.0,316.6 574.7,321.1 578.0,322.9 C581.2,324.6 587.1,325.3 589.0,325.7"/><path class="road" d="M589.0,325.7 C587.7,329.1 582.6,341.2 581.2,345.8 C579.7,350.3 581.4,348.1 580.0,353.1 C578.6,358.1 574.0,371.9 572.9,375.7"/><path class="road" d="M572.9,375.7 C570.0,377.6 558.4,385.3 555.6,387.2"/><path class="road" d="M589.0,325.7 C591.1,323.2 597.0,312.8 601.6,310.4 C606.1,307.9 608.7,312.1 616.3,311.1 C624.0,310.1 637.9,303.4 647.5,304.3 C657.0,305.2 669.1,314.4 673.4,316.4"/><path class="road" d="M673.4,316.4 C675.5,316.9 677.9,321.9 685.8,319.4 C693.6,317.0 714.4,306.7 720.5,301.9 C726.7,297.0 722.2,292.1 722.6,290.2"/><path class="road" d="M673.4,316.4 C676.1,319.1 687.0,328.7 689.7,332.3 C692.5,335.9 690.7,331.8 689.9,338.0 C689.1,344.2 685.9,364.3 685.1,369.6"/><path class="road" d="M685.1,369.6 C685.0,371.9 684.8,380.2 684.6,383.9 C684.3,387.6 676.2,386.3 683.7,391.7 C691.2,397.2 721.9,412.4 729.5,416.6"/><path class="road" d="M572.9,375.7 C577.8,372.2 587.2,356.4 602.5,354.6 C617.8,352.8 650.9,362.2 664.6,364.7 C678.4,367.2 681.7,368.7 685.1,369.6"/><path class="road" d="M685.1,369.6 C691.8,366.9 714.9,357.3 725.3,353.5 C735.7,349.7 743.8,347.9 747.5,346.8"/><path class="road" d="M747.5,346.8 C752.1,346.2 770.9,344.1 775.5,343.6"/><path class="road" d="M722.6,290.2 C727.4,294.7 743.0,311.8 751.3,317.4 C759.7,323.1 768.6,319.7 772.6,324.1 C776.7,328.4 775.1,340.3 775.5,343.6"/><path class="road" d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 789.1,358.2 790.3,360.0"/><path class="road" d="M790.3,360.0 C790.8,363.8 792.6,378.8 793.0,382.6"/><path class="road" d="M790.3,360.0 C792.7,361.7 800.4,366.8 804.7,370.0 C808.9,373.2 810.6,374.7 816.0,379.1 C821.3,383.6 833.2,393.9 836.7,396.8"/><path class="road" d="M793.0,382.6 C795.7,387.1 806.5,400.5 809.1,409.9 C811.7,419.4 808.7,434.5 808.6,439.4"/><path class="road" d="M836.7,396.8 C839.2,400.1 844.4,411.2 851.6,416.3 C858.8,421.4 875.0,425.6 879.6,427.5"/><path class="road" d="M879.6,427.5 C881.3,432.6 890.0,448.0 889.7,458.1 C889.3,468.1 879.5,482.8 877.5,487.8"/><path class="road" d="M808.6,439.4 C813.7,445.9 827.8,470.0 839.3,478.0 C850.7,486.1 871.1,486.2 877.5,487.8"/><path class="road" d="M333.3,226.2 C334.7,226.9 338.7,229.7 341.7,230.4 C344.7,231.1 348.6,230.2 351.4,230.5 C354.2,230.8 355.7,231.3 358.4,232.3 C361.1,233.4 364.2,235.6 367.8,236.8 C371.4,238.1 378.0,239.3 380.0,239.8"/><path class="road" d="M380.0,239.8 C382.3,239.1 390.3,237.1 393.8,235.8 C397.2,234.4 396.7,232.9 400.7,231.8 C404.8,230.6 412.6,228.7 418.1,228.7 C423.6,228.8 427.9,231.7 433.5,232.1 C439.0,232.5 446.5,231.7 451.5,231.3 C456.4,230.9 459.2,229.7 463.0,229.7 C466.8,229.7 472.2,230.9 474.0,231.2"/><path class="road" d="M555.0,209.0 C554.9,210.9 552.4,216.0 554.5,220.6 C556.5,225.3 563.2,232.8 567.2,236.8 C571.3,240.7 575.6,241.2 578.8,244.4 C582.1,247.6 585.5,254.1 586.8,256.0"/><path class="road" d="M227.2,135.9 C228.0,135.1 230.0,132.1 232.2,131.1 C234.4,130.0 237.2,129.2 240.4,129.5 C243.5,129.9 248.1,131.6 251.2,133.2 C254.3,134.7 256.1,136.6 259.0,139.0 C261.8,141.4 265.7,143.0 268.2,147.5 C270.6,152.0 269.8,160.8 273.4,166.0 C277.1,171.3 284.5,174.8 290.1,178.8 C295.7,182.8 303.0,186.8 307.0,190.2 C310.9,193.6 312.9,197.7 314.1,199.2"/><path class="road" d="M314.1,199.2 C315.9,200.0 321.4,202.1 324.9,204.2 C328.4,206.3 333.2,209.6 335.2,211.8 C337.2,214.0 337.3,215.1 337.0,217.5 C336.7,219.9 333.9,224.8 333.3,226.2"/><path class="road" d="M522.8,291.2 C526.3,292.5 538.8,296.7 544.1,298.8 C549.4,301.0 552.7,302.1 554.7,304.2 C556.6,306.3 554.4,310.5 555.7,311.5 C557.0,312.5 560.2,309.8 562.5,310.4 C564.8,311.1 568.4,314.5 569.6,315.4"/><path class="road" d="M747.5,346.8 C750.2,348.8 759.6,355.3 763.7,359.0 C767.8,362.6 766.9,364.8 771.8,368.7 C776.7,372.6 789.5,380.3 793.0,382.6"/><path class="road" d="M836.7,396.8 C833.8,399.1 822.4,406.1 819.5,410.9 C816.6,415.7 821.1,420.9 819.2,425.6 C817.4,430.4 810.4,437.1 808.6,439.4"/><path class="road" d="M729.5,416.6 C731.8,414.3 736.7,402.7 743.2,402.9 C749.8,403.0 760.3,411.6 768.7,417.5 C777.1,423.4 787.0,434.6 793.7,438.3 C800.3,441.9 806.1,439.2 808.6,439.4"/></g>
+    <g class="costs"><circle class="pip" cx="499.0" cy="261.6" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="543.2" cy="281.5" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="575.9" cy="265.8" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="619.4" cy="257.2" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="636.9" cy="248.4" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="689.1" cy="259.8" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="697.3" cy="265.0" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="569.5" cy="295.3" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="578.0" cy="322.9" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="580.6" cy="350.5" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="564.2" cy="381.4" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="624.0" cy="309.2" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="633.5" cy="306.3" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="703.5" cy="311.7" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="689.7" cy="339.3" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="695.2" cy="398.6" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="621.0" cy="355.6" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="630.7" cy="357.3" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="715.9" cy="357.1" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="761.5" cy="345.2" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="752.6" cy="318.2" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="784.0" cy="350.8" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="791.7" cy="371.3" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="814.2" cy="377.6" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="808.8" cy="408.9" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="854.0" cy="417.8" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="889.7" cy="458.1" r="4.3" fill="#d9892b"><title>desert: camel</title></circle>
+<circle class="pip" cx="832.0" cy="471.4" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="839.3" cy="478.1" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="356.8" cy="231.7" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="421.4" cy="229.1" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="430.9" cy="231.7" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="565.7" cy="235.2" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="269.9" cy="153.9" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="272.1" cy="163.5" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="331.8" cy="208.8" r="4.3" fill="#7d9a2c"><title>steppe: horse</title></circle>
+<circle class="pip" cx="549.9" cy="301.2" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="777.2" cy="372.6" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="818.5" cy="415.8" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="763.9" cy="414.0" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="771.9" cy="419.9" r="4.3" fill="#5b4b8a"><title>mountains: donkey</title></circle>
+<circle class="pip" cx="512.6" cy="210.7" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="592.7" cy="219.3" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="427.2" cy="254.5" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="472.8" cy="330.0" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="271.0" cy="192.9" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="331.2" cy="270.0" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="394.3" cy="318.4" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="446.9" cy="356.0" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="552.4" cy="349.7" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="777.5" cy="464.1" r="4.3" fill="#1f5f99"><title>water: boat</title></circle>
+<circle class="pip" cx="857.2" cy="499.2" r="4.3" fill="#1f5f99"><title>water: boat</title></circle></g>
     <g class="towns"><g class="town" data-key="sinope"><circle class="port" cx="555.0" cy="209.0" r="5.8"/><text class="label port-label" x="555.0" y="198.2" text-anchor="middle">Sinope</text></g>
 <g class="town" data-key="kayseri"><circle class="village" cx="565.0" cy="275.6" r="5.8"/><text class="label village-label" x="554.2" y="268.4" text-anchor="end">Kayseri</text></g>
 <g class="town" data-key="sivas"><circle class="village" cx="586.8" cy="256.0" r="5.8"/><text class="label village-label" x="586.8" y="275.8" text-anchor="middle">Sivas</text></g>
-<g class="town" data-key="erzincan"><circle class="village" cx="624.8" cy="257.1" r="5.8"/><text class="label village-label" x="624.8" y="273.3" text-anchor="middle">Erzincan</text></g>
 <g class="town" data-key="erzurum"><circle class="village" cx="651.9" cy="254.4" r="5.8"/><text class="label village-label" x="659.1" y="243.6" text-anchor="start">Erzurum</text></g>
-<g class="town" data-key="ayas"><circle class="port" cx="569.6" cy="315.4" r="5.8"/><text class="label port-label" x="560.6" y="304.6" text-anchor="end">Ayas</text></g>
+<g class="town" data-key="ayas"><circle class="port" cx="569.6" cy="315.4" r="5.8"/><text class="label port-label" x="557.0" y="328.0" text-anchor="end">Ayas</text></g>
 <g class="town" data-key="acre"><circle class="port" cx="555.6" cy="387.2" r="5.8"/><text class="label port-label" x="544.8" y="390.8" text-anchor="end">Acre</text></g>
 <g class="town" data-key="mosul"><circle class="village" cx="673.4" cy="316.4" r="5.8"/><text class="label village-label" x="673.4" y="302.0" text-anchor="middle">Mosul</text></g>
 <g class="town" data-key="basra"><circle class="port" cx="729.5" cy="416.6" r="5.8"/><text class="label port-label" x="718.7" y="423.8" text-anchor="end">Basra</text></g>

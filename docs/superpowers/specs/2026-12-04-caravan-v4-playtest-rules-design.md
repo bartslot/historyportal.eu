@@ -17,8 +17,10 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 ## From the playtest notes
 
 ### The board
-- **Spaces, not lines:** a space is a road (steppe, desert, water or mountains), a village or a city. Each road space
-  costs one card of its land; towns cost nothing.
+- **Roads, not spaces** (Bart, 2026-12-06: "it's not fun to have to stop 4 times... Less stops, more choice, more
+  playable turns"): a road between two towns is paid whole, 1 card of its land, 2 for a long road. You never stop on
+  a road, so every turn ends in a town, and every town is a choice. The board shows the cost as dots in the middle of
+  each road (one dot, one card); a sea lane is 1 boat.
 - **Three routes from each area to the next** ("we should give 3 routes to a next area").
 - **Protection:** a road gives none. A walled village protects you and sells animals. A walled city protects you,
   sells animals and protection, and buys goods. (Board art: cities walled and square, villages walled and round.)
@@ -31,9 +33,10 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 - **7 transport cards** and **6 to 10 coins**, more on a bigger map.
 
 ### A turn
-- You get **1 transport card**.
-- You **move or trade, never both.** Moving: **play as many cards as you hold, one per space** (Bart, 2026-12-06:
-  "holding 4 horses, you can move 4 per turn"). One space a turn made a long delivery take 18 turns.
+- You **pick 1 transport card**: one of 5 face up beside the board, or the top of the stack (as in Ticket to Ride, a
+  choice every turn without more cards in the game).
+- You **move or trade, never both.** Moving: **travel as many roads as your cards pay** (Bart, 2026-12-06: "holding
+  4 horses, you can move 4 per turn").
 - **Stuck:** trade with another team, or pay **2 coins for 1 transport card**.
 - **Trade with other teams:** any cards, swapped or sold for coins. Other teams usually give better rates than a market.
 - **Buy animal cards with coins** in walled villages and cities.
@@ -58,14 +61,18 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 One far delivery (seller to a big city on the other side, median 10 cards, Venice to Hormuz 12), 7 cards to start,
 buy the missing card when stuck. Turns, median (90% of games within):
 
-| Move rule | Turns |
-|---|---|
-| One space a turn, draw 1 (old) | 18 (23) |
-| **As many cards as you hold, draw 1 (chosen)** | **7 (12)** |
-| As many cards as you hold, draw 2 | 6 (9) |
-| Ticket to Ride: draw 2 OR travel | 11 (17) |
+| Move rule | Turns | Stops on a road |
+|---|---|---|
+| One space a turn, draw 1 (old) | 18 (23) | many |
+| As many spaces as your cards pay, draw 1 | 7 (11) | 2.4 |
+| **Whole roads, as many as your cards pay, draw 1 (chosen)** | **4 (8)** | **0** |
+| Whole roads, draw 2 | 3 (6) | 0 |
+| Ticket to Ride: draw 2 OR travel, per space | 11 (17) | many |
 
-With 15 rounds a team can now make about two deliveries, which also answers "one trip fills the game".
+The board for whole roads (`assets/caravan-map/polo-board/`): Erzincan is a pass-through on the Sivas to Erzurum road,
+not a stop; four real roads give six towns a third way out (Konya to Ayas, Hamadan to Isfahan, Yazd to Shiraz, Basra to
+Shiraz). A far delivery passes 6 towns. With 15 rounds a team makes three or four deliveries, which also answers "one
+trip fills the game".
 
 ## Open (to settle before or with the bots)
 
