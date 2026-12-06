@@ -368,20 +368,26 @@ class Game:
             t.hand[c] += 1
         self.refill()
 
+    def enter(self, t: Team, to: str) -> int:
+        """Arrive in a town; another team's town costs a tax to its owner. Returns the tax paid."""
+        t.town = to
+        o = self.owner.get(to)
+        if o is None or o == t.i:
+            return 0
+        tax = min(self.opt.tax, t.coins)
+        if tax:
+            t.taxed_at = to
+        t.coins -= tax
+        self.teams[o].coins += tax
+        t.st['tax_paid'] += tax
+        self.teams[o].st['tax_got'] += tax
+        return tax
+
     def move(self, t: Team, legs: list, goal: str):
         for to, land, n in legs:
             if not self.pay(t, land, n):
                 break
-            t.town = to
-            o = self.owner.get(to)
-            if o is not None and o != t.i:
-                tax = min(self.opt.tax, t.coins)
-                if tax:
-                    t.taxed_at = to
-                t.coins -= tax
-                self.teams[o].coins += tax
-                t.st['tax_paid'] += tax
-                self.teams[o].st['tax_got'] += tax
+            self.enter(t, to)
             if self.deliver(t):
                 break
             if self.opt.buy == 'arrive' and self.buy_goods(t):
@@ -399,13 +405,27 @@ class Game:
         t.carry -= cargo
         self.stock[dest] += cargo
         t.deliveries += 1
-        for _ in range(min(t.deliveries, 3) if self.opt.reward == '123' else 1):
-            pick = next((c for c in PREF[t.persona] if c in self.srow), None)
-            if pick:
-                self.take_special(t, pick)
+        self.reward(t, min(t.deliveries, 3) if self.opt.reward == '123' else 1)
         t.obj = self.pick_obj(t, 3)
         self.log.append(f'  {t.persona} delivers to {dest} for {pay}')
         return True
+
+    def reward(self, t: Team, n: int):
+        """n special cards from the face-up row for a delivery."""
+        for _ in range(n):
+            pick = next((c for c in PREF[t.persona] if c in self.srow), None)
+            if pick:
+                self.take_special(t, pick)
+
+    def pay_market(self, t: Team, amount: int):
+        """Goods are paid to the region capital's owner (market rule), else to the bank."""
+        t.coins -= amount
+        o = self.market_owner(t.town)
+        if o is not None and o != t.i:
+            self.teams[o].coins += amount
+            self.teams[o].st['market_got'] += amount
+        else:
+            self.bank_in += amount
 
     def buy_goods(self, t: Team) -> int:
         bought = 0
@@ -416,13 +436,7 @@ class Game:
             if k:
                 self.stock[t.town][g] -= k
                 t.carry[g] += k
-                t.coins -= k * VALUE[g]
-                o = self.market_owner(t.town)
-                if o is not None and o != t.i:
-                    self.teams[o].coins += k * VALUE[g]
-                    self.teams[o].st['market_got'] += k * VALUE[g]
-                else:
-                    self.bank_in += k * VALUE[g]
+                self.pay_market(t, k * VALUE[g])
                 bought += k
         return bought
 
@@ -462,7 +476,12 @@ class Game:
               'balanced': o is None and TOWNS[town][3] == 'city'}.get(p, False)
         if not ok or t.spec['knight'] < need:
             return
-        self.spend_special(t, 'knight', need)
+        self.take_town(t, town)
+
+    def take_town(self, t: Team, town: str):
+        """Spend the knights the town needs (1, 2, 3 if fortified) and own it; a takeover breaks the fort."""
+        o = self.owner.get(town)
+        self.spend_special(t, 'knight', self.needed(town))
         self.owner[town] = t.i
         self.fort.discard(town)
         if o is None:
@@ -470,7 +489,7 @@ class Game:
         else:
             t.st['takeovers'] += 1
             self.teams[o].st['towns_lost'] += 1
-        self.log.append(f'  {p} takes {town}' + (f' from {self.teams[o].persona}' if o is not None else ''))
+        self.log.append(f'  {t.persona} takes {town}' + (f' from {self.teams[o].persona}' if o is not None else ''))
 
     def fortify(self, t: Team):
         if not t.spec['fortify'] or t.persona not in ('han', 'warlord', 'balanced'):
@@ -575,7 +594,7 @@ class Game:
         return {'winners': winners, 'lead_mid': lead_mid}
 
 
-def main():
+def options(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument('--games', type=int, default=2000)
     ap.add_argument('--seed', type=int, default=1)
@@ -597,7 +616,11 @@ def main():
     ap.add_argument('--tax', type=int, default=1)
     ap.add_argument('--townpts', type=int, default=0)
     ap.add_argument('--sell', action='store_true')
-    opt = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def main():
+    opt = options()
     bots = opt.bots.split(',')
     rng = random.Random(opt.seed)
     wins, stats, mid = Counter(), defaultdict(list), [0, 0]

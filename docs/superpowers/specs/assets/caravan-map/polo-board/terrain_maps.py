@@ -36,7 +36,7 @@ ZONE = {   # land fill per style
     'symbols': {'water': '#b4dcec', 'mountains': '#d6d3cf', 'desert': '#f6d9a8', 'steppe': '#d0e6a8'},
     'corridors': {'water': '#b4dcec', 'mountains': '#efe9de', 'desert': '#efe9de', 'steppe': '#efe9de'},
 }
-STYLES = ('flat', 'symbols', 'painted', 'corridors')
+STYLES = ('flat', 'symbols', 'painted', 'corridors')   # and 'gpt': ChatGPT's painting of terrain-flat-bare.png
 
 
 def hexrgb(h: str) -> tuple:
@@ -171,6 +171,17 @@ def painted(lab: np.ndarray) -> Image.Image:
     return coast(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), lab)
 
 
+def gpt_painting(lab: np.ndarray) -> Image.Image:
+    """ChatGPT's painting over the bare flat layout (OUT/terrain-gpt-paint.png), scaled to the board. Prints how well its sea
+    matches ours (intersection over union): below about 0.9 the coasts drifted and ports may sit inland."""
+    img = Image.open(OUT / 'terrain-gpt-paint.png').convert('RGB').resize(lab.shape[::-1], Image.LANCZOS)
+    a = np.asarray(img).astype(int)
+    sea = (a[..., 2] > a[..., 0] + 25) & (a[..., 2] > 110)
+    ours = lab == 0
+    print(f'sea match (IoU): {(sea & ours).sum() / (sea | ours).sum():.3f}')
+    return img
+
+
 def clear_mask(lab: np.ndarray, roads: list, at: dict) -> np.ndarray:
     """Raster pixels near roads, sea lanes and towns: no symbols there."""
     x0, y0, _, _ = VIEW
@@ -294,6 +305,8 @@ def main(styles: list) -> None:
             bg = coast(symbols(fill(lab, ZONE['symbols']), lab, clear_mask(lab, roads, at)), lab)
         elif style == 'painted':
             bg = painted(lab)
+        elif style == 'gpt':
+            bg = gpt_painting(lab)
         else:
             bg = coast(fill(lab, ZONE['corridors']), lab)
         layer = route_layer(roads, sea, river, costs, style == 'corridors')
