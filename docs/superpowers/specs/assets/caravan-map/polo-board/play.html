@@ -40,7 +40,7 @@
   #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
   #reveal { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 10px;
             padding: 12px 18px 14px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line); border-radius: 12px; z-index: 3;
-            pointer-events: none; max-width: 72%; }
+            pointer-events: none; width: max-content; max-width: 72%; }
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
   #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
   #reveal .cards { gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -279,7 +279,7 @@ function renderSeats() {
   $('seats').replaceChildren(...S.teams.map(team => {
     const t = view ? { ...team, ...view.seats[team.i] } : team, me = t.i === S.you, coins = t.coins, town = t.town;
     const knights = t.spec.knight || 0, owns = t.owns.map(k => S.towns[k].name);
-    const meta = [S.towns[town].name, `${t.cards} cards`, knights ? `${knights} knight${knights > 1 ? 's' : ''}` : '', owns.length ? 'owns ' + owns.join(', ') : '']
+    const meta = [town ? S.towns[town].name : 'choosing a home', `${t.cards} cards`, knights ? `${knights} knight${knights > 1 ? 's' : ''}` : '', owns.length ? 'owns ' + owns.join(', ') : '']
       .filter(Boolean).join(', ');
     const coin = el('div', { class: 'coin', title: `${coins} coins` }, el('img', { src: '/ui/coins.webp', alt: 'coins' }), el('b', {}, String(coins)));
     const was = shownCoins[t.i];
@@ -415,12 +415,20 @@ function renderModal() {
 
 function newGame() {
   const boxes = Object.entries(BOTS).map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', value: k, checked: k !== 'traveller' || null }), n));
+  const last = localStorage.getItem('caravanHome') || 'venice';
+  const homes = S.homes.map(h => el('label', {}, el('input', { type: 'radio', name: 'home', value: h.town, checked: h.town === last || null }),
+    el('span', { class: 'dot', style: `background:${GOODS[h.good]}` }), `${h.name} (${h.good})`));
   const start = el('button', { class: 'main', onclick: () => {
-    const bots = [...$('modalbox').querySelectorAll('input:checked')].map(i => i.value);
+    const bots = [...$('modalbox').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
     if (!bots.length || bots.length > 4) return flash('Pick 1 to 4 bots.');
-    delete $('modal').dataset.keep; api('/api/new', { bots });
+    const home = ($('modalbox').querySelector('input[name=home]:checked') || {}).value;
+    if (home) localStorage.setItem('caravanHome', home);
+    delete $('modal').dataset.keep; api('/api/new', { bots, home });
   } }, 'Start');
-  $('modalbox').replaceChildren(el('h2', {}, 'New game'), el('div', { class: 'note' }, 'Pick 1 to 4 bots to play against.'),
+  $('modalbox').replaceChildren(el('h2', {}, 'New game'),
+    el('div', { class: 'note' }, 'Your home city. You own it: the others pay you 1 coin to come in. You start there with its goods and a first trip.'),
+    el('div', { class: 'bots' }, ...homes),
+    el('div', { class: 'note', style: 'margin-top:12px' }, 'Pick 1 to 4 bots to play against.'),
     el('div', { class: 'bots' }, ...boxes), el('div', { class: 'row', style: 'margin-top:10px' }, start,
       el('button', { onclick: () => { delete $('modal').dataset.keep; render(S); } }, 'Cancel')));
   delete $('modal').dataset.zoom; $('modal').dataset.keep = '1'; $('modal').className = 'on';
@@ -438,13 +446,6 @@ function renderBoard() {
       ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'rgba(185,28,28,.32)', stroke: '#b91c1c', 'stroke-width': 2, 'pointer-events': 'none' }));
     else if (t.region === strike.next)
       ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'none', stroke: '#b91c1c', 'stroke-width': 2, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }));
-  }
-  for (const [k, t] of Object.entries(S.towns)) {
-    if (owner[k] === undefined) continue;
-    const c = S.teams[owner[k]].colour;
-    ov.append(sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: '#000', 'stroke-width': 5.5 }),
-              sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: c, 'stroke-width': 3.5 }));
-    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '3 2' }));
   }
   if (S.obj) {
     const g = S.towns[S.obj.dest], off = { fill: 'none', 'pointer-events': 'none' };
@@ -464,6 +465,11 @@ function renderBoard() {
               sv('polyline', { ...line, stroke: c, 'stroke-width': 5 }),
               sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 4, 'pointer-events': 'none' }));
   }
+  for (const k of Object.keys(S.regions)) {          // on top of the goal and route rings, under the travel rings
+    const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
+    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': '3 2', 'pointer-events': 'none' }));
+    ov.append(cityPiece(t.x, t.y, c));
+  }
   const seen = {};
   for (const r of S.reach) {
     if (seen[r.to] && seen[r.to].ok) continue;
@@ -482,18 +488,29 @@ function renderBoard() {
   renderPawns();
 }
 
+// Bart, 2026-12-06: a city piece like a board game's, on every capital: white when nobody owns it, else the owner's colour
+const PIECE = [['M-2 0L4-4L4-15L-2-11Z', 'side'], ['M-7-18L-1-22L4-15L-2-11Z', 'top'], ['M-12 0L-2 0L-2-11L-7-18L-12-11Z', 'front'],
+               ['M-2-7L10-7L16-11L4-11Z', 'top'], ['M-2 0L10 0L10-7L-2-7Z', 'front'], ['M10 0L16-4L16-11L10-7Z', 'side']];
+function cityPiece(x, y, c) {
+  const fill = { front: c, side: `color-mix(in srgb, ${c} 66%, #000)`, top: `color-mix(in srgb, ${c} 78%, #fff)` };
+  const g = sv('g', { transform: `translate(${x - 2.5} ${y + 11}) scale(1.25)`, 'pointer-events': 'none', class: 'piece' });
+  for (const [d, face] of PIECE) g.append(sv('path', { d, style: `fill:${fill[face]}`, stroke: '#000', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
+  return g;
+}
+
+const lift = k => k in S.regions ? 26 : 13;      // pawns stand above the city piece on a capital
 function renderPawns() {
   if (!svg) return;
   let g = svg.querySelector('#pawns');
   if (g) g.remove();
   g = sv('g', { id: 'pawns', 'pointer-events': 'none' });
   const at = {};
-  for (const t of S.teams) { const town = view ? view.seats[t.i].town : t.town; (at[town] = at[town] || []).push(t); }
+  for (const t of S.teams) { const town = view ? view.seats[t.i].town : t.town; if (town) (at[town] = at[town] || []).push(t); }
   for (const [town, ts] of Object.entries(at)) {
     const p = S.towns[town];
     ts.forEach((t, j) => {
       const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 10 : 0;
-      const x = p.x + d * Math.cos(a), y = p.y - 13 + d * Math.sin(a) - (ts.length > 1 ? 4 : 0);
+      const x = p.x + d * Math.cos(a), y = p.y - lift(town) + d * Math.sin(a) - (ts.length > 1 ? 4 : 0);
       g.append(sv('circle', { id: 'pawn-' + t.i, cx: x, cy: y, r: t.persona === 'you' ? 8 : 6.5, fill: t.colour, stroke: '#000', 'stroke-width': 1.8 }));
     });
   }
@@ -549,7 +566,7 @@ function blinkTowns(keys, filled) {
   svg.append(g);
   setTimeout(() => g.remove(), HOLD);
 }
-function walk(i, line, ms) {
+function walk(i, line, ms, from, to) {
   const pawn = svg && svg.querySelector('#pawn-' + i);
   if (!pawn || !line || line.length < 2 || REDUCED || skip) return Promise.resolve();
   const run = [0];
@@ -563,7 +580,7 @@ function walk(i, line, ms) {
       while (k < run.length - 1 && run[k] < d) k++;
       const u = (d - run[k - 1]) / ((run[k] - run[k - 1]) || 1);
       pawn.setAttribute('cx', line[k - 1][0] + u * (line[k][0] - line[k - 1][0]));
-      pawn.setAttribute('cy', line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - 13);
+      pawn.setAttribute('cy', line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - (lift(from) + (lift(to) - lift(from)) * ease(f)));
       if (f < 1 && !skip) requestAnimationFrame(frame); else done();
     };
     requestAnimationFrame(frame);
@@ -574,6 +591,13 @@ async function showStep(st) {
   const me = st.who === S.you, t = st.who === null ? null : S.teams[st.who];
   const t0 = performance.now(), hold = async ms => { await sleep(Math.max(0, ms - (performance.now() - t0))); };
   switch (st.kind) {
+    case 'home':
+      applyStep(st);
+      reveal(me ? `You start in ${town(st.town)}: you own it and carry ${goodsText(st.cargo)} for ${town(st.dest)}`
+                : `${t.name} starts in ${town(st.town)}: owns it and carries ${goodsText(st.cargo)} for ${town(st.dest)}`,
+             [cityCard(st.town), ...Object.entries(st.cargo).flatMap(([g, n]) => Array.from({ length: n }, () => goodCard(g)))]);
+      blinkTowns([st.town]);
+      return hold(HOLD);
     case 'turn':
       setActive(st.who); banner(me ? 'Your turn' : `${t.name}'s turn`, t.colour); applyStep(st);
       return hold(me ? 900 : 700);
@@ -598,7 +622,7 @@ async function showStep(st) {
       const tax = st.tax ? `, ${st.tax} coin tax to ${who(st.owner)}` : '';
       if (!me) reveal(`${t.name} travels ${town(st.frm)} to ${town(st.to)}: pays ${pays}${tax}`,
                       st.by_pass ? [specialCard(st.card, rv)] : Array.from({ length: st.n }, () => animalCard(st.animal, rv)));
-      await walk(st.who, st.line, me ? 650 : 1000);
+      await walk(st.who, st.line, me ? 650 : 1000, st.frm, st.to);
       applyStep(st);
       if (!me) { blinkTowns([st.to]); await hold(HOLD); }
       return;

@@ -23,7 +23,7 @@ from PIL import Image
 
 import build
 import polosim
-from polosim import ANIMAL, CITIES, EDGES, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, CITIES, EDGES, HOMES, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
@@ -39,7 +39,7 @@ PICTURE = {'horse': '01', 'camel': '02', 'donkey': '03', 'boat': '04a', 'knight'
 NAMES = {'you': 'You', 'han': 'Han builder', 'traveller': 'Traveller', 'eco': 'Trader', 'warlord': 'Warlord',
          'balanced': 'All-rounder'}
 COLOUR = {'you': '#dc2626', 'han': '#7c3aed', 'traveller': '#facc15', 'eco': '#06b6d4', 'warlord': '#111827',
-          'balanced': '#f8fafc'}
+          'balanced': '#f97316'}           # not white: white is a city nobody owns (Bart, 2026-12-06)
 SPECIAL_NAME = {'knight': 'Knight', 'fortify': 'Fortify', 'pass_mountains': 'Free passage: mountains',
                 'pass_steppe': 'Free passage: steppe', 'pass_desert': 'Free passage: desert'}
 DEFAULT_BOTS = ['balanced', 'han', 'eco', 'warlord']
@@ -75,7 +75,8 @@ def cargo_text(cargo: Counter) -> str:
 class Table(Game):
     """One game: polosim's Game with a human seat ('you') and a log in words."""
 
-    def __init__(self, bots: list, seed: int):
+    def __init__(self, bots: list, seed: int, home: str = None):
+        self.want_home = home
         self.offer, self.rewards, self.events, self.trail = None, 0, [], []
         self.turn_on = self.moved = self.dealt = self.stopped = self.auto_end = self.gave_up = False
         self.fortified = self.rewarding = False
@@ -86,10 +87,25 @@ class Table(Game):
         rng.shuffle(seats)
         super().__init__(seats, rng, polosim.options([]))
         self.you = next(t for t in self.teams if t.persona == 'you')
-        self.say(f'New game: {len(self.teams)} teams, {self.opt.rounds} rounds. You start in {name(self.you.town)}.')
         self.run()
 
     # hooks into polosim -------------------------------------------------------------------------------------------
+    def settle_homes(self):
+        """You pick your home first (in the New game dialog), then the bots take the other homes."""
+        self.say(f'New game: {len(self.teams)} teams, {self.opt.rounds} rounds.')
+        you = next(t for t in self.teams if t.persona == 'you')
+        self.settle(you, self.want_home if self.want_home in self.free else self.rng.choice(self.free))
+        super().settle_homes()
+
+    def settle(self, t: Team, home: str):
+        super().settle(t, home)
+        dest, cargo = t.obj
+        if t.persona == 'you':
+            self.say(f'You start in {name(home)}: you own it and carry {cargo_text(cargo)} for {name(dest)}.')
+        else:
+            self.say(f'{NAMES[t.persona]} starts in {name(home)}: owns it and carries {cargo_text(cargo)} for {name(dest)}.')
+        self.step('home', t, town=home, cargo=dict(cargo), dest=dest)
+
     def pick_obj(self, t: Team, k: int) -> tuple:
         if t.persona != 'you' or k == 1:
             return super().pick_obj(t, k)
@@ -596,7 +612,7 @@ class Table(Game):
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
             'steps': self.steps_()[-100:], 'stepn': getattr(self, 'stepn', 0), 'gid': getattr(self, 'gid', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
-            'value': VALUE, 'pay': PAY,
+            'value': VALUE, 'pay': PAY, 'homes': [{'town': h, 'name': name(h), 'good': PRODUCERS[h][0]} for h in HOMES],
         }
 
 
@@ -692,7 +708,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/api/new':
                     asked = body.get('bots')
                     bots = [b for b in asked if b in NAMES and b != 'you'][:4] if isinstance(asked, list) else []
-                    GAME['table'] = Table(bots or DEFAULT_BOTS, random.randrange(10**6))
+                    home = body.get('home') if body.get('home') in HOMES else None
+                    GAME['table'] = Table(bots or DEFAULT_BOTS, random.randrange(10**6), home)
                 elif self.path == '/api/act':
                     table().act(body)
                 else:

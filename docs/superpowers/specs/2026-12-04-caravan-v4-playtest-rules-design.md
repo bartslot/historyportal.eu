@@ -151,3 +151,22 @@ the board. Bart chose: far goals pay more.
 
 Also from the same playtest: a route guide (red line to the next stop, the steps written out), restock and resale
 shown in the panel, coins shown by your hand, and the game saved to disk so a server restart keeps it.
+
+## Homes (2026-12-06)
+
+Bart: "When you start, you pick your starting city. You become the owner of that city. Other players have to pay you
+taxes. A city's trade good is also what you receive immediately. Start in Venice (own Venice + glass trade to ->
+Tabriz)."
+
+- The homes are the five capitals that make a good: Venice (glass), Aleppo (glass), Tabriz (jade), Isfahan (silk),
+  Hormuz (spices). Five teams, one home each. On the bot page you pick yours in the New game dialog; the bots take the
+  rest at random.
+- You own your home from the start (others pay you the 1 coin tax, its region's market pays you) and carry its good
+  for a first trip to a city 5 to 8 cards away. About 10 coins of goods: 3 glass, 2 silk, 2 spices or 1 jade, taken
+  from the home's market (`polosim --start home`, the default; `--start random` is the old rule).
+- Unowned capitals show a white city piece on the board; an owned one shows the owner's colour. The All-rounder bot
+  is orange now, not white.
+- Bot test, 3000 games: personas win 13 to 26% (old start 13 to 32%), more deliveries (2.6 to 4.0 a team). By home:
+  Tabriz 40%, Hormuz 21%, Aleppo 16%, Isfahan 13%, Venice 10%. Tabriz is the only jade market: every jade buyer pays
+  its owner 3 coins a jade (22 coins a game, Venice gets 8). Tested, not applied: the market owner gets 1 coin a good,
+  the rest to the bank; then Tabriz 25%, Hormuz 26%, Aleppo 20%, Isfahan 16%, Venice 13%.
