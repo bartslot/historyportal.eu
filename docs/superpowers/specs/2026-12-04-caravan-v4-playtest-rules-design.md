@@ -33,10 +33,11 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 - **7 transport cards** and **6 to 10 coins**, more on a bigger map.
 
 ### A turn
-- You **pick 1 transport card**: one of 5 face up beside the board, or the top of the stack (as in Ticket to Ride, a
-  choice every turn without more cards in the game).
+- You **take 2 transport cards** (Bart, 2026-12-06, as in Ticket to Ride): 4 lie face up beside the board; take 2 open,
+  2 from the stack, or 1 of each.
 - You **move or trade, never both.** Moving: **travel as many roads as your cards pay** (Bart, 2026-12-06: "holding
   4 horses, you can move 4 per turn").
+- **Buy goods when you arrive** in a town; it does not take your turn (Bart, 2026-12-06: "It speeds up the game").
 - **Stuck:** trade with another team, or pay **2 coins for 1 transport card**.
 - **Trade with other teams:** any cards, swapped or sold for coins. Other teams usually give better rates than a market.
 - **Buy animal cards with coins** in walled villages and cities.
@@ -82,6 +83,12 @@ Decided:
   that received a good by delivery can sell it on, but does not restock it.
 
 Bart's idea, to bot-test:
+- **Only capitals can be owned** (Bart, 2026-12-06), one per region: Venice, Constantinople, Konya, Aleppo, Tabriz,
+  Baghdad, Isfahan, Hormuz.
+- **Other traders pay the owner to trade the good**: a team that buys goods in a region pays the capital's owner
+  instead of the bank (draft reading: every good bought anywhere in that region).
+- **Owned capitals count toward the end result** (draft: 4 coins each).
+- Owning should cost little when the capital is unclaimed, more when it is claimed (knight price to test).
 - **Own a town** by building a han in it (a han, Persian caravanserai, is a walled inn on a caravan road: merchants,
   animals and goods slept safe behind its gate; the Seljuks built them a day's march apart, e.g. Sultan Han on the
   Konya road, 1229). The town turns your colour.
