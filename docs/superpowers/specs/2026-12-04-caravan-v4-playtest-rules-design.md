@@ -17,8 +17,8 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 ## From the playtest notes
 
 ### The board
-- **Spaces, not lines:** you move one space a turn. A space is a road (steppe, desert, water or mountains), a village
-  or a city.
+- **Spaces, not lines:** a space is a road (steppe, desert, water or mountains), a village or a city. Each road space
+  costs one card of its land; towns cost nothing.
 - **Three routes from each area to the next** ("we should give 3 routes to a next area").
 - **Protection:** a road gives none. A walled village protects you and sells animals. A walled city protects you,
   sells animals and protection, and buys goods. (Board art: cities walled and square, villages walled and round.)
@@ -32,7 +32,8 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 
 ### A turn
 - You get **1 transport card**.
-- You **move or trade, never both.** Moving one space costs one card of that space's land.
+- You **move or trade, never both.** Moving: **play as many cards as you hold, one per space** (Bart, 2026-12-06:
+  "holding 4 horses, you can move 4 per turn"). One space a turn made a long delivery take 18 turns.
 - **Stuck:** trade with another team, or pay **2 coins for 1 transport card**.
 - **Trade with other teams:** any cards, swapped or sold for coins. Other teams usually give better rates than a market.
 - **Buy animal cards with coins** in walled villages and cities.
@@ -51,6 +52,20 @@ Bart played v3's ideas on a map of his own and wrote down what worked. This draf
 - Bot test: `reports/2026-12-05-caravan-v4-board-bot-test.md`. Recommended: bandits strike on a 5 or 6 after each round
   and take half the goods (not coins); 8 coins, 7 cards, 6 boats, 15 rounds, growing markets. Open: one trip fills the
   game, so payouts do not yet separate the teams.
+
+## Pace (2026-12-06, Polo board)
+
+One far delivery (seller to a big city on the other side, median 10 cards, Venice to Hormuz 12), 7 cards to start,
+buy the missing card when stuck. Turns, median (90% of games within):
+
+| Move rule | Turns |
+|---|---|
+| One space a turn, draw 1 (old) | 18 (23) |
+| **As many cards as you hold, draw 1 (chosen)** | **7 (12)** |
+| As many cards as you hold, draw 2 | 6 (9) |
+| Ticket to Ride: draw 2 OR travel | 11 (17) |
+
+With 15 rounds a team can now make about two deliveries, which also answers "one trip fills the game".
 
 ## Open (to settle before or with the bots)
 
