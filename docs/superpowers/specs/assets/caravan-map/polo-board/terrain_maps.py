@@ -7,7 +7,8 @@ for. A road takes the colour of its land: steppe green (horse), mountains grey (
 blue (boat). Each card a road costs is one segment with a small card on it, as in Ticket to Ride.
 
 Run: python3 terrain_maps.py [style ...]   styles: flat symbols painted corridors (default: all)
-Writes OUT/terrain-<style>.svg and .webp."""
+Writes OUT/terrain-<style>.svg and .webp. The flat style is the board (Bart, 2026-12-06) and also writes index.html
+next to this file, background inlined so the page opens anywhere."""
 import base64
 import io
 import math
@@ -20,15 +21,16 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-from build import BIG, HERE, LAND_FIX, ROADS, RIVER, SEA, TOWNS, along, land_at, links, marker, road_cost, spaces_on, town_xy
+from build import BIG, HERE, LAND, along, land_at, links, marker, road_cost, spaces_on, town_xy
+from places import LAND_FIX, RIVER, ROADS, SEA, TOWNS
 
 OUT = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4/board'
 VIEW = (188, 92, 772, 436)            # x y w h on map.webp, Venice to Hormuz with a margin
 SCALE = 4                              # raster pixels per map pixel
 CLASSES = ('water', 'mountains', 'desert', 'steppe')
 CORRIDOR = 6                           # map pixels each side of a road painted with its land
-CARD = {'steppe': 'horse', 'mountains': 'donkey', 'desert': 'camel', 'water': 'boat'}
-ROUTE = {'steppe': '#3f8f2a', 'mountains': '#6e6e6e', 'desert': '#e07418', 'water': '#1d5fa3'}
+ROUTE = {land: colour for land, (colour, _) in LAND.items()}
+CARD = {land: card for land, (_, card) in LAND.items()}
 ZONE = {   # land fill per style
     'flat': {'water': '#9fd0e6', 'mountains': '#c4c1bc', 'desert': '#f2c98a', 'steppe': '#bcd98a'},
     'symbols': {'water': '#b4dcec', 'mountains': '#d6d3cf', 'desert': '#f6d9a8', 'steppe': '#d0e6a8'},
@@ -243,15 +245,39 @@ CSS = f'''
 '''
 
 
-def svg(background: Image.Image, layer: str, towns: str) -> str:
+def svg(background: Image.Image, layer: str, towns: str, fmt: str = 'PNG') -> str:
+    """PNG for rsvg-convert (no webp there), WEBP for the page."""
     x0, y0, w, h = VIEW
     buf = io.BytesIO()
-    background.save(buf, 'PNG', optimize=True)
+    background.save(buf, fmt, **({'quality': 90} if fmt == 'WEBP' else {'optimize': True}))
     img = base64.b64encode(buf.getvalue()).decode()
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="{x0} {y0} {w} {h}" '
             f'width="{w * SCALE}" height="{h * SCALE}"><style>{CSS}</style>'
-            f'<image xlink:href="data:image/png;base64,{img}" x="{x0}" y="{y0}" width="{w}" height="{h}"/>'
+            f'<image xlink:href="data:image/{fmt.lower()};base64,{img}" x="{x0}" y="{y0}" width="{w}" height="{h}"/>'
             f'<g>{layer}</g><g>{towns}</g><g>{legend()}</g></svg>')
+
+
+def write_index(board: str) -> None:
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caravan board: Venice to Hormuz</title>
+<style>
+  html, body {{ margin: 0; height: 100%; background: #0f172a; }}
+  body {{ display: flex; align-items: center; justify-content: center; }}
+  svg {{ width: 100%; height: 100%; }}
+</style>
+</head>
+<body>
+{board.replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ', 1)}
+</body>
+</html>
+"""
+    out = HERE / 'index.html'
+    out.write_text(page)
+    print('wrote', out, f'({out.stat().st_size // 1024} KB)')
 
 
 def main(styles: list) -> None:
@@ -270,8 +296,12 @@ def main(styles: list) -> None:
             bg = painted(lab)
         else:
             bg = coast(fill(lab, ZONE['corridors']), lab)
+        layer = route_layer(roads, sea, river, costs, style == 'corridors')
         path = OUT / f'terrain-{style}.svg'
-        path.write_text(svg(bg, route_layer(roads, sea, river, costs, style == 'corridors'), towns))
+        path.write_text(svg(bg, layer, towns))
+        if style == 'flat':
+            write_index(svg(bg, layer, towns, 'WEBP'))
+            bg.save(OUT / 'terrain-flat-bare.png')   # terrain only: the layout ChatGPT paints over
         png = path.with_suffix('.png')
         subprocess.run(['rsvg-convert', '-o', str(png), str(path)], check=True)
         Image.open(png).convert('RGB').save(path.with_suffix('.webp'), quality=86)
