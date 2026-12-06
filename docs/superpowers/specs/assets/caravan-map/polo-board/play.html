@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caravan: play against the bots</title>
+<style>
+  :root { --bg: #0f172a; --panel: #172033; --line: #2c3a55; --ink: #e8edf6; --mute: #9fb0cc; --amber: #f2b33d;
+          --steppe: #3f8f2a; --mountains: #6e6e6e; --desert: #e07418; --water: #1d5fa3; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+  header { display: flex; align-items: center; gap: 16px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+  header h1 { font: bold 18px Georgia, serif; margin: 0; }
+  #round { color: var(--mute); }
+  #prompt { flex: 1; font-weight: 600; }
+  #prompt.err { color: #ff8a8a; }
+  main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+  #board { min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #board svg { width: 100%; height: 100%; }
+  aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px 12px; background: var(--panel); }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 14px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  button { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: #22304a;
+           color: var(--ink); font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--amber); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.main { height: 44px; background: var(--amber); color: #1d140a; border: 0; font-weight: 700; padding: 0 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 3px 4px; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  th { color: var(--mute); font-weight: 500; font-size: 12px; }
+  tr.cur td { background: #22304a; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #000; vertical-align: -1px; margin-right: 5px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+  .note { color: var(--mute); font-size: 12px; }
+  #log { font-size: 12px; color: var(--mute); max-height: 240px; overflow-y: auto; }
+  #log div { padding: 2px 0; border-bottom: 1px solid #22304a; }
+  #log div:first-child { color: var(--ink); }
+  footer { border-top: 1px solid var(--line); padding: 8px 14px; display: flex; gap: 22px; align-items: flex-end; overflow-x: auto; }
+  .group { flex-shrink: 0; }
+  #endbtn { white-space: nowrap; }
+  .group h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); font-weight: 500; }
+  .cards { display: flex; gap: 6px; }
+  .tc { position: relative; width: 74px; aspect-ratio: 63 / 88; border-radius: 7px; background: #fbf6ea; color: #1d140a;
+          border: 4px solid var(--frame, #888); display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+  .tc .pic { aspect-ratio: 4 / 3; background: var(--frame, #888); display: flex; align-items: center; justify-content: center;
+               color: #fff; font: bold 12px Georgia, serif; text-align: center; padding: 2px; }
+  .tc .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tc .cname { font: bold 12px Georgia, serif; text-align: center; padding: 3px 2px 0; line-height: 1.15; }
+  .tc .sub { font-size: 12px; text-align: center; color: #5b4a36; }
+  .tc .count { position: absolute; top: 3px; right: 3px; background: #1d140a; color: #fff; border-radius: 10px;
+                 min-width: 22px; height: 22px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+  .tc.zero { opacity: .35; }
+  .tc.pick { cursor: pointer; box-shadow: 0 0 0 3px var(--amber); }
+  .tc.pick:hover { transform: translateY(-3px); }
+  .tc.back { background: repeating-linear-gradient(45deg, #2b2118 0 6px, #3a2d20 6px 12px); color: #fbf6ea; justify-content: center; align-items: center; }
+  .tc.back .cname { color: #fbf6ea; }
+  .tc.obj { width: 104px; }
+  .goods span { display: inline-block; margin-right: 6px; }
+  .ok { color: #6ee7a0; }
+  #modal { position: fixed; inset: 0; background: rgba(5, 10, 20, .72); display: none; align-items: center; justify-content: center; z-index: 5; }
+  #modal.on { display: flex; }
+  #modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; max-width: 760px; }
+  #modal h2 { margin: 0 0 10px; font: bold 18px Georgia, serif; }
+  #modal .cards { gap: 14px; margin: 10px 0; }
+  .bots label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; height: 32px; }
+  .reach { cursor: pointer; }
+  details { font-size: 12px; color: var(--mute); }
+  details summary { cursor: pointer; color: var(--ink); height: 32px; line-height: 32px; }
+  details li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Caravan</h1>
+  <span id="round"></span>
+  <span id="prompt"></span>
+  <button class="main" id="endbtn">End turn</button>
+  <button id="mapbtn">Flat map</button>
+  <button id="newbtn">New game</button>
+</header>
+<main>
+  <div id="board"></div>
+  <aside>
+    <h2>Teams</h2>
+    <table id="teams"></table>
+    <h2 id="herehead">Here</h2>
+    <div id="here"></div>
+    <h2>Bandits</h2>
+    <div id="bandits" class="note"></div>
+    <h2>What happened</h2>
+    <div id="log"></div>
+    <details>
+      <summary>Rules in short</summary>
+      <ul>
+        <li>Your turn: take 2 transport cards, face up or from the stack. Then travel or trade, never both.</li>
+        <li>Travel: a road costs 1 card of its land, 2 for a long road (split band). Sea and river: 1 boat. Go as far as your cards pay.</li>
+        <li>Buy your goods when you arrive in a town; buying stops your journey. Cargo must come from another town than its goal.</li>
+        <li>Arrive at the goal city with the cargo: it pays at once, you get special cards (1, then 2, then 3) and a new objective.</li>
+        <li>Trade (in your town, all in one turn): buy goods, special cards in cities, take the capital with knights, fortify one capital, buy a card you miss for a road from here (2 coins), give up an objective you cannot pay.</li>
+        <li>Capitals: 1 knight takes a free one, 2 a rival's, 3 if fortified. At most 2 a team. Goods bought in its region pay the owner. Entering a rival's town costs 1 coin tax.</li>
+        <li>Bandits strike a region each round: safe if you own its capital, stand in your own town, or stand in a rival's town you paid tax in; else you lose a knight, else half your goods.</li>
+        <li>After 15 rounds: coins plus 2 for each capital you own. Most wins.</li>
+      </ul>
+    </details>
+  </aside>
+</main>
+<footer>
+  <div class="group"><h3>Face up</h3><div class="cards" id="market"></div></div>
+  <div class="group"><h3>Your cards</h3><div class="cards" id="hand"></div></div>
+  <div class="group"><h3>Special cards for sale</h3><div class="cards" id="specials"></div></div>
+  <div class="group"><h3>Your special cards</h3><div class="cards" id="myspec"></div></div>
+  <div class="group"><h3>Your objective</h3><div class="cards" id="objective"></div></div>
+</footer>
+<div id="modal"><div class="box" id="modalbox"></div></div>
+<script>
+const LAND = { steppe: '#3f8f2a', mountains: '#6e6e6e', desert: '#e07418', water: '#1d5fa3' };
+const ANIMAL_LAND = { horse: 'steppe', donkey: 'mountains', camel: 'desert', boat: 'water' };
+const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
+const SPECIAL = { knight: ['Knight', '#8b1e1e'], fortify: ['Fortify', '#6b4f2a'], pass_mountains: ['Free passage: mountains', LAND.mountains],
+                  pass_steppe: ['Free passage: steppe', LAND.steppe], pass_desert: ['Free passage: desert', LAND.desert] };
+const BOTS = { balanced: 'All-rounder', han: 'Han builder', eco: 'Trader', warlord: 'Warlord', traveller: 'Traveller' };
+const $ = id => document.getElementById(id);
+let S = null, svg = null, errTimer = null;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+}
+function sv(tag, attrs) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function card({ key, name, frame, sub = '', count = null, pick = null, zero = false, cls = '' }) {
+  const img = key === 'back' ? '' : el('img', { src: '/card/' + key, alt: '', onerror: e => e.target.replaceWith(name) });
+  const c = el('div', { class: `tc ${cls} ${pick ? 'pick' : ''} ${zero ? 'zero' : ''}`, style: `--frame:${frame}`, title: name },
+    el('div', { class: 'pic' }, img), el('div', { class: 'cname' }, name));
+  if (sub) c.append(el('div', { class: 'sub' }, sub));
+  if (count !== null) c.append(el('div', { class: 'count' }, String(count)));
+  if (pick) c.addEventListener('click', pick);
+  return c;
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const animalCard = (a, opts = {}) => card({ key: a, name: cap(a), frame: LAND[ANIMAL_LAND[a]], ...opts });
+const specialCard = (k, opts = {}) => card({ key: k, name: SPECIAL[k][0], frame: SPECIAL[k][1], ...opts });
+
+async function api(path, body) {
+  let r, j;
+  try {
+    r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    j = await r.json();
+  } catch (e) {
+    return flash('No answer from the game. Is play.py still running?');
+  }
+  if (!r.ok) { flash(j.error); if (j.state) render(j.state); return; }
+  render(j);
+}
+const act = a => api('/api/act', a);
+function flash(msg) {
+  const p = $('prompt'); p.textContent = msg; p.className = 'err';
+  clearTimeout(errTimer); errTimer = setTimeout(() => { p.className = ''; prompt(); }, 4000);
+}
+
+function prompt() {
+  if (!S || $('prompt').className === 'err') return;
+  const me = S.teams[S.you];
+  const text = {
+    draw: `Take ${S.draws_left} transport card${S.draws_left > 1 ? 's' : ''}: click a face-up card or the stack.`,
+    act: S.moved ? (S.stopped ? 'You stopped here. Buy more goods or end your turn.' : 'Travel on (click a ringed town), buy goods here, or end your turn.')
+       : S.dealt ? 'You are trading this turn. Trade more or end your turn.'
+       : 'Travel: click a ringed town. Or trade here. Then end your turn.',
+    reward: `Delivered! Choose ${S.rewards} special card${S.rewards > 1 ? 's' : ''} as reward.`,
+    objective: 'Choose your next objective.',
+    over: 'Game over.',
+    wait: 'The bots are playing.',
+  }[S.phase];
+  $('prompt').textContent = text;
+}
+
+function render(s) {
+  S = s;
+  $('round').textContent = `Round ${s.round} of ${s.rounds}`;
+  prompt();
+  renderTeams(); renderHere(); renderCards(); renderBoard(); renderModal();
+  $('bandits').textContent = `This round: the ${s.towns[s.strike.now].name} region (${s.regions[s.strike.now].join(', ')}).` +
+    (s.strike.next ? ` Next round: ${s.towns[s.strike.next].name} region.` : '');
+  $('log').replaceChildren(...s.events.map(e => el('div', {}, e)));
+  $('endbtn').disabled = s.phase !== 'act';
+}
+
+function renderTeams() {
+  const head = el('tr', {}, ...['Team', 'Coins', 'Cards', 'Knights', 'Capitals', 'Score'].map(h => el('th', {}, h)));
+  const rows = S.teams.map(t => el('tr', { class: t.i === S.cur && S.phase !== 'over' ? 'cur' : '' },
+    el('td', {}, el('span', { class: 'dot', style: `background:${t.colour}` }), t.name),
+    el('td', {}, String(t.coins)), el('td', {}, String(t.cards)), el('td', {}, String(t.spec.knight || 0)),
+    el('td', { title: t.owns.map(k => S.towns[k].name).join(', ') }, t.owns.map(k => S.towns[k].name).join(', ') || '0'),
+    el('td', {}, String(t.score))));
+  $('teams').replaceChildren(head, ...rows);
+}
+
+function renderHere() {
+  const h = S.here, me = S.teams[S.you], trading = S.phase === 'act';
+  $('herehead').textContent = 'You are in ' + h.name;
+  const box = [];
+  const owner = h.owner !== null ? S.teams[h.owner].name : null;
+  box.push(el('div', { class: 'note' }, (h.capital ? 'Capital of its region. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : (h.capital ? 'Nobody owns it.' : ''))));
+  if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: your cargo cannot be bought here.'));
+  for (const g of h.goods) {
+    const can = trading && g.need > 0 && g.stock > 0 && me.coins >= g.price && !h.goal;
+    box.push(el('div', { class: 'row' }, el('button', { disabled: !can, onclick: () => act({ type: 'goods', good: g.good }) }, `Buy ${g.good} (${g.price})`),
+      el('span', { class: 'note' }, `${g.stock} for sale${g.need ? `, you need ${g.need}` : ''}`)));
+  }
+  if (h.capital) box.push(el('div', { class: 'row' }, el('button', { disabled: !(h.can_trade && h.claim), onclick: () => act({ type: 'claim' }) },
+    h.claim ? `Take ${h.name} (${h.claim} knight${h.claim > 1 ? 's' : ''})` : `Take ${h.name}`), el('span', { class: 'note' }, h.why || '')));
+  if (h.can_trade) {
+    if (S.buycards.length) {
+      const row = el('div', { class: 'row' }, el('span', { class: 'note' }, `Stuck? Buy a card you miss (${S.stuck} coins):`));
+      for (const a of S.buycards) row.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, cap(a)));
+      box.push(row);
+    }
+    for (const k of S.fortify) box.push(el('button', { onclick: () => act({ type: 'fortify', town: k }) }, `Fortify ${S.towns[k].name}`));
+    if (S.drop_ok) box.push(el('div', { class: 'row' }, el('button', { onclick: () => act({ type: 'drop' }) }, 'Give up objective'),
+      el('span', { class: 'note' }, 'You cannot pay for your goods.')));
+  }
+  if (!h.city) box.push(el('div', { class: 'note' }, 'Special cards are sold in cities only.'));
+  for (const [g, towns] of Object.entries(S.sources)) {
+    const where = towns.slice(0, 4).map(t => `${t.name} ${t.stock}`).join(', ');
+    box.push(el('div', { class: 'note' }, `${cap(g)} for sale: ${where || 'nowhere right now'}.`));
+  }
+  $('here').replaceChildren(...box);
+}
+
+function renderCards() {
+  const draw = S.phase === 'draw';
+  $('market').replaceChildren(...S.row.map((a, i) => animalCard(a, { pick: draw ? () => act({ type: 'draw', i }) : null })),
+    card({ key: 'back', name: 'Stack', frame: '#2b2118', sub: `${S.stack} left`, cls: 'back', pick: draw && S.stack ? () => act({ type: 'draw', i: null }) : null }));
+  $('hand').replaceChildren(...ANIMALS.map(a => animalCard(a, { count: S.hand[a] || 0, zero: !S.hand[a] })));
+  const buy = S.here.city && S.here.can_trade && S.teams[S.you].coins >= S.price;
+  $('specials').replaceChildren(...S.srow.map((k, i) => specialCard(k, { sub: `${S.price} coins`,
+    pick: buy ? () => act({ type: 'special', i }) : null })));
+  const mine = Object.entries(S.teams[S.you].spec);
+  $('myspec').replaceChildren(...(mine.length ? mine.map(([k, n]) => specialCard(k, { count: n })) : [el('span', { class: 'note' }, 'None yet')]));
+  $('objective').replaceChildren(S.obj ? objectiveCard(S.obj, true) : el('span', { class: 'note' }, 'Choosing'));
+}
+
+function objectiveCard(o, mine, pick = null) {
+  const carry = S.teams[S.you].carry;
+  const goods = Object.entries(o.cargo).map(([g, n]) => mine ? `${g} ${Math.min(carry[g] || 0, n)}/${n}` : `${n} ${g}`).join(', ');
+  return card({ key: o.dest, name: 'To ' + o.name, frame: '#b5893a', sub: `${goods}. Pays ${o.pay}, costs ${o.cost}.`, cls: 'obj', pick });
+}
+
+function renderModal() {
+  const m = $('modal'), box = $('modalbox');
+  if (S.phase === 'reward') {
+    box.replaceChildren(el('h2', {}, `Choose ${S.rewards} reward card${S.rewards > 1 ? 's' : ''}`),
+      el('div', { class: 'cards' }, ...S.srow.map((k, i) => specialCard(k, { pick: () => act({ type: 'reward', i }) }))));
+  } else if (S.phase === 'objective') {
+    box.replaceChildren(el('h2', {}, 'Choose your objective'), el('div', { class: 'note' }, 'Buy the goods in other towns, then bring them to the city.'),
+      el('div', { class: 'cards' }, ...S.offer.map((o, i) => objectiveCard(o, false, () => act({ type: 'objective', i })))));
+  } else if (S.phase === 'over') {
+    const ranked = [...S.teams].sort((a, b) => b.score - a.score || b.deliveries - a.deliveries);
+    const won = S.won.map(i => S.teams[i]);
+    const title = won.length > 1 ? `a tie: ${won.map(t => t.name).join(' and ')}` : `${won[0].name} win${won[0].persona === 'you' ? '' : 's'}`;
+    box.replaceChildren(el('h2', {}, `Game over: ${title}`), el('div', { class: 'note' }, 'Most points wins; a tie goes to more deliveries.'),
+      el('table', {}, ...ranked.map(t => el('tr', {}, el('td', {}, el('span', { class: 'dot', style: `background:${t.colour}` }), t.name),
+        el('td', {}, `${t.score} points`), el('td', {}, `${t.deliveries} deliveries`)))),
+      el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { class: 'main', onclick: newGame }, 'New game')));
+  } else if (!m.dataset.keep) {
+    m.className = ''; return;
+  } else return;
+  m.className = 'on';
+}
+
+function newGame() {
+  const boxes = Object.entries(BOTS).map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', value: k, checked: k !== 'traveller' || null }), n));
+  const start = el('button', { class: 'main', onclick: () => {
+    const bots = [...$('modalbox').querySelectorAll('input:checked')].map(i => i.value);
+    if (!bots.length || bots.length > 4) return flash('Pick 1 to 4 bots.');
+    delete $('modal').dataset.keep; api('/api/new', { bots });
+  } }, 'Start');
+  $('modalbox').replaceChildren(el('h2', {}, 'New game'), el('div', { class: 'note' }, 'Pick 1 to 4 bots to play against.'),
+    el('div', { class: 'bots' }, ...boxes), el('div', { class: 'row', style: 'margin-top:10px' }, start,
+      el('button', { onclick: () => { delete $('modal').dataset.keep; render(S); } }, 'Cancel')));
+  $('modal').dataset.keep = '1'; $('modal').className = 'on';
+}
+
+function renderBoard() {
+  if (!svg) return;
+  let ov = svg.querySelector('#ov');
+  if (ov) ov.remove();
+  ov = sv('g', { id: 'ov' });
+  for (const [k, t] of Object.entries(S.towns)) {
+    if (t.owner === null) continue;
+    const c = S.teams[t.owner].colour;
+    ov.append(sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: '#000', 'stroke-width': 5.5 }),
+              sv('circle', { cx: t.x, cy: t.y, r: 13, fill: 'none', stroke: c, 'stroke-width': 3.5 }));
+    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '3 2' }));
+  }
+  if (S.obj) {
+    const g = S.towns[S.obj.dest];
+    ov.append(sv('circle', { cx: g.x, cy: g.y, r: 20, fill: 'none', stroke: '#f2b33d', 'stroke-width': 3, 'stroke-dasharray': '6 3' }));
+  }
+  const seen = {};
+  for (const r of S.reach) {
+    if (seen[r.to] && seen[r.to].ok) continue;
+    seen[r.to] = r;
+  }
+  for (const r of Object.values(seen)) {
+    const t = S.towns[r.to];
+    const ring = sv('circle', { cx: t.x, cy: t.y, r: 15, class: 'reach', fill: r.ok ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.15)',
+      stroke: LAND[r.land], 'stroke-width': r.ok ? 4 : 2, 'stroke-dasharray': r.ok ? 'none' : '3 3' });
+    const title = sv('title', {}); title.textContent = `${t.name}: ${r.n} ${r.animal}${r.n > 1 ? 's' : ''}${r.ok ? '' : ' (you have too few)'}`;
+    ring.append(title);
+    ring.addEventListener('click', () => act({ type: 'move', to: r.to }));
+    ov.append(ring);
+  }
+  const at = {};
+  for (const t of S.teams) (at[t.town] = at[t.town] || []).push(t);
+  for (const [town, ts] of Object.entries(at)) {
+    const p = S.towns[town];
+    ts.forEach((t, j) => {
+      const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 10 : 0;
+      const x = p.x + d * Math.cos(a), y = p.y - 13 + d * Math.sin(a) - (ts.length > 1 ? 4 : 0);
+      ov.append(sv('circle', { cx: x, cy: y, r: t.persona === 'you' ? 8 : 6.5, fill: t.colour, stroke: '#000', 'stroke-width': 1.8, 'pointer-events': 'none' }));
+    });
+  }
+  svg.append(ov);
+}
+
+async function loadBoard() {
+  const style = localStorage.getItem('caravanBoard') || 'painted';
+  $('mapbtn').textContent = style === 'painted' ? 'Show flat map' : 'Show painted map';
+  const text = await (await fetch('/board.svg?style=' + style)).text();
+  $('board').innerHTML = text;
+  svg = $('board').querySelector('svg');
+  svg.removeAttribute('width'); svg.removeAttribute('height');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.querySelectorAll('g.town').forEach(g => g.addEventListener('click', () => {
+    if (S && S.reach.some(r => r.to === g.dataset.key)) act({ type: 'move', to: g.dataset.key });
+  }));
+  if (S) renderBoard();
+}
+
+async function boot() {
+  await loadBoard();
+  $('mapbtn').addEventListener('click', () => {
+    localStorage.setItem('caravanBoard', (localStorage.getItem('caravanBoard') || 'painted') === 'painted' ? 'flat' : 'painted');
+    loadBoard();
+  });
+  $('newbtn').addEventListener('click', newGame);
+  $('endbtn').addEventListener('click', () => act({ type: 'end' }));
+  api('/api/state');
+}
+boot();
+</script>
+</body>
+</html>

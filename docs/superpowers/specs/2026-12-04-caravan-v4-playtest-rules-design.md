@@ -117,6 +117,17 @@ Round 2, Bart's rules (4 cards face up, take 2; buy on arrival; capitals only; b
 owner; at most 2 capitals a team, 2 coins each at the end; knight 3 coins): han 20%, traveller 18%, eco 13%, warlord
 15%, balanced 35%. Same report, section "Round 2".
 
+## Play against the bots (2026-12-06)
+
+Bart: "Can I please play it against other bots? and can you deal me the cards online?" `assets/caravan-map/polo-board/
+play.py` is a local page (`python3 play.py`, then http://localhost:8765) where one seat is yours and polosim's bots play
+the others between your turns. It deals the cards on screen (4 face up and the stack, your hand, special cards, your
+objective), rings the towns you can reach in the colour of the card each road costs, and switches between the painted
+board (ChatGPT's paint-over of the flat map) and the flat one. The rules are polosim's; where a player has a choice the
+bots do not take, the page lets you choose: whether to buy on arrival (buying still ends the journey), which reward card
+and which of the top 3 objectives. You may buy a transport card only one you miss for a road out of your town, fortify one
+capital a turn and give up an objective once a turn.
+
 ## Open (to settle before or with the bots)
 
 1. ~~The map~~: done, see above.
