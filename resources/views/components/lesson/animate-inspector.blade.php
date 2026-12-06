@@ -29,7 +29,11 @@
     // sails nothing, so "how it arrives" is the only motion it would otherwise own — and a whole
     // voyage appearing at once tells the class nothing about the order it was sailed in.
     $isOverview = $scene?->kind === 'voyage' && (bool) ($scene->config['overview'] ?? false);
-    $routeAnim = ($scene?->config['overview_anim'] ?? []) + ['route' => 'draw', 'duration' => 3.0, 'stops' => true];
+    // It sails the whole voyage unless the teacher picks otherwise; that journey is a clip on the timeline (sail-clip.js).
+    $routeAnim = ($scene?->config['overview_anim'] ?? []) + ['route' => 'sail', 'stops' => true];
+    $routeAnim['duration'] ??= $routeAnim['route'] === 'sail'
+        ? (float) ((isset($this) && method_exists($this, 'sailLeg') ? $this->sailLeg()['seconds'] ?? null : null) ?? 10.0)
+        : 3.0;
     $routeReveals = [
         'draw' => __('Draw the route'),
         // The whole voyage animated in one scene: the traveller sails every leg in order, each stop numbering as it lands.

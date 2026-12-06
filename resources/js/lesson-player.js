@@ -24,7 +24,7 @@ import { whenStageReady } from './stage-hold.js'
 import { hasAnimation, frameAt, applyFrameTo, cameraEnd, cameraDrives, openingCamera } from './anim/scene-animation.js'
 import { sceneViews } from './map/map-prefetch.js'
 import { voyageStart } from './voyage-opening.js'
-import { storedSail } from './anim/sail-clip.js'
+import { journeyLeg, sailClip, storedSail } from './anim/sail-clip.js'
 import { storedNarrationStart } from './anim/narration-start.js'
 import { renderGallery } from './gallery-scene.js'
 import { mountStage25d } from './scene/stage25d/mount.js'
@@ -2498,12 +2498,22 @@ Alpine.data('lessonGame', (lesson) => ({
         // world before it settles reads as the map loading, not as the itinerary being presented.
         // Coming back to it from a leg is different: the class has been on this map, so it zooms out
         // the way it zoomed in, instead of cutting to the wide view.
-        _voyageInstance.showOverview({ animate: !!_voyageInstance.played })
+        // The journey is a clip on its timeline (anim/sail-clip.js): the traveller sets off at its start and lands
+        // at its end. The one map serves every voyage scene, so this scene hands over its own reveal.
+        const voyageLegs = _voyageInstance.legCount?.() ?? voyageDef(lesson, cfg.voyage)?.legs?.length ?? 0
+        const journey = journeyLeg(cfg, voyageLegs)
+        const clip = journey ? sailClip(cfg.timeline, journey) : null
+        _voyageInstance.showOverview({
+          animate: !!_voyageInstance.played,
+          anim: clip
+            ? { route: 'sail', duration: clip.end - clip.start, delay: clip.start, stops: cfg.overview_anim?.stops ?? true }
+            : (cfg.overview_anim || null),
+        })
         _voyageInstance.played = true
         // Nothing sails, so no arrival will ever fire: hand the class the same controls a landfall
         // gets — side arrows and the 10s auto-advance — or the lesson would stop here for good.
         this.showMapContinue = true
-        this._startStageAuto(scene)
+        this._startStageAuto(scene, { voyageLegs })
         return
       }
       // A camera keyed in the timeline IS the opening (the space intro is seeded there): the built-in fly-in
@@ -2535,10 +2545,10 @@ Alpine.data('lessonGame', (lesson) => ({
     // It must outlast the narration: this used to advance on a flat ten seconds from the ship's
     // arrival, and a leg with thirty seconds to say was cut mid-sentence ("hij is om Australië
     // heen gevaren zonder het te zien,"). So the voice decides; the floor is for a silent slide.
-    _startStageAuto (scene) {
+    _startStageAuto (scene, { voyageLegs = 0 } = {}) {
       this._cancelVoyageAuto()
       _stageGo = false
-      const floorMs = stageFloorMs(scene)
+      const floorMs = stageFloorMs(scene, { voyageLegs })
 
       let elapsed = 0
       let last = performance.now()
