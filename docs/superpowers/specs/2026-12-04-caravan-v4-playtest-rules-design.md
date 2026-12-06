@@ -87,8 +87,11 @@ Bart's idea, to bot-test:
   Baghdad, Isfahan, Hormuz.
 - **Other traders pay the owner to trade the good**: a team that buys goods in a region pays the capital's owner
   instead of the bank (draft reading: every good bought anywhere in that region).
-- **Owned capitals count toward the end result** (draft: 4 coins each).
-- Owning should cost little when the capital is unclaimed, more when it is claimed (knight price to test).
+- **Owned capitals count toward the end result**: 2 coins each (bot-tested with the limit below; 4 without it).
+- **A team owns at most 2 capitals** (Bart, 2026-12-06: "there should be a limited of places players can 'own'. making
+  it more meaningful to own something"). 8 capitals, 5 teams: not everyone gets two.
+- Owning costs little when the capital is unclaimed (1 knight), more when it is claimed (2, fortified 3). A knight
+  costs 3 coins (bot-tested; at 2 coins the han wins 31%).
 - **Own a town** by building a han in it (a han, Persian caravanserai, is a walled inn on a caravan road: merchants,
   animals and goods slept safe behind its gate; the Seljuks built them a day's march apart, e.g. Sultan Han on the
   Konya road, 1229). The town turns your colour.
@@ -109,6 +112,10 @@ traveller, eco, warlord and balanced bots on the Polo board. As the rules stand,
 Recommended: take 2 cards a turn, buy goods on arrival, cities buy spare cards for 1 coin, the owner of a producing town
 is paid for goods bought there, owned towns count 2 coins at the end (a capital 4), cargo must come from another town
 than its goal. Then every persona wins 12 to 20% and the mixed bot 35%.
+
+Round 2, Bart's rules (4 cards face up, take 2; buy on arrival; capitals only; buyers in a region pay its capital's
+owner; at most 2 capitals a team, 2 coins each at the end; knight 3 coins): han 20%, traveller 18%, eco 13%, warlord
+15%, balanced 35%. Same report, section "Round 2".
 
 ## Open (to settle before or with the bots)
 

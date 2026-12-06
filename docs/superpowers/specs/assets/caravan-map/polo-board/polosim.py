@@ -1,34 +1,37 @@
 """Caravan v4 on the Polo board: persona bots play the draft rules (Bart, 2026-12-06). A design tool to settle rules and
 numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 10]
-                     [--hand 7] [--cap N] [--reward 123|1] [--bandits on|off] [--knight 3] [--log]
-                     [--draw 1] [--buy deal|arrive] [--tax 1] [--townpts 0] [--sell]
+                     [--hand 7] [--row 4] [--draw 2] [--buy arrive|deal] [--own capitals|all]
+                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 1] [--cap 2]
+                     [--reward 123|1] [--bandits on|off] [--sell] [--log]
 
-Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md):
+Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
 - Board: the towns, roads, sea lanes and Tigris ferry of places.py. A road is paid whole: 1 card of its land (horse,
   camel, donkey), 2 for a long road (build.road_cost). A sea lane is 1 boat; the ferry 1 boat, downstream only.
-- Turn: pick 1 transport card (one of 5 face up, or blind), then MOVE or DEAL, never both.
+- Turn: take --draw transport cards, each one of --row face up or blind (Ticket to Ride), then MOVE or DEAL, never both.
   MOVE: travel as many roads as your cards pay, stopping where you want. Entering a town another team owns costs a tax
-  of --tax coins to its owner. Arriving at your objective's city with the cargo delivers it at once.
+  of --tax coins to its owner. Arriving at your objective's city with the cargo delivers it at once. --buy arrive:
+  goods are bought on arrival and the team stops there (--buy deal: buying is a DEAL).
   DEAL (in your town, all in one turn): buy goods, buy special cards (cities only), take the town with knights,
   fortify one of your towns, buy a missing transport card for STUCK coins (taken from the stack, never made).
-- Goods: glass, silk, spices, jade, each its own price (VALUE) and pay at the goal (PAY). Only the producer restocks (PRODUCERS); a delivered good
-  stays in the city and can be bought there, but does not restock. You may not buy your cargo in its own city.
+- Goods: glass, silk, spices, jade, each its own price (VALUE) and pay at the goal (PAY). Only the producer restocks
+  (PRODUCERS); a delivered good stays in the city and can be bought there, but does not restock. You may not buy your
+  cargo in its own goal city.
 - Objective: a cargo of 2 or 3 goods to a city, paid PAY a good. A team that cannot pay for its cargo may give the
-  objective up in a DEAL and pick a new one from the top 3 (it keeps the goods it carries). The first team picks from the top 3, the
-  rest draw blind; after a delivery a team picks its next from the top 3.
+  objective up in a DEAL and pick a new one from the top 3 (it keeps the goods it carries). The first team picks from
+  the top 3, the rest draw blind; after a delivery a team picks its next from the top 3.
 - Special cards, bought for --knight coins from 3 face up: knight (one card, also army), fortify, free passage over
   mountains, steppe or desert (pays one whole road of that land). Rewards: 1, 2, then 3 special cards for the 1st,
   2nd and 3rd delivery (--reward 1: always 1).
-- Towns: 1 knight takes an unclaimed town, 2 a town another team owns, 3 if it is fortified (a takeover breaks the
-  fort). --cap N: at most N towns a team.
+- Owning: --own capitals (only the 8 region capitals) or all towns. 1 knight takes an unclaimed one, 2 one another team
+  owns, 3 if it is fortified (a takeover breaks the fort). --cap N: at most N a team (0 = no limit).
+- Market: --market region: a team buying goods anywhere in a region pays the region capital's owner instead of the
+  bank; town: only in the producing town itself, when owned; none: always the bank.
 - Bandits: every round strikes one region, shown a round ahead (REGIONS, 8 regions with a capital). A team in that
   region is safe if it owns the capital or stands in an owned town (its own, or a rival's it paid tax to). Else a knight
   takes the blow and is lost; else the bandits take half its goods.
-- Most coins after the last round wins (--townpts N: each town you own adds N, a capital 2N).
-Levers to test: --draw N cards a turn; --buy arrive (goods bought on arrival, no DEAL turn); --tax N coins;
---sell (a city buys spare transport cards for 1 coin, Bart's v3 rule, so a broke team gets going again);
---market (the owner of a producing town is paid for every good another team buys there).
+- --sell: a city buys spare transport cards for 1 coin (Bart's v3 rule), so a broke team gets going again.
+- Score: coins after the last round, plus --cappts for every capital you own and --townpts for any other town.
 
 Personas (Bart: "the Han bot, the traveller, the eco oriented one"):
 - traveller: delivers, shortest routes, picks the shortest objective, buys nothing but goods.
@@ -67,7 +70,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'durazzo', 'modon'],
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 STARTS = ['venice', 'constantinople', 'acre', 'baghdad', 'hormuz']
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
-ROW, SROW, STUCK = 5, 3, 2
+SROW, STUCK = 3, 2
 PREF = {'han': ['knight', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
         'warlord': ['knight', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
         'balanced': ['knight', 'pass_mountains', 'pass_steppe', 'pass_desert', 'fortify'],
@@ -198,7 +201,7 @@ class Game:
         return self.sdeck.pop() if self.sdeck else None
 
     def refill(self):
-        while len(self.row) < ROW and (c := self.draw()):
+        while len(self.row) < self.opt.row and (c := self.draw()):
             self.row.append(c)
         while len(self.srow) < SROW and (c := self.sdraw()):
             self.srow.append(c)
@@ -253,6 +256,16 @@ class Game:
             return min(stocked, key=lambda x: DIST[t.town][x])
         return min((s for s, v in PRODUCERS.items() if v[0] in can), key=lambda s: DIST[t.town][s])
 
+    def ownable(self, town: str) -> bool:
+        return self.opt.own == 'all' or town in REGIONS
+
+    def market_owner(self, town: str):
+        if self.opt.market == 'region':
+            return self.owner.get(REGION_OF[town])
+        if self.opt.market == 'town' and town in PRODUCERS:
+            return self.owner.get(town)
+        return None
+
     def may_claim(self, t: Team) -> bool:
         return not self.opt.cap or sum(1 for o in self.owner.values() if o == t.i) < self.opt.cap
 
@@ -263,7 +276,9 @@ class Game:
         return max(self.teams, key=lambda x: x.coins).i
 
     def worth(self, town: str) -> float:
-        return WORTH[town] + (1.0 if self.opt.market and town in PRODUCERS else 0.0)
+        if self.opt.market == 'region':
+            return WORTH[town] + sum(1.0 for x in REGIONS.get(town, []) if x in PRODUCERS)
+        return WORTH[town] + (1.0 if self.opt.market == 'town' and town in PRODUCERS else 0.0)
 
     def nearest_city(self, t: Team, within: int):
         c = min(CITIES, key=lambda x: DIST[t.town][x])
@@ -271,7 +286,7 @@ class Game:
 
     def conquest_goal(self, t: Team):
         k, p = t.spec['knight'], t.persona
-        free = [x for x in TOWNS if x not in self.owner and self.may_claim(t)]
+        free = [x for x in TOWNS if x not in self.owner and self.ownable(x) and self.may_claim(t)]
         if p == 'han':
             near = [x for x in free if DIST[t.town][x] <= 4]
             if k and near:
@@ -402,8 +417,8 @@ class Game:
                 self.stock[t.town][g] -= k
                 t.carry[g] += k
                 t.coins -= k * VALUE[g]
-                o = self.owner.get(t.town)
-                if self.opt.market and o is not None and o != t.i and t.town in PRODUCERS:
+                o = self.market_owner(t.town)
+                if o is not None and o != t.i:
                     self.teams[o].coins += k * VALUE[g]
                     self.teams[o].st['market_got'] += k * VALUE[g]
                 else:
@@ -439,7 +454,7 @@ class Game:
 
     def conquer(self, t: Team):
         town, p, o = t.town, t.persona, self.owner.get(t.town)
-        if o == t.i or not self.may_claim(t):
+        if o == t.i or not self.ownable(town) or not self.may_claim(t):
             return
         need = self.needed(town)
         ok = {'han': o is None or (town in REGIONS and t.spec['knight'] >= need),
@@ -535,8 +550,8 @@ class Game:
         assert all(t.coins >= 0 and min(t.hand.values(), default=0) >= 0 for t in self.teams)
 
     def score(self, t: Team) -> tuple:
-        towns = sum(2 if x in REGIONS else 1 for x, o in self.owner.items() if o == t.i)
-        return t.coins + self.opt.townpts * towns, t.deliveries
+        pts = sum(self.opt.cappts if x in REGIONS else self.opt.townpts for x, o in self.owner.items() if o == t.i)
+        return t.coins + pts, t.deliveries
 
     def play(self) -> dict:
         lead_mid = None
@@ -568,17 +583,20 @@ def main():
     ap.add_argument('--rounds', type=int, default=15)
     ap.add_argument('--coins', type=int, default=10)
     ap.add_argument('--hand', type=int, default=7)
-    ap.add_argument('--cap', type=int, default=0)
+    ap.add_argument('--cap', type=int, default=2)
     ap.add_argument('--reward', default='123')
     ap.add_argument('--bandits', default='on')
     ap.add_argument('--knight', type=int, default=3)
     ap.add_argument('--log', action='store_true')
-    ap.add_argument('--draw', type=int, default=1)
-    ap.add_argument('--buy', default='deal')
+    ap.add_argument('--row', type=int, default=4)
+    ap.add_argument('--draw', type=int, default=2)
+    ap.add_argument('--buy', default='arrive')
+    ap.add_argument('--own', default='capitals')
+    ap.add_argument('--market', default='region')
+    ap.add_argument('--cappts', type=int, default=2)
     ap.add_argument('--tax', type=int, default=1)
     ap.add_argument('--townpts', type=int, default=0)
     ap.add_argument('--sell', action='store_true')
-    ap.add_argument('--market', action='store_true')
     opt = ap.parse_args()
     bots = opt.bots.split(',')
     rng = random.Random(opt.seed)
@@ -603,7 +621,8 @@ def main():
     seats_of = Counter(bots)
     print(f"{opt.games} games, {len(bots)} teams, {opt.rounds} rounds, cap {opt.cap or '-'}, reward {opt.reward}, "
           f"bandits {opt.bandits}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
-          f"town points {opt.townpts}, sell {opt.sell}, market {opt.market}")
+          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, "
+          f"market {opt.market}, row {opt.row}")
     print(f"{'persona':10s} {'win%':>5s} " + ' '.join(f'{k[:9]:>9s}' for k in keys))
     for p in seats_of:
         rows = stats[p]
