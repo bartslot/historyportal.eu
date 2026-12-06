@@ -213,8 +213,10 @@ function renderHere() {
   if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: your cargo cannot be bought here.'));
   for (const g of h.goods) {
     const can = trading && g.need > 0 && g.stock > 0 && me.coins >= g.price && !h.goal;
+    const why = can || h.goal ? '' : !g.need ? (S.obj && S.obj.cargo[g.good] ? ' (you have enough)' : ' (not on your card)')
+      : !g.stock ? ' (sold out)' : me.coins < g.price ? ' (not enough coins)' : S.phase === 'draw' ? ' (take your 2 cards first)' : '';
     box.push(el('div', { class: 'row' }, el('button', { disabled: !can, onclick: () => act({ type: 'goods', good: g.good }) }, `Buy ${g.good} (${g.price})`),
-      el('span', { class: 'note' }, `${g.stock} for sale${g.need ? `, you need ${g.need}` : ''}`)));
+      el('span', { class: 'note' }, `${g.stock} for sale${g.need ? `, you need ${g.need}` : ''}${why}`)));
   }
   if (h.capital) box.push(el('div', { class: 'row' }, el('button', { disabled: !(h.can_trade && h.claim), onclick: () => act({ type: 'claim' }) },
     h.claim ? `Take ${h.name} (${h.claim} knight${h.claim > 1 ? 's' : ''})` : `Take ${h.name}`), el('span', { class: 'note' }, h.why || '')));
