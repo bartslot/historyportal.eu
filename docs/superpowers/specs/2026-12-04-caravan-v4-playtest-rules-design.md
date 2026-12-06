@@ -74,6 +74,24 @@ not a stop; four real roads give six towns a third way out (Konya to Ayas, Hamad
 Shiraz). A far delivery passes 6 towns. With 15 rounds a team makes three or four deliveries, which also answers "one
 trip fills the game".
 
+## Goods and cities (Bart, 2026-12-06)
+
+Decided:
+- **Four goods only: spices, glass, silk, jade**, each with a different value (draft: by how rare it is).
+- **Goods run out.** A market holds a few goods; only the town that **produces** a good restocks it each round. A town
+  that received a good by delivery can sell it on, but does not restock it.
+
+Bart's idea, to bot-test:
+- **Own a town** by building a han in it (a han, Persian caravanserai, is a walled inn on a caravan road: merchants,
+  animals and goods slept safe behind its gate; the Seljuks built them a day's march apart, e.g. Sultan Han on the
+  Konya road, 1229). The town turns your colour.
+- Every team that passes your town pays you a tax, and is safe from the bandits there.
+- A **capital** controls its region: its owner is safe from the bandits anywhere in that region.
+- **Special cards** (like Catan's), bought with coins: soldiers (take over a rival's town), free passage over
+  mountains, steppe or desert.
+- Rewards: 1 special card for your first delivery, 2 for the second, 3 for the third.
+- Open: jade came from Khotan, far east of this board (al-Biruni's yashm); which board town sells it.
+
 ## Open (to settle before or with the bots)
 
 1. ~~The map~~: done, see above.
