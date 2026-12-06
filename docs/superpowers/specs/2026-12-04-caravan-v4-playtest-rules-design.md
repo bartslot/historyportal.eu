@@ -95,6 +95,14 @@ Bart's idea, to bot-test:
 - Rewards: 1 special card for your first delivery, 2 for the second, 3 for the third.
 - Open: jade came from Khotan, far east of this board (al-Biruni's yashm); which board town sells it.
 
+## Persona bot test (2026-12-06)
+
+`reports/2026-12-06-caravan-polo-personas-bot-test.md` (simulator `assets/caravan-map/polo-board/polosim.py`): han,
+traveller, eco, warlord and balanced bots on the Polo board. As the rules stand, play is too slow and teams go broke.
+Recommended: take 2 cards a turn, buy goods on arrival, cities buy spare cards for 1 coin, the owner of a producing town
+is paid for goods bought there, owned towns count 2 coins at the end (a capital 4), cargo must come from another town
+than its goal. Then every persona wins 12 to 20% and the mixed bot 35%.
+
 ## Open (to settle before or with the bots)
 
 1. ~~The map~~: done, see above.
