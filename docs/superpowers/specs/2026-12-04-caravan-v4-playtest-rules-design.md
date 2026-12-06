@@ -87,7 +87,8 @@ Bart's idea, to bot-test:
   Konya road, 1229). The town turns your colour.
 - Every team that passes your town pays you a tax, and is safe from the bandits there.
 - A **capital** controls its region: its owner is safe from the bandits anywhere in that region.
-- **Special cards** (like Catan's), bought with coins: soldiers (take over a rival's town), free passage over
+- **Special cards** (like Catan's), bought with coins: knights (one card, also called army): take over a rival's town, or keep the bandits off you: a
+  knight in hand protects you, but you lose it when the bandits target you, free passage over
   mountains, steppe or desert.
 - Rewards: 1 special card for your first delivery, 2 for the second, 3 for the third.
 - Open: jade came from Khotan, far east of this board (al-Biruni's yashm); which board town sells it.
