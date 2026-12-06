@@ -274,7 +274,7 @@ export function addVoyageShips(map, { beforeId = 'tm-clouds', only = null, ambie
   let sAnchored = !!shipAnchored;                               // pin to the map (scale with zoom)?
   let sMotion = clampMotion(motion);                            // how far the idle rock swings (0–1)
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const voyages = voyageRoutes()
+  const voyages = voyageRoutes(def)
     .filter((v) => !only || v.id === only)
     .map((v, i) => {
       // Use the lesson's EDITED voyage_def geometry when supplied, so a dragged/added waypoint moves

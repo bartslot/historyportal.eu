@@ -300,6 +300,19 @@
                     ? __('Stays on this place as the map pans and zooms.')
                     : __('Sits at a fixed spot on the screen.') }}
             </p>
+            {{-- Where it is pinned, and editable: type a place's latitude and longitude and the picture goes there
+                 (Bart 12-01: "these need LAT/LONG coordinates", "make the lat/long coordinates editable"). North and
+                 east are positive, as on every map. Dragging the picture on the map fills these in. --}}
+            @if ($isPinned && is_numeric($layer['lat'] ?? null) && is_numeric($layer['lng'] ?? null))
+                <div class="mt-2 flex items-center gap-2" data-pin-coords>
+                    <x-ui.stepper-field :glyph="__('Lat')" :label="__('Latitude')" :min="-90" :max="90" :step="0.0001"
+                                        :value="$num($layer['lat'], 4)"
+                                        :on-input="$live('lat')" :on-change="$save('lat')" class="min-w-0 flex-1" />
+                    <x-ui.stepper-field :glyph="__('Long')" :label="__('Longitude')" :min="-180" :max="180" :step="0.0001"
+                                        :value="$num($layer['lng'], 4)"
+                                        :on-input="$live('lng')" :on-change="$save('lng')" class="min-w-0 flex-1" />
+                </div>
+            @endif
         </div>
     @endif
 </div>

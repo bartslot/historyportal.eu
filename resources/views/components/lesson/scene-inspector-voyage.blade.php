@@ -13,6 +13,11 @@
     $stopTitle = $legDef['title'] ?? ($scene->location ?? '');
     $intro = (bool) ($config['intro'] ?? false);
     $legCount = count($legs);
+    // "Play the journey" plays for as long as the journey's clip on the timeline (anim/sail-clip.js); 0 = the preset.
+    $clip = $config['timeline']['sail'] ?? null;
+    $journeySeconds = is_array($clip) && is_numeric($clip['start'] ?? null) && is_numeric($clip['end'] ?? null)
+        ? max(0.0, (float) $clip['end'] - (float) $clip['start'])
+        : (float) (($config['overview_anim']['route'] ?? 'sail') === 'sail' ? ($config['overview_anim']['duration'] ?? 0) : 0);
     $gallery = $config['gallery'] ?? [];
     $galleryImages = array_values($gallery['images'] ?? []);
     $rl = array_merge(['enabled' => true, 'color' => '#7c2d12', 'opacity' => 0.9, 'thickness' => 3, 'wobble' => 0.3, 'curve' => 'bezier'], $routeLine ?? []);
@@ -85,7 +90,7 @@
          The same sail the class sees when the scene's Animate tab says "Sail the whole voyage"; here it is on demand,
          and nothing is saved. Pressed again it stops, with the whole route shown. --}}
     <button type="button" x-show="wide" x-cloak x-data="{ playing: false }" data-play-journey
-            x-on:click="const tour = window.__voyageTour; if (!tour?.playJourney) return; if (playing) { tour.stopJourney(); return } playing = true; tour.playJourney({ onDone: () => { playing = false } })"
+            x-on:click="const tour = window.__voyageTour; if (!tour?.playJourney) return; if (playing) { tour.stopJourney(); return } playing = true; tour.playJourney({ seconds: {{ $journeySeconds }}, onDone: () => { playing = false } })"
             :aria-pressed="playing"
             class="btn btn-sm mt-2 w-full gap-2">
         <template x-if="!playing"><x-icons.play class="h-3.5 w-3.5" /></template>

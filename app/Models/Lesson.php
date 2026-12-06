@@ -9,6 +9,7 @@ use App\Enums\NarrativeFramework;
 use App\Enums\TitlePosition;
 use App\Models\Concerns\BelongsToTeacher;
 use App\Support\LessonTypes;
+use App\Support\LessonCode;
 use App\Support\LessonVersion;
 use App\Support\MediaUrl;
 use App\Support\TitlePoster;
@@ -20,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class Lesson extends Model
 {
@@ -120,6 +120,22 @@ class Lesson extends Model
         'protagonist_name',
     ];
 
+    /**
+     * {lesson:lesson_code} (the offline-copy API) also finds a lesson by a code it used to have: an
+     * offline copy taken before the teacher changed the code still syncs back (LessonCode).
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $lesson = parent::resolveRouteBinding($value, $field);
+
+        if ($lesson === null && $field === 'lesson_code' && is_string($value)
+            && ($current = LessonCode::redirectFor($value)) !== null) {
+            $lesson = parent::resolveRouteBinding($current, $field);
+        }
+
+        return $lesson;
+    }
+
     protected static function booted(): void
     {
         // A content change is a new version (LessonVersion); a new lesson starts at 1.
@@ -131,10 +147,7 @@ class Lesson extends Model
 
         static::creating(function (Lesson $lesson): void {
             if (empty($lesson->lesson_code)) {
-                do {
-                    $code = strtoupper(Str::random(6));
-                } while (static::where('lesson_code', $code)->exists());
-                $lesson->lesson_code = $code;
+                $lesson->lesson_code = LessonCode::generate();
             }
 
             if (empty($lesson->canon_theme) && $lesson->teacher_id) {

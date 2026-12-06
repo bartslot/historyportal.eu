@@ -262,14 +262,32 @@ describe('ArtworkOverlay — pinned to the map', () => {
       expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(20)
     })
 
-    it('a picture that is not a drawing still grows by the set amount', () => {
+    // Bart 12-01: every pinned picture, not only a drawing, stays on its place as the map zooms.
+    it('a picture pinned by hand keeps its size now, then follows the map exactly', () => {
       const saved = []
       const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
-      overlay.setProjector(zoomed(4))
+      const proj = zoomed(5)   // the teacher zoomed in two steps past the opening zoom before pinning
+      overlay.setProjector(proj)
       overlay.setLayers([layer({ x: 60, y: 50 })])
+      const before = overlay._heightPct(overlay._layers[0])
 
       overlay.togglePin(1)
-      expect(saved.at(-1).geo).toBeUndefined()
+      expect(saved.at(-1)).toMatchObject({ anchor: 'map', geo: { zoom: 5, px: 900, w: 1600 } })
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before)   // no jump on pinning
+      proj.zoom = () => 4
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before / 2)
+      proj.zoom = () => 8
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before * 8)
+    })
+
+    it('a picture pinned before this keeps its saved size at the opening zoom, and follows the map from there', () => {
+      const overlay = new ArtworkOverlay(sized())
+      const proj = zoomed(3, 3)
+      overlay.setProjector(proj)
+      overlay.setLayers([layer({ anchor: 'map', lng: 10, lat: -20 })])
+      const atOpening = overlay._heightPct(overlay._layers[0])
+      proj.zoom = () => 1
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(atOpening / 4)
     })
 
     it('gives an old pinned drawing the view of its opening zoom, so it looks the same there and follows the map', () => {
@@ -778,5 +796,45 @@ describe('ArtworkOverlay — crop and circle mask', () => {
     overlay.setLayers([layer({ embed: { type: 'video', src: '/v' }, url: null, crop: { l: 0.4 } })])
     expect(el.querySelectorAll('[data-crop-handle]')).toHaveLength(0)
     expect(node(el).style.height).toBe('40%')
+  })
+})
+
+describe('typing a pinned picture\'s latitude and longitude', () => {
+  it('moves it to that place on the map at once', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ anchor: 'map', lng: 0, lat: 0 })])
+
+    overlay.setLayerProp(1, 'lat', '20')
+    overlay.setLayerProp(1, 'lng', '-10')
+
+    const node = overlay.host.querySelector('[data-layer-id]')
+    expect([node.style.left, node.style.top]).toEqual(['40%', '30%'])
+    expect(overlay._layers[0]).toMatchObject({ lng: -10, lat: 20 })
+  })
+
+  it('leaves a picture on the screen where it is', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ x: 20, y: 30 })])
+    overlay.setLayerProp(1, 'lat', '20')
+    expect(overlay.host.querySelector('[data-layer-id]').style.top).toBe('30%')
+  })
+})
+
+describe('a saved scene coming back after a typed place', () => {
+  it('keeps a pinned picture on its new place, not the stale stage x/y the server still has', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ anchor: 'map', lng: 0, lat: 0, x: 50, y: 50 })])
+    overlay.setLayerProp(1, 'lat', '20')   // typed: the picture is now at y 30
+
+    // The save comes back: lat is 20, but x/y are the 50/50 the server had before.
+    expect(overlay.syncProps([layer({ anchor: 'map', lng: 0, lat: 20, x: 50, y: 50 })])).toBe(true)
+
+    const node = overlay.host.querySelector('[data-layer-id]')
+    expect(node.style.top).toBe('30%')
+    overlay.refreshPositions()   // and a map move after it still finds the place
+    expect(node.style.top).toBe('30%')
   })
 })

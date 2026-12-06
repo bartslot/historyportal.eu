@@ -507,6 +507,9 @@ trait EditsSceneArtwork
             // int would quietly round a locked 10:3 box off its proportion on every keystroke.
             'height' => [1, 200],
             'width' => [1, 200],
+            // Where a pinned picture sits, typed into Settings > Pin to map. Dragging it saves the same two.
+            'lng' => [-180, 180],
+            'lat' => [-90, 90],
             'wobble' => [0, 2],
             'opacity' => [0.05, 1],
             'kind' => ['figure', 'strip', 'cover', SceneArrow::KIND],
@@ -857,8 +860,8 @@ trait EditsSceneArtwork
         // caller that sends none leaves the stored angle alone.
         $rotation = $rotation === null ? null : max(-180.0, min(180.0, $rotation));
 
-        // A pinned drawing's map view (zoom, stage px tall and wide), so it grows exactly with the map
-        // (ArtworkOverlay geoZoomFactor). Only kept on a drawing layer that is pinned.
+        // A pinned layer's map view (zoom, stage px tall and wide), so it grows exactly with the map
+        // (ArtworkOverlay geoZoomFactor). Only kept while the layer is pinned.
         $geo = $pinned ? self::cleanGeo($geo) : null;
 
         $shots = collect($shots)->map(function (array $shot, int $i) use ($assetId, $x, $y, $scale, $anchor, $pinned, $lng, $lat, $rotation, $geo, $scene): array {
@@ -880,11 +883,13 @@ trait EditsSceneArtwork
                             $l['anchor'] = 'map';
                             $l['lng'] = $lng;
                             $l['lat'] = $lat;
-                            if ($geo !== null && Drawings::isDrawingLayer($l)) {
+                            // Every pinned picture keeps the map view it was pinned at, so it follows the map exactly
+                            // (ArtworkOverlay geoZoomFactor), not only a drawing (Bart 12-01).
+                            if ($geo !== null) {
                                 $l['geo'] = $geo;
                             }
                         } else {
-                            unset($l['anchor'], $l['lng'], $l['lat']);
+                            unset($l['anchor'], $l['lng'], $l['lat'], $l['geo']);
                         }
                     }
                 }

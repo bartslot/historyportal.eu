@@ -68,6 +68,7 @@ use App\Services\Support\WebpEncoder;
 use App\Services\Support\WhiteCutout;
 use App\Services\VoyageLessonBuilder;
 use App\Support\LayerEntrances;
+use App\Support\LessonCode;
 use App\Support\MediaUrl;
 use App\Support\NarrationBudget;
 use App\Support\PolityCapitals;
@@ -280,7 +281,7 @@ class Step3SceneConfigurator extends Component
     /** Who may see the lesson stays the owner's decision. */
     protected function claimOwnerOnlyMethods(): array
     {
-        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing'];
+        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'changeLessonCode'];
     }
 
     #[Computed]
@@ -1770,16 +1771,29 @@ class Step3SceneConfigurator extends Component
     }
 
     /**
-     * The selected leg's dates, for its crossing on the timeline (resources/js/anim/sail-clip.js). Null on anything
-     * that sails nothing: another kind of scene, or the itinerary.
+     * The selected leg's dates, for its crossing on the timeline (resources/js/anim/sail-clip.js); on the itinerary, its
+     * journey and the preset's seconds. Null on anything that sails nothing: another kind of scene, or an itinerary set
+     * to draw its route or show it at once.
      *
      * @return array{depart: string, arrive: string}|null
      */
     public function sailLeg(): ?array
     {
         $scene = $this->selectedScene;
-        if (! $scene || ($scene['kind'] ?? null) !== 'voyage' || ! empty($scene['config']['overview'])) {
+        if (! $scene || ($scene['kind'] ?? null) !== 'voyage') {
             return null;
+        }
+        // The itinerary's journey is a clip too (Bart 2026-11-30): its length is how long the whole voyage takes.
+        // Same rule as journeyLeg() in resources/js/anim/sail-clip.js.
+        if (! empty($scene['config']['overview'])) {
+            $anim = $scene['config']['overview_anim'] ?? [];
+            if (($anim['route'] ?? 'sail') !== 'sail') {
+                return null;
+            }
+            $set = (float) ($anim['duration'] ?? 0);
+            $legs = count($this->voyageDef()['legs'] ?? []);
+
+            return ['journey' => true, 'seconds' => $set > 0 ? $set : (float) max(10, min(90, 2 * max(1, $legs)))];
         }
         $leg = $this->voyageDef()['legs'][(int) ($scene['config']['leg'] ?? 0)] ?? null;
         if (! is_array($leg)) {
@@ -2561,11 +2575,11 @@ class Step3SceneConfigurator extends Component
         if (! $this->selectedScene || ($this->selectedScene['kind'] ?? null) !== 'voyage') {
             return;
         }
-        $anim = ($this->selectedScene['config']['overview_anim'] ?? []) + ['route' => 'draw', 'duration' => 3.0, 'stops' => true];
+        $anim = ($this->selectedScene['config']['overview_anim'] ?? []) + ['route' => 'sail', 'stops' => true];
         $anim[$key] = match ($key) {
-            'route' => in_array($value, ['draw', 'sail', 'none'], true) ? $value : 'draw',
+            'route' => in_array($value, ['draw', 'sail', 'none'], true) ? $value : 'sail',
             // Sailing the whole voyage takes a while; drawing a line does not (Bart 2026-11-21).
-            'duration' => max(0.5, min(($anim['route'] ?? 'draw') === 'sail' ? 90.0 : 10.0, (float) $value)),
+            'duration' => max(0.5, min($anim['route'] === 'sail' ? 90.0 : 10.0, (float) $value)),
             'stops' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             default => null,
         };
@@ -2578,7 +2592,12 @@ class Step3SceneConfigurator extends Component
             $legs = count($this->voyageDef()['legs'] ?? []);
             $anim['duration'] = $value === 'sail'
                 ? (float) max(10, min(90, 2 * max(1, $legs)))
-                : min(10.0, (float) $anim['duration']);
+                : min(10.0, (float) ($anim['duration'] ?? 3.0));
+        }
+        // The journey's clip on the timeline and this field are one length: a time typed here resizes the clip.
+        $clip = $this->selectedScene['config']['timeline']['sail'] ?? null;
+        if ($anim['route'] === 'sail' && isset($anim['duration']) && is_array($clip) && is_numeric($clip['start'] ?? null)) {
+            $this->selectedScene['config']['timeline']['sail']['end'] = round((float) $clip['start'] + (float) $anim['duration'], 2);
         }
         $this->selectedScene['config']['overview_anim'] = $anim;
         $this->saveSelected();
@@ -2611,6 +2630,13 @@ class Step3SceneConfigurator extends Component
         }
 
         $this->selectedScene['config']['timeline'] = $stored;
+        // The itinerary's journey clip, resized on the timeline, is the time its Animate tab shows (setOverviewAnim).
+        if (isset($stored['sail']) && ! empty($this->selectedScene['config']['overview'])
+            && ($this->selectedScene['config']['overview_anim']['route'] ?? 'sail') === 'sail') {
+            $this->selectedScene['config']['overview_anim'] = ($this->selectedScene['config']['overview_anim'] ?? [])
+                + ['route' => 'sail', 'stops' => true];
+            $this->selectedScene['config']['overview_anim']['duration'] = max(0.5, min(90.0, $stored['sail']['end'] - $stored['sail']['start']));
+        }
         $this->saveSelected();
         // Only a stage layer's keys changed (a bone posed, a figure moved at the playhead): the stage and the panel show
         // them already, like a plain move on the stage (isQuietCall). A render here made the next Cmd-Z wait behind it.
@@ -6850,6 +6876,26 @@ class Step3SceneConfigurator extends Component
             : __('No longer shared. Only you can see this lesson.'));
 
         return (bool) $this->lesson->is_public;
+    }
+
+    /**
+     * The code the class types to open the lesson (historyportal.eu/CODE), changed from the Publish
+     * menu. The rules and the redirect from the old code live in LessonCode. Returns what the menu
+     * shows: the code the lesson has afterwards, and why a code was refused.
+     *
+     * @return array{code: string, error: ?string}
+     */
+    public function changeLessonCode(string $code): array
+    {
+        $error = auth()->user()?->isGuestDemo()
+            ? __('Create an account to publish a lesson.')
+            : LessonCode::problem($code, $this->lesson);
+        if ($error !== null) {
+            return ['code' => (string) $this->lesson->lesson_code, 'error' => $error];
+        }
+
+        // No toast: the open menu already shows the new code, and a toast there covered it.
+        return ['code' => LessonCode::change($this->lesson, $code), 'error' => null];
     }
 
     /**

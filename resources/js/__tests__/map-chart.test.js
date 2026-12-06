@@ -74,6 +74,8 @@ describe('map-chart: the watercolour sea chart', () => {
         for (const [, km2] of [...ISLET_KM2, ...LAKE_KM2]) expect(ink).toContain(String(km2));
         expect(land).toContain('"k"');                        // story islands are always kept
         expect(ISLET_KM2.at(-1)[1]).toBe(0);                    // close in, every island is drawn
+        // Bart 12-01: Cyprus (9 200 km²) and Crete (8 300 km²) must never disappear; 5 000 km² and up show at every zoom.
+        for (const [, km2] of ISLET_KM2) expect(km2).toBeLessThanOrEqual(5000);
         for (let i = 1; i < ISLET_KM2.length; i++) expect(ISLET_KM2[i][1]).toBeLessThan(ISLET_KM2[i - 1][1]);
         // Bart 2026-11-21: "all the lakes are not blue". Lakes keep their own, lower size per zoom: Balkhash on a map of Asia.
         expect(JSON.stringify(under.find((l) => l.id === 'chart-lakes').paint['fill-opacity'])).toContain(String(LAKE_KM2[0][1]));

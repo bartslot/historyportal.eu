@@ -150,6 +150,19 @@ Route::get('/race/{code}/state', [\App\Http\Controllers\Race\RaceDeviceControlle
 Route::post('/race/{code}/join', [\App\Http\Controllers\Race\RaceDeviceController::class, 'join'])->middleware('throttle:race-join')->name('race.join');
 Route::post('/race/{code}/push', [\App\Http\Controllers\Race\RaceDeviceController::class, 'push'])->middleware('throttle:race-push')->name('race.push');
 
+// Caravan game on team devices (CaravanGame): the class screen opens and runs it (lesson managers
+// only); the QR opens the device page on a team's tablet, which picks a flag, acts and polls.
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/lesson/{lessonCode}/caravans', [\App\Http\Controllers\Caravan\CaravanController::class, 'store'])->name('caravan.store');
+    Route::patch('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'update'])->name('caravan.update');
+    Route::delete('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'destroy'])->name('caravan.destroy');
+});
+Route::get('/caravan', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'enter'])->middleware('throttle:caravan-enter')->name('caravan.enter');
+Route::get('/caravan/{code}', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'show'])->middleware('throttle:caravan-read')->name('caravan.device');
+Route::get('/caravan/{code}/state', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'state'])->middleware('throttle:caravan-read')->name('caravan.state');
+Route::post('/caravan/{code}/join', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'join'])->middleware('throttle:caravan-join')->name('caravan.join');
+Route::post('/caravan/{code}/act', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'act'])->middleware('throttle:caravan-act')->name('caravan.act');
+
 // Live test sessions (P1): an adult tester opts in with ?test=CODE and the page records clicks and
 // screen (resources/js/test-session/). Opening one is for teachers and admins; the recorder's
 // calls are public because the tester may not be signed in, so the open code is the key, and they
@@ -532,8 +545,12 @@ if (app()->environment('local')) {
 
 // historyportal.eu/W24VRI: the code a teacher writes on the board opens the lesson. Registered LAST so
 // every real page keeps its own route; an unknown or deleted code is a 404.
+// A code the teacher replaced (Publish menu) still leads to the lesson. 4 to 8 characters: a
+// teacher can pick their own code (App\Support\LessonCode).
 Route::get('/{code}', function (string $code) {
-    $lesson = \App\Models\Lesson::where('lesson_code', strtoupper($code))->firstOrFail();
+    $current = \App\Models\Lesson::where('lesson_code', strtoupper($code))->value('lesson_code')
+        ?? \App\Support\LessonCode::redirectFor($code)
+        ?? abort(404);
 
-    return redirect()->route('lesson.play', ['lessonCode' => $lesson->lesson_code]);
-})->where('code', '[A-Za-z0-9]{6}')->name('lesson.short');
+    return redirect()->route('lesson.play', ['lessonCode' => $current]);
+})->where('code', '[A-Za-z0-9]{4,8}')->name('lesson.short');

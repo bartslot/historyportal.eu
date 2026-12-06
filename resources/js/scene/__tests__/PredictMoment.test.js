@@ -77,6 +77,21 @@ describe('predict moment flows', () => {
   let host
   beforeEach(() => { host = document.createElement('div'); document.body.replaceChildren(host) })
 
+  it('a plan with no why question ends at the answer: Continue the lesson, no debrief', () => {
+    const plan = { question: 'What do you buy, and why?', mode: 'paper', seconds: 60 }
+    const m = new PredictMoment(host, { session: 'run-0123456789abcdef' })
+    const done = vi.fn()
+    m.ask({ sceneId: 7, config: plan, onDone: done })
+    expect(buttonByText(host, 'Show what happened')).toBeUndefined()
+    buttonByText(host, 'Continue the lesson').click()
+    expect(done).toHaveBeenCalledWith([])
+
+    const after = vi.fn()
+    m.debrief({ sceneId: 7, config: plan, predictions: [], onDone: after })
+    expect(after).toHaveBeenCalled()
+    expect(host.querySelector('[data-predict-scrim]')).toBeNull()
+  })
+
   it('paper: question, writing clock, Show what happened; nothing is sent', async () => {
     const { fetchImpl } = fakeServer()
     const m = new PredictMoment(host, { storeUrl: '/lesson/X/predictions', session: 'run-0123456789abcdef', fetchImpl })
