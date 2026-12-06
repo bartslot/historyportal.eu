@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Support\LessonCode;
 use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -49,9 +50,11 @@ class LessonCatalogueController extends Controller
         // so a positional $slug would arrive holding "nl".
         $slug = (string) $request->route('slug');
 
-        $lesson = Seo::publicLessons()
-            ->where('lesson_code', Seo::codeFromSlug($slug))
-            ->firstOrFail();
+        // A code the teacher replaced still finds the lesson, and the canonical redirect below
+        // sends the old page address (search results, shared links) to the new one.
+        $code = Seo::codeFromSlug($slug);
+        $lesson = Seo::publicLessons()->where('lesson_code', $code)->first()
+            ?? Seo::publicLessons()->where('lesson_code', LessonCode::redirectFor($code) ?? '')->firstOrFail();
 
         // One canonical URL per lesson: a stale or hand-typed slug redirects rather than competing
         // with itself in the index.

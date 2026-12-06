@@ -68,6 +68,7 @@ use App\Services\Support\WebpEncoder;
 use App\Services\Support\WhiteCutout;
 use App\Services\VoyageLessonBuilder;
 use App\Support\LayerEntrances;
+use App\Support\LessonCode;
 use App\Support\MediaUrl;
 use App\Support\NarrationBudget;
 use App\Support\PolityCapitals;
@@ -280,7 +281,7 @@ class Step3SceneConfigurator extends Component
     /** Who may see the lesson stays the owner's decision. */
     protected function claimOwnerOnlyMethods(): array
     {
-        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing'];
+        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'changeLessonCode'];
     }
 
     #[Computed]
@@ -6875,6 +6876,26 @@ class Step3SceneConfigurator extends Component
             : __('No longer shared. Only you can see this lesson.'));
 
         return (bool) $this->lesson->is_public;
+    }
+
+    /**
+     * The code the class types to open the lesson (historyportal.eu/CODE), changed from the Publish
+     * menu. The rules and the redirect from the old code live in LessonCode. Returns what the menu
+     * shows: the code the lesson has afterwards, and why a code was refused.
+     *
+     * @return array{code: string, error: ?string}
+     */
+    public function changeLessonCode(string $code): array
+    {
+        $error = auth()->user()?->isGuestDemo()
+            ? __('Create an account to publish a lesson.')
+            : LessonCode::problem($code, $this->lesson);
+        if ($error !== null) {
+            return ['code' => (string) $this->lesson->lesson_code, 'error' => $error];
+        }
+
+        // No toast: the open menu already shows the new code, and a toast there covered it.
+        return ['code' => LessonCode::change($this->lesson, $code), 'error' => null];
     }
 
     /**

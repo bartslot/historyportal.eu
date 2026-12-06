@@ -3404,5 +3404,11 @@
     "Every new city gives a seal.": "Ogni nuova città dà un sigillo.",
     "Lay an animal on any road. Roads from your city help you most.": "Metti un animale su una strada qualsiasi. Le strade che partono dalla tua città ti aiutano di più.",
     "In Travel, go along a road with an animal: pay 1 card of that animal.": "Nel Viaggio, percorri una strada con un animale: paga 1 carta di quell'animale.",
-    "Same seals: the team that got there first is ahead.": "Stessi sigilli: la squadra arrivata per prima sta davanti."
+    "Same seals: the team that got there first is ahead.": "Stessi sigilli: la squadra arrivata per prima sta davanti.",
+    "Copy link": "Copia link",
+    ":min to :max letters or numbers. Links with the old code keep opening this lesson.": "Da :min a :max lettere o numeri. I link con il vecchio codice aprono ancora questa lezione.",
+    "Use only letters A to Z and numbers.": "Usa solo lettere dalla A alla Z e numeri.",
+    "A code is :min to :max characters long.": "Un codice è lungo da :min a :max caratteri.",
+    "That code is the name of a page on the site. Pick another one.": "Questo codice è il nome di una pagina del sito. Scegline un altro.",
+    "Another lesson already uses that code.": "Un'altra lezione usa già questo codice."
 }
