@@ -59,7 +59,7 @@
         // The background's moving version, drawn as a clip on its row (SceneLoop, video-clip.js).
         'loop'      => $scene ? \App\Services\Support\SceneLoop::urlForScene($scene) : null,
         'sailLeg'   => $sailLeg,
-        'sailLabel' => $sailLeg ? ($scene?->location ? __('Crossing to :place', ['place' => $scene->location]) : __('Crossing')) : null,
+        'sailLabel' => ($sailLeg['journey'] ?? false) ? __('Play the journey') : ($sailLeg ? ($scene?->location ? __('Crossing to :place', ['place' => $scene->location]) : __('Crossing')) : null),
         'easingLabels' => [
             'auto'           => __('Automatic'),
             'linear'         => __('Linear'),

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { defaultSailSeconds, sailClip, storedSail, sailProgressAt } from '../sail-clip.js'
+import { defaultSailSeconds, journeyLeg, sailClip, storedSail, sailProgressAt } from '../sail-clip.js'
 
 const camera = (end) => ({ tracks: [{ target: 'camera', property: 'zoom', keyframes: [{ time: 0, value: 1 }, { time: end, value: 4 }] }] })
 
@@ -33,5 +33,26 @@ describe('a voyage leg as a clip on the timeline', () => {
     expect(sailProgressAt(clip, 0)).toBe(0)
     expect(sailProgressAt(clip, 4)).toBe(0.5)
     expect(sailProgressAt(clip, 9)).toBe(1)
+  })
+})
+
+describe('the itinerary journey as a clip on the timeline', () => {
+  it('sails by default: two seconds a leg between 10 and 90, or the Animate tab time', () => {
+    expect(journeyLeg({ overview: true }, 14)).toEqual({ journey: true, seconds: 28 })
+    expect(journeyLeg({ overview: true }, 2)).toEqual({ journey: true, seconds: 10 })
+    expect(journeyLeg({ overview: true }, 80)).toEqual({ journey: true, seconds: 90 })
+    expect(journeyLeg({ overview: true, overview_anim: { route: 'sail', duration: 40 } }, 14)).toEqual({ journey: true, seconds: 40 })
+  })
+
+  it('is no journey on a leg, or on an itinerary set to draw or show at once', () => {
+    expect(journeyLeg({ leg: 2 }, 14)).toBeNull()
+    expect(journeyLeg({ overview: true, overview_anim: { route: 'draw', duration: 3 } }, 14)).toBeNull()
+    expect(journeyLeg({ overview: true, overview_anim: { route: 'none' } }, 14)).toBeNull()
+  })
+
+  it('sets off at once, ignoring the camera drift; a resized clip sets its speed', () => {
+    const journey = journeyLeg({ overview: true }, 14)
+    expect(sailClip(camera(20), journey)).toEqual({ start: 0, end: 28 })
+    expect(sailClip({ sail: { start: 1, end: 61 } }, journey)).toEqual({ start: 1, end: 61 })
   })
 })

@@ -1,4 +1,4 @@
-import{l as r}from"./babylon-0CLL6keC.js";import{W as l}from"./engine-4xlfdp72.js";import"./vite-helpers-DqutJMZx.js";import"./water-DnxkwYWx.js";import"./scene-animation-C_juPhwG.js";import"./easing-HS2C6-zA.js";import"./puppet-sheet-B0KaX9MG.js";import"./load-image-DngxJD_v.js";import"./config-DwQUN7uY.js";import"./stage-handle-DHNcM7Em.js";import"./ambient-CnaWjG1w.js";import"./projection-CL24asTn.js";const a=`
+import{l as r}from"./babylon-ClnPoGlu.js";import{W as l}from"./engine-0KsrmUzk.js";import"./vite-helpers-DqutJMZx.js";import"./water-DnxkwYWx.js";import"./scene-animation-C_juPhwG.js";import"./easing-HS2C6-zA.js";import"./puppet-sheet-B0KaX9MG.js";import"./load-image-DngxJD_v.js";import"./config-DwQUN7uY.js";import"./stage-handle-DHNcM7Em.js";import"./ambient-CnaWjG1w.js";import"./projection-CL24asTn.js";const a=`
 {
   float t = revealT;
   vec3 p = splat.center.xyz;
