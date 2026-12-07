@@ -170,6 +170,11 @@ ssh -p "$PORT" -i "$KEY" "$HOST" "cd $DEST && \
   php artisan route:cache -q && \
   php artisan view:cache -q && echo 'caches warmed'"
 
+# SiteGround's proxy caches static pages under public/ (merchants/index.html served the old game after
+# a deploy, 2026-12-07). Flush it, or a fresh deploy can sit behind yesterday's HTML.
+ssh -p "$PORT" -i "$KEY" "$HOST" "site-tools-client domain-all update id=1 flush_cache=1 >/dev/null && echo 'proxy cache flushed'" \
+  || echo "  ! proxy cache flush failed: flush it in Site Tools > Speed > Caching"
+
 # A 200 is not proof. The page can render perfectly while every image behind it 404s — which is
 # exactly what a missing storage link looks like. Check a real media file, not just the HTML.
 echo "▸ verifying"
