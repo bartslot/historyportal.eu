@@ -205,36 +205,48 @@
           padding: 8px; text-align: center; color: var(--mute); font-size: 12px; line-height: 1.35; }
   .slot.wide { width: auto; aspect-ratio: auto; height: 52px; padding: 0 16px; margin-top: 8px; }
 
-  /* seats over the map's empty top band and Arabia (Bart: "use the empty space") */
+  /* seats over the map's empty top band and Arabia (Bart: "use the empty space"). Bart 12-07: scoreboards, not info cards.
+     A third is the player's own colour (the same one as their pawn, cities and flags), the rest parchment like the board.
+     Silver is the big number, all four goods always show, a crown for the leader, a lit outline for the turn. */
   #others { position: absolute; top: calc(var(--my) + 8px); left: calc(var(--mx) + var(--mw) * .115); width: calc(var(--mw) * .87);
             display: flex; gap: 8px; justify-content: flex-start; }
   #youseat { position: absolute; left: calc(var(--mx) + var(--mw) * .47); bottom: calc(var(--my) + 10px); }
-  .seat { position: relative; display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; align-items: center; width: calc(var(--mw) * .205);
-          max-width: 250px; min-width: 176px; padding: 6px 10px 6px 8px; border-radius: 10px; background: rgba(15, 23, 42, .9);
-          border: 1px solid var(--line); border-left: 6px solid var(--c); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: box-shadow .2s, transform .2s; }
-  .seat.active { box-shadow: 0 0 0 2px var(--amber), 0 8px 20px rgba(0, 0, 0, .45); transform: translateY(-2px); }
-  .seat .sava { grid-row: span 3; width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); }
-  .seat.you .sava { width: 50px; height: 50px; }
-  .seat:not(.you) .sava { grid-area: 1 / 1 / 4; }              /* the name gets the whole top row, coins sit under it */
-  .seat:not(.you) .sname { grid-area: 1 / 2 / 2 / 4; }
-  .seat:not(.you) .coin { grid-area: 2 / 2 / 4; }
-  .seat:not(.you) .smeta { grid-area: 2 / 3; }
-  .seat:not(.you) .chips { grid-area: 3 / 3; }
-  .seat .coin { grid-row: span 3; display: flex; align-items: center; gap: 3px; position: relative; }
-  .seat .coin img { width: 34px; display: block; }
-  .seat .coin b { font: 700 20px Georgia, serif; color: #f2e6c8; min-width: 24px; }
-  .seat .sname { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seat .smeta { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seat .chips { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: #f2e6c8; }
-  .seat .chips span { display: inline-flex; align-items: center; gap: 2px; }
-  .seat .chips img { height: 18px; width: 18px; object-fit: contain; }
+  .seat { position: relative; display: flex; width: calc(var(--mw) * .21); max-width: 270px; min-width: 196px; color: #2b1d0e;
+          border: 2px solid var(--c); border-radius: 12px; background: #efdfbd url(ui/paper.webp) center / 192px; background-blend-mode: multiply;
+          box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: box-shadow .2s; }
+  .seat.active { box-shadow: 0 0 0 3px #fff4cf, 0 0 18px 5px rgba(255, 236, 180, .75), 0 6px 16px rgba(0, 0, 0, .35); }
+  .seat .sid { position: relative; flex: 0 0 33%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+               gap: 3px; padding: 6px 2px 5px; background: var(--c); color: var(--ink); border-radius: 9px 0 0 9px; }
+  .seat .sava { width: 38px; height: 38px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px #f6ead0, 0 0 0 3px rgba(0, 0, 0, .45); }
+  .seat .sname { max-width: 100%; font: 700 12px Georgia, serif; line-height: 1.15; text-align: center; overflow-wrap: break-word; overflow: hidden;
+                display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }       /* "All-rounder" takes two lines */
+  .seat .crown { position: absolute; top: -13px; left: calc(50% - 25px); width: 26px; transform: rotate(-16deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+  .seat .sstats { flex: 1; min-width: 0; display: grid; align-content: center; justify-items: start; gap: 4px; padding: 5px 6px; }
+  .seat .srow { display: flex; align-items: center; gap: 8px; }
+  .seat .coin, .seat .caps { position: relative; display: flex; align-items: center; gap: 3px; font: 700 16px Georgia, serif; line-height: 1; }
+  .seat .coin img { width: 30px; display: block; }
+  .seat .coin b { font-size: 23px; min-width: 22px; }
+  .seat .caps { padding-left: 8px; border-left: 1px solid rgba(43, 29, 14, .3); }
+  .seat .caps svg { width: 17px; height: 23px; overflow: visible; }
+  .seat .goods { display: flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 6px; background: rgba(120, 84, 30, .14);
+                 font: 700 12px system-ui, sans-serif; }
+  .seat .goods span { position: relative; display: inline-flex; align-items: center; }
+  .seat .goods img { width: 16px; height: 16px; object-fit: contain; }
+  .seat .goods .none { color: #6b5a44; } .seat .goods .none img { opacity: .35; }
+  .seat .goods .cargo { gap: 4px; font: 600 14px Georgia, serif; margin-right: 2px; } .seat .goods .cargo img { width: 20px; height: 20px; }
   .seat .bot { position: absolute; right: 6px; top: 6px; height: 32px; font-size: 12px; padding: 0 8px; }
-  .seat.you { width: auto; max-width: none; grid-template-columns: auto auto auto auto; }
-  .seat.you .coin img { width: 46px; } .seat.you .coin b { font-size: 26px; }
+  .seat.you { width: auto; max-width: none; min-width: 0; }
+  .seat.you .sid { flex: none; flex-direction: row; gap: 10px; padding: 6px 14px 6px 8px; }
+  .seat.you .sava { width: 52px; height: 52px; }
+  .seat.you .sname { font-size: 22px; display: block; white-space: nowrap; }
+  .seat.you .crown { top: -14px; left: 4px; width: 30px; }
+  .seat.you .sstats { padding: 6px 12px; gap: 5px; } .seat.you .goods { gap: 6px; padding: 2px 6px; }
+  .seat.you .coin img { width: 42px; } .seat.you .coin b { font-size: 30px; }
+  .seat.you .caps { font-size: 22px; } .seat.you .caps svg { width: 21px; height: 28px; }
   .seat .ans { position: absolute; left: -10px; top: -10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
                border: 2px solid #000; color: #fff; }
   .delta { position: absolute; right: -6px; top: -12px; font: 700 15px system-ui; animation: rise 1.4s cubic-bezier(.2,0,0,1) forwards; pointer-events: none; }
-  .delta.up { color: #6ee7a0; } .delta.down { color: #f87171; }
+  .delta.up { color: #17803d; } .delta.down { color: #c0261d; }   /* on parchment */
   @keyframes rise { from { transform: translateY(8px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-20px); opacity: 0; } }
 
   /* face-up cards + stack over Africa */
@@ -557,7 +569,7 @@
     .fan > .pile, .seat { transition: none; }
   }
   @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
-    .seat.you { grid-template-columns: auto minmax(0, 1fr); } .seat.you .coin img { width: 36px; } .seat.you .coin b { font-size: 22px; } #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
+    .seat.you .sava { width: 44px; height: 44px; } .seat.you .sname { font-size: 18px; } .seat.you .coin img { width: 34px; } .seat.you .coin b { font-size: 24px; } #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } .avas.big { --av: 56px; gap: 10px; } }
 </style>
 </head>
@@ -1033,7 +1045,7 @@ function bootLobby() {
 // game ---------------------------------------------------------------------------------------------------------------
 let S = null, lastStep = null, queue = [], playing = false, view = null, activeSeat = null, skip = false, wake = [];
 let errTimer = null, sabotaging = false, turnSeen = null, objSeen = null, preview = null, celebrating = false, peekTimer = null;
-const shownCoins = {};
+const shown = {};          // per seat, what its scoreboard showed last
 
 async function act(a) {
   if (!ME) return;
@@ -1137,34 +1149,56 @@ function renderRobber() {
 addEventListener('resize', () => { if (S && !$('game').hidden) { renderRobber(); placeYou(); } });
 
 // seats --------------------------------------------------------------------------------------------------------------
-function seatMeta(t) {
+function seatMeta(t) {           // on hover: what the scoreboard leaves out (where they are is on the board)
   const knights = t.spec.knight || 0, owns = t.owns.map(k => town(k));
-  return [t.town ? town(t.town) : 'choosing a home', `${t.cards} cards`, knights ? plural(knights, 'knight') : '', owns.length ? 'owns ' + owns.join(', ') : '']
+  return [`${t.name}: ${t.score} points`, `${t.cards} cards`, knights ? plural(knights, 'knight') : '', owns.length ? 'owns ' + owns.join(', ') : '']
     .filter(Boolean).join(', ');
+}
+const INK = c => {               // the name on the player's own colour: white or ink, whichever reads better
+  const [r, g, b] = c.match(/\w\w/g).map(h => (parseInt(h, 16) / 255) ** 2.2);
+  return .2126 * r + .7152 * g + .0722 * b > .18 ? '#24180b' : '#fff';
+};
+const CROWN = 'M2 13 1 3.5 6.5 8 10 1l3.5 7L19 3.5 18 13Z';
+function bump(box, was, now) {    // only the resource that changed moves (Bart 12-07), with its +1 or -2
+  if (was === undefined || was === now) return;
+  box.append(el('span', { class: `delta ${now > was ? 'up' : 'down'}` }, `${now > was ? '+' : ''}${now - was}`));
+  if (MOTION && !skip && now > was) gsap.from(box.firstChild, { scale: 1.8, duration: .45, ease: 'back.out(3)' });
 }
 function renderSeats() {
   const active = playing ? activeSeat : (S.phase === 'over' ? null : S.cur);
   const answers = (S.deal && S.deal.answers) || {};
-  const seatEl = team => {
-    const t = view ? { ...team, ...view.seats[team.i] } : team, me = t.i === S.you;
-    const coin = el('div', { class: 'coin', title: `${t.coins} coins` }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), el('b', {}, String(t.coins)));
-    const was = shownCoins[t.i];
-    if (was !== undefined && was !== t.coins) {
-      coin.append(el('span', { class: `delta ${t.coins > was ? 'up' : 'down'}` }, `${t.coins > was ? '+' : ''}${t.coins - was}`));
-      countUp(coin.querySelector('b'), was, t.coins);
-    }
-    shownCoins[t.i] = t.coins;
-    const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { title: `${n} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(n))));
-    const box = el('div', { class: `seat ${me ? 'you' : ''} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}`, id: 'seat-' + t.i },
-      t.ava != null ? avaImg(t.ava, 'sava') : el('span', { class: 'sava', style: 'background:var(--c)' }), coin, el('div', { class: 'sname', title: `${t.name}, ${t.score} points` }, (me ? 'You' : t.name) + ` (${t.score} points)`), el('div', { class: 'smeta', title: seatMeta(t) }, seatMeta(t)), chips);
+  const all = S.teams.map(team => view ? { ...team, ...view.seats[team.i] } : team);
+  const top = all.reduce((a, t) => t.score > a.score || (t.score === a.score && t.deliveries > a.deliveries) ? t : a);
+  const lead = all.filter(t => t.score === top.score && t.deliveries === top.deliveries);
+  const seatEl = t => {
+    const me = t.i === S.you, was = shown[t.i] || {}, n = t.owns.length;
+    const coin = el('div', { class: 'coin' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), el('b', {}, String(t.coins)));
+    if (was.coins !== undefined && was.coins !== t.coins) countUp(coin.querySelector('b'), was.coins, t.coins);
+    bump(coin, was.coins, t.coins);
+    const caps = el('div', { class: 'caps' }, castle(t.colour), el('b', {}, String(n)));
+    bump(caps, was.owns, n);
+    const goods = el('div', { class: 'goods' }, me ? el('span', { class: 'cargo' }, el('img', { src: 'ui/bag.webp', alt: '' }), 'Cargo') : null,
+      ...Object.keys(GOODS).map(g => {
+        const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(k));
+        bump(chip, was.carry && (was.carry[g] || 0), k);
+        return chip;
+      }));
+    shown[t.i] = { coins: t.coins, owns: n, carry: { ...t.carry } };
+    const crown = lead.length < all.length && lead.includes(t) ? sv('svg', { class: 'crown', viewBox: '0 0 20 14', role: 'img', 'aria-label': 'Leading' }) : null;
+    crown?.append(sv('path', { d: CROWN, fill: '#f2c14e', stroke: '#6b4a10', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
+    const box = el('div', { class: `seat ${me ? 'you' : ''} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour};--ink:${INK(t.colour)}`, id: 'seat-' + t.i, title: seatMeta(t) },
+      el('div', { class: 'sid' }, t.ava != null ? avaImg(t.ava, 'sava') : el('span', { class: 'sava', style: 'background:var(--c)' }), el('div', { class: 'sname' }, me ? 'You' : t.name), crown),
+      el('div', { class: 'sstats' }, el('div', { class: 'srow' }, coin, caps), goods));
+    if (crown && MOTION && !skip && !was.lead) gsap.from(crown, { y: -14, opacity: 0, duration: .4, ease: 'back.out(2)' });
+    shown[t.i].lead = !!crown;
     const a = answers[t.i];
     if (S.deal && S.deal.from === S.you && a) box.append(el('span', { class: 'ans', style: `background:${a === 'yes' ? 'var(--ok)' : 'var(--bad)'}` }, icon(a === 'yes' ? 'check' : 'x')));
     if (!me && t.human && S.host && S.phase !== 'over' && t.i === S.cur && !playing)
       box.append(el('button', { class: 'bot', title: 'Let a bot play this seat (when a player has left)', onclick: () => botplay(t.i) }, 'Bot'));
     return box;
   };
-  $('others').replaceChildren(...S.teams.filter(t => t.i !== S.you).map(seatEl));
-  $('youseat').replaceChildren(seatEl(S.teams[S.you]));
+  $('others').replaceChildren(...all.filter(t => t.i !== S.you).map(seatEl));
+  $('youseat').replaceChildren(seatEl(all[S.you]));
 }
 async function botplay(i) {
   if (!confirm(`Let a bot play for ${S.teams[i].name} for the rest of the game?`)) return;
