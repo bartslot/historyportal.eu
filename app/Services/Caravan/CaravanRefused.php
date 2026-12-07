@@ -16,7 +16,7 @@ use RuntimeException;
  */
 final class CaravanRefused extends RuntimeException implements ShouldntReport
 {
-    /** v2's refusals (docs/superpowers/specs/2026-12-03-silk-road-routes-game-design.md, S4 and S5), then joining's own. */
+    /** v2's refusals (S4, S5), joining's own, then v3's. */
     public const MESSAGES = [
         'wrong_phase' => 'You cannot do that now.',
         'no_road' => 'There is no road there.',
@@ -30,6 +30,30 @@ final class CaravanRefused extends RuntimeException implements ShouldntReport
         'finished' => 'This game has ended.',
         'not_joined' => 'Pick your flag first.',
         'name_taken' => 'Another team already has that name.',
+        // v3 (docs/superpowers/specs/2026-12-04-caravan-v3-tables-turns-routes-design.md, T and R).
+        'not_your_turn' => 'It is not your turn.',
+        'wrong_land' => 'That animal cannot walk this land.',
+        'boat_gone' => 'Another team already took this boat.',
+        'empty' => 'Pick cards to give and cards you want.',
+        'bad_card' => 'That card is not in the game.',
+        'no_offer' => 'There is no offer to answer.',
+        'stale_offer' => 'That offer has changed.',
+        'own_offer' => 'This is your own offer.',
+        'bad_answer' => 'Accept, decline or counter.',
+        'no_answer' => 'That team did not accept or counter.',
+        'no_market' => 'This town has no market.',
+        'already_bought' => 'You already traded with the market this turn.',
+        'bad_rate' => 'That is not the rate of this town.',
+        'already_yours' => 'You already have the Amulet.',
+        'no_holder' => 'Nobody holds the Amulet. It is in the stack.',
+        'bad_price' => 'That is not the price of the Amulet.',
+        'bad_input' => 'The game does not understand that.',
+        'bad_fare' => 'A boat costs one Boat card.',
+        'leader_no_amulet' => 'The team in the lead cannot buy the Amulet.',
+        'not_source' => 'You cannot buy that here.',
+        'no_silver' => 'Not enough silver.',
+        'no_goods_left' => 'There is no more of that good.',
+        'none_left' => 'The stack has no more of those cards.',
     ];
 
     /** Every refusal is a conflict with the game as it is (409), but a device that never joined. */
