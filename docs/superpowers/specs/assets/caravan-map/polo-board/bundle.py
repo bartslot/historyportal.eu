@@ -63,6 +63,8 @@ def main() -> None:
             roads.append([a, b, [[round(x, 1), round(y, 1)] for x, y in line[::3] + line[-1:]]])
     (OUT / 'roads.json').write_text(json.dumps(roads, separators=(',', ':')))
     (OUT / 'ui').mkdir(exist_ok=True)
+    for f in (MEDIA / 'ui').glob('*.svg'):                # robber track parts from Figma 1095-327
+        shutil.copy(f, OUT / 'ui' / f.name)
     for f in (MEDIA / 'ui').glob('*.webp'):
         if f.name != 'coins-full.webp':
             webp(f, OUT / 'ui' / f.name, 160, quality=82)
@@ -82,9 +84,9 @@ def main() -> None:
         poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(OUT / 'intro.mp4'), '-frames:v', '1', '-f', 'image2pipe',
                                  '-c:v', 'png', '-'], check=True, capture_output=True).stdout
         webp(Image.open(io.BytesIO(poster)), OUT / 'intro.webp', 960, quality=70)
-    (OUT / 'vendor').mkdir(exist_ok=True)
+    (OUT / 'lib').mkdir(exist_ok=True)       # not 'vendor': the deploy's rsync excludes every vendor/ folder
     for f in (HERE / 'vendor').glob('*.js'):
-        shutil.copy(f, OUT / 'vendor' / f.name)
+        shutil.copy(f, OUT / 'lib' / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob('*') if f.is_file())
     print(f'wrote {OUT} ({size // 1024} KB)')
 

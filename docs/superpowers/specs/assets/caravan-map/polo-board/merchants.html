@@ -43,7 +43,14 @@
   .box h2 { margin: 0 0 12px; font: 700 19px Georgia, serif; }
   .field { display: grid; gap: 6px; margin: 0 0 12px; }
   .field label { font-size: 13px; font-weight: 600; color: var(--mute); }
-  .code-in { text-transform: uppercase; letter-spacing: .3em; font: 700 24px ui-monospace, Menlo, monospace; width: 100%; }
+  /* open games on the start screen (Bart 2026-12-07: "you should see active games in a list to get access") */
+  .games { display: grid; gap: 8px; }
+  .games .game { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; min-height: 44px; padding: 8px 12px;
+                 text-align: left; border-radius: 10px; border: 1px solid var(--line); background: #0b1222; color: var(--ink); cursor: pointer; }
+  .games .game:hover, .games .game.here { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+  .games .game b { font: 700 16px Georgia, serif; color: #f2e6c8; }
+  .games .game .note { grid-column: 1; font-size: 12px; }
+  .games .game .chip { grid-row: 1 / span 2; grid-column: 2; font: 700 15px ui-monospace, Menlo, monospace; letter-spacing: .2em; color: var(--amber); }
   .stepper { display: inline-flex; align-items: center; gap: 8px; }
   .stepper b { min-width: 26px; text-align: center; font-size: 18px; }
   .err { min-height: 18px; color: #f87171; font-size: 13px; font-weight: 600; margin: 4px 0 0; }
@@ -238,13 +245,26 @@
   .blink { animation: blink 1.6s steps(1, end) forwards; }
   @keyframes blink { 0% { opacity: .85; } 25% { opacity: .15; } 50% { opacity: .85; } 75% { opacity: .15; } 100% { opacity: 0; } }
 
+  /* robber countdown (Bart 2026-12-07, Figma 1095-327 after Catan's barbarian track): drawn at its Figma size in px and
+     scaled to the map (--rs); a bandit token drops one slot per round and reaches the swords in the robber's round */
+  #robtrack { position: absolute; top: calc(var(--my) + var(--mh) * .2); right: calc(var(--mx) + var(--mw) * .015); width: 116.098px; height: 389.25px;
+              transform-origin: top right; transform: scale(var(--rs, .5)); }
+  #robtrack .rbox { position: absolute; inset: 0; border: 2px dashed #000; border-radius: 21px; }
+  #robtrack .ln { position: absolute; }
+  #robtrack .sw { position: absolute; left: 26.65px; top: 316.96px; width: 69.293px; height: 69.293px; border-radius: 99px; background: #000; }
+  #robtrack .sw img { position: absolute; left: 13.04px; top: 12.85px; }
+  #robtrack .mark { position: absolute; left: 50%; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+                    border: 4px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover; box-shadow: 0 4px 10px rgba(0, 0, 0, .45);
+                    transition: top .7s cubic-bezier(.34, 1.56, .64, 1); }
+  #robtrack.now .mark { animation: robnow 1s ease-in-out infinite; }
+  @keyframes robnow { 50% { box-shadow: 0 0 0 8px rgba(196, 32, 42, .55), 0 4px 10px rgba(0, 0, 0, .45); } }
+  @media (prefers-reduced-motion: reduce) { #robtrack .mark { transition: none; } #robtrack.now .mark { animation: none; } }
+
   /* popups, banners, reveal */
-  #popup { position: absolute; z-index: 6; width: 300px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, .97);
+  #popup { position: absolute; z-index: 6; width: max-content; max-width: 300px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, .97);
            border: 1px solid var(--line); box-shadow: 0 16px 36px rgba(0, 0, 0, .55); }
   #popup h3 { margin: 0 0 6px; font: 700 18px Georgia, serif; display: flex; align-items: center; gap: 8px; }
   #popup .x { margin-left: auto; }
-  #popup .citycard { width: 100%; border-radius: 8px; display: block; margin: 0 0 8px; border: 1px solid #b5893a; }
-  #popup .stockrow { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
   #banner { position: absolute; top: calc(var(--my) + 96px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px;
             padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
             pointer-events: none; z-index: 5; white-space: nowrap; }
@@ -295,8 +315,8 @@
   body.playing #drawpanel, body.playing footer, body.playing aside .act { pointer-events: none; }
   /* Bart 2026-12-07: "dim everything to highlight the current step". While you take cards, only the open cards, the stack
      and your hand (where they land) stay lit */
-  #table, #others, #youseat, aside, footer .group:not(:first-child), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
-  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw aside, body.step-draw footer .group:not(:first-child),
+  #table, #others, #youseat, #robtrack, aside, footer .group:not(:first-child), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
+  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw #robtrack, body.step-draw aside, body.step-draw footer .group:not(:first-child),
   body.step-draw header #tradebtn, body.step-draw header #endbtn { filter: brightness(.4) saturate(.6); pointer-events: none; }
   body.step-draw #drawpanel { z-index: 5; }
   @media (prefers-reduced-motion: reduce) {
@@ -323,9 +343,8 @@
     <div>
       <form class="box" id="joinform">
         <h2>Join your class</h2>
-        <div class="field"><label for="jcode">Game code</label><input id="jcode" class="code-in" maxlength="4" autocomplete="off" placeholder="K7QP" required></div>
         <div class="field"><label for="jname">Your name</label><input id="jname" maxlength="16" autocomplete="nickname" required></div>
-        <button class="main" type="submit">Join</button>
+        <div class="field"><label id="gameshead">Open games</label><div class="games" id="games" role="list" aria-labelledby="gameshead"></div></div>
         <div class="err" id="joinerr"></div>
       </form>
       <form class="box" id="newform">
@@ -351,7 +370,7 @@
 <div class="screen" id="lobby" hidden>
   <div class="wrap">
     <div class="box">
-      <div class="note" style="font-size:14px">Go to <b id="lobbyurl"></b> and type this code:</div>
+      <div class="note" style="font-size:14px">Go to <b id="lobbyurl"></b> and pick the game with this code:</div>
       <div class="bigcode" id="lobbycode"></div>
       <div class="note" id="lobbywho" style="font-size:14px"></div>
     </div>
@@ -396,6 +415,10 @@
       <div id="layer">
         <div id="others"></div>
         <div id="youseat"></div>
+        <div id="robtrack" hidden><div class="rbox"></div>
+          <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:82.67px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:158.82px">
+          <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:234.97px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:15.06px;top:311.12px">
+          <div class="sw"><img src="ui/robber-swords.svg" alt=""></div><div class="mark"></div></div>
         <div id="drawpanel"></div>
         <div id="dock" hidden></div>
         <div id="banner"></div>
@@ -421,8 +444,9 @@
 <div id="toast"></div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
 
-<script src="vendor/gsap.min.js"></script>
-<script src="vendor/Flip.min.js"></script>
+<!-- lib/, not vendor/: the deploy's rsync skips every folder named vendor (no GSAP on prod, 2026-12-07) -->
+<script src="lib/gsap.min.js"></script>
+<script src="lib/Flip.min.js"></script>
 <script>
 'use strict';
 const API = '/api/merchants';
@@ -567,7 +591,8 @@ async function poll() {
 function lost(msg) {
   ME = null; store.clear();
   $('game').hidden = true; $('lobby').hidden = true; $('start').hidden = false; backdrop(true);
-  $('joinerr').textContent = msg || 'That game is gone. Join with a new code.';
+  $('joinerr').textContent = msg || 'That game is gone. Pick another one from the list.';
+  loadGames();
 }
 function enter(res, name) {
   ME = { code: res.code, token: res.token, name };
@@ -583,12 +608,13 @@ const BOT_ORDER = ['balanced', 'han', 'eco', 'warlord', 'traveller'];
 function bootStart() {
   const saved = store.get(), q = new URLSearchParams(location.search).get('code');
   $('jname').value = $('nname').value = (saved && saved.name) || '';
-  if (q) $('jcode').value = q.toUpperCase();
+  loadGames();
   $('botminus').onclick = () => { botN = Math.max(0, botN - 1); $('botn').textContent = botN; };
   $('botplus').onclick = () => { botN = Math.min(4, botN + 1); $('botn').textContent = botN; };
   $('joinform').onsubmit = async e => {
     e.preventDefault();
-    const code = $('jcode').value.trim().toUpperCase(), name = $('jname').value.trim();
+    const code = e.submitter && e.submitter.dataset.code, name = $('jname').value.trim();
+    if (!code) return;
     $('joinerr').textContent = '';
     const old = store.get();
     const res = await post('join', { code, name, token: old && old.code === code ? old.token : undefined });
@@ -607,10 +633,26 @@ function bootStart() {
   };
   if (saved && (!q || saved.code === q.toUpperCase())) {          // back after a reload: take the seat again
     post('join', { code: saved.code, token: saved.token, name: saved.name || 'Player' }).then(res => {
-      if (res.error) { if (q) $('jcode').value = q.toUpperCase(); $('joinerr').textContent = res.error; store.clear(); return; }
+      if (res.error) { $('joinerr').textContent = res.error; store.clear(); return; }
       enter({ ...res, code: saved.code }, saved.name);
     });
   }
+}
+
+// the lobbies you can join, fresh every few seconds while the start screen shows; the game in the link stands out
+let gamesTimer = null;
+async function loadGames() {
+  clearTimeout(gamesTimer);
+  if ($('start').hidden) return;
+  let games = null;
+  try { const r = await fetch(`${API}/games`, { headers: { Accept: 'application/json' } }); if (r.ok) games = (await r.json()).games; } catch { /* keep the list */ }
+  if (games) {
+    const q = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
+    $('games').replaceChildren(...(games.length ? games.map(g => el('button', { class: `game ${g.code === q ? 'here' : ''}`, type: 'submit', 'data-code': g.code, role: 'listitem' },
+      el('b', {}, g.host), el('span', { class: 'note' }, `${plural(g.players, 'player')} waiting`), el('span', { class: 'chip' }, g.code)))
+      : [el('div', { class: 'slot wide' }, 'No open games yet. Ask your teacher to open one.')]));
+  }
+  gamesTimer = setTimeout(loadGames, document.hidden ? 8000 : 3000);
 }
 
 // lobby --------------------------------------------------------------------------------------------------------------
@@ -719,7 +761,19 @@ function renderLog() {
   const n = view ? view.evn : S.evn, rnd = view ? view.round : S.round, wait = robberWait();
   $('round').textContent = `Round ${rnd} of ${S.rounds}` + (wait === null ? '' : wait ? `, robber in ${wait}` : ', robber now');
   $('log').replaceChildren(...S.events.filter((e, j) => S.evn - j <= n).map(e => el('div', {}, e)));
+  renderRobber();
 }
+const ROB_Y = [351.6, 275, 198.9, 122.7, 42.3, 0];   // rounds to wait 0..5: the swords, the four slots, the top edge
+function renderRobber() {
+  const t = $('robtrack'), wait = robberWait();
+  t.hidden = wait === null;
+  if (wait === null) return;
+  t.style.setProperty('--rs', ($('map').getBoundingClientRect().height * .42 / 389.25).toFixed(3));
+  t.classList.toggle('now', wait === 0);
+  t.title = wait ? `The robber comes in ${plural(wait, 'round')}` : 'The robber comes at the end of this round';
+  t.querySelector('.mark').style.top = `${ROB_Y[Math.min(wait, 5)]}px`;
+}
+addEventListener('resize', () => { if (S && !$('game').hidden) renderRobber(); });
 
 // seats --------------------------------------------------------------------------------------------------------------
 function seatMeta(t) {
@@ -900,29 +954,17 @@ function renderPawns() {
   }
 }
 
-// a town: its city card, what it sells now, and the way there (Bart: "click on cities: the card of that city, and current stock")
+// a town on the map: only the way there (Bart 2026-12-07: "clicking on a city and showing its card doesn't make sense.
+// It should only be for actions to go to that place"). A town you can't travel to does nothing on a click.
 let popupKey = null;
 function openTown(k) {
-  if (sabotaging) return;
+  const reach = !sabotaging && !playing && mine() && S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok)[0];
+  if (!reach) return closeTown();
   popupKey = k;
-  const t = S.towns[k], p = $('popup'), me = S.teams[S.you];
-  const reach = S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok)[0];
-  const ownerName = t.owner !== null && t.owner !== undefined ? nameOf(t.owner) : null;
-  const goods = Object.keys(GOODS).filter(g => (t.stock[g] || 0) > 0 || t.makes === g);
-  const kids = [el('h3', {}, t.name, el('button', { class: 'icon x', 'aria-label': 'Close', onclick: closeTown }, icon('x')))];
-  if (t.kind === 'city') kids.push(el('img', { class: 'citycard', src: `city/${k}.webp`, alt: t.name }));
-  kids.push(el('div', { class: 'note' }, [t.kind === 'city' ? 'City: special cards for sale here' : t.kind === 'port' ? 'Port' : 'Village',
-    k in S.regions ? `capital of its region${ownerName ? `, owned by ${ownerName}${t.fort ? ', fortified' : ''}` : ', nobody owns it'}` : ''].filter(Boolean).join('. ') + '.'));
-  kids.push(goods.length ? el('div', { class: 'stockrow' }, ...goods.map(g => goodTile(g, t.stock[g] || 0)))
-    : el('div', { class: 'note', style: 'margin:8px 0' }, 'No goods for sale here.'));
-  if (t.makes) kids.push(el('div', { class: 'note' }, `Makes ${t.makes}: ${t.back ? `${t.back[1]} more every round, up to ${t.back[0]}` : 'more every round'}.`));
-  if (S.you !== undefined && me.town === k) kids.push(el('div', { class: 'note', style: 'margin-top:6px;color:#f2e6c8' }, 'You are here. Buy goods in the panel on the right.'));
-  if (reach && mine()) {
-    const what = reach.blocked ? 'Blocked by the saboteur' : reach.free ? 'Travel here (free this turn)' : `Travel here (${plural(reach.n, reach.animal)})`;
-    kids.push(el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { class: 'main', disabled: !reach.ok, onclick: () => { closeTown(); act({ type: 'move', to: k }); } }, what),
+  const p = $('popup'), what = reach.blocked ? 'Blocked by the saboteur' : reach.free ? 'Travel here, free this turn' : `Travel here: ${plural(reach.n, reach.animal)}`;
+  p.replaceChildren(el('h3', {}, S.towns[k].name, el('button', { class: 'icon x', 'aria-label': 'Close', onclick: closeTown }, icon('x'))),
+    el('div', { class: 'row' }, el('button', { class: 'main', disabled: !reach.ok, onclick: () => { closeTown(); act({ type: 'move', to: k }); } }, what),
       !reach.ok && !reach.blocked ? el('span', { class: 'note' }, `You hold ${S.hand[reach.animal] || 0}.`) : null));
-  }
-  p.replaceChildren(...kids);
   p.hidden = false;
   const tw = $('towns').querySelector(`[data-key="${k}"]`), br = $('board').getBoundingClientRect();
   const r = tw.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
@@ -976,7 +1018,7 @@ function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
   $('stock').replaceChildren(el('table', { class: 'stock' },
     el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
-    ...cities.map(([k, t]) => el('tr', { onclick: () => openTown(k) }, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
+    ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
 function renderObjective() {
   if (!S.obj) { $('objective').replaceChildren(el('div', { class: 'note' }, 'Choosing.')); return; }

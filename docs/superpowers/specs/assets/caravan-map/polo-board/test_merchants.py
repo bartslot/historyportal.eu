@@ -175,8 +175,25 @@ def cards_check():
     print('cards ok')
 
 
+def open_games_check():
+    """A lobby shows in the list of open games until its host starts it; a bots game never shows."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han'], 'secs': 90}))
+        ok(handle(data, 'new', {'name': 'Solo', 'bots': ['han'], 'start': True}))
+        listed = merchants.open_games(data)
+        assert [(g['code'], g['host'], g['players']) for g in listed] == [(host['code'], 'Juf Anna', 1)], listed
+        assert 'token' not in json.dumps(listed)
+        ok(handle(data, 'join', {'code': host['code'], 'name': 'Sem'}))
+        assert merchants.open_games(data)[0]['players'] == 2
+        ok(handle(data, 'start', {'code': host['code'], 'token': host['token']}))
+        assert merchants.open_games(data) == []
+    print('open games ok')
+
+
 if __name__ == '__main__':
     t0 = time.time()
+    open_games_check()
     cards_check()
     for seed in range(6):
         f = game(seed)

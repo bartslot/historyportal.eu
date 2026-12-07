@@ -910,13 +910,15 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition('?')
         if path in ('/', '/index.html', '/merchants/', '/merchants/index.html'):
             return self.send(200, (HERE / 'merchants.html').read_bytes(), 'text/html; charset=utf-8')
+        if path == '/api/merchants/games':
+            return self.json(200, {'games': merchants.open_games(DATA), 'now': time.time()})
         if path == '/api/merchants/state':
             q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
             code, body = merchants.read_page(DATA, q.get('code', ''), q.get('token', ''), q.get('v'), q.get('after'))
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|vendor/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')
