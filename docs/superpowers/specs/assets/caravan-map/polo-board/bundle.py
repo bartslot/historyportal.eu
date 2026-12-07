@@ -3,7 +3,8 @@
     python3 bundle.py            writes ~/BartsMedia/historyportal/topics/caravan-game/v4/web/
 
 The dev server (play.py) serves that folder; deploy copies it to public/merchants/ with merchants.html as index.html.
-Run terrain_maps.py web first after a board change (board-web.webp, board-routes.svg).
+Run terrain_maps.py web first after a board change (board-web.webp, board-routes.svg), and tour_demo.py after a change to the
+walkthrough's script or the engine (tour.json and tour/*.mp3 go straight into the bundle).
 """
 from __future__ import annotations
 
