@@ -473,11 +473,12 @@ class Game:
     def can_pay(self, t: Team, land: str, n: int) -> bool:
         return land in t.free or (land in PASS and t.spec[PASS[land]] > 0) or t.hand[ANIMAL[land]] >= n
 
-    def pay(self, t: Team, land: str, n: int) -> bool:
+    def pay(self, t: Team, land: str, n: int, use: str = None) -> bool:
+        """use: 'cards' or 'pass', a player's pick (play.py); the bots leave it to the rule below."""
         animal = ANIMAL[land]
         if land in t.free:
             return True
-        if land in PASS and t.spec[PASS[land]] and (n == 2 or t.hand[animal] < n):
+        if land in PASS and t.spec[PASS[land]] and use != 'cards' and (use == 'pass' or n == 2 or t.hand[animal] < n):
             self.spend_special(t, PASS[land])
             t.st['passages'] += 1
             t.free.add(land)        # Bart 2026-12-07: a pass card is "1 turn free travel" through its land

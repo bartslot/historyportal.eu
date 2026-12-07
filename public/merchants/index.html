@@ -437,23 +437,31 @@
   .troads { display: grid; grid-template-columns: 1fr calc(40 * var(--u)) 1fr; align-items: end; justify-items: center; width: 100%; padding-bottom: calc(16 * var(--u)); }
   .tarrow { position: relative; width: calc(24 * var(--u)); height: calc(476 * var(--u)); }
   .tarrow img { position: absolute; left: 50%; top: 50%; width: calc(487 * var(--u)); height: calc(23.094 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
-  .topt { display: grid; justify-items: center; gap: calc(12 * var(--u)); height: auto; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; }
-  .topt:disabled { cursor: not-allowed; opacity: 1; }
+  .topt { display: grid; justify-items: center; gap: calc(12 * var(--u)); width: 100%; color: #fff; text-align: center; }
   .tpic { position: relative; display: block; width: calc(267 * var(--u)); height: calc(291 * var(--u)); margin-bottom: calc(18 * var(--u)); transition: transform .15s ease-out; }
+  .topt.on .tpic { cursor: pointer; }
+  .topt.two .tpic { width: calc(200 * var(--u)); height: calc(218 * var(--u)); }      /* two buttons under it: a smaller card */
   .tpic img { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; object-fit: cover; background: #1d140a;
               border: calc(6 * var(--u)) solid var(--frame); border-radius: calc(24 * var(--u)); }
   .tpic img.back { transform: translate(calc(40 * var(--u)), calc(-4 * var(--u))) rotate(6.68deg); filter: brightness(.8); }   /* two cards: one lies behind */
   .tpic b { position: absolute; z-index: 1; left: 50%; top: calc(-20 * var(--u)); transform: translateX(-50%); width: calc(78 * var(--u)); height: calc(78 * var(--u));
             display: grid; place-items: center; border-radius: 50%; background: #313131; color: #fff; font: 600 calc(56 * var(--u))/1 Fraunces, Georgia, serif;
             box-shadow: inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) rgba(71, 38, 8, .3), inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(255, 240, 186, .65); }
-  .topt:not(:disabled) .tpic::after { content: ''; position: absolute; inset: calc(-21 * var(--u)) calc(-25 * var(--u)) calc(-3 * var(--u)) calc(-15 * var(--u));
-                                      border: calc(3 * var(--u)) solid #f6cf88; border-radius: calc(35 * var(--u)); }   /* gold: a road you can take */
+  .topt.on .tpic::after { content: ''; position: absolute; inset: calc(-21 * var(--u)) calc(-25 * var(--u)) calc(-3 * var(--u)) calc(-15 * var(--u));
+                          border: calc(3 * var(--u)) solid #f6cf88; border-radius: calc(35 * var(--u)); }   /* gold: a road you can take */
   .topt:first-child .tpic img.back { transform: translate(calc(-40 * var(--u)), calc(-4 * var(--u))) rotate(-6.68deg); }   /* left of the arrow: it lies out to the left */
-  .topt:first-child:not(:disabled) .tpic::after { inset: calc(-21 * var(--u)) calc(-15 * var(--u)) calc(-3 * var(--u)) calc(-25 * var(--u)); }
-  .topt:not(:disabled):hover .tpic { transform: translateY(calc(-6 * var(--u))); }
-  .topt:focus-visible { outline: none; }
-  .topt:focus-visible .tpic::after { border-color: #fff; }
-  .topt:disabled .tpic { opacity: .55; }
+  .topt.on:first-child .tpic::after { inset: calc(-21 * var(--u)) calc(-15 * var(--u)) calc(-3 * var(--u)) calc(-25 * var(--u)); }
+  .topt.on .tpic:hover { transform: translateY(calc(-6 * var(--u))); }
+  .topt:not(.on) .tpic { opacity: .55; }
+  /* Bart 12-07: the button names the card that pays, green like the map's ring */
+  .tgo { box-sizing: border-box; width: min(100%, calc(300 * var(--u)), 280px); min-width: 180px; min-height: 44px; padding: 6px 12px; border-radius: 10px;
+         border: 0; background: #47782f; color: #fff; font: 700 15px/1.15 Georgia, serif; cursor: pointer; }
+  .tgo:hover { background: #3c6828; }
+  .tgo.alt { background: transparent; color: #cdeec0; box-shadow: inset 0 0 0 2px #47782f; }
+  .tgo.alt:hover { background: rgba(71, 120, 47, .25); }
+  .tgo:disabled { background: #3a4150; color: #cbd5e1; cursor: not-allowed; }
+  .tgo:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .mc.paylit { box-shadow: 0 0 0 3px #22c55e, 0 0 18px rgba(34, 197, 94, .65), 0 10px 18px rgba(0, 0, 0, .4); transform: translateY(-8px); }
   .tline { font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
   .tnote { font: max(12px, calc(16 * var(--u))) Georgia, serif; color: #cbd5e1; }
   @media (prefers-reduced-motion: reduce) { .tpic { transition: none; } }
@@ -514,7 +522,7 @@
   #modal .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
   /* Bart 12-07: a delivery is an achievement, not a transaction. A ribbon over a gold-framed panel that hugs its cards,
      the choice under it, the cards dealt in one by one; a pick glows and flies to your special cards, and the panel closes */
-  #modal[data-kind="reward"] .box { position: relative; width: auto; overflow: visible; margin-top: 34px; padding: 50px 36px 30px; text-align: center;
+  #modal:is([data-kind="reward"], [data-kind="objective"]) .box { position: relative; width: auto; overflow: visible; margin-top: 34px; padding: 50px 36px 30px; text-align: center;
      background: #13203a; border: 2px solid #c9a253; border-radius: 16px;
      box-shadow: inset 0 0 0 5px #13203a, inset 0 0 0 6px rgba(201, 162, 83, .5), 0 24px 60px rgba(0, 0, 0, .55); }
   .ribbon { position: absolute; left: 50%; top: 0; z-index: 1; transform: translate(-50%, -58%); display: flex; align-items: flex-end; white-space: nowrap; }
@@ -530,6 +538,13 @@
   .rhead::after { transform: scaleX(-1); }
   .rsub { margin: 4px 0 18px; font-size: 14px; color: var(--mute); }
   #modal[data-kind="reward"] .cards { justify-content: center; gap: 22px; margin: 0; flex-wrap: nowrap; }
+  /* Bart 12-07: a choice you must make sits in that same centred panel, over everything; the board stays visible enough
+     to see the way a card's hover draws */
+  #modal[data-kind="objective"] { background: rgba(5, 10, 20, .45); }
+  #modal[data-kind="objective"] .box { margin-top: 0; padding-top: 26px; }
+  #modal[data-kind="objective"] .cards { justify-content: center; gap: 22px; margin: 0 auto; }
+  #modal[data-kind="objective"] .mc { --w: var(--cw, 164px); }
+  #modal[data-kind="objective"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); }
   #modal[data-kind="reward"] .mc { --w: 164px; transition: transform .15s ease-out, box-shadow .15s; }
   #modal[data-kind="reward"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(242, 193, 78, .55), 0 12px 22px rgba(0, 0, 0, .45); }
   .mc .rule.withicon { display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left; font-size: calc(var(--w) * .096); }
@@ -1386,16 +1401,23 @@ function renderBoard() {
       ov.append(g);
     }
   }
+  // Bart 12-07: solid green, your transport cards (or a pass already played) take you there; dashed green with a star,
+  // only a special card does; muted, you can't go. The engine's ways decide, the same ones the travel card and the move use.
   const seen = {};
-  for (const r of S.reach) if (!seen[r.to] || !seen[r.to].ok) seen[r.to] = r;
+  for (const r of S.reach) if (!seen[r.to] || HOW_RANK[how(r)] > HOW_RANK[how(seen[r.to])]) seen[r.to] = r;
   for (const r of playing ? [] : Object.values(seen)) {
-    const t = S.towns[r.to];
-    const ring = sv('circle', { cx: t.x, cy: t.y, r: 10, class: r.ok ? 'reach go' : 'reach', fill: r.ok ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.12)',
-      stroke: r.blocked ? '#b91c1c' : LAND[r.land], 'stroke-width': r.ok ? 2.8 : 1.5, 'stroke-dasharray': r.ok ? 'none' : '2.5 2', 'pointer-events': 'none' });
+    const t = S.towns[r.to], h = how(r), on = h !== 'none';
+    const ring = sv('circle', { cx: t.x, cy: t.y, r: 10, class: on ? 'reach go' : 'reach', fill: on ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.1)',
+      stroke: r.blocked ? '#b91c1c' : on ? GO : 'rgba(29,20,10,.4)', 'stroke-width': on ? 2.8 : 1.3,
+      'stroke-dasharray': h === 'pass' ? '3.2 2' : 'none', 'pointer-events': 'none' });
     const hit = sv('circle', { cx: t.x, cy: t.y, r: 17, class: 'reach', fill: 'rgba(0,0,0,0)' });     // a child's trackpad: about 32 px at 1024
-    hit.append(Object.assign(sv('title'), { textContent: `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn' : plural(r.n, r.animal)}` }));
+    hit.append(Object.assign(sv('title'), { textContent: `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn'
+      : h === 'pass' ? 'your free passage card' : h === 'cards' ? plural(r.n, `${r.animal} card`) : `you need ${plural(r.n, `${r.animal} card`)}` }` }));
     hit.addEventListener('click', () => openTown(r.to));
+    if (on) { hit.addEventListener('pointerenter', () => litCards(payKey(r, r.ways[0]))); hit.addEventListener('pointerleave', () => litCards(null)); }
     ov.append(ring, hit);
+    if (h === 'pass') ov.append(sv('path', { d: starPath(t.x + 8.5, t.y - 8.5, 4.6), fill: '#f2c14e', stroke: '#1d140a', 'stroke-width': .8,
+      'stroke-linejoin': 'round', 'pointer-events': 'none' }));
   }
   for (const k of Object.keys(S.regions)) {
     const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
@@ -1403,6 +1425,17 @@ function renderBoard() {
     ov.append(cityPiece(t.x, t.y, c));
   }
   renderPawns();
+}
+const GO = '#16a34a', HOW_RANK = { none: 0, pass: 1, cards: 2 };
+const how = r => !r.ok ? 'none' : r.ways[0] === 'pass' ? 'pass' : 'cards';     // 'free' counts as cards: nothing left to spend
+const payKey = (r, w) => w === 'cards' ? r.animal : r.pass;                      // the card that pays: in your hand, specials or in play
+function starPath(x, y, R) {
+  return Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? R * .45 : R;
+    return `${i ? 'L' : 'M'}${(x + d * Math.cos(a)).toFixed(2)} ${(y + d * Math.sin(a)).toFixed(2)}`; }).join('') + 'Z';
+}
+function litCards(key) {          // Bart 12-07: hovering a way lights the card in your inventory that pays it
+  for (const c of document.querySelectorAll('.mc.paylit')) c.classList.remove('paylit');
+  if (key) for (const c of document.querySelectorAll(`#hand .mc[data-key="${key}"], #myspec .mc[data-key="${key}"], #inplay .mc[data-key="${key}"]`)) c.classList.add('paylit');
 }
 let guideKey = null, guideT0 = 0;
 const spot = k => k in S.regions ? [10, -3] : [0, -4];      // where a pawn stands: beside a city's piece, on a town
@@ -1443,13 +1476,27 @@ function openTown(k) {
   // button for each, and the move names its road; without it the engine took the cheapest road, not the one shown
   const roads = !sabotaging && !playing && mine() ? S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok || a.n - b.n) : [];
   if (!roads.length) return closeTown();
-  const opt = r => el('button', { class: 'topt', type: 'button', disabled: !r.ok, onclick: () => { closeTown(); act({ type: 'move', to: k, land: r.land }); } },
-    el('span', { class: 'tpic', style: `--frame:${LAND[r.land]}` },
-      r.n > 1 && !r.free ? el('img', { class: 'back', src: `pic/${r.animal}.webp`, alt: '' }) : null,
-      el('img', { src: `pic/${r.animal}.webp`, alt: CARD[r.animal][0] }),
-      r.n > 1 && !r.free ? el('b', {}, String(r.n)) : null),
-    el('span', { class: 'tline' }, ROAD_LINE[r.land]),
-    el('span', { class: 'tnote' }, r.blocked ? 'Blocked by the saboteur' : r.free ? 'Free this turn' : r.ok ? plural(r.n, `${r.animal} card`) : `You hold ${S.hand[r.animal] || 0} of ${r.n}`));
+  // Bart 12-07: the card shows what this road really costs you (your free passage when you have no horse), and the button
+  // says it: "Travel using 1 horse", "Use special card & travel" (one click plays the card and travels), "Travel for free";
+  // holding both, a button each. The ways come from the engine, the same rule as the rings and the move.
+  const go = (r, w) => { closeTown(); litCards(null); act({ type: 'move', to: k, land: r.land, ...(w === 'free' ? {} : { use: w }) }); };
+  const opt = r => {
+    const w = r.ok ? r.ways : [], pic = w.length && w[0] !== 'cards' ? r.pass : r.animal, many = pic === r.animal && r.n > 1;
+    const behind = many ? r.animal : w.length > 1 ? r.pass : null;
+    const note = r.blocked ? 'Blocked by the saboteur' : !w.length ? `You hold ${S.hand[r.animal] || 0} of ${plural(r.n, `${r.animal} card`)}`
+      : w[0] === 'free' ? `${CARD[r.pass][0]} card in play: free this turn` : w[0] === 'pass' ? `${CARD[r.pass][0]} special card: free travel this turn` : null;
+    return el('div', { class: `topt ${w.length ? 'on' : ''} ${w.length > 1 ? 'two' : ''}` },
+      el('span', { class: 'tpic', style: `--frame:${w.length && w[0] !== 'cards' ? GO : LAND[r.land]}`, onclick: w.length ? () => go(r, w[0]) : null },
+        behind ? el('img', { class: 'back', src: `pic/${behind}.webp?v=${BUILD}`, alt: '' }) : null,
+        el('img', { src: `pic/${pic}.webp?v=${BUILD}`, alt: CARD[pic][0] }),
+        many ? el('b', {}, String(r.n)) : null),
+      el('span', { class: 'tline' }, ROAD_LINE[r.land]),
+      note ? el('span', { class: 'tnote' }, note) : null,
+      ...(w.length ? w.map((x, i) => el('button', { class: `tgo ${i ? 'alt' : ''}`, type: 'button', onclick: () => go(r, x),
+          onpointerenter: () => litCards(payKey(r, x)), onpointerleave: () => litCards(null) },
+          x === 'cards' ? `Travel using ${plural(r.n, r.animal)}` : x === 'pass' ? 'Use special card & travel' : 'Travel for free'))
+        : [el('button', { class: 'tgo', type: 'button', disabled: true }, 'Cannot travel')]));
+  };
   const arrow = el('span', { class: 'tarrow' }, el('img', { src: 'ui/travel-arrow.svg', alt: '' }));
   const t = $('travel');
   t.replaceChildren(el('div', { class: 'tcard', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tdest' },
@@ -1458,10 +1505,10 @@ function openTown(k) {
     el('div', { class: 'troads' }, opt(roads[0]), arrow, ...roads.slice(1).map(opt)),
     el('p', { class: 'tfrom' }, S.here.name)));
   t.hidden = false;
-  t.querySelector('.tx').focus();
+  (t.querySelector('.tgo:not(:disabled)') || t.querySelector('.tx')).focus();
   if (MOTION) gsap.from(t.firstChild, { opacity: 0, scale: .96, y: 10, duration: .2, ease: 'power2.out', clearProps: 'opacity,transform' });
 }
-function closeTown() { $('travel').hidden = true; }
+function closeTown() { $('travel').hidden = true; litCards(null); }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
 let townTab = 'market', townAt = null;      // arriving in a town opens its Market (Bart 12-07)
@@ -1602,10 +1649,11 @@ addEventListener('pointerdown', e => { if (!e.target.closest('#cardmenu, #hand .
 function handMenu(src, a) {         // Bart 12-07: "click your own card ... select either city (if any) / or bank / table"
   const n = S.hand[a] || 0;           // and "gives you the option to travel ... so you don't need to click on the board"
   const roads = S.reach.filter(r => r.animal === a).sort((x, y) => y.ok - x.ok || town(x.to).localeCompare(town(y.to)));
+  const by = r => r.ok && (r.ways.includes('cards') || r.free);          // this card (or a pass in play) pays it, no special card
   cardMenu(src, `Your ${a}`, [
     ...roads.map(r => [r.free ? `Travel to ${town(r.to)}: free this turn` : `Travel to ${town(r.to)}: ${plural(r.n, a)}`,
-      () => act({ type: 'move', to: r.to, land: r.land }), r.blocked ? 'Blocked by the saboteur' : r.ok ? null : `You hold ${n}`,
-      () => blinkTowns([r.to])]),
+      () => act({ type: 'move', to: r.to, land: r.land, ...(r.free ? {} : { use: 'cards' }) }),
+      r.blocked ? 'Blocked by the saboteur' : by(r) ? null : `You hold ${n}`, () => blinkTowns([r.to])]),
     ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a })]] : []),
     // Bart 12-07 "trading ... takes too much time.. too many steps": pick the card you want, that is the whole trade
     quickRow(`Swap 1 ${a} with a player for`, a, b => quickOffer({ [a]: 1 }, { [b]: 1 }), S.phase !== 'act' ? 'Take your cards first' : null),
@@ -1629,8 +1677,10 @@ function afterOffer() {          // the first yes trades at once; a player still
   closeModal();
 }
 function passMenu(src, k) {          // Bart 12-07: click it to play it; it lies on the board for the rest of the turn
-  const land = CARD[k][0].toLowerCase();
-  cardMenu(src, `Free passage: ${CARD[k][0]}`, [[`Play it: ${land} roads free this turn`, () => act({ type: 'pass', card: k })]]);
+  const land = CARD[k][0].toLowerCase(), roads = S.reach.filter(r => r.pass === k && r.ok && r.ways.includes('pass'));
+  cardMenu(src, `Free passage: ${CARD[k][0]}`, [      // Bart 12-07: play the card and travel in one click
+    ...roads.map(r => [`Travel to ${town(r.to)} with it`, () => act({ type: 'move', to: r.to, land: r.land, use: 'pass' }), null, () => blinkTowns([r.to])]),
+    [`Play it: ${land} roads free this turn`, () => act({ type: 'pass', card: k })]]);
 }
 function useSpecial(k) {
   if (k === 'saboteur') { if (sabotaging) stopSabotage(); else { sabotaging = true; document.body.classList.add('sabotage'); closeTown(); prompt(); renderCards(); } return; }
@@ -1671,13 +1721,13 @@ function placeYou() {
   else { y.style.left = `${b.left - L.left}px`; y.style.bottom = `${L.bottom - b.top + 8}px`; }
 }
 
-// objective and reward choices, in the same spot
+// objective and reward choices: the centred panel over everything (Bart 12-07: "whenever there is no other choice")
 function renderChoice() {
-  if (S.phase === 'objective' && S.offer) return dockObjective();
+  const want = S.phase === 'objective' && S.offer ? 'objective' : S.phase === 'reward' ? 'reward' : null, open = $('modal').dataset.kind;
+  if (open !== want && (open === 'reward' || open === 'objective')) closeModal();
   if (S.draft && S.phase === 'wait') return dockDraft();
   hideDock();
-  if (S.phase === 'reward') rewardPick();
-  else if ($('modal').dataset.kind === 'reward') closeModal();
+  if (want === 'objective') objectivePick(); else if (want === 'reward') rewardPick();
 }
 const WORDS = ['no', 'one', 'two', 'three', 'four'];
 function rewardPick() {           // Bart 12-07: "Delivery successful!", then the choice; fast, it comes back every delivery
@@ -1725,24 +1775,25 @@ function route() {                // two pins and the dashed way between them
   for (const [x, y] of [[7, 17], [24, 7]]) s.append(...icoSvg('0 0 1 1', [[`M${x} ${y + 7}s-5.5-5-5.5-9a5.5 5.5 0 0 1 11 0c0 4-5.5 9-5.5 9Z`, '#e2ad3a'], [`M${x} ${y - 4.2}a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z`, '#6b4a10', 'none']]).children);
   return s;
 }
-function dockObjective() {
-  const d = $('dock'), key = `${S.round}:` + S.offer.map(o => o.dest).join('|'), size = S.offer.length > 5 ? '' : 'mid';
-  d.hidden = false; d.classList.remove('idle'); $('drawpanel').hidden = true;
-  placeYou();
-  if (objSeen === key) return;
+function objectivePick() {
+  const key = `${S.round}:` + S.offer.map(o => o.dest).join('|'), n = S.offer.length;
+  const per = n > 4 ? Math.ceil(n / 2) : n, cw = n > 4 ? 140 : 164;       // the first draft deals 6: two even rows
+  if (objSeen === key && $('modal').dataset.kind === 'objective') return;
   objSeen = key;
   const cards = S.offer.map((o, i) => {
-    const c = objectiveCard(o, { cls: size, pick: () => { preview = null; act({ type: 'objective', i }); } });
+    const c = objectiveCard(o, { pick: () => { preview = null; closeModal(); act({ type: 'objective', i }); } });
     c.addEventListener('mouseenter', () => { preview = o; renderBoard(); });
     c.addEventListener('mouseleave', () => { if (preview === o) { preview = null; renderBoard(); } });
     return c;
   });
-  d.replaceChildren(el('div', { class: 'cap' }, S.draft ? 'Pick an objective. Everyone gets 2, in turns.' : 'Pick your next objective'), el('div', { class: 'cards' }, ...cards));
-  if (MOTION) {                  // Bart, 2026-12-07: no click to turn them over; they flip and slide open by themselves
-    const first = cards[0].getBoundingClientRect();
-    cards.forEach((c, i) => flipIn(c, first.left - c.getBoundingClientRect().left, .15 + i * .14));
-    gsap.from(d.querySelector('.cap'), { opacity: 0, duration: .3, delay: .7, clearProps: 'all' });
-  }
+  modal(el('h2', { class: 'rhead' }, S.draft ? 'Pick an objective' : 'Pick your next objective'),
+    el('p', { class: 'rsub' }, S.draft ? 'Everyone gets 2, in turns.' : `Select one of the ${WORDS[n] || n} cards.`),
+    el('div', { class: 'cards', style: `--cw:${cw}px; max-width:${per * (cw + 22) - 22}px` }, ...cards));
+  $('modal').dataset.kind = 'objective';
+  if (!MOTION) return;            // Bart, 2026-12-07: no click to turn them over; they flip and slide open by themselves
+  gsap.from('#modalbox', { opacity: 0, scale: .96, duration: .2, ease: 'power2.out', clearProps: 'transform,opacity' });
+  const first = cards[0].getBoundingClientRect();
+  cards.forEach((c, i) => flipIn(c, first.left - c.getBoundingClientRect().left, .15 + i * .14));
 }
 function dockDraft() {            // Bart 12-07, "like catan": everyone sees the open row while the others pick
   const d = $('dock'), key = `draft:${S.cur}:` + S.draft.map(o => o.dest).join('|');
@@ -2481,9 +2532,9 @@ async function boot() {
   $('tsound').onclick = () => tourSound(!soundOn);
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
-  $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
+  $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'objective', 'over'].includes($('modal').dataset.kind)) closeModal(); });
   $('board').addEventListener('click', e => { if (!e.target.closest('.tcard') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'objective', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
 boot();

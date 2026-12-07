@@ -197,9 +197,16 @@ class Table(Game):
         self.paid = None
         return tax
 
-    def pay(self, t: Team, land: str, n: int) -> bool:
+    def ways(self, t: Team, land: str, n: int) -> list:
+        """How t can pay a road: 'free' (its pass lies on the board), else 'cards' and/or 'pass'. Bart 2026-12-07: the map
+        rings, the travel card and the move itself use this one rule, so no screen shows a cost the player cannot pay."""
+        if land in t.free:
+            return ['free']
+        return [w for w, ok in (('cards', t.hand[ANIMAL[land]] >= n), ('pass', land in PASS and t.spec[PASS[land]] > 0)) if ok]
+
+    def pay(self, t: Team, land: str, n: int, use: str = None) -> bool:
         before, free = (t.spec[PASS[land]] if land in PASS else 0), land in t.free
-        ok = super().pay(t, land, n)
+        ok = super().pay(t, land, n, use)
         spent = land in PASS and t.spec[PASS[land]] < before
         self.paid = (land, 0 if free else n, spent or free) if ok else None   # n 0: a free road, the pass was spent earlier
         return ok
@@ -565,7 +572,7 @@ class Table(Game):
         elif kind == 'bank':
             self.bank_swap(a.get('give'), a.get('get'))
         elif kind == 'move':
-            self.go(a['to'], a.get('land'))
+            self.go(a['to'], a.get('land'), a.get('use'))
         elif kind == 'end':
             self.end_turn()
         elif kind == 'goods':
@@ -703,9 +710,12 @@ class Table(Game):
         self.draws_left -= 1
         self.step('draw', self.you, card=card, row=i is not None)
 
-    def go(self, to: str, land: str = None):
-        """land: the road a card chose (a donkey card takes the mountain road even when a boat would be cheaper)."""
+    def go(self, to: str, land: str = None, use: str = None):
+        """land: the road a card chose (a donkey card takes the mountain road even when a boat would be cheaper). use: the
+        card that pays it, 'cards' or 'pass' (Bart 2026-12-07: a special card is played and travelled on in one click)."""
         t = self.you
+        if use not in (None, 'cards', 'pass'):
+            raise Nope('Pay a road with transport cards or a free passage card.')
         if getattr(self, 'cleared', False):
             raise Nope('You cleared the saboteur this turn: travel on next turn.')
         roads = sorted((e for e in EDGES[t.town] if e[0] == to and land in (None, e[1])), key=lambda e: (e[2], e[1] == 'water'))
@@ -713,12 +723,15 @@ class Table(Game):
             raise Nope(f'No road from {name(t.town)} to {name(to)}.')
         if self.block == frozenset((t.town, to)):
             raise Nope('The saboteur closes that road. A knight card clears it, but then you cannot travel this turn.')
-        road = next((e for e in roads if self.can_pay(t, e[1], e[2])), None)
+        fits = lambda e: (w := self.ways(t, e[1], e[2])) and (use is None or use in w or w == ['free'])
+        road = next((e for e in roads if fits(e)), None)
         if road is None:
             _, land, n = roads[0]
+            if use == 'pass':
+                raise Nope(f'You hold no free passage card for the {land}.')
             raise Nope(f'This road costs {n} {ANIMAL[land]} card{"s" if n > 1 else ""}; you hold {t.hand[ANIMAL[land]]}.')
         _, land, n = road
-        self.pay(t, land, n)
+        self.pay(t, land, n, use)
         self.trail = []
         tax = self.enter(t, to)
         self.moved = True
@@ -914,8 +927,9 @@ class Table(Game):
         reach = []
         if ph in ('draw', 'act') and not getattr(self, 'cleared', False):     # shown while drawing too, to plan
             for to, land, n in EDGES[t.town]:
-                reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ok': self.can_pay(t, land, n) and self.block != frozenset((t.town, to)),
-                              'free': land in t.free, 'blocked': self.block == frozenset((t.town, to))})
+                ways, blocked = self.ways(t, land, n), self.block == frozenset((t.town, to))
+                reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ways': ways, 'pass': PASS.get(land),
+                              'ok': bool(ways) and not blocked, 'free': land in t.free, 'blocked': blocked})
         here, need = t.town, self.need_all(t)
         wants = {g: [o[0] for o in t.objs if g in o[1]] for g in VALUE}     # 'goal': this good is not sold to you here
         goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g],

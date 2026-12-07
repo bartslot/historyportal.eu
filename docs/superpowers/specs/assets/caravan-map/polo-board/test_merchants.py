@@ -244,7 +244,35 @@ def deal_check():
     me.town, me.hand['boat'], me.hand['donkey'] = 'venice', 1, 2
     tb.act({'type': 'move', 'to': 'ragusa', 'land': 'mountains'})                  # the donkeys, though a boat is cheaper
     assert me.town == 'ragusa' and (me.hand['donkey'], me.hand['boat']) == (0, 1)
+    travel_check(tb)
     print('deal ok')
+
+
+def travel_check(tb):
+    """Bart 2026-12-07: the map rings, the travel card and the move share one rule (ways); a special card pays its road in
+    the same click as the move, and a player holding both picks which card goes."""
+    from play import Nope
+    me = tb.you
+    road = lambda to: next(r for r in tb.state(me.i)['reach'] if r['to'] == to and r['land'] == 'steppe')
+    me.town, me.hand['horse'], me.spec['pass_steppe'], me.free = 'constantinople', 0, 1, set()
+    assert road('konya')['ways'] == ['pass'] and road('konya')['ok'] and road('konya')['pass'] == 'pass_steppe'
+    tb.act({'type': 'move', 'to': 'konya', 'land': 'steppe', 'use': 'pass'})
+    assert me.town == 'konya' and not me.spec['pass_steppe'] and 'steppe' in me.free
+    assert road('kayseri')['ways'] == ['free']                                     # the card lies on the board this turn
+    me.free, me.hand['horse'], me.spec['pass_steppe'] = set(), 2, 1
+    assert road('constantinople')['ways'] == ['cards', 'pass']
+    tb.act({'type': 'move', 'to': 'constantinople', 'land': 'steppe', 'use': 'cards'})
+    assert (me.hand['horse'], me.spec['pass_steppe']) == (1, 1) and not me.free
+    me.hand['horse'] = 2                                                           # a long road: the bots would spend the pass
+    tb.act({'type': 'move', 'to': 'thessalonica', 'land': 'steppe', 'use': 'cards'})
+    assert (me.hand['horse'], me.spec['pass_steppe']) == (0, 1)
+    me.spec['pass_steppe'] = 0
+    assert road('constantinople')['ways'] == [] and not road('constantinople')['ok']
+    try:
+        tb.act({'type': 'move', 'to': 'constantinople', 'land': 'steppe', 'use': 'pass'})
+        raise AssertionError('travelled on a pass card it does not hold')
+    except Nope:
+        pass
 
 
 def open_games_check():
