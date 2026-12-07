@@ -26,6 +26,8 @@ class MerchantsController extends Controller
 
     private const TIMEOUT_SECONDS = 20;
 
+    private const OPEN_SECONDS = 7200;
+
     private const FAILED = 'The game server had a problem. Try again.';
 
     public function op(MerchantsActionRequest $request, string $op): JsonResponse
@@ -86,6 +88,29 @@ class MerchantsController extends Controller
         }
 
         return $this->fresh($state);
+    }
+
+    /**
+     * The lobbies a pupil can join (Bart, 2026-12-07: "you should see active games in a list to get access").
+     * The engine leaves a card without tokens in <data>/open/<CODE>.json while a game waits for its host to
+     * start it; a card untouched for two hours is an abandoned lobby.
+     */
+    public function games(): JsonResponse
+    {
+        $cards = glob(config('services.merchants.data').'/open/*.json') ?: [];
+        $limit = time() - self::OPEN_SECONDS;
+        $games = [];
+        foreach ($cards as $file) {
+            $at = (int) @filemtime($file);
+            $card = $at >= $limit ? json_decode((string) @file_get_contents($file), true) : null;
+            if (is_array($card) && is_string($card['code'] ?? null) && is_string($card['host'] ?? null)) {
+                $games[] = ['at' => $at, 'code' => $card['code'], 'host' => $card['host'],
+                    'players' => (int) ($card['players'] ?? 1), 'max' => (int) ($card['max'] ?? 5)];
+            }
+        }
+        usort($games, fn ($a, $b) => $b['at'] <=> $a['at']);
+
+        return $this->fresh(['games' => array_map(fn ($g) => array_diff_key($g, ['at' => 1]), array_slice($games, 0, 12))]);
     }
 
     /** Every page carries the server clock, so the laptops run turn timers on one time. @param array<mixed> $data */

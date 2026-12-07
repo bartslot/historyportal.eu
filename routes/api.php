@@ -96,6 +96,7 @@ Route::prefix('studio')->name('api.studio.')
 // Guests join a game with a 4-letter code; a seat token is their only key. No auth by design.
 Route::prefix('merchants')->name('merchants.')->group(function () {
     Route::get('/state', [MerchantsController::class, 'state'])->middleware('throttle:merchants-read')->name('state');
+    Route::get('/games', [MerchantsController::class, 'games'])->middleware('throttle:merchants-read')->name('games');
     Route::post('/{op}', [MerchantsController::class, 'op'])
         ->whereIn('op', MerchantsController::OPS)
         ->middleware('throttle:merchants')

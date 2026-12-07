@@ -24,6 +24,7 @@ MAX_SEATS = 5
 TIMERS = (0, 60, 90, 120, 180)
 BOT_KINDS = [k for k in NAMES if k != 'you']
 KEEP_DAYS = 3
+OPEN_HOURS = 2          # a lobby shows in the start screen's list of open games this long after its last change
 
 
 class Room:
@@ -42,7 +43,7 @@ class Room:
         for i, x in enumerate(seats):
             if x.get('token') == tok:
                 return i
-        raise Nope('That seat is not in this game. Join again with the code.')
+        raise Nope('That seat is not in this game. Join again from the list.')
 
     def page(self, tok: str) -> dict:
         base = {'code': self.code, 'v': self.ver, 'host': tok == self.host, 'secs': self.secs}
@@ -113,6 +114,25 @@ def save(data: Path, room: Room):
             out.replace(pages / f'{x["token"]}.json')
     (pages / 'ver.tmp').write_text(str(room.ver))
     (pages / 'ver.tmp').replace(pages / 'ver')
+    # Bart 2026-12-07: "you should see active games in a list to get access". A lobby leaves a small public card
+    # (no tokens) in DATA/open/; the start screen lists those. A started game takes its card away.
+    card = data / 'open' / f'{room.code}.json'
+    if room.table is None:
+        card.parent.mkdir(exist_ok=True)
+        card.with_suffix('.tmp').write_text(json.dumps({'code': room.code, 'host': room.seats[0]['name'],
+                                                        'players': len(room.seats), 'max': MAX_SEATS}))   # bots give up their seats
+        card.with_suffix('.tmp').replace(card)
+    else:
+        card.unlink(missing_ok=True)
+
+
+def open_games(data: Path) -> list:
+    """The lobbies changed in the last OPEN_HOURS, newest first: what the web server lists without Python."""
+    limit, out = time.time() - OPEN_HOURS * 3600, []
+    for f in (data / 'open').glob('*.json'):
+        if f.stat().st_mtime >= limit:
+            out.append((f.stat().st_mtime, json.loads(f.read_text())))
+    return [g for _, g in sorted(out, key=lambda x: -x[0])][:12]
 
 
 def sweep(data: Path):
@@ -121,7 +141,7 @@ def sweep(data: Path):
     for f in data.glob('*.pickle'):
         if f.stat().st_mtime < limit:
             code = f.stem
-            for g in [f, data / f'{code}.lock', *(data / code).glob('*')]:
+            for g in [f, data / f'{code}.lock', data / 'open' / f'{code}.json', *(data / code).glob('*')]:
                 g.unlink(missing_ok=True)
             if (data / code).exists():
                 (data / code).rmdir()
@@ -174,7 +194,7 @@ def join(room: Room, body: dict) -> dict:
     if tok and any(x.get('token') == tok for x in (room.table.meta if room.table else room.seats)):
         return {'token': tok, **room.page(tok)}          # back after a reload or a closed laptop
     if room.table:
-        raise Nope('This game has started. Ask the host for a new code.')
+        raise Nope('This game has started. Pick an open game from the list.')
     if len(room.seats) + len(room.bots) >= MAX_SEATS:
         if not room.bots:
             raise Nope(f'This game is full ({MAX_SEATS} players).')

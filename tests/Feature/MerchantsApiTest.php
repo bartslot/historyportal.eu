@@ -109,6 +109,33 @@ class MerchantsApiTest extends TestCase
         $this->getJson('/api/merchants/state?code=K7QP&token=../../etc/passwd')->assertStatus(422);
     }
 
+    public function test_games_lists_open_lobbies_newest_first_and_skips_stale_ones(): void
+    {
+        @mkdir($this->data.'/open', 0775, true);
+        $card = fn (string $code, string $host, int $age) => tap($this->data."/open/$code.json", function ($f) use ($code, $host, $age) {
+            file_put_contents($f, json_encode(['code' => $code, 'host' => $host, 'players' => 2, 'max' => 5]));
+            touch($f, time() - $age);
+        });
+        $card('AAAA', 'Juf Anna', 60);
+        $card('BBBB', 'Meester Bas', 10);
+        $card('CCCC', 'Old', 3 * 3600);
+        file_put_contents($this->data.'/open/DDDD.json', 'not json');
+
+        $this->getJson('/api/merchants/games')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJsonStructure(['games', 'now'])
+            ->assertJsonPath('games', [
+                ['code' => 'BBBB', 'host' => 'Meester Bas', 'players' => 2, 'max' => 5],
+                ['code' => 'AAAA', 'host' => 'Juf Anna', 'players' => 2, 'max' => 5],
+            ]);
+    }
+
+    public function test_games_is_empty_without_any_lobby(): void
+    {
+        $this->getJson('/api/merchants/games')->assertOk()->assertJson(['games' => []]);
+    }
+
     /** The page posts from historyportal.eu itself, so the stateful API would demand CSRF (tests skip that check). */
     public function test_moves_need_no_csrf_token(): void
     {
