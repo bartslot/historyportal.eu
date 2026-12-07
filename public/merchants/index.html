@@ -521,7 +521,7 @@ async function poll() {
   if (!polling) {
     polling = true;
     try {
-      const q = new URLSearchParams({ code: ME.code, tok: ME.token, v: String(V) });
+      const q = new URLSearchParams({ code: ME.code, token: ME.token, v: String(V) });
       if (S && lastStep !== null) q.set('after', String(lastStep));
       const r = await fetch(`${API}/state?${q}`, { headers: { Accept: 'application/json' } });
       if (r.status === 404 || r.status === 422) { const j = await r.json().catch(() => ({})); return lost(j.error); }

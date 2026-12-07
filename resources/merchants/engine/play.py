@@ -911,7 +911,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (HERE / 'merchants.html').read_bytes(), 'text/html; charset=utf-8')
         if path == '/api/merchants/state':
             q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
-            code, body = merchants.read_page(DATA, q.get('code', ''), q.get('tok', ''), q.get('v'), q.get('after'))
+            code, body = merchants.read_page(DATA, q.get('code', ''), q.get('token', ''), q.get('v'), q.get('after'))
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
