@@ -114,6 +114,9 @@ def main() -> None:
             roads.append([a, b, [[round(x, 1), round(y, 1)] for x, y in line[::3] + line[-1:]]])
     (OUT / 'roads.json').write_text(json.dumps(roads, separators=(',', ':')))
     (OUT / 'ui').mkdir(exist_ok=True)
+    (OUT / 'fonts').mkdir(exist_ok=True)                  # Fraunces 600 (OFL) for the start screen titles, Figma 1107-335
+    for f in (MEDIA / 'fonts').iterdir():
+        shutil.copy(f, OUT / 'fonts' / f.name)
     for f in (MEDIA / 'ui').glob('*.svg'):                # robber track parts from Figma 1095-327
         shutil.copy(f, OUT / 'ui' / f.name)
     for f in (MEDIA / 'ui').glob('*.webp'):
