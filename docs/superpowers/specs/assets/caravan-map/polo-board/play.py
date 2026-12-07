@@ -21,7 +21,7 @@ try:
 except ImportError:
     build = None
 import polosim
-from polosim import ANIMAL, CITIES, EDGES, HOMES, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, CITIES, EDGES, HOMES, INCOME, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
@@ -69,8 +69,9 @@ def cards_text(cards: dict) -> str:
 
 
 BANK = 3          # cards the bank takes for 1 card of your choice
-BOARD = 2         # 2: Kashan folded into Isfahan (Bart, 2026-12-07)
-FOLDED = {'kashan': 'isfahan'}   # towns taken off the board: a game saved before moves what it had there
+BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
+FOLDED = {'kashan': 'isfahan', 'saveh': 'hamadan', 'sivas': 'kayseri', 'erzurum': 'trebizond',
+          'durazzo': 'ragusa'}   # towns taken off the board: a game saved before moves what it had there
 
 
 def fold(v):
@@ -78,9 +79,20 @@ def fold(v):
     if isinstance(v, str):
         return FOLDED.get(v, v)
     if type(v) is Counter:
-        return Counter({fold(k): n for k, n in v.items()})
-    if type(v) is dict:
-        return {fold(k): fold(x) for k, x in v.items()}
+        c = Counter()
+        for k, n in v.items():
+            c[fold(k)] += n
+        return c
+    if type(v) is dict:               # two towns become one: Counters add up, otherwise the kept town's own value wins
+        out = {}
+        for k, x in v.items():
+            fk, fx = fold(k), fold(x)
+            if fk in out and type(fx) is Counter and type(out[fk]) is Counter:
+                fx = out[fk] + fx
+            elif fk in out and k in FOLDED:
+                continue
+            out[fk] = fx
+        return out
     if type(v) in (list, tuple, set, frozenset):
         return type(v)(fold(x) for x in v)
     return v
@@ -97,7 +109,7 @@ class Table(Game):
         self.want_home, self.turn_secs, self.deadline, self.last_human = home, secs, None, 0
         self.deal_offer, self.deal_n = None, 0
         self.offer, self.rewards, self.events, self.trail = None, 0, [], []
-        self.turn_on = self.moved = self.dealt = self.stopped = self.auto_end = self.gave_up = False
+        self.turn_on = self.moved = self.auto_end = self.gave_up = False
         self.fortified = self.rewarding = False
         self.draws_left, self.rnd, self.cur, self.over, self.seat_i = 0, 0, 0, False, 0
         rng = random.Random(seed)
@@ -116,6 +128,9 @@ class Table(Game):
             d = {k: fold(v) for k, v in d.items()}
             for t in d['teams']:
                 t.__dict__.update({k: fold(v) for k, v in t.__dict__.items()})
+            b = d.get('block')                    # the saboteur on a road that is gone: the tile goes back
+            if b and not (len(b) == 2 and any(e[0] in b for e in EDGES.get(min(b), []))):
+                d['block'] = None
             d['board'] = BOARD
         self.__dict__.update(d)
 
@@ -194,6 +209,18 @@ class Table(Game):
         spent = land in PASS and t.spec[PASS[land]] < before
         self.paid = (land, 0 if free else n, spent or free) if ok else None   # n 0: a free road, the pass was spent earlier
         return ok
+
+    def income(self, t: Team) -> list:
+        got = super().income(t)
+        for town, a in got:                   # a capital's card is no secret: everyone sees it
+            self.step('draw', t, card=a, row=False, gift=town)
+        return got
+
+    def blind(self, t: Team):
+        c = super().blind(t)
+        if c:
+            self.step('draw', t, card=c, row=False)
+        return c
 
     def pick_one(self, t: Team):
         hand, row = Counter(t.hand), Counter(self.row)
@@ -440,13 +467,16 @@ class Table(Game):
                 and all(x.hand[a] <= 2 for a in give))
 
     def start_turn(self):
-        self.turn_on, self.moved, self.dealt, self.stopped, self.auto_end, self.gave_up = True, False, False, False, False, False
-        self.fortified = False
-        self.draws_left = self.opt.draw
+        self.turn_on, self.moved, self.auto_end, self.gave_up = True, False, False, False
+        self.fortified = self.cleared = False
         self.you.free = set()
         self.step('turn', self.you)
         if self.deliver(self.you):
             self.say(f'{self.label(self.you)} delivers in {name(self.you.town)}.')
+        for town, a in self.income(self.you):
+            self.say(f'{name(town)} gives {self.label(self.you)} a {a} card.')
+        self.blind(self.you)                  # 1 card from the stack by itself, then 1 to pick (Bart 2026-12-07)
+        self.draws_left = self.opt.draw - 1
 
     def end_turn(self):
         self.turn_on = self.auto_end = False
@@ -534,7 +564,7 @@ class Table(Game):
         elif kind == 'bank':
             self.bank_swap(a.get('give'), a.get('get'))
         elif kind == 'move':
-            self.go(a['to'])
+            self.go(a['to'], a.get('land'))
         elif kind == 'end':
             self.end_turn()
         elif kind == 'goods':
@@ -599,10 +629,8 @@ class Table(Game):
             raise Nope('The saboteur is not on a road from here.')
         if not t.spec['knight']:
             raise Nope('Clearing the road costs a knight card.')
-        if self.moved:
-            raise Nope('You travelled this turn: clear it next turn.')
         self.clear(t)
-        self.dealt = True               # Bart 2026-12-07: clearing costs the turn, like trading: no travel after it
+        self.cleared = True             # Bart 2026-12-07: clearing costs the rest of the journey: no travel after it
 
     def sabotage(self, t: Team, road=None):
         got = super().sabotage(t, road)
@@ -621,7 +649,7 @@ class Table(Game):
 
     def seen(self, st: dict) -> dict:
         """A step as this seat may see it: a card drawn from the stack or stolen shows only to the players it concerns."""
-        hidden = (st['kind'] == 'draw' and not st.get('row')) or st['kind'] == 'thief'
+        hidden = (st['kind'] == 'draw' and not st.get('row') and not st.get('gift')) or st['kind'] == 'thief'
         if hidden and self.seat_i not in (st['who'], st.get('victim')):
             return {**st, 'card': None}
         return st
@@ -674,13 +702,12 @@ class Table(Game):
         self.draws_left -= 1
         self.step('draw', self.you, card=card, row=i is not None)
 
-    def go(self, to: str):
+    def go(self, to: str, land: str = None):
+        """land: the road a card chose (a donkey card takes the mountain road even when a boat would be cheaper)."""
         t = self.you
-        if self.dealt:
-            raise Nope('You traded this turn: move or trade, never both.')
-        if self.stopped:
-            raise Nope('You stopped here this turn.')
-        roads = sorted((e for e in EDGES[t.town] if e[0] == to), key=lambda e: (e[2], e[1] == 'water'))
+        if getattr(self, 'cleared', False):
+            raise Nope('You cleared the saboteur this turn: travel on next turn.')
+        roads = sorted((e for e in EDGES[t.town] if e[0] == to and land in (None, e[1])), key=lambda e: (e[2], e[1] == 'water'))
         if not roads:
             raise Nope(f'No road from {name(t.town)} to {name(to)}.')
         if self.block == frozenset((t.town, to)):
@@ -697,9 +724,8 @@ class Table(Game):
         owner = self.owner.get(to)
         self.say(f'{self.label(t)} travels to {name(to)}' + (f' and pays {tax} tax to {self.label(self.teams[owner])}' if tax else '') + '.')
         coins = t.coins
-        if self.deliver(t):
+        if self.deliver(t):         # the turn goes on: travel, trade and buy until End turn or the clock (Bart 2026-12-07)
             self.say(f'{self.label(t)} delivers the cargo in {name(to)} for {t.coins - coins} coins.')
-            self.stopped = self.auto_end = True
 
     def buy_good(self, good: str):
         """Any good in stock, also more than your objective needs (Bart, 2026-12-06: "I should be able to buy more goods
@@ -716,10 +742,6 @@ class Table(Game):
         t.carry[good] += 1
         self.pay_market(t, VALUE[good])
         self.step('goods', t, town=t.town, goods={good: 1}, card=good, **self.market_to(t, {good: 1}))
-        if self.moved:
-            self.stopped = True           # buying on arrival ends the journey (polosim --buy arrive)
-        else:
-            self.dealt = True
         self.say(f'{self.label(t)} buys 1 {good} in {name(t.town)} for {VALUE[good]}.')
 
     def sell_card(self, animal: str):
@@ -734,16 +756,10 @@ class Table(Game):
         t.coins += SELL
         self.bank_out += SELL
         t.st['cards_sold'] += 1
-        if self.moved:
-            self.stopped = True           # like buying on arrival, a sale ends the journey
-        else:
-            self.dealt = True
         self.say(f'{self.label(t)} sells a {animal} card in {name(t.town)} for {SELL} coin.')
 
     def trade(self, kind: str, a: dict):
         t = self.you
-        if self.moved:
-            raise Nope('You travelled this turn: move or trade, never both.')
         if kind == 'special':
             self.buy_special(int(a['i']))
         elif kind == 'claim':
@@ -783,7 +799,6 @@ class Table(Game):
             self.say(f'{self.label(t)} gives up the objective for {name(o[0])}.')
         else:
             raise Nope(f'Unknown action {kind}.')
-        self.dealt = True
 
     def buy_special(self, i: int):
         t = self.you
@@ -912,7 +927,7 @@ class Table(Game):
         ph = self.phase()
         mine = ph not in ('wait', 'over')
         reach = []
-        if ph in ('draw', 'act') and not self.dealt and not self.stopped:     # shown while drawing too, to plan
+        if ph in ('draw', 'act') and not getattr(self, 'cleared', False):     # shown while drawing too, to plan
             for to, land, n in EDGES[t.town]:
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ok': self.can_pay(t, land, n) and self.block != frozenset((t.town, to)),
                               'free': land in t.free, 'blocked': self.block == frozenset((t.town, to))})
@@ -922,10 +937,11 @@ class Table(Game):
         goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g], 'back': back.get(g, 0),
                   'goal': bool(wants[g]) and all(d == here for d in wants[g])}
                  for g in VALUE if self.stock[here][g] or need[g]]
-        can_trade = ph == 'act' and not self.moved
+        # Bart 2026-12-07: "The rule either move or trade is bad. you can do everything but in the time limit."
+        can_trade = ph == 'act'
         return {
             'phase': ph, 'round': self.rnd + 1, 'rounds': self.opt.rounds, 'draws_left': self.draws_left if mine else 0,
-            'moved': mine and self.moved, 'dealt': mine and self.dealt, 'stopped': mine and self.stopped,
+            'moved': mine and self.moved, 'cleared': mine and getattr(self, 'cleared', False),
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
             'you': t.i, 'cur': self.cur, 'cap': self.opt.cap, 'cappts': self.opt.cappts,
             'teams': [{'i': x.i, 'persona': x.persona, 'name': self.label(x), 'colour': self.colours[x.i],
@@ -935,7 +951,7 @@ class Table(Game):
             'draft': [self.objective(o) for o in self.pool] if getattr(self, 'draft', None) else None,   # the open row, for all
             'rewards': self.rewards if mine else 0,
             'here': {'town': here, 'name': name(here), 'city': TOWNS[here][3] == 'city', 'goods': goods,
-                     'goal': any(here == o[0] for o in t.objs), 'capital': here in REGIONS,
+                     'goal': any(here == o[0] for o in t.objs), 'capital': here in REGIONS, 'income': INCOME.get(here),
                      'owner': self.owner.get(here), 'fort': here in self.fort,
                      'claim': None if self.claim_block() else self.needed(here), 'why': self.claim_block(),
                      'can_trade': can_trade},

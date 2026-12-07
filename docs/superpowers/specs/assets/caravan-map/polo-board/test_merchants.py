@@ -161,7 +161,7 @@ def cards_check():
         pass
     me.spec['knight'] = 1
     tb.act({'type': 'clear'})
-    assert tb.block is None and tb.dealt and not me.spec['knight']
+    assert tb.block is None and tb.cleared and not me.spec['knight']
     try:
         tb.act({'type': 'move', 'to': to})
         raise AssertionError('travelled after clearing')
@@ -173,6 +173,48 @@ def cards_check():
     assert g.pay(t, 'mountains', 2) and g.pay(t, 'mountains', 1) and not t.spec['pass_mountains']
     assert not g.pay(t, 'steppe', 1)
     print('cards ok')
+
+
+def rules_check():
+    """Bart 2026-12-07: any order in a turn, 1 blind card + 1 pick, capitals pay their card, close towns folded."""
+    import pickle
+    from play import BOARD, Table
+    from polosim import EDGES, INCOME
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 11)
+    while tb.phase() in ('objective', 'reward'):
+        tb.act({'type': tb.phase(), 'i': 0})
+    me = tb.you
+    assert tb.phase() == 'draw' and tb.draws_left == 1, (tb.phase(), tb.draws_left)   # 1 card came by itself
+    tb.act({'type': 'draw', 'i': None})
+    assert tb.phase() == 'act'
+    tb.bank_out += 20 - me.coins                           # trade first (a special card in Venice), then travel
+    me.coins = 20
+    for a in ('donkey', 'donkey', 'boat'):                 # cards for either Venice road, out of the stack
+        (tb.stack if a in tb.stack else tb.discard).remove(a)
+        me.hand[a] += 1
+    tb.act({'type': 'special', 'i': 0})
+    to = EDGES[me.town][0][0]
+    tb.act({'type': 'move', 'to': to})
+    assert me.town == to
+    tb.act({'type': 'end'})                                # the other player's turn
+    tb.owner['venice'] = me.i                              # own Venice: its boat comes with the next turn
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    tb.act({'type': 'end'})
+    assert tb.cur == me.i
+    gifts = [x for x in tb.steps_() if x['kind'] == 'draw' and x.get('gift') == 'venice' and x['who'] == me.i]
+    assert gifts and gifts[-1]['card'] == INCOME['venice'] == 'boat'
+    tb.seat_i = (me.i + 1) % 2                             # everyone sees a capital's card
+    assert tb.seen(gifts[-1])['card'] == 'boat'
+    old = Table(seats, 12)                                 # a game saved on board 2: towns at folded places move over
+    old.board, old.teams[0].town = 2, 'saveh'
+    old.stock['saveh'], old.stock['hamadan']['silk'] = type(old.stock['hamadan'])(silk=1), 2
+    old.block = frozenset(('hamadan', 'saveh'))
+    back = pickle.loads(pickle.dumps(old))
+    assert back.board == BOARD and back.teams[0].town == 'hamadan' and back.stock['hamadan']['silk'] == 3
+    assert 'saveh' not in back.stock and back.block is None
+    print('rules ok')
 
 
 def open_games_check():
@@ -195,6 +237,7 @@ if __name__ == '__main__':
     t0 = time.time()
     open_games_check()
     cards_check()
+    rules_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],

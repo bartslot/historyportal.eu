@@ -8,7 +8,8 @@ numbers before PHP; not the game engine. Run from this folder:
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
 - Board: the towns, roads, sea lanes and Tigris ferry of places.py. A road is paid whole: 1 card of its land (horse,
   camel, donkey), 2 for a long road (build.road_cost). A sea lane is 1 boat; the ferry 1 boat, downstream only.
-- Turn: take --draw transport cards, each one of --row face up or blind (Ticket to Ride), then MOVE or DEAL, never both.
+- Turn: every owned capital pays its card (INCOME), 1 card comes blind, then take --draw - 1 more, each one of --row
+  face up or blind (Ticket to Ride), then MOVE or DEAL, never both (bots; players at the table do both, in any order: play.py).
   MOVE: travel as many roads as your cards pay, stopping where you want. Entering a town another team owns costs a tax
   of --tax coins to its owner. Arriving at your objective's city with the cargo delivers it at once. --buy arrive:
   goods are bought on arrival and the team stops there (--buy deal: buying is a DEAL).
@@ -59,6 +60,10 @@ from places import LAND_FIX, RIVER, ROADS, SEA, TOWNS
 
 ANIMAL = {'steppe': 'horse', 'desert': 'camel', 'mountains': 'donkey', 'water': 'boat'}
 PASS = {'mountains': 'pass_mountains', 'steppe': 'pass_steppe', 'desert': 'pass_desert'}
+# Bart 2026-12-07: "Owning a capital gives you the transport card associated with the capital for free" ("Venice is the
+# city of the seas"), "distributed evenly": two capitals a kind.
+INCOME = {'venice': 'boat', 'hormuz': 'boat', 'konya': 'donkey', 'isfahan': 'donkey',
+          'damascus': 'camel', 'baghdad': 'camel', 'constantinople': 'horse', 'tabriz': 'horse'}
 STACK = {'horse': 18, 'camel': 14, 'donkey': 30, 'boat': 18}   # Bart 12-06: "too many horses, not many donkeys"; mountains are 42% of road cards (400 sims: stuck 19.5 > 18.9%)
 # Bart 2026-12-07: free passages "very strong", fewer of them; the Thief takes 1 card blind from a rival's hand
 SPECIALS = Counter({'knight': 15, 'fortify': 6, 'pass_mountains': 2, 'pass_steppe': 2, 'pass_desert': 2, 'thief': 3,
@@ -68,11 +73,11 @@ PAY = {'glass': 3, 'silk': 5, 'spices': 6, 'jade': 8}                  # draft, 
 PRODUCERS = {'venice': ('glass', 3, 1), 'damascus': ('glass', 3, 1),        # Bart 12-07: no glass in Aleppo
              'yazd': ('silk', 3, 1), 'isfahan': ('silk', 3, 1), 'hormuz': ('spices', 4, 2),
              'tabriz': ('jade', 2, 1)}                                 # good, stock, restock a round (draft)
-REGIONS = {'venice': ['venice', 'ragusa', 'durazzo', 'modon'],
+REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'constantinople': ['constantinople', 'thessalonica', 'negroponte', 'sinope'],
-           'konya': ['konya', 'kayseri', 'sivas'], 'damascus': ['damascus', 'aleppo'],     # Bart 12-07: Aleppo a normal city
-           'tabriz': ['tabriz', 'erzurum', 'trebizond'], 'baghdad': ['baghdad', 'mosul', 'basra', 'hamadan'],
-           'isfahan': ['isfahan', 'saveh', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
+           'konya': ['konya', 'kayseri'], 'damascus': ['damascus', 'aleppo'],     # Bart 12-07: Aleppo a normal city
+           'tabriz': ['tabriz', 'trebizond'], 'baghdad': ['baghdad', 'mosul', 'basra', 'hamadan'],
+           'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 STARTS = ['venice', 'constantinople', 'damascus', 'baghdad', 'hormuz']             # --start random (the old rule)
 HOMES = [k for k in REGIONS if k in PRODUCERS]       # capitals that make a good: venice, aleppo, tabriz, isfahan, hormuz
@@ -516,8 +521,28 @@ class Game:
         self.discard += [animal] * n
         return True
 
+    def income(self, t: Team) -> list:
+        """The start of a turn: every capital t owns pays its card (INCOME), from the stack or the discard pile."""
+        got = []
+        for town in sorted(k for k, o in self.owner.items() if o == t.i and k in INCOME):
+            a = INCOME[town]
+            pile = next((p for p in (self.stack, self.discard) if a in p), None)
+            if pile is not None:          # every card of that kind in a hand or the open row: nothing this turn
+                pile.remove(a)
+                t.hand[a] += 1
+                got.append((town, a))
+        return got
+
+    def blind(self, t: Team):
+        """Bart 2026-12-07: "you receive 1 closed transport card automatically in the beginning of the turn"."""
+        c = self.draw()
+        if c:
+            t.hand[c] += 1
+        return c
+
     def pick_card(self, t: Team):
-        for _ in range(self.opt.draw):
+        self.blind(t)
+        for _ in range(self.opt.draw - 1):    # "and 1 you can pick"
             self.pick_one(t)
 
     def spare(self, t: Team) -> Counter:
@@ -708,6 +733,7 @@ class Game:
     def turn(self, t: Team):
         t.free = set()
         self.deliver(t)
+        self.income(t)
         self.pick_card(t)
         if t.spec['thief']:
             self.thieve(t)

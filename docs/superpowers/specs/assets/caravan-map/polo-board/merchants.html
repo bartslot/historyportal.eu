@@ -260,9 +260,10 @@
   .ware:disabled { opacity: 1; } .ware:disabled > :not(.why) { opacity: .5; }
   .forsale { display: flex; gap: 10px; padding: 4px 0 12px; }
   .forsale .mc { --w: 92px; }
-  .objrow { display: flex; gap: 10px; align-items: flex-start; }
-  .objcol { width: 112px; }
-  .objrow ul { margin: 6px 0 0; padding-left: 14px; font-size: 13px; line-height: 1.45; }
+  .objrow { display: flex; gap: 16px; align-items: flex-start; }
+  .objcol { display: flex; gap: 8px; align-items: flex-start; }
+  .objcol .mc { --w: 100px; }       /* Bart 12-07: "Destination card should be a bit bigger" than the hand cards (82) */
+  .objrow ul { margin: 2px 0 0; padding-left: 14px; font-size: 13px; line-height: 1.45; width: 118px; }
   .objrow li.ok { color: #86efac; }
   table.stock { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.stock th, table.stock td { padding: 3px 4px; text-align: center; }
@@ -382,8 +383,8 @@
   body.playing #drawpanel, body.playing footer, body.playing aside .act { pointer-events: none; }
   /* Bart 2026-12-07: "dim everything to highlight the current step". While you take cards, only the open cards, the stack
      and your hand (where they land) stay lit */
-  #table, #others, #youseat, #robtrack, aside, footer .group:not(:first-child), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
-  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw #robtrack, body.step-draw aside, body.step-draw footer .group:not(:first-child),
+  #table, #others, #youseat, #robtrack, aside, footer .group:not(#handgrp):not(#objgrp), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
+  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw #robtrack, body.step-draw aside, body.step-draw footer .group:not(#handgrp):not(#objgrp),
   body.step-draw header #tradebtn, body.step-draw header #endbtn { filter: brightness(.4) saturate(.6); pointer-events: none; }
   body.step-draw #drawpanel { z-index: 5; }
   @media (prefers-reduced-motion: reduce) {
@@ -508,13 +509,13 @@
     <aside>
       <section class="act"><h2 id="herehead">Here</h2><div id="here"></div></section>
       <section class="act"><h2>Special cards for sale <span class="note" id="salenote"></span></h2><div class="forsale" id="forsale"></div><div class="note" id="salehint"></div></section>
-      <section><h2 id="objhead">Your objectives</h2><div id="objective"></div></section>
       <section><h2>Cities and stock</h2><div id="stock"></div></section>
       <section><h2>What happened</h2><div id="log"></div></section>
     </aside>
   </main>
   <footer>
-    <div class="group"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
+    <div class="group" id="objgrp"><h3 id="objhead">Your objectives</h3><div id="objective"></div></div>
+    <div class="group" id="handgrp"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
     <div class="group"><h3>Your special cards <span class="note" id="specnote"></span></h3><div class="fan" id="myspec"></div></div>
     <div class="group"><h3>Your bag</h3><div id="bag"></div></div>
   </footer>
@@ -820,9 +821,8 @@ function prompt() {
   const cur = S.teams[S.cur];
   const text = {
     draw: `Pick ${plural(S.draws_left, 'card')}: open or the stack.`,
-    act: S.moved ? (S.stopped ? 'You stopped here. Buy goods or end your turn.' : 'Travel on, buy goods here, or end your turn.')
-       : S.dealt ? 'You are trading this turn: trade more, or end your turn.'
-       : 'Click a ringed town, or trade here.',
+    act: S.cleared ? 'Road cleared. Trade here, or end your turn.'
+       : S.moved ? 'Travel on, trade here, or end your turn.' : 'Click a ringed town or a card to travel, or trade here.',
     reward: `Delivered! Pick ${plural(S.rewards, 'reward card')}.`,
     objective: S.draft ? 'Pick an objective. Everyone gets 2, in turns.' : 'Pick your next objective.',
     over: 'Game over.',
@@ -1102,7 +1102,8 @@ function renderHere() {
   $('herehead').textContent = mine() ? `You are in ${h.name}` : `You wait in ${h.name}`;
   const box = [];
   const owner = h.owner !== null ? nameOf(h.owner) : null;
-  const about = (h.capital ? 'Capital. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : h.capital ? 'Nobody owns it.' : '');
+  const about = (h.capital ? 'Capital. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : h.capital ? 'Nobody owns it.' : '')
+    + (h.income ? ` Its owner gets a ${h.income} card every turn.` : '');
   if (about) box.push(el('div', { class: 'note' }, about));
   if (h.goal) box.push(el('div', { class: 'note' }, 'A goal city of yours: its cargo cannot be bought here.'));
   if (S.danger) box.push(el('div', { class: 'note bad' }, `The robber comes at the end of this round: stay here and you lose ${S.danger}. Get into a capital with a green ring.`));
@@ -1131,9 +1132,9 @@ function renderHere() {
   const buy = S.here.city && S.here.can_trade && me.coins >= S.price;
   $('forsale').replaceChildren(...S.srow.map((k, i) => mc(k, { price: S.price, cls: buy ? '' : 'off', pick: buy ? e => deal(e.currentTarget, { type: 'special', i }) : null })));
   $('salenote').textContent = `${S.price} coins each`;
-  $('salehint').textContent = buy ? 'Click a card to buy it. Buying is trading: no travel this turn.'
+  $('salehint').textContent = buy ? 'Click a card to buy it.'
     : !S.here.city ? 'Sold in cities only (the square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
-    : S.phase === 'draw' ? 'Take your cards first.' : S.moved ? 'You travelled this turn: buy next turn.' : '';
+    : S.phase === 'draw' ? 'Take your cards first.' : '';
 }
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
@@ -1192,7 +1193,8 @@ const PASSES = ['pass_mountains', 'pass_steppe', 'pass_desert'];
 function cardMenu(src, title, items) {     // a small menu over the card you clicked: [label, do, why it is off]
   closeCardMenu();
   const m = el('div', { id: 'cardmenu' }, el('div', { class: 'cap' }, title),
-    ...items.map(([label, fn, off]) => el('button', { disabled: !!off, title: off || '', onclick: () => { closeCardMenu(); fn(); } }, label)));
+    ...items.map(([label, fn, off, hover]) => el('button', { disabled: !!off, title: off || '', onclick: () => { closeCardMenu(); fn(); },
+      onpointerenter: hover || null }, label)));
   document.body.append(m);
   const r = src.getBoundingClientRect();
   m.style.left = `${Math.min(innerWidth - m.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - m.offsetWidth / 2))}px`;
@@ -1202,8 +1204,12 @@ function cardMenu(src, title, items) {     // a small menu over the card you cli
 function closeCardMenu() { $('cardmenu')?.remove(); }
 addEventListener('pointerdown', e => { if (!e.target.closest('#cardmenu, #hand .mc, #myspec .mc')) closeCardMenu(); });
 function handMenu(src, a) {         // Bart 12-07: "click your own card ... select either city (if any) / or bank / table"
-  const n = S.hand[a] || 0;
-  cardMenu(src, `Trade your ${a}`, [
+  const n = S.hand[a] || 0;           // and "gives you the option to travel ... so you don't need to click on the board"
+  const roads = S.reach.filter(r => r.animal === a).sort((x, y) => y.ok - x.ok || town(x.to).localeCompare(town(y.to)));
+  cardMenu(src, `Your ${a}`, [
+    ...roads.map(r => [r.free ? `Travel to ${town(r.to)}: free this turn` : `Travel to ${town(r.to)}: ${plural(r.n, a)}`,
+      () => act({ type: 'move', to: r.to, land: r.land }), r.blocked ? 'Blocked by the saboteur' : r.ok ? null : `You hold ${n}`,
+      () => blinkTowns([r.to])]),
     ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a })]] : []),
     [`Bank: ${S.bank} ${a}s for 1 card`, () => openTrade('bank', a), n < S.bank ? `You need ${S.bank} ${a} cards` : null],
     ['Table: offer it to the players', () => openTrade('player', a)],
@@ -1568,8 +1574,8 @@ function coinRain(n) {
     .to(plus, { opacity: 0, y: -30, duration: .45, ease: 'power1.in' }, end)
     .to(bag, { opacity: 0, scale: .7, y: 6, duration: .3, ease: 'power2.in' }, end + .2);
 }
-function drawText(group) {     // "a horse and 2 cards from the stack"
-  const open = group.filter(g => g.row).map(g => 'a ' + g.card), n = group.length - open.length;
+function drawText(group) {     // "a boat from Venice, a horse and 2 cards from the stack"
+  const open = group.filter(g => g.row || g.gift).map(g => 'a ' + g.card + (g.gift ? ` from ${town(g.gift)}` : '')), n = group.length - open.length;
   return [...open, ...(n ? [n > 1 ? `${n} cards from the stack` : 'a card from the stack'] : [])].join(' and ');
 }
 async function showStep(st) {
@@ -1591,8 +1597,9 @@ async function showStep(st) {
     case 'draw': {
       const group = [st];
       while (queue[0] && queue[0].kind === 'draw' && queue[0].who === st.who) group.push(queue.shift());
-      if (!me) group.forEach((g, j) => setTimeout(() => flyToSeat(st.who, g.row ? g.card : null), j * 220));
-      reveal(me ? `You take ${group.map(g => g.card ? 'a ' + g.card : 'a card').join(' and ')}` : `${t.name} takes ${drawText(group)}`,
+      if (!me) group.forEach((g, j) => setTimeout(() => flyToSeat(st.who, g.row || g.gift ? g.card : null), j * 220));
+      reveal(me ? `You get ${group.map(g => (g.card ? 'a ' + g.card : 'a card') + (g.gift ? ` from ${town(g.gift)}` : g.row ? '' : ' from the stack')).join(' and ')}`
+        : `${t.name} gets ${drawText(group)}`,
         group.map(g => g.card ? mc(g.card, { cls: 'mid' }) : mc('back', { cls: 'mid' })));
       await hold(me ? 1000 : HOLD);
       applyStep(group[group.length - 1]);
@@ -1856,7 +1863,8 @@ function endTour() {
 
 function rules() {
   modal(el('h2', {}, 'How to play'), el('details', { class: 'rules', open: '' }, el('summary', {}, 'In short'), el('ul', {},
-    ...['Your turn: take 2 transport cards, open or from the stack. Then travel and trade (buy goods, special cards, take a capital). Once you trade, your caravan stays put that turn: travel first and buy goods where you stop. Special cards are bought before you travel.',
+    ...['Your turn: a card from the stack comes by itself, then you pick 1 more, open or from the stack. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
+      'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'Buy the goods on your objective card, then bring them to its city: it pays coins and gives you special cards.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',

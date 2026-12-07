@@ -20,13 +20,12 @@ LAND = {'steppe': ('#3f8f2a', 'horse'), 'desert': ('#e07418', 'camel'),     # Ba
 # Label offsets in map pixels (dx, dy, text-anchor); default is right of the marker.
 LABEL = {
     'constantinople': (0, -8, 'middle'), 'sinope': (0, -6, 'middle'), 'trebizond': (0, -8, 'middle'),
-    'konya': (-8, 3, 'end'), 'kayseri': (-6, -4, 'end'), 'sivas': (0, 11, 'middle'),
-    'erzurum': (4, -6, 'start'),
+    'konya': (-8, 3, 'end'), 'kayseri': (-6, -4, 'end'),
     'ayas': (-7, 7, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (4, 11, 'start'), 'acre': (-6, 2, 'end'),
     'mosul': (0, -8, 'middle'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
-    'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'isfahan': (-8, 3, 'end'),
+    'hamadan': (0, 10, 'middle'), 'isfahan': (-8, 3, 'end'),
     'yazd': (6, 2, 'start'), 'kerman': (6, 2, 'start'), 'shiraz': (-6, 3, 'end'), 'kish': (0, 9, 'middle'),
-    'hormuz': (8, 3, 'start'), 'venice': (0, -8, 'middle'), 'durazzo': (4, -6, 'start'), 'ragusa': (4, -6, 'start'),
+    'hormuz': (8, 3, 'start'), 'venice': (0, -8, 'middle'), 'ragusa': (4, -6, 'start'),
     'thessalonica': (0, 10, 'middle'), 'modon': (-6, 3, 'end'), 'negroponte': (-6, -3, 'end'),
 }
 

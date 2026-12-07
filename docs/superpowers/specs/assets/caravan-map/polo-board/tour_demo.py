@@ -35,22 +35,24 @@ TOUR = [
      'This is the Silk Road, from Venice all the way to Hormuz. You are a merchant with a caravan. '
      'After fifteen rounds, the merchant with the most points wins.'),
     ('you', '#youseat', 'draw', None,
-     'This is you, and this number is your points. Every coin is a point, and every capital city you own is worth two more.'),
+     'This is you, and this number is your points. Every coin is a point. Every capital city you own is worth two more, '
+     'and gives you a transport card every turn.'),
     ('objective', '#objective', 'draw', None,
      'These are your two objectives. At the start, everyone takes turns to pick two. Each card shows a city and the goods it '
      'wants. Buy those goods, carry them there, and you get paid in coins and special cards.'),
     ('steps', '#steps', 'draw', None,
-     'Every turn has three steps, and you can always see them up here. Take cards, then travel or trade, then end your turn.'),
+     'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
-     'Step one: take two cards. Pick one you can see, or take a surprise card from the stack. They go straight into your hand.'),
+     'Step one: a surprise card from the stack comes to you by itself. Then pick one more: one you can see, or another '
+     'surprise from the stack.'),
     ('hand', '#hand', 'act', None,
      'Your cards pay for the roads. Horses cross the steppe, donkeys the mountains, camels the desert, '
      'and boats go by sea and river. A long road costs two cards.'),
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
-     'Or trade here. Buy goods, sell a spare card, or take the city with your knights. '
-     'Once you trade, your caravan stays put for the rest of the turn, so travel first and buy where you stop.'),
+     'Trade here too. Buy goods, sell a spare card, or take the city with your knights. '
+     'Travel and trade in any order, as much as you like, until the clock runs out.'),
     ('special', '#forsale', 'act', None,
      'Special cards cost three coins each. A knight helps you take a capital. A free passage lets you cross one kind of land '
      'for free that turn. The thief steals a card, and the saboteur blocks a road.'),
@@ -85,8 +87,8 @@ def build(seed: int) -> dict | None:
     shop = set(draw['srow'])           # the special cards the line names: knight, a free passage, thief or saboteur
     if 'knight' not in shop or not any(k.startswith('pass_') for k in shop) or not shop & {'thief', 'saboteur'}:
         return None
-    t.act({'type': 'draw', 'i': 0})
-    t.act({'type': 'draw', 'i': 0})
+    while t.state(me)['phase'] == 'draw':      # 1 card came by itself, 1 to pick (Bart 2026-12-07)
+        t.act({'type': 'draw', 'i': 0})
     act = page(t, me)
     road = next((r for r in act['reach'] if r['ok'] and not r['blocked']), None)
     if road is None:
