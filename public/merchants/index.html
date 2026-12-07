@@ -863,7 +863,10 @@ function el(tag, attrs = {}, ...kids) {
 // Bart 2026-12-07: the merchants to pick from (ava/<i>.webp); you play in the colour of their clothes. Same list as
 // AVATARS in play.py (test_merchants checks).
 const AVA = ['#c43c39', '#e8dcc2', '#269e9b', '#386b43', '#e9bc35', '#d58ca8', '#df792d', '#79459c', '#89593d', '#8ebedc', '#3056a6', '#303034'];   // AVATARS in play.py
-const avaImg = (i, cls) => el('img', { class: cls ? `ava ${cls}` : 'ava', style: `--ac:${AVA[i]}`, src: `ava/${i}.webp?v=${BUILD}`, alt: '' });
+const avaImg = (i, cls) => {      // a game saved before a merchant left the list keeps its old number: wrap it onto one that exists
+  const k = AVA[i] ? i : Math.abs(i) % AVA.length;
+  return el('img', { class: cls ? `ava ${cls}` : 'ava', style: `--ac:${AVA[k]}`, src: `ava/${k}.webp?v=${BUILD}`, alt: '' });
+};
 const avaWish = { get() { const n = +localStorage.getItem('mb-ava'); return Number.isInteger(n) && localStorage.getItem('mb-ava') !== null && AVA[n] ? n : null; },
                   set(i) { localStorage.setItem('mb-ava', String(i)); } };
 function avaPicker(box, mine, holders, pick) {        // holders: merchant -> the player who has it (they can't be picked)
