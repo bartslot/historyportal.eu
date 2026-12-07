@@ -890,7 +890,8 @@ class Table(Game):
 HERE = Path(__file__).parent
 WEB = MEDIA / 'web'                             # bundle.py
 DATA = Path.home() / '.cache/merchants-8765'    # one per port (main)
-TYPES = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json'}
+TYPES = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json',
+         '.mp4': 'video/mp4'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -915,7 +916,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|vendor/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json)', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|vendor/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')

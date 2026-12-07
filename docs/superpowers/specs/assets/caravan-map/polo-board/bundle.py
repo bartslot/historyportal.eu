@@ -7,14 +7,17 @@ Run terrain_maps.py web first after a board change (board-web.webp, board-routes
 """
 from __future__ import annotations
 
+import io
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 from PIL import Image
 
 HERE = Path(__file__).parent
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
+MARCO = Path.home() / 'BartsMedia/historyportal/topics/marco-polo'
 CARDS = MEDIA / 'cards'
 OUT = MEDIA / 'web'
 # card key -> picture in cards/final (Bart's art without the card frame or text)
@@ -63,6 +66,22 @@ def main() -> None:
     for f in (MEDIA / 'ui').glob('*.webp'):
         if f.name != 'coins-full.webp':
             webp(f, OUT / 'ui' / f.name, 160, quality=82)
+    # Bart 2026-12-07: "without black background". The goods and coins from his card template (full-canvas layers
+    # with alpha) replace the ui/ icons, which sit on black.
+    tpl = CARDS / 'print/parts/tpl3'
+    for name, part in (('good-glass', 'glass'), ('good-silk', 'silk'), ('good-jade', 'jade'), ('good-spices', 'spices'),
+                       ('coins', 'coins3')):
+        im = Image.open(tpl / f'{part}.png').convert('RGBA')
+        im = im.crop(im.getchannel('A').getbbox())
+        im.resize((160, round(im.height * 160 / im.width)), Image.LANCZOS).save(OUT / 'ui' / f'{name}.webp', 'WEBP', quality=86)
+    intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # Bart 2026-12-07
+    if intro.exists() and not (OUT / 'intro.mp4').exists():     # the start screen's backdrop: 540p, no sound track
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(intro), '-an', '-vf', 'scale=960:-2,fps=24', '-c:v', 'libx264',
+                        '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(OUT / 'intro.mp4')],
+                       check=True)
+        poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(OUT / 'intro.mp4'), '-frames:v', '1', '-f', 'image2pipe',
+                                 '-c:v', 'png', '-'], check=True, capture_output=True).stdout
+        webp(Image.open(io.BytesIO(poster)), OUT / 'intro.webp', 960, quality=70)
     (OUT / 'vendor').mkdir(exist_ok=True)
     for f in (HERE / 'vendor').glob('*.js'):
         shutil.copy(f, OUT / 'vendor' / f.name)
