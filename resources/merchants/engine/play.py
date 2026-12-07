@@ -1009,7 +1009,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+(\.[a-z]+)?\.min\.js|[a-z-]+\.(webp|svg|json)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')
