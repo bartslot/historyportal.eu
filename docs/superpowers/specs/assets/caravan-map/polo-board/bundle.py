@@ -141,6 +141,8 @@ def main() -> None:
     coin.resize((64, round(coin.height * 64 / coin.width)), Image.LANCZOS).save(OUT / 'ui/coin.webp', 'WEBP', quality=86)
     avatars(MEDIA / 'avatars/sheet.png', OUT / 'ava')
     webp(MEDIA / 'ui/paper.png', OUT / 'ui/paper.webp', 384, quality=72)   # behind the merchants, under their colour
+    webp(MEDIA / 'ui/travel-panel.png', OUT / 'ui/travel-panel.webp', 1152, quality=72)   # the travel card (Figma 1109-417)
+    shutil.copy(MEDIA / 'ui/travel-arrow.svg', OUT / 'ui/travel-arrow.svg')
     intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # the end screen's harbour still
     if intro.exists() and not (OUT / 'intro.webp').exists():
         poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(intro), '-frames:v', '1', '-f', 'image2pipe',
