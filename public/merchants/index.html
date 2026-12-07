@@ -343,8 +343,11 @@
   .circle.yes button { background: var(--ok); border-color: #fff; }
   .circle.no button { background: #4b1d1d; }
   .yesno { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
-  .yesno .ok { background: var(--ok); color: #fff; border: 0; width: 56px; height: 44px; }
-  .yesno .no { background: var(--bad); color: #fff; border: 0; width: 56px; height: 44px; }
+  .yesno .ok { background: var(--ok); color: #fff; border: 0; min-width: 56px; height: 44px; }
+  .yesno .no { background: var(--bad); color: #fff; border: 0; min-width: 56px; height: 44px; }
+  .yesno button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; }
+  .yesno .next { margin-right: auto; align-self: center; font-weight: 600; color: #f2e6c8; }
+  .trow.later { opacity: .55; }
   .yesno svg.i { width: 24px; height: 24px; stroke-width: 2.6; }
 
   body.playing #drawpanel, body.playing footer, body.playing aside .act { pointer-events: none; }
@@ -1140,7 +1143,7 @@ function useSpecial(k) {
   modal(el('h2', {}, 'Thief: who do you rob?'), el('div', { class: 'note' }, 'You take 1 transport card from their hand, without looking.'),
     el('div', { class: 'circles' }, ...others.map(t => el('div', { class: 'circle', style: `--c:${t.colour}` },
       el('button', { disabled: !t.cards, title: t.name, onclick: () => { closeModal(); act({ type: 'thief', target: t.i }); } }, String(t.cards)), t.name))),
-    el('div', { class: 'yesno' }, el('button', { class: 'no', 'aria-label': 'Cancel', onclick: closeModal }, icon('x'))));
+    el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: closeModal }, icon('x'), 'Cancel')));
 }
 function stopSabotage() { sabotaging = false; document.body.classList.remove('sabotage'); prompt(); if (S) renderCards(); }
 
@@ -1233,11 +1236,15 @@ function drawTrade() {
     const give = el('div', { class: 'tcards' }, ...ANIMALS.map(a => { const c = mc(a, { count: S.hand[a] || 0, cls: `${bankGive === a ? 'sel' : ''} ${(S.hand[a] || 0) < S.bank ? 'off' : ''}`, rule: false });
       if ((S.hand[a] || 0) >= S.bank) c.onclick = () => { bankGive = a; if (bankGet === a) bankGet = null; drawTrade(); }; return c; }));
     const get = el('div', { class: 'tcards' }, ...ANIMALS.filter(a => a !== bankGive).map(a => { const c = mc(a, { cls: bankGet === a ? 'sel' : '', rule: false }); c.onclick = () => { bankGet = a; drawTrade(); }; return c; }));
-    return modal(head, tabs, el('div', { class: 'note' }, `The bank takes ${S.bank} cards of one kind for 1 card you choose.`),
-      el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), get),
-      el('div', { class: 'trow' }, el('div', { class: 'lbl' }, `You give ${S.bank}`), give),
-      el('div', { class: 'yesno' }, el('button', { class: 'no', 'aria-label': 'Close', onclick: closeModal }, icon('x')),
-        el('button', { class: 'ok', 'aria-label': 'Trade with the bank', disabled: !(bankGive && bankGet), onclick: async () => { closeModal(); await act({ type: 'bank', give: bankGive, get: bankGet }); } }, icon('check'))));
+    // Bart, 2026-12-07, stuck with 3 donkeys picked: "I am trying to trade with the bank". Give comes first now, then
+    // get, and the line by the buttons says what is still missing.
+    const next = !bankGive ? `Pick ${S.bank} cards of one kind to give.` : !bankGet ? `Now pick the card you get for your ${S.bank} ${bankGive}s.`
+      : `${S.bank} ${bankGive}s for 1 ${bankGet}.`;
+    return modal(head, tabs, el('div', { class: 'note' }, `The bank swaps ${S.bank} cards of one kind for 1 card you choose.`),
+      el('div', { class: 'trow' }, el('div', { class: 'lbl' }, `1. You give ${S.bank}`), give),
+      el('div', { class: `trow ${bankGive ? '' : 'later'}` }, el('div', { class: 'lbl' }, '2. You get 1'), get),
+      el('div', { class: 'yesno' }, el('span', { class: 'next' }, next), el('button', { class: 'no', onclick: closeModal }, icon('x'), 'Cancel'),
+        el('button', { class: 'ok', disabled: !(bankGive && bankGet), onclick: async () => { closeModal(); await act({ type: 'bank', give: bankGive, get: bankGet }); } }, icon('check'), 'Trade')));
   }
   const o = S.deal && S.deal.from === S.you ? S.deal : null;
   if (o) {                       // the offer is out: who says yes
@@ -1251,7 +1258,7 @@ function drawTrade() {
           el('button', { disabled: a !== 'yes', title: a === 'yes' ? `Trade with ${t.name}` : a === 'no' ? 'No' : 'Thinking', onclick: async () => { closeModal(); await act({ type: 'confirm', with: t.i }); } },
             icon(a === 'yes' ? 'check' : a === 'no' ? 'x' : 'dots')), t.name);
       })),
-      el('div', { class: 'yesno' }, el('button', { class: 'no', 'aria-label': 'Take the offer back', onclick: async () => { await act({ type: 'cancel' }); closeModal(); } }, icon('x'))));
+      el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: async () => { await act({ type: 'cancel' }); closeModal(); } }, icon('x'), 'Take back')));
   }
   const pickRow = (sel, max) => el('div', { class: 'tcards' }, ...ANIMALS.map(a => {
     const n = sel[a] || 0, c = mc(a, { count: max ? `${n}/${max[a] || 0}` : n || null, cls: n ? 'sel' : max && !(max[a] > 0) ? 'off' : '', rule: false });
@@ -1265,8 +1272,8 @@ function drawTrade() {
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), pickRow(tGet, null)),
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You give'), pickRow(tGive, S.hand)),
     el('div', { class: 'row' }, el('button', { onclick: () => { tGive = {}; tGet = {}; drawTrade(); } }, 'Clear')),
-    el('div', { class: 'yesno' }, el('button', { class: 'no', 'aria-label': 'Close', onclick: closeModal }, icon('x')),
-      el('button', { class: 'ok', 'aria-label': 'Offer', disabled: !ready, onclick: async () => { const r = await act({ type: 'offer', give: tGive, want: tGet }); if (r) drawTrade(); } }, icon('check'))));
+    el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: closeModal }, icon('x'), 'Cancel'),
+      el('button', { class: 'ok', disabled: !ready, onclick: async () => { const r = await act({ type: 'offer', give: tGive, want: tGet }); if (r) drawTrade(); } }, icon('check'), 'Offer')));
 }
 // someone else's offer, on your screen
 function renderOffer() {
@@ -1279,8 +1286,8 @@ function renderOffer() {
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), el('div', { class: 'tcards' }, ...Object.entries(o.give).map(([a, n]) => mc(a, { count: n, rule: false })))),
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You give'), el('div', { class: 'tcards' }, ...Object.entries(o.want).map(([a, n]) => mc(a, { count: n, rule: false })))),
     can ? null : el('div', { class: 'note bad' }, 'You do not hold those cards.'),
-    el('div', { class: 'yesno' }, el('button', { class: 'no', 'aria-label': 'No', onclick: () => answer(false) }, icon('x')),
-      el('button', { class: 'ok', 'aria-label': 'Yes', disabled: !can, onclick: () => answer(true) }, icon('check'))));
+    el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: () => answer(false) }, icon('x'), 'No'),
+      el('button', { class: 'ok', disabled: !can, onclick: () => answer(true) }, icon('check'), 'Yes')));
   box.className = 'box on';
 }
 async function answer(yes) { $('offer').className = 'box'; await act({ type: 'answer', yes }); }
