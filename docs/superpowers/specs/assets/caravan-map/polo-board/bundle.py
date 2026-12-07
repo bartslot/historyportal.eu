@@ -40,6 +40,18 @@ def webp(src: Path | Image.Image, dst: Path, width: int, crop43: bool = False, q
     im.save(dst, 'WEBP', quality=quality)
 
 
+def green_key(src: Path, dst: Path, width: int) -> None:
+    """A picture made on solid #00FF00: the green becomes transparent, green spill on the edges goes grey, cropped and sized."""
+    import numpy as np
+    px = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    alpha = 1 - np.clip((g - np.maximum(r, b) - 40) / 100, 0, 1)        # how much greener than the other two channels
+    px[..., 1] = np.minimum(g, np.maximum(r, b))                            # despill
+    im = Image.fromarray(np.dstack([px, alpha * 255]).astype(np.uint8), 'RGBA')
+    im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox())
+    im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(dst, 'WEBP', quality=88)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for key, num in PICTURE.items():
@@ -77,6 +89,12 @@ def main() -> None:
         im = Image.open(tpl / f'{part}.png').convert('RGBA')
         im = im.crop(im.getchannel('A').getbbox())
         im.resize((160, round(im.height * 160 / im.width)), Image.LANCZOS).save(OUT / 'ui' / f'{name}.webp', 'WEBP', quality=86)
+    # Bart 2026-12-07: delivery coins fly into an open bag by your seat. ChatGPT drew the bag on #00FF00 (keyed here, never its
+    # own alpha); the flying coin is the single coin of his card template.
+    green_key(MEDIA / 'ui/bag-open-green-silver.png', OUT / 'ui/bag.webp', 220)
+    coin = Image.open(tpl / 'coins1.png').convert('RGBA')
+    coin = coin.crop(coin.getchannel('A').getbbox())
+    coin.resize((64, round(coin.height * 64 / coin.width)), Image.LANCZOS).save(OUT / 'ui/coin.webp', 'WEBP', quality=86)
     intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # Bart 2026-12-07
     if intro.exists() and not (OUT / 'intro.mp4').exists():     # the start screen's backdrop: 540p, no sound track
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(intro), '-an', '-vf', 'scale=960:-2,fps=24', '-c:v', 'libx264',

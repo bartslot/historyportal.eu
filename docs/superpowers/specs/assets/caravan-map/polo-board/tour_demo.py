@@ -37,8 +37,8 @@ TOUR = [
     ('you', '#youseat', 'draw', None,
      'This is you, and this number is your points. Every coin is a point, and every capital city you own is worth two more.'),
     ('objective', '#objective', 'draw', None,
-     'This card is your objective. It shows a city and the goods that city wants. '
-     'Buy those goods, carry them there, and you get paid in coins and special cards.'),
+     'These are your two objectives. At the start, everyone takes turns to pick two. Each card shows a city and the goods it '
+     'wants. Buy those goods, carry them there, and you get paid in coins and special cards.'),
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel or trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
@@ -77,7 +77,7 @@ def page(t: Table, i: int) -> dict:
 def build(seed: int) -> dict | None:
     t = Table(SEATS, seed, home='venice')
     me = next(i for i, x in enumerate(t.meta) if x['kind'] == 'human')
-    if t.state(me)['phase'] == 'objective':
+    while t.state(me)['phase'] == 'objective':          # the opening pick: everyone takes 2, in turns
         t.act({'type': 'objective', 'i': 0})
     draw = page(t, me)
     if draw['phase'] != 'draw' or draw['cur'] != me:

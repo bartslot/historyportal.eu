@@ -24,7 +24,7 @@ LABEL = {
     'erzurum': (4, -6, 'start'),
     'ayas': (-7, 7, 'end'), 'aleppo': (6, -2, 'start'), 'damascus': (4, 11, 'start'), 'acre': (-6, 2, 'end'),
     'mosul': (0, -8, 'middle'), 'tabriz': (8, 3, 'start'), 'baghdad': (-8, 3, 'end'), 'basra': (-6, 4, 'end'),
-    'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'kashan': (7, 3, 'start'), 'isfahan': (-8, 3, 'end'),
+    'hamadan': (0, 10, 'middle'), 'saveh': (6, -2, 'start'), 'isfahan': (-8, 3, 'end'),
     'yazd': (6, 2, 'start'), 'kerman': (6, 2, 'start'), 'shiraz': (-6, 3, 'end'), 'kish': (0, 9, 'middle'),
     'hormuz': (8, 3, 'start'), 'venice': (0, -8, 'middle'), 'durazzo': (4, -6, 'start'), 'ragusa': (4, -6, 'start'),
     'thessalonica': (0, 10, 'middle'), 'modon': (-6, 3, 'end'), 'negroponte': (-6, -3, 'end'),
