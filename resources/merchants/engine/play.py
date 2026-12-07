@@ -70,6 +70,7 @@ def cards_text(cards: dict) -> str:
 
 BANK = 3          # cards the bank takes for 1 card of your choice
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
+TRADE_SECS, TRADE_BONUSES = 20, 3   # an offer adds 20 s to the clock, at most 3 times a turn (Bart 12-07)
 FOLDED = {'kashan': 'isfahan', 'saveh': 'hamadan', 'sivas': 'kayseri', 'erzurum': 'trebizond',
           'durazzo': 'ragusa'}   # towns taken off the board: a game saved before moves what it had there
 
@@ -132,6 +133,8 @@ class Table(Game):
             if b and not (len(b) == 2 and any(e[0] in b for e in EDGES.get(min(b), []))):
                 d['block'] = None
             d['board'] = BOARD
+        if getattr(d.get('opt'), 'cap', 0):      # Bart 12-07: no limit on capitals any more, old games included
+            d['opt'].cap = 0
         self.__dict__.update(d)
 
     @property
@@ -237,8 +240,9 @@ class Table(Game):
         return ok
 
     def take_town(self, t: Team, town: str):
+        prev = self.owner.get(town)
         super().take_town(t, town)
-        self.step('claim', t, town=town, card='knight')
+        self.step('claim', t, town=town, card='knight', prev=prev)     # prev: the player it was taken from
 
     def deliver(self, t: Team) -> bool:
         n0, coins = len(self.steps_()), t.coins
@@ -393,7 +397,9 @@ class Table(Game):
 
     # trading cards with the other players, like Catan (Bart, 2026-12-07: "this is trading in catan. Use this system") -
     def deal_open(self, give: dict, want: dict):
-        """The player whose turn it is offers cards for cards; bots answer at once, players answer on their screens."""
+        """The player whose turn it is offers cards for cards; bots answer at once, players answer on their screens.
+        Bart 12-07 "I really need more time when trading ... too many steps": an offer adds TRADE_SECS to the clock (at most
+        TRADE_BONUSES a turn) and the first yes trades at once, no confirm click."""
         give, want = self.cards_of(give), self.cards_of(want)
         t = self.you
         if not give or not want:
@@ -403,10 +409,25 @@ class Table(Game):
         if set(give) & set(want):
             raise Nope('Give and want different cards.')
         self.deal_n += 1
-        answers = {x.i: ('yes' if self.bot_takes(x, give, want) else 'no') for x in self.teams
-                   if x.i != t.i and x.i not in self.humans}
+        after = [self.teams[(t.i + k) % len(self.teams)] for k in range(1, len(self.teams))]    # the next seat asked first
+        answers = {x.i: ('yes' if self.bot_takes(x, give, want) else 'no') for x in after if x.i not in self.humans}
         self.deal_offer = {'id': self.deal_n, 'from': t.i, 'give': give, 'want': want, 'answers': answers}
         self.say(f'{self.label(t)} offers {cards_text(give)} for {cards_text(want)}.')
+        if self.deadline and getattr(self, 'trade_bonus', 0) < TRADE_BONUSES:
+            self.deadline += TRADE_SECS
+            self.trade_bonus = getattr(self, 'trade_bonus', 0) + 1
+        self.deal_settle()
+
+    def deal_settle(self):
+        """The first yes trades; when everyone said no the offer ends."""
+        o = self.deal_offer
+        yes = next((i for i, a in o['answers'].items() if a == 'yes'), None)
+        if yes is not None:
+            self.deal_confirm(yes)
+        elif len(o['answers']) == len(self.teams) - 1:
+            self.deal_offer = None
+            self.deal_done = {'id': o['id'], 'with': None}
+            self.say('Nobody takes the trade.')
 
     def deal_answer(self, seat: int, yes: bool):
         o = self.deal_offer
@@ -415,11 +436,13 @@ class Table(Game):
         if yes and any(self.teams[seat].hand[a] < n for a, n in o['want'].items()):
             raise Nope('You do not hold the cards they want.')
         o['answers'][seat] = 'yes' if yes else 'no'
+        self.deal_settle()
 
     def deal_confirm(self, other: int):
-        o, t = self.deal_offer, self.you
+        o = self.deal_offer
         if not o:
             raise Nope('There is no offer.')
+        t = self.teams[o['from']]            # also when the yes comes from another seat's page
         x = self.teams[other] if 0 <= other < len(self.teams) else None
         if x is None or o['answers'].get(other) != 'yes':
             raise Nope('That player did not accept.')
@@ -433,6 +456,7 @@ class Table(Game):
             x.hand[a] -= n
             t.hand[a] += n
         self.deal_offer = None
+        self.deal_done = {'id': o['id'], 'with': other}
         self.say(f'{self.label(t)} trades {cards_text(o["give"])} with {self.label(x)} for {cards_text(o["want"])}.')
         self.step('swap', t, other=other, give=o['give'], want=o['want'])
 
@@ -469,6 +493,7 @@ class Table(Game):
     def start_turn(self):
         self.turn_on, self.moved, self.auto_end, self.gave_up = True, False, False, False
         self.fortified = self.cleared = False
+        self.trade_bonus = 0
         self.you.free = set()
         self.step('turn', self.you)
         if self.deliver(self.you):
@@ -977,7 +1002,7 @@ class Table(Game):
             'block': sorted(self.block) if getattr(self, 'block', None) else None,
             'inplay': sorted(PASS[l] for l in self.teams[self.cur].free if l in PASS) if self.turn_on else [],   # passes on the board
             'can_clear': can_trade and bool(getattr(self, 'block', None)) and here in self.block and t.spec['knight'] > 0,
-            'deal': self.deal_offer, 'deadline': self.deadline, 'secs': getattr(self, 'turn_secs', 0),
+            'deal': self.deal_offer, 'deal_done': getattr(self, 'deal_done', None), 'deadline': self.deadline, 'secs': getattr(self, 'turn_secs', 0),
         }
 
 

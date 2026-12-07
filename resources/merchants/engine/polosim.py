@@ -2,7 +2,7 @@
 numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 10]
                      [--hand 7] [--row 4] [--draw 2] [--buy arrive|deal] [--own capitals|all]
-                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 2] [--cap 2]
+                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 2] [--cap 0]
                      [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--bandits on|off] [--sell] [--log]
 
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
@@ -900,8 +900,8 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--rounds', type=int, default=15)
     ap.add_argument('--coins', type=int, default=10)
     ap.add_argument('--hand', type=int, default=7)
-    ap.add_argument('--cap', type=int, default=2)
-    ap.add_argument('--reward', default='123')
+    ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
+    ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
     ap.add_argument('--bandits', default='on')
     ap.add_argument('--knight', type=int, default=3)
     ap.add_argument('--log', action='store_true')

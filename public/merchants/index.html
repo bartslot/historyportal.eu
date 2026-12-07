@@ -106,6 +106,10 @@
   #endbtn b { background: rgba(29, 20, 14, .18); }
   #prompt.err { color: #fca5a5; }
   #clock.low { border-color: var(--bad); color: #fecaca; }
+  /* Bart 12-07: "a thin timer indicator going from right to left"; above the modal, so a trade window shows it too */
+  #timebar { position: fixed; left: 0; right: 0; top: 0; height: 4px; z-index: 31; pointer-events: none; }
+  #timebar i { display: block; height: 100%; background: var(--c, var(--amber)); transform-origin: left; transition: transform .5s linear; }
+  #timebar.low i { background: var(--bad); }
   main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
   #board { position: relative; min-height: 0; overflow: hidden; container-type: size;
            background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%); }   /* navy under the parchment */
@@ -320,6 +324,15 @@
             padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
             pointer-events: none; z-index: 5; white-space: nowrap; }
   #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
+  /* Bart 2026-12-07: "City taken! Isfahan is now under the control of Bart", the city with flags in the player's colour */
+  #citynews { position: absolute; top: calc(var(--my) + 64px); left: 50%; transform: translateX(-50%); z-index: 15; display: none;
+              grid-template-columns: auto auto; gap: 18px; align-items: center; padding: 14px 26px 14px 16px; border-radius: 16px;
+              background: rgba(15, 23, 42, .97); border: 2px solid var(--c); box-shadow: 0 18px 40px rgba(2, 6, 23, .6); pointer-events: none; }
+  #citynews.on { display: grid; }
+  #citynews svg { width: 106px; height: 140px; overflow: visible; }
+  #citynews h3 { margin: 0; font: 700 28px Georgia, serif; color: #f2e6c8; }
+  #citynews p { margin: 6px 0 0; font: 500 16px system-ui, sans-serif; color: #e2e8f0; max-width: 300px; }
+  #citynews p.was { font-size: 13px; color: var(--mute); }
   #reveal { position: absolute; left: var(--rx, 50%); top: calc(var(--my) + var(--mh) * .22); transform: translateX(-50%); display: none; flex-direction: column;
             align-items: center; gap: 10px; padding: 12px 18px 14px; border-radius: 12px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line);
             z-index: 5; pointer-events: none; max-width: min(46%, 440px); }   /* --rx: the half of the map away from the caravan (reveal()) */
@@ -330,13 +343,20 @@
           background: rgba(15, 23, 42, .95); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 10px 26px rgba(0, 0, 0, .45); }
   #dock .cap { font: 700 16px Georgia, serif; color: #f2e6c8; margin: 0 0 8px; }
   #dock .cards { display: flex; gap: 10px; flex-wrap: wrap; max-width: 600px; }
-  #coinfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+  #coinfx, .taxfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+  .taxfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
+  .taxfx .taxword { position: absolute; font: 800 26px Georgia, serif; color: #f2e6c8; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
   #coinfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
   #coinfx .plus { position: absolute; font: 800 28px Georgia, serif; color: #f6d77a; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
   #cardmenu { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; min-width: 220px;
               background: rgba(15, 23, 42, .97); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 12px 28px rgba(0, 0, 0, .5); }
   #cardmenu .cap { font: 700 14px Georgia, serif; color: #f2e6c8; margin: 0 2px 2px; }
   #cardmenu button { height: 44px; text-align: left; padding: 0 14px; }
+  #cardmenu .qrow { display: grid; gap: 4px; margin-top: 2px; }
+  #cardmenu .qrow span { font: 600 13px system-ui, sans-serif; color: #cbd5e1; margin: 0 2px; }
+  #cardmenu .qrow div { display: flex; gap: 6px; }
+  #cardmenu .qrow button { width: 58px; padding: 2px; border: 2px solid; border-radius: 8px; }
+  #cardmenu .qrow img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; display: block; }
   #inplay { position: absolute; z-index: 3; pointer-events: none; display: flex; gap: 8px; align-items: center; padding: 6px 10px 6px 6px; border-radius: 10px;
             background: rgba(15, 23, 42, .85); border: 1px solid var(--line); font: 600 12px system-ui, sans-serif; color: #f2e6c8; }
   #inplay { left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 96px); }   /* just above the small open cards */
@@ -355,6 +375,46 @@
   #modal.on { display: flex; }
   #modal .box { max-width: 820px; width: 100%; max-height: 92vh; overflow: auto; }
   #modal .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+  /* end of game (Figma 1102-329): podium over the harbour painting */
+  #modal[data-kind="over"] .box { max-width: 860px; padding: 0; border: 2px solid #c9a253; background: #0f1a2e; }
+  .gover { position: relative; padding: 0 22px 22px; text-align: center; }
+  .gover::before { content: ''; position: absolute; inset: 0 0 auto; height: 390px; z-index: 0;
+    background: linear-gradient(180deg, rgba(15, 26, 46, .5), rgba(15, 26, 46, .15) 45%, #0f1a2e 100%), url(intro.webp) center 40% / cover; }
+  .gover > * { position: relative; }
+  .ghead { display: inline-block; margin: 18px auto 6px; padding: 8px 36px; font: 700 30px Georgia, serif; color: #f2e6c8;
+    background: #13213a; border: 2px solid #c9a253; border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+  .gover .note { display: table; margin: 4px auto 22px; padding: 4px 14px; border-radius: 8px; background: rgba(15, 26, 46, .72); color: #e2e8f0; font-size: 14px; }
+  .gstage { display: flex; justify-content: center; align-items: flex-end; gap: 14px; }
+  .gstep { display: flex; flex-direction: column; align-items: center; width: 200px; }
+  .gava { position: relative; z-index: 1; width: 78px; height: 78px; margin-bottom: -14px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(#22324f, #0f1a2e); border: 3px solid #d9b45a; box-shadow: 0 0 0 3px var(--c), 0 6px 14px rgba(0, 0, 0, .5); }
+  .gava svg { width: 52px; height: 64px; }
+  .p1 .gava { width: 100px; height: 100px; }
+  .p1 .gava svg { width: 68px; height: 84px; }
+  .p1 .gava::after { content: ''; position: absolute; inset: -46px; z-index: -1; border-radius: 50%; animation: gspin 1.6s linear infinite;
+    background: radial-gradient(closest-side, rgba(255, 214, 102, .7), rgba(255, 214, 102, 0) 75%),
+      repeating-conic-gradient(from var(--ga), rgba(255, 224, 140, .95) 0 7deg, transparent 7deg 20deg);
+    mask: radial-gradient(closest-side, transparent 50%, #000 56%, #000 68%, transparent 100%); clip-path: inset(0 0 44% 0); }   /* rays rise above it, never over the name */
+  @property --ga { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes gspin { to { --ga: 20deg; } }      /* one ray on: the gradient turns, the clipped box stays put */
+  @media (prefers-reduced-motion: reduce) { .p1 .gava::after { animation: none; } }
+  .gcard { width: 100%; padding: 18px 10px 8px; background: #f6ecd2; color: #1d140a; border: 2px solid #c9a253; border-radius: 10px; }
+  .gcard b { display: block; margin-bottom: 4px; font: 700 18px Georgia, serif; }
+  .gstat { display: grid; gap: 2px; justify-items: center; font-size: 13px; font-weight: 600; }
+  .gstat span, .grows span { display: inline-flex; align-items: center; gap: 6px; }
+  .gstat img, .grows img { width: 18px; height: 18px; object-fit: contain; }
+  .gblock { width: 88%; height: var(--h); display: grid; justify-items: center; border: 2px solid #5b6782; border-top: 0; border-radius: 0 0 6px 6px;
+    background: linear-gradient(#3a4660, #232d42); }
+  .p1 { --h: 124px; } .p2 { --h: 84px; } .p3 { --h: 58px; }
+  .gflag { width: 58px; height: calc(var(--h) - 8px); display: grid; place-items: center; background: var(--c); color: #f6d77a;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); font: 700 28px Georgia, serif; text-shadow: 0 2px 0 #1d140a; }
+  .grows { display: grid; gap: 8px; margin-top: 18px; }
+  .grows div { display: grid; grid-template-columns: 40px 12px 1fr auto 130px; gap: 14px; align-items: center; height: 44px; padding: 0 16px;
+    border-radius: 10px; background: #16233c; border: 1px solid #2b3a58; text-align: left; font-size: 14px; }
+  .grows i { font: 700 16px Georgia, serif; color: #f2e6c8; line-height: 28px; text-align: center; border: 1.5px solid #c9a253; border-radius: 8px; }
+  .grows .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .gnew { height: 44px; margin-top: 20px; padding: 0 48px; border-radius: 22px; border: 2px solid #8a6a2a; color: #1d140a;
+    background: linear-gradient(#f6d77a, #d9a441); font: 700 18px Georgia, serif; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
   #offer { position: fixed; right: 360px; bottom: 170px; z-index: 12; width: 360px; display: none; }
   #offer.on { display: block; animation: rvin2 .3s cubic-bezier(.2,0,0,1); }
   @keyframes rvin2 { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -502,6 +562,7 @@
         <div id="drawpanel"></div>
         <div id="dock" hidden></div>
         <div id="banner"></div>
+        <div id="citynews"></div>
         <div id="reveal"></div>
         <div id="popup" hidden></div>
       </div>
@@ -522,6 +583,7 @@
 </div>
 <div id="offer" class="box"></div>
 <div id="toast"></div>
+<div id="timebar" hidden><i></i></div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
 <!-- the walkthrough: a lit spot on the screen, a line under it, the narrator saying it -->
 <div id="tour" hidden>
@@ -849,6 +911,11 @@ function render(s) {
   }
   L = null;
   S = s;
+  if (prev && prev.cur === prev.you && (s.cur !== s.you || s.round !== prev.round || s.phase === 'over')) timeUp();
+  if (tradeWait && $('modal').dataset.kind === 'x') {         // your offer is out: a new answer, or it is settled
+    const o = s.deal && s.deal.from === s.you ? s.deal : null;
+    if (!o) afterOffer(); else if (tradeWait !== `${o.id}:${JSON.stringify(o.answers)}`) drawTrade();
+  }
   const replay = playing || queue.length > 0;
   prompt();
   renderSeats(); renderBoard(); renderInplay(); renderLog(); renderStock(); renderClock(); renderOffer();
@@ -1078,13 +1145,17 @@ function renderPawns() {
 // It should only be for actions to go to that place"). A town you can't travel to does nothing on a click.
 let popupKey = null;
 function openTown(k) {
-  const reach = !sabotaging && !playing && mine() && S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok)[0];
-  if (!reach) return closeTown();
+  // Bart 12-07 "some routes show the wrong animal": a town with two roads (a sea lane or river beside the road) gets a
+  // button for each, and the move names its road; without it the engine took the cheapest road, not the one shown
+  const roads = !sabotaging && !playing && mine() ? S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok || a.n - b.n) : [];
+  if (!roads.length) return closeTown();
   popupKey = k;
-  const p = $('popup'), what = reach.blocked ? 'Blocked by the saboteur' : reach.free ? 'Travel here, free this turn' : `Travel here: ${plural(reach.n, reach.animal)}`;
+  const p = $('popup');
   p.replaceChildren(el('h3', {}, S.towns[k].name, el('button', { class: 'icon x', 'aria-label': 'Close', onclick: closeTown }, icon('x'))),
-    el('div', { class: 'row' }, el('button', { class: 'main', disabled: !reach.ok, onclick: () => { closeTown(); act({ type: 'move', to: k }); } }, what),
-      !reach.ok && !reach.blocked ? el('span', { class: 'note' }, `You hold ${S.hand[reach.animal] || 0}.`) : null));
+    ...roads.map(r => el('div', { class: 'row' },
+      el('button', { class: 'main', disabled: !r.ok, onclick: () => { closeTown(); act({ type: 'move', to: k, land: r.land }); } },
+        r.blocked ? 'Blocked by the saboteur' : r.free ? 'Travel here, free this turn' : `Travel here: ${plural(r.n, r.animal)}`),
+      !r.ok && !r.blocked ? el('span', { class: 'note' }, `You hold ${S.hand[r.animal] || 0}.`) : null)));
   p.hidden = false;
   const tw = $('towns').querySelector(`[data-key="${k}"]`), br = $('board').getBoundingClientRect();
   const r = tw.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
@@ -1193,8 +1264,8 @@ const PASSES = ['pass_mountains', 'pass_steppe', 'pass_desert'];
 function cardMenu(src, title, items) {     // a small menu over the card you clicked: [label, do, why it is off]
   closeCardMenu();
   const m = el('div', { id: 'cardmenu' }, el('div', { class: 'cap' }, title),
-    ...items.map(([label, fn, off, hover]) => el('button', { disabled: !!off, title: off || '', onclick: () => { closeCardMenu(); fn(); },
-      onpointerenter: hover || null }, label)));
+    ...items.map(it => it instanceof Node ? it : el('button', { disabled: !!it[2], title: it[2] || '', onclick: () => { closeCardMenu(); it[1](); },
+      onpointerenter: it[3] || null }, it[0])));
   document.body.append(m);
   const r = src.getBoundingClientRect();
   m.style.left = `${Math.min(innerWidth - m.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - m.offsetWidth / 2))}px`;
@@ -1211,9 +1282,26 @@ function handMenu(src, a) {         // Bart 12-07: "click your own card ... sele
       () => act({ type: 'move', to: r.to, land: r.land }), r.blocked ? 'Blocked by the saboteur' : r.ok ? null : `You hold ${n}`,
       () => blinkTowns([r.to])]),
     ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a })]] : []),
-    [`Bank: ${S.bank} ${a}s for 1 card`, () => openTrade('bank', a), n < S.bank ? `You need ${S.bank} ${a} cards` : null],
-    ['Table: offer it to the players', () => openTrade('player', a)],
+    // Bart 12-07 "trading ... takes too much time.. too many steps": pick the card you want, that is the whole trade
+    quickRow(`Swap 1 ${a} with a player for`, a, b => quickOffer({ [a]: 1 }, { [b]: 1 }), S.phase !== 'act' ? 'Take your cards first' : null),
+    quickRow(`Bank: ${S.bank} ${a}s for 1`, a, b => act({ type: 'bank', give: a, get: b }),
+      S.phase !== 'act' ? 'Take your cards first' : n < S.bank ? `You need ${S.bank} ${a} cards` : null),
+    ['More trades', () => openTrade('player', a), S.phase !== 'act' ? 'Take your cards first' : null],
   ]);
+}
+function quickRow(label, a, fn, off) {     // a line of the other three cards: click the one you want
+  return el('div', { class: 'qrow' }, el('span', {}, label), el('div', {}, ...ANIMALS.filter(b => b !== a).map(b =>
+    el('button', { disabled: !!off, title: off || CARD[b][0], 'aria-label': CARD[b][0], style: `border-color:${CARD[b][2]}`,
+      onclick: () => { closeCardMenu(); fn(b); } }, el('img', { src: `pic/${b}.webp`, alt: '' })))));
+}
+async function quickOffer(give, want) {
+  tradeTab = 'player'; tGive = give; tGet = want; tradeNote = '';
+  if (await act({ type: 'offer', give, want })) afterOffer();
+}
+function afterOffer() {          // the first yes trades at once; a player still thinking: wait; nobody: change it
+  if (S.deal && S.deal.from === S.you) return drawTrade();
+  if (S.deal_done && S.deal_done.with === null) { tradeNote = 'Nobody wants this trade. Change it, or try the bank.'; return drawTrade(); }
+  closeModal();
 }
 function passMenu(src, k) {          // Bart 12-07: click it to play it; it lies on the board for the rest of the turn
   const land = CARD[k][0].toLowerCase();
@@ -1298,26 +1386,55 @@ function dockDraft() {            // Bart 12-07, "like catan": everyone sees the
 }
 function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; placeYou(); }
 
-function modal(...kids) { $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = /Delivered/.test(kids[0].textContent) ? 'reward' : 'x'; }
-function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; }
+function modal(...kids) { tradeWait = null; $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = /Delivered/.test(kids[0].textContent) ? 'reward' : 'x'; }
+function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; tradeWait = null; }
+function timeUp() {          // Bart 12-07: "modals stay open if the player time is up. close the modal." (the server picks for you)
+  closeTown(); closeCardMenu(); if (sabotaging) stopSabotage();
+  if (!['over', 'robber'].includes($('modal').dataset.kind)) closeModal();
+}
 
+// Bart 12-07, Figma 1102-329 (a painted idea): a podium, the winner in the middle and highest, the rest in rows, New game
 function gameOver() {
   if ($('modal').dataset.kind === 'over') return;
   const ranked = [...S.teams].sort((a, b) => b.score - a.score || b.deliveries - a.deliveries);
   const won = S.won.map(i => S.teams[i]);
-  modal(el('h2', {}, won.length > 1 ? `A tie: ${won.map(t => t.name).join(' and ')}` : `${won[0].i === S.you ? 'You win' : won[0].name + ' wins'}!`),
+  const nm = t => t.i === S.you ? 'You' : t.name;
+  const deliv = t => plural(t.deliveries, 'delivery').replace('deliverys', 'deliveries');
+  const coins = () => el('img', { src: 'ui/coins.webp?v=2', alt: '' }), bag = () => el('img', { src: 'ui/bag.webp', alt: '' });
+  const step = t => {
+    const place = ranked.indexOf(t) + 1;
+    return el('div', { class: `gstep p${place}`, style: `--c:${t.colour}` },
+      el('div', { class: 'gava' }, castle(t.colour)),
+      el('div', { class: 'gcard' }, el('b', {}, nm(t)),
+        el('div', { class: 'gstat' }, el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t)))),
+      el('div', { class: 'gblock' }, el('div', { class: 'gflag' }, String(place))));
+  };
+  const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
+  modal(el('div', { class: 'gover' },
+    el('h2', { class: 'ghead' }, won.length > 1 ? `A tie: ${won.map(nm).join(' and ')}` : `${won[0].i === S.you ? 'You win' : won[0].name + ' wins'}!`),
     el('div', { class: 'note' }, 'Most points wins: coins, plus 2 for every capital you own. A tie goes to more deliveries.'),
-    el('div', { class: 'seatlist' }, ...ranked.map(t => el('div', {}, el('span', { class: 'dot', style: `background:${t.colour}` }), t.i === S.you ? 'You' : t.name,
-      el('span', { class: 'tag' }, `${t.score} points, ${plural(t.deliveries, 'delivery').replace('deliverys', 'deliveries')}`)))),
-    el('div', { class: 'row' }, el('button', { class: 'main', onclick: () => { store.clear(); location.href = location.pathname; } }, 'New game')));
+    el('div', { class: 'gstage' }, ...order.map(step)),
+    ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { style: `--c:${t.colour}` },
+      el('i', {}, String(j + 4)), el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t))))) : null,
+    el('button', { class: 'gnew', onclick: () => { store.clear(); location.href = location.pathname; } }, 'New game')));
   $('modal').dataset.kind = 'over';
+  if (!MOTION) return;
+  const g = $('modalbox');
+  gsap.timeline()
+    .from(g.querySelector('.ghead'), { y: -30, opacity: 0, duration: .5, ease: 'back.out(1.7)' })
+    .from(g.querySelector('.note'), { opacity: 0, duration: .3 }, '-=.2')
+    .from([...g.querySelectorAll('.gblock')].reverse(), { scaleY: 0, transformOrigin: '50% 100%', duration: .45, ease: 'power3.out', stagger: .18 }, '-=.1')
+    .from([...g.querySelectorAll('.gava, .gcard')].reverse(), { y: 24, opacity: 0, duration: .4, ease: 'back.out(1.6)', stagger: .09 }, '-=.35')
+    .from(g.querySelector('.p1 .gava'), { scale: .4, duration: .6, ease: 'elastic.out(1, .5)' }, '-=.2')
+    .from(g.querySelectorAll('.grows > div'), { x: -20, opacity: 0, duration: .3, ease: 'power2.out', stagger: .07 }, '-=.3')
+    .from(g.querySelector('.gnew'), { scale: .7, opacity: 0, duration: .4, ease: 'back.out(2)', clearProps: 'transform,opacity' }, '-=.1');
 }
 
 // trade: Catan's window (Bart, 2026-12-07: "this is trading in catan, use this system, ux is tested") ------------------
-let tradeTab = 'player', tGive = {}, tGet = {}, bankGive = null, bankGet = null;
+let tradeTab = 'player', tGive = {}, tGet = {}, bankGive = null, bankGet = null, tradeNote = '', tradeWait = null;
 function openTrade(tab, card) {      // tab and card when it starts from a card in your hand
   if (S.phase !== 'act') return;
-  tGive = {}; tGet = {}; bankGive = null; bankGet = null;
+  tGive = {}; tGet = {}; bankGive = null; bankGet = null; tradeNote = '';
   if (typeof tab === 'string') { tradeTab = tab; if (tab === 'bank' && (S.hand[card] || 0) >= S.bank) bankGive = card; if (tab === 'player' && card) tGive = { [card]: 1 }; }
   drawTrade();
 }
@@ -1340,18 +1457,19 @@ function drawTrade() {
         el('button', { class: 'ok', disabled: !(bankGive && bankGet), onclick: async () => { closeModal(); await act({ type: 'bank', give: bankGive, get: bankGet }); } }, icon('check'), 'Trade')));
   }
   const o = S.deal && S.deal.from === S.you ? S.deal : null;
-  if (o) {                       // the offer is out: who says yes
+  if (o) {                       // the offer is out: a player still thinks (bots answer at once)
     const others = S.teams.filter(t => t.i !== S.you);
-    return modal(head, el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), el('div', { class: 'tcards' }, ...Object.entries(o.want).map(([a, n]) => mc(a, { count: n, rule: false })))),
+    modal(head, el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), el('div', { class: 'tcards' }, ...Object.entries(o.want).map(([a, n]) => mc(a, { count: n, rule: false })))),
       el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You give'), el('div', { class: 'tcards' }, ...Object.entries(o.give).map(([a, n]) => mc(a, { count: n, rule: false })))),
-      el('div', { class: 'note' }, 'Click a player with a tick to trade with them.'),
+      el('div', { class: 'note' }, 'The first player who says yes trades with you.'),
       el('div', { class: 'circles' }, ...others.map(t => {
         const a = o.answers[t.i];
         return el('div', { class: `circle ${a || ''}`, style: `--c:${t.colour}` },
-          el('button', { disabled: a !== 'yes', title: a === 'yes' ? `Trade with ${t.name}` : a === 'no' ? 'No' : 'Thinking', onclick: async () => { closeModal(); await act({ type: 'confirm', with: t.i }); } },
-            icon(a === 'yes' ? 'check' : a === 'no' ? 'x' : 'dots')), t.name);
+          el('button', { disabled: true, title: a === 'no' ? 'No' : 'Thinking' }, icon(a === 'no' ? 'x' : 'dots')), t.name);
       })),
       el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: async () => { await act({ type: 'cancel' }); closeModal(); } }, icon('x'), 'Take back')));
+    tradeWait = `${o.id}:${JSON.stringify(o.answers)}`;      // after modal(), which forgets it
+    return;
   }
   const pickRow = (sel, max) => el('div', { class: 'tcards' }, ...ANIMALS.map(a => {
     const n = sel[a] || 0, c = mc(a, { count: max ? `${n}/${max[a] || 0}` : n || null, cls: n ? 'sel' : max && !(max[a] > 0) ? 'off' : '', rule: false });
@@ -1361,12 +1479,12 @@ function drawTrade() {
     return c;
   }));
   const ready = Object.keys(tGive).length && Object.keys(tGet).length;
-  modal(head, tabs, el('div', { class: 'note' }, 'Pick what you want and what you give. Everyone sees your offer and answers.'),
+  modal(head, tabs, el('div', { class: `note ${tradeNote ? 'bad' : ''}` }, tradeNote || 'Pick what you want and what you give. The first player who says yes trades with you.'),
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), pickRow(tGet, null)),
     el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You give'), pickRow(tGive, S.hand)),
     el('div', { class: 'row' }, el('button', { onclick: () => { tGive = {}; tGet = {}; drawTrade(); } }, 'Clear')),
     el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: closeModal }, icon('x'), 'Cancel'),
-      el('button', { class: 'ok', disabled: !ready, onclick: async () => { const r = await act({ type: 'offer', give: tGive, want: tGet }); if (r) drawTrade(); } }, icon('check'), 'Offer')));
+      el('button', { class: 'ok', disabled: !ready, onclick: async () => { tradeNote = ''; if (await act({ type: 'offer', give: tGive, want: tGet })) afterOffer(); } }, icon('check'), 'Offer')));
 }
 // someone else's offer, on your screen
 function renderOffer() {
@@ -1389,10 +1507,12 @@ async function answer(yes) { $('offer').className = 'box'; await act({ type: 'an
 let tickSent = null;
 function renderClock() {
   const c = $('clock'), t = $('toast');
-  if (!S || !S.deadline || S.phase === 'over' || !S.secs || playing || queue.length) { c.hidden = true; t.className = ''; return; }
-  const left = Math.max(0, Math.ceil(S.deadline - (Date.now() / 1000 + skew)));
-  const cur = S.teams[S.cur], meNow = S.cur === S.you;
+  if (!S || !S.deadline || S.phase === 'over' || !S.secs || playing || queue.length) { c.hidden = true; $('timebar').hidden = true; t.className = ''; return; }
+  const exact = S.deadline - (Date.now() / 1000 + skew), left = Math.max(0, Math.ceil(exact));
+  const cur = S.teams[S.cur], meNow = S.cur === S.you, bar = $('timebar');
   c.hidden = false;
+  bar.hidden = false; bar.classList.toggle('low', left <= 20); bar.style.setProperty('--c', cur.colour);
+  bar.firstChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (exact - .5) / S.secs))})`;   // where it is when the .5 s slide ends
   c.replaceChildren(icon('clock'), `${meNow ? 'You' : cur.name}: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
   c.classList.toggle('low', left <= 20);
   if (left <= 20 && left > 0) {
@@ -1402,6 +1522,7 @@ function renderClock() {
   } else t.className = '';
   if (left === 0 && tickSent !== S.deadline) {          // any page may ask; the server checks the time itself
     tickSent = S.deadline;
+    if (meNow) timeUp();
     post('tick', { code: ME.code, token: ME.token }).then(res => { if (!res.error) take(res); });
   }
 }
@@ -1528,6 +1649,8 @@ function walk(i, line, ms, from, to) {
   });
 }
 function peek(steps) {           // your own moves: no replay, but a stack draw or a theft shows its card
+  const taxed = steps.find(x => x.kind === 'travel' && x.tax && x.owner != null);
+  if (taxed) setTimeout(() => taxFlow(S.you, taxed.owner, taxed.tax), 650);          // after your pawn arrives
   const done = steps.find(x => x.kind === 'deliver');
   if (done) {
     celebrating = true; clearTimeout(peekTimer);
@@ -1537,6 +1660,12 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
     coinRain(done.pay);
     peekTimer = setTimeout(() => { celebrating = false; hideReveal(); $('banner').className = ''; render(S); }, HOLD + 600);
     return;
+  }
+  const swap = steps.find(x => x.kind === 'swap');
+  if (swap) {
+    const cards = d => Object.entries(d).flatMap(([a, n]) => Array.from({ length: n }, () => mc(a, { cls: 'sm' })));
+    reveal(`You trade ${cardsText(swap.give)} with ${S.teams[swap.other].name} for ${cardsText(swap.want)}`, [...cards(swap.give), ...cards(swap.want)]);
+    clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, HOLD);
   }
   const stolen = steps.find(x => x.kind === 'thief' && x.card);
   if (stolen) { reveal(`You take a ${stolen.card} from ${S.teams[stolen.victim].name}`, [mc(stolen.card, { cls: 'mid' })]); clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, HOLD); }
@@ -1573,6 +1702,41 @@ function coinRain(n) {
   tl.to(plus, { opacity: 1, y: -8, duration: .3, ease: 'power2.out' }, .3)
     .to(plus, { opacity: 0, y: -30, duration: .45, ease: 'power1.in' }, end)
     .to(bag, { opacity: 0, scale: .7, y: 6, duration: .3, ease: 'power2.in' }, end + .2);
+}
+// Bart 12-07: "when a player pays taxes, the money flows from the bag of the player to your bag, and the word Taxes fades
+// in". A bag opens on each seat's coins, the coins arc across (sideways eased, up then down: a throw) and the receiving bag
+// gives a little for each one.
+function taxFlow(from, to, n) {
+  const a = $('seat-' + from)?.querySelector('.coin img'), b = $('seat-' + to)?.querySelector('.coin img');
+  if (!a || !b || !MOTION || skip || !(n > 0)) return Promise.resolve();
+  const W = 64, C = 24, at = r => ({ x: r.left + r.width / 2, y: r.top - W * .4 });
+  const pa = at(a.getBoundingClientRect()), pb = at(b.getBoundingClientRect()), top = Math.max(90, Math.min(pa.y, pb.y) - 50);   // under the header
+  const fx = el('div', { class: 'taxfx' }), bags = [0, 1].map(() => el('img', { src: 'ui/bag.webp', alt: '' }));
+  const word = el('div', { class: 'taxword' }, 'Taxes');
+  fx.append(...bags, word);
+  document.body.append(fx);
+  gsap.set(bags, { width: W, xPercent: -50, yPercent: -50, transformOrigin: '50% 100%' });
+  gsap.set(bags[0], { left: pa.x, top: pa.y }); gsap.set(bags[1], { left: pb.x, top: pb.y });
+  gsap.set(word, { left: (pa.x + pb.x) / 2, top: (pa.y + pb.y) / 2, xPercent: -50, yPercent: -50, opacity: 0, scale: .8 });
+  const count = Math.min(n, 12), gap = .13, end = .4 + count * gap + .8;
+  return new Promise(done => {
+    const tl = gsap.timeline({ onComplete: () => { fx.remove(); done(); } });
+    tl.from(bags, { scale: .3, opacity: 0, y: 12, duration: .32, ease: 'back.out(2.2)', stagger: .08 })
+      .to(word, { opacity: 1, scale: 1, duration: .4, ease: 'back.out(1.6)' }, .2);
+    for (let i = 0; i < count; i++) {
+      const c = el('img', { src: 'ui/coin.webp', alt: '' }), t = .4 + i * gap;
+      fx.append(c);
+      gsap.set(c, { left: pa.x - C / 2, top: pa.y - C / 2 - 10, width: C, opacity: 0 });
+      tl.to(c, { opacity: 1, duration: .08 }, t)
+        .to(bags[0], { scaleY: 1.06, duration: .05, yoyo: true, repeat: 1 }, t)
+        .to(c, { x: pb.x - pa.x, rotation: gsap.utils.random(160, 340), duration: .75, ease: 'power1.inOut' }, t)
+        .to(c, { keyframes: [{ y: top - pa.y, duration: .36, ease: 'power2.out' }, { y: pb.y - pa.y, duration: .39, ease: 'power2.in' }] }, t)
+        .to(c, { opacity: 0, scale: .6, duration: .08 }, t + .7)
+        .to(bags[1], { scaleY: .9, scaleX: 1.06, duration: .06, yoyo: true, repeat: 1, ease: 'sine.inOut' }, t + .72);
+    }
+    tl.to(word, { opacity: 0, y: -18, duration: .45, ease: 'power1.in' }, end)
+      .to(bags, { opacity: 0, scale: .7, y: 6, duration: .3, ease: 'power2.in' }, end + .1);
+  });
 }
 function drawText(group) {     // "a boat from Venice, a horse and 2 cards from the stack"
   const open = group.filter(g => g.row || g.gift).map(g => 'a ' + g.card + (g.gift ? ` from ${town(g.gift)}` : '')), n = group.length - open.length;
@@ -1612,6 +1776,7 @@ async function showStep(st) {
         st.by_pass ? (st.n ? [mc(st.card, { cls: 'mid' })] : []) : Array.from({ length: st.n }, () => mc(st.animal, { cls: 'mid' })), [st.frm, st.to]);
       await walk(st.who, st.line, me ? 600 : 900, st.frm, st.to);
       applyStep(st);
+      if (st.tax && st.owner != null) await Promise.race([taxFlow(st.who, st.owner, st.tax), sleep(2800)]);   // Skip ends the wait
       if (!me) { blinkTowns([st.to]); await hold(HOLD); }
       return;
     }
@@ -1644,9 +1809,8 @@ async function showStep(st) {
       return hold(HOLD);
     case 'claim':
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'take' : 'takes'} ${town(st.town)}`, [cityCardMc(st.town, 'mid'), mc('knight', { cls: 'mid' })], [st.town]);
       blinkTowns([st.town]);
-      return hold(me ? 1200 : HOLD);
+      return cityNews(st, me);
     case 'deliver':
       if (me) { banner('You reached your objective', t.colour); coinRain(st.pay); }
       applyStep(st);
@@ -1689,6 +1853,41 @@ async function showStep(st) {
       applyStep(st);
   }
 }
+function castle(c) {             // the board's city piece, big, with a flag on each tower in the owner's colour
+  const s = sv('svg', { viewBox: '-14 -39 31 41', 'aria-hidden': 'true' });
+  const flag = (x, base, top, w, h) => {      // a pole from the roof at base, the cloth at its top
+    const g = sv('g', { class: 'flag' });
+    g.append(sv('line', { x1: x, y1: base, x2: x, y2: top - 1, stroke: '#000', 'stroke-width': 1.3, 'stroke-linecap': 'round' }),
+      sv('path', { class: 'cloth', d: `M${x} ${top}L${x + w} ${top + h * .5}L${x} ${top + h}Z`, fill: c, stroke: '#000', 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+    return g;
+  };
+  s.append(flag(-4.5, -19.5, -37, 11, 7), flag(8.5, -9, -22, 7.5, 5), cityPiece(1, 3, c));
+  s.lastChild.setAttribute('transform', 'translate(0 0) scale(1)');
+  return s;
+}
+function cityNews(st, me) {      // Bart 12-07: a notification when a city changes hands, with its flags in the player's colour
+  const box = $('citynews'), c = S.teams[st.who].colour, name = town(st.town);
+  const was = st.prev !== null && st.prev !== undefined ? `Taken from ${st.prev === S.you ? 'you' : S.teams[st.prev].name}.` : '';
+  box.style.setProperty('--c', c);
+  box.replaceChildren(castle(c), el('div', {}, el('h3', {}, 'City taken!'),
+    el('p', {}, me ? `${name} is now under your control.` : `${name} is now under the control of ${S.teams[st.who].name}.`),
+    was ? el('p', { class: 'was' }, was) : ''));
+  box.className = 'on';
+  const tl = MOTION ? gsap.timeline() : null;
+  if (tl) {
+    tl.from(box, { y: -24, opacity: 0, scale: .92, duration: .35, ease: 'back.out(1.6)' })
+      .from(box.querySelector('svg > g:last-child'), { scale: 0, transformOrigin: '50% 100%', duration: .4, ease: 'back.out(2)' }, '-=.15')
+      .from(box.querySelectorAll('.flag line'), { scaleY: 0, transformOrigin: '50% 100%', duration: .3, ease: 'power2.out', stagger: .08 }, '-=.1')
+      .from(box.querySelectorAll('.flag .cloth'), { scaleX: 0, transformOrigin: '0% 50%', duration: .35, ease: 'back.out(2)', stagger: .08 }, '-=.15')
+      .from(box.querySelectorAll('h3, p'), { y: 8, opacity: 0, duration: .25, stagger: .07 }, '<')
+      .to(box.querySelectorAll('.flag .cloth'), { skewY: 8, scaleX: .86, transformOrigin: '0% 50%', duration: .45, ease: 'sine.inOut', yoyo: true, repeat: 5, stagger: .12 });
+  }
+  return new Promise(r => setTimeout(r, skip ? 1400 : me ? 2600 : 2200)).then(() => {     // not sleep(): Skip does not jump it
+    const done = () => { tl?.kill(); box.className = ''; box.removeAttribute('style'); box.replaceChildren(); };
+    if (!MOTION) return done();
+    return new Promise(r => gsap.to(box, { y: -16, opacity: 0, duration: .25, ease: 'power2.in', onComplete: () => { done(); r(); } }));
+  });
+}
 function robberNews(st, who) {      // waits for Go on (or 9 s, so a turn clock is not eaten); Skip does not jump it
   return new Promise(done => {
     let id = null;
@@ -1710,7 +1909,7 @@ async function play() {
   closeTown(); prompt(); renderBoard();
   while (queue.length) {
     const st = queue.shift();
-    if (skip && st.kind !== 'robber') { applyStep(st); continue; }
+    if (skip && st.kind !== 'robber' && st.kind !== 'claim') { applyStep(st); continue; }     // big news is never skipped
     await showStep(st);
     if (!['turn', 'round'].includes(st.kind)) hideReveal();
   }
@@ -1866,7 +2065,8 @@ function rules() {
     ...['Your turn: a card from the stack comes by itself, then you pick 1 more, open or from the stack. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
-      'Buy the goods on your objective card, then bring them to its city: it pays coins and gives you special cards.',
+      'Buy the goods on your objective card, then bring them to its city: it pays coins and gives you 1 special card. Coins buy goods, transport cards and special cards.',
+      'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 3. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',
       'Thief: take 1 transport card blind from another player. Saboteur: block a road with the one saboteur tile. A knight clears it, but then you cannot travel that turn. Another Saboteur moves the tile.',
       'Knights take capitals (1 for a free one, 2 for a rival\'s, 3 if fortified). You earn from goods bought in your region and tax from rivals who enter.',
