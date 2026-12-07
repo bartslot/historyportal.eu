@@ -17,7 +17,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from play import COLOUR, HUMAN_COLOURS, NAMES, Nope, Table
+from play import AVATARS, NAMES, Nope, Table
 
 CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'      # no 0/O, 1/I: easy to read off the class screen
 MAX_SEATS = 5
@@ -28,9 +28,10 @@ OPEN_HOURS = 2          # a lobby shows in the start screen's list of open games
 
 
 class Room:
-    def __init__(self, code: str, host: str, bots: list, secs: int):
+    def __init__(self, code: str, host: str, bots: list, secs: int, ava=None):
         self.code, self.bots, self.secs = code, bots, secs
         self.seats = [{'kind': 'human', 'name': host, 'token': token()}]
+        self.seats[0]['ava'] = free_ava(self, ava)
         self.table, self.ver, self.created = None, 0, time.time()
 
     @property
@@ -48,12 +49,30 @@ class Room:
     def page(self, tok: str) -> dict:
         base = {'code': self.code, 'v': self.ver, 'host': tok == self.host, 'secs': self.secs}
         if self.table is None:
-            colours = iter(HUMAN_COLOURS)
-            seats = [{'name': x['name'], 'kind': 'human', 'colour': next(colours)} for x in self.seats]
-            seats += [{'name': NAMES[b], 'kind': 'bot', 'colour': COLOUR[b]} for b in self.bots]
+            seats = [{'name': x['name'], 'kind': 'human', 'ava': x['ava'], 'colour': AVATARS[x['ava']]} for x in self.seats]
+            seats += [{'name': NAMES[b], 'kind': 'bot', 'ava': a, 'colour': AVATARS[a]} for b, a in zip(self.bots, bot_avas(self))]
             return {**base, 'lobby': True, 'you': self.seat_of(tok), 'seats': seats, 'bots': self.bots,
                     'botkinds': {k: NAMES[k] for k in BOT_KINDS}, 'max': MAX_SEATS, 'timers': TIMERS}
         return {**base, 'lobby': False, **self.table.state(self.seat_of(tok))}
+
+
+# Bart 2026-12-07: "a character that is already picked cannot be picked by other players". Players hold their merchant;
+# bots take what is left, from the end of the row, and step aside when a player picks theirs.
+def taken(room: Room, skip=None) -> set:
+    return {x['ava'] for x in room.seats if x.get('ava') is not None and x is not skip}
+
+
+def free_ava(room: Room, want=None, skip=None) -> int:
+    """The merchant asked for when nobody holds it, else a free one at random."""
+    used = taken(room, skip)
+    if isinstance(want, int) and not isinstance(want, bool) and 0 <= want < len(AVATARS) and want not in used:
+        return want
+    return random.choice([i for i in range(len(AVATARS)) if i not in used])
+
+
+def bot_avas(room: Room) -> list:
+    used = taken(room)
+    return [i for i in reversed(range(len(AVATARS))) if i not in used][:len(room.bots)]
 
 
 def token() -> str:
@@ -95,7 +114,11 @@ def load(data: Path, code: str) -> Room:
     f = data / f'{code}.pickle'
     if not f.exists():
         raise Nope(f'No game with the code {code}.')
-    return pickle.loads(f.read_bytes())
+    room = pickle.loads(f.read_bytes())
+    for x in room.seats:                    # a lobby from before the merchants: each player gets a free one
+        if x.get('ava') is None:
+            x['ava'] = free_ava(room, skip=x)
+    return room
 
 
 def save(data: Path, room: Room):
@@ -179,7 +202,8 @@ def new(data: Path, body: dict) -> dict:
         with locked(data, code):
             if (data / f'{code}.pickle').exists():
                 continue
-            room = Room(code, clean_name(body.get('name')), clean_bots(body.get('bots')), secs if secs in TIMERS else 90)
+            room = Room(code, clean_name(body.get('name')), clean_bots(body.get('bots')), secs if secs in TIMERS else 90,
+                        body.get('ava'))
             if body.get('start'):                     # play against the bots now, no lobby
                 start_table(room)
             save(data, room)
@@ -204,9 +228,25 @@ def join(room: Room, body: dict) -> dict:
     while name in names:
         name = f'{name[:13]} {n}'
         n += 1
-    seat = {'kind': 'human', 'name': name, 'token': token()}
+    seat = {'kind': 'human', 'name': name, 'token': token(), 'ava': free_ava(room, body.get('ava'))}
     room.seats.append(seat)
     return {'token': seat['token'], **room.page(seat['token'])}
+
+
+def pick_ava(room: Room, body: dict) -> dict:
+    """A player picks another merchant in the lobby."""
+    if room.table:
+        raise Nope('The game has started.')
+    tok = body.get('token')
+    seat = room.seats[room.seat_of(tok)]
+    want = body.get('ava')
+    if not isinstance(want, int) or isinstance(want, bool) or not 0 <= want < len(AVATARS):
+        raise Nope('Pick a merchant.')
+    holder = next((x for x in room.seats if x.get('ava') == want and x is not seat), None)
+    if holder:
+        raise Nope(f'{holder["name"]} has this merchant. Pick another one.')
+    seat['ava'] = want
+    return room.page(tok)
 
 
 def host_only(room: Room, body: dict):
@@ -227,8 +267,8 @@ def set_bots(room: Room, body: dict) -> dict:
 def start_table(room: Room):
     if len(room.seats) + len(room.bots) < 2:
         raise Nope('A game needs at least 2 players or bots.')
-    seats = [{'kind': 'human', 'name': x['name'], 'token': x['token']} for x in room.seats]
-    seats += [{'kind': 'bot', 'persona': b} for b in room.bots]
+    seats = [{'kind': 'human', 'name': x['name'], 'token': x['token'], 'ava': x['ava']} for x in room.seats]
+    seats += [{'kind': 'bot', 'persona': b, 'ava': a} for b, a in zip(room.bots, bot_avas(room))]
     room.table = Table(seats, random.randrange(10**6), secs=room.secs)
 
 
@@ -281,7 +321,7 @@ def state(room: Room, body: dict) -> dict:
     return room.page(tok)
 
 
-OPS = {'join': join, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay, 'state': state}
+OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay, 'state': state}
 
 
 def read_page(data: Path, code: str, tok: str, v=None, after=None) -> tuple:

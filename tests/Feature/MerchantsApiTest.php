@@ -56,6 +56,12 @@ class MerchantsApiTest extends TestCase
         $this->postJson('/api/merchants/tick', ['code' => 'K7QP'])->assertOk()->assertJson(['op' => 'tick']);
     }
 
+    public function test_picking_a_merchant_is_a_move(): void
+    {
+        $this->postJson('/api/merchants/ava', ['code' => 'K7QP', 'ava' => 3])
+            ->assertOk()->assertJson(['op' => 'ava', 'got' => ['ava' => 3]]);
+    }
+
     public function test_an_unknown_move_is_404(): void
     {
         $this->postJson('/api/merchants/hack', [])->assertNotFound();

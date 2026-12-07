@@ -60,6 +60,17 @@
   .seatlist { display: grid; gap: 8px; margin: 10px 0 14px; }
   .seatlist div { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 10px; background: var(--panel2); font-weight: 600; }
   .seatlist .tag { margin-left: auto; font-size: 12px; color: var(--mute); font-weight: 500; }
+  .seatlist img { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); flex: none; }
+  /* Bart 2026-12-07: pick a merchant, play in the colour of their clothes; one someone holds can't be picked */
+  .avas { display: grid; grid-template-columns: repeat(6, 44px); gap: 10px; padding: 4px; }
+  .avas button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: 0 0 0 2px var(--c);
+                 transition: transform .15s ease-out, box-shadow .15s ease-out; }
+  .avas button img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+  .avas button:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); }
+  .avas button.on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--c); transform: scale(1.06); }
+  .avas button:disabled { opacity: 1; cursor: not-allowed; box-shadow: 0 0 0 2px var(--line); }
+  .avas button:disabled img { filter: grayscale(1) brightness(.4); }
+  @media (prefers-reduced-motion: reduce) { .avas button { transition: none; } }
   .robnews { display: flex; gap: 16px; align-items: center; margin: 8px 0 4px; }
   .robnews .seatlist { flex: 1; margin: 0; }
   .robnews .hit .tag { color: #fca5a5; font-size: 14px; font-weight: 700; }
@@ -145,10 +156,17 @@
   #others { position: absolute; top: calc(var(--my) + 8px); left: calc(var(--mx) + var(--mw) * .115); width: calc(var(--mw) * .87);
             display: flex; gap: 8px; justify-content: flex-start; }
   #youseat { position: absolute; left: calc(var(--mx) + var(--mw) * .47); bottom: calc(var(--my) + 10px); }
-  .seat { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; width: calc(var(--mw) * .205);
+  .seat { position: relative; display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; align-items: center; width: calc(var(--mw) * .205);
           max-width: 250px; min-width: 176px; padding: 6px 10px 6px 8px; border-radius: 10px; background: rgba(15, 23, 42, .9);
           border: 1px solid var(--line); border-left: 6px solid var(--c); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: box-shadow .2s, transform .2s; }
   .seat.active { box-shadow: 0 0 0 2px var(--amber), 0 8px 20px rgba(0, 0, 0, .45); transform: translateY(-2px); }
+  .seat .sava { grid-row: span 3; width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); }
+  .seat.you .sava { width: 50px; height: 50px; }
+  .seat:not(.you) .sava { grid-area: 1 / 1 / 4; }              /* the name gets the whole top row, coins sit under it */
+  .seat:not(.you) .sname { grid-area: 1 / 2 / 2 / 4; }
+  .seat:not(.you) .coin { grid-area: 2 / 2 / 4; }
+  .seat:not(.you) .smeta { grid-area: 2 / 3; }
+  .seat:not(.you) .chips { grid-area: 3 / 3; }
   .seat .coin { grid-row: span 3; display: flex; align-items: center; gap: 3px; position: relative; }
   .seat .coin img { width: 34px; display: block; }
   .seat .coin b { font: 700 20px Georgia, serif; color: #f2e6c8; min-width: 24px; }
@@ -158,7 +176,7 @@
   .seat .chips span { display: inline-flex; align-items: center; gap: 2px; }
   .seat .chips img { height: 18px; width: 18px; object-fit: contain; }
   .seat .bot { position: absolute; right: 6px; top: 6px; height: 32px; font-size: 12px; padding: 0 8px; }
-  .seat.you { width: auto; max-width: none; grid-template-columns: auto auto auto; }
+  .seat.you { width: auto; max-width: none; grid-template-columns: auto auto auto auto; }
   .seat.you .coin img { width: 46px; } .seat.you .coin b { font-size: 26px; }
   .seat .ans { position: absolute; left: -10px; top: -10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
                border: 2px solid #000; color: #fff; }
@@ -389,6 +407,7 @@
   .gava { position: relative; z-index: 1; width: 78px; height: 78px; margin-bottom: -14px; border-radius: 50%; display: grid; place-items: center;
     background: radial-gradient(#22324f, #0f1a2e); border: 3px solid #d9b45a; box-shadow: 0 0 0 3px var(--c), 0 6px 14px rgba(0, 0, 0, .5); }
   .gava svg { width: 52px; height: 64px; }
+  .gava img { width: 100%; height: 100%; border-radius: 50%; display: block; }
   .p1 .gava { width: 100px; height: 100px; }
   .p1 .gava svg { width: 68px; height: 84px; }
   .p1 .gava::after { content: ''; position: absolute; inset: -46px; z-index: -1; border-radius: 50%; animation: gspin 1.6s linear infinite;
@@ -409,10 +428,11 @@
   .gflag { width: 58px; height: calc(var(--h) - 8px); display: grid; place-items: center; background: var(--c); color: #f6d77a;
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); font: 700 28px Georgia, serif; text-shadow: 0 2px 0 #1d140a; }
   .grows { display: grid; gap: 8px; margin-top: 18px; }
-  .grows div { display: grid; grid-template-columns: 40px 12px 1fr auto 130px; gap: 14px; align-items: center; height: 44px; padding: 0 16px;
+  .grows div { display: grid; grid-template-columns: 40px 32px 1fr auto 130px; gap: 14px; align-items: center; height: 44px; padding: 0 16px;
     border-radius: 10px; background: #16233c; border: 1px solid #2b3a58; text-align: left; font-size: 14px; }
   .grows i { font: 700 16px Georgia, serif; color: #f2e6c8; line-height: 28px; text-align: center; border: 1.5px solid #c9a253; border-radius: 8px; }
-  .grows .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .grows .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); justify-self: center; }
+  .grows .gpic { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); }
   .gnew { height: 44px; margin-top: 20px; padding: 0 48px; border-radius: 22px; border: 2px solid #8a6a2a; color: #1d140a;
     background: linear-gradient(#f6d77a, #d9a441); font: 700 18px Georgia, serif; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
   #offer { position: fixed; right: 360px; bottom: 170px; z-index: 12; width: 360px; display: none; }
@@ -480,6 +500,7 @@
       <form class="box" id="newform">
         <h2>Start a game</h2>
         <div class="field"><label for="nname">Your name</label><input id="nname" maxlength="16" autocomplete="nickname" required></div>
+        <div class="field"><label id="navashead">Your merchant</label><div class="avas" id="navas" role="radiogroup" aria-labelledby="navashead"></div></div>
         <div class="row" style="margin-bottom:12px">
           <span class="note" style="font-size:13px;font-weight:600">Bots</span>
           <span class="stepper"><button type="button" class="icon" id="botminus" aria-label="Fewer bots">-</button><b id="botn">2</b><button type="button" class="icon" id="botplus" aria-label="More bots">+</button></span>
@@ -499,11 +520,18 @@
 <!-- lobby ------------------------------------------------------------------------------------------------------------ -->
 <div class="screen" id="lobby" hidden>
   <div class="wrap">
+    <div>
     <div class="box">
       <div class="note" style="font-size:14px">Go to <b id="lobbyurl"></b> and pick the game with this code:</div>
       <div class="bigcode" id="lobbycode"></div>
       <div class="note" id="lobbywho" style="font-size:14px"></div>
       <button class="big tourbtn" type="button" data-from="lobby"><svg class="i" viewBox="0 0 24 24"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>Watch how to play while you wait</button>
+    </div>
+    <div class="box">
+      <h2 id="lavashead">Pick your merchant</h2>
+      <div class="note" style="font-size:14px;margin:-6px 0 12px">You play in the colour of their clothes.</div>
+      <div class="avas" id="lavas" role="radiogroup" aria-labelledby="lavashead"></div>
+    </div>
     </div>
     <div class="box">
       <h2>Players <span class="note" id="lobbycount"></span></h2>
@@ -649,6 +677,18 @@ function el(tag, attrs = {}, ...kids) {
   for (const k of kids) if (k != null && k !== false) e.append(k);
   return e;
 }
+// Bart 2026-12-07: twelve merchants to pick from (ava/<i>.webp); you play in the colour of their clothes. Same list as
+// AVATARS in play.py (test_merchants checks).
+const AVA = ['#c8372d', '#dfa324', '#3b82c4', '#4f8a3a', '#e67e22', '#7e4fa3', '#2a9d8f', '#2c4c9c', '#9e2a3a', '#5d7290', '#8b5a2b', '#b2457f'];
+const avaImg = (i, cls) => el('img', { class: cls, src: `ava/${i}.webp`, alt: '' });
+const avaWish = { get() { const n = +localStorage.getItem('mb-ava'); return Number.isInteger(n) && localStorage.getItem('mb-ava') !== null && AVA[n] ? n : null; },
+                  set(i) { localStorage.setItem('mb-ava', String(i)); } };
+function avaPicker(box, mine, holders, pick) {        // holders: merchant -> the player who has it (they can't be picked)
+  box.replaceChildren(...AVA.map((c, i) => el('button', {
+    type: 'button', class: i === mine ? 'on' : '', style: `--c:${c}`, role: 'radio', 'aria-checked': String(i === mine), disabled: !!holders[i],
+    title: holders[i] ? `${holders[i]} has this merchant` : '', 'aria-label': holders[i] ? `Merchant ${i + 1}, ${holders[i]} has it` : `Merchant ${i + 1}`,
+    onclick: () => pick(i) }, avaImg(i))));
+}
 function sv(tag, attrs = {}) {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -766,6 +806,9 @@ const BOT_ORDER = ['balanced', 'han', 'eco', 'warlord', 'traveller'];
 function bootStart() {
   const saved = store.get(), q = new URLSearchParams(location.search).get('code');
   $('jname').value = $('nname').value = (saved && saved.name) || '';
+  if (avaWish.get() === null) avaWish.set(Math.floor(Math.random() * AVA.length));
+  const drawAvas = () => avaPicker($('navas'), avaWish.get(), {}, i => { avaWish.set(i); drawAvas(); });
+  drawAvas();
   loadGames();
   $('botminus').onclick = () => { botN = Math.max(0, botN - 1); $('botn').textContent = botN; };
   $('botplus').onclick = () => { botN = Math.min(4, botN + 1); $('botn').textContent = botN; };
@@ -775,7 +818,7 @@ function bootStart() {
     if (!code) return;
     $('joinerr').textContent = '';
     const old = store.get();
-    const res = await post('join', { code, name, token: old && old.code === code ? old.token : undefined });
+    const res = await post('join', { code, name, ava: avaWish.get(), token: old && old.code === code ? old.token : undefined });
     if (res.error) { $('joinerr').textContent = res.error; return; }
     enter({ ...res, code }, name);
   };
@@ -784,7 +827,7 @@ function bootStart() {
     const mode = e.submitter && e.submitter.dataset.mode, name = $('nname').value.trim();
     $('newerr').textContent = '';
     const bots = BOT_ORDER.slice(0, mode === 'bots' ? Math.max(1, botN) : botN);
-    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots' });
+    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots', ava: avaWish.get() });
     if (res.error) { $('newerr').textContent = res.error; return; }
     startedNow = mode === 'bots';
     enter(res, name);
@@ -824,8 +867,10 @@ function showLobby(p) {
   const host = p.seats[0];
   $('lobbywho').textContent = p.host ? 'You are the host. Start when everyone is in.' : `Waiting for ${host.name} to start the game.`;
   $('lobbycount').textContent = `${p.seats.length} of ${p.max}`;
-  $('lobbyseats').replaceChildren(...p.seats.map((s, i) => el('div', {}, el('span', { class: 'dot', style: `background:${s.colour}` }), s.name,
+  $('lobbyseats').replaceChildren(...p.seats.map((s, i) => el('div', { style: `--c:${s.colour}` }, avaImg(s.ava), s.name,
     el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 ? 'host' : i === p.you ? 'you' : ''))));
+  const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
+  avaPicker($('lavas'), p.seats[p.you].ava, holders, i => { avaWish.set(i); lobbyOp('ava', { ava: i }); });
   $('hostctl').hidden = !p.host;
   $('lbotn').textContent = p.bots.length;
   $('lsecs').value = String(p.secs);
@@ -969,7 +1014,7 @@ function renderSeats() {
     shownCoins[t.i] = t.coins;
     const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { title: `${n} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(n))));
     const box = el('div', { class: `seat ${me ? 'you' : ''} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}`, id: 'seat-' + t.i },
-      coin, el('div', { class: 'sname' }, (me ? 'You' : t.name) + ` (${t.score} points)`), el('div', { class: 'smeta', title: seatMeta(t) }, seatMeta(t)), chips);
+      t.ava != null ? avaImg(t.ava, 'sava') : el('span', { class: 'sava', style: 'background:var(--c)' }), coin, el('div', { class: 'sname', title: `${t.name}, ${t.score} points` }, (me ? 'You' : t.name) + ` (${t.score} points)`), el('div', { class: 'smeta', title: seatMeta(t) }, seatMeta(t)), chips);
     const a = answers[t.i];
     if (S.deal && S.deal.from === S.you && a) box.append(el('span', { class: 'ans', style: `background:${a === 'yes' ? 'var(--ok)' : 'var(--bad)'}` }, icon(a === 'yes' ? 'check' : 'x')));
     if (!me && t.human && S.host && S.phase !== 'over' && t.i === S.cur && !playing)
@@ -1404,7 +1449,7 @@ function gameOver() {
   const step = t => {
     const place = ranked.indexOf(t) + 1;
     return el('div', { class: `gstep p${place}`, style: `--c:${t.colour}` },
-      el('div', { class: 'gava' }, castle(t.colour)),
+      el('div', { class: 'gava' }, t.ava != null ? avaImg(t.ava) : castle(t.colour)),
       el('div', { class: 'gcard' }, el('b', {}, nm(t)),
         el('div', { class: 'gstat' }, el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t)))),
       el('div', { class: 'gblock' }, el('div', { class: 'gflag' }, String(place))));
@@ -1415,7 +1460,7 @@ function gameOver() {
     el('div', { class: 'note' }, 'Most points wins: coins, plus 2 for every capital you own. A tie goes to more deliveries.'),
     el('div', { class: 'gstage' }, ...order.map(step)),
     ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { style: `--c:${t.colour}` },
-      el('i', {}, String(j + 4)), el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t))))) : null,
+      el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t))))) : null,
     el('button', { class: 'gnew', onclick: () => { store.clear(); location.href = location.pathname; } }, 'New game')));
   $('modal').dataset.kind = 'over';
   if (!MOTION) return;

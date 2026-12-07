@@ -35,6 +35,10 @@ SPECIAL_NAME = {'knight': 'Knight', 'fortify': 'Fortify', 'pass_mountains': 'Fre
                 'saboteur': 'Saboteur'}
 DEFAULT_BOTS = ['balanced', 'han', 'eco', 'warlord']
 HUMAN_COLOURS = ['#dc2626', '#2563eb', '#db2777', '#0d9488', '#92400e', '#65a30d']   # red, blue, pink, teal, brown, lime
+# Bart 2026-12-07: a player picks a merchant (ava/<i>.webp, cut from avatars/sheet.webp) and plays in the colour of their
+# clothes. Same list as AVA in merchants.html (test_merchants checks).
+AVATARS = ['#c8372d', '#dfa324', '#3b82c4', '#4f8a3a', '#e67e22', '#7e4fa3',    # red cap, yellow robe, blue veil, green robe, orange wrap, purple turban
+           '#2a9d8f', '#2c4c9c', '#9e2a3a', '#5d7290', '#8b5a2b', '#b2457f']    # jade, blue turban, red fur, straw hat, brown, plum veil
 XY = build.town_xy() if build else {k: tuple(v) for k, v in polosim.baked()['xy'].items()}
 
 
@@ -120,7 +124,9 @@ class Table(Game):
         self.meta = order
         self.humans = {i for i, x in enumerate(order) if x['kind'] == 'human'}
         free = iter(HUMAN_COLOURS)
-        self.colours = [COLOUR[x['persona']] if x['kind'] == 'bot' else next(free) for x in order]
+        self.avas = [x.get('ava') for x in order]
+        self.colours = [AVATARS[x['ava']] if x.get('ava') is not None else COLOUR[x['persona']] if x['kind'] == 'bot'
+                        else next(free) for x in order]
         super().__init__(['you' if x['kind'] == 'human' else x['persona'] for x in order], rng, polosim.options([]))
         self.run()
 
@@ -133,6 +139,7 @@ class Table(Game):
             if b and not (len(b) == 2 and any(e[0] in b for e in EDGES.get(min(b), []))):
                 d['block'] = None
             d['board'] = BOARD
+        d.setdefault('avas', [None] * len(d['teams']))   # a game from before the merchants: castles stand in
         if getattr(d.get('opt'), 'cap', 0):      # Bart 12-07: no limit on capitals any more, old games included
             d['opt'].cap = 0
         self.__dict__.update(d)
@@ -969,7 +976,7 @@ class Table(Game):
             'moved': mine and self.moved, 'cleared': mine and getattr(self, 'cleared', False),
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
             'you': t.i, 'cur': self.cur, 'cap': self.opt.cap, 'cappts': self.opt.cappts,
-            'teams': [{'i': x.i, 'persona': x.persona, 'name': self.label(x), 'colour': self.colours[x.i],
+            'teams': [{'i': x.i, 'persona': x.persona, 'name': self.label(x), 'colour': self.colours[x.i], 'ava': self.avas[x.i],
                        'human': x.i in self.humans, **self.seat(x)} for x in self.teams],
             'hand': dict(+t.hand), 'obj': self.objective(t.obj) if t.obj else None, 'objs': [self.objective(o) for o in t.objs],
             'offer': [{**self.objective(o), 'sources': self.where_to_buy(o)} for o in self.offer] if self.offer and mine else None,
@@ -1039,7 +1046,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)|tour/[a-z]+-[0-9a-f]{8}\.mp3', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')
