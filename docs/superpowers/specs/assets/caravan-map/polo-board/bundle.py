@@ -52,36 +52,42 @@ def green_key(src: Path, dst: Path, width: int) -> None:
     im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(dst, 'WEBP', quality=88)
 
 
-def avatars(sheet: Path, out: Path, size: int = 192) -> None:
-    """Bart 2026-12-07: the twelve merchants a player picks from, cut from his 4 x 3 sheet (cells on white gutters) and
-    masked round: ava/0.webp .. ava/11.webp, row by row. Their colours are AVATARS in play.py."""
+def avatars(sheet: Path, out: Path, size: int = 192) -> int:
+    """Bart 2026-12-07: the merchants a player picks from, cut from his sheet of figures on plain paper and masked round:
+    ava/0.webp, ava/1.webp ... row by row, left to right. Their colours are AVATARS in play.py. Returns how many."""
     import numpy as np
     from PIL import ImageDraw
+    from scipy import ndimage
     im = Image.open(sheet).convert('RGB')
-    white = np.asarray(im).min(2) > 245
-    def cells(gutter, n: int) -> list:             # the n longest runs that are not gutter
-        runs, start = [], None
-        for i, g in enumerate(gutter):
-            if not g and start is None:
-                start = i
-            if g and start is not None:
-                runs.append((start, i))
-                start = None
-        if start is not None:
-            runs.append((start, len(gutter)))
-        return sorted(sorted(runs, key=lambda r: r[1] - r[0])[-n:])
-    cols, rows = cells(white.mean(0) >= .97, 4), cells(white.mean(1) >= .97, 3)
+    a = np.asarray(im).astype(int)
+    edge = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
+    paper = np.median(edge, 0)
+    ink = (np.abs(a - paper).sum(2) > 70) | (a.mean(2) < 140)          # anything that is not the paper
+    blobs, n = ndimage.label(ndimage.binary_fill_holes(ndimage.binary_closing(ink, iterations=4)))
+    sizes = ndimage.sum(ink, blobs, range(1, n + 1))
+    figures = [i + 1 for i in range(n) if sizes[i] > sizes.max() * .3]  # specks of paper texture drop out
+    boxes = {f: ndimage.find_objects((blobs == f).astype(int))[0] for f in figures}
+    rows = sorted({round(boxes[f][0].start / (im.height / 4)) for f in figures})
+    order = sorted(figures, key=lambda f: (rows.index(round(boxes[f][0].start / (im.height / 4))), boxes[f][1].start))
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob('*.webp'):
+        old.unlink()
     big = size * 4                                  # mask at 4x, then shrink: a smooth edge
     mask = Image.new('L', (big, big), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
-    for n, (y0, y1) in enumerate((r for r in rows for _ in cols)):
-        x0, x1 = cols[n % 4]
-        d = min(x1 - x0, y1 - y0) - 6
-        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-        cell = im.crop((cx - d // 2, cy - d // 2, cx - d // 2 + d, cy - d // 2 + d)).resize((big, big), Image.LANCZOS).convert('RGBA')
-        cell.putalpha(mask)
-        cell.resize((size, size), Image.LANCZOS).save(out / f'{n}.webp', 'WEBP', quality=82)
+    clean = a.copy()
+    for n, f in enumerate(order):
+        ys, xs = boxes[f]
+        side = max(xs.stop - xs.start, ys.stop - ys.start) + 8
+        x0, y0 = (xs.start + xs.stop) // 2 - side // 2, ys.start - 6                 # head at the top, shoulders cut by the round
+        cell = clean.copy()
+        cell[(blobs != f) & (blobs > 0)] = paper.astype(int)                         # a neighbour's elbow is not in my picture
+        pic = Image.fromarray(cell.astype('uint8')).crop((x0, y0, x0 + side, y0 + side))
+        pic = Image.new('RGB', pic.size, tuple(int(c) for c in paper)) if pic.getbbox() is None else pic
+        pic = pic.resize((big, big), Image.LANCZOS).convert('RGBA')
+        pic.putalpha(mask)
+        pic.resize((size, size), Image.LANCZOS).save(out / f'{n}.webp', 'WEBP', quality=82)
+    return len(order)
 
 
 def main() -> None:

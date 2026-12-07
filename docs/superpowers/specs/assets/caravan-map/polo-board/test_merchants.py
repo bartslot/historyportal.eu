@@ -269,7 +269,7 @@ def avatars_check():
     from play import AVATARS
     html = Path(__file__).with_name('merchants.html').read_text()
     assert json.loads(re.search(r"const AVA = (\[[^\]]*\])", html).group(1).replace("'", '"')) == AVATARS
-    assert len(set(AVATARS)) == len(AVATARS) == 12
+    assert len(set(AVATARS)) == len(AVATARS) == len(list(Path.home().glob('BartsMedia/historyportal/topics/caravan-game/v4/web/ava/*.webp')))
     with tempfile.TemporaryDirectory() as d:
         data = Path(d)
         host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han', 'eco'], 'ava': 4}))

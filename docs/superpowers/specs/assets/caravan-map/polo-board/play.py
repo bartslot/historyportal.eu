@@ -37,8 +37,8 @@ DEFAULT_BOTS = ['balanced', 'han', 'eco', 'warlord']
 HUMAN_COLOURS = ['#dc2626', '#2563eb', '#db2777', '#0d9488', '#92400e', '#65a30d']   # red, blue, pink, teal, brown, lime
 # Bart 2026-12-07: a player picks a merchant (ava/<i>.webp, cut from avatars/sheet.webp) and plays in the colour of their
 # clothes. Same list as AVA in merchants.html (test_merchants checks).
-AVATARS = ['#c8372d', '#dfa324', '#3b82c4', '#4f8a3a', '#e67e22', '#7e4fa3',    # red cap, yellow robe, blue veil, green robe, orange wrap, purple turban
-           '#2a9d8f', '#2c4c9c', '#9e2a3a', '#5d7290', '#8b5a2b', '#b2457f']    # jade, blue turban, red fur, straw hat, brown, plum veil
+AVATARS = ['#c8372d', '#d9a21b', '#3b8fd4', '#4f8a3a', '#e67e22', '#7e4fa3', '#2a9d8f',   # red cap, yellow robe, blue veil, fur hat, yellow wrap, purple turban, jade
+           '#a63d7a', '#8e2433', '#93b43a', '#2c4c9c', '#d9507a', '#8b5a2b']              # eye patch, archer, donkey rider, blue hood, coin scarf, monk
 XY = build.town_xy() if build else {k: tuple(v) for k, v in polosim.baked()['xy'].items()}
 
 
