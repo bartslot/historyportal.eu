@@ -315,12 +315,36 @@ def avatars_check():
         g = ok(handle(data, 'start', {'code': code, 'token': host['token']}))
         assert sorted(t['ava'] for t in g['teams']) == sorted(avas)
         assert all(t['colour'] == AVATARS[t['ava']] for t in g['teams'])
+        t = merchants.load(data, code).table         # a game saved on an older merchant list: the colour follows the picture
+        t.__setstate__({**t.__dict__, 'avas': [12] + t.avas[1:], 'colours': ['#8b5a2b'] + t.colours[1:]})
+        assert t.avas[0] == 0 and t.colours[0] == AVATARS[0], (t.avas, t.colours)
     print('avatars ok')
+
+
+def leave_check():
+    """Bart 12-07: a player who leaves hands the seat to a bot; in the lobby the seat frees up and the next player hosts."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han'], 'secs': 90}))
+        code = host['code']
+        sem = ok(handle(data, 'join', {'code': code, 'name': 'Sem'}))
+        ok(handle(data, 'leave', {'code': code, 'token': host['token']}))
+        lob = ok(handle(data, 'ava', {'code': code, 'token': sem['token'], 'ava': 3}))
+        assert lob['host'] and [s['name'] for s in lob['seats'] if s['kind'] == 'human'] == ['Sem'], lob['seats']
+        ana = ok(handle(data, 'join', {'code': code, 'name': 'Ana'}))
+        ok(handle(data, 'start', {'code': code, 'token': sem['token']}))
+        ok(handle(data, 'leave', {'code': code, 'token': ana['token']}))
+        t = merchants.load(data, code).table
+        i = next(i for i, x in enumerate(t.meta) if x.get('token') == ana['token'])
+        assert i not in t.humans and t.label(t.teams[i]) == 'Ana (bot)'
+        ok(handle(data, 'leave', {'code': code, 'token': ana['token']}))     # twice: no error
+    print('leave ok')
 
 
 if __name__ == '__main__':
     t0 = time.time()
     avatars_check()
+    leave_check()
     open_games_check()
     cards_check()
     rules_check()

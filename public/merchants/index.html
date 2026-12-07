@@ -188,7 +188,7 @@
   /* Bart 12-07: "make the players marker real 3D (not fake 2D) and bigger": three.js pawns on a see-through layer over the
      board. The SVG pawns stay as invisible anchors, so every walk and replay moves the 3D ones too. */
   #pawn3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  body.pawn3d #pawns > g > * { visibility: hidden; }
+  body.pawn3d #pawns > g > *, body.pawn3d #ov .cityp > * { visibility: hidden; }
   #map image { filter: saturate(.92) sepia(.12); }
   #layer { position: absolute; inset: 0; pointer-events: none;
            --mw: min(97cqw, 95cqh * 1.7706); --mh: calc(var(--mw) / 1.7706); --mx: calc((100cqw - var(--mw)) / 2); --my: calc((100cqh - var(--mh)) / 2); }
@@ -203,6 +203,7 @@
   #townbox .thead h2 { margin: 0; font-size: 26px; line-height: 1.1; }
   #townstate { margin-left: auto; font-size: 13px; color: var(--mute); text-align: right; }
   #townbox .tabs { margin: 0 0 10px; }
+  #townbox .tabs[hidden] { display: none; }
   #townbox .tabs button { min-width: 88px; }
   #townbox h3 { margin: 14px 0 6px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; }
   #townbox h3 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
@@ -260,7 +261,6 @@
   .seat .goods span { position: relative; display: inline-flex; align-items: center; }
   .seat .goods img { width: 16px; height: 16px; object-fit: contain; }
   .seat .goods .none { color: #6b5a44; } .seat .goods .none img { opacity: .35; }
-  .seat .goods .cargo { gap: 4px; font: 600 14px Georgia, serif; margin-right: 2px; } .seat .goods .cargo img { width: 20px; height: 20px; }
   .seat .bot { position: absolute; right: 6px; top: 6px; height: 32px; font-size: 12px; padding: 0 8px; }
   .seat.you { width: auto; max-width: none; min-width: 0; }
   .seat.you .sid { flex: none; flex-direction: row; gap: 10px; padding: 6px 14px 6px 8px; }
@@ -312,7 +312,8 @@
                border: 1px solid #b5893a; }
   .mc .price img { width: 18px; }
   .mc .count { position: absolute; top: 4px; right: 4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #1d140a;
-               color: #fff; font: 800 13px/24px system-ui; text-align: center; border: 2px solid var(--frame, #8a6a3a); }
+               color: #fff; font: 800 13px/1 system-ui; border: 2px solid var(--frame, #8a6a3a);
+               display: flex; align-items: center; justify-content: center; padding-bottom: 1px; }   /* Bart 12-07: the number sat low in its pill */
   .mc.big { --w: 210px; }
   .mc.mid { --w: 112px; }
   .mc.sm { --w: 70px; }
@@ -326,11 +327,11 @@
   #drawpanel:not(.mine) .mc .plate { display: none; }
   #drawpanel:not(.mine) .mc .art { border-bottom: 0; height: 100%; aspect-ratio: auto; }
   #drawpanel:not(.mine) .deck { margin-left: 4px; }
-  #drawpanel:not(.mine) .mc .count { top: 1px; right: 1px; min-width: 20px; height: 20px; padding: 0 4px; font-size: 12px; line-height: 16px; }
+  #drawpanel:not(.mine) .mc .count { top: 1px; right: 1px; min-width: 20px; height: 20px; padding: 0 4px 1px; font-size: 12px; }
   .mc.back { background: #2b1d10 url(back.webp) center / cover; border-color: #b5893a; }
   .mc.back > * { display: none; }
   .mc.flipback::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #2b1d10 url(back.webp) center / cover; }
-  .mc.back .count { display: block; }
+  .mc.back .count { display: flex; }
   .mc.pick { cursor: pointer; }
   .mc.pick:hover { transform: translateY(-5px); box-shadow: 0 0 0 3px var(--amber), 0 0 22px rgba(242, 179, 61, .55), 0 10px 18px rgba(0, 0, 0, .4); }
   .mc.off { filter: grayscale(.5) brightness(.8); }
@@ -712,6 +713,7 @@
         <button class="main" id="startbtn">Start the game</button>
       </div>
       <div class="err" id="lobbyerr"></div>
+      <button id="lobbyleave" type="button" style="margin-top:12px">Leave this game</button>
     </div>
   </div>
 </div>
@@ -735,6 +737,8 @@
     <span class="pill" id="clock" hidden></span>
     <button id="skipbtn" hidden>Skip</button>
     <button class="icon" id="rulesbtn" title="How to play" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg></button>
+    <!-- Bart 12-07: "I want to sign out and start a new game, but I can't." -->
+    <button class="icon" id="leavebtn" title="Leave game" aria-label="Leave game"><svg class="i" viewBox="0 0 24 24"><path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg></button>
     <button class="icon" id="fullbtn" title="Full screen" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg></button>
   </header>
   <main>
@@ -820,13 +824,13 @@
 <script type="module">
 // the 3D pawns (Bart 12-07). Each frame: read the anchors' spots, stand a lathe-turned wooden pawn on each, draw only on change.
 import * as THREE from './lib/three.module.min.js';
-const cv = document.getElementById('pawn3d'), anchors = document.getElementById('pawns');
+const cv = document.getElementById('pawn3d'), anchors = document.getElementById('pawns'), ov = document.getElementById('ov');
 let renderer = null;
 try { renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); } catch (e) { console.warn('no WebGL: flat pawns', e); cv.remove(); }
 if (renderer) {
   document.body.classList.add('pawn3d');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const VB = [188, 92, 772, 436], TILT = THREE.MathUtils.degToRad(45), FOOT = 4, SIZE = 34, YOU = 40;   // board units
+  const VB = [188, 92, 772, 436], TILT = THREE.MathUtils.degToRad(45), FOOT = 4, SIZE = 34, YOU = 40, CITY = 21;   // board units
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 6000);
   cam.position.set(0, 3000 * Math.sin(TILT), 3000 * Math.cos(TILT)); cam.lookAt(0, 0, 0);      // from the south, above
   scene.add(new THREE.HemisphereLight(0xfff4dc, 0x4a3a28, 1.7));
@@ -848,6 +852,18 @@ if (renderer) {
     g.add(shadow, edge, headEdge, new THREE.Mesh(bodyGeo, mat), head);
     return g;
   }
+  // Bart 12-07 "create the 3D city markers": the board game's city, a house and a taller hall under gable roofs, in its owner's colour
+  const cityGeo = new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [1, 0], [1, .9], [.75, 1.15], [.5, .9], [.5, .55], [.25, .8], [0, .55]]
+    .map(([x, y]) => new THREE.Vector2(x - .5, y))), { depth: .5, bevelEnabled: false }).translate(0, 0, -.25);
+  const cityEdges = new THREE.EdgesGeometry(cityGeo, 20), lineMat = new THREE.LineBasicMaterial({ color: 0x2a1a0a });
+  function city(colour) {
+    const g = new THREE.Group(), body = new THREE.Mesh(cityGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness: .55 }));
+    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    shadow.scale.set(1.5, 1, 1); shadow.position.set(.06, .001, .06);
+    g.add(shadow, body, new THREE.LineSegments(cityEdges, lineMat));
+    g.rotation.y = -.5;                       // turned a little, so a side shows
+    return g;
+  }
   const pawns = new Map();
   let w = 0, h = 0, last = '';
   const frame = () => {
@@ -860,16 +876,18 @@ if (renderer) {
     }
     const k = w / VB[2], seen = new Set();
     let key = `${w}x${h}`;
-    for (const a of anchors.children) {
-      const m = a.transform.baseVal.consolidate()?.matrix, c = a.dataset.c;
+    const items = [...anchors.children, ...ov.querySelectorAll('.cityp')];
+    for (const a of items) {
+      const isCity = a.classList.contains('cityp'), c = a.dataset.c, id = isCity ? `city-${a.dataset.k}` : a.id;
+      const m = isCity ? { e: +a.dataset.x, f: +a.dataset.y + 1 - FOOT } : a.transform.baseVal.consolidate()?.matrix;
       if (!m || !c) continue;
-      seen.add(a.id);
-      let p = pawns.get(a.id);
-      if (!p || p.userData.c !== c) { if (p) scene.remove(p); p = pawn(c); p.userData.c = c; pawns.set(a.id, p); scene.add(p); }
+      seen.add(id);
+      let p = pawns.get(id);
+      if (!p || p.userData.c !== c) { if (p) scene.remove(p); p = (isCity ? city : pawn)(c); p.userData.c = c; pawns.set(id, p); scene.add(p); }
       const u = (m.e - VB[0]) * k - w / 2, v = h / 2 - (m.f + FOOT - VB[1]) * k;
       p.position.set(u, 0, -v / Math.sin(TILT));          // the spot on the ground that the camera sees at (u, v)
-      p.scale.setScalar(k * (a.dataset.you === '1' ? YOU : SIZE));
-      key += `|${a.id}${c}${u.toFixed(1)},${v.toFixed(1)}${a.dataset.you}`;
+      p.scale.setScalar(k * (isCity ? CITY : a.dataset.you === '1' ? YOU : SIZE));
+      key += `|${id}${c}${u.toFixed(1)},${v.toFixed(1)}${a.dataset.you}`;
     }
     for (const [id, p] of pawns) if (!seen.has(id)) { scene.remove(p); pawns.delete(id); }
     if (key !== last) { last = key; renderer.render(scene, cam); }
@@ -995,6 +1013,10 @@ const store = {
   get() { try { return JSON.parse(sessionStorage.getItem('mb-seat') || localStorage.getItem('mb-seat') || 'null'); } catch { return null; } },
   set(v) { const s = JSON.stringify(v); sessionStorage.setItem('mb-seat', s); localStorage.setItem('mb-seat', s); },
   clear() { sessionStorage.removeItem('mb-seat'); localStorage.removeItem('mb-seat'); },
+};
+const leaveGame = async () => {    // Bart 12-07: "when a live player leaves, its seat will go to a bot. so people can continue playing"
+  if (ME) await post('leave', { code: ME.code, token: ME.token });
+  store.clear(); location.href = location.pathname;
 };
 
 async function post(op, body) {
@@ -1313,7 +1335,7 @@ function renderSeats() {
     bump(coin, was.coins, t.coins);
     const caps = el('div', { class: 'caps' }, castle(t.colour), el('b', {}, String(n)));
     bump(caps, was.owns, n);
-    const goods = el('div', { class: 'goods' }, me ? el('span', { class: 'cargo' }, el('img', { src: 'ui/bag.webp', alt: '' }), 'Cargo') : null,
+    const goods = el('div', { class: 'goods' },
       ...Object.keys(GOODS).map(g => {
         const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(k));
         bump(chip, was.carry && (was.carry[g] || 0), k);
@@ -1404,9 +1426,10 @@ function roadMid(a, b) {
 }
 const PIECE = [['M-2 0L4-4L4-15L-2-11Z', 'side'], ['M-7-18L-1-22L4-15L-2-11Z', 'top'], ['M-12 0L-2 0L-2-11L-7-18L-12-11Z', 'front'],
                ['M-2-7L6-7L12-11L4-11Z', 'top'], ['M-2 0L6 0L6-7L-2-7Z', 'front'], ['M6 0L12-4L12-11L6-7Z', 'side']];
-function cityPiece(x, y, c) {      // a painted wooden city (Bart 12-07: "should look like wood")
+function cityPiece(x, y, c, k = null) {      // a painted wooden city (Bart 12-07: "should look like wood"); k: on the board, the 3D one stands here
   const fill = { front: c, side: `color-mix(in srgb, ${c} 62%, #000)`, top: `color-mix(in srgb, ${c} 74%, #fff)` };
-  const g = sv('g', { transform: `translate(${x - 1} ${y - 3}) scale(.72)`, filter: 'url(#wood)', 'pointer-events': 'none' });
+  const g = sv('g', { transform: `translate(${x - 1} ${y - 3}) scale(.72)`, filter: 'url(#wood)', 'pointer-events': 'none',
+    ...(k ? { class: 'cityp', 'data-k': k, 'data-x': x, 'data-y': y, 'data-c': c } : {}) });
   for (const [d, face] of PIECE) g.append(sv('path', { d, style: `fill:${fill[face]}`, stroke: '#2a1a0a', 'stroke-width': 1, 'stroke-linejoin': 'round' }));
   return g;
 }
@@ -1490,7 +1513,7 @@ function renderBoard() {
   for (const k of Object.keys(S.regions)) {
     const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
     if (t.fort) ov.append(wallChip(t.x, t.y));
-    ov.append(cityPiece(t.x, t.y, c));
+    ov.append(cityPiece(t.x, t.y, c, k));
   }
   renderPawns();
 }
@@ -1506,7 +1529,7 @@ function litCards(key) {          // Bart 12-07: hovering a way lights the card 
   if (key) for (const c of document.querySelectorAll(`#hand .mc[data-key="${key}"], #myspec .mc[data-key="${key}"], #inplay .mc[data-key="${key}"]`)) c.classList.add('paylit');
 }
 let guideKey = null, guideT0 = 0;
-const spot = k => k in S.regions ? [10, -3] : [0, -4];      // where a pawn stands: beside a city's piece, on a town
+const spot = k => k in S.regions ? [document.body.classList.contains('pawn3d') ? 15 : 10, -3] : [0, -4];   // beside a city's piece, on a town
 function renderInplay() {        // a free passage played this turn lies on the board until the turn ends
   const box = $('inplay'), cards = playing || queue.length ? [] : S.inplay || [];
   box.hidden = !cards.length;
@@ -1622,9 +1645,13 @@ function renderHere() {
   if (acts.children.length) city.push(acts);
   city.push(el('button', { class: 'tovisit', type: 'button', onclick: () => showTab('market') }, 'Visit market', icon('arrow')));
   $('citytab').replaceChildren(...city);
+  // Bart 12-07: no tabs when there is only a market: a town nobody can capture and nothing to do there but trade
+  const tabs = h.capital || acts.children.length > 0;
+  $('townbox').querySelector('.tabs').hidden = !tabs;
+  if (!tabs) showTab('market');
 
   // Market: everything you buy or sell
-  const box = [];
+  const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal;
     const why = g.goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
@@ -1903,7 +1930,7 @@ function gameOver() {
     el('div', { class: 'gstage' }, ...order.map(step)),
     ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { style: `--c:${t.colour}` },
       el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t))))) : null,
-    el('button', { class: 'gnew', onclick: () => { store.clear(); location.href = location.pathname; } }, 'New game')));
+    el('button', { class: 'gnew', onclick: leaveGame }, 'New game')));
   $('modal').dataset.kind = 'over';
   if (!MOTION) return;
   const g = $('modalbox');
@@ -2592,6 +2619,10 @@ async function boot() {
   $('tradebtn').onclick = openTrade;
   $('skipbtn').onclick = skipNow;
   $('rulesbtn').onclick = rules;
+  $('lobbyleave').onclick = leaveGame;
+  $('leavebtn').onclick = () => modal(el('h2', {}, 'Leave this game?'), el('div', { class: 'note' }, 'A bot plays your seat from now on, so the others can go on. You go back to the start to begin or join another game.'),
+    el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: closeModal }, 'Stay'),
+      el('button', { class: 'main', onclick: leaveGame }, 'Leave game')));
   document.querySelectorAll('.tourbtn').forEach(b => { b.onclick = () => startTour(b.dataset.from); });
   $('tnext').onclick = () => tour && (tour.i === tour.data.steps.length - 1 ? endTour() : goTour(tour.i + 1));
   $('tback').onclick = () => tour && tour.i > 0 && goTour(tour.i - 1);

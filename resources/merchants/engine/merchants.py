@@ -314,7 +314,20 @@ def botplay(room: Room, body: dict) -> dict:
     return room.page(room.host)
 
 
-OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay}
+def leave(room: Room, body: dict) -> dict:
+    """Bart 12-07: "when a live player leaves, its seat will go to a bot. so people can continue playing". In the lobby the
+    seat goes (the next player hosts when the host leaves); a lobby the last player leaves stays until the sweep."""
+    i = room.seat_of(body.get('token'))
+    if room.table is None:
+        if len(room.seats) > 1:
+            room.seats.pop(i)
+    elif i in room.table.humans and not room.table.over:
+        room.table.to_bot(i)
+    return {'left': True}
+
+
+OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay,
+       'leave': leave}
 
 
 def read_page(data: Path, code: str, tok: str, v=None, after=None) -> tuple:
