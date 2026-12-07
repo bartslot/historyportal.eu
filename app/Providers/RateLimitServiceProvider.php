@@ -115,6 +115,10 @@ class RateLimitServiceProvider extends ServiceProvider
         ]);
         // Polling for the feedback: every 2 s for under a minute, a whole class behind one address.
         RateLimiter::for('predict-read', fn (Request $request) => Limit::perMinute(1200)->by('predict-read:'.$request->ip()));
+        // Merchants & Bandits: every laptop of a class plays from one school address. Moves are rare,
+        // the page polls its state about once a second.
+        RateLimiter::for('merchants', fn (Request $request) => Limit::perMinute(240)->by('mb:'.$request->ip()));
+        RateLimiter::for('merchants-read', fn (Request $request) => Limit::perMinute(2400)->by('mb-read:'.$request->ip()));
     }
 
     /**
