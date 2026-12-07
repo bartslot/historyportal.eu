@@ -72,7 +72,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'durazzo', 'modon'],
            'constantinople': ['constantinople', 'thessalonica', 'negroponte', 'sinope'],
            'konya': ['konya', 'kayseri', 'sivas'], 'damascus': ['damascus', 'aleppo'],     # Bart 12-07: Aleppo a normal city
            'tabriz': ['tabriz', 'erzurum', 'trebizond'], 'baghdad': ['baghdad', 'mosul', 'basra', 'hamadan'],
-           'isfahan': ['isfahan', 'saveh', 'kashan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
+           'isfahan': ['isfahan', 'saveh', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 STARTS = ['venice', 'constantinople', 'damascus', 'baghdad', 'hormuz']             # --start random (the old rule)
 HOMES = [k for k in REGIONS if k in PRODUCERS]       # capitals that make a good: venice, aleppo, tabriz, isfahan, hormuz
@@ -188,10 +188,26 @@ def obj_len(start: str, obj: tuple) -> int:
 class Team:
     def __init__(self, i: int, persona: str):
         self.i, self.persona = i, persona
-        self.town, self.coins, self.obj, self.deliveries = None, 0, None, 0
+        self.town, self.coins, self.deliveries = None, 0, 0
+        self.objs = []              # Bart, 2026-12-07: everyone holds 2 objectives; bots work on the first, deliver either
         self.hand, self.spec, self.carry, self.st = Counter(), Counter(), Counter(), Counter()
         self.taxed_at = None
         self.free = set()           # lands a pass card opened this turn: their roads cost nothing until the turn ends
+
+    @property
+    def obj(self):
+        """The objective a bot works on (the first held)."""
+        return self.objs[0] if self.objs else None
+
+    @obj.setter
+    def obj(self, o):
+        self.objs[0:1] = [o] if o else []
+
+    def __setstate__(self, d):      # games saved before 2026-12-07 held one objective in 'obj'
+        if 'objs' not in d:
+            o = d.pop('obj', None)
+            d['objs'] = [o] if o else []
+        self.__dict__.update(d)
 
 
 class Game:
@@ -228,13 +244,40 @@ class Game:
                 t.obj = self.pick_obj(t, 3 if k == 0 else 1)
 
     def start_venice(self):
-        """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice; the first team picks its
-        objective from 3, the rest draw one. Bart, 2026-12-07: "the first player took all the glass. so that's super
-        unfair. everyone starts with glass": one glass each in the bag, so nobody races for Venice's stock."""
-        for k, t in enumerate(self.teams):
+        """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice. Bart, 2026-12-07: "the first
+        player took all the glass. so that's super unfair. everyone starts with glass": one glass each in the bag, so
+        nobody races for Venice's stock. The objectives: start_draft."""
+        for t in self.teams:
             t.town = 'venice'
             t.carry['glass'] += 1
-            t.obj = self.pick_obj(t, 3 if k == 0 else 1)
+        self.start_draft()
+
+    # Bart, 2026-12-07: "you get dealt 2 objective cards - first picks first and last card. like catan. so it's more
+    # equal". 2 per team lie open; the teams take one each in turn and back again (1 2 3 3 2 1), as Catan's settlements.
+    def start_draft(self):
+        n = len(self.teams)
+        self.pool = self.draw_objs(self.teams[0], 2 * n)
+        self.draft = list(range(n)) + list(range(n))[::-1]
+        self.run_draft()
+
+    def run_draft(self):
+        """Picks until a player has to choose (draft_pick gives None, play.py) or the row is empty."""
+        while self.draft and self.pool:
+            t = self.teams[self.draft[0]]
+            o = self.draft_pick(t)
+            if o is None:
+                return
+            self.drafted(t, o)
+        self.objs.extend(self.pool)
+        self.pool, self.draft = [], []
+
+    def draft_pick(self, t: Team):
+        return self.best_obj(t, self.pool)
+
+    def drafted(self, t: Team, o: tuple):
+        self.pool.remove(o)
+        t.objs.append(o)
+        self.draft.pop(0)
 
     # homes (Bart, 2026-12-06): each team starts in a capital that makes a good, owns it, and carries that good -------
     def home_obj(self, home: str) -> tuple:
@@ -433,17 +476,26 @@ class Game:
         return out
 
     def pick_obj(self, t: Team, k: int) -> tuple:
-        if t.obj:
-            self.objs.append(t.obj)                                    # done or given up: under the deck
+        """One of k new objectives; the rest go under the deck (and so does the one it replaces: the caller's job)."""
         cands = self.draw_objs(t, k)
-
-        def score(o):
-            length = obj_len(t.town, o)
-            return -length if t.persona == 'traveller' else (obj_pay(o, self.opt.far) - sum(VALUE[g] * n for g, n in o[1].items())) / (length + 2)
-        best = max(cands, key=score)
+        best = self.best_obj(t, cands)
         cands.remove(best)
         self.objs.extend(cands)
         return best
+
+    def best_obj(self, t: Team, cands: list) -> tuple:
+        def score(o):
+            length = obj_len(t.town, o)
+            return -length if t.persona == 'traveller' else (obj_pay(o, self.opt.far) - sum(VALUE[g] * n for g, n in o[1].items())) / (length + 2)
+        return max(cands, key=score)
+
+    def swap_obj(self, t: Team, old: tuple):
+        """Delivered or given up: under the deck, and a new one in its place (None from pick_obj: a player picks)."""
+        t.objs.remove(old)
+        self.objs.append(old)
+        new = self.pick_obj(t, 3)
+        if new:
+            t.objs.append(new)
 
     # actions ---------------------------------------------------------------------------------------------------------
     def can_pay(self, t: Team, land: str, n: int) -> bool:
@@ -518,18 +570,23 @@ class Game:
             if to == goal:
                 break
 
+    def ready(self, t: Team):
+        """An objective of t's that this town takes now: its city, all its goods in the bag."""
+        return next((o for o in t.objs if o[0] == t.town and not o[1] - t.carry), None)
+
     def deliver(self, t: Team) -> bool:
-        dest, cargo = t.obj
-        if t.town != dest or self.missing(t):
+        o = self.ready(t)
+        if o is None:
             return False
-        pay = obj_pay(t.obj, self.opt.far)
+        dest, cargo = o
+        pay = obj_pay(o, self.opt.far)
         t.coins += pay
         self.bank_out += pay
         t.carry -= cargo
         self.stock[dest] += cargo
         t.deliveries += 1
         self.reward(t, min(t.deliveries, 3) if self.opt.reward == '123' else 1)
-        t.obj = self.pick_obj(t, 3)
+        self.swap_obj(t, o)
         self.log.append(f'  {t.persona} delivers to {dest} for {pay}')
         return True
 
@@ -636,7 +693,7 @@ class Game:
                 self.bank_out += SELL
                 t.st['cards_sold'] += 1
         if t.coins < cheapest:
-            t.obj = self.pick_obj(t, 3)
+            self.swap_obj(t, t.obj)
             t.st['dropped'] += 1
         self.buy_goods(t)
         self.shop(t)

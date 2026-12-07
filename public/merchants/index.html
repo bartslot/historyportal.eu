@@ -60,6 +60,10 @@
   .seatlist { display: grid; gap: 8px; margin: 10px 0 14px; }
   .seatlist div { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 10px; background: var(--panel2); font-weight: 600; }
   .seatlist .tag { margin-left: auto; font-size: 12px; color: var(--mute); font-weight: 500; }
+  .robnews { display: flex; gap: 16px; align-items: center; margin: 8px 0 4px; }
+  .robnews .seatlist { flex: 1; margin: 0; }
+  .robnews .hit .tag { color: #fca5a5; font-size: 14px; font-weight: 700; }
+  .robnews .safe .tag { color: #86efac; font-size: 14px; font-weight: 700; }
 
   /* walkthrough ------------------------------------------------------------------------------------------------------ */
   #tour { position: fixed; inset: 0; z-index: 40; }
@@ -199,7 +203,16 @@
   .mc.mid { --w: 112px; }
   .mc.sm { --w: 70px; }
   .mc.sm .rule, .mc.sm .dia { display: none; }
-  #drawpanel .mc.sm { --w: 84px; }          /* the open cards outside step 1: small, but the name stays at 12 px */
+  /* the open cards outside step 1 (Bart 12-07: "make it (much) smaller and remove attention"): pictures only, the
+     border says the kind, the name is in the tooltip */
+  #drawpanel:not(.mine) { padding: 6px 8px 8px; background: rgba(15, 23, 42, .6); box-shadow: none; border-color: transparent; }
+  #drawpanel:not(.mine) .cap { font: 600 12px system-ui, sans-serif; color: #cbd5e1; margin: 0 0 4px; min-height: 0; }
+  #drawpanel:not(.mine) .cards { gap: 4px; }
+  #drawpanel:not(.mine) .mc { --w: 50px; aspect-ratio: 4 / 3; box-shadow: none; }
+  #drawpanel:not(.mine) .mc .plate { display: none; }
+  #drawpanel:not(.mine) .mc .art { border-bottom: 0; height: 100%; aspect-ratio: auto; }
+  #drawpanel:not(.mine) .deck { margin-left: 4px; }
+  #drawpanel:not(.mine) .mc .count { top: 1px; right: 1px; min-width: 20px; height: 20px; padding: 0 4px; font-size: 12px; line-height: 16px; }
   .mc.back { background: #2b1d10 url(back.webp) center / cover; border-color: #b5893a; }
   .mc.back > * { display: none; }
   .mc.flipback::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #2b1d10 url(back.webp) center / cover; }
@@ -247,8 +260,10 @@
   .ware:disabled { opacity: 1; } .ware:disabled > :not(.why) { opacity: .5; }
   .forsale { display: flex; gap: 10px; padding: 4px 0 12px; }
   .forsale .mc { --w: 92px; }
-  .objrow { display: flex; gap: 12px; align-items: flex-start; }
-  .objrow ul { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.55; }
+  .objrow { display: flex; gap: 10px; align-items: flex-start; }
+  .objcol { width: 112px; }
+  .objrow ul { margin: 6px 0 0; padding-left: 14px; font-size: 13px; line-height: 1.45; }
+  .objrow li.ok { color: #86efac; }
   table.stock { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.stock th, table.stock td { padding: 3px 4px; text-align: center; }
   table.stock th:first-child, table.stock td:first-child { text-align: left; }
@@ -313,7 +328,21 @@
   #dock { position: absolute; left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 12px); z-index: 4; padding: 12px 14px; border-radius: 12px;
           background: rgba(15, 23, 42, .95); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 10px 26px rgba(0, 0, 0, .45); }
   #dock .cap { font: 700 16px Georgia, serif; color: #f2e6c8; margin: 0 0 8px; }
-  #dock .cards { display: flex; gap: 10px; }
+  #dock .cards { display: flex; gap: 10px; flex-wrap: wrap; max-width: 600px; }
+  #coinfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+  #coinfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
+  #coinfx .plus { position: absolute; font: 800 28px Georgia, serif; color: #f6d77a; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
+  #cardmenu { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; min-width: 220px;
+              background: rgba(15, 23, 42, .97); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 12px 28px rgba(0, 0, 0, .5); }
+  #cardmenu .cap { font: 700 14px Georgia, serif; color: #f2e6c8; margin: 0 2px 2px; }
+  #cardmenu button { height: 44px; text-align: left; padding: 0 14px; }
+  #inplay { position: absolute; z-index: 3; pointer-events: none; display: flex; gap: 8px; align-items: center; padding: 6px 10px 6px 6px; border-radius: 10px;
+            background: rgba(15, 23, 42, .85); border: 1px solid var(--line); font: 600 12px system-ui, sans-serif; color: #f2e6c8; }
+  #inplay { left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 96px); }   /* just above the small open cards */
+  #inplay .mc { --w: 64px; }
+  #inplay .mc .rule, #inplay .mc .dia { display: none; }
+  #dock.idle { box-shadow: 0 10px 26px rgba(0, 0, 0, .45); }
+  #dock.idle .cap { font: 600 14px system-ui, sans-serif; color: #cbd5e1; }
   @keyframes rvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes drop { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
   #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 30; display: none; align-items: center; gap: 12px;
@@ -464,6 +493,7 @@
       <div id="layer">
         <div id="others"></div>
         <div id="youseat"></div>
+        <div id="inplay" hidden></div>
         <div id="robtrack" hidden><div class="rbox"></div>
           <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:82.67px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:158.82px">
           <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:234.97px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:15.06px;top:311.12px">
@@ -478,7 +508,7 @@
     <aside>
       <section class="act"><h2 id="herehead">Here</h2><div id="here"></div></section>
       <section class="act"><h2>Special cards for sale <span class="note" id="salenote"></span></h2><div class="forsale" id="forsale"></div><div class="note" id="salehint"></div></section>
-      <section><h2>Your objective</h2><div id="objective"></div></section>
+      <section><h2 id="objhead">Your objectives</h2><div id="objective"></div></section>
       <section><h2>Cities and stock</h2><div id="stock"></div></section>
       <section><h2>What happened</h2><div id="log"></div></section>
     </aside>
@@ -794,9 +824,9 @@ function prompt() {
        : S.dealt ? 'You are trading this turn: trade more, or end your turn.'
        : 'Click a ringed town, or trade here.',
     reward: `Delivered! Pick ${plural(S.rewards, 'reward card')}.`,
-    objective: 'Pick your next objective.',
+    objective: S.draft ? 'Pick an objective. Everyone gets 2, in turns.' : 'Pick your next objective.',
     over: 'Game over.',
-    wait: cur ? `${cur.name} is playing.` : 'Waiting.',
+    wait: !cur ? 'Waiting.' : S.draft ? `${cur.name} is picking an objective.` : `${cur.name} is playing.`,
   }[S.phase];
   $('prompt').textContent = text || '';
 }
@@ -821,7 +851,7 @@ function render(s) {
   S = s;
   const replay = playing || queue.length > 0;
   prompt();
-  renderSeats(); renderBoard(); renderLog(); renderStock(); renderClock(); renderOffer();
+  renderSeats(); renderBoard(); renderInplay(); renderLog(); renderStock(); renderClock(); renderOffer();
   renderHere(); renderCards(); renderDraw();          // yours to see during a replay too; clicks wait (body.playing)
   if (!replay && !celebrating) renderChoice(); else hideDock();
   $('endbtn').disabled = s.phase !== 'act' || replay;
@@ -964,10 +994,12 @@ function renderBoard() {
   const off = { fill: 'none', 'pointer-events': 'none' };
   if (robberWait() === 0)
     for (const k of Object.keys(owner)) { const t = S.towns[k]; ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'rgba(22,163,74,.22)', stroke: '#16a34a', 'stroke-width': 2.2, 'pointer-events': 'none' })); }
-  const show = preview || S.obj, sources = preview ? preview.sources : S.sources;
-  if (show) {
-    const g = S.towns[show.dest];
-    ov.append(sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#000', 'stroke-width': 5 }), sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#f2b33d', 'stroke-width': 3 }));
+  const show = preview ? [preview] : objsOf(S), sources = preview ? preview.sources : S.sources;
+  if (show.length) {
+    for (const o of show) {
+      const g = S.towns[o.dest];
+      ov.append(sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#000', 'stroke-width': 5 }), sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#f2b33d', 'stroke-width': 3 }));
+    }
     for (const [good, towns] of Object.entries(sources || {}))
       for (const s of towns) {
         const t = S.towns[s.town];
@@ -1015,6 +1047,16 @@ function renderBoard() {
 }
 let guideKey = null, guideT0 = 0;
 const lift = k => k in S.regions ? 15 : 8;
+function renderInplay() {        // a free passage played this turn lies on the board until the turn ends
+  const box = $('inplay'), cards = playing || queue.length ? [] : S.inplay || [];
+  box.hidden = !cards.length;
+  if (!cards.length) { delete box.dataset.key; return; }
+  const key = `${S.round}:${S.cur}:${cards.join()}`;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(...cards.map(k => mc(k, { rule: false })), el('div', {}, S.cur === S.you ? 'In play this turn' : `${S.teams[S.cur].name}: in play this turn`));
+  if (MOTION) gsap.from(box.querySelectorAll('.mc'), { y: 30, rotation: -10, opacity: 0, duration: .4, ease: 'back.out(1.4)', clearProps: 'transform,opacity' });
+}
 function renderPawns() {
   const g = $('pawns');
   g.replaceChildren();
@@ -1062,12 +1104,12 @@ function renderHere() {
   const owner = h.owner !== null ? nameOf(h.owner) : null;
   const about = (h.capital ? 'Capital. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : h.capital ? 'Nobody owns it.' : '');
   if (about) box.push(el('div', { class: 'note' }, about));
-  if (h.goal) box.push(el('div', { class: 'note' }, 'Your goal city: your cargo cannot be bought here.'));
+  if (h.goal) box.push(el('div', { class: 'note' }, 'A goal city of yours: its cargo cannot be bought here.'));
   if (S.danger) box.push(el('div', { class: 'note bad' }, `The robber comes at the end of this round: stay here and you lose ${S.danger}. Get into a capital with a green ring.`));
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
-    const cargo = S.obj && S.obj.cargo[g.good];
-    const can = trading && g.stock > 0 && me.coins >= g.price && !(h.goal && cargo);
-    const why = h.goal && cargo ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
+    const goal = g.goal ?? (h.goal && objsOf(S).some(o => o.cargo[g.good]));
+    const can = trading && g.stock > 0 && me.coins >= g.price && !goal;
+    const why = goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
       : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : g.need ? `you need ${g.need}` : 'a spare';
     return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }), title: `Buy 1 ${g.good} for ${g.price}` },
       el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
@@ -1080,7 +1122,8 @@ function renderHere() {
   for (const k of S.fortify) acts.append(el('button', { onclick: () => act({ type: 'fortify', town: k }) }, `Fortify ${town(k)}`));
   if (h.can_trade && S.buycards.length) for (const a of S.buycards) acts.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, `Buy a ${a} (${S.stuck})`));
   if (S.sell) for (const [a, n] of Object.entries(S.hand).filter(([, n]) => n > 0)) acts.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `Sell a ${a} (+${S.sell})`));
-  if (S.drop_ok) acts.append(el('button', { onclick: () => act({ type: 'drop' }) }, 'Give up objective'));
+  for (const i of S.giveup || (S.drop_ok ? [0] : [])) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
+    `Give up ${objsOf(S)[i] ? objsOf(S)[i].name : 'objective'}`));
   if (acts.children.length) box.push(acts);
   if (h.capital && h.why && !h.claim) box.push(el('div', { class: 'note' }, h.why));
   $('here').replaceChildren(...box);
@@ -1098,15 +1141,21 @@ function renderStock() {
     el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
+const objsOf = s => s.objs || (s.obj ? [s.obj] : []);
+function needAll() {              // the goods all your objectives want, less what you carry
+  const need = {};
+  for (const o of objsOf(S)) for (const [g, n] of Object.entries(o.cargo)) need[g] = (need[g] || 0) + n;
+  return need;
+}
 function renderObjective() {
-  if (!S.obj) { $('objective').replaceChildren(el('div', { class: 'note' }, 'Choosing.')); return; }
-  const o = S.obj, carry = S.teams[S.you].carry;
-  const lines = Object.entries(o.cargo).map(([g, n]) => {
-    const have = Math.min(carry[g] || 0, n), where = (S.sources[g] || []).slice(0, 3).map(s => `${s.name} ${s.stock}`).join(', ');
-    return el('li', {}, `${cap(g)} ${have}/${n}` + (have >= n ? ': done' : `: ${where || 'none for sale now'}`));
-  });
-  $('objective').replaceChildren(el('div', { class: 'objrow' }, objectiveCard(o, { mine: true, cls: 'mid' }),
-    el('div', {}, el('ul', {}, ...lines), el('div', { class: 'note' }, `Pays ${o.pay} coins in ${o.name}.`))));
+  const objs = objsOf(S), carry = S.teams[S.you].carry;
+  $('objhead').textContent = objs.length > 1 ? 'Your objectives' : 'Your objective';
+  if (!objs.length) { $('objective').replaceChildren(el('div', { class: 'note' }, 'Choosing.')); return; }
+  $('objective').replaceChildren(el('div', { class: 'objrow' }, ...objs.map(o => el('div', { class: 'objcol' }, objectiveCard(o, { mine: true, cls: 'mid' }),
+    el('ul', {}, ...Object.entries(o.cargo).map(([g, n]) => {
+      const have = Math.min(carry[g] || 0, n), where = (S.sources[g] || [])[0];
+      return el('li', { class: have >= n ? 'ok' : '' }, `${cap(g)} ${have}/${n}` + (have >= n ? '' : where ? `: ${where.name}` : ': none for sale'));
+    }))))));
 }
 
 // footer: your cards -------------------------------------------------------------------------------------------------
@@ -1125,17 +1174,44 @@ function pile(card, n) {
 function renderCards() {
   const hand = ANIMALS.filter(a => S.hand[a] > 0);
   $('handnote').textContent = `(${plural(Object.values(S.hand).reduce((a, b) => a + b, 0), 'card')})`;
-  $('hand').replaceChildren(...(hand.length ? fanOut(hand.map(a => pile(mc(a, { count: S.hand[a] }), S.hand[a]))) : [el('div', { class: 'slot' }, 'No transport cards. Take some from the open cards.')]));
+  const handOn = mine() && S.phase === 'act' && !playing;
+  $('hand').replaceChildren(...(hand.length ? fanOut(hand.map(a => pile(mc(a, { count: S.hand[a], pick: handOn ? e => handMenu(e.currentTarget, a) : null }), S.hand[a]))) : [el('div', { class: 'slot' }, 'No transport cards. Take some from the open cards.')]));
   const me = S.teams[S.you], spec = SPEC_ORDER.filter(k => me.spec[k] > 0), on = S.cur === S.you && !S.over && !playing;   // in the draw phase the server says what comes first
-  $('specnote').textContent = on && (me.spec.thief || me.spec.saboteur) ? 'click Thief or Saboteur to play it' : '';
+  const passOn = on && S.phase === 'act', played = S.inplay || [];
+  $('specnote').textContent = on && (me.spec.thief || me.spec.saboteur || PASSES.some(k => me.spec[k])) ? 'click a card to play it' : '';
   $('myspec').replaceChildren(...(spec.length ? fanOut(spec.map(k => {
-    const usable = on && (k === 'thief' || k === 'saboteur');
-    return pile(mc(k, { count: me.spec[k], pick: usable ? () => useSpecial(k) : null, cls: k === 'saboteur' && sabotaging ? 'lit' : '' }), me.spec[k]);
+    const usable = on && (k === 'thief' || k === 'saboteur'), pass = passOn && PASSES.includes(k) && !played.includes(k);
+    return pile(mc(k, { count: me.spec[k], pick: usable ? () => useSpecial(k) : pass ? e => passMenu(e.currentTarget, k) : null, cls: k === 'saboteur' && sabotaging ? 'lit' : '' }), me.spec[k]);
   })) : [el('div', { class: 'slot' }, 'None yet. Buy them in a city.')]));
   const b = Object.entries(me.carry).filter(([, n]) => n > 0);
-  const need = S.obj ? S.obj.cargo : {};
+  const need = needAll();
   $('bag').replaceChildren(...(b.length ? b.map(([g, n]) => goodTile(g, n, need[g] ? 'need' : '')) : [el('div', { class: 'slot wide' }, 'Empty. Buy goods in a city.')]));
   renderObjective();
+}
+const PASSES = ['pass_mountains', 'pass_steppe', 'pass_desert'];
+function cardMenu(src, title, items) {     // a small menu over the card you clicked: [label, do, why it is off]
+  closeCardMenu();
+  const m = el('div', { id: 'cardmenu' }, el('div', { class: 'cap' }, title),
+    ...items.map(([label, fn, off]) => el('button', { disabled: !!off, title: off || '', onclick: () => { closeCardMenu(); fn(); } }, label)));
+  document.body.append(m);
+  const r = src.getBoundingClientRect();
+  m.style.left = `${Math.min(innerWidth - m.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - m.offsetWidth / 2))}px`;
+  m.style.top = `${Math.max(8, r.top - m.offsetHeight - 8)}px`;
+  if (MOTION) gsap.from(m, { opacity: 0, y: 8, duration: .18, ease: 'power2.out', clearProps: 'opacity,transform' });
+}
+function closeCardMenu() { $('cardmenu')?.remove(); }
+addEventListener('pointerdown', e => { if (!e.target.closest('#cardmenu, #hand .mc, #myspec .mc')) closeCardMenu(); });
+function handMenu(src, a) {         // Bart 12-07: "click your own card ... select either city (if any) / or bank / table"
+  const n = S.hand[a] || 0;
+  cardMenu(src, `Trade your ${a}`, [
+    ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a })]] : []),
+    [`Bank: ${S.bank} ${a}s for 1 card`, () => openTrade('bank', a), n < S.bank ? `You need ${S.bank} ${a} cards` : null],
+    ['Table: offer it to the players', () => openTrade('player', a)],
+  ]);
+}
+function passMenu(src, k) {          // Bart 12-07: click it to play it; it lies on the board for the rest of the turn
+  const land = CARD[k][0].toLowerCase();
+  cardMenu(src, `Free passage: ${CARD[k][0]}`, [[`Play it: ${land} roads free this turn`, () => act({ type: 'pass', card: k })]]);
 }
 function useSpecial(k) {
   if (k === 'saboteur') { if (sabotaging) stopSabotage(); else { sabotaging = true; document.body.classList.add('sabotage'); closeTown(); prompt(); renderCards(); } return; }
@@ -1179,6 +1255,7 @@ function placeYou() {
 // objective and reward choices, in the same spot
 function renderChoice() {
   if (S.phase === 'objective' && S.offer) return dockObjective();
+  if (S.draft && S.phase === 'wait') return dockDraft();
   hideDock();
   if (S.phase === 'reward') {
     modal(el('h2', {}, `Delivered! Pick ${plural(S.rewards, 'reward card')}`),
@@ -1186,23 +1263,32 @@ function renderChoice() {
   } else if ($('modal').dataset.kind === 'reward') closeModal();
 }
 function dockObjective() {
-  const d = $('dock'), key = `${S.round}:` + S.offer.map(o => o.dest).join('|');
-  d.hidden = false; $('drawpanel').hidden = true;
+  const d = $('dock'), key = `${S.round}:` + S.offer.map(o => o.dest).join('|'), size = S.offer.length > 5 ? '' : 'mid';
+  d.hidden = false; d.classList.remove('idle'); $('drawpanel').hidden = true;
   placeYou();
   if (objSeen === key) return;
   objSeen = key;
   const cards = S.offer.map((o, i) => {
-    const c = objectiveCard(o, { cls: 'mid', pick: () => { preview = null; act({ type: 'objective', i }); } });
+    const c = objectiveCard(o, { cls: size, pick: () => { preview = null; act({ type: 'objective', i }); } });
     c.addEventListener('mouseenter', () => { preview = o; renderBoard(); });
     c.addEventListener('mouseleave', () => { if (preview === o) { preview = null; renderBoard(); } });
     return c;
   });
-  d.replaceChildren(el('div', { class: 'cap' }, 'Pick your objective'), el('div', { class: 'cards' }, ...cards));
+  d.replaceChildren(el('div', { class: 'cap' }, S.draft ? 'Pick an objective. Everyone gets 2, in turns.' : 'Pick your next objective'), el('div', { class: 'cards' }, ...cards));
   if (MOTION) {                  // Bart, 2026-12-07: no click to turn them over; they flip and slide open by themselves
     const first = cards[0].getBoundingClientRect();
     cards.forEach((c, i) => flipIn(c, first.left - c.getBoundingClientRect().left, .15 + i * .14));
     gsap.from(d.querySelector('.cap'), { opacity: 0, duration: .3, delay: .7, clearProps: 'all' });
   }
+}
+function dockDraft() {            // Bart 12-07, "like catan": everyone sees the open row while the others pick
+  const d = $('dock'), key = `draft:${S.cur}:` + S.draft.map(o => o.dest).join('|');
+  d.hidden = false; d.classList.add('idle'); $('drawpanel').hidden = true;
+  placeYou();
+  if (objSeen === key) return;
+  objSeen = key;
+  d.replaceChildren(el('div', { class: 'cap' }, `${S.teams[S.cur].name} is picking. Everyone gets 2 objectives.`),
+    el('div', { class: 'cards' }, ...S.draft.map(o => objectiveCard(o, { cls: S.draft.length > 5 ? '' : 'mid' }))));
 }
 function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; placeYou(); }
 
@@ -1223,9 +1309,10 @@ function gameOver() {
 
 // trade: Catan's window (Bart, 2026-12-07: "this is trading in catan, use this system, ux is tested") ------------------
 let tradeTab = 'player', tGive = {}, tGet = {}, bankGive = null, bankGet = null;
-function openTrade() {
+function openTrade(tab, card) {      // tab and card when it starts from a card in your hand
   if (S.phase !== 'act') return;
   tGive = {}; tGet = {}; bankGive = null; bankGet = null;
+  if (typeof tab === 'string') { tradeTab = tab; if (tab === 'bank' && (S.hand[card] || 0) >= S.bank) bankGive = card; if (tab === 'player' && card) tGive = { [card]: 1 }; }
   drawTrade();
 }
 function drawTrade() {
@@ -1441,11 +1528,45 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
     banner('You reached your objective', S.teams[S.you].colour);
     reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} coins`, [cityCardMc(done.town, 'mid')]);
     blinkTowns([done.town]);
+    coinRain(done.pay);
     peekTimer = setTimeout(() => { celebrating = false; hideReveal(); $('banner').className = ''; render(S); }, HOLD + 600);
     return;
   }
   const stolen = steps.find(x => x.kind === 'thief' && x.card);
   if (stolen) { reveal(`You take a ${stolen.card} from ${S.teams[stolen.victim].name}`, [mc(stolen.card, { cls: 'mid' })]); clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, HOLD); }
+}
+// Bart 12-07: "if you complete your quest ... that amount of coins quickly moving in the YOU from a bit above it, fading them
+// in and out. Coin animation should feel good!" An open bag (ChatGPT, keyed in bundle.py) pops up on your coin; every coin
+// you earn fades in above it, drops in an arc (sideways eases out, down eases in: a throw), and the bag gives a little each time.
+function coinRain(n) {
+  const icon = $('youseat').querySelector('.coin img');
+  if (!icon || !MOTION || !(n > 0)) return;
+  $('coinfx')?.remove();
+  const r = icon.getBoundingClientRect(), fx = el('div', { id: 'coinfx' }), W = 96, C = 28;
+  const bag = el('img', { src: 'ui/bag.webp', class: 'bag', alt: '' }), plus = el('div', { class: 'plus' }, `+${n}`);
+  fx.append(bag, plus);
+  document.body.append(fx);
+  const bx = r.left + r.width / 2 - W / 2, by = r.top - W * .83 + 10, mx = bx + W / 2, my = by + W * .32;   // my: the bag's mouth
+  gsap.set(bag, { left: bx, top: by, width: W, transformOrigin: '50% 100%' });
+  gsap.set(plus, { left: mx, top: by - 30, xPercent: -50, opacity: 0 });
+  const tl = gsap.timeline({ onComplete: () => fx.remove() });
+  tl.from(bag, { scale: .3, opacity: 0, y: 14, duration: .35, ease: 'back.out(2.2)' });
+  const count = Math.min(n, 30), gap = Math.min(.07, 1.3 / count);
+  for (let i = 0; i < count; i++) {
+    const c = el('img', { src: 'ui/coin.webp', class: 'fly', alt: '' });
+    fx.append(c);
+    const sx = mx + gsap.utils.random(-110, 110), sy = my - gsap.utils.random(80, 150), at = .2 + i * gap;
+    gsap.set(c, { left: sx - C / 2, top: sy - C / 2, width: C, opacity: 0, scale: .5, rotation: gsap.utils.random(-30, 30) });
+    tl.to(c, { opacity: 1, scale: 1, duration: .14, ease: 'power1.out' }, at)
+      .to(c, { x: mx - sx, duration: .5, ease: 'power1.out' }, at + .06)
+      .to(c, { y: my - sy, rotation: `+=${gsap.utils.random(140, 320)}`, duration: .5, ease: 'power2.in' }, at + .06)
+      .to(c, { opacity: 0, scale: .55, duration: .1, ease: 'power1.in' }, at + .48)
+      .to(bag, { scaleY: .92, scaleX: 1.05, duration: .06, yoyo: true, repeat: 1, ease: 'sine.inOut' }, at + .55);
+  }
+  const end = .2 + count * gap + .55;
+  tl.to(plus, { opacity: 1, y: -8, duration: .3, ease: 'power2.out' }, .3)
+    .to(plus, { opacity: 0, y: -30, duration: .45, ease: 'power1.in' }, end)
+    .to(bag, { opacity: 0, scale: .7, y: 6, duration: .3, ease: 'power2.in' }, end + .2);
 }
 function drawText(group) {     // "a horse and 2 cards from the stack"
   const open = group.filter(g => g.row).map(g => 'a ' + g.card), n = group.length - open.length;
@@ -1503,13 +1624,24 @@ async function showStep(st) {
       reveal(`${t.name} ${group.map(what).join(', ')}`, group.map(g => mc(g.card, { cls: 'mid' })));
       return hold(HOLD);
     }
+    case 'pick':
+      applyStep(st);
+      if (me) return;
+      reveal(`${t.name} picks ${town(st.town)}`, [objectiveCard({ dest: st.town, name: town(st.town), cargo: st.cargo, pay: st.pay ?? 0 }, { cls: 'mid' })], [st.town]);
+      blinkTowns([st.town]);
+      return hold(1100);
+    case 'pass':
+      applyStep(st);
+      if (me) return;
+      reveal(`${t.name} plays a free passage: ${CARD[st.card][0].toLowerCase()} roads free this turn`, [mc(st.card, { cls: 'mid' })]);
+      return hold(HOLD);
     case 'claim':
       applyStep(st);
       reveal(`${who(st.who)} ${me ? 'take' : 'takes'} ${town(st.town)}`, [cityCardMc(st.town, 'mid'), mc('knight', { cls: 'mid' })], [st.town]);
       blinkTowns([st.town]);
       return hold(me ? 1200 : HOLD);
     case 'deliver':
-      if (me) banner('You reached your objective', t.colour);
+      if (me) { banner('You reached your objective', t.colour); coinRain(st.pay); }
       applyStep(st);
       reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCardMc(st.town, 'mid')], [st.town]);
       blinkTowns([st.town]);
@@ -1543,14 +1675,27 @@ async function showStep(st) {
     case 'robber': {
       activeSeat = null; banner(`End of round ${st.round}: the robber comes`);
       applyStep(st);
-      const hits = st.hits.map(h => `${who(h.who)} ${h.hid ? (h.who === S.you ? 'hide' : 'hides') + ' in ' + town(h.hid) : (h.who === S.you ? 'lose ' : 'loses ') + plural(h.lost, 'coin')}`);
-      reveal(`The robber comes: ${hits.join('; ')}`, [mc('bandits', { cls: 'mid' })]);
       blinkTowns(st.hits.filter(h => !h.hid).map(h => h.town), true);
-      return hold(HOLD + 500);
+      return robberNews(st, who);       // Bart 12-07: "the robber comes. and I didn't see!": a window, not a caption
     }
     default:
       applyStep(st);
   }
+}
+function robberNews(st, who) {      // waits for Go on (or 9 s, so a turn clock is not eaten); Skip does not jump it
+  return new Promise(done => {
+    let id = null;
+    const close = () => { clearTimeout(id); if ($('modal').dataset.kind === 'robber') closeModal(); done(); };
+    const rows = st.hits.map(h => el('div', { class: h.hid ? 'safe' : h.lost ? 'hit' : '' }, el('span', { class: 'dot', style: `background:${S.teams[h.who].colour}` }), who(h.who),
+      el('span', { class: 'tag' }, h.hid ? `safe in ${town(h.hid)}` + (h.tax ? `, ${h.tax} coins tax` : '') : h.lost ? `loses ${plural(h.lost, 'coin')} in ${town(h.town)}` : `nothing to take in ${town(h.town)}`)));
+    modal(el('h2', {}, 'The robber comes!'),
+      el('div', { class: 'robnews' }, mc('bandits', { cls: 'mid', rule: false }), el('div', { class: 'seatlist' }, ...rows)),
+      el('div', { class: 'note' }, `He comes every ${S.robber.every} rounds. Outside a capital somebody owns, he takes half your coins (a knight halves the loss).`),
+      el('div', { class: 'row' }, el('button', { class: 'main', onclick: close }, 'Go on')));
+    $('modal').dataset.kind = 'robber';
+    if (MOTION) gsap.from('#modalbox .robnews .mc', { rotation: -8, scale: .6, opacity: 0, duration: .45, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
+    id = setTimeout(close, 9000);
+  });
 }
 async function play() {
   playing = true; skip = false; clearTimeout(peekTimer);
@@ -1558,7 +1703,7 @@ async function play() {
   closeTown(); prompt(); renderBoard();
   while (queue.length) {
     const st = queue.shift();
-    if (skip) { applyStep(st); continue; }
+    if (skip && st.kind !== 'robber') { applyStep(st); continue; }
     await showStep(st);
     if (!['turn', 'round'].includes(st.kind)) hideReveal();
   }
@@ -1589,7 +1734,7 @@ async function startTour(from) {
   tour = { data, i: -1, from, pending: null, timer: null, moves: [], audio: new Audio(), t0: 0, read: 0,
            back: { S, view, turnSeen, objSeen, lobby: !$('lobby').hidden, scroll: document.querySelector('aside').scrollTop } };
   tour.audio.addEventListener('ended', () => tour && tourNext(1500));
-  document.body.classList.add('touring'); closeModal(); closeTown();
+  document.body.classList.add('touring'); closeModal(); closeTown(); closeCardMenu();
   $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false; backdrop(false);
   $('tour').hidden = false;
   tourSound(soundOn);

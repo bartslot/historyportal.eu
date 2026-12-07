@@ -32,7 +32,9 @@ roads give the towns with two ways out a third:
 - Konya to Ayas over the Cilician Gates (Eregli, the Gates, Tarsus, Adana), the Via Tauri into Armenian Cilicia.
 - Hamadan to Isfahan by Karaj of Abu Dulaf and Golpayegan, a road of the Arab geographers (Ibn Khurradadhbih).
 - Yazd to Shiraz by Abarkuh and Dehbid.
-- Basra to Shiraz by Ahvaz, Arrajan and the Kazerun passes, the old road from Iraq into Fars."""
+- Basra to Shiraz by Ahvaz, Arrajan and the Kazerun passes, the old road from Iraq into Fars.
+Kashan is folded into Isfahan (Bart, 2026-12-07: "too close", small towns crowded before a big city): Isfahan takes
+the road from Saveh by Qom and Kashan, and the road to Yazd by Nain."""
 
 # key: (name, lng, lat, kind, sells)   kind: city (walled, big market) | village | port (village on the water)
 TOWNS = {
@@ -54,7 +56,6 @@ TOWNS = {
     'kish': ('Kish', 53.98, 26.53, 'port', None),
     'hamadan': ('Hamadan', 48.51, 34.80, 'village', None),
     'saveh': ('Saveh', 50.36, 35.02, 'village', None),
-    'kashan': ('Kashan', 51.43, 33.98, 'village', None),
     'yazd': ('Yazd', 54.37, 31.90, 'village', 'silk'),
     'kerman': ('Kerman', 57.08, 30.28, 'village', None),
     'shiraz': ('Shiraz', 52.54, 29.61, 'village', None),
@@ -84,9 +85,8 @@ ROADS = [
     ('baghdad', 'hamadan', [(47.07, 34.31)]),                                        # Kermanshah (Great Khorasan Road)
     ('hamadan', 'saveh', []),
     ('tabriz', 'saveh', [(48.48, 36.67), (50.00, 36.27)]),                           # Zanjan, Qazvin
-    ('saveh', 'kashan', [(50.88, 34.64)]),                                           # Qom
-    ('kashan', 'isfahan', []),
-    ('kashan', 'yazd', [(52.37, 33.38), (53.09, 32.86)]),                            # Ardestan, Nain
+    ('saveh', 'isfahan', [(50.88, 34.64), (51.43, 33.98)]),                          # Qom, Kashan (folded in, Bart 12-07)
+    ('isfahan', 'yazd', [(53.09, 32.86)]),                                           # Nain
     ('isfahan', 'shiraz', [(52.65, 31.16)]),                                         # Abadeh
     ('yazd', 'kerman', [(55.27, 30.87)]),                                            # Anar
     ('kerman', 'hormuz', [(57.74, 28.67)]),                                          # Jiroft (Polo's Camadi)
@@ -140,7 +140,7 @@ LAND_FIX = {
     ('constantinople', 'konya'): ['steppe'] * 2,        # Nicaea, Dorylaeum, Philomelion: the Anatolian plateau steppe
     ('erzurum', 'tabriz'): ['mountains'] * 3,           # the Armenian highland past Ararat (Polo's Noah's mountain)
     ('aleppo', 'kayseri'): ['mountains', 'mountains'],  # by Baghras and Sis over the Taurus and Anti-Taurus
-    ('kashan', 'yazd'): ['desert'],                     # Nain and the edge of the great salt desert
+    ('isfahan', 'yazd'): ['desert'],                    # Nain and the edge of the great salt desert
     ('yazd', 'kerman'): ['desert'],                     # Polo's seven days from Yazd, desert and scrub
     ('kerman', 'hormuz'): ['mountains'] * 2,            # Polo's long descent from Kerman by Camadi to the Hormuz plain
     ('shiraz', 'hormuz'): ['mountains'] * 3,            # across the southern Zagros by Lar

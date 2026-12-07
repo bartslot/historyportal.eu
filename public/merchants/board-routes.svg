@@ -49,12 +49,10 @@
 <path d="M747.5,346.8 C752.1,346.2 770.9,344.1 775.5,343.6" class="band" stroke="#6e6e6e"/>
 <path d="M722.6,290.2 C727.4,294.7 743.0,311.8 751.3,317.4 C759.7,323.1 768.6,319.7 772.6,324.1 C776.7,328.4 775.1,340.3 775.5,343.6" class="casing"/>
 <path d="M722.6,290.2 C727.4,294.7 743.0,311.8 751.3,317.4 C759.7,323.1 768.6,319.7 772.6,324.1 C776.7,328.4 775.1,340.3 775.5,343.6" class="band" stroke="#e07418"/>
-<path d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 789.1,358.2 790.3,360.0" class="casing"/>
-<path d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 789.1,358.2 790.3,360.0" class="band" stroke="#e07418"/>
-<path d="M790.3,360.0 C790.8,363.8 792.6,378.8 793.0,382.6" class="casing"/>
-<path d="M790.3,360.0 C790.8,363.8 792.6,378.8 793.0,382.6" class="band" stroke="#6e6e6e"/>
-<path d="M790.3,360.0 C792.7,361.7 800.4,366.8 804.7,370.0 C808.9,373.2 810.6,374.7 816.0,379.1 C821.3,383.6 833.2,393.9 836.7,396.8" class="casing"/>
-<path d="M790.3,360.0 C792.7,361.7 800.4,366.8 804.7,370.0 C808.9,373.2 810.6,374.7 816.0,379.1 C821.3,383.6 833.2,393.9 836.7,396.8" class="band" stroke="#e07418"/>
+<path d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 788.6,354.5 790.3,360.0 C792.1,365.5 792.6,378.8 793.0,382.6" class="casing"/>
+<path d="M775.5,343.6 C776.7,344.5 780.3,346.7 782.8,349.4 C785.2,352.1 788.6,354.5 790.3,360.0 C792.1,365.5 792.6,378.8 793.0,382.6" class="band" stroke="#6e6e6e"/>
+<path d="M793.0,382.6 C796.8,382.0 808.7,376.8 816.0,379.1 C823.3,381.5 833.2,393.9 836.7,396.8" class="casing"/>
+<path d="M793.0,382.6 C796.8,382.0 808.7,376.8 816.0,379.1 C823.3,381.5 833.2,393.9 836.7,396.8" class="band" stroke="#e07418"/>
 <path d="M793.0,382.6 C795.7,387.1 806.5,400.5 809.1,409.9 C811.7,419.4 808.7,434.5 808.6,439.4" class="casing"/>
 <path d="M793.0,382.6 C795.7,387.1 806.5,400.5 809.1,409.9 C811.7,419.4 808.7,434.5 808.6,439.4" class="band" stroke="#6e6e6e"/>
 <path d="M836.7,396.8 C839.2,400.1 844.4,411.2 851.6,416.3 C858.8,421.4 875.0,425.6 879.6,427.5" class="casing"/>
@@ -112,9 +110,8 @@
 <rect class="card" x="712.8" y="352.9" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
 <rect class="card" x="758.4" y="341.0" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
 <rect class="card" x="749.6" y="314.1" width="6.1" height="8.3" rx="0.7" stroke="#e07418"><title>desert: camel</title></rect>
-<rect class="card" x="780.9" y="346.7" width="6.1" height="8.3" rx="0.7" stroke="#e07418"><title>desert: camel</title></rect>
-<rect class="card" x="788.6" y="367.1" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
-<rect class="card" x="811.1" y="373.5" width="6.1" height="8.3" rx="0.7" stroke="#e07418"><title>desert: camel</title></rect>
+<rect class="card" x="787.3" y="356.0" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
+<rect class="card" x="814.7" y="375.7" width="6.1" height="8.3" rx="0.7" stroke="#e07418"><title>desert: camel</title></rect>
 <rect class="card" x="805.7" y="404.7" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
 <rect class="card" x="850.9" y="413.7" width="6.1" height="8.3" rx="0.7" stroke="#e07418"><title>desert: camel</title></rect>
 <rect class="card" x="886.6" y="453.9" width="6.1" height="8.3" rx="0.7" stroke="#6e6e6e"><title>mountains: donkey</title></rect>
