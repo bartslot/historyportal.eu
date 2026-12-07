@@ -214,7 +214,36 @@ def rules_check():
     back = pickle.loads(pickle.dumps(old))
     assert back.board == BOARD and back.teams[0].town == 'hamadan' and back.stock['hamadan']['silk'] == 3
     assert 'saveh' not in back.stock and back.block is None
+    deal_check()
     print('rules ok')
+
+
+def deal_check():
+    """Bart 2026-12-07 "too many steps": the first yes trades at once, all no ends the offer, an offer adds 20 s;
+    no cap on capitals; a move names its road (Venice-Ragusa has a sea lane and a mountain road)."""
+    from play import TRADE_SECS, Table
+    tb = Table([{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB'], 5, secs=90)
+    while tb.phase() in ('objective', 'reward', 'draw'):
+        tb.act({'type': tb.phase(), 'i': 0} if tb.phase() != 'draw' else {'type': 'draw', 'i': None})
+    me, other = tb.you, tb.teams[1 - tb.cur]
+    me.hand['horse'], me.hand['camel'], other.hand['camel'], other.hand['horse'] = 2, 0, 1, 0   # (card count not checked here)
+    d0 = tb.deadline
+    tb.act({'type': 'offer', 'give': {'horse': 1}, 'want': {'camel': 1}})
+    assert tb.deal_offer and round(tb.deadline - d0) == TRADE_SECS
+    tb.deal_answer(other.i, False)                                                 # everyone said no: the offer ends
+    assert tb.deal_offer is None and tb.deal_done['with'] is None
+    tb.act({'type': 'offer', 'give': {'horse': 1}, 'want': {'camel': 1}})
+    tb.deal_answer(other.i, True)                                                  # a yes from the other page trades at once
+    assert tb.deal_offer is None and tb.deal_done['with'] == other.i
+    assert (me.hand['horse'], me.hand['camel'], other.hand['horse'], other.hand['camel']) == (1, 1, 1, 0)
+    for _ in range(5):
+        tb.act({'type': 'offer', 'give': {'horse': 1}, 'want': {'donkey': 1}}); tb.act({'type': 'cancel'})
+    assert round(tb.deadline - d0) == 3 * TRADE_SECS                               # at most 3 bonuses a turn
+    assert tb.opt.cap == 0
+    me.town, me.hand['boat'], me.hand['donkey'] = 'venice', 1, 2
+    tb.act({'type': 'move', 'to': 'ragusa', 'land': 'mountains'})                  # the donkeys, though a boat is cheaper
+    assert me.town == 'ragusa' and (me.hand['donkey'], me.hand['boat']) == (0, 1)
+    print('deal ok')
 
 
 def open_games_check():

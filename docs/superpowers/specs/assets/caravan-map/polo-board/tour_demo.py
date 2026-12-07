@@ -39,7 +39,7 @@ TOUR = [
      'and gives you a transport card every turn.'),
     ('objective', '#objective', 'draw', None,
      'These are your two objectives. At the start, everyone takes turns to pick two. Each card shows a city and the goods it '
-     'wants. Buy those goods, carry them there, and you get paid in coins and special cards.'),
+     'wants. Buy those goods, carry them there, and you get paid in coins and a special card.'),
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
