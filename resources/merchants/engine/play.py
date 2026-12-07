@@ -137,6 +137,10 @@ class Table(Game):
                 d['block'] = None
             d['board'] = BOARD
         d.setdefault('avas', [None] * len(d['teams']))   # a game from before the merchants: castles stand in
+        # Bart 12-07: "the ninja is black and should be black". A game saved on an older merchant list kept that list's colours:
+        # put each merchant back on one that exists and play in the colour of their clothes.
+        d['avas'] = [None if a is None else a % len(AVATARS) for a in d['avas']]
+        d['colours'] = [c if a is None else AVATARS[a] for a, c in zip(d['avas'], d['colours'])]
         if getattr(d.get('opt'), 'cap', 0):      # Bart 12-07: no limit on capitals any more, old games included
             d['opt'].cap = 0
         self.__dict__.update(d)
