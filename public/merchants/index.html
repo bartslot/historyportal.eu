@@ -30,7 +30,9 @@
 
   /* start + lobby ---------------------------------------------------------------------------------------------------- */
   .screen { position: fixed; inset: 0; z-index: 20; overflow: auto; display: grid; place-items: center; padding: 24px;
-            background: radial-gradient(ellipse at 30% 20%, #1e2b48 0%, #0f172a 60%), var(--bg); }
+            background: radial-gradient(ellipse at 30% 20%, rgba(30, 43, 72, .5) 0%, rgba(15, 23, 42, .84) 65%); }
+  /* Bart 2026-12-07: the Marco Polo intro loop (Hormuz bazaar) behind the start and waiting screens. No sound track. */
+  .bgvid { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 19; background: var(--bg); }
   .screen .wrap { width: min(980px, 100%); display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: start; }
   .logo { font: 700 30px/1 Georgia, serif; color: var(--amber); letter-spacing: .01em; white-space: nowrap; }
   .screen .logo { font-size: 46px; margin: 0 0 10px; }
@@ -62,7 +64,7 @@
   #clock.low { border-color: var(--bad); color: #fecaca; }
   main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
   #board { position: relative; min-height: 0; overflow: hidden; container-type: size;
-           background: radial-gradient(ellipse at 50% 40%, #3a2716 0%, #24170c 55%, #160e07 100%); }
+           background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%); }   /* navy under the parchment */
   #table { position: absolute; inset: 0; display: grid; place-items: center; perspective: 2000px; }
   /* Bart, 2026-12-07: "as if it's on parchment paper printed": the board lies on the table, a little tilted */
   #sheet { width: min(97cqw, 95cqh * 1.7706); aspect-ratio: 772 / 436; position: relative; transform: rotateX(9deg); transform-origin: 50% 60%;
@@ -79,11 +81,17 @@
   aside section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
   aside h2 { margin: 0 0 8px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
   aside h2 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
-  footer { display: flex; gap: 18px; align-items: stretch; padding: 10px 14px 12px; min-height: 152px; overflow-x: auto; border-top: 1px solid #000;
-           background: linear-gradient(180deg, #3b2716 0%, #2a1b0e 40%, #1e1309 100%); box-shadow: inset 0 8px 18px rgba(0, 0, 0, .45); }
-  footer .group { flex: none; display: flex; flex-direction: column; gap: 6px; }
-  footer h3 { margin: 0; font: 700 13px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
-  footer h3 .note { font-family: system-ui, sans-serif; color: #d6c39a; }
+  /* your cards: the same navy panel as the side panel (Bart 2026-12-07: the brown "table" was not a table) */
+  footer { display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px; overflow-x: auto;
+           background: var(--panel); border-top: 1px solid var(--line); }
+  footer .group { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 20px; }
+  footer .group:first-child { padding-left: 0; }
+  footer .group + .group { border-left: 1px solid var(--line); }
+  footer h3 { margin: 0; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
+  footer h3 .note { font: 500 12px system-ui, sans-serif; color: var(--mute); }
+  .slot { width: 82px; aspect-ratio: 63 / 88; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 8px; display: grid; place-items: center;
+          padding: 8px; text-align: center; color: var(--mute); font-size: 12px; line-height: 1.35; }
+  .slot.wide { width: auto; aspect-ratio: auto; height: 52px; padding: 0 16px; margin-top: 8px; }
 
   /* seats over the map's empty top band and Arabia (Bart: "use the empty space") */
   #others { position: absolute; top: calc(var(--my) + 8px); left: calc(var(--mx) + var(--mw) * .115); width: calc(var(--mw) * .87);
@@ -121,14 +129,21 @@
   /* cards (Bart, 2026-12-07, after ChatGPT's sketch): picture on top, a parchment plate with the name, a diamond divider,
      a coin with the price; a small line says what the card does */
   .mc { --w: 84px; position: relative; width: var(--w); aspect-ratio: 63 / 88; border-radius: calc(var(--w) * .09); flex: none; user-select: none;
-        background: linear-gradient(#f6ecd2, #e8d6a8); border: calc(var(--w) * .085) solid var(--frame, #8a6a3a);   /* Bart 2026-12-07: the border says the card's kind */ color: var(--brown);
+        background: linear-gradient(#f6ecd2, #e8d6a8); border: calc(var(--w) * .0425) solid var(--frame, #8a6a3a);   /* Bart 2026-12-07: the border says the card's kind, half as wide as first */ color: var(--brown);
         display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 6px 12px rgba(0, 0, 0, .3); }
   .mc .art { flex: none; aspect-ratio: 4 / 3; overflow: hidden; border-bottom: 2px solid var(--frame, #8a6a3a); background: #1d140a; }
   .mc .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .mc .plate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: calc(var(--w) * .05) 3px 0;
                text-align: center; min-height: 0; }
   .mc .nm { font: 700 calc(var(--w) * .15)/1.05 Georgia, serif; }
-  .mc .nm.long { font-size: calc(var(--w) * .115); }            /* To Thessalonica, To Constantinople */
+  /* objective card (Bart 2026-12-07): DESTINATION in small caps, the city, its goods, the coins and the profit.
+     The longer the name the smaller, so Constantinople fits the card at any size */
+  .mc .kick { font: 700 calc(var(--w) * .085)/1 Georgia, serif; font-variant: small-caps; letter-spacing: .08em; color: #7a5a36;
+              text-transform: lowercase; margin-top: calc(var(--w) * .01); }
+  .mc .nm.obj { font-size: calc(var(--w) * min(.13, 1.25 / var(--n))); margin-top: calc(var(--w) * .01); }
+  .mc .pay { display: flex; align-items: center; gap: calc(var(--w) * .03); margin-top: auto; padding-bottom: calc(var(--w) * .03);
+             font: 700 calc(var(--w) * .1)/1 Georgia, serif; color: var(--brown); }
+  .mc .pay img { height: calc(var(--w) * .14); width: auto; }
   .mc .dia { width: 70%; height: 6px; margin: calc(var(--w) * .03) 0; flex: none;
              background: linear-gradient(var(--frame, #8a6a3a), var(--frame, #8a6a3a)) center / 100% 1px no-repeat; position: relative; }
   .mc .dia::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--frame, #8a6a3a);
@@ -152,20 +167,20 @@
   .mc.off { filter: grayscale(.5) brightness(.8); }
   .mc.lit { box-shadow: 0 0 0 3px var(--amber), 0 10px 18px rgba(0, 0, 0, .4); }
   .mc.obj .plate { justify-content: flex-start; }
-  .mc .cargo { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
-  .mc .cargo img { width: calc(var(--w) * .16); }
+  .mc .cargo { display: flex; gap: calc(var(--w) * .02); justify-content: center; align-items: flex-end; margin-top: calc(var(--w) * .025); }
+  .mc .cargo img { height: calc(var(--w) * .15); width: auto; filter: drop-shadow(0 1px 0 rgba(60, 40, 20, .35)); }
   .mc .cargo .done { opacity: .35; }
 
-  /* your hand: piles fanned like cards on a table (Bart: "cards are stacked like this, it looks like 3D table") */
+  /* your hand: piles fanned like held cards (Bart: "cards are stacked like this") */
   .fan { display: flex; align-items: flex-end; padding: 6px 4px 0 4px; perspective: 900px; min-height: 120px; }
   .fan > .pile { position: relative; margin-left: -10px; transform: rotate(var(--r)) translateY(var(--y)); transform-origin: 50% 120%;
                  transition: transform .2s cubic-bezier(.2, 0, 0, 1); }
   .fan > .pile:first-child { margin-left: 0; }
   .fan > .pile:hover { transform: rotate(var(--r)) translateY(calc(var(--y) - 10px)); z-index: 2; }
   .pile .mc { --w: 82px; }
-  .pile.deep .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 6px 6px 0 #d8c69c, 6px 6px 0 1px #6b5233, 0 10px 16px rgba(0, 0, 0, .45); }
-  .pile.two .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 0 8px 14px rgba(0, 0, 0, .45); }
-  .empty { color: #d6c39a; font-size: 12px; align-self: center; padding: 0 8px; }
+  .pile.deep .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 6px 6px 0 #d8c69c, 6px 6px 0 1px #6b5233, 0 10px 16px rgba(2, 6, 23, .6); }
+  .pile.two .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 0 8px 14px rgba(2, 6, 23, .6); }
+  .empty { color: var(--mute); font-size: 12px; align-self: center; padding: 0 8px; }
 
   /* goods */
   .good { position: relative; width: 52px; height: 52px; padding: 6px; border-radius: 9px; background: var(--paper); border: 2px solid var(--g);
@@ -278,6 +293,12 @@
   .yesno svg.i { width: 24px; height: 24px; stroke-width: 2.6; }
 
   body.playing #drawpanel, body.playing footer, body.playing aside .act { pointer-events: none; }
+  /* Bart 2026-12-07: "dim everything to highlight the current step". While you take cards, only the open cards, the stack
+     and your hand (where they land) stay lit */
+  #table, #others, #youseat, aside, footer .group:not(:first-child), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
+  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw aside, body.step-draw footer .group:not(:first-child),
+  body.step-draw header #tradebtn, body.step-draw header #endbtn { filter: brightness(.4) saturate(.6); pointer-events: none; }
+  body.step-draw #drawpanel { z-index: 5; }
   @media (prefers-reduced-motion: reduce) {
     #banner.on, #reveal.on, #toast.on, #offer.on, .delta, .guide { animation: none; }
     .blink { animation: none; opacity: .6; }
@@ -288,6 +309,9 @@
 </style>
 </head>
 <body>
+<video id="bgvid" class="bgvid" muted loop playsinline autoplay preload="auto" poster="intro.webp" aria-hidden="true" tabindex="-1">
+  <source src="intro.mp4" type="video/mp4">
+</video>
 <!-- start screen -------------------------------------------------------------------------------------------------- -->
 <div class="screen" id="start">
   <div class="wrap">
@@ -425,6 +449,12 @@ const ICON = {
 };
 const $ = id => document.getElementById(id);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// the intro loop plays only behind the start and waiting screens; still poster for reduced motion
+function backdrop(on) {
+  const v = $('bgvid');
+  v.hidden = !on;
+  if (on && !REDUCED) v.play().catch(() => {}); else v.pause();
+}
 const MOTION = !REDUCED && !!window.gsap && !!window.Flip;
 if (MOTION) gsap.registerPlugin(Flip);
 const HOLD = 1500;
@@ -465,7 +495,7 @@ function mc(key, { price = null, count = null, pick = null, cls = '', rule = tru
   const c = el('div', { class: `mc ${cls} ${pick ? 'pick' : ''}`, style: `--frame:${frame}`, title: title || name + (line ? ': ' + line : ''), 'data-key': key },
     el('div', { class: 'art' }, el('img', { src: `pic/${key}.webp`, alt: '', draggable: 'false' })),
     el('div', { class: 'plate' }, el('div', { class: 'nm' }, name), ...(rule && line ? [el('div', { class: 'dia' }), el('div', { class: 'rule' }, line)] : [])));
-  if (price !== null) c.append(el('div', { class: 'price' }, el('img', { src: 'ui/coins.webp', alt: '' }), String(price)));
+  if (price !== null) c.append(el('div', { class: 'price' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), String(price)));
   if (count !== null) c.append(el('span', { class: 'count' }, String(count)));
   if (pick) c.addEventListener('click', pick);
   return c;
@@ -478,16 +508,17 @@ function cityCardMc(k, cls = '') {
 function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
   const icons = Object.entries(o.cargo).flatMap(([g, n]) => Array.from({ length: n }, (_, j) =>
-    el('img', { src: `ui/good-${g}.webp`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
-  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `To ${o.name}: ${goodsText(o.cargo)}. Pays ${o.pay}.` },
+    el('img', { src: `ui/good-${g}.webp?v=2`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
+  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} profit.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp`, alt: '' })),
-    el('div', { class: 'plate' }, el('div', { class: o.name.length > 9 ? 'nm long' : 'nm' }, 'To ' + o.name), el('div', { class: 'cargo' }, ...icons), el('div', { class: 'rule' }, `Pays ${o.pay}`)));
+    el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
+      el('div', { class: 'cargo' }, ...icons), el('div', { class: 'pay' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), `${o.pay} profit`)));
   if (pick) c.addEventListener('click', pick);
   return c;
 }
 function goodTile(g, n, cls = '') {
   return el('div', { class: `good ${cls}`, style: `--g:${GOODS[g]}`, title: `${n} ${g}` },
-    el('img', { src: `ui/good-${g}.webp`, alt: g }), el('span', { class: 'n' }, String(n)));
+    el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), el('span', { class: 'n' }, String(n)));
 }
 
 // session ------------------------------------------------------------------------------------------------------------
@@ -535,7 +566,7 @@ async function poll() {
 }
 function lost(msg) {
   ME = null; store.clear();
-  $('game').hidden = true; $('lobby').hidden = true; $('start').hidden = false;
+  $('game').hidden = true; $('lobby').hidden = true; $('start').hidden = false; backdrop(true);
   $('joinerr').textContent = msg || 'That game is gone. Join with a new code.';
 }
 function enter(res, name) {
@@ -586,7 +617,7 @@ function bootStart() {
 let L = null;
 function showLobby(p) {
   L = p;
-  $('start').hidden = true; $('game').hidden = true; $('lobby').hidden = false;
+  $('start').hidden = true; $('game').hidden = true; $('lobby').hidden = false; backdrop(true);
   $('lobbyurl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
   $('lobbycode').textContent = p.code;
   const host = p.seats[0];
@@ -654,7 +685,7 @@ function prompt() {
 function render(s) {
   const prev = S, fromLobby = !prev && (L || startedNow);
   startedNow = false;
-  $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false;
+  $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false; backdrop(false);
   if (fromLobby && s.steps.length) {                       // the game just started: watch everyone before you
     queue = s.steps.slice(); lastStep = s.stepn; view = { seats: s.steps[0].seats, evn: 0, round: 1 };
   } else if (lastStep === null || s.stepn < lastStep) { lastStep = s.stepn; queue = []; }
@@ -701,14 +732,14 @@ function renderSeats() {
   const answers = (S.deal && S.deal.answers) || {};
   const seatEl = team => {
     const t = view ? { ...team, ...view.seats[team.i] } : team, me = t.i === S.you;
-    const coin = el('div', { class: 'coin', title: `${t.coins} coins` }, el('img', { src: 'ui/coins.webp', alt: '' }), el('b', {}, String(t.coins)));
+    const coin = el('div', { class: 'coin', title: `${t.coins} coins` }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), el('b', {}, String(t.coins)));
     const was = shownCoins[t.i];
     if (was !== undefined && was !== t.coins) {
       coin.append(el('span', { class: `delta ${t.coins > was ? 'up' : 'down'}` }, `${t.coins > was ? '+' : ''}${t.coins - was}`));
       countUp(coin.querySelector('b'), was, t.coins);
     }
     shownCoins[t.i] = t.coins;
-    const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { title: `${n} ${g}` }, el('img', { src: `ui/good-${g}.webp`, alt: g }), String(n))));
+    const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { title: `${n} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(n))));
     const box = el('div', { class: `seat ${me ? 'you' : ''} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}`, id: 'seat-' + t.i },
       coin, el('div', { class: 'sname' }, (me ? 'You' : t.name) + ` (${t.score} points)`), el('div', { class: 'smeta', title: seatMeta(t) }, seatMeta(t)), chips);
     const a = answers[t.i];
@@ -768,10 +799,10 @@ function drawTowns() {           // once per game: villages are plain circles, c
       const lb = sv('text', { x: t.x, y: t.y + 14, class: 'tlabel', 'text-anchor': 'middle' });
       lb.textContent = t.name;
       grp.append(lb);
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
     } else {
       grp.append(sv('circle', { cx: t.x, cy: t.y, r: 3.3, fill: '#f6ecd2', stroke: t.kind === 'port' ? '#1d5fa3' : '#2b1d10', 'stroke-width': 1.2 }));
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
     }
     grp.append(sv('circle', { cx: t.x, cy: t.y, r: 9, fill: 'transparent' }));         // a bigger target for small fingers
     grp.addEventListener('click', e => { e.stopPropagation(); openTown(k); });
@@ -919,7 +950,7 @@ function renderHere() {
     const why = h.goal && cargo ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
       : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : g.need ? `you need ${g.need}` : 'a spare';
     return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }), title: `Buy 1 ${g.good} for ${g.price}` },
-      el('img', { class: 'c', src: 'ui/coins.webp', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
+      el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
   })));
   else box.push(el('div', { class: 'note' }, 'No goods for sale here.'));
   const acts = el('div', { class: 'row', style: 'margin-top:6px' });
@@ -944,7 +975,7 @@ function renderHere() {
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
   $('stock').replaceChildren(el('table', { class: 'stock' },
-    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp`, alt: g })))),
+    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', { onclick: () => openTown(k) }, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
 function renderObjective() {
@@ -954,7 +985,7 @@ function renderObjective() {
     const have = Math.min(carry[g] || 0, n), where = (S.sources[g] || []).slice(0, 3).map(s => `${s.name} ${s.stock}`).join(', ');
     return el('li', {}, `${cap(g)} ${have}/${n}` + (have >= n ? ': done' : `: ${where || 'none for sale now'}`));
   });
-  $('objective').replaceChildren(el('div', { class: 'objrow' }, objectiveCard(o, { mine: true, cls: 'sm' }),
+  $('objective').replaceChildren(el('div', { class: 'objrow' }, objectiveCard(o, { mine: true, cls: 'mid' }),
     el('div', {}, el('ul', {}, ...lines), el('div', { class: 'note' }, `Pays ${o.pay} coins in ${o.name}.`))));
 }
 
@@ -974,16 +1005,16 @@ function pile(card, n) {
 function renderCards() {
   const hand = ANIMALS.filter(a => S.hand[a] > 0);
   $('handnote').textContent = `(${plural(Object.values(S.hand).reduce((a, b) => a + b, 0), 'card')})`;
-  $('hand').replaceChildren(...(hand.length ? fanOut(hand.map(a => pile(mc(a, { count: S.hand[a] }), S.hand[a]))) : [el('span', { class: 'empty' }, 'No transport cards')]));
+  $('hand').replaceChildren(...(hand.length ? fanOut(hand.map(a => pile(mc(a, { count: S.hand[a] }), S.hand[a]))) : [el('div', { class: 'slot' }, 'No transport cards. Take some from the open cards.')]));
   const me = S.teams[S.you], spec = SPEC_ORDER.filter(k => me.spec[k] > 0), on = S.cur === S.you && !S.over && !playing;   // in the draw phase the server says what comes first
   $('specnote').textContent = on && (me.spec.thief || me.spec.saboteur) ? 'click Thief or Saboteur to play it' : '';
   $('myspec').replaceChildren(...(spec.length ? fanOut(spec.map(k => {
     const usable = on && (k === 'thief' || k === 'saboteur');
     return pile(mc(k, { count: me.spec[k], pick: usable ? () => useSpecial(k) : null, cls: k === 'saboteur' && sabotaging ? 'lit' : '' }), me.spec[k]);
-  })) : [el('span', { class: 'empty' }, 'None yet')]));
+  })) : [el('div', { class: 'slot' }, 'None yet. Buy them in a city.')]));
   const b = Object.entries(me.carry).filter(([, n]) => n > 0);
   const need = S.obj ? S.obj.cargo : {};
-  $('bag').replaceChildren(...(b.length ? b.map(([g, n]) => goodTile(g, n, need[g] ? 'need' : '')) : [el('span', { class: 'empty' }, 'Your bag is empty')]));
+  $('bag').replaceChildren(...(b.length ? b.map(([g, n]) => goodTile(g, n, need[g] ? 'need' : '')) : [el('div', { class: 'slot wide' }, 'Empty. Buy goods in a city.')]));
   renderObjective();
 }
 function useSpecial(k) {
@@ -1000,6 +1031,7 @@ function stopSabotage() { sabotaging = false; document.body.classList.remove('sa
 function renderDraw() {
   const p = $('drawpanel'), draw = S.phase === 'draw' && !playing, key = `${S.round}:${S.cur}`;
   p.classList.toggle('mine', draw);
+  document.body.classList.toggle('step-draw', draw && $('dock').hidden);
   const cards = S.row.map((a, i) => mc(a, { cls: 'mid', pick: draw ? e => deal(e.currentTarget, { type: 'draw', i }) : null }));
   const deck = mc('back', { cls: 'mid deck', count: S.stack, pick: draw && S.stack ? e => deal(e.currentTarget, { type: 'draw', i: null }) : null, title: `The stack: ${S.stack} cards` });
   p.replaceChildren(el('div', { class: 'cap' }, draw ? `Pick ${plural(S.draws_left, 'card')} or draw from the stack` : 'Open cards'), el('div', { class: 'cards' }, ...cards, deck));
@@ -1154,21 +1186,40 @@ function renderClock() {
 setInterval(() => { if (S && !$('game').hidden) renderClock(); }, 500);
 
 // motion: cards you take fly to your hand ----------------------------------------------------------------------------
-const FLY = { duration: .5, ease: 'power2.inOut' };
+// Bart 2026-12-07: "we need to see animations when you draw a card, it should then go to your hand and flip if it's
+// closed draw". The card lifts at once (the server answers in a moment), arcs to just above your hand, a stack card
+// turns over there so you see what you got, then it drops onto its pile.
+const FLY = { duration: .3, ease: 'power2.in' };
 function liftCard(src) {
   const r = src.getBoundingClientRect(), g = src.cloneNode(true);
-  g.classList.remove('pick');
+  g.classList.remove('pick', 'lit');
   g.querySelector('.price')?.remove();
   Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: 0, zIndex: 50, pointerEvents: 'none' });
   document.body.append(g);
+  gsap.set(g, { transformPerspective: 800, boxShadow: '0 18px 30px rgba(2, 6, 23, .55)' });
+  gsap.to(g, { y: -18, scale: 1.08, duration: .2, ease: 'back.out(2)' });
   return g;
 }
+function turnOver(g, face) {        // a quarter turn, swap to the face, a quarter turn back
+  return gsap.timeline().to(g, { rotationY: 90, duration: .16, ease: 'power1.in' })
+    .call(() => { g.className = face.className; g.style.setProperty('--frame', face.style.getPropertyValue('--frame')); g.replaceChildren(...face.children); })
+    .to(g, { rotationY: 0, duration: .2, ease: 'back.out(1.6)' });
+}
 function fly(g, dst, face = null) {
-  gsap.set(g, { transformPerspective: 700 });
-  const tl = gsap.timeline({ onComplete: () => { g.remove(); gsap.fromTo(dst, { scale: 1.12 }, { scale: 1, duration: .25, ease: 'back.out(3)', clearProps: 'scale' }); } });
-  tl.add(Flip.fit(g, dst, { ...FLY, scale: true }), 0);
-  if (face) tl.to(g, { rotationY: 90, duration: .17, ease: 'power1.in' }, .08).call(() => { g.className = face.className; g.style.setProperty('--frame', face.style.getPropertyValue('--frame')); g.replaceChildren(...face.children); }, null, .25)
-    .to(g, { rotationY: 0, duration: .17, ease: 'power1.out' }, .25);
+  const s = g.getBoundingClientRect(), d = dst.getBoundingClientRect();
+  const x = gsap.getProperty(g, 'x') + d.left + d.width / 2 - (s.left + s.width / 2);
+  const y = gsap.getProperty(g, 'y') + d.top - 34 - (s.top + s.height / 2);
+  const land = () => {               // the hand may have redrawn meanwhile: find the pile again
+    const to = dst.isConnected ? dst : document.querySelector(`#${dst.closest('.fan')?.id || 'hand'} .pile[data-key="${dst.closest('.pile')?.dataset.key}"] .mc`);
+    if (!to) return g.remove();
+    Flip.fit(g, to, { ...FLY, scale: true, onComplete: () => { g.remove(); gsap.fromTo(to, { scale: 1.14 }, { scale: 1, duration: .3, ease: 'back.out(3)', clearProps: 'scale' }); } });
+  };
+  const tl = gsap.timeline();
+  tl.to(g, { x, duration: .6, ease: 'power1.inOut' }, 0)                  // x and y on different eases: an arc, not a line
+    .to(g, { y, duration: .6, ease: 'back.in(1.2)' }, 0)
+    .to(g, { rotation: -6, scale: 1, duration: .6, ease: 'sine.inOut' }, 0);
+  if (face) tl.add(turnOver(g, face), '+=.02').to({}, { duration: .25 });   // hold a beat on the face
+  tl.call(land);
   return tl;
 }
 async function deal(src, a) {
@@ -1176,7 +1227,7 @@ async function deal(src, a) {
   const before = { ...have() }, fromStack = src.classList.contains('back'), g = MOTION ? liftCard(src) : null;
   const res = await act(a);
   if (!g) return;
-  if (!res) return g.remove();
+  if (!res) return gsap.to(g, { y: 0, scale: 1, opacity: 0, duration: .2, onComplete: () => g.remove() });
   const got = Object.keys(have()).find(k => (have()[k] || 0) > (before[k] || 0));
   const dst = got && $(box).querySelector(`.pile[data-key="${got}"] .mc`);
   if (!dst) return g.remove();

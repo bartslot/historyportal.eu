@@ -228,10 +228,12 @@ class Game:
                 t.obj = self.pick_obj(t, 3 if k == 0 else 1)
 
     def start_venice(self):
-        """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice and nobody gets free cargo;
-        the first team picks its objective from 3, the rest draw one."""
+        """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice; the first team picks its
+        objective from 3, the rest draw one. Bart, 2026-12-07: "the first player took all the glass. so that's super
+        unfair. everyone starts with glass": one glass each in the bag, so nobody races for Venice's stock."""
         for k, t in enumerate(self.teams):
             t.town = 'venice'
+            t.carry['glass'] += 1
             t.obj = self.pick_obj(t, 3 if k == 0 else 1)
 
     # homes (Bart, 2026-12-06): each team starts in a capital that makes a good, owns it, and carries that good -------
