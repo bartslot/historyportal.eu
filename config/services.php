@@ -279,6 +279,15 @@ return [
         'url' => env('CLOUDINARY_URL'),
     ],
 
+    // ── Merchants & Bandits (the class board game, 2026-12-07) ────────────────
+    // The rules and bots are a Python engine (resources/merchants/engine) that Laravel only proxies;
+    // SiteGround has /bin/python3 (stdlib only). Game state lives in storage, so deploys keep it.
+    'merchants' => [
+        'python' => env('MERCHANTS_PYTHON', is_executable('/bin/python3') ? '/bin/python3' : 'python3'),
+        'engine' => env('MERCHANTS_ENGINE', base_path('resources/merchants/engine/engine.py')),
+        'data' => env('MERCHANTS_DATA', storage_path('app/merchants')),
+    ],
+
     // ── WordPress, read as a headless CMS ─────────────────────────────────────
     // The marketing site at thelearningportal.us runs WordPress with the public REST API open, so
     // published posts appear on this subdomain with no credentials and nothing to write back.
