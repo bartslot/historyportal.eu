@@ -121,13 +121,14 @@
   /* cards (Bart, 2026-12-07, after ChatGPT's sketch): picture on top, a parchment plate with the name, a diamond divider,
      a coin with the price; a small line says what the card does */
   .mc { --w: 84px; position: relative; width: var(--w); aspect-ratio: 63 / 88; border-radius: calc(var(--w) * .09); flex: none; user-select: none;
-        background: linear-gradient(#f6ecd2, #e8d6a8); border: calc(var(--w) * .045) solid var(--frame, #8a6a3a); color: var(--brown);
+        background: linear-gradient(#f6ecd2, #e8d6a8); border: calc(var(--w) * .085) solid var(--frame, #8a6a3a);   /* Bart 2026-12-07: the border says the card's kind */ color: var(--brown);
         display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 6px 12px rgba(0, 0, 0, .3); }
   .mc .art { flex: none; aspect-ratio: 4 / 3; overflow: hidden; border-bottom: 2px solid var(--frame, #8a6a3a); background: #1d140a; }
   .mc .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .mc .plate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: calc(var(--w) * .05) 3px 0;
                text-align: center; min-height: 0; }
   .mc .nm { font: 700 calc(var(--w) * .15)/1.05 Georgia, serif; }
+  .mc .nm.long { font-size: calc(var(--w) * .115); }            /* To Thessalonica, To Constantinople */
   .mc .dia { width: 70%; height: 6px; margin: calc(var(--w) * .03) 0; flex: none;
              background: linear-gradient(var(--frame, #8a6a3a), var(--frame, #8a6a3a)) center / 100% 1px no-repeat; position: relative; }
   .mc .dia::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--frame, #8a6a3a);
@@ -402,17 +403,18 @@
 'use strict';
 const API = '/api/merchants';
 const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
-const LAND = { steppe: '#3f8f2a', mountains: '#6e6e6e', desert: '#e07418', water: '#1d5fa3' };
+const LAND = { steppe: '#3f8f2a', mountains: '#7d7d7d', desert: '#e07418', water: '#1d5fa3' };
+const RED = '#c4202a';       // Thief and Saboteur: cards played against another player
 const ANIMAL_LAND = { horse: 'steppe', donkey: 'mountains', camel: 'desert', boat: 'water' };
 const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
 // name, the small rule line, frame colour (Bart: "clean - mountains ... add the text small: 1 turn free travel")
 const CARD = {
   horse: ['Horse', 'Steppe roads', LAND.steppe], donkey: ['Donkey', 'Mountain roads', LAND.mountains],
   camel: ['Camel', 'Desert roads', LAND.desert], boat: ['Boat', 'Sea and river', LAND.water],
-  knight: ['Knight', 'Take a capital', '#8b1e1e'], fortify: ['Fortify', 'Guard your capital', '#6b4f2a'],
+  knight: ['Knight', 'Take a capital', '#b8860b'], fortify: ['Fortify', 'Guard your capital', '#6b4f2a'],
   pass_mountains: ['Mountains', '1 turn free travel', LAND.mountains], pass_steppe: ['Steppe', '1 turn free travel', LAND.steppe],
-  pass_desert: ['Desert', '1 turn free travel', LAND.desert], thief: ['Thief', 'Take 1 card blind', '#4a2f5a'],
-  saboteur: ['Saboteur', 'Block a road', '#7a4a1c'], bandits: ['Robber', 'Comes every 6 rounds', '#3b2a1a'],
+  pass_desert: ['Desert', '1 turn free travel', LAND.desert], thief: ['Thief', 'Take 1 card blind', RED],
+  saboteur: ['Saboteur', 'Block a road', RED], bandits: ['Robber', 'Comes every 6 rounds', '#3b2a1a'],
   glass: ['Glass', '', GOODS.glass], silk: ['Silk', '', GOODS.silk], spices: ['Spices', '', GOODS.spices], jade: ['Jade', '', GOODS.jade],
 };
 const SPEC_ORDER = ['knight', 'fortify', 'thief', 'saboteur', 'pass_mountains', 'pass_steppe', 'pass_desert'];
@@ -479,7 +481,7 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
     el('img', { src: `ui/good-${g}.webp`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
   const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `To ${o.name}: ${goodsText(o.cargo)}. Pays ${o.pay}.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp`, alt: '' })),
-    el('div', { class: 'plate' }, el('div', { class: 'nm' }, 'To ' + o.name), el('div', { class: 'cargo' }, ...icons), el('div', { class: 'rule' }, `Pays ${o.pay}`)));
+    el('div', { class: 'plate' }, el('div', { class: o.name.length > 9 ? 'nm long' : 'nm' }, 'To ' + o.name), el('div', { class: 'cargo' }, ...icons), el('div', { class: 'rule' }, `Pays ${o.pay}`)));
   if (pick) c.addEventListener('click', pick);
   return c;
 }
