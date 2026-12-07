@@ -66,8 +66,8 @@ TOUR = [
      "That's it. Deliver goods, take capitals and keep clear of the robber. Most points after fifteen rounds wins. Good luck."),
 ]
 
-SEATS = [{'kind': 'human', 'name': 'You', 'token': 'tour'}, {'kind': 'bot', 'persona': 'han'},
-         {'kind': 'bot', 'persona': 'traveller'}]
+SEATS = [{'kind': 'human', 'name': 'You', 'token': 'tour', 'ava': 0}, {'kind': 'bot', 'persona': 'han', 'ava': 7},
+         {'kind': 'bot', 'persona': 'traveller', 'ava': 4}]       # each with a merchant from ava/ (Bart 12-07)
 
 
 def page(t: Table, i: int) -> dict:

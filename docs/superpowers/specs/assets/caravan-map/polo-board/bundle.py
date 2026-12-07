@@ -52,6 +52,38 @@ def green_key(src: Path, dst: Path, width: int) -> None:
     im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(dst, 'WEBP', quality=88)
 
 
+def avatars(sheet: Path, out: Path, size: int = 192) -> None:
+    """Bart 2026-12-07: the twelve merchants a player picks from, cut from his 4 x 3 sheet (cells on white gutters) and
+    masked round: ava/0.webp .. ava/11.webp, row by row. Their colours are AVATARS in play.py."""
+    import numpy as np
+    from PIL import ImageDraw
+    im = Image.open(sheet).convert('RGB')
+    white = np.asarray(im).min(2) > 245
+    def cells(gutter, n: int) -> list:             # the n longest runs that are not gutter
+        runs, start = [], None
+        for i, g in enumerate(gutter):
+            if not g and start is None:
+                start = i
+            if g and start is not None:
+                runs.append((start, i))
+                start = None
+        if start is not None:
+            runs.append((start, len(gutter)))
+        return sorted(sorted(runs, key=lambda r: r[1] - r[0])[-n:])
+    cols, rows = cells(white.mean(0) >= .97, 4), cells(white.mean(1) >= .97, 3)
+    out.mkdir(parents=True, exist_ok=True)
+    big = size * 4                                  # mask at 4x, then shrink: a smooth edge
+    mask = Image.new('L', (big, big), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
+    for n, (y0, y1) in enumerate((r for r in rows for _ in cols)):
+        x0, x1 = cols[n % 4]
+        d = min(x1 - x0, y1 - y0) - 6
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        cell = im.crop((cx - d // 2, cy - d // 2, cx - d // 2 + d, cy - d // 2 + d)).resize((big, big), Image.LANCZOS).convert('RGBA')
+        cell.putalpha(mask)
+        cell.resize((size, size), Image.LANCZOS).save(out / f'{n}.webp', 'WEBP', quality=82)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for key, num in PICTURE.items():
@@ -95,6 +127,7 @@ def main() -> None:
     coin = Image.open(tpl / 'coins1.png').convert('RGBA')
     coin = coin.crop(coin.getchannel('A').getbbox())
     coin.resize((64, round(coin.height * 64 / coin.width)), Image.LANCZOS).save(OUT / 'ui/coin.webp', 'WEBP', quality=86)
+    avatars(MEDIA / 'avatars/sheet.webp', OUT / 'ava')
     intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # Bart 2026-12-07
     if intro.exists() and not (OUT / 'intro.mp4').exists():     # the start screen's backdrop: 540p, no sound track
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(intro), '-an', '-vf', 'scale=960:-2,fps=24', '-c:v', 'libx264',

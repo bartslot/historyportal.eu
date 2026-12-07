@@ -262,8 +262,36 @@ def open_games_check():
     print('open games ok')
 
 
+def avatars_check():
+    """Bart 12-07: a player picks a merchant and plays in the colour of their clothes; a merchant someone holds can't be
+    picked by another player; bots take what is left and step aside."""
+    import re
+    from play import AVATARS
+    html = Path(__file__).with_name('merchants.html').read_text()
+    assert json.loads(re.search(r"const AVA = (\[[^\]]*\])", html).group(1).replace("'", '"')) == AVATARS
+    assert len(set(AVATARS)) == len(AVATARS) == 12
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han', 'eco'], 'ava': 4}))
+        code = host['code']
+        assert host['seats'][0]['ava'] == 4 and host['seats'][0]['colour'] == AVATARS[4]
+        sem = ok(handle(data, 'join', {'code': code, 'name': 'Sem', 'ava': 4}))      # taken: he gets another one
+        assert sem['seats'][1]['ava'] not in (4, None)
+        status, body = handle(data, 'ava', {'code': code, 'token': sem['token'], 'ava': 4})
+        assert status == 400 and 'Juf Anna' in body['error'], body
+        bot_ava = sem['seats'][2]['ava']
+        lob = ok(handle(data, 'ava', {'code': code, 'token': sem['token'], 'ava': bot_ava}))   # a bot's: the bot moves on
+        avas = [s['ava'] for s in lob['seats']]
+        assert avas[1] == bot_ava and len(set(avas)) == len(avas), avas
+        g = ok(handle(data, 'start', {'code': code, 'token': host['token']}))
+        assert sorted(t['ava'] for t in g['teams']) == sorted(avas)
+        assert all(t['colour'] == AVATARS[t['ava']] for t in g['teams'])
+    print('avatars ok')
+
+
 if __name__ == '__main__':
     t0 = time.time()
+    avatars_check()
     open_games_check()
     cards_check()
     rules_check()
