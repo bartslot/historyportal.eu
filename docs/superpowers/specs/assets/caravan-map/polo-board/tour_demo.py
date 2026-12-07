@@ -47,8 +47,8 @@ TOUR = [
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
-     'Step one: a surprise card from the stack comes to you by itself. Then pick one more: one you can see, or another '
-     'surprise from the stack.'),
+     'Step one: a surprise card from the stack comes to you by itself. Then pick two more: cards you can see, or more '
+     'surprises from the stack.'),
     ('hand', '#hand', 'act', None,
      'These are your transport cards. The colour of a road tells you which card it needs: green for a horse, '
      'grey for a donkey, orange for a camel, and blue for a boat. A long road costs two cards.'),
@@ -91,7 +91,7 @@ def build(seed: int) -> dict | None:
     shop = set(draw['srow'])           # the special cards the line names: knight, a free passage, thief or saboteur
     if 'knight' not in shop or not any(k.startswith('pass_') for k in shop) or not shop & {'thief', 'saboteur'}:
         return None
-    while t.state(me)['phase'] == 'draw':      # 1 card came by itself, 1 to pick (Bart 2026-12-07)
+    while t.state(me)['phase'] == 'draw':      # 1 card came by itself, 2 to pick (Bart 2026-12-07)
         t.act({'type': 'draw', 'i': 0})
     act = page(t, me)
     road = next((r for r in act['reach'] if r['ok'] and not r['blocked']), None)
@@ -105,7 +105,7 @@ def build(seed: int) -> dict | None:
 def check(p: dict) -> None:
     """The script says numbers out loud: stop when the rules change under it."""
     said = {'rounds': (p['rounds'], 15), 'robber': (p['robber']['every'], 6), 'price': (p['price'], 3), 'capital': (p['cappts'], 2),
-            'robbed': (p['robber']['rob'], 50)}
+            'robbed': (p['robber']['rob'], 50), 'picks': (p['draws_left'], 2)}
     wrong = {k: v for k, v in said.items() if v[0] != v[1]}
     if wrong:
         raise SystemExit(f'the script no longer matches the rules (game, script): {wrong}')

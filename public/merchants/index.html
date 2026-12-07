@@ -193,6 +193,29 @@
   aside section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
   aside h2 { margin: 0 0 8px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
   aside h2 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
+  /* the town you are in: City (who owns it, what it gives, claim it) and Market (everything you buy or sell), Bart 12-07 */
+  #townpic { display: block; width: calc(100% + 28px); height: 120px; margin: -12px -14px 10px; object-fit: cover; }
+  #townbox .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  #townbox .thead h2 { margin: 0; font-size: 26px; line-height: 1.1; }
+  #townstate { margin-left: auto; font-size: 13px; color: var(--mute); text-align: right; }
+  #townbox .tabs { margin: 0 0 10px; }
+  #townbox .tabs button { min-width: 88px; }
+  #townbox h3 { margin: 14px 0 6px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; }
+  #townbox h3 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
+  .tline { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; }
+  .tline svg.i { width: 22px; height: 22px; flex: none; }
+  .tline.goal { color: var(--amber); font-weight: 600; }
+  .tline img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; }
+  button.claim { width: 100%; height: auto; min-height: 64px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center;
+                 padding: 10px 12px; text-align: left; border-radius: 12px; background: var(--panel2); }
+  button.claim svg.castle { grid-row: span 2; width: 26px; height: 34px; overflow: visible; }
+  button.claim b { font: 700 16px Georgia, serif; color: #f2e6c8; }
+  button.claim small { grid-column: 2; font-size: 12px; color: var(--mute); }
+  button.claim:disabled { opacity: 1; } button.claim:disabled > :not(small) { opacity: .5; }    /* the reason stays readable */
+  button.claim .kn { grid-area: 1 / 3 / 3; display: flex; align-items: center; gap: 4px; font: 700 18px Georgia, serif; color: #f2e6c8; }
+  button.claim .kn img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; }
+  .tovisit { width: 100%; height: 44px; margin-top: 12px; gap: 8px; background: var(--amber); color: #1d140a; border-color: var(--amber); font-weight: 700; }
+  .tovisit svg.i { width: 18px; height: 18px; }
   /* your cards: the same navy panel as the side panel (Bart 2026-12-07: the brown "table" was not a table) */
   footer { display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px; overflow-x: auto;
            background: var(--panel); border-top: 1px solid var(--line); }
@@ -489,6 +512,7 @@
   #modal.on { display: flex; }
   #modal .box { max-width: 820px; width: 100%; max-height: 92vh; overflow: auto; }
   #modal .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+  #modal[data-kind="reward"] .box { width: auto; }      /* Bart 12-07: the panel hugs its 3 cards, not the full width */
   /* end of game (Figma 1102-329): podium over the harbour painting */
   #modal[data-kind="over"] .box { max-width: 860px; padding: 0; border: 2px solid #c9a253; background: #0f1a2e; }
   .gover { position: relative; padding: 0 22px 22px; text-align: center; }
@@ -715,8 +739,15 @@
       </div>
     </div>
     <aside>
-      <section class="act"><h2 id="herehead">Here</h2><div id="here"></div></section>
-      <section class="act"><h2>Special cards for sale <span class="note" id="salenote"></span></h2><div class="forsale" id="forsale"></div><div class="note" id="salehint"></div></section>
+      <section class="act" id="townbox">
+        <img id="townpic" alt="" hidden>
+        <div class="thead"><h2 id="herehead">Here</h2><span id="townstate"></span></div>
+        <div id="herewarn"></div>
+        <div class="tabs" role="tablist"><button id="tabcity" type="button" role="tab">City</button><button id="tabmarket" type="button" role="tab">Market</button></div>
+        <div id="citytab" role="tabpanel" aria-labelledby="tabcity"></div>
+        <div id="markettab" role="tabpanel" aria-labelledby="tabmarket"><div id="here"></div>
+          <h3>Special cards <span class="note" id="salenote"></span></h3><div class="forsale" id="forsale"></div><div class="note" id="salehint"></div></div>
+      </section>
       <section><h2>Cities and stock</h2><div id="stock"></div></section>
       <section><h2>What happened</h2><div id="log"></div></section>
     </aside>
@@ -768,6 +799,7 @@ const SPEC_ORDER = ['knight', 'fortify', 'thief', 'saboteur', 'pass_mountains', 
 const ICON = {
   check: 'm4.5 12.75 6 6 9-13.5', x: 'M6 18 18 6M6 6l12 12',
   warn: 'M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z',
+  arrow: 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3', flag: 'M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5',
   clock: 'M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', dots: 'M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z',
 };
 const $ = id => document.getElementById(id);
@@ -1411,16 +1443,53 @@ function openTown(k) {
 function closeTown() { $('travel').hidden = true; }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
+let townTab = 'market', townAt = null;      // arriving in a town opens its Market (Bart 12-07)
+function showTab(tab) {
+  townTab = tab;
+  for (const k of ['city', 'market']) {
+    const on = k === tab;
+    $('tab' + k).classList.toggle('on', on); $('tab' + k).setAttribute('aria-selected', on); $(k + 'tab').hidden = !on;
+  }
+}
+$('tabcity').onclick = () => showTab('city');
+$('tabmarket').onclick = () => showTab('market');
 function renderHere() {
-  const h = S.here, me = S.teams[S.you], trading = S.phase === 'act';
-  $('herehead').textContent = mine() ? `You are in ${h.name}` : `You wait in ${h.name}`;
-  const box = [];
+  const h = S.here, me = S.teams[S.you], trading = S.phase === 'act', mineCap = h.owner === S.you;
+  if (h.town !== townAt) { townAt = h.town; townTab = 'market'; }
+  $('herehead').textContent = h.name;
+  const pic = $('townpic');          // cities have a picture (the square towns), small towns none
+  pic.hidden = !h.city;
+  if (h.city) pic.src = `pic/${h.town}.webp?v=${BUILD}`;
   const owner = h.owner !== null ? nameOf(h.owner) : null;
-  const about = (h.capital ? 'Capital. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : h.capital ? 'Nobody owns it.' : '')
-    + (h.income ? ` Its owner gets a ${h.income} card every turn.` : '');
-  if (about) box.push(el('div', { class: 'note' }, about));
-  if (h.goal) box.push(el('div', { class: 'note' }, 'A goal city of yours: its cargo cannot be bought here.'));
-  if (S.danger) box.push(el('div', { class: 'note bad' }, `The robber comes at the end of this round: stay here and you lose ${S.danger}. Get into a capital with a green ring.`));
+  $('townstate').textContent = !h.capital ? (h.city ? 'City' : 'Town')
+    : (mineCap ? 'Your capital' : owner ? `${owner}'s capital` : 'Unclaimed capital') + (h.fort ? ', fortified' : '');
+  $('herewarn').replaceChildren(...(S.danger ? [el('div', { class: 'note bad' }, `The robber comes at the end of this round: stay here and you lose ${S.danger}. Get into a capital with a green ring.`)] : []));
+
+  // City: whose it is, what it gives, claim it
+  const city = [];
+  if (h.goal) city.push(el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city'));
+  if (h.income) city.push(el('p', { class: 'tline' }, el('img', { src: `pic/${h.income}.webp?v=${BUILD}`, alt: '' }),
+    mineCap ? `You get 1 ${h.income} card every turn` : `+1 ${h.income} card per turn when owned`));
+  if (h.capital && !mineCap) {
+    const n = h.knights, short = (me.spec.knight || 0) < n, cs = castle(me.colour);
+    cs.classList.add('castle');
+    const sub = h.claim ? `Requires ${plural(n, 'knight')}` : short ? `Requires ${plural(n, 'knight')}, you have ${me.spec.knight || 0}` : h.why;
+    city.push(el('button', { class: 'claim', disabled: !(h.can_trade && h.claim), onclick: () => act({ type: 'claim' }) },
+      cs, el('b', {}, `Claim ${h.name}`), el('small', {}, sub),
+      el('span', { class: 'kn' }, el('img', { src: `pic/knight.webp?v=${BUILD}`, alt: 'knights' }), String(n))));
+  }
+  const acts = el('div', { class: 'row', style: 'margin-top:10px' });
+  if (S.can_clear) acts.append(el('button', { onclick: () => act({ type: 'clear' }), title: 'Pay a knight card to open the road. No travel this turn.' }, 'Clear the road (1 knight)'));
+  for (const k of S.fortify) acts.append(el('button', { onclick: () => act({ type: 'fortify', town: k }) }, `Fortify ${town(k)}`));
+  for (const i of S.giveup) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
+    `Give up ${S.objs[i].name}`));
+  if (acts.children.length) city.push(acts);
+  if (!city.length) city.push(el('div', { class: 'note' }, 'A town on the road. Nobody can own it.'));
+  city.push(el('button', { class: 'tovisit', type: 'button', onclick: () => showTab('market') }, 'Visit market', icon('arrow')));
+  $('citytab').replaceChildren(...city);
+
+  // Market: everything you buy or sell
+  const box = [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal;
     const why = g.goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
@@ -1429,17 +1498,10 @@ function renderHere() {
       el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
   })));
   else box.push(el('div', { class: 'note' }, 'No goods for sale here.'));
-  const acts = el('div', { class: 'row', style: 'margin-top:6px' });
-  if (h.capital) acts.append(el('button', { disabled: !(h.can_trade && h.claim), title: h.why || '', onclick: () => act({ type: 'claim' }) },
-    h.claim ? `Take ${h.name} (${plural(h.claim, 'knight')})` : `Take ${h.name}`));
-  if (S.can_clear) acts.append(el('button', { onclick: () => act({ type: 'clear' }), title: 'Pay a knight card to open the road. No travel this turn.' }, 'Clear the road (1 knight)'));
-  for (const k of S.fortify) acts.append(el('button', { onclick: () => act({ type: 'fortify', town: k }) }, `Fortify ${town(k)}`));
-  if (h.can_trade && S.buycards.length) for (const a of S.buycards) acts.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, `Buy a ${a} (${S.stuck})`));
-  if (S.sell) for (const [a, n] of Object.entries(S.hand).filter(([, n]) => n > 0)) acts.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `Sell a ${a} (+${S.sell})`));
-  for (const i of S.giveup) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
-    `Give up ${S.objs[i].name}`));
-  if (acts.children.length) box.push(acts);
-  if (h.capital && h.why && !h.claim) box.push(el('div', { class: 'note' }, h.why));
+  const trade = el('div', { class: 'row', style: 'margin-top:6px' });
+  if (h.can_trade && S.buycards.length) for (const a of S.buycards) trade.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, `Buy a ${a} (${S.stuck})`));
+  if (S.sell) for (const [a, n] of Object.entries(S.hand).filter(([, n]) => n > 0)) trade.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `Sell a ${a} (+${S.sell})`));
+  if (trade.children.length) box.push(trade);
   $('here').replaceChildren(...box);
 
   const buy = S.here.city && S.here.can_trade && me.coins >= S.price;
@@ -1448,6 +1510,7 @@ function renderHere() {
   $('salehint').textContent = buy ? 'Click a card to buy it.'
     : !S.here.city ? 'Sold in cities only (the square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
     : S.phase === 'draw' ? 'Take your cards first.' : '';
+  showTab(townTab);
 }
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
@@ -2323,7 +2386,7 @@ function endTour() {
 
 function rules() {
   modal(el('h2', {}, 'How to play'), el('details', { class: 'rules', open: '' }, el('summary', {}, 'In short'), el('ul', {},
-    ...['Your turn: a card from the stack comes by itself, then you pick 1 more, open or from the stack. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
+    ...['Your turn: a card from the stack comes by itself, then you pick 2 more, open or from the stack. Everyone starts with 12 coins. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'Buy the goods on your objective card, then bring them to its city: it pays coins and gives you 1 special card. Coins buy goods, transport cards and special cards.',

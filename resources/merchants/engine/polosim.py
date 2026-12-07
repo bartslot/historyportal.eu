@@ -1,7 +1,7 @@
 """Caravan v4 on the Polo board: persona bots play the draft rules (Bart, 2026-12-06). A design tool to settle rules and
 numbers before PHP; not the game engine. Run from this folder:
-  python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 10]
-                     [--hand 7] [--row 4] [--draw 2] [--buy arrive|deal] [--own capitals|all]
+  python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 12]
+                     [--hand 7] [--row 4] [--draw 3] [--buy arrive|deal] [--own capitals|all]
                      [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 2] [--cap 0]
                      [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--sell] [--log]
 
@@ -509,7 +509,7 @@ class Game:
 
     def pick_card(self, t: Team):
         self.blind(t)
-        for _ in range(self.opt.draw - 1):    # "and 1 you can pick"
+        for _ in range(self.opt.draw - 1):    # then the ones you pick (2, Bart 12-07)
             self.pick_one(t)
 
     def spare(self, t: Team) -> Counter:
@@ -847,14 +847,14 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--bots', default='han,traveller,eco,warlord,balanced')
     ap.add_argument('--rounds', type=int, default=15)
-    ap.add_argument('--coins', type=int, default=10)
+    ap.add_argument('--coins', type=int, default=12)    # Bart 12-07: 10 ran out too fast to do anything
     ap.add_argument('--hand', type=int, default=7)
     ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
     ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
     ap.add_argument('--knight', type=int, default=3)
     ap.add_argument('--log', action='store_true')
     ap.add_argument('--row', type=int, default=3)    # Bart 2026-12-07: 3 face-up cards flip open beside the stack
-    ap.add_argument('--draw', type=int, default=2)
+    ap.add_argument('--draw', type=int, default=3)      # Bart 12-07: 1 blind, then pick 2 (was 1)
     ap.add_argument('--buy', default='arrive')
     ap.add_argument('--own', default='capitals')
     ap.add_argument('--market', default='region')

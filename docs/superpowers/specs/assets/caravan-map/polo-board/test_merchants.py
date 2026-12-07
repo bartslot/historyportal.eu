@@ -185,7 +185,8 @@ def rules_check():
     while tb.phase() in ('objective', 'reward'):
         tb.act({'type': tb.phase(), 'i': 0})
     me = tb.you
-    assert tb.phase() == 'draw' and tb.draws_left == 1, (tb.phase(), tb.draws_left)   # 1 card came by itself
+    assert tb.phase() == 'draw' and tb.draws_left == 2, (tb.phase(), tb.draws_left)   # 1 card came by itself, 2 to pick
+    tb.act({'type': 'draw', 'i': None})
     tb.act({'type': 'draw', 'i': None})
     assert tb.phase() == 'act'
     tb.bank_out += 20 - me.coins                           # trade first (a special card in Venice), then travel
