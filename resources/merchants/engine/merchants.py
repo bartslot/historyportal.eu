@@ -32,7 +32,7 @@ class Room:
         self.code, self.bots, self.secs = code, bots, secs
         self.seats = [{'kind': 'human', 'name': host, 'token': token()}]
         self.seats[0]['ava'] = free_ava(self, ava)
-        self.table, self.ver, self.created = None, 0, time.time()
+        self.table, self.ver = None, 0
 
     @property
     def host(self) -> str:
@@ -51,8 +51,7 @@ class Room:
         if self.table is None:
             seats = [{'name': x['name'], 'kind': 'human', 'ava': x['ava'], 'colour': AVATARS[x['ava']]} for x in self.seats]
             seats += [{'name': NAMES[b], 'kind': 'bot', 'ava': a, 'colour': AVATARS[a]} for b, a in zip(self.bots, bot_avas(self))]
-            return {**base, 'lobby': True, 'you': self.seat_of(tok), 'seats': seats, 'bots': self.bots,
-                    'botkinds': {k: NAMES[k] for k in BOT_KINDS}, 'max': MAX_SEATS, 'timers': TIMERS}
+            return {**base, 'lobby': True, 'you': self.seat_of(tok), 'seats': seats, 'bots': self.bots, 'max': MAX_SEATS}
         return {**base, 'lobby': False, **self.table.state(self.seat_of(tok))}
 
 
@@ -315,13 +314,7 @@ def botplay(room: Room, body: dict) -> dict:
     return room.page(room.host)
 
 
-def state(room: Room, body: dict) -> dict:
-    tok = body.get('token')
-    room.seat_of(tok)
-    return room.page(tok)
-
-
-OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay, 'state': state}
+OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay}
 
 
 def read_page(data: Path, code: str, tok: str, v=None, after=None) -> tuple:
