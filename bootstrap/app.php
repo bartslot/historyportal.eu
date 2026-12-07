@@ -42,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // stateful API checks CSRF on same-site requests, so every batch 419'd (PM, 2026-10-18).
             'api/lesson/*/telemetry',
 
+            // Merchants & Bandits: guests with no account, a seat token in the body is the only key
+            // and no cookie carries any right. The stateful API 419'd every move from the page itself.
+            'api/merchants/*',
+
             // Stripe posts from its own servers, so there is no session and no token to send. What
             // replaces CSRF here is the signature check in StripeWebhookController, which verifies
             // every request against STRIPE_WEBHOOK_SECRET and refuses anything it cannot verify.

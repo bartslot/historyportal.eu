@@ -108,4 +108,12 @@ class MerchantsApiTest extends TestCase
         $this->getJson('/api/merchants/state?code=K7Q/&token=abcdefghijklmnop1234')->assertStatus(422);
         $this->getJson('/api/merchants/state?code=K7QP&token=../../etc/passwd')->assertStatus(422);
     }
+
+    /** The page posts from historyportal.eu itself, so the stateful API would demand CSRF (tests skip that check). */
+    public function test_moves_need_no_csrf_token(): void
+    {
+        $paths = app(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)->getExcludedPaths();
+
+        $this->assertContains('api/merchants/*', $paths);
+    }
 }
