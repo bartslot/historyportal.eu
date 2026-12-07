@@ -1620,7 +1620,6 @@ function renderHere() {
   for (const i of S.giveup) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
     `Give up ${S.objs[i].name}`));
   if (acts.children.length) city.push(acts);
-  if (!city.length) city.push(el('div', { class: 'note' }, 'A town on the road. Nobody can own it.'));
   city.push(el('button', { class: 'tovisit', type: 'button', onclick: () => showTab('market') }, 'Visit market', icon('arrow')));
   $('citytab').replaceChildren(...city);
 
