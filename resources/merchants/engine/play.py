@@ -483,7 +483,7 @@ class Table(Game):
             self.say(f'{self.label(self.you)} delivers in {name(self.you.town)}.')
         for town, a in self.income(self.you):
             self.say(f'{name(town)} gives {self.label(self.you)} a {a} card.')
-        self.blind(self.you)                  # 1 card from the stack by itself, then 1 to pick (Bart 2026-12-07)
+        self.blind(self.you)                  # 1 card from the stack by itself, then 2 to pick (Bart 2026-12-07)
         self.draws_left = self.opt.draw - 1
 
     def end_turn(self):
@@ -937,7 +937,7 @@ class Table(Game):
             'here': {'town': here, 'name': name(here), 'city': TOWNS[here][3] == 'city', 'goods': goods,
                      'goal': any(here == o[0] for o in t.objs), 'capital': here in REGIONS, 'income': INCOME.get(here),
                      'owner': self.owner.get(here), 'fort': here in self.fort,
-                     'claim': None if self.claim_block() else self.needed(here), 'why': self.claim_block(),
+                     'claim': None if self.claim_block() else self.needed(here), 'why': self.claim_block(), 'knights': self.needed(here),
                      'can_trade': can_trade},
             'reach': reach,
             'towns': {k: {'name': v[0], 'kind': v[3], 'x': round(XY[k][0], 1), 'y': round(XY[k][1], 1),
