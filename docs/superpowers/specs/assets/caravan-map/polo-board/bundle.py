@@ -1,8 +1,8 @@
 """Merchants & Bandits web bundle: the static files the online game loads, small enough for a school network.
 
-    python3 bundle.py            writes ~/BartsMedia/historyportal/topics/caravan-game/v4/web/
+    python3 bundle.py            writes public/merchants/ (next to the page, index.html, which it never touches)
 
-The dev server (play.py) serves that folder; deploy copies it to public/merchants/ with merchants.html as index.html.
+The dev server (resources/merchants/engine/play.py) serves that folder, and the deploy ships it as it is.
 Run terrain_maps.py web first after a board change (board-web.webp, board-routes.svg), and tour_demo.py after a change to the
 walkthrough's script or the engine (tour.json and tour/*.mp3 go straight into the bundle).
 """
@@ -17,16 +17,17 @@ from pathlib import Path
 from PIL import Image
 
 HERE = Path(__file__).parent
+ENGINE = Path(__file__).resolve().parents[6] / 'resources/merchants/engine'   # the game's one copy (deployed)
 MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
 MARCO = Path.home() / 'BartsMedia/historyportal/topics/marco-polo'
 CARDS = MEDIA / 'cards'
-OUT = MEDIA / 'web'
+OUT = ENGINE.parents[2] / 'public/merchants'
 # card key -> picture in cards/final (Bart's art without the card frame or text)
 PICTURE = {'horse': '01', 'camel': '02', 'donkey': '03', 'boat': '04a', 'knight': '05', 'fortify': '06',
            'pass_mountains': '07', 'pass_steppe': '08', 'pass_desert': '09', 'bandits': '10',
            'glass': '11', 'silk': '12', 'spices': '13', 'jade': '14'}
-# Bart 2026-12-07: new cards; until a picture exists the card borrows another one
-LATE = {'thief': ('15-thief', 'bandits'), 'saboteur': ('16-saboteur', 'fortify')}
+# Bart 2026-12-07: the two new cards, from the tall colour art
+LATE = {'thief': '15-thief', 'saboteur': '16-saboteur'}
 
 
 def webp(src: Path | Image.Image, dst: Path, width: int, crop43: bool = False, quality: int = 78) -> None:
@@ -94,21 +95,16 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for key, num in PICTURE.items():
         webp(next((CARDS / 'final').glob(f'{num}-*.webp')), OUT / 'pic' / f'{key}.webp', 480)
-    for key, (stem, stand_in) in LATE.items():
-        art = CARDS / f'tall/colour/{stem}-colour-01.png'
-        if art.exists():
-            webp(art, OUT / f'pic/{key}.webp', 480, crop43=True)
-        else:
-            shutil.copy(OUT / f'pic/{stand_in}.webp', OUT / f'pic/{key}.webp')
+    for key, stem in LATE.items():
+        webp(CARDS / f'tall/colour/{stem}-colour-01.png', OUT / f'pic/{key}.webp', 480, crop43=True)
     for f in sorted((CARDS / 'print').glob('[12][0-9]-*.webp')):
         key = f.stem.split('-', 1)[1]
         webp(next((CARDS / 'final').glob(f'{f.stem[:2]}-*.webp')), OUT / 'pic' / f'{key}.webp', 480)
-        webp(f, OUT / 'city' / f'{key}.webp', 420, quality=80)
     webp(CARDS / 'print/parts/back.webp', OUT / 'back.webp', 240)
     for f in ('board-web.webp', 'board-routes.svg'):
         shutil.copy(MEDIA / 'board' / f, OUT / f)
     seen, roads = set(), []                 # click areas for the Saboteur and the spot of its tile
-    for a, b, kind, line in json.loads((HERE / 'boarddata.json').read_text())['lines']:
+    for a, b, kind, line in json.loads((ENGINE / 'boarddata.json').read_text())['lines']:
         if frozenset((a, b)) not in seen:
             seen.add(frozenset((a, b)))
             roads.append([a, b, [[round(x, 1), round(y, 1)] for x, y in line[::3] + line[-1:]]])
@@ -137,12 +133,9 @@ def main() -> None:
     coin = coin.crop(coin.getchannel('A').getbbox())
     coin.resize((64, round(coin.height * 64 / coin.width)), Image.LANCZOS).save(OUT / 'ui/coin.webp', 'WEBP', quality=86)
     avatars(MEDIA / 'avatars/sheet.webp', OUT / 'ava')
-    intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # Bart 2026-12-07
-    if intro.exists() and not (OUT / 'intro.mp4').exists():     # the start screen's backdrop: 540p, no sound track
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(intro), '-an', '-vf', 'scale=960:-2,fps=24', '-c:v', 'libx264',
-                        '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(OUT / 'intro.mp4')],
-                       check=True)
-        poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(OUT / 'intro.mp4'), '-frames:v', '1', '-f', 'image2pipe',
+    intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # the end screen's harbour still
+    if intro.exists() and not (OUT / 'intro.webp').exists():
+        poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(intro), '-frames:v', '1', '-f', 'image2pipe',
                                  '-c:v', 'png', '-'], check=True, capture_output=True).stdout
         webp(Image.open(io.BytesIO(poster)), OUT / 'intro.webp', 960, quality=70)
     (OUT / 'lib').mkdir(exist_ok=True)       # not 'vendor': the deploy's rsync excludes every vendor/ folder

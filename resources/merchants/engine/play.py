@@ -7,7 +7,6 @@ yours. Run from this folder:
 then open http://localhost:8765. Everything stays on this machine. The card pictures come from ~/BartsMedia; a card
 without a picture yet is drawn as a plain coloured card."""
 import argparse
-import io
 import json
 import random
 import re
@@ -21,10 +20,9 @@ try:
 except ImportError:
     build = None
 import polosim
-from polosim import ANIMAL, CITIES, EDGES, HOMES, INCOME, PASS, PAY, PRODUCERS, REGION_OF, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
-MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
 # Card picture numbers from specs/2026-12-06-caravan-v4-card-art.md
 NAMES = {'you': 'You', 'han': 'Han builder', 'traveller': 'Traveller', 'eco': 'Trader', 'warlord': 'Warlord',
          'balanced': 'All-rounder'}
@@ -33,10 +31,9 @@ COLOUR = {'you': '#dc2626', 'han': '#7c3aed', 'traveller': '#facc15', 'eco': '#0
 SPECIAL_NAME = {'knight': 'Knight', 'fortify': 'Fortify', 'pass_mountains': 'Free passage: mountains',
                 'pass_steppe': 'Free passage: steppe', 'pass_desert': 'Free passage: desert', 'thief': 'Thief',
                 'saboteur': 'Saboteur'}
-DEFAULT_BOTS = ['balanced', 'han', 'eco', 'warlord']
 HUMAN_COLOURS = ['#dc2626', '#2563eb', '#db2777', '#0d9488', '#92400e', '#65a30d']   # red, blue, pink, teal, brown, lime
 # Bart 2026-12-07: a player picks a merchant (ava/<i>.webp, cut from avatars/sheet.webp) and plays in the colour of their
-# clothes. Same list as AVA in merchants.html (test_merchants checks).
+# clothes. Same list as AVA in public/merchants/index.html (test_merchants checks).
 AVATARS = ['#c8372d', '#d9a21b', '#3b8fd4', '#4f8a3a', '#e67e22', '#7e4fa3', '#2a9d8f',   # red cap, yellow robe, blue veil, fur hat, yellow wrap, purple turban, jade
            '#a63d7a', '#8e2433', '#93b43a', '#2c4c9c', '#d9507a', '#8b5a2b']              # eye patch, archer, donkey rider, blue hood, coin scarf, monk
 XY = build.town_xy() if build else {k: tuple(v) for k, v in polosim.baked()['xy'].items()}
@@ -107,18 +104,17 @@ class Table(Game):
     """One game: polosim's Game with human seats (persona 'you') and a log in words. Bart, 2026-12-07: children play
     together in class, each on a laptop; bots fill the empty seats."""
 
-    def __init__(self, seats: list, seed: int, home: str = None, secs: int = 0):
+    def __init__(self, seats: list, seed: int, secs: int = 0):
         """seats: [{'kind': 'bot', 'persona': 'han'} or {'kind': 'human', 'name': 'Anna'}]; the order gets shuffled.
         secs: seconds a player gets for a turn (0: no timer)."""
         self.board = BOARD
-        self.want_home, self.turn_secs, self.deadline, self.last_human = home, secs, None, 0
+        self.turn_secs, self.deadline, self.last_human = secs, None, 0
         self.deal_offer, self.deal_n = None, 0
         self.offer, self.rewards, self.events, self.trail = None, 0, [], []
         self.turn_on = self.moved = self.auto_end = self.gave_up = False
         self.fortified = self.rewarding = False
         self.draws_left, self.rnd, self.cur, self.over, self.seat_i = 0, 0, 0, False, 0
         rng = random.Random(seed)
-        self.gid = seed
         order = [dict(x) for x in seats]
         rng.shuffle(order)
         self.meta = order
@@ -155,22 +151,9 @@ class Table(Game):
         return NAMES[t.persona]
 
     # hooks into polosim -------------------------------------------------------------------------------------------
-    def settle_homes(self):
-        """You pick your home first (in the New game dialog), then the bots take the other homes."""
-        self.say(f'New game: {len(self.teams)} teams, {self.opt.rounds} rounds.')
-        you = next(t for t in self.teams if t.persona == 'you')
-        self.settle(you, self.want_home if self.want_home in self.free else self.rng.choice(self.free))
-        super().settle_homes()
-
     def start_venice(self):
         self.say(f'New game: {len(self.teams)} teams, {self.opt.rounds} rounds. Everyone starts in Venice.')
         super().start_venice()
-
-    def settle(self, t: Team, home: str):
-        super().settle(t, home)
-        dest, cargo = t.obj
-        self.say(f'{self.label(t)} starts in {name(home)}: owns it and carries {cargo_text(cargo)} for {name(dest)}.')
-        self.step('home', t, town=home, cargo=dict(cargo), dest=dest)
 
     def pick_obj(self, t: Team, k: int) -> tuple:
         if t.persona != 'you' or k == 1:
@@ -364,14 +347,7 @@ class Table(Game):
             raise Nope('There is still time.')
         self.seat_i = t.i
         self.say(f"{self.label(t)}'s time ran out.")
-        self.deal_offer = None
-        if self.offer and not self.rewards:
-            self.choose_objective(self.smart_pick())
-        while self.rewards and self.srow:
-            self.choose_reward(0)
-        self.rewards = 0
-        if self.offer and self.cur == t.i:        # not the next player's opening pick
-            self.choose_objective(self.smart_pick())
+        self.finish_choices(t.i)
         if self.turn_on:
             while self.draws_left and (self.stack or self.discard):
                 self.draw_card(None)
@@ -379,20 +355,24 @@ class Table(Game):
         self.deadline = None
         self.run()
 
+    def finish_choices(self, i: int):
+        """Seat i's open choices made for it: the best objective, the first reward cards; its trade offer ends."""
+        self.deal_offer = None
+        if self.offer and not self.rewards:
+            self.choose_objective(self.smart_pick())
+        while self.rewards and self.srow:
+            self.choose_reward(0)
+        self.rewards = 0
+        if self.offer and self.cur == i:        # not the next player's opening pick
+            self.choose_objective(self.smart_pick())
+
     def to_bot(self, i: int):
         """A player left: a bot plays the seat from now on (the host decides)."""
         if i not in self.humans:
             raise Nope('A bot plays that seat already.')
         if self.cur == i:
             self.seat_i = i
-            self.deal_offer = None
-            if self.offer and not self.rewards:
-                self.choose_objective(self.smart_pick())
-            while self.rewards and self.srow:
-                self.choose_reward(0)
-            self.rewards = 0
-            if self.offer and self.cur == i:
-                self.choose_objective(self.smart_pick())
+            self.finish_choices(i)
             if self.turn_on:
                 self.turn_on = self.auto_end = False
                 self.next_seat()
@@ -447,12 +427,7 @@ class Table(Game):
 
     def deal_confirm(self, other: int):
         o = self.deal_offer
-        if not o:
-            raise Nope('There is no offer.')
-        t = self.teams[o['from']]            # also when the yes comes from another seat's page
-        x = self.teams[other] if 0 <= other < len(self.teams) else None
-        if x is None or o['answers'].get(other) != 'yes':
-            raise Nope('That player did not accept.')
+        t, x = self.teams[o['from']], self.teams[other]      # also when the yes comes from another seat's page
         if any(t.hand[a] < n for a, n in o['give'].items()) or any(x.hand[a] < n for a, n in o['want'].items()):
             self.deal_offer = None
             raise Nope('The cards are not there any more.')
@@ -533,11 +508,6 @@ class Table(Game):
             t.taxed_at = None
         self.step('round', None, n=self.rnd + 1)
 
-    def winners(self) -> list:
-        """Most points; a tie goes to more deliveries (polosim's score)."""
-        top = max(self.score(t) for t in self.teams)
-        return [t for t in self.teams if self.score(t) == top]
-
     def bot_turn(self, t: Team):
         start, coins, done, owned = t.town, t.coins, t.deliveries, dict(self.owner)
         dropped, bought, hid = t.st['dropped'], t.st['cards_bought'], t.st['hide_moves']
@@ -589,8 +559,6 @@ class Table(Game):
             raise Nope(f'Take {self.draws_left} more transport card{"s" if self.draws_left > 1 else ""} first.')
         elif kind == 'offer':
             self.deal_open(a.get('give'), a.get('want'))
-        elif kind == 'confirm':
-            self.deal_confirm(int(a['with']))
         elif kind == 'cancel':
             self.deal_offer = None
         elif kind == 'bank':
@@ -783,11 +751,7 @@ class Table(Game):
             raise Nope('Only cities buy transport cards.')
         if animal not in STACK or not t.hand[animal]:
             raise Nope(f'You have no {animal} card to sell.')
-        t.hand[animal] -= 1
-        self.discard.append(animal)
-        t.coins += SELL
-        self.bank_out += SELL
-        t.st['cards_sold'] += 1
+        self.sell(t, animal)
         self.say(f'{self.label(t)} sells a {animal} card in {name(t.town)} for {SELL} coin.')
 
     def trade(self, kind: str, a: dict):
@@ -865,12 +829,10 @@ class Table(Game):
         _, prev = polosim.dijkstra(t.town, block=self.block)
         if to != t.town and to not in prev:     # the saboteur cut the only way
             return None
-        steps, x = [], to
-        while x != t.town:
-            u, land, n = prev[x]
-            steps.append({'from': u, 'to': x, 'name': name(x), 'land': land, 'animal': ANIMAL[land], 'n': n})
-            x = u
-        steps.reverse()
+        legs = polosim.path(prev, t.town, to)
+        froms = [t.town] + [x for x, _, _ in legs]
+        steps = [{'from': f, 'to': x, 'name': name(x), 'land': land, 'animal': ANIMAL[land], 'n': n}
+                 for f, (x, land, n) in zip(froms, legs)]
         line = [[round(x, 1), round(y, 1)] for s in steps
                 for x, y in LINES[s['from'], s['to'], 'water' if s['land'] == 'water' else 'land']]
         return {'to': to, 'name': name(to), 'why': why, 'steps': steps, 'line': line}
@@ -882,11 +844,6 @@ class Table(Game):
             return None
         n = self.rob_loss(t)
         return f'{n} coin{"s" if n != 1 else ""}' if n else None
-
-    def hide_tax(self) -> int:
-        """Hiding from the robber in a rival's town costs its tax, unless you paid it coming in this round."""
-        t, o = self.you, self.owner.get(self.you.town)
-        return self.opt.tax if self.robber_round() and o not in (None, t.i) and t.taxed_at != t.town else 0
 
     def need_all(self, t: Team) -> Counter:
         """The goods t's objectives still want together (the bag counts once for both)."""
@@ -907,9 +864,6 @@ class Table(Game):
         """Your objectives whose missing goods you cannot pay for: the ones you may give up."""
         t = self.you
         return [o for o in t.objs if o[1] - t.carry and t.coins < min(VALUE[g] for g in o[1] - t.carry)]
-
-    def may_give_up(self) -> bool:
-        return not self.gave_up and bool(self.stuck_objs())
 
     def claim_block(self):
         """Why you cannot take the town you stand in, or None."""
@@ -942,9 +896,7 @@ class Table(Game):
 
     def objective(self, o) -> dict:
         dest, cargo = o
-        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': polosim.obj_pay(o, self.opt.far),
-                'far': self.opt.far * polosim.reach(o),
-                'cost': sum(VALUE[g] * n for g, n in cargo.items())}
+        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': polosim.obj_pay(o, self.opt.far)}
 
     def state(self, viewer: int) -> dict:
         """The page of one seat: its own hand, objective and choices; the others' seats as everyone sees them."""
@@ -964,9 +916,8 @@ class Table(Game):
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ok': self.can_pay(t, land, n) and self.block != frozenset((t.town, to)),
                               'free': land in t.free, 'blocked': self.block == frozenset((t.town, to))})
         here, need = t.town, self.need_all(t)
-        back = {PRODUCERS[here][0]: PRODUCERS[here][2]} if here in PRODUCERS else {}
         wants = {g: [o[0] for o in t.objs if g in o[1]] for g in VALUE}     # 'goal': this good is not sold to you here
-        goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g], 'back': back.get(g, 0),
+        goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g],
                   'goal': bool(wants[g]) and all(d == here for d in wants[g])}
                  for g in VALUE if self.stock[here][g] or need[g]]
         # Bart 2026-12-07: "The rule either move or trade is bad. you can do everything but in the time limit."
@@ -975,10 +926,10 @@ class Table(Game):
             'phase': ph, 'round': self.rnd + 1, 'rounds': self.opt.rounds, 'draws_left': self.draws_left if mine else 0,
             'moved': mine and self.moved, 'cleared': mine and getattr(self, 'cleared', False),
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
-            'you': t.i, 'cur': self.cur, 'cap': self.opt.cap, 'cappts': self.opt.cappts,
-            'teams': [{'i': x.i, 'persona': x.persona, 'name': self.label(x), 'colour': self.colours[x.i], 'ava': self.avas[x.i],
+            'you': t.i, 'cur': self.cur, 'cappts': self.opt.cappts,
+            'teams': [{'i': x.i, 'name': self.label(x), 'colour': self.colours[x.i], 'ava': self.avas[x.i],
                        'human': x.i in self.humans, **self.seat(x)} for x in self.teams],
-            'hand': dict(+t.hand), 'obj': self.objective(t.obj) if t.obj else None, 'objs': [self.objective(o) for o in t.objs],
+            'hand': dict(+t.hand), 'objs': [self.objective(o) for o in t.objs],
             'offer': [{**self.objective(o), 'sources': self.where_to_buy(o)} for o in self.offer] if self.offer and mine else None,
             'draft': [self.objective(o) for o in self.pool] if getattr(self, 'draft', None) else None,   # the open row, for all
             'rewards': self.rewards if mine else 0,
@@ -989,23 +940,20 @@ class Table(Game):
                      'can_trade': can_trade},
             'reach': reach,
             'towns': {k: {'name': v[0], 'kind': v[3], 'x': round(XY[k][0], 1), 'y': round(XY[k][1], 1),
-                          'region': REGION_OF[k], 'owner': self.owner.get(k), 'fort': k in self.fort,
-                          'makes': PRODUCERS.get(k, (None,))[0], 'stock': dict(+self.stock[k]),
-                          'back': list(PRODUCERS[k][1:]) if k in PRODUCERS else None} for k, v in TOWNS.items()},
-            'robber': {'every': self.opt.robber, 'rob': self.opt.rob, 'robk': self.opt.robk, 'tax': self.opt.tax,
-                       'hide_tax': self.hide_tax()},
+                          'owner': self.owner.get(k), 'fort': k in self.fort,
+                          'makes': PRODUCERS.get(k, (None,))[0], 'stock': dict(+self.stock[k])} for k, v in TOWNS.items()},
+            'robber': {'every': self.opt.robber, 'rob': self.opt.rob},
             'regions': {k: [name(x) for x in v] for k, v in REGIONS.items()},
             'events': self.events[::-1],
-            'drop_ok': can_trade and self.may_give_up(),
             'giveup': [i for i, o in enumerate(t.objs) if o in self.stuck_objs()] if can_trade and not self.gave_up else [],
             'buycards': sorted(self.missing_cards()) if can_trade else [],
             'sell': SELL if ph == 'act' and TOWNS[here][3] == 'city' else 0,
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
                        if can_trade and t.spec['fortify'] and not self.fortified else [],
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
-            'steps': [self.seen(x) for x in self.steps_()[-100:]], 'stepn': getattr(self, 'stepn', 0), 'gid': getattr(self, 'gid', 0),
+            'steps': [self.seen(x) for x in self.steps_()[-100:]], 'stepn': getattr(self, 'stepn', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
-            'value': VALUE, 'pay': PAY, 'bank': BANK,
+            'bank': BANK,
             'block': sorted(self.block) if getattr(self, 'block', None) else None,
             'inplay': sorted(PASS[l] for l in self.teams[self.cur].free if l in PASS) if self.turn_on else [],   # passes on the board
             'can_clear': can_trade and bool(getattr(self, 'block', None)) and here in self.block and t.spec['knight'] > 0,
@@ -1016,7 +964,7 @@ class Table(Game):
 # dev server -----------------------------------------------------------------------------------------------------------
 # The same game rooms as historyportal.eu/merchants (merchants.py), on this machine: no Laravel, no PHP.
 HERE = Path(__file__).parent
-WEB = MEDIA / 'web'                             # bundle.py
+WEB = HERE.parents[2] / 'public/merchants'       # the page (index.html) and bundle.py's files, as deployed
 DATA = Path.home() / '.cache/merchants-8765'    # one per port (main)
 TYPES = {'.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json',
          '.mp4': 'video/mp4', '.mp3': 'audio/mpeg'}
@@ -1037,7 +985,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition('?')
         if path in ('/', '/index.html', '/merchants/', '/merchants/index.html'):
-            return self.send(200, (HERE / 'merchants.html').read_bytes(), 'text/html; charset=utf-8')
+            return self.send(200, (WEB / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         if path == '/api/merchants/games':
             return self.json(200, {'games': merchants.open_games(DATA), 'now': time.time()})
         if path == '/api/merchants/state':
@@ -1046,7 +994,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json|mp4)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+\.min\.js|[a-z-]+\.(webp|svg|json)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')

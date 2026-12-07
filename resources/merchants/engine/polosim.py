@@ -3,7 +3,7 @@ numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 10]
                      [--hand 7] [--row 4] [--draw 2] [--buy arrive|deal] [--own capitals|all]
                      [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 2] [--cap 0]
-                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--bandits on|off] [--sell] [--log]
+                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--sell] [--log]
 
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
 - Board: the towns, roads, sea lanes and Tigris ferry of places.py. A road is paid whole: 1 card of its land (horse,
@@ -32,7 +32,6 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
   at the end of the round, the robber robs every team that is not in a town someone owns: --rob % of its coins, --robk %
   with a knight (the knight stays). Hiding in a rival's town costs its tax, unless paid on entry that round. Bots hide
   (--hide 1). Tax 2 rather than 3: owners gain without sinking the traveller (600 games, 2026-12-07).
-  --robber 0: the old bandits instead, a known region every round (--bandits on).
 - --sell: a city buys spare transport cards for 1 coin (Bart's v3 rule), so a broke team gets going again.
 - Score: coins after the last round, plus --cappts for every capital you own and --townpts for any other town.
 
@@ -79,8 +78,6 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'tabriz': ['tabriz', 'trebizond'], 'baghdad': ['baghdad', 'mosul', 'basra', 'hamadan'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
-STARTS = ['venice', 'constantinople', 'damascus', 'baghdad', 'hormuz']             # --start random (the old rule)
-HOMES = [k for k in REGIONS if k in PRODUCERS]       # capitals that make a good: venice, aleppo, tabriz, isfahan, hormuz
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
 SROW, STUCK = 3, 2
 SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
@@ -182,6 +179,16 @@ def obj_pay(obj: tuple, far: int) -> int:
     return sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)
 
 
+def path(prev: dict, src: str, dst: str) -> list:
+    """The legs (town, land, cards) from src to dst along dijkstra's prev links; [] when dst cannot be reached."""
+    legs = []
+    while dst != src and dst in prev:
+        u, land, n = prev[dst]
+        legs.append((dst, land, n))
+        dst = u
+    return legs[::-1]
+
+
 def obj_len(start: str, obj: tuple) -> int:
     pos, total = start, 0
     for g in obj[1]:
@@ -231,22 +238,12 @@ class Game:
         self.block = None           # the road (frozenset of its two towns) the one saboteur tile closes
         self.objs = make_objectives(rng)
         self.bank_in = self.bank_out = 0
-        self.strike = [rng.choice(list(REGIONS)) for _ in range(opt.rounds)]
         for t in self.teams:
             t.coins = opt.coins
             for _ in range(opt.hand):
                 t.hand[self.draw()] += 1
         self.refill()
-        if opt.start == 'venice':
-            self.start_venice()
-        elif opt.start == 'home':
-            self.free = list(HOMES)
-            self.home_objs = {h: self.home_obj(h) for h in HOMES}
-            self.settle_homes()
-        else:
-            for k, (t, s) in enumerate(zip(self.teams, rng.sample(STARTS, len(self.teams)))):
-                t.town = s
-                t.obj = self.pick_obj(t, 3 if k == 0 else 1)
+        self.start_venice()
 
     def start_venice(self):
         """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice. Bart, 2026-12-07: "the first
@@ -283,31 +280,6 @@ class Game:
         self.pool.remove(o)
         t.objs.append(o)
         self.draft.pop(0)
-
-    # homes (Bart, 2026-12-06): each team starts in a capital that makes a good, owns it, and carries that good -------
-    def home_obj(self, home: str) -> tuple:
-        """The first trip: about 10 coins of the home's good to a city 5-8 cards away (start in Venice: glass to
-        Tabriz). Fewer of a dear good, so no home starts richer."""
-        g = PRODUCERS[home][0]
-        far = [c for c in CITIES if 5 <= DIST[home][c] <= 8 and PRODUCERS.get(c, (None,))[0] != g]
-        return self.rng.choice(far), Counter({g: max(1, round(10 / PAY[g]))})
-
-    def settle_homes(self):
-        for t in self.teams:
-            if t.town is None:
-                self.settle(t, self.choose_home(t))
-
-    def choose_home(self, t: Team) -> str:
-        return self.rng.choice(self.free)
-
-    def settle(self, t: Team, home: str):
-        """Own the home, take its good from its market, and set off on the first trip."""
-        self.free.remove(home)
-        t.town, t.home, t.obj = home, home, self.home_objs[home]
-        self.owner[home] = t.i
-        t.carry += t.obj[1]
-        for g, n in t.obj[1].items():
-            self.stock[home][g] = max(0, self.stock[home][g] - n)
 
     # cards -----------------------------------------------------------------------------------------------------------
     def draw(self):
@@ -389,12 +361,7 @@ class Game:
     def route(self, t: Team, goal: str, blocked: bool = True) -> list:
         rival = (lambda v: self.opt.tax if self.owner.get(v, t.i) != t.i else 0) if t.persona == 'eco' else (lambda v: 0)
         _, prev = dijkstra(t.town, rival, self.block if blocked else None)
-        legs, x = [], goal
-        while x != t.town and x in prev:
-            u, land, n = prev[x]
-            legs.append((x, land, n))
-            x = u
-        return legs[::-1]
+        return path(prev, t.town, goal)
 
     def missing(self, t: Team) -> Counter:
         return t.obj[1] - t.carry
@@ -574,9 +541,14 @@ class Game:
         o = self.owner.get(to)
         if o is None or o == t.i:
             return 0
-        tax = min(self.opt.tax, t.coins)
+        tax = self.pay_tax(t, o)
         if tax:
             t.taxed_at = to
+        return tax
+
+    def pay_tax(self, t: Team, o: int) -> int:
+        """t pays team o the town tax, as much of it as t has. Returns what was paid."""
+        tax = min(self.opt.tax, t.coins)
         t.coins -= tax
         self.teams[o].coins += tax
         t.st['tax_paid'] += tax
@@ -649,7 +621,7 @@ class Game:
         if TOWNS[t.town][3] != 'city':
             return
         price, p = self.opt.knight, t.persona
-        goods_due = sum(VALUE[g] * n for g, n in self.missing(t).items())
+        goods_due = self.goods_due(t)
         cargo_worth = obj_pay(t.obj, self.opt.far)
 
         def want(card: str) -> bool:
@@ -707,16 +679,20 @@ class Game:
             self.spend_special(t, 'fortify')
             t.st['forts'] += 1
 
+    def sell(self, t: Team, card: str):
+        """A city buys a spare transport card for SELL coins."""
+        t.hand[card] -= 1
+        self.discard.append(card)
+        t.coins += SELL
+        self.bank_out += SELL
+        t.st['cards_sold'] += 1
+
     def deal(self, t: Team, stuck=None):
         cheapest = min((VALUE[g] for g in self.missing(t)), default=0)
         if self.opt.sell and t.coins < cheapest and TOWNS[t.town][3] == 'city':
             spare = self.spare(t)
             for c in list(spare.elements())[:cheapest - t.coins]:
-                t.hand[c] -= 1
-                self.discard.append(c)
-                t.coins += SELL
-                self.bank_out += SELL
-                t.st['cards_sold'] += 1
+                self.sell(t, c)
         if t.coins < cheapest:
             self.swap_obj(t, t.obj)
             t.st['dropped'] += 1
@@ -766,11 +742,8 @@ class Game:
             self.deal(t, legs[0] if legs else None)
 
     def round_end(self):
-        if self.opt.robber:
-            if self.robber_round():
-                self.robber()
-        elif self.opt.bandits == 'on':
-            self.bandits(self.rnd)
+        if self.robber_round():
+            self.robber()
 
     def robber_round(self) -> bool:
         """Does the robber come at the end of this round (rounds 6 and 12 with --robber 6)?"""
@@ -791,11 +764,7 @@ class Game:
                 continue
             t.st['hid'] += 1
             if o != t.i and t.taxed_at != t.town:
-                tax = min(self.opt.tax, t.coins)
-                t.coins -= tax
-                self.teams[o].coins += tax
-                t.st['tax_paid'] += tax
-                self.teams[o].st['tax_got'] += tax
+                self.pay_tax(t, o)
 
     def affordable(self, t: Team, legs: list) -> bool:
         """Can this turn's cards (and free passages) pay every road of the way?"""
@@ -825,33 +794,10 @@ class Game:
         dist, prev = dijkstra(t.town, block=self.block)
         best = None
         for x in self.owner:
-            legs, y = [], x
-            while y != t.town and y in prev:
-                u, land, n = prev[y]
-                legs.append((y, land, n))
-                y = u
-            if legs and self.affordable(t, legs[::-1]) and (best is None or dist[x] < dist[best[-1][0]]):
-                best = legs[::-1]
+            legs = path(prev, t.town, x)
+            if legs and self.affordable(t, legs) and (best is None or dist[x] < dist[best[-1][0]]):
+                best = legs
         return best
-
-    def bandits(self, r: int):
-        region = self.strike[r]
-        for t in self.teams:
-            if REGION_OF[t.town] != region:
-                continue
-            if self.owner.get(region) == t.i or self.owner.get(t.town) == t.i or t.taxed_at == t.town:
-                t.st['safe_by_town'] += 1
-            elif t.spec['knight']:
-                self.spend_special(t, 'knight')
-                t.st['knights_lost'] += 1
-            elif t.carry:
-                lose = sum(t.carry.values()) // 2
-                for g in sorted(t.carry, key=lambda g: -VALUE[g]):
-                    k = min(lose, t.carry[g])
-                    t.carry[g] -= k
-                    lose -= k
-                    t.st['goods_lost'] += k
-                t.carry = +t.carry
 
     def restock(self):
         for town, (g, mx, rate) in PRODUCERS.items():
@@ -870,6 +816,11 @@ class Game:
         pts = sum(self.opt.cappts if x in REGIONS else self.opt.townpts for x, o in self.owner.items() if o == t.i)
         return t.coins + pts, t.deliveries
 
+    def winners(self) -> list:
+        """Most points; a tie goes to more deliveries."""
+        top = max(self.score(t) for t in self.teams)
+        return [t for t in self.teams if self.score(t) == top]
+
     def play(self) -> dict:
         lead_mid = None
         for r in range(self.opt.rounds):
@@ -882,11 +833,9 @@ class Game:
             self.restock()
             self.check()
             if r == self.opt.rounds // 2:
-                top = max(self.score(t) for t in self.teams)
-                leaders = [t.i for t in self.teams if self.score(t) == top]
-                lead_mid = leaders[0] if len(leaders) == 1 else None
-        top = max(self.score(t) for t in self.teams)
-        winners = [t.i for t in self.teams if self.score(t) == top]
+                leaders = self.winners()
+                lead_mid = leaders[0].i if len(leaders) == 1 else None
+        winners = [t.i for t in self.winners()]
         for t in self.teams:
             t.st['towns'] = sum(1 for o in self.owner.values() if o == t.i)
         return {'winners': winners, 'lead_mid': lead_mid}
@@ -902,7 +851,6 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--hand', type=int, default=7)
     ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
     ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
-    ap.add_argument('--bandits', default='on')
     ap.add_argument('--knight', type=int, default=3)
     ap.add_argument('--log', action='store_true')
     ap.add_argument('--row', type=int, default=3)    # Bart 2026-12-07: 3 face-up cards flip open beside the stack
@@ -915,11 +863,10 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--townpts', type=int, default=0)
     ap.add_argument('--sell', type=int, default=1)    # 1: cities buy spare cards (Bart 12-06); 0: off
     ap.add_argument('--far', type=int, default=1)       # coins per card of reach on delivery (Bart, 2026-12-06)
-    ap.add_argument('--robber', type=int, default=6)    # every N rounds the robber robs all outside an owned town; 0: bandits
+    ap.add_argument('--robber', type=int, default=6)    # every N rounds the robber robs all outside an owned town; 0: off
     ap.add_argument('--rob', type=int, default=50)      # % of coins taken without a knight
     ap.add_argument('--robk', type=int, default=25)     # % with a knight
     ap.add_argument('--hide', type=int, default=1)      # bots hide in an owned town in the robber's round
-    ap.add_argument('--start', default='venice')        # venice: all start there (Bart 12-06); home: own a capital; random: old
     return ap.parse_args(argv)
 
 
@@ -927,7 +874,7 @@ def main():
     opt = options()
     bots = opt.bots.split(',')
     rng = random.Random(opt.seed)
-    wins, stats, mid, homes, homen = Counter(), defaultdict(list), [0, 0], Counter(), Counter()
+    wins, stats, mid = Counter(), defaultdict(list), [0, 0]
     for _ in range(opt.games):
         seats = bots[:]
         rng.shuffle(seats)
@@ -935,8 +882,6 @@ def main():
         res = g.play()
         for w in res['winners']:
             wins[seats[w]] += 1 / len(res['winners'])
-            homes[getattr(g.teams[w], 'home', None)] += 1 / len(res['winners'])
-        homen.update(getattr(t, 'home', None) for t in g.teams)
         if res['lead_mid'] is not None:
             mid[0] += 1
             mid[1] += (res['lead_mid'] in res['winners']) / len(res['winners'])
@@ -946,19 +891,17 @@ def main():
             print('\n'.join(g.log))
             break
     keys = ['coins', 'deliveries', 'towns', 'claims', 'takeovers', 'towns_lost', 'tax_got', 'market_got', 'tax_paid',
-            'knights_bought', 'knights_lost', 'goods_lost', 'robbed', 'hid', 'passages', 'thefts', 'sabotage', 'cleared', 'cards_bought', 'dropped']
+            'knights_bought', 'robbed', 'hid', 'passages', 'thefts', 'sabotage', 'cleared', 'cards_bought', 'dropped']
     seats_of = Counter(bots)
     print(f"{opt.games} games, {len(bots)} teams, {opt.rounds} rounds, cap {opt.cap or '-'}, reward {opt.reward}, "
-          f"robber {opt.robber or 'off, bandits ' + opt.bandits}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
+          f"robber {opt.robber or 'off'}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
           f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, far {opt.far}, "
-          f"market {opt.market}, row {opt.row}, start {opt.start}")
+          f"market {opt.market}, row {opt.row}")
     print(f"{'persona':10s} {'win%':>5s} " + ' '.join(f'{k[:9]:>9s}' for k in keys))
     for p in seats_of:
         rows = stats[p]
         avg = [statistics.mean(r.get(k, 0) for r in rows) for k in keys]
         print(f"{p:10s} {100 * wins[p] / opt.games / seats_of[p]:5.1f} " + ' '.join(f'{a:9.1f}' for a in avg))
-    if opt.start == 'home':
-        print('win% by home: ' + ', '.join(f'{h} {100 * homes[h] / homen[h]:.0f}' for h in HOMES))
     if mid[0]:
         print(f'leader at half time wins {100 * mid[1] / mid[0]:.0f}% (fair {100 / len(bots):.0f}%)')
 

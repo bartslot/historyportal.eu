@@ -20,7 +20,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from play import MEDIA, WEB, Table
+ENGINE = Path(__file__).resolve().parents[6] / 'resources/merchants/engine'   # the game's one copy (deployed)
+sys.path.insert(0, str(ENGINE))
+from play import WEB, Table
+
+MEDIA = Path.home() / 'BartsMedia/historyportal/topics/caravan-game/v4'
 
 VOICES = MEDIA / 'tour'                       # the narration, kept with the game's other media; bundled into web/tour/
 VOICE = 'JBFqnCBsd6RMkjVDRZzb'                # ElevenLabs "George": British, warm storyteller (never an American voice)
@@ -77,7 +81,7 @@ def page(t: Table, i: int) -> dict:
 
 
 def build(seed: int) -> dict | None:
-    t = Table(SEATS, seed, home='venice')
+    t = Table(SEATS, seed)
     me = next(i for i, x in enumerate(t.meta) if x['kind'] == 'human')
     while t.state(me)['phase'] == 'objective':          # the opening pick: everyone takes 2, in turns
         t.act({'type': 'objective', 'i': 0})

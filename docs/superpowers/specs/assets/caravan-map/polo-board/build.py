@@ -1,13 +1,17 @@
 """Board geometry for the Venice to Hormuz board: towns, roads and sea lanes on map.webp's pixels, the land under a road
 and what a road costs. The board itself (index.html) is drawn by terrain_maps.py (flat style, Bart 2026-12-06)."""
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 
 from PIL import Image
 
+ENGINE = Path(__file__).resolve().parents[6] / 'resources/merchants/engine'   # the game's one copy (deployed)
+sys.path.insert(0, str(ENGINE))
+
 from georef import project
-from places import GOODS, LAND_FIX, RIVER, ROADS, SEA, TOWNS
+from places import GOODS, TOWNS
 
 HERE = Path(__file__).parent
 SPACING = 24      # map pixels between land samples on a road; 3 or more samples make a long road (2 cards)

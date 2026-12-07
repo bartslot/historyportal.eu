@@ -6,15 +6,14 @@ always agree. Every road then gets a corridor of its own land, so a road is neve
 for. A road takes the colour of its land: steppe green (horse), mountains grey (donkey), desert orange (camel), sea
 blue (boat). Each card a road costs is one segment with a small card on it, as in Ticket to Ride.
 
-Run: python3 terrain_maps.py [style ...]   styles: flat symbols painted corridors (default: all)
+Run: python3 terrain_maps.py           the flat board (Bart, 2026-12-06): OUT/terrain-flat.svg and .webp, index.html next
+                                       to this file (background inlined), and terrain-flat-bare.png for ChatGPT to paint
      python3 terrain_maps.py print     the printed board: ChatGPT's painting, big pawn spots, 6 landscape A4
-Writes OUT/terrain-<style>.svg and .webp. The flat style is the board (Bart, 2026-12-06) and also writes index.html
-next to this file, background inlined so the page opens anywhere."""
+     python3 terrain_maps.py web       the online board: the painting (board-web.webp) and its routes (board-routes.svg)"""
 import base64
 import io
 import itertools
 import math
-import random
 import subprocess
 import sys
 from pathlib import Path
@@ -33,12 +32,7 @@ CLASSES = ('water', 'mountains', 'desert', 'steppe')
 CORRIDOR = 6                           # map pixels each side of a road painted with its land
 ROUTE = {land: colour for land, (colour, _) in LAND.items()}
 CARD = {land: card for land, (_, card) in LAND.items()}
-ZONE = {   # land fill per style
-    'flat': {'water': '#9fd0e6', 'mountains': '#c4c1bc', 'desert': '#f2c98a', 'steppe': '#bcd98a'},
-    'symbols': {'water': '#b4dcec', 'mountains': '#d6d3cf', 'desert': '#f6d9a8', 'steppe': '#d0e6a8'},
-    'corridors': {'water': '#b4dcec', 'mountains': '#efe9de', 'desert': '#efe9de', 'steppe': '#efe9de'},
-}
-STYLES = ('flat', 'symbols', 'painted', 'corridors')   # and 'gpt': ChatGPT's painting of terrain-flat-bare.png
+FLAT = {'water': '#9fd0e6', 'mountains': '#c4c1bc', 'desert': '#f2c98a', 'steppe': '#bcd98a'}   # land fill
 
 
 def hexrgb(h: str) -> tuple:
@@ -126,87 +120,14 @@ def borders(img: Image.Image, lab: np.ndarray) -> Image.Image:
     return Image.fromarray(arr.astype(np.uint8))
 
 
-def symbols(img: Image.Image, lab: np.ndarray, keep_clear: np.ndarray) -> Image.Image:
-    """Small drawn signs on a jittered grid: peaks on mountains, dunes on desert, grass on steppe, waves on the sea.
-    Drawn at twice the size and scaled down for clean edges."""
-    k = 2
-    big = img.resize((img.width * k, img.height * k))
-    d = ImageDraw.Draw(big)
-    rng = random.Random(3)
-    step = 14 * SCALE
-    ink = {'mountains': (92, 86, 80), 'desert': (190, 120, 45), 'steppe': (80, 135, 45), 'water': (70, 135, 175)}
-    for gy in range(step // 2, lab.shape[0], step):
-        for gx in range(step // 2, lab.shape[1], step):
-            x = gx + rng.randint(-step // 3, step // 3) + (step // 2 if (gy // step) % 2 else 0)
-            y = gy + rng.randint(-step // 3, step // 3)
-            if not (0 <= x < lab.shape[1] and 0 <= y < lab.shape[0]) or keep_clear[y, x]:
-                continue
-            cls = CLASSES[lab[y, x]]
-            win = lab[max(0, y - 4 * SCALE):y + 4 * SCALE, max(0, x - 5 * SCALE):x + 5 * SCALE]
-            if (win != lab[y, x]).any():
-                continue
-            X, Y, s, c = x * k, y * k, 3.6 * SCALE * k, ink[cls]
-            lw = max(2, int(0.6 * SCALE * k))
-            if cls == 'mountains':
-                d.line([(X - s, Y + s * 0.6), (X, Y - s * 0.7), (X + s, Y + s * 0.6)], fill=c, width=lw, joint='curve')
-                d.line([(X - s * 0.35, Y - s * 0.2), (X, Y - s * 0.7), (X + s * 0.3, Y - s * 0.25)], fill=(255, 255, 255), width=lw)
-            elif cls == 'desert':
-                d.arc([X - s, Y - s * 0.5, X + s * 0.4, Y + s * 0.5], 200, 340, fill=c, width=lw)
-                d.arc([X - s * 0.2, Y - s * 0.2, X + s * 1.2, Y + s * 0.8], 200, 340, fill=c, width=lw)
-            elif cls == 'steppe':
-                for dx, tilt in ((-0.5, -0.5), (0, 0), (0.5, 0.5)):
-                    d.line([(X + dx * s * 0.6, Y + s * 0.4), (X + dx * s * 0.6 + tilt * s * 0.5, Y - s * 0.5)], fill=c, width=lw)
-            else:
-                d.arc([X - s, Y - s * 0.3, X, Y + s * 0.5], 200, 340, fill=c, width=lw)
-                d.arc([X, Y - s * 0.3, X + s, Y + s * 0.5], 200, 340, fill=c, width=lw)
-    return big.resize(img.size, Image.LANCZOS)
-
-
-def painted(lab: np.ndarray) -> Image.Image:
-    """The painting, washed out, with each zone tinted, so the relief stays and the land is clear."""
-    x0, y0, w, h = VIEW
-    paint = Image.open(HERE / 'map.webp').convert('RGB').crop((x0, y0, x0 + w, y0 + h)).resize(lab.shape[::-1], Image.LANCZOS)
-    tint = np.asarray(fill(lab, ZONE['flat'])).astype(float)
-    p = np.asarray(paint).astype(float)
-    lum = p.mean(axis=2, keepdims=True) / 255
-    out = tint * (0.55 + 0.45 * lum)   # relief as light and shade over the flat colour
-    return coast(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), lab)
-
-
-def gpt_painting(lab: np.ndarray) -> Image.Image:
-    """ChatGPT's painting over the bare flat layout (OUT/terrain-gpt-paint.png), scaled to the board. Prints how well its sea
-    matches ours (intersection over union): below about 0.9 the coasts drifted and ports may sit inland."""
-    img = Image.open(OUT / 'terrain-gpt-paint.png').convert('RGB').resize(lab.shape[::-1], Image.LANCZOS)
-    a = np.asarray(img).astype(int)
-    sea = (a[..., 2] > a[..., 0] + 25) & (a[..., 2] > 110)
-    ours = lab == 0
-    print(f'sea match (IoU): {(sea & ours).sum() / (sea | ours).sum():.3f}')
-    return img
-
-
-def clear_mask(lab: np.ndarray, roads: list, at: dict) -> np.ndarray:
-    """Raster pixels near roads, sea lanes and towns: no symbols there."""
-    x0, y0, _, _ = VIEW
-    m = Image.new('L', lab.shape[::-1], 0)
-    d = ImageDraw.Draw(m)
-    for _, line in roads:
-        d.line([((x - x0) * SCALE, (y - y0) * SCALE) for x, y in line], fill=255, width=7 * SCALE)
-    for x, y in at.values():
-        r = 14 * SCALE
-        d.ellipse([(x - x0) * SCALE - r, (y - y0) * SCALE - r, (x - x0) * SCALE + r, (y - y0) * SCALE + r], fill=255)
-    return np.asarray(m) > 0
-
-
 def card(x: float, y: float, land: str) -> str:
     w, h = 3.4 * BIG, 4.6 * BIG
     return (f'<rect class="card" x="{x - w / 2:.1f}" y="{y - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{0.4 * BIG:.1f}" '
             f'stroke="{ROUTE[land]}"><title>{land}: {CARD[land]}</title></rect>')
 
 
-def route_layer(roads: list, sea: list, river: list, costs: list, wide: bool) -> str:
+def route_layer(roads: list, sea: list, river: list, costs: list) -> str:
     out = []
-    if wide:   # corridors style: a broad soft band of the land's colour under each road
-        out += [f'<path d="{d.split(chr(34))[3]}" class="halo" stroke="{ROUTE[c[0]]}"/>' for (d, _), c in zip(roads, costs)]
     for (d, _), c in zip(roads, costs):
         path = d.split('"')[3]
         dash = '' if len(c) == 1 else ' pathLength="100" stroke-dasharray="48.5 3"'
@@ -239,7 +160,6 @@ def legend() -> str:
 CSS = f'''
   .casing {{ fill: none; stroke: #2b2118; stroke-width: 5.2; stroke-linecap: round; }}
   .band {{ fill: none; stroke-width: 3.4; stroke-linecap: butt; }}
-  .halo {{ fill: none; stroke-width: 16; stroke-opacity: 0.35; stroke-linecap: round; }}
   .sea-casing {{ fill: none; stroke: #ffffff; stroke-width: 3.4; stroke-linecap: round; }}
   .sea {{ fill: none; stroke: #1d5fa3; stroke-width: 2; stroke-dasharray: 5 3; }}
   .river {{ fill: none; stroke: #1d5fa3; stroke-width: 1.6; stroke-dasharray: 1.2 2.4; stroke-linecap: round; }}
@@ -388,7 +308,7 @@ def print_board(paint: Path) -> Path:
     place = place_labels(at, spot, [line for _, line in roads + sea], FONT)
     towns = '\n'.join(marker(k, *at[k], spot, place[k]) for k in sorted(TOWNS, key=lambda k: TOWNS[k][3] == 'city'))
     path = OUT / 'board-print.svg'
-    board = svg(Image.new('RGBA', (1, 1), (0, 0, 0, 0)), route_layer(roads, sea, river, costs, False), towns)
+    board = svg(Image.new('RGBA', (1, 1), (0, 0, 0, 0)), route_layer(roads, sea, river, costs), towns)
     small = (f'<style>.city-label {{ font-size: {8.5 * BIG * FONT:.1f}px; }} .village-label, .port-label {{ font-size: '
              f'{6.5 * BIG * FONT:.1f}px; }} .good {{ font-size: {5.5 * BIG * FONT:.1f}px; }}</style>')
     path.write_text(board.replace('</style>', '</style>' + small, 1))
@@ -414,15 +334,15 @@ def web_board() -> None:
     paint.save(OUT / 'board-web.webp', quality=80)
     (OUT / 'board-routes.svg').write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {w} {h}"><style>{CSS}</style>'
-        f'<g>{route_layer(roads, sea, river, road_lands(roads), False)}</g></svg>')
+        f'<g>{route_layer(roads, sea, river, road_lands(roads))}</g></svg>')
     print('wrote board-web.webp + board-routes.svg')
 
 
-def main(styles: list) -> None:
+def main(args: list) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    if styles == ['web']:
+    if args == ['web']:
         return web_board()
-    if styles == ['print']:
+    if args == ['print']:
         Image.MAX_IMAGE_PIXELS = None
         print_board(OUT / 'terrain-gpt2-paint-4x.png')
         return
@@ -431,29 +351,17 @@ def main(styles: list) -> None:
     costs = road_lands(roads)
     lab = smooth_upscale(paint_corridors(read_land(), roads, costs))
     towns = '\n'.join(marker(k, *at[k]) for k in sorted(TOWNS, key=lambda k: TOWNS[k][3] == 'city'))
-    for style in styles:
-        if style == 'flat':
-            bg = coast(borders(fill(lab, ZONE['flat']), lab), lab)
-        elif style == 'symbols':
-            bg = coast(symbols(fill(lab, ZONE['symbols']), lab, clear_mask(lab, roads, at)), lab)
-        elif style == 'painted':
-            bg = painted(lab)
-        elif style == 'gpt':
-            bg = gpt_painting(lab)
-        else:
-            bg = coast(fill(lab, ZONE['corridors']), lab)
-        layer = route_layer(roads, sea, river, costs, style == 'corridors')
-        path = OUT / f'terrain-{style}.svg'
-        path.write_text(svg(bg, layer, towns))
-        if style == 'flat':
-            write_index(svg(bg, layer, towns, 'WEBP'))
-            bg.save(OUT / 'terrain-flat-bare.png')   # terrain only: the layout ChatGPT paints over
-        png = path.with_suffix('.png')
-        subprocess.run(['rsvg-convert', '-o', str(png), str(path)], check=True)
-        Image.open(png).convert('RGB').save(path.with_suffix('.webp'), quality=86)
-        png.unlink()
-        print('wrote', path.with_suffix('.webp'))
-
+    bg = coast(borders(fill(lab, FLAT), lab), lab)
+    layer = route_layer(roads, sea, river, costs)
+    path = OUT / 'terrain-flat.svg'
+    path.write_text(svg(bg, layer, towns))
+    write_index(svg(bg, layer, towns, 'WEBP'))
+    bg.save(OUT / 'terrain-flat-bare.png')   # terrain only: the layout ChatGPT paints over
+    png = path.with_suffix('.png')
+    subprocess.run(['rsvg-convert', '-o', str(png), str(path)], check=True)
+    Image.open(png).convert('RGB').save(path.with_suffix('.webp'), quality=86)
+    png.unlink()
+    print('wrote', path.with_suffix('.webp'))
 
 if __name__ == '__main__':
-    main(sys.argv[1:] or list(STYLES))
+    main(sys.argv[1:])

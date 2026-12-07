@@ -25,7 +25,6 @@
   .bad { color: #f87171; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #000; vertical-align: -1px; flex: none; }
-  .serif { font-family: Georgia, 'Times New Roman', serif; }
   [hidden] { display: none !important; }
 
   /* start + lobby ---------------------------------------------------------------------------------------------------- */
@@ -90,8 +89,6 @@
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
   .box + .box { margin-top: 14px; }
   .box h2 { margin: 0 0 12px; font: 700 19px Georgia, serif; }
-  .field { display: grid; gap: 6px; margin: 0 0 12px; }
-  .field label { font-size: 13px; font-weight: 600; color: var(--mute); }
   /* open games on the start screen (Bart 2026-12-07: "you should see active games in a list to get access") */
   .games { display: grid; gap: 8px; }
   .games .game { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; min-height: 44px; padding: 8px 12px;
@@ -306,7 +303,6 @@
   .pile .mc { --w: 82px; }
   .pile.deep .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 6px 6px 0 #d8c69c, 6px 6px 0 1px #6b5233, 0 10px 16px rgba(2, 6, 23, .6); }
   .pile.two .mc { box-shadow: 3px 3px 0 #d8c69c, 3px 3px 0 1px #6b5233, 0 8px 14px rgba(2, 6, 23, .6); }
-  .empty { color: var(--mute); font-size: 12px; align-self: center; padding: 0 8px; }
 
   /* goods */
   .good { position: relative; width: 52px; height: 52px; padding: 6px; border-radius: 9px; background: var(--paper); border: 2px solid var(--g);
@@ -318,8 +314,6 @@
   #bag { display: flex; gap: 12px; align-items: center; padding: 8px 4px; }
 
   /* aside panels */
-  .here-head { display: flex; gap: 10px; align-items: center; }
-  .here-head img { width: 64px; border-radius: 6px; border: 1px solid #b5893a; }
   .wares { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
   .ware { height: auto; min-height: 44px; display: grid; grid-template-columns: auto auto 1fr; gap: 6px; align-items: center; padding: 6px 8px;
           background: var(--paper); color: var(--brown); border: 2px solid #b5893a; border-radius: 10px; text-align: left; }
@@ -705,7 +699,6 @@ const API = '/api/merchants';
 const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
 const LAND = { steppe: '#3f8f2a', mountains: '#7d7d7d', desert: '#e07418', water: '#1d5fa3' };
 const RED = '#c4202a';       // Thief and Saboteur: cards played against another player
-const ANIMAL_LAND = { horse: 'steppe', donkey: 'mountains', camel: 'desert', boat: 'water' };
 const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
 // name, the small rule line, frame colour (Bart: "clean - mountains ... add the text small: 1 turn free travel")
 const CARD = {
@@ -1067,7 +1060,7 @@ function robberWait() {
   return r.every && rnd + wait <= S.rounds ? wait : null;
 }
 function renderLog() {
-  const n = view ? view.evn : S.evn, rnd = view ? view.round : S.round, wait = robberWait();
+  const n = view ? view.evn : S.evn, rnd = view ? view.round : S.round;
   $('round').textContent = `Round ${rnd} of ${S.rounds}`;       // when the robber comes: the track on the board
   $('log').replaceChildren(...S.events.filter((e, j) => S.evn - j <= n).map(e => el('div', {}, e)));
   renderRobber();
@@ -1214,7 +1207,7 @@ function renderBoard() {
   const off = { fill: 'none', 'pointer-events': 'none' };
   if (robberWait() === 0)
     for (const k of Object.keys(owner)) { const t = S.towns[k]; ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'rgba(22,163,74,.22)', stroke: '#16a34a', 'stroke-width': 2.2, 'pointer-events': 'none' })); }
-  const show = preview ? [preview] : objsOf(S), sources = preview ? preview.sources : S.sources;
+  const show = preview ? [preview] : S.objs, sources = preview ? preview.sources : S.sources;
   if (show.length) {
     for (const o of show) {
       const g = S.towns[o.dest];
@@ -1296,13 +1289,11 @@ function renderPawns() {
 
 // a town on the map: only the way there (Bart 2026-12-07: "clicking on a city and showing its card doesn't make sense.
 // It should only be for actions to go to that place"). A town you can't travel to does nothing on a click.
-let popupKey = null;
 function openTown(k) {
   // Bart 12-07 "some routes show the wrong animal": a town with two roads (a sea lane or river beside the road) gets a
   // button for each, and the move names its road; without it the engine took the cheapest road, not the one shown
   const roads = !sabotaging && !playing && mine() ? S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok || a.n - b.n) : [];
   if (!roads.length) return closeTown();
-  popupKey = k;
   const p = $('popup');
   p.replaceChildren(el('h3', {}, S.towns[k].name, el('button', { class: 'icon x', 'aria-label': 'Close', onclick: closeTown }, icon('x'))),
     ...roads.map(r => el('div', { class: 'row' },
@@ -1318,7 +1309,7 @@ function openTown(k) {
   p.style.top = `${Math.min(br.height - h - 8, Math.max(8, y))}px`;
   if (MOTION) gsap.from(p, { opacity: 0, scale: .96, duration: .18, ease: 'power2.out', clearProps: 'opacity,transform' });   // not 'all': that wipes the left/top set above
 }
-function closeTown() { $('popup').hidden = true; popupKey = null; }
+function closeTown() { $('popup').hidden = true; }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
 function renderHere() {
@@ -1332,9 +1323,8 @@ function renderHere() {
   if (h.goal) box.push(el('div', { class: 'note' }, 'A goal city of yours: its cargo cannot be bought here.'));
   if (S.danger) box.push(el('div', { class: 'note bad' }, `The robber comes at the end of this round: stay here and you lose ${S.danger}. Get into a capital with a green ring.`));
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
-    const goal = g.goal ?? (h.goal && objsOf(S).some(o => o.cargo[g.good]));
-    const can = trading && g.stock > 0 && me.coins >= g.price && !goal;
-    const why = goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
+    const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal;
+    const why = g.goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
       : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : g.need ? `you need ${g.need}` : 'a spare';
     return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }), title: `Buy 1 ${g.good} for ${g.price}` },
       el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
@@ -1347,8 +1337,8 @@ function renderHere() {
   for (const k of S.fortify) acts.append(el('button', { onclick: () => act({ type: 'fortify', town: k }) }, `Fortify ${town(k)}`));
   if (h.can_trade && S.buycards.length) for (const a of S.buycards) acts.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, `Buy a ${a} (${S.stuck})`));
   if (S.sell) for (const [a, n] of Object.entries(S.hand).filter(([, n]) => n > 0)) acts.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `Sell a ${a} (+${S.sell})`));
-  for (const i of S.giveup || (S.drop_ok ? [0] : [])) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
-    `Give up ${objsOf(S)[i] ? objsOf(S)[i].name : 'objective'}`));
+  for (const i of S.giveup) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
+    `Give up ${S.objs[i].name}`));
   if (acts.children.length) box.push(acts);
   if (h.capital && h.why && !h.claim) box.push(el('div', { class: 'note' }, h.why));
   $('here').replaceChildren(...box);
@@ -1366,14 +1356,13 @@ function renderStock() {
     el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
-const objsOf = s => s.objs || (s.obj ? [s.obj] : []);
 function needAll() {              // the goods all your objectives want, less what you carry
   const need = {};
-  for (const o of objsOf(S)) for (const [g, n] of Object.entries(o.cargo)) need[g] = (need[g] || 0) + n;
+  for (const o of S.objs) for (const [g, n] of Object.entries(o.cargo)) need[g] = (need[g] || 0) + n;
   return need;
 }
 function renderObjective() {
-  const objs = objsOf(S), carry = S.teams[S.you].carry;
+  const objs = S.objs, carry = S.teams[S.you].carry;
   $('objhead').textContent = objs.length > 1 ? 'Your objectives' : 'Your objective';
   if (!objs.length) { $('objective').replaceChildren(el('div', { class: 'note' }, 'Choosing.')); return; }
   $('objective').replaceChildren(el('div', { class: 'objrow' }, ...objs.map(o => el('div', { class: 'objcol' }, objectiveCard(o, { mine: true, cls: 'mid' }),
@@ -1401,7 +1390,7 @@ function renderCards() {
   $('handnote').textContent = `(${plural(Object.values(S.hand).reduce((a, b) => a + b, 0), 'card')})`;
   const handOn = mine() && S.phase === 'act' && !playing;
   $('hand').replaceChildren(...(hand.length ? fanOut(hand.map(a => pile(mc(a, { count: S.hand[a], pick: handOn ? e => handMenu(e.currentTarget, a) : null }), S.hand[a]))) : [el('div', { class: 'slot' }, 'No transport cards. Take some from the open cards.')]));
-  const me = S.teams[S.you], spec = SPEC_ORDER.filter(k => me.spec[k] > 0), on = S.cur === S.you && !S.over && !playing;   // in the draw phase the server says what comes first
+  const me = S.teams[S.you], spec = SPEC_ORDER.filter(k => me.spec[k] > 0), on = S.cur === S.you && !playing;   // in the draw phase the server says what comes first
   const passOn = on && S.phase === 'act', played = S.inplay || [];
   $('specnote').textContent = on && (me.spec.thief || me.spec.saboteur || PASSES.some(k => me.spec[k])) ? 'click a card to play it' : '';
   $('myspec').replaceChildren(...(spec.length ? fanOut(spec.map(k => {
@@ -1901,11 +1890,6 @@ async function showStep(st) {
   const t0 = performance.now(), hold = async ms => { await sleep(Math.max(0, ms - (performance.now() - t0))); };
   const who = i => i === S.you ? 'You' : S.teams[i].name;
   switch (st.kind) {
-    case 'home':
-      applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'start' : 'starts'} in ${town(st.town)} with ${goodsText(st.cargo)} for ${town(st.dest)}`, [cityCardMc(st.town, 'mid')], [st.town]);
-      blinkTowns([st.town]);
-      return hold(HOLD);
     case 'turn':
       activeSeat = st.who; banner(me ? 'Your turn' : `${t.name}'s turn`, t.colour); applyStep(st);
       return hold(me ? 700 : 600);

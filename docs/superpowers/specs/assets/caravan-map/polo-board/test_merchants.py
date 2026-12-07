@@ -8,16 +8,17 @@ import tempfile
 import time
 from pathlib import Path
 
+ENGINE = Path(__file__).resolve().parents[6] / 'resources/merchants/engine'   # the game's one copy (deployed)
+sys.path.insert(0, str(ENGINE))
 import merchants
 from merchants import handle, read_page
 
-ENGINE = Path(__file__).with_name('engine.py')
 
 
 def cli(data: Path, op: str, body: dict) -> tuple:
     """The way the web server calls it: a process per request."""
-    p = subprocess.run([sys.executable, str(ENGINE), str(data), op], input=json.dumps(body), capture_output=True,
-                       text=True, timeout=20, cwd=ENGINE.parent)
+    p = subprocess.run([sys.executable, str(ENGINE / 'engine.py'), str(data), op], input=json.dumps(body), capture_output=True,
+                       text=True, timeout=20, cwd=ENGINE)
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)
     return out['status'], out['body']
@@ -51,9 +52,8 @@ def play_turn(data, code, tok, rng, call=handle):
             if not s['deal'] and len(hand) >= 2 and rng.random() < 0.3:
                 give, want = rng.sample(sorted(hand), 1)[0], rng.choice(['horse', 'camel', 'donkey', 'boat'])
                 a = {'type': 'offer', 'give': {give: 1}, 'want': {want: 1}} if want != give else {'type': 'end'}
-            elif s['deal'] and s['deal']['from'] == s['you']:
-                yes = [int(k) for k, v in s['deal']['answers'].items() if v == 'yes']
-                a = {'type': 'confirm', 'with': yes[0]} if yes else {'type': 'cancel'}
+            elif s['deal'] and s['deal']['from'] == s['you']:     # a yes trades at once: only a no is left standing
+                a = {'type': 'cancel'}
             elif any(n >= 3 for n in hand.values()) and rng.random() < 0.2:
                 give = next(k for k, n in hand.items() if n >= 3)
                 a = {'type': 'bank', 'give': give, 'get': rng.choice([k for k in ('horse', 'camel', 'donkey', 'boat') if k != give])}
@@ -135,7 +135,7 @@ def game(seed: int, call=handle) -> dict:
 def cards_check():
     """Thief, Saboteur and the 1-turn free passage, straight on a Table."""
     from play import Nope, Table
-    from polosim import EDGES, PASS
+    from polosim import EDGES
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 7)
     while tb.phase() in ('objective', 'reward'):
@@ -266,10 +266,10 @@ def avatars_check():
     """Bart 12-07: a player picks a merchant and plays in the colour of their clothes; a merchant someone holds can't be
     picked by another player; bots take what is left and step aside."""
     import re
-    from play import AVATARS
-    html = Path(__file__).with_name('merchants.html').read_text()
+    from play import AVATARS, WEB
+    html = (WEB / 'index.html').read_text()
     assert json.loads(re.search(r"const AVA = (\[[^\]]*\])", html).group(1).replace("'", '"')) == AVATARS
-    assert len(set(AVATARS)) == len(AVATARS) == len(list(Path.home().glob('BartsMedia/historyportal/topics/caravan-game/v4/web/ava/*.webp')))
+    assert len(set(AVATARS)) == len(AVATARS) == len(list(WEB.glob('ava/*.webp')))
     with tempfile.TemporaryDirectory() as d:
         data = Path(d)
         host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han', 'eco'], 'ava': 4}))
