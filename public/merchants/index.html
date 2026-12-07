@@ -384,10 +384,44 @@
   @media (prefers-reduced-motion: reduce) { #robtrack .mark { transition: none; } #robtrack.now .mark { animation: none; } }
 
   /* popups, banners, reveal */
-  #popup { position: absolute; z-index: 6; width: max-content; max-width: 300px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, .97);
-           border: 1px solid var(--line); box-shadow: 0 16px 36px rgba(0, 0, 0, .55); }
-  #popup h3 { margin: 0 0 6px; font: 700 18px Georgia, serif; display: flex; align-items: center; gap: 8px; }
-  #popup .x { margin-left: auto; }
+  /* the way to a town (Figma 1109-417). --u is one design pixel, so the card keeps its shape on any board. */
+  #travel { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5, 10, 25, .45);
+            --u: min(calc(92cqw / 791), calc(92cqh / 752), 1px); }
+  #travel[hidden] { display: none; }
+  .tcard { position: relative; box-sizing: border-box; width: calc(791 * var(--u)); height: calc(752 * var(--u)); display: grid; grid-template-rows: auto auto 1fr auto;
+           justify-items: center; padding: calc(32 * var(--u)) calc(60 * var(--u)) calc(58 * var(--u)); color: #f8f1e9;
+           border: calc(6 * var(--u)) solid #f6cf88; border-radius: calc(48 * var(--u)); box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+           background: radial-gradient(closest-side, rgba(255, 255, 255, .1), rgba(0, 0, 0, .1)), url(ui/travel-panel.webp) center / cover; }
+  .tcard .tto { margin: 0; font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
+  .tcard h3 { margin: 0; font: 600 calc(66 * var(--u))/1 Fraunces, Georgia, serif; letter-spacing: -.04em; }
+  .tcard .tfrom { margin: 0; font: 600 calc(36 * var(--u))/1.2 Fraunces, Georgia, serif; letter-spacing: -.04em; }
+  .tx { position: absolute; top: calc(20 * var(--u)); right: calc(20 * var(--u)); width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+        border-radius: 50%; border: 1px solid rgba(246, 207, 136, .5); background: rgba(5, 10, 25, .5); color: #f6cf88; cursor: pointer; }
+  .tx:hover { background: rgba(246, 207, 136, .16); }
+  .tx svg { width: 22px; height: 22px; }
+  .troads { display: grid; grid-template-columns: 1fr calc(40 * var(--u)) 1fr; align-items: end; justify-items: center; width: 100%; padding-bottom: calc(16 * var(--u)); }
+  .tarrow { position: relative; width: calc(24 * var(--u)); height: calc(476 * var(--u)); }
+  .tarrow img { position: absolute; left: 50%; top: 50%; width: calc(487 * var(--u)); height: calc(23.094 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
+  .topt { display: grid; justify-items: center; gap: calc(12 * var(--u)); height: auto; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; }
+  .topt:disabled { cursor: not-allowed; opacity: 1; }
+  .tpic { position: relative; display: block; width: calc(267 * var(--u)); height: calc(291 * var(--u)); margin-bottom: calc(18 * var(--u)); transition: transform .15s ease-out; }
+  .tpic img { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; object-fit: cover; background: #1d140a;
+              border: calc(6 * var(--u)) solid var(--frame); border-radius: calc(24 * var(--u)); }
+  .tpic img.back { transform: translate(calc(40 * var(--u)), calc(-4 * var(--u))) rotate(6.68deg); filter: brightness(.8); }   /* two cards: one lies behind */
+  .tpic b { position: absolute; z-index: 1; left: 50%; top: calc(-20 * var(--u)); transform: translateX(-50%); width: calc(78 * var(--u)); height: calc(78 * var(--u));
+            display: grid; place-items: center; border-radius: 50%; background: #313131; color: #fff; font: 600 calc(56 * var(--u))/1 Fraunces, Georgia, serif;
+            box-shadow: inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) rgba(71, 38, 8, .3), inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(255, 240, 186, .65); }
+  .topt:not(:disabled) .tpic::after { content: ''; position: absolute; inset: calc(-21 * var(--u)) calc(-25 * var(--u)) calc(-3 * var(--u)) calc(-15 * var(--u));
+                                      border: calc(3 * var(--u)) solid #f6cf88; border-radius: calc(35 * var(--u)); }   /* gold: a road you can take */
+  .topt:first-child .tpic img.back { transform: translate(calc(-40 * var(--u)), calc(-4 * var(--u))) rotate(-6.68deg); }   /* left of the arrow: it lies out to the left */
+  .topt:first-child:not(:disabled) .tpic::after { inset: calc(-21 * var(--u)) calc(-15 * var(--u)) calc(-3 * var(--u)) calc(-25 * var(--u)); }
+  .topt:not(:disabled):hover .tpic { transform: translateY(calc(-6 * var(--u))); }
+  .topt:focus-visible { outline: none; }
+  .topt:focus-visible .tpic::after { border-color: #fff; }
+  .topt:disabled .tpic { opacity: .55; }
+  .tline { font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
+  .tnote { font: max(12px, calc(16 * var(--u))) Georgia, serif; color: #cbd5e1; }
+  @media (prefers-reduced-motion: reduce) { .tpic { transition: none; } }
   #banner { position: absolute; top: calc(var(--my) + 96px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px;
             padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
             pointer-events: none; z-index: 5; white-space: nowrap; }
@@ -665,7 +699,7 @@
         <div id="banner"></div>
         <div id="citynews"></div>
         <div id="reveal"></div>
-        <div id="popup" hidden></div>
+        <div id="travel" hidden></div>
       </div>
     </div>
     <aside>
@@ -1314,27 +1348,33 @@ function renderPawns() {
 
 // a town on the map: only the way there (Bart 2026-12-07: "clicking on a city and showing its card doesn't make sense.
 // It should only be for actions to go to that place"). A town you can't travel to does nothing on a click.
+// Bart 12-07 (Figma 1109-417): "Travel to" the town, an arrow up from where you are, and per road the card it takes and
+// how many; gold around a road you can pay for. An X top right closes it, as do Escape and a click beside it.
+const ROAD_LINE = { water: 'Travel by boat', mountains: 'Take the mountain pass', steppe: 'Ride across the steppe', desert: 'Cross the desert' };
 function openTown(k) {
   // Bart 12-07 "some routes show the wrong animal": a town with two roads (a sea lane or river beside the road) gets a
   // button for each, and the move names its road; without it the engine took the cheapest road, not the one shown
   const roads = !sabotaging && !playing && mine() ? S.reach.filter(r => r.to === k).sort((a, b) => b.ok - a.ok || a.n - b.n) : [];
   if (!roads.length) return closeTown();
-  const p = $('popup');
-  p.replaceChildren(el('h3', {}, S.towns[k].name, el('button', { class: 'icon x', 'aria-label': 'Close', onclick: closeTown }, icon('x'))),
-    ...roads.map(r => el('div', { class: 'row' },
-      el('button', { class: 'main', disabled: !r.ok, onclick: () => { closeTown(); act({ type: 'move', to: k, land: r.land }); } },
-        r.blocked ? 'Blocked by the saboteur' : r.free ? 'Travel here, free this turn' : `Travel here: ${plural(r.n, r.animal)}`),
-      !r.ok && !r.blocked ? el('span', { class: 'note' }, `You hold ${S.hand[r.animal] || 0}.`) : null)));
-  p.hidden = false;
-  const tw = $('towns').querySelector(`[data-key="${k}"]`), br = $('board').getBoundingClientRect();
-  const r = tw.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
-  let x = r.left - br.left + r.width / 2 + 16, y = r.top - br.top - h / 2;
-  if (x + w > br.width - 8) x = r.left - br.left - w - 16;
-  p.style.left = `${Math.max(8, x)}px`;
-  p.style.top = `${Math.min(br.height - h - 8, Math.max(8, y))}px`;
-  if (MOTION) gsap.from(p, { opacity: 0, scale: .96, duration: .18, ease: 'power2.out', clearProps: 'opacity,transform' });   // not 'all': that wipes the left/top set above
+  const opt = r => el('button', { class: 'topt', type: 'button', disabled: !r.ok, onclick: () => { closeTown(); act({ type: 'move', to: k, land: r.land }); } },
+    el('span', { class: 'tpic', style: `--frame:${LAND[r.land]}` },
+      r.n > 1 && !r.free ? el('img', { class: 'back', src: `pic/${r.animal}.webp`, alt: '' }) : null,
+      el('img', { src: `pic/${r.animal}.webp`, alt: CARD[r.animal][0] }),
+      r.n > 1 && !r.free ? el('b', {}, String(r.n)) : null),
+    el('span', { class: 'tline' }, ROAD_LINE[r.land]),
+    el('span', { class: 'tnote' }, r.blocked ? 'Blocked by the saboteur' : r.free ? 'Free this turn' : r.ok ? plural(r.n, `${r.animal} card`) : `You hold ${S.hand[r.animal] || 0} of ${r.n}`));
+  const arrow = el('span', { class: 'tarrow' }, el('img', { src: 'ui/travel-arrow.svg', alt: '' }));
+  const t = $('travel');
+  t.replaceChildren(el('div', { class: 'tcard', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tdest' },
+    el('button', { class: 'tx', type: 'button', 'aria-label': 'Close', onclick: closeTown }, icon('x')),
+    el('p', { class: 'tto' }, 'Travel to'), el('h3', { id: 'tdest' }, S.towns[k].name),
+    el('div', { class: 'troads' }, opt(roads[0]), arrow, ...roads.slice(1).map(opt)),
+    el('p', { class: 'tfrom' }, S.here.name)));
+  t.hidden = false;
+  t.querySelector('.tx').focus();
+  if (MOTION) gsap.from(t.firstChild, { opacity: 0, scale: .96, y: 10, duration: .2, ease: 'power2.out', clearProps: 'opacity,transform' });
 }
-function closeTown() { $('popup').hidden = true; }
+function closeTown() { $('travel').hidden = true; }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
 function renderHere() {
@@ -2278,7 +2318,7 @@ async function boot() {
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
-  $('board').addEventListener('click', e => { if (!e.target.closest('#popup') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
+  $('board').addEventListener('click', e => { if (!e.target.closest('.tcard') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
