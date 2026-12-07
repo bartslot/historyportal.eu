@@ -50,8 +50,8 @@ TOUR = [
      'Step one: a surprise card from the stack comes to you by itself. Then pick one more: one you can see, or another '
      'surprise from the stack.'),
     ('hand', '#hand', 'act', None,
-     'Your cards pay for the roads. Horses cross the steppe, donkeys the mountains, camels the desert, '
-     'and boats go by sea and river. A long road costs two cards.'),
+     'These are your transport cards. The colour of a road tells you which card it needs: green for a horse, '
+     'grey for a donkey, orange for a camel, and blue for a boat. A long road costs two cards.'),
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
@@ -151,6 +151,9 @@ def main() -> None:
     if '--voice' in sys.argv:
         voice(steps)
     (WEB / 'tour').mkdir(parents=True, exist_ok=True)
+    for old in (WEB / 'tour').glob('*.mp3'):     # a changed line leaves its old recording behind
+        if old.name not in {st['audio'] for st in steps}:
+            old.unlink()
     for st in steps:
         if (VOICES / st['audio']).exists():
             shutil.copy(VOICES / st['audio'], WEB / 'tour' / st['audio'])

@@ -53,41 +53,48 @@ def green_key(src: Path, dst: Path, width: int) -> None:
     im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(dst, 'WEBP', quality=88)
 
 
+DROP = .14        # the room above a merchant's head, as a share of the round
+JADE = 110        # this far from #00FF00 (largest channel gap) a half-keyed pixel inside a figure is green paint
+
+
 def avatars(sheet: Path, out: Path, size: int = 192) -> int:
-    """Bart 2026-12-07: the merchants a player picks from, cut from his sheet of figures on plain paper and masked round:
-    ava/0.webp, ava/1.webp ... row by row, left to right. Their colours are AVATARS in play.py. Returns how many."""
+    """Bart 2026-12-07: the merchants a player picks from, cut from his sheet of figures and masked round:
+    ava/0.webp, ava/1.webp ... row by row, left to right. Their colours are AVATARS in play.py. Returns how many.
+    The sheet is painted on #00FF00 and keyed: on white paper the cut left holes in pale cloth. The page puts the
+    player's colour on a paper texture behind them, and they sit a little lower in the round."""
+    import sys
     import numpy as np
-    from PIL import ImageDraw
+    from PIL import ImageChops, ImageDraw
     from scipy import ndimage
-    im = Image.open(sheet).convert('RGB')
-    a = np.asarray(im).astype(int)
-    edge = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
-    paper = np.median(edge, 0)
-    ink = (np.abs(a - paper).sum(2) > 70) | (a.mean(2) < 140)          # anything that is not the paper
-    blobs, n = ndimage.label(ndimage.binary_fill_holes(ndimage.binary_closing(ink, iterations=4)))
-    sizes = ndimage.sum(ink, blobs, range(1, n + 1))
-    figures = [i + 1 for i in range(n) if sizes[i] > sizes.max() * .3]  # specks of paper texture drop out
+    sys.path.insert(0, str(ENGINE.parents[2] / 'tools/artkit'))
+    from green_key import key
+    a = np.asarray(Image.open(sheet).convert('RGB'))
+    rgb, alpha = key(a)
+    jade = ((alpha > 0) & (alpha < 1) & (np.abs(a.astype(int) - (0, 255, 0)).max(2) > JADE)
+            & (ndimage.distance_transform_edt(alpha > 0) > 2))
+    rgb[jade], alpha[jade] = a[jade], 1          # a muted green well inside a figure is paint (the jade ring), not spill
+    pic = Image.fromarray(np.dstack([rgb, (alpha * 255).round().astype('uint8')]), 'RGBA')
+    blobs, n = ndimage.label(ndimage.binary_closing(alpha > .5, iterations=4))
+    sizes = ndimage.sum(alpha > .5, blobs, range(1, n + 1))
+    figures = [i + 1 for i in range(n) if sizes[i] > sizes.max() * .3]  # loose specks drop out
     boxes = {f: ndimage.find_objects((blobs == f).astype(int))[0] for f in figures}
-    rows = sorted({round(boxes[f][0].start / (im.height / 4)) for f in figures})
-    order = sorted(figures, key=lambda f: (rows.index(round(boxes[f][0].start / (im.height / 4))), boxes[f][1].start))
+    rows = sorted({round(boxes[f][0].start / (pic.height / 3)) for f in figures})
+    order = sorted(figures, key=lambda f: (rows.index(round(boxes[f][0].start / (pic.height / 3))), boxes[f][1].start))
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob('*.webp'):
         old.unlink()
     big = size * 4                                  # mask at 4x, then shrink: a smooth edge
     mask = Image.new('L', (big, big), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
-    clean = a.copy()
     for n, f in enumerate(order):
         ys, xs = boxes[f]
         side = max(xs.stop - xs.start, ys.stop - ys.start) + 8
-        x0, y0 = (xs.start + xs.stop) // 2 - side // 2, ys.start - 6                 # head at the top, shoulders cut by the round
-        cell = clean.copy()
-        cell[(blobs != f) & (blobs > 0)] = paper.astype(int)                         # a neighbour's elbow is not in my picture
-        pic = Image.fromarray(cell.astype('uint8')).crop((x0, y0, x0 + side, y0 + side))
-        pic = Image.new('RGB', pic.size, tuple(int(c) for c in paper)) if pic.getbbox() is None else pic
-        pic = pic.resize((big, big), Image.LANCZOS).convert('RGBA')
-        pic.putalpha(mask)
-        pic.resize((size, size), Image.LANCZOS).save(out / f'{n}.webp', 'WEBP', quality=82)
+        x0, y0 = (xs.start + xs.stop) // 2 - side // 2, ys.start - round(side * DROP)  # room above the head, shoulders cut by the round
+        one = pic.copy()
+        one.putalpha(ImageChops.multiply(pic.getchannel('A'), Image.fromarray(((blobs == f) * 255).astype('uint8'))))  # no neighbour
+        one = one.crop((x0, y0, x0 + side, y0 + side)).resize((big, big), Image.LANCZOS)
+        one.putalpha(ImageChops.multiply(one.getchannel('A'), mask))
+        one.resize((size, size), Image.LANCZOS).save(out / f'{n}.webp', 'WEBP', quality=82)
     return len(order)
 
 
@@ -132,7 +139,8 @@ def main() -> None:
     coin = Image.open(tpl / 'coins1.png').convert('RGBA')
     coin = coin.crop(coin.getchannel('A').getbbox())
     coin.resize((64, round(coin.height * 64 / coin.width)), Image.LANCZOS).save(OUT / 'ui/coin.webp', 'WEBP', quality=86)
-    avatars(MEDIA / 'avatars/sheet.webp', OUT / 'ava')
+    avatars(MEDIA / 'avatars/sheet.png', OUT / 'ava')
+    webp(MEDIA / 'ui/paper.png', OUT / 'ui/paper.webp', 384, quality=72)   # behind the merchants, under their colour
     intro = MARCO / 'v3/clips/higgsfield/intro-hormuz-market/hormuz-loop-v3-mixed.mp4'   # the end screen's harbour still
     if intro.exists() and not (OUT / 'intro.webp').exists():
         poster = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', str(intro), '-frames:v', '1', '-f', 'image2pipe',

@@ -34,8 +34,9 @@ SPECIAL_NAME = {'knight': 'Knight', 'fortify': 'Fortify', 'pass_mountains': 'Fre
 HUMAN_COLOURS = ['#dc2626', '#2563eb', '#db2777', '#0d9488', '#92400e', '#65a30d']   # red, blue, pink, teal, brown, lime
 # Bart 2026-12-07: a player picks a merchant (ava/<i>.webp, cut from avatars/sheet.webp) and plays in the colour of their
 # clothes. Same list as AVA in public/merchants/index.html (test_merchants checks).
-AVATARS = ['#c8372d', '#d9a21b', '#3b8fd4', '#4f8a3a', '#e67e22', '#7e4fa3', '#2a9d8f',   # red cap, yellow robe, blue veil, fur hat, yellow wrap, purple turban, jade
-           '#a63d7a', '#8e2433', '#93b43a', '#2c4c9c', '#d9507a', '#8b5a2b']              # eye patch, archer, donkey rider, blue hood, coin scarf, monk
+# Bart's palette 2026-12-07: crimson feather boy, ivory laugher, turquoise noblewoman, forest steppe man, golden headwrap,
+# dusty pink elder, burnt orange jade boy, royal purple spy, chestnut archer, sky donkey rider, royal blue lender, charcoal ninja
+AVATARS = ['#c43c39', '#e8dcc2', '#269e9b', '#386b43', '#e9bc35', '#d58ca8', '#df792d', '#79459c', '#89593d', '#8ebedc', '#3056a6', '#303034']
 XY = build.town_xy() if build else {k: tuple(v) for k, v in polosim.baked()['xy'].items()}
 
 
