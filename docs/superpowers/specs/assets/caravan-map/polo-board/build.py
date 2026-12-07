@@ -137,15 +137,23 @@ def along(line: list, frac: float, shift: float = 0.0) -> tuple:
     return line[j][0] + f * (line[j + 1][0] - line[j][0]), line[j][1] + f * (line[j + 1][1] - line[j][1])
 
 
-def marker(key: str, x: float, y: float) -> str:
+CITY_HALF, TOWN_R = 4.5 * BIG, 3.2 * BIG   # marker sizes in map pixels
+
+
+def marker(key: str, x: float, y: float, spot: tuple | None = None, place: tuple | None = None) -> str:
+    """spot = (city half side, village/port radius) in map pixels; the label moves out with the marker.
+    place = (dx, dy, anchor) in map pixels overrides LABEL (the print board places its own labels)."""
     name, _, _, kind, sells = TOWNS[key]
     dx, dy, anchor = LABEL.get(key, (6, 2, 'start'))
-    dx, dy = dx * BIG, dy * BIG
+    h, r = spot or (CITY_HALF, TOWN_R)
+    grow = h / CITY_HALF if kind == 'city' else r / TOWN_R
+    dx, dy = dx * BIG * grow, dy * BIG * grow
+    if place:
+        dx, dy, anchor = place
     if kind == 'city':
-        h = 4.5 * BIG
         shape = f'<rect class="city" x="{x - h:.1f}" y="{y - h:.1f}" width="{2 * h:.1f}" height="{2 * h:.1f}"/>'
     else:
-        shape = f'<circle class="{kind}" cx="{x:.1f}" cy="{y:.1f}" r="{3.2 * BIG:.1f}"/>'
+        shape = f'<circle class="{kind}" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>'
     label = f'<text class="label {kind}-label" x="{x + dx:.1f}" y="{y + dy:.1f}" text-anchor="{anchor}">{name}</text>'
     good = ''
     if sells:

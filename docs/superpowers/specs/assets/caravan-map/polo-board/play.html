@@ -32,7 +32,48 @@
   .seat .sname { font-weight: 700; font-size: 14px; white-space: nowrap; }
   .seat .smeta { font-size: 12px; color: var(--mute); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .note.bad { color: #f87171; font-weight: 700; }
-  .seat .chips span { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+  .seat .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seat .chips span { display: inline-flex; align-items: center; gap: 2px; font: 700 13px Georgia, serif; color: #f2e6c8; }
+  .seat .chips img { height: 22px; width: 22px; object-fit: contain; }
+  /* Goods as Bart's card icons with a count (Bart, 2026-12-06: "the actual icons in a grid, with Spice icon and then a number") */
+  .good { position: relative; width: 64px; height: 64px; padding: 7px; border-radius: 8px; background: #efe3c6;
+          border: 2px solid var(--g); display: flex; align-items: center; justify-content: center; }
+  .good img { max-width: 100%; max-height: 100%; display: block; }
+  .good .n { position: absolute; right: -7px; bottom: -7px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+             background: #1d140a; border: 2px solid var(--g); color: #f2e6c8; font: 700 14px/20px Georgia, serif; text-align: center; }
+  .good.need { box-shadow: 0 0 0 3px var(--amber); }
+  /* Full screen (Bart, 2026-12-07: "can we show the full map?"): the map takes the window; the card row and side panel step aside */
+  body.big aside, body.big footer { display: none; }
+  body.big main { grid-template-columns: 1fr; }
+  /* Bart, 2026-12-07: the objective choice sits bottom left over Africa, so the map stays in view */
+  #dock { position: absolute; left: 14px; bottom: 86px; z-index: 4; display: none; max-width: 420px; padding: 12px 14px;
+          background: rgba(23, 32, 51, .95); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+  #dock.on { display: block; }
+  #dock h2 { margin: 0 0 4px; font: bold 16px Georgia, serif; }
+  #dock .cards { gap: 10px; margin-top: 8px; }
+  #dock .tc.lit { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--amber); }
+  /* your bag beside your coins (Bart, 2026-12-07: "show the bag better") */
+  .seat.you { grid-template-columns: auto auto auto; max-width: none; }
+  .seat .bag { grid-column: 3; grid-row: 1 / span 3; display: flex; gap: 12px; align-items: center; padding: 0 6px 0 8px; }
+  .seat .bag .good { width: 52px; height: 52px; padding: 6px; }
+  .seat .bag .good .n { min-width: 22px; height: 22px; right: -7px; bottom: -7px; font-size: 13px; line-height: 18px; }
+  .seat .bag .note { max-width: 80px; }
+  /* The town panel reads like its city card (Bart, 2026-12-07): the card's picture, then a row per good: coins, price, good */
+  .cityart { aspect-ratio: 988 / 640; overflow: hidden; border-radius: 10px; border: 2px solid #b5893a; margin: 0 0 10px; background: #1d140a; }
+  .cityart img { display: block; width: 108.1%; margin: -4.05% 0 0 -4.05%; }    /* crop the card's 40 px frame and its name banner */
+  .wares { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 10px; }
+  .ware { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 6px; padding: 7px 12px 7px 8px; border-radius: 10px;
+          height: auto; background: #efe3c6; border: 2px solid #b5893a; color: #3b2412; font: inherit; text-align: left; cursor: pointer; }
+  .ware > img { width: 40px; display: block; }
+  .ware .price { font: 700 26px/1 Georgia, serif; text-align: center; }
+  .ware .good { width: 52px; height: 52px; padding: 6px; }
+  .ware .why { grid-column: 1 / -1; font-size: 12px; color: #6b4f2e; text-align: center; min-height: 15px; }
+  .ware:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--amber); }
+  .ware.need { box-shadow: 0 0 0 3px var(--amber); }
+  .ware:disabled { opacity: 1; cursor: default; }      /* the global button rule would fade the reason too */
+  .ware:disabled > :not(.why) { opacity: .45; }
+  details.way summary { cursor: pointer; font-weight: 700; }
+  details.way[open] summary { margin-bottom: 2px; }
   .delta { position: absolute; right: -6px; top: -12px; font: 700 16px system-ui; animation: rise 1.4s cubic-bezier(.2,0,0,1) forwards; pointer-events: none; }
   .delta.up { color: #6ee7a0; } .delta.down { color: #f87171; }
   @keyframes rise { from { transform: translateY(8px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-20px); opacity: 0; } }
@@ -55,9 +96,14 @@
   body.playing footer, body.playing aside, body.playing #map { pointer-events: none; }
   body.playing footer { opacity: .7; }
   #skipbtn[hidden] { display: none; }
+  /* Bart, 2026-12-06: the route guide hid the terrain colours of the roads; it draws in once per turn, holds, fades */
+  .guide { stroke-dasharray: 1; animation: guide 2.6s cubic-bezier(.2, 0, 0, 1) both; }
+  @keyframes guide { 0% { stroke-dashoffset: 1; opacity: 1; } 25% { stroke-dashoffset: 0; } 75% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes guidestill { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     #banner.on, #reveal.on, .tc.flip, .delta { animation: none; }
     .blink { animation: none; opacity: .7; }
+    .guide { stroke-dashoffset: 0; animation: guidestill 2.6s linear both; }
   }
   aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px 12px; background: var(--panel); }
   aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 14px 0 6px; }
@@ -132,16 +178,17 @@
   <span id="prompt"></span>
   <button id="skipbtn" hidden>Skip</button>
   <button class="main" id="endbtn">End turn</button>
+  <button id="fullbtn">Full screen</button>
   <button id="mapbtn">Flat map</button>
   <button id="newbtn">New game</button>
 </header>
 <main>
-  <div id="board"><div id="map"></div><div id="seats"></div><div id="banner"></div><div id="reveal"></div></div>
+  <div id="board"><div id="map"></div><div id="seats"></div><div id="banner"></div><div id="reveal"></div><div id="dock"></div></div>
   <aside>
     <h2 id="herehead">Here</h2>
     <div id="here"></div>
-    <h2>Bandits</h2>
-    <div id="bandits" class="note"></div>
+    <h2>Robber</h2>
+    <div id="robber" class="note"></div>
     <h2>What happened</h2>
     <div id="log"></div>
     <details>
@@ -154,8 +201,8 @@
         <li>Far goals pay more: 1 extra coin for every card between the nearest market of a good and the goal city.</li>
         <li>Arrive at the goal city with the cargo: it pays at once, you get special cards (1, then 2, then 3) and a new objective.</li>
         <li>Trade (in your town, all in one turn): buy goods, special cards in cities, take the capital with knights, fortify one capital, buy a card you miss for a road from here (2 coins), give up an objective you cannot pay.</li>
-        <li>Capitals: 1 knight takes a free one, 2 a rival's, 3 if fortified. At most 2 a team. Goods bought in its region pay the owner. Entering a rival's town costs 1 coin tax.</li>
-        <li>Bandits strike a region each round: safe if you own its capital, stand in your own town, or stand in a rival's town you paid tax in; else you lose a knight, else half your goods.</li>
+        <li>Capitals: 1 knight takes a free one, 2 a rival's, 3 if fortified. At most 2 a team. Goods bought in its region pay the owner. Entering a rival's capital costs 2 coins tax.</li>
+        <li>The robber comes at the end of rounds 6 and 12. Be in a capital someone owns then (a rival's costs 2 coins tax), or lose half your coins; a knight makes it a quarter.</li>
         <li>After 15 rounds: coins plus 2 for each capital you own. Most wins.</li>
       </ul>
     </details>
@@ -169,6 +216,8 @@
   <div class="group"><h3>Your objective</h3><div class="cards" id="objective"></div></div>
 </footer>
 <div id="modal" onclick="if (event.target === this && this.dataset.zoom) closeZoom()"><div class="box" id="modalbox"></div></div>
+<script src="/vendor/gsap.min.js"></script>
+<script src="/vendor/Flip.min.js"></script>
 <script>
 const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
 const LAND = { steppe: '#3f8f2a', mountains: '#6e6e6e', desert: '#e07418', water: '#1d5fa3' };
@@ -181,8 +230,22 @@ const $ = id => document.getElementById(id);
 let S = null, svg = null, errTimer = null;
 // playback of what happened (steps from the server): queue, the coins and towns shown so far, the seat in play
 let playing = false, queue = [], lastStep = null, view = null, activeSeat = null, skip = false, wake = [];
+let guide = { turn: null, t0: 0 };
+const GUIDE_MS = 2600;    // matches .guide in the CSS
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOLD = 2000;      // Bart, 2026-12-06: show the card 2 seconds; the region blinks black 2 seconds
+
+function goodTile(g, n, attrs = {}, tag = 'div') {     // Bart's card icon of a good, with a count in the corner
+  return el(tag, { class: 'good', style: `--g:${GOODS[g]}`, title: `${n} ${g}`, ...attrs },
+    el('img', { src: `/ui/good-${g}.webp`, alt: g }), el('span', { class: 'n' }, String(n)));
+}
+
+function bagBox(t) {      // your goods beside your coins, with Bart's card icons
+  const goods = Object.entries(t.carry).filter(([, n]) => n > 0), k = t.spec.knight || 0;
+  const guard = k ? 'Your knight halves what the robber takes.' : 'No knight: the robber takes half your coins.';
+  return el('div', { class: 'bag', title: guard },
+    ...(goods.length ? goods.map(([g, n]) => goodTile(g, n)) : [el('div', { class: 'note' }, 'Your bag is empty')]));
+}
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -199,7 +262,7 @@ function sv(tag, attrs) {
 }
 function card({ key, name, frame, sub = '', count = null, pick = null, zero = false, cls = '' }) {
   const img = key === 'back' ? '' : el('img', { src: '/card/' + key, alt: '', onerror: e => e.target.replaceWith(name) });
-  const c = el('div', { class: `tc ${cls} ${pick ? 'pick' : ''} ${zero ? 'zero' : ''}`, style: `--frame:${frame}`, title: name },
+  const c = el('div', { class: `tc ${cls} ${pick ? 'pick' : ''} ${zero ? 'zero' : ''}`, style: `--frame:${frame}`, title: name, 'data-key': key },
     el('div', { class: 'pic' }, img), el('div', { class: 'cname' }, name));
   if (sub) c.append(el('div', { class: 'sub' }, sub));
   if (count !== null) c.append(el('div', { class: 'count' }, String(count)));
@@ -209,6 +272,65 @@ function card({ key, name, frame, sub = '', count = null, pick = null, zero = fa
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const animalCard = (a, opts = {}) => card({ key: a, name: cap(a), frame: LAND[ANIMAL_LAND[a]], ...opts });
 const specialCard = (k, opts = {}) => card({ key: k, name: SPECIAL[k][0], frame: SPECIAL[k][1], ...opts });
+
+// Card motion with GSAP + Flip (Bart, 2026-12-07: "make cardflips and dealing of cards nicer"). Off for reduced motion,
+// and the game plays as before if the two scripts do not load.
+const MOTION = !REDUCED && !!window.gsap && !!window.Flip;
+if (MOTION) gsap.registerPlugin(Flip);
+const FLY = { duration: .5, ease: 'power2.inOut' }, TURN = { duration: .17 };
+const depth = els => gsap.set(els, { transformPerspective: 700 });     // set, never tweened: a tweened perspective warps the card
+
+function liftCard(src) {           // a copy of the card where it is, above everything, that can fly while the page re-renders
+  const r = src.getBoundingClientRect(), g = src.cloneNode(true);
+  g.classList.remove('pick');
+  g.querySelector('.sub')?.remove();         // no "3 coins" price on a card that is already yours
+  Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+    margin: 0, zIndex: 50, pointerEvents: 'none' });
+  document.body.append(g);
+  return g;
+}
+
+function turnTo(g, face) {      // the second half of a flip: show the face of another card
+  g.className = face.className;
+  g.style.setProperty('--frame', face.style.getPropertyValue('--frame'));
+  g.replaceChildren(...face.children);
+}
+
+function fly(g, dst, face = null) {
+  depth(g);
+  const tl = gsap.timeline({ onComplete: () => { g.remove(); gsap.fromTo(dst, { scale: 1.12 }, { scale: 1, duration: .25, ease: 'back.out(3)', clearProps: 'scale' }); } });
+  tl.add(Flip.fit(g, dst, { ...FLY, scale: true }), 0);
+  const half = .08 + TURN.duration;           // turn over in the first half of the flight, not after it
+  if (face) tl.to(g, { rotationY: 90, ...TURN, ease: 'power1.in' }, .08).call(() => turnTo(g, face), null, half)
+    .to(g, { rotationY: 0, ...TURN, ease: 'power1.out' }, half);
+  return tl;
+}
+
+function dealIn(cards, from, delay = 0) {     // cards arrive from the stack (or turn over where they are) one after another
+  if (!MOTION || !cards.length) return;
+  const f = from && from.getBoundingClientRect();
+  cards.forEach((c, i) => {
+    const r = c.getBoundingClientRect();
+    depth(c);
+    gsap.from(c, { x: f ? f.left - r.left : 0, y: f ? f.top - r.top : 24, rotationY: -90, opacity: f ? 1 : 0,
+      duration: .45, ease: 'power2.out', delay: delay + i * .08, clearProps: 'transform,opacity' });
+  });
+}
+
+// A card you take flies to your hand (transport) or your special cards; from the stack it turns over on the way.
+async function deal(src, a) {
+  const box = a.type === 'draw' ? 'hand' : 'myspec', mine = () => box === 'hand' ? S.hand : S.teams[S.you].spec;
+  const before = { ...mine() }, fromStack = src.classList.contains('back'), g = MOTION ? liftCard(src) : null;
+  if (g && fromStack) g.replaceChildren();               // a plain back, not the "Stack, 29 left" label
+  await act(a);
+  if (!g) return;
+  const got = Object.keys(mine()).find(k => (mine()[k] || 0) > (before[k] || 0));
+  const dst = got && $(box).querySelector(`[data-key="${got}"]`);
+  if (!dst) return g.remove();
+  fly(g, dst, fromStack ? (box === 'hand' ? animalCard(got) : specialCard(got)) : null);
+  if (a.type === 'draw' && a.i !== null) dealIn([$('market').children[a.i]], $('market').lastElementChild, .15);   // refill from the stack
+  if (a.type === 'special') dealIn([$('specials').children[a.i]], null, .15);
+}
 
 async function api(path, body) {
   let r, j;
@@ -248,7 +370,7 @@ function render(s) {
   if (prev && fresh) { for (const k in shownCoins) delete shownCoins[k]; $('banner').className = ''; hideReveal(); activeSeat = null; }
   if (prev && fresh && s.steps.length) {                      // new game: play the bots who go before you
     queue = s.steps.slice(); lastStep = s.stepn;
-    view = { seats: s.steps[0].seats, evn: 0, round: 1, strike: s.strike };
+    view = { seats: s.steps[0].seats, evn: 0, round: 1 };
   }
   else if (lastStep === null || fresh || s.stepn < lastStep) { lastStep = s.stepn; queue = []; }
   else if (s.stepn > lastStep) {
@@ -256,7 +378,7 @@ function render(s) {
     lastStep = s.stepn;
     if (!playing && steps.every(x => x.who === s.you)) peek(steps);      // your own moves: shown at once, no replay
     else {
-      if (!playing) view = { seats: prev.teams, evn: prev.evn, round: prev.round, strike: prev.strike };
+      if (!playing) view = { seats: prev.teams, evn: prev.evn, round: prev.round };
       queue.push(...steps);
     }
   }
@@ -265,20 +387,24 @@ function render(s) {
   prompt();
   renderSeats(); renderBoard(); renderLog();
   if (!replay || fresh) { renderHere(); renderCards(); }     // the card rows and your panel wait for the replay
-  if (!replay) renderModal();                                 // so does a reward or objective choice
+  if (!replay && !celebrating) renderModal();                 // so does a reward or objective choice
+  else { if (!$('modal').dataset.keep) $('modal').className = ''; hideDock(); }   // Bart, 2026-12-06: a chosen objective stayed up while the bots played
   $('endbtn').disabled = s.phase !== 'act' || replay;
   if (queue.length && !playing) play();
 }
 
-// while the page plays back, view holds the seats, log, round and bandits as they were at the step on screen
-const strikeNow = () => view ? view.strike : S.strike;
+// while the page plays back, view holds the seats, log and round as they were at the step on screen
+function robberWait() {          // rounds until the robber comes (0: at the end of this one); null when it comes no more
+  const r = S.robber, rnd = view ? view.round : S.round, wait = r.every - 1 - (rnd - 1) % r.every;
+  return r.every && rnd + wait <= S.rounds ? wait : null;
+}
 function renderLog() {
-  const n = view ? view.evn : S.evn, s = strikeNow();
-  $('round').textContent = `Round ${view ? view.round : S.round} of ${S.rounds}`;
+  const n = view ? view.evn : S.evn, rnd = view ? view.round : S.round, r = S.robber, wait = robberWait();
+  $('round').textContent = `Round ${rnd} of ${S.rounds}` + (wait === null ? '' : wait ? `, robber in ${plural(wait, 'round')}` : ', robber this round');
   $('log').replaceChildren(...S.events.filter((e, j) => S.evn - j <= n).map(e => el('div', { class: /You lose/.test(e) ? 'bad' : null }, e)));
-  $('bandits').textContent = `This round: the ${S.towns[s.now].name} region (${S.regions[s.now].join(', ')}), red on the map.` +
-    (s.next ? ` Next round: ${S.towns[s.next].name} region, dashed red.` : '') +
-    ' End a round there and they take half your goods, or a knight card if you have one.';
+  $('robber').textContent = (wait === null ? 'The robber does not come again this game.'
+    : (wait ? `The robber comes at the end of round ${rnd + wait}.` : 'The robber comes at the end of this round; the safe capitals have a green ring.')
+      + ` Be in a capital someone owns then, or lose ${r.rob}% of your coins (${r.robk}% with a knight). A rival's capital costs ${r.tax} coins tax.`);
 }
 
 const shownCoins = {};
@@ -292,9 +418,12 @@ function renderSeats() {
       .filter(Boolean).join(', ');
     const coin = el('div', { class: 'coin', title: `${coins} coins` }, el('img', { src: '/ui/coins.webp', alt: 'coins' }), el('b', {}, String(coins)));
     const was = shownCoins[t.i];
-    if (was !== undefined && was !== coins) coin.append(el('span', { class: `delta ${coins > was ? 'up' : 'down'}` }, `${coins > was ? '+' : ''}${coins - was}`));
+    if (was !== undefined && was !== coins) {
+      coin.append(el('span', { class: `delta ${coins > was ? 'up' : 'down'}` }, `${coins > was ? '+' : ''}${coins - was}`));
+      countUp(coin.querySelector('b'), was, coins);
+    }
     shownCoins[t.i] = coins;
-    const chips = el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { style: `background:${GOODS[g]}` }, `${n} ${g}`)));
+    const chips = me ? bagBox(t) : el('div', { class: 'chips' }, ...Object.entries(t.carry).map(([g, n]) => el('span', { title: `${n} ${g}` }, el('img', { src: `/ui/good-${g}.webp`, alt: g }), String(n))));
     return el('div', { class: `seat ${me ? 'bc you' : spots[bots.indexOf(team)]} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour}` },
       coin, el('div', { class: 'sname', title: `Points: coins plus ${S.cappts} for every capital owned` }, me ? 'You' : t.name, ` (${t.score} points)`), el('div', { class: 'smeta', title: meta }, meta), chips);
   }));
@@ -304,18 +433,30 @@ function renderHere() {
   const h = S.here, me = S.teams[S.you], trading = S.phase === 'act';
   $('herehead').textContent = 'You are in ' + h.name;
   const box = [];
+  if (h.city) box.push(el('div', { class: 'cityart' }, el('img', { src: `/card/${h.town}`, alt: h.name })));
   const owner = h.owner !== null ? S.teams[h.owner].name : null;
-  box.push(el('div', { class: 'note' }, (h.capital ? 'Capital of its region. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : (h.capital ? 'Nobody owns it.' : ''))));
-  if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: your cargo cannot be bought here.'));
-  if (S.danger) box.push(el('div', { class: 'danger' }, el('b', {}, 'Bandits strike here at the end of this round. '),
-    `Stay and you lose ${S.danger}. Travel out of the red towns before you end your turn.`));
-  if (S.route) box.push(wayBox(S.route));
-  for (const g of h.goods) {
-    const can = trading && g.need > 0 && g.stock > 0 && me.coins >= g.price && !h.goal;
-    const why = can || h.goal ? '' : !g.need ? (S.obj && S.obj.cargo[g.good] ? ' (you have enough)' : ' (not on your card)')
-      : !g.stock ? (g.back ? ` (sold out, ${g.back} more at the end of the round)` : ' (sold out)') : me.coins < g.price ? ' (not enough coins)' : S.phase === 'draw' ? ' (take your 2 cards first)' : '';
-    box.push(el('div', { class: 'row' }, el('button', { disabled: !can, onclick: () => act({ type: 'goods', good: g.good }) }, `Buy ${g.good} (${g.price})`),
-      el('span', { class: 'note' }, `${g.stock} for sale${g.need ? `, you need ${g.need}` : ''}${why}`)));
+  const about = (h.capital ? 'Capital of its region. ' : '') + (owner ? `Owned by ${owner}${h.fort ? ', fortified' : ''}.` : (h.capital ? 'Nobody owns it.' : ''));
+  if (about) box.push(el('div', { class: 'note' }, about));
+  if (h.goal) box.push(el('div', { class: 'note' }, 'This is your goal city: the goods on your card cannot be bought here.'));
+  if (S.danger) box.push(el('div', { class: 'danger' }, el('b', {}, 'The robber comes at the end of this round. '),
+    `Stay here and you lose ${S.danger}. Get into a capital with a green ring before you end your turn.`));
+  if (S.robber.hide_tax) box.push(el('div', { class: 'note' }, `You hide here from the robber: it costs ${S.robber.hide_tax} coins tax to ${owner}.`));
+  if (S.route || Object.keys(S.sources).length) box.push(wayBox(S.route));
+  if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
+    const cargo = S.obj && S.obj.cargo[g.good];       // spares too (Bart, 2026-12-06): only your cargo is barred in its goal city
+    const can = trading && g.stock > 0 && me.coins >= g.price && !(h.goal && cargo);
+    const why = h.goal && cargo ? 'not in your goal city' : !g.stock ? (g.back ? `sold out, ${g.back} more next round` : 'sold out')
+      : me.coins < g.price ? 'not enough coins' : S.phase === 'draw' ? 'take your 2 cards first' : !trading ? '' : g.need ? `you need ${g.need}` : 'a spare';
+    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }),
+      title: `Buy 1 ${g.good} for ${plural(g.price, 'coin')}. ${g.stock} for sale${g.need ? ', on your card' : ''}.` },
+      el('img', { src: '/ui/coins.webp', alt: 'coins' }), el('span', { class: 'price' }, String(g.price)), goodTile(g.good, g.stock),
+      el('span', { class: 'why' }, why));
+  })));
+  const spare = Object.entries(S.hand).filter(([, n]) => n > 0);
+  if (S.sell && spare.length) {      // Bart, 2026-12-06: "how do I trade my cards?" Any city buys a card for 1 coin
+    const row = el('div', { class: 'row' }, el('span', { class: 'note' }, `Sell a transport card here for ${S.sell} coin:`));
+    for (const [a, n] of spare) row.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `${cap(a)} (${n})`));
+    box.push(row);
   }
   if (h.capital) box.push(el('div', { class: 'row' }, el('button', { disabled: !(h.can_trade && h.claim), onclick: () => act({ type: 'claim' }) },
     h.claim ? `Take ${h.name} (${h.claim} knight${h.claim > 1 ? 's' : ''})` : `Take ${h.name}`), el('span', { class: 'note' }, h.why || '')));
@@ -330,31 +471,33 @@ function renderHere() {
       el('span', { class: 'note' }, 'You cannot pay for your goods.')));
   }
   if (!h.city) box.push(el('div', { class: 'note' }, 'Special cards are sold in cities only.'));
-  for (const [g, towns] of Object.entries(S.sources)) {
-    const where = towns.slice(0, 4).map(t => `${t.name} ${t.stock}`).join(', ');
-    box.push(el('div', { class: 'note' }, `${cap(g)} for sale: ${where || 'nowhere right now'}.`));
-  }
   $('here').replaceChildren(...box);
 }
 
+let wayOpen = false;     // the route stays folded (Bart, 2026-12-07: "it's a lot of text"), and stays open once you open it
 function wayBox(r) {
-  const plural = (n, a) => `${n} ${a}${n > 1 ? 's' : ''}`;
-  if (!r.steps.length)
-    return el('div', { class: 'way' }, el('b', {}, r.why === 'goal' ? 'You are at your goal city.' : `Buy ${r.why} here.`));
-  return el('div', { class: 'way' }, el('b', {}, `Next stop: ${r.name}, ${r.why === 'goal' ? 'your goal city' : 'for ' + r.why}`),
-    ...r.steps.map(st => el('div', {}, `${S.towns[st.from].name} to ${st.name}: ${plural(st.n, st.animal)}`)),
-    el('div', { class: 'note' }, 'Follow the red line on the map.'));
+  const head = !r ? 'Where to buy' : !r.steps.length ? (r.why === 'goal' ? 'You are at your goal city.' : `Buy ${r.why} here.`)
+    : `Next stop: ${r.name}, ${r.why === 'goal' ? 'your goal city' : 'for ' + r.why}`;
+  const steps = r ? r.steps.map(st => el('div', {}, `${S.towns[st.from].name} to ${st.name}: ${plural(st.n, st.animal)}`)) : [];
+  const where = Object.entries(S.sources).map(([g, towns]) => el('div', { class: 'note' },
+    `${cap(g)} for sale: ${towns.slice(0, 4).map(t => `${t.name} ${t.stock}`).join(', ') || 'nowhere right now'}.`));
+  if (!steps.length && !where.length) return el('div', { class: 'way' }, el('b', {}, head));
+  const d = el('details', { class: 'way' }, el('summary', {}, head), ...steps, ...where,
+    ...(steps.length ? [el('div', { class: 'note' }, 'The way flashes on the map at the start of your turn.')] : []));
+  d.open = wayOpen;
+  d.addEventListener('toggle', () => { wayOpen = d.open; });
+  return d;
 }
 
 function renderCards() {
   const draw = S.phase === 'draw';
-  $('market').replaceChildren(...S.row.map((a, i) => animalCard(a, { pick: draw ? () => act({ type: 'draw', i }) : null })),
-    card({ key: 'back', name: 'Stack', frame: '#2b2118', sub: `${S.stack} left`, cls: 'back', pick: draw && S.stack ? () => act({ type: 'draw', i: null }) : null }));
+  $('market').replaceChildren(...S.row.map((a, i) => animalCard(a, { pick: draw ? e => deal(e.currentTarget, { type: 'draw', i }) : null })),
+    card({ key: 'back', name: 'Stack', frame: '#2b2118', sub: `${S.stack} left`, cls: 'back', pick: draw && S.stack ? e => deal(e.currentTarget, { type: 'draw', i: null }) : null }));
   $('mycoins').textContent = `(${S.teams[S.you].coins} coins)`;
   $('hand').replaceChildren(...ANIMALS.map(a => animalCard(a, { count: S.hand[a] || 0, zero: !S.hand[a] })));
   const buy = S.here.city && S.here.can_trade && S.teams[S.you].coins >= S.price;
   $('specials').replaceChildren(...S.srow.map((k, i) => specialCard(k, { sub: `${S.price} coins`,
-    pick: buy ? () => act({ type: 'special', i }) : null })));
+    pick: buy ? e => deal(e.currentTarget, { type: 'special', i }) : null })));
   const me = S.teams[S.you];
   $('spechint').textContent = buy ? 'Click a card to buy it. Buying is trading: no travel this turn.'
     : !S.here.city ? 'Sold in cities only (square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
@@ -402,12 +545,14 @@ function showObjective() {
 
 function renderModal() {
   const m = $('modal'), box = $('modalbox');
+  if (S.phase !== 'objective') hideDock();
   if (S.phase === 'reward') {
     box.replaceChildren(el('h2', {}, `Choose ${S.rewards} reward card${S.rewards > 1 ? 's' : ''}`),
-      el('div', { class: 'cards' }, ...S.srow.map((k, i) => specialCard(k, { pick: () => act({ type: 'reward', i }) }))));
+      el('div', { class: 'cards' }, ...S.srow.map((k, i) => specialCard(k, { pick: e => deal(e.currentTarget, { type: 'reward', i }) }))));
   } else if (S.phase === 'objective') {
-    box.replaceChildren(el('h2', {}, 'Choose your objective'), el('div', { class: 'note' }, 'Buy the goods in other towns, then bring them to the city.'),
-      el('div', { class: 'cards' }, ...S.offer.map((o, i) => objectiveCard(o, false, () => act({ type: 'objective', i })))));
+    dockObjective();
+    if (!m.dataset.keep) m.className = '';
+    return;
   } else if (S.phase === 'over') {
     const ranked = [...S.teams].sort((a, b) => b.score - a.score || b.deliveries - a.deliveries);
     const won = S.won.map(i => S.teams[i]);
@@ -422,24 +567,62 @@ function renderModal() {
   m.className = 'on';
 }
 
+function dockObjective() {
+  const d = $('dock'), key = `${S.round}:` + S.offer.map(o => o.dest + goodsText(o.cargo)).join('|');
+  const state = key + (turned === key ? ':up' : ':down');
+  d.className = 'on';
+  if (d.dataset.state === state) return;            // a re-render must not replay the flip
+  d.dataset.state = state;
+  if (turned !== key) {        // Bart, 2026-12-06: the new objective is dealt face down; a click turns it over
+    const backs = S.offer.map(() => card({ key: 'back', name: 'Objective', frame: '#b5893a', cls: 'back obj',
+      pick: () => {
+        const up = () => { turned = key; dockObjective(); };
+        if (!MOTION) return up();
+        backs.forEach(b => b.style.pointerEvents = 'none');
+        depth(backs);
+        gsap.to(backs, { rotationY: 90, ...TURN, ease: 'power1.in', stagger: .06, onComplete: up });
+      } }));
+    d.replaceChildren(el('h2', {}, 'A new objective'), el('div', { class: 'note' }, 'Click a card to turn them over.'), el('div', { class: 'cards' }, ...backs));
+    if (MOTION) gsap.from(backs, { y: 40, rotation: -8, opacity: 0, duration: .4, ease: 'back.out(1.6)', stagger: .09, clearProps: 'all' });
+    return;
+  }
+  d.replaceChildren(el('h2', {}, 'Choose your objective'),
+    el('div', { class: 'note' }, 'Point at a card: the gold ring is its goal city, the dashed rings sell its goods.'),
+    el('div', { class: 'cards' }, ...S.offer.map((o, i) => {
+      const c = objectiveCard(o, false, () => { preview = null; act({ type: 'objective', i }); });
+      if (!MOTION) c.classList.add('flip');
+      c.addEventListener('mouseenter', () => { preview = o; c.classList.add('lit'); renderBoard(); });
+      c.addEventListener('mouseleave', () => { if (preview === o) preview = null; c.classList.remove('lit'); renderBoard(); });
+      return c;
+    })));
+  if (MOTION) { const faces = d.querySelectorAll('.tc'); depth(faces); gsap.from(faces, { rotationY: -90, ...TURN, ease: 'power1.out', stagger: .06, clearProps: 'transform' }); }
+}
+
+function setBig(on) {      // the browser's own full screen too, where it is allowed (the app's pane ignores it)
+  document.body.classList.toggle('big', on);
+  $('fullbtn').textContent = on ? 'Exit full screen' : 'Full screen';
+  if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen();
+}
+
+function hideDock() {
+  const d = $('dock');
+  if (!d.classList.contains('on')) return;
+  d.className = ''; delete d.dataset.state;
+  if (preview) { preview = null; renderBoard(); }
+}
+
 function newGame() {
   if (playing) skipNow();
   const boxes = Object.entries(BOTS).map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', value: k, checked: k !== 'traveller' || null }), n));
-  const last = localStorage.getItem('caravanHome') || 'venice';
-  const homes = S.homes.map(h => el('label', {}, el('input', { type: 'radio', name: 'home', value: h.town, checked: h.town === last || null }),
-    el('span', { class: 'dot', style: `background:${GOODS[h.good]}` }), `${h.name} (${h.good})`));
   const start = el('button', { class: 'main', onclick: () => {
     const bots = [...$('modalbox').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value);
     if (!bots.length || bots.length > 4) { err.textContent = 'Pick 1 to 4 bots.'; return; }
-    const home = ($('modalbox').querySelector('input[name=home]:checked') || {}).value;
-    if (home) localStorage.setItem('caravanHome', home);
-    delete $('modal').dataset.keep; $('modal').className = ''; api('/api/new', { bots, home });
+    delete $('modal').dataset.keep; $('modal').className = ''; api('/api/new', { bots });
   } }, 'Start');
   const err = el('div', { class: 'note bad' });
   $('modalbox').replaceChildren(el('h2', {}, 'New game'),
-    el('div', { class: 'note' }, 'Your home city. You own it: the others pay you 1 coin to come in. You start there with its goods and a first trip.'),
-    el('div', { class: 'bots' }, ...homes),
-    el('div', { class: 'note', style: 'margin-top:12px' }, 'Pick 1 to 4 bots to play against.'),
+    el('div', { class: 'note' }, 'Everyone starts in Venice with 10 coins and 7 transport cards. Pick 1 to 4 bots to play against.'),
     el('div', { class: 'bots' }, ...boxes), err, el('div', { class: 'row', style: 'margin-top:10px' }, start,
       el('button', { onclick: () => { delete $('modal').dataset.keep; $('modal').className = ''; render(S); } }, 'Cancel')));
   delete $('modal').dataset.zoom; $('modal').dataset.keep = '1'; $('modal').className = 'on';
@@ -450,19 +633,19 @@ function renderBoard() {
   let ov = svg.querySelector('#ov');
   if (ov) ov.remove();
   ov = sv('g', { id: 'ov' });
-  const strike = strikeNow(), owner = {};
+  const owner = {};
   for (const t of view ? view.seats.map((x, i) => ({ ...x, i })) : S.teams) for (const k of t.owns) owner[k] = t.i;
-  for (const t of Object.values(S.towns)) {
-    if (t.region === strike.now)
-      ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'rgba(185,28,28,.32)', stroke: '#b91c1c', 'stroke-width': 2, 'pointer-events': 'none' }));
-    else if (t.region === strike.next)
-      ov.append(sv('circle', { cx: t.x, cy: t.y, r: 26, fill: 'none', stroke: '#b91c1c', 'stroke-width': 2, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }));
-  }
-  if (S.obj) {
-    const g = S.towns[S.obj.dest], off = { fill: 'none', 'pointer-events': 'none' };
+  if (robberWait() === 0)          // the robber's round: the owned capitals are where you are safe
+    for (const k of Object.keys(owner)) {
+      const t = S.towns[k];
+      ov.append(sv('circle', { cx: t.x, cy: t.y, r: 27, fill: 'rgba(22,163,74,.22)', stroke: '#16a34a', 'stroke-width': 3, 'pointer-events': 'none' }));
+    }
+  const show = preview || S.obj, sources = preview ? preview.sources : S.sources;     // preview: an offer you point at
+  if (show) {
+    const g = S.towns[show.dest], off = { fill: 'none', 'pointer-events': 'none' };
     ov.append(sv('circle', { cx: g.x, cy: g.y, r: 24, fill: 'rgba(242,179,61,.45)', stroke: '#000', 'stroke-width': 7, 'pointer-events': 'none' }),
               sv('circle', { cx: g.x, cy: g.y, r: 24, ...off, stroke: '#f2b33d', 'stroke-width': 4.5 }));
-    for (const [good, towns] of Object.entries(S.sources))
+    for (const [good, towns] of Object.entries(sources || {}))
       for (const s of towns) {
         const t = S.towns[s.town];
         ov.append(sv('circle', { cx: t.x, cy: t.y, r: 21, ...off, stroke: '#fff', 'stroke-width': 6 }),
@@ -471,10 +654,15 @@ function renderBoard() {
   }
   if (!playing && S.route && S.route.line.length) {
     const pts = S.route.line.map(p => p.join(',')).join(' '), c = S.teams[S.you].colour, t = S.towns[S.route.to];
-    const line = { points: pts, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' };
-    ov.append(sv('polyline', { ...line, stroke: '#fff', 'stroke-width': 10, opacity: .85 }),
-              sv('polyline', { ...line, stroke: c, 'stroke-width': 5 }),
-              sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 4, 'pointer-events': 'none' }));
+    const turn = `${S.round}:${S.cur}`, now = performance.now();
+    if (guide.turn !== turn) guide = { turn, t0: now };
+    const age = now - guide.t0;
+    if (age < GUIDE_MS) {      // once per turn; a re-render during the flash carries on where it was
+      const line = { points: pts, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none',
+                     pathLength: 1, class: 'guide', style: `animation-delay:${-age}ms` };
+      ov.append(sv('polyline', { ...line, stroke: '#fff', 'stroke-width': 10 }), sv('polyline', { ...line, stroke: c, 'stroke-width': 5 }));
+    }
+    ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'none', stroke: c, 'stroke-width': 4, 'pointer-events': 'none' }));
   }
   const seen = {};
   for (const r of S.reach) {
@@ -534,8 +722,30 @@ function renderPawns() {
 // playback ----------------------------------------------------------------------------------------------------------
 const sleep = ms => skip ? Promise.resolve() : new Promise(r => { const id = setTimeout(r, ms); wake.push(() => { clearTimeout(id); r(); }); });
 function skipNow() { skip = true; wake.splice(0).forEach(f => f()); document.querySelectorAll('.blink').forEach(b => b.remove()); }
-let peekTimer = null;
+let peekTimer = null, celebrating = false, turned = null, preview = null;
+// Bart, 2026-12-06: "You reached your objective" with the coins counting up in your bag, then the reward and the next
+// objective. Before, your own delivery showed nothing.
+function celebrate(st) {
+  celebrating = true; clearTimeout(peekTimer);
+  banner('You reached your objective', S.teams[S.you].colour);
+  reveal(`You deliver ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCard(st.town)]);
+  blinkTowns([st.town]);
+  peekTimer = setTimeout(() => { celebrating = false; hideReveal(); $('banner').className = ''; renderModal(); }, HOLD + 400);
+}
+function countUp(b, from, to) {      // the number in the bag runs from the old to the new count
+  if (REDUCED || skip || !b) return;
+  const t0 = performance.now(), ms = Math.min(1400, 300 + 70 * Math.abs(to - from));
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / ms);
+    b.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1 && b.isConnected) requestAnimationFrame(tick);
+  };
+  b.textContent = String(from);
+  requestAnimationFrame(tick);
+}
 function peek(steps) {           // your own stack draw: the card shows 1.5 s, the page stays yours to click
+  const done = steps.find(x => x.kind === 'deliver');
+  if (done) return celebrate(done);
   const drawn = steps.filter(x => x.kind === 'draw' && !x.row && x.card);
   if (!drawn.length) return;
   reveal(`You drew ${drawn.map(g => 'a ' + g.card).join(' and ')} from the stack`, drawn.map(g => animalCard(g.card, { cls: 'rv flip' })));
@@ -557,6 +767,7 @@ function reveal(caption, cards) {
   r.replaceChildren(el('div', { class: 'cap' }, caption), el('div', { class: 'cards' }, ...cards));
   void r.offsetWidth;
   r.className = 'on';
+  dealIn(cards, null, .1);
 }
 function hideReveal() { $('reveal').className = ''; }
 function banner(text, colour) {
@@ -568,13 +779,13 @@ function banner(text, colour) {
 }
 function setActive(i) { activeSeat = i; renderSeats(); }
 function applyStep(st) {
-  view = { ...view, seats: st.seats, evn: st.evn, round: st.round, ...(st.kind === 'round' ? { strike: S.strike } : {}) };
-  if (st.kind === 'bandits') flashHit(st);
+  view = { ...view, seats: st.seats, evn: st.evn, round: st.round };
+  if (st.kind === 'robber') flashHit(st);
   renderSeats(); renderLog(); renderBoard();
 }
 function flashHit(st) {
-  const h = st.hits.find(h => h.who === S.you && (h.knight || h.lost));
-  if (h) flash(`Bandits in the ${town(st.region)} region: you lose ${h.knight ? 'a knight card' : goodsText(h.lost)}.`, 9000);
+  const h = st.hits.find(h => h.who === S.you && h.lost);
+  if (h) flash(`The robber takes ${plural(h.lost, 'coin')} from you in ${town(h.town)}.`, 9000);
 }
 function blinkTowns(keys, filled) {
   if (!svg) return;
@@ -671,18 +882,18 @@ async function showStep(st) {
       blinkTowns([st.town]);
       return hold(me ? 1500 : HOLD);
     case 'deliver':
+      if (me) banner('You reached your objective', t.colour);
       applyStep(st);
       reveal(`${who(st.who)} ${verb(st.who, 'deliver')} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCard(st.town)]);
       blinkTowns([st.town]);
       return hold(HOLD);
-    case 'bandits': {
-      setActive(null); banner(`End of round ${st.round}: bandits`);
+    case 'robber': {
+      setActive(null); banner(`End of round ${st.round}: the robber comes`);
       applyStep(st);   // flashes your loss
-      const hits = st.hits.map(h => `${who(h.who)} ${h.knight ? verb(h.who, 'lose') + ' a knight'
-        : h.lost ? verb(h.who, 'lose') + ' ' + goodsText(h.lost) : (h.who === S.you ? 'are' : 'is') + ' safe'}`);
-      reveal(`Bandits strike the ${town(st.region)} region: ${hits.length ? hits.join('; ') : 'nobody there'}`,
-             [card({ key: 'bandits', name: 'Bandits', frame: '#3b2a1a', cls: 'rv' })]);
-      blinkTowns(st.towns, true);
+      const hits = st.hits.map(h => `${who(h.who)} ${h.hid ? verb(h.who, 'hide') + ' in ' + town(h.hid) + (h.tax ? ` (${h.tax} tax)` : '')
+        : verb(h.who, 'lose') + ' ' + plural(h.lost, 'coin')}`);
+      reveal(`The robber comes: ${hits.join('; ')}`, [card({ key: 'bandits', name: 'Robber', frame: '#3b2a1a', cls: 'rv' })]);
+      blinkTowns(st.hits.filter(h => !h.hid).map(h => h.town), true);
       return hold(HOLD);
     }
     default:
@@ -727,6 +938,8 @@ async function boot() {
     loadBoard();
   });
   $('newbtn').addEventListener('click', newGame);
+  $('fullbtn').addEventListener('click', () => setBig(!document.body.classList.contains('big')));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('big')) setBig(false); });
   $('endbtn').addEventListener('click', () => act({ type: 'end' }));
   $('skipbtn').addEventListener('click', skipNow);
   api('/api/state');

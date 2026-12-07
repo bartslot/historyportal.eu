@@ -1,0 +1,187 @@
+"""Self-check for Merchants & Bandits online: players join with a code and play whole games against each other and
+bots, with trades, timers and a bot taking a seat over. Run: python3 test_merchants.py"""
+import json
+import random
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import merchants
+from merchants import handle, read_page
+
+ENGINE = Path(__file__).with_name('engine.py')
+
+
+def cli(data: Path, op: str, body: dict) -> tuple:
+    """The way the web server calls it: a process per request."""
+    p = subprocess.run([sys.executable, str(ENGINE), str(data), op], input=json.dumps(body), capture_output=True,
+                       text=True, timeout=20, cwd=ENGINE.parent)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)
+    return out['status'], out['body']
+
+
+def ok(res):
+    status, body = res
+    assert status == 200, body
+    return body
+
+
+def page(data, code, tok):
+    return ok(read_page(data, code, tok))
+
+
+def play_turn(data, code, tok, rng, call=handle):
+    """A random but legal-ish turn: take cards, maybe trade, travel or buy, end."""
+    s = page(data, code, tok)
+    for _ in range(40):
+        ph = s['phase']
+        if ph in ('wait', 'over'):
+            return s
+        if ph == 'reward':
+            a = {'type': 'reward', 'i': 0}
+        elif ph == 'objective':
+            a = {'type': 'objective', 'i': rng.randrange(len(s['offer']))}
+        elif ph == 'draw':
+            a = {'type': 'draw', 'i': rng.choice([None, 0, 1])}
+        else:
+            hand = {k: n for k, n in s['hand'].items() if n}
+            if not s['deal'] and len(hand) >= 2 and rng.random() < 0.3:
+                give, want = rng.sample(sorted(hand), 1)[0], rng.choice(['horse', 'camel', 'donkey', 'boat'])
+                a = {'type': 'offer', 'give': {give: 1}, 'want': {want: 1}} if want != give else {'type': 'end'}
+            elif s['deal'] and s['deal']['from'] == s['you']:
+                yes = [int(k) for k, v in s['deal']['answers'].items() if v == 'yes']
+                a = {'type': 'confirm', 'with': yes[0]} if yes else {'type': 'cancel'}
+            elif any(n >= 3 for n in hand.values()) and rng.random() < 0.2:
+                give = next(k for k, n in hand.items() if n >= 3)
+                a = {'type': 'bank', 'give': give, 'get': rng.choice([k for k in ('horse', 'camel', 'donkey', 'boat') if k != give])}
+            elif s['reach'] and any(r['ok'] for r in s['reach']) and not s['moved'] and rng.random() < 0.8:
+                a = {'type': 'move', 'to': rng.choice([r['to'] for r in s['reach'] if r['ok']])}
+            elif s['here']['can_trade'] and any(g['stock'] and g['need'] for g in s['here']['goods']):
+                a = {'type': 'goods', 'good': next(g['good'] for g in s['here']['goods'] if g['stock'] and g['need'])}
+            else:
+                a = {'type': 'end'}
+        status, body = call(data, 'act', {'code': code, 'token': tok, 'action': a})
+        if status != 200:          # a rule said no: fine for random play, end the turn instead
+            assert 'error' in body, body
+            status, body = call(data, 'act', {'code': code, 'token': tok, 'action': {'type': 'end'}})
+            if status != 200:
+                return page(data, code, tok)
+        s = page(data, code, tok)
+    return s
+
+
+def game(seed: int, call=handle) -> dict:
+    rng = random.Random(seed)
+    data = Path(tempfile.mkdtemp())
+    host = ok(call(data, 'new', {'name': 'Anna', 'bots': ['han', 'eco'], 'secs': 90}))
+    code, toks = host['code'], {'Anna': host['token']}
+    assert host['lobby'] and len(host['seats']) == 3
+    for n in ('Bram', 'Cem'):
+        toks[n] = ok(call(data, 'join', {'code': code.lower(), 'name': n}))['token']
+    assert call(data, 'start', {'code': code, 'token': toks['Bram']})[0] == 400, 'only the host starts'
+    p = ok(call(data, 'join', {'code': code, 'name': 'Anna'}))      # same name gets a number
+    assert p['seats'][3]['name'] == 'Anna 2' and len(p['seats']) == 5
+    toks['Anna 2'] = p['token']
+    toks['Dirk'] = ok(call(data, 'join', {'code': code, 'name': 'Dirk'}))['token']   # a bot gives way to a player
+    s = ok(call(data, 'start', {'code': code, 'token': toks['Anna']}))
+    assert not s['lobby'] and len(s['teams']) == 5 and sum(t['human'] for t in s['teams']) == 5
+    assert call(data, 'join', {'code': code, 'name': 'Late'})[0] == 400, 'no joining after the start'
+    again = ok(call(data, 'join', {'code': code, 'token': toks['Bram']}))     # back after a reload
+    assert again['token'] == toks['Bram']
+    kicked = took_over = False
+    for _ in range(400):
+        any_page = page(data, code, toks['Anna'])
+        if any_page['phase'] == 'over':
+            break
+        cur = any_page['cur']
+        mine = [t for t in toks.values() if page(data, code, t)['you'] == cur]
+        if not mine:      # a bot is on turn only inside a request, never between requests
+            raise AssertionError('nobody on turn between requests')
+        tok = mine[0]
+        others = [t for t in toks.values() if t != tok]
+        s = page(data, code, tok)
+        if s['deal'] is None and s['phase'] == 'act' and any(s['hand'].values()) and rng.random() < 0.2:
+            give = next(k for k, n in s['hand'].items() if n)
+            want = next(k for k in ('horse', 'camel', 'donkey', 'boat') if k != give)
+            if call(data, 'act', {'code': code, 'token': tok, 'action': {'type': 'offer', 'give': {give: 1}, 'want': {want: 1}}})[0] == 200:
+                for o in others:     # the other players answer off turn
+                    call(data, 'act', {'code': code, 'token': o, 'action': {'type': 'answer', 'yes': rng.random() < 0.5}})
+        if not kicked and s['round'] >= 3:            # nobody plays: the clock runs out
+            assert call(data, 'tick', {'code': code, 'token': others[0]})[0] == 400, 'too early'
+            room = merchants.load(data, code)
+            room.table.deadline = time.time() - 1
+            with merchants.locked(data, code):
+                merchants.save(data, room)
+            ok(call(data, 'tick', {'code': code, 'token': others[0]}))
+            kicked = True
+            assert 'time ran out' in ' '.join(page(data, code, toks['Anna'])['events'][:6])
+            continue
+        if not took_over and s['round'] >= 6 and tok != toks['Anna']:
+            seat = s['you']
+            ok(call(data, 'botplay', {'code': code, 'token': toks['Anna'], 'seat': seat}))
+            toks = {k: v for k, v in toks.items() if v != tok}
+            took_over = True
+            continue
+        play_turn(data, code, tok, rng, call)
+    final = page(data, code, toks['Anna'])
+    assert final['phase'] == 'over', final['round']
+    assert kicked and took_over
+    return final
+
+
+def cards_check():
+    """Thief, Saboteur and the 1-turn free passage, straight on a Table."""
+    from play import Nope, Table
+    from polosim import EDGES, PASS
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 7)
+    while tb.phase() in ('objective', 'reward'):
+        tb.act({'type': tb.phase(), 'i': 0})
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    me, other = tb.you, tb.teams[1 - tb.you.i]
+    mine, theirs = sum(me.hand.values()), sum(other.hand.values())
+    me.spec['thief'] = 1
+    tb.act({'type': 'thief', 'target': other.i})
+    assert (sum(me.hand.values()), sum(other.hand.values())) == (mine + 1, theirs - 1) and not me.spec['thief']
+    on_turn, tb.seat_i = tb.seat_i, other.i
+    assert [tb.seen(x) for x in tb.steps_() if x['kind'] == 'thief'][-1]['card'] is not None   # the robbed player sees it
+    tb.seat_i = on_turn
+    to = EDGES[me.town][0][0]
+    me.spec['saboteur'] = 1
+    tb.act({'type': 'sabotage', 'road': [me.town, to]})
+    assert tb.block == frozenset((me.town, to))
+    try:
+        tb.act({'type': 'move', 'to': to})
+        raise AssertionError('moved over a blocked road')
+    except Nope:
+        pass
+    me.spec['knight'] = 1
+    tb.act({'type': 'clear'})
+    assert tb.block is None and tb.dealt and not me.spec['knight']
+    try:
+        tb.act({'type': 'move', 'to': to})
+        raise AssertionError('travelled after clearing')
+    except Nope:
+        pass
+    g = Table(seats, 8)                                    # a pass card opens its land for the rest of the turn
+    t = g.teams[0]
+    t.spec['pass_mountains'], t.hand = 1, type(t.hand)()
+    assert g.pay(t, 'mountains', 2) and g.pay(t, 'mountains', 1) and not t.spec['pass_mountains']
+    assert not g.pay(t, 'steppe', 1)
+    print('cards ok')
+
+
+if __name__ == '__main__':
+    t0 = time.time()
+    cards_check()
+    for seed in range(6):
+        f = game(seed)
+        print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
+              'swaps', sum(1 for e in f['events'] if ' trades ' in e))
+    f = game(99, call=cli)       # once the whole way through the process the web server runs
+    print('cli game over, round', f['round'], f'({time.time() - t0:.0f} s)')
+    print('ok')

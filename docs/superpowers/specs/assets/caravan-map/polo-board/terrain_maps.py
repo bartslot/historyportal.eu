@@ -7,10 +7,12 @@ for. A road takes the colour of its land: steppe green (horse), mountains grey (
 blue (boat). Each card a road costs is one segment with a small card on it, as in Ticket to Ride.
 
 Run: python3 terrain_maps.py [style ...]   styles: flat symbols painted corridors (default: all)
+     python3 terrain_maps.py print     the printed board: ChatGPT's painting, big pawn spots, 6 landscape A4
 Writes OUT/terrain-<style>.svg and .webp. The flat style is the board (Bart, 2026-12-06) and also writes index.html
 next to this file, background inlined so the page opens anywhere."""
 import base64
 import io
+import itertools
 import math
 import random
 import subprocess
@@ -291,8 +293,139 @@ def write_index(board: str) -> None:
     print('wrote', out, f'({out.stat().st_size // 1024} KB)')
 
 
+PRINT_W = 8114                         # px across: 6 landscape A4 at 300 dpi, a board of about 687 x 388 mm
+MM = PRINT_W / 300 * 25.4 / VIEW[2]    # printed mm per map pixel
+PAWN_MM = 20                           # a pawn is a bit larger than a die (Bart, 2026-12-06): every spot holds one
+GAP_MM = 32                            # town centres at least this far apart, so two pawns and a road card fit
+FONT = 0.85                            # print labels a little smaller than the classroom screen's: read on a table
+
+
+def spread(at: dict, gap: float) -> dict:
+    """Push towns closer than gap (map pixels) apart. Ports barely move: they sit on the coast."""
+    pos = {k: list(v) for k, v in at.items()}
+    weight = {k: 0.2 if TOWNS[k][3] == 'port' else 1.0 for k in pos}
+    for _ in range(60):
+        for a, b in itertools.combinations(pos, 2):
+            vx, vy = pos[b][0] - pos[a][0], pos[b][1] - pos[a][1]
+            d = math.hypot(vx, vy)
+            if d >= gap:
+                continue
+            push = (gap - d) / d / (weight[a] + weight[b])
+            pos[a][0] -= vx * push * weight[a]
+            pos[a][1] -= vy * push * weight[a]
+            pos[b][0] += vx * push * weight[b]
+            pos[b][1] += vy * push * weight[b]
+    return {k: (x, y) for k, (x, y) in pos.items()}
+
+
+def place_labels(at: dict, spot: tuple, lines: list, font: float = 1.0) -> dict:
+    """Each town's label beside its spot, on its free side: clear of other spots (so it never reads as their label),
+    other labels, routes, the legend and the edge. Eight sides per town, then a few rounds where every label moves
+    to its best side given all the others. Returns {town: (dx, dy, anchor)} for build.marker."""
+    h, r = spot
+    x0, y0, w, hh = VIEW
+    size = {k: (h if TOWNS[k][3] == 'city' else r) for k in at}
+    lx, ly = x0 + 106, y0 + hh - 80
+    legend_box = (lx, ly, lx + 112, ly + 60)
+    route = [p for line in lines for p in line[::2]]
+
+    def overlap(a, b):
+        return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+
+    def near(rect, ox, oy):
+        return math.hypot(max(rect[0] - ox, 0, ox - rect[2]), max(rect[1] - oy, 0, oy - rect[3]))
+
+    cands = {}
+    for k, (x, y) in at.items():
+        name, _, _, kind, sells = TOWNS[k]
+        fs = (8.5 if kind == 'city' else 6.5) * BIG * font
+        tw = len(name) * fs * (0.64 if kind == 'city' else 0.54) + 5
+        if sells:
+            tw = max(tw, len(sells) * 5.5 * BIG * font * 0.6 + 5)
+        th = fs * 1.05 + ((5.5 if kind == 'city' else 5) * BIG + 3 if sells else 0)
+        s, d = size[k] + 3, (size[k] + 3) * 0.75
+        sides = [(x + s, y - fs * 0.45, 'start', 0), (x - s - tw, y - fs * 0.45, 'end', 0.3),
+                 (x - tw / 2, y - s - th, 'middle', 0.2), (x - tw / 2, y + s, 'middle', 0.2),
+                 (x - tw * 0.2, y - s - th, 'middle', 0.4), (x - tw * 0.2, y + s, 'middle', 0.4),
+                 (x - tw * 0.8, y - s - th, 'middle', 0.4), (x - tw * 0.8, y + s, 'middle', 0.4),
+                 (x + d, y - d - th, 'start', 0.6), (x + d, y + d, 'start', 0.6),
+                 (x - d - tw, y - d - th, 'end', 0.8), (x - d - tw, y + d, 'end', 0.8)]
+        cands[k] = []
+        for rx, ry, anchor, pref in sides:
+            rect = (rx, ry, rx + tw, ry + th)
+            cost = pref + overlap(rect, legend_box)
+            cost += 100 * (rect[0] < x0 + 3 or rect[1] < y0 + 3 or rect[2] > x0 + w - 3 or rect[3] > y0 + hh - 3)
+            cost += 0.15 * sum(rect[0] <= px <= rect[2] and rect[1] <= py <= rect[3] for px, py in route)
+            own = near(rect, x, y) - size[k]
+            for o, (ox, oy) in at.items():
+                if o != k:
+                    gap = near(rect, ox, oy) - size[o]
+                    cost += max(0, 24 - gap) * 2 + 40 * (gap < own + 4) + 300 * (gap < 2)   # 300: never on a spot
+            cands[k].append((cost, rect, anchor, fs))
+
+    n = len(sides)
+    pick = {k: min(range(n), key=lambda i: cands[k][i][0]) for k in at}
+    for _ in range(6):
+        for k in at:
+            others = [cands[o][pick[o]][1] for o in at if o != k]
+            pick[k] = min(range(n), key=lambda i: cands[k][i][0] + sum(overlap(cands[k][i][1], b) for b in others) / 2)
+    out = {}
+    for k, (x, y) in at.items():
+        _, rect, anchor, fs = cands[k][pick[k]]
+        tx = {'start': rect[0] + 2, 'end': rect[2] - 2, 'middle': (rect[0] + rect[2]) / 2}[anchor]
+        out[k] = (tx - x, rect[1] + fs * 0.82 - y, anchor)
+    return out
+
+
+def print_board(paint: Path) -> Path:
+    """Vectors (routes, towns, legend) rendered at print size over the upscaled painting."""
+    real = town_xy()
+    at = spread(real, GAP_MM / MM)
+    print('moved (mm):', {k: round(math.dist(at[k], real[k]) * MM, 1) for k in at if math.dist(at[k], real[k]) > 0.1})
+    roads, sea, river = links(ROADS, at, 'road'), links(SEA, at, 'sea', pixels=True), links(RIVER, at, 'river')
+    costs = road_lands(links(ROADS, real, 'road'))     # lands from the real places: the game's, and the painting's
+    spot = (PAWN_MM * 1.1 / 2 / MM, PAWN_MM / 2 / MM)   # cities a little bigger than villages and ports
+    place = place_labels(at, spot, [line for _, line in roads + sea], FONT)
+    towns = '\n'.join(marker(k, *at[k], spot, place[k]) for k in sorted(TOWNS, key=lambda k: TOWNS[k][3] == 'city'))
+    path = OUT / 'board-print.svg'
+    board = svg(Image.new('RGBA', (1, 1), (0, 0, 0, 0)), route_layer(roads, sea, river, costs, False), towns)
+    small = (f'<style>.city-label {{ font-size: {8.5 * BIG * FONT:.1f}px; }} .village-label, .port-label {{ font-size: '
+             f'{6.5 * BIG * FONT:.1f}px; }} .good {{ font-size: {5.5 * BIG * FONT:.1f}px; }}</style>')
+    path.write_text(board.replace('</style>', '</style>' + small, 1))
+    over = OUT / 'board-print-overlay.png'
+    subprocess.run(['rsvg-convert', '-w', str(PRINT_W), '-o', str(over), str(path)], check=True)
+    top = Image.open(over).convert('RGBA')
+    bg = Image.open(paint).convert('RGBA').resize(top.size, Image.LANCZOS)
+    out = OUT / 'board-print.png'
+    Image.alpha_composite(bg, top).convert('RGB').save(out)
+    over.unlink()
+    print('wrote', out, top.size)
+    return out
+
+
+def web_board() -> None:
+    """Merchants & Bandits online (Bart, 2026-12-07): the page draws the towns itself, so this is only the painting (webp)
+    and the routes (svg), both on the game's own town positions."""
+    Image.MAX_IMAGE_PIXELS = None
+    at = town_xy()
+    roads, sea, river = links(ROADS, at, 'road'), links(SEA, at, 'sea', pixels=True), links(RIVER, at, 'river')
+    x0, y0, w, h = VIEW
+    paint = Image.open(OUT / 'terrain-gpt2-paint-4x.png').convert('RGB').resize((w * 3, h * 3), Image.LANCZOS)
+    paint.save(OUT / 'board-web.webp', quality=80)
+    (OUT / 'board-routes.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {w} {h}"><style>{CSS}</style>'
+        f'<g>{route_layer(roads, sea, river, road_lands(roads), False)}</g></svg>')
+    print('wrote board-web.webp + board-routes.svg')
+
+
 def main(styles: list) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    if styles == ['web']:
+        return web_board()
+    if styles == ['print']:
+        Image.MAX_IMAGE_PIXELS = None
+        print_board(OUT / 'terrain-gpt2-paint-4x.png')
+        return
     at = town_xy()
     roads, sea, river = links(ROADS, at, 'road'), links(SEA, at, 'sea', pixels=True), links(RIVER, at, 'river')
     costs = road_lands(roads)

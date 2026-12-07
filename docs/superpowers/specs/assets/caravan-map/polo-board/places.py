@@ -39,8 +39,8 @@ TOWNS = {
     'constantinople': ('Constantinople', 28.98, 41.01, 'city', None),
     'konya': ('Konya', 32.48, 37.87, 'city', None),
     'trebizond': ('Trebizond', 39.72, 41.00, 'city', None),
-    'aleppo': ('Aleppo', 37.16, 36.20, 'city', 'glass'),
-    'damascus': ('Damascus', 36.29, 33.51, 'city', 'glass'),
+    'aleppo': ('Aleppo', 37.16, 36.20, 'city', None),     # Bart 12-07: a normal city, Ayas folded in; glass is Damascus's
+    'damascus': ('Damascus', 36.29, 33.51, 'city', 'glass'),  # Bart 12-07: Acre folded in
     'tabriz': ('Tabriz', 46.29, 38.08, 'city', 'jade'),
     'baghdad': ('Baghdad', 44.36, 33.31, 'city', None),
     'isfahan': ('Isfahan', 51.67, 32.65, 'city', 'silk'),
@@ -49,8 +49,6 @@ TOWNS = {
     'kayseri': ('Kayseri', 35.49, 38.72, 'village', None),
     'sivas': ('Sivas', 37.02, 39.75, 'village', None),
     'erzurum': ('Erzurum', 41.27, 39.90, 'village', None),
-    'ayas': ('Ayas', 35.79, 36.77, 'port', None),
-    'acre': ('Acre', 35.08, 32.93, 'port', None),
     'mosul': ('Mosul', 43.13, 36.34, 'village', None),
     'basra': ('Basra', 47.81, 30.51, 'port', None),
     'kish': ('Kish', 53.98, 26.53, 'port', None),
@@ -76,10 +74,8 @@ ROADS = [
     ('sivas', 'erzurum', [(39.49, 39.75)]),                                         # by Erzincan
     ('erzurum', 'trebizond', [(40.23, 40.26)]),                                      # Bayburt
     ('erzurum', 'tabriz', [(44.08, 39.55), (44.95, 38.55)]),                         # Bayazid, Khoy
-    ('ayas', 'kayseri', [(35.82, 37.45)]),                                           # Sis, Armenian capital
-    ('ayas', 'aleppo', [(36.39, 36.38)]),                                            # Baghras
+    ('aleppo', 'kayseri', [(36.39, 36.38), (35.82, 37.45)]),                         # Baghras, Sis (Ayas folded into Aleppo)
     ('aleppo', 'damascus', [(36.75, 35.13), (36.71, 34.73)]),                        # Hama, Homs
-    ('damascus', 'acre', []),
     ('aleppo', 'mosul', [(37.98, 36.97), (39.03, 36.86), (41.22, 37.07)]),           # al-Bira, Harran, Nisibis
     ('mosul', 'tabriz', [(44.01, 36.19), (46.24, 37.39)]),                           # Arbil, Maragheh
     ('mosul', 'baghdad', [(44.39, 35.47), (44.45, 35.14)]),                          # Kirkuk, Daquq (east of the river)
@@ -105,8 +101,8 @@ ROADS = [
                           (15.42, 44.10), (16.52, 43.56), (17.62, 43.07)]),  # Altinum, Aquileia, Karst, Tarsatica,
     #   Senia, Iader, Salona, Narona (nudged inland where the painted coast bulges)
     ('ragusa', 'durazzo', [(18.80, 42.43), (19.51, 42.07), (19.66, 41.78)]),         # Cattaro, Scutari, Lissus
-    ('konya', 'ayas', [(34.05, 37.51), (34.79, 37.28), (34.89, 36.92), (35.32, 37.00)]),  # Eregli, Cilician Gates,
-    #   Tarsus, Adana
+    ('konya', 'aleppo', [(34.05, 37.51), (34.79, 37.28), (34.89, 36.92), (35.32, 37.00), (36.39, 36.38)]),
+    #   Eregli, Cilician Gates, Tarsus, Adana, Baghras (Ayas folded into Aleppo, Bart 12-07)
     ('hamadan', 'isfahan', [(49.70, 34.05), (50.29, 33.45)]),                         # Karaj, Golpayegan
     ('yazd', 'shiraz', [(53.28, 31.13), (53.23, 30.35)]),                             # Abarkuh, Dehbid
     ('basra', 'shiraz', [(48.67, 31.32), (50.24, 30.60), (51.65, 29.62)]),            # Ahvaz, Arrajan, Kazerun
@@ -118,12 +114,11 @@ SEA = [
     ('constantinople', 'sinope', [(494, 221), (525, 206)]),
     ('sinope', 'trebizond', [(584, 216)]),
     ('constantinople', 'negroponte', [(464, 237), (448, 241), (436, 243), (422, 262), (410, 276), (398, 286)]),
-    ('negroponte', 'ayas', [(398, 286), (416, 293), (436, 310), (460, 326), (492, 333), (522, 330), (550, 323)]),
+    ('negroponte', 'aleppo', [(398, 286), (416, 293), (436, 310), (460, 326), (492, 333), (522, 330), (550, 323)]),
     ('venice', 'durazzo', [(237, 152), (248, 166), (262, 182), (276, 198), (298, 214), (318, 223)]),  # open sea
     ('durazzo', 'modon', [(324, 240), (322, 252), (330, 268), (344, 290), (355, 304)]),
     ('modon', 'negroponte', [(366, 323), (380, 326), (392, 322), (398, 308), (403, 296), (399, 287)]),
-    ('modon', 'acre', [(358, 318), (372, 336), (395, 352), (432, 354), (470, 360), (505, 368), (535, 378)]),
-    ('ayas', 'acre', [(559, 333), (550, 361)]),
+    ('modon', 'damascus', [(358, 318), (372, 336), (395, 352), (432, 354), (470, 360), (505, 368), (535, 378)]),
     ('basra', 'kish', [(752, 440), (775, 462), (805, 485)]),
     ('kish', 'hormuz', [(855, 500)]),
 ]
@@ -139,12 +134,12 @@ LAND_FIX = {
     ('erzurum', 'trebizond'): ['mountains'],            # the Pontic pass reads orange-brown on the painting
     ('sivas', 'erzurum'): ['mountains', 'mountains'],   # the upper Euphrates gorges by Erzincan
     ('damascus', 'baghdad'): ['desert'] * 4,            # the Syrian desert by Palmyra, painted half green
-    ('konya', 'ayas'): ['mountains'],                   # the Cilician Gates, a pass over the Taurus
+    ('konya', 'aleppo'): ['mountains', 'mountains'],    # the Cilician Gates over the Taurus, then the Amanus by Baghras
     ('basra', 'shiraz'): ['steppe', 'mountains', 'mountains'],   # Khuzistan plain, then the Kazerun passes
     # Accuracy pass for the terrain boards (2026-12-06): the painting's colours put these roads in the wrong land.
     ('constantinople', 'konya'): ['steppe'] * 2,        # Nicaea, Dorylaeum, Philomelion: the Anatolian plateau steppe
     ('erzurum', 'tabriz'): ['mountains'] * 3,           # the Armenian highland past Ararat (Polo's Noah's mountain)
-    ('ayas', 'kayseri'): ['mountains'],                 # by Sis over the Taurus and Anti-Taurus
+    ('aleppo', 'kayseri'): ['mountains', 'mountains'],  # by Baghras and Sis over the Taurus and Anti-Taurus
     ('kashan', 'yazd'): ['desert'],                     # Nain and the edge of the great salt desert
     ('yazd', 'kerman'): ['desert'],                     # Polo's seven days from Yazd, desert and scrub
     ('kerman', 'hormuz'): ['mountains'] * 2,            # Polo's long descent from Kerman by Camadi to the Hormuz plain
