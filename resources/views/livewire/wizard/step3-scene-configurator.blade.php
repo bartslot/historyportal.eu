@@ -1,23 +1,27 @@
 @push('head-scripts')
-    @vite('resources/js/lesson-map.js')
+    {{-- lesson-map.js (MapLibre, ~1.1 MB) is not here: the first map scene loads it (window.loadLessonMap, app.js). --}}
     {{-- The gallery renderer is dependency-free and ANY lesson can hold a gallery scene — including
          one the teacher adds without reloading the page — so it always loads. Gating it behind
          game_type === 'voyage' left window.renderGallery undefined in a normal lesson, and selecting
          a gallery scene died with "renderer unavailable". --}}
     @vite('resources/js/gallery-scene.js')
-    {{-- voyage-tour stays gated: it drags in ships/fog/etch, which only a voyage lesson needs. --}}
-    @if (($lesson->game_type ?? null) === 'voyage')
+    {{-- voyage-tour stays gated: it drags in ships/fog/etch, which only a lesson that sails needs.
+         insertVoyage reloads the editor, so a voyage added to a story lesson gets it too. --}}
+    @if ($lesson->hasVoyage())
         @vite('resources/js/voyage-tour.js')
     @endif
 @endpush
 
-<div class="contents" x-data="step3SceneConfigurator" wire:poll.3s="poll"
+<div class="contents" x-data="step3SceneConfigurator"
      {{-- Optional chaining throughout: this effect runs on first paint, which can beat the view
           store's registration (a pushed script racing alpine:init). Without the `?.` the effect
           throws and Alpine tears down the component's reactive effects. --}}
      x-effect="document.documentElement.style.setProperty('--objlist-w', $store.view?.objects ? ($store.view?.objectsW ?? 208) + 'px' : '0px');
                document.documentElement.style.setProperty('--ruler-w', $store.view?.rulers ? '20px' : '0px');
                window.__placeRulers && requestAnimationFrame(window.__placeRulers)">
+    {{-- The poll: every 3 s while something is being made, every 15 s otherwise (render()). The key swaps the
+         element when the pace changes, so Livewire starts the new interval. --}}
+    <div hidden wire:key="editor-poll-{{ $pollEvery }}" wire:poll.{{ $pollEvery }}="poll"></div>
 
     {{-- Letterboxed canvas stage. The lesson lives in the WORK AREA between the fixed chrome —
          the scene rail (left, 11rem) and the docked inspector (right, 24rem) — below the top
@@ -49,19 +53,27 @@
                 --lbw: calc(100vw - var(--work-left) - var(--work-right, 16rem));
                 --lbh: min(calc(var(--lbw) * 0.5625), calc(100vh - var(--top-inset) - var(--work-bottom)));
                 --stw: calc(var(--lbh) * 16 / 9);
-                left: calc(var(--work-left) + (var(--lbw) - var(--stw)) / 2); width: var(--stw);
-                height: var(--lbh); top: calc(var(--top-inset) + (100vh - var(--top-inset) - var(--work-bottom) - var(--lbh)) / 2);"
+                --stz: var(--stage-zoom, 1);
+                left: calc(var(--work-left) + (var(--lbw) - var(--stw) * var(--stz)) / 2 + var(--stage-pan-x, 0px)); width: calc(var(--stw) * var(--stz));
+                height: calc(var(--lbh) * var(--stz)); top: calc(var(--top-inset) + (100vh - var(--top-inset) - var(--work-bottom) - var(--lbh) * var(--stz)) / 2 + var(--stage-pan-y, 0px));"
          data-character-url=""
          data-territory="{{ $lesson->topic }}"
          data-flag="{{ $lesson->territoryFlagUrl() }}"
          wire:ignore>
         <canvas id="lesson-canvas" class="w-full h-full block"></canvas>
-        {{-- A new 3D scene is two empty parts: the plus on each opens the pictures that fit it. --}}
-        <div x-data="{ parts: [], sync () { this.parts = window.__stage25d?.empty ?? [] }, fill (part) { window.Alpine.store('view').showTab('icons'); this.$nextTick(() => window.dispatchEvent(new CustomEvent('stage25d-replace', { detail: { kind: part, fill: part } }))) } }"
-             x-init="sync()" x-on:stage25d-synced.window="sync()" x-show="$store.view.stage25d && parts.length" x-cloak data-stage25d-empty
+        {{-- A new 3D scene starts with its world (Bart 11-14: continent, region, world). "None, build it yourself" leaves
+             the two empty parts: the plus on each opens the pictures that fit it. --}}
+        <div x-data="{ parts: [], build: false, scene: null,
+                       sync () { const s = window.__stage25d; this.parts = s?.empty ?? []; if (s?.sceneId !== this.scene) { this.scene = s?.sceneId; this.build = false } },
+                       fill (part) { window.Alpine.store('view').showTab('icons'); this.$nextTick(() => window.dispatchEvent(new CustomEvent('stage25d-replace', { detail: { kind: part, fill: part } }))) } }"
+             x-init="sync()" x-on:stage25d-synced.window="sync()" x-on:world-chooser-build="build = true"
+             x-show="$store.view.stage25d && parts.length" x-cloak data-stage25d-empty
              class="pointer-events-none absolute inset-0 z-[3] flex flex-col">
-            @foreach (['sky' => __('Sky'), 'ground' => __('Ground')] as $part => $label)
-                <div class="flex flex-1 items-center justify-center">
+            <div x-show="parts.length === 2 && !build" class="pointer-events-auto m-auto max-h-full w-72 max-w-full overflow-y-auto rounded-box bg-base-100 px-3 py-2" data-stage25d-world-start>
+                <x-lesson.world-chooser none="build" />
+            </div>
+            @foreach (['sky' => __('Sky'), 'ground' => __('Terrain')] as $part => $label)
+                <div class="flex flex-1 items-center justify-center" x-show="build || parts.length < 2">
                     <button type="button" x-show="parts.includes(@js($part))" x-on:click="fill(@js($part))" data-stage25d-fill="{{ $part }}"
                             class="pointer-events-auto flex size-40 flex-col items-center justify-center gap-1 rounded-box border border-dashed border-base-100/40 text-base-100 transition-colors hover:border-base-100 hover:bg-base-100/10">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="size-20" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
@@ -72,6 +84,10 @@
         </div>
         {{-- Cinematic film-grain overlay (reuses the .lp-grain brand utility). --}}
         <div class="lp-grain pointer-events-none absolute inset-0 z-3"></div>
+        {{-- The scene's edge, over every asset (Bart 11-17: "frame of scene should always be visible, also over
+             overlapping assets"): a picture hanging past the edge no longer hides where the class's view stops.
+             A hairline only, and clicks pass through it. --}}
+        <div aria-hidden="true" data-scene-frame class="pointer-events-none absolute inset-0 z-[45] ring-1 ring-inset ring-base-content/50"></div>
         {{-- Scene overlay (flag + territory title). z-[6] so it sits ABOVE the map preview (z-[5]),
              not hidden behind the globe. pointer-events-none keeps the map interactive.
              NO vertical padding: SceneOverlay sets container-type:size on this host, and padding
@@ -81,6 +97,9 @@
         <div id="lesson-game-overlay" class="absolute inset-0 pointer-events-none"></div>
         {{-- Teacher text annotations (Freeform-style, draggable). z-[7]: above scene art + map. --}}
         <div id="lesson-text-overlay" class="absolute inset-0 z-7"></div>
+        {{-- The Choices layer while it is selected (resources/js/scene/choices-preview.js): a picture of the card
+             the class gets when the scene is over. Above the art, under the scene's edge; it takes no clicks. --}}
+        <div id="lesson-choices-preview" class="pointer-events-none absolute inset-0 z-[44] overflow-hidden" wire:ignore></div>
         {{-- Map block preview — overlays the canvas when a map/voyage/gallery scene is selected.
              It fills the 16:9 STAGE, not the work area: a fixed child of this fixed stage escaped
              the stage and painted the map into the black bars. absolute inset-0 + overflow-hidden
@@ -107,6 +126,7 @@
         const boot = () => {
             const root = document.getElementById('lesson-canvas-root')
             if (!root) return
+            window.installStageZoom?.(root)   // pinch / Ctrl or Cmd + scroll: the stage bigger or smaller (editor/stage-zoom.js)
             const aside = document.querySelector('aside[x-ref="inspectorPanel"]')
             if (!aside) { requestAnimationFrame(boot); return }
             let raf = 0
@@ -178,6 +198,11 @@
             const w = window.__step3Wire();
             if (w && typeof w.undoSceneDelete === 'function') { try { w.undoSceneDelete(); } catch (_) {} }
         });
+        // The timeline's cut tool (CutsScenes): the toast's Undo makes the two scenes one again.
+        window.addEventListener('scene:undo-cut', () => {
+            const w = window.__step3Wire();
+            if (w && typeof w.undoSceneCut === 'function') { try { w.undoSceneCut(); } catch (_) {} }
+        });
         // "Add credits" on the out-of-allowance toast. A full navigation, not wire:navigate: the
         // teacher is leaving the editor for Stripe and comes back to a fresh page either way.
         // The lesson travels along so the buy screen can offer the way back to it.
@@ -189,7 +214,10 @@
             // Never steal the shortcut from a field the teacher is typing in. One shared guard —
             // resources/js/ui/keyboard.js — so this and Delete below and the timeline's Space all
             // agree on what "typing" means.
-            if (window.__isTypingTarget?.(e.target)) return;
+            // A slider, a colour swatch or a tick box keeps focus after a drag but holds no typing to undo: Cmd-Z there
+            // is the editor's undo (the Sky panel's sliders, the look sliders).
+            const pick = ['range', 'color', 'checkbox', 'radio'].includes(e.target?.type);
+            if (window.__isTypingTarget?.(e.target) && !pick) return;
             e.preventDefault();
             if (e.shiftKey) {                       // Cmd-Shift-Z: redo
                 const w = window.__step3Wire();
@@ -332,16 +360,21 @@
                 onChange: (assetId, t) => {
                     // An arrow's values save as one (its ends are on the stage, never pinned to a place).
                     if (t.end_x !== undefined) return window.Livewire.dispatch('artwork:arrow', { assetId, fields: t })
+                    // A crop and the place that keeps the picture still (layer-crop.js); a pinned layer's lng/lat come with it.
+                    if (t.crop !== undefined) return window.Livewire.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat })
                     const host = voyageArtHost()
                     const ll = (inst && host && typeof inst.textProjector === 'function')
                         ? inst.textProjector(host).unproject(t.x, t.y)
                         : null
+                    // Let go of the pin (the inspector's toggle): say so, or the next save pins it again.
+                    const free = t.anchor === 'screen'
                     window.Livewire.dispatch('artwork:move', {
                         assetId, x: t.x, y: t.y, scale: t.scale,
                         rotation: t.rotation,
-                        anchor: ll ? 'map' : null,
-                        lng: ll ? ll.lng : null,
-                        lat: ll ? ll.lat : null,
+                        anchor: free ? 'screen' : (ll ? 'map' : null),
+                        lng: !free && ll ? ll.lng : null,
+                        lat: !free && ll ? ll.lat : null,
+                        geo: !free && ll ? (t.geo ?? null) : null,
                     })
                 },
             })
@@ -401,6 +434,10 @@
             // repointed by a slideshow render (wizard-bridge), so it isn't reliable here.
             window.__voyageArtworkLayer = overlay
             window.__lessonArtworkLayer = overlay
+            // A drawing pinned before pins kept the map's view grows the wrong amount and drifts off the map in play:
+            // give it the view it shows now, once the opening camera has settled (ArtworkOverlay.adoptDrawingGeo).
+            const sid = p.sceneId
+            setTimeout(() => { if (sid === currentSceneId) overlay.adoptDrawingGeo?.() }, 1200)
         }
         const hideMapArt = () => {
             const h = voyageArtHost()
@@ -420,6 +457,25 @@
         let lastVoyageId = null       // the mounted voyage's id — the ONLY thing that forces a REBUILD
         let lastMapStyle = null       // …and its ground: earth vs drawn chart is chosen when the map is built
         let lastVoyageDefStr = null   // last applied route geometry (waypoints/legs) — reshaped in place
+        // Ships go round the land: a ship stretch of this lesson's route that crosses land is drawn
+        // round it (sea-route.js), and saved that way, so the waypoint numbers the handles send match
+        // the route on screen. Once per route version; the save comes back as an unchanged route.
+        let seaSafeSent = null
+        const keepShipsAtSea = (p, sceneId) => {
+            if (p.kind !== 'voyage' || !p.voyage_def || !window.seaSafeVoyageDef) return
+            const defStr = JSON.stringify(p.voyage_def)
+            if (defStr === seaSafeSent) return
+            seaSafeSent = defStr
+            window.seaSafeVoyageDef(p.voyage_def).then((fixed) => {
+                if (!fixed || sceneId !== currentSceneId) return
+                window.Livewire.dispatch('voyageRouteKeptAtSea', {
+                    sceneId,
+                    waypoints: fixed.waypoints,
+                    legWps: (fixed.legs || []).map((l) => l.wp),
+                    labelAt: Number.isInteger(fixed.label_at) ? fixed.label_at : null,
+                })
+            }).catch(() => {})
+        }
         let lastLeg = null            // last-played leg index (for the no-rebuild leg switch)
         let lastOverview = false      // was the last voyage scene the itinerary? (same switch, other mode)
         let lastGalleryId = null      // mounted standalone-gallery scene id — content edits refresh in place
@@ -428,10 +484,36 @@
         // (dragging / inserting a waypoint) and toggling map detail all keep the same map instance —
         // we update it in place (playLeg / setVoyageDef / setMapOptions) instead of destroying +
         // rebuilding it, which reset the zoom / centre / globe-flat projection and reloaded every tile.
+        // The lesson's one map (Bart 11-24: "preloaded map per lesson, only the top changes"): once mounted it
+        // is never thrown away while the editor is open. A slide, a voyage or the title only hides it; the
+        // next map scene puts itself on it (showScene), with every tile and picture of the chart still in.
+        let keptMap = null      // the lesson map block
+        // The voyage's map, kept the same way (Bart 11-26: "maps keep on being shown anew. on every scene"): a slide
+        // between two legs only hides it, and the next leg of the same voyage plays on it with its tiles still in.
+        let keptVoyage = null   // { inst, inner, voyage, style, def }
+        const parkVoyage = () => { if (keptVoyage) keptVoyage.inner.style.visibility = 'hidden' }
+        const dropVoyage = () => {
+            if (!keptVoyage) return
+            try { keptVoyage.inst.destroy() } catch (_) {}
+            keptVoyage.inner.remove()
+            keptVoyage = null
+        }
+        let keptInner = null    // its container, a child of host beside any voyage/gallery mount
+        const parkMap = () => {
+            if (!keptInner) return
+            keptInner.style.visibility = 'hidden'
+            try { keptMap.stopItinerary?.() } catch (_) {}
+        }
         const destroy = () => {
-            if (inst) { inst.destroy(); inst = null }
-            host.innerHTML = ''
-            host.style.display = 'none'
+            if (inst && inst !== keptMap && inst !== keptVoyage?.inst) inst.destroy()
+            // The voyage on stage is parked like the map, with the route as it last drew it (see keptVoyage).
+            if (keptVoyage && inst === keptVoyage.inst) keptVoyage.def = lastVoyageDefStr
+            inst = null
+            for (const c of [...host.children]) if (c !== keptInner && c !== keptVoyage?.inner) c.remove()
+            parkMap()
+            parkVoyage()
+            // Out of sight but laid out, so the map keeps its size (and its tiles) for the next map scene.
+            if (keptInner || keptVoyage) { host.style.display = 'block'; host.style.visibility = 'hidden' } else host.style.display = 'none'
             hideMapArt()
             lastKey = null; lastVoyageId = null; lastMapStyle = null; lastVoyageDefStr = null; lastLeg = null; lastGalleryId = null; lastOverview = false
         }
@@ -453,7 +535,7 @@
                 // too would double-build the HUD (setVoyageDef + refreshArrivalContent) → pins pop twice.
                 return ['voyage', p.sceneId, cfg.voyage, cfg.leg,
                     legDef ? `${legDef.depart}_${legDef.arrive}` : '', (cfg.stop_images || []).join(','),
-                    JSON.stringify(cfg.gallery || {})].join('|')
+                    JSON.stringify(cfg.gallery || {}), JSON.stringify(cfg.checkpoints || [])].join('|')
             }
             return ['gallery', p.sceneId, cfg.title, cfg.date_label, cfg.story, cfg.fit || 'fit', JSON.stringify(cfg.images || [])].join('|')
         }
@@ -469,7 +551,11 @@
             // the seed flow and left the preview blank / with no arrival card).
             if (!inst || !overlayHost || typeof inst.textProjector !== 'function') { layer.setProjector(null); return }
             layer.setProjector(inst.textProjector(overlayHost))
-            inst.map.on('move', () => layer.refreshPositions())
+            // Once per map, like the icons: this runs on every scene load and a listener each time piled up.
+            if (!inst.map.__textMoveBound) {
+                inst.map.__textMoveBound = true
+                inst.map.on('move', () => window.__lessonTextLayer?.refreshPositions())
+            }
         }
 
         // …and so can ICON layers. Same projector, same host box as the layers it positions, so
@@ -521,8 +607,10 @@
                 return
             }
 
-            const x = clientX === null ? 50 : ((clientX - r.left) / r.width) * 100
-            const y = clientY === null ? 58 : ((clientY - r.top) / r.height) * 100
+            // A split scene: the panel under the point takes it, at the point in THAT panel's units.
+            const pane = clientX === null ? null : window.__splitPanelAt?.(clientX, clientY)
+            const x = pane ? pane.x : clientX === null ? 50 : ((clientX - r.left) / r.width) * 100
+            const y = pane ? pane.y : clientY === null ? 58 : ((clientY - r.top) / r.height) * 100
             // Over a live map the icon belongs to the PLACE under that point, not to the pixel,
             // so it stays on it through every pan and zoom.
             const artHost = voyageArtHost()
@@ -531,8 +619,17 @@
                 : null
 
             window.Livewire.dispatch('svg-asset:attach', {
-                assetId, x, y, lng: ll ? ll.lng : null, lat: ll ? ll.lat : null,
+                assetId, x, y, lng: ll ? ll.lng : null, lat: ll ? ll.lat : null, panel: pane ? pane.panel : null,
             })
+            // What was just put on the stage is what the teacher works on next: select it once the
+            // stage has drawn it, so the Selection panel shows it (sweep 11-16: it stayed on the scene).
+            const id = `art_${assetId}`
+            let tries = 0
+            const pick = () => {
+                if (document.querySelector(`#lesson-canvas-root [data-layer-id="${id}"]`)) return window.__artOverlay?.()?.select?.(id)
+                if (++tries < 20) setTimeout(pick, 150)
+            }
+            setTimeout(pick, 150)
         }
 
         // A picture dragged in from the desktop, as opposed to an icon from the panel. The two never
@@ -588,8 +685,17 @@
             }
         }
 
-        window.Livewire.on('scene:load', (e) => {
+        let latestLoad = null
+        window.Livewire.on('scene:load', function onSceneLoad (e) {
+            latestLoad = e
             const p = Array.isArray(e) ? e[0]?.payload : e?.payload
+            // The map's code loads with the first map scene, not with the editor; then this load runs again,
+            // unless the teacher has moved on to another scene meanwhile.
+            if (p?.kind === 'map' && !window.renderLessonMap) {
+                window.loadLessonMap().then(() => { if (latestLoad === e) onSceneLoad(e) },
+                    (err) => console.error('[lesson-map] lesson-map.js did not load', err))
+                return
+            }
             // Globe layers only make sense over a map: a slide keeps its background settings alone.
             const view = window.Alpine?.store('view')
             if (view) view.mapScene = !!p && (p.kind === 'map' || p.kind === 'voyage')
@@ -606,6 +712,12 @@
                 // A split scene draws its figures under the text: the object list can't swap them.
                 split: !!(p.split ?? _vcfg.split),
                 hasGallery: !!(_gal.title || _gal.story || (_gal.images && _gal.images.length) || (_vcfg.stop_images && _vcfg.stop_images.length)),
+                // The Choices layer (config.links / config.ending): a row in the object list when the scene has one.
+                choices: (Array.isArray(_vcfg.links) && _vcfg.links.length > 0) || _vcfg.ending === true,
+                links: Array.isArray(_vcfg.links) ? _vcfg.links : [],   // the stage's picture of the card (choices-preview.js)
+                hud: _vcfg.hud ?? null,   // the team's hearts and silver over the stage (editor-hud.js)
+                // The background moves (SceneLoop): its row wears the video glyph.
+                loop: !!p.imageLoop,
             }
             try { window.dispatchEvent(new CustomEvent('objscene-changed')) } catch (_) { /* noop */ }
 
@@ -634,7 +746,18 @@
                 //  • route GEOMETRY edited (drag / insert / move a waypoint) → setVoyageDef() reshapes
                 //    the ship + trail + fog + handles in place at the current camera (no jump, no flash)
                 //  • leg changed → playLeg()   • same leg, content changed → refreshArrivalContent()
-                if (inst && p.kind === 'voyage' && cfg.voyage === lastVoyageId && (p.voyage_map?.style || 'earth') === lastMapStyle) {
+                // The same voyage, parked since a slide, the map or the title: back on stage, and the leg played on it again.
+                const style = p.voyage_map?.style || 'earth'
+                if (p.kind === 'voyage' && keptVoyage && inst !== keptVoyage.inst && keptVoyage.voyage === cfg.voyage && keptVoyage.style === style) {
+                    destroy(); wireMapProjectors()
+                    inst = keptVoyage.inst
+                    keptVoyage.inner.style.visibility = ''
+                    host.style.display = 'block'
+                    host.style.visibility = ''
+                    lastVoyageId = cfg.voyage; lastMapStyle = style; lastVoyageDefStr = keptVoyage.def
+                    window.__voyageTour = inst
+                }
+                if (inst && p.kind === 'voyage' && cfg.voyage === lastVoyageId && style === lastMapStyle) {
                     applyLiveMap()
                     const legNow = Number(cfg.leg) || 0
                     const defStr = JSON.stringify(p.voyage_def || null)
@@ -661,6 +784,7 @@
                                 stopImages: cfg.stop_images || [],
                                 gallery: cfg.gallery || null,
                                 hotspot: cfg.hotspot || null,
+                                checkpoints: cfg.checkpoints || [],
                             })
                         } catch (_) {}
                     } else if (contentChanged && typeof inst.refreshArrivalContent === 'function') {
@@ -673,10 +797,13 @@
                                 gallery: cfg.gallery || null,
                                 stopImages: cfg.stop_images || [],
                                 hotspot: cfg.hotspot || null,
+                                checkpoints: cfg.checkpoints || [],
                             })
                         } catch (_) {}
                     }
                     lastKey = key; lastLeg = legNow; lastVoyageDefStr = defStr; lastOverview = wantsOverview
+                    keepShipsAtSea(p, currentSceneId)
+                    wireTextProjector()   // a text pinned on this voyage follows its map
                     showMapArt(p)   // keep the clipart layers in sync (a poll/leg switch may add/move one)
                     return
                 }
@@ -692,18 +819,21 @@
                     return
                 }
                 destroy(); wireMapProjectors()
+                // Another voyage (or its ground changed): the parked one goes for good.
+                if (p.kind === 'voyage') dropVoyage()
                 lastKey = key
                 lastVoyageId = cfg.voyage
-                lastMapStyle = p.voyage_map?.style || 'earth'
+                lastMapStyle = style
                 lastVoyageDefStr = JSON.stringify(p.voyage_def || null)
                 lastLeg = Number(cfg.leg) || 0
                 // `cfg`, not `vcfg`: the same scene config, but vcfg is declared further down and
                 // reading it here threw before the tour ever mounted.
                 lastOverview = !!cfg.overview
                 host.style.display = 'block'
+                host.style.visibility = ''
                 const stageInner = document.createElement('div')
-                stageInner.style.width = '100%'
-                stageInner.style.height = '100%'
+                // Over the kept lesson map (hidden), not below it in the flow.
+                stageInner.style.cssText = 'position:absolute; inset:0; width:100%; height:100%'
                 host.appendChild(stageInner)
                 const vcfg = p.config || {}
                 if (p.kind === 'voyage' && window.renderVoyageTour) {
@@ -727,16 +857,28 @@
                         // Drag a leg route point (destination or a bend) → persist that waypoint by index.
                         onEndpointMove: (wpIndex, lng, lat) =>
                             window.Livewire.dispatch('voyageWaypointMoved', { sceneId: currentSceneId, wpIndex, lng, lat }),
+                        // The itinerary: drag a stop's number → move that stop's own waypoint.
+                        lang: @js($this->lesson->language),   // the lesson's, not the editor's: a Dutch teacher builds English lessons
+                        onStopMove: (wpIndex, lng, lat) =>
+                            window.Livewire.dispatch('voyageStopMoved', { sceneId: currentSceneId, wpIndex, lng, lat }),
                         // Drop a NEW bend by dragging the route line → insert a waypoint after afterWpIndex.
                         onWaypointInsert: (afterWpIndex, lng, lat) =>
                             window.Livewire.dispatch('voyageWaypointInserted', { sceneId: currentSceneId, afterWpIndex, lng, lat }),
                         // Double-click a bend → drop that waypoint (undoable, like every other route edit).
                         onWaypointRemove: (wpIndex) =>
                             window.Livewire.dispatch('voyageWaypointRemoved', { sceneId: currentSceneId, wpIndex }),
+                        // Click the route line: a checkpoint there. Drag a checkpoint: it slides along the route.
+                        onCheckpointAdd: (lng, lat) =>
+                            window.Livewire.dispatch('voyageCheckpointAdded', { sceneId: currentSceneId, lng, lat }),
+                        onCheckpointMove: (id, lng, lat) =>
+                            window.Livewire.dispatch('voyageCheckpointMoved', { sceneId: currentSceneId, id, lng, lat }),
+                        onCheckpointFocus: (id) =>
+                            window.dispatchEvent(new CustomEvent('voyage-obj-focus', { detail: { which: 'checkpoint', id } })),
                         // Restore the open gallery ONCE when arriving via a preview "Edit scene" deep-link.
                         openGalleryOnArrive: window.__openGalleryOnLoad === true,
                     })
                     window.__openGalleryOnLoad = false   // consume — later re-mounts start on the map
+                    keepShipsAtSea(p, currentSceneId)
                     window.__mountVoyagePaint && window.__mountVoyagePaint(inst, stageInner, p)
                     if (vcfg.overview) {
                         // The itinerary scene: whole route, every stop, fitted. No leg is sailed.
@@ -747,10 +889,12 @@
                             stopImages: vcfg.stop_images || [],
                             gallery: vcfg.gallery || null,
                             hotspot: vcfg.hotspot || null,
+                            checkpoints: vcfg.checkpoints || [],
                         })
                     }
                     // Expose the live tour so the zoom-out toggle can reach it from any voyage scene.
                     window.__voyageTour = inst
+                    keptVoyage = { inst, inner: stageInner, voyage: vcfg.voyage, style: lastMapStyle, def: lastVoyageDefStr }
                     lastGalleryId = null
                 } else if (p.kind === 'gallery' && window.renderGallery) {
                     inst = window.renderGallery(stageInner, vcfg)
@@ -758,6 +902,9 @@
                 } else {
                     console.error('[wizard] voyage/gallery renderer unavailable — is the module loaded?')
                 }
+                // Pinned texts follow the voyage map too (Bart 11-23: "it doesn't stick to the map").
+                // The voyage mounts after the destroy() + wire above, so wire the text layer to it now.
+                wireTextProjector()
                 // Clipart layers ride ABOVE the voyage map (never on a standalone gallery scene).
                 if (p.kind === 'voyage') showMapArt(p); else hideMapArt()
                 return
@@ -768,6 +915,7 @@
             // already draws them. Called before the in-place early-returns below so a poll or a
             // year/style tweak keeps them on screen; the re-mount path calls it again after
             // destroy(), which clears the overlay.
+            currentSceneId = p.sceneId   // the map's callbacks save against the scene now on screen
             showMapArt(p)
             const cfg = p.config || {}
             const year = cfg.year ?? p.year ?? 1600
@@ -794,15 +942,46 @@
                 try { inst.setAnnotations(cfg.annotations || []) } catch (_) {}
                 return
             }
+            // ANOTHER map scene while a map is up: every map scene draws the same chart, so put the new
+            // scene on the live map (its year, territory, pins, switches, framing) and keep the chart,
+            // its images and its tiles. Rebuilding here refetched all of them on every scene click.
+            // Only a lesson map has showScene: a voyage or gallery on stage still falls through and swaps.
+            if (keptMap) {
+                // A voyage or gallery on stage goes; the map was hidden behind it.
+                if (inst && inst !== keptMap) { destroy(); showMapArt(p) }
+                // Hidden since a slide, voyage or the title: it opens on this scene's frame, no glide.
+                const wasHidden = !inst
+                inst = keptMap
+                lastKey = key
+                host.style.display = 'block'
+                host.style.visibility = ''
+                keptInner.style.visibility = ''
+                try {
+                    inst.showScene({
+                        jump: wasHidden,
+                        qid: cfg.qid || null,
+                        fit: cfg.fit || null,
+                        year,
+                        annotations: cfg.annotations || [],
+                        showCities: cfg.show_cities === true,
+                        showBorders: cfg.show_borders === true,
+                        territory: cfg.territory || null,  // the linked territory's look (map/territory-look.js)
+                        timeline: cfg.timeline || null,   // the scene opens at its timeline camera
+                    })
+                } catch (err) { console.error('[lesson-map] showScene failed', err) }
+                wireMapProjectors()
+                try { inst.prefetchScene?.(cfg) } catch (_) {}   // its camera move's tiles, before it plays
+                return
+            }
             destroy()                 // clears lastKey…
             lastKey = key             // …so set it after
             showMapArt(p)             // …and re-mounts the layers destroy() just cleared
             host.style.display = 'block'
+            host.style.visibility = ''
             // MapLibre stamps `position:relative` on its container, which would override the host's
             // fixed positioning and collapse it — so mount into a full-size inner child instead.
             const inner = document.createElement('div')
-            inner.style.width = '100%'
-            inner.style.height = '100%'
+            inner.style.cssText = 'position:absolute; inset:0; width:100%; height:100%'
             host.appendChild(inner)
             if (window.renderLessonMap) {
                 inst = window.renderLessonMap(inner, {
@@ -812,14 +991,20 @@
                     projection: cfg.projection || 'mercator',
                     showCities: cfg.show_cities === true,
                     showBorders: cfg.show_borders === true,
+                    territory: cfg.territory || null,
                     interactive: true,
                     annotations: cfg.annotations || [],
+                    timeline: cfg.timeline || null,   // the scene opens at its timeline camera, not the pins' close-up
                     editable: true,
-                    onAnnotationsChange: (a) => window.Livewire.dispatch('annotationsChanged', { sceneId: p.sceneId, annotations: a }),
+                    // currentSceneId, not p.sceneId: the same map stays up across map scenes (showScene).
+                    onAnnotationsChange: (a) => window.Livewire.dispatch('annotationsChanged', { sceneId: currentSceneId, annotations: a }),
                     // Click a polity on the map → link it as this block's territory (hover shows its name).
-                    onPolityClick: (t) => window.Livewire.dispatch('mapTerritoryClicked', { sceneId: p.sceneId, qid: t.qid, name: t.name }),
+                    onPolityClick: (t) => window.Livewire.dispatch('mapTerritoryClicked', { sceneId: currentSceneId, qid: t.qid, name: t.name }),
                 })
+                keptMap = inst
+                keptInner = inner
                 wireMapProjectors()
+                try { inst.prefetchScene?.(cfg) } catch (_) {}   // its camera move's tiles, before it plays
             } else {
                 // lesson-map.js failed to load — surface it instead of silently leaving an empty host,
                 // which reveals the 3D canvas (narration art) behind and reads as "the map didn't open".
@@ -837,6 +1022,8 @@
             if (!inst) return
             inst.setLayerToggles(key === 'show_cities' ? { cities: !!value } : { borders: !!value })
         })
+        // The territory's look (border, fill) from the inspector, applied in place like the switches.
+        window.Livewire.on('territoryLookChanged', ({ look }) => { if (inst?.setTerritoryLook) inst.setTerritoryLook(look) })
 
 
         // Focus-city rename/remove saved server-side → push fresh annotations so marker labels update live.
@@ -1022,8 +1209,9 @@
         {{-- One panel, two subjects: what is selected on the stage, or the lesson as a whole.
              These tabs replaced the toolbar's separate Format and Settings buttons. Selecting
              anything on the stage switches back to Selection by itself (panelView 'scene'). --}}
-        <div x-show="inspectorOpen" x-ref="inspectorTabs" class="flex shrink-0 border-b border-panel-hairline px-4 py-2">
-            <x-ui.segmented name="inspector-subject" class="tabs-sm w-full" tab-class="flex-1"
+        {{-- One full-width bar, no tray padding or border around it (Bart 11-15). --}}
+        <div x-show="inspectorOpen" x-ref="inspectorTabs" class="flex shrink-0 border-b border-panel-hairline">
+            <x-ui.segmented name="inspector-subject" class="tabs-sm w-full rounded-none! border-0! p-0!" tab-class="flex-1 h-11! rounded-none!"
                             :value="$panelView === 'settings' ? 'settings' : 'scene'"
                             :options="[['scene', __('Selection')], ['settings', __('Lesson')]]"
                             on-change="$event.target.value === 'settings' ? $wire.openSettings() : $wire.openFormat().then(() => { const at = window.__stage25d?.selection; if (at !== null && at !== undefined) $wire.selectInspectorTarget('s25_layer-' + at) })" />
@@ -1044,7 +1232,11 @@
             <x-lesson.title-screen-inspector :lesson="$lesson" />
             @elseif ($activeTextId && ($activeText = $this->activeText))
             {{-- Text and backing-panel controls live in Format, never over the canvas object. --}}
-            <x-lesson.scene-text-inspector :text="$activeText" :scene="$this->selectedSceneModel" />
+            @if (($activeText['kind'] ?? null) === 'rect')
+                <x-lesson.backing-panel-inspector :panel="$activeText" :images="$this->backingPanelImages" />
+            @else
+                <x-lesson.scene-text-inspector :text="$activeText" :scene="$this->selectedSceneModel" />
+            @endif
             @elseif ($activeBalloonId && ($activeBalloon = $this->activeBalloon))
             {{-- A speech or thought balloon: its words, its type, who it points at. --}}
             <x-lesson.balloon-inspector :balloon="$activeBalloon" :speakers="$this->balloonSpeakers()" />
@@ -1059,7 +1251,7 @@
                 <x-lesson.layer-panel-title :layer="$al" class="-mx-4 -mt-4" />
 
                 <x-ui.panel-tabs class="mb-1" name="layer-tabs-{{ $al['asset_id'] ?? 0 }}"
-                                 :tabs="[['format', __('Format'), \App\Support\TabIcons::FORMAT], ['animate', __('Motion'), \App\Support\TabIcons::MOTION]]">
+                                 :tabs="[['format', __('Format'), \App\Support\TabIcons::FORMAT], ['mask', __('Mask'), \App\Support\TabIcons::MASK], ['animate', __('Motion'), \App\Support\TabIcons::MOTION]]">
                     <x-slot:breadcrumb>
                         {{-- Back to the scene's own settings. Also clears the canvas ring and the
                              JS dedupe guard, or the layer stays visibly selected with nothing
@@ -1073,8 +1265,19 @@
                 <div x-show="tab === 'format'">
                     <x-lesson.settings-map-panel :layer="$al" :scene="$this->selectedSceneModel" />
                 </div>
+                {{-- Mask: the picture painted on paper or straight. Unset follows the layer's kind
+                     (ArtworkOverlay layerEdge): a whole picture is painted, a cut-out keeps its outline. --}}
+                <div x-show="tab === 'mask'" x-cloak>
+                    @php $alEdge = in_array($al['edge'] ?? null, ['painted', 'straight'], true) ? $al['edge'] : (($al['kind'] ?? 'cover') === 'cover' ? 'painted' : 'straight'); @endphp
+                    <x-lesson.paper-edge-control :value="$alEdge" name="layer-edge-{{ $al['asset_id'] ?? 0 }}"
+                        on-change="window.__setLayerProp?.({{ (int) ($al['asset_id'] ?? 0) }}, 'edge', $event.target.value); $wire.updateArtworkLayer({{ (int) ($al['asset_id'] ?? 0) }}, 'edge', $event.target.value)" />
+                    <x-lesson.layer-crop-control :layer="$al" />
+                </div>
                 <div x-show="tab === 'animate'" x-cloak class="pt-3">
                     <x-lesson.animate-inspector mode="layer" :layer="$al" :scene="$this->selectedSceneModel" />
+                    <div class="mt-3">
+                        <x-lesson.layer-motion-panel :layer="$al" :scene="$this->selectedSceneModel" />
+                    </div>
                 </div>
             </div>
             @elseif ($activeDioramaId)
@@ -1100,8 +1303,50 @@
                      scene before it just as a narration scene does. --}}
                 {{-- Same tab row as a selected layer gets. The two panels sat side by side with
                      different tab treatments, and a tab is a tab wherever it appears. --}}
+                {{-- Mask only where the scene shows a picture of its own (the painted paper edge, paper-edge.js). --}}
+                @php $sceneMaskable = ($sceneModel->image_path || ! empty($sceneModel->shots)) && ! in_array($sceneModel->kind, ['map', 'game', 'voyage', 'gallery', 'video', 'stage25d'], true); @endphp
                 <x-ui.panel-tabs name="scene-tabs-{{ $sceneModel->id }}"
-                                 :tabs="[['format', __('Format'), \App\Support\TabIcons::FORMAT], ['animate', __('Motion'), \App\Support\TabIcons::MOTION], ['music', __('Music'), \App\Support\TabIcons::MUSIC]]" />
+                                 :tabs="array_values(array_filter([['format', __('Format'), \App\Support\TabIcons::FORMAT], $sceneMaskable ? ['mask', __('Mask'), \App\Support\TabIcons::MASK] : null, ['animate', __('Motion'), \App\Support\TabIcons::MOTION], ['music', __('Music'), \App\Support\TabIcons::MUSIC]]))" />
+
+                @if ($sceneMaskable)
+                    <div x-show="tab === 'mask'" x-cloak>
+                        <x-lesson.paper-edge-control :value="($sceneModel->config['paper_edge'] ?? true) === false ? 'straight' : 'painted'"
+                            name="scene-edge-{{ $sceneModel->id }}"
+                            on-change="$wire.call('setPaperEdge', $event.target.value === 'painted')" />
+                        {{-- The edge's shape: Bart's book mask, or one of three watercolour blots. --}}
+                        @php $paperMask = in_array($sceneModel->config['paper_mask'] ?? null, \App\Livewire\Wizard\Step3SceneConfigurator::PAPER_MASKS, true) ? $sceneModel->config['paper_mask'] : 'book'; @endphp
+                        <div class="mt-3 space-y-1" data-paper-mask-control>
+                            <span class="block text-2xs font-semibold uppercase tracking-wider text-panel-hint">{{ __('Shape') }}</span>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                @foreach (\App\Livewire\Wizard\Step3SceneConfigurator::PAPER_MASKS as $mk)
+                                    @php $file = $mk === 'book' ? 'edge-mask.webp' : "edge-mask-{$mk}.webp"; @endphp
+                                    <button type="button" wire:click="setPaperMask('{{ $mk }}')" aria-pressed="{{ $paperMask === $mk ? 'true' : 'false' }}"
+                                            aria-label="{{ $mk === 'book' ? __('Book') : __('Watercolour :n', ['n' => $loop->index]) }}"
+                                            class="h-11 rounded border p-1 {{ $paperMask === $mk ? 'border-primary ring-1 ring-primary' : 'border-panel-border' }}">
+                                        <span class="block h-full w-full bg-base-content/80"
+                                              style="-webkit-mask: url('/images/paper/{{ $file }}') center / 100% 100% no-repeat; mask: url('/images/paper/{{ $file }}') center / 100% 100% no-repeat;"></span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- The colour the picture fades into: paper unless the teacher picks one. --}}
+                        @php $paperHex = preg_match('/^#[0-9a-f]{6}$/i', (string) ($sceneModel->config['paper_color'] ?? '')) ? $sceneModel->config['paper_color'] : null; @endphp
+                        <div class="mt-3 space-y-1" data-paper-color-control>
+                            <span class="block text-2xs font-semibold uppercase tracking-wider text-panel-hint">{{ __('Background') }}</span>
+                            <div class="flex items-center gap-2">
+                                <input type="color" value="{{ $paperHex ?? '#f6f1e7' }}" aria-label="{{ __('Background colour') }}"
+                                       wire:change="setPaperColor($event.target.value)"
+                                       class="h-8 w-11 cursor-pointer rounded border border-panel-border bg-transparent p-0.5" />
+                                @if ($paperHex)
+                                    <button type="button" class="btn btn-ghost btn-sm h-8 min-h-8" wire:click="setPaperColor(null)">{{ __('Paper') }}</button>
+                                @else
+                                    <span class="text-prose text-panel-hint">{{ __('Paper') }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Music under this scene. wire:ignore: the 3 s poll would re-render the child and drop a value being typed; it saves and re-renders itself. --}}
                 @unless (auth()->user()?->isGuestDemo())
@@ -1111,7 +1356,20 @@
                 @endunless
 
                 <div x-show="tab === 'animate'" x-cloak>
-                    <x-lesson.animate-inspector mode="scene" :scene="$sceneModel" :active-panel="$this->activePanel" />
+                    @if ($sceneModel->kind === 'map')
+                        {{-- The Map block is what is selected here, so its Motion tab holds the map's own presets
+                             (Bart 11-24: "presets about the selection ... not about the scene animations"). How the
+                             scene replaces the one before it folds away underneath. --}}
+                        <x-lesson.map-motion-presets :scene="$sceneModel" />
+                        <details class="mt-4 border-t border-panel-border pt-3" data-scene-transition>
+                            <summary class="cursor-pointer text-xs font-semibold uppercase tracking-wide text-panel-label">{{ __('Scene transition') }}</summary>
+                            <div class="pt-2">
+                                <x-lesson.animate-inspector mode="scene" :scene="$sceneModel" :active-panel="$this->activePanel" />
+                            </div>
+                        </details>
+                    @else
+                        <x-lesson.animate-inspector mode="scene" :scene="$sceneModel" :active-panel="$this->activePanel" />
+                    @endif
                 </div>
 
                 <div x-show="tab === 'format'">
@@ -1129,7 +1387,7 @@
                                                   :team-draft="$teamDraft" :team-is-default="$this->teamGameIsDefault()"
                                                   :predict-draft="$predictDraft" />
                 @elseif ($sceneModel->kind === 'voyage')
-                    <x-lesson.scene-inspector-voyage :scene="$sceneModel" :voyage-def="$this->voyageDef()" :route-line="$this->routeLine()" :voyage-map="$this->voyageMap()" :voyage-fog="$this->voyageFog()" :voyage-view="$this->voyageView()" :transports="$this->transports()" :stops="$this->voyageStops()" />
+                    <x-lesson.scene-inspector-voyage :scene="$sceneModel" :voyage-def="$this->voyageDef()" :route-line="$this->routeLine()" :voyage-map="$this->voyageMap()" :voyage-fog="$this->voyageFog()" :voyage-view="$this->voyageView()" :transports="$this->transports()" :stops="$this->voyageStops()" :fillable-stops="$this->fillableStops()" />
                 @elseif ($sceneModel->kind === 'gallery')
                     <x-lesson.scene-inspector-gallery :scene="$sceneModel" />
                 @elseif ($sceneModel->kind === 'video')
@@ -1148,8 +1406,25 @@
                 @endif
 
                 {{-- Story-game: branch OPTION scenes get the "Game effects" editor. --}}
+                {{-- An old Decision point (three scenes): one click makes it the Choices layer on its question scene. --}}
+                @if ($sceneModel->kind !== 'game' && $sceneModel->branch_group !== null)
+                    <div data-convert-decision class="mt-4 flex h-8 items-center justify-between border-t border-base-content/10 pt-3">
+                        <h4 class="lp-card-label text-panel-label">{{ __('Decision point') }}</h4>
+                        <button type="button" class="btn btn-ghost btn-sm text-panel-link"
+                                wire:click="convertDecisionToChoices({{ $sceneModel->id }})">
+                            <span class="h-4 w-4" x-html="window.__objIcons?.choices"></span> {{ __('Make it choices') }}
+                        </button>
+                    </div>
+                @endif
+
                 @if ($this->showsGameEffectsPanel($sceneModel))
                     <x-lesson.scene-inspector-story-effects :scene="$sceneModel" :meters="$this->storyMeters()" />
+                @endif
+
+                {{-- Twine-style choices: buttons at the end of the scene that jump to any scene. Not on a quiz or
+                     game (those resume on their own) nor inside a Decision point (its options already branch). --}}
+                @if ($sceneModel->kind !== 'game' && $sceneModel->branch_role === null)
+                    <x-lesson.scene-links-inspector :scene="$sceneModel" :targets="$this->sceneLinkTargets()" />
                 @endif
                 </div>{{-- /format tab --}}
                 </div>{{-- /scene-inspector-{{ $sceneModel->id }} --}}
@@ -1166,6 +1441,10 @@
             @if ($this->showsMetersPanel())
                 <div class="mb-6">
                     <x-lesson.story-meters-panel :meters-draft="$metersDraft" />
+                </div>
+            @elseif ($lesson->hasChoices())
+                <div class="mb-6">
+                    <x-lesson.story-meters-add />
                 </div>
             @endif
 
@@ -1270,7 +1549,8 @@
                  is one soundtrack, and the player shuffles and crossfades it by itself. Off unless
                  the teacher asks for it, because music under a voice on a classroom speaker makes
                  the narration harder to follow. Students can still mute it with everything else. --}}
-            <div class="mt-6 border-t border-slate-700/50 pt-4">
+            {{-- Its own foldable section (bart, 11-21), open by default and remembered per teacher. --}}
+            <x-ui.settings-section :title="__('Music')" name="lesson-music" :open="true" class="-mx-4 mt-6 w-auto! pt-2" data-lesson-music-section>
                 <label class="flex items-center justify-between gap-3">
                     <span>
                         <span class="text-2xs uppercase tracking-widest text-panel-hint">{{ __('Background music') }}</span>
@@ -1285,7 +1565,17 @@
                         <livewire:wizard.lesson-music :lesson="$lesson" :key="'lesson-music-'.$lesson->id" />
                     </div>
                 @endunless
-            </div>
+            </x-ui.settings-section>
+
+            {{-- STORY TO VIDEO (bart, 2026-11-23): character sheets, empty places, then one clip per narration beat,
+                 made through ElevenLabs from the approved script, each step checked before the next. --}}
+            @unless (auth()->user()?->isGuestDemo())
+                <x-ui.settings-section :title="__('Video')" name="story-video" :open="false" class="-mx-4 mt-2 w-auto! pt-2" data-story-video-section>
+                    <div wire:ignore>
+                        <livewire:wizard.story-video :lesson="$lesson" :key="'story-video-'.$lesson->id" />
+                    </div>
+                </x-ui.settings-section>
+            @endunless
             @endif
         </div>
         </div>{{-- /.lp-panel-content --}}
@@ -1293,6 +1583,11 @@
 
     {{-- Bottom CTA removed: the Play button (top toolbar) opens the player, and the back
          arrow (top-left) exits to the dashboard. --}}
+
+    {{-- An imported lesson's notes (Twine), once. --}}
+    @if (! empty($lesson->import_report))
+        <livewire:wizard.import-notes :lesson="$lesson" :key="'import-notes-'.$lesson->id" />
+    @endif
 
     {{-- Publish feedback banner (no global toast system yet) — auto-clears after 5s. Bottom-centre
          so it clears the top toolbar, step indicator and inspector. --}}
@@ -1326,22 +1621,27 @@
          Internal notes. Persisted to localStorage; the rail also syncs its Scenes checkbox. --}}
     @push('scripts')
     <script>
-    // Object-list row icons (from the shared ui_icons pack). Type glyphs replace the old
-    // TEXT/PANEL/BG text tags. `currentColor` lets each inherit the row's text colour.
+    // Object-list row icons: a glyph per kind, in the row's text colour (currentColor).
     window.__objIcons = {
-        text:   '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M20.25 19.5H3.75C3.35218 19.5 2.97064 19.342 2.68934 19.0607C2.40804 18.7794 2.25 18.3978 2.25 18V6C2.25 5.60218 2.40804 5.22064 2.68934 4.93934C2.97064 4.65804 3.35218 4.5 3.75 4.5H20.25C20.6478 4.5 21.0294 4.65804 21.3107 4.93934C21.592 5.22064 21.75 5.60218 21.75 6V18C21.75 18.3978 21.592 18.7794 21.3107 19.0607C21.0294 19.342 20.6478 19.5 20.25 19.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.18335 9.3667C8.80595 9.3667 8.5 9.06075 8.5 8.68335C8.5 8.30595 8.80595 8 9.18335 8H14.8167C15.1941 8 15.5 8.30595 15.5 8.68335C15.5 9.06075 15.1941 9.3667 14.8167 9.3667H12.7882V16.2118C12.7882 16.6471 12.4353 17 12 17C11.5647 17 11.2118 16.6471 11.2118 16.2118V9.3667H9.18335Z" fill="currentColor"/></svg>',
-        panelL: '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M20.0122 3.86951C21.1166 3.86977 22.0122 4.7651 22.0122 5.86951V18.475L22.0015 18.6791C21.899 19.6874 21.0475 20.4738 20.0122 20.474L20.0112 20.475H3.98779L3.78369 20.4642C2.84228 20.3688 2.0942 19.6204 1.99854 18.6791L1.98779 18.475V5.86951C1.98779 4.76494 2.88322 3.86951 3.98779 3.86951H20.0122ZM10.5522 18.975H20.0122C20.288 18.9747 20.5119 18.7507 20.5122 18.475V5.86951C20.5122 5.59353 20.2881 5.36977 20.0122 5.36951H10.5522V18.975Z" fill="currentColor"/></svg>',
-        panelR: '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M20.0122 3.86951C21.1168 3.86951 22.0122 4.76494 22.0122 5.86951V18.475C22.0122 19.5796 21.1168 20.475 20.0122 20.475H3.98779L3.78369 20.4642C2.84228 20.3688 2.0942 19.6204 1.99854 18.6791L1.98779 18.475V5.86951C1.98779 4.76494 2.88322 3.86951 3.98779 3.86951H20.0122ZM3.98779 5.36951C3.71165 5.36951 3.48779 5.59336 3.48779 5.86951V18.475C3.48806 18.7509 3.71181 18.975 3.98779 18.975H13.4478V5.36951H3.98779Z" fill="currentColor"/></svg>',
-        photo:  '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M2.25 15.75L7.409 10.591C7.61793 10.3821 7.86597 10.2163 8.13896 10.1033C8.41194 9.99018 8.70452 9.93198 9 9.93198C9.29548 9.93198 9.58806 9.99018 9.86104 10.1033C10.134 10.2163 10.3821 10.3821 10.591 10.591L15.75 15.75M14.25 14.25L15.659 12.841C15.8679 12.6321 16.116 12.4663 16.389 12.3533C16.6619 12.2402 16.9545 12.182 17.25 12.182C17.5455 12.182 17.8381 12.2402 18.111 12.3533C18.384 12.4663 18.6321 12.6321 18.841 12.841L21.75 15.75M3.75 19.5H20.25C20.6478 19.5 21.0294 19.342 21.3107 19.0607C21.592 18.7794 21.75 18.3978 21.75 18V6C21.75 5.60218 21.592 5.22064 21.3107 4.93934C21.0294 4.65804 20.6478 4.5 20.25 4.5H3.75C3.35218 4.5 2.97064 4.65804 2.68934 4.93934C2.40804 5.22064 2.25 5.60218 2.25 6V18C2.25 18.3978 2.40804 18.7794 2.68934 19.0607C2.97064 19.342 3.35218 19.5 3.75 19.5ZM14.625 8.25C14.625 8.66421 14.2892 9 13.875 9C13.4608 9 13.125 8.66421 13.125 8.25C13.125 7.83579 13.4608 7.5 13.875 7.5C14.2892 7.5 14.625 7.83579 14.625 8.25Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        solid:  '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M20.0049 19.6379H9.00488C8.73967 19.6379 8.48531 19.5325 8.29778 19.345C8.11024 19.1574 8.00488 18.9031 8.00488 18.6379V10.6379C8.00488 10.3727 8.11024 10.1183 8.29778 9.93077C8.48531 9.74324 8.73967 9.63788 9.00488 9.63788H20.0049C20.2701 9.63788 20.5245 9.74324 20.712 9.93077C20.8995 10.1183 21.0049 10.3727 21.0049 10.6379V18.6379C21.0049 18.9031 20.8995 19.1574 20.712 19.345C20.5245 19.5325 20.2701 19.6379 20.0049 19.6379Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.1345 9.6989C14.1345 6.75148 11.7451 4.36212 8.79772 4.36212C5.8503 4.36212 3.46095 6.75148 3.46095 9.6989C3.44224 11.3303 4.45651 14.5767 8.41688 14.5767" stroke="currentColor" stroke-width="1.5"/></svg>',
-        map:    '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M9 6.75 3.75 4.5v12.75L9 19.5m0-12.75 6 2.25m-6-2.25v12.75m6-10.5 5.25-2.25V15L15 17.25m0-10.5v10.5m0 0-6-2.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        person: '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        cloud:  '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        vfx:    '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        leaf:   '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M5.25 18.75C5.25 10.5 10.5 4.5 19.5 4.5c0 9-6 14.25-14.25 14.25Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.75 20.25 13.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        balloon: '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 0 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        camera: '<svg viewBox="0 0 100 100" fill="currentColor" class="h-4 w-4"><path d="m10 83.375h52.25c5.5195-0.007812 9.9922-4.4805 10-10v-4.8438l0.070312 0.03125 17.168 8.4609c2.5391 1.25 5.1797 1.2266 7.2539-0.066407 2.0703-1.2852 3.2578-3.6445 3.2578-6.4727v-40.969c0-2.8281-1.1875-5.1875-3.2656-6.4766-2.0742-1.2891-4.7188-1.3125-7.2539-0.066406l-17.234 8.4922v-4.8438l0.003906 0.003906c-0.007812-5.5195-4.4805-9.9922-10-10h-52.25c-5.5195 0.007812-9.9922 4.4805-10 10v46.75c0.0078125 5.5195 4.4805 9.9922 10 10zm-2.7539-56.75c0.019531-1.5117 1.2422-2.7344 2.7539-2.7539h52.25c1.5195 0.003906 2.75 1.2344 2.75 2.7539v16.492l5.2227-2.5703 4.4727-2.2031 17.984-8.8672 0.070312-0.03125v0.074219 40.965 0.074219l-0.066406-0.03125-17.172-8.4609-2.5938-1.2773-2.6992-1.3281-5.2227-2.5703v16.492l0.003906-0.007812c0 1.5195-1.2305 2.75-2.75 2.7539h-52.25c-1.5117-0.019531-2.7344-1.2422-2.7539-2.7539z"/></svg>',
-        quiz:   '<svg viewBox="0 0 24 24" fill="none" class="h-4 w-4"><path d="M9 12l2 2 4-4m-9 8h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        // Each kind's icon is a file in resources/ui-icons (App\Support\UiIcon), named for the kind.
+        text: @js(\App\Support\UiIcon::svg('layer-text', ['class' => 'h-4 w-4'])),
+        panelL: @js(\App\Support\UiIcon::svg('layer-panel-left', ['class' => 'h-4 w-4'])),
+        panelR: @js(\App\Support\UiIcon::svg('layer-panel-right', ['class' => 'h-4 w-4'])),
+        photo: @js(\App\Support\UiIcon::svg('layer-picture', ['class' => 'h-4 w-4'])),
+        solid: @js(\App\Support\UiIcon::svg('layer-solid', ['class' => 'h-4 w-4'])),
+        map: @js(\App\Support\UiIcon::svg('layer-map', ['class' => 'h-4 w-4'])),
+        person: @js(\App\Support\UiIcon::svg('layer-person', ['class' => 'h-4 w-4'])),
+        cloud: @js(\App\Support\UiIcon::svg('layer-sky', ['class' => 'h-4 w-4'])),
+        vfx: @js(\App\Support\UiIcon::svg('layer-effect', ['class' => 'h-4 w-4'])),
+        leaf: @js(\App\Support\UiIcon::svg('layer-plant', ['class' => 'h-4 w-4'])),
+        balloon: @js(\App\Support\UiIcon::svg('layer-balloon', ['class' => 'h-4 w-4'])),
+        camera: @js(\App\Support\UiIcon::svg('layer-camera', ['class' => 'h-4 w-4'])),
+        voyage: @js(\App\Support\UiIcon::svg('voyage-leg', ['class' => 'h-4 w-4'])),
+        terrain: @js(\App\Support\UiIcon::svg('layer-terrain', ['class' => 'h-4 w-4'])),
+        group: @js(\App\Support\UiIcon::svg('layer-group', ['class' => 'h-4 w-4'])),
+        choices: @js(\App\Support\UiIcon::svg('layer-choices', ['class' => 'h-4 w-4'])),
+        quiz: @js(\App\Support\UiIcon::svg('layer-quiz', ['class' => 'h-4 w-4'])),
+        video: @js(\App\Support\UiIcon::svg('video', ['class' => 'h-4 w-4'])),
     };
     // A diorama item's Format panel (components/lesson/diorama-item-inspector): read off the live stage at
     // the playhead, written back through it (the canvas drag's rules). Defined here, not in the
@@ -1376,6 +1676,45 @@
 
     // A stage25d layer's (or the scene's) Format panel: values are read off the live stage at the playhead and
     // written back through it, the way the canvas drag and the timeline row write them.
+    // The world chooser (components/lesson/world-chooser): continent, region, world (Bart 11-14).
+    window.worldChooser = function worldChooser(tree, none) { return {
+                tree, none, continent: null, region: null, current: null, scene: undefined,
+                init () { this.sync() },
+                // another scene opens on its own world's region, or at the top
+                sync () {
+                    const stage = window.__stage25d
+                    this.current = stage?.worldInfo?.() ?? null
+                    if (stage?.sceneId === this.scene) return
+                    this.scene = stage?.sceneId
+                    this.continent = null
+                    this.region = null
+                    if (this.current?.key) this.openAt(this.current.key)
+                },
+                // the continent and region a world sits in, so a scene with a world opens there
+                openAt (key) {
+                    for (const [c, regions] of Object.entries(this.tree)) {
+                        for (const [r, list] of Object.entries(regions)) if (list.some((w) => w.key === key)) { this.continent = c; this.region = r; return }
+                    }
+                },
+                count (name) {
+                    const regions = this.continent ? { [name]: this.tree[this.continent][name] } : this.tree[name]
+                    return Object.values(regions).reduce((n, list) => n + list.length, 0)
+                },
+                open (name) {
+                    if (this.continent) { this.region = name; return }
+                    this.continent = name
+                    const regions = Object.keys(this.tree[name])
+                    if (regions.length === 1) this.region = regions[0]
+                },
+                worlds () { return this.continent && this.region ? this.tree[this.continent][this.region] ?? [] : [] },
+                // a world from another period only goes on a scene with no layers of the teacher's own
+                blocked (w) { return !!this.current && this.current.bundle !== w.bundle && this.current.own > 0 },
+                pick (key) { window.__stage25d?.pickWorld?.(key) },
+                pickNone () {
+                    if (this.none === 'build') { this.$dispatch('world-chooser-build'); return }
+                    window.__stage25d?.pickWorld?.('')
+                },
+    } }
     window.stage25dInspector = function stage25dInspector(id, names, poses) {
         const DOUBLE_CLICK_MS = 250;
         const HUD_HOLD_MS = 1500;
@@ -1394,9 +1733,10 @@
             setTimeout(poll, SPARK_POLL_MS);
         };
         const SHOWN = { x: 100, z: 1, y: 1, scale: 100, rotation: 1, opacity: 100 };
+        const CAMERA_PREVIEW_IDLE_MS = 400;   // a drag settles before the preview is drawn again
         const round = (v) => Math.round(v * 100) / 100;
         return {
-            names: names || {}, poses: poses || {}, info: null, series: null, look: [], ground: null, cam: null, hud: null, sparkOpen: false, sparkText: '', values: { x: 0, z: 0, y: 0, scale: 100, rotation: 0, opacity: 100 },
+            names: names || {}, poses: poses || {}, info: null, series: null, look: [], ground: null, strew: null, skies: null, sky: null, drift: 0.4, terrainAt: 0, farEdge: null, cam: null, camPreview: null, camFrames: null, camEnds: null, camEnd: 'from', camPlaying: false, previewSig: null, previewTimer: null, hud: null, sparkOpen: false, sparkText: '', values: { x: 0, z: 0, y: 0, scale: 100, rotation: 0, opacity: 100 },
             init() {
                 this.sync();
                 // an edit that ran on through a reload lands too
@@ -1408,17 +1748,32 @@
             sync() {
                 const stage = window.__stage25d;
                 if (!stage) return;
-                if (!id) { this.look = stage.lookControls?.() ?? []; this.ground = stage.groundSlots?.() ?? null; return; }
-                if (id === 'camera') { this.cam = stage.cameraInfo?.() ?? null; return; }
+                if (id === 'world') { this.look = stage.lookControls?.() ?? []; this.farEdge = stage.farEdgeInfo?.() ?? null; return; }
+                if (!id) return;
+                if (id === 'camera') {
+                    this.cam = stage.cameraInfo?.() ?? null;
+                    this.camFrames = stage.cameraFrames?.(this.camPreview) ?? null;
+                    this.camEnds = stage.cameraEnd ? { from: stage.cameraEnd('from'), to: stage.cameraEnd('to') } : null;
+                    this.queuePreview(stage);
+                    return;
+                }
                 this.info = stage.layerInfo?.(id) ?? null;
+                this.ground = id === 'terrain' ? (stage.groundSlots?.() ?? null) : null;
+                this.strew = id === 'terrain' ? (stage.strewInfo?.() ?? null) : null;
+                this.skies = id === 'sky' ? (stage.skyOptions?.() ?? []) : null;
+                this.sky = id === 'sky' ? (stage.daylightInfo?.() ?? null) : null;
+                if (id === 'sky') this.drift = (stage.lookControls?.() ?? []).find((c) => c.key === 'cloudDrift')?.value ?? this.drift;
                 this.series = stage.seriesOfLayer?.(id) ?? null;
                 for (const p of Object.keys(SHOWN)) {
                     const v = window.__timelineKeying?.value?.('s25:' + id, p);
-                    if (Number.isFinite(v)) this.values[p] = round(v * SHOWN[p]);
+                    if (Number.isFinite(v)) this.values[p] = round(v * this.factorOf(p, SHOWN[p]));
                 }
             },
+            /** The size of a picture with a known height reads as that height in metres (Bart 11-17: "170 is 1 meter 70"). */
+            get inMetres() { return id !== 'sky' && this.info?.baseM > 0; },
+            factorOf(prop, factor) { return prop === 'scale' && this.inMetres ? this.info.baseM : factor; },
             set(prop, shown, factor) {
-                const v = Number(shown) / factor;
+                const v = Number(shown) / this.factorOf(prop, factor);
                 if (!Number.isFinite(v)) return;
                 const target = 's25:' + id;
                 if (!window.__timelineKeying?.edit?.(target, prop, v, { flush: false })) {
@@ -1454,6 +1809,7 @@
             /** A click on the picture changes it, unless it was the start of a double-click, which edits it. */
             pickPicture() {
                 clearTimeout(this._picking);
+                if (id === 'sky') return;   // the Sky panel has its own grid of skies
                 this._picking = setTimeout(() => {
                     this.$store.view.showTab('icons');
                     this.$nextTick(() => window.dispatchEvent(new CustomEvent('stage25d-replace', { detail: { kind: this.info?.role } })));
@@ -1479,17 +1835,127 @@
             /** Another character in the same stance. */
             async character(series) { await window.__stage25d?.switchCharacter?.(id, series); this.sync(); },
             setLook(key, value) { window.__stage25d?.setLook?.(key, value); },
+            /** The Sky panel (stage25d-sky): a time tile painted in that time's own sky, its icon readable on it. */
+            tileSky(time) {
+                const t = this.sky?.times?.find((x) => x.id === time);
+                if (!t) return '';
+                const dark = time === 'night';   // the label sits on the tile's lower, lighter half
+                return `background: linear-gradient(to bottom, ${t.sky.top}, ${t.sky.mid} 55%, ${t.sky.horizon}); color: ${dark ? 'var(--color-base-content)' : 'var(--color-base-100)'}`;
+            },
+            /** A panel slider's fill (.range-panel reads --range-pct), for a 0..1 value. */
+            fill(v) { const p = Math.round((Number(v) || 0) * 100); return `--range-pct: ${p}%; --range-t: ${p / 100}`; },
+            /** Change the time of day: live on the canvas, saved, one undo step (engine setDaylight). */
+            async daylight(patch) {
+                await window.__stage25d?.setDaylight?.(patch);
+                this.sky = window.__stage25d?.daylightInfo?.() ?? this.sky;
+            },
+            // a time brings its own sky and sun (a moved sun can sit under the land): a painted sky of another time
+            // gives way to the period's painted sky of this one, else to the scene's own sky in this time's colours
+            async setTime(time) {
+                const own = this.sky?.own;
+                const pic = own ? null : window.__stage25d?.paintedSkyFor?.(time);
+                if (pic && pic !== this.sky?.asset) await this.pickSky(pic);
+                await this.daylight({ time, sun: null, colours: null, ...(!own && !pic ? { painted: false } : {}) });
+            },
+            setColour(key, hex) { this.daylight({ colours: { ...(this.sky?.ownColours ?? {}), [key]: hex } }); },
+            resetColours() { this.daylight({ colours: null }); },
+            /** The cut-outs the sky draws its clouds from: all of them is no list; the last one stays on. */
+            cloudPatch(amount, on) {
+                const all = this.sky?.clouds ?? [];
+                return { amount, ...(on.length && on.length < all.length ? { assets: on } : {}) };
+            },
+            toggleCloud(id) {
+                const on = (this.sky?.clouds ?? []).filter((c) => c.on).map((c) => c.id);
+                const next = on.includes(id) ? on.filter((x) => x !== id) : [...on, id];
+                if (next.length) this.daylight({ clouds: this.cloudPatch(this.sky.amount, next) });
+            },
+            setAmount(v) { this.daylight({ clouds: this.cloudPatch(v, (this.sky?.clouds ?? []).filter((c) => c.on).map((c) => c.id)) }); },
+            setSun(axis, v) { this.daylight({ sun: { ...(this.sky?.sun ?? {}), [axis]: v } }); },
+            autoSun() { this.daylight({ sun: null }); },
+            ownSky() { this.daylight({ painted: false }); },
+            /** Snow, rain or dry (''): the values the sliders hold stay with it, so Snow after Rain keeps the amount. */
+            setWeatherKind(kind) {
+                const w = this.sky?.weather ?? {};
+                this.daylight({ weather: kind ? { kind, amount: w.amount, wind: w.wind, size: w.size, speed: w.speed } : null });
+            },
+            setWeather(field, v) { if (this.sky?.weather?.kind) this.daylight({ weather: { ...this.sky.weather, [field]: v } }); },
+            /** A weather slider's fill: its value as a share of its range (wind runs -1..1). */
+            weatherShare(field, min, max) { return ((this.sky?.weather?.[field] ?? min) - min) / (max - min); },
+            /** The last cloud cut-out that is on stays on (Cloud cover 0 is the clear sky). */
+            lastCloud(c) { return c.on && (this.sky?.clouds ?? []).filter((x) => x.on).length === 1; },
+            /** Put a library world under the scene, or none: live, and saved. */
+            /** A ready-made world under the scene, or none (''): the server writes it, the stage rebuilds from the scene. */
+            // Save as world: the stage as it looks now is the tile's picture (a small JPEG), the scene's place the world
+            async saveWorld(name) { const still = await window.__stage25d?.still?.(320).catch(() => null); await this.$wire.saveStage25dWorldAs(name, still ?? null); },
             /** Frame the start or the end of the camera move on the canvas. */
-            frame(end) { window.__timelineKeying?.seekTo?.(end); this.sync(); },
+            frame(end) { this.camEnd = end; window.__timelineKeying?.seekTo?.(end); this.sync(); },
+            /** Draw the camera preview again once the start or end has settled (at once the first time). */
+            queuePreview(stage) {
+                const sig = JSON.stringify(stage.cameraEnds?.() ?? null);
+                if (sig === this.previewSig) return;
+                this.previewSig = sig;
+                clearTimeout(this.previewTimer);
+                this.previewTimer = setTimeout(async () => {
+                    const shot = await stage.cameraPreview?.();
+                    if (!shot || this.previewSig !== sig) return;
+                    this.camPreview = shot;
+                    this.camFrames = stage.cameraFrames(shot);
+                }, this.camPreview ? CAMERA_PREVIEW_IDLE_MS : 0);
+            },
+            /** A frame on the preview: placed, sized and leaned as the camera is; the smaller one on top. */
+            frameStyle(end) {
+                const r = this.camFrames?.[end];
+                if (!r) return '';
+                return `left: ${(r.x - r.w / 2) * 100}%; top: ${(r.y - r.h / 2) * 100}%; width: ${r.w * 100}%; height: ${r.h * 100}%; transform: rotate(${-r.roll}deg); z-index: ${Math.round((1 - r.w) * 100) + 1}`;
+            },
             /** Back to the still camera: no move. */
             stillCamera() { window.__stage25d?.resetCamera?.(); this.sync(); },
-            cameraValue(prop, value) { window.__stage25d?.setCameraValue?.(prop, value); this.sync(); },
+            /** One end of the move typed in its section. */
+            setEnd(end, patch) { if (Object.values(patch).every(Number.isFinite)) window.__stage25d?.setCameraEnd?.(end, patch); this.sync(); },
+            /** Play the scene from its start, so the canvas shows the camera move; again to pause. */
+            playCamera() {
+                const keying = window.__timelineKeying;
+                if (keying?.playing?.()) return keying.pause?.();
+                keying?.seekTo?.('from');
+                keying?.play?.();
+            },
             cameraMotion(patch) { window.__stage25d?.setCameraMotion?.(patch); this.sync(); },
-            /** The floor's ground pictures near to far: change one, add one (40 m past the last), take one off. */
-            async setGround(rows) { await window.__stage25d?.setGroundSlots?.(rows); this.sync(); },
+            /** The terrain's slots near to far: change one, add one (40 m past the last), take one off. */
+            async setGround(rows) { await window.__stage25d?.setGroundSlots?.(rows); window.__stage25d?.select?.('terrain'); this.sync(); },
             groundRow(i, patch) { this.setGround(this.ground.rows.map((r, n) => (n === i ? { ...r, ...patch } : r))); },
             addGround() { const last = this.ground.rows.at(-1); this.setGround([...this.ground.rows, { asset: last?.asset ?? this.ground.options[0]?.id, from_m: (last?.from_m ?? 0) + 40 }]); },
-            removeGround(i) { this.setGround(this.ground.rows.filter((_, n) => n !== i)); },
+            removeGround(i) { this.terrainAt = 0; window.__stage25d?.pickTerrainSlot?.(0); this.setGround(this.ground.rows.filter((_, n) => n !== i)); },
+            optionOf(id) { return this.ground?.options.find((o) => o.id === id) ?? null; },
+            // the terrain's plants (Bart 11-24): which grow (on/off per plant, all as the teacher chose them) and a new throw
+            async setStrew(patch) { await window.__stage25d?.setStrew?.(patch); window.__stage25d?.select?.('terrain'); this.sync(); },
+            // the tile and the seed change here at once, so a second click before the rebuild is done builds on the first
+            togglePlant(key) { this.strew = { ...this.strew, own: true, plants: this.strew.plants.map((p) => (p.key === key ? { ...p, on: !p.on } : p)) }; this.setStrew({ plants: this.strew.plants.filter((p) => p.on).map((p) => p.key) }); },
+            shufflePlants() { this.strew = { ...this.strew, seed: (this.strew.seed % 999999) + 1 }; this.setStrew({ seed: this.strew.seed }); },
+            plantCell(p) { const [u, v, du, dv] = p.cell; const x = du < 1 ? (u / (1 - du)) * 100 : 0, y = dv < 1 ? (v / (1 - dv)) * 100 : 0; return `background-image: url('${p.url}'); background-size: ${100 / du}% ${100 / dv}%; background-position: ${x}% ${y}%; background-repeat: no-repeat`; },
+            /** A tile is the one the Assets tab replaces: picked, the tab opens on terrain pictures. */
+            pickTerrain(i) { this.terrainAt = i; window.__stage25d?.pickTerrainSlot?.(i); },
+            /** The Sky and Terrain panels carry their own grid of pictures (Bart 11-11), not a trip to the Assets tab. */
+            async pickSky(assetId) { await window.__stage25d?.swapAsset?.('sky', assetId); window.__stage25d?.select?.('sky'); this.sync(); },
+            terrainDrag(e) { const t = Array.from(e.dataTransfer?.types ?? []); return t.includes('application/x-lp-stage25d') || t.includes('application/x-lp-terrain-slot'); },
+            /** A tile dragged onto another: the pictures swap places, the distances stay. A terrain picture from the Assets
+             *  tab: onto a tile it replaces that picture, onto the list it is one more slot. */
+            dropTerrain(e, at) {
+                const rows = this.ground?.rows ?? [];
+                const moved = e.dataTransfer.getData('application/x-lp-terrain-slot');
+                if (moved !== '') {
+                    const from = Number(moved), to = at ?? rows.length - 1;
+                    if (from === to) return;
+                    const looks = rows.map(({ from_m, ...rest }) => rest);
+                    const [one] = looks.splice(from, 1);
+                    looks.splice(to, 0, one);
+                    this.terrainAt = to;
+                    return void this.setGround(looks.map((l, k) => ({ ...l, from_m: rows[k].from_m })));
+                }
+                const id = e.dataTransfer.getData('application/x-lp-stage25d');
+                if (!this.optionOf(id)) return;
+                if (at === null) return void this.setGround([...rows, { asset: id, from_m: (rows.at(-1)?.from_m ?? 0) + 40 }]);
+                this.groundRow(at, { asset: id, flip: false });
+            },
         };
     };
 
@@ -1498,11 +1964,18 @@
     window.stage25dAssets = function stage25dAssets() {
         return {
             lib: null, kind: 'all', query: '', selected: null, fill: null,
-            labels: @js(['all' => __('All'), 'sky' => __('Sky'), 'bg' => __('Backdrop'), 'mid' => __('Middle ground'), 'fg' => __('Foreground'), 'prop' => __('Props'), 'ground' => __('Ground'), 'near_ground' => __('Near ground'), 'decal' => __('On the ground'), 'figure' => __('Characters'), 'band' => __('Ground bands'), 'ground_band' => __('Ground bands'), 'vfx' => __('VFX'), 'cutouts' => __('My cut-outs')]),
+            // skies and terrains are picked in the Sky and Terrain panels' own grids (Bart 11-11: "hide terrain and sky
+            // assets from the asset list"); only filling a scene's empty sky or terrain opens this tab on them
+            ownPanel: ['sky', 'ground'],
+            labels: @js(['all' => __('All'), 'sky' => __('Sky'), 'bg' => __('Backdrop'), 'mid' => __('Middle ground'), 'fg' => __('Foreground'), 'prop' => __('Props'), 'ground' => __('Terrain'), 'near_ground' => __('Near ground'), 'decal' => __('On the ground'), 'figure' => __('Characters'), 'band' => __('Ground bands'), 'ground_band' => __('Ground bands'), 'vfx' => __('VFX'), 'cloud' => __('Clouds'), 'cutouts' => __('My cut-outs'), 'characters' => __('My characters')]),
             init() { this.sync(); },
-            sync() {
+            // id: the editor id just selected (scene-object-selected). The stage may still hold the backdrop it had (its
+            // own listener can run after this one), so the click decides: the ship kept the Terrain shelf (Bart 11-11)
+            sync(id = null) {
                 this.lib = window.__stage25d?.library?.() ?? null;
-                this.selected = window.__stage25d?.backdrop ?? window.__stage25d?.selection ?? null;
+                this.selected = id
+                    ? (/^s25_(sky|terrain|band-\d+)$/.exec(id)?.[1] ?? (id === 's25_world' ? null : id))
+                    : (window.__stage25d?.backdrop ?? window.__stage25d?.selection ?? null);
                 if (!(window.__stage25d?.empty ?? []).includes(this.fill)) this.fill = null;   // that part has its picture now, or this is another scene
             },
             /** Change picture: this tab in Replace mode, showing the pictures of the selected one's own kind. */
@@ -1511,9 +1984,7 @@
             // those are the one shelf. Everything else picks from every shelf.
             get kinds() {
                 if (this.fill) return [this.fill];
-                if (/^band-\d+$/.test(String(this.selected))) return ['band'];
-                if (this.selected === 'sky') return ['sky'];
-                return ['all', ...new Set((this.lib?.assets ?? []).map((a) => a.shelf))];
+                return ['all', ...new Set((this.lib?.assets ?? []).map((a) => a.shelf).filter((k) => !this.ownPanel.includes(k)))];
             },
             /** The shelf on show: the chosen one when the selection takes it, else the selection's own. */
             get active() { return this.kinds.includes(this.kind) ? this.kind : this.kinds[0]; },
@@ -1521,9 +1992,15 @@
             get shown() {
                 const q = this.query.trim().toLowerCase();
                 const kind = this.active;
-                const rows = (this.lib?.assets ?? []).filter((a) => (kind === 'all' || (kind === 'band' ? a.band : a.shelf === kind))
+                const rows = (this.lib?.assets ?? []).filter((a) => (this.fill || !this.ownPanel.includes(a.shelf))
+                    && (kind === 'all' || (kind === 'band' ? a.band : a.shelf === kind))
                     && (!q || a.label.toLowerCase().includes(q) || a.tags.some((t) => t.includes(q))));
                 return window.__stage25d?.tiles?.(rows) ?? rows.map((a) => ({ id: a.id, asset: a, series: null, count: 1 }));
+            },
+            /** The Character tab on a new person (resources/js/editor/character-tab.js); Save adds it to this scene. */
+            newCharacter() {
+                const target = window.__stage25d?.newCharacter?.();
+                if (target) window.dispatchEvent(new CustomEvent('image-edit:open', { detail: target }));
             },
             /** A series on a selected figure switches who stands there and keeps the pose; anything else replaces or adds. */
             pick(tile) {
@@ -1532,7 +2009,11 @@
                 if (this.fill === 'sky') return void stage.swapAsset('sky', tile.asset.id);
                 if (this.fill === 'ground') return void stage.setGroundSlots([{ asset: tile.asset.id, from_m: 0 }]);
                 const at = stage.selection;
-                if (stage.backdrop) stage.swapAsset(stage.backdrop, tile.asset.id);
+                // the Assets list is never narrowed by a selection (Bart 11-11): with the sky or the terrain selected a
+                // picture goes in the usual way (a sky replaces the sky, a terrain the terrain, the rest is a new layer)
+                const band = /^band-\d+$/.test(String(stage.backdrop ?? ''));
+                if (band && tile.asset.shelf === 'band') stage.swapAsset(stage.backdrop, tile.asset.id);
+                else if (stage.backdrop) stage.addLayer(tile.asset.id);
                 else if (at !== null && tile.series && stage.seriesOfLayer?.('layer-' + at)) stage.switchCharacter('layer-' + at, tile.series);
                 else if (at !== null) stage.swapAsset('layer-' + at, tile.asset.id); else stage.addLayer(tile.asset.id);
             },
@@ -1552,7 +2033,32 @@
                 this.refresh();
                 setInterval(() => { if (!this.dragging && window.Alpine?.store('view')?.objects) this.refresh(); }, 2000);
                 window.addEventListener('objscene-changed', () => this.refresh());   // scene switched → relist layers
+                // Choices added or removed (EditsSceneLinks): the Choices row comes or goes.
+                window.addEventListener('scene-choices', (e) => {
+                    if (window.__objScene && (e.detail?.sceneId ?? null) === window.__objScene.sceneId) window.__objScene.choices = !!e.detail?.has;
+                    this.refresh();
+                });
                 this.$nextTick(() => this.initSortable());
+                // The canvas right-click menu: one document listener for the page's life, pointed at the live list.
+                window.__layerMenuCanvas = (e) => this.canvasMenu(e);
+                // Cmd-G groups the picked stage layers (or the selected one), Shift-Cmd-G takes the selected group apart.
+                window.__layerGroupKey = (e) => {
+                    const obj = this.items.find((i) => i.id === this.selectedId) ?? this.items.find((i) => i.id === this.picked[0]);
+                    if (!obj) return;
+                    if (e.shiftKey && this.groupOf(obj)) { e.preventDefault(); this.ungroup(obj); return; }
+                    if (!e.shiftKey && this.canPick(obj)) { e.preventDefault(); this.groupLayers(this.picked.length > 1 ? this.items.find((i) => i.id === this.picked[0]) : obj); }
+                };
+                if (!window.__layerMenuCanvasMounted) {
+                    window.__layerMenuCanvasMounted = true;
+                    document.addEventListener('contextmenu', (e) => window.__layerMenuCanvas?.(e));
+                    // What had focus before the press: a right-press puts focus in a text box itself, so only a text that was
+                    // already being typed in keeps the browser's own menu (spelling).
+                    document.addEventListener('pointerdown', () => { window.__layerMenuFocus = document.activeElement; }, true);
+                    window.addEventListener('keydown', (e) => {
+                        if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'g' || window.__isTypingTarget?.(e.target)) return;
+                        window.__layerGroupKey?.(e);
+                    });
+                }
                 // Compact (icons-only) toggle via a data attribute, NOT a CSS container query:
                 // container-type would make this panel a containing block for SortableJS's
                 // position:fixed drag ghost, offsetting/clipping it and breaking layer reordering.
@@ -1569,6 +2075,17 @@
                 return Number.isFinite(t.z) ? t.z : (t.kind === 'rect' ? 0 : 1);
             },
             iconSvg(obj) { return window.__objIcons[obj.icon] || ''; },
+            // Hide / show through the timeline's eye (one hidden state). keyingTick: the timeline is rebuilt per
+            // scene and publishes window.__timelineKeying anew; the bump makes the rows read the new one.
+            keyingTick: 0,
+            _dragEndAt: 0,
+            hideTarget(obj) { this.keyingTick; return window.__timelineKeying?.hideTarget?.(obj.id) ?? null; },
+            isHidden(obj) { const t = this.hideTarget(obj); return !!t && !!window.__timelineKeying?.isHidden?.(t); },
+            toggleHidden(obj) {
+                if (performance.now() - this._dragEndAt < 300) return;   // the click a drag ends with
+                const t = this.hideTarget(obj);
+                if (t) window.__timelineKeying.toggleHidden(t);
+            },
             /**
              * The artwork overlay the teacher is actually looking at.
              *
@@ -1585,9 +2102,11 @@
                 // insertion order. Mirrors the canvas stacking so the list reads like a layers panel.
                 const withZ = texts.map((t, i) => ({ t, i, z: this.effZ(t) }));
                 withZ.sort((a, b) => (b.z - a.z) || (b.i - a.i));
+                // locked: the canvas lets presses through (the right-click menu's Lock); pinnable/pinned: Pin to map, on a live map only.
+                const textPin = !!window.__lessonTextLayer?.canPin?.();
                 const textItems = withZ.map(({ t }) => t.kind === 'rect'
-                    ? { id: t.id, icon: t.side === 'right' ? 'panelR' : 'panelL', label: t.side === 'right' ? @js(__('Right half')) : @js(__('Left half')), bg: false }
-                    : { id: t.id, icon: 'text', label: (t.text || @js(__('Text'))).slice(0, 40), bg: false });
+                    ? { id: t.id, icon: t.side === 'right' ? 'panelR' : 'panelL', label: ({ full: @js(__('Full screen')), right: @js(__('Right half')), top: @js(__('Top half')), bottom: @js(__('Bottom half')) })[t.side] ?? @js(__('Left half')), bg: false, text: true, locked: !!t.locked }
+                    : { id: t.id, icon: 'text', label: (t.text || @js(__('Text'))).slice(0, 40), bg: false, text: true, locked: !!t.locked, pinnable: textPin, pinned: t.anchor === 'map' });
                 // Clipart / artwork / embed layers (own overlay, drag-reorderable). _layers is bottom-first
                 // (last painted = on top), so reverse it to list front-most first like the text rows.
                 const objKind = (window.__objScene || {}).kind;
@@ -1598,25 +2117,46 @@
                     ({ id: 'dio_' + i.id, icon: 'photo', label: i.label || i.id, bg: false, dio: true }));
                 // Stage25d layers (config.stage25d.set.layers): front-most first. Pinned like the diorama's: they stack by depth.
                 // True front-to-back: the nearest on the ground first, and at one distance the later layer is in front.
-                const s25Items = [...(window.__stage25d?.items?.() ?? [])].filter((i) => i.id !== 'camera' && !i.backdrop)
+                const s25All = window.__stage25d?.items?.() ?? [];
+                const s25Sorted = [...s25All].filter((i) => i.id !== 'camera' && !i.backdrop && !i.scenery && !i.isGroup)
                     .map((i, at) => ({ i, at })).sort((a, b) => ((a.i.z ?? 22) - (b.i.z ?? 22)) || (b.at - a.at))
-                    .map(({ i }) => ({ id: 's25_' + i.id, icon: i.icon || 'photo', label: i.label || i.id, bg: false, s25: true }));
+                    .map(({ i }) => ({ id: 's25_' + i.id, icon: i.icon || 'photo', label: i.label || i.id, bg: false, s25: true, locked: !!i.locked, inGroup: !!i.group, groupId: i.group ?? null }));
+                // A group (Bart 11-25, as in Photoshop) is a row of its own, where its front-most layer stands, with its layers
+                // indented under it. It stacks by depth like them, so it is never dragged (data-s25group).
+                const s25Groups = new Map(s25All.filter((i) => i.isGroup).map((g) => [g.id.slice(6), { id: 's25_' + g.id, icon: 'group', label: g.label, bg: false, s25: true, s25group: true, groupId: g.id.slice(6) }]));
+                const s25Items = [];
+                const s25Done = new Set();
+                for (const row of s25Sorted) {
+                    if (s25Done.has(row.id)) continue;
+                    if (!row.groupId || !s25Groups.has(row.groupId)) { s25Items.push({ ...row, inGroup: false }); continue; }
+                    s25Items.push(s25Groups.get(row.groupId));
+                    for (const m of s25Sorted.filter((r) => r.groupId === row.groupId)) { s25Items.push(m); s25Done.add(m.id); }
+                }
                 // The painted landscape (ground bands, nearest first) and the sky are the stage's backdrop: rows at the very
                 // back, picture swappable, not restackable (s25sky: pinned like the sky).
-                const s25Sky = (window.__stage25d?.items?.() ?? []).filter((i) => i.backdrop)
-                    .map((i) => ({ id: 's25_' + i.id, icon: i.icon || 'photo', label: i.id === 'sky' ? @js(__('Sky')) : i.label, bg: false, s25: true, s25sky: true }));
+                // Grouped under "World" (Bart, 2026-11-10/11): one ground and one sky, never copied or deleted, only swapped.
+                // The World row itself is selectable: it opens the world's own settings (picker and look).
+                // The strips (ground bands) live inside Terrain (Bart 11-12: "only 1 layer which is terrain"): its panel lists them.
+                const s25Backdrop = (window.__stage25d?.items?.() ?? []).filter((i) => (i.backdrop || i.scenery) && !String(i.id).startsWith('band-'))
+                    .map((i) => ({ id: 's25_' + i.id, icon: i.icon || 'photo', label: i.id === 'sky' ? @js(__('Sky')) : i.id === 'terrain' ? @js(__('Terrain')) : i.label, bg: false, s25: true, s25sky: true, inGroup: true, removable: !!i.scenery }));
+                const s25Sky = s25Backdrop.length ? [{ id: 's25_world', icon: 'group', label: @js(__('World')), bg: false, s25: true, s25sky: true }, ...s25Backdrop] : [];
                 // The camera: selected, the canvas frames its move (drag, scroll, pinch). Pinned, never copied or deleted.
                 if (window.__stage25d) s25Sky.push({ id: 's25_camera', icon: 'camera', label: @js(__('Camera')), bg: false, s25: true, s25sky: true, cam: true });
+                const artPin = !!artLayer?.canPin?.();
                 const artItems = [...arts].reverse().map((a) =>
                     ({ id: 'art_' + a.asset_id, icon: a.embed ? (a.embed.type === 'video' ? 'photo' : 'map') : 'photo',
-                       label: a.title || (a.embed ? (a.embed.type === 'video' ? @js(__('Video')) : @js(__('3D model'))) : @js(__('Icon'))), bg: false, art: true }));
+                       label: a.title || (a.embed ? (a.embed.type === 'video' ? @js(__('Video')) : @js(__('3D model'))) : @js(__('Icon'))), bg: false, art: true,
+                       locked: !!a.locked, pinnable: artPin && a.kind !== 'arrow', pinned: a.anchor === 'map' }));
                 // The clipart group sits above the text objects only when the teacher dragged it there
                 // (config.clipart_on_top → the overlay host's z-index is raised above the text layer).
                 const onTop = !!(artLayer && artLayer.onTop);
                 // Speech balloons are drawn over everything: listed first, never restacked by hand.
                 const balloonItems = (window.__balloons?.list() ?? []).map((b) =>
                     ({ id: b.id, icon: 'balloon', label: b.text, bg: false, bal: true }));
-                const items = [...balloonItems, ...(onTop ? [...artItems, ...textItems] : [...textItems, ...artItems]), ...dioItems, ...s25Items, ...s25Sky];
+                // The Choices layer fades in over everything when the scene is over: listed first, pinned.
+                const choiceItems = (window.__objScene || {}).choices
+                    ? [{ id: '__choices__', icon: 'choices', label: @js(__('Choices')), bg: true, section: 'choices' }] : [];
+                const items = [...choiceItems, ...balloonItems, ...(onTop ? [...artItems, ...textItems] : [...textItems, ...artItems]), ...dioItems, ...s25Items, ...s25Sky];
                 // Bottom layer(s), pinned (not drag-reorderable). A Route waypoint scene lists its own
                 // stack — the Gallery overlay ON TOP of the Waypoint map — instead of a bare Background;
                 // every other scene lists a single Background (or Slideshow for a standalone gallery).
@@ -1635,11 +2175,13 @@
                     if (objKind === 'game' && (window.__objScene || {}).gameType === 'quiz') {
                         items.push({ id: '__quiz__', icon: 'quiz', label: @js(__('Quiz')), bg: true, section: 'quiz' });
                     }
-                    items.push({ id: '__bg__', icon: 'photo', label: objKind === 'gallery' ? @js(__('Slideshow')) : @js(__('Background')), bg: true, section: 'bg' });
+                    // A map scene's bottom object IS the map: the Map block (Bart 11-23), as the timeline names it.
+                    if (objKind === 'map') items.push({ id: '__bg__', icon: 'map', label: @js(__('Map block')), bg: true, section: 'bg' });
+                    else items.push({ id: '__bg__', icon: (window.__objScene || {}).loop ? 'video' : 'photo', label: objKind === 'gallery' ? @js(__('Slideshow')) : @js(__('Background')), bg: true, section: 'bg' });
                 }
                 // Skip the re-render (and its churn under SortableJS) when nothing actually changed —
                 // the 2s poll would otherwise rebuild identical rows and fight the drag layer.
-                const sig = items.map((i) => i.id + ':' + i.icon + ':' + i.label).join('|');
+                const sig = items.map((i) => i.id + ':' + i.icon + ':' + i.label + ':' + (i.locked ? 'L' : '') + (i.pinnable ? 'p' : '') + (i.pinned ? 'P' : '') + (i.groupId ?? '')).join('|');
                 if (sig === this._sig) return;
                 this._sig = sig;
                 this.items = items;
@@ -1656,7 +2198,7 @@
                     // adjust button ([data-nodrag]) opts out so tapping it doesn't start a drag.
                     draggable: '[data-obj-id]',
                     // Diorama rows stack by depth on the floor, never by hand: pinned like the background.
-                    filter: '[data-bg], [data-nodrag], [data-dio], [data-s25sky], [data-bal]',
+                    filter: '[data-bg], [data-nodrag], [data-dio], [data-s25sky], [data-bal], [data-s25group]',
                     preventOnFilter: false,         // keep the adjust button's own click working
                     // Pointer-based dragging (not native HTML5 DnD): more reliable inside this
                     // fixed-position panel and works consistently across browsers.
@@ -1667,6 +2209,7 @@
                     onStart: (evt) => { this.dragging = true; evt.item._objNext = evt.item.nextSibling; window.__objectListShield(list, true); },
                     onEnd: (evt) => {
                         this.dragging = false;
+                        this._dragEndAt = performance.now();
                         window.__objectListShield(list, false);
                         // Read the new top→bottom order Sortable applied (BG has no data-obj-id).
                         const ids = [...evt.to.querySelectorAll('[data-obj-id]')].map((el) => el.dataset.objId);
@@ -1721,11 +2264,19 @@
             // (the layer broadcasts back so canvas↔list stay in sync), and scroll it into view.
             select(obj) {
                 this.selectedId = obj.id;
+                this.picked = [];
                 if (obj.voyage) {
                     // Route waypoint layers → open the Format inspector and focus the Waypoint tab
                     // (Gallery also scrolls to its section). The voyage inspector listens for this.
                     try { window.dispatchEvent(new CustomEvent('inspector-open')); } catch (_) { /* noop */ }
                     try { window.dispatchEvent(new CustomEvent('voyage-obj-focus', { detail: { which: obj.voyage } })); } catch (_) { /* noop */ }
+                    return;
+                }
+                if (obj.section === 'choices') {
+                    // The Choices layer is a selection of its own: the stage shows its card and the timeline
+                    // lights its row. Going through the background's select gave the row back to the map.
+                    window.dispatchEvent(new CustomEvent('scene-object-selected', { detail: { id: '__choices__' } }));
+                    this.locate(obj);
                     return;
                 }
                 if (obj.bg) {
@@ -1759,6 +2310,105 @@
                 if (!obj || obj.bg) return;
                 window.Livewire.dispatch('scene:delete-object', { objectId: obj.id });
             },
+            // Right-click on a row: select it and open Duplicate / Delete at the pointer. Rows that can't be
+            // removed (the background, fixed scenery) have no menu, so the browser's own stays away too.
+            menuObj: null,
+            canPaste: false,
+            pasteOnly: false,
+            // The menu is teleported to <body> (x-teleport) so it opens over the canvas with the list hidden: found by its attribute.
+            menuEl() { return document.querySelector('[data-obj-menu]'); },
+            closeMenu() { try { this.menuEl()?.hidePopover(); } catch (_) {} },
+            // Returns whether it opened, so the canvas keeps the browser's own menu when there is nothing to offer.
+            openMenu(obj, e) {
+                if (!obj) return false;
+                this.canPaste = !!window.__objectClipboard?.has();
+                // The background and the pinned rows can't be copied or deleted, but an empty scene has only those, and it is
+                // the usual place to paste: with a copy waiting, they open a menu with Paste alone.
+                this.pasteOnly = !!(obj.bg || (obj.s25sky && !obj.removable));
+                if (this.pasteOnly && !this.canPaste) return false;
+                if (!this.pasteOnly && !this.picked.includes(obj.id)) this.select(obj);   // a picked row keeps the others picked (Group)
+                this.menuObj = obj;
+                const m = this.menuEl();
+                if (!m) return false;
+                m.style.left = Math.min(e.clientX, innerWidth - 200) + 'px';
+                m.style.top = Math.min(e.clientY, innerHeight - 260) + 'px';
+                // On a Mac the menu event comes on the press: shown then, the release would light-dismiss it at once. Wait for it.
+                const show = () => { try { m.showPopover(); } catch (_) {} };
+                if (e.buttons) window.addEventListener('pointerup', () => setTimeout(show), { once: true, capture: true });
+                else show();
+                return true;
+            },
+            /**
+             * Right-click on the canvas (Bart 2026-11-25, "as in Photoshop"): the same menu as a row's, for the layer under
+             * the pointer. A text box, a balloon or a picture is the element under it; on the 2.5D stage it is the picture
+             * painted there (stage25d/interact.js pickAt), locked ones too, so a locked layer can be unlocked where it is.
+             * Nothing there: Paste alone, with a copy waiting. Typing in a text keeps the browser's menu (spelling).
+             */
+            canvasMenu(e) {
+                const t = e.target;
+                if (!t?.closest?.('#lesson-canvas-root') || this.$wire?.titleSelected) return;
+                if (t.closest('[contenteditable="true"], input, textarea')?.contains(window.__layerMenuFocus ?? document.activeElement)) return;
+                this._sig = null;
+                this.refresh();
+                const id = this.objectIdAt(e);
+                const obj = (id && this.items.find((i) => i.id === id)) || { id: '__stage__', bg: true };
+                if (this.openMenu(obj, e)) e.preventDefault();
+            },
+            objectIdAt(e) {
+                const t = e.target;
+                const text = t.closest('[data-text-id]');
+                if (text) return text.dataset.textId;
+                const bal = t.closest('[data-balloon-id]');
+                if (bal) return bal.dataset.balloonId;
+                const art = t.closest('[data-layer-id^="art_"]');
+                if (art) return art.dataset.layerId;
+                const s25 = window.__stage25d?.pickAt?.(e.clientX, e.clientY);
+                return s25 ? 's25_' + s25 : null;
+            },
+            // Lock: text boxes save it with the texts (TextOverlayLayer.setLocked); pictures and stage layers on the server
+            // (LocksSceneObjects). Either way one Cmd-Z takes it back.
+            canLock(obj) { return !!obj && !obj.bg && !!(obj.text || obj.art || (obj.s25 && !obj.s25sky && !obj.s25group)); },
+            setLocked(obj, locked) {
+                if (!this.canLock(obj)) return;
+                obj.locked = locked;
+                const relist = () => { this._sig = null; this.refresh(); };
+                if (obj.text) { window.__lessonTextLayer?.setLocked?.(obj.id, locked); relist(); }
+                else this.$wire.lockObject(obj.id, locked).then(relist);
+            },
+            // Several stage layers picked at once (Shift- or Cmd-click on their rows), for Group.
+            picked: [],
+            canPick(obj) { return !!obj?.s25 && !obj.s25sky && !obj.s25group; },
+            togglePicked(obj) {
+                const now = this.picked.length ? this.picked : (this.selectedId && this.items.find((i) => i.id === this.selectedId && this.canPick(i)) ? [this.selectedId] : []);
+                this.picked = now.includes(obj.id) ? now.filter((id) => id !== obj.id) : [...now, obj.id];
+            },
+            // Group: the picked layers when the menu is on one of them, else the layer under it. Ungroup: a group, or a layer's own group.
+            canGroup(obj) { return this.canPick(obj); },
+            groupOf(obj) { return obj?.s25group ? obj.groupId : (obj?.inGroup ? obj.groupId : null); },
+            groupLayers(obj) {
+                const ids = this.picked.includes(obj?.id) && this.picked.length > 1 ? this.picked : [obj?.id];
+                const indexes = ids.filter((id) => /^s25_layer-\d+$/.test(id ?? '')).map((id) => Number(id.slice(10)));
+                if (indexes.length) this.$wire.groupStage25dLayers(indexes);
+                this.picked = [];
+            },
+            ungroup(obj) {
+                const id = this.groupOf(obj);
+                if (id) this.$wire.ungroupStage25d(id);
+            },
+            // Pin to map: the same toggle as the inspector's switch (togglePin on the overlay), so the two always agree.
+            togglePin(obj) {
+                if (!obj?.pinnable) return;
+                if (obj.art) this.artOverlay()?.togglePin?.(Number(obj.id.slice(4)));
+                else window.__lessonTextLayer?.togglePin?.(obj.id);
+                this._sig = null;
+                this.refresh();
+            },
+            // Copy / Paste: the same object copy as Cmd-C / Cmd-V, so a paste in another scene lands where it was.
+            copyObject(obj) {
+                if (!obj || obj.bg) return;
+                window.__objectClipboard?.copy([obj.id]);
+            },
+            pasteObjects() { window.__objectClipboard?.paste(); },
             // Same server route as Cmd-D (scene:duplicate-objects); the copy comes back selected.
             duplicateObject(obj) {
                 if (!obj || obj.bg) return;
@@ -1778,7 +2428,7 @@
                     // row used to scroll a panel that might not even be showing.
                     window.dispatchEvent(new CustomEvent('inspector-open'));
                     const panel = () => document.querySelector('aside[x-ref="inspectorPanel"]');
-                    const find = () => panel()?.querySelector(obj.section === 'quiz' ? '[data-quiz-section]' : '[data-bg-section]');
+                    const find = () => panel()?.querySelector(obj.section === 'quiz' ? '[data-quiz-section]' : obj.section === 'choices' ? '[data-scene-links-inspector]' : '[data-bg-section]');
                     const flash = (target) => {
                         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
                         target.style.transition = 'box- .2s';
@@ -1916,26 +2566,22 @@
         <a href="{{ $isGuestDemo ? route('home') : route('teacher.lessons.index') }}" wire:navigate data-editor-exit
            class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary"
            data-tooltip="{{ $wizardExitLabel }}" aria-label="{{ $wizardExitLabel }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-            </svg>
+            <x-ui.icon name="exit" class="h-6 w-6" />
         </a>
         {{-- View menu — show/hide workspace surfaces (Keynote's View) --}}
         <div class="relative">
             <button type="button" @click="viewOpen = !viewOpen"
-                    class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-slate-800 hover:text-primary"
-                    :class="viewOpen && 'bg-sky-500/15 text-panel-link'"
+                    class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary"
+                    :class="viewOpen && 'bg-base-200 text-base-content'"
                     data-tour="view" data-tooltip="{{ __('Show or hide workspace panels') }}" aria-label="{{ __('View') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25a2.25 2.25 0 0 1-2.25-2.25v-2.25Z" />
-                </svg>
+                <x-ui.icon name="panels" class="h-6 w-6" />
             </button>
             <div x-show="viewOpen" x-cloak @click.outside="viewOpen = false" x-transition.opacity.duration.150ms
                  class="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1.5">
                 <p class="px-2 py-1 text-prose uppercase tracking-widest text-panel-hint">{{ __('Show') }}</p>
                 <template x-for="item in [
                     { k: 'scenes',  label: @js(__('Scenes')) },
-                    { k: 'script',  label: @js(__('Assets & Script')) },
+                    { k: 'script',  label: @js(__('Bottom panel')) },
                     { k: 'objects', label: @js(__('Object list')) },
                     { k: 'rulers',  label: @js(__('Rulers')) },
                     { k: 'notes',   label: @js(__('Internal notes')) },
@@ -1943,11 +2589,9 @@
                 ]" :key="item.k">
                     <button type="button" x-show="item.k !== 'layers' || $store.view.mapScene"
                             @click="(item.k === 'scenes' ? $store.view.toggleScenes() : $store.view.toggle(item.k)); viewOpen = false"
-                            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-200 hover:bg-slate-800">
+                            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-200 hover:bg-base-200">
                         <span class="flex h-4 w-4 shrink-0 items-center justify-center text-primary">
-                            <svg x-show="$store.view[item.k]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                            </svg>
+                            <x-ui.icon name="check" class="h-3.5 w-3.5" x-show="$store.view[item.k]" stroke-width="2.5" />
                         </span>
                         <span x-text="item.label"></span>
                     </button>
@@ -1962,51 +2606,71 @@
                 onclick="Livewire.dispatch('lesson:play')"
                 class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary"
                 data-tour="play" data-tooltip="{{ __('Play the lesson') }}" aria-label="{{ __('Play the lesson') }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 0 1 0 1.971l-11.54 6.347a1.125 1.125 0 0 1-1.667-.985V5.653Z" />
-            </svg>
+            <x-ui.icon name="play" class="h-6 w-6" />
         </button>
 
-        {{-- Add, with the draw tool under Tools: pen, line and arrow over the scene; each line is its own layer (resources/js/editor/draw-layer.js). --}}
-        <div class="relative" x-data="drawTool()" x-on:keydown.escape.window="on && stop()" data-draw-tool>
+        {{-- The view switch: the scene being edited, or the story map with every scene and choice as cards and the lines
+             between them (components/lesson/story-map, Bart 2026-11-26: "a switch view option to the scene view"). --}}
+        <div class="flex items-center rounded-xl border border-panel-hairline" role="group" aria-label="{{ __('View') }}">
+            <button type="button" aria-pressed="true"
+                    class="grid h-11 w-11 place-items-center rounded-xl bg-selected text-card-action-label"
+                    data-tooltip="{{ __('Scene') }}" aria-label="{{ __('Scene') }}">
+                <x-ui.icon name="scene-view" class="h-6 w-6" />
+            </button>
+            <button type="button" data-story-map-open aria-pressed="false"
+                    onclick="window.dispatchEvent(new CustomEvent('story-map-open'))"
+                    class="grid h-11 w-11 place-items-center rounded-xl text-panel-icon transition hover:bg-base-200 hover:text-primary"
+                    data-tooltip="{{ __('Story map') }}" aria-label="{{ __('Story map') }}">
+                <x-ui.icon name="story-map" class="h-6 w-6" />
+            </button>
+        </div>
+
+        {{-- Add and Draw: two buttons, because adding a layer and drawing are different acts. Add puts a
+             layer on the scene (scenes are added in the rail, where they live); Draw is a mode you switch
+             on and off: pen, line and arrow over the scene, each line its own layer (editor/draw-layer.js). --}}
+        <div class="flex items-stretch gap-0.5" x-data="drawTool()" x-on:keydown.escape.window="on && stop()" data-draw-tool>
+        <div class="relative">
             <button type="button" @click="addOpen = !addOpen"
                     class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary"
-                    :class="addOpen && 'bg-sky-500/15 text-panel-link'"
+                    :class="addOpen && 'bg-base-200 text-base-content'"
                     aria-haspopup="menu" :aria-expanded="addOpen.toString()"
-                    data-tour="add" data-tooltip="{{ __('Add a scene, text, image, or icon') }}" aria-label="{{ __('Add') }}">
-                <x-icons.plus class="h-6 w-6" />
+                    data-tour="add" data-tooltip="{{ __('Add text, a picture, a balloon or a video') }}" aria-label="{{ __('Add') }}">
+                <x-ui.icon name="add" class="h-6 w-6" />
             </button>
             <div x-show="addOpen" x-cloak @click.outside="addOpen = false" x-transition.opacity.duration.150ms
                  class="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-xl border border-slate-700 bg-base-300 p-1.5" role="menu">
-                <p class="px-2 py-1 text-prose uppercase tracking-widest text-panel-hint">{{ __('Add Scene') }}</p>
-                <button type="button" @click="Livewire.dispatch('scene:add'); addOpen = false"
-                        class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <x-icons.plus class="h-4 w-4 shrink-0 text-primary" />
-                    <span class="flex-1 font-medium">{{ __('Add Scene') }}</span>
-                    <span class="text-xs text-panel-hint">{{ __('Below current') }}</span>
-                </button>
-                <div class="my-1 border-t border-slate-700" role="separator"></div>
-                <p class="px-2 py-1 text-prose uppercase tracking-widest text-panel-hint">{{ __('Add Layer') }}</p>
                 <button type="button" @click="window.dispatchEvent(new CustomEvent('lesson:add-text')); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <x-icons.pencil class="h-4 w-4 shrink-0 text-panel-hint" />
+                    <x-ui.icon name="text" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('Text') }}</span>
+                </button>
+                {{-- Choices (Twine-style links): buttons that fade in over the scene when it ends, each jumping to a scene. --}}
+                <button type="button" @click="$wire.addChoicesToScene(null); addOpen = false" data-add-choices
+                        class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
+                    <span class="h-4 w-4 shrink-0 text-panel-hint" x-html="window.__objIcons?.choices"></span>
+                    <span>{{ __('Choices') }}</span>
                 </button>
                 <button type="button" @click="$wire.addBalloon(); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-panel-hint" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 0 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337Z"/></svg>
+                    <x-ui.icon name="balloon" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('Speech balloon') }}</span>
+                </button>
+                {{-- A sound word or a shouted word (ComicAmerica): a balloon kind with no bubble and no tail. --}}
+                <button type="button" @click="$wire.addBalloon('sound'); addOpen = false"
+                        class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
+                    <x-ui.icon name="sound-word" class="h-4 w-4 shrink-0 text-panel-hint" />
+                    <span>{{ __('Sound word') }}</span>
                 </button>
                 <button type="button" @click="Livewire.dispatch('open-image-library'); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <x-icons.photo class="h-4 w-4 shrink-0 text-panel-hint" />
+                    <x-ui.icon name="image" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('Image') }}</span>
                 </button>
                 {{-- Icons open the dock's Icons tab rather than a modal: the whole point of the
                      panel is that the scene stays visible while you pick and drag. --}}
                 <button type="button" @click="$store.view.showTab('icons'); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <x-icons.puzzle-piece class="h-4 w-4 shrink-0 text-panel-hint" />
+                    <x-ui.icon name="assets" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('Assets') }}</span>
                 </button>
                 {{-- 3D model / video AS A LAYER (an iframe layer on top of the scene, like clipart). --}}
@@ -2014,41 +2678,40 @@
                      prompt that asked the teacher to go and find a link somewhere else. --}}
                 <button type="button" @click="$wire.openModelPicker(); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-panel-hint" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+                    <x-ui.icon name="model-3d" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('3D model') }}</span>
                 </button>
                 <button type="button" @click="const l = window.prompt(@js(__('Paste a YouTube / Vimeo link'))); if (l) $wire.addEmbedLayer(l, 'video'); addOpen = false"
                         class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200" role="menuitem">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-panel-hint" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h8.25a2.25 2.25 0 0 0 2.25-2.25V7.5a2.25 2.25 0 0 0-2.25-2.25H4.5A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+                    <x-ui.icon name="video" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span>{{ __('Video') }}</span>
                 </button>
                 <div class="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-200 hover:bg-base-200" role="group" aria-label="{{ __('Add panel') }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-panel-hint" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m-4.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-                    </svg>
+                    <x-ui.icon name="panel-half" class="h-4 w-4 shrink-0 text-panel-hint" />
                     <span class="flex-1">{{ __('Panel') }}</span>
                     <button type="button" @click="window.dispatchEvent(new CustomEvent('lesson:add-rect', { detail: { side: 'left' } })); addOpen = false"
                             class="rounded border border-slate-600 px-1.5 py-0.5 text-xs text-slate-300 transition hover:border-primary hover:text-primary">{{ __('Left') }}</button>
                     <button type="button" @click="window.dispatchEvent(new CustomEvent('lesson:add-rect', { detail: { side: 'right' } })); addOpen = false"
                             class="rounded border border-slate-600 px-1.5 py-0.5 text-xs text-slate-300 transition hover:border-primary hover:text-primary">{{ __('Right') }}</button>
                 </div>
-                <div class="my-1 border-t border-slate-700" role="separator"></div>
-                <p class="px-2 py-1 text-prose uppercase tracking-widest text-panel-hint">{{ __('Tools') }}</p>
-                {{-- It draws on the 2D stage's artwork; elsewhere it says so instead of doing nothing. --}}
-                <button type="button" x-on:click="toggle(); addOpen = false" :aria-pressed="on.toString()" data-draw-toggle :disabled="addOpen && !host()"
-                        class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 hover:bg-base-200 disabled:pointer-events-none disabled:opacity-50" role="menuitem">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-panel-hint" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"/></svg>
-                    <span class="flex-1">{{ __('Draw') }}</span>
-                    <span class="text-xs text-panel-hint" x-show="addOpen && !host()">{{ __('2D scenes') }}</span>
-                </button>
             </div>
+        </div>
+        {{-- Draw works on the 2D stage's artwork. Where there is none (a 3D scene) the button is greyed and says why. --}}
+        <button type="button" x-on:click="toggle()" :aria-pressed="on.toString()" data-draw-toggle :disabled="!available"
+                class="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                :class="on && 'bg-base-200 text-primary'"
+                :data-tooltip="available ? @js(__('Draw on the scene')) : @js(__('Drawing works on 2D scenes'))"
+                aria-label="{{ __('Draw') }}">
+            <x-ui.icon name="draw" class="h-6 w-6" />
+        </button>
             <div x-show="on" x-cloak class="fixed left-1/2 top-16 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-box border border-base-300 bg-base-200 px-3 py-2" data-draw-strip>
                 <div class="join">
                     <button type="button" class="btn btn-sm join-item" :class="tool === 'pen' && 'btn-primary'" x-on:click="pick('tool', 'pen')">{{ __('Pencil') }}</button>
                     <button type="button" class="btn btn-sm join-item" :class="tool === 'line' && 'btn-primary'" x-on:click="pick('tool', 'line')">{{ __('Line') }}</button>
                     <button type="button" class="btn btn-sm join-item" :class="tool === 'arrow' && 'btn-primary'" x-on:click="pick('tool', 'arrow')">{{ __('Arrow') }}</button>
+                    <button type="button" class="btn btn-sm join-item" :class="tool === 'eraser' && 'btn-primary'" x-on:click="pick('tool', 'eraser')" data-draw-eraser>{{ __('Eraser') }}</button>
                 </div>
-                <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('Colour') }}">
+                <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('Colour') }}" :class="tool === 'eraser' && 'opacity-40'">
                     <template x-for="c in colours" :key="c">
                         <button type="button" class="h-8 w-8 rounded-full border-2" :style="`background:${c}`"
                                 :class="colour === c ? 'border-sky-400' : 'border-base-300'" x-on:click="pick('colour', c)" :aria-label="c"></button>
@@ -2067,8 +2730,10 @@
         </div>
         </div>
 
-        {{-- Right group: Help | Settings, then Publish in the far corner --}}
+        {{-- Right group: who else is here | Help | Settings, then Publish in the far corner --}}
         <div class="flex items-stretch gap-0.5">
+        <x-editor.offline-copy-badge :lesson="$lesson" />
+        <x-editor.collab-people :lesson="$lesson" />
         {{-- Help leaves the lesson (a new tab, the help centre), so a divider keeps it apart from
              the two things you do TO the lesson. Bart tried it centred first: it read as weird. --}}
         {{-- What is wrong with the lesson (LessonProblems): hidden when nothing is; red when the class
@@ -2079,18 +2744,16 @@
                     data-problems-count="{{ $problemCount }}" data-severity="{{ $problemSeverity }}"
                     data-tooltip="{{ trans_choice('{1} 1 problem in this lesson|[2,*] :count problems in this lesson', $problemCount, ['count' => $problemCount]) }}"
                     aria-label="{{ trans_choice('{1} 1 problem in this lesson|[2,*] :count problems in this lesson', $problemCount, ['count' => $problemCount]) }}"
-                    @class(['flex h-11 items-center gap-1 self-center rounded-xl px-2 text-sm font-semibold transition hover:bg-slate-800',
+                    @class(['flex h-11 items-center gap-1 self-center rounded-xl px-2 text-sm font-semibold transition hover:bg-base-200',
                             'text-error' => $problemSeverity === \App\Support\LessonProblems::BLOCKS,
                             'text-warning' => $problemSeverity !== \App\Support\LessonProblems::BLOCKS])>
-                <x-icons.exclamation-triangle class="h-6 w-6" /><span>{{ $problemCount }}</span>
+                <x-ui.icon name="problem" class="h-6 w-6" /><span>{{ $problemCount }}</span>
             </button>
         @endif
         <a href="{{ route('help.index') }}#edit" target="_blank" rel="noopener"
-           class="grid h-11 w-11 place-items-center self-center rounded-xl text-panel-hint transition hover:bg-slate-800 hover:text-primary"
+           class="grid h-11 w-11 place-items-center self-center rounded-xl text-panel-hint transition hover:bg-base-200 hover:text-primary"
            data-tooltip="{{ __('How the editor works') }}" aria-label="{{ __('Help') }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
-            </svg>
+            <x-ui.icon name="help" class="h-6 w-6" />
                     </a>
         <div class="mx-1 my-1.5 w-px bg-slate-700"></div>
         {{-- Settings — the one panel. What it shows is picked by the tabs at its top: the
@@ -2098,14 +2761,11 @@
              used to be two buttons, Format and Settings, for one panel. --}}
         <button type="button"
                 @click="window.dispatchEvent(new CustomEvent('inspector-toggle'))"
-                class="grid h-11 w-11 place-items-center self-center rounded-xl text-slate-300 transition hover:bg-slate-800 hover:text-primary"
+                class="grid h-11 w-11 place-items-center self-center rounded-xl text-slate-300 transition hover:bg-base-200 hover:text-primary"
                 data-tour="settings"
-                :class="fmtOpen && 'bg-sky-500/15 text-panel-link'"
+                :class="fmtOpen && 'bg-base-200 text-base-content'"
                 data-tooltip="{{ __('Settings') }}" aria-label="{{ __('Settings') }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-            </svg>
+            <x-ui.icon name="inspector" class="h-6 w-6" />
                     </button>
 
         {{-- Publishing belongs to account holders. A landing-page demo guest is editing a
@@ -2113,13 +2773,13 @@
              the one thing that would make their edits keepable. --}}
         @if (auth()->user()?->isGuestDemo())
         <a href="{{ route('login') }}"
-           class="flex min-w-14 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-primary transition hover:bg-slate-800"
+           class="flex min-w-14 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-primary transition hover:bg-base-200"
            data-tooltip="{{ __('Create an account to keep this lesson') }}" aria-label="{{ __('Create an account') }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM4 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 10.374 21c-2.331 0-4.512-.645-6.374-1.766Z" />
-            </svg>
+            <x-ui.icon name="account-add" class="h-6 w-6" />
             <span class="text-2xs font-medium">{{ __('Sign up') }}</span>
         </a>
+        @elseif (! auth()->user()?->canManage($lesson))
+            {{-- An editor the owner let in: who sees the lesson stays the owner's call (claimOwnerOnlyMethods). --}}
         @else
         {{-- Publish — who can see this lesson: share it with other teachers, publish it to a class
              now, or schedule that. Share lives here because it is the other visibility decision:
@@ -2128,27 +2788,88 @@
              re-renders; it takes the server's answer, since sharing can be refused. --}}
         <div x-data="{ open: false, when: '', shared: @js((bool) $lesson->is_public) }" class="relative self-center" @click.outside="open = false" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open"
-                    class="grid h-11 w-11 place-items-center rounded-xl text-primary transition hover:bg-slate-800"
+                    class="grid h-11 w-11 place-items-center rounded-xl text-primary transition hover:bg-base-200"
                     :class="open && 'bg-primary/15'"
                     data-tour="publish"
                     data-tooltip="{{ __('Publish') }}" aria-label="{{ __('Publish') }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" />
-                    @php
-                        $statusColor = match (true) {
-                            $lesson->status === \App\Enums\LessonStatus::Published => 'fill-success',
-                            $lesson->scheduled_publish_at !== null => 'fill-primary',
-                            default => 'fill-purple-500',
-                        };
-                    @endphp
-
-                    <circle cx="20" cy="4" r="4"
-                            class="{{ $statusColor }} stroke-slate-900"
-                            stroke-width="1.5" />
-                </svg>
+                @php
+                    $statusColor = match (true) {
+                        $lesson->status === \App\Enums\LessonStatus::Published => 'fill-success',
+                        $lesson->scheduled_publish_at !== null => 'fill-primary',
+                        default => 'fill-purple-500',
+                    };
+                @endphp
+                {{-- The icon, with the lesson's state as a dot over its top-right corner. --}}
+                <span class="relative block h-6 w-6">
+                    <x-ui.icon name="publish" class="h-6 w-6" />
+                    <svg viewBox="0 0 24 24" class="pointer-events-none absolute inset-0 h-6 w-6" overflow="visible" aria-hidden="true">
+                        <circle cx="20" cy="4" r="4" class="{{ $statusColor }} stroke-slate-900" stroke-width="1.5" />
+                    </svg>
+                </span>
                             </button>
             <div x-show="open" x-transition x-cloak
                  class="absolute right-0 top-full z-70 mt-1 w-64 rounded-xl border border-slate-700 bg-base-300 p-2 text-left">
+                {{-- The code the class types to open the lesson (historyportal.eu/CODE). Local state like
+                     `shared` above: the toolbar never re-renders, so the menu keeps the server's answer.
+                     A replaced code keeps opening the lesson (App\Support\LessonCode). --}}
+                <div x-data="{
+                        code: @js((string) $lesson->lesson_code),
+                        draft: '', editing: false, saving: false, error: '', copied: false,
+                        get link() { return @js(url('/')) + '/' + this.code },
+                        edit() { this.draft = this.code; this.error = ''; this.editing = true; this.$nextTick(() => this.$refs.codeInput.select()) },
+                        async save() {
+                            const wanted = this.draft.trim().toUpperCase();
+                            if (wanted === this.code) { this.editing = false; return }
+                            this.saving = true;
+                            const r = await $wire.changeLessonCode(wanted);
+                            this.saving = false;
+                            this.code = r.code;
+                            this.error = r.error || '';
+                            if (!r.error) this.editing = false;
+                        },
+                        async copy() {
+                            try { await navigator.clipboard.writeText(this.link) } catch (e) { return }
+                            this.copied = true; setTimeout(() => this.copied = false, 1500);
+                        },
+                     }"
+                     class="mb-2 border-b border-slate-700/50 px-1 pb-2" data-lesson-code>
+                    <span class="mb-1 block text-2xs font-semibold uppercase tracking-wider text-panel-hint">{{ __('Lesson code') }}</span>
+                    <div x-show="!editing" class="flex items-center gap-1">
+                        <span class="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-widest text-slate-100" x-text="code"></span>
+                        <button type="button" @click="copy()"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-base-200 hover:text-slate-100"
+                                data-tooltip="{{ __('Copy link') }}" aria-label="{{ __('Copy link') }}">
+                            <span x-show="!copied"><x-ui.icon name="copy" /></span>
+                            <span x-show="copied" x-cloak class="text-success"><x-ui.icon name="check" /></span>
+                        </button>
+                        <button type="button" @click="edit()"
+                                class="h-8 shrink-0 rounded-lg px-2 text-xs font-medium text-primary transition hover:bg-base-200">
+                            {{ __('Change') }}
+                        </button>
+                    </div>
+                    <span x-show="!editing" class="mt-0.5 block truncate text-2xs text-panel-hint" x-text="link.replace(/^https?:\/\//, '')"></span>
+                    <form x-show="editing" x-cloak @submit.prevent="save()" class="flex items-center gap-1">
+                        <input type="text" x-ref="codeInput" x-model="draft" maxlength="{{ \App\Support\LessonCode::MAX }}"
+                               @input="draft = draft.toUpperCase().replace(/[^A-Z0-9]/g, ''); error = ''"
+                               @keydown.escape.stop="editing = false"
+                               autocomplete="off" spellcheck="false" aria-label="{{ __('Lesson code') }}"
+                               class="input input-sm input-bordered min-w-0 flex-1 bg-slate-900 font-mono uppercase tracking-widest" />
+                        <button type="submit" :disabled="saving || draft.length < {{ \App\Support\LessonCode::MIN }}"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-slate-950 transition hover:brightness-110 disabled:opacity-40"
+                                data-tooltip="{{ __('Save') }}" aria-label="{{ __('Save') }}">
+                            <x-ui.icon name="check" stroke-width="2" />
+                        </button>
+                        <button type="button" @click="editing = false"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-base-200"
+                                data-tooltip="{{ __('Cancel') }}" aria-label="{{ __('Cancel') }}">
+                            <x-ui.icon name="close" />
+                        </button>
+                    </form>
+                    <p x-show="editing && error" x-cloak x-text="error" class="mt-1 text-2xs text-error" role="alert"></p>
+                    <p x-show="editing && !error" x-cloak class="mt-1 text-2xs text-panel-hint">
+                        {{ __(':min to :max letters or numbers. Links with the old code keep opening this lesson.', ['min' => \App\Support\LessonCode::MIN, 'max' => \App\Support\LessonCode::MAX]) }}
+                    </p>
+                </div>
                 <label class="mb-2 flex cursor-pointer items-center justify-between gap-3 border-b border-slate-700/50 px-1 pb-2">
                     <span class="text-sm text-slate-200">{{ __('Share with every teacher') }}</span>
                     <input type="checkbox" class="toggle toggle-sm shrink-0" :checked="shared"
@@ -2156,7 +2877,7 @@
                 </label>
                 <button type="button" @click="open = false; Livewire.dispatch('lesson:publish')"
                         class="flex w-full items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-slate-950 transition hover:brightness-110">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
+                    <x-ui.icon name="publish" class="h-4 w-4" stroke-width="2" />
                     {{ __('Publish now') }}
                 </button>
                 <div class="mt-2 border-t border-slate-700/50 pt-2">
@@ -2166,7 +2887,7 @@
                     <button type="button" x-bind:disabled="!when"
                             @click="if (when) { $wire.schedulePublish(when); open = false }"
                             class="mt-1.5 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-700 disabled:opacity-40">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg>
+                        <x-ui.icon name="schedule" class="h-4 w-4" />
                         {{ __('Schedule') }}
                     </button>
                 </div>
@@ -2382,11 +3103,12 @@
          block for SortableJS's position:fixed reorder ghost and break the layer-drag interaction. --}}
     <style>
         [data-objlist-col][data-compact] [data-obj-label] { display: none !important; }
-        [data-objlist-col][data-compact] [data-obj-adjust] { display: none !important; }
+        [data-objlist-col][data-compact] [data-obj-eye], [data-objlist-col][data-compact] [data-obj-lock] { display: none !important; }
         [data-objlist-col][data-compact] [data-obj-row] { justify-content: center; padding-left: 0.25rem; padding-right: 0.25rem; gap: 0; }
     </style>
     <div x-show="$store.view.objects" x-cloak x-data="objectList()" x-init="init()"
          @scene-objects-changed.window="refresh()"
+         @timeline-keying.window="keyingTick++"
          @scene-object-selected.window="selectedId = $event.detail.id"
          data-objlist-col :data-compact="$data.compact ? '1' : null"
          class="fixed z-30 overflow-hidden"
@@ -2397,43 +3119,113 @@
             <template x-for="obj in items" :key="obj.id">
                 {{-- The whole row is the drag handle (grab cursor); only the adjust button opts out.
                      Text and clipart rows reorder; the background is pinned to the bottom ([data-bg]). --}}
-                <div :data-obj-id="obj.bg ? null : obj.id" :data-bg="obj.bg ? '1' : null" :data-dio="obj.dio ? '1' : null" :data-s25="obj.s25 ? '1' : null" :data-s25sky="obj.s25sky ? '1' : null" :data-bal="obj.bal ? '1' : null"
+                <div :data-obj-id="obj.bg ? null : obj.id" :data-bg="obj.bg ? '1' : null" :data-dio="obj.dio ? '1' : null" :data-s25="obj.s25 ? '1' : null" :data-s25sky="obj.s25sky ? '1' : null" :data-bal="obj.bal ? '1' : null" :data-s25group="obj.s25group ? '1' : null"
                      data-obj-row
-                     @click="select(obj)"
+                     @click="($event.shiftKey || $event.metaKey || $event.ctrlKey) && canPick(obj) ? togglePicked(obj) : select(obj)"
+                     @contextmenu.prevent="openMenu(obj, $event)"
                      :class="[
                         obj.bg || obj.bal || obj.dio || obj.s25sky ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
-                        selectedId === obj.id ? 'bg-sky-500/15 text-sky-100 ring-1 ring-sky-400/50' : 'text-slate-200 hover:bg-slate-800',
+                        selectedId === obj.id || picked.includes(obj.id) ? 'bg-sky-500/15 text-sky-100 ring-1 ring-sky-400/50' : 'text-slate-200 hover:bg-slate-800',
+                        obj.inGroup ? 'pl-6' : '', obj.group ? 'cursor-default! hover:bg-transparent' : '',
                      ]"
                      class="group flex w-full select-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm">
+                    {{-- The kind icon names the row; it does nothing. Hiding is the eye after the label. --}}
                     <span class="shrink-0 text-panel-hint" x-html="iconSvg(obj)" aria-hidden="true" :title="obj.label"></span>
-                    <span data-obj-label class="flex-1 truncate" x-text="obj.label"></span>
-                    {{-- Row actions (hover-revealed, Keynote-style). HIDDEN until hover, not transparent:
-                         an invisible button still took the label's room, so a wide list read "Be...".
-                         Duplicate and delete (Bart 2026-10-16: the adjust button was redundant; selecting a
-                         row already opens its Format panel, so delete takes its place next to duplicate).
-                         data-nodrag stops a press here
-                         from starting a Sortable drag; @click.stop keeps the row's select from firing.
-                         data-obj-adjust hides both in the compact (icons-only) rail. --}}
-                    {{-- Duplicate THIS object (Cmd-D does the same). --}}
-                    <button type="button" data-nodrag data-obj-adjust x-show="!obj.bg && !obj.bal && !obj.cam"
-                            @click.stop="duplicateObject(obj)"
-                            class="btn btn-ghost btn-xs btn-square hidden shrink-0 text-base-content/50 hover:text-primary group-hover:inline-flex group-focus-within:inline-flex"
-                            aria-label="{{ __('Duplicate object') }}" :data-tooltip="@js(__('Duplicate') . ' (⌘D)')">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25" />
-                        </svg>
-                    </button>
-                    {{-- Delete THIS object (Backspace does the same; Cmd-Z brings it back). --}}
-                    <button type="button" data-nodrag data-obj-adjust x-show="!obj.bg && !obj.cam"
-                            @click.stop="deleteObject(obj)"
-                            class="btn btn-ghost btn-xs btn-square hidden shrink-0 text-base-content/50 hover:text-error group-hover:inline-flex group-focus-within:inline-flex"
-                            aria-label="{{ __('Delete object') }}" :data-tooltip="@js(__('Delete') . ' (⌫)')">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                        </svg>
-                    </button>
+                    <span data-obj-label class="flex-1 truncate" :class="isHidden(obj) && 'opacity-70'" x-text="obj.label"></span>
+                    {{-- Hide and show, as an eye (Bart 2026-11-17 put it on the kind icon, where nobody looked for it). It is the
+                         timeline eye's own state (window.__timelineKeying, anim/timeline-panel.js), so the two always agree; a
+                         working state, never saved. Shown on hover, and always while the object is hidden so a hidden row says so.
+                         NOT data-nodrag: a press that moves still drags the row (Sortable starts after 4 px). Kinds the eye
+                         cannot hide (camera, World, sky, terrain, diorama items) have none. --}}
+                    <template x-if="hideTarget(obj)">
+                        <button type="button" @click.stop="toggleHidden(obj)" data-obj-eye
+                                :aria-pressed="isHidden(obj) ? 'true' : 'false'"
+                                :aria-label="isHidden(obj) ? @js(__('Show')) : @js(__('Hide'))"
+                                :data-tooltip="isHidden(obj) ? @js(__('Show')) : @js(__('Hide'))"
+                                :class="isHidden(obj) ? 'grid' : 'hidden group-hover:grid group-focus-within:grid'"
+                                class="-my-1.5 h-8 w-8 shrink-0 cursor-pointer place-items-center rounded text-panel-hint hover:text-base-content">
+                            <span x-show="!isHidden(obj)">{!! \App\Support\UiIcon::svg('visible', ['class' => 'h-4 w-4']) !!}</span>
+                            <span x-show="isHidden(obj)" x-cloak>{!! \App\Support\UiIcon::svg('hidden', ['class' => 'h-4 w-4']) !!}</span>
+                        </button>
+                    </template>
+                    {{-- Locked: a lock that stays on the row's right edge (after the eye, so a hover never moves it); a click unlocks (Figma's layer list). --}}
+                    <template x-if="obj.locked">
+                        <button type="button" @click.stop="setLocked(obj, false)" data-obj-lock
+                                aria-label="{{ __('Unlock') }}" data-tooltip="{{ __('Unlock') }}"
+                                class="-my-1.5 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded text-panel-hint hover:text-base-content">
+                            {!! \App\Support\UiIcon::svg('lock', ['class' => 'h-4 w-4']) !!}
+                        </button>
+                    </template>
                 </div>
             </template>
+        </div>
+        {{-- The layer menu: a right-click on a row, as in Figma's and Keynote's layer lists (Bart 2026-11-19: the row's "..."
+             clashed with the eye), and on the layer itself on the canvas (Bart 2026-11-25, as in Photoshop). ⌘C, ⌘V, ⌘D and ⌫
+             do the same as these items. One native popover, opened at the pointer: the top layer, so no overflow clips it, and
+             Escape or a click outside closes it. Teleported to <body>: it opens over the canvas while the list is hidden, and
+             a Livewire morph never resets its position. --}}
+        <div wire:ignore>
+        <template x-teleport="body">
+        <ul popover data-obj-menu
+            class="menu m-0 hidden w-52 open:flex rounded-box border border-base-300 bg-base-200 p-1 text-sm shadow-none"
+            style="position: fixed; inset: auto;">
+            <li x-show="!pasteOnly && menuObj && !menuObj.bal && !menuObj.s25sky && !menuObj.dio && !menuObj.s25group">
+                <button type="button" @click="closeMenu(); copyObject(menuObj)">
+                    <x-ui.icon name="copy" />
+                    {{ __('Copy') }}
+                    <span class="ml-auto opacity-60">⌘C</span>
+                </button>
+            </li>
+            <li x-show="canPaste">
+                <button type="button" @click="closeMenu(); pasteObjects()">
+                    <x-ui.icon name="paste" />
+                    {{ __('Paste') }}
+                    <span class="ml-auto opacity-60">⌘V</span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly && menuObj && !menuObj.bal && !menuObj.s25sky && !menuObj.s25group">
+                <button type="button" @click="closeMenu(); duplicateObject(menuObj)">
+                    <x-ui.icon name="duplicate" />
+                    {{ __('Duplicate') }}
+                    <span class="ml-auto opacity-60">⌘D</span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly && canLock(menuObj)">
+                <button type="button" @click="closeMenu(); setLocked(menuObj, !menuObj.locked)">
+                    <span x-show="!menuObj?.locked"><x-ui.icon name="lock" /></span>
+                    <span x-show="menuObj?.locked" x-cloak><x-ui.icon name="unlock" /></span>
+                    <span x-text="menuObj?.locked ? @js(__('Unlock')) : @js(__('Lock'))"></span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly && canGroup(menuObj)">
+                <button type="button" @click="closeMenu(); groupLayers(menuObj)" data-obj-menu-group>
+                    <x-ui.icon name="layer-group" />
+                    {{ __('Group') }}
+                    <span class="ml-auto opacity-60">⌘G</span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly && groupOf(menuObj)">
+                <button type="button" @click="closeMenu(); ungroup(menuObj)" data-obj-menu-ungroup>
+                    <x-ui.icon name="layer-group" />
+                    {{ __('Ungroup') }}
+                    <span class="ml-auto opacity-60">⇧⌘G</span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly && menuObj?.pinnable">
+                <button type="button" @click="closeMenu(); togglePin(menuObj)">
+                    <x-ui.icon name="pin" />
+                    <span x-text="menuObj?.pinned ? @js(__('Unpin from map')) : @js(__('Pin to map'))"></span>
+                </button>
+            </li>
+            <li x-show="!pasteOnly">
+                <button type="button" class="text-error" @click="closeMenu(); deleteObject(menuObj)">
+                    <x-ui.icon name="delete" />
+                    {{ __('Delete') }}
+                    <span class="ml-auto opacity-60">⌫</span>
+                </button>
+            </li>
+        </ul>
+        </template>
         </div>
     </div>
 
@@ -2532,6 +3324,19 @@
             e.preventDefault();
         });
         const pasteObjects = () => window.__duplicateObjects(objClipboard.ids, objClipboard.sceneId);
+        // The object copy as the Object list's right-click menu uses it (Copy / Paste), the same copy as Cmd-C / Cmd-V.
+        // A menu click is a user gesture, so execCommand('copy') fires the copy event that marks the system clipboard
+        // as ours, exactly as Cmd-C does.
+        window.__objectClipboard = {
+            copy(ids) {
+                objClipboard = { ids, sceneId: (window.__objScene || {}).sceneId ?? null };
+                ownCopy = true;
+                try { document.execCommand('copy'); } catch (_) {}
+                ownCopy = false;
+            },
+            has: () => !!objClipboard,
+            paste: () => { if (objClipboard) pasteObjects(); },
+        };
 
         // Cmd/Ctrl-V. The paste EVENT decides (window.__routePaste, resources/js/ui/paste-router.js):
         // only it can see what is on the system clipboard, without a permission prompt. An image goes
@@ -2628,9 +3433,10 @@
     </script>
     @endpush
 
-    {{-- Script editing view — timecoded narration synced to a play bar (View ▸ Script). --}}
+    {{-- Script editing view — timecoded narration synced to a play bar (View ▸ Script). The cut count is in the key: a cut
+         or its undo changes what the open scene holds, so the editor and its timeline are made anew (CutsScenes). --}}
     @if ($this->selectedSceneModel)
-        <x-lesson.script-editor :scene="$this->selectedSceneModel" wire:key="script-{{ $selectedSceneId }}" />
+        <x-lesson.script-editor :scene="$this->selectedSceneModel" wire:key="script-{{ $selectedSceneId }}-{{ $timelineEpoch }}" />
     @endif
 
     {{-- Internal notes — the teacher's private per-lesson scratchpad (this browser). --}}
@@ -2811,13 +3617,20 @@
 
     {{-- Uitknippen's words in this language (resources/js/editor/cutout-dialog.js reads them). --}}
     {{-- The teacher's own cut-outs, and the ones this lesson's 3D scenes use: rows of the 3D library (stage25d/engine.js). --}}
-    <div hidden wire:ignore data-stage25d-cutouts="{{ json_encode(\App\Services\Editor\Cutouts::forStage(auth()->user(), $lesson)) }}"></div>
-    <div hidden wire:ignore data-cutout-labels="{{ json_encode(\App\Services\Editor\Cutouts::labels()) }}" data-cutout-limit="{{ \App\Services\Editor\Cutouts::maxPictureBytes() }}"></div>
+    <div hidden wire:ignore data-stage25d-cutouts="{{ json_encode([...\App\Services\Editor\Cutouts::forStage(auth()->user(), $lesson), ...\App\Services\Editor\Characters::forStage(auth()->user(), $lesson)]) }}"></div>
+    <div hidden wire:ignore data-cutout-labels="{{ json_encode([...\App\Services\Editor\Cutouts::labels(), ...\App\Services\Editor\Characters::labels()]) }}" data-cutout-limit="{{ \App\Services\Editor\Cutouts::maxPictureBytes() }}"></div>
 
-    {{-- Scene rail (vertical, left edge) --}}
-    <x-lesson.timeline :scenes="$this->scenes" :selected-scene-id="$this->titleSelected ? null : $selectedSceneId" editable
-                       :problems="$this->problemsByScene"
-                       :title-screen="['title' => $lesson->title, 'image' => $lesson->titleBgUrl(), 'selected' => $this->titleSelected]" />
+    {{-- Somebody else holds the scene on screen: read-only, with Take over (editor/collab.js). --}}
+    <x-editor.collab-overlay :lesson="$lesson" />
+
+    {{-- No connection: pause the work area and say so (no edit can be saved offline). --}}
+    <x-editor.offline-lock />
+
+    {{-- Scene rail (vertical, left edge): its own component, re-rendered only when what it shows changed (SceneRail).
+         The selected thumb is announced to it here: the element is new whenever the selection changes. --}}
+    <livewire:wizard.scene-rail :lesson-id="$lesson->id" :selected-scene-id="$selectedSceneId" :title-selected="$this->titleSelected" wire:key="scene-rail" />
+    <div hidden wire:key="rail-sel-{{ $this->titleSelected ? 'title' : $selectedSceneId }}"
+         x-data x-init="window.__railSel = { id: @js($selectedSceneId), title: @js($this->titleSelected) }; window.dispatchEvent(new CustomEvent('rail-selected', { detail: window.__railSel }))"></div>
 
     {{-- Rail resize handle — drag the rail's right edge to resize it; drag it under 24px (near
          the edge) and it disappears completely. Sits at the rail's right edge; when the rail is
@@ -2871,81 +3684,132 @@
                         aria-label="{{ __('Close') }}" wire:click="$set('addSceneOpen', false)">✕</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <button type="button" wire:click="addScene('narration')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="narration" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Story') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('game', 'quiz')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="game" game-type="quiz" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Quiz') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('game', 'strategy')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="game" game-type="strategy" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Strategy game') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('game', 'debate')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="game" game-type="debate" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Debate') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('game', 'predict')" data-add-predict
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="game" game-type="predict" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Predict moment') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('map')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="map" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Map') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('gallery')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="gallery" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Gallery') }}</span>
-                </button>
-                <button type="button" wire:click="addScene('video')"
-                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                    <x-lesson.scene-type-thumb kind="video" />
-                    <span class="text-sm font-medium text-slate-200">{{ __('Video') }}</span>
-                </button>
-                {{-- A 3D scene: whenever there is a painted stage bundle to build it from. --}}
-                @if ($this->eraStageBundle && ($lesson->game_type ?? null) !== 'voyage')
-                    <button type="button" wire:click="addScene('stage25d')" data-add-stage25d
-                            class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                        <x-lesson.scene-type-thumb kind="stage25d" />
-                        <span class="text-sm font-medium text-slate-200">{{ __('3D scene') }}</span>
-                    </button>
-                @endif
-                {{-- Branching is meaningless on a voyage lesson, whose spine is the route. --}}
-                @if (($lesson->game_type ?? null) !== 'voyage')
-                    <button type="button" wire:click="addScene('branch')"
-                            class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                        <x-lesson.scene-type-thumb kind="branch" />
-                        <span class="text-sm font-medium text-slate-200">{{ __('Decision point') }}</span>
-                    </button>
-                @endif
-                @if (($lesson->game_type ?? null) === 'voyage')
-                    {{-- Drop the new leg's destination at the current map centre (fallback in PHP if none). --}}
-                    <button type="button"
-                            @click="const c = (window.__voyageCenter && window.__voyageCenter()) || null; $wire.addScene('voyage', null, c ? c.lng : null, c ? c.lat : null)"
-                            class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                        <x-lesson.scene-type-thumb kind="voyage" />
-                        <span class="text-sm font-medium text-slate-200">{{ __('Route') }}</span>
-                    </button>
-                    {{-- The itinerary: the whole trip on one screen. Same scene kind as a stop on the
-                         route — it just stops nowhere — so it belongs beside it here. --}}
-                    <button type="button" wire:click="addScene('voyage-overview')"
-                            class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
-                        <div class="grid aspect-video place-items-center rounded-box border border-slate-700/60 bg-base-300/60 text-indigo-300">
-                            <x-lesson.icon-voyage-overview class="h-10 w-auto" />
-                        </div>
-                        <span class="text-sm font-medium text-slate-200">{{ __('Overview') }}</span>
-                    </button>
-                @endif
+            {{-- Grouped (Bart 2026-11-21: "the amount of options is too big. Make categories, interaction together"
+                 / "Map together with Reis route and overzicht"). --}}
+            <div class="space-y-5">
+                <section data-add-scene-group="story">
+                    <h3 class="mb-2 text-2xs uppercase tracking-widest text-panel-hint">{{ __('Story and media') }}</h3>
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <button type="button" wire:click="addScene('narration')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="narration" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Story') }}</span>
+                        </button>
+                        <button type="button" wire:click="addScene('gallery')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="gallery" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Gallery') }}</span>
+                        </button>
+                        <button type="button" wire:click="addScene('video')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="video" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Video') }}</span>
+                        </button>
+                        {{-- A 3D scene: whenever there is a painted stage bundle to build it from. --}}
+                        @if ($this->eraStageBundle)
+                            <button type="button" wire:click="addScene('stage25d')" data-add-stage25d
+                                    class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                                <x-lesson.scene-type-thumb kind="stage25d" />
+                                <span class="text-sm font-medium text-slate-200">{{ __('3D scene') }}</span>
+                            </button>
+                        @endif
+                    </div>
+                </section>
+                <section data-add-scene-group="interaction">
+                    <h3 class="mb-2 text-2xs uppercase tracking-widest text-panel-hint">{{ __('Interaction') }}</h3>
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <button type="button" wire:click="addScene('game', 'quiz')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="game" game-type="quiz" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Quiz') }}</span>
+                        </button>
+                        <button type="button" wire:click="addScene('game', 'debate')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="game" game-type="debate" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Debate') }}</span>
+                        </button>
+                        <button type="button" wire:click="addScene('game', 'predict')" data-add-predict
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="game" game-type="predict" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Predict moment') }}</span>
+                        </button>
+                        {{-- No Decision point here (Bart 2026-11-21: "I actually want to remove this from scenes … it should become a layer"). --}}
+                        <button type="button" wire:click="addScene('game', 'strategy')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="game" game-type="strategy" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Strategy game') }}</span>
+                        </button>
+                    </div>
+                </section>
+                <section data-add-scene-group="map">
+                    <h3 class="mb-2 text-2xs uppercase tracking-widest text-panel-hint">{{ __('Map and voyage') }}</h3>
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <button type="button" wire:click="addScene('map')"
+                                class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                            <x-lesson.scene-type-thumb kind="map" />
+                            <span class="text-sm font-medium text-slate-200">{{ __('Map') }}</span>
+                        </button>
+                        {{-- ONE Voyage tile (Bart 2026-11-19: "just don't show it", on a greyed-out Voyage beside Route and Overview,
+                             three tiles with the same ship). The tile always means the voyage; what it adds depends on the lesson:
+                               - no voyage yet: pick one from the catalogue, inserted here as its itinerary and legs (insertVoyage);
+                               - a voyage sails: add its next leg, or the whole-trip overview, each with its own icon.
+                             An option that can't be used is not shown at all. The choice stays in Alpine so opening it never
+                             re-renders the modal. --}}
+                        @if ($lesson->hasVoyage() || count($this->voyageOptions))
+                            <div class="contents" x-data="{ pick: false, voyage: '' }">
+                                <button type="button" data-add-voyage x-show="!pick" @click="pick = true"
+                                        class="group flex flex-col gap-2 rounded-box border border-slate-700/70 bg-base-200/60 p-2 text-left transition hover:border-primary">
+                                    <x-lesson.scene-type-thumb kind="voyage" />
+                                    <span class="text-sm font-medium text-slate-200">{{ __('Voyage') }}</span>
+                                </button>
+                                <div x-show="pick" x-cloak data-voyage-choice class="col-span-2 flex flex-col gap-2 rounded-box border border-primary bg-base-200 p-3 sm:col-span-3">
+                                    @if ($lesson->hasVoyage())
+                                        <span class="text-xs text-panel-hint">{{ __('Add to this lesson\'s voyage') }}</span>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            {{-- The new leg's destination drops at the current map centre (fallback in PHP if none). --}}
+                                            <button type="button" data-add-voyage-leg
+                                                    @click="const c = (window.__voyageCenter && window.__voyageCenter()) || null; $wire.addScene('voyage', null, c ? c.lng : null, c ? c.lat : null)"
+                                                    class="flex items-start gap-2.5 rounded-box border border-base-300 bg-base-100 p-3 text-left transition hover:border-primary">
+                                                <x-ui.icon name="voyage-leg" class="mt-0.5 h-6 w-6 shrink-0 text-indigo-300" />
+                                                <span>
+                                                    <span class="block text-sm font-medium text-base-content">{{ __('Next leg') }}</span>
+                                                    <span class="block text-xs text-panel-hint">{{ __('Sail on to a new place') }}</span>
+                                                </span>
+                                            </button>
+                                            {{-- The itinerary: the whole trip on one screen. Same scene kind as a leg; it just stops nowhere. --}}
+                                            <button type="button" data-add-voyage-overview wire:click="addScene('voyage-overview')"
+                                                    class="flex items-start gap-2.5 rounded-box border border-base-300 bg-base-100 p-3 text-left transition hover:border-primary">
+                                                <x-ui.icon name="voyage-overview" class="mt-0.5 h-6 w-6 shrink-0 text-indigo-300" />
+                                                <span>
+                                                    <span class="block text-sm font-medium text-base-content">{{ __('Whole voyage') }}</span>
+                                                    <span class="block text-xs text-panel-hint">{{ __('Every stop on one map') }}</span>
+                                                </span>
+                                            </button>
+                                        </div>
+                                        <div class="flex justify-end">
+                                            <button type="button" class="btn btn-ghost btn-sm" @click="pick = false">{{ __('Cancel') }}</button>
+                                        </div>
+                                    @else
+                                        <label for="add-voyage-pick" class="text-xs text-panel-hint">{{ __('Which voyage do you want to sail here?') }}</label>
+                                        <select id="add-voyage-pick" x-model="voyage" class="select select-sm select-bordered w-full">
+                                            <option value="">{{ __('Choose a voyage…') }}</option>
+                                            @foreach ($this->voyageOptions as $id => $name)
+                                                <option value="{{ $id }}">{{ $name }}</option>
+                                            @endforeach
+                                        </select>
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button" class="btn btn-ghost btn-sm" @click="pick = false">{{ __('Cancel') }}</button>
+                                            <button type="button" class="btn btn-primary btn-sm" data-insert-voyage :disabled="!voyage"
+                                                    @click="$wire.insertVoyage(voyage)" wire:loading.attr="disabled" wire:target="insertVoyage">
+                                                {{ __('Add voyage') }}
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </section>
             </div>
         </div>
         <button type="button" class="modal-backdrop" aria-label="{{ __('Close') }}"
@@ -2971,6 +3835,7 @@
                         @case('layer') {{ __('Add an image on the slide') }} @break
                         @case('voyage_stop') {{ __('Add a landfall image') }} @break
                         @case('gallery_image') {{ __('Add a gallery image') }} @break
+                        @case('checkpoint_image') {{ __('Add a checkpoint picture') }} @break
                         @case('model3d') {{ __('Add a 3D model') }} @break
                         @default {{ __('Set the scene background') }}
                     @endswitch
@@ -2991,16 +3856,30 @@
                        :class="depth > 0 ? 'border-primary bg-primary/10' : 'border-slate-600 bg-slate-900/40 hover:border-primary/60'"
                        class="mb-4 flex h-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors lg:mb-0 lg:h-full lg:min-h-[62vh]">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-12 w-12 text-primary" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
-                    <span wire:loading.remove wire:target="uploadImage" class="text-lg font-semibold text-slate-100">{{ __('Upload your own image') }}</span>
+                    <span wire:loading.remove wire:target="uploadImage" class="text-lg font-semibold text-slate-100">{{ $this->pickerTakesVideo() ? __('Upload your own picture or video') : __('Upload your own image') }}</span>
                     <span wire:loading wire:target="uploadImage" class="inline-flex items-center gap-2 text-lg font-semibold text-slate-100">
                         <x-icons.spinner class="h-4 w-4 animate-spin" /> {{ __('Uploading…') }}
                     </span>
                     {{-- ⌘V on a Mac, Ctrl+V elsewhere; the paste itself is handled editor-wide (see Cmd-V). --}}
-                    <span class="text-sm text-panel-hint"
-                          x-data="{ key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V' }"
-                          x-text="@js(__('Drop a picture here, click to choose one or paste with :key')).replace(':key', key)">{{ __('Drop a picture here, click to choose one or paste with :key', ['key' => '⌘V']) }}</span>
-                    <span class="text-2xs text-panel-hint">{{ __('JPG, PNG or WebP, up to 8 MB') }}</span>
-                    <input type="file" wire:model="uploadImage" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+                    {{-- Bart, 2026-11-22: the drop line said "picture" only, so a video looked unwelcome here.
+                         Two plain branches, no inline php directive: Blade paired one with a later php block and the view stopped compiling. --}}
+                    @if ($this->pickerTakesVideo())
+                        <span class="text-sm text-panel-hint"
+                              x-data="{ key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V' }"
+                              x-text="@js(__('Drop a picture or video here, click to choose one or paste with :key')).replace(':key', key)">{{ __('Drop a picture or video here, click to choose one or paste with :key', ['key' => '⌘V']) }}</span>
+                    @else
+                        <span class="text-sm text-panel-hint"
+                              x-data="{ key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V' }"
+                              x-text="@js(__('Drop a picture here, click to choose one or paste with :key')).replace(':key', key)">{{ __('Drop a picture here, click to choose one or paste with :key', ['key' => '⌘V']) }}</span>
+                    @endif
+                    {{-- The scene's own picture also takes a video, which loops as its moving picture (EditsSceneLoop). --}}
+                    @if ($this->pickerTakesVideo())
+                        <span class="text-2xs text-panel-hint">{{ __('JPG, PNG or WebP up to 8 MB, or an MP4 or WebM video up to :size', ['size' => $this->loopVideoLimit()]) }}</span>
+                        <input type="file" wire:model="uploadImage" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
+                    @else
+                        <span class="text-2xs text-panel-hint">{{ __('JPG, PNG or WebP, up to 8 MB') }}</span>
+                        <input type="file" wire:model="uploadImage" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+                    @endif
                 </label>
             @endunless
             {{-- imageGrid: the preview-size slider and the tile sizes (resources/js/ui/image-grid.js). --}}
@@ -3201,7 +4080,7 @@
          role="dialog" aria-modal="true">
         <div class="modal-box hp-modals max-w-4xl border border-slate-700/70">
             <div class="mb-3 flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-slate-100">{{ __('Import icons') }}</h2>
+                <h2 class="text-lg font-semibold text-slate-100">{{ __('Import assets') }}</h2>
                 <button type="button" class="btn btn-ghost btn-sm btn-circle text-panel-hint"
                         aria-label="{{ __('Close') }}" wire:click="$set('svgLibraryOpen', false)">✕</button>
             </div>
@@ -3223,8 +4102,17 @@
             src: '',
             base: @js(route('lesson.play', ['lessonCode' => $lesson->lesson_code]).'?embed=1&autoplay=1&scene_id='),
             init() { if (this.open) this.openAt($wire.selectedSceneId) },
-            openAt(id) { this.src = this.base + encodeURIComponent(id ?? ''); this.open = true },
-            close() { this.open = false; this.src = '' },
+            // The frame is built here, not by <template x-if>: inside wire:ignore a morph can leave an x-if copy behind
+            // and draw another, and two players is two voices (thumb-size, 11-11). replaceChildren holds one at most.
+            openAt(id) {
+                this.src = this.base + encodeURIComponent(id ?? '');
+                this.open = true;
+                const frame = Object.assign(document.createElement('iframe'), { src: this.src, title: @js(__('Play the lesson')), className: 'h-full w-full border-0' });
+                frame.allow = 'autoplay; fullscreen';
+                frame.addEventListener('load', () => this.watchEsc(frame));
+                this.$refs.frameHost.replaceChildren(frame);
+            },
+            close() { this.open = false; this.src = ''; this.$refs.frameHost?.replaceChildren() },
             watchEsc(frame) {
                 try { frame.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close() }) } catch (_) {}
                 frame.focus()
@@ -3235,16 +4123,15 @@
          x-show="open" x-cloak wire:ignore
          data-play-overlay data-play-open="{{ $playOnOpen ? '1' : '0' }}"
          class="fixed inset-0 z-[300] bg-black" role="dialog" aria-modal="true" aria-label="{{ __('Play the lesson') }}">
-        <template x-if="open && src">
-            <iframe :src="src" x-on:load="watchEsc($el)" allow="autoplay; fullscreen"
-                    class="h-full w-full border-0" title="{{ __('Play the lesson') }}"></iframe>
-        </template>
+        <div x-ref="frameHost" class="h-full w-full" data-play-frame-host></div>
         <button type="button" x-on:click="close()" data-play-close
                 class="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
                 data-tooltip="{{ __('Close') }}" aria-label="{{ __('Close') }}">
             <x-icons.x-mark class="h-5 w-5" />
         </button>
     </div>
+
+    <x-lesson.story-map />
 
     {{-- Scenes payload as inert JSON so we don't string-interpolate it into JS. Built in PHP
          (scenesData(), batched asset titles) and wire:ignore'd — the preview bridge reads it once on

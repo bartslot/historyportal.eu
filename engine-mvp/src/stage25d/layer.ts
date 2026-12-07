@@ -1,16 +1,24 @@
 // One painted layer: an unlit, alpha-blended plane in metres, anchored at its ground point, with its motion in the
 // vertex/fragment shader. Textures are uploaded PREMULTIPLIED (rgb * a, done here on the CPU), so filtering and
 // mipmaps never mix the colour of transparent pixels into the edge: no light or dark halos at any size.
-import {
-  Constants, Effect, Mesh, RawTexture, ShaderMaterial, Texture, Vector2, Vector3, Vector4, VertexBuffer, VertexData,
-  type Scene,
-} from '@babylonjs/core'
-import type { Asset, MotionSpec, Puppet } from './types'
-import { SHADE_COLOUR, SUN_COLOUR, type Alive, type Paper } from './look'
-import { MOTION_CODE } from './layout'
-import { bottomColour, inkLevel, landTop, rowBands, skylineRow } from './ground'
+import { Constants } from '@babylonjs/core/Engines/constants'
+import { Effect } from '@babylonjs/core/Materials/effect'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
+import type { Scene } from '@babylonjs/core/scene'
+import type { Asset, BlinkEye, MotionSpec, Puppet } from './types'
+import { SHADE_COLOUR, SUN_COLOUR, type Alive, type Aquarel, type Paper } from './look'
+import { BOMB_SEAM, BOMB_SPAN, MOTION_CODE } from './layout'
+import { bottomColour, groundLine, inkLevel, landTop, rowBands, skylineRow } from './ground'
 import { GL_NOISE, HATCH_GLSL } from './ground-gl'
 import type { BentPicture } from './bones'
+import { jointShade } from './joint-shade'
+import { WATER_GLSL, glintRate, waterOmega, type Water } from './water'
 
 /** Line by depth (look.ts), shared with the puppet figures (S3): `lineByDepth` takes a STRAIGHT colour, how much of
  *  it is ink (inkOf), and the depth's values; returns the colour. Defines lum, inkOf and LINE_BROWN. */
@@ -40,24 +48,10 @@ export const PAPER_GLSL = `
     return c;
   }`
 
-Effect.ShadersStore.stageLayerVertexShader = `
-  precision highp float;
-  attribute vec3 position;
-  attribute vec2 uv;
-  uniform mat4 worldViewProjection;
-  uniform float time, kind, amount, speed, phase, height, width;
-  varying vec2 vUV;
-  varying float vH;
-  #ifdef REST
-  attribute vec2 uv2;     // where this corner sits in the drawing at rest (a figure of parts: restDrawing)
-  varying vec2 vRest;
-  #endif
-  void main(void) {
-    #ifdef REST
-    vRest = uv2;
-    #endif
-    vec3 p = position;
-    float h = clamp(p.y / max(height, 0.001), 0.0, 1.0);   // 0 at the ground point, 1 at the top
+/** A layer's motion in its vertex shader (layout.ts MOTION_CODE), shared with its cast shadow so the shadow sways,
+ *  breathes and drifts with it. h: 0 at the ground point, 1 at the top. Needs the motion uniforms. */
+const MOTION_GLSL = `
+  vec3 moved(vec3 p, float h) {
     if (kind == 1.0) {          // sway: bends from the base, top moves most, two beats so it never ticks like a metronome
       float s = sin(time * speed * 1.1 + phase) + 0.35 * sin(time * speed * 2.7 + phase * 1.7);
       p.x += amount * 0.035 * height * h * h * s;
@@ -71,6 +65,28 @@ Effect.ShadersStore.stageLayerVertexShader = `
       p.y += amount * 0.008 * height * chest * sin(time * speed * 1.6 + phase);
       p.x += amount * 0.005 * height * h * h * sin(time * speed * 0.45 + phase * 1.3);
     }
+    return p;
+  }`
+
+Effect.ShadersStore.stageLayerVertexShader = `
+  precision highp float;
+  attribute vec3 position;
+  attribute vec2 uv;
+  uniform mat4 worldViewProjection;
+  uniform float time, kind, amount, speed, phase, height, width;
+  ${MOTION_GLSL}
+  varying vec2 vUV;
+  varying float vH;
+  #ifdef REST
+  attribute vec2 uv2;     // where this corner sits in the drawing at rest (a figure of parts: restDrawing)
+  varying vec2 vRest;
+  #endif
+  void main(void) {
+    #ifdef REST
+    vRest = uv2;
+    #endif
+    float h = clamp(position.y / max(height, 0.001), 0.0, 1.0);   // 0 at the ground point, 1 at the top
+    vec3 p = moved(position, h);
     vUV = uv;
     vH = h;
     gl_Position = worldViewProjection * vec4(p, 1.0);
@@ -78,6 +94,7 @@ Effect.ShadersStore.stageLayerVertexShader = `
 
 Effect.ShadersStore.stageLayerFragmentShader = `
   #extension GL_OES_standard_derivatives : enable
+  #extension GL_EXT_shader_texture_lod : enable
   precision highp float;
   varying vec2 vUV;
   varying float vH;
@@ -92,23 +109,52 @@ Effect.ShadersStore.stageLayerFragmentShader = `
   uniform vec3 hazeTint;
   uniform float paper, grain, patches, wash;   // the paper (look.ts sheet*), anchored to this picture
   uniform vec3 washColour;
+  uniform vec3 recolour;                       // a terrain strip: times this per channel, its own soil to the world's (stage.ts soil)
   uniform vec2 grainUV;                        // texture uv per 1080p px at the house pose (fixed: grain never swims)
   // no sticker look (look.ts): a painted edge instead of a scissor cut, a foot that sinks into the floor, one light
   uniform float edgeSoft, footM, grounding, grass, light, sunSide, drift, height;
   uniform float bottomFade;                    // ground bands: alpha ramps to 0 over this share of the height, from the bottom
   uniform vec3 footTint, sunColour, shadeColour;
+  uniform vec3 ambient;                        // the time of day's light (daylight.ts), on everything painted
+  uniform float tone;                          // a cloud: how far its paint goes toward the time's cloud colours
+  uniform vec3 toneLight, toneShade, toneUnder;
   uniform vec4 cell;                           // an animation: the frame's part of the sheet (u0, v0, du, dv), else 0 0 1 1
   uniform vec2 uvFit;                          // the drawing's uv as uv of its atlas (a puppet), else 1 1
   uniform float outlineW, etch, width;         // the teacher's ink on this picture: 1080p px inside its edge, hatching in its shade
   ${GL_NOISE}
+  #define EDGE_FEATHER_PX 1.5                      // at edgeSoft 1: the cut fades out over this many 1080p px (anti-aliasing only)
+  #define EDGE_FEATHER_MAX_UV 0.025                // ...but over at most this share of the picture (small far pictures keep their edge)
   ${LINE_BY_DEPTH_GLSL}
   ${PAPER_GLSL}
+  // A ground band or a tiled row, mixed (layout.ts bombU, its twin): each half picture shows another window of the
+  // picture, flipped at random, cross-faded into the next; no two side by side alike, never one sticker in a row
+  // (PM 11-15). The windows keep the picture's px, so one mip level for all (bombLod, set in main before any branch).
+  uniform float bomb;
+  uniform vec2 texPx;                          // the picture's own px
+  float bombLod;
+  #define BOMB_SPAN ${BOMB_SPAN.toFixed(3)}
+  #define BOMB_SEAM ${BOMB_SEAM.toFixed(3)}
+  float bombHash(float i, float k) { return fract(sin(i * 12.9898 + k * 78.233) * 43758.5453); }
+  float bombU(float i, float f) {
+    float room = 1.0 - BOMB_SPAN * (1.0 + BOMB_SEAM);
+    float o = fract(i * 0.618034 + 0.2 * bombHash(i, 1.0)) * room;
+    return o + (bombHash(i, 2.0) > 0.5 ? 1.0 + BOMB_SEAM - f : f) * BOMB_SPAN;
+  }
+  vec4 bombed(vec2 p) {
+    float t = p.x / BOMB_SPAN, i = floor(t), f = t - i;
+    vec4 a = texture2DLodEXT(tex, vec2(bombU(i, f), p.y), bombLod);
+    if (f >= BOMB_SEAM) return a;
+    vec4 b = texture2DLodEXT(tex, vec2(bombU(i - 1.0, f + 1.0), p.y), bombLod);
+    return mix(b, a, smoothstep(0.0, BOMB_SEAM, f));
+  }
   // a frame of a sheet is read inside its own cell only, so no tap ever reaches the next frame
   vec4 tap(vec2 p) {
+    if (bomb > 0.0) return bombed(p);
     if (cell.z < 1.0 || cell.w < 1.0) return texture2D(tex, cell.xy + clamp(p, 0.0, 1.0) * cell.zw);
     return texture2D(tex, p);
   }
   ${HATCH_GLSL}
+  ${WATER_GLSL}
   // past the image's own border counts as air, so a picture cut off by its border gets a line there too
   bool past(vec2 p) { return p.x < 0.0 || p.y < 0.0 || p.x > uRepeat || p.y > 1.0; }
   #ifdef REST
@@ -127,19 +173,112 @@ Effect.ShadersStore.stageLayerFragmentShader = `
     return past(q) ? vec4(0.0) : tap(q);
     #endif
   }
+  #ifdef AQUAREL
+  // A figure painted flat (puppet.paint 'flat', plan 11): kit_render baked where its shade lies into a mask beside the
+  // atlas (shadeMask); the shade's pigment and the watercolour are painted here, so a teacher can change both.
+  uniform sampler2D washTex;                 // kit_render's wash grain, stored as 0.5 + (g / mean - 1) / 2, mirrored
+  uniform sampler2D shadeTex;                // on the atlas's layout: r how much shade, g the eyes, b the face
+  uniform float figureWash, figureShade;     // look.ts aquarelOf
+  uniform float shadeDepth, shadeSat, shadeGran;
+  uniform vec3 shadeTint;
+  uniform vec2 drawPx;                       // rest uv per drawing px (1 / the drawing's size)
+  #define WASH_TILE_PX 627.0                 // drawing px per tile of the wash (kit_render: the texture at half the sheet scale)
+  // s: the lit colour at atlas uv. ink: out, how much of this px is a drawn line, for the line passes after this (they
+  // would read a deep shade as ink)
+  vec3 aquarel(vec3 s, vec2 uv, out float ink) {
+    ink = inkOf(s);
+    vec4 m = texture2D(shadeTex, uv);
+    vec2 dp = vRest / drawPx;                           // drawing px: the grain runs on across a cut between two parts
+    float calm = 1.0 - m.g;                             // the eyes stay drawn: no glaze, no wash
+    // a glaze of the colour's own pigment where kit_render put the shade: darker, toward the shadow pigment, richer,
+    // settling in the tooth
+    float shade = m.r * figureShade * calm;
+    vec3 sh = s * (1.0 - shadeDepth) * shadeTint;
+    sh = mix(vec3(lum(sh)), sh, 1.0 + shadeSat);
+    sh *= 1.0 + shadeGran * 0.5 * (fbm(dp / 3.0 + 41.0) - 0.5);   // at 1.3 px it stippled dark hair
+    vec3 c = mix(s, clamp(sh, 0.0, 1.0), shade);
+    // the wash's grain: lighter and darker where the pigment lay thinner and thicker, blue settling most
+    float w = figureWash * calm;
+    float g = texture2D(washTex, dp / WASH_TILE_PX).r;
+    c *= vec3(1.0) + w * 1.2 * (g - 0.5) * vec3(0.8, 1.0, 1.3) * (1.0 - 0.4 * lum(s));
+    // pigment pools along the shade's wet edge, the way a wash dries darker at its rim
+    c *= 1.0 - 0.12 * w * shade * (1.0 - shade) * 4.0;
+    // a few soft blooms off the face: paler where water ran back in, with a faint darker rim
+    float b = smoothstep(0.66, 0.74, fbm(dp / 60.0 + 9.0)) * (1.0 - m.b);
+    c = mix(c, c * 1.05 + 0.02, 0.6 * w * b);
+    c *= 1.0 - 0.06 * w * b * (1.0 - b) * 4.0;
+    return mix(clamp(c, 0.0, 1.0), s, smoothstep(0.3, 0.6, ink));
+  }
+  #endif
+  #ifdef BLINK
+  // a close-up blinks (blink.ts): per eye the closed lid's edge slides from just above the eye box down to the closed
+  // lash line; above the edge the closed picture in place, on a thin band above it the closed lash line riding the
+  // edge, below it the open eye. Never a fade. Blended in with a soft ellipse in the box: no rectangles.
+  uniform sampler2D blinkTex;                // the closed-eye picture, pixel-aligned with tex, premultiplied
+  uniform float blinkT;                      // 0 open .. 1 closed
+  uniform vec4 eyeBox0, eyeBox1;             // x0 y0 x1 y1, fractions of the picture, y from the top (x1 <= x0: no eye)
+  uniform vec3 eyeLash0, eyeLash1;           // the closed lash line's y at the box's left edge, middle, right edge
+  #define LASH_BAND 0.0045                   // the band of closed lash line that travels with the edge (~7 px of 1588)
+  #define LID_ABOVE 0.0025                   // the edge starts this far above the box (~4 px)
+  vec4 lidOver(vec4 c, vec2 uv, vec4 box, vec3 lash) {
+    if (box.z <= box.x) return c;
+    vec2 q = (uv - box.xy) / (box.zw - box.xy);          // 0..1 inside the box
+    float m = 1.0 - smoothstep(0.9, 1.25, length((q - 0.5) * 2.0));
+    float top = box.y - LID_ABOVE;
+    if (m <= 0.0 || uv.y < top || uv.y > box.w + LID_ABOVE) return c;
+    float u = clamp(q.x, 0.0, 1.0);
+    float ly = lash.x * 2.0 * (u - 0.5) * (u - 1.0) - lash.y * 4.0 * u * (u - 1.0) + lash.z * 2.0 * u * (u - 0.5);
+    float edge = top + blinkT * (ly - top);
+    vec4 col = c;
+    if (uv.y < edge) col = texture2D(blinkTex, uv);
+    if (blinkT > 0.02 && uv.y >= edge - LASH_BAND && uv.y < edge + LASH_BAND / 7.0) col = texture2D(blinkTex, vec2(uv.x, uv.y + ly - edge));
+    return mix(c, col, m);
+  }
+  #endif
   void main(void) {
     vec2 uv = vec2(vUV.x * uRepeat, vUV.y);
+    vec2 d = uv * texPx;
+    bombLod = max(0.0, 0.5 * log2(max(max(dot(dFdx(d), dFdx(d)), dot(dFdy(d), dFdy(d))), 1e-6)));
     uv.x += drift * 0.03 * sin(time * 0.009 + phase);     // the backdrop sky's clouds travel, too slow to see turn
     if (kind == 3.0) {          // ripple: the water surface wobbles, more toward the bottom (nearer)
       float k = amount * (0.3 + 0.7 * (1.0 - vH));
       uv.x += k * 0.004 * sin(uv.y * 70.0 + time * speed * 2.2 + phase);
       uv.y += k * 0.002 * sin(uv.x * 45.0 / uRepeat + time * speed * 1.6);
     }
+    // water (water.ts): the painting wobbles inside the teacher's mask only, on a loop of waterLoop seconds
+    vec2 still = uv;
+    float tl = mod(time, max(waterLoop, 0.1));
+    if (water > 0.0 && waterCalm < 0.5) {
+      float wm = maskAt(uv);
+      if (wm > 0.002) uv += waterOff(uv, waterW * tl, wm);
+    }
     vec4 c = tap(uv);                       // premultiplied
+    c.rgb *= recolour;
+    #ifdef BLINK
+    if (blinkT > 0.0) c = lidOver(lidOver(c, uv, eyeBox0, eyeLash0), uv, eyeBox1, eyeLash1);
+    #endif
     if (kind == 4.0) c.rgb *= 1.0 + amount * 0.12 * (sin(time * speed * 13.0 + phase) * 0.5 + sin(time * speed * 31.0) * 0.5);
+    // the time of day lights everything painted, before the haze: far layers still fade into the sky's own colour.
+    // A flame keeps its own light.
+    vec3 amb = kind == 4.0 ? vec3(1.0) : ambient;
+    c.rgb *= amb;
+    // a cloud takes the sky's colours: its light parts the lit top, its washes the shade, its lower edge the underside
+    // (warm at dusk and dawn, dark at night). Its ink lines stay as drawn.
+    if (tone > 0.0 && c.a > 0.004) {
+      vec3 s = c.rgb / c.a;
+      float l = lum(s);
+      vec3 t = mix(toneShade, toneLight, smoothstep(0.45, 0.95, l));
+      t = mix(t, toneUnder, (1.0 - smoothstep(0.05, 0.5, vH)) * smoothstep(0.45, 0.9, l) * 0.85);
+      t *= 0.3 + 0.7 * smoothstep(0.15, 0.55, l);
+      c.rgb = mix(s, t, tone * (1.0 - inkOf(s))) * c.a;
+    }
+    float drawnInk = -1.0;                   // a flat figure: how much of this px is a drawn line (aquarel), else -1
+    #ifdef AQUAREL
+    if (c.a > 0.004) c.rgb = aquarel(c.rgb / c.a, uv, drawnInk) * c.a;
+    #endif
     if (c.a > 0.004 && (lineFade + lineThin + haze + lineBrown + abs(inkMul - 1.0)) > 0.0) {
       vec3 s = c.rgb / c.a;                            // straight colour
-      float ink = inkOf(s);
+      float ink = drawnInk >= 0.0 ? drawnInk : inkOf(s);   // a flat figure's shade is no line, however deep
       // thinner: a line pixel takes its lightest opaque neighbour lineThin px away (an opening of the dark lines);
       // a line pixel next to the air loses its alpha instead, so the silhouette outline thins the same way
       if (lineThin > 0.0 && ink > 0.0) {
@@ -151,12 +290,12 @@ Effect.ShadersStore.stageLayerFragmentShader = `
           #else
           vec4 n = tap(uv + d * pxUV * lineThin);
           #endif
-          if (n.a > 0.9) { vec3 ns = n.rgb / n.a; float nl = lum(ns); if (nl > bl) { best = ns; bl = nl; } }
+          if (n.a > 0.9) { vec3 ns = n.rgb / n.a * amb; float nl = lum(ns); if (nl > bl) { best = ns; bl = nl; } }
           else edge = min(edge, n.a);
         }
         s = mix(s, best, ink);
         c.a *= mix(1.0, edge, ink);   // the outline against the air thins too: its outer line pixels go
-        ink = inkOf(s);
+        ink = drawnInk >= 0.0 ? min(drawnInk, inkOf(s)) : inkOf(s);
       }
       s = mix(s, clamp(s * inkMul, 0.0, 1.0), ink);                  // one ink value for every layer
       s = lineByDepth(s, ink, lineFade, haze, lineBrown, hazeTint);
@@ -212,20 +351,27 @@ Effect.ShadersStore.stageLayerFragmentShader = `
       float blade = smoothstep(0.4, 0.95, fbm(vec2(px.x / 2.2, 7.0)));
       if (vH < grass * foot * 1.4 * blade) c *= 1.0 - 0.85 * grass;
     }
-    // a painted edge, never a scissor cut: the rim breaks up in the paper's grain and bleeds a little outward
+    // The art's own black contour IS the edge: nothing here may eat into it. A noise rim that broke the cut up and bled
+    // outward, and a 6 px feather, wiped the ink line on every picture (Bart 11-12: "this edge is really bad ... the
+    // outline is cut out and the edges are not sharp"). What stays is a 1.5 px fade, so the cut is anti-aliased, not a
+    // scissor step.
     if (edgeSoft > 0.0 && outlineW <= 0.0) {
-      float amin = 1.0; vec4 acc = vec4(0.0);
+      // and it melts into what stands behind it (Bart 11-11: "softer edges, blending into the environment"): the
+      // silhouette fades out over a few screen px inside its cut. around(): a cut between two parts is no edge.
+      // The feather is a few screen px, but never more than a small share of the picture itself: on a far donkey 25 px
+      // tall six px wiped out the whole outline (Bart 11-12: "far away assets are very blurry and edges are gone").
+      vec2 reach = min(pxUV * EDGE_FEATHER_PX, vec2(EDGE_FEATHER_MAX_UV)) * edgeSoft;
+      float soft = 0.0;
       for (int k = 0; k < 8; k++) {
-        float a = float(k) * 0.785398;
-        vec4 n = tap(uv + vec2(cos(a), sin(a)) * grainUV * 2.5);
-        amin = min(amin, n.a); acc += n;
+        float a = float(k) * 0.785398 + 0.39;
+        soft += around(uv, vec2(cos(a), sin(a)) * reach).a;
       }
-      acc /= 8.0;
-      float rim = (1.0 - amin) * step(0.004, c.a);       // this pixel is on the cut
-      float nz = fbm(px / 2.0 + 41.0);
-      c *= 1.0 - edgeSoft * rim * 0.85 * smoothstep(0.35, 0.75, nz);
-      float bleed = edgeSoft * 0.3 * acc.a * smoothstep(0.45, 0.8, nz) * (1.0 - c.a);
-      c += vec4(acc.rgb / max(acc.a, 1e-3), 1.0) * bleed;
+      c *= mix(1.0, smoothstep(0.15, 0.95, soft / 8.0), edgeSoft);
+    }
+    // water's light: glints cycling like highlight cels and a few twinkles, warm white, lit by the time of day
+    if (water > 0.0 && c.a > 0.004) {
+      float glow = glintAt(still, tl) + (waterCalm > 0.5 ? 0.0 : twinkleAt(still, tl));
+      c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.9) * ambient * c.a, clamp(glow * 1.4, 0.0, 1.0));
     }
     // the lower edge is painted over into the ground's own colour along a ragged line (not a blur, not see-through:
     // behind a far strip's lower part is sky, not floor), so the far landscape meets the floor without a seam. Opaque
@@ -241,12 +387,97 @@ Effect.ShadersStore.stageLayerFragmentShader = `
     gl_FragColor = c * opacity;
   }`
 
+// The picture's own shadow on the ground (Bart 11-12: "the position of the sun... casts shadows"): the picture's mesh
+// laid down along the light, each point moved away from the sun by its height times the sun's reach, on the ground
+// under the picture's foot. A watercolour wash (Bart 11-13: "the shadow needs to look like watercolor... the edges
+// are way too sharp"): a soft, blended edge, pigment pooling and granulating, multiplied over the ground so its paint
+// shows through. Where two shadows overlap they glaze darker, like two washes laid over each other.
+Effect.ShadersStore.stageCastVertexShader = `
+  precision highp float;
+  attribute vec3 position;
+  attribute vec2 uv;
+  uniform mat4 world, viewProjection;
+  uniform float time, kind, amount, speed, phase, height, width;
+  uniform vec2 sunGround;                     // the light's direction along the ground, unit length
+  uniform float reach, groundY;               // metres of shadow per metre of height, the ground under the foot
+  varying vec2 vUV, vG;
+  varying float vUp;
+  ${MOTION_GLSL}
+  void main(void) {
+    float h = clamp(position.y / max(height, 0.001), 0.0, 1.0);
+    vec4 w = world * vec4(moved(position, h), 1.0);
+    // the card's own projection (daylight.ts castPoint): what touches the ground stays where it is, so the shadow
+    // starts at the feet (Bart 11-12: "the shadow should come from the feet"). Turning the card's width across a
+    // sideways light slid each foot's shadow toward the camera, off the foot. The sun always comes toward the
+    // viewer (SIDEWAYS_DEG < 90), so the card never lies edge-on to it and its shadow never thins to a line.
+    vec2 g = w.xz + sunGround * max(w.y - groundY, 0.0) * reach;
+    vUV = uv; vUp = h; vG = g;
+    gl_Position = viewProjection * vec4(g.x, groundY + 0.03, g.y, 1.0);
+  }`
+
+Effect.ShadersStore.stageCastFragmentShader = `
+  #extension GL_OES_standard_derivatives : enable
+  precision highp float;
+  varying vec2 vUV, vG;
+  varying float vUp;
+  uniform sampler2D tex;
+  uniform vec4 cell;
+  uniform vec2 softUV;                        // how far the silhouette melts, in uv of the picture
+  uniform float uRepeat, opacity, seed, etch, reach;
+  uniform vec3 tint;
+  ${GL_NOISE}
+  ${HATCH_GLSL}
+  // the picture's alpha a little out of focus (a blurrier mip): thin stems and twigs merge into one wash
+  float alphaAt(vec2 p) {
+    if (cell.z < 1.0 || cell.w < 1.0) return texture2D(tex, cell.xy + clamp(p, 0.0, 1.0) * cell.zw, 2.0).a;
+    return texture2D(tex, p, 2.0).a;
+  }
+  void main(void) {
+    vec2 uv = vec2(vUV.x * uRepeat, vUV.y);
+    // a soft silhouette: the alpha here and around it, so the edge melts instead of a cut, and a lone stem
+    // leaves a pale stroke instead of a black bar
+    // a short shadow (a high sun) squeezes the picture's height into a few cm: melt it more along its length, or its
+    // rows of leaves lie on the ground as streaks
+    vec2 soft = vec2(softUV.x, min(0.12, softUV.y / max(reach, 0.35)));
+    float a = 0.28 * alphaAt(uv);
+    for (int k = 0; k < 6; k++) {
+      float t = float(k) * 1.0472 + seed;
+      a += 0.12 * alphaAt(uv + vec2(cos(t), sin(t)) * soft);
+    }
+    // ...and it holds on at the foot, where the melted edge would leave a gap of bare ground under the picture
+    a += 0.25 * (1.0 - smoothstep(0.0, 0.12, vUp)) * alphaAt(uv);
+    // the wet edge wanders with the paper and fades over a few px on screen (fwidth): no hard step, no stair
+    float wander = 0.18 * (fbm(vG * 1.3 + seed) - 0.5);
+    float aa = fwidth(a) + 0.04;
+    float wash = smoothstep(0.16 - aa, 0.52 + aa, a + wander);
+    if (wash < 0.003) discard;
+    // watercolour: pigment pools in big soft patches, gathers in a darker rim where the wash dried, granulates
+    // in the paper's tooth (the floor's own wash and grain, ground-gl.ts), and thins toward the far end
+    float pool = 0.8 + 0.4 * fbm(vG * 0.35 + seed);
+    float rim = wash * (1.0 - wash) * 4.0;
+    float gran = smoothstep(0.35, 0.8, fbm(vG * 9.0 + seed * 3.0));
+    float k = opacity * wash * pool * (1.0 + 0.3 * rim) * (1.0 - 0.35 * vUp) * (0.9 + 0.2 * gran);
+    vec3 c = mix(vec3(1.0), tint, clamp(k, 0.0, 1.0));
+    if (etch > 0.0) {
+      // etched: a few light pencil strokes in the shade, the shadow's own colour a step darker, never black bars.
+      // hatched() fades a stroke to its even tone once it gets too fine to draw, so it never shimmers
+      // Seen across the ground at a low angle, close strokes stand up into a comb: few, fine and faint
+      vec2 q = vG * 4.0;
+      float t = q.x + q.y + 0.9 * fbm(q * 0.35 + seed);
+      float ink = hatched(t, 0.08, smoothstep(0.3, 0.45, fbm(vec2((q.x - q.y) * 0.5, floor(t) * 3.1 + seed))), 0.5);
+      c = mix(c, c * tint * 1.2, etch * ink * clamp(k * 1.4, 0.0, 1.0) * 0.35);
+    }
+    gl_FragColor = vec4(c, 1.0);
+  }`
+
 /** per Babylon scene (a texture belongs to one engine: the editor and an off-screen thumbnail stage each load their own) */
 const textures = new WeakMap<Scene, Map<string, Promise<RawTexture>>>()
 /** url -> the colour an image's bottom rows end in (0..1), read while loading: the ground fades into it */
 export const edgeColours = new Map<string, [number, number, number]>()
 /** Per url: where its land starts (landTop), for set.horizon 'auto'. */
 export const landTops = new Map<string, number>()
+/** Per url: a far strip's ground line (groundLine), where the far ground meets what stands on it. */
+export const groundLines = new Map<string, number>()
 /** Per url: a ground band's skyline (skylineRow), where its crest is measured from. */
 export const skylines = new Map<string, number>()
 /** Per url: how dark its ink is (inkLevel), for line normalisation (look.ts inkScale). */
@@ -274,6 +505,7 @@ export function loadPremultiplied(url: string, scene: Scene): Promise<RawTexture
       if (edge) edgeColours.set(url, edge)
       bandColours.set(url, rowBands(data, c.width, c.height))
       landTops.set(url, landTop(data, c.width, c.height))
+      groundLines.set(url, groundLine(data, c.width, c.height))
       skylines.set(url, skylineRow(data, c.width, c.height))
       const ink = inkLevel(data, c.width, c.height)
       if (ink !== null) inkLevels.set(url, ink)
@@ -345,6 +577,12 @@ export interface LayerHandle {
   setPaper(p: Paper, grainUV: readonly [number, number]): void
   /** ground bands: the share of the height (from the bottom) whose alpha ramps to 0 */
   setBottomFade(f: number): void
+  /** a ground band or a tiled row: mixed windows of the picture instead of one copy beside the next (layout.ts bombU) */
+  setBomb(on: boolean): void
+  /** draw another picture of the same layout (a far copy, the editor's work): its px follow for the mip level */
+  setPicture(tex: Texture): void
+  /** a terrain strip: multiply its colours per channel (1 1 1 = as painted) */
+  setRecolour(k: readonly number[]): void
   /** no sticker look: painted edge, grounding (footM 0 = none: not standing), shared light (look.ts aliveOf) */
   setAlive(a: Alive): void
   /** sky only: share of the plane's height, from the bottom, below the eye line (painted as the far floor) */
@@ -357,10 +595,27 @@ export interface LayerHandle {
   setUvFit(fit: readonly [number, number]): void
   /** Draw the picture as this mesh, then turn its bones. */
   setBent(bent: BentPicture, bones: Record<string, number>): void
+  /** The bent mesh's uvs (a figure's expression, BentPuppet.uvsFor); after setBent. */
+  setUvs(bent: BentPicture, uvs: number[]): void
   /** A point of the bent drawing (its px) in the world, where setBent put it. */
   worldOf(bent: BentPicture, px: number, py: number): Vector3
+  /** the time of day (daylight.ts): the light on the picture, its lit side's and its shaded side's colour */
+  setLight(ambient: readonly number[], sun: readonly number[], shade: readonly number[]): void
+  /** a cloud: how far it takes the time's cloud colours (0 = as painted) */
+  setTone(k: number, t?: { light: readonly number[]; shade: readonly number[]; under: readonly number[] }): void
+  /** its shadow on the ground (made with `cast`): the light's direction along the ground (unit), metres of shadow per
+   *  metre of height, the ground's height under it, the shadow's colour and strength, its draw slot; null hides it */
+  setCast(c: { dir: readonly [number, number]; reach: number; groundY: number; tint: readonly number[]; opacity: number; slot: number; time: number; etch: number } | null): void
   /** an animation: the frame's cell of the sheet, [u0, v0, du, dv] (sprite.ts cellOf) */
   setCell(c: readonly [number, number, number, number]): void
+  /** a close-up's lid: 0 open .. 1 closed (no-op on a layer built without a blink) */
+  setBlink(t: number): void
+  /** water on this picture (water.ts): its values, its mask (grey, white = water), the glint sheet and the water's far
+   *  edge (v of its highest masked row); null: none.
+   *  calm: someone asked for less motion (no ripple, no twinkles, the glints held) */
+  setWater(w: Water | null, calm: boolean, mask?: Texture, glints?: Texture, top?: number): void
+  /** a flat figure's watercolour and shading (look.ts aquarelOf) and its drawing's size in px; no-op unless built with one */
+  setAquarel(a: Aquarel, drawSize: readonly [number, number]): void
 }
 
 let seed = 0
@@ -398,37 +653,122 @@ export function restDrawing(puppet: Puppet, scene: Scene): Promise<RawTexture> {
   return p
 }
 
-export function makeLayer(asset: Asset, tex: RawTexture, w: number, h: number, uRepeat: number, scene: Scene, rest?: RawTexture): LayerHandle {
+/** A flat figure's shade mask: rig_parts.py writes it beside the atlas (fig.webp, fig-shade.webp) on the same layout,
+ *  so it is sampled at the atlas's own uv (row 0 at the top, as the atlas: no flip). */
+export function shadeMaskUrl(atlas: string): string {
+  return atlas.replace(/(\.\w+)?(\?.*)?$/, (_m, ext?: string, query?: string) => `-shade${ext ?? '.webp'}${query ?? ''}`)
+}
+export function shadeMask(atlas: string, scene: Scene, puppet?: Puppet): Promise<Texture> {
+  const url = shadeMaskUrl(atlas)
+  if (puppet) return jointShadeMask(url, atlas, puppet, scene)
+  return new Promise((resolve, reject) => {
+    const t = new Texture(url, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE, () => resolve(t), () => reject(new Error(`shade mask ${url} did not load`)))
+    t.wrapU = Texture.CLAMP_ADDRESSMODE
+    t.wrapV = Texture.CLAMP_ADDRESSMODE
+  })
+}
+
+/** A figure of parts' shade mask with no shade along the cuts between its parts (joint-shade.ts): read with the atlas,
+ *  changed, made a texture. Row 0 at the top, as the plain mask. */
+function jointShadeMask(url: string, atlas: string, puppet: Puppet, scene: Scene): Promise<Texture> {
+  const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error(`${src} did not load`))
+    img.src = src
+  })
+  return Promise.all([load(url), load(atlas)]).then(([s, a]) => {
+    const w = s.naturalWidth, h = s.naturalHeight
+    const pixels = (img: HTMLImageElement) => {
+      const c = document.createElement('canvas')
+      c.width = w; c.height = h
+      const g = c.getContext('2d', { willReadFrequently: true })!
+      g.drawImage(img, 0, 0, w, h)
+      return g.getImageData(0, 0, w, h).data
+    }
+    const shade = pixels(s)
+    jointShade(shade, pixels(a), w, h, puppet)
+    const tex = new RawTexture(shade, w, h, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE)
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE
+    return tex
+  })
+}
+
+/** The wash's grain a flat figure's watercolour is painted with (public/stage25d/wash-figure.webp: kit_render's
+ *  wash-land texture, grey, mean 0.5), mirrored so its tiles never show a seam. One per scene. */
+export const FIGURE_WASH_URL = '/stage25d/wash-figure.webp'
+const washes = new WeakMap<Scene, Texture>()
+export function figureWash(scene: Scene): Texture {
+  const hit = washes.get(scene)
+  if (hit) return hit
+  const t = new Texture(FIGURE_WASH_URL, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE)
+  t.wrapU = Texture.MIRROR_ADDRESSMODE
+  t.wrapV = Texture.MIRROR_ADDRESSMODE
+  washes.set(scene, t)
+  return t
+}
+
+/** A close-up's blink for makeLayer: the closed-eye texture and its eyes (blink.ts blinkOf). */
+export interface LayerBlink { tex: RawTexture; eyes: BlinkEye[] }
+
+export function makeLayer(asset: Asset, tex: RawTexture, w: number, h: number, uRepeat: number, scene: Scene, rest?: RawTexture, blink?: LayerBlink, opts: { cast?: boolean; wash?: Texture; shade?: Texture } = {}): LayerHandle {
+  const aquarel = !!(rest && opts.wash && opts.shade)   // a flat figure: the shader colours its shade and paints its watercolour
   const mesh = anchoredPlane(`layer:${asset.id}`, asset, w, h, scene)
   const mat = new ShaderMaterial(`layer:${asset.id}`, scene, 'stageLayer', {
     attributes: rest ? ['position', 'uv', 'uv2'] : ['position', 'uv'],
-    uniforms: ['worldViewProjection', 'time', 'kind', 'amount', 'speed', 'phase', 'height', 'width', 'opacity', 'uRepeat', 'feather', 'featherTint', 'groundLine', 'lineFade', 'lineThin', 'haze', 'lineBrown', 'inkMul', 'pxUV', 'hazeTint', 'paper', 'grain', 'patches', 'wash', 'washColour', 'grainUV', 'bottomFade', 'edgeSoft', 'footM', 'grounding', 'grass', 'light', 'sunSide', 'drift', 'footTint', 'sunColour', 'shadeColour', 'cell', 'outlineW', 'etch', 'uvFit', 'restScale'],
-    samplers: rest ? ['tex', 'rest'] : ['tex'],
-    defines: rest ? ['#define REST'] : [],
+    uniforms: ['worldViewProjection', 'time', 'kind', 'amount', 'speed', 'phase', 'height', 'width', 'opacity', 'uRepeat', 'feather', 'featherTint', 'groundLine', 'lineFade', 'lineThin', 'haze', 'lineBrown', 'inkMul', 'pxUV', 'hazeTint', 'paper', 'grain', 'patches', 'wash', 'washColour', 'recolour', 'grainUV', 'bottomFade', 'edgeSoft', 'footM', 'grounding', 'grass', 'light', 'sunSide', 'drift', 'footTint', 'sunColour', 'shadeColour', 'ambient', 'tone', 'toneLight', 'toneShade', 'toneUnder', 'cell', 'outlineW', 'etch', 'uvFit', 'restScale', 'bomb', 'texPx', 'water', 'waterAmt', 'waterW', 'waterLoop', 'waterRate', 'waterGlints', 'waterCalm', 'waterTop', 'waterTwinkle', 'waterSize', 'waterStretch', ...(blink ? ['blinkT', 'eyeBox0', 'eyeBox1', 'eyeLash0', 'eyeLash1'] : []),
+      ...(aquarel ? ['figureWash', 'figureShade', 'shadeDepth', 'shadeSat', 'shadeGran', 'shadeTint', 'drawPx'] : [])],
+    samplers: [...(rest ? ['tex', 'rest'] : ['tex']), 'waterMask', 'glintTex', ...(blink ? ['blinkTex'] : []), ...(aquarel ? ['washTex', 'shadeTex'] : [])],
+    defines: [...(rest ? ['#define REST'] : []), ...(blink ? ['#define BLINK'] : []), ...(aquarel ? ['#define AQUAREL'] : [])],
     needAlphaBlending: true,
   })
   tex.wrapU = uRepeat !== 1 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE
   mat.setTexture('tex', tex)
   if (rest) mat.setTexture('rest', rest)
+  if (aquarel) {
+    mat.setTexture('washTex', opts.wash!).setTexture('shadeTex', opts.shade!)
+    mat.setFloat('figureWash', 0).setFloat('figureShade', 0).setFloat('shadeDepth', 0).setFloat('shadeSat', 0).setFloat('shadeGran', 0)
+    mat.setVector3('shadeTint', new Vector3(1, 1, 1)).setVector2('drawPx', new Vector2(1 / 1024, 1 / 1536))
+  }
+  if (blink) {
+    mat.setTexture('blinkTex', blink.tex).setFloat('blinkT', 0)
+    for (const i of [0, 1]) {
+      const e = blink.eyes[i]
+      mat.setVector4(`eyeBox${i}`, e ? new Vector4(e.x0, e.y0, e.x1, e.y1) : new Vector4(0, 0, 0, 0))
+      mat.setVector3(`eyeLash${i}`, e ? Vector3.FromArray(e.lash) : Vector3.Zero())
+    }
+  }
   mat.alphaMode = Constants.ALPHA_PREMULTIPLIED
   mat.disableDepthWrite = true          // planes never hide each other by depth: draw order (alphaIndex) does that
   mat.backFaceCulling = false
   const phase = (seed++ * 2.39996) % (Math.PI * 2) // golden-angle phases: neighbours never sway in step
-  let bentOf: BentPicture | null = null, bentSig = ''
+  let bentOf: BentPicture | null = null, bentSig = '', uvsOf: number[] | null = null
   const top = asset.anchor?.[1] ?? 1
   mat.setFloat('phase', phase).setFloat('height', h * top).setFloat('width', w).setFloat('uRepeat', uRepeat).setFloat('opacity', 1)
+  mat.setVector3('recolour', new Vector3(1, 1, 1))
   mat.setFloat('kind', 0).setFloat('amount', 1).setFloat('speed', 1).setFloat('time', 0).setFloat('feather', 0)
   mat.setFloat('groundLine', -1).setFloat('lineFade', 0).setFloat('lineThin', 0).setFloat('haze', 0).setFloat('lineBrown', 0).setFloat('inkMul', 1).setFloat('paper', 0).setFloat('grain', 0).setFloat('patches', 0)
   mat.setFloat('edgeSoft', 0).setFloat('bottomFade', 0).setFloat('footM', 0).setFloat('grounding', 0).setFloat('grass', 0).setFloat('light', 0).setFloat('sunSide', 1).setFloat('drift', 0)
-  mat.setFloat('outlineW', 0).setFloat('etch', 0)
+  mat.setFloat('outlineW', 0).setFloat('etch', 0).setFloat('tone', 0)
+  mat.setVector3('ambient', new Vector3(1, 1, 1)).setVector3('sunColour', Vector3.FromArray(SUN_COLOUR)).setVector3('shadeColour', Vector3.FromArray(SHADE_COLOUR))
   mat.setVector4('cell', new Vector4(0, 0, 1, 1))
   mat.setVector2('uvFit', new Vector2(1, 1))
+  mat.setFloat('bomb', 0).setVector2('texPx', new Vector2(tex.getSize().width, tex.getSize().height))
+  mat.setFloat('water', 0).setFloat('waterAmt', 0).setFloat('waterW', 0).setFloat('waterLoop', 4).setFloat('waterRate', 8).setFloat('waterGlints', 0).setFloat('waterCalm', 0)
+  mat.setFloat('waterTop', 0).setFloat('waterTwinkle', 0).setFloat('waterSize', 1).setFloat('waterStretch', 1)
+  mat.setTexture('waterMask', tex).setTexture('glintTex', tex)   // bound to something valid; read only with water on
+  let waterOn = false
   mesh.material = mat
   mesh.metadata = { noGBuffer: true, painted: true } // the look draws no ink on its edges: the art has its own
   mesh.isPickable = false
+  const cast = opts.cast ? makeCast(mesh, tex, scene, { phase, height: h * top, width: w, uRepeat }) : null
   return {
     mesh, material: mat,
-    setMotion: (m) => { mat.setFloat('kind', MOTION_CODE[m.kind] ?? 0).setFloat('amount', m.amount).setFloat('speed', m.speed) },
+    setMotion: (m) => {
+      for (const x of cast ? [mat, cast.mat] : [mat]) x.setFloat('kind', MOTION_CODE[m.kind] ?? 0).setFloat('amount', m.amount).setFloat('speed', m.speed)
+    },
     setOpacity: (o) => { mat.setFloat('opacity', o); mesh.isVisible = o > 0.001 },
     setLine: (l, inkMul, uvPerPx, tint) => {
       mat.setFloat('inkMul', inkMul).setFloat('lineFade', l.fade).setFloat('lineThin', l.thin).setFloat('haze', l.haze).setFloat('lineBrown', l.brown)
@@ -439,6 +779,8 @@ export function makeLayer(asset: Asset, tex: RawTexture, w: number, h: number, u
       mat.setVector3('washColour', Vector3.FromArray(pp.washColour)).setVector2('grainUV', new Vector2(g[0], g[1]))
     },
     setBottomFade: (f) => { mat.setFloat('bottomFade', f) },
+    setBomb: (on) => { mat.setFloat('bomb', on ? 1 : 0) },
+    setPicture: (t) => { mat.setTexture('tex', t).setVector2('texPx', new Vector2(t.getSize().width, t.getSize().height)) },
     setBent: (bent, bones) => {
       const sig = JSON.stringify(bones)
       if (sig === bentSig && bentOf === bent) return
@@ -453,9 +795,15 @@ export function makeLayer(asset: Asset, tex: RawTexture, w: number, h: number, u
       else {
         Object.assign(new VertexData(), { positions, uvs: bent.uvs, ...(bent.restUvs ? { uvs2: bent.restUvs } : {}), indices: bent.triangles }).applyToMesh(mesh, true)
         bentOf = bent
+        uvsOf = bent.uvs
       }
       mesh.refreshBoundingInfo()
       bentSig = sig
+    },
+    setUvs: (bent, uvs) => {
+      if (bentOf !== bent || uvsOf === uvs) return
+      mesh.updateVerticesData(VertexBuffer.UVKind, uvs)
+      uvsOf = uvs
     },
     worldOf: (bent, px, py) => {
       const [ax, ay] = asset.anchor ?? [0.5, 1]
@@ -463,16 +811,87 @@ export function makeLayer(asset: Asset, tex: RawTexture, w: number, h: number, u
     },
     setInk: (outline, etch) => { mat.setFloat('outlineW', outline).setFloat('etch', etch) },
     setUvFit: (f) => { mat.setVector2('uvFit', new Vector2(f[0], f[1])).setVector2('restScale', new Vector2(1 / f[0], 1 / f[1])) },
-    setCell: (c) => { mat.setVector4('cell', new Vector4(c[0], c[1], c[2], c[3])) },
+    setCell: (c) => { for (const x of cast ? [mat, cast.mat] : [mat]) x.setVector4('cell', new Vector4(c[0], c[1], c[2], c[3])) },
+    setBlink: (t) => { if (blink) mat.setFloat('blinkT', t) },
+    setWater: (w, calm, mask, glints, top = 0) => {
+      if (!w || !mask || !glints) {
+        if (waterOn) mat.setFloat('water', 0)
+        waterOn = false
+        return
+      }
+      waterOn = true
+      mask.wrapU = tex.wrapU
+      mat.setTexture('waterMask', mask).setTexture('glintTex', glints)
+      mat.setFloat('water', 1).setFloat('waterAmt', w.amount).setFloat('waterW', waterOmega(w.loop, w.speed)).setFloat('waterLoop', w.loop)
+        .setFloat('waterRate', glintRate(w.loop)).setFloat('waterGlints', w.glints).setFloat('waterCalm', calm ? 1 : 0)
+        .setFloat('waterTop', top).setFloat('waterTwinkle', w.twinkle).setFloat('waterSize', w.size).setFloat('waterStretch', w.stretch)
+    },
+    setAquarel: (a, size) => {
+      if (!aquarel) return
+      mat.setFloat('figureWash', a.wash).setFloat('figureShade', a.shade).setFloat('shadeDepth', a.depth).setFloat('shadeSat', a.sat)
+        .setFloat('shadeGran', a.gran)
+      mat.setVector3('shadeTint', Vector3.FromArray(a.tint)).setVector2('drawPx', new Vector2(1 / size[0], 1 / size[1]))
+    },
+    setCast: (c) => {
+      if (!cast) return
+      cast.mesh.isVisible = !!c && c.opacity > 0.001 && mesh.isVisible
+      if (!c) return
+      cast.mesh.alphaIndex = c.slot
+      cast.mat.setVector2('sunGround', new Vector2(c.dir[0], c.dir[1])).setFloat('reach', c.reach).setFloat('groundY', c.groundY)
+        .setVector3('tint', Vector3.FromArray(c.tint)).setFloat('opacity', c.opacity).setFloat('time', c.time).setFloat('etch', c.etch)
+    },
     setAlive: (a) => {
       mat.setFloat('edgeSoft', a.edgeSoft).setFloat('footM', a.footM).setFloat('grounding', a.grounding).setFloat('grass', a.grass)
         .setFloat('light', a.light).setFloat('sunSide', a.sunSide).setFloat('drift', a.drift)
-      mat.setVector3('footTint', Vector3.FromArray(a.footTint)).setVector3('sunColour', Vector3.FromArray(SUN_COLOUR)).setVector3('shadeColour', Vector3.FromArray(SHADE_COLOUR))
+      mat.setVector3('footTint', Vector3.FromArray(a.footTint))
+    },
+    setLight: (ambient, sun, shade) => {
+      mat.setVector3('ambient', Vector3.FromArray(ambient)).setVector3('sunColour', Vector3.FromArray(sun)).setVector3('shadeColour', Vector3.FromArray(shade))
+    },
+    setTone: (k, t) => {
+      mat.setFloat('tone', k)
+      if (t) mat.setVector3('toneLight', Vector3.FromArray(t.light)).setVector3('toneShade', Vector3.FromArray(t.shade)).setVector3('toneUnder', Vector3.FromArray(t.under))
     },
     setGroundLine: (f) => { mat.setFloat('groundLine', f) },
+    setRecolour: (k) => { mat.setVector3('recolour', Vector3.FromArray(k)) },
     setFeather: (f, tint) => {
       mat.setFloat('feather', Math.max(0, Math.min(1, f)))
       if (tint) mat.setVector3('featherTint', Vector3.FromArray(tint))
     },
   }
 }
+
+/** A picture's shadow: a mesh on the picture's own geometry (bones bend it too), a child of the picture so it takes the
+ *  picture's place, size and turn, drawn by stageCast. Its edge is soft, so no stencil: overlapping shadows glaze. */
+function makeCast(picture: Mesh, tex: RawTexture, scene: Scene, o: { phase: number; height: number; width: number; uRepeat: number }): { mesh: Mesh; mat: ShaderMaterial } {
+  const mesh = new Mesh(`cast:${picture.name}`, scene)
+  picture.geometry?.applyToMesh(mesh)
+  mesh.parent = picture
+  const mat = new ShaderMaterial(mesh.name, scene, 'stageCast', {
+    attributes: ['position', 'uv'],
+    uniforms: ['world', 'viewProjection', 'time', 'kind', 'amount', 'speed', 'phase', 'height', 'width', 'sunGround', 'reach', 'groundY', 'cell', 'uRepeat', 'opacity', 'seed', 'etch', 'tint', 'softUV'],
+    samplers: ['tex'],
+    needAlphaBlending: true,
+  })
+  mat.setTexture('tex', tex)
+  mat.alphaMode = Constants.ALPHA_MULTIPLY
+  mat.disableDepthWrite = true
+  mat.depthFunction = Constants.ALWAYS   // lies on the floor, which writes its depth: the floor never cuts it
+  mat.backFaceCulling = false
+  mat.setFloat('phase', o.phase).setFloat('height', o.height).setFloat('width', o.width).setFloat('uRepeat', o.uRepeat)
+    .setFloat('kind', 0).setFloat('amount', 1).setFloat('speed', 1).setFloat('time', 0).setFloat('seed', (o.phase * 13.7) % 31)
+    .setFloat('opacity', 0).setFloat('etch', 0).setFloat('reach', 1).setFloat('groundY', 0)
+  // the silhouette melts over about CAST_SOFT_M on the ground, at most a twentieth of the picture
+  mat.setVector2('softUV', new Vector2(Math.min(0.05, CAST_SOFT_M / Math.max(o.width, 0.01)), Math.min(0.05, CAST_SOFT_M / Math.max(o.height, 0.01))))
+  mat.setVector4('cell', new Vector4(0, 0, 1, 1)).setVector2('sunGround', new Vector2(1, 0)).setVector3('tint', new Vector3(0.27, 0.23, 0.18))
+  mesh.material = mat
+  mesh.metadata = { noGBuffer: true }   // the look draws no ink line around a shadow
+  mesh.isPickable = false
+  mesh.isVisible = false
+  mesh.alwaysSelectAsActiveMesh = true   // laid down in the shader: the upright picture's box is not where it shows
+  picture.onDisposeObservable.add(() => mat.dispose())
+  return { mesh, mat }
+}
+
+/** How far a cast shadow's edge melts on the ground, metres (Bart 11-13: "the edges are way too sharp"). */
+const CAST_SOFT_M = 0.18

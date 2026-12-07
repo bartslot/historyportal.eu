@@ -36,7 +36,7 @@ final class JsTranslations
     /** @return array<string, string> */
     public static function forBrowser(): array
     {
-        return array_merge(self::quiz(), self::storyGame(), self::player(), self::editor(), self::teamGame(), self::powerMeter(), self::predict(), self::testSession());
+        return array_merge(self::quiz(), self::storyGame(), self::player(), self::editor(), self::teamGame(), self::powerMeter(), self::predict(), self::testSession(), self::caravan());
     }
 
     /**
@@ -291,7 +291,13 @@ final class JsTranslations
             'Split position' => __('Split position'),
             'Drag to rotate · hold Shift for 15°' => __('Drag to rotate · hold Shift for 15°'),
             'Drag to resize' => __('Drag to resize'),
+            'Drag to crop' => __('Drag to crop'),
             'Drag to bend the route around land' => __('Drag to bend the route around land'),
+            // Voyage checkpoints (voyage-checkpoints.js, voyage-tour.js).
+            'Checkpoint' => __('Checkpoint'),
+            'Have a look' => __('Have a look'),
+            'Checkpoint: click to show, drag to move' => __('Checkpoint: click to show, drag to move'),
+            'Click to add a checkpoint, drag to bend the route' => __('Click to add a checkpoint, drag to bend the route'),
             "Drag to set this leg's destination" => __("Drag to set this leg's destination"),
             'Drag to move · double-click to delete' => __('Drag to move · double-click to delete'),
             'Drag to move this bend' => __('Drag to move this bend'),
@@ -326,6 +332,15 @@ final class JsTranslations
     {
         return [
             'Continue' => __('Continue'),
+
+            // Open questions: the class types its own answer.
+            'Type your answer' => __('Type your answer'),
+            'A good answer' => __('A good answer'),
+            'No answer' => __('No answer'),
+            'Add your name so your teacher can read your answers.' => __('Add your name so your teacher can read your answers.'),
+            'Your class types its answer here' => __('Your class types its answer here'),
+            'Model answer' => __('Model answer'),
+            'Optional, shown after answering' => __('Optional, shown after answering'),
 
             // Joining a classroom leaderboard.
             'Join the leaderboard' => __('Join the leaderboard'),
@@ -363,6 +378,9 @@ final class JsTranslations
     private static function player(): array
     {
         return [
+            // A team's hearts and silver over the stage (resources/js/scene/TeamHud.js).
+            'Health' => __('Health'),
+            'Silver' => __('Silver'),
             // Leaving the tab mid-quiz pauses it behind a veil.
             'Quiz paused' => __('Quiz paused'),
             'Stay with the story. Tap to continue.' => __('Stay with the story. Tap to continue.'),
@@ -384,6 +402,117 @@ final class JsTranslations
             // Going back to a finished quiz shows it read-only, paged with these.
             'Previous' => __('Previous'),
             'Next' => __('Next'),
+        ];
+    }
+
+    /**
+     * The caravan game: the team's tablet (caravan-device.js, caravan/device/), the animal and phase
+     * names (caravan/shared/format.js), the city names (CaravanBoard), the class board
+     * (caravan/board/), and the server's refusals (CaravanRefused), which the devices show through
+     * t() on the message they get back.
+     *
+     * @return array<string, string>
+     */
+    private static function caravan(): array
+    {
+        return [
+            // The caravan game v2: flag + name, lay animals on roads, travel with matching cards, seals.
+            ':count seal|:count seals' => __(':count seal|:count seals'),
+            ':count team is ready|:count teams are ready' => __(':count team is ready|:count teams are ready'),
+            ':count team|:count teams' => __(':count team|:count teams'),
+            ':team can join again on a new tablet.' => __(':team can join again on a new tablet.'),
+            'All roads are taken. Travel comes next.' => __('All roads are taken. Travel comes next.'),
+            'Almaliq' => __('Almaliq'),
+            'Another team already has that name.' => __('Another team already has that name.'),
+            'Another team already laid an animal on that road.' => __('Another team already laid an animal on that road.'),
+            'Another team took this flag.' => __('Another team took this flag.'),
+            'Astrakhan' => __('Astrakhan'),
+            'Bukhara' => __('Bukhara'),
+            'Camels' => __('Camels'),
+            'Cancel' => __('Cancel'),
+            'Caravan game' => __('Caravan game'),
+            'Choose your merchant family' => __('Choose your merchant family'),
+            'Donkeys' => __('Donkeys'),
+            'End the game' => __('End the game'),
+            'End the game for every team?' => __('End the game for every team?'),
+            'Every new city gives a seal.' => __('Every new city gives a seal.'),
+            'Go' => __('Go'),
+            'Go, 1 camel card' => __('Go, 1 camel card'),
+            'Go, 1 donkey card' => __('Go, 1 donkey card'),
+            'Go, 1 horse card' => __('Go, 1 horse card'),
+            'Horses' => __('Horses'),
+            'In :city' => __('In :city'),
+            'In Travel, go along a road with an animal: pay 1 card of that animal.' => __('In Travel, go along a road with an animal: pay 1 card of that animal.'),
+            'Join at :url' => __('Join at :url'),
+            'Kashgar' => __('Kashgar'),
+            'Laid' => __('Laid'),
+            'Lay an animal on any road. Roads from your city help you most.' => __('Lay an animal on any road. Roads from your city help you most.'),
+            'Lay one animal on a road.' => __('Lay one animal on a road.'),
+            'Lay your animals' => __('Lay your animals'),
+            'Let this team join again on another tablet' => __('Let this team join again on another tablet'),
+            'Merchants of :city' => __('Merchants of :city'),
+            'Name your team' => __('Name your team'),
+            'New seal' => __('New seal'),
+            'No animal on this road.' => __('No animal on this road.'),
+            'No connection. Try again.' => __('No connection. Try again.'),
+            'No moves left. The game ends after this round.' => __('No moves left. The game ends after this round.'),
+            'No seals yet.' => __('No seals yet.'),
+            'Once you are ready, this flag is yours for the whole game.' => __('Once you are ready, this flag is yours for the whole game.'),
+            'Opening the game' => __('Opening the game'),
+            'Or go to :url and type the code' => __('Or go to :url and type the code'),
+            'Other roads' => __('Other roads'),
+            'Otrar' => __('Otrar'),
+            'Pick your flag first.' => __('Pick your flag first.'),
+            'Place :rank of :count' => __('Place :rank of :count'),
+            'QR code to join the game' => __('QR code to join the game'),
+            'Reconnecting…' => __('Reconnecting…'),
+            'Reset name' => __('Reset name'),
+            'Roads from :city' => __('Roads from :city'),
+            'Round :n of :m' => __('Round :n of :m'),
+            'Samarkand' => __('Samarkand'),
+            'Same seals: the team that got there first is ahead.' => __('Same seals: the team that got there first is ahead.'),
+            'Saraichuk' => __('Saraichuk'),
+            'Saray' => __('Saray'),
+            'Seconds left' => __('Seconds left'),
+            'Skip the game' => __('Skip the game'),
+            'Stop' => __('Stop'),
+            'Tana' => __('Tana'),
+            'Tap a flag to choose your merchant family.' => __('Tap a flag to choose your merchant family.'),
+            'That animal is not in the game.' => __('That animal is not in the game.'),
+            'That flag is already taken.' => __('That flag is already taken.'),
+            'The game could not be opened.' => __('The game could not be opened.'),
+            'The game is full.' => __('The game is full.'),
+            'The game is over' => __('The game is over'),
+            'There is no road there.' => __('There is no road there.'),
+            'This game has been closed.' => __('This game has been closed.'),
+            'This game has ended.' => __('This game has ended.'),
+            'This game has ended. Look at the class screen.' => __('This game has ended. Look at the class screen.'),
+            'This game is full. Ask your teacher.' => __('This game is full. Ask your teacher.'),
+            'This tablet left the game. Choose your flag again.' => __('This tablet left the game. Choose your flag again.'),
+            'This team plays on another tablet now.' => __('This team plays on another tablet now.'),
+            'To :city' => __('To :city'),
+            'Too many taps at once. Wait a moment.' => __('Too many taps at once. Wait a moment.'),
+            'Travel' => __('Travel'),
+            'Try again' => __('Try again'),
+            'Urgench' => __('Urgench'),
+            'Waiting for a tablet' => __('Waiting for a tablet'),
+            'Waiting for teams' => __('Waiting for teams'),
+            'Waiting for the teacher to start' => __('Waiting for the teacher to start'),
+            'You are in :city.' => __('You are in :city.'),
+            'You cannot do that now.' => __('You cannot do that now.'),
+            'You cannot move now. Wait for the next round.' => __('You cannot move now. Wait for the next round.'),
+            'You have already laid an animal this round.' => __('You have already laid an animal this round.'),
+            'You have no camels.' => __('You have no camels.'),
+            'You have no card for that animal.' => __('You have no card for that animal.'),
+            'You have no donkeys.' => __('You have no donkeys.'),
+            'You have no horses.' => __('You have no horses.'),
+            'Your :animals are on :road. Wait for the travel.' => __('Your :animals are on :road. Wait for the travel.'),
+            'Your cards' => __('Your cards'),
+            'Your seals' => __('Your seals'),
+            'Your teacher moved your team to another tablet.' => __('Your teacher moved your team to another tablet.'),
+            'camels' => __('camels'),
+            'donkeys' => __('donkeys'),
+            'horses' => __('horses'),
         ];
     }
 }

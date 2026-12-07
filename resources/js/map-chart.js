@@ -28,8 +28,13 @@
  */
 
 /** Painted assets and baked tiles, all under public/map-chart. */
+import CHART_DATA_VERSION from './map-chart-version.json'
+import GLYPHS from './map-chart-glyphs.json'
+
 export const CHART_BASE = '/map-chart'
 export const RIDGE_GLYPHS = 12
+/** Rounded olive hills for the middle ranges (build-chart-data.py HILL_TIERS): a peak's `i` names its set. */
+export const HILL_GLYPHS = 12
 export const TUFT_GLYPHS = 16
 export const WAVE_GLYPHS = 4
 
@@ -44,16 +49,20 @@ export const CHART = Object.freeze({
   dashOffset: 6,               // px at z5; positive = right of travel = the sea (coast rings run land-on-the-left)
   dashOpacity: 0.9,
   ridgeMinZoom: 3.6,
-  ridgeScale: 1.4,             // glyph size at z4 before the distance-to-coast cap
+  ridgeScale: 1.4,             // glyph size, x GEO_SIZE_Z4 at z4, doubling per zoom, before the distance-to-coast cap
   ridgeWash: 0.8,              // ridge opacity: the ink stays, a touch quieter
   tuftOpacity: 0.55,
-  waveOpacity: 0.8,
+  // Off (Bart 2026-11-21: "please remove these wavy lines"): the sea reads as water without them. The tuner can bring them back.
+  waveOpacity: 0,
   waveScale: 1.5,
-  seaWash: 0.6,                // painted sea washes over the base sea (Bart 10-26: "lots of watercolour textures")
+  seaWash: 0.85,               // was 0.6: the wash now carries the sea's depth colours (Bart 11-11, aquarel water); painted sea washes over the base sea (Bart 10-26: "lots of watercolour textures")
   seaGrain: 0.14,              // the paint's granulation over the water, at screen scale (the baked glaze is too soft for it)
   shoreBleed: 0.7,            // pigment pooled along the shore, water side
   landWash: 0.85,              // painted land washes over the base land
   paperOpacity: 0.35,          // the paper's grain over everything (0.06 was invisible)
+  riverColor: '#5f9fb3',       // Bart 11-11 "make the rivers more pronounced": a deeper watercolour blue (was #8cc3cc)
+  riverOpacity: 0.85,          // was 0.55
+  riverWidth: 1.6,             // px of a major river at z4 (was 1.4, minor ones 0.4); grows with zoom
 })
 
 // A glyph's half-width is ~45 css px at size 1. At z4 near 40°S that is 337 km; its tapered foothills
@@ -64,8 +73,9 @@ const kmAt = (km, z) => km * 2 ** (4 - z)
 
 /** Sources the chart needs on top of the lesson map's own land tiles and coastline. */
 export function chartSources (origin = '') {
-  const raster = (name) => ({ type: 'raster', tiles: [`${origin}${CHART_BASE}/${name}/{z}/{x}/{y}.webp`], tileSize: 256, maxzoom: 4 })
-  const tiles = (name) => ({ type: 'vector', tiles: [`${origin}${CHART_BASE}/${name}/{z}/{x}/{y}.pbf`], minzoom: name === 'waves' ? 0 : 3, maxzoom: 5 })
+  const raster = (name) => ({ type: 'raster', tiles: [`${origin}${CHART_BASE}/${name}/{z}/{x}/{y}.webp${CHART_DATA_VERSION[name] ? `?v=${CHART_DATA_VERSION[name]}` : ''}`], tileSize: 256, maxzoom: 4 })
+  // ?v=: the build's own content hash (scripts/build-chart-data.py), so a month-long cache never serves old peaks
+  const tiles = (name) => ({ type: 'vector', tiles: [`${origin}${CHART_BASE}/${name}/{z}/{x}/{y}.pbf?v=${CHART_DATA_VERSION[name] ?? ''}`], minzoom: name === 'waves' ? 0 : 3, maxzoom: 5 })
   return {
     // Land, lakes and coast come from ONE set of drawn rings (scripts/build-chart-data.py), so the fill
     // and the ink always agree, and an islet leaves the map whole (fill and outline) as you zoom out.
@@ -76,17 +86,26 @@ export function chartSources (origin = '') {
     'chart-wash-sea': raster('wash-sea'),
     'chart-bleed': raster('bleed'),
     'chart-wash-land': raster('wash-land'),
-    'chart-glaze': { type: 'raster', tiles: [`${origin}${CHART_BASE}/glaze/{z}/{x}/{y}.webp`], tileSize: 256, maxzoom: 4 },
+    'chart-glaze': raster('glaze'),
     'chart-peaks': tiles('peaks'),
     'chart-tufts': tiles('tufts'),
     'chart-waves': tiles('waves'),
   }
 }
 
-/** Size capped by each glyph's distance to the coast, so it never reaches the shore (the approved lab rule). */
-const fittedSize = (scale, grow) => ['interpolate', ['exponential', 2], ['zoom'],
-  4, ['min', ['*', scale, ['get', 'sz']], ['/', ['get', 'fit'], kmAt(CAP_KM_Z4, 4)]],
-  6, ['min', ['*', scale * grow, ['get', 'sz']], ['/', ['get', 'fit'], kmAt(CAP_KM_Z4, 6)]]]
+/**
+ * A mountain's size ON THE GROUND: it doubles with every zoom level, exactly like the map under it.
+ * Bart 2026-11-23: "if we zoom out and in, the mountains appear in different places. that should not
+ * be possible as mountains never move. The mountains should be much smaller on a zoomed out view."
+ * They used to keep nearly one screen size, so zoomed out each one covered a whole country and the
+ * collision box picked a different handful at every zoom. Now every peak always shows, where it is,
+ * at the size of the land it stands on. GEO_SIZE_Z4 makes a size-1 glyph about one peak spacing wide
+ * at z4 (85 km, build-chart-data.py RIDGE_SPACING_KM). Still capped by the distance to the coast.
+ */
+const GEO_SIZE_Z4 = 0.18
+const fittedSize = (scale) => ['interpolate', ['exponential', 2], ['zoom'],
+  3, ['min', ['*', scale * GEO_SIZE_Z4 / 2, ['get', 'sz']], ['/', ['get', 'fit'], kmAt(CAP_KM_Z4, 3)]],
+  7, ['min', ['*', scale * GEO_SIZE_Z4 * 8, ['get', 'sz']], ['/', ['get', 'fit'], kmAt(CAP_KM_Z4, 7)]]]
 
 /** Rank r: nothing below z2, a sixth of rank 0 up to z3, a third below z3.5, then one more rank per level. Size 0 = hidden. */
 const someOfRank0 = (every) => ['all', ['==', ['get', 'r'], 0], ['==', ['%', ['round', ['*', ['get', 'sz'], 100]], every], 0]]
@@ -105,6 +124,9 @@ const coastWidth = (w) => ['interpolate', ['linear'], ['zoom'], 2, w * 0.35, 3.5
  * An illustrator draws a few meaningful islands, not every speck (Bart 10-26: "small islands … look like
  * bugs"). A ring shows from the zoom where it is big enough to read; the voyages' landfalls (k=1) always.
  * Returned as a paint value (opacity), since a zoom expression may not sit inside a filter.
+ * Bart 11-24 ("certain islands from the netherlands are not shown"): a country view draws its islands, so the
+ * Wadden islands (Texel 130 km2 to Schiermonnikoog 19 km2) are all in from z5. Only the rows from z3.5 on changed,
+ * which the glaze tiles never read (TILE_ZOOM_RULE stops at z2.5), so no tile needed baking again.
  */
 // MUST equal ISLET_KM2 in scripts/build-chart-data.py (the glaze tiles bake the same rule).
 // The outlines are already simplified and smoothed at build time. MapLibre's own per-tile
@@ -112,9 +134,29 @@ const coastWidth = (w) => ['interpolate', ['linear'], ['zoom'], 2, w * 0.35, 3.5
 // whole zooms: stair-stepped coasts at z3.3-3.8, the editor's default framing (tester 10-26).
 export const GEOJSON_TOLERANCE = 0.2
 
-export const ISLET_KM2 = [[0, 20000], [2.5, 3000], [3.5, 800], [4.5, 100], [5.5, 40], [6.5, 0]]
+// Bart 12-01: "why are cyprus and crete disappearing, they're pretty big islands and shouldn't disappear on any
+// given zoom level". The world view hid every island under 20 000 km² (Cyprus 9 200, Crete 8 300): an island of
+// 5 000 km² or more is now drawn at every zoom; only specks wait for a closer view.
+export const ISLET_KM2 = [[0, 5000], [2.5, 3000], [3.5, 800], [4.5, 40], [5, 10], [5.5, 0]]
 const shownAtZoom = (on = 1) => ['step', ['zoom'],
   ...ISLET_KM2.flatMap(([z, km2], i) => [...(i ? [z] : []), ['case', ['any', ['==', ['get', 'k'], 1], ['>=', ['get', 'a'], km2]], on, 0]])]
+
+/**
+ * Lakes are not specks: a lake the size of Balkhash or Issyk-Kul belongs on a map of Asia, where the islet rule hid
+ * every lake under 20 000 km² and left the land wash's pale hole where it should be (Bart 2026-11-21: "all the lakes
+ * are not blue … these need the same treatment as other lakes"). Their own, much lower, size per zoom.
+ */
+export const LAKE_KM2 = [[0, 1000], [3.5, 300], [4.5, 50], [5.5, 0]]
+const lakeAt = (z) => [...LAKE_KM2].reverse().find(([from]) => z >= from)[1]
+const lakeShownAtZoom = (on = 1) => ['step', ['zoom'],
+  ...LAKE_KM2.flatMap(([z, km2], i) => [...(i ? [z] : []), ['case', ['any', ['==', ['get', 'k'], 1], ['>=', ['get', 'a'], km2]], on, 0]])]
+/** One zoom step for the shared coastline: a lake's ring by the lake rule, any other by the islet rule. */
+const ringShownAtZoom = (on = 1) => {
+  const zs = [...new Set([...ISLET_KM2, ...LAKE_KM2].map(([z]) => z))].sort((a, b) => a - b)
+  const isleAt = (z) => [...ISLET_KM2].reverse().find(([from]) => z >= from)[1]
+  const at = (z) => ['case', ['any', ['==', ['get', 'k'], 1], ['>=', ['get', 'a'], ['case', ['has', 'lake'], lakeAt(z), isleAt(z)]]], on, 0]
+  return ['step', ['zoom'], ...zs.flatMap((z, i) => [...(i ? [z] : []), at(z)])]
+}
 
 const fadeIn = (from, to) => ['interpolate', ['linear'], ['zoom'], from, 0, from + 0.4, to]
 
@@ -137,12 +179,12 @@ export function chartLayers (cfg = CHART) {
     { id: 'chart-wash-land', type: 'raster', source: 'chart-wash-land', paint: { 'raster-opacity': cfg.landWash, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
     // Inland water (the IJsselmeer, Lake Geneva, the Great Lakes) painted as the sea: Natural Earth's
     // land has them filled in, and the chart had drawn the Netherlands without its IJsselmeer.
-    { id: 'chart-lakes', type: 'fill', source: 'chart-lakes', paint: { 'fill-pattern': 'chart-sea', 'fill-opacity': shownAtZoom() } },
+    { id: 'chart-lakes', type: 'fill', source: 'chart-lakes', paint: { 'fill-pattern': 'chart-sea', 'fill-opacity': lakeShownAtZoom() } },
     { id: 'chart-land-edge', type: 'line', source: 'coastline', layout: { 'line-join': 'round' },
-      paint: { 'line-color': cfg.landEdgeColor, 'line-opacity': shownAtZoom(cfg.landEdgeOpacity),
+      paint: { 'line-color': cfg.landEdgeColor, 'line-opacity': ringShownAtZoom(cfg.landEdgeOpacity),
         'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3, 6, 8], 'line-offset': ['interpolate', ['linear'], ['zoom'], 3, -1.5, 6, -4] } },  // inside the land
     { id: 'chart-tufts', type: 'symbol', source: 'chart-tufts', 'source-layer': 'tufts', minzoom: cfg.ridgeMinZoom,
-      layout: { 'icon-image': ['concat', 'chart-tuft-', ['to-string', ['get', 'g']]], 'icon-allow-overlap': true, 'icon-size': fittedSize(cfg.ridgeScale * 0.57, 1.75) },
+      layout: { 'icon-image': ['concat', 'chart-tuft-', FAMILY, '-', ['to-string', ['get', 'g']]], 'icon-allow-overlap': true, 'icon-size': fittedSize(cfg.ridgeScale * 0.57) },
       paint: { 'icon-opacity': fadeIn(cfg.ridgeMinZoom, cfg.tuftOpacity) } },
   ]
   const over = [
@@ -153,15 +195,18 @@ export function chartLayers (cfg = CHART) {
       paint: { 'line-color': cfg.inkColor, 'line-opacity': shownAtZoom(cfg.dashOpacity), 'line-width': 1.3, 'line-dasharray': [3, 2.2],
         'line-offset': ['interpolate', ['linear'], ['zoom'], 3.5, cfg.dashOffset * 0.6, 5, cfg.dashOffset] } },
     { id: 'coast-bold', type: 'line', source: 'coastline', layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': cfg.inkColor, 'line-width': coastWidth(cfg.coastWidth), 'line-opacity': shownAtZoom() } },
-    // Ridges never overlap: collision keeps them apart, so a range reads as peaks, not a dark mass.
+      paint: { 'line-color': cfg.inkColor, 'line-width': coastWidth(cfg.coastWidth), 'line-opacity': ringShownAtZoom() } },
+    // Every ridge always shows, where it stands (no collision: that picked a different set at every
+    // zoom, so the mountains seemed to move). The build spaces them, and their size follows the ground,
+    // so a range reads as peaks, not a dark mass. Only peaks on real relief (scripts/chart-peaks-relief.py).
     { id: 'chart-ridges', type: 'symbol', source: 'chart-peaks', 'source-layer': 'peaks', minzoom: cfg.ridgeMinZoom,
-      layout: { 'icon-image': ['concat', 'chart-ridge-', ['to-string', ['get', 'g']]], 'icon-anchor': 'bottom', 'icon-padding': 0, 'icon-size': fittedSize(cfg.ridgeScale, 1.3) },
+      layout: { 'icon-image': ['concat', 'chart-', ['coalesce', ['get', 'i'], 'ridge'], '-', FAMILY, '-', ['to-string', ['get', 'g']]], 'icon-anchor': 'bottom', 'icon-padding': 0,
+        'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': fittedSize(cfg.ridgeScale) },
       paint: { 'icon-opacity': fadeIn(cfg.ridgeMinZoom, cfg.ridgeWash) } },
     // 4 in 9 marks, as in the approved lab: the full grid read as a busy sea.
-    { id: 'chart-waves', type: 'symbol', source: 'chart-waves', 'source-layer': 'waves', filter: ['<', ['%', ['round', ['*', ['get', 'sz'], 100]], 9], 4],
+    ...(cfg.waveOpacity > 0 ? [{ id: 'chart-waves', type: 'symbol', source: 'chart-waves', 'source-layer': 'waves', filter: ['<', ['%', ['round', ['*', ['get', 'sz'], 100]], 9], 4],
       layout: { 'icon-image': ['concat', 'chart-wave-', ['to-string', ['get', 'g']]], 'icon-allow-overlap': true, 'icon-size': waveSize(cfg.waveScale) },
-      paint: { 'icon-opacity': cfg.waveOpacity } },
+      paint: { 'icon-opacity': cfg.waveOpacity } }] : []),
   ]
   return { under, over }
 }
@@ -173,19 +218,39 @@ export function chartImages () {
     { id: 'chart-sea', url: art('sea.webp'), pixelRatio: 1 },
     { id: 'chart-land', url: art('land.webp'), pixelRatio: 1 },
     { id: 'chart-sea-grain', url: art('sea-grain.webp'), pixelRatio: 1 },
-    ...Array.from({ length: RIDGE_GLYPHS }, (_, i) => ({ id: `chart-ridge-${i}`, url: art(`ridge-${i}.webp`), pixelRatio: 2 })),
-    ...Array.from({ length: TUFT_GLYPHS }, (_, i) => ({ id: `chart-tuft-${i}`, url: art(`tuft-${i}.webp`), pixelRatio: 2 })),
+    // ridges, hills and tufts: one atlas per land-colour family (build-chart-data.py glyph_atlases), cut up on load
+    ...Array.from({ length: GLYPHS.families }, (_, f) => ({ id: `chart-glyphs-${f}`, url: art(`glyphs-${f}.webp?v=${CHART_DATA_VERSION.glyphs ?? ''}`), pixelRatio: 2, atlas: f })),
     // The wave strokes are vector; rasterised at 4x so they stay crisp on a projector.
     ...Array.from({ length: WAVE_GLYPHS }, (_, i) => ({ id: `chart-wave-${i}`, url: art(`wave-${i}.svg`), pixelRatio: 4, raster: [180, 36] })),
   ]
 }
 
+/** Which land-colour family a peak or tuft is drawn in (its `f`; tiles from before the families have none: 0). */
+const FAMILY = ['to-string', ['coalesce', ['get', 'f'], 0]]
+
+/** One family's atlas cut into its drawings: chart-ridge-<f>-<g>, chart-hill-<f>-<g>, chart-tuft-<f>-<g>. */
+function addAtlas (map, img, family, pixelRatio) {
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width; canvas.height = img.height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(img, 0, 0)
+  for (const [name, [x, y, w, h]] of Object.entries(GLYPHS.rects)) {
+    const [kind, g] = name.split('-')
+    const id = `chart-${kind}-${family}-${g}`
+    if (!map.hasImage(id)) map.addImage(id, ctx.getImageData(x, y, w, h), { pixelRatio })
+  }
+}
+
 /** Load the painted images into the map. A missing image costs that element, never the map. */
 export function addChartImages (map, { origin = '', isGone = () => false } = {}) {
-  const load = ({ id, url, pixelRatio, raster }) => new Promise((resolve) => {
+  const load = ({ id, url, pixelRatio, raster, atlas }) => new Promise((resolve) => {
     const img = raster ? new Image(raster[0], raster[1]) : new Image()
     img.onload = () => {
-      try { if (!isGone() && !map.hasImage(id)) map.addImage(id, img, { pixelRatio }) } catch (_) { /* map torn down */ }
+      try {
+        if (isGone()) return resolve()
+        if (atlas !== undefined) addAtlas(map, img, atlas, pixelRatio)
+        else if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio })
+      } catch (_) { /* map torn down */ }
       resolve()
     }
     img.onerror = () => { console.warn(`[map-chart] missing ${url}`); resolve() }
@@ -203,6 +268,42 @@ export function addChartPaper (el, cfg = CHART) {
   return paper
 }
 
+/** The rivers' paint (the lesson map's `rivers` layer): a watercolour line, wider for a major river (low scalerank) and
+ *  growing as the map zooms in, so a river reads at a region view and does not turn into a cable up close. */
+export function riverPaint (cfg = CHART) {
+  const byRank = (k) => ['*', cfg.riverWidth * k, ['interpolate', ['linear'], ['to-number', ['coalesce', ['get', 'scalerank'], 6]], 1, 1, 6, 0.4]]
+  return {
+    'line-color': cfg.riverColor,
+    'line-opacity': cfg.riverOpacity,
+    'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 2, byRank(0.5), 4, byRank(1), 7, byRank(2.2)],
+  }
+}
+
+/**
+ * A named region (lesson.json map.region, e.g. the Fertile Crescent from public/map-regions) as a wash of green
+ * paint: a translucent fill, and over its edge a wide line blurred as wide as it is, so the wash fades out
+ * instead of stopping at a line, and pools a little at the rim the way a watercolour wash dries. No outline.
+ * Under the rivers, so the Tigris and Euphrates read through the green.
+ */
+// fresher and stronger than the land under it: the earth-coloured map is already green along the rivers (11-12)
+export const REGION_GREEN = '#5f9e2f'
+export function regionLayers (source) {
+  const edge = ['interpolate', ['linear'], ['zoom'], 2, 10, 4, 22, 6, 40]
+  return [
+    { id: `${source}-wash`, type: 'fill', source, paint: { 'fill-color': REGION_GREEN, 'fill-opacity': 0.38 } },
+    { id: `${source}-edge`, type: 'line', source, layout: { 'line-join': 'round' },
+      paint: { 'line-color': REGION_GREEN, 'line-opacity': 0.48, 'line-width': edge, 'line-blur': edge } },
+  ]
+}
+
+/** A route (lesson.json map.route) drawn in the chart's own ink: a dashed sepia trail, as a hand marks a journey. */
+export function routeLayer (source, cfg = CHART) {
+  return {
+    id: source, type: 'line', source, layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': cfg.inkColor, 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.6, 6, 3], 'line-dasharray': [2, 1.6] },
+  }
+}
+
 /** Re-paint every chart property from the live config. The tuner's only way to touch the map. */
 export function applyChartPaint (map, cfg, paper = null) {
   const { under, over } = chartLayers(cfg)
@@ -211,6 +312,7 @@ export function applyChartPaint (map, cfg, paper = null) {
     for (const [k, v] of Object.entries(layer.paint || {})) { try { map.setPaintProperty(layer.id, k, v) } catch (_) { /* not ready */ } }
     for (const [k, v] of Object.entries(layer.layout || {})) { try { map.setLayoutProperty(layer.id, k, v) } catch (_) { /* not ready */ } }
   }
+  if (map.getLayer('rivers')) for (const [k, v] of Object.entries(riverPaint(cfg))) { try { map.setPaintProperty('rivers', k, v) } catch (_) { /* not ready */ } }
   if (paper) paper.style.opacity = String(cfg.paperOpacity)
 }
 
@@ -237,5 +339,8 @@ export function chartTunerControls (map, cfg, paper = null) {
     range('waveScale', 'Wave size', 0.5, 3, 0.05),
     range('waveOpacity', 'Wave opacity', 0, 1, 0.05),
     range('paperOpacity', 'Paper grain', 0, 0.5, 0.01),
+    color('riverColor', 'River colour'),
+    range('riverWidth', 'River width', 0.3, 4, 0.1),
+    range('riverOpacity', 'River opacity', 0, 1, 0.05),
   ]
 }

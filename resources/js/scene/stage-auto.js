@@ -10,6 +10,8 @@
 
 import { CYCLE_MS } from '../gallery-scene.js'
 
+import { journeyLeg, sailClip } from '../anim/sail-clip.js'
+
 export const STAGE_FLOOR_MS = 10000     // a silent slide still gets a beat to be looked at
 export const STAGE_TAIL_MS = 1200       // a breath after the last word, before the slide moves on
 export const STAGE_CEILING_MS = 180000  // audio that never ends must not strand the class on one slide
@@ -19,14 +21,18 @@ export const STAGE_CEILING_MS = 180000  // audio that never ends must not strand
  * image once at the default cycle.
  *
  * @param {{ kind?: string, config?: object }} scene
+ * @param {{ voyageLegs?: number }} [opts] how many legs the voyage has: an untouched journey takes two seconds a leg
  * @returns {number} ms
  */
-export function stageFloorMs (scene) {
+export function stageFloorMs (scene, { voyageLegs = 0 } = {}) {
   const cfg = scene?.config || {}
   const set = Number(cfg.estimate_seconds)
   if (set > 0) return set * 1000
   const images = scene?.kind === 'gallery' && Array.isArray(cfg.images) ? cfg.images.length : 0
-  return Math.max(STAGE_FLOOR_MS, images * CYCLE_MS)
+  // An itinerary that sails the whole voyage is watched to the end of its journey clip, with a moment on the finished map.
+  const journey = scene?.kind === 'voyage' ? journeyLeg(cfg, voyageLegs) : null
+  const sails = journey ? sailClip(cfg.timeline, journey).end * 1000 + 3000 : 0
+  return Math.max(STAGE_FLOOR_MS, images * CYCLE_MS, sails)
 }
 
 /**

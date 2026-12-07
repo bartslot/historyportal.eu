@@ -33,4 +33,17 @@ describe('stage slide auto-advance', () => {
     expect(stageFloorMs({ kind: 'voyage', config: {} })).toBe(STAGE_FLOOR_MS)
     expect(stageFloorMs({ kind: 'gallery', config: { images, estimate_seconds: 90 } })).toBe(90000)
   })
+
+  it('waits for an itinerary that sails the whole voyage to land, and a moment longer', () => {
+    const sail = { kind: 'voyage', config: { overview: true, overview_anim: { route: 'sail', duration: 32 } } }
+    expect(stageFloorMs(sail)).toBe(35000)
+    expect(stageFloorMs({ kind: 'voyage', config: { overview: true, overview_anim: { route: 'draw', duration: 3 } } })).toBe(STAGE_FLOOR_MS)
+  })
+
+  it('an untouched itinerary sails its journey; a resized clip on the timeline sets the wait', () => {
+    expect(stageFloorMs({ kind: 'voyage', config: { overview: true } }, { voyageLegs: 14 })).toBe(31000)
+    const clip = { kind: 'voyage', config: { overview: true, timeline: { sail: { start: 2, end: 62 } } } }
+    expect(stageFloorMs(clip, { voyageLegs: 14 })).toBe(65000)
+    expect(stageFloorMs({ kind: 'voyage', config: { leg: 3, timeline: { sail: { start: 0, end: 60 } } } })).toBe(STAGE_FLOOR_MS)
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { animationTimeline } from '../timeline-panel.js'
+import { animationTimeline, audioPeaks, peaksPath } from '../timeline-panel.js'
 import { keyframeKinds, propertiesFor } from '../properties.js'
 
 /**
@@ -323,6 +323,23 @@ describe('the canvas and the timeline agree on which layer is active', () => {
     expect(p.targetFromObjectId('')).toBeNull()        // background: nothing active
   })
 
+  it('lights the 3D sky row and the background row they select (sweep 11-16)', () => {
+    const p = panel()
+    expect(p.targetFromObjectId('s25_sky')).toBe('s25sky:sky')
+    expect(p.targetFromObjectId('s25_layer-2')).toBe('s25:layer-2')
+    expect(p.targetFromObjectId('bg_1')).toBe('bg:1')
+  })
+
+  it('selects the sky on the 3D stage from its row', () => {
+    const p = panel()
+    const picked = []
+    window.__stage25d = { select: (id) => picked.push(id) }
+    p.selectObject('s25sky:sky')
+    expect(picked).toEqual(['sky'])
+    expect(p.activeTarget).toBe('s25sky:sky')
+    delete window.__stage25d
+  })
+
   it('a row name selects the layer on the canvas and NO keys, so Delete removes what the row names; a canvas click selects no keys', () => {
     const select = vi.fn()
     window.__lessonTextLayer.select = select
@@ -594,5 +611,264 @@ describe('the keyboard', () => {
     expect(p.duration).toBe(6)
     p.followSceneLength({ was: 8, seconds: 5 })
     expect(p.duration).toBe(6)
+  })
+})
+
+describe('pressing a word in the narration strip', () => {
+  let frame = null
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (fn) => { frame = fn; return 1 })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+  })
+  afterEach(() => { vi.unstubAllGlobals(); frame = null })
+
+  it('keeps playing from that word instead of jumping back on the next frame', () => {
+    const p = panel([])
+    p.seek = (t) => { p.time = t }
+    p.revealPlayhead = () => {}
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+
+    p.play()
+    now.mockReturnValue(2000)        // one second in
+    frame()
+    expect(p.time).toBeCloseTo(1)
+
+    p.seekToWord(5)
+    now.mockReturnValue(2100)        // the next frame, 0.1 s later
+    frame()
+    expect(p.time).toBeCloseTo(5.1)
+    expect(p.playing).toBe(true)
+    now.mockRestore()
+  })
+
+  it('starts playback from that word while paused', () => {
+    const p = panel([])
+    p.seek = (t) => { p.time = t }
+    p.revealPlayhead = () => {}
+    p.seekToWord(3)
+    expect(p.time).toBe(3)
+    expect(p.playing).toBe(true)
+    p.pause()
+  })
+})
+
+/** A stand-in <audio>: jsdom has no media playback. */
+class FakeAudio {
+  static made = []
+  constructor () { this.paused = true; this.ended = false; this.error = null; this.currentTime = 0; this.duration = NaN; this.readyState = 0; this.listeners = {}; FakeAudio.made.push(this) }
+  play () { this.paused = false; return Promise.resolve() }
+  pause () { this.paused = true }
+  addEventListener (name, fn) { this.listeners[name] = fn }
+  loaded (duration) { this.duration = duration; this.readyState = 1; this.listeners.loadedmetadata?.() }
+}
+
+describe('the narration plays with the timeline (Bart, 2026-11-23)', () => {
+  let frame = null
+  let scene = 100
+  const voiced = (extra = {}) => {
+    const p = animationTimeline({ sceneId: `voiced-${scene++}`, tracks: [], targets: [], duration: 6, audioUrl: '/storage/a.mp3', ...extra })
+    p.$wire = { setTimeline: vi.fn() }
+    p.seek = (t) => { p.time = t }
+    p.revealPlayhead = () => {}
+    return p
+  }
+  beforeEach(() => {
+    FakeAudio.made = []
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.stubGlobal('requestAnimationFrame', (fn) => { frame = fn; return 1 })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+  })
+  afterEach(() => { vi.unstubAllGlobals(); frame = null })
+
+  it('play starts the voice at the playhead, and pause stops it', () => {
+    const p = voiced()
+    p.time = 2
+    p.play()
+    const audio = FakeAudio.made[0]
+    expect(audio.paused).toBe(false)
+    expect(audio.currentTime).toBe(2)
+    p.pause()
+    expect(audio.paused).toBe(true)
+  })
+
+  it('the playhead follows the voice while it plays', () => {
+    const p = voiced()
+    p.play()
+    FakeAudio.made[0].currentTime = 1.5
+    frame()
+    expect(p.time).toBeCloseTo(1.5, 1)
+    p.pause()
+  })
+
+  it('pressing a word plays the voice from that word', () => {
+    const p = voiced()
+    p.seekToWord(4.2)
+    expect(p.playing).toBe(true)
+    expect(FakeAudio.made[0].currentTime).toBe(4.2)
+    expect(FakeAudio.made[0].paused).toBe(false)
+    p.pause()
+  })
+
+  it('the length follows the clip, but never cuts off a key', () => {
+    const p = voiced()
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(11.37)
+    expect(p.duration).toBeCloseTo(11.37)
+
+    const q = voiced({ tracks: [{ target: 'text:1', property: 'x', keyframes: [{ time: 0, value: 0 }, { time: 14, value: 9 }] }] })
+    q.listenToNarration()
+    FakeAudio.made[1].loaded(11.37)
+    expect(q.duration).toBe(14)
+  })
+
+  it('never cuts a voyage crossing short', () => {
+    const p = voiced({ sailLeg: { from: [0, 0], to: [1, 1] } })
+    p.sailSpan = () => ({ start: 0, end: 20 })
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(5)
+    expect(p.duration).toBe(20)
+  })
+
+  it('a Length the teacher typed stays, until they hand it back', () => {
+    const p = voiced({ durationSet: true })
+    p.fit = () => {}
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(11.37)
+    expect(p.duration).toBe(6)
+    p.matchNarration()
+    expect(p.duration).toBeCloseTo(11.37)
+    expect(p.$wire.setTimeline).toHaveBeenCalledWith(expect.objectContaining({ durationSet: false }))
+  })
+
+  it('a clip dragged later starts the voice when the playhead reaches it (Bart, 2026-11-24)', () => {
+    const p = voiced({ narrationStart: 2 })
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(5)
+    expect(p.duration).toBe(7)                       // the Length runs to the clip's new end
+    expect(p.narrationSpan).toEqual({ from: 2, to: 7 })
+    p.time = 1
+    p.play()
+    const audio = FakeAudio.made[0]
+    expect(audio.paused).toBe(true)                  // before the clip: quiet
+    p._startedAt = performance.now() - 1200          // 1.2 s later the playhead is at 2.2
+    frame()
+    expect(audio.paused).toBe(false)
+    expect(audio.currentTime).toBeCloseTo(0.2, 1)    // the clip's own time
+    audio.currentTime = 1
+    frame()
+    expect(p.time).toBeCloseTo(3, 1)                 // and the playhead follows it, moved along
+    p.pause()
+  })
+
+  it('moving the clip moves its words and is saved with the timeline', () => {
+    const p = voiced()
+    p.audioSpans = [{ word: 'Hi', start: 0.5, end: 0.8 }]
+    p.setNarrationStart(0)
+    expect(p.spans[0].start).toBe(0.5)
+    p.setNarrationStart(1.25)
+    p.save()
+    expect(p.spans[0].start).toBe(1.75)
+    expect(p.$wire.setTimeline).toHaveBeenCalledWith(expect.objectContaining({ narrationStart: 1.25 }))
+    p.setNarrationStart(-3)
+    expect(p.narrationStart).toBe(0)                 // never before the scene starts
+  })
+
+  it('a new recording reaches the lane without rebuilding the panel (Bart, 2026-11-27)', () => {
+    const p = voiced({ audioStale: true, alignment: [] })
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(9)
+    expect(p.narrationStale).toBe(true)
+    // Saves re-fire scene:load with the recording being replaced: that changes nothing.
+    p.followRecording({ audioUrl: '/storage/b.mp3', audioFresh: false })
+    expect(FakeAudio.made).toHaveLength(1)
+    p.followRecording({ audioUrl: '/storage/b.mp3', audioFresh: true, audioAlignment: [] })
+    expect(FakeAudio.made[0].paused).toBe(true)        // the old voice stops
+    expect(FakeAudio.made[1].src).toBe('/storage/b.mp3')
+    expect(p.narrationStale).toBe(false)
+    FakeAudio.made[1].loaded(4)
+    expect(p.duration).toBeCloseTo(4)                  // and the Length follows the new clip
+  })
+
+  it('plays at full volume from the Script tab, at the lane level in the Timeline tab (Bart, 2026-11-27)', () => {
+    const p = voiced()
+    p.$store = { view: { bottomTab: 'timeline', script: true } }
+    p.setNarrationVolume(0.3)
+    expect(p.narration().volume).toBeCloseTo(0.3)
+    p.$store.view.bottomTab = 'script'
+    expect(p.narration().volume).toBe(1)
+    p.toggleNarrationMute()
+    expect(p.narration().volume).toBe(1)               // the lane's mute is the Timeline tab's, not the Script tab's
+    p.$store.view.bottomTab = 'timeline'
+    expect(p.narration().volume).toBe(0)
+  })
+
+  it('a scene without audio keeps its length and plays silently', () => {
+    const p = voiced({ audioUrl: null })
+    p.listenToNarration()
+    p.play()
+    expect(FakeAudio.made).toHaveLength(0)
+    expect(p.duration).toBe(6)
+    p.pause()
+  })
+})
+
+describe('the narration lane (Bart, 2026-11-24)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); try { localStorage.clear() } catch {} })
+
+  it('turns samples into peaks scaled to the loudest', () => {
+    const peaks = audioPeaks(new Float32Array([0, 0.1, -0.5, 0.2, 0.25, -0.05]), 3)
+    expect(peaks.map((x) => Math.round(x * 100) / 100)).toEqual([0.2, 1, 0.5])
+    expect(peaksPath([1, 0])).toBe('M0.5 4.0v92.0M1.5 49.5v1.0')
+  })
+
+  it('the volume slider sets the voice and is remembered; the speaker mutes', () => {
+    vi.stubGlobal('Audio', FakeAudio)
+    FakeAudio.made = []
+    const p = animationTimeline({ sceneId: 'vol-1', tracks: [], targets: [], duration: 6, audioUrl: '/a.mp3' })
+    const audio = p.narration()
+    p.setNarrationVolume(0.4)
+    expect(audio.volume).toBe(0.4)
+    expect(localStorage.getItem('timeline-narration-volume')).toBe('0.4')
+    p.toggleNarrationMute()
+    expect(audio.volume).toBe(0)
+    p.toggleNarrationMute()
+    expect(audio.volume).toBe(0.4)
+  })
+
+  it('Space lets go of a focused button, so its keyup does not press it again', () => {
+    const p = animationTimeline({ sceneId: 'kb-1', tracks: [], targets: [], duration: 6 })
+    p.play = vi.fn()
+    const button = { tagName: 'BUTTON', blur: vi.fn(), closest: () => null }
+    p.onKeydown({ code: 'Space', target: button, preventDefault: () => {} })
+    expect(button.blur).toHaveBeenCalled()
+    expect(p.play).toHaveBeenCalled()
+  })
+})
+
+describe("a figure's layer bar has two ends (Bart, 2026-11-28)", () => {
+  const withFigure = (until = null) => {
+    const p = panel()
+    p.$wire = { setTimeline: vi.fn(), setLayerAppearAt: vi.fn(), setLayerLeaveAt: vi.fn() }
+    p.objects = [{ target: 'art:7', kind: 'art', entrance: { from: 2, to: 2.6 }, until }]
+    return p
+  }
+
+  it('ends at the scene end until it is dragged in', () => {
+    expect(withFigure().barOf('art:7')).toEqual({ from: 2, to: 8 })
+    expect(withFigure(5).barOf('art:7')).toEqual({ from: 2, to: 5 })
+  })
+
+  it('saves an end dragged in as when the figure leaves, and only that', () => {
+    const p = withFigure()
+    p.commitBar('art:7', { target: 'art:7', from: 2, to: 6.04 })
+    expect(p.$wire.setLayerLeaveAt).toHaveBeenCalledWith(7, 6)
+    expect(p.$wire.setLayerAppearAt).not.toHaveBeenCalled()
+    expect(p.barOf('art:7')).toEqual({ from: 2, to: 6 })
+  })
+
+  it('dragged back to the scene end, it stays to the end again', () => {
+    const p = withFigure(5)
+    p.commitBar('art:7', { target: 'art:7', from: 2, to: 8 })
+    expect(p.$wire.setLayerLeaveAt).toHaveBeenCalledWith(7, null)
   })
 })

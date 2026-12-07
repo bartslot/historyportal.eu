@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Editor;
 
 use App\Models\Scene;
+use Illuminate\Support\Arr;
 
 /**
  * Undo and redo for the scene editor (Bart, 2026-09-29: Cmd-Z did nothing on a scene).
@@ -20,8 +21,15 @@ final class SceneHistory
     /** Steps kept per scene. */
     public const DEPTH = 30;
 
-    /** Saves this close together are one step: a drag or a burst of typing undoes in one go. */
+    /**
+     * Without gesture marks (startStep never called: a test, a client that sends none), saves this close together are
+     * one step. With them the gesture alone decides: three bone drags a second apart are three steps (11-13), and one
+     * slow drag whose saves arrive seconds apart, each queued behind the last request, is one (11-16).
+     */
     public const MERGE_SECONDS = 1.5;
+
+    /** The teacher's current gesture, a counter in the session that startStep() moves on. */
+    private const STEP_KEY = 'scene_history_step';
 
     /**
      * The columns an edit changes. The background columns too: an uploaded, dropped or pasted
@@ -38,6 +46,16 @@ final class SceneHistory
         app()->instance(self::class.'.on', true);
     }
 
+    /**
+     * A new gesture started in the editor (a press, typing after a pause): the next save is its own step. The editor
+     * sends it as a call in the same queue as its saves, so it lands between the last gesture's saves and the next's
+     * however the requests are batched.
+     */
+    public static function startStep(): void
+    {
+        session()->put(self::STEP_KEY, (int) session()->get(self::STEP_KEY, 0) + 1);
+    }
+
     /** Called from Scene::updating: remember the state before this save. */
     public static function remember(Scene $scene): void
     {
@@ -46,12 +64,17 @@ final class SceneHistory
         }
         $history = self::load($scene->id);
         $now = now()->getTimestampMs() / 1000;
-        if ($history['undo'] === [] || $now - $history['at'] > self::MERGE_SECONDS) {
-            $history['undo'][] = self::stateOf($scene, original: true);
+        $marked = session()->has(self::STEP_KEY);
+        $step = (int) session()->get(self::STEP_KEY, 0);
+        $merges = $history['undo'] !== [] && ($history['step'] ?? null) === $step
+            && ($marked ? $history['at'] > 0 : $now - $history['at'] <= self::MERGE_SECONDS);
+        if (! $merges) {
+            $history['undo'][] = self::stateOf($scene, original: true) + ['saved_at' => $now];
             $history['undo'] = array_slice($history['undo'], -self::DEPTH);
         }
         $history['redo'] = [];                                  // a new edit ends the redo trail
         $history['at'] = $now;
+        $history['step'] = $step;
         self::store($scene->id, $history);
     }
 
@@ -67,6 +90,18 @@ final class SceneHistory
         return self::step($scene, 'redo', 'undo');
     }
 
+    /**
+     * When the scene's newest undo step was made (seconds), or null when it has none. Cmd-Z weighs it
+     * against the editor's other undo slots (a deleted scene) so the newest edit of any kind goes first.
+     * A redone step counts as made now; a step recorded before this stamp existed counts as oldest.
+     */
+    public static function lastStepAt(int $sceneId): ?float
+    {
+        $last = Arr::last(self::load($sceneId)['undo']);
+
+        return isset($last['saved_at']) ? (float) $last['saved_at'] : null;
+    }
+
     private static function step(Scene $scene, string $from, string $to): bool
     {
         $history = self::load($scene->id);
@@ -74,13 +109,13 @@ final class SceneHistory
         if ($state === null) {
             return false;
         }
-        $history[$to][] = self::stateOf($scene, original: false);
+        $history[$to][] = self::stateOf($scene, original: false) + ['saved_at' => now()->getTimestampMs() / 1000];
         $history['at'] = 0.0;                                   // the next edit is its own step
         self::store($scene->id, $history);
 
         self::$applying = true;
         try {
-            $scene->fill($state)->save();
+            $scene->fill(Arr::only($state, self::FIELDS))->save();
         } finally {
             self::$applying = false;
         }
@@ -96,13 +131,13 @@ final class SceneHistory
             ->all();
     }
 
-    /** @return array{undo: list<array<string, mixed>>, redo: list<array<string, mixed>>, at: float} */
+    /** @return array{undo: list<array<string, mixed>>, redo: list<array<string, mixed>>, at: float, step?: int} */
     private static function load(int $sceneId): array
     {
         return session()->get(self::key($sceneId), ['undo' => [], 'redo' => [], 'at' => 0.0]);
     }
 
-    /** @param array{undo: list<array<string, mixed>>, redo: list<array<string, mixed>>, at: float} $history */
+    /** @param array{undo: list<array<string, mixed>>, redo: list<array<string, mixed>>, at: float, step?: int} $history */
     private static function store(int $sceneId, array $history): void
     {
         session()->put(self::key($sceneId), $history);

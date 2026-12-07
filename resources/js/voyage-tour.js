@@ -1,18 +1,22 @@
 import { renderLessonMap } from './lesson-map.js';
 import { renderGallery } from './gallery-scene.js';
+import { stopButtonOn, stopPanelMs } from './scene/stop-button.js';
 import { EASE, EASING } from './easing.js';
 import { voyageRoutes, smooth, SAMPLES_PER_SEGMENT, arcTable, trailCutAt } from './timemap/voyages.js';
 import { midpointAlong, nearestPointOnPolyline, splitByWaypoints } from './timemap/route-edit.js';
 import { addVoyageShips } from './timemap/voyage-ships.js';
 import { sweepBorder } from './map/border-sweep.js';
 import { addVoyageFog } from './timemap/voyage-fog.js';
-import { prefetchRouteTiles } from './timemap/tile-prefetch.js';
+import { prefetchBox } from './map/map-prefetch.js';
 import { renderItineraryPins } from './map-itinerary.js';
-import { SATELLITE_SOURCE, DEM_SOURCE } from './map-imagery.js';
+import { INTRO_ZOOM, overviewPadding, overviewBounds, legOpeningCamera, voyagePrefetchPlan } from './voyage-opening.js';
 import { buffer as turfBuffer, lineString as turfLine, simplify as turfSimplify, destination as turfDestination, booleanPointInPolygon as turfPointInPolygon, polygon as turfPolygon, difference as turfDifference, featureCollection as turfFC } from '@turf/turf';
 import { mapTextProjector } from './map-text-projector.js';
 import { createPausableClock } from './pausable-clock.js';
 import { t } from './i18n.js';
+import { defaultSailSeconds, journeySeconds } from './anim/sail-clip.js';
+import { loadSeaGrid, seaSafeDef } from './timemap/sea-route.js';
+import { autoCardMs, checkpointFraction, checkpointHasContent, checkpointsOf, passedCheckpoints, renderCheckpointCard } from './voyage-checkpoints.js';
 
 // Voyage tour — the whole voyage is ONE persistent map. Legs play via playLeg(): the map, ships,
 // fog and route trail are built once, and moving between scenes eases the camera to the next leg
@@ -21,9 +25,13 @@ import { t } from './i18n.js';
 // through, and arrival pins the thumbnails + a hotspot that opens the gallery modal.
 // Content packs live next to the route data: resources/js/timemap/<voyage>-tour.json.
 
-const TOUR_PACKS = import.meta.glob('./timemap/*-tour.json', { eager: true });
-const MS_PER_MONTH = 2000;
-const MONTH_MS = 30.44 * 24 * 3600 * 1000;
+const TOUR_PACKS = import.meta.glob('./timemap/*-tour*.json', { eager: true });
+/** The pack in the lesson's language (`<voyage>-tour.<lang>.json`), else the voyage's own (Bart 2026-11-21: "Venetië is in dutch, while the lesson is in english"). */
+export const tourPackFor = (voyage, lang, packs = TOUR_PACKS) => {
+  const code = String(lang || '').slice(0, 2).toLowerCase();
+  const at = (key) => packs[key]?.default || packs[key];
+  return (code && at(`./timemap/${voyage}-tour.${code}.json`)) || at(`./timemap/${voyage}-tour.json`) || {};
+};
 const LEG_EASE_MS = 1400;  // smooth glide from one leg's arrival to the next leg's departure
 // The voyage's follow zoom is a GLOBAL slider (ocean_zoom 0–100), NOT an auto-fit of the leg span
 // (which zoomed right out to the whole world on ocean crossings). 0% = tight on the ship + a small
@@ -94,6 +102,15 @@ const hexToRgba = (hex, a) => {
   return `rgba(${r},${g},${b},${a})`;
 };
 
+/** How long a landed stop shows the map before its gallery opens by itself. */
+const STOP_OPEN_DELAY_MS = 1400;
+/** How fast the traveller goes on while a checkpoint card is up, as a share of its speed. */
+const CHECKPOINT_PACE = 0.3;
+/** How far above the stop the photo cards' bottom edges stay, so the stop's name beside its dot stays readable. */
+const STOP_PIN_CLEARANCE = 30;
+
+// A stretch shorter than this (in degrees) wobbles less, in proportion.
+const WOBBLE_FULL_DEG = 6;
 const ROUTE_LINE_DEFAULTS = { enabled: true, color: '#7c2d12', opacity: 0.9, thickness: 3, wobble: 0.3, curve: 'bezier' };
 
 /**
@@ -109,14 +126,84 @@ const setReadingOverlayOpen = (open) => {
   } catch (_) { /* no CustomEvent (never in a browser we support) */ }
 };
 
-export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null } = {}) {
-  // Prefer the lesson's editable copy, but ONLY when it belongs to this voyage. A lesson can hold
-  // scenes from more than one voyage (Abel Tasman sailed twice), and an unguarded `def` would draw
-  // the edited route under every voyage scene — the 1644 legs rendered as the 1642 route.
-  const mine = def && (!def.id || def.id === voyage) ? def : null;
-  const route = mine || voyageRoutes().find((v) => v.id === voyage);
-  const pack = TOUR_PACKS[`./timemap/${voyage}-tour.json`]?.default
-    || TOUR_PACKS[`./timemap/${voyage}-tour.json`] || {};
+/** The route a voyage scene sails: the lesson's own edited copy when it is this voyage's, else the catalog's. */
+// A lesson can hold scenes from more than one voyage (Abel Tasman sailed twice), and an unguarded `def`
+// would draw the edited route under every voyage scene — the 1644 legs rendered as the 1642 route.
+// Ships go round the land (sea-route.js). The catalog is kept clean by scripts/voyage-routes.py;
+// a lesson's own copy of a route may be older than that fix, or bent over an island by hand, so
+// that copy is sent round the land before it is drawn. The mask loads with this module, and the
+// player and the editor wait for it (voyageSeaGridReady) before they build a tour.
+let seaGrid = null;
+const seaGridReady = loadSeaGrid().then((g) => { seaGrid = g; return g; });
+const seaSafeCache = new WeakMap();
+const seaSafe = (def) => {
+  if (!seaGrid || !def) return def;
+  if (!seaSafeCache.has(def)) seaSafeCache.set(def, seaSafeDef(def, seaGrid));
+  return seaSafeCache.get(def);
+};
+
+/**
+ * The lesson's route sent round the land, or null when it already is. The editor saves it, so the
+ * waypoint numbers its handles send match the route the teacher sees.
+ */
+async function seaSafeVoyageDef(def) {
+  await seaGridReady;
+  const out = seaSafe(def);
+  return out && out !== def ? out : null;
+}
+
+const voyageRouteFor = (voyage, def) => seaSafe(def && (!def.id || def.id === voyage) ? def : null) || voyageRoutes().find((v) => v.id === voyage);
+
+/**
+ * Fetch every tile this voyage can show, at every zoom it shows it from, into the browser cache.
+ *
+ * A voyage zooms: the itinerary, the dive from space, the glide down to a leg, the dolly at a
+ * landfall, the teacher's timeline cameras (`views`, from the player). The chart's tile sets stop at
+ * zoom 4 to 6, so the route's box at all of those zooms is a few hundred small tiles; fetched once,
+ * low priority, no zoom in or out waits on the network again.
+ *
+ * @param {object} map  a maplibregl.Map drawing the lesson chart (its style names the tile sets)
+ * @param {object} MO   the voyage's map options (ocean_zoom, cam_dolly_arrival, cities)
+ */
+function warmRoute(map, route, MO, { views = null, intro = false } = {}) {
+  try {
+    let overviewZoom = null;
+    try { const box = overviewBounds(route); overviewZoom = box ? map.cameraForBounds(box, { padding: overviewPadding(map.getProjection?.()?.type, map.getContainer().clientWidth, map.getContainer().clientHeight) })?.zoom ?? null : null; } catch (_) { /* no size yet */ }
+    const plan = voyagePrefetchPlan(route, {
+      followZoom: voyageFollowZoom(MO.ocean_zoom),
+      dolly: MO.cam_dolly_arrival ? ARRIVAL_ZOOM_DELTA : 0,
+      overviewZoom,
+      views: [
+        ...(Array.isArray(views) ? views : []),
+        // The dive from space starts this far out, over the home port.
+        ...(intro && Array.isArray(route.waypoints?.[0]) ? [{ center: route.waypoints[0], zoom: INTRO_ZOOM }] : []),
+      ],
+    });
+    // A voyage shows the atlas's modern cities only when the teacher turns them on.
+    return plan ? prefetchBox(map, plan.box, { minZoom: plan.minZoom, maxZoom: plan.maxZoom, omit: MO.cities ? [] : ['cities'] }) : Promise.resolve(0);
+  } catch (_) { return Promise.resolve(0); }   // prefetching is an optimisation; never let it stop the tour
+}
+
+/**
+ * Warm a voyage's tiles before its map exists, while the scenes before it play.
+ *
+ * The voyage map draws the same chart as the lesson's map block, so that map's style names the same
+ * tile sets. Without this the whole trip (about 9 MB for Marco Polo) was asked for the moment the
+ * first voyage scene started, on top of the map that scene was drawing.
+ *
+ * @param {object} map  the lesson map block's maplibregl.Map
+ * @param {{ voyage: string, def?: object, mapOptions?: object, views?: Array, intro?: boolean }} opts
+ * @returns {Promise<number>} how many tiles were asked for
+ */
+export function warmVoyageTiles(map, { voyage, def = null, mapOptions = null, views = null, intro = false } = {}) {
+  const route = voyageRouteFor(voyage, def);
+  if (!map || !route?.legs?.length) return Promise.resolve(0);
+  return warmRoute(map, route, Object.assign({ cities: false }, mapOptions || {}), { views, intro });
+}
+
+export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeLine = null, onArrived = null, preview = false, editable = false, onGalleryEdit = null, onHotspotMove = null, onEndpointMove = null, onWaypointInsert = null, onWaypointRemove = null, onStopMove = null, onCheckpointAdd = null, onCheckpointMove = null, onCheckpointFocus = null, onStopAutoClosed = null, onStopContinue = null, lang = null, openGalleryOnArrive = false, mapOptions = null, legLabels = null, paintedFog = null, overviewAnim = null, start = null, camera = null, views = null, intro = false } = {}) {
+  const route = voyageRouteFor(voyage, def);
+  const pack = tourPackFor(voyage, lang || el?.closest?.('[lang]')?.getAttribute('lang'));
   if (!route || !route.legs || !route.legs.length) {
     el.innerHTML = '<div class="flex h-full items-center justify-center text-base-content/60">Reis niet gevonden.</div>';
     return { playLeg() {}, destroy() {} };
@@ -125,10 +212,37 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const skipAnim = reducedMotion || preview;   // preview/reduced-motion jumps straight to arrival
   const RL = Object.assign({}, ROUTE_LINE_DEFAULTS, routeLine || {});
+  /**
+   * Every leg keeps to the RIGHT of its own direction of travel, like a two-way road (Bart 2026-11-21: "13 legs are
+   * overlapping", Marco Polo's way home ran over his way out between Hormuz, Tabriz and Trebizond). line-offset is
+   * measured from the line's own direction, so a leg sailed the other way lands on the other side by itself, and a
+   * leg that shares no road with another simply sits a hair off its stops. A bit more than the line's width, so the
+   * two directions read as two lines with a gap between them.
+   */
+  const trailOffset = () => Math.max(2, Number(RL.thickness) || 3) + 2.5;
 
   // ── Hosts: map + HUD overlay (built once) ─────────────────────────────
   const mapHost = document.createElement('div');
   mapHost.style.cssText = 'position:absolute;inset:0;';
+  // In the player the map stays out of sight until it is whole: tiles loaded, ship, trail and fog
+  // built, camera on the scene's first frame. Shown any earlier, the class watched it assemble —
+  // bare paper, then the chart, then the ship and the route popping in on top. The editor keeps
+  // the map on screen throughout, because a teacher re-mounting it should never see it blink.
+  const holdHidden = !editable && !preview;
+  let revealed = !holdHidden;
+  let revealTimer = null;
+  const reveal = () => {
+    if (revealed) return;
+    revealed = true;
+    clearTimeout(revealTimer);
+    mapHost.style.opacity = '1';
+  };
+  if (holdHidden) {
+    mapHost.style.opacity = '0';
+    mapHost.style.transition = 'opacity 320ms ease-out';
+    // A tile server that never answers must not leave the class looking at nothing.
+    revealTimer = setTimeout(reveal, 6000);
+  }
   const hud = document.createElement('div');
   hud.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:20;';
   el.style.position = 'relative';
@@ -165,6 +279,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // The player stays non-interactive (a cinematic sail).
   const inst = renderLessonMap(mapHost, {
     qid: null, year: firstYear, interactive: editable,
+    // The lesson's Globe switch (game_config.voyage_globe): the same chart, on a sphere.
+    projection: view === 'globe' ? 'globe' : 'mercator',
     // Only the water this voyage sails. The camera is on rails behind the ship and the student
     // cannot pan away, so anything outside the route's box is a tile nobody will ever see.
     showCities: MO.cities, showBorders: MO.borders, labels: resolveLabels(),
@@ -201,7 +317,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   let handlesShown = false;
   let handleHold = 0;          // >0 while a drag owns the handles
   let handleLinger = null;
-  const HANDLE_HIT_PX = 14;    // how near the line counts as "on" it — a 2px line needs help
+  const HANDLE_HIT_PX = 18;    // how near the line counts as "on" it — a 2px line needs help
   const HANDLE_LINGER_MS = 400;
 
   const paintHandles = () => {
@@ -247,18 +363,34 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       if (!handlesShown || handleLinger) return;
       handleLinger = setTimeout(() => { handleLinger = null; setHandlesShown(false); }, HANDLE_LINGER_MS);
     });
-    map.on('mouseout', () => {
+    // The handles are DOM buttons laid OVER the canvas, so reaching one is a mouseout as far as the map is concerned.
+    // Hiding them on that took the dot away the moment the pointer reached it, which handed the pointer back to the
+    // canvas, which showed them again: they flickered, came to rest hidden, and a press on the line panned the map
+    // instead of bending it (Bart 2026-11-21: "editing a line on the tour is almost impossible. the handles are also
+    // dissapearing"). Moving onto a handle keeps them; only leaving the map and its handles altogether hides them.
+    const onHandle = (el) => !!(el && el.closest && hud.contains(el) && el.closest('[data-voyage-handle],[data-voyage-endpoint]'));
+    const inMap = (el) => !!(el && map.getContainer().contains(el));
+    map.on('mouseout', (e) => {
+      if (onHandle(e.originalEvent && e.originalEvent.relatedTarget)) return;
       clearTimeout(handleLinger);
       handleLinger = null;
       setHandlesShown(false);
+    });
+    hud.addEventListener('pointerover', (e) => {
+      if (!onHandle(e.target)) return;
+      clearTimeout(handleLinger);
+      handleLinger = null;
+      setHandlesShown(true);
+    });
+    hud.addEventListener('pointerout', (e) => {
+      if (!onHandle(e.target) || onHandle(e.relatedTarget) || handleHold > 0) return;
+      // Back onto the map: its mousemove decides. Off the map entirely: put them away.
+      if (!inMap(e.relatedTarget)) { clearTimeout(handleLinger); handleLinger = null; setHandlesShown(false); }
     });
   }
 
   let ships = null;
   let fog = null;
-  // Kills the prefetch when the tour is torn down, so a scene change never leaves a few hundred
-  // tile requests running for a map nobody is looking at.
-  let stopPrefetch = null;
   // Auto fog-of-war geometry (computed once the route is known): the whole-route bbox that gets masked
   // and the "known world" boxes (old-world coasts + home port) that stay charted. Kept in the route's
   // unwrapped lng frame so Pacific voyages line up with the corridor reveal.
@@ -294,6 +426,43 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   // leg-editing furniture (the amber Destination X, the bend dots) has nothing to act on — leaving
   // one leg's destination marker sitting on the overview just reads as a stray pin.
   let inOverview = false;
+
+  /**
+   * Milliseconds of the overview's animation so far, counted frame by frame and at most a quarter of a second per frame.
+   * Wall-clock time skipped ahead whenever the page stalled: the first seconds of a lesson load models, sound and tiles,
+   * and the class saw the route already drawn out to Khotan, every stop up to Pamir standing, in the first frame they
+   * got (Bart 2026-11-30, "Pamir is already there"). A stall now holds the journey instead of jumping it.
+   */
+  const frameClock = () => {
+    let last = null;
+    let el = 0;
+    return (now) => {
+      if (last !== null) el += Math.min(250, Math.max(0, now - last));
+      last = now;
+      return el;
+    };
+  };
+
+  // The journey being played on the overview: called once when it lands (or is stopped), so a Play button can flip back.
+  let journeyDone = null;
+  let journeyPlaying = false;
+  const finishJourney = () => {
+    const done = journeyDone;
+    journeyDone = null;
+    journeyPlaying = false;
+    done?.();
+  };
+
+  /**
+   * The map's own lettered stop names (lesson-labels) stand down on the overview. The itinerary draws every stop
+   * itself, numbered and in the same lettering, revealed as the route reaches it; the map layer kept whatever names
+   * the class had already landed at, so a stop further along stood there before the line got to it (Bart
+   * 2026-11-30: "for some reason Pamir is already there"), and every visited name was written twice.
+   */
+  const setStopNames = (on) => {
+    try { if (map.getLayer('lesson-labels')) map.setLayoutProperty('lesson-labels', 'visibility', on ? 'visible' : 'none'); } catch (_) { /* style not ready */ }
+  };
+
   let layoutInsertHandles = null; // editor-only: re-place the derived midpoint handles after a camera move
   let legHoverMove = null;   // editor-only map 'mousemove' handler that reveals the hover-bend ghost
   let legHoverHide = null;   // editor-only map 'zoom' handler that hides the ghost while zooming
@@ -309,7 +478,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   const updatePaintPreview = () => { try { const s = map.getSource('voyage-paint'); if (s) s.setData(paintFC()); } catch (_) { /* no source yet */ } };
 
   // Per-leg state, replaced by runLeg().
-  let L = { def: null, stop: null, departMs: 0, arriveMs: 0, f0: 0, f1: 1, start: null, end: null, followZoom: 3.8, stopImages: [], gallery: null };
+  let L = { def: null, stop: null, departMs: 0, arriveMs: 0, f0: 0, f1: 1, start: null, end: null, followZoom: 3.8, stopImages: [], gallery: null, holdMs: 0, sailMs: 0, cameraUntilMs: 0, checkpoints: [], cpF: [], cpShown: new Set() };
   let sailing = false;   // true only while a leg's sail animation is running (drives the live zoom)
 
   // ── Pause ────────────────────────────────────────────────────────────
@@ -431,7 +600,12 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         // ~8km sideways while its drag handle stayed on the true waypoint — the handle ended up
         // visibly off the line it was supposed to bend.
         const seg = SAMPLES_PER_SEGMENT;
-        const off = Math.sin(i * 0.7) * amp * Math.sin(((i % seg) / seg) * Math.PI);
+        // A short stretch gets a smaller wobble: the full swing (about 8 km) on a stretch between two
+        // bends a hundred km apart drew a zigzag, and the routes that go round the land have many.
+        const k = Math.floor(i / seg);
+        const a0 = route.waypoints[k], a1 = route.waypoints[k + 1];
+        const reach = RL.curve !== 'straight' && a0 && a1 ? Math.min(1, Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / WOBBLE_FULL_DEG) : 1;
+        const off = Math.sin(i * 0.7) * amp * reach * Math.sin(((i % seg) / seg) * Math.PI);
         out[i][0] += -dy * off;
         out[i][1] += dx * off;
       }
@@ -510,6 +684,166 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     if (src) src.setData(trailFeature(1));
   };
 
+  // ── The stop bubble's tail ──────────────────────────────────────────────
+  // Two SVGs in HUD pixel space: the hard ink shadow behind the bubble, and the cream tail with its inked
+  // sides in front of it, so the tail opens out of the bubble with no outline across its root. The sides
+  // are masked off inside the bubble; only the part outside it is inked.
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let tailSeq = 0;
+  const stopBubbleTail = () => {
+    const mk = (tag, attrs = {}) => { const n = document.createElementNS(SVGNS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); return n; };
+    const layer = () => mk('svg', { width: '1', height: '1', 'data-stop-tail': '', style: 'position:absolute;left:0;top:0;overflow:visible;pointer-events:none;' });
+    const back = layer(); const front = layer();
+    const shadow = mk('polygon', { fill: 'var(--stop-ink, #1b1712)' });
+    back.appendChild(shadow);
+    const maskId = `stop-tail-mask-${++tailSeq}`;
+    const mask = mk('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: '-10000', y: '-10000', width: '20000', height: '20000' });
+    const hole = mk('rect', { fill: 'black' });
+    mask.append(mk('rect', { x: '-10000', y: '-10000', width: '20000', height: '20000', fill: 'white' }), hole);
+    const defs = mk('defs'); defs.appendChild(mask);
+    const fill = mk('polygon', { fill: 'var(--stop-paper, #fbf2d9)' });
+    const sides = mk('polyline', { fill: 'none', stroke: 'var(--stop-ink, #1b1712)', 'stroke-width': '3', 'stroke-linejoin': 'round', 'stroke-linecap': 'round', mask: `url(#${maskId})` });
+    front.append(defs, fill, sides);
+    const draw = (bubble, p) => {
+      const x = parseFloat(bubble.style.left) || 0; const y = parseFloat(bubble.style.top) || 0;
+      const w = bubble.offsetWidth; const h = bubble.offsetHeight;
+      if (!w || !h) return;
+      // The root sits on the bubble's straight edge nearest the stop, the tip just short of the dot.
+      const r = Math.min(16, h / 2);
+      const bx = Math.max(x + r, Math.min(x + w - r, p.x)); const by = Math.max(y + r, Math.min(y + h - r, p.y));
+      let dx = p.x - bx; let dy = p.y - by; const d = Math.hypot(dx, dy) || 1;
+      dx /= d; dy /= d;
+      const inside = p.x > x && p.x < x + w && p.y > y && p.y < y + h;
+      const show = !inside && d > r + 10;
+      [back, front].forEach((n) => { n.style.display = show ? '' : 'none'; });
+      if (!show) return;
+      const tip = { x: p.x - dx * 11, y: p.y - dy * 11 };
+      const root = { x: bx + dx * (r - 6), y: by + dy * (r - 6) };   // just inside the edge, under the outline
+      const half = Math.min(11, w / 4);
+      const a = { x: root.x - dy * half, y: root.y + dx * half }; const b = { x: root.x + dy * half, y: root.y - dx * half };
+      const pts = (q) => q.map((v) => `${v.x.toFixed(1)},${v.y.toFixed(1)}`).join(' ');
+      fill.setAttribute('points', pts([a, tip, b]));
+      sides.setAttribute('points', pts([a, tip, b]));
+      shadow.setAttribute('points', pts([a, tip, b].map((v) => ({ x: v.x + 4, y: v.y + 4 }))));
+      Object.entries({ x: x + 3, y: y + 3, width: Math.max(0, w - 6), height: Math.max(0, h - 6), rx: Math.max(0, r - 3) }).forEach(([k, v]) => hole.setAttribute(k, String(v)));
+    };
+    return { back, front, draw };
+  };
+
+  // ── Checkpoints along the leg (voyage-checkpoints.js) ──────────────────
+  // A teacher clicks the route line to drop one; the class sees its card bottom-left as the traveller passes,
+  // by itself, or from a bubble on the map when the teacher switched that on.
+  let cpCard = null;          // the open card
+  let cpCardTimer = null;     // closes a card that opened by itself
+  let cpBubbles = [];         // { f, btn, tail } — checkpoint bubbles on the map (button mode)
+  let cpBubbleMove = null;    // their map 'move' handler
+  const closeCheckpointCard = () => {
+    clearTimeout(cpCardTimer);
+    const c = cpCard;
+    cpCard = null;
+    cpCardLeft = 0;
+    if (c) { try { c.close(); } catch (_) { /* gone */ } }
+    releaseSail();
+    hud.querySelectorAll('.lp-checkpoint-mark.is-active').forEach((m) => m.classList.remove('is-active'));
+  };
+  // The traveller waits at a checkpoint while its card is up (Bart 2026-11-26: on a short leg a checkpoint near the
+  // end only flashed before the landfall took over). The sail clock stops, so the ship stands still, and starts again
+  // when the card closes, by itself, from its button, or because the leg moved on.
+  let cpHold = false;
+  let slowSince = 0;        // sail-clock ms when the current checkpoint slowdown began
+  let slowLost = 0;         // sail-clock ms the leg's slowdowns have taken off so far
+  const sailElapsed = () => sailClock.elapsed() - slowLost - (cpHold ? (sailClock.elapsed() - slowSince) * (1 - CHECKPOINT_PACE) : 0);
+  // A card that opened by itself counts down only while the lesson plays: paused, the class keeps reading it.
+  let cpCardLeft = 0;       // ms the auto card still has
+  let cpCardSince = 0;
+  const armCardTimer = () => {
+    clearTimeout(cpCardTimer);
+    if (!cpCard || cpCardLeft <= 0 || paused) return;
+    const card = cpCard;
+    cpCardSince = performance.now();
+    cpCardTimer = setTimeout(() => { if (cpCard === card) closeCheckpointCard(); }, cpCardLeft);
+  };
+  const parkCardTimer = () => {
+    if (!cpCard || cpCardLeft <= 0) return;
+    clearTimeout(cpCardTimer);
+    cpCardLeft = Math.max(0, cpCardLeft - (performance.now() - cpCardSince));
+  };
+  // Not a full stop (Bart 2026-11-30: "checkpoints should continue the horse/camel voyage but slower"): while the card is
+  // up the traveller goes on at CHECKPOINT_PACE of its speed. The sail clock keeps running (the class's pause still
+  // stops it); sailElapsed() takes off the time the slowdown has saved.
+  const holdSail = () => { if (cpHold) return; cpHold = true; slowSince = sailClock.elapsed(); };
+  const releaseSail = () => {
+    if (!cpHold) return;
+    cpHold = false;
+    slowLost += (sailClock.elapsed() - slowSince) * (1 - CHECKPOINT_PACE);
+    slowSince = 0;
+  };
+  const showCheckpointCard = (cp, { auto = false } = {}) => {
+    closeCheckpointCard();
+    if (!checkpointHasContent(cp)) return;
+    const card = renderCheckpointCard(hud, cp, { onClose: () => { if (cpCard === card) { cpCard = null; cpCardLeft = 0; clearTimeout(cpCardTimer); } releaseSail(); } });
+    cpCard = card;
+    hud.querySelectorAll('[data-checkpoint-mark]').forEach((m) => m.classList.toggle('is-active', m.dataset.checkpointMark === cp.id));
+    if (auto) {
+      if (sailing) holdSail();
+      cpCardLeft = autoCardMs(cp);
+      armCardTimer();
+    }
+  };
+  /** Where each checkpoint sits along the CURRENT track (fractions between L.f0 and L.f1). */
+  const checkpointFs = () => (ships ? L.checkpoints.map((cp) => checkpointFraction(cp, (f) => ships.pointAt(voyage, f), L.f0, L.f1)) : []);
+  const checkpointPx = (f) => {
+    const q = ships && ships.pointAt(voyage, f);
+    return q ? map.project([sameCopyLng(q.lng), q.lat]) : null;
+  };
+  const placeCheckpointBubbles = () => cpBubbles.forEach((b) => {
+    const p = checkpointPx(b.f);
+    if (!p) return;
+    b.btn.style.left = `${p.x + 30}px`;
+    b.btn.style.top = `${p.y - 56}px`;
+    b.tail.draw(b.btn, p);
+  });
+  const clearCheckpointBubbles = () => {
+    if (cpBubbleMove) { map.off('move', cpBubbleMove); cpBubbleMove = null; }
+    cpBubbles.forEach((b) => { [b.btn, b.tail.back, b.tail.front].forEach((n) => { try { n.remove(); } catch (_) { /* gone */ } }); });
+    cpBubbles = [];
+  };
+  /** Button mode: a comic bubble beside the checkpoint, its tail on the route; a press opens the card. */
+  const addCheckpointBubble = (cp, f) => {
+    const tail = stopBubbleTail();
+    // Not a STOP's tail: buildArrivalHud clears those by query on arrival, and this bubble stays for the leg.
+    [tail.back, tail.front].forEach((n) => { n.removeAttribute('data-stop-tail'); n.setAttribute('data-checkpoint-tail', ''); });
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lp-stop-bubble';
+    btn.dataset.checkpointBubble = cp.id;
+    btn.style.cssText += 'pointer-events:auto;cursor:pointer;';
+    btn.textContent = (typeof cp.title === 'string' && cp.title.trim()) || t('Have a look');
+    btn.addEventListener('click', () => showCheckpointCard(cp));
+    hud.append(tail.back, btn, tail.front);
+    cpBubbles.push({ f, btn, tail });
+    if (!cpBubbleMove) { cpBubbleMove = placeCheckpointBubbles; map.on('move', cpBubbleMove); }
+    placeCheckpointBubbles();
+    try {
+      btn.animate([
+        { transform: 'scale(0.6)', opacity: 0 },
+        { transform: 'scale(1.06)', opacity: 1, offset: 0.7 },
+        { transform: 'scale(1)', opacity: 1 },
+      ], { duration: 380, easing: EASE.pop, fill: 'backwards' });
+    } catch (_) { /* WAAPI unavailable */ }
+  };
+  /** The traveller is at `f`: open whatever it has passed since the leg began, once each. */
+  const passCheckpoints = (f) => {
+    if (!L.checkpoints.length) return;
+    passedCheckpoints(L.cpF, L.f0, f, L.cpShown).forEach((i) => {
+      L.cpShown.add(i);
+      const cp = L.checkpoints[i];
+      if (!checkpointHasContent(cp)) return;
+      if (cp.button) addCheckpointBubble(cp, L.cpF[i]);
+      else showCheckpointCard(cp, { auto: true });
+    });
+  };
+
   // ── Gallery modal (opened by the landfall hotspot / a thumbnail) ───────
   const galleryData = () => {
     if (L.gallery && (L.gallery.story || (L.gallery.images && L.gallery.images.length) || L.gallery.title)) return L.gallery;
@@ -521,8 +855,30 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       images: (L.stopImages || []).map((u) => ({ url: u })),
     };
   };
-  const openGallery = (gal, startUrl = null) => {
+  // A stop's panel that opened by itself closes by itself too, and the lesson moves straight on (Bart 2026-11-30).
+  // Its countdown stops while the lesson is paused. One the class opened from the bubble stays until they close it.
+  let panelTimer = null;
+  let panelLeft = 0;
+  let panelSince = 0;
+  const armPanelTimer = () => {
+    clearTimeout(panelTimer);
+    if (!galleryClose || panelLeft <= 0 || paused) return;
+    const close = galleryClose;
+    panelSince = performance.now();
+    panelTimer = setTimeout(() => {
+      if (galleryClose !== close) return;
+      galleryClose();
+      if (onStopAutoClosed) { try { onStopAutoClosed(); } catch (_) { /* the host decides */ } }
+    }, panelLeft);
+  };
+  const parkPanelTimer = () => {
+    if (!galleryClose || panelLeft <= 0) return;
+    clearTimeout(panelTimer);
+    panelLeft = Math.max(0, panelLeft - (performance.now() - panelSince));
+  };
+  const openGallery = (gal, startUrl = null, { autoMs = 0 } = {}) => {
     if (!gal || galleryClose) return;
+    closeCheckpointCard();   // the landfall takes the screen; a checkpoint card left under it would outlive it
     let g = gal;
     let startIndex = 0;
     if (startUrl) {
@@ -535,7 +891,18 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const box = document.createElement('div');
     box.style.cssText = 'position:absolute;inset:4%;border-radius:1rem;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65);';
     overlay.appendChild(box);
-    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit });
+    // Continue closes the panel and moves the lesson on now (Bart 2026-11-30: it used to wait out the voice, so a
+    // press looked like nothing happened). Without a host that moves on, a panel that opened by itself still hands
+    // over the way its countdown would.
+    const onContinue = () => {
+      const auto = panelLeft > 0;
+      if (galleryClose) galleryClose();
+      try {
+        if (onStopContinue) onStopContinue();
+        else if (auto && onStopAutoClosed) onStopAutoClosed();
+      } catch (_) { /* the host decides */ }
+    };
+    const gInst = renderGallery(box, g, { startIndex, editable, onEdit: onGalleryEdit, onContinue, continueLabel: t('Continue') });
     const close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', t('Close'));
@@ -545,11 +912,13 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     setReadingOverlayOpen(true);
     // Esc closes the modal (matches DaisyUI's native <dialog>); backdrop click closes it too.
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); galleryClose && galleryClose(); } };
-    galleryClose = () => { try { gInst.destroy(); } catch (_) { /* gone */ } overlay.remove(); document.removeEventListener('keydown', onKey); galleryClose = null; setReadingOverlayOpen(false); };
+    galleryClose = () => { clearTimeout(panelTimer); panelLeft = 0; try { gInst.destroy(); } catch (_) { /* gone */ } overlay.remove(); document.removeEventListener('keydown', onKey); galleryClose = null; setReadingOverlayOpen(false); };
     close.onclick = galleryClose;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) galleryClose(); });
     document.addEventListener('keydown', onKey);
     el.appendChild(overlay);
+    panelLeft = autoMs;
+    armPanelTimer();
   };
 
   // Remove the previous leg's transient HUD (pins/hotspot/gallery), keep the persistent chip.
@@ -562,6 +931,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
 
   const clearLegHud = () => {
     if (galleryClose) { try { galleryClose(); } catch (_) { /* noop */ } }
+    closeCheckpointCard();
+    clearCheckpointBubbles();
     clearCoastDrawOn();
     if (placeMarkers) { map.off('move', placeMarkers); placeMarkers = null; }
     if (legHoverMove) { map.off('mousemove', legHoverMove); legHoverMove = null; }
@@ -594,15 +965,18 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // the map panned underneath, and the route slowly filled up with handles that ignored it.
     //
     // A query also survives a build that throws half way through, which an array cannot.
-    hud.querySelectorAll('[data-voyage-handle],[data-voyage-endpoint]').forEach((el) => { try { el.remove(); } catch (_) { /* gone */ } });
+    hud.querySelectorAll('[data-voyage-handle],[data-voyage-endpoint],[data-stop-tail],[data-checkpoint-mark]').forEach((el) => { try { el.remove(); } catch (_) { /* gone */ } });
     layoutInsertHandles = null;
     // Cleared above, then nothing rebuilt: the itinerary edits no leg.
     if (inOverview) return;
 
-    const gal = galleryData();
+    const galAll = galleryData();
+    // Whether the class can open this stop at all (the stop inspector's switch; unset, only a stop with
+    // a story or a picture opens). Off, the pins stay as pictures and no button is drawn.
+    const gal = galAll && stopButtonOn(L.gallery, L.stopImages) ? galAll : null;
     // Map pins ARE the gallery's own images (first few) — so an image added to the gallery shows on
     // the map immediately. Falls back to the legacy stop_images only when the gallery has none.
-    const galImgs = ((gal && gal.images) || []).map((im) => (typeof im === 'string' ? im : (im && im.url))).filter(Boolean);
+    const galImgs = ((galAll && galAll.images) || []).map((im) => (typeof im === 'string' ? im : (im && im.url))).filter(Boolean);
     const imgs = (galImgs.length ? galImgs : (L.stopImages || [])).slice(0, 3);
     const pins = [];
     imgs.forEach((src, i) => {
@@ -612,10 +986,15 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       pin.className = 'absolute rounded shadow-lg';
       const rot = (i - 1) * 6 + (Math.random() * 16 - 8);
       pin._rot = rot;
-      pin._dx = 40 + i * 22 + (Math.random() * 26 - 13);
-      pin._dy = -108 + i * 40 + (Math.random() * 30 - 15);
+      // Fanned out ABOVE the stop, never over its name: the name sits beside the dot at the stop's height,
+      // so each card's BOTTOM edge stays clear of that line (Bart 2026-11-26: the cards covered "Maurit…").
+      // _dy is where the bottom edge goes; placeMarkers subtracts the card's own height, which a portrait
+      // picture makes taller, so it re-places the cards once each has loaded.
+      pin._dx = 18 + i * 64 + (Math.random() * 14 - 7);
+      pin._dy = -STOP_PIN_CLEARANCE - (i % 2) * 12 - Math.random() * 8;
+      pin.addEventListener('load', () => { if (placeMarkers) placeMarkers(); });
       pin.style.cssText += `width:96px;border:4px solid #fff;transform:rotate(${rot}deg);`
-        + 'transition:transform .18s ease, box-shadow .18s ease;pointer-events:auto;will-change:transform;'
+        + `transition:transform .18s ease, box-shadow .18s ease;pointer-events:${gal ? 'auto' : 'none'};will-change:transform;`
         + (gal ? 'cursor:pointer;' : '');
       pin.onerror = () => { pin.style.display = 'none'; };
       pin.addEventListener('mouseenter', () => { pin.style.transform = 'rotate(0deg) scale(1.14)'; pin.style.zIndex = '30'; pin.style.boxShadow = '0 14px 30px rgba(0,0,0,.45)'; });
@@ -638,11 +1017,17 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // A custom hotspot position (geo, so it survives zoom/pan) — set by the teacher dragging it.
     let hotspotPos = (L.hotspot && Number.isFinite(Number(L.hotspot.lng)) && Number.isFinite(Number(L.hotspot.lat)))
       ? { lng: Number(L.hotspot.lng), lat: Number(L.hotspot.lat) } : null;
+    let tail = null;
     if (gal) {
+      // A comic speech bubble (Bart 2026-11-23: "how do we make these buttons more comic style?"): cream
+      // paper, a thick hand-inked outline, a hard ink shadow and a tail that points at the stop's dot. The
+      // look is app.css .lp-stop-bubble; the tail is drawn in placeMarkers, because it follows the camera.
+      tail = stopBubbleTail();
+      hud.appendChild(tail.back);
       hotspot = document.createElement('button');
       hotspot.type = 'button';
-      hotspot.className = 'absolute rounded-full bg-base-100/95 px-4 py-2 text-sm font-semibold shadow-xl';
-      hotspot.style.cssText += 'pointer-events:auto;cursor:pointer;border:2px solid color-mix(in oklab, var(--color-primary) 90%, transparent);touch-action:none;';
+      hotspot.className = 'lp-stop-bubble';
+      hotspot.style.cssText += 'pointer-events:auto;cursor:pointer;touch-action:none;';
       // The button is labelled with the GALLERY title the teacher typed — it is that gallery this
       // opens. With no title it used to fall back to the landfall NAME, which put the place on the
       // map a second time right next to the line that already says it. A neutral word instead:
@@ -656,6 +1041,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       arrowSpan.textContent = ' ▸';
       hotspot.append(lblSpan, arrowSpan);
       hud.appendChild(hotspot);
+      hud.appendChild(tail.front);
       arrivalHotspot = hotspot;
       // Pop the hotspot in just after the pins.
       try {
@@ -692,6 +1078,60 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       };
       hotspot.addEventListener('pointerup', endDrag);
       hotspot.addEventListener('pointercancel', () => { down = null; dragged = false; hotspot.style.cursor = 'pointer'; });
+    }
+
+    // Editor: every checkpoint of this leg as a small inked diamond on the route. Click shows its card (and opens it
+    // in the inspector); drag slides it along the route. Placed from its fraction, so it always sits on the line.
+    const cpMarks = [];
+    if (editable && ships) {
+      L.cpF = checkpointFs();
+      L.checkpoints.forEach((cp, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lp-checkpoint-mark';
+        b.dataset.checkpointMark = cp.id;
+        b.setAttribute('aria-label', (typeof cp.title === 'string' && cp.title.trim()) || t('Checkpoint'));
+        b.setAttribute('data-tooltip', onCheckpointMove ? t('Checkpoint: click to show, drag to move') : t('Checkpoint'));
+        if (cpCard && cpCard.id === cp.id) b.classList.add('is-active');
+        b._f = L.cpF[i];
+        let down = null; let moved = false; let samples = null;
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button) return;
+          down = { x: e.clientX, y: e.clientY }; moved = false; samples = null;
+          try { b.setPointerCapture(e.pointerId); } catch (_) { /* older Safari */ }
+          e.preventDefault(); e.stopPropagation();
+        });
+        b.addEventListener('pointermove', (e) => {
+          if (!down || !onCheckpointMove) return;
+          if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 3) return;
+          moved = true;
+          // Slide along the leg: the nearest of a few hundred track points to the cursor, in screen pixels.
+          if (!samples) {
+            samples = [];
+            for (let k = 0; k <= 300; k++) { const f = L.f0 + (L.f1 - L.f0) * (k / 300); const q = ships.pointAt(voyage, f); if (q) samples.push({ f, q }); }
+          }
+          const cr = map.getContainer().getBoundingClientRect();
+          const x = e.clientX - cr.left; const y = e.clientY - cr.top;
+          let best = null; let bestD = Infinity;
+          samples.forEach((s) => { const p = map.project([sameCopyLng(s.q.lng), s.q.lat]); const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bestD) { bestD = d; best = s; } });
+          if (best) { b._f = best.f; b._geo = best.q; placeMarkers(); }
+        });
+        const up = (persist) => {
+          if (!down) return;
+          const wasMoved = moved; down = null; moved = false;
+          if (!persist) return;
+          if (wasMoved) {
+            if (b._geo) { try { onCheckpointMove(cp.id, b._geo.lng, b._geo.lat); } catch (_) { /* the host decides */ } }
+            return;
+          }
+          showCheckpointCard(cp);
+          if (onCheckpointFocus) { try { onCheckpointFocus(cp.id); } catch (_) { /* the host decides */ } }
+        };
+        b.addEventListener('pointerup', () => up(true));
+        b.addEventListener('pointercancel', () => up(false));
+        hud.appendChild(b);
+        cpMarks.push(b);
+      });
     }
 
     // Put every handle back on the line: the coordinate-anchored ones by projecting their point, the
@@ -759,7 +1199,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       // suppresses the compatibility mouse events — no mousedown, so no click, so no dblclick. The
       // bend handles advertised "double-click to remove" in their tooltip and did nothing at all.
       const DOUBLE_TAP_MS = 350;
-      const makeDraggable = (el, { describe, commit, onDoubleTap = null }) => {
+      const makeDraggable = (el, { describe, commit, onDoubleTap = null, onTap = null }) => {
         let down = null; let moved = false; let desc = null; let geo = null; let lastTap = 0;
 
         const onKey = (e) => {
@@ -786,6 +1226,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
           window.removeEventListener('pointerup', onWindowUp);
           window.removeEventListener('pointercancel', onWindowCancel);
           if (!wasMoved) {
+            // A tap on the line itself (ghost or midpoint dot) drops a checkpoint there; a drag still bends.
+            if (persist && onTap) { try { onTap(); } catch (_) { /* the host decides */ } return; }
             // A tap that never became a drag: the second one within DOUBLE_TAP_MS deletes.
             if (persist && onDoubleTap) {
               const now = performance.now();
@@ -921,29 +1363,38 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         }
         return out;
       };
+      // Click the line: a checkpoint lands there. Drag it: the route bends. One dot, two gestures.
+      const lineTip = onCheckpointAdd ? t('Click to add a checkpoint, drag to bend the route') : t('Drag to bend the route around land');
+      const tapAt = (dot) => (onCheckpointAdd ? () => {
+        if (!dot._px) return;
+        const c = map.unproject([dot._px.x, dot._px.y]);
+        onCheckpointAdd(c.lng, c.lat);
+      } : null);
       for (let w = startIdx; w < endIdx; w++) {
         const h = makeDot('insert');
         h.dataset.voyageHandle = 'midpoint';
         h.dataset.afterWpIndex = String(w);
-        h.setAttribute('data-tooltip', t('Drag to bend the route around land'));
+        h.setAttribute('data-tooltip', lineTip);
         makeDraggable(h, {
           describe: () => ({ mode: 'insert', afterWpIndex: w }),
           commit: (d, g) => onWaypointInsert && onWaypointInsert(d.afterWpIndex, g.lng, g.lat),
+          onTap: tapAt(h),
         });
         hud.appendChild(h);
         insertHandles.push(h);
       }
 
       // ── Grab the line anywhere: a ghost dot rides the route under the cursor ────────────────
-      const GRAB_PX = 14;   // how close the cursor must be to the drawn line
+      const GRAB_PX = 18;   // how close the cursor must be to the drawn line
       const ghost = makeDot('insert');
       ghost.dataset.voyageHandle = 'ghost';
-      ghost.setAttribute('data-tooltip', t('Drag to bend the route around land'));
+      ghost.setAttribute('data-tooltip', lineTip);
       ghost.style.display = 'none';
       let ghostDesc = null;
       makeDraggable(ghost, {
         describe: () => ghostDesc,
         commit: (d, g) => onWaypointInsert && onWaypointInsert(d.afterWpIndex, g.lng, g.lat),
+        onTap: tapAt(ghost),
       });
       hud.appendChild(ghost);
 
@@ -953,7 +1404,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         return Math.max(startIdx, Math.min(endIdx - 1, startIdx + Math.floor(i / per)));
       };
       /** True when (px, py) is already inside a real handle's hit box — that handle wins. */
-      const overHandle = (px, py) => arrivalHandles.concat(insertHandles).some((h) => {
+      const overHandle = (px, py) => arrivalHandles.concat(insertHandles, cpMarks).some((h) => {
         if (!h._px || h.style.display === 'none') return false;
         return Math.abs(h._px.x - px) <= HIT_PX / 2 && Math.abs(h._px.y - py) <= HIT_PX / 2;
       });
@@ -966,7 +1417,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         if ((e.originalEvent && e.originalEvent.buttons) || overHandle(e.point.x, e.point.y)) { hideGhost(); return; }
         const hit = nearestPointOnPolyline(e.point.x, e.point.y, legScreenPts());
         if (!hit || hit.d > GRAB_PX) { hideGhost(); return; }
-        ghost.style.left = `${hit.x}px`; ghost.style.top = `${hit.y}px`; ghost.style.display = '';
+        ghost.style.left = `${hit.x}px`; ghost.style.top = `${hit.y}px`; ghost.style.display = 'flex';   // not '': that drops the inline flex and squashes the dot into a bar
         ghost._px = { x: hit.x, y: hit.y };
         ghostDesc = { mode: 'insert', afterWpIndex: waypointBefore(hit.index) };
       };
@@ -982,7 +1433,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
           const run = runs[i];
           const mid = run ? midpointAlong(run.pts) : null;
           if (!mid || mid.length < MIN_RUN_PX) { h.style.display = 'none'; h._px = null; return; }
-          h.style.display = ''; h.style.left = `${mid.x}px`; h.style.top = `${mid.y}px`;
+          h.style.display = 'flex'; h.style.left = `${mid.x}px`; h.style.top = `${mid.y}px`;
           h._px = { x: mid.x, y: mid.y };
         });
       };
@@ -995,7 +1446,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
 
     placeMarkers = () => {
       const p = map.project([sameCopyLng(L.end.lng), L.end.lat]);
-      pins.forEach((pin) => { pin.style.left = `${p.x + pin._dx}px`; pin.style.top = `${p.y + pin._dy}px`; });
+      pins.forEach((pin) => { pin.style.left = `${p.x + pin._dx}px`; pin.style.top = `${p.y + pin._dy - (pin.offsetHeight || 72)}px`; });
       if (hotspot) {
         if (hotspotPos) {
           const hp = map.project([sameCopyLng(hotspotPos.lng), hotspotPos.lat]);
@@ -1003,7 +1454,14 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         } else {
           hotspot.style.left = `${p.x + 46}px`; hotspot.style.top = `${p.y + 12}px`;
         }
+        if (tail) tail.draw(hotspot, p);
       }
+      cpMarks.forEach((b) => {
+        const q = checkpointPx(b._f);
+        if (!q) return;
+        b.style.left = `${q.x}px`; b.style.top = `${q.y}px`;
+        b._px = { x: q.x, y: q.y };
+      });
       layoutHandles();
     };
     placeMarkers();
@@ -1146,32 +1604,49 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     try { if (map.getLayer('lesson-labels')) map.moveLayer('lesson-labels'); } catch (_) { /* noop */ }
     // Auto fog-of-war: draw the just-reached coastline on (offset-path sweep + fade).
     try { buildCoastDrawOn(L.end.lng, L.end.lat); } catch (_) { /* coastline not ready */ }
-    // The gallery is opened on demand (hotspot / thumbnail) — never auto-opened, EXCEPT once when a
-    // preview "Edit scene" deep-link arrived with its modal open (openGalleryOnArrive), so the editor
-    // restores exactly what the teacher was looking at.
-    const gal = galleryData();
-    if (openGalleryOnArrive && gal) { openGalleryOnArrive = false; try { openGallery(gal); } catch (_) { /* gallery not ready */ } }
+    // A stop with something in it opens by itself on arrival in the player (Bart 2026-11-26: "why not automatically open
+    // it, students don't expect to click when they are checking it out, and teachers don't expect either").
+    // A beat first, so the class sees where they landed and the pictures land on the map; the bubble stays
+    // to open it again. A stop switched off, or with nothing in it, opens nothing. Only on ARRIVAL: a live
+    // edit in the editor (refreshArrivalContent) rebuilds the pins without reopening anything.
+    // Not in the editor (Bart 2026-11-26): there arriving is the teacher SELECTING a stop to work on, and a
+    // gallery over the map is in the way. The bubble on the map previews it there, and an "Edit scene"
+    // deep-link that left it open (openGalleryOnArrive) still reopens it.
+    const gal = stopButtonOn(L.gallery, L.stopImages) && (!editable || openGalleryOnArrive) ? galleryData() : null;
+    if (gal) {
+      const wait = openGalleryOnArrive ? 0 : STOP_OPEN_DELAY_MS;
+      openGalleryOnArrive = false;
+      setTimeout(() => {
+        if (token !== legToken || galleryClose || inOverview) return;   // moved on, or already open
+        // The player's panel closes itself; the editor's deep-link reopen stays until the teacher closes it.
+        try { openGallery(gal, null, { autoMs: editable ? 0 : stopPanelMs(gal) }); } catch (_) { /* gallery not ready */ }
+      }, wait);
+    }
     if (onArrived) onArrived();
   };
 
   const sail = (token) => {
-    const durationMs = Math.min(26_000, Math.max(6_000, ((L.arriveMs - L.departMs) / MONTH_MS) * MS_PER_MONTH));
+    // The crossing's length is the scene timeline's sail clip when the teacher set one (anim/sail-clip.js).
+    const durationMs = L.sailMs > 0 ? L.sailMs : defaultSailSeconds(L.def.depart, L.def.arrive) * 1000;
     sailClock.reset();
+    slowLost = 0; slowSince = 0; cpHold = false;
     if (paused) sailClock.pause();   // a leg that starts while paused waits at its departure point
     sailing = true;
     const step = () => {
       if (token !== legToken) { sailing = false; sailStep = null; return; }
-      const p = Math.min(1, sailClock.elapsed() / durationMs);
+      const p = Math.min(1, sailElapsed() / durationMs);
       const eased = smoothstep(p);
       const f = L.f0 + eased * (L.f1 - L.f0);
       ships.setTourProgress(voyage, f);
       const pos = ships.pointAt(voyage, f);
       updateTrail(f, pos);   // line ends AT the traveller, not somewhere behind it
+      passCheckpoints(f);
       if (fog) fog.revealTo(f);
       // Follow the ship at the slider-controlled zoom (L.followZoom). "Dolly in on arrival" adds a
       // little extra zoom over the last 40% of the crossing as the ship makes landfall.
       const arrivalIn = MO.cam_dolly_arrival ? ARRIVAL_ZOOM_DELTA * smoothstep(Math.max(0, (eased - 0.6) / 0.4)) : 0;
-      map.jumpTo({ center: [pos.lng, pos.lat], zoom: L.followZoom + arrivalIn, pitch: 0 });
+      // While the scene's own camera keys are still playing, they frame the shot; the follow camera waits.
+      if (L.holdMs + sailClock.elapsed() >= L.cameraUntilMs) map.jumpTo({ center: [pos.lng, pos.lat], zoom: L.followZoom + arrivalIn, pitch: 0 });
       setChip(L.departMs + eased * (L.arriveMs - L.departMs), null);
       if (p < 1) { raf = requestAnimationFrame(step); } else { sailing = false; sailStep = null; showArrival(token); }
     };
@@ -1194,6 +1669,15 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       // sailing, so nothing else advances the reveal). Matches what the animated sail() does.
       if (fog) fog.revealTo(L.f1, { force: true });
       map.jumpTo({ center: [L.end.lng, L.end.lat], zoom: L.followZoom, pitch: 0 });
+      // Nothing sails past the checkpoints here (reduced motion jumps to the landfall), so the class gets each
+      // one as a bubble on the route to open instead. The editor draws its own markers.
+      if (!editable && !preview) {
+        L.checkpoints.forEach((cp, i) => {
+          if (L.cpShown.has(i) || !checkpointHasContent(cp)) return;
+          L.cpShown.add(i);
+          addCheckpointBubble(cp, L.cpF[i]);
+        });
+      }
       showArrival(token);
       return;
     }
@@ -1201,8 +1685,11 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
   };
 
   // Play one leg on the EXISTING map — no rebuild, just ease the camera over and sail.
-  const runLeg = (leg, { intro = false, stopImages = [], gallery = null, hotspot = null } = {}) => {
+  const runLeg = (leg, { intro = false, holdMs = 0, sailMs = 0, cameraUntilMs = 0, stopImages = [], gallery = null, hotspot = null, checkpoints = [] } = {}) => {
     inOverview = false;   // back on a single leg: its landfall is draggable again
+    clearOverview();      // a journey still sailing on the overview must not drive this leg's ship
+    finishJourney();
+    setStopNames(true);   // the overview stood the map's lettered stop names down
     const token = ++legToken;      // cancels any in-flight sail/timer from the previous leg
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     sailStep = null;               // the previous leg's frame callback must never be resumed
@@ -1225,7 +1712,10 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       departMs: Date.parse(legDef.depart), arriveMs: Date.parse(legDef.arrive),
       f0, f1, start, end, stopImages: stopImages || [], gallery: gallery || null, hotspot: hotspot || null,
       followZoom: voyageFollowZoom(MO.ocean_zoom),   // GLOBAL slider, not an auto-fit of the leg span
+      holdMs: Math.max(0, Number(holdMs) || 0), sailMs: Math.max(0, Number(sailMs) || 0), cameraUntilMs: Math.max(0, Number(cameraUntilMs) || 0),
+      checkpoints: checkpointsOf(checkpoints), cpF: [], cpShown: new Set(),
     };
+    L.cpF = checkpointFs();
 
     ships.setTourProgress(voyage, f0);
     if (fog) {
@@ -1234,9 +1724,14 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     }
     updateTrail(f0, ships.pointAt(voyage, f0));
 
-    if (intro && !skipAnim) {
+    if (holdMs > 0 && !skipAnim) {
+      // The scene's own camera keys are playing the opening (timeline): leave the camera to them and
+      // set sail when they are done.
+      setChip(L.departMs, pack.title || '');
+      setTimeout(() => { if (token === legToken) begin(token); }, holdMs);
+    } else if (intro && !skipAnim) {
       // Only the very first leg gets the "from space" dive-in.
-      map.jumpTo({ center: [start.lng, start.lat], zoom: 1.05, pitch: 0 });
+      map.jumpTo({ center: [start.lng, start.lat], zoom: INTRO_ZOOM, pitch: 0 });
       setChip(L.departMs, pack.title || '');
       setTimeout(() => {
         if (token !== legToken) return;
@@ -1244,6 +1739,10 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         map.once('moveend', () => { if (token === legToken) begin(token); });
       }, 900);
     } else if (skipAnim) {
+      begin(token);
+    } else if (!revealed) {
+      // Nobody has seen the map yet, so there is nothing to glide FROM: be at the departure.
+      map.jumpTo({ center: [start.lng, start.lat], zoom: L.followZoom, pitch: 0 });
       begin(token);
     } else {
       // Smooth glide to the new leg's departure, THEN sail — no jump/re-fit between scenes.
@@ -1284,35 +1783,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       unknown: [...PAINTED], beforeId: 'voyage-ships', samplePoint: (t) => ships.pointAt(voyage, t), waterColor: readWater(),
       auto: !!MO.fog_auto, knownBoxes: fogKnownBoxes, worldBox: fogWorldBox,
     });
-    // ── Warm the tiles this voyage is about to sail over ──────────────────────────────────────
-    // The route is known before the ship moves, so the imagery for it can be in the browser cache
-    // by the time the camera gets there — no tile popping in under the hull mid-crossing. The
-    // sailing zoom is the one that matters most (that is where the class spends the voyage); the
-    // wider zoom covers the opening fly-in and the itinerary. Failures are ignored by design.
-    try {
-      // Which zooms, measured rather than assumed: the camera sits at ~z5, but it is PITCHED and
-      // (usually) draped over 3D terrain, and MapLibre answers that by fetching two to three levels
-      // finer for the ground nearest the viewer. Warming the camera's own zoom alone left every
-      // z6–z8 tile to load on arrival, which is the pop-in this is meant to remove. GIBS stops at
-      // 8, so there is nothing finer to ask for.
-      const sailZoom = Math.round(voyageFollowZoom(MO.ocean_zoom));
-      const finest = Math.min(SATELLITE_SOURCE.maxzoom ?? 8, sailZoom + 2);
-      const zooms = [];
-      for (let z = sailZoom; z <= finest; z++) zooms.push(z);
-      stopPrefetch = prefetchRouteTiles({
-        route: (route.waypoints || []).filter(Array.isArray),
-        templates: [SATELLITE_SOURCE.tiles[0], DEM_SOURCE.tiles[0]],
-        zooms,
-        pad: 1,
-        // Each extra zoom quadruples the corridor, so the cap is what keeps this a warm-up rather
-        // than a download of the ocean. Tiles come out in sailing order, so what fits is the part
-        // of the voyage the class reaches first.
-        max: 1500,
-        // GIBS is HTTP/2: a handful of parallel tiles is nothing to it, and the sooner the corridor
-        // is warm the fewer tiles the ship overtakes.
-        concurrency: 10,
-      });
-    } catch (_) { /* prefetching is an optimisation; never let it stop the tour */ }
+    // Warm every tile this voyage can show (warmRoute). The player has usually done it already,
+    // during the scenes before (warmVoyageTiles); then every URL is known and this asks for nothing.
+    warmRoute(map, route, MO, { views, intro });
 
     // Repaint the map to the chosen palette IN PLACE (never a re-mount), then follow it with the
     // fog: undiscovered sea is painted in the style's water colour, so it has to be read after.
@@ -1335,7 +1808,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         layout: { 'line-cap': 'round', 'line-join': 'round', visibility: RL.enabled ? 'visible' : 'none' },
         // line-gradient fades the sailed path from a low floor (oldest) to full at the ship (newest).
         // line-color is ignored while a gradient is set; line-opacity still scales the whole line.
-        paint: { 'line-gradient': trailGradient(0), 'line-opacity': Number(RL.opacity), 'line-width': Number(RL.thickness) },
+        paint: { 'line-gradient': trailGradient(0), 'line-opacity': Number(RL.opacity), 'line-width': Number(RL.thickness), 'line-offset': trailOffset() },
       }, trailBefore);
       redrawTrailGeometry();   // draw the whole route once; updateTrail() only reveals it
     }
@@ -1350,7 +1823,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       map.addLayer({
         id: 'voyage-edit-line', type: 'line', source: 'voyage-edit-line',
         layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
-        paint: { 'line-color': RL.color, 'line-opacity': 1, 'line-width': Number(RL.thickness) },
+        paint: { 'line-color': RL.color, 'line-opacity': 1, 'line-width': Number(RL.thickness), 'line-offset': trailOffset() },
       }, editBefore);
     }
     // Editor-only: a visible amber wash + dashed outline over the teacher-painted regions. The real
@@ -1377,6 +1850,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     ready = true;
     if (pendingLeg) { runLeg(pendingLeg.leg, pendingLeg.opts); pendingLeg = null; }
     if (pendingOverview) { renderOverview(pendingOverview); pendingOverview = null; }
+    // Two frames: one for MapLibre to draw what was just added, one for it to reach the screen.
+    if (!revealed) requestAnimationFrame(() => requestAnimationFrame(reveal));
   });
 
   // ── Overview: the whole voyage on one screen ──────────────────────────────
@@ -1423,9 +1898,77 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     overviewItinerary = null;
   };
 
-  const renderOverview = ({ animate = true } = {}) => {
+  /**
+   * The whole-voyage preset (Bart 2026-11-21: "make a preset so we can show the whole route animated"): the traveller
+   * sails every leg in order on the fitted map, the line drawn behind it, a short pause at each landfall as its number
+   * appears. A long leg gets more of the time than a short one, but not in proportion (the square root of its share),
+   * so a ten-day ride to Jerusalem is still something you can watch. Returns the first rAF step.
+   */
+  /**
+   * When each leg of the whole voyage sails, in ms from the traveller setting off. A long leg gets more of the time than
+   * a short one, but not in proportion (the square root of its share), so a ten-day ride to Jerusalem is still something
+   * you can watch; a short hold at each landfall as its number appears.
+   */
+  const journeySchedule = (totalMs) => {
+    const legs = (route.legs || []).map((leg, i) => {
+      const a = ships.fractionAtWaypoint(voyage, Number(leg.wp?.[0]) || 0);
+      const b = ships.fractionAtWaypoint(voyage, Number(leg.wp?.[1]) || 0);
+      return { i, a, b, w: Math.sqrt(Math.max(1e-4, b - a)) };
+    }).filter((l) => l.b > l.a);
+    const holdMs = legs.length ? Math.min(600, totalMs * 0.25 / legs.length) : 0;
+    const moveMs = Math.max(200, totalMs - holdMs * legs.length);
+    const wsum = legs.reduce((n, l) => n + l.w, 0);
+    let t0 = 0;
+    for (const l of legs) { l.start = t0; l.ms = moveMs * l.w / wsum; t0 += l.ms + holdMs; }
+    return { legs, endMs: t0 };
+  };
+
+  /** Where the journey is `el` ms after setting off: the traveller's track fraction and the legs it has landed from. */
+  const journeyAt = ({ legs }, el) => {
+    if (!legs.length) return { f: 1, landed: [] };
+    const landed = [];
+    let f = legs[legs.length - 1].b;
+    for (const l of legs) {
+      if (el < l.start) { f = l.a; break; }
+      if (el < l.start + l.ms) { f = l.a + smoothstep((el - l.start) / l.ms) * (l.b - l.a); break; }
+      landed.push(l.i);
+    }
+    return { f, landed };
+  };
+
+  /** Put the traveller, the line behind it and the stops it has reached where the journey is at `el` ms. */
+  const showJourneyAt = (sched, el, stops, numberStops) => {
+    const { f, landed } = journeyAt(sched, el);
+    try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
+    updateTrail(f, ships.pointAt(voyage, f));
+    // The home port is there from the start: the voyage begins at it.
+    if (numberStops) stops.forEach((s, k) => { if (s.leg === undefined || landed.includes(s.leg)) overviewItinerary?.reveal(k); });
+  };
+
+  /**
+   * The whole-voyage preset (Bart 2026-11-21: "make a preset so we can show the whole route animated"), which is also the
+   * itinerary's journey clip on the timeline (anim/sail-clip.js): the traveller waits at home `delayMs`, then sails every
+   * leg in order on the fitted map in `totalMs`, the line drawn behind it, each landfall numbering as it lands. Returns
+   * the first rAF step.
+   */
+  const sailWholeVoyage = (totalMs, stops, numberStops, delayMs = 0) => {
+    const sched = journeySchedule(totalMs);
+    if (!sched.legs.length) return () => { updateTrail(1); finishJourney(); };
+    const clock = frameClock();
+    const step = (now) => {
+      const el = clock(now) - delayMs;
+      showJourneyAt(sched, Math.max(0, el), stops, numberStops);
+      overviewRaf = el < sched.endMs ? requestAnimationFrame(step) : null;
+      if (!overviewRaf) finishJourney();
+    };
+    return step;
+  };
+
+  const renderOverview = ({ animate = true, play = false, anim: sceneAnim = null, seconds = 0 } = {}) => {
     clearOverview();
+    if (!play) finishJourney();   // redrawn without the sail (a route edit, the scene again): the journey is over
     inOverview = true;
+    setStopNames(false);
     try { buildArrivalHud(); } catch (_) { /* nothing to clear yet */ }   // drop the parked leg's handles
     const stops = overviewStops();
     if (!stops.length) return;
@@ -1441,9 +1984,25 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     // this scene) and the teacher's own "show it all at once" both land on the whole route at once.
     // The EDITOR shows the finished route — a teacher needs to see and drag the whole thing, not
     // wait for it. The player draws it on. (`animate` is the camera's fly-in, a separate question.)
-    const anim = Object.assign({ route: 'draw', duration: 3, stops: true }, overviewAnim || {});
-    const drawing = !editable && anim.route === 'draw' && Number(anim.duration) > 0;
+    // The itinerary sails its journey unless the teacher picked another reveal (anim/sail-clip.js journeyLeg). The
+    // scene asking for the overview can bring its own (`anim`: the player's one map serves every voyage scene).
+    const anim = Object.assign({ route: 'sail', stops: true }, sceneAnim || overviewAnim || {});
+    if (!(Number(anim.duration) > 0)) anim.duration = anim.route === 'sail' ? journeySeconds(anim, (route.legs || []).length) : 3;
+    // "Play the journey" (the editor's button, or anyone calling playJourney): the whole voyage sailed, whatever the
+    // scene's own reveal is, for as long as its clip on the timeline (`seconds`), else the preset's time.
+    if (play) {
+      anim.duration = Number(seconds) > 0 ? Number(seconds) : journeySeconds(anim.route === 'sail' ? anim : null, (route.legs || []).length);
+      anim.route = 'sail';
+      anim.stops = true;
+      anim.delay = 0;
+    }
+    const sailing = anim.route === 'sail';
+    const drawing = (play || !editable) && (anim.route === 'draw' || sailing) && Number(anim.duration) > 0;
     updateTrail(drawing ? 0 : 1);
+    // "Sail the whole voyage": the traveller is on the line from the home port. Elsewhere it stays where the last leg left it.
+    // The fleet draws only inside its voyage's years; an editor that opens straight on the overview has not played a
+    // leg yet to set one, and the traveller would sail invisibly.
+    if (drawing && sailing && ships) { try { ships.setYear(firstYear); ships.setTourProgress(voyage, 0); } catch (_) { /* fleet not ready */ } }
 
     // While the route draws, a stop waits until the line reaches it — the itinerary should read
     // like a story, not arrive as a finished tangle. `hidden` starts them invisible; the rAF loop
@@ -1453,18 +2012,28 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       map,
       hud,
       stops.map((s, i) => ({ lng: s.lng, lat: s.lat, name: s.name, number: numbers[i] })),
-      { hidden: drawing && anim.stops },
+      {
+        hidden: drawing && anim.stops,
+        // The editor: drag a stop's number to move that landfall (or the home port).
+        onDrop: editable && onStopMove ? (i, lng, lat) => {
+          const s = stops[i];
+          const wpIndex = s.leg === undefined ? Number(route.legs[0]?.wp?.[0]) : Number(route.legs[s.leg]?.wp?.[1]);
+          if (Number.isInteger(wpIndex)) onStopMove(wpIndex, lng, lat);
+        } : null,
+      },
     );
 
-    if (drawing) {
+    if (drawing && sailing) {
+      overviewRaf = requestAnimationFrame(sailWholeVoyage(Math.max(1000, Number(anim.duration) * 1000), stops, anim.stops, Math.max(0, Number(anim.delay) || 0) * 1000));
+    } else if (drawing) {
       // Where each stop sits along the DRAWN line, so a pin lands exactly as the ink passes it.
       const marks = stops.map((s, i) => (trailArc
         ? trailCutAt(drawnCoords, trailArc, { lng: s.lng, lat: s.lat }, i / Math.max(1, stops.length - 1))
         : i / Math.max(1, stops.length - 1)));
       const ms = Math.max(200, Number(anim.duration) * 1000);
-      const started = performance.now();
+      const clock = frameClock();
       const step = (now) => {
-        const p = Math.min(1, (now - started) / ms);
+        const p = Math.min(1, clock(now) / ms);
         // Draw-on eases IN — a pen starts slow and gathers speed. EASE.drawOn is the CSS twin of
         // this curve; a rAF loop needs the numeric one.
         const f = EASING.easeInCubic(p);
@@ -1485,7 +2054,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     const bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
     try {
       map.fitBounds(bounds, {
-        padding: { top: 70, bottom: 70, left: 60, right: 60 },
+        padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight),
         pitch: 0,
         duration: animate && !skipAnim ? 1200 : 0,
         essential: true,
@@ -1493,9 +2062,42 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
     } catch (_) { /* degenerate bounds (single stop) */ }
   };
 
+  // ── Open where the first scene starts ─────────────────────────────────
+  // Applied before MapLibre draws its first frame, so the only tiles it loads are the ones the
+  // class will see, and nothing has to move once they are in. `camera` (a timeline's opening key)
+  // wins; otherwise the itinerary's fit, or the leg's departure.
+  try {
+    let cam = camera && Array.isArray(camera.center) ? camera : null;
+    if (!cam && start && start.overview) {
+      const box = overviewBounds(route);
+      cam = box ? map.cameraForBounds(box, { padding: overviewPadding(inst.getProjection(), map.getContainer().clientWidth, map.getContainer().clientHeight) }) : null;
+    } else if (!cam && start) {
+      cam = legOpeningCamera(route, start, voyageFollowZoom(MO.ocean_zoom));
+    }
+    if (cam) map.jumpTo({ ...cam, pitch: 0 });
+  } catch (_) { /* a container with no size yet: the scene's own camera move still lands it */ }
+
   return {
     playLeg,
-    map,   // the live MapLibre instance (used by the text projector; handy for debugging)
+    map,
+    /**
+     * The editor's timeline scrubbing the crossing: the ship and its trail at `p` (0..1) of the leg, with the same
+     * easing the class sees. `follow` keeps the map on the ship (off while the scene's own camera keys frame it).
+     * `null` puts the leg back as the editor shows it, arrived.
+     */
+    previewSail (p, { follow = true } = {}) {
+      if (!ready || !ships || !L.def || inOverview) return;
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      const done = p == null;
+      const eased = done ? 1 : smoothstep(Math.min(1, Math.max(0, Number(p) || 0)));
+      const f = L.f0 + eased * (L.f1 - L.f0);
+      ships.setTourProgress(voyage, f);
+      const pos = ships.pointAt(voyage, f);
+      updateTrail(f, pos);
+      if (fog) fog.revealTo(f, { force: true });
+      if (follow) map.jumpTo({ center: [pos.lng, pos.lat], zoom: L.followZoom, pitch: 0 });
+      setChip(done || eased >= 1 ? L.arriveMs : L.departMs + eased * (L.arriveMs - L.departMs), done || eased >= 1 ? (L.stop ? L.stop.place : '') : null);
+    },   // the live MapLibre instance (used by the text projector; handy for debugging)
     /**
      * Freeze / unfreeze the sailing ship. A voyage leg is playback just like narration is, so the
      * player's play/pause has to reach it — without this the only "pause" a student had on a
@@ -1507,8 +2109,12 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       paused = next;
       if (paused) {
         sailClock.pause();
+        parkCardTimer();
+        parkPanelTimer();
         if (raf) { cancelAnimationFrame(raf); raf = null; }
       } else {
+        armCardTimer();
+        armPanelTimer();
         sailClock.resume();
         if (sailStep) raf = requestAnimationFrame(sailStep);
       }
@@ -1525,6 +2131,9 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
      * @param {{ animate?: boolean }} opts
      */
     showOverview(opts = {}) {
+      // The editor asks for the overview again on every refresh of the scene (its status poll included). A journey
+      // under way is already the overview: let it sail on.
+      if (journeyPlaying && inOverview) return;
       // Set BEFORE the ready check. A tour that is still loading flushes its pending leg first
       // (see `ready = true` above), and that leg would otherwise build its landfall handles after
       // the overview asked for them to go — leaving a stray Destination X on the whole-trip view.
@@ -1532,11 +2141,62 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       if (!ready) { pendingOverview = opts; return; }
       renderOverview(opts);
     },
+    /**
+     * Play the journey: the whole voyage sailed on the overview, the line drawn behind the traveller and each stop
+     * numbering as it lands (the "Sail the whole voyage" preset, on demand). Opens the overview first when a leg is
+     * on screen. `onDone` runs once, when the traveller reaches the end or stopJourney() is called.
+     */
+    playJourney({ onDone = null, seconds = 0 } = {}) {
+      finishJourney();   // one still sailing hands its button back first
+      journeyDone = typeof onDone === 'function' ? onDone : null;
+      journeyPlaying = true;
+      inOverview = true;
+      if (!ready) { pendingOverview = { animate: false, play: true, seconds }; return; }
+      renderOverview({ animate: false, play: true, seconds });
+    },
+    /**
+     * The editor's timeline scrubbing the itinerary's journey clip: the traveller, its line and the stops it has reached
+     * at `p` (0..1) of the journey, as the class will see them. `null` puts the finished itinerary back. `seconds` is the
+     * clip's length: the landfall holds are capped, so the schedule must be the one the class's playback builds.
+     */
+    previewJourney(p, seconds = 0) {
+      if (!ready || !ships || journeyPlaying) return;
+      if (!inOverview || !overviewItinerary) renderOverview({ animate: false });
+      if (overviewRaf) { cancelAnimationFrame(overviewRaf); overviewRaf = null; }
+      const stops = overviewStops();
+      if (p == null) {
+        try { ships.setTourProgress(voyage, 1); } catch (_) { /* fleet gone */ }
+        updateTrail(1);
+        overviewItinerary?.revealAll();
+        return;
+      }
+      try { ships.setYear(firstYear); } catch (_) { /* fleet gone */ }
+      const sched = journeySchedule(Math.max(1000, (Number(seconds) || journeySeconds(null, (route.legs || []).length)) * 1000));
+      const { f, landed } = journeyAt(sched, Math.min(1, Math.max(0, Number(p) || 0)) * sched.endMs);
+      try { ships.setTourProgress(voyage, f); } catch (_) { /* fleet gone */ }
+      updateTrail(f, ships.pointAt(voyage, f));
+      overviewItinerary?.showOnly(new Set(stops.flatMap((s, k) => (s.leg === undefined || landed.includes(s.leg) ? [k] : []))));
+    },
+    /** Stop a journey mid-way: the whole route and every stop at once, the traveller at the end. */
+    stopJourney() {
+      if (!inOverview) return;
+      if (overviewRaf) { cancelAnimationFrame(overviewRaf); overviewRaf = null; }
+      try { ships && ships.setTourProgress(voyage, 1); } catch (_) { /* fleet gone */ }
+      updateTrail(1);
+      try { overviewItinerary?.revealAll(); } catch (_) { /* gone */ }
+      finishJourney();
+    },
     /** Drop the overview furniture and hand the map back to the leg it came from. */
     hideOverview() {
       clearOverview();
+      finishJourney();
+      setStopNames(true);
       // Replaying the leg restores its camera, pins and the partly-revealed trail in one step.
       if (lastPlayed) runLeg(lastPlayed.leg, lastPlayed.opts);
+    },
+    /** How many legs the voyage sails: an untouched journey takes two seconds a leg (anim/sail-clip.js journeySeconds). */
+    legCount() {
+      return (route.legs || []).length;
     },
     /** Names + coordinates of every stop, in sailing order — for an itinerary list beside the map. */
     itinerary() {
@@ -1583,6 +2243,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
      */
     setVoyageDef(newDef, leg) {
       if (!newDef || !Array.isArray(newDef.waypoints) || newDef.waypoints.length < 2) return;
+      newDef = seaSafe(newDef);   // a bend dragged over an island: drawn round it (the editor saves that)
       route.waypoints = newDef.waypoints;
       if (Array.isArray(newDef.legs)) route.legs = newDef.legs;
       if (newDef.id) route.id = newDef.id;
@@ -1628,6 +2289,7 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
           map.setLayoutProperty('voyage-trail', 'visibility', RL.enabled ? 'visible' : 'none');
           map.setPaintProperty('voyage-trail', 'line-opacity', Number(RL.opacity));
           map.setPaintProperty('voyage-trail', 'line-width', Number(RL.thickness));
+          map.setPaintProperty('voyage-trail', 'line-offset', trailOffset());
         }
         // Curve/wobble change the drawn path itself, so re-lay the geometry, then re-reveal it to
         // wherever the ship currently is (this also re-applies the new colour).
@@ -1635,8 +2297,8 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         updateTrail(lastTrailF, ships.pointAt(voyage, lastTrailF));
       } catch (_) { /* map not ready */ }
     },
-    /** Kept for the editor; the chart is always flat, so a stored 'globe' view changes nothing. */
-    setView() {},
+    /** The editor's Globe switch: flat chart or globe, flipped in place (the camera and the ship stay put). */
+    setView(v) { inst.setProjection(v === 'globe' ? 'globe' : 'mercator'); },
     /** The current painted regions — the single source the paint overlay reads (never its own copy). */
     getPaintedFog() { return PAINTED.slice(); },
     /**
@@ -1674,8 +2336,21 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
         if ('gallery' in opts) L.gallery = opts.gallery || null;
         if ('stopImages' in opts) L.stopImages = opts.stopImages || [];
         if ('hotspot' in opts) L.hotspot = opts.hotspot || null;
+        if ('checkpoints' in opts) {
+          L.checkpoints = checkpointsOf(opts.checkpoints);
+          // An open card follows its checkpoint's edits, and goes with it when it is deleted or emptied.
+          if (cpCard) {
+            const cp = L.checkpoints.find((c) => c.id === cpCard.id);
+            if (cp && checkpointHasContent(cp)) showCheckpointCard(cp); else closeCheckpointCard();
+          }
+        }
       }
       try { buildArrivalHud(); } catch (_) { /* HUD not ready (e.g. still sailing) */ }
+    },
+    /** Show one checkpoint's card (the editor's inspector asks for it when the teacher opens a checkpoint). */
+    showCheckpoint(id) {
+      const cp = L.checkpoints.find((c) => c.id === id);
+      if (cp) showCheckpointCard(cp); else closeCheckpointCard();
     },
     /**
      * Index of the top-most painted region under a screen point (for the eraser), or -1. Searches
@@ -1720,12 +2395,13 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
       } catch (_) { return null; }
     },
     destroy() {
+      clearTimeout(revealTimer);
+      closeCheckpointCard();
+      clearCheckpointBubbles();
       // Close any open landfall gallery first, so its "a modal is open" flag can never outlive the
       // tour that owned it (that leak froze the next scene's auto-advance).
       try { galleryClose && galleryClose(); } catch (_) { /* already gone */ }
       clearOverview();
-      try { stopPrefetch && stopPrefetch(); } catch (_) { /* already finished */ }
-      stopPrefetch = null;
       legToken++;   // invalidate any in-flight leg
       if (raf) cancelAnimationFrame(raf);
       try { galleryClose && galleryClose(); } catch (_) { /* clears the gallery interval */ }
@@ -1745,3 +2421,5 @@ export function renderVoyageTour(el, { voyage, def = null, view = 'flat', routeL
 }
 
 window.renderVoyageTour = renderVoyageTour;
+window.voyageSeaGridReady = seaGridReady;
+window.seaSafeVoyageDef = seaSafeVoyageDef;

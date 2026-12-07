@@ -21,7 +21,7 @@ const WORDS = {
   ice: ['ice', 'ijs'], sheet: ['sheet', 'laag'], path: ['path', 'pad'], sand: ['sand', 'zand'], hunebed: ['hunebed', 'hunebed'],
   long: ['long', 'lange'], short: ['short', 'korte'], wheat: ['wheat', 'tarwe'], patch: ['patch', 'veld'],
   clearing: ['clearing', 'open plek'], stumps: ['stumps', 'stronken'], fire: ['fire', 'vuur'], pit: ['pit', 'kuil'],
-  campfire: ['campfire', 'kampvuur'],
+  campfire: ['campfire', 'kampvuur'], moss: ['moss', 'mos'], fern: ['fern', 'varen'], undergrowth: ['undergrowth', 'struikgewas'],
   sky: ['sky', 'lucht'], summer: ['summer', 'zomer'], autumn: ['autumn', 'herfst'], bg: ['backdrop', 'achtergrond'],
   farmland: ['farmland', 'akkerland'], trb: ['TRB', 'TRB'], lbk: ['LBK', 'LBK'],
 }
@@ -45,6 +45,14 @@ export function assetLabel (asset, lang = 'en') {
   return capital([...front, ...body].map((w) => pick(w, nl)).join(' '))
 }
 
+/** A plant the ground can be strewn with (scatter.ts Sprite): a library picture by its name, a cell of a sprite sheet by
+ *  its first tag that names a plant (a sheet cell has no name of its own). */
+export function plantLabel (sprite, asset, lang = 'en') {
+  if (sprite.key === sprite.asset) return assetLabel(asset ?? { id: sprite.asset }, lang)
+  const word = sprite.tags.find((t) => WORDS[t] && !['forest', 'edge', 'ground'].includes(t)) ?? sprite.tags[0] ?? ''
+  return capital(pick(word, lang === 'nl'))
+}
+
 /** A character id as a name: "meisje" -> "Meisje", "dorpeling-b" -> "Dorpeling B". */
 const characterName = (id) => capital(String(id).replace(/-/g, ' ').replace(/ ([a-z])$/, (m, c) => ` ${c.toUpperCase()}`))
 
@@ -62,6 +70,9 @@ export const characterOf = (asset) => {
 export function layerLabel (layer, asset, lang = 'en') {
   const picture = asset ?? (layer.asset ? { id: layer.asset } : null)
   const character = (picture?.layer === 'figure' || /^fig-/.test(String(picture?.id ?? ''))) && characterOf(picture)
+  // a person from the Character tab has its own name as typed ("Marco Polo", not "Marco polo" from its tag)
+  const named = picture?.name?.[lang] ?? picture?.name?.en
+  if (character && named) return named
   if (character) return characterName(character)
   if (layer.figure) return characterName(layer.figure)
   if (picture) return assetLabel(picture, lang)
@@ -90,6 +101,6 @@ const NATURE = new Set(['tree', 'shrub', 'heather', 'grass', 'reeds', 'bramble',
 export function assetIcon (asset) {
   if (asset?.kind === 'animation') return 'vfx'
   if (asset?.layer === 'figure') return 'person'
-  if (asset?.layer === 'sky') return 'cloud'
+  if (asset?.layer === 'sky' || asset?.layer === 'cloud') return 'cloud'
   return (asset?.tags ?? []).some((t) => NATURE.has(t)) ? 'leaf' : 'photo'
 }

@@ -23,14 +23,35 @@
          receive normal Livewire updates, and switching scenes replaces this keyed inspector. --}}
     {{-- Blade has @checked/@selected/@disabled but NO @open directive — it would emit a literal
          `@open(...)` attribute and the disclosure would stay shut. --}}
-    <details wire:ignore.self @if ($needsScript) open @endif class="border-t border-slate-700/50 pt-2">
-        <summary class="flex h-8 cursor-pointer list-none items-center text-2xs font-semibold uppercase tracking-widest text-panel-hint transition hover:text-slate-300">
+    {{-- Bart 11-17: in a 3D scene this is the only section, and folded there was nothing left to see. Alone, it is
+         always open and has a plain heading; where it can fold (next to the view controls), an arrow says so. --}}
+    @if (! $showView)
+    <section class="border-t border-slate-700/50 pt-2" data-scene-details>
+        <h3 class="flex h-8 items-center text-2xs font-semibold uppercase tracking-widest text-panel-hint">
+            {{ __('Scene details') }}
+            @if ($needsScript)
+                <span class="ml-1 normal-case tracking-normal text-primary/80">{{ __('add the story text') }}</span>
+            @endif
+        </h3>
+    @else
+    <details wire:ignore.self @if ($needsScript) open @endif class="group/details border-t border-slate-700/50 pt-2" data-scene-details>
+        <summary class="flex h-8 cursor-pointer list-none items-center gap-1 text-2xs font-semibold uppercase tracking-widest text-panel-hint transition hover:text-base-content [&::-webkit-details-marker]:hidden">
+            <x-icons.chevron-right class="h-4 w-4 shrink-0 transition-transform group-open/details:rotate-90" />
             {{ __('Scene details') }}
             @if ($needsScript)
                 <span class="ml-1 normal-case tracking-normal text-primary/80">{{ __('add the story text') }}</span>
             @endif
         </summary>
+    @endif
         <div class="mt-3 space-y-3">
+            {{-- An imported scene's shot description (Twine): what the writer saw, to build the scene by. Read only. --}}
+            @if (filled($scene->config['shot_note'] ?? null))
+                <div data-shot-note>
+                    <p class="text-xs uppercase tracking-wider text-panel-hint">{{ __('Shot') }}</p>
+                    <p class="mt-1 whitespace-pre-line text-sm text-base-content/80">{{ $scene->config['shot_note'] }}</p>
+                </div>
+            @endif
+
             <label class="form-control">
                 <span class="text-xs uppercase tracking-wider text-panel-hint">{{ __('Chapter name') }}</span>
                 <input type="text" wire:model.blur="selectedScene.chapter_name" wire:change="saveSelected"
@@ -82,6 +103,7 @@
                             @if ($isGenerating)
                                 <x-icons.spinner class="h-3 w-3 animate-spin" />
                                 <span>{{ $scene->audio_path ? __('Re-narrating…') : __('Narrating…') }}</span>
+                                <x-ui.elapsed class="opacity-70" />
                             @else
                                 <x-icons.regenerate class="h-3 w-3" />
                                 <span>{{ $scene->audio_path ? __('Re-narrate') : __('Narrate') }}</span>
@@ -113,5 +135,9 @@
                     wire:confirm="{{ __('Delete this scene?') }}"
                     class="h-8 text-xs text-error/80 underline transition hover:text-error">{{ __('Delete scene') }}</button>
         </div>
+    @if (! $showView)
+    </section>
+    @else
     </details>
+    @endif
 </div>

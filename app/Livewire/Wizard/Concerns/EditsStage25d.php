@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace App\Livewire\Wizard\Concerns;
 
 use App\Models\Scene;
-use App\Services\Lessons\FigureMouth;
+use App\Models\StageWorld;
+use App\Services\Editor\Characters;
 use App\Services\Editor\Cutouts;
+use App\Services\Editor\EditedImages;
+use App\Services\Lessons\FigureMouth;
+use App\Services\Stage25d\Daylight;
+use App\Services\Stage25d\LayerGroups;
 use App\Services\Stage25d\LayerKeys;
 use App\Services\Stage25d\LibraryBundle;
 use App\Services\Stage25d\SceneStill;
+use App\Services\Stage25d\StageWorlds;
 use App\Services\Support\SpeechBalloons;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -39,6 +45,11 @@ trait EditsStage25d
         }
         if (is_array($patch['cameraMotion'] ?? null)) {   // its own motion: a sway, a hand holding it, a shake
             $this->storeStage25dCameraMotion($scene, $patch['cameraMotion']);
+
+            return;
+        }
+        if (is_array($patch['group'] ?? null) && $scene) {   // a group's place, size, turn, fade, name or keys (GroupsStage25dLayers)
+            $this->saveStage25dGroup($scene, $patch['group']);
 
             return;
         }
@@ -73,6 +84,8 @@ trait EditsStage25d
                 $band['asset'] = $asset['id'];
             }
             $this->storeStage25dSetPart($scene, ['groundBands', $at], [...$band, ...self::backdropValues($patch['band'], self::BAND_FIELDS)]);
+            $this->skipQuietRender();   // values only: the stage shows them (Step3SceneConfigurator::isQuietCall)
+            $this->renderedFingerprint = $this->lessonFingerprint();
 
             return;
         }
@@ -104,6 +117,9 @@ trait EditsStage25d
         if (($motion = LayerKeys::motion($patch['motion'] ?? null)) !== null) {
             $values['motion'] = $motion;
         }
+        if (($water = LayerKeys::water($patch['water'] ?? null, $this->lesson->id)) !== null) {
+            $values['water'] = $water;
+        }
         $sheet = LibraryBundle::asset($bundle, (string) ($layers[$index]['asset'] ?? ''));
         $cells = is_array($sheet) && ($sheet['kind'] ?? null) === 'animation' ? (int) ($sheet['frames'] ?? ((int) ($sheet['cols'] ?? 1) * (int) ($sheet['rows'] ?? 1))) : null;
         if (($play = LayerKeys::play($patch['play'] ?? null, $cells)) !== null) {   // an animation's speed, start and own order of frames
@@ -126,6 +142,32 @@ trait EditsStage25d
             $layers[$index]['keys'] = $keys;
         }
         $this->storeStage25dLayers($scene, $layers);
+        // Moved, sized, turned, faded or posed: the stage and its Format panel already show it (isQuietCall), and the
+        // next poll must not draw it either. Anything else (a picture, a depth, keys, motion) renders as before.
+        $this->skipQuietRender();
+        $this->renderedFingerprint = $this->lessonFingerprint();
+    }
+
+    /**
+     * The Paint the water brush's mask for one layer (a grey webp or png, white = water), stored with the lesson's media.
+     * The page saves its url onto the layer's water itself (stage25d:layer), so an undo takes it back like any value.
+     *
+     * @return array{ok: bool, url?: string}
+     */
+    public function saveStage25dWaterMask(int $sceneId, int $index, string $image): array
+    {
+        $scene = $this->stage25dScene();
+        if ($scene?->id !== $sceneId || ! isset($scene->config['stage25d']['set']['layers'][$index])) {
+            return ['ok' => false];
+        }
+        if (! str_starts_with($image, 'data:image/webp;') && ! str_starts_with($image, 'data:image/png;')) {
+            return ['ok' => false];
+        }
+        // ponytail: an old mask stays on disk after a new one is saved (undo points back at it); sweep with the lesson's media
+        $path = EditedImages::storeIn("lessons/{$this->lesson->id}/water", $image);
+        $this->skipRender();   // the stage already shows the mask
+
+        return $path === null ? ['ok' => false] : ['ok' => true, 'url' => (string) parse_url(Storage::disk('public')->url($path), PHP_URL_PATH)];
     }
 
     /** From the middle of the head to the nose, as a share of the figure's height. */
@@ -165,7 +207,10 @@ trait EditsStage25d
         };
         $time = fn (string $key): array => is_numeric($shot[$key] ?? null) ? [$key => round(max(0.0, min(3600.0, (float) $shot[$key])), 3)] : [];
 
-        return [...$time('at_s'), ...$time('dur_s'), 'from' => $pose((array) ($shot['from'] ?? [])), 'to' => $pose((array) ($shot['to'] ?? []))];
+        // The stage's named eases (layout.ts EASES): the cut tool writes the part of a move's curve each piece plays.
+        $ease = in_array($shot['ease'] ?? null, ['linear', 'in', 'out', 'inOut'], true) ? ['ease' => $shot['ease']] : [];
+
+        return [...$time('at_s'), ...$time('dur_s'), ...$ease, 'from' => $pose((array) ($shot['from'] ?? [])), 'to' => $pose((array) ($shot['to'] ?? []))];
     }
 
     /** @param  array<mixed>  $motion */
@@ -187,22 +232,36 @@ trait EditsStage25d
 
     private function storeStage25dCamera(Scene $scene, mixed $camera, mixed $more = []): void
     {
-        $config = $scene->config;
-        unset($config['stage25d']['camera_more']);
-        if (! is_array($camera)) {
-            unset($config['stage25d']['camera']);
-        } else {
-            $old = (array) ($scene->config['stage25d']['camera'] ?? []);
-            $config['stage25d']['camera'] = ['move' => 'framed', 'ease' => 'inOut', 'at_s' => 0, ...$old, ...self::cameraShot($camera)];
-            $shots = array_map(fn (mixed $s): array => ['move' => 'framed', 'ease' => 'inOut', ...self::cameraShot((array) $s)], array_slice(array_values((array) $more), 0, self::CAMERA_MAX_SHOTS));
-            if ($shots !== []) {
-                $config['stage25d']['camera_more'] = $shots;
-            }
-        }
+        $config = $this->configWithCamera($scene->config, $camera, $more);
         if ($config === $scene->config) {
             return;
         }
         $this->storeStage25dConfig($scene, $config);
+    }
+
+    /**
+     * `$config` with the stage camera's shots set: the first shot, the rest as camera_more, each cleaned (cameraShot).
+     * Not an array: no camera. The timeline's camera panel and the cut tool both write it here.
+     *
+     * @param  array<string,mixed>  $config
+     * @return array<string,mixed>
+     */
+    private function configWithCamera(array $config, mixed $camera, mixed $more = []): array
+    {
+        $old = (array) ($config['stage25d']['camera'] ?? []);
+        unset($config['stage25d']['camera_more']);
+        if (! is_array($camera)) {
+            unset($config['stage25d']['camera']);
+
+            return $config;
+        }
+        $config['stage25d']['camera'] = ['move' => 'framed', 'ease' => 'inOut', 'at_s' => 0, ...$old, ...self::cameraShot($camera)];
+        $shots = array_map(fn (mixed $s): array => ['move' => 'framed', 'ease' => 'inOut', ...self::cameraShot((array) $s)], array_slice(array_values((array) $more), 0, self::CAMERA_MAX_SHOTS));
+        if ($shots !== []) {
+            $config['stage25d']['camera_more'] = $shots;
+        }
+
+        return $config;
     }
 
     /** What a ground band takes from a layer: it stands on the floor, so no Y and no angle. */
@@ -253,12 +312,147 @@ trait EditsStage25d
         }
     }
 
-    /** The scene look sliders the panel offers, with the range each may take (engine-mvp stage25d/look.ts LOOK_RANGE). */
-    private const LOOK_RANGES = [
-        'sheetGrain' => [0, 1], 'groundDetail' => [0, 1], 'sunLight' => [0, 1], 'castShadow' => [0, 1],
-        'smoke' => [0, 1], 'birds' => [0, 1], 'cloudDrift' => [0, 1], 'housePitch' => [-6, 12],
-        'groundWash' => [0, 1], 'groundGrain' => [0.5, 3], 'grass' => [0, 1], 'grassSway' => [0, 1], 'horizonBushes' => [0, 1],
-    ];
+    /** The scene look sliders the panel offers, with their ranges (StageWorlds, shared with imports). */
+    private const LOOK_RANGES = StageWorlds::LOOK_RANGES;
+
+    /**
+     * Put a ready-made world (config/worlds.php) under the scene, or take the world away (''). A world brings its sky,
+     * terrain, ground strips and the backdrop and screens standing in it; every layer the teacher placed stays. Its
+     * layers are marked world: true, so the next pick (or None) knows which to take away. A world from another
+     * period's library only goes on a scene with no layers of its own: those pictures would not load there.
+     */
+    #[On('stage25d:world-pick')]
+    public function pickStage25dWorld(string $world, int $sceneId): void
+    {
+        $scene = $this->stage25dScene();
+        $preset = $world === '' ? null : $this->worldPreset($world);
+        if (! $scene || $scene->id !== $sceneId || ($world !== '' && ! is_array($preset))) {
+            return;
+        }
+        $config = $scene->config;
+        $stage = $config['stage25d'];
+        $set = $stage['set'] ?? ['layers' => []];
+        $own = array_values(array_filter($set['layers'] ?? [], fn ($l) => empty($l['world'])));
+        if ($preset !== null && ($preset['bundle'] ?? '') !== ($stage['bundle'] ?? '') && $own !== []) {
+            return;
+        }
+        if ($preset === null) {
+            unset($stage['world'], $set['groundBands'], $stage['world_id']);   // a splat world (no longer offered) goes too
+            $set['layers'] = $own;
+            $stage['set'] = $set;
+        } else {
+            $stage = StageWorlds::apply($stage, $world, $preset);
+        }
+        $config['stage25d'] = $stage;
+        $this->storeStage25dConfig($scene, $config);
+        $this->selectSceneInternal($scene->id);   // the stage rebuilds from the scene as saved (scene:load)
+    }
+
+    /** A world by its picker key: a ready-made one (config/worlds.php) or one this teacher saved ('mine:<id>'). */
+    private function worldPreset(string $key): ?array
+    {
+        return StageWorlds::preset($key, auth()->id());
+    }
+
+    /** A saved world's picture: a small JPEG the stage grabbed (engine still()), at most this many bytes. */
+    private const WORLD_THUMB_MAX_BYTES = 400_000;
+
+    /**
+     * Save the scene's place as a world of this teacher's (Bart 11-11): its sky, terrain, ground strips, look and every
+     * layer but the characters (a world is the place, the story's people are not part of it). Balloons and the camera
+     * live outside the layers, so they never come along.
+     */
+    public function saveStage25dWorldAs(string $name, ?string $thumb = null): void
+    {
+        $scene = $this->stage25dScene();
+        $name = trim(strip_tags($name));
+        if (! $scene || $name === '' || mb_strlen($name) > 60) {
+            return;
+        }
+        $stage = $scene->config['stage25d'];
+        $bundle = (string) ($stage['bundle'] ?? '');
+        $set = (array) ($stage['set'] ?? []);
+        if ($bundle === '' || (empty($set['sky']) && ! Daylight::isOwn($set)) || empty($set['groundSlots'])) {
+            $this->dispatch('toast', type: 'info', message: __('Give the scene a sky and a terrain first.'));
+
+            return;
+        }
+        $layers = array_values(array_map(
+            fn (array $l) => array_diff_key($l, ['world' => true, 'figure' => true]),
+            array_filter((array) ($set['layers'] ?? []), fn ($l) => is_array($l) && ! $this->isCharacterLayer($bundle, $l)),
+        ));
+        $world = StageWorld::create([
+            'user_id' => auth()->id(),
+            'name' => $name,
+            'bundle' => $bundle,
+            'parts' => [
+                'set' => ['sky' => $set['sky'] ?? null, 'groundSlots' => $set['groundSlots']]
+                    + (is_array($set['daylight'] ?? null) ? ['daylight' => $set['daylight']] : [])
+                    + (is_string($set['soil'] ?? null) ? ['soil' => $set['soil']] : [])
+                    + (empty($set['groundBands']) ? [] : ['groundBands' => $set['groundBands']]) + ['layers' => $layers],
+                'look' => array_intersect_key((array) ($stage['look'] ?? []), self::LOOK_RANGES),
+            ],
+        ]);
+        $jpeg = $this->worldThumb($thumb);
+        if ($jpeg !== null) {
+            $path = "worlds/{$world->user_id}/{$world->id}.jpg";
+            Storage::disk('public')->put($path, $jpeg);
+            $world->update(['thumb_path' => $path]);
+        }
+        // the scene now stands in that world: its tile is the chosen one, and the layers it took are the world's pieces
+        // here too, so None takes them away and picking the world again does not stand them twice
+        $config = $scene->config;
+        $config['stage25d']['world_id'] = $world->key();
+        $config['stage25d']['set']['layers'] = array_map(
+            fn ($l) => is_array($l) && ! $this->isCharacterLayer($bundle, $l) ? ['world' => true] + $l : $l,
+            (array) ($config['stage25d']['set']['layers'] ?? []),
+        );
+        $this->storeStage25dConfig($scene, $config);
+        $this->selectSceneInternal($scene->id);   // the stage rebuilds from the scene as saved (scene:load)
+        $this->dispatch('toast', type: 'success', message: __('World saved.'));
+    }
+
+    /** Take one of this teacher's saved worlds out of the list. Scenes built in it keep everything they have. */
+    public function removeStage25dWorld(string $key): void
+    {
+        if (! str_starts_with($key, StageWorld::KEY_PREFIX)) {
+            return;
+        }
+        $world = StageWorld::where('user_id', auth()->id())->find((int) substr($key, strlen(StageWorld::KEY_PREFIX)));
+        if ($world === null) {
+            return;
+        }
+        if ($world->thumb_path) {
+            Storage::disk('public')->delete($world->thumb_path);
+        }
+        $world->delete();
+    }
+
+    /** A character: a figure of a series in the library, or a layer a balloon is grouped with. */
+    private function isCharacterLayer(string $bundle, array $layer): bool
+    {
+        if (is_string($layer['figure'] ?? null) && $layer['figure'] !== '') {
+            return true;
+        }
+        $asset = LibraryBundle::asset($bundle, (string) ($layer['asset'] ?? ''));
+
+        return $asset !== null && (($asset['layer'] ?? null) === 'figure' || str_starts_with((string) ($asset['id'] ?? ''), 'fig-'));
+    }
+
+    /** The JPEG bytes of a data URL the stage grabbed, or null when it is anything else. */
+    private function worldThumb(?string $dataUrl): ?string
+    {
+        if ($dataUrl === null || ! str_starts_with($dataUrl, 'data:image/jpeg;base64,')) {
+            return null;
+        }
+        $bytes = base64_decode(substr($dataUrl, 23), true);
+        if ($bytes === false || strlen($bytes) > self::WORLD_THUMB_MAX_BYTES) {
+            return null;
+        }
+        $info = @getimagesizefromstring($bytes);
+
+        return ($info['mime'] ?? null) === 'image/jpeg' ? $bytes : null;
+    }
 
     /** At most this many ground pictures on one floor (engine-mvp stage25d/ground.ts GROUND_SLOTS_MAX). */
     private const GROUND_SLOTS_MAX = 6;
@@ -283,7 +477,9 @@ trait EditsStage25d
             if (! is_string($asset) || preg_match('/^[a-z0-9][a-z0-9-]{0,80}$/', $asset) !== 1 || ! is_numeric($from)) {
                 return;   // one bad row: nothing saved, the stage keeps showing what it had
             }
-            $clean[] = ['asset' => $asset, 'from_m' => $i === 0 ? 0.0 : max(0.0, min(2000.0, (float) $from))];
+            $clean[] = ['asset' => $asset, 'from_m' => $i === 0 ? 0.0 : max(0.0, min(2000.0, (float) $from))]
+                + (($slot['flip'] ?? false) === true ? ['flip' => true] : [])
+                + (is_numeric($slot['repeat'] ?? null) && (float) $slot['repeat'] !== 1.0 ? ['repeat' => max(0.25, min(8.0, (float) $slot['repeat']))] : []);
         }
         $config = $scene->config;
         if ($clean === []) {
@@ -295,6 +491,128 @@ trait EditsStage25d
             }
         }
         $this->storeStage25dConfig($scene, $config);
+    }
+
+    /** At most this many plants chosen for one floor (stage25d/engine.js STREW_PLANTS_MAX). */
+    private const STREW_PLANTS_MAX = 16;
+
+    /**
+     * The terrain's plants (config.stage25d.set.strew, Bart 11-24): plants, the library plants strewn on the floor
+     * instead of the ones its ground picks (an asset id, a sprite-sheet cell as 'asset#n'; [] strews none); seed, a new
+     * throw of the same plants. Null, or nothing left in it, gives the choice back to the terrain.
+     *
+     * @param  array<string,mixed>|null  $strew
+     */
+    #[On('stage25d:strew')]
+    public function saveStage25dStrew(?array $strew, int $sceneId): void
+    {
+        $scene = $this->stage25dScene();
+        if (! $scene || $scene->id !== $sceneId) {
+            return;
+        }
+        $clean = [];
+        if (is_array($strew['plants'] ?? null)) {
+            $plants = array_values(array_unique(array_filter($strew['plants'], fn ($k) => is_string($k) && preg_match('/^[a-z0-9][a-z0-9-]{0,80}(#\d{1,3})?$/', $k) === 1)));
+            $clean['plants'] = array_slice($plants, 0, self::STREW_PLANTS_MAX);
+        }
+        if (is_numeric($strew['seed'] ?? null) && (int) $strew['seed'] > 0) {
+            $clean['seed'] = min(999999, (int) $strew['seed']);
+        }
+        $config = $scene->config;
+        if ($clean === []) {
+            unset($config['stage25d']['set']['strew']);
+        } else {
+            $config['stage25d']['set']['strew'] = $clean;
+        }
+        if ($config !== $scene->config) {
+            $this->storeStage25dConfig($scene, $config);
+        }
+    }
+
+    /**
+     * The scene's time of day (config.stage25d.set.daylight, the Sky panel): the whole block, held to what the stage reads
+     * (Daylight::clean). Null takes it away: the scene's sky picture again, lit as its tags say.
+     *
+     * @param  array<string,mixed>|null  $daylight
+     */
+    #[On('stage25d:daylight')]
+    public function saveStage25dDaylight(?array $daylight, int $sceneId): void
+    {
+        $scene = $this->stage25dScene();
+        if (! $scene || $scene->id !== $sceneId) {
+            return;
+        }
+        if ($daylight === null) {
+            $config = $scene->config;
+            unset($config['stage25d']['set']['daylight']);
+            if ($config !== $scene->config) {
+                $this->storeStage25dConfig($scene, $config);
+            }
+
+            return;
+        }
+        $clean = Daylight::clean($daylight, (string) ($scene->config['stage25d']['bundle'] ?? ''));
+        if ($clean !== null) {
+            $this->storeStage25dSetPart($scene, ['daylight'], $clean);
+        }
+    }
+
+    /**
+     * The world's soil colour (config.stage25d.set.soil, Bart 11-12: one soil colour per world, and the teacher can
+     * change it): the floor's earth and every earth strip take it. It goes on this scene and on every other scene of
+     * the lesson standing in the same world. Null takes it away: the terrain's own colours again.
+     */
+    #[On('stage25d:soil')]
+    public function saveStage25dSoil(?string $soil, int $sceneId): void
+    {
+        $scene = $this->stage25dScene();
+        if (! $scene || $scene->id !== $sceneId || ($soil !== null && ! preg_match('/^#[0-9a-f]{6}$/i', $soil))) {
+            return;
+        }
+        $world = $scene->config['stage25d']['world_id'] ?? null;
+        $scenes = $world === null ? collect([$scene]) : $scene->lesson->scenes()->get()
+            ->filter(fn (Scene $s) => $s->id === $scene->id || ($s->config['stage25d']['world_id'] ?? null) === $world);
+        foreach ($scenes as $each) {
+            $config = $each->config;
+            if ($soil === null) {
+                unset($config['stage25d']['set']['soil']);
+            } else {
+                $config['stage25d']['set']['soil'] = strtolower($soil);
+            }
+            if ($config !== $each->config) {
+                $this->storeStage25dConfig($each, $config);
+            }
+        }
+        $this->skipQuietRender();   // the stage shows it already (Step3SceneConfigurator::isQuietCall)
+        $this->renderedFingerprint = $this->lessonFingerprint();
+    }
+
+    /**
+     * What stands on the scene's horizon when nothing else does (config.stage25d.set.farEdge, engine far-edge.ts):
+     * null = automatic, 'none', or one of the period library's far pieces (tagged far + horizon).
+     */
+    #[On('stage25d:far-edge')]
+    public function saveStage25dFarEdge(?string $farEdge, int $sceneId): void
+    {
+        $scene = $this->stage25dScene();
+        if (! $scene || $scene->id !== $sceneId) {
+            return;
+        }
+        if ($farEdge !== null && $farEdge !== 'none') {
+            $asset = LibraryBundle::asset((string) ($scene->config['stage25d']['bundle'] ?? ''), $farEdge);
+            if (! is_array($asset) || array_diff(['far', 'horizon'], (array) ($asset['tags'] ?? [])) !== []) {
+                return;
+            }
+        }
+        $config = $scene->config;
+        if ($farEdge === null) {
+            unset($config['stage25d']['set']['farEdge']);
+        } else {
+            $config['stage25d']['set']['farEdge'] = $farEdge;
+        }
+        if ($config !== $scene->config) {
+            $this->storeStage25dConfig($scene, $config);
+        }
     }
 
     /** One scene look value (config.stage25d.look.<key>). */
@@ -327,29 +645,8 @@ trait EditsStage25d
         if (! $scene || ! is_array($layers)) {
             return;
         }
-        $config = $scene->config;
         $span = max($duration, (float) ($scene->config['stage25d']['dur_s'] ?? 0), (float) $scene->duration_seconds);
-        foreach ($byLayer as $id => $keys) {
-            // a layer or a ground band (band-0): each keeps its keys on itself. The sky takes none (SKY_FIELDS).
-            $path = match (true) {
-                preg_match('/^layer-(\d+)$/', (string) $id, $m) === 1 => isset($layers[(int) $m[1]]) ? ['layers', (int) $m[1]] : null,
-                preg_match('/^band-(\d+)$/', (string) $id, $m) === 1 => isset($config['stage25d']['set']['groundBands'][(int) $m[1]]) ? ['groundBands', (int) $m[1]] : null,
-                default => null,
-            };
-            if ($path === null || ! is_array($keys)) {
-                continue;
-            }
-            $row = (array) data_get($config, ['stage25d', 'set', ...$path], []);
-            $clean = LayerKeys::sanitize($keys, $span);
-            if ($clean === []) {
-                unset($row['keys']);
-            } else {
-                $row['keys'] = $clean;
-            }
-            if ($row !== [] || $path !== ['skyLayer']) {
-                data_set($config, ['stage25d', 'set', ...$path], $row);
-            }
-        }
+        $config = LayerKeys::applyTo($scene->config, $byLayer, $span);
         if ($config !== $scene->config) {
             $this->storeStage25dConfig($scene, $config);
         }
@@ -527,13 +824,14 @@ trait EditsStage25d
     {
         $scene = $this->stage25dScene();
         $layers = $scene?->config['stage25d']['set']['layers'] ?? null;
-        if (! $scene || ! is_array($layers) || ! isset($layers[$index]) || count($layers) <= 1) {
-            return;   // the last layer stays: a stage with nothing on it has no picture to edit
+        if (! $scene || ! is_array($layers) || ! isset($layers[$index])) {
+            return;   // a backdrop picture may go too (Bart 11-13): the scene keeps its sky and terrain, the floor carries the land
         }
         $handle = $layers[$index]['figure'] ?? null;
         unset($layers[$index]);
         $config = $scene->config;
         $config['stage25d']['set']['layers'] = array_values($layers);
+        $config['stage25d']['set'] = LayerGroups::prune($config['stage25d']['set']);   // its group goes with its last layer
         if (is_string($handle) && ! in_array($handle, array_column($layers, 'figure'), true)) {
             $config = self::withoutGroupOf($config, 'stage25d:'.$handle);
         }
@@ -558,8 +856,8 @@ trait EditsStage25d
         }
         $first = null;
         foreach (array_slice(array_unique($indexes), 0, 20) as $i) {
-            if (! isset($layers[$i])) {
-                continue;
+            if (! isset($layers[$i]) || $this->isStage25dBackdrop($scene, $layers[$i])) {
+                continue;   // one backdrop per scene
             }
             $copy = $layers[$i];
             $copy['x'] = min(3.0, (float) ($copy['x'] ?? 0.5) + 0.05);
@@ -614,9 +912,17 @@ trait EditsStage25d
         $this->storeStage25dSetPart($scene, ['layers'], array_values($layers));
     }
 
-    /** A picture's library kind: the period's library, or the teacher's own cut-out (Cutouts: 'cut-<id>'). */
+    /** @param  array<string,mixed>  $layer  whether this layer is the scene's backdrop (LibraryBundle::isBackdrop) */
+    private function isStage25dBackdrop(Scene $scene, array $layer): bool
+    {
+        $asset = LibraryBundle::asset((string) ($scene->config['stage25d']['bundle'] ?? ''), (string) ($layer['asset'] ?? ''));
+
+        return $asset !== null && LibraryBundle::isBackdrop($asset);
+    }
+
+    /** A picture's library kind: the period's library, the teacher's own cut-out (Cutouts: 'cut-<id>') or character ('chr-<id>'). */
     private function stage25dAssetLayer(string $bundle, string $assetId): ?string
     {
-        return Cutouts::layerOf($assetId, (int) auth()->id()) ?? LibraryBundle::assetLayer($bundle, $assetId);
+        return Cutouts::layerOf($assetId, (int) auth()->id()) ?? Characters::layerOf($assetId, (int) auth()->id()) ?? LibraryBundle::assetLayer($bundle, $assetId);
     }
 }

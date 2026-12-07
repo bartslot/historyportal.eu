@@ -2,11 +2,13 @@ import * as THREE from 'three'
 import { Avatar3DPlayer } from '../avatar-3d.js'
 import { isTopAnchored, normalizeFit, PORTRAIT_TOP_BIAS } from './background-fit.js'
 import { mountEmbedBg, embedBgSignature } from './embed-bg.js'
-import { isClipartLayer, backdropLayers } from './layer-filters.js'
+import { loopVideo } from './picture-loop.js'
+import { isClipartLayer, backdropLayers, flatStageLayers } from './layer-filters.js'
 import { fitToPlate, plateAspect } from './plate-box.js'
 import { t } from '../i18n.js'
 import { gradientCanvas, gradientCss } from './background-gradient.js'
 import { cameraSpec } from './camera.js'
+import { applyPaperEdge, paperLook } from './paper-edge.js'
 import { normalizeSplit, paneCount } from './split-layout.js'
 import { singleSource, cropPlates, textureCrop, fade, publishBackgrounds } from './background-crop.js'
 import { balloonOptions, hideStageBalloons, setBalloonScene, showStageBalloons, typingIn } from './editor-balloons.js'
@@ -123,7 +125,10 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             // path below sets it; anything else (a map, a world, a film) has none to animate.
             _stageBackgrounds = null
             fade(canvasEl, 1)
+            setPaperEdge(null)   // the slideshow path below paints it back on a picture
             try {
+                // Only a flat slideshow picture keeps its loop texture; every other stage lets it go.
+                if (view !== 'slideshow' || payload.config?.diorama || payload.kind === 'stage25d' || payload.kind === 'video' || normalizeSplit(payload.split ?? payload.config?.split)) { wantedLoop = null; stopSlideshowLoop() }
                 if (!payload.config?.diorama) hideDiorama()
                 if (!(payload.kind === 'stage25d' && payload.config?.stage25d)) hideStage25d()
                 if (payload.kind === 'stage25d' && payload.config?.stage25d) {
@@ -155,12 +160,16 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
                     await applySlideshowBackground(payload.imageUrl, payload.sceneId ?? 0, payload.duration ?? 10, {
                         backgroundColor: payload.backgroundColor,
                         gradient: payload.backgroundGradient ?? payload.config?.background_gradient,
+                        loop: payload.imageLoop ?? null,
                         focus: payload.focus ?? payload.config?.background_focus,
                         fit: payload.fit ?? payload.config?.background_fit,
-                        layers: firstShot?.layers ?? null,
+                        // A map or voyage draws its figures over the map itself (flatStageLayers).
+                        layers: flatStageLayers(payload.kind, firstShot?.layers ?? null),
                         camera: firstShot?.camera ?? null,
                         entry: firstShot?.entry ?? null,
                         clipartOnTop: !!payload.config?.clipart_on_top,
+                        paperEdge: payload.config?.paper_edge !== false,
+                        paperLook: paperLook(payload.config),
                         backdropDepth: payload.config?.backdrop_depth ?? null,
                         sceneId: payload.sceneId ?? 0,
                         isCurrent,
@@ -304,12 +313,15 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             const firstShot = (e.detail?.shots && e.detail.shots.length) ? e.detail.shots[0] : null
             await applySlideshowBackground(imageUrl, sceneId ?? 0, duration ?? 10, {
                 backgroundColor: e.detail?.backgroundColor,
+                loop: e.detail?.imageLoop ?? null,
                 focus: e.detail?.focus ?? e.detail?.config?.background_focus,
                 fit: e.detail?.fit ?? e.detail?.config?.background_fit,
                 layers: firstShot?.layers ?? null,
                 camera: firstShot?.camera ?? null,
                 entry: firstShot?.entry ?? null,
                 clipartOnTop: !!e.detail?.config?.clipart_on_top,
+                paperEdge: e.detail?.config?.paper_edge !== false,
+                paperLook: paperLook(e.detail?.config),
                 backdropDepth: e.detail?.config?.backdrop_depth ?? null,
                 sceneId: sceneId ?? 0,
                 isCurrent,
@@ -445,15 +457,55 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
     const slideshowTextureCache = new Map()
     let currentBgFocus = 'center'   // 'top' anchors portrait backgrounds so faces survive the crop
     let currentBgFit   = 'cover'    // 'contain' shows the whole work, letterboxed
+    // The flat picture's moving version, as a texture (picture-loop.js): {url, tex, video}. Kept
+    // across the 3 s scene:load poll so the loop does not restart every time the scene is re-sent.
+    let slideshowLoop = null
+    const pendingLoops = new Map()   // url → Promise: two quick renders share one video, none is orphaned
+    let wantedLoop = null            // the loop the latest flat render asked for
+    function stopSlideshowLoop() {
+        if (!slideshowLoop) return
+        slideshowLoop.video.pause()
+        slideshowLoop.video.removeAttribute('src')
+        slideshowLoop.video.load()
+        slideshowLoop.tex.dispose()
+        slideshowLoop = null
+    }
+    /** A playing loop as a texture, sized like an image so coverScale reads it; null if it will not play. */
+    function loopTexture(loopUrl) {
+        return new Promise(resolve => {
+            const video = loopVideo(loopUrl)
+            let settled = false
+            const done = (ok) => {
+                if (settled) return   // the first answer counts: a later rejected play() must not undo a loop that played
+                settled = true
+                clearTimeout(timer)
+                if (!ok) { video.removeAttribute('src'); video.load(); resolve(null); return }
+                video.width = video.videoWidth
+                video.height = video.videoHeight
+                const tex = new THREE.VideoTexture(video)
+                tex.colorSpace = THREE.SRGBColorSpace
+                tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping
+                resolve({ url: loopUrl, tex, video })
+            }
+            const timer = setTimeout(() => done(false), 8000)
+            video.addEventListener('playing', () => done(true), { once: true })
+            video.addEventListener('error', () => done(false), { once: true })
+            video.play?.()?.catch(() => done(false))
+        })
+    }
+
     async function applySlideshowBackground(url, sceneId = 0, durationSec = 10, motion = {}) {
         const isCurrent = motion.isCurrent ?? (() => true)
+        wantedLoop = motion.loop || null
+        if (slideshowLoop && slideshowLoop.url !== motion.loop) stopSlideshowLoop()
         currentBgFocus = motion.focus || 'center'
         currentBgFit   = normalizeFit(motion.fit)
+        setPaperEdge(null)
         // Layered shot (E3c): render via ParallaxScene when the shot carries layers.
         if (Array.isArray(motion.layers) && motion.layers.length) {
             const didShow = await showLayeredSlideshowShot(motion)
             if (!isCurrent()) return
-            if (didShow) return
+            if (didShow) { wantedLoop = null; stopSlideshowLoop(); return }   // the panel plays the loop on its own plane
             // Fall through to flat if layered show fails
         }
         if (!isCurrent()) return
@@ -497,9 +549,29 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
                 slideshowTextureCache.set(cacheKey, tex)
             }
             if (!isCurrent()) return
+            // The picture's moving version replaces the still once it plays ('contain' keeps the
+            // still: its letterbox is baked into a padded copy, which a video cannot be).
+            if (motion.loop && currentBgFit !== 'contain' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                const url = motion.loop
+                if (slideshowLoop?.url !== url) {
+                    if (!pendingLoops.has(url)) {
+                        // Adopted once, when it plays, and only if it is still the loop the stage wants;
+                        // a render that was overtaken meanwhile lets it go.
+                        pendingLoops.set(url, loopTexture(url).then(p => {
+                            pendingLoops.delete(url)
+                            if (p && wantedLoop === url) { stopSlideshowLoop(); slideshowLoop = p }
+                            else if (p) { p.video.pause(); p.video.removeAttribute('src'); p.tex.dispose() }
+                        }))
+                    }
+                    await pendingLoops.get(url)
+                }
+                if (!isCurrent()) return
+                if (slideshowLoop?.url === url) tex = slideshowLoop.tex
+            }
             // Hide sphere only after texture is ready — avoids black flash.
             if (activePlayer._skyboxSphere) activePlayer._skyboxSphere.visible = false
             activePlayer._scene.background = tex
+            if (motion.paperEdge) setPaperEdge(canvasEl, motion.paperLook)
 
             // A still picture at a clean fit, as in the player: a scene moves by its shot camera
             // (a camera move makes it a layered shot), never by a Ken Burns drift of its own.
@@ -838,6 +910,8 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
     function destroySplitStage() {
         if (_splitStage) { try { _splitStage.destroy() } catch (_) {} }
         _splitStage = null
+        window.__splitPanelAt = null
+        if (_splitHost?.previousElementSibling?.hasAttribute('data-paper-sheet')) _splitHost.previousElementSibling.remove()
         _splitHost?.remove()
         _splitHost = null
         _splitSig = null
@@ -869,8 +943,14 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             _splitStage.select(panel)
             window.__lessonArtworkLayer = _splitStage.overlay(panel)
             _stageBackgrounds = _splitStage.backgrounds()
+            setPaperEdge(payload.config?.paper_edge !== false ? _splitHost : null, paperLook(payload.config))
             return
         }
+        // A figure's value changed (depth, a tint): the stage is rebuilt, and its new overlays held no
+        // selection, so the handles went while the inspector still showed the figure (sweep 11-16).
+        // Same scene: carry the active panel's selection over, silently (the inspector never let go).
+        const sameScene = _splitSig && JSON.parse(_splitSig)[0] === payload.sceneId
+        const keepSelected = sameScene ? _splitStage?.overlay(panel)?._selectedId ?? null : null
         destroyWizardLayers()
         const parent = canvasEl.parentElement
         if (!parent) return
@@ -883,10 +963,16 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
         host.style.cssText = 'position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none;'
         parent.appendChild(host)
         _splitHost = host
+        // Both panels are painted on one sheet of paper, as in the player (the whole layer host is masked there too).
+        setPaperEdge(payload.config?.paper_edge !== false ? host : null, paperLook(payload.config))
+        // A drop on the stage lands in the panel under it, in that panel's own units (__placeIcon).
+        window.__splitPanelAt = (x, y) => _splitStage?.panelAt?.(x, y) ?? null
         _splitStage = new _splitMod.SplitStage(host, {
             editable: true,
             onSelect: (i) => window.Livewire?.dispatch('split:panel', { panel: i }),
-            onLayerChange: (i, assetId, t) => (t.end_x !== undefined
+            onLayerChange: (i, assetId, t) => (t.crop !== undefined
+              ? window.Livewire?.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat, panel: i })
+              : t.end_x !== undefined
               ? window.Livewire?.dispatch('artwork:arrow', { assetId, fields: t, panel: i })
               : window.Livewire?.dispatch('artwork:move', { assetId, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation, panel: i })),
             // The divider and the panes, moved on the stage: the same values the sliders set.
@@ -910,6 +996,7 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
         })
         _splitSig = sig
         _splitLinesSig = linesSig
+        if (keepSelected) _splitStage.overlay(panel)?.restoreSelection?.(keepSelected)
         // The layer list, the inspector and the timeline talk to the active panel's figures.
         window.__lessonArtworkLayer = _splitStage.overlay(panel)
         _stageBackgrounds = _splitStage.backgrounds()
@@ -989,9 +1076,17 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
     // scrub is one request. An undo or a scene switch sends the pending move first.
     const DIO_MOVE_PAUSE_MS = 400
     const dioMoves = createKeyedSaveQueue((move) => window.Livewire?.dispatch('diorama:move', move), DIO_MOVE_PAUSE_MS)
-    window.addEventListener('scene:before-undo', () => dioMoves.flush())
+    // An undo restores what the server holds: every edit still waiting in a queue goes out first, or a Cmd-Z right after a
+    // slider move undoes the edit before it and the waiting save then puts the slider's value back.
+    const flushWaitingSaves = () => {
+        dioMoves.flush()
+        for (const q of [stage25dLayerSaves, stage25dLookSaves, stage25dWorldSaves, stage25dDaylightSaves, stage25dSoilSaves]) q.flush()
+    }
+    window.addEventListener('scene:before-undo', flushWaitingSaves)
+    // A new gesture starts (editor/edit-steps.js): the last one's waiting edits are saved first, as their own undo step.
+    window.addEventListener('scene:edit-step', flushWaitingSaves)
     document.addEventListener('click', (event) => {
-        if (event.target.closest?.('[wire\\:click^="selectScene("]')) dioMoves.flush()
+        if (event.target.closest?.('[wire\\:click*="selectScene("]')) dioMoves.flush()
     }, true)
 
     // The scene's title block sits on the camera frame, not the canvas box: zoomed or panned, it
@@ -1009,13 +1104,23 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
     // An undo or a redo keeps a layer that is still there selected. When it is gone (or a balloon was deleted) the server
     // forgot what the panel pointed at: the stage drops its box too, or the next tile click would change a picture the
     // teacher no longer sees selected.
-    window.addEventListener('timeline-restored', (e) => { if (!e.detail?.keepSelection) window.__stage25d?.clearSelection?.() })
+    // ...and the panel's own memory of it goes too, so a click on the same backdrop (the sky) opens its panel again
+    window.addEventListener('timeline-restored', (e) => { if (!e.detail?.keepSelection) { window.__stage25d?.clearSelection?.(); window.__clearLayerGuard?.() } })
     window.addEventListener('stage25d:deselect', () => window.__stage25d?.clearSelection?.())
-    window.addEventListener('stage25d:select', (e) => setTimeout(() => window.__stage25d?.select?.(`layer-${e.detail?.index}`), 600))
+    // the server picked a row (a group just made): after the scene:load of the same response has handed the stage the new set
+    // The server picks a row once the stage has the change: a layer by its index, or a row by its id (a new group).
+    window.addEventListener('stage25d:select', (e) => {
+      const id = e.detail?.id ?? (Number.isInteger(e.detail?.index) ? `layer-${e.detail.index}` : null)
+      if (id) setTimeout(() => window.__stage25d?.select?.(id), 600)
+    })
     let _stage25d = null
     let _stage25dHost = null
     let _stage25dReq = 0
     const stage25dLookSaves = createKeyedSaveQueue((save) => window.Livewire?.dispatch('stage25d:look', save), DIO_MOVE_PAUSE_MS)
+    const stage25dWorldSaves = createKeyedSaveQueue((save) => window.Livewire?.dispatch('stage25d:world', save), DIO_MOVE_PAUSE_MS)
+    // The scene's time of day (the Sky panel): the whole set.daylight, the newest per scene
+    const stage25dDaylightSaves = createKeyedSaveQueue((save) => window.Livewire?.dispatch('stage25d:daylight', save), DIO_MOVE_PAUSE_MS)
+    const stage25dSoilSaves = createKeyedSaveQueue((save) => window.Livewire?.dispatch('stage25d:soil', save), DIO_MOVE_PAUSE_MS)
     const _stage25dStillAsked = new Set()
     const _stage25dStillBusy = new Set()
     // The open scene's thumbnail follows its edits, a few seconds after the last one; only while the stage shows the
@@ -1111,7 +1216,7 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             host.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;background:var(--color-panel);'   // only the stage's own canvas takes the pointer; the 2D canvas under it never shows through
             parent.appendChild(host)
             _stage25dHost = host
-            _stage25d = mountStage25d(host, { editable: true, onGroundSlots: (slots, sceneId) => window.Livewire?.dispatch('stage25d:ground-slots', { slots, sceneId }), onLook: (key, value, sceneId) => { if (sceneId != null) stage25dLookSaves.schedule(`${sceneId}:${key}`, { key, value, sceneId }) }, onCommit: (index, patch, sceneId) => { stage25dLayerSaves.schedule(`${sceneId}:${index}:${Object.keys(patch)[0]}`, { index, patch, sceneId }); window.dispatchEvent(new CustomEvent('stage25d-edited')) } })
+            _stage25d = mountStage25d(host, { editable: true, onGroundSlots: (slots, sceneId) => window.Livewire?.dispatch('stage25d:ground-slots', { slots, sceneId }), onStrew: (strew, sceneId) => window.Livewire?.dispatch('stage25d:strew', { strew, sceneId }), onWorldPick: (world, sceneId) => window.Livewire?.dispatch('stage25d:world-pick', { world, sceneId }), onLook: (key, value, sceneId) => { if (sceneId != null) stage25dLookSaves.schedule(`${sceneId}:${key}`, { key, value, sceneId }) }, onDaylight: (daylight, sceneId) => { if (sceneId != null) stage25dDaylightSaves.schedule(String(sceneId), { daylight, sceneId }) }, onSoil: (soil, sceneId) => { if (sceneId != null) stage25dSoilSaves.schedule(String(sceneId), { soil, sceneId }) }, onFarEdge: (farEdge, sceneId) => window.Livewire?.dispatch('stage25d:far-edge', { farEdge, sceneId }), onWorld: (key, value, sceneId) => { if (sceneId != null) stage25dWorldSaves.schedule(`${sceneId}:${key}`, { key, value, sceneId }) }, onCommit: (index, patch, sceneId) => { stage25dLayerSaves.schedule(`${sceneId}:${index}:${patch.group ? `group:${patch.group.id}:${Object.keys(patch.group).join(',')}` : Object.keys(patch)[0]}`, { index, patch, sceneId }); window.dispatchEvent(new CustomEvent('stage25d-edited')) } })
         }
         const mounting = _stage25d
         try {
@@ -1119,7 +1224,7 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             if (req !== _stage25dReq || !isCurrent()) return
             let synced = false
             if (stage.sceneId !== payload.sceneId) { window.__stage25d = null; stage.clearSelection() }   // the old scene's layers must not take a save meant for this one
-            const savesPending = stage25dLayerSaves.isPending() || stage25dLookSaves.isPending() || window.__timelineKeying?.pending?.()
+            const savesPending = stage25dLayerSaves.isPending() || stage25dLookSaves.isPending() || stage25dWorldSaves.isPending() || stage25dDaylightSaves.isPending() || window.__timelineKeying?.pending?.()
             if (!stage.matches(cfg)) { if (!savesPending) { await stage.show(cfg); synced = true } }   // a rebuild now would drop an edit still waiting to be saved
             // A re-fired scene:load must not revert an edit still waiting to be saved.
             // Nor one under the picture editor: its Frames and Bones tabs show their work on the stage before it is saved.
@@ -1203,12 +1308,22 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
         window.dispatchEvent(new CustomEvent('scene-objects-changed'))
     }
 
+    /**
+     * The painted paper edge (paper-edge.js) on whichever element shows this scene's picture: the
+     * layer host for a layered shot, the split host for comic panels, the WebGL canvas for a flat
+     * one. null takes it off all of them. look: the scene's colour behind the edge and its edge shape (paperLook).
+     */
+    function setPaperEdge(target, look = {}) {
+        for (const el of [canvasEl, _wizardLayerHost, _splitHost]) applyPaperEdge(el, !!target && el === target, look)
+    }
+
     function destroyWizardLayers() {
         if (_wizardLayeredScene) {
             try { _wizardLayeredScene.destroy() } catch (_) {}
             _wizardLayeredScene = null
         }
         if (_wizardLayerHost) _wizardLayerHost.style.display = 'none'
+        setPaperEdge(null)
         _bgSig = null
         if (_artworkOverlay) { try { _artworkOverlay.clear() } catch (_) {} }
         if (_artworkHost) _artworkHost.style.display = 'none'
@@ -1235,6 +1350,7 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             if (!host) return false
 
             host.style.display = ''
+            setPaperEdge(payload.paperEdge && bgLayers.length ? host : null, payload.paperLook)
             if (activePlayer?._skyboxSphere) activePlayer._skyboxSphere.visible = false
             // Figures with no backdrop picture stand on the scene's own gradient or colour, as in the player
             host.style.background = bgLayers.length ? '' : (gradientCss(payload.gradient) || payload.backgroundColor || '#0f172a')
@@ -1251,7 +1367,7 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
             const matte = payload.backgroundColor || null
             // The shot's own camera (camera.js): previewed in a loop, the figures riding along.
             const camera = cameraSpec(payload.camera)
-            const bgSig = JSON.stringify([bgLayers.map(l => stripV(l.url)), fit, matte, camera, payload.entry ?? null])
+            const bgSig = JSON.stringify([bgLayers.map(l => [stripV(l.url), stripV(l.loop)]), fit, matte, camera, payload.entry ?? null])
             if (bgSig !== _bgSig || !_wizardLayeredScene) {
                 _bgSig = bgSig
                 if (_wizardLayeredScene) { try { _wizardLayeredScene.destroy() } catch (_) {} }
@@ -1290,7 +1406,9 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
                         onChange: (assetId, t) => {
                             // An arrow's values (end, bend, width, head) save as one; a picture moves.
                             if (t.end_x !== undefined) return window.Livewire?.dispatch('artwork:arrow', { assetId, fields: t })
-                            window.Livewire?.dispatch('artwork:move', { assetId, x: t.x, y: t.y, scale: t.scale })
+                            // A crop and the place that keeps the picture still (layer-crop.js), in one save.
+                            if (t.crop !== undefined) return window.Livewire?.dispatch('artwork:crop', { assetId, crop: t.crop, x: t.x, y: t.y, lng: t.lng, lat: t.lat })
+                            window.Livewire?.dispatch('artwork:move', { assetId, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation })
                         },
                     })
                 }

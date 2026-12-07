@@ -11,7 +11,7 @@ go on under the waistcoat, so a near hand stops at its edge (bones.ts safe).
 Hidden parts come from the waistcoat-off picture: the sleeves up to the shoulder, the waistband, the neck. A forearm has
 nothing painted under its cuff, so a round cap of its own mirror image fills the outside of a bent elbow.
 
-usage: rest_puppet.py REST.png MAP.png UNDER.png OUT_DIR --atlas-url /storage/.../pieter-rigid.png
+usage: rest_puppet.py REST.png MAP.png UNDER.png OUT_DIR --atlas-url /storage/.../pieter-rigid.webp
 """
 import argparse
 import json
@@ -20,6 +20,8 @@ import os
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+from img_io import save as save_image
 
 SOLID = 10
 ATLAS_MARGIN = 16        # px of air around a part on the atlas, so its edge never samples a neighbour
@@ -253,7 +255,7 @@ def pack(parts):
             x, y, shelf = ATLAS_MARGIN, y + shelf + ATLAS_MARGIN, 0
         placed.append((x, y))
         x, shelf = x + w + ATLAS_MARGIN, max(shelf, h)
-    atlas = np.zeros((y + shelf + ATLAS_MARGIN, width, 4), 'uint8')
+    atlas = np.zeros((y + shelf + ATLAS_MARGIN, width, parts[0][1].shape[-1]), 'uint8')   # rgba, or rgba + shade
     for (bone, rgba), box, (ax, ay) in zip(parts, boxes, placed):
         _, x0, y0, x1, y1 = box
         atlas[ay:ay + y1 - y0, ax:ax + x1 - x0] = rgba[y0:y1, x0:x1]
@@ -303,7 +305,7 @@ def main():
     changed = (np.abs(drawn.astype(int) - rest).sum(axis=-1) > 0) & visible
     print(f'at rest {int(changed.sum())} of {int(visible.sum())} visible px differ from the drawing')
     os.makedirs(args.out_dir, exist_ok=True)
-    Image.fromarray(atlas).save(os.path.join(args.out_dir, f'{args.name}.png'))
+    save_image(atlas, os.path.join(args.out_dir, f'{args.name}.webp'))
     with open(os.path.join(args.out_dir, f'{args.name}.json'), 'w') as f:
         json.dump(puppet, f, indent=1)
     print(f'{args.name}: atlas {atlas.shape[1]}x{atlas.shape[0]}, {len(puppet["parts"])} parts, facing {facing}')

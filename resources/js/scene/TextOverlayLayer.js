@@ -12,13 +12,14 @@
  * texts: [{ id, text, x, y, w, font, size, list, anchor, lng, lat }]
  *   x/y    — 0-100 percentages of the host (always kept; the screen position).
  *   w      — optional width as a % of the host (from the resize handle); text wraps to it.
- *   font   — 'sans' (Inter) | 'history' (brand serif) | 'cinzel' (classical caps).
+ *   font   — 'sans' (Inter) | 'history' (brand serif) | 'cinzel' (classical caps) | 'comic' (Comic Relief) |
+ *            'comic-america' (ComicAmerica letters, brand-kit.css .lp-comic-america).
  *   size   — 'sm' | 'md' | 'lg' | 'xl'.
  *   list   — 'none' (default) | 'bullet' | 'number': each \n line is one list item.
  *   align  — 'left' (default) | 'center' | 'right' text alignment inside the box.
  *   bg     — 'glass' adds a frosted-glass card behind the text (blurs the scene image).
  *   bgColor/bgOpacity — colour + opacity of that glass card (defaults #0f172a / 0.3).
- *   color/colorOpacity, scale, rotation, blur, blend, opacity, grayscale — the text's look
+ *   color/colorOpacity, effect/effectColor/effectWidth, scale, rotation, blur, blend, opacity, grayscale — the text's look
  *            (App\Services\Support\TextLayerStyle). Absent = white, 1x, upright, sharp, normal.
  *   anchor — 'screen' (default) or 'map': pinned to a lng/lat, repositioned on
  *            every map move via the host-provided projector.
@@ -28,6 +29,11 @@
  * move. Without a projector, map-anchored labels fall back to their stored x/y.
  */
 import { t } from '../i18n.js'
+import { letterComicAmerica } from '../comic-america.js'
+import { applyReveal, clearReveal } from './text-reveal.js'
+import { handleCss } from './stage-handle.js'
+import { passPress } from './pass-press.js'
+import { drawPanel, hexToRgba } from './backing-panel.js'
 
 const URL_PATTERN = /^https?:\/\/\S+$/i
 const DRAG_THRESHOLD_PX = 4
@@ -35,20 +41,63 @@ const EDIT_DRAG_THRESHOLD_PX = 14
 // Safe margin (px) kept clear on every edge: text is placed 40px in and can never be dragged
 // past it, so teachers can't push a label off-canvas or into the letterbox and lose it.
 const SAFE_PAD_PX = 40
+// A new text box starts this wide (% of the stage), so Align left / center / right has room to
+// show. The same width the old max-width allowed, so nothing new is wider than before.
+const DEFAULT_WIDTH_PCT = 46
+// The narrowest a box can be dragged, in px: one short word at the smallest size.
+const MIN_WIDTH_PX = 48
 
 const FONTS = {
   sans:    { label: 'Clean',   stack: "'Inter', ui-sans-serif, sans-serif", weight: 600 },
   history: { label: 'History', stack: "'History', serif",                   weight: 700 },
   cinzel:  { label: 'Classic', stack: "'Cinzel', serif",                    weight: 700 },
+  comic:   { label: 'Comic',   stack: "'Comic Relief', 'Comic Neue', sans-serif", weight: 700 },
+  'comic-america': { label: 'ComicAmerica', stack: "'Luckiest Guy', sans-serif", weight: 400 },
 }
+// Text sizes as a PERCENTAGE OF THE CANVAS WIDTH (cqw: the host is a size container), never of the
+// browser window. With vw and pixel floors the small editor canvas drew the text as large as a full
+// screen would, and a paragraph ran off the bottom of the 16:9 frame (Bart 12-01). Now a box keeps
+// the same proportions on the class board, a laptop and the editor.
 const SIZES = {
-  sm: { label: 'S',  css: 'clamp(12px, 1.4vw, 18px)' },
-  md: { label: 'M',  css: 'clamp(16px, 2.2vw, 28px)' },
-  lg: { label: 'L',  css: 'clamp(22px, 3.2vw, 40px)' },
-  xl: { label: 'XL', css: 'clamp(30px, 4.6vw, 58px)' },
+  sm: { label: 'S',  pct: 1.4 },
+  md: { label: 'M',  pct: 2.2 },
+  lg: { label: 'L',  pct: 3.2 },
+  xl: { label: 'XL', pct: 4.6 },
 }
 const fontOf = (item) => FONTS[item.font] || FONTS.sans
 const sizeOf = (item) => SIZES[item.size] || SIZES.md
+/** The font-size for a box: its size as a % of the canvas width, times a shrink-to-fit factor. */
+export const sizeCss = (item, fit = 1) => `${Math.round(sizeOf(item).pct * fit * 1000) / 1000}cqw`
+// Shrink-to-fit: text that would run past the canvas bottom steps down to at most this fraction of
+// its size, and stays this far (a fraction of the canvas height) above the bottom edge.
+const MIN_FIT = 0.4
+const FIT_STEP = 0.92
+const FIT_BOTTOM_GAP = 0.02
+const isComicAmerica = (item) => item.font === 'comic-america'
+
+/**
+ * Letter a text box's words in ComicAmerica (each list item on its own), or put them back as plain
+ * text for typing: a caret in the layered letters would land in the copy behind the fill.
+ */
+function letterBox (edit, comic, text) {
+  const list = edit.tagName === 'UL' || edit.tagName === 'OL'
+  for (const part of list ? [...edit.children] : [edit]) {
+    // A plain box's words come from the item: typed line breaks are <div>/<br>, lost in textContent.
+    const words = list ? part.textContent : text
+    if (comic) letterComicAmerica(part, words)
+    else part.textContent = words
+  }
+}
+
+/** Put the caret after the last word (the words were just rebuilt under it). */
+function caretToEnd (el) {
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  range.collapse(false)
+  const sel = window.getSelection()
+  sel?.removeAllRanges()
+  sel?.addRange(range)
+}
 
 const TEXT_WHITE = '#f8fafc'
 const BLENDS = ['multiply', 'screen', 'overlay', 'darken', 'lighten']
@@ -61,6 +110,8 @@ const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Numbe
 function applyLook (item, node) {
   const strength = num(item.colorOpacity)
   if (item.color || strength !== null) node.style.color = hexToRgba(item.color || TEXT_WHITE, strength ?? 1)
+  node.style.textShadow = edgeOf(item)
+  comicLook(item, node, strength)
   const turn = num(item.rotation)
   const scale = num(item.scale)
   node.style.transform = [turn ? `rotate(${turn}deg)` : '', scale !== null && scale !== 1 ? `scale(${scale})` : ''].filter(Boolean).join(' ')
@@ -72,6 +123,58 @@ function applyLook (item, node) {
   node.style.opacity = opacity !== null && opacity < 1 ? String(opacity) : ''
 }
 
+const SOFT_SHADOW = '0 2px 12px rgba(0,0,0,0.75)'
+const HEX = /^#[0-9a-f]{6}$/i
+
+/**
+ * What edges the letters (item.effect): the soft dark shadow (absent or 'shadow'), a hard outline in
+ * item.effectColor ('outline'), or nothing ('none', ink on light paper). The outline is a ring of
+ * hard shadows rather than -webkit-text-stroke, which eats into the letters. ComicAmerica draws its
+ * own outline (comicLook), so it takes no shadow.
+ */
+export function edgeOf (item) {
+  if (isComicAmerica(item) || item.effect === 'none') return 'none'
+  if (item.effect !== 'outline' && item.effect !== 'glow') return SOFT_SHADOW
+  const ink = HEX.test(item.effectColor) ? item.effectColor : '#000000'
+  const width = num(item.effectWidth) ?? 0.06
+  const em = (k) => `${Math.round(width * k * 1000) / 1000}em`
+  const ring = (d) => [`${d} 0`, `-${d} 0`, `0 ${d}`, `0 -${d}`, `${d} ${d}`, `-${d} ${d}`, `${d} -${d}`, `-${d} -${d}`]
+    .map((o) => `${o} 0 ${ink}`)
+  // A glow is a thin ring in the ink with a soft halo round it: the map labels' lettering ("Southern Song").
+  if (item.effect === 'glow') return [...ring(em(0.5)), `0 0 ${em(3)} ${ink}`, `0 0 ${em(3)} ${ink}`].join(', ')
+  return ring(em(1)).join(', ')
+}
+
+/** A colour `share` of the way from `hex` to `to`, as #rrggbb. */
+const mix = (hex, to, share) => {
+  const a = parseInt(hex.slice(1), 16)
+  const b = parseInt(to.slice(1), 16)
+  const ch = (shift) => Math.round(((a >> shift) & 255) * (1 - share) + ((b >> shift) & 255) * share)
+  return `#${[16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * ComicAmerica's fill and ink (brand-kit.css .lp-comic-america): its letters are a gradient clipped
+ * to the text, so `color` alone never reached them and the Colour field did nothing on a comic text.
+ * The fill runs from the text's colour down to a darker shade of it; the outline takes effectColor,
+ * or goes when the edge is 'none'. Unset leaves the stylesheet's white and black.
+ */
+export function comicLook (item, node, strength = num(item.colorOpacity)) {
+  const props = ['--lp-ca-fill', '--lp-ca-shade', '--lp-ca-ink', '--lp-ca-outline-w']
+  for (const p of props) node.style.removeProperty(p)
+  if (!isComicAmerica(item)) return
+  if (HEX.test(item.color) || strength !== null) {
+    const fill = HEX.test(item.color) ? item.color : '#ffffff'
+    node.style.setProperty('--lp-ca-fill', hexToRgba(fill, strength ?? 1))
+    node.style.setProperty('--lp-ca-shade', hexToRgba(mix(fill, '#2f3a4a', 0.38), strength ?? 1))
+  }
+  if (item.effect === 'none') node.style.setProperty('--lp-ca-ink', 'transparent')
+  else if ((item.effect === 'outline' || item.effect === 'glow') && HEX.test(item.effectColor)) node.style.setProperty('--lp-ca-ink', item.effectColor)
+  // Its outline is a stroke, drawn about twice as wide as the ring the other fonts get for the same thickness.
+  const width = num(item.effectWidth)
+  if (width !== null && item.effect !== 'none') node.style.setProperty('--lp-ca-outline-w', `${Math.round(width * 1.8 * 1000) / 1000}em`)
+}
+
 const alignOf = (item) => (item.align === 'center' || item.align === 'right') ? item.align : 'left'
 
 // Bullet / numbered lists: each line of item.text is one list item. Storage stays
@@ -79,14 +182,6 @@ const alignOf = (item) => (item.align === 'center' || item.align === 'right') ? 
 const listOf = (item) => (item.list === 'bullet' || item.list === 'number') ? item.list : 'none'
 const listTag = (list) => (list === 'number' ? 'ol' : 'ul')
 
-// Backing panels use an rgba fill (not element opacity) so the backdrop-blur behind them
-// still shows through the translucency — a frosted-glass scrim over the moving scene.
-const hexToRgba = (hex, alpha) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex))
-  if (!m) return `rgba(15,23,42,${alpha})`
-  const n = parseInt(m[1], 16)
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
-}
 
 // The rgba fill of a text box's glass card.
 const glassFill = (item) =>
@@ -101,6 +196,13 @@ export class TextOverlayLayer {
     this._projector = null
     this._selectedId = null
     this.host.style.pointerEvents = 'none'
+    // The canvas is the size container the text sizes are a percentage of (sizeCss, cqw).
+    this.host.style.containerType = 'size'
+    // Refit when the canvas first gets a size (a hidden stage measures 0) or the fonts settle.
+    if (typeof ResizeObserver === 'function') {
+      this._resizeObserver = new ResizeObserver(() => this._fitAll())
+      this._resizeObserver.observe(this.host)
+    }
     // Deselect when an object that isn't one of MY text boxes is selected (mutually-exclusive
     // selection across text, artwork and background). No re-dispatch, so no loop.
     if (editable) {
@@ -133,6 +235,7 @@ export class TextOverlayLayer {
       el.style.boxShadow = on
         ? (item.kind === 'rect' ? 'inset 0 0 0 2px #38bdf8' : '0 0 0 2px #38bdf8')
         : ''
+      for (const h of el.querySelectorAll(':scope > [data-text-handle]')) h.style.display = on ? '' : 'none'
     }
   }
 
@@ -211,7 +314,58 @@ export class TextOverlayLayer {
     return item.anchor === 'map'
   }
 
+  /** Is this text box or panel locked on the canvas? */
+  isLocked(id) {
+    return !!this._texts.find((t) => t.id === id)?.locked
+  }
+
+  /**
+   * Lock or unlock a text box or panel (the right-click menu's Lock, the layer list's lock). Saved with the texts, so
+   * one Cmd-Z takes it back. A locked one ignores presses on the canvas: they go through to what is under it.
+   */
+  setLocked(id, locked) {
+    const item = this._texts.find((t) => t.id === id)
+    if (!item || !!item.locked === !!locked) return
+    if (locked) item.locked = 1
+    else delete item.locked
+    this._emitChange()
+  }
+
+  /** A press on a locked box: hand it to whatever is under it (another layer, or the stage) and say so. */
+  _passLocked(item, node, e) {
+    if (!item.locked) return false
+    e.preventDefault()
+    passPress(node, e)
+    return true
+  }
+
   /** Reposition map-anchored labels — call on every map move/zoom. */
+  /** Every text box on the canvas: shrink any that runs past the bottom (see _fitToStage). */
+  _fitAll() {
+    for (const item of this._texts) {
+      if (item.kind === 'rect' || typeof item.text !== 'string') continue
+      const node = this.host.querySelector(`[data-text-id="${item.id}"]`)
+      if (node) this._fitToStage(node, item)
+    }
+  }
+
+  /**
+   * Shrink a box's text until its bottom stays inside the 16:9 canvas, never below MIN_FIT of its
+   * size. Measured in px against the canvas, but every size is a % of the canvas, so the result is
+   * the same on any screen: what the teacher sees fit in the editor fits on the class board.
+   */
+  _fitToStage(node, item) {
+    const stage = this.host.getBoundingClientRect()
+    if (!stage.height) return
+    const limit = stage.bottom - stage.height * FIT_BOTTOM_GAP
+    let fit = 1
+    node.style.fontSize = sizeCss(item, fit)
+    while (fit > MIN_FIT && node.getBoundingClientRect().bottom > limit) {
+      fit = Math.max(MIN_FIT, fit * FIT_STEP)
+      node.style.fontSize = sizeCss(item, fit)
+    }
+  }
+
   refreshPositions() {
     if (!this._projector) return
     for (const item of this._texts) {
@@ -276,6 +430,7 @@ export class TextOverlayLayer {
       y,
       font: 'sans',
       size,
+      w: Math.min(DEFAULT_WIDTH_PCT, 100 - x - padXPct),
       anchor: 'screen',
     }
     this._texts.push(item)
@@ -294,8 +449,8 @@ export class TextOverlayLayer {
   }
 
   /**
-   * Add a half-screen backing panel (left or right) — a legibility scrim so text
-   * reads over busy paintings. A preset, not a freeform shape: side + colour + opacity.
+   * Add a backing panel (backing-panel.js) on the left or the right half: a scrim so text reads
+   * over busy paintings. Its inspector then moves it, fills it and gives it a watercolour edge.
    */
   addRect(side = 'left') {
     if (!this.editable) return
@@ -352,6 +507,7 @@ export class TextOverlayLayer {
       this.host.appendChild(node)
     }
     this.refreshPositions()
+    this._fitAll()
     if (this.editable) this._applySelection()   // selection ring survives re-renders
     // The iframe modal outlives re-renders; it's appended to <body> on demand.
   }
@@ -371,46 +527,38 @@ export class TextOverlayLayer {
     this._emitChange()
   }
 
-  // ── Rectangle panels (backing scrim) ─────────────────────────────────────
-  _rectStyle(item) {
-    const edge = item.side === 'right' ? 'right:0;' : 'left:0;'
-    const op = Number.isFinite(item.opacity) ? item.opacity : 0.5
-    return `position:absolute; top:0; bottom:0; ${edge} width:50%;
-      background:${hexToRgba(item.color || '#0f172a', op)};
-      backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);`
-  }
-
+  // ── Backing panels (backing-panel.js: where it sits, its fill, its watercolour edge) ──
   _readonlyRect(item) {
     const node = document.createElement('div')
     node.dataset.textId = item.id
-    node.style.cssText = this._rectStyle(item) + 'pointer-events:none;'
-    return node
+    node.style.cssText = 'pointer-events:none;'
+    return drawPanel(node, item)
   }
 
   _editableRect(item) {
     const node = document.createElement('div')
     node.dataset.textId = item.id
-    node.style.cssText = this._rectStyle(item) +
-      'pointer-events:auto; cursor:pointer;'
-    node.addEventListener('pointerdown', () => this.select(item.id))
-    return node
+    node.style.cssText = 'pointer-events:auto; cursor:pointer;'
+    node.addEventListener('pointerdown', (e) => { if (!this._passLocked(item, node, e)) this.select(item.id) })
+    return drawPanel(node, item)
   }
 
   _baseNode(item) {
     const node = document.createElement('div')
     node.dataset.textId = item.id
     node.style.cssText = `position:absolute; left:${item.x}%; top:${item.y}%; max-width:46%;
-      pointer-events:auto; color:#f8fafc; font-size:${sizeOf(item).css};
+      pointer-events:auto; color:#f8fafc; font-size:${sizeCss(item)};
       font-family:${fontOf(item).stack}; font-weight:${fontOf(item).weight};
-      line-height:1.3; text-shadow:0 2px 12px rgba(0,0,0,0.75);`
+      line-height:1.3;`
     // Frosted-glass card: blurs the moving scene image behind the text.
     if (item.bg === 'glass') {
       node.style.background = glassFill(item)
       node.style.backdropFilter = 'blur(12px)'
       node.style.webkitBackdropFilter = 'blur(12px)'
       node.style.border = '1px solid rgba(255,255,255,0.14)'
-      node.style.borderRadius = '18px'
-      node.style.padding = '16px 22px'
+      // In em, so the card grows and shrinks with its text on every canvas size.
+      node.style.borderRadius = '0.65em'
+      node.style.padding = '0.6em 0.8em'
       node.style.boxShadow = '0 10px 34px rgba(0,0,0,0.4)'
     }
     // A resized box uses an explicit width (so text wraps to it); otherwise the default
@@ -425,9 +573,10 @@ export class TextOverlayLayer {
   }
 
   _applyStyle(item, node) {
-    node.style.fontSize = sizeOf(item).css
+    node.style.fontSize = sizeCss(item)
     node.style.fontFamily = fontOf(item).stack
     node.style.fontWeight = fontOf(item).weight
+    this._fitToStage(node, item)   // a bigger size or a wider font may no longer fit
   }
 
   // Build the contenteditable element for a box: a plain div, or a <ul>/<ol> with one
@@ -487,16 +636,27 @@ export class TextOverlayLayer {
     node.style.touchAction = 'none'
 
     const edit = this._makeEditEl(item)
-    edit.addEventListener('focus', () => { edit.style.borderColor = '#f59e0b' })
+    if (isComicAmerica(item)) letterBox(edit, true, item.text)
+    applyReveal(edit, item)   // a Typewriter or Word by word key part way: the rest of the words wait
+    edit.addEventListener('focus', () => {
+      edit.style.borderColor = '#f59e0b'
+      clearReveal(edit)   // typing goes into whole words, never into hidden letters
+      if (!isComicAmerica(item)) return
+      letterBox(edit, false, item.text)
+      caretToEnd(edit)
+    })
     edit.addEventListener('blur', () => {
       edit.style.borderColor = 'rgba(245,158,11,0.6)'
       item.text = this._readEditText(edit)
+      if (isComicAmerica(item)) letterBox(edit, true, item.text)
       if (item.text === '') {
         this._texts = this._texts.filter(text => text.id !== item.id)
         this._render()
       }
       this._emitChange()
     })
+    // Typing more than fits shrinks the text as it goes, so it never runs off the canvas.
+    edit.addEventListener('input', () => this._fitToStage(node, item))
     edit.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') edit.blur()
     })
@@ -508,6 +668,7 @@ export class TextOverlayLayer {
 
     // Drag anywhere on the box; a press that doesn't move stays a click-to-edit.
     node.addEventListener('pointerdown', (e) => {
+      if (this._passLocked(item, node, e)) return
       this.select(item.id)
       const editingPress = edit.contains(e.target) && edit.contains(document.activeElement)
       const startX = e.clientX, startY = e.clientY
@@ -582,7 +743,70 @@ export class TextOverlayLayer {
       window.addEventListener('pointerup', onUp)
     })
 
+    this._addWidthHandles(item, node)
     return node
+  }
+
+  /**
+   * Keynote's side handles on a text box: drag the right dot to make the box wider or narrower,
+   * the left dot to move its left edge. The text wraps to the new width and Align places each
+   * line inside it. Height follows the text, so there are no top or bottom handles. Shown only
+   * while the box is selected (see _applySelection).
+   */
+  _addWidthHandles(item, node) {
+    for (const side of ['w', 'e']) {
+      const handle = document.createElement('div')
+      handle.dataset.textHandle = side
+      handle.style.cssText = handleCss(`${side === 'w' ? 'left' : 'right'}:-6px; top:calc(50% - 5px);`, 'ew-resize') + ' z-index:4;'
+      handle.style.display = 'none'
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation()
+        e.preventDefault()
+        if (item.locked) return   // a locked box keeps its width
+        this.select(item.id)
+        const rect = this.host.getBoundingClientRect()
+        if (!rect.width) return
+        const pct = (px) => (px / rect.width) * 100
+        const padPct = pct(SAFE_PAD_PX)
+        const minPct = pct(MIN_WIDTH_PX)
+        const startX = e.clientX
+        const origin = {
+          x: item.x,
+          w: Number.isFinite(item.w) ? item.w : pct(node.getBoundingClientRect().width),
+        }
+        const right = origin.x + origin.w
+        let moved = false
+        try { handle.setPointerCapture?.(e.pointerId) } catch (_) { /* synthetic pointers throw */ }
+
+        const onMove = (ev) => {
+          const dx = pct(ev.clientX - startX)
+          if (!moved && Math.abs(ev.clientX - startX) < 2) return
+          moved = true
+          if (side === 'e') {
+            item.w = Math.max(minPct, Math.min(100 - padPct - origin.x, origin.w + dx))
+          } else {
+            item.x = Math.max(padPct, Math.min(right - minPct, origin.x + dx))
+            item.w = right - item.x
+          }
+          node.style.left = `${item.x}%`
+          node.style.width = `${item.w}%`
+          node.style.maxWidth = 'none'
+        }
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          if (!moved) return
+          if (item.anchor === 'map' && this._projector) {
+            const ll = this._projector.unproject(item.x, item.y)
+            if (ll) { item.lng = ll.lng; item.lat = ll.lat }
+          }
+          this._emitChange()
+        }
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+      })
+      node.appendChild(handle)
+    }
   }
 
   // Font / size / pin controls shown while a text box is focused.
@@ -753,6 +977,7 @@ export class TextOverlayLayer {
         li.textContent = line
         el.appendChild(li)
       }
+      if (isComicAmerica(item)) letterBox(el, true, t)
       node.appendChild(el)
     } else if (URL_PATTERN.test(t)) {
       const url = t
@@ -767,9 +992,11 @@ export class TextOverlayLayer {
       node.appendChild(chip)
     } else {
       node.style.whiteSpace = 'pre-wrap'
-      node.textContent = item.text
+      if (isComicAmerica(item)) letterComicAmerica(node, item.text)
+      else node.textContent = item.text
     }
 
+    applyReveal(node, item)
     return node
   }
 

@@ -159,4 +159,37 @@ class QuizLeaderboardAccumulationTest extends TestCase
 
         $this->assertSame(2, QuizScore::where('lesson_id', $this->lesson->id)->count());
     }
+
+    public function test_the_same_name_in_a_later_class_keeps_the_earlier_childs_score(): void
+    {
+        $this->submit('Sanne', 40, $this->firstQuiz)->assertCreated();
+
+        // The afternoon class: another Sanne plays the same quiz hours later.
+        $this->travel(5)->hours();
+        $this->submit('Sanne', 10, $this->firstQuiz)->assertCreated();
+
+        $this->assertSame([40, 10], QuizScore::orderBy('id')->pluck('score')->all());
+    }
+
+    public function test_a_retry_in_the_same_class_still_replaces_and_ignores_case(): void
+    {
+        $this->submit('Sanne', 40, $this->firstQuiz)->assertCreated();
+        $this->travel(10)->minutes();
+        $this->submit('sanne', 45, $this->firstQuiz)->assertCreated();
+
+        $this->assertSame([45], QuizScore::pluck('score')->all());
+    }
+
+    public function test_the_board_shows_the_class_playing_now_not_the_morning_class(): void
+    {
+        $this->submit('Sanne', 40, $this->firstQuiz)->assertCreated();
+        $this->submit('Daan', 30, $this->firstQuiz)->assertCreated();
+
+        $this->travel(5)->hours();
+        $this->submit('Sanne', 10, $this->firstQuiz)->assertCreated();
+
+        $board = $this->board();
+        $this->assertSame(1, $board['players']);
+        $this->assertSame(10, $board['top'][0]['score']);
+    }
 }

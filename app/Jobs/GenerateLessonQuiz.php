@@ -31,7 +31,8 @@ class GenerateLessonQuiz implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries   = 3;
+    public int $tries = 3;
+
     public int $timeout = 240;
 
     /** Two stems whose first N chars match are near-duplicates (padding, not assessment). */
@@ -160,7 +161,7 @@ class GenerateLessonQuiz implements ShouldQueue
         foreach ([1, 2] as $attempt) {
             $result = $llm->json(
                 system: QuizPrompt::system($lesson, $count),
-                user:   QuizPrompt::user($lesson, $taught, $objectives, $focus, $upcoming),
+                user: QuizPrompt::user($lesson, $taught, $objectives, $focus, $upcoming),
             );
 
             $questions = $this->validQuestions($result['questions'] ?? []);
@@ -184,15 +185,16 @@ class GenerateLessonQuiz implements ShouldQueue
         // silently rejoin the legacy lesson-level pool — this transaction makes that impossible.
         DB::transaction(function () use ($questions, $lesson, $quizScene): void {
             foreach (array_values($questions) as $index => $q) {
+                [$options, $correctIndex] = QuizQuestion::shuffleOptions($q['options'], (int) $q['correct_index']);
                 QuizQuestion::create([
-                    'lesson_id'     => $lesson->id,
-                    'scene_id'      => $quizScene?->id,
-                    'order'         => $index + 1,
-                    'question'      => (string) $q['question'],
-                    'options'       => $q['options'],
-                    'correct_index' => (int) $q['correct_index'],
-                    'asks_ahead'    => (bool) ($q['asks_ahead'] ?? false),
-                    'explanation'   => isset($q['explanation']) ? (string) $q['explanation'] : null,
+                    'lesson_id' => $lesson->id,
+                    'scene_id' => $quizScene?->id,
+                    'order' => $index + 1,
+                    'question' => (string) $q['question'],
+                    'options' => $options,
+                    'correct_index' => $correctIndex,
+                    'asks_ahead' => (bool) ($q['asks_ahead'] ?? false),
+                    'explanation' => isset($q['explanation']) ? (string) $q['explanation'] : null,
                 ]);
             }
         });

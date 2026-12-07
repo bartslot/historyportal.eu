@@ -17,7 +17,7 @@
 import { BONE_PREFIX, viewWidthAt } from '@stage25d/stage25d/layout'
 import { turnBetween } from '../../editor/puppet-pose.js'
 import { handleCss } from '../ArtworkOverlay.js'
-import { settle, pointForSizeRatio, alongSight, gridPieces, groundOf, layerOf } from './floor.js'
+import { settle, sizeByDistance, alongSight, gridPieces, groundOf, layerOf } from './floor.js'
 
 const X_MIN = -1
 const X_MAX = 2
@@ -64,11 +64,30 @@ export const figureInView = (boxes, selected) => {
  * @param {(index: number) => number} [c.footY]                 how high a layer's feet stand now
  * @param {() => number[]} c.eye                                where the camera stands on the ground, [x, z]
  * @param {(index: number) => void} [c.onSettled]               a drag along the ground ended
- * @param {(x: number, y: number) => boolean} [c.onEmpty]       a press on no standing picture; true when it selected a backdrop
+ * @param {(x: number, y: number) => boolean | { move: (dx: number, dy: number) => void, end: () => void }} [c.onEmpty]
+ *        a press on no standing picture; true when it selected a backdrop, its drag when that backdrop moves
  * @param {(bone: string) => string} [c.boneLabel]             a bone's name for its handle, in the teacher's language
+ * @param {(index: number) => boolean} [c.inPlace]             its corners resize it about its middle (a close-up, live.js isSunk)
+ * @param {(index: number, scale: number, opts: { hold?: boolean, done?: boolean }) => void} [c.onResize]   such a resize
  */
-export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChange, onGround = () => false, byDistance = () => false, groundUnder = () => null, footY = () => 0, eye = () => [0, 0], onSettled = () => {}, onEmpty = () => false, boneLabel = (bone) => bone }) {
+/**
+ * The bone whose handle dot is nearest to a press. Points are shares of the canvas (jointsOnScreen tips); `w` and `h`
+ * make the distance a screen distance. Null when there are no joints.
+ */
+export function nearestJoint (joints, x, y, w, h) {
+  let best = null, bestD = Infinity
+  for (const j of joints) {
+    const d = Math.hypot((j.tip[0] - x) * w, (j.tip[1] - y) * h)
+    if (d < bestD) { best = j; bestD = d }
+  }
+  return best
+}
+
+export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChange, onGround = () => false, byDistance = () => false, groundUnder = () => null, footY = () => 0, eye = () => [0, 0], onSettled = () => {}, onEmpty = () => false, boneLabel = (bone) => bone, inPlace = () => false, onResize = () => {}, isLocked = () => false, group = null }) {
   let selected = null
+  // a group (layout.ts inGroup) selected from the layer list: its box round all its layers, moved, sized and turned as
+  // one through `group` ({ box(id), value(id, prop), change(id, prop, v, opts) }); then no single layer is selected
+  let selectedGroup = null
   let drag = null
   let hoverQueued = false
 
@@ -114,7 +133,7 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     const dot = document.createElement('span')
     dot.style.cssText = `width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid ${SKY};box-sizing:border-box;`
     d.appendChild(dot)
-    d.addEventListener('pointerdown', onBoneDown(name))
+    d.addEventListener('pointerdown', onBoneDown)
     follow(d)
     bones.appendChild(d)
     boneDots.set(name, d)
@@ -129,6 +148,30 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     for (const [name, d] of boneDots) if (!shown.has(name)) d.style.display = 'none'
     // a figure scales evenly: its corners do that, so the side handles make room for the bones (a forearm sits right there)
     for (const side of handles.slice(4)) side.style.display = shown.size ? 'none' : ''
+  }
+
+  // The selected picture where it runs past the frame, at half strength (Bart 11-12: "you cannot see the selected layer
+  // completely"). Behind the canvas, so inside the frame the stage shows as it is; kept to the work area, never over
+  // the panels. Its handles stay at full strength on the box above.
+  const GHOST_PX = 100
+  const ghostArea = document.createElement('div')
+  ghostArea.dataset.stage25dGhost = ''
+  ghostArea.style.cssText = 'position:absolute;display:none;overflow:hidden;pointer-events:none;z-index:-1;'
+  const ghost = document.createElement('img')
+  ghost.alt = ''
+  ghost.draggable = false
+  ghost.style.cssText = `position:absolute;left:0;top:0;width:${GHOST_PX}px;height:${GHOST_PX}px;max-width:none;transform-origin:0 0;opacity:0.5;`
+  ghostArea.appendChild(ghost)
+  host.insertBefore(ghostArea, host.firstChild)
+  const placeGhost = (r, h) => {
+    const g = selected === null || !r ? null : stage()?.layerGhost?.(selected)
+    const area = document.getElementById('lesson-stage-letterbox')?.getBoundingClientRect()
+    if (!g || !area) { ghostArea.style.display = 'none'; return }
+    if (ghost.dataset.src !== g.url) { ghost.src = g.url; ghost.dataset.src = g.url }
+    Object.assign(ghostArea.style, { display: 'block', left: `${area.left - h.left}px`, top: `${area.top - h.top}px`, width: `${area.width}px`, height: `${area.height}px` })
+    const px = ([x, y]) => [x * r.width + r.left - area.left, y * r.height + r.top - area.top]
+    const [o, a, b] = [px(g.tl), px(g.tr), px(g.bl)]
+    ghost.style.transform = `matrix(${(a[0] - o[0]) / GHOST_PX}, ${(a[1] - o[1]) / GHOST_PX}, ${(b[0] - o[0]) / GHOST_PX}, ${(b[1] - o[1]) / GHOST_PX}, ${o[0]}, ${o[1]})`
   }
 
   // The ground grid while editing (never in the player: this file is the editor's), drawn by the stage on the ground
@@ -152,13 +195,14 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
 
   const select = (index, announce) => {
     selected = index
+    selectedGroup = null
     if (announce && index !== null) window.dispatchEvent(new CustomEvent('scene-object-selected', { detail: { id: `s25_layer-${index}` } }))
     place()
   }
 
   /** The selected box in canvas CSS px: left, top, width, height and the middle. */
   const rectOf = () => {
-    const b = selected === null ? null : stage()?.layerBox(selected)
+    const b = selectedGroup !== null ? group?.box(selectedGroup) : selected === null ? null : stage()?.layerBox(selected)
     if (!b) return null
     const r = canvas.getBoundingClientRect()
     return { left: b.x0 * r.width, top: b.y0 * r.height, width: (b.x1 - b.x0) * r.width, height: (b.y1 - b.y0) * r.height, z: b.z }
@@ -166,11 +210,12 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
 
   const place = () => {
     const b = rectOf()
-    if (!b) { box.style.display = 'none'; placeBones(null); return }
+    if (!b) { box.style.display = 'none'; placeBones(null); placeGhost(null); return }
     const r = canvas.getBoundingClientRect()
     const h = host.getBoundingClientRect()
     Object.assign(box.style, { display: 'block', left: `${b.left + r.left - h.left}px`, top: `${b.top + r.top - h.top}px`, width: `${b.width}px`, height: `${b.height}px` })
     placeBones(r, h)
+    placeGhost(r, h)
   }
 
   const clampTo = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -178,15 +223,34 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
   const onDown = (e) => {
     if (e.button !== 0) return
     const { x, y } = local(e)
-    const { hit: painted, next: down } = pickOf(hitsAt(x, y), selected)
+    if (selectedGroup !== null) {
+      const g = rectOf()
+      if (g && x >= g.left && x <= g.left + g.width && y >= g.top && y <= g.top + g.height) {
+        e.stopPropagation()
+        const z = group.value(selectedGroup, 'z')
+        drag = { mode: 'move', groupId: selectedGroup, z, from: stage().worldXAt(x, y, z), x0: group.value(selectedGroup, 'x'), id: e.pointerId, el: canvas, pressed: [e.clientX, e.clientY] }
+        canvas.setPointerCapture?.(e.pointerId)
+        return
+      }
+      selectedGroup = null   // a press outside the group's box picks as ever
+      place()
+    }
+    // a locked layer is not there for a press (the right-click menu and the layer list still reach it)
+    const { hit: painted, next: down } = pickOf(hitsAt(x, y).filter((h) => !isLocked(h.index)), selected)
     // The selected picture's whole box is it, the air in it too: between a figure's legs, a small flame, even with a nearer
     // picture painted there. It stays selected and drags; a click without a drag goes on to that nearer picture
     const was = rectOf()
-    const inBox = was && x >= was.left && x <= was.left + was.width && y >= was.top && y <= was.top + was.height
+    const inBox = was && !isLocked(selected) && x >= was.left && x <= was.left + was.width && y >= was.top && y <= was.top + was.height
     const hit = inBox ? { index: selected } : painted
     const next = inBox && painted && painted.index !== selected ? painted.index : down
     if (!hit) {
-      if (onEmpty(x, y)) e.stopPropagation()   // a backdrop was selected: not "the scene"
+      const held = onEmpty(x, y)
+      if (held) e.stopPropagation()   // a backdrop was selected: not "the scene"
+      // a backdrop that moves (a ground band) hands back its drag: { move(dx, dy), end() }
+      if (held && typeof held === 'object') {
+        drag = { mode: 'backdrop', held, start: [x, y], id: e.pointerId, el: canvas }
+        canvas.setPointerCapture?.(e.pointerId)
+      }
       return
     }
     e.stopPropagation()   // the editor's "empty canvas = the scene is selected" press must not undo this selection
@@ -205,7 +269,9 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
 
   /** A press on a handle: scale about the middle of the box, or turn about it. */
   const onHandleDown = (mode) => (e) => {
-    if (e.button !== 0 || selected === null) return
+    if (e.button !== 0) return
+    if (selectedGroup !== null) return onGroupHandleDown(mode, e)
+    if (selected === null || isLocked(selected)) return
     const b = rectOf()
     if (!b) return
     e.stopPropagation()
@@ -219,33 +285,53 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
       d0: Math.max(8, Math.hypot(x - cx, y - cy)), a0: Math.atan2(y - cy, x - cx),
       scale0: valueOf(selected, 'scale'), rotation0: valueOf(selected, 'rotation'),
       byDistance: mode === 'scale' && byDistance(selected),
+      inPlace: mode === 'scale' && !byDistance(selected) && inPlace(selected),
       p0: groundOf(valueOf(selected, 'x'), valueOf(selected, 'z')), eye: eye(),
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
 
-  /** A press on a bone's handle: it turns round its joint, which stays where it is on screen while it does. */
-  function onBoneDown (name) {
-    return (e) => {
-      if (e.button !== 0 || selected === null) return
-      const seen = stage()?.jointsOnScreen?.(selected)
-      const joint = seen?.joints.find((j) => j.name === name)
-      if (!joint) return
-      e.stopPropagation()
-      e.preventDefault()
-      const r = canvas.getBoundingClientRect()
-      const { x, y } = local(e)
-      drag = {
-        mode: 'bone', name, index: selected, id: e.pointerId, el: e.currentTarget,
-        at: [joint.at[0] * r.width, joint.at[1] * r.height], last: [x, y],
-        deg: valueOf(selected, `${BONE_PREFIX}${name}`) ?? 0, sense: seen.mirrored ? -1 : 1,
-      }
-      e.currentTarget.setPointerCapture?.(e.pointerId)
+  /** A handle of a group's box: the group grows or turns about the box's middle, every layer in it along with it. */
+  const onGroupHandleDown = (mode, e) => {
+    const b = rectOf()
+    if (!b) return
+    e.stopPropagation()
+    e.preventDefault()
+    const r = canvas.getBoundingClientRect()
+    const cx = b.left + b.width / 2
+    const cy = b.top + b.height / 2
+    const x = e.clientX - r.left, y = e.clientY - r.top
+    drag = {
+      mode, groupId: selectedGroup, cx, cy, id: e.pointerId, el: e.currentTarget, pressed: [e.clientX, e.clientY],
+      d0: Math.max(8, Math.hypot(x - cx, y - cy)), a0: Math.atan2(y - cy, x - cx),
+      scale0: group.value(selectedGroup, 'scale'), rotation0: group.value(selectedGroup, 'rotation'),
     }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+
+  /** A press on a bone's handle: it turns round its joint, which stays where it is on screen while it does. Handles
+   *  overlap on a small figure, so the press goes to the handle whose dot is nearest, not to the one on top. */
+  function onBoneDown (e) {
+    if (e.button !== 0 || selected === null || isLocked(selected)) return
+    const seen = stage()?.jointsOnScreen?.(selected)
+    const r = canvas.getBoundingClientRect()
+    const { x, y } = local(e)
+    const joint = nearestJoint(seen?.joints ?? [], x / r.width, y / r.height, r.width, r.height)
+    if (!joint) return
+    const name = joint.name
+    e.stopPropagation()
+    e.preventDefault()
+    drag = {
+      mode: 'bone', name, index: selected, id: e.pointerId, el: e.currentTarget,
+      at: [joint.at[0] * r.width, joint.at[1] * r.height], last: [x, y],
+      deg: valueOf(selected, `${BONE_PREFIX}${name}`) ?? 0, sense: seen.mirrored ? -1 : 1,
+    }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
   }
 
   function onMoveEvent (e) {
     const { x, y } = local(e)
+    if (drag?.mode === 'backdrop') { drag.held.move(x - drag.start[0], y - drag.start[1]); return }
     if (drag?.mode === 'bone') {
       // clockwise on screen is clockwise for the bone, unless the figure shows mirrored; held to the joint's limits as it goes,
       // so turning back from past a limit moves at once
@@ -257,6 +343,7 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
       onChange(drag.index, `${BONE_PREFIX}${drag.name}`, drag.sent, { hold: true })   // shown at once, saved when let go
       return
     }
+    if (drag?.groupId !== undefined) { moveGroup(x, y, e.shiftKey); return }
     if (drag?.mode === 'move' && drag.ground) {
       // Slide along the ground: the feet go where the pointer moved them on screen, onto the ground there, snapped.
       const at = groundUnder(drag.foot[0] + x - drag.start[0], drag.foot[1] + y - drag.start[1], drag.lift, drag.index)
@@ -273,12 +360,13 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
       return
     }
     if (drag?.mode === 'scale' && drag.byDistance) {
-      // Resize = distance: a bigger picture is a nearer one. The scale folds into the distance (it ends at 1).
+      // Resize = distance: a bigger picture is a nearer one. The scale folds into the distance (it ends at 1), unless the
+      // distance stops at the grid's edge: then the rest stays in the scale (floor.js sizeByDistance)
       const ratio = (Math.hypot(x - drag.cx, y - drag.cy) / drag.d0) * drag.scale0
       // the distance snaps to the grid too; x follows along the line of sight, so it keeps its column on screen
-      const z = settle(pointForSizeRatio(drag.p0, ratio, drag.eye))[1]
-      const to = layerOf(alongSight(drag.p0, z, drag.eye))
-      if (drag.scale0 !== 1) onChange(drag.index, 'scale', 1)
+      const { point, scale } = sizeByDistance(drag.p0, ratio, drag.eye)
+      const to = layerOf(alongSight(drag.p0, point[1], drag.eye))
+      if (scale !== 1 || drag.scale0 !== 1) onChange(drag.index, 'scale', scale)
       onChange(drag.index, 'x', to.x)
       onChange(drag.index, 'z', to.z)
       showChip(drag.index)
@@ -286,7 +374,9 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     }
     if (drag?.mode === 'scale') {
       const d = Math.hypot(x - drag.cx, y - drag.cy)
-      onChange(drag.index, 'scale', Math.round(clampTo(drag.scale0 * (d / drag.d0), 0.05, 20) * 1000) / 1000)
+      const scale = Math.round(clampTo(drag.scale0 * (d / drag.d0), 0.05, 20) * 1000) / 1000
+      if (drag.inPlace) { drag.sent = scale; onResize(drag.index, scale, { hold: true }); return }   // saved when let go
+      onChange(drag.index, 'scale', scale)
       return
     }
     if (drag?.mode === 'rotate') {
@@ -300,10 +390,28 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     requestAnimationFrame(() => { hoverQueued = false; canvas.style.cursor = hitsAt(x, y).length ? 'pointer' : '' })
   }
 
+  /** A group dragged: sideways at its own distance, or sized or turned by a handle. */
+  const moveGroup = (x, y, snap) => {
+    const send = (prop, v) => { group.change(drag.groupId, prop, v); place() }
+    if (drag.mode === 'move') {
+      const dx = (stage().worldXAt(x, y, drag.z) - drag.from) / viewWidthAt(drag.z)
+      send('x', Math.round(clampTo(drag.x0 + dx, X_MIN, X_MAX) * 1000) / 1000)
+    } else if (drag.mode === 'scale') {
+      send('scale', Math.round(clampTo(drag.scale0 * (Math.hypot(x - drag.cx, y - drag.cy) / drag.d0), 0.05, 20) * 1000) / 1000)
+    } else if (drag.mode === 'rotate') {
+      let deg = drag.rotation0 + ((Math.atan2(y - drag.cy, x - drag.cx) - drag.a0) * 180) / Math.PI
+      if (snap) deg = Math.round(deg / 15) * 15
+      send('rotation', Math.round(deg * 10) / 10)
+    }
+  }
+
   const onUp = (e) => {
     if (!drag) return
+    if (drag.groupId !== undefined) { drag.el.releasePointerCapture?.(drag.id); drag = null; return }
     drag.el.releasePointerCapture?.(drag.id)
+    if (drag.mode === 'backdrop') { drag.held.end(); drag = null; return }
     if (drag.mode === 'bone' && drag.sent !== undefined) onChange(drag.index, `${BONE_PREFIX}${drag.name}`, drag.sent, { done: true })   // one save
+    if (drag.inPlace && drag.sent !== undefined) onResize(drag.index, drag.sent, { done: true })
     const index = drag.index
     const moved = (drag.mode === 'move' && drag.ground) || drag.byDistance
     const next = drag.next != null && Math.hypot(e.clientX - drag.pressed[0], e.clientY - drag.pressed[1]) < CLICK_PX ? drag.next : null
@@ -313,7 +421,10 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     if (next !== null) select(next, true)
   }
 
-  const onOther = (e) => { if (selected !== null && e.detail?.id !== `s25_layer-${selected}`) { selected = null; place() } }
+  const onOther = (e) => {
+    if (selected !== null && e.detail?.id !== `s25_layer-${selected}`) { selected = null; place() }
+    if (selectedGroup !== null && e.detail?.id !== `s25_group-${selectedGroup}`) { selectedGroup = null; place() }
+  }
 
   canvas.addEventListener('pointerdown', onDown)
   function follow (el) {
@@ -330,11 +441,20 @@ export function attachInteraction ({ canvas, host, stage, valueOf, alpha, onChan
     /** Select by editor id ('layer-3') without announcing it again; null clears. */
     select: (index, announce = false) => select(index, announce),
     get selected () { return selected },
+    /** Select a group by its id (its box round its layers), without announcing it; null clears. */
+    selectGroup (id) { selected = null; selectedGroup = id ?? null; place() },
+    get selectedGroup () { return selectedGroup },
+    /** The layer painted under a page point, nearest first, locked ones too (the canvas right-click menu); null for none. */
+    pickAt (clientX, clientY) {
+      const r = canvas.getBoundingClientRect()
+      return pickOf(hitsAt(clientX - r.left, clientY - r.top), null).hit?.index ?? null
+    },
     place,
     destroy () {
       window.removeEventListener('scene-object-selected', onOther)
       box.remove()
       bones.remove()
+      ghostArea.remove()
       stage()?.setGrid?.(null)
       chip.remove()
     },

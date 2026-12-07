@@ -6,6 +6,8 @@
     'titleScreen'     => null,
     // Configure only: LessonProblems per scene id, for the thumbnail's dot.
     'problems'        => [],
+    // The Livewire component the rail's clicks go to: '$parent.' when the rail is its own component (SceneRail).
+    'call'            => '',
 ])
 
 {{-- Vertical scene rail (LessonUp/Keynote-style): numbered thumbnails down the left edge.
@@ -37,6 +39,14 @@
 <aside {{ $attributes->merge(['class' => 'fixed left-0 top-0 bottom-0 z-30 overflow-hidden']) }}
        style="width: var(--rail-w, 11rem)">
     <div class="lp-panel-surface" aria-hidden="true"></div>
+    {{-- The scene thumbs' repeated icons, drawn once and reused with <use> (scene-thumb.blade): inline, each
+         thumb carried ~9 KB of SVG, 1.3 MB on a 163-scene lesson, in every Livewire response. --}}
+    <svg width="0" height="0" class="absolute" aria-hidden="true">
+        <symbol id="rail-story" viewBox="0 0 53 45"><x-lesson.icon-story style="width:100%;height:100%" /></symbol>
+        <symbol id="rail-more" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" /></symbol>
+        <symbol id="rail-duplicate" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" /></symbol>
+        <symbol id="rail-delete" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></symbol>
+    </svg>
     <div class="lp-panel-content">
     <div class="flex h-full flex-col pt-20" data-rail-col>
         {{-- The title screen: always first, never deleted or dragged. It sits OUTSIDE the sortable
@@ -44,14 +54,13 @@
         @if ($titleScreen)
             <div class="px-3 pt-3">
                 <button type="button"
-                        wire:click="selectTitle"
+                        wire:click="{{ $call }}selectTitle"
                         data-thumb data-title-thumb
                         aria-label="{{ __('Title screen') }}"
                         @if ($titleScreen['selected']) data-thumb-selected aria-current="true" @endif
                         @class([
                             'group relative aspect-video w-full overflow-hidden rounded-md transition-all',
-                            'ring-2 ring-primary ring-offset-2 ring-offset-slate-900' => $titleScreen['selected'],
-                            'ring-1 ring-slate-700/50 hover:ring-slate-500' => ! $titleScreen['selected'],
+                            'ring-1 ring-slate-700/50 hover:ring-slate-500 data-thumb-selected:ring-2 data-thumb-selected:ring-primary data-thumb-selected:ring-offset-2 data-thumb-selected:ring-offset-slate-900',
                         ])>
                     <span data-thumb-full class="contents">
                         <div class="absolute inset-0 bg-slate-800/60"></div>
@@ -78,16 +87,23 @@
         <div id="timeline-track"
              class="flex-1 space-y-2 overflow-y-auto p-3"
              @if ($editable) data-sortable="timeline" @endif>
+            @php
+                // Scene number by id, for the "→ 7" tag on a scene whose choices lead elsewhere (SceneLinks).
+                $sceneNumbers = $scenes->values()->mapWithKeys(fn ($s, $i) => [$s->id => $i + 1]);
+            @endphp
             @foreach ($scenes as $scene)
                 {{-- No gap inside a Decision point: its question and two choices stay together. --}}
                 @if ($editable && ! in_array($scene->branch_role, ['option_a', 'option_b'], true))
-                    {{-- Insert here: after the scene above, or first (0) above scene 1. --}}
+                    {{-- Insert here: after the scene above, or first (0) above scene 1. Closed until the pointer is
+                         between two scenes (Bart 11-17); its before: reaches over the margins round it so that strip
+                         is the hover target. Opening springs past 32 px and settles (elastic, his ask); closing is plain. --}}
                     <button type="button"
                             data-no-drag data-rail-gap
-                            wire:click="openAddSceneAfter({{ $loop->first ? 0 : $scenes->values()[$loop->index - 1]->id }})"
-                            class="flex h-8 w-full items-center justify-center text-white/30 transition-colors hover:text-primary"
+                            wire:click="{{ $call }}openAddSceneAfter({{ $loop->first ? 0 : $scenes->values()[$loop->index - 1]->id }})"
+                            class="group/gap relative flex h-0 w-full items-center justify-center text-white/40 transition-[height] duration-200 ease-out before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] hover:h-8 hover:text-primary hover:duration-500 hover:ease-[cubic-bezier(0.34,1.8,0.64,1)] focus-visible:h-8 motion-reduce:transition-none"
                             data-tooltip="{{ __('Add scene here') }}" aria-label="{{ __('Add scene here') }}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"
+                             class="h-3.5 w-3.5 scale-50 opacity-0 transition duration-150 group-hover/gap:scale-100 group-hover/gap:opacity-100 group-hover/gap:delay-75 group-focus-visible/gap:scale-100 group-focus-visible/gap:opacity-100">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
                         </svg>
                     </button>
@@ -96,7 +112,9 @@
                                       :problems="$problems[$scene->id] ?? []"
                                       :selected="$scene->id === $selectedSceneId"
                                       :number="$loop->iteration"
+                                      :leads-to="collect($scene->config['links'] ?? [])->map(fn ($l) => $sceneNumbers[$l['to'] ?? 0] ?? null)->filter()->unique()->values()->all()"
                                       :editable="$editable"
+                                      :call="$call"
                                       wide />
             @endforeach
 
@@ -104,7 +122,7 @@
                 {{-- At the end, whatever is selected. --}}
                 <button type="button"
                         data-no-drag data-rail-add
-                        wire:click="openAddSceneAfter({{ $scenes->last()?->id ?? 0 }})"
+                        wire:click="{{ $call }}openAddSceneAfter({{ $scenes->last()?->id ?? 0 }})"
                         class="flex aspect-video w-full flex-col items-center justify-center rounded-md border-2 border-dashed border-white/20 text-white/40 transition-all hover:border-primary hover:text-primary"
                         data-tooltip="{{ __('Add scene') }}" aria-label="{{ __('Add scene') }}">
                     {{-- A drawn plus, not the "+" glyph: a font's plus sits off its box's centre. --}}
@@ -148,8 +166,22 @@
             },
         })
     }
+    // The selected thumb is marked here, not by a render (SceneRail): the editor announces it (rail-selected) and
+    // the mark is put back after the rail itself re-renders.
+    function markSelected() {
+        const sel = window.__railSel
+        if (!sel) return
+        document.querySelectorAll('[data-rail-col] [data-thumb]').forEach((b) => {
+            const on = sel.title ? b.hasAttribute('data-title-thumb') : !b.hasAttribute('data-title-thumb') && Number(b.dataset.sceneId) === sel.id
+            b.toggleAttribute('data-thumb-selected', on)
+            if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current')
+        })
+    }
+    window.addEventListener('rail-selected', (e) => { window.__railSel = e.detail; markSelected() })
     function boot() {
         mountTimelineSortable()
+        markSelected()
+        window.Livewire?.hook('morphed', ({ component }) => { if (component?.name === 'wizard.scene-rail') markSelected() })
         // wire:poll.3s re-renders the rail; if the morph swaps the track element, re-mount on it.
         window.Livewire?.hook('morph.updated', ({ el }) => { if (el && el.id === 'timeline-track') mountTimelineSortable() })
     }

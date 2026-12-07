@@ -34,7 +34,7 @@ final class Cutouts
      *
      * @param  array<string,mixed>  $from
      */
-    public static function save(User $user, string $dataUrl, string $title, array $from = []): ?SvgAsset
+    public static function save(User $user, string $dataUrl, string $title, array $from = [], ?int $lessonId = null): ?SvgAsset
     {
         $path = EditedImages::storeIn("cutouts/{$user->id}", $dataUrl);
         if ($path === null) {
@@ -47,6 +47,7 @@ final class Cutouts
 
         return SvgAsset::create([
             'user_id' => $user->id,
+            'lesson_id' => $lessonId,
             'source' => self::SOURCE,
             'source_ref' => pathinfo($path, PATHINFO_FILENAME),
             'source_url' => '',
@@ -59,6 +60,26 @@ final class Cutouts
         ]);
     }
 
+    /**
+     * The teacher's own cut-out, edited: its new picture everywhere it is used (Bart 11-17: "when you save an asset to
+     * your own it should update that version for your asset list globally"). The edit keeps the file's pixels, so
+     * metres per pixel stay: a crop to its paint keeps the same tree the same size (he saw his birch shrink to 1.4 m).
+     * The old file stays on disk. Null: not theirs, or a bad picture.
+     */
+    public static function replace(User $user, int $id, string $dataUrl): ?SvgAsset
+    {
+        $asset = SvgAsset::query()->whereKey($id)->where('user_id', $user->id)->where('source', self::SOURCE)->first();
+        $path = $asset ? EditedImages::storeIn("cutouts/{$user->id}", $dataUrl) : null;
+        if ($asset === null || $path === null) {
+            return null;
+        }
+        [$w, $h] = @getimagesizefromstring((string) Storage::disk('public')->get($path)) ?: [0, 0];
+        $metres = ($asset->height_m ?: self::DEFAULT_HEIGHT_M) * ($asset->height && $h ? $h / $asset->height : 1);
+        $asset->update(['svg_path' => $path, 'width' => $w ?: $asset->width, 'height' => $h ?: $asset->height, 'height_m' => round($metres, 3)]);
+
+        return $asset;
+    }
+
     /** Metres: the source asset's metres per pixel times the cut-out's height in its pixels; null when unknown. */
     public static function heightM(array $from): ?float
     {
@@ -69,10 +90,16 @@ final class Cutouts
         if ($bundle === null || $assetId === null || $boxH <= 0 || $picH <= 0) {
             return null;
         }
-        try {
-            $asset = LibraryBundle::asset($bundle, $assetId);
-        } catch (\Throwable) {
-            return null;
+        if (($cut = self::idOf($assetId)) !== null) {
+            // cut from a cut-out: its own metres (or the default it stands at on the stage)
+            $own = SvgAsset::query()->whereKey($cut)->whereIn('source', [self::SOURCE, self::REMOVED])->first();
+            $asset = $own ? ['height_m' => $own->height_m ?: self::DEFAULT_HEIGHT_M] : null;
+        } else {
+            try {
+                $asset = LibraryBundle::asset($bundle, $assetId);
+            } catch (\Throwable) {
+                return null;
+            }
         }
         $m = (float) ($asset['height_m'] ?? 0);
 
@@ -86,6 +113,8 @@ final class Cutouts
         'Click a colour in the picture to paint with it.', 'Press on a colour and drag to take more of it.', 'Some paint lies outside the parts of this figure and was left out.', 'Option/Alt-click where to copy from first.',
         'Zoom in', 'Zoom out', 'Fit', 'Size', 'Softness', 'Tolerance', 'Everywhere', 'Add', 'Remove', 'Brush size', 'Soft edge', 'Edge',
         'Clean up', 'White holes', 'White edges', 'Soft bottom', 'Before', 'Save as asset', 'Back to the original', 'Close',
+        'Make a layer', 'Fill behind', 'The part you selected becomes a layer of its own, in the same place.',
+        'Paints the spot it leaves from what is round it. The original picture is kept.', 'This part cannot be made into a layer here.',
         'Save your changes?', 'Keep editing', 'Discard', 'The picture could not be saved. Try again.',
         'This picture cannot be opened here.', 'Saved.',
         'Frames', 'This picture is too big to save here: :size MB, the most is :max MB.', 'Show scene', 'Hide scene', 'Play', 'Pause', 'Speed', 'Loop', 'Duplicate', 'Delete',

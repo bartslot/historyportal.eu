@@ -86,7 +86,7 @@ Route::get('/en/{path?}', fn (\Illuminate\Http\Request $request, ?string $path =
 
 // The other languages, prefixed and locale-aware.
 Route::prefix('{locale}')
-    ->whereIn('locale', ['nl', 'de', 'fr', 'it'])
+    ->whereIn('locale', array_values(array_diff(\App\Support\Locales::codes(), ['en'])))
     ->middleware(\App\Http\Middleware\SetLocaleFromUrl::class)
     ->group(function () {
         Route::get('/', \App\Http\Controllers\Public\HomeController::class)->name('public.home.localized');
@@ -149,6 +149,19 @@ Route::get('/race/{code}', [\App\Http\Controllers\Race\RaceDeviceController::cla
 Route::get('/race/{code}/state', [\App\Http\Controllers\Race\RaceDeviceController::class, 'state'])->middleware('throttle:race-read')->name('race.state');
 Route::post('/race/{code}/join', [\App\Http\Controllers\Race\RaceDeviceController::class, 'join'])->middleware('throttle:race-join')->name('race.join');
 Route::post('/race/{code}/push', [\App\Http\Controllers\Race\RaceDeviceController::class, 'push'])->middleware('throttle:race-push')->name('race.push');
+
+// Caravan game on team devices (CaravanGame): the class screen opens and runs it (lesson managers
+// only); the QR opens the device page on a team's tablet, which picks a flag, acts and polls.
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/lesson/{lessonCode}/caravans', [\App\Http\Controllers\Caravan\CaravanController::class, 'store'])->name('caravan.store');
+    Route::patch('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'update'])->name('caravan.update');
+    Route::delete('/caravans/{code}', [\App\Http\Controllers\Caravan\CaravanController::class, 'destroy'])->name('caravan.destroy');
+});
+Route::get('/caravan', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'enter'])->middleware('throttle:caravan-enter')->name('caravan.enter');
+Route::get('/caravan/{code}', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'show'])->middleware('throttle:caravan-read')->name('caravan.device');
+Route::get('/caravan/{code}/state', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'state'])->middleware('throttle:caravan-read')->name('caravan.state');
+Route::post('/caravan/{code}/join', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'join'])->middleware('throttle:caravan-join')->name('caravan.join');
+Route::post('/caravan/{code}/act', [\App\Http\Controllers\Caravan\CaravanDeviceController::class, 'act'])->middleware('throttle:caravan-act')->name('caravan.act');
 
 // Live test sessions (P1): an adult tester opts in with ?test=CODE and the page records clicks and
 // screen (resources/js/test-session/). Opening one is for teachers and admins; the recorder's
@@ -260,6 +273,9 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
         Route::redirect('/dashboard', '/teacher');
 
         Route::get('/lessons', \App\Http\Controllers\Teacher\LessonIndexController::class)->name('lessons.index');
+
+        // Offline lessons: only on a laptop that keeps local copies (OFFLINE_SYNC_REMOTE); 404 on the live site.
+        Route::get('/offline', \App\Livewire\OfflineLessons::class)->name('offline');
 
         // Sharing a lesson with every teacher, and taking a copy of one somebody shared. Deliberately
         // NOT model-scoped in the route: who may share and who may copy are different questions, and
@@ -391,8 +407,18 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
 
         // K-12 agentic creation chat — goal → chips → configured lesson in ~1 min.
         Route::get('/lessons/chat', \App\Livewire\Teacher\LessonChat::class)->name('lessons.chat');
+        Route::post('/lessons/import/twine', \App\Http\Controllers\Teacher\TwineImportController::class)
+            ->middleware('throttle:10,1')->name('lessons.import-twine');
 
         Route::get('/lessons/{lesson}/wizard', LessonWizard::class)->name('lessons.wizard');
+
+        // Several accounts in one lesson's editor: the ping, Take over, and the goodbye a closing tab sends.
+        Route::post('/lessons/{lesson}/presence', [\App\Http\Controllers\Teacher\LessonPresenceController::class, 'ping'])
+            ->middleware('throttle:120,1')->name('lessons.presence');
+        Route::post('/lessons/{lesson}/presence/take-over', [\App\Http\Controllers\Teacher\LessonPresenceController::class, 'takeOver'])
+            ->middleware('throttle:30,1')->name('lessons.presence.take-over');
+        Route::post('/lessons/{lesson}/presence/leave', [\App\Http\Controllers\Teacher\LessonPresenceController::class, 'leave'])
+            ->name('lessons.presence.leave');
 
         Route::get('/lessons/{lesson}/composer', \App\Livewire\LessonComposer::class)->name('lessons.composer');
 
@@ -406,7 +432,8 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
 
         Route::get('/lessons/{lesson}/results/answer-sheet', function (\App\Models\Lesson $lesson) {
             abort_unless(auth()->user()?->canManage($lesson), 403);
-            $questions = $lesson->quizQuestions()->orderBy('scene_id')->orderBy('order')->get();
+            // A-D bubbles only: an open question has nothing to tick (LessonReport::paperQuestions reads the same list).
+            $questions = $lesson->quizQuestions()->where('type', '!=', \App\Models\QuizQuestion::TYPE_OPEN)->orderBy('scene_id')->orderBy('order')->get();
 
             return view('teacher.answer-sheet', compact('lesson', 'questions'));
         })->name('lessons.answer-sheet');
@@ -518,8 +545,12 @@ if (app()->environment('local')) {
 
 // historyportal.eu/W24VRI: the code a teacher writes on the board opens the lesson. Registered LAST so
 // every real page keeps its own route; an unknown or deleted code is a 404.
+// A code the teacher replaced (Publish menu) still leads to the lesson. 4 to 8 characters: a
+// teacher can pick their own code (App\Support\LessonCode).
 Route::get('/{code}', function (string $code) {
-    $lesson = \App\Models\Lesson::where('lesson_code', strtoupper($code))->firstOrFail();
+    $current = \App\Models\Lesson::where('lesson_code', strtoupper($code))->value('lesson_code')
+        ?? \App\Support\LessonCode::redirectFor($code)
+        ?? abort(404);
 
-    return redirect()->route('lesson.play', ['lessonCode' => $lesson->lesson_code]);
-})->where('code', '[A-Za-z0-9]{6}')->name('lesson.short');
+    return redirect()->route('lesson.play', ['lessonCode' => $current]);
+})->where('code', '[A-Za-z0-9]{4,8}')->name('lesson.short');

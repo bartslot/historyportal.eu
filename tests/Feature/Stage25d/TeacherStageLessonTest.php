@@ -6,7 +6,6 @@ namespace Tests\Feature\Stage25d;
 
 use App\Enums\LessonStatus;
 use App\Jobs\Concerns\MarksSceneReady;
-use App\Jobs\GenerateLessonScript;
 use App\Jobs\GenerateSceneAudio;
 use App\Jobs\GenerateSceneImage;
 use App\Jobs\GenerateSceneShots;
@@ -16,6 +15,7 @@ use App\Livewire\Wizard\Step3SceneConfigurator;
 use App\Models\Lesson;
 use App\Models\Scene;
 use App\Models\User;
+use App\Services\Lessons\LessonAssetFanOut;
 use App\Services\OpenAiLlmService;
 use App\Services\Stage25d\StageSet;
 use App\Support\LibraryEra;
@@ -84,7 +84,7 @@ class TeacherStageLessonTest extends TestCase
         $this->assertSame(['id' => 's3', 'bundle' => 'nl-prehistory', 'set' => [
             'sky' => 'sky-summer-01',
             'layers' => [['asset' => 'bg-farmland-01', 'depth' => 'bg', 'x' => 0.5]],
-            'groundBands' => [['asset' => 'meadow-band-01', 'z' => 30]],
+            'groundBands' => [['asset' => 'meadow-band-01', 'z' => 7, 'scale' => 0.4]],
         ]], $stage);
     }
 
@@ -191,8 +191,8 @@ class TeacherStageLessonTest extends TestCase
             'image_prompt' => 'A girl carries stones to a hunebed', 'script_segment' => 'Een meisje sjouwt stenen.']);
         Scene::create(['lesson_id' => $lesson->id, 'order' => 2, 'kind' => 'game', 'game_type' => 'quiz', 'status' => 'generating']);
 
-        $job = new GenerateLessonScript($lesson->id);
-        (fn () => $this->dispatchAssetJobs($lesson, $lesson->scenes()->orderBy('order')->get()))->call($job);
+        $fanOut = app(LessonAssetFanOut::class);
+        (fn () => $this->dispatchAssetJobs($lesson, $lesson->scenes()->orderBy('order')->get()))->call($fanOut);
 
         $story->refresh();
         $this->assertSame('stage25d', $story->kind);
@@ -214,22 +214,23 @@ class TeacherStageLessonTest extends TestCase
         $staged = Scene::create(['lesson_id' => $lesson->id, 'order' => 1, 'kind' => 'stage25d', 'status' => 'generating', 'script_segment' => 'x',
             'config' => ['stage25d' => StageSet::starter('nl-prehistory', 's1')]]);
 
-        $job = new GenerateLessonScript($lesson->id);
-        (fn () => $this->dispatchAssetJobs($lesson, $lesson->scenes()->orderBy('order')->get()))->call($job);
+        $fanOut = app(LessonAssetFanOut::class);
+        (fn () => $this->dispatchAssetJobs($lesson, $lesson->scenes()->orderBy('order')->get()))->call($fanOut);
 
         $this->assertSame(StageSet::starter('nl-prehistory', 's1'), $staged->fresh()->config['stage25d']);
         Bus::assertBatched(fn (PendingBatch $batch) => collect($batch->jobs)
             ->filter(fn ($j) => $j instanceof GenerateSceneImage || $j instanceof GenerateSceneShots)->isEmpty());
     }
 
-    public function test_no_3d_tile_in_a_voyage_lesson(): void
+    /** Every lesson takes a 3D scene, a voyage lesson too (Bart 2026-11-17: no lesson forms). */
+    public function test_a_voyage_lesson_offers_the_3d_tile(): void
     {
         $lesson = $this->lesson(['game_type' => 'voyage']);
         Scene::create(['lesson_id' => $lesson->id, 'order' => 1, 'kind' => 'map', 'status' => 'ready']);
 
         Livewire::actingAs($lesson->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $lesson])
             ->set('addSceneOpen', true)
-            ->assertDontSeeHtml('data-add-stage25d');
+            ->assertSeeHtml('data-add-stage25d');
     }
 
     public function test_step_1_drops_3d_when_the_era_loses_its_bundle(): void

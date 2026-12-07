@@ -12,25 +12,29 @@ import maplibregl from './maplibre.js'
 import { mapLocale } from './map-locale.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { renderAnnotations, focusLabelLayout } from './map-annotations.js'
-import { placeLabelLayout, placeLabelPaint } from './map-place-label.js'
+import { stopLabelLayout, stopLabelPaint, ensureStopDot, STOP_LABEL } from './map-place-label.js'
 import { mapTextProjector } from './map-text-projector.js'
-import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls } from './map-chart.js'
+import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer } from './map-chart.js'
 import { mapGone } from './map-alive.js'
 import { boxView, openingView, labelsView } from './map-view.js'
+import { openingCamera } from './anim/scene-animation.js'
+import { prefetchTiles, sceneViews } from './map/map-prefetch.js'
 import { itineraryTour } from './map-itinerary.js'
 import { cityPriority, cityTextSize, cityDotRadius } from './map-city-scale.js'
+import { territoryLook, territoryAnim, linePaint, washPaint } from './map/territory-look.js'
+import { createTerritoryInk } from './map/territory-ink.js'
+import { createTerritoryLabel } from './map/territory-label.js'
 
-const PALETTE = {
-  highlight: '#c0392b',      // selected-polity border (red)
-  highlightFill: '#c0392b',  // selected-polity red wash, painted over the ground (~0.3 opacity)
-}
+// The linked territory's ink line and etching: map/territory-look.js (Bart 11-23, no more red).
 
 // Labels are set in the app sans: the chart is the drawing, and a hand-lettered name on top of it
 // reads as a costume rather than a label.
 // The fontstack is built locally by scripts/build-glyphs.mjs and served from /fonts.
 const MODERN_FONT = ['inter']
 // Every label layer that gets the hand: the atlas's own labels plus the teacher's.
-const LABEL_LAYERS = ['city-labels', 'hcity-label', 'lesson-labels', 'focus-label']
+// lesson-labels is not here: a voyage stop name keeps its own hand-lettered ink (map-place-label.js STOP_LABEL).
+// focus-label is not here either: a teacher's focus city takes the same lettering and inked dot (Bart 11-23).
+const LABEL_LAYERS = ['city-labels', 'hcity-label']
 
 /**
  * The ground. There is one, and it is the watercolour sea chart (map-chart.js).
@@ -44,14 +48,20 @@ const LABEL_LAYERS = ['city-labels', 'hcity-label', 'lesson-labels', 'focus-labe
  * land alike.
  */
 const GROUND = {
-  focus: { color: '#1d1712', halo: 'rgba(246,241,228,0.9)', haloWidth: 1.4 },
   fog: '#f6f1e4',
+  space: '#000000',   // around the globe
   water: CHART.seaColor,
   line: '#a08868',   // borders: a light pencil line under the coast ink, not a second ink
-  river: '#8cc3cc',   // a pale watercolour line, not an ink one
   text: '#1d1712',
   halo: '#f6f1e4',
 }
+
+// A region polygon is one of ours (public/map-regions, LessonImporter), never a URL from a scene's config.
+const REGION_URL = /^\/map-regions\/[a-z0-9-]+\.geojson$/
+const EMPTY_FC = { type: 'FeatureCollection', features: [] }
+// How long a warm waits on one view before it moves on, if the map never goes idle there.
+const WARM_STEP_MS = 2500
+const lngLatOk = (p) => Array.isArray(p) && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]))
 
 // Cities valid at `year` (gazetteer entries carry valid_from/valid_to; missing = always valid).
 const cityFilter = (year) => ['all',
@@ -82,10 +92,14 @@ const polityFilter = (year) => ['all',
  * @param {{ qid?: string, year?: number, interactive?: boolean }} opts
  */
 export function renderLessonMap (el, opts = {}) {
-  const { qid = null, interactive = true, annotations = [], editable = false, onAnnotationsChange = null, onPolityClick = null } = opts
-  // Flat, always: the painted chart does not wrap onto a globe (its wave marks stand off the limb and
-  // the sea fill floods the space around it). A stored 'globe' projection on old scenes is ignored.
-  const projection = 'mercator'
+  const { qid = null, interactive = true, editable = false, onAnnotationsChange = null, onPolityClick = null } = opts
+  // `let`: showScene() hands the same map another scene's pins.
+  let annotations = Array.isArray(opts.annotations) ? opts.annotations : []
+  // Flat by default. A voyage can ask for the globe (the lesson's Globe switch, Bart 2026-11-30): the
+  // same painted chart wrapped on a sphere, in black space (see groundColour).
+  let projection = opts.projection === 'globe' ? 'globe' : 'mercator'
+  // What shows around the map: sea on the flat chart (letterbox bars), black space around the globe (Bart 11-30).
+  const groundColour = () => (projection === 'globe' ? GROUND.space : GROUND.water)
   // Voyage maps can hide anachronistic detail (modern city dots/labels + political borders that
   // didn't exist yet) and pin their own period place labels. Defaults keep the normal atlas.
   //
@@ -101,7 +115,36 @@ export function renderLessonMap (el, opts = {}) {
   // showBorders). The teacher's own pins (annotations) and place labels always show.
   const { showCities = false, showBorders = false } = opts
   let layerToggles = { cities: showCities, borders: showBorders }
+  // The linked territory's look (map/territory-look.js): the scene's config.territory, and the
+  // timeline's Territory row on top of it (fill and border as 0..1, the year as the year).
+  let look = territoryLook(opts.territory)
+  // The territory's label (map/territory-label.js) and the name it shows, from the tiles.
+  let label = null
+  let inkMorphing = false
+  let polityName = null
+  let anim = territoryAnim()
+  // The OTHER territories' faint lines: a voyage map restyles them (setDetailStyle), never the switch.
+  let others = { otherColor: GROUND.line }
+  // The hand-drawn border and etching (map/territory-ink.js), once the territory layers exist.
+  let ink = null
+  // A warm that is flying the hidden map through a coming scene's views (api.warm): showScene ends it.
+  let warmCancel = null
   let placeLabels = Array.isArray(opts.labels) ? opts.labels : []
+  // A map scene of a 3D lesson (lesson.json kind 'map'): a highlighted region, a route, and a camera the writer
+  // set. Its place names (rivers, regions) show from the start: there is no ship arriving to reveal them.
+  // `let`: showScene puts another scene's region and route on this same map.
+  const regionOf = (r) => (REGION_URL.test(r?.url || '') ? r.url : null)
+  const routeOf = (r) => (Array.isArray(r) ? r : []).filter(lngLatOk).map((p) => [Number(p[0]), Number(p[1])])
+  const regionData = (u) => (u ? `${location.origin}${u}` : EMPTY_FC)
+  const routeData = (r) => (r.length >= 2 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r } } : EMPTY_FC)
+  let regionUrl = regionOf(opts.region)
+  let route = routeOf(opts.route)
+  // The scene's timeline camera, when it has one, is where the scene OPENS (Bart 11-22: the editor
+  // showed the focus pin's close-up until the playhead moved). It frames the map exactly as a
+  // writer's camera does: the pins and the territory no longer move it. `let`: showScene puts
+  // another map scene, with its own camera, on this same map.
+  let fixedCamera = openingCamera(opts.timeline, opts.camera)
+  const revealLabels = opts.revealLabels === true
   // Coerce — the inspector saves the year through a JSON config, so it can arrive as a string.
   let year = Number(opts.year)
   if (!Number.isFinite(year)) year = 1600
@@ -137,10 +180,14 @@ export function renderLessonMap (el, opts = {}) {
   // `fit: 'labels'` (set by the lesson composer on blocks that pin places) goes further: the camera
   // frames the pins and STAYS there; the polity is still highlighted, it just no longer moves the
   // camera. Without the flag, today's polity fit applies.
-  const labelsFit = opts.fit === 'labels'
-    ? labelsView({ annotations, labels: placeLabels }, { width: el.clientWidth || 1280, height: el.clientHeight || 720 })
-    : null
-  const opening = labelsFit || openingView({ annotations, labels: placeLabels })
+  const labelsFitFor = (fit) => (fit === 'labels' && !fixedCamera
+    ? labelsView({ annotations, labels: placeLabels, route }, { width: el.clientWidth || 1280, height: el.clientHeight || 720 })
+    : null)
+  let labelsFit = labelsFitFor(opts.fit)
+  const opening = fixedCamera || labelsFit || openingView({ annotations, labels: placeLabels, route })
+  // The zoom this scene opens at: a picture pinned to the map has its saved size there (map-text-projector).
+  let sceneZoom = opening.zoom
+  const maxZoomFor = () => Math.max(6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.
   const chartCfg = { ...CHART }
@@ -174,35 +221,38 @@ export function renderLessonMap (el, opts = {}) {
         ...chartSources(location.origin),
         // Teacher-authored period place labels (voyages) — filled via setLabels()/the `labels` opt.
         'lesson-labels': { type: 'geojson', data: labelsFC(placeLabels) },
+        'lesson-region': { type: 'geojson', data: regionData(regionUrl) },
+        'lesson-route': { type: 'geojson', data: routeData(route) },
       },
       layers: [
         // The painted sea, its depth glaze, the land and the olive foothills (map-chart.js).
         ...chart.under,
+        // A highlighted region (the Fertile Crescent): a green wash on the land, under the rivers and the ink.
+        ...regionLayers('lesson-region'),
         {
           id: 'rivers', type: 'line', source: 'rivers', 'source-layer': 'rivers',
-          paint: {
-            'line-color': GROUND.river,
-            'line-opacity': 0.55,
-            // Thicker for major rivers (low scalerank).
-            'line-width': ['interpolate', ['linear'], ['to-number', ['coalesce', ['get', 'scalerank'], 6]], 1, 1.4, 6, 0.4],
-          },
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: riverPaint(),   // map-chart.js: one rule for the map and the tuner
         },
         {
           // No fill overlay: the selected polity is shown as an amber RING; other territories
           // are just faint 30%-opacity borders so the terrain reads through.
           id: 'boundaries-line', type: 'line', source: 'cliopatria', 'source-layer': 'boundaries',
           filter: polityFilter(year),
-          layout: { 'line-join': 'round' },
-          paint: {
-            'line-color': ['case', ['boolean', ['feature-state', 'highlight'], false], PALETTE.highlight, GROUND.line],
-            'line-width': ['case', ['boolean', ['feature-state', 'highlight'], false], 2.6, 0.6],
-            'line-opacity': ['case', ['boolean', ['feature-state', 'highlight'], false], 1, 0.3],
-          },
+          // Always on: the linked territory's ink line shows whatever the switch says. The switch
+          // decides only whether the OTHER territories draw their faint lines (territory-look.js).
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: linePaint(look, anim, { showOthers: layerToggles.borders, otherColor: GROUND.line }),
         },
         ...chart.over,
+        // A scene's route, in the chart's ink, under every name.
+        routeLayer('lesson-route'),
         {
           id: 'city-dots', type: 'circle', source: 'cities', 'source-layer': 'cities',
           filter: cityFilter(year),
+          // hidden from the first frame when the scene says so: applyLayerToggles only runs on 'load', which waits for
+          // every tile, and a short map shot showed Istanbul and Aleppo on a map of 1750 BCE until then (11-12)
+          layout: { visibility: layerToggles.cities ? 'visible' : 'none' },
           paint: {
             'circle-radius': cityDotRadius(),
             'circle-color': GROUND.text,
@@ -215,6 +265,7 @@ export function renderLessonMap (el, opts = {}) {
           id: 'city-labels', type: 'symbol', source: 'cities', 'source-layer': 'cities',
           filter: cityFilter(year),
           layout: {
+            visibility: layerToggles.cities ? 'visible' : 'none',
             'text-field': ['get', 'name'],
             // Size AND collision priority both come from the city's importance — see map-city-scale.
             'text-size': cityTextSize(),
@@ -238,32 +289,54 @@ export function renderLessonMap (el, opts = {}) {
           // nowhere in particular.
           id: 'lesson-labels', type: 'symbol', source: 'lesson-labels',
           layout: {
-            ...placeLabelLayout({ font: ['inter'], textField: ['get', 'name'] }),
+            // Hand-lettered, beside an inked dot on the exact spot (Bart 2026-11-23).
+            ...stopLabelLayout({ textField: ['get', 'name'] }),
             'text-allow-overlap': true,
             'text-ignore-placement': true,
           },
           paint: {
-            ...placeLabelPaint(),
-            // Hidden until "arrived at" (feature-state shown), then fades in.
-            'text-opacity': ['case', ['boolean', ['feature-state', 'shown'], false], 1, 0],
+            ...stopLabelPaint(),
+            // Hidden until "arrived at" (feature-state shown), then fades in, the dot with it.
+            'text-opacity': revealLabels ? 1 : ['case', ['boolean', ['feature-state', 'shown'], false], 1, 0],
             'text-opacity-transition': { duration: 650, delay: 0 },
+            'icon-opacity': revealLabels ? 1 : ['case', ['boolean', ['feature-state', 'shown'], false], 1, 0],
+            'icon-opacity-transition': { duration: 650, delay: 0 },
           },
         },
       ],
     },
     center: opening.center,
     zoom: opening.zoom,
-    // A labels fit may frame a region closer than the atlas default (see LABELS_MAX_ZOOM).
-    maxZoom: Math.max(6, labelsFit?.zoom ?? 0),
+    bearing: opening.bearing ?? 0,
+    pitch: opening.pitch ?? 0,
+    // A labels fit (or the writer's camera) may frame a region closer than the atlas default (see LABELS_MAX_ZOOM).
+    maxZoom: maxZoomFor(),
     // A voyage revisits the same water on the way out and the way home, and the default cache is
     // small enough that a long crossing evicts the tiles the return leg is about to want — which
     // shows up as the sea reloading in a place the class has already been.
     maxTileCacheSize: 1500,
   })
 
-  if (interactive) {
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+  // The zoom buttons, and every pan/zoom handler: a timed map scene holds still, an interactive one lets the
+  // class move it. One live map plays both kinds in a lesson (setInteractive), so this is a switch.
+  const HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch']
+  let navControl = null
+  let wanted = false        // the scene lets the map move
+  let held = false          // the editor's timeline holds the camera: another layer is selected
+  const applyHandlers = () => {
+    const on = wanted && !held
+    if (on && !navControl) map.addControl(navControl = new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    if (!on && navControl) { map.removeControl(navControl); navControl = null }
+    for (const h of HANDLERS) { try { on ? map[h]?.enable() : map[h]?.disable() } catch (_) {} }
   }
+  const setInteractive = (on) => { wanted = !!on; applyHandlers() }
+  // The camera moves only while its timeline row is selected (Bart 2026-12-01: "changing and animating the camera is
+  // only possible when in the timeline the camera layer is selected"). anim/timeline-panel.js holds it otherwise.
+  map.__holdCamera = (on) => { if (held === !!on) return; held = !!on; applyHandlers() }
+  if (interactive) setInteractive(true)
+
+  // The voyage stop dot (lesson-labels' icon) is drawn on demand, so it also returns after a style reload.
+  map.on('styleimagemissing', (e) => { if (e && e.id === STOP_LABEL.dot) ensureStopDot(map) })
 
   // Highlight + fit to the target polity once tiles for this area have loaded.
   // `activeQid` is mutable so a territory can be re-linked in place (setPolity) without
@@ -306,7 +379,7 @@ export function renderLessonMap (el, opts = {}) {
     // Fit to the LARGEST polygon part so far-flung overseas territories don't zoom the map
     // out to the whole globe (e.g. France 1815–1830 still carried Guiana in South America).
     if (didFit) return
-    if (labelsFit && !force) { didFit = true; return }   // the pins own the camera; borders still draw
+    if ((labelsFit || fixedCamera) && !force) { didFit = true; return }   // the pins, or the scene's camera, own the camera; borders still draw
     const parts = []
     feats.forEach((f) => {
       const g = f.geometry
@@ -320,7 +393,9 @@ export function renderLessonMap (el, opts = {}) {
     // NOTE: map.fitBounds() is unreliable under the globe projection (it can solve to a wildly wrong
     // centre — e.g. snapping Europe to South America). Compute centre + zoom ourselves and easeTo,
     // which behaves the same in both projections.
-    map.easeTo({ ...boxView(b), duration: 800 })
+    const fitted = boxView(b)
+    map.easeTo({ ...fitted, duration: 800 })
+    sceneZoom = fitted.zoom
     didFit = true
   }
 
@@ -364,6 +439,8 @@ export function renderLessonMap (el, opts = {}) {
       highlighted = newQid
     }
     activeQid = newQid
+    polityName = null
+    updateLabel()
     if (newQid && !polityInView(newQid)) {
       didFit = false
       fitToPolity(true)
@@ -457,21 +534,31 @@ export function renderLessonMap (el, opts = {}) {
     // The mountains are the chart's own painted ridges (map-chart.js), not the Time-Map's ink set.
     Promise.resolve()
       .then(() => {
-        // Red territory wash. Only the highlighted (selected) polity is painted; others stay clear.
+        // The linked territory's wash (territory-look.js; its etching is drawn by hand, below).
+        // The wash also carries the configurator's hover, the soft pre-selection when a
+        // teacher moves over the map to pick a territory (nothing sets `hover` in the player).
         if (map.getLayer('boundaries-fill')) return
+        // Under the route (and so under the hand-drawn ink, which goes in just below the route
+        // next): the wash must never paint over its own pen line.
+        const below = map.getLayer('lesson-route') ? 'lesson-route' : (map.getLayer('city-dots') ? 'city-dots' : undefined)
         map.addLayer({
           id: 'boundaries-fill', type: 'fill', source: 'cliopatria', 'source-layer': 'boundaries',
           filter: polityFilter(year),
-          paint: {
-            'fill-color': PALETTE.highlightFill,
-            // hover = the soft pre-selection wash used by the configurator's click-to-link
-            // (nothing ever sets `hover` in the player, so it stays invisible there).
-            'fill-opacity': ['case',
-              ['boolean', ['feature-state', 'highlight'], false], 0.32,
-              ['boolean', ['feature-state', 'hover'], false], 0.12,
-              0],
-          },
-        }, map.getLayer('city-dots') ? 'city-dots' : undefined)
+          paint: washPaint(look, anim),
+        }, below)
+        // The linked territory's border and etching are drawn by hand over the map (Bart 11-23:
+        // "can we make the lines more drawn?"). Its parts come from the tiles the map already has.
+        try {
+          ink = createTerritoryInk(map, {
+            features: () => (activeQid
+              ? map.querySourceFeatures('cliopatria', { sourceLayer: 'boundaries', filter: ['all', polityFilter(year), ['==', ['get', 'Wikidata'], activeQid]] })
+              : []),
+            look: () => look,
+            anim: () => anim,
+            // While it morphs, the ink paints the wash too: the map's own fill would jump to the new year.
+            onMorph: (on) => requestAnimationFrame(() => { inkMorphing = on; paintTerritory() }),
+          })
+        } catch (e) { console.warn('lesson-map: hand-drawn territory unavailable, the map draws the line', e) }
         wirePolityPicking()
       })
       .then(() => paintLateLayers())
@@ -606,7 +693,12 @@ export function renderLessonMap (el, opts = {}) {
   }
 
   function setYear (y) {
-    year = Math.round(Number(y))
+    const next = Math.round(Number(y))
+    // The border flows into the new year's shape (Bart 11-24), unless the teacher switched Morph off.
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (next !== year && look.morph !== false && !calm) ink?.morphFromHere?.()
+    year = next
+    updateLabel()
     if (!map.getLayer('boundaries-line')) return
     map.setFilter('boundaries-line', polityFilter(year))
     if (map.getLayer('boundaries-fill')) map.setFilter('boundaries-fill', polityFilter(year))
@@ -639,21 +731,24 @@ export function renderLessonMap (el, opts = {}) {
     const paint = (layer, prop, val) => { if (map.getLayer(layer)) { try { map.setPaintProperty(layer, prop, val) } catch (_) {} } }
     paint('hcity-label', 'text-color', GROUND.text)
     paint('hcity-label', 'text-halo-color', GROUND.halo)
-    paint('lesson-labels', 'text-color', GROUND.text)
-    paint('lesson-labels', 'text-halo-color', GROUND.halo)
     const font = (layer) => { if (map.getLayer(layer)) { try { map.setLayoutProperty(layer, 'text-font', MODERN_FONT) } catch (_) {} } }
     LABEL_LAYERS.forEach(font)
     // A focus label writes the PLACE and its note in separate sections of one text-field, so the
     // hand is baked into the field itself, not just the layer font.
+    //
+    // A focus city looks like a voyage stop (Bart 11-23: "the city name and dot more like we had at the
+    // previous style"): the name hand-lettered beside the inked ring-dot (map-place-label.js STOP_LABEL).
+    // The note under a name stays in type. The plain circle stays, invisible, as what a click hits.
     if (map.getLayer('focus-label')) {
-      try { map.setLayoutProperty('focus-label', 'text-field', focusLabelLayout(MODERN_FONT)['text-field']) } catch (_) {}
+      ensureStopDot(map)
+      const layout = stopLabelLayout({ textField: focusLabelLayout(STOP_LABEL.font)['text-field'] })
+      for (const [k, v] of Object.entries(layout)) { try { map.setLayoutProperty('focus-label', k, v) } catch (_) {} }
+      for (const [k, v] of Object.entries(stopLabelPaint())) paint('focus-label', k, v)
     }
-    paint('focus-label', 'text-color', GROUND.focus.color)
-    paint('focus-label', 'text-halo-color', GROUND.focus.halo)
-    paint('focus-label', 'text-halo-width', GROUND.focus.haloWidth + 0.6)
-    paint('focus-label', 'text-halo-blur', 0.4)
-    // Letterbox bars (map narrower than the stage) match the sea.
-    try { el.style.backgroundColor = GROUND.water } catch (_) {}
+    paint('focus-dot', 'circle-opacity', 0)
+    paint('focus-dot', 'circle-stroke-opacity', 0)
+    // Letterbox bars (map narrower than the stage) match the sea; around the globe it is paper.
+    try { el.style.backgroundColor = groundColour() } catch (_) {}
   }
 
   // Show/hide anachronistic detail. Cities = both the dots and their labels (historical + modern);
@@ -665,20 +760,89 @@ export function renderLessonMap (el, opts = {}) {
     // way to read, one of which sat in the Gulf of Guinea back when the curated cities had no
     // coordinates.
     for (const l of ['city-dots', 'city-labels', 'hcity-dot', 'hcity-label']) vis(l, layerToggles.cities)
-    for (const l of ['boundaries-line', 'boundaries-fill']) vis(l, layerToggles.borders)
+    // A territory the teacher linked always shows (Bart 11-23: "Mongol Empire ... there's nothing
+    // shown on this map"). The Territory borders switch is about the atlas's OTHER territories: off,
+    // their faint lines go; the linked one stays. The fills paint only the linked (or hovered)
+    // territory, so they stay visible, which also keeps hover-to-link working with the switch off
+    // (a hidden layer cannot be hovered or clicked).
+    for (const l of ['boundaries-line', 'boundaries-fill']) vis(l, true)
+    paintTerritory()
+  }
+
+  // Put the look, the timeline's fill/border and the switch on the three territory layers.
+  // The territory's label (map/territory-label.js): its name from the tiles, the year the map shows.
+  function updateLabel () {
+    if (!look.label_year && !look.label_name && !label) return
+    if (!label) { try { label = createTerritoryLabel(map.getContainer()) } catch (_) { return } }
+    if (look.label_name && activeQid && map.getSource('cliopatria')) {
+      const f = map.querySourceFeatures('cliopatria', { sourceLayer: 'boundaries', filter: ['all', polityFilter(year), ['==', ['get', 'Wikidata'], activeQid]] })
+      const name = f.find((x) => x.properties?.Name)?.properties?.Name
+      if (name) polityName = name
+    }
+    label.update({
+      showName: look.label_name && !!activeQid,
+      showYear: look.label_year,
+      name: polityName,
+      year,
+      lang: document.documentElement.lang || 'en',
+      position: look.label_position,
+    })
+  }
+  // The name arrives with the tiles: ask again once they have.
+  map.on('idle', () => { if (look.label_name && !polityName) updateLabel() })
+  map.once('load', () => updateLabel())
+
+  function paintTerritory () {
+    updateLabel()
+    const paint = (layer, props) => {
+      if (!map.getLayer(layer)) return
+      for (const [k, v] of Object.entries(props)) { try { map.setPaintProperty(layer, k, v) } catch (_) {} }
+    }
+    paint('boundaries-line', linePaint(look, anim, { ...others, showOthers: layerToggles.borders, inked: !!ink }))
+    paint('boundaries-fill', washPaint(look, inkMorphing ? { ...anim, fill: 0 } : anim))
+    ink?.redraw()
+  }
+
+  // The timeline's Territory row. Year is keyed as a number and drawn as a whole year; it only
+  // re-filters when the whole year changes, so a slow key does not refilter every frame.
+  let keyedYear = null
+  function setTerritoryValues (values = {}) {
+    const next = territoryAnim({ ...anim, ...values })
+    if (next.fill !== anim.fill || next.border !== anim.border || next.draw !== anim.draw) { anim = next; paintTerritory() }
+    if (Number.isFinite(Number(values.year))) {
+      const y = Math.round(Number(values.year))
+      if (y !== keyedYear) { keyedYear = y; if (y !== year) setYear(y) }
+    }
   }
 
   window.__lessonMap = map // debugging + test assertions (same idea as the Time-Map's __tmMap)
 
-  return {
+  const api = {
     map,
     setYear,
+    /** The linked territory's look (config.territory), applied in place. */
+    setTerritoryLook: (stored) => { look = territoryLook(stored); paintTerritory() },
+    /** The timeline's Territory row at the playhead: { fill, border } 0..1, and/or { year }. */
+    setTerritoryValues,
+    /** What the Territory row shows when nothing is keyed. */
+    territoryValue: (property) => (property === 'year' ? year : anim[property] ?? null),
+    /** Is a territory linked? The timeline lists a Territory row only then. */
+    hasTerritory: () => !!activeQid,
+    /** The linked territory's first year in the loaded tiles (the map presets' Grow starts there), or null. */
+    territoryFromYear: () => {
+      if (!activeQid) return null
+      const years = map.querySourceFeatures('cliopatria', { sourceLayer: 'boundaries', filter: ['==', ['get', 'Wikidata'], activeQid] })
+        .map((f) => Number(f.properties?.FromYear)).filter(Number.isFinite)
+      return years.length ? Math.min(...years) : null
+    },
+    /** The teacher's focus places, [lng, lat] each: where the map presets' A to B can start. */
+    focusPoints: () => (annotations || []).map((a) => [Number(a?.lng), Number(a?.lat)]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)),
     flyToPolity: fitToPolity,
     /**
      * Projector for map-pinned text labels: converts lng/lat ⇄ percentages of `hostEl`
      * (the text-overlay host, which may not share the map container's box).
      */
-    textProjector: (hostEl) => mapTextProjector(map, hostEl),
+    textProjector: (hostEl) => mapTextProjector(map, hostEl, { refZoom: () => sceneZoom }),
     setAnnotations: (a) => anno?.update(a),
     setPolity: (id) => setPolity(id),
     /** Colour the voyage fog-of-war paints undiscovered world in. */
@@ -702,9 +866,12 @@ export function renderLessonMap (el, opts = {}) {
       if (Number(o.label_size) > 0) set(() => map.setLayoutProperty('lesson-labels', 'text-size', lblSize(Number(o.label_size))))
       if (o.city_color) set(() => map.setPaintProperty('city-labels', 'text-color', o.city_color))
       if (Number(o.city_size) > 0) set(() => map.setLayoutProperty('city-labels', 'text-size', citySize(Number(o.city_size))))
-      if (o.border_color) set(() => map.setPaintProperty('boundaries-line', 'line-color', o.border_color))
-      if (Number(o.border_width) > 0) set(() => map.setPaintProperty('boundaries-line', 'line-width', Number(o.border_width)))
-      if (o.border_opacity != null) set(() => map.setPaintProperty('boundaries-line', 'line-opacity', Number(o.border_opacity)))
+      // The other territories' lines, through the same paint as the switch and the linked territory,
+      // so a voyage's border opacity can never bring lines back with Country borders off.
+      if (o.border_color) others.otherColor = o.border_color
+      if (Number(o.border_width) > 0) others.otherWidth = Number(o.border_width)
+      if (o.border_opacity != null && Number.isFinite(Number(o.border_opacity))) others.otherOpacity = Number(o.border_opacity)
+      set(() => paintTerritory())
     },
     /** Replace the pinned place labels ([{text,lng,lat}]) and re-apply the reveal (setData clears state). */
     setLabels: (arr) => {
@@ -724,8 +891,76 @@ export function renderLessonMap (el, opts = {}) {
     },
     /** Reveal every label at once (e.g. the editor may prefer to show them all). */
     revealAllLabels: () => { revealAll = true; applyLabelReveal() },
-    /** Kept for callers; the chart is always flat (see `projection` above). */
-    setProjection: () => {},
+    /**
+     * Put another map scene on this same map: its year, territory, pins, detail switches and framing.
+     * The editor calls it when the teacher steps from one map scene to the next. Rebuilding the map
+     * for that fetched the whole chart again (its paper, its images, every tile) for a map that was
+     * already on screen; this keeps all of it and only moves the camera.
+     */
+    showScene: (o = {}) => {
+      warmCancel?.()
+      try { itinerary?.destroy() } catch (_) {}
+      itinerary = null
+      if ('interactive' in o) setInteractive(o.interactive !== false)
+      // A 3D lesson's scene brings its own place names, region and route; another scene clears them.
+      if ('labels' in o) {
+        revealedLabels.clear()
+        revealAll = o.revealLabels === true
+        placeLabels = Array.isArray(o.labels) ? o.labels : []
+        try { map.getSource('lesson-labels')?.setData(labelsFC(placeLabels)) } catch (_) {}
+        applyLabelReveal()
+      }
+      if ('region' in o) {
+        regionUrl = regionOf(o.region)
+        try { map.getSource('lesson-region')?.setData(regionData(regionUrl)) } catch (_) {}
+      }
+      if ('route' in o) {
+        route = routeOf(o.route)
+        try { map.getSource('lesson-route')?.setData(routeData(route)) } catch (_) {}
+      }
+      annotations = Array.isArray(o.annotations) ? o.annotations : []
+      anno?.update(annotations)
+      layerToggles = { cities: o.showCities === true, borders: o.showBorders === true }
+      // This scene's territory look, with its timeline back at rest until the playhead says otherwise.
+      look = territoryLook(o.territory)
+      anim = territoryAnim()
+      keyedYear = null
+      applyLayerToggles()
+      const y = Number(o.year)
+      setYear(Number.isFinite(y) ? y : 1600)
+      fixedCamera = openingCamera(o.timeline, o.camera)
+      labelsFit = labelsFitFor(o.fit)
+      map.setMaxZoom(maxZoomFor())
+      const view = { bearing: 0, pitch: 0, ...(fixedCamera || labelsFit || openingView({ annotations, labels: placeLabels, route })) }
+      // `jump`: the map was out of sight (another kind of scene, or the title): it opens on its frame, no
+      // glide across the chart from wherever the last map scene left it.
+      sceneZoom = view.zoom
+      whenStyleReady(() => (o.jump ? map.jumpTo(view) : map.easeTo({ ...view, duration: 600 })))
+      // The territory: highlight it, and fit to it once its tiles are in (unless the pins own the camera).
+      const id = o.qid || null
+      if (highlighted !== id) {
+        setHighlight(highlighted, false)
+        setHighlight(id, true)
+        highlighted = id
+      }
+      activeQid = id
+      polityName = null
+      updateLabel()
+      didFit = false
+      if (id) requestAfterTiles(fitToPolity)
+    },
+    /** Flat chart or globe, in place: the camera stays where it is (MapLibre's own setProjection). */
+    setProjection: (type) => {
+      const next = type === 'globe' ? 'globe' : 'mercator'
+      if (next === projection) return
+      projection = next
+      try { el.style.backgroundColor = groundColour() } catch (_) {}
+      try { map.setProjection({ type: next }) } catch (_) { /* style not parsed yet: the style's own projection holds */ }
+      // The camera does not move, so nothing fires 'move', and every overlay placed by map.project (stop rings and
+      // names, the HUD, pinned pictures) would keep its flat-map position. Tell them once the new projection has drawn.
+      map.once('render', () => { try { map.fire('move') } catch (_) {} })
+    },
+    getProjection: () => projection,
     beginAddFocus: () => anno?.beginAddFocus(),
 
     /**
@@ -743,6 +978,7 @@ export function renderLessonMap (el, opts = {}) {
      */
     startItinerary: ({ totalMs = null } = {}) => {
       itinerary?.destroy()
+      if (fixedCamera) return null   // the writer framed this map: it holds still while the narrator speaks
       const stops = (annotations || [])
         .filter((a) => a && a.type === 'focus')
         .map((a, i) => ({ lng: Number(a.lng), lat: Number(a.lat), number: i + 1 }))
@@ -758,6 +994,45 @@ export function renderLessonMap (el, opts = {}) {
       return itinerary
     },
     pauseItinerary: () => itinerary?.pause(),
+    stopItinerary: () => { try { itinerary?.destroy() } catch (_) {} itinerary = null },
+    setInteractive,
+    /**
+     * Load the tiles of the views a coming scene will show, before it shows them (Bart 11-24: "I don't
+     * want to see the loading of tiles anymore"). `prefetch` only fetches them, so the browser has them
+     * when the map asks; it is safe while the map is on screen. `warm` flies the map itself through the
+     * views, so the tiles are decoded and in its own cache: only while the map is out of sight. A
+     * showScene ends a warm that is still running.
+     *
+     * @param {Array<{center:[number,number], zoom:number, pitch?:number}>} views
+     */
+    prefetch: (views) => prefetchTiles(map, views, { width: el.clientWidth, height: el.clientHeight }),
+    /** warm() through a map scene's own frames. Only while the map is out of sight. */
+    warmScene: (cfg) => api.warm(sceneViews(cfg || {}, { width: el.clientWidth, height: el.clientHeight })),
+    /** prefetch() for a map scene's own frames (its opening, and its timeline camera's path). */
+    prefetchScene: (cfg) => {
+      const size = { width: el.clientWidth, height: el.clientHeight }
+      return prefetchTiles(map, sceneViews(cfg || {}, size), size)
+    },
+    warm: (views) => {
+      warmCancel?.()
+      const list = (views || []).filter(Boolean)
+      if (!list.length) return Promise.resolve()
+      let cancelled = false
+      const back = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }
+      const done = () => { warmCancel = null }
+      warmCancel = () => { cancelled = true; done() }
+      const step = (i) => new Promise((resolve) => {
+        if (cancelled || i >= list.length) return resolve()
+        try { map.jumpTo(list[i]) } catch (_) { return resolve() }
+        let t = null
+        const next = () => { clearTimeout(t); map.off('idle', next); resolve(step(i + 1)) }
+        t = setTimeout(next, WARM_STEP_MS)
+        map.once('idle', next)
+      })
+      return new Promise((resolve) => whenStyleReady(() => resolve(step(0)))).then(() => {
+        if (!cancelled) { try { map.jumpTo(back) } catch (_) {} done() }
+      })
+    },
     resumeItinerary: () => itinerary?.resume(),
 
     destroy: () => {
@@ -765,9 +1040,15 @@ export function renderLessonMap (el, opts = {}) {
       try { anno?.destroy() } catch (_) {}
       try { untune?.() } catch (_) {}
       try { chartPaper.remove() } catch (_) {}
+      try { ink?.destroy() } catch (_) {}
+      try { label?.destroy() } catch (_) {}
       try { map.remove() } catch (_) {}
+      if (window.__lessonMapApi === api) window.__lessonMapApi = null
     },
   }
+  // The timeline reaches the Territory row through this (anim/scene-objects.js), as it reaches the camera through __lessonMap.
+  window.__lessonMapApi = api
+  return api
 }
 
 // Expose for inline Alpine/blade use without a bundler import.

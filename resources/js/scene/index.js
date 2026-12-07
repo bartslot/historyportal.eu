@@ -7,6 +7,7 @@ export { GameTimerOverlay } from './GameTimerOverlay.js';
 export { QuizOverlay } from './QuizOverlay.js';
 export { QuizEditorSlides } from './QuizEditorSlides.js';
 export { TextOverlayLayer } from './TextOverlayLayer.js';
+export { pictureColors } from './backing-panel.js';
 // layersIdentity belongs on the PUBLIC surface, not just in the module: step3-scene-configurator
 // reaches for it through window.LessonScene (which is this module), and a function that exists in
 // the file but not here is a TypeError at the call site with a perfectly good definition sitting
@@ -15,3 +16,4 @@ export { ArtworkOverlay, artObjId, layersSignature, layersIdentity, normalizeLay
 export { mountWizardScene } from './wizard-bridge.js';
 export { BackgroundMusic, createBackgroundMusic } from './background-music.js';
 export { Sfx } from './sfx.js';
+export { previewSceneTransition } from './transition-preview.js';

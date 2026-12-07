@@ -6,6 +6,10 @@
     'editable' => false,   // Configure step: the hover menu that duplicates or deletes the scene
     // What LessonProblems found on this scene (the editor passes them; null = the old status dot).
     'problems' => null,
+    // The Livewire component the clicks go to: '$parent.' inside SceneRail.
+    'call'     => '',
+    // Scene numbers this scene's choices jump to (SceneLinks); the tag shows them, or "End" for an ending.
+    'leadsTo'  => [],
 ])
 
 {{-- data-thumb / data-thumb-selected let the rail's @container "compact" rules (timeline.blade)
@@ -26,7 +30,7 @@
 @endif
 <button type="button"
         wire:key="scene-thumb-{{ $scene->id }}"
-        wire:click="selectScene({{ $scene->id }})"
+        wire:click="{{ $call }}selectScene({{ $scene->id }})"
         data-scene-id="{{ $scene->id }}"
         data-thumb
         aria-label="{{ $sceneAriaLabel }}"
@@ -35,8 +39,9 @@
             'group relative shrink-0 aspect-video rounded-md overflow-hidden transition-all',
             'w-full' => $wide,
             'w-32' => ! $wide,
-            'ring-2 ring-primary ring-offset-2 ring-offset-slate-900'        => $selected,
-            'ring-1 ring-slate-700/50 hover:ring-slate-500'                    => ! $selected && $scene->status !== 'failed',
+            // selected: marked by the attribute (the rail moves it in the browser, timeline.blade markSelected)
+            'data-thumb-selected:ring-2 data-thumb-selected:ring-primary data-thumb-selected:ring-offset-2 data-thumb-selected:ring-offset-slate-900',
+            'ring-1 ring-slate-700/50 hover:ring-slate-500'                    => $scene->status !== 'failed',
             'ring-1 ring-error/50'                                          => $scene->status === 'failed',
         ])>
     {{-- Full thumbnail (image / year / place / badges). Hidden by the compact @container rule. --}}
@@ -84,11 +89,12 @@
              (generation failed / file removed) onerror hides it, revealing the placeholder
              instead of the browser's broken-image glyph. --}}
         <div class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-slate-800/60 text-panel-hint">
-            <x-lesson.icon-story class="h-6 w-6 opacity-80" />
+            <svg class="h-6 w-6 opacity-80" viewBox="0 0 53 45" aria-hidden="true"><use href="#rail-story"/></svg>
             <span class="text-2xs tracking-widest">{{ __('SCENE') }} {{ $scene->order }}</span>
         </div>
         @if ($scene->image_path)
             <img src="{{ \App\Support\MediaUrl::of($scene->image_path) }}"
+                 loading="lazy" decoding="async"
                  onerror="this.style.display='none'"
                  class="relative w-full h-full object-cover" alt="" />
         @endif
@@ -104,6 +110,15 @@
     @if ($number !== null)
         <span data-micro-label class="absolute left-1.5 top-1 text-3xs font-semibold leading-none text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
             {{ $number }}
+        </span>
+    @endif
+
+    @if (($scene->config['ending'] ?? false) === true || $leadsTo !== [])
+        {{-- Where this scene's choices lead: the same quiet micro-label as the number above it, no accent. --}}
+        <span data-scene-leads-to data-micro-label
+              class="absolute left-1.5 top-4 text-3xs font-semibold leading-none text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+              data-tooltip="{{ ($scene->config['ending'] ?? false) === true ? __('The lesson ends here') : __('Choices lead to scene :n', ['n' => implode(', ', $leadsTo)]) }}">
+            {{ ($scene->config['ending'] ?? false) === true ? __('End') : '→ '.implode(', ', $leadsTo) }}
         </span>
     @endif
 
@@ -131,49 +146,26 @@
 </button>
 
 @if ($canDelete)
-    {{-- Hover (or keyboard focus) reveals a "..." that opens Duplicate / Delete (Bart 11-03: "not delete but a
-         little menu"). A native popover: it sits in the top layer, so the rail's overflow never clips it, and
-         Escape / a click outside close it for free. data-no-drag so grabbing it doesn't start a reorder.
-         Delete has no confirm: its toast offers Undo, which is the gentler version of asking. --}}
-    <button type="button"
-            data-no-drag
-            data-scene-menu="{{ $scene->id }}"
-            popovertarget="scene-menu-{{ $scene->id }}"
-            title="{{ __('Scene options') }}"
-            aria-label="{{ __('Scene options') }}"
-            class="absolute -right-2 -top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full
-                   border border-slate-600 bg-slate-900 text-slate-300 opacity-0 transition
-                   hover:border-primary hover:text-white
-                   focus-visible:opacity-100 group-hover/thumb:opacity-100">
-        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-        </svg>
-    </button>
-    <ul id="scene-menu-{{ $scene->id }}" popover data-no-drag
-        x-data
-        x-on:beforetoggle="if ($event.newState === 'open') { const r = document.querySelector('[data-scene-menu=&quot;{{ $scene->id }}&quot;]').getBoundingClientRect(); $el.style.left = (r.right + 6) + 'px'; $el.style.top = r.top + 'px' }"
-        class="menu m-0 hidden w-44 open:flex rounded-box border border-slate-700 bg-base-200 p-1 text-sm shadow-none"
-        style="position: fixed; inset: auto;">
+    {{-- Hover (or keyboard focus) reveals the "..." menu (components/ui/more-menu). Delete has no confirm: its
+         toast offers Undo, which is the gentler version of asking. --}}
+    <x-ui.more-menu id="scene-menu-{{ $scene->id }}" :label="__('Scene options')" data-scene-menu="{{ $scene->id }}"
+                    class="absolute -right-2 -top-2 z-10 flex opacity-0 focus-visible:opacity-100 group-hover/thumb:opacity-100">
         <li>
             <button type="button" data-scene-duplicate="{{ $scene->id }}"
-                    wire:click.stop="duplicateScene({{ $scene->id }})" wire:loading.attr="disabled"
+                    wire:click.stop="{{ $call }}duplicateScene({{ $scene->id }})" wire:loading.attr="disabled"
                     x-on:click="$el.closest('[popover]').hidePopover()">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
-                </svg>
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#rail-duplicate"/></svg>
                 {{ __('Duplicate scene') }}
             </button>
         </li>
         <li>
             <button type="button" data-scene-delete="{{ $scene->id }}" class="text-error"
-                    wire:click.stop="deleteScene({{ $scene->id }})" wire:loading.attr="disabled"
+                    wire:click.stop="{{ $call }}deleteScene({{ $scene->id }})" wire:loading.attr="disabled"
                     x-on:click="$el.closest('[popover]').hidePopover()">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                </svg>
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#rail-delete"/></svg>
                 {{ __('Delete scene') }}
             </button>
         </li>
-    </ul>
+    </x-ui.more-menu>
 </div>
 @endif

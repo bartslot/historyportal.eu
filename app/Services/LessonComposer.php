@@ -164,12 +164,12 @@ class LessonComposer
             $lesson->avatar_id = $narrator->id;
         }
 
-        // The title screen style (a comic candidate's folder, 'logo', 'letters' or 'plain'), only when the spec
+        // The title screen style (a comic candidate's folder, 'logo', 'letters', 'comic-america' or 'plain'), only when the spec
         // says: a spec that does not leave the teacher's choice alone, and null there means the default.
         if (array_key_exists('title_style', $spec)) {
             $style = TitlePoster::key($spec['title_style'] === null ? null : (string) $spec['title_style']);
             if ($spec['title_style'] !== null && $style === null) {
-                throw new \InvalidArgumentException("Spec title_style '{$spec['title_style']}' is not a candidate name (lowercase letters, digits, dashes), 'logo', 'letters' or 'plain'.");
+                throw new \InvalidArgumentException("Spec title_style '{$spec['title_style']}' is not a candidate name (lowercase letters, digits, dashes), 'logo', 'letters', 'comic-america' or 'plain'.");
             }
             $lesson->title_style = $style;
         }
@@ -227,6 +227,7 @@ class LessonComposer
                 'quiz' => $this->quizScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'team' => $this->teamScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'predict' => $this->predictScene($lesson, $sceneSpec, $order, ++$gameIndex),
+                'caravan' => $this->caravanScene($lesson, $sceneSpec, $order, ++$gameIndex),
                 'gallery' => $this->galleryScene($lesson, $sceneSpec, $order),
                 'map' => $this->mapScene($lesson, $sceneSpec, $order),
                 'voyage' => $this->voyageScene($lesson, $sceneSpec, $order),
@@ -746,7 +747,7 @@ class LessonComposer
                     'date_label' => (string) ($s['date_label'] ?? ''),
                     'story' => (string) ($s['story'] ?? ''),
                     'images' => $images,
-                ],
+                ] + (is_bool($s['clickable'] ?? null) ? ['button' => $s['clickable']] : []),
             ],
         ]);
     }
@@ -845,14 +846,16 @@ class LessonComposer
 
         foreach (array_values($questions) as $i => $q) {
             $options = array_values((array) ($q['o'] ?? []));
-            if (count($options) < 2) {
+            $open = ($q['t'] ?? null) === \App\Models\QuizQuestion::TYPE_OPEN;   // typed answer, no options
+            if (! $open && count($options) < 2) {
                 continue;
             }
             $lesson->quizQuestions()->create([
                 'scene_id' => $scene->id,     // scene-scoped, so the two quizzes never share a pool
                 'order' => $i,
+                'type' => $open ? \App\Models\QuizQuestion::TYPE_OPEN : \App\Models\QuizQuestion::TYPE_CHOICE,
                 'question' => (string) ($q['q'] ?? ''),
-                'options' => $options,
+                'options' => $open ? [] : $options,
                 'correct_index' => (int) ($q['c'] ?? 0),
                 'asks_ahead' => $isPre,
                 'explanation' => $q['e'] ?? null,
@@ -887,6 +890,40 @@ class LessonComposer
             'script_segment' => $s['script'] ?? $predict['question'],
             'status' => 'pending',
             'config' => ['predict' => $predict],
+        ]);
+
+        if (! empty($s['backdrop'])) {
+            $this->library->attachLibraryBackdrop($scene, (string) $s['backdrop'], $order);
+        }
+
+        return $scene;
+    }
+
+    /**
+     * The caravan board game on team devices (App\Services\Caravan): the class screen opens a run and
+     * the teams play it on their own devices. The map and its numbers live in CaravanBoard, so the
+     * scene carries only an optional title. An optional `script` is the narrated intro.
+     *
+     * @param  array<string,mixed>  $s
+     */
+    private function caravanScene(Lesson $lesson, array $s, int $order, int $gameIndex): Scene
+    {
+        $title = trim(strip_tags((string) ($s['title'] ?? '')));
+
+        $scene = $lesson->scenes()->create([
+            'order' => $order,
+            'kind' => 'game',
+            'game_type' => 'caravan',
+            'game_segment_index' => $gameIndex,
+            // The chapter bar's estimate: a class plays the road for about half an hour.
+            'duration_seconds' => 1800,
+            'background_color' => '#0f172a',
+            'chapter_name' => $s['chapter'] ?? ($title !== '' ? $title : null),
+            'location' => $s['location'] ?? null,
+            'year' => $s['year'] ?? null,
+            'script_segment' => $s['script'] ?? null,
+            'status' => 'pending',
+            'config' => ['caravan' => array_filter(['title' => $title])],
         ]);
 
         if (! empty($s['backdrop'])) {

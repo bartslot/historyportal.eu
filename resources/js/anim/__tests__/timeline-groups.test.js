@@ -21,7 +21,7 @@ describe('groupsFor', () => {
     const groups = groupsFor('text')
     expect(groups.map((g) => g.id)).toEqual(['transform', 'appearance'])
     expect(groups[0].props.map((p) => p.key)).toEqual(['x', 'y', 'w', 'scale', 'rotation'])
-    expect(groups[1].props.map((p) => p.key)).toEqual(['blur', 'opacity', 'color', 'colorOpacity'])
+    expect(groups[1].props.map((p) => p.key)).toEqual(['blur', 'opacity', 'color', 'colorOpacity', 'reveal', 'revealWords'])
   })
 
   it('keeps the kind-specific shapes as their own groups: Arrow and Tail', () => {
@@ -193,5 +193,14 @@ describe('twirling groups', () => {
     ]
     expect(p.sectionKeyTimes('text:1', 'transform')).toEqual([1, 2, 3])
     expect(p.sectionKeyTimes('text:1', 'appearance')).toEqual([])
+  })
+})
+
+describe('a 3D layer size in metres (Bart 11-17: "everything should be in metres, 170 is 1 meter 70")', () => {
+  it('shows a picture with a known height as metres, stepping 5 cm', () => {
+    expect(displayOf('s25', 'scale', { baseM: 1.42 })).toEqual({ scale: 1.42, unit: 'm', step: 0.05, decimals: 2 })
+  })
+  it('keeps a percent when the height is unknown (the sky)', () => {
+    expect(displayOf('s25', 'scale').unit).toBe('%')
   })
 })

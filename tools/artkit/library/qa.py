@@ -13,7 +13,7 @@
 import numpy as np
 
 INK_L = 40.0
-INK_BAND = {'sky': None, 'bg': (0.015, 0.08), 'ground': (0.03, 0.14)}
+INK_BAND = {'sky': None, 'bg': (0.015, 0.08), 'ground': (0.03, 0.14), 'band': (0.04, 0.35), 'field': (0.04, 0.35), 'terrain': (0.01, 0.32), 'horizon': (0.002, 0.2), 'cloud': (0.02, 0.25)}   # band: open water is mostly wash
 INK_BAND_DEFAULT = (0.18, 0.42)   # inside the silhouettes
 PALETTE_GATE = 16.0
 INK_KEPT_GATE = 0.50
@@ -85,6 +85,13 @@ def ink_band(layer: str) -> tuple[float, float] | None:
     return INK_BAND.get(layer, INK_BAND_DEFAULT)
 
 
-def ink_ok(layer: str, coverage: float) -> bool:
+# a front view has fewer surfaces to hatch: the 11-10 front-on room inks measured 0.13-0.18 and were right
+FRONT_INK_MIN = 0.11
+
+
+def ink_ok(layer: str, coverage: float, view: str = 'three-quarter') -> bool:
     band = ink_band(layer)
-    return band is None or band[0] <= coverage <= band[1]
+    if band is None:
+        return True
+    low = min(band[0], FRONT_INK_MIN) if view == 'front' else band[0]
+    return low <= coverage <= band[1]

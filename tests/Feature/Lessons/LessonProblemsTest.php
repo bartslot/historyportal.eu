@@ -105,7 +105,6 @@ class LessonProblemsTest extends TestCase
             [['status' => 'failed', 'error_message' => 'Ollama script request failed'], 'The script could not be written.', 'script'],
             [['status' => 'failed', 'error_message' => 'Something odd: 0xDEAD'], 'Something went wrong while making this scene.', null],
             [['script_segment' => 'A new text the teacher wrote.', 'audio_script_hash' => sha1('The old text.')], 'The voice belongs to an older text.', 'audio'],
-            [['image_path' => null], 'This scene has no picture yet.', 'image'],
             [['audio_path' => null], 'This scene has no voice yet.', 'audio'],
             [['image_path' => 'lessons/gone.webp'], 'The picture file is missing.', 'image'],
             [['audio_path' => 'lessons/gone.m4a'], 'The voice file is missing.', 'audio'],
@@ -115,6 +114,15 @@ class LessonProblemsTest extends TestCase
             $this->assertSame([$message, $fix], [$p['message'], $p['fix']], $message);
             $this->assertSame($i + 1, $p['order']);
         }
+    }
+
+    public function test_a_scene_without_a_picture_plays_on_black_and_is_no_problem(): void
+    {
+        // Bart, 2026-11-30: a scene may have no picture, just a black background.
+        $lesson = $this->lesson();
+        $this->scene($lesson, 1, ['image_path' => null, 'shots' => null]);
+
+        $this->assertSame([], LessonProblems::for($lesson));
     }
 
     public function test_an_outdated_voice_is_amber_a_failure_is_red(): void
@@ -133,6 +141,13 @@ class LessonProblemsTest extends TestCase
         $lesson = $this->lesson();
         $this->scene($lesson, 1, ['image_path' => null, 'config' => ['background_gradient' => ['from' => '#223366', 'to' => '#aa6633', 'angle' => 135]]]);
         $this->assertSame([], LessonProblems::for($lesson));
+    }
+
+    public function test_a_3d_scenes_missing_still_is_no_problem_the_editor_redraws_it(): void
+    {
+        $lesson = $this->lesson();
+        $this->scene($lesson, 1, ['kind' => 'stage25d', 'image_path' => 'lessons/1/scenes/1/still-gone.jpg', 'audio_path' => null, 'audio_script_hash' => null]);
+        $this->assertSame([], array_values(array_filter(LessonProblems::for($lesson), fn (array $p) => $p['kind'] === 'stage25d' && $p['step'] === 'image')));
     }
 
     public function test_a_scene_of_voice_lines_and_a_map_need_no_single_voice_or_picture(): void
@@ -189,7 +204,8 @@ class LessonProblemsTest extends TestCase
         $lesson = $this->lesson();
         $failed = $this->scene($lesson, 1, ['status' => 'failed', 'error_message' => 'TTS service returned no audio.']);
         $stale = $this->scene($lesson, 2, ['script_segment' => 'New.', 'audio_script_hash' => sha1('Old.')]);
-        $noPicture = $this->scene($lesson, 3, ['image_path' => null]);
+        // A picture that was set and whose file is gone; no picture at all is not a problem any more.
+        $noPicture = $this->scene($lesson, 3, ['image_path' => "lessons/{$lesson->id}/gone.webp"]);
         $this->scene($lesson, 4, ['status' => 'failed', 'error_message' => 'Something odd']);
 
         $component = Livewire::actingAs($this->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $lesson]);

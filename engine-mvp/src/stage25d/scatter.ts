@@ -1,13 +1,16 @@
 // Strewn ground, pure parts: grass clumps over the floor and bushes on the horizon, as upright sprites (billboards).
 // Which sprites stand on a ground follows that ground's tags (grass on a grass floor, nothing on ice); where they
 // stand is seeded per scene, so the same scene always looks the same. The GL side is scatter-gl.ts.
-import { isBandPicture, viewWidthAt } from './layout'
+import { isBandPicture, sharpWidth, viewWidthAt } from './layout'
 import type { Asset, Library } from './types'
 
 /** One picture to strew: a library plant, or one cell of a sprite sheet (cell: uv [u0, v0, du, dv], v 0 at the top). */
-export interface Sprite { asset: string; file: string; tags: string[]; height_m: number; aspect: number; cell: [number, number, number, number] }
-/** One strewn sprite: where it stands (metres), how tall, which pick, its sway phase. */
-export interface Clump { x: number; z: number; h: number; pick: number; phase: number }
+/** px: the picture's own height in px (a sheet cell's), so a clump is never drawn taller than its px allow (layout.ts
+ *  sharpWidth). lod: the far, low-detail copy of its file (Asset.lod), the same layout. */
+/** key: names it in set.strew.plants: the asset id, a sheet cell as 'asset#n'. */
+export interface Sprite { key: string; asset: string; file: string; tags: string[]; height_m: number; aspect: number; cell: [number, number, number, number]; px?: number; lod?: string }
+/** One strewn sprite: where it stands (metres), how tall, which pick, its sway phase, drawn mirrored or not. */
+export interface Clump { x: number; z: number; h: number; pick: number; phase: number; flip?: boolean }
 
 /** At most this many clumps per scene (classroom laptops). */
 export const CLUMP_MAX = 600
@@ -50,12 +53,15 @@ const isPlant = (a: Asset) => a.layer !== 'ground' && a.layer !== 'sky' && a.lay
 export function spritesOf(lib: Library): Sprite[] {
   const sheets = lib.assets.filter((a) => a.kind === 'sheet')
   if (sheets.length) {
-    return sheets.flatMap((a) => (a.cells ?? []).map((c): Sprite => ({ asset: a.id, file: a.file, tags: c.tags, height_m: c.height_m, aspect: (c.rect[2] * a.w) / Math.max(1, c.rect[3] * a.h), cell: c.rect })))
+    return sheets.flatMap((a) => (a.cells ?? []).map((c, n): Sprite => ({ key: `${a.id}#${n}`, asset: a.id, file: a.file, tags: c.tags, height_m: c.height_m, aspect: (c.rect[2] * a.w) / Math.max(1, c.rect[3] * a.h), cell: c.rect, px: c.rect[3] * a.h, lod: a.lod })))
   }
-  return lib.assets.filter(isPlant).map((a) => ({ asset: a.id, file: a.file, tags: a.tags, height_m: a.height_m, aspect: a.w / Math.max(1, a.h), cell: [0, 0, 1, 1] }))
+  return lib.assets.filter(isPlant).map((a) => ({ key: a.id, asset: a.id, file: a.file, tags: a.tags, height_m: a.height_m, aspect: a.w / Math.max(1, a.h), cell: [0, 0, 1, 1], px: a.h, lod: a.lod }))
 }
 
 const shares = (s: Sprite, groundTags: string[]) => s.tags.some((t) => !PLAIN.includes(t) && groundTags.includes(t))
+
+/** The low plants a teacher can strew on any floor (set.strew.plants): every clump that is not a tree. */
+export const lowPlants = (sprites: Sprite[]): Sprite[] => sprites.filter((s) => s.height_m <= CLUMP_MAX_M && !s.tags.includes('tree'))
 
 /** The low plants that grow on a ground with these tags. */
 export const clumpPicks = (sprites: Sprite[], groundTags: string[]): Sprite[] =>
@@ -83,10 +89,17 @@ export function scatter(spec: ScatterSpec): Clump[] {
   const r = rng(spec.seed)
   const z0 = Math.max(spec.from, spec.front + CLUMP_CLEAR_M), z1 = Math.max(z0, spec.to)
   const out: Clump[] = []
+  let last = -1
   for (let i = 0; i < n; i++) {
     const z = z0 * Math.pow(z1 / z0, r())
-    const pick = Math.floor(r() * spec.picks.length)
-    out.push({ z, x: (r() * 2 - 1) * ACROSS * viewWidthAt(z), h: spec.picks[pick].height_m * (0.7 + 0.6 * r()) * (spec.size ?? 1), pick, phase: r() * Math.PI * 2 })
+    // never the same plant twice running, and half of them mirrored (PM 11-15: "the same plant repeated in a line")
+    let pick = Math.floor(r() * spec.picks.length)
+    if (pick === last && spec.picks.length > 1) pick = (pick + 1) % spec.picks.length
+    last = pick
+    const s = spec.picks[pick], x = (r() * 2 - 1) * ACROSS * viewWidthAt(z)
+    // never taller than its px allow from the house camera: near the lens a 360 px tuft was blown up to 1.5 m (Bart 11-15)
+    const h = Math.min(s.height_m * (0.7 + 0.6 * r()) * (spec.size ?? 1), s.px ? sharpWidth(s.px, z) : Infinity)
+    out.push({ z, x, h, pick, phase: r() * Math.PI * 2, flip: r() < 0.5 })
   }
   return out.sort((a, b) => b.z - a.z)
 }

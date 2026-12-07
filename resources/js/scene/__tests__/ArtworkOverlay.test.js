@@ -8,12 +8,14 @@ const layer = (extra = {}) => ({ asset_id: 1, url: '/a.png', x: 50, y: 58, scale
 describe('ArtworkOverlay — resize handles', () => {
   const chrome = (el, id = 'art_1') => el.querySelector(`[data-layer-chrome="${id}"]`)
 
-  it('gives a layer eight handles — four corners and four edges — hidden until selected', () => {
+  // Bart 2026-11-30: on a picture the middle handles crop; the corners still resize.
+  it('gives a picture four resize corners and four crop handles, hidden until selected', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
     overlay.setLayers([layer()])
 
-    expect(el.querySelectorAll('[data-scale-handle]')).toHaveLength(8)
+    expect(el.querySelectorAll('[data-scale-handle]')).toHaveLength(4)
+    expect([...el.querySelectorAll('[data-crop-handle]')].map(h => h.dataset.cropHandle).sort()).toEqual(['b', 'l', 'r', 't'])
     expect(chrome(el).style.display).toBe('none')
   })
 
@@ -21,7 +23,7 @@ describe('ArtworkOverlay — resize handles', () => {
   it('offers an axis cursor on the edges and a diagonal one on the corners', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
-    overlay.setLayers([layer()])
+    overlay.setLayers([layer({ url: null, embed: { type: 'video', src: '/v' } })])
 
     const cursors = [...chrome(el).querySelectorAll('[data-scale-handle]')].map(h => h.style.cursor)
     expect(cursors.filter(c => c === 'ns-resize')).toHaveLength(2)
@@ -108,7 +110,8 @@ describe('ArtworkOverlay — blend mode', () => {
     const ch = el.querySelector('[data-layer-chrome="art_1"]')
     expect(ch.parentElement).toBe(el)                 // sibling of the node, not a child
     expect(ch.style.mixBlendMode).toBe('')
-    expect(ch.querySelectorAll('[data-scale-handle]')).toHaveLength(8)
+    expect(ch.querySelectorAll('[data-scale-handle]')).toHaveLength(4)
+    expect(ch.querySelectorAll('[data-crop-handle]')).toHaveLength(4)
   })
 
   it('blends in playback too, or the editor would be lying about the result', () => {
@@ -209,6 +212,174 @@ describe('ArtworkOverlay — pinned to the map', () => {
     expect(saved.at(-1)).toMatchObject({ anchor: 'screen', lng: null, lat: null })
   })
 
+  // Bart 11-22, Bukhara: a picture pinned to a place 4,000 km off the map's view sat off the stage,
+  // and letting go of the pin left it there.
+  it('brings a layer pinned off the map back onto the stage when it is unpinned', () => {
+    const el = host()
+    const saved = []
+    const overlay = new ArtworkOverlay(el, { onChange: (id, t) => saved.push(t) })
+    overlay.setProjector(projector())
+    overlay.setLayers([pinned({ lng: -300, lat: 4 })])   // projects to x -250%
+
+    expect(overlay.togglePin(1)).toBe(false)
+    expect(saved.at(-1)).toMatchObject({ anchor: 'screen', x: 10, y: 54 })
+    expect(node(el).style.left).toBe('10%')
+  })
+
+  it('leaves an unpinned layer where it is when it was already on the stage', () => {
+    const el = host()
+    const saved = []
+    const overlay = new ArtworkOverlay(el, { onChange: (id, t) => saved.push(t) })
+    overlay.setProjector(projector())
+    overlay.setLayers([pinned({ lng: -45, lat: 2 })])     // x 5%, y 52%
+
+    overlay.togglePin(1)
+    expect(saved.at(-1)).toMatchObject({ anchor: 'screen', x: 5, y: 52 })
+  })
+
+  // Bart 11-26, the Marco Polo route drawn on the map: pinned by hand it grew by PIN_ZOOM_GROWTH, not with the map,
+  // so in play (another zoom) the lines slid off the route they were traced over.
+  describe('a drawing pinned to the map follows the map exactly', () => {
+    const sized = (w = 1600, h = 900) => {
+      const el = host()
+      el.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h, x: 0, y: 0 })
+      return el
+    }
+    const zoomed = (z, ref = 3) => ({ ...projector(), zoom: () => z, refZoom: () => ref })
+    const drawing = (extra = {}) => layer({ strokes: [{ points: [[0, 0], [1, 1]] }], drawn: { x: 50, y: 50, width: 10, height: 10 }, ...extra })
+
+    it('keeps the map view when it is pinned by hand, and saves it', () => {
+      const saved = []
+      const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
+      const proj = zoomed(4)
+      overlay.setProjector(proj)
+      overlay.setLayers([drawing({ x: 60, y: 50 })])
+
+      overlay.togglePin(1)
+      expect(saved.at(-1)).toMatchObject({ anchor: 'map', scale: 1, geo: { zoom: 4, px: 900, w: 1600 } })
+      // one zoom step out halves it, exactly like the map (not 1/sqrt 2)
+      proj.zoom = () => 3
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(20)
+    })
+
+    // Bart 12-01: every pinned picture, not only a drawing, stays on its place as the map zooms.
+    it('a picture pinned by hand keeps its size now, then follows the map exactly', () => {
+      const saved = []
+      const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
+      const proj = zoomed(5)   // the teacher zoomed in two steps past the opening zoom before pinning
+      overlay.setProjector(proj)
+      overlay.setLayers([layer({ x: 60, y: 50 })])
+      const before = overlay._heightPct(overlay._layers[0])
+
+      overlay.togglePin(1)
+      expect(saved.at(-1)).toMatchObject({ anchor: 'map', geo: { zoom: 5, px: 900, w: 1600 } })
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before)   // no jump on pinning
+      proj.zoom = () => 4
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before / 2)
+      proj.zoom = () => 8
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before * 8)
+    })
+
+    it('a picture pinned before this keeps its saved size at the opening zoom, and follows the map from there', () => {
+      const overlay = new ArtworkOverlay(sized())
+      const proj = zoomed(3, 3)
+      overlay.setProjector(proj)
+      overlay.setLayers([layer({ anchor: 'map', lng: 10, lat: -20 })])
+      const atOpening = overlay._heightPct(overlay._layers[0])
+      proj.zoom = () => 1
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(atOpening / 4)
+    })
+
+    it('gives an old pinned drawing the view of its opening zoom, so it looks the same there and follows the map', () => {
+      const saved = []
+      const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
+      const proj = zoomed(3, 3)
+      overlay.setProjector(proj)
+      overlay.setLayers([drawing({ anchor: 'map', lng: 10, lat: -20 })])
+      const before = overlay._heightPct(overlay._layers[0])
+
+      expect(overlay.adoptDrawingGeo()).toBe(1)
+      expect(saved.at(-1)).toMatchObject({ geo: { zoom: 3, px: 900, w: 1600 } })
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before)
+      proj.zoom = () => 5
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(before * 4)
+      expect(overlay.adoptDrawingGeo()).toBe(0)   // once
+    })
+
+    it('uses the current zoom on a voyage, whose projector has no opening zoom', () => {
+      const saved = []
+      const overlay = new ArtworkOverlay(sized(), { onChange: (id, t) => saved.push(t) })
+      overlay.setProjector({ ...projector(), zoom: () => 4, refZoom: () => NaN })
+      overlay.setLayers([drawing({ anchor: 'map', lng: 10, lat: -20 })])
+      expect(overlay.adoptDrawingGeo()).toBe(1)
+      expect(saved.at(-1)).toMatchObject({ geo: { zoom: 4, px: 900, w: 1600 } })
+      expect(overlay._heightPct(overlay._layers[0])).toBeCloseTo(40)
+    })
+
+    it('knows a drawing from the editor payload flag alone (the strokes stay on the server)', () => {
+      const overlay = new ArtworkOverlay(sized(), { onChange: () => {} })
+      overlay.setProjector(zoomed(3, 3))
+      overlay.setLayers([layer({ drawing: true, anchor: 'map', lng: 10, lat: -20 })])
+      expect(overlay.adoptDrawingGeo()).toBe(1)
+    })
+
+    it('never touches a drawing in the player', () => {
+      const overlay = new ArtworkOverlay(sized(), { readonly: true })
+      overlay.setProjector(zoomed(3, 3))
+      overlay.setLayers([drawing({ anchor: 'map', lng: 10, lat: -20 })])
+      expect(overlay.adoptDrawingGeo()).toBe(0)
+    })
+  })
+
+  // Bart 11-30, the Hormuz stalls on scene 6021: keyed in a 1367 px editor stage, played full screen they
+  // took another path over the map, and every map move snapped them back to their pin between keys.
+  describe('a pinned picture moved by its keys', () => {
+    const sized = (w, h) => {
+      const el = host()
+      el.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h, x: 0, y: 0 })
+      return el
+    }
+
+    it('travels over the same places in a bigger stage: its keys scale about the centre', () => {
+      const el = sized(2000, 1000)
+      const overlay = new ArtworkOverlay(el, { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      overlay.setLayerProp(1, 'y', 30)
+      expect(overlay._layers[0].x).toBeCloseTo(60)
+      expect(overlay._layers[0].y).toBeCloseTo(40)
+    })
+
+    it('stays where its keys put it when the map moves', () => {
+      const overlay = new ArtworkOverlay(sized(1000, 500), { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setLayerProp(1, 'x', 70)
+      overlay.refreshPositions()
+      expect(overlay._layers[0].x).toBe(70)
+    })
+
+    it('a picture on the stage, not pinned, keeps its keys as they are', () => {
+      const overlay = new ArtworkOverlay(sized(2000, 1000), { readonly: true })
+      overlay.setProjector(projector())
+      overlay.setLayers([layer()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      expect(overlay._layers[0].x).toBe(70)
+    })
+
+    it('the editor shows the keys as they are (it is the stage they were set in)', () => {
+      const overlay = new ArtworkOverlay(sized(2000, 1000))
+      overlay.setProjector(projector())
+      overlay.setLayers([pinned()])
+      overlay.setKeyBox({ w: 1000, h: 500 })
+      overlay.setLayerProp(1, 'x', 70)
+      expect(overlay._layers[0].x).toBe(70)
+    })
+  })
+
   it('refuses to pin when there is no map to pin to', () => {
     const el = host()
     const overlay = new ArtworkOverlay(el)
@@ -232,9 +403,9 @@ describe('ArtworkOverlay — live preview while dragging a control', () => {
 
     overlay.setLayerProp(1, 'tint', '#00ff00')
 
-    // A duotone carries the colour as matrix coefficients, not as a hex literal: pure green is
-    // red 0, green 1, blue 0.
-    expect(el.querySelector('filter').innerHTML).toContain('0 0 0 0 0 0 1 0 0 0 0 0 0 0 0')
+    // A duotone carries the colour as matrix coefficients, not as a hex literal: black ink goes to
+    // pure green (red 0, green 1, blue 0), white stays white.
+    expect(el.querySelector('filter').innerHTML).toContain('1.0000 0 0 0 0.0000 0.0000 0 0 0 1.0000 1.0000 0 0 0 0.0000')
   })
 
   it('applies a blend change immediately', () => {
@@ -445,7 +616,39 @@ describe('keeping the canvas steady while a teacher edits', () => {
 
     overlay.syncProps([layer({ width: null })])
 
-    expect(node.style.width).not.toBe('30%')
+    expect(node.style.width).toBe('max-content')
+  })
+
+  /**
+   * THE SQUEEZE. A scale or height repaint on a layer with no width used to clear the node's
+   * inline width to '', which is width:auto: on an absolutely placed box that is shrink-to-fit,
+   * capped by the room left between its left edge and the stage's right edge. The picture's
+   * max-width:100% followed the box down while its height held, so a figure standing on the
+   * right of the stage came back from a save squeezed sideways (lesson 149, scene 5767).
+   */
+  it('keeps a layer with no width on max-content when its scale or height is repainted', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ x: 90 })])
+    const node = el.querySelector('[data-layer-id="art_1"]')
+    const img = node.querySelector('img')
+
+    overlay.setLayerProp(1, 'scale', 1.5)
+    expect(node.style.width).toBe('max-content')
+    expect(img.style.width).toBe('auto')
+    expect(img.style.maxWidth).toBe('none')
+
+    overlay.syncProps([layer({ x: 90, height: 50, scale: 1.5 })])
+    expect(node.style.width).toBe('max-content')
+    expect(img.style.maxWidth).toBe('none')
+  })
+
+  it('never lets the picture of a layer with no width be capped by its box', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer()])
+
+    expect(el.querySelector('[data-layer-id="art_1"] img').style.maxWidth).toBe('none')
   })
 })
 
@@ -521,3 +724,117 @@ describe('picturePoint', () => {
   })
 })
 
+
+describe('how far a figure has moved from its saved spot', () => {
+  it('reports the timeline moving a figure, in px of the stage, for the balloon it speaks (Bart 11-16)', () => {
+    const el = host()
+    Object.defineProperty(el, 'clientWidth', { value: 1000 })
+    Object.defineProperty(el, 'clientHeight', { value: 500 })
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ x: 50, y: 58 })])
+    expect(overlay.shiftPx(1)).toEqual([0, 0])
+
+    overlay.setLayerProp(1, 'x', 60)   // a keyframe moves him 10% right
+    overlay.setLayerProp(1, 'y', 54)
+    expect(overlay.shiftPx(1).map((v) => Math.round(v))).toEqual([100, -20])
+
+    overlay.setLayers([layer({ x: 60, y: 54 })])   // saved there: that is his spot now
+    expect(overlay.shiftPx(1)).toEqual([0, 0])
+  })
+})
+
+describe('ArtworkOverlay lock (the layer menu)', () => {
+  it('a lock changes the signature, so the canvas picks it up', () => {
+    const l = { asset_id: 1, url: 'a.webp', x: 10, y: 10 }
+    expect(layersSignature([l])).not.toBe(layersSignature([{ ...l, locked: true }]))
+    expect(layersIdentity([l])).toBe(layersIdentity([{ ...l, locked: true }]))
+  })
+})
+
+describe('ArtworkOverlay — crop and circle mask', () => {
+  const node = (el) => el.querySelector('[data-layer-id="art_1"]')
+
+  it('makes the box the part that is left and keeps the whole picture behind the clip', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ crop: { l: 0, t: 0.25, r: 0, b: 0.25 } })])
+    const n = node(el)
+    expect(n.style.height).toBe('20%')                     // half of the 40% picture
+    const img = n.querySelector('img')
+    expect(img.style.height).toBe('200%')
+    expect(img.style.top).toBe('-50%')
+    expect(img.style.clipPath).toContain('inset(25% 0% 25% 0%)')
+  })
+
+  it('applies a crop and a circle live, and Reset brings the whole picture back in place', () => {
+    const el = host()
+    const changes = []
+    const overlay = new ArtworkOverlay(el, { onChange: (id, t) => changes.push(t) })
+    overlay.setLayers([layer()])
+    overlay.setLayerProp(1, 'crop', { l: 0.2 })
+    overlay.setLayerProp(1, 'mask_shape', 'circle')
+    expect(node(el).querySelector('img').style.position).toBe('absolute')
+    expect(node(el).querySelector('.art-ambient').style.clipPath).toContain('circle(')
+    overlay.resetCrop(1)
+    expect(changes.at(-1).crop).toBeNull()
+    expect(node(el).querySelector('img').style.position).toBe('')
+  })
+
+  it('syncs a saved crop without a rebuild', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer()])
+    const before = node(el)
+    expect(overlay.syncProps([layer({ crop: { r: 0.3 } })])).toBe(true)
+    expect(node(el)).toBe(before)
+    expect(overlay.syncProps([layer({ crop: { r: 0.3, l: 0 } })])).toBe(true)
+  })
+
+  it('a sprite sheet or a video is never cropped', () => {
+    const el = host()
+    const overlay = new ArtworkOverlay(el)
+    overlay.setLayers([layer({ embed: { type: 'video', src: '/v' }, url: null, crop: { l: 0.4 } })])
+    expect(el.querySelectorAll('[data-crop-handle]')).toHaveLength(0)
+    expect(node(el).style.height).toBe('40%')
+  })
+})
+
+describe('typing a pinned picture\'s latitude and longitude', () => {
+  it('moves it to that place on the map at once', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ anchor: 'map', lng: 0, lat: 0 })])
+
+    overlay.setLayerProp(1, 'lat', '20')
+    overlay.setLayerProp(1, 'lng', '-10')
+
+    const node = overlay.host.querySelector('[data-layer-id]')
+    expect([node.style.left, node.style.top]).toEqual(['40%', '30%'])
+    expect(overlay._layers[0]).toMatchObject({ lng: -10, lat: 20 })
+  })
+
+  it('leaves a picture on the screen where it is', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ x: 20, y: 30 })])
+    overlay.setLayerProp(1, 'lat', '20')
+    expect(overlay.host.querySelector('[data-layer-id]').style.top).toBe('30%')
+  })
+})
+
+describe('a saved scene coming back after a typed place', () => {
+  it('keeps a pinned picture on its new place, not the stale stage x/y the server still has', () => {
+    const overlay = new ArtworkOverlay(host())
+    overlay.setProjector({ project: (lng, lat) => ({ x: 50 + lng, y: 50 - lat }), unproject: (x, y) => ({ lng: x - 50, lat: 50 - y }) })
+    overlay.setLayers([layer({ anchor: 'map', lng: 0, lat: 0, x: 50, y: 50 })])
+    overlay.setLayerProp(1, 'lat', '20')   // typed: the picture is now at y 30
+
+    // The save comes back: lat is 20, but x/y are the 50/50 the server had before.
+    expect(overlay.syncProps([layer({ anchor: 'map', lng: 0, lat: 20, x: 50, y: 50 })])).toBe(true)
+
+    const node = overlay.host.querySelector('[data-layer-id]')
+    expect(node.style.top).toBe('30%')
+    overlay.refreshPositions()   // and a map move after it still finds the place
+    expect(node.style.top).toBe('30%')
+  })
+})

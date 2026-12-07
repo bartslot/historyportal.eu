@@ -66,6 +66,7 @@ def test_cut_separates_objects_keeps_enclosed_holes_out_and_anchors_on_the_floor
 def test_ink_bands_reject_too_little_and_engraving_dense():
     assert not qa.ink_ok('prop', 0.10) and qa.ink_ok('prop', 0.30) and not qa.ink_ok('prop', 0.60)
     assert qa.ink_ok('sky', 0.0)
+    assert qa.ink_ok('prop', 0.14, 'front') and not qa.ink_ok('prop', 0.14) and not qa.ink_ok('prop', 0.08, 'front')
 
 
 def test_every_era_palette_names_its_colours_in_the_prompt():
@@ -98,3 +99,50 @@ def test_cut_parts_of_the_sheet_prompt_ask_for_green_except_where_nothing_is_cut
     assert '#00FF00' in prompts.colour_prompt('prop', 'nl-golden-age') and '#00FF00' in prompts.colour_prompt('bg', 'nl-golden-age')
     assert '#00FF00' not in prompts.colour_prompt('sky', 'nl-golden-age') and '#00FF00' not in prompts.colour_prompt('ground', 'nl-golden-age')
     assert '#00FF00' not in prompts.ink_prompt('prop', 'nl-golden-age', 'a crate')
+
+
+def test_a_cut_piece_sits_on_its_floor_line_and_a_band_loses_its_drawn_cut_line():
+    sheet = np.zeros((120, 300, 3), np.uint8)
+    sheet[...] = (0, 255, 0)
+    sheet[30:80, 20:280] = (150, 190, 210)   # a strip of water
+    sheet[78:80, 20:280] = (20, 20, 20)      # the cut drawn as an ink line along its bottom
+    (piece,) = cut.cut_sheet(sheet, 'band')
+    rgba = piece['rgba']
+    assert rgba[-1, :, 3].max() > 128, 'no transparent margin under the floor line'
+    assert rgba[-1, rgba[-1, :, 3] > 128, :3].mean() > 90, 'the drawn cut line is gone'
+    assert abs(rgba.shape[0] - 48) <= 3
+
+
+def test_a_tiled_strip_runs_on_from_its_right_end_into_its_left_end():
+    strip = np.zeros((4, 400, 4), np.uint8)
+    strip[..., 3] = 255
+    strip[:, :, 0] = np.linspace(0, 255, 400).astype(np.uint8)   # dark at the left, light at the right: a hard seam
+    out = cut.tile_seam(strip, 96)
+    assert out.shape[1] == 304
+    assert abs(int(out[0, 0, 0]) - int(strip[0, 304, 0])) <= 2, 'the first column continues where the cut-off end was'
+    assert abs(int(out[0, 95, 0]) - int(strip[0, 95, 0])) <= 2, 'after the fade it is the painting itself'
+
+
+def test_a_floor_tile_repeats_both_ways():
+    tile = np.zeros((400, 400, 4), np.uint8)
+    tile[..., 3] = 255
+    tile[..., 0] = np.linspace(0, 255, 400).astype(np.uint8)[None, :]
+    tile[..., 1] = np.linspace(0, 255, 400).astype(np.uint8)[:, None]
+    out = cut.tile_both(tile, 96)
+    assert out.shape[:2] == (304, 304)
+    assert abs(int(out[0, 0, 0]) - int(tile[0, 304, 0])) <= 2 and abs(int(out[0, 0, 1]) - int(tile[304, 0, 1])) <= 2
+
+
+def test_a_floor_is_coloured_edge_to_edge_never_on_white_paper():
+    text = prompts.colour_prompt('ground', 'nl-prehistory')
+    assert 'no white paper showing' in text and 'stay pure untouched white' not in text
+
+
+def test_a_low_piece_beside_a_tall_one_is_the_same_row():
+    alpha = np.zeros((400, 600))
+    alpha[20:300, 400:500] = 1      # tall cupboard, right
+    alpha[200:300, 50:200] = 1      # low table, left
+    alpha[220:300, 250:350] = 1     # chest, middle
+    alpha[340:390, 50:150] = 1      # a second row
+    starts = [b[1].start for b, _ in cut.objects(alpha)]
+    assert starts == [50, 250, 400, 50], starts

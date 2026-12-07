@@ -8,6 +8,9 @@ import { initTooltips } from './tooltip.js';
 import { watchCarousels } from './carousel.js';
 import { easingPreview } from './easing-preview.js';
 import { animationTimeline } from './anim/timeline-panel.js';
+import { animationPresets } from './anim/presets-picker.js';
+import { stage25dWater } from './scene/stage25d/water-panel.js';
+import { characterExpressions, timelineFace } from './character/face-keys.js';
 import { setupHeroLessonDemo } from './hero/lesson-demo.js';
 import { setupSiteHeader } from './site-header.js';
 import { setupLandingReveal } from './landing-reveal.js';
@@ -18,6 +21,7 @@ import { clampToViewport, restorePosition, savePosition, defaultPosition, isView
 import './dev/tuner.js';
 import { settingsPanelTuner } from './dev/settings-panel-tuner.js';
 import { layerSizeRow } from './ui/layer-size-row.js';
+import { elapsed } from './ui/elapsed.js';
 import { resizeHandle, onResize } from './ui/resize-handle.js';
 import { layerAngleRow } from './ui/angle-dial.js';
 import { initScrub } from './ui/scrub.js';
@@ -27,14 +31,18 @@ import { initRangeFill } from './ui/range-fill.js';
 import { initNumericFields } from './ui/numeric-field.js';
 import { layerOverlay, setLayerPropEverywhere, selectLayerEverywhere } from './scene/layer-overlays.js';
 import { isTypingTarget } from './ui/keyboard.js';
+import { installEditSteps } from './editor/edit-steps.js';
 import { routePaste, OBJECTS_MARK } from './ui/paste-router.js';
 import { initDragScroll } from './ui/drag-scroll.js';
 import { imageGrid, initImageZoom } from './ui/image-grid.js';
-import { lessonMusicTempo, sceneMusicPreview } from './scene/music-preview.js';
+import { lessonMusicTempo, sceneMusicPreview, songListPreview } from './scene/music-preview.js';
 import { installTitleStagePick } from './editor/title-stage-pick.js';
+import { installStageZoom } from './editor/stage-zoom.js';
 import { drawTool } from './editor/draw-layer.js';
 import { pendingCode as pendingTestSession } from './test-session/pending.js';
 import { resolveDrop, shieldListFromAlpine } from './scene/object-list-drop.js';
+import './scene/choices-preview.js';   // the Choices layer shown on the editor's stage while it is selected
+import './scene/editor-hud.js';   // the team's hearts and silver on the editor's stage, at the playhead
 
 window.Sortable = Sortable;
 // The editor's object list: which band of the stage a dropped row lands in (object-list-drop.test.js).
@@ -42,6 +50,7 @@ window.__objectListDrop = resolveDrop;
 window.__objectListShield = shieldListFromAlpine;
 // The editor's stage: a click on the title screen's title opens its field (step3 @script).
 window.installTitleStagePick = installTitleStagePick;
+window.installStageZoom = installStageZoom;
 // Uitknippen: a double-click on any picture on the canvas opens it (editor/cutout-dialog.js, loaded on first use).
 window.addEventListener('image-edit:open', (e) => {
     document.documentElement.style.cursor = 'progress';   // the first time its code still has to come in
@@ -50,6 +59,11 @@ window.addEventListener('image-edit:open', (e) => {
 });
 // Tekenen: pen, line and arrow over the scene, each saved as its own layer: x-data="drawTool()".
 window.drawTool = drawTool;
+// Several accounts in one lesson: who is where, scene locks, Take over (editor/collab.js).
+// Loaded only when an editor page asks for it, so pages without the editor do not carry it.
+window.startLessonCollab = (wire, config) => import('./editor/collab.js').then((m) => m.startLessonCollab(wire, config));
+// The story map: the lesson's scenes and choices as cards and lines (editor/story-map.js), fetched the first time it opens.
+window.loadStoryMap = () => import('./editor/story-map.js');
 
 // Geometry for <x-ui.floating-window>, exposed as globals for the same reason as the factories
 // below: the component's x-data has to call them without depending on alpine:init ordering. The
@@ -88,6 +102,8 @@ window.onboardingTour = createTour;
 // Scene inspector > Music > Preview: x-data="sceneMusicPreview(@js($trackUrls))".
 window.sceneMusicPreview = sceneMusicPreview;
 window.lessonMusicTempo = lessonMusicTempo;
+// The song list (components/wizard/song-list.blade.php): x-data="songListPreview()".
+window.songListPreview = songListPreview;
 
 // The About page's product tour, the same spotlight over screenshots: x-data="screenshotTour(@js($config))".
 window.screenshotTour = createScreenshotTour;
@@ -106,6 +122,8 @@ window.settingsPanelTuner = settingsPanelTuner;
 // holds it — a lock that recomputes its ratio from the rounded fields drifts a square out of
 // square with every individual step still looking right, so it is not left in a template.
 window.layerSizeRow = layerSizeRow;
+// A generation's running time beside its spinner: <x-ui.elapsed when="..." />.
+window.elapsed = elapsed;
 
 // Every picture grid a teacher browses: x-data="imageGrid({ id, kind })" owns the size slider,
 // and ONE delegated listener zooms any [data-zoom] tile at the cursor (long press on touch opens
@@ -144,12 +162,20 @@ initNumericFields();
 // The wizard's Timeline tab: x-data="animationTimeline({...})". Registered from a bundled
 // module because the dock is morphed in, and a <script> that arrives through a morph never runs.
 window.animationTimeline = animationTimeline;
+// A figure's Animation section: x-data="animationPresets(layerId, presets)".
+window.animationPresets = animationPresets;
+// A picture's Water rows and its Paint the water brush: x-data="stage25dWater(layerId)".
+window.stage25dWater = stage25dWater;
+window.characterExpressions = characterExpressions;
+window.__timelineFace = timelineFace;
 
 // "Is someone typing?" — the guard every global shortcut owes a teacher before it takes a key.
 // A global as well as an import because the wizard's own shortcuts (⌘Z, Delete) live in an inline
 // <script> that cannot import a module, and they used to carry their own copy of the same test.
 // See resources/js/ui/keyboard.js.
 window.__isTypingTarget = isTypingTarget;
+// The scene editor's undo: every press or typing burst is its own step. See resources/js/editor/edit-steps.js.
+installEditSteps();
 // Cmd/Ctrl-V in the scene editor: image, object copy or plain text. See resources/js/ui/paste-router.js.
 window.__routePaste = routePaste;
 window.__pasteObjectsMark = OBJECTS_MARK;
@@ -159,6 +185,8 @@ window.__pasteObjectsMark = OBJECTS_MARK;
 // The wizard step views await this before touching window.LessonScene.
 // Quick mask (Instant Alpha) for an image layer: only the wizard's Mask dialog loads it.
 window.loadQuickMask = () => import('./scene/quick-mask.js');
+// The editor's map scenes (MapLibre, ~1.1 MB): fetched with the first map scene. Sets window.renderLessonMap.
+window.loadLessonMap = () => import('./lesson-map.js');
 
 window.loadLessonScene = () => import('./scene/index.js').then((module) => {
     window.LessonScene = module;

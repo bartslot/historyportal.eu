@@ -1,6 +1,7 @@
 // Pure stage maths: where a layer stands, how big it is, and where the camera is at time t.
 // Metres everywhere. The house camera stands at x 0, eye height, looking down +z with a small fixed tilt.
-import type { Asset, CamPose, CameraMotion, CameraMotionKind, CameraMove, Depth, Ease, GroundBand, LayerKey, MotionKind, MotionSpec, Scene, SceneLayer } from './types'
+import type { Asset, CamPose, CameraMotion, CameraMotionKind, CameraMove, Depth, Ease, GroundBand, LayerGroup, LayerKey, MotionKind, MotionSpec, Scene, SceneLayer } from './types'
+import { isBust } from './blink'
 
 /** Distance from the house camera to each depth plane. Wide gaps between them = strong parallax on a truck. */
 /** near: framing tufts, reeds and stones at the frame's bottom edge (partly out of frame), in front of fg */
@@ -17,6 +18,47 @@ export const COVER_MARGIN = 1.6             // wide strips (sky, tileable bg) sp
  *  views wide, its height from the picture's own aspect. */
 export const BAND_VIEWS = 3
 export const bandWidth = (z: number) => BAND_VIEWS * viewWidthAt(z)
+/** A ground band repeats sideways this many times, centred (Bart 11-12: "the terrains have to be repeating"): a moving
+ *  camera never finds its edge. A picture that is not tileable repeats mirrored (ground-gl nearWrapU), so no seam shows. */
+export const BAND_REPEAT = 7
+/** Where a point across a repeated picture (u 0..1 over all `n` copies) falls in one copy of it; every other copy
+ *  mirrored when `mirror`. */
+export function tileU(u: number, n: number, mirror: boolean): number {
+  const t = u * n, i = Math.floor(t), f = t - i
+  return mirror && i % 2 === 1 ? 1 - f : f
+}
+/** The frame the stage's terrain is made sharp for (px wide, 16:9): the default camera in the editor and the player.
+ *  A terrain picture (far strip, tiled screen, ground strip, ground band) is never drawn wider than its own px at this
+ *  frame from the house camera (Bart 11-15: "with every layer the terrain is bloated"): blown up, a 1536 px far strip
+ *  stretched over 1.6 views went soft, a 1530 px band over three views showed each px three screen px wide. */
+export const REF_FRAME_W = 1440
+/** The widest a picture `px` px wide may stand at distance z (metres) and still show at least one px per screen px. */
+export const sharpWidth = (px: number, z: number): number => (px / REF_FRAME_W) * viewWidthAt(z)
+/** How far a far backdrop (asset layer bg) may be drawn past its own px: the one place softness reads as distance. */
+export const BACKDROP_UPSCALE = 2
+/** How many copies side by side make at least `span` wide: odd, so one copy stands centred on the picture's x. */
+export const copiesToCover = (copy: number, span: number): number => {
+  const n = Math.max(1, Math.ceil(span / Math.max(copy, 1e-6) - 1e-9))
+  return n % 2 ? n : n + 1
+}
+/** One copy of a ground band at distance z, before the teacher's Size: the picture at its own size (height_m tall, its
+ *  aspect wide), never wider than BAND_VIEWS views, nor than its px allow (sharpWidth). A 6 m verge strip stood 27 m
+ *  tall as three views; now it is 6 m, and the floor in front of it shows. No height_m: the old three views. */
+export const bandCopyWidth = (a: Pick<Asset, 'w' | 'h' | 'height_m'>, z: number): number =>
+  Math.min(bandWidth(z), sharpWidth(a.w, z), a.height_m > 0 ? (a.height_m * a.w) / Math.max(1, a.h) : Infinity)
+/** A ground band or a tiled row is mixed (layer.ts bombed, the GLSL twin): every BOMB_SPAN of a picture shows another
+ *  window of it, flipped at random and cross-faded over BOMB_SEAM into the next, so the same plant never stands in a row
+ *  at even spacing (PM 11-15). Windows follow each other by the golden ratio: two side by side are never alike. */
+export const BOMB_SPAN = 0.5
+export const BOMB_SEAM = 0.25
+const bombHash = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v) }
+/** Where a point `t` picture widths across a mixed plane falls on the picture (u 0..1): its own window, seam ignored. */
+export function bombU(t: number): number {
+  const w = t / BOMB_SPAN, i = Math.floor(w), f = w - i
+  const room = 1 - BOMB_SPAN * (1 + BOMB_SEAM)
+  const o = ((i * 0.618034 + 0.2 * bombHash(i, 1)) % 1 + 1) % 1 * room
+  return o + (bombHash(i, 2) > 0.5 ? 1 + BOMB_SEAM - f : f) * BOMB_SPAN
+}
 /** A band's height in metres: the look's band height (k, a share of its distance) times its distance. Stands the hill
  *  crest a little above the one behind (k ~0.15), so the hunebed at 22 m shows and the 40 m crest sits near the horizon. */
 export const bandHeight = (z: number, k: number) => k * z
@@ -106,14 +148,16 @@ export const cameraFront = (s: Pick<Scene, 'camera' | 'camera_more'>): number =>
  * front: the scene's cameraFront. Its plane stands at least BAND_NEAR_M in front of that camera, so it is always in the
  * frame; its draw slot stays at the teacher's distance, so it still covers what stands behind that.
  */
-export function bandPose(band: GroundBand, t: number, k: number, w0: number, h0: number, skyline: number, front = HOUSE.z) {
+export function bandPose(band: GroundBand, t: number, k: number, w0: number, h0: number, skyline: number, front = HOUSE.z, copyAt: (z: number) => number = bandWidth, n0 = BAND_REPEAT) {
   const now = layerAt({ ...band, depth: 'bg' }, t)
   const set = Math.min(BAND_Z[1], Math.max(BAND_Z[0], now.z ?? band.z))
   const z = Math.max(set, front + BAND_NEAR_M)
-  const across = bandWidth(z) / w0
-  const h = h0 * across * now.scale
+  // one copy at its size here (copyAt: bandCopyWidth for a band, three views for a terrain's far edge) times Size; as
+  // many copies side by side as cover BAND_REPEAT x three views, whatever the Size: the band's edge never shows
+  const w = copyAt(z) * now.scale, h = (h0 * w) / w0
+  const n = copiesToCover(w, BAND_REPEAT * bandWidth(z))
   return {
-    z, h, w: w0 * across * now.scale, sx: across * now.scale, sy: across * now.scale,
+    z, h, w, n, sx: (w * n) / (w0 * n0), sy: h / h0,
     x: (now.x - 0.5) * viewWidthAt(z), y: stripBottom(z, k, h, skyline), alphaIndex: bandSlot(set), opacity: now.opacity,
   }
 }
@@ -126,7 +170,7 @@ export interface Placement { x: number; y: number; z: number; w: number; h: numb
 /** Where a layer's anchor stands and the plane's size. x 0..1 = left..right edge of the house view at that depth. */
 /** horizon: metres the far landscape (bg) stands higher (set.horizon, teacher-editable). Draw order leaves the even
  *  slot below each layer for its contact stain (stainIndex), so a stain is drawn after farther layers, before its own. */
-export function placeLayer(asset: Asset, layer: Pick<SceneLayer, 'depth' | 'x' | 'y' | 'scale' | 'rotation' | 'z'>, order: number, horizon = 0, land = horizon): Placement {
+export function placeLayer(asset: Asset, layer: Pick<SceneLayer, 'depth' | 'x' | 'y' | 'scale' | 'rotation' | 'z'>, order: number, horizon = 0, land = horizon, skyCoverK = COVER_MARGIN): Placement {
   const depth = layer.depth
   const z = distanceOf(layer) - order * SAME_DEPTH_STEP_M
   const span = viewWidthAt(z)
@@ -137,7 +181,7 @@ export function placeLayer(asset: Asset, layer: Pick<SceneLayer, 'depth' | 'x' |
     // the backdrop, ALWAYS (tiled or one painting): covers the view box at its distance, horizon a little below the
     // frame's bottom edge. A tiled sky repeats across the box; one painting is cover-fit, never stretched (the box's
     // bottom edge stays put, the spare height goes up into the sky, the spare width splits left and right).
-    const boxW = span * COVER_MARGIN
+    const boxW = span * skyCoverK
     const boxH = boxW / ASPECT
     const y = -boxH * 0.12 + (layer.y ?? 0)   // the teacher's Height lifts (or lowers) the whole sky
     if (asset.tileable_x) return { x: 0, y, z, w: boxW, h: boxH, uRepeat: boxW / (boxH * (asset.w / asset.h)), alphaIndex, rotation: 0 }
@@ -146,10 +190,17 @@ export function placeLayer(asset: Asset, layer: Pick<SceneLayer, 'depth' | 'x' |
   }
   // an untiled bg STRIP (asset layer bg, not a prop placed at depth bg) is one painting that must cover its depth's
   // view (COVER_MARGIN wide); never narrower
-  const coverH = asset.layer === 'bg' && !asset.tileable_x ? (span * COVER_MARGIN * asset.h) / asset.w : 0
-  const h = Math.max(asset.height_m * (layer.scale ?? 1), coverH)
+  const strip = asset.layer === 'bg' && !asset.tileable_x
+  const coverH = strip ? (span * skyCoverK * asset.h) / asset.w : 0
+  // a ground strip or a tiled screen is never drawn larger than its px allow (sharpWidth). A far backdrop keeps its world
+  // size (PM 11-15: the Alps lost their peaks at 29 m): distance hides softness, up to BACKDROP_UPSCALE. A backdrop too
+  // small to cover the view repeats sideways instead, mirrored (stage.ts), one copy centred. Props and figures keep theirs.
+  const terrain = strip || !!asset.tileable_x || isGroundStrip(asset)
+  const sharpH = terrain ? ((asset.layer === 'bg' ? BACKDROP_UPSCALE : 1) * sharpWidth(asset.w, z) * asset.h) / asset.w : Infinity
+  const h = Math.min(Math.max(asset.height_m * (layer.scale ?? 1), coverH), sharpH)
   const natW = h * (asset.w / asset.h)
-  const w = asset.tileable_x ? Math.max(natW, span * COVER_MARGIN) : natW
+  const copies = strip ? copiesToCover(natW, span * skyCoverK) : 1
+  const w = asset.tileable_x ? Math.max(natW, span * skyCoverK) : natW * copies
   const x = asset.tileable_x ? 0 : ((layer.x ?? 0.5) - 0.5) * span
   // sky-depth props (clouds) float: their anchor sits at 30-60 % of the view height at that distance; the far landscape
   // strip stands `horizon` higher, and a picture on the ground stands on the ground there (groundHeight): rising onto
@@ -157,7 +208,7 @@ export function placeLayer(asset: Asset, layer: Pick<SceneLayer, 'depth' | 'x' |
   // stands from there like a ground band (stripBottom): lifted, its crest would stand up into the sky.
   const ground = asset.layer === 'bg' ? (depth === 'bg' ? horizon : 0) : isGroundStrip(asset) ? 0 : groundHeight(distanceOf(layer), land)
   const y = depth === 'sky' ? z * Math.tan(fovRad(HOUSE.fov) / 2) * 0.45 : ground
-  return { x, y: y + (layer.y ?? 0), z, w, h, uRepeat: asset.tileable_x ? w / natW : 1, alphaIndex, rotation: layer.rotation ?? 0 }
+  return { x, y: y + (layer.y ?? 0), z, w, h, uRepeat: asset.tileable_x ? w / natW : copies, alphaIndex, rotation: layer.rotation ?? 0 }
 }
 
 /** set.horizon for 'auto': metres the far strip moves up (down if negative) so its land line (landTop: share of the
@@ -175,6 +226,11 @@ export function autoHorizon(landTop: number, stripH: number, order = 0, target =
 export const stainIndex = (layerAlphaIndex: number) => layerAlphaIndex - STAIN_SLOT_GAP
 /** How far below its layer a stain draws: less than one layer step (placeLayer's SAME_DEPTH_STEP_M), so it lands between. */
 export const STAIN_SLOT_GAP = 0.002
+
+/** Draw slot of a picture's cast shadow: before its caster and before anything standing at the farthest point the
+ *  shadow reaches on the ground (z + run when it falls away from the camera), so whatever stands on it covers it. */
+export const castSlot = (casterSlot: number, z: number, run: number): number =>
+  Math.min(stainIndex(casterSlot), bandSlot(Math.max(z + Math.max(0, run), 1)) - 2 * STAIN_SLOT_GAP)
 
 /** Named eases (camera moves, layer keys). Exported: the director adds its named ease here, not a copy. */
 export const EASES: Record<Ease, (k: number) => number> = {
@@ -195,6 +251,16 @@ export function shotAt(scene: Scene, t: number): { cam: CameraMove | null; t: nu
   const shots = [scene.camera, ...(scene.camera_more ?? [])].filter(Boolean) as CameraMove[]
   const cam = [...shots].reverse().find((c) => (c.at_s ?? 0) <= t) ?? shots[0] ?? null
   return { cam, t: cam ? t - (cam.at_s ?? 0) : t }
+}
+
+/** How wide the sky must be (times the house view at its distance) for every frame the scene's own camera reaches:
+ *  zoomed out wider than the house (fov) or panned sideways (x). Never narrower than COVER_MARGIN, so a scene with a
+ *  still house camera keeps its sky exactly as before (Bart 11-11: a camera at fov 75 showed the sky's edges). */
+export function skyCover(s: Pick<Scene, 'camera' | 'camera_more'>, z: number = DEPTH_Z.sky): number {
+  const poses = [s.camera, ...(s.camera_more ?? [])].filter(Boolean).flatMap((c) => [{ ...HOUSE, ...c!.from }, { ...HOUSE, ...c!.from, ...c!.to }])
+  const house = Math.tan(fovRad(HOUSE.fov) / 2)
+  const span = viewWidthAt(z)
+  return poses.reduce((k, p) => Math.max(k, COVER_MARGIN * (Math.tan(fovRad(p.fov) / 2) / house) + (2 * Math.abs(p.x)) / span), COVER_MARGIN)
 }
 
 /** Camera pose t seconds into a scene; a scene without a move holds the house pose. */
@@ -232,6 +298,11 @@ const LAYER_FIELDS = ['x', 'y', 'z', 'scale', 'opacity', 'rotation'] as const
 /** A layer's x/y/scale/opacity/rotation at time t: its own values, moved by keyframes (eased in-out between keys).
  *  Each field moves along the keys that name it, so a key that only sets x leaves y's own run alone. */
 export function layerAt(layer: SceneLayer, t: number): LayerNow {
+  const own = ownAt(layer, t)
+  return layer._group ? inGroup(own, distanceOf({ depth: layer.depth, z: own.z }), layer._group, t) : own
+}
+
+function ownAt(layer: Pick<SceneLayer, 'x' | 'y' | 'z' | 'scale' | 'opacity' | 'rotation' | 'keys'>, t: number): LayerNow {
   const base: LayerNow = { z: layer.z, x: layer.x ?? 0.5, y: layer.y ?? 0, scale: layer.scale ?? 1, opacity: layer.opacity ?? 1, rotation: layer.rotation ?? 0 }
   const all = layer.keys ?? []
   if (!all.length) return base
@@ -243,8 +314,44 @@ export function layerAt(layer: SceneLayer, t: number): LayerNow {
   return out
 }
 
-/** One field along the keys that name it, eased in-out between them; null when no key names it. */
-function keyedAt(all: readonly LayerKey[], field: keyof LayerKey, t: number): number | null {
+/** Nearer than this a grouped layer is never carried (a group pulled through the camera). */
+const GROUP_NEAR_M = 0.5
+
+/** A group's own values at time t (its keys eased like a layer's): where its middle stands, its size, turn and fade. */
+export function groupAt(group: LayerGroup, t: number): Required<LayerNow> {
+  const now = ownAt({ ...group, x: group.x ?? group.rest.x, z: group.z ?? group.rest.z }, t)
+  return { ...now, z: now.z ?? group.rest.z }
+}
+
+/** One layer's values carried by its group, as a parent node carries its children in Babylon (TransformNode): in metres,
+ *  so the group keeps its depth (a near child stays near). The child stands where it stood relative to the group's
+ *  middle at rest, scaled about that middle, turned about it on screen (clockwise), then moved with it. */
+export function inGroup(child: LayerNow, childZ: number, group: LayerGroup, t: number): LayerNow {
+  const g = groupAt(group, t)
+  const rx = (group.rest.x - 0.5) * viewWidthAt(group.rest.z)
+  const dx = ((child.x - 0.5) * viewWidthAt(childZ) - rx) * g.scale
+  const dy = child.y * g.scale
+  const dz = (childZ - group.rest.z) * g.scale
+  const a = (g.rotation * Math.PI) / 180
+  const x = (g.x - 0.5) * viewWidthAt(g.z) + dx * Math.cos(a) + dy * Math.sin(a)
+  const z = Math.max(GROUP_NEAR_M, g.z + dz)
+  return {
+    z, x: x / viewWidthAt(z) + 0.5, y: g.y - dx * Math.sin(a) + dy * Math.cos(a),
+    scale: child.scale * g.scale, rotation: child.rotation + g.rotation, opacity: child.opacity * g.opacity,
+  }
+}
+
+/** The scene's layers with their groups resolved (layer._group), for the stage: a layer of a group that is not there
+ *  stands on its own. */
+export function withGroups<L extends SceneLayer>(layers: readonly L[], groups: readonly LayerGroup[] | undefined): L[] {
+  if (!groups?.length) return layers.map((l) => (l._group ? { ...l, _group: undefined } : l))
+  const byId = new Map(groups.map((g) => [g.id, g]))
+  return layers.map((l) => ({ ...l, _group: (l.group && byId.get(l.group)) || undefined }))
+}
+
+/** One field along the keys that name it, eased in-out between them; null when no key names it. The editor's cut tool
+ *  samples a stage row with it too, so a cut lands on exactly what the stage shows (resources/js/anim/timeline-cut.js). */
+export function keyedAt(all: readonly LayerKey[], field: keyof LayerKey, t: number): number | null {
   const keys = all.filter((k) => k[field] !== undefined).sort((a, b) => a.t - b.t)
   if (!keys.length) return null
   const first = keys[0], last = keys[keys.length - 1]
@@ -252,7 +359,37 @@ function keyedAt(all: readonly LayerKey[], field: keyof LayerKey, t: number): nu
   if (t >= last.t) return last[field] as number
   const i = keys.findIndex((k) => k.t > t)
   const a = keys[i - 1], b = keys[i]
-  return lerp(a[field] as number, b[field] as number, ease('inOut', (t - a.t) / (b.t - a.t)))
+  const k = (t - a.t) / (b.t - a.t)
+  if (a.ease === 'smooth') return through(keys[i - 2], a, b, keys[i + 1], field, k)
+  return lerp(a[field] as number, b[field] as number, ease('inOut', k))
+}
+
+/** From a to b through the keys either side (Hermite): a walk's poses flow into each other without a stop at every key.
+ *  Each key has ONE slope, shared by the runs on both sides of it, so a joint's speed never jumps at a key (fresh tester
+ *  11-15, round 4). It is monotone: 0 at a key where the value turns round, and at most three times the gentler run
+ *  beside it, so a root that only goes forward never steps back between keys. Where no key comes before or after,
+ *  the motion starts or ends at rest. */
+function through(prev: LayerKey | undefined, a: LayerKey, b: LayerKey, next: LayerKey | undefined, field: keyof LayerKey, k: number): number {
+  const v = (key: LayerKey) => key[field] as number
+  const h = b.t - a.t
+  const ma = keySlope(prev, a, b, v) * h, mb = keySlope(a, b, next, v) * h
+  const k2 = k * k, k3 = k2 * k
+  return (2 * k3 - 3 * k2 + 1) * v(a) + (k3 - 2 * k2 + k) * ma + (-2 * k3 + 3 * k2) * v(b) + (k3 - k2) * mb
+}
+
+/** The slope (per second) at key `at`, from the runs to its neighbours: 0 at an end or a turn, never past 3x the gentler run. */
+function keySlope(before: LayerKey | undefined, at: LayerKey, after: LayerKey | undefined, v: (key: LayerKey) => number): number {
+  if (!before || !after || at.t <= before.t || after.t <= at.t) return 0
+  const left = (v(at) - v(before)) / (at.t - before.t), right = (v(after) - v(at)) / (after.t - at.t)
+  if (left === 0 || right === 0 || Math.sign(left) !== Math.sign(right)) return 0
+  const mean = (v(after) - v(before)) / (after.t - before.t)
+  return Math.sign(mean) * Math.min(Math.abs(mean), 3 * Math.min(Math.abs(left), Math.abs(right)))
+}
+
+/** The expression a figure shows at time t: the last key at or before it that names one (it steps, never blends). */
+export function faceAt(layer: SceneLayer, t: number): string | null {
+  const keyed = (layer.keys ?? []).filter((k) => typeof k.face === 'string' && k.t <= t).sort((a, b) => a.t - b.t)
+  return keyed.length ? keyed[keyed.length - 1].face! : null
 }
 
 /** A bone's turn is a field like x or scale: `bone:head` on the layer, and on its keys. */
@@ -273,8 +410,13 @@ export const MOTION_CODE: Record<MotionKind, number> = { none: 0, sway: 1, drift
 
 /** A figure breathes unless the teacher stills it, so a held frame never looks frozen. The library marks every
  *  figure 'none', which only meant "no sway", so for a figure that counts as not set. */
-export const defaultMotion = (asset?: Pick<Asset, 'layer' | 'motion'>): MotionKind =>
-  asset?.layer === 'figure' && (asset.motion ?? 'none') === 'none' ? 'breathe' : asset?.motion ?? 'none'
+export const defaultMotion = (asset?: Pick<Asset, 'layer' | 'motion'> & Partial<Pick<Asset, 'id' | 'tags'>>): MotionKind => {
+  // Bart 11-10: no sway unless the teacher picks it; a library 'sway' is not a default any more
+  const own = asset?.motion === 'sway' ? 'none' : asset?.motion ?? 'none'
+  // a close-up never breathes: the stretch swells a face like a balloon (Bart 11-12); it blinks instead (blink.ts)
+  if (isBust(asset)) return own
+  return asset?.layer === 'figure' && own === 'none' ? 'breathe' : own
+}
 
 /** The asset's motion, overridden by the layer's (a bare kind or { kind, amount, speed }). */
 export function motionOf(asset: Asset, layer: SceneLayer): Required<MotionSpec> {

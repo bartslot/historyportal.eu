@@ -36,7 +36,8 @@ class QuizLeaderboardController extends Controller
             'nickname' => ['required', 'string', 'min:2', 'max:24'],
             'score' => ['required', 'integer', 'min:0'],
             'correct' => ['required', 'integer', 'min:0', 'max:50'],
-            'total' => ['required', 'integer', 'min:1', 'max:50'],
+            // Scored questions only: a quiz of open questions alone has none.
+            'total' => ['required', 'integer', 'min:0', 'max:50'],
             'integrity' => ['sometimes', 'array'],
             'integrity.avg_ms' => ['sometimes', 'integer', 'min:0'],
             'integrity.rapid_guesses' => ['sometimes', 'integer', 'min:0', 'max:50'],
@@ -45,9 +46,12 @@ class QuizLeaderboardController extends Controller
             'answers' => ['sometimes', 'array', 'max:50'],
             'answers.*.question_order' => ['required_with:answers', 'integer', 'min:1', 'max:50'],
             'answers.*.question_text' => ['required_with:answers', 'string', 'max:500'],
-            'answers.*.chosen_text' => ['required_with:answers', 'string', 'max:200'],
-            'answers.*.correct_text' => ['required_with:answers', 'string', 'max:200'],
-            'answers.*.was_correct' => ['required_with:answers', 'boolean'],
+            // An open question's answer is what the child typed (it may be skipped, so empty), and its
+            // "correct" text the teacher's model answer, which may be blank too. It has no verdict.
+            'answers.*.chosen_text' => ['nullable', 'string', 'max:1000'],
+            'answers.*.correct_text' => ['nullable', 'string', 'max:1000'],
+            'answers.*.was_correct' => ['nullable', 'boolean'],
+            'answers.*.is_open' => ['sometimes', 'boolean'],
             'answers.*.response_ms' => ['nullable', 'integer', 'min:0'],
             'answers.*.asks_ahead' => ['sometimes', 'boolean'],
             'class_code' => ['sometimes', 'nullable', 'string', 'max:12'],
@@ -125,41 +129,48 @@ class QuizLeaderboardController extends Controller
             //
             // A submission with no scene (older client, or a lesson whose quiz is not scene-scoped)
             // falls back to one row for the whole lesson, which is the behaviour those clients expect.
-            $entry = QuizScore::updateOrCreate(
-                [
-                    'lesson_id' => $lesson->id,
-                    'quiz_scene_id' => $sceneId,
-                ] + $this->playerKey($nickname, $memberId),
-                [
-                    'nickname' => $nickname,
-                    'classroom_member_id' => $memberId,
-                    'score' => $score,
-                    'correct' => $correct,
-                    'total' => (int) $data['total'],
-                    'integrity' => collect($data['integrity'] ?? [])
-                        ->only(['avg_ms', 'rapid_guesses', 'same_letter_streak', 'focus_drops'])
-                        ->map(fn ($value) => (int) $value)
-                        ->all() ?: null,
-                ],
-            );
+            $values = [
+                'nickname' => $nickname,
+                'classroom_member_id' => $memberId,
+                'score' => $score,
+                'correct' => $correct,
+                'total' => (int) $data['total'],
+                'integrity' => collect($data['integrity'] ?? [])
+                    ->only(['avg_ms', 'rapid_guesses', 'same_letter_streak', 'focus_drops'])
+                    ->map(fn ($value) => (int) $value)
+                    ->all() ?: null,
+            ];
+
+            // A retry replaces only a row from the SAME class session. The key used to be lesson +
+            // scene + name alone, so the 14:00 class's Sanne overwrote the 08:45 Sanne's score and
+            // answers. A row this player touched within the session gap is a retry; anything older
+            // belongs to an earlier class and is kept.
+            $entry = $this->playerRows($lesson->id, $sceneId, $nickname, $memberId)
+                ->where('updated_at', '>=', now()->subMinutes(QuizScore::SESSION_GAP_MINUTES))
+                ->latest('updated_at')
+                ->first();
+            $entry = $entry
+                ? tap($entry)->update($values)
+                : QuizScore::create(['lesson_id' => $lesson->id, 'quiz_scene_id' => $sceneId] + $values);
 
             // A retry replaces this scene's answers as well as its score, or the teacher's report would
             // show both attempts as if the child had answered twice as many questions.
             $entry->answers()->delete();
 
             foreach (array_values($data['answers'] ?? []) as $answer) {
+                $open = (bool) ($answer['is_open'] ?? false);
                 \App\Models\QuizAnswer::create([
                     'quiz_score_id' => $entry->id,
                     'question_order' => (int) $answer['question_order'],
                     'question_text' => strip_tags((string) $answer['question_text']),
-                    'chosen_text' => strip_tags((string) $answer['chosen_text']),
-                    'correct_text' => strip_tags((string) $answer['correct_text']),
-                    'was_correct' => (bool) $answer['was_correct'],
+                    'chosen_text' => strip_tags((string) ($answer['chosen_text'] ?? '')),
+                    'correct_text' => strip_tags((string) ($answer['correct_text'] ?? '')),
+                    'was_correct' => $open ? null : (bool) ($answer['was_correct'] ?? false),
                     'response_ms' => isset($answer['response_ms']) ? (int) $answer['response_ms'] : null,
                     'asks_ahead' => (bool) ($answer['asks_ahead'] ?? false),
+                    'is_open' => $open,
                 ]);
             }
-
 
             return [$entry, $memberId, $nickname];
         });
@@ -187,11 +198,17 @@ class QuizLeaderboardController extends Controller
      *
      * @return array<string,mixed>
      */
-    private function playerKey(string $nickname, ?int $memberId): array
+    private function playerRows(int $lessonId, ?int $sceneId, string $nickname, ?int $memberId): \Illuminate\Database\Eloquent\Builder
     {
-        return $memberId !== null
-            ? ['classroom_member_id' => $memberId]
-            : ['nickname' => $nickname];
+        return QuizScore::query()
+            ->where('lesson_id', $lessonId)
+            ->when($sceneId === null, fn ($q) => $q->whereNull('quiz_scene_id'), fn ($q) => $q->where('quiz_scene_id', $sceneId))
+            ->when(
+                $memberId !== null,
+                fn ($q) => $q->where('classroom_member_id', $memberId),
+                fn ($q) => $q->whereNull('classroom_member_id')
+                    ->whereRaw('lower(nickname) = ?', [mb_strtolower($nickname)]),
+            );
     }
 
     private function identityFor(?string $nickname, ?int $memberId): string
@@ -200,7 +217,7 @@ class QuizLeaderboardController extends Controller
     }
 
     /**
-     * Each player's summed score across every quiz scene in the lesson.
+     * Each player's summed score across every quiz scene, in the class session playing now.
      *
      * Summed at read time rather than kept in a running column: the per-scene rows stay intact for
      * the teacher's report, which reads answers off individual runs and would lose which quiz a
@@ -210,9 +227,14 @@ class QuizLeaderboardController extends Controller
      */
     private function playerTotals(Lesson $lesson): array
     {
-        return QuizScore::where('lesson_id', $lesson->id)
-            ->orderBy('id')
-            ->get(['id', 'nickname', 'classroom_member_id', 'score', 'correct', 'total', 'integrity'])
+        // The class playing now, not every class that ever played: the 08:45 Sanne and the 14:00
+        // Sanne are two children, and the afternoon board should not carry the morning's scores.
+        $current = QuizScore::sessions(
+            QuizScore::where('lesson_id', $lesson->id)
+                ->get(['id', 'nickname', 'classroom_member_id', 'score', 'correct', 'total', 'integrity', 'created_at', 'updated_at']),
+        )->last() ?? collect();
+
+        return $current->sortBy('id')
             ->reduce(function (array $carry, QuizScore $row): array {
                 $key = $this->identityFor($row->nickname, $row->classroom_member_id);
 

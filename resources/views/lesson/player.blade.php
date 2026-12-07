@@ -27,10 +27,8 @@
         $titleFont = $titlePoster['subtitle']['font'] ?? null;
     @endphp
     @if ($titleFont === 'comic' || ($titlePoster && $lesson->expect))
-        {{-- The comic poster's subtitle lettering and the expect strip (Figma: Coming Soon). --}}
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Coming+Soon&display=swap">
+        {{-- The comic poster's subtitle lettering and the expect strip: Coming Soon (app.css @font-face). --}}
+        <link rel="preload" href="/fonts/coming-soon/ComingSoon-Regular.woff2" as="font" type="font/woff2" crossorigin>
     @endif
     @if ($titleFont === 'lettering')
         {{-- The comic cover's live subtitle is set in ComicRoma Lettering Bold (app.css @font-face);
@@ -42,6 +40,9 @@
         <link rel="preload" href="{{ asset('fonts/comicroma/ComicRoma.woff2') }}" as="font" type="font/woff2" crossorigin>
         <link rel="preload" href="{{ asset('fonts/comic-lettering/ComicRomaLettering-Bold.woff2') }}" as="font" type="font/woff2" crossorigin>
     @endif
+    {{-- ComicAmerica (brand-kit.css .lp-comic-america): the chapter titles of every lesson, and
+         the title screen when the teacher picked it. --}}
+    <link rel="preload" href="{{ asset('fonts/luckiest-guy/LuckiestGuy-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
     @if ($lesson->hasBalloons())
         {{-- Speech balloon lettering (app.css @font-face 'ComicRoma Balloon'). --}}
         <link rel="preload" href="{{ asset('fonts/balloon/ComicRomaBalloon-SemiBold.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -49,7 +50,7 @@
 </head>
 <body class="h-full overflow-hidden bg-[#020617]">
 {{-- The teacher's own cut-outs this lesson's 3D scenes stand in (Cutouts; stage25d/engine.js reads them). --}}
-<div hidden data-stage25d-cutouts="{{ json_encode(\App\Services\Editor\Cutouts::forStage(null, $lesson)) }}"></div>
+<div hidden data-stage25d-cutouts="{{ json_encode([...\App\Services\Editor\Cutouts::forStage(null, $lesson), ...\App\Services\Editor\Characters::forStage(null, $lesson)]) }}"></div>
 {{-- LessonPlayerController switches the locale to the lesson's language when the interface ships
      it, so <html lang>, the chrome and the JS strings all speak the lesson's language. Content
      surfaces still carry the lesson language explicitly: for a lesson in a language the interface
@@ -106,7 +107,7 @@
         // Does a music bed play under the narration? Off unless the teacher turned it on — most
         // lessons run on a classroom speaker, where music under a voice is the last thing wanted.
         'background_music'      => (bool) $lesson->background_music,
-        'music_tracks'          => $lesson->relationLoaded('scenes') ? \App\Models\MusicTrack::forScenes($lesson->scenes) : [],
+        'music_tracks'          => $lesson->relationLoaded('scenes') ? \App\Models\MusicTrack::forScenes($lesson->scenes->each->setRelation('lesson', $lesson)) : [],
         'include_game'          => (bool) $lesson->include_game,
         'game_type'             => $lesson->game_type,
         'game_config'           => $lesson->game_config,
@@ -114,9 +115,9 @@
         // (low-stakes in-class quiz; mitigations = server score clamp + integrity telemetry
         // + teacher-eyes-only flags in QuizLeaderboardController). Server-side grading is
         // the v2 path if stakes rise.
-        'quiz_questions'        => $lesson->quizQuestions->whereNull('scene_id')->map->only(['question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])->values(),
+        'quiz_questions'        => $lesson->quizQuestions->whereNull('scene_id')->map->only(['type', 'question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])->values(),
         'quiz_timing'           => $lesson->quiz_timing,
-        'cover_image_url'       => $lesson->titleBgUrl() ?? $lesson->cardImageUrl(),
+        'cover_image_url'       => $lesson->titleScreenImageUrl(),
         // Where the lesson TEXT came from. The per-scene image credit rides on each scene below and
         // joins this on the same line, because a CC BY image has to say who made it.
         'source_attribution'    => $lesson->sourceAttribution(),
@@ -156,6 +157,9 @@
                     ? ['predict' => \App\Services\Lessons\PredictSpec::forPlayer($s->config['predict'])] + $s->config
                     : $s->config,
                 'diorama_assets' => \App\Services\Diorama\LibraryAssets::forScene($s),
+                // chapter: the name the lesson gave (null = none), which groups scenes on the bar;
+                // chapter_name: what the bar shows when a lesson has no chapters (never empty)
+                'chapter'      => trim((string) $s->chapter_name) ?: null,
                 'chapter_name' => $s->chapterName(),
                 'year'        => $s->year,
                 'location'    => $s->location,
@@ -165,8 +169,12 @@
                 'game_type'   => $s->game_type,
                 'scene_view'  => $s->scene_view,
                 'audio_url'   => $s->audioUrl(),
+                // The narrator reading the scene's choices out as they fade in (null = not recorded yet).
+                'choices_audio_url' => \App\Services\Lessons\ChoicePrompt::audioUrl($s),
                 // The scene's music mix (scene/music-mixer.js); null = keep the previous scene's.
                 'music'       => $s->music,
+                // The ambience bed under it (wind, waves, a bazaar): its own mixer, never inherited.
+                'ambience'    => \App\Support\SceneAmbience::forScene($s),
                 'script'      => $s->script_segment,
                 'image_url'   => \App\Support\MediaUrl::of($s->image_path),
                 // Attribution for a sourced painting or photograph. Commons images are mostly CC BY
@@ -174,6 +182,8 @@
                 'image_credit' => $s->config['image_credit'] ?? null,
                 'shots'       => collect($s->shots ?? [])->map(fn($shot) => [
                     'image_url'       => \App\Support\MediaUrl::of($shot['image_path'] ?? null),
+                    // The picture's moving version, a muted MP4 loop (SceneLoop).
+                    'loop'            => \App\Services\Support\SceneLoop::urlFor($s, $shot['image_path'] ?? null),
                     // bg_url/hero_url (E3b story-pack shots): the player renders these as
                     // parallax layers when bg_url is present, flat image_url otherwise.
                     'bg_url'          => \App\Support\MediaUrl::of($shot['bg_path'] ?? null),
@@ -181,6 +191,7 @@
                     // Multiplane layers (E3c): [{path|url, depth, kind, scale, height, sway}] back→front.
                     'layers'          => collect($shot['layers'] ?? [])->map(fn($l) => [
                         'url'    => !empty($l['path']) ? \App\Support\MediaUrl::of($l['path']) : ($l['url'] ?? null),
+                        'loop'   => ($l['kind'] ?? 'cover') === 'cover' ? \App\Services\Support\SceneLoop::urlFor($s, $l['path'] ?? null) : null,
                         // asset_id + x/y drive the free-positioned clipart overlay (voyage-map layers).
                         'asset_id' => isset($l['asset_id']) ? (int) $l['asset_id'] : null,
                         'x'      => isset($l['x']) ? (float) $l['x'] : null,
@@ -198,6 +209,10 @@
                         'blur'    => isset($l['blur']) ? (float) $l['blur'] : null,
                         'opacity' => isset($l['opacity']) ? (float) $l['opacity'] : null,
                         'blend'   => in_array($l['blend'] ?? null, ['multiply', 'screen', 'overlay', 'darken', 'lighten'], true) ? $l['blend'] : null,
+                        // The painted paper edge; null = the layer's default (ArtworkOverlay layerEdge).
+                        'edge'    => in_array($l['edge'] ?? null, ['painted', 'straight'], true) ? $l['edge'] : null,
+                        // The sides cropped off and the circle mask (LayerCrop, the Mask tab).
+                        ...\App\Services\Support\LayerCrop::payload($l),
                         // Colour treatment — knock out the paper, drain the colour, recolour the
                         // ink. All three travel together: a tint without its white key would
                         // paint the paper back in, so the class would see something the teacher
@@ -209,6 +224,7 @@
                         'anchor'  => ($l['anchor'] ?? null) === 'map' ? 'map' : null,
                         'lng'     => isset($l['lng']) ? (float) $l['lng'] : null,
                         'lat'     => isset($l['lat']) ? (float) $l['lat'] : null,
+                        'geo' => is_array($l['geo'] ?? null) ? $l['geo'] : null,
                         'wobble'  => isset($l['wobble']) ? (int) $l['wobble'] : null,
                         'z'       => isset($l['z']) ? (int) $l['z'] : null,
                         // 3D / video layers ride as an iframe embed instead of an image.
@@ -247,11 +263,12 @@
                 'timeline'    => $s->timelineSeconds(),
                 'background_color' => $s->background_color,
                 'background_gradient' => $s->config['background_gradient'] ?? null,
+                'image_loop' => \App\Services\Support\SceneLoop::urlForScene($s),
                 // Same deliberate trade-off as lesson-level quiz_questions above:
                 // correct_index is client-visible; grading stays client-side for v1.
                 'quiz_questions' => $s->kind === 'game'
                     ? ($lesson->quizQuestions->where('scene_id', $s->id)->values()->whenEmpty(fn () => $lesson->quizQuestions->whereNull('scene_id')->values()))
-                        ->map->only(['question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])->values()
+                        ->map->only(['type', 'question', 'image_path', 'options', 'correct_index', 'asks_ahead', 'explanation'])->values()
                     : null,
                 'quiz_shuffle' => $s->kind === 'game' ? (($s->config ?? [])['quiz_shuffle'] ?? 'per_player') : null,
               ])->values()
@@ -286,6 +303,14 @@
             'device_url'     => url('/race'),
             'screen_poll_ms' => (int) config('race.screen_poll_ms'),
         ] : null,
+        // The caravan game's class board (caravan/board): only a lesson manager opens a run.
+        'caravan'               => auth()->user()?->canManage($lesson) ? [
+            'store_url'  => route('caravan.store', ['lessonCode' => $lesson->lesson_code]),
+            'run_url'    => url('/caravans'),
+            'device_url' => url('/caravan'),
+            'state_url'  => url('/caravan'),
+            'poll_ms'    => 1500,
+        ] : null,
     ];
 @endphp
 {{-- The lesson payload is the heaviest thing on this page (mostly per-character narration timings:
@@ -303,7 +328,7 @@
     id="lesson-stage" x-cloak
     x-data="lessonGame(window.LESSON)"
     x-init="init()"
-    class="relative w-screen h-screen overflow-hidden"
+    class="lp-stage-frame overflow-hidden"
     :data-chrome-idle="!overlayOwnsStage && chromeHidden"
     :data-overlay-owns="overlayOwnsStage"
     :style="{ '--chrome-fade': (chromeHidden ? chromeFadeOutMs : chromeFadeInMs) + 'ms' }"
@@ -353,6 +378,8 @@
     {{-- Speech balloons of a scene told in lines (BalloonLayer.js): above the figures and texts,
          below the subtitles and the player chrome. --}}
     <div id="lesson-balloons" lang="{{ $contentLang }}" class="absolute inset-0 pointer-events-none" style="z-index:33"></div>
+    {{-- A team's hearts and silver (TeamHud.js), for a scene that sets config.hud. --}}
+    <div id="lesson-hud" class="absolute inset-0 pointer-events-none" style="z-index:33; display:none"></div>
 
     {{-- Quiz question cards (QuizOverlay mounts here during quiz segments). --}}
     <div id="lesson-game-overlay" lang="{{ $contentLang }}" class="absolute inset-0 z-30 pointer-events-none"></div>
@@ -375,7 +402,7 @@
     <div id="lesson-map-stage" lang="{{ $contentLang }}" class="absolute inset-0 z-20" style="display:none" aria-hidden="true"></div>
     {{-- Stage slide (voyage landfall, gallery): a minimal auto-advance progress line; the slide
          moves on once its narration is done. Previous / next live in the deck, like every other scene. --}}
-    <div x-show="showMapContinue && autoAdvanceProgress > 0" class="fixed inset-x-0 bottom-0 z-40 h-1 bg-white/10 pointer-events-none">
+    <div x-show="showMapContinue && autoAdvanceProgress > 0" class="absolute inset-x-0 bottom-0 z-40 h-1 bg-white/10 pointer-events-none">
         <div class="h-full bg-primary/90" :style="`width: ${autoAdvanceProgress * 100}%`"></div>
     </div>
 
@@ -407,14 +434,54 @@
         </div>
     @endif
 
-    {{-- ── LAYER 1: Shadow gradient overlay ──────────────────────────────
-         Shades paintings and photos; a line-art scene turns it off (backdropShade) so the paper stays
-         white. Subtitles and the chrome carry their own scrims, so they stay legible either way. --}}
-    <div class="absolute inset-0 z-10 pointer-events-none bg-linear-to-b from-black/50 to-[#0C2033]/50 transition-opacity duration-700"
-         :class="backdropShade ? 'opacity-100' : 'opacity-0'"></div>
+    {{-- No full-scene shade: a 50% black-to-navy wash sat over every painting and background video
+         and made them look dull and dark (Bart, 2026-11-26). Pictures and video show at their true
+         brightness; the top and bottom scrims below keep the controls and subtitles legible. --}}
 
     {{-- Cinematic film-grain overlay (reuses the .lp-grain brand utility). --}}
     <div class="lp-grain pointer-events-none absolute inset-0 z-11"></div>
+
+    {{-- Where the lesson's title sits (TitlePosition presets; bottom left by default): the title screen's
+         plain title and the chapter card below share it. --}}
+    @php
+        $titlePos = $lesson->title_position ?? \App\Enums\TitlePosition::BottomLeft;
+        $titleBar = match ($titlePos) {
+            \App\Enums\TitlePosition::TopLeft => 'inset-x-0 top-0 items-start justify-start title-pad-top',
+            \App\Enums\TitlePosition::TopCenter => 'inset-x-0 top-0 items-start justify-center title-pad-top text-center',
+            \App\Enums\TitlePosition::TopRight => 'inset-x-0 top-0 items-start justify-end title-pad-top text-right',
+            \App\Enums\TitlePosition::Center => 'inset-0 items-center justify-center text-center',
+            \App\Enums\TitlePosition::BottomLeft => 'inset-x-0 bottom-0 items-end justify-start title-pad-bottom',
+            \App\Enums\TitlePosition::BottomCenter => 'inset-x-0 bottom-0 items-end justify-center title-pad-bottom text-center',
+        };
+    @endphp
+
+    {{-- ── Chapter card ─────────────────────────────────────────────────────
+         As playback enters a new chapter: its name and year over the stage, a smaller copy of the plain
+         lesson title (same History font, same place, same cinematic shade; no QR, code or Start). It holds
+         for its reading time and fades; the narration starts as it fades (lesson-player.js _showChapterCard).
+         A CSS fade, not an Alpine leave transition: a hidden document never finishes those (see the title screen).
+         Two layers: the shade under the scene's own art and texts, the words over them (z-34: above the
+         voyage art 30/32, texts 31 and balloons 33, below the subtitles 40), so no figure or prop ever
+         covers the chapter's name. --}}
+    <div class="lp-chapter-card pointer-events-none absolute inset-0 z-12 transition-opacity duration-500 ease-out"
+         :class="chapterCardOn && phase === 'INTRO' ? 'opacity-100' : 'opacity-0'">
+        <div class="absolute inset-0"
+             style="background:
+                 linear-gradient(to top,  rgba(2,6,23,0.85) 0%, rgba(2,6,23,0.45) 30%, transparent 60%),
+                 linear-gradient(to right, rgba(2,6,23,0.55) 0%, transparent 40%)"></div>
+    </div>
+    <div class="lp-chapter-card-words pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out" style="z-index:34"
+         :class="chapterCardOn && phase === 'INTRO' ? 'opacity-100' : 'opacity-0'" aria-live="polite">
+        <div @class(['title-gutter-x absolute flex', $titleBar])>
+            <h2 lang="{{ $contentLang }}" class="min-w-0 max-w-4xl" x-show="chapterCard">
+                {{-- In ComicAmerica, every lesson (Bart, 2026-11-17). --}}
+                <span class="lp-chapter-card-title block leading-tight">
+                    <span class="lp-comic-america" :data-t="chapterCard?.name ?? ''"><span x-text="chapterCard?.name"></span></span>
+                </span>
+                <span x-show="chapterCard?.year" x-text="chapterCard?.year" class="title-episode mt-2 block font-light text-white/80"></span>
+            </h2>
+        </div>
+    </div>
 
     {{-- ── LAYER 2: Three.js canvas (avatar) ───────────────────────────── --}}
     <canvas id="lesson-avatar-canvas" class="absolute inset-0 z-20 w-full h-full pointer-events-none"></canvas>
@@ -424,7 +491,11 @@
          hearing the voice. Bart: "Remove the avatar image when a lesson is playing." --}}
 
     {{-- ── LAYER 3: UI overlay ──────────────────────────────────────────── --}}
-    <div class="absolute inset-0 z-30 pointer-events-none">
+    {{-- z-40: the subtitles, the deck and the centre play glyph stay above everything a scene draws:
+         its texts and backing panels (31), voyage art (30/32), balloons (33) and the chapter card's
+         words (34). It sat at z-30, so a full-height backing panel covered the captions and the
+         controls (Bart, 2026-11-30). --}}
+    <div class="absolute inset-0 z-40 pointer-events-none">
 
         @php $canEdit = (bool) auth()->user()?->canManage($lesson); @endphp
 
@@ -470,6 +541,18 @@
                  :style="`z-index:${ccOpen || chaptersOpen ? 45 : 47}`"
                  aria-live="polite">
                 <p class="lp-cc__text" :lang="captionShownLang" :dir="ccDir(captionShownLang)"><span x-text="captionText"></span></p>
+            </div>
+
+            {{-- Turn on sound: the browser refused to start the narration without a click (Safari can,
+                 see unlocked-audio.js). The scene waits on its voice, so the class gets one big button. --}}
+            <div x-show="soundBlocked" x-cloak class="absolute inset-0 grid place-items-center" style="z-index:49">
+                <button type="button" class="btn btn-primary btn-lg min-h-11 gap-2 shadow-none" data-sound-unblock
+                        @click="unblockSound()">
+                    <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                    </svg>
+                    {{ __('Turn on sound') }}
+                </button>
             </div>
 
             {{-- Top edge: scrim + the only text chrome that exists (teacher escape hatch or logo).
@@ -529,17 +612,21 @@
                         class="group flex h-48 w-48 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                         :class="centreGlyphShown ? 'pointer-events-auto' : 'pointer-events-none'">
 
-                    <svg x-show="playbackPaused" class="h-28 w-28 text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95" viewBox="0 0 21 23" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    {{-- The shadow and the hover scale sit on this padded box, not on the svg: a filter on the
+                         svg itself was clipped to its box, a hard edge through the blur (Bart, 2026-11-16). --}}
+                    <span class="block p-8 drop-shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95">
+                    <svg x-show="playbackPaused" class="block h-28 w-28 overflow-visible text-white" viewBox="0 0 21 23" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path fill-rule="evenodd" clip-rule="evenodd" d="M0 2.52873C0 0.608107 2.05916 -0.609418 3.74205 0.316169L19.2842 8.86436C21.0285 9.82373 21.0285 12.3301 19.2842 13.2895L3.74205 21.8377C2.05916 22.7633 0 21.5457 0 19.6251V2.52873Z" fill="white"/>
                     </svg>
 
                     {{-- Pause: two bars, drawn to the same weight and corner radius as the play
                          triangle above so the two states feel like one control. --}}
-                    <svg x-show="!playbackPaused" x-cloak class="h-28 w-28 text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-95"
+                    <svg x-show="!playbackPaused" x-cloak class="block h-28 w-28 overflow-visible text-white"
                          viewBox="0 0 21 23" fill="currentColor" aria-hidden="true">
                         <rect x="0" y="0" width="6.5" height="23" rx="2.5"/>
                         <rect x="14.5" y="0" width="6.5" height="23" rx="2.5"/>
                     </svg>
+                    </span>
                 </button>
             </div>
 
@@ -575,7 +662,7 @@
                          x-transition:leave-end="opacity-0"
                          @click.outside="if (!$event.target.closest('[data-cc-button]')) ccOpen = false"
                          role="dialog" aria-label="{{ __('Audio and subtitles') }}"
-                         class="mb-3 ml-auto flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-2 backdrop-blur-md sm:w-fit sm:flex-row sm:gap-2">
+                         class="mb-3 ml-auto flex max-h-[calc(var(--lp-stage-h,100vh)*0.6)] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-2 backdrop-blur-md sm:w-fit sm:flex-row sm:gap-2">
                         <div class="sm:w-44" role="group" aria-labelledby="cc-audio-heading">
                             <p id="cc-audio-heading" class="px-3 pb-1 pt-2 text-prose font-semibold uppercase tracking-widest text-white/50">{{ __('Audio') }}</p>
                             <template x-for="(row, i) in ccAudioRows" :key="row.code">
@@ -611,13 +698,13 @@
                     {{-- Chapter list (opens above the deck) — numbered names, active highlighted. --}}
                     <div x-show="chaptersOpen" x-transition
                          @click.outside="chaptersOpen = false"
-                         class="mb-3 max-h-[46vh] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-1.5 backdrop-blur-md">
+                         class="mb-3 max-h-[calc(var(--lp-stage-h,100vh)*0.46)] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-1.5 backdrop-blur-md">
                         <template x-for="(c, i) in chapters" :key="c.index">
                             <button type="button" @click="goToChapter(c.index)" :disabled="!mayEnter(c.index)"
                                     class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition enabled:hover:bg-white/10 disabled:cursor-not-allowed"
-                                    :class="c.index === _sceneIndex ? 'text-primary' : (mayEnter(c.index) ? 'text-white/70' : 'text-white/35')">
+                                    :class="isCurrentChapter(c) ? 'text-primary' : (mayEnter(c.index) ? 'text-white/70' : 'text-white/35')">
                                 <span class="w-6 shrink-0 font-mono text-xs tabular-nums opacity-70" x-text="String(i + 1).padStart(2, '0')"></span>
-                                <span class="min-w-0 flex-1 truncate text-sm" :class="c.index === _sceneIndex ? 'font-bold' : 'font-medium'" x-text="c.name"></span>
+                                <span class="min-w-0 flex-1 truncate text-sm" :class="isCurrentChapter(c) ? 'font-bold' : 'font-medium'" x-text="c.name"></span>
                                 <span class="shrink-0 text-xs tabular-nums opacity-60" x-text="chapterMeta(c)"></span>
                             </button>
                         </template>
@@ -648,8 +735,9 @@
                              viewBox="0 0 21 26" fill="currentColor" aria-hidden="true">
                             <path d="M10.3329 0C4.63543 0 0 4.63543 0 10.3329C0 19.3812 9.58334 25.4792 9.9913 25.735L10.334 25.9493L10.6767 25.735C11.0848 25.4795 20.668 19.3812 20.668 10.3329C20.668 4.63543 16.0326 0 10.3351 0H10.3329ZM10.3329 15.5C7.47996 15.5 5.16584 13.1871 5.16584 10.3329C5.16584 7.47996 7.47872 5.16584 10.3329 5.16584C13.1859 5.16584 15.5 7.47872 15.5 10.3329C15.5 13.1859 13.1871 15.5 10.3329 15.5Z"/>
                         </svg>
-                        <span lang="{{ $contentLang }}" class="truncate text-sm font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
-                              x-text="infoPlace || sceneCaption?.place"></span>
+                        {{-- The chapter bar's title in ComicAmerica: a hard ink drop, no blur. --}}
+                        <span lang="{{ $contentLang }}" class="lp-comic-america lp-chapter-line-title min-w-0 truncate text-sm"
+                              :data-t="infoPlace || sceneCaption?.place || ''"><span x-text="infoPlace || sceneCaption?.place"></span></span>
                         <span x-show="infoPlace ? infoDate : sceneCaption?.year" class="h-1 w-1 shrink-0 rounded-full bg-slate-400"></span>
                         <span x-show="infoPlace ? infoDate : sceneCaption?.year"
                               class="shrink-0 text-sm font-medium text-panel-hint drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
@@ -661,7 +749,7 @@
                          or the list: backdrop-filter would become the containing block of the line's
                          corner float, and the list has its own plate. --}}
                     <div data-tooltip-clear :class="!backdropShade && 'rounded-xl border border-white/10 bg-black/70 px-2 backdrop-blur-md'">
-                    {{-- Segmented progress (Spotify-style) — one segment per scene, width ∝ its time.
+                    {{-- Segmented progress (Spotify-style) — one segment per chapter, width ∝ its time.
                          Played fills white, reached-but-not-played a lighter grey, the rest is to come:
                          dimmed and not clickable (a student never jumps past the furthest point).
                          A block the student paces (quiz, map, film) is an estimate, drawn hatched.
@@ -876,22 +964,17 @@
                  default): the series big on the first line, the episode small on the second. Lettered
                  (TitlePoster::LETTERS): the series in ComicRoma, at most two balanced lines, the episode in
                  ComicRoma Lettering; a series with a character ComicRoma lacks stays plain (title-letters.js). --}}
-            @php
-                $titlePos = $lesson->title_position ?? \App\Enums\TitlePosition::BottomLeft;
-                $titleBar = match ($titlePos) {
-                    \App\Enums\TitlePosition::TopLeft => 'inset-x-0 top-0 items-start justify-start title-pad-top',
-                    \App\Enums\TitlePosition::TopCenter => 'inset-x-0 top-0 items-start justify-center title-pad-top text-center',
-                    \App\Enums\TitlePosition::TopRight => 'inset-x-0 top-0 items-start justify-end title-pad-top text-right',
-                    \App\Enums\TitlePosition::Center => 'inset-0 items-center justify-center text-center',
-                    \App\Enums\TitlePosition::BottomLeft => 'inset-x-0 bottom-0 items-end justify-start title-pad-bottom',
-                    \App\Enums\TitlePosition::BottomCenter => 'inset-x-0 bottom-0 items-end justify-center title-pad-bottom text-center',
-                };
-            @endphp
             <div x-show="!lesson.title_logo_url && !lesson.title_poster" @class(['title-gutter-x pointer-events-none absolute flex', $titleBar])
                  data-title-position="{{ $titlePos->value }}" style="z-index: 10;">
                 <h1 lang="{{ $contentLang }}" class="min-w-0 max-w-5xl" data-title-avoid data-title-bar>
-                    <span class="block text-white" x-text="titleSplit.series" data-title-series
-                          :class="titleLettered ? 'title-letters' : 'title-plain font-history font-bold leading-history tracking-tight'"></span>
+                    {{-- ComicAmerica (TitlePoster::COMIC_AMERICA): the series in the shared lettering, brand-kit.css .lp-comic-america. --}}
+                    <span class="block text-white" data-title-series
+                          :class="titleComicAmerica ? 'title-comic-america' : (titleLettered ? 'title-letters' : 'title-plain font-history font-bold leading-history tracking-tight')">
+                        <template x-if="titleComicAmerica">
+                            <span class="lp-comic-america" :data-t="titleSplit.series"><span x-text="titleSplit.series"></span></span>
+                        </template>
+                        <template x-if="!titleComicAmerica"><span x-text="titleSplit.series"></span></template>
+                    </span>
                     <span x-show="titleSplit.episode" x-text="titleSplit.episode" data-title-subtitle
                           :class="titleLettered ? 'title-letters-episode' : 'font-light'" class="title-episode mt-3 block text-white/80"></span>
                 </h1>
@@ -1106,7 +1189,7 @@
             </div>
         </div>
 
-    </div>{{-- /z-30 UI overlay --}}
+    </div>{{-- /z-40 UI overlay --}}
 
 </div>{{-- /lesson-stage --}}
 

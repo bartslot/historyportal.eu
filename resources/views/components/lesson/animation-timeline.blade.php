@@ -11,6 +11,8 @@
     // does); the field beside the playhead changes one scene. (The JS carries the same default —
     // this is the one that reaches the page.)
     $duration = (float) ($timeline['duration'] ?? ($scene?->lesson?->sceneLengthMs() ?? \App\Models\Lesson::SCENE_LENGTH_MS) / 1000);
+    // A voyage leg's crossing is a clip on this timeline (resources/js/anim/sail-clip.js).
+    $sailLeg = isset($this) && method_exists($this, 'sailLeg') ? $this->sailLeg() : null;
 @endphp
 
 {{-- The wizard's Timeline tab (Figma 1417:1999).
@@ -38,11 +40,26 @@
      the dock's wire:key and the element is destroyed outright rather than morphed. --}}
 <div data-timeline-config="{{ json_encode([
         'sceneId'   => $scene?->id,
+        // A cut or its undo changes what a scene id holds: the panel's in-page memory of it is then stale (CutsScenes).
+        'epoch'     => isset($this) && property_exists($this, 'timelineEpoch') ? $this->timelineEpoch : 0,
         'sceneKind' => $scene?->kind,
         'duration'  => $duration,
+        'durationSet' => ($timeline['durationSet'] ?? false) === true,
+        // The stage the keys were set in; a scene keyed before it was kept saves it once (timeline-panel.js).
+        'box' => $timeline['box'] ?? null,
+        // The scene's narration: play plays it, and the Length follows it (Bart, 2026-11-23).
+        'audioUrl'  => $scene?->audioUrl(),
         'alignment' => $alignment,
+        // The clip no longer says the scene's words (edited since it was recorded): the lane says so.
+        'audioStale' => $scene?->audio_path !== null && ! $scene?->hasFreshAudio(),
         'targets'   => $timeline['targets'] ?? [],
         'tracks'    => $timeline['tracks'] ?? [],
+        'sail'      => $timeline['sail'] ?? null,
+        'narrationStart' => $timeline['narrationStart'] ?? 0,
+        // The background's moving version, drawn as a clip on its row (SceneLoop, video-clip.js).
+        'loop'      => $scene ? \App\Services\Support\SceneLoop::urlForScene($scene) : null,
+        'sailLeg'   => $sailLeg,
+        'sailLabel' => ($sailLeg['journey'] ?? false) ? __('Play the journey') : ($sailLeg ? ($scene?->location ? __('Crossing to :place', ['place' => $scene->location]) : __('Crossing')) : null),
         'easingLabels' => [
             'auto'           => __('Automatic'),
             'linear'         => __('Linear'),
@@ -55,24 +72,30 @@
             'hold'           => __('Hold'),
             'custom'         => __('Custom bezier'),
         ],
-        'objectLabels' => ['background' => __('Background')],
+        'objectLabels' => ['background' => __('Background'), 'mapBlock' => __('Map block'), 'choices' => __('Choices')],
         'propertyLabels' => [
             'bone:head' => __('Neck'), 'bone:chest' => __('Upper body'), 'bone:upperarm_n' => __('Near upper arm'), 'bone:forearm_n' => __('Near forearm'),
-            'bone:upperarm_f' => __('Far upper arm'), 'bone:forearm_f' => __('Far forearm'),
+            'bone:upperarm_f' => __('Far upper arm'), 'bone:forearm_f' => __('Far forearm'), 'bone:braid' => __('Braid'),
+            'bone:thigh_n' => __('Near thigh'), 'bone:shin_n' => __('Near knee'), 'bone:foot_n' => __('Near foot'),
+            'bone:thigh_f' => __('Far thigh'), 'bone:shin_f' => __('Far knee'), 'bone:foot_f' => __('Far foot'),
+            'face' => __('Expression'), 'height' => __('Height'),
             'x' => __('Position').' X', 'y' => __('Position').' Y', 'z' => 'Z',
             'w' => __('Width'), 'width' => __('Width'), 'height' => __('Height'),
             'scale' => __('Scale'), 'rotation' => __('Rotate'), 'blur' => __('Blur'),
             'opacity' => __('Opacity'),
             'color' => __('Colour'), 'colorOpacity' => __('Colour').' %',
+            'reveal' => __('Letters shown'), 'revealWords' => __('Words shown'),
             'tint' => __('Colour'), 'tint_opacity' => __('Colour').' %',
             'lng' => __('Longitude'), 'lat' => __('Latitude'), 'zoom' => __('Zoom'),
             'heading' => __('Direction'), 'tilt' => __('Tilt'), 'fov' => __('Zoom'), 'roll' => __('Rotate'),
             'tip_x' => __('Tail').' X', 'tip_y' => __('Tail').' Y', 'root' => __('Tail root'), 'bend' => __('Bend'),
             'end_x' => __('End').' X', 'end_y' => __('End').' Y', 'shaft' => __('Width'), 'head' => __('Head'),
+            'fill' => __('Area'), 'border' => __('Border'), 'draw' => __('Draw'), 'year' => __('Year'),
         ],
         'groupLabels' => [
             'transform' => __('Transform'), 'appearance' => __('Appearance'), 'tail' => __('Tail'),
-            'arrow' => __('Arrow'), 'position' => __('Position'), 'view' => __('Viewing angle'), 'bones' => __('Bones'),
+            'arrow' => __('Arrow'), 'position' => __('Position'), 'view' => __('Viewing angle'), 'bones' => __('Bones'), 'face' => __('Expression'),
+            'territory' => __('Territory'), 'year' => __('Year'),
         ],
      ]) }}"
      x-data="animationTimeline(JSON.parse($el.dataset.timelineConfig))"
@@ -142,24 +165,33 @@
              something to a teacher. --}}
         <label class="flex shrink-0 items-center gap-1.5" data-scrub-scope>
             <span data-scrub class="cursor-col-resize select-none text-xs uppercase tracking-wide text-panel-label">{{ __('Time') }}</span>
-            {{-- Bound one way and rounded: x-model showed 10.444200824847092 in a field two
+            {{-- In seconds like the ruler (Bart, 2026-11-28: "6000 is a bit much, we should do 6.00").
+                 Bound one way and rounded: x-model showed 10.444200824847092 in a field two
                  digits wide. The model keeps the full precision; the teacher does not need it. --}}
-            <input type="number" min="0" step="10" :max="Math.round(duration * 1000)"
-                   :value="Math.round(time * 1000)"
-                   x-on:change="seek(Number($event.target.value) / 1000)"
+            <input type="number" min="0" step="0.01" :max="duration.toFixed(2)"
+                   :value="time.toFixed(2)"
+                   x-on:change="seek(Number($event.target.value))"
                    data-timeline-time
                    class="h-8 w-16 rounded bg-panel-hairline px-1.5 text-right font-mono text-2xs text-panel-value focus:outline-none" />
-            <span class="text-xs text-panel-label">ms</span>
+            <span class="text-xs text-panel-label">s</span>
         </label>
 
         <label class="flex shrink-0 items-center gap-1.5" data-scrub-scope>
             <span data-scrub class="cursor-col-resize select-none text-xs uppercase tracking-wide text-panel-label">{{ __('Length') }}</span>
-            <input type="number" min="100" step="100" :value="Math.round(duration * 1000)"
-                   x-on:change="setDuration(Number($event.target.value) / 1000)"
+            <input type="number" min="0.1" step="0.01" :value="duration.toFixed(2)"
+                   x-on:change="setDuration(Number($event.target.value))"
                    data-timeline-duration
                    class="h-8 w-16 rounded bg-panel-hairline px-1.5 text-right font-mono text-2xs text-panel-value focus:outline-none" />
-            <span class="text-xs text-panel-label">ms</span>
+            <span class="text-xs text-panel-label">s</span>
         </label>
+        {{-- A Length the teacher typed stays theirs; this hands it back to the narration's clip. --}}
+        <template x-if="durationSet && narrationLength > 0">
+            <button type="button" x-on:click="matchNarration()" data-timeline-match-narration
+                    class="h-8 shrink-0 cursor-pointer rounded px-2 text-xs text-panel-label hover:text-white"
+                    :data-tooltip="@js(__('Make the timeline as long as the narration'))">
+                {{ __('Match narration') }}
+            </button>
+        </template>
 
         {{-- Loop, which is how you watch a two-second build twenty times while tuning it. --}}
         <button type="button" x-on:click="loop = !loop; remember()" data-timeline-loop
@@ -171,6 +203,19 @@
             {{-- Repeat, not refresh (Bart, 2026-10-17: "isn't there a hero icon for repeating?"). --}}
             <x-icons.arrow-path-rounded-square class="h-4 w-4" />
         </button>
+
+        {{-- The cut tool (Bart, 2026-11-24): the scene in two at the playhead, so each part can take
+             its own background. The cut lands on a pause in the narration, never inside a word, and
+             the second part opens. Cmd-Z puts the scene back together. --}}
+        @if ($scene && ! in_array($scene->kind, \App\Services\Editor\SceneCut::UNCUTTABLE_KINDS, true))
+            <button type="button" x-on:click="cutAtPlayhead()" data-timeline-cut
+                    :disabled="cutting"
+                    class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded text-panel-label hover:text-white disabled:cursor-wait disabled:opacity-50"
+                    data-tooltip="{{ __('Cut the scene at the playhead') }}"
+                    aria-label="{{ __('Cut the scene at the playhead') }}">
+                <x-ui.icon name="cut" />
+            </button>
+        @endif
 
         <span class="h-4 w-px shrink-0 bg-panel-hairline" aria-hidden="true"></span>
 
@@ -188,15 +233,13 @@
             </svg>
         </button>
 
-        <span data-timeline-word class="min-w-0 truncate text-2xs italic text-panel-label" x-text="spokenWord"></span>
-
         {{-- Zoom keeps its place at the trailing edge, as the file draws it, but it is shrink-0 and
              wears no word.
 
              The dock is only `window − inspector − rail` wide, and a game scene's inspector is
              48rem — so on a narrower screen the row runs out of space and the LAST thing on it is
-             the first to be squeezed away. That is how the zoom control disappeared. The word
-             readout beside it is the only thing here allowed to shrink. --}}
+             the first to be squeezed away. That is how the zoom control disappeared. The spoken
+             word used to sit here too; it has its own row below now. --}}
         <div class="ml-auto flex shrink-0 items-center gap-2">
             {{-- Logarithmic: every step multiplies the zoom, so it is equally gentle at both ends. --}}
             <span class="range-panel-knob" style="width: 88px" :style="{ '--range-t': zoomSlider / 1000 }">
@@ -209,6 +252,30 @@
         </div>
     </div>
 
+    {{-- ── Narration ──────────────────────────────────────────────────────────────────────── --}}
+    {{-- The sentence being spoken, readable, with the word under the playhead in white (Bart,
+         2026-11-22: "make that row where the sentences are bigger, so we can check what words
+         it's on"). It replaced a 10px italic word squeezed in beside the zoom, which was the only
+         way to tell where a keyframe sits in the script.
+
+         One line that never wraps: a strip that grew a line mid-sentence would shove every track
+         down while the teacher is aiming at one. A long sentence scrolls sideways under its own
+         steam to keep the lit word in view. Each word is a button: pressing it puts the playhead
+         on it, which is the quickest way to land a keyframe on "Samarkand". --}}
+    <div x-show="spans.length" data-timeline-narration
+         x-effect="spokenSentence.current; $nextTick(() => revealSpokenWord($el))"
+         class="no-scrollbar relative flex shrink-0 items-center gap-x-0.5 overflow-x-auto whitespace-nowrap px-4 text-base leading-none"
+         style="height: 48px; background: var(--color-timeline-strip); border-top: 1px solid var(--color-panel-hairline)">
+        <template x-for="(w, i) in spokenSentence.words" :key="w.start">
+            <button type="button" x-on:click="seekToWord(w.start)"
+                    :data-timeline-word="i === spokenSentence.current ? '' : null"
+                    :aria-current="i === spokenSentence.current ? 'true' : null"
+                    :class="i === spokenSentence.current ? 'text-white' : 'text-panel-label hover:text-panel-value'"
+                    class="shrink-0 cursor-pointer rounded px-0.5 py-1 transition-colors duration-75"
+                    x-text="w.word"></button>
+        </template>
+    </div>
+
     {{-- ── Tracks ─────────────────────────────────────────────────────────────────────────── --}}
     <div class="flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-timeline-tracks
          x-on:scroll="tracksScrolled = $el.scrollTop">
@@ -218,9 +285,11 @@
              :style="labelColW ? { width: labelColW + 'px' } : {}" x-ref="labels" data-timeline-labels>
 
             {{-- The column's right edge: the shared resize handle (drag, arrow keys, double-click or
-                 Home to reset). The column sizes itself; remembered per teacher. --}}
+                 Home to reset). The column sizes itself; remembered per teacher. Its grab zone is
+                 only 6px, centred on the border (data-timeline-col-grip in app.css): the shared
+                 20px zone covered the rows' next-keyframe arrow (Bart 2026-11-30). --}}
             <x-ui.resize-handle axis="x" :label="__('Resize the column')"
-                class="absolute inset-y-0 -right-1 z-10" style="width: 8px" data-timeline-col-grip
+                class="absolute inset-y-0 -right-[3px] z-10" style="width: 6px" data-timeline-col-grip
                 x-on:resize-start="colStart($event.detail.pos)" x-on:resize-drag="colMove($event.detail.pos)"
                 x-on:resize-end="colEnd()" x-on:resize-step="colStep($event.detail)"
                 x-on:resize-reset="colReset()" />
@@ -233,7 +302,9 @@
             {{-- Adding a camera is not part of the empty state. It was, and that meant a map scene
                  with a single caption on it could never be given one: the button was inside the
                  "nothing here" branch, which stopped rendering the moment a layer existed. --}}
-            <div x-show="canHaveCamera && !hasCamera" class="px-4 py-2">
+            {{-- A fixed height, mirrored by a spacer beside the ruler on the lanes' side, so the rows below it still
+                 line up with their bars (the voyage's crossing sat one row above its name). --}}
+            <div x-show="canHaveCamera && !hasCamera" class="flex items-center px-4" style="height: 40px">
                 <button type="button" x-on:click="addCamera()" data-timeline-add-camera
                         class="btn btn-xs rounded-full">{{ __('Add camera') }}</button>
             </div>
@@ -264,7 +335,8 @@
                     {{-- Double-click: every property of this object back to what it was before it
                          was keyed. A gesture rather than a "Reset all" button, which took the room
                          the name needs (Bart, 2026-10-16). --}}
-                    <button type="button" x-on:click="selectObject(object.target)"
+                    <button type="button" x-on:click="clickObjectName(object.target)"
+                            :aria-expanded="object.kind !== 'sail' ? (openGroups[object.target] ? 'true' : 'false') : null"
                             x-on:dblclick="canResetObject(object.target) && resetObject(object.target)"
                             :data-tooltip="canResetObject(object.target) ? @js(__('Double-click to reset all')) : null"
                             class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 pl-4 text-left"
@@ -280,7 +352,7 @@
                         </svg>
                         <span class="truncate text-2xs font-semibold text-panel-value" x-text="object.label"></span>
                     </button>
-                    <button type="button" x-on:click="toggleGroup(object.target, $event)"
+                    <button type="button" x-on:click="toggleGroup(object.target, $event)" x-show="object.kind !== 'sail' && object.kind !== 'choices'"
                             :data-timeline-toggle="object.target"
                             :aria-expanded="openGroups[object.target] ? 'true' : 'false'"
                             :aria-label="openGroups[object.target] ? @js(__('Collapse')) : @js(__('Expand'))"
@@ -298,7 +370,7 @@
 
                          The icon CHANGES rather than only its colour, which is what the HIG asks
                          for: not everyone can perceive a tint. --}}
-                    <button type="button" x-on:click="toggleHidden(object.target)"
+                    <button type="button" x-on:click="toggleHidden(object.target)" x-show="object.kind !== 'sail' && object.kind !== 'choices'"
                             :data-timeline-eye="object.target"
                             :aria-pressed="isHidden(object.target) ? 'true' : 'false'"
                             :class="isHidden(object.target) ? 'text-panel-label' : 'text-panel-icon'"
@@ -340,24 +412,27 @@
                                      x-show="isSectionOpen(object.target, group.id)"
                                      style="height: var(--timeline-row-pitch); grid-template-columns: 1.25rem minmax(var(--settings-panel-label-w), 1fr) 4.5rem auto">
                                     {{-- The stopwatch: animate this property, or stop (Reset). --}}
-                                    <button type="button" x-on:click.prevent="toggleAnimated(object.target, property.key)"
+                                    <button type="button" x-on:click.prevent="toggleAnimated(object.target, property.key)" :style="property.type === 'face' ? 'visibility: hidden' : ''" :disabled="property.type === 'face'"
                                             :data-timeline-stopwatch="object.target + ':' + property.key"
                                             :aria-pressed="isAnimated(object.target, property.key) ? 'true' : 'false'"
                                             :aria-label="isAnimated(object.target, property.key) ? @js(__('Stop animating')) : @js(__('Animate'))"
                                             :data-tooltip="isAnimated(object.target, property.key) ? @js(__('Stop animating')) : @js(__('Animate'))"
-                                            :class="isAnimated(object.target, property.key) ? 'bg-white/10 text-panel-value' : 'text-panel-label'"
-                                            class="grid h-8 w-5 cursor-pointer place-items-center rounded hover:text-white">
+                                            :class="isAnimated(object.target, property.key) ? 'text-info' : 'text-panel-label hover:text-base-content'"
+                                            class="grid h-8 w-5 cursor-pointer place-items-center rounded bg-transparent transition-colors">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-3.5 w-3.5" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                                         </svg>
                                     </button>
                                     {{-- Drag the label to scrub, click it to type, double-click to reset
                                          (a gesture rather than a button: the button took the room the
-                                         value needs, Bart 2026-10-16). --}}
+                                         value needs, Bart 2026-10-16). The double-click lets go of the
+                                         field its first click focused, so Cmd-Z undoes the reset, not
+                                         the field's text (sweep 11-16). --}}
                                     <span data-scrub class="cursor-col-resize select-none whitespace-nowrap text-xs uppercase tracking-wide text-panel-label"
-                                          x-text="propertyLabel(property)"
+                                          x-show="property.type !== 'face'"
+                                          x-text="propertyLabel(property, object.target)"
                                           x-on:click="$el.closest('[data-timeline-row]').querySelector('[data-timeline-value]')?.focus()"
-                                          x-on:dblclick.prevent="canReset(object.target, property.key) && resetProperty(object.target, property.key)"
+                                          x-on:dblclick.prevent="document.activeElement?.blur(); canReset(object.target, property.key) && resetProperty(object.target, property.key)"
                                           :data-tooltip="canReset(object.target, property.key) ? @js(__('Double-click to reset')) : null"
                                           :data-timeline-label="object.target + ':' + property.key"></span>
                                     <template x-if="property.type === 'color'">
@@ -371,7 +446,18 @@
                                          click to type; Enter keeps, Escape gives the old number back, the
                                          arrows step (Shift x10, Alt /10). The input only takes the pointer
                                          once it is focused, so a press on it scrubs instead of selecting. --}}
-                                    <template x-if="property.type !== 'color'">
+                                    {{-- A figure's expression: a word, keyed at the playhead when picked (character/face-keys.js). --}}
+                                    <template x-if="property.type === 'face'">
+                                        <select class="select select-sm w-full min-w-0 text-xs" style="grid-column: 2 / span 2; padding-left: 0.375rem; padding-right: 1.25rem; background-position: calc(100% - 0.6rem) 50%, calc(100% - 0.3rem) 50%;" data-timeline-value data-timeline-face
+                                                aria-label="{{ __('Expression') }}"
+                                                x-effect="void time; void tracks; $el.value = window.__timelineFace?.at(object.target) ?? 'calm'"
+                                                x-on:change="window.__timelineFace?.key(object.target, $event.target.value)">
+                                            @foreach (['calm' => 'Calm', 'curious' => 'Curious', 'sad' => 'Sad', 'angry' => 'Angry', 'amazed' => 'Amazed'] as $faceId => $faceLabel)
+                                                <option value="{{ $faceId }}">{{ __($faceLabel) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </template>
+                                    <template x-if="property.type !== 'color' && property.type !== 'face'">
                                         <span data-scrub
                                               x-on:click="$el.querySelector('input').focus(); $el.querySelector('input').select()"
                                               class="flex h-8 min-w-0 cursor-col-resize items-center rounded bg-panel-hairline pl-1.5 pr-1.5 focus-within:cursor-text">
@@ -401,7 +487,7 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/>
                                         </svg>
                                     </button>
-                                    <button type="button" x-on:click.prevent="toggleKey(object.target, property.key); announce()"
+                                    <button type="button" x-on:click.prevent="toggleKey(object.target, property.key); announce()" x-show="property.type !== 'face'"
                                             :data-timeline-key="object.target + ':' + property.key"
                                             :data-keyframe-state="keyState(object.target, property.key)"
                                             :aria-pressed="hasKeyHere(object.target, property.key) ? 'true' : 'false'"
@@ -425,6 +511,35 @@
                         </div>
                     </template>
                     </div>
+                </div>
+            </template>
+
+            {{-- The narration clip, at the bottom (Bart, 2026-11-24), with the editor's own listening
+                 volume: the speaker mutes, the slider sets the level. It is not the lesson's volume;
+                 the class sets that on the player's deck. --}}
+            <template x-if="hasNarration">
+                <div class="flex items-center gap-2 border-t border-panel-hairline pl-4 pr-3" style="height: 40px" data-timeline-narration-label>
+                    <button type="button" x-on:click="toggleNarrationMute()" data-timeline-narration-mute
+                            class="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded hover:text-white"
+                            :class="narrationMuted ? 'text-panel-label opacity-40' : 'text-panel-icon'"
+                            :aria-pressed="narrationMuted ? 'true' : 'false'"
+                            :aria-label="narrationMuted ? @js(__('Unmute narration')) : @js(__('Mute narration'))"
+                            :data-tooltip="narrationMuted ? @js(__('Unmute narration')) : @js(__('Mute narration'))">
+                        <x-ui.icon name="sound" class="h-3.5 w-3.5" />
+                    </button>
+                    <span class="min-w-0 flex-1 truncate text-2xs font-semibold text-panel-value">{{ __('Narration') }}</span>
+                    {{-- The clip still says the old words: say so where the clip is (Bart 11-27). --}}
+                    <span x-show="narrationStale" x-cloak data-timeline-narration-stale
+                          class="badge badge-xs badge-warning shrink-0"
+                          data-tooltip="{{ __('The words changed. Re-narrate in the Script tab to hear them.') }}">{{ __('Old audio') }}</span>
+                    <span class="range-panel-knob w-16 shrink-0" :style="`--range-t: ${narrationMuted ? 0 : narrationVolume}`">
+                        <input type="range" min="0" max="1" step="0.05" data-timeline-narration-volume
+                               :value="narrationMuted ? 0 : narrationVolume"
+                               x-on:input="setNarrationVolume($event.target.value)"
+                               x-on:change="$el.blur()"
+                               aria-label="{{ __('Narration volume') }}"
+                               class="range range-panel" />
+                    </span>
                 </div>
             </template>
         </div>
@@ -454,7 +569,7 @@
                      data-timeline-ruler x-on:pointerdown="startScrub($event)">
                     <template x-for="t in ticks" :key="t">
                         <span class="absolute top-1.5 text-xs text-panel-label"
-                              :style="`left: ${xOf(t)}px`" x-text="Math.round(t * 1000)"></span>
+                              :style="`left: ${xOf(t)}px`" x-text="t.toFixed(2)"></span>
                     </template>
                     {{-- Word marks: faint, because they are somewhere to land, not something to read. --}}
                     <template x-for="span in spans" :key="span.start">
@@ -462,6 +577,8 @@
                               :style="`left: ${xOf(span.start)}px; height: 6px`" :title="span.word"></span>
                     </template>
                 </div>
+
+                <div x-show="canHaveCamera && !hasCamera" style="height: 40px" data-timeline-add-camera-spacer></div>
 
                 <template x-for="object in objects" :key="object.target">
                     <div :class="activeTarget === object.target && 'bg-white/5'">
@@ -474,7 +591,7 @@
                                  class="absolute cursor-grab rounded-[3px]"
                                  :data-timeline-bar-group="object.target"
                                  x-on:pointerdown="startObjectBar($event, object.target)"
-                                 :style="barStyle(objectSpan(object.target)) + '; top: 5px; height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                 :style="barStyle(objectSpan(object.target)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
                                 {{-- A diorama item's path is one clip: its body moves it in time, its
                                      ends stretch it (slower) or squeeze it (faster). --}}
                                 <template x-if="object.kind === 'dio'">
@@ -503,16 +620,63 @@
                             </template>
                             {{-- A balloon is on screen for a span of the scene: its clip, under its
                                  keyframe bar. The body moves it in time, the ends stretch it. --}}
-                            {{-- The bar: a balloon's time on screen, or a figure's entrance (Appear:
-                                 from its delay, as long as its speed). Drag it to move it, an end to
-                                 stretch it. --}}
-                            <template x-if="object.kind === 'bal' || (object.kind === 'art' && object.entrance)">
-                                <div class="absolute flex cursor-grab items-center justify-between overflow-hidden rounded-[3px] bg-base-content/25"
+                            {{-- The bar: a balloon's time on screen, or a figure's layer bar (After
+                                 Effects): from when it appears to the scene's end. Drag a balloon's
+                                 to move it, an end to stretch it; drag a figure's to set when it
+                                 appears, which gives it an entrance (Bart, 2026-11-10). --}}
+                            {{-- A voyage leg's crossing (Bart 2026-11-21: "I want it to control the time"): the body moves
+                                 when the ship sets off, the ends stretch or squeeze how long it sails. --}}
+                            <template x-if="object.kind === 'sail'">
+                                <div class="absolute flex cursor-grab items-center justify-between overflow-hidden rounded-[3px]"
+                                     data-timeline-sail
+                                     x-on:pointerdown="startBar($event, object.target)"
+                                     :style="barStyle(barOf(object.target)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                    <span class="pointer-events-none h-full w-1.5 cursor-ew-resize rounded-l-[3px] bg-base-content/40"></span>
+                                    <span class="pointer-events-none truncate px-1 text-xs" style="color: var(--color-timeline-bar-ink)"
+                                          x-text="(Math.round((barOf(object.target).to - barOf(object.target).from) * 10) / 10) + ' s'"></span>
+                                    <span class="pointer-events-none h-full w-1.5 cursor-ew-resize rounded-r-[3px] bg-base-content/40"></span>
+                                </div>
+                            </template>
+                            {{-- The Choices layer: the card comes when the scene is over, so its clip closes the ruler.
+                                 A press selects it (the stage shows the card); it has no time of its own to drag. --}}
+                            <template x-if="object.kind === 'choices'">
+                                <div class="absolute flex cursor-pointer items-center overflow-hidden rounded-[3px]"
+                                     data-timeline-choices
+                                     x-on:pointerdown.stop="selectObject(object.target)"
+                                     :style="barStyle(barOf(object.target)) + '; top: 5px; height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                    <span class="flex min-w-0 items-center gap-1 truncate px-2 text-xs text-base-content/80">
+                                        <span class="grid h-3 w-3 shrink-0 place-items-center [&>svg]:h-3 [&>svg]:w-3" x-html="window.__objIcons?.choices ?? ''"></span>
+                                        <span class="truncate">{{ __('Choices') }}</span>
+                                    </span>
+                                </div>
+                            </template>
+                            {{-- A background that moves: its video as a clip over the whole scene, cut where each
+                                 pass starts again (Bart, 2026-11-23). It only shows; the video plays from 0 and loops. --}}
+                            <template x-if="object.kind === 'bg' && videoSpan">
+                                <div class="pointer-events-none absolute flex items-center overflow-hidden rounded-[3px]"
+                                     data-timeline-video
+                                     :style="barStyle(videoSpan) + '; top: 5px; height: var(--timeline-lane-h); background: var(--color-timeline-bar-group)'">
+                                    <template x-for="(x, i) in videoRestarts" :key="i">
+                                        <span class="absolute inset-y-0 w-px bg-base-content/40" :style="`left: ${x}px`" data-timeline-video-restart></span>
+                                    </template>
+                                    <span class="flex min-w-0 items-center gap-1 truncate px-2 text-xs text-base-content/80">
+                                        <span class="grid h-3 w-3 shrink-0 place-items-center [&>svg]:h-3 [&>svg]:w-3" x-html="window.__objIcons?.video ?? ''"></span>
+                                        <span class="truncate" x-text="videoLabel ? @js(__('Video')) + ' · ' + videoLabel : @js(__('Video'))"></span>
+                                    </span>
+                                </div>
+                            </template>
+                            {{-- Both ends take a drag (Bart, 2026-11-28: the end could not be found): a figure's end is
+                                 the scene's end until it is dragged in, then the figure leaves there. The press area is
+                                 taller than the 6 px bar, so an end is easy to take. --}}
+                            <template x-if="object.kind === 'bal' || object.kind === 'art'">
+                                <div class="absolute flex cursor-grab items-center"
                                      :data-timeline-span="object.target"
                                      x-on:pointerdown="startBar($event, object.target)"
-                                     :style="barStyle(barOf(object.target)) + '; bottom: 3px; height: 6px'">
-                                    <span class="pointer-events-none h-full w-1.5 bg-base-content/50"></span>
-                                    <span class="pointer-events-none h-full w-1.5 bg-base-content/50"></span>
+                                     :style="barStyle(barOf(object.target)) + '; bottom: 0; height: 12px'">
+                                    <div class="flex h-1.5 w-full items-center justify-between overflow-hidden rounded-[3px] bg-base-content/25">
+                                        <span class="h-full w-2 cursor-ew-resize bg-base-content/60" data-timeline-span-start></span>
+                                        <span class="h-full w-2 cursor-ew-resize bg-base-content/60" data-timeline-span-end></span>
+                                    </div>
                                 </div>
                             </template>
                         </div>
@@ -536,18 +700,19 @@
                                 <template x-for="property in group.props" :key="property.key">
                                 <div class="relative" x-show="isSectionOpen(object.target, group.id)"
                                      style="height: var(--timeline-row-pitch)">
-                                    <div class="absolute inset-x-0 top-0 rounded-[2px]"
-                                         style="height: var(--timeline-lane-h); background: var(--color-panel-hairline)"
+                                    {{-- Same top and height as the bar on it (Bart 2026-11-22: the bars ran 2px over the lane). --}}
+                                    <div class="absolute inset-x-0 rounded-[2px]"
+                                         style="top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-panel-hairline)"
                                          :data-timeline-lane="object.target + ':' + property.key"></div>
                                     {{-- The span, drawn BEHIND the diamonds rather than instead of
                                          them: the bar is what you read, the diamonds are what you
                                          drag, and replacing one with the other would have cost the
                                          gestures that are already there. --}}
                                     <div x-show="spanOf(object.target, property.key)"
-                                         class="pointer-events-none absolute grid place-items-center overflow-hidden rounded-[2px]"
+                                         class="pointer-events-none absolute grid place-items-center overflow-hidden rounded-[3px]"
                                          :data-timeline-bar="object.target + ':' + property.key"
                                          :style="barStyle(spanOf(object.target, property.key)) + '; top: var(--timeline-lane-top); height: var(--timeline-lane-h); background: var(--color-timeline-bar)'">
-                                        <span class="select-none truncate px-2 text-xs font-medium text-white/90"
+                                        <span class="select-none truncate px-2 text-xs font-medium" style="color: var(--color-timeline-bar-ink)"
                                               x-text="property.label"></span>
                                     </div>
                                     {{-- One hit area per stretch between two keys, over the bar. Click:
@@ -580,6 +745,28 @@
                                 </template>
                             </div>
                         </template>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- The narration clip with its waveform. It plays with the timeline: play (or Space,
+                     wherever the pointer is) plays the voice in sync, and pressing the clip moves
+                     the playhead there, like the ruler. --}}
+                <template x-if="hasNarration">
+                    <div class="relative cursor-col-resize border-t border-panel-hairline" style="height: 40px" data-timeline-narration-lane
+                         x-on:pointerdown.stop="startScrub($event)">
+                        {{-- Drag the clip left or right to start the voice later in the scene (Bart, 2026-11-24). --}}
+                        <div x-show="narrationSpan" class="absolute cursor-grab overflow-hidden rounded-[3px] active:cursor-grabbing"
+                             data-timeline-narration-clip :title="@js(__('Drag to move the narration'))"
+                             x-on:pointerdown.stop="startNarrationDrag($event)"
+                             :class="narrationStale && 'opacity-40'"
+                             :style="barStyle(narrationSpan) + '; top: 5px; height: 30px; background: var(--color-timeline-bar-group)'">
+                            {{-- view-box.camel: HTML lowercases a bound :viewBox to "viewbox", which SVG ignores, and the
+                                 peaks were then drawn one pixel per column from the left instead of across the clip. --}}
+                            <svg x-show="wavePath" class="pointer-events-none absolute inset-0 h-full w-full text-panel-value/70" preserveAspectRatio="none"
+                                 :view-box.camel="`0 0 ${waveBuckets || 1} 100`" aria-hidden="true">
+                                <path :d="wavePath" stroke="currentColor" stroke-width="0.6" fill="none" vector-effect="non-scaling-stroke"/>
+                            </svg>
                         </div>
                     </div>
                 </template>

@@ -41,8 +41,9 @@ const rgb = (hex) => (/^#[0-9a-f]{6}$/i.test(String(hex ?? ''))
   ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   : null)
 
-/** The bones the timeline has rows for. ponytail: fixed to the upper body rest_puppet.py cuts; legs get rows when a puppet has them. */
-const BONE_NAMES = [['bone:head', 'Neck'], ['bone:chest', 'Upper body'], ['bone:upperarm_n', 'Near upper arm'], ['bone:forearm_n', 'Near forearm'], ['bone:upperarm_f', 'Far upper arm'], ['bone:forearm_f', 'Far forearm']]
+/** The bones the timeline has rows for: a layer shows only the rows of the bones its puppet has (timeline-panel propertiesOf). */
+const BONE_NAMES = [['bone:head', 'Neck'], ['bone:chest', 'Upper body'], ['bone:braid', 'Braid'], ['bone:upperarm_n', 'Near upper arm'], ['bone:forearm_n', 'Near forearm'], ['bone:upperarm_f', 'Far upper arm'], ['bone:forearm_f', 'Far forearm'],
+  ['bone:thigh_n', 'Near thigh'], ['bone:shin_n', 'Near knee'], ['bone:foot_n', 'Near foot'], ['bone:thigh_f', 'Far thigh'], ['bone:shin_f', 'Far knee'], ['bone:foot_f', 'Far foot']]
 export const BONE_ROWS = BONE_NAMES.map(([key]) => key)
 
 const P = (key, label, interpolate, unit = '', group = null) => ({ key, label, interpolate, unit, group, type: interpolate === 'color' ? 'color' : 'number' })
@@ -83,6 +84,9 @@ const REGISTRY = {
     P('opacity', 'Opacity', 'linear', ''),
     P('color', 'Colour', 'color', ''),
     P('colorOpacity', 'Colour %', 'linear', ''),
+    // The share of its letters / words shown, 0..1 (scene/text-reveal.js): the Typewriter and Word by word presets.
+    P('reveal', 'Letters shown', 'linear', ''),
+    P('revealWords', 'Words shown', 'linear', ''),
   ],
   /** The half-panel behind a caption. `opacity` is a number on these and only on these. */
   rect: [
@@ -151,6 +155,8 @@ const REGISTRY = {
     P('scale', 'Scale', 'linear', '%'),
     P('rotation', 'Angle', 'linear', '°'),
     P('opacity', 'Opacity', 'linear', ''),
+    // a figure from the Character tab: its expression, a word that steps (LayerKey.face; only on a figure with faces)
+    { ...P('face', 'Expression', 'step', '', 'face'), type: 'face' },
     // a figure of parts: one row per bone, keyed together as one pose (only on a layer that has a puppet: timeline-panel propertiesOf)
     ...BONE_NAMES.map(([key, label]) => P(key, label, 'linear', '°', 'bones')),
   ],
@@ -164,6 +170,17 @@ const REGISTRY = {
     P('z', 'Distance', 'linear', 'm'),
     P('fov', 'Zoom', 'linear', '°'),
     P('roll', 'Rotate', 'linear', '°'),
+  ],
+  /**
+   * The territory a map scene links (lesson-map setTerritoryValues, map/territory-look.js). Fill and
+   * border are shares of the look the inspector sets, 0 gone to 1 as set; the year steps the borders
+   * through time, so an empire can grow while the narrator speaks (Bart 2026-11-23).
+   */
+  terr: [
+    P('fill', 'Fill', 'linear', ''),
+    P('border', 'Border', 'linear', ''),
+    P('draw', 'Draw', 'linear', ''),
+    P('year', 'Year', 'linear', ''),
   ],
   /** A diorama item: its place on its floor, in cells. X runs left-right, Z away from the camera.
    *  No Y: nothing leaves the floor. The keys live in the diorama JSON, not in timeline tracks. */

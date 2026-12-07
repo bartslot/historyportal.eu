@@ -24,6 +24,7 @@ the lesson's `blueprint.md`, `sources.md`, `ledger.md`. Output: one `lesson.json
   Shots without narration are fine (look time, a balloon) if `est_s` >= 6.
 - Change the picture every shot: angle, distance, who is in front. No slideshow: figures do something
   (`pose`: walk, carry, kneel, pull, dig, point, ...), never stand side by side.
+- No `animation` on figures: no presets are offered now (the walk will be drawn, later). Show movement with `pose`.
 - `set`: `sky` tags, `layers` with `need` tags (FIRST tag = the head noun, required for a library match; further
   tags only rank, e.g. "field barley ripe"; prefix a tag with ! to require it too, always for a place outside the
   Netherlands: "hills dry !mideast", "river !egypt". Regions: mideast, egypt, mesopotamia, batavia, banda,
@@ -34,6 +35,13 @@ the lesson's `blueprint.md`, `sources.md`, `ledger.md`. Output: one `lesson.json
 - A scene set outside the lesson bundle's world gets its own `bundle` (e.g. `near-east-neolithic` for the
   Natufian/Nile/Uruk scenes of a Dutch prehistory lesson); its art and sound come from that bundle.
 - `camera`, `sound`: `null` (the director fills them).
+- Map scene (`kind: "map"`): the painted lesson map instead of the stage, to show WHERE it happens. No `set`,
+  `figures`, `balloons`, `camera` or `sound`; the usual `id`, `beat`, `narration`, `est_s`, `interaction`, `fact_refs`
+  (and `branch` inside a run). `map` holds at least one of: `labels` (`{name, lng, lat, kind?}`, kind city or camp
+  = dot + name, river or region = name only), `region` (`{name, highlight}`: `fertile-crescent`, or a polygon file
+  in `public/map-regions`), `route` (`[[lng, lat], ...]` in order, a dashed ink line); optional `camera`
+  (`{center: [lng, lat], zoom 1.6-8}`, about 4 for the whole Near East), else the map frames the labels and route.
+  Real coordinates from a real source. One map shot is enough to place the story; it times like any shot.
 
 ## Interactions (`interaction` on the scene after which it plays; one per scene at most)
 
@@ -46,6 +54,14 @@ the lesson's `blueprint.md`, `sources.md`, `ledger.md`. Output: one `lesson.json
   the outcome; never in conflict, loss or the other side's perspective.
 - `choice`: a dilemma a character faces; each option has an `outcome` that stays true to history
   (`history`: what really happened).
+- Branching story (optional, the class chooses and the story splits): a lesson-level `game` block
+  (`meters`: 1-4 of `{key, label, icon?, start 0-100}`, `fail_threshold`) and a `branch` on each scene of a group:
+  one `question` scene (`labels: {a, b}` = the two buttons, short and concrete), then 1-3 `option_a` shots, then
+  1-3 `option_b` shots, then a NORMAL scene where both branches rejoin. The FIRST shot of each option carries
+  `effects: {deltas: {meterKey: -25..25}, consequence_line, historical_note}` (the game master's line after the
+  run; what really happened, shown on a game over). Both options stay true to history: say in `historical_note`
+  what really happened. Branch scenes carry no `interaction` (the choice is the interaction, 30 s). The validator
+  times the LONGER option for spacing and the SHORTER one for the 10-minute minimum.
 - Label `bloom` honestly: the checker re-labels every question, and a recall question labelled 3 counts as recall.
 - Play time is fixed in `timing.json` (quiz 40, power-meter 60, choice 30 s); an interaction's `est_s` is ignored.
 - A class action inside a shot (hands up, say it together, one child answers) gets `class_action_s` = the time it needs.

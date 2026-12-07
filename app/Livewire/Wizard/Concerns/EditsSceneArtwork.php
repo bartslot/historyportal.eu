@@ -6,9 +6,11 @@ namespace App\Livewire\Wizard\Concerns;
 
 use App\Models\Scene;
 use App\Models\SvgAsset;
+use App\Services\Editor\Drawings;
 use App\Services\SceneArrow;
 use App\Services\SceneLayers;
 use App\Services\Support\LayerAmbient;
+use App\Services\Support\LayerCrop;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
 use App\Services\Support\ShotCamera;
@@ -29,8 +31,12 @@ trait EditsSceneArtwork
      * live map it also carries the place under the cursor so the icon is pinned there.
      */
     #[On('svg-asset:attach')]
-    public function onSvgAssetAttach(int $assetId, ?float $x = null, ?float $y = null, ?float $lng = null, ?float $lat = null): void
+    public function onSvgAssetAttach(int $assetId, ?float $x = null, ?float $y = null, ?float $lng = null, ?float $lat = null, ?int $panel = null): void
     {
+        // A drop on a split stage names the panel under it: the figure goes there, not on the active one.
+        if ($panel !== null && $panel !== $this->activePanel) {
+            $this->selectPanel($panel);
+        }
         $this->attachArtwork($assetId, $x, $y, $lng, $lat);
     }
 
@@ -463,11 +469,29 @@ trait EditsSceneArtwork
         }
     }
 
-    /** The timeline's entrance bar for this layer, moved or stretched: its delay (s) and length (ms). */
-    public function setLayerEntrance(int $assetId, float $delay, int $duration): void
+    /** The timeline's layer bar dragged to start at $delay: a figure with no entrance fades in there. */
+    public function setLayerAppearAt(int $assetId, float $delay): void
     {
+        $layer = collect($this->sceneArtworkLayers())->firstWhere('asset_id', $assetId);
+        if (in_array($layer['anim'] ?? 'none', ['', 'none'], true)) {
+            $this->updateArtworkLayer($assetId, 'anim', 'fade');
+        }
         $this->updateArtworkLayer($assetId, 'anim_delay', round($delay, 1));
-        $this->updateArtworkLayer($assetId, 'anim_duration', $duration);
+    }
+
+    /**
+     * The timeline's layer bar: its end dragged to $at, when the layer leaves the stage (Bart, 2026-11-28:
+     * the bar's end should be at the scene's end and take a drag). Null, or dragged back to the scene's
+     * end, clears it: the layer stays to the end, as every layer saved before it does.
+     */
+    public function setLayerLeaveAt(int $assetId, ?float $at): void
+    {
+        if ($at === null) {
+            $this->writeLayerFields($assetId, ['anim_until' => null]);
+
+            return;
+        }
+        $this->updateArtworkLayer($assetId, 'anim_until', round($at, 1));
     }
 
     public function updateArtworkLayer(int $assetId, string $field, mixed $value): void
@@ -483,6 +507,9 @@ trait EditsSceneArtwork
             // int would quietly round a locked 10:3 box off its proportion on every keystroke.
             'height' => [1, 200],
             'width' => [1, 200],
+            // Where a pinned picture sits, typed into Settings > Pin to map. Dragging it saves the same two.
+            'lng' => [-180, 180],
+            'lat' => [-90, 90],
             'wobble' => [0, 2],
             'opacity' => [0.05, 1],
             'kind' => ['figure', 'strip', 'cover', SceneArrow::KIND],
@@ -491,6 +518,10 @@ trait EditsSceneArtwork
             // 'normal' is how a teacher turns blending back OFF — without it in the list the
             // enum check below rejects the value and the select silently refuses to clear.
             'blend' => ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten'],
+            // The painted paper edge on the picture (resources/js/scene/paper-edge.js).
+            'edge' => ['painted', 'straight'],
+            // The Mask tab's shape: the box itself, or the largest circle in it (LayerCrop).
+            'mask_shape' => LayerCrop::SHAPES,
             // Colour treatment. white_key is how much of the top of the luminance range becomes
             // transparent — 0.04 is the 4% that clears scanned paper without eating light greys.
             'white_key' => [0, 0.5],
@@ -515,6 +546,7 @@ trait EditsSceneArtwork
             // The vocabulary is shared with resources/js/scene/animations.js, which plays it.
             'anim' => ['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'pop'],
             'anim_delay' => [0, 10],   // seconds before the entrance starts
+            'anim_until' => [0, 600],  // when it leaves the stage, scene seconds (absent: the scene's end)
             'anim_ease' => ['enter', 'move', 'exit', 'pop', 'linear'],
             'x' => [0, 100],   // stage position %, centre anchor
             // A vector arrow's end, bend, width and head (SceneArrow), and its look.
@@ -555,12 +587,12 @@ trait EditsSceneArtwork
         // "leave the artwork alone" or a hex colour. Anything else is dropped.
         // Coerce and clamp the value.
         $coercedValue = match ($field) {
-            'depth', 'scale', 'opacity', 'blur', 'x', 'y', 'draw_time', 'anim_delay', 'end_x', 'end_y', 'bend', 'shaft', 'head',
+            'depth', 'scale', 'opacity', 'blur', 'x', 'y', 'draw_time', 'anim_delay', 'anim_until', 'end_x', 'end_y', 'bend', 'shaft', 'head',
             'height', 'width', 'rotation', 'white_key', 'tint_opacity', 'ambient_speed', 'ambient_amount',
             'waterline', 'reflection', 'contact_shadow', 'color_match', 'foam', 'speed', 'frames_fps' => (float) $value,
             'wobble' => (int) $value,
             'sway', 'grayscale', 'flip_x', 'flip_y' => (bool) $value,
-            'kind', 'blend', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style' => (string) $value,
+            'kind', 'blend', 'edge', 'mask_shape', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style' => (string) $value,
             default => $value,
         };
 
@@ -570,7 +602,7 @@ trait EditsSceneArtwork
             // Clamp: use floats for min/max to preserve float results when clamping floats
             $coercedValue = max((float) $min, min((float) $max, (float) $coercedValue));
             // Re-cast after clamping to preserve float/int type
-            if (in_array($field, ['depth', 'scale', 'opacity', 'blur', 'x', 'y', 'anim_delay', 'height', 'width', 'rotation', 'white_key', 'tint_opacity', 'end_x', 'end_y', 'bend', 'shaft', 'head'], true)) {
+            if (in_array($field, ['depth', 'scale', 'opacity', 'blur', 'x', 'y', 'anim_delay', 'anim_until', 'height', 'width', 'rotation', 'white_key', 'tint_opacity', 'end_x', 'end_y', 'bend', 'shaft', 'head'], true)) {
                 $coercedValue = (float) $coercedValue;
             } elseif ($field === 'wobble') {
                 $coercedValue = (int) $coercedValue;
@@ -590,13 +622,45 @@ trait EditsSceneArtwork
         }
 
         // Validate enum-like fields.
-        if (in_array($field, ['kind', 'blend', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style'], true)) {
+        if (in_array($field, ['kind', 'blend', 'edge', 'mask_shape', 'ink_preset', 'ink_fill', 'anim', 'anim_ease', 'anim_out', 'anim_out_ease', 'ambient', 'frames_play', 'arrow_style'], true)) {
             if (! in_array($coercedValue, $whitelist[$field], true)) {
                 return;
             }
         }
 
+        // The box is the default shape: stored as nothing, so the layer reads like one never touched.
+        if ($field === 'mask_shape' && $coercedValue === 'rect') {
+            $this->writeLayerFields($assetId, ['mask_shape' => null]);
+
+            return;
+        }
+
         $this->writeLayerField($assetId, $field, $coercedValue);
+    }
+
+    /**
+     * A crop dragged on the stage (the middle handles) or reset in the Mask tab, with the place that keeps the rest
+     * of the picture still: one save, one undo step. A null crop is the whole picture again (LayerCrop).
+     *
+     * @param  array<string,mixed>|null  $crop
+     */
+    #[On('artwork:crop')]
+    public function setLayerCrop(int $assetId, ?array $crop, float $x, float $y, ?float $lng = null, ?float $lat = null, ?int $panel = null): void
+    {
+        if ($panel !== null) {
+            $this->activePanel = $this->panelInLayout($panel);
+        }
+        $fields = [
+            'crop' => LayerCrop::normalize($crop),
+            'x' => max(0.0, min(100.0, $x)),
+            'y' => max(0.0, min(100.0, $y)),
+        ];
+        // A pinned picture's place is its lng/lat; only sent for a pinned layer.
+        if ($lng !== null && $lat !== null) {
+            $fields['lng'] = max(-180.0, min(180.0, $lng));
+            $fields['lat'] = max(-90.0, min(90.0, $lat));
+        }
+        $this->writeLayerFields($assetId, $fields);
     }
 
     /**
@@ -726,7 +790,7 @@ trait EditsSceneArtwork
             return;
         }
         if ($panel !== null) {
-            $this->activePanel = max(0, min(1, $panel));
+            $this->activePanel = $this->panelInLayout($panel);
         }
 
         $clean = SceneArrow::clamp($fields);
@@ -736,13 +800,33 @@ trait EditsSceneArtwork
     }
 
     /**
+     * A map view from the browser, checked: zoom 0-24, stage height and width in px. Null when any part is missing.
+     *
+     * @param  array<string,mixed>|null  $geo
+     * @return array{zoom:float, px:float, w:float}|null
+     */
+    private static function cleanGeo(?array $geo): ?array
+    {
+        $num = fn ($v): bool => is_numeric($v) && is_finite((float) $v);
+        if (! is_array($geo) || ! $num($geo['zoom'] ?? null) || ! $num($geo['px'] ?? null) || ! $num($geo['w'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'zoom' => round(max(0.0, min(24.0, (float) $geo['zoom'])), 4),
+            'px' => round(max(50.0, min(10000.0, (float) $geo['px'])), 1),
+            'w' => round(max(50.0, min(20000.0, (float) $geo['w'])), 1),
+        ];
+    }
+
+    /**
      * Batched move + scale from an on-canvas drag/resize. Persists all three in one call and,
      * crucially, does NOT re-dispatch scene:load — the canvas editor already holds the new
      * position, so re-broadcasting would clobber the layer mid-interaction (same guard the
      * text overlay uses). The Livewire re-render still refreshes the Layers panel thumbnails.
      */
     #[On('artwork:move')]
-    public function moveArtworkLayer(int $assetId, float $x, float $y, float $scale, ?string $anchor = null, ?float $lng = null, ?float $lat = null, ?float $rotation = null, ?int $panel = null): void
+    public function moveArtworkLayer(int $assetId, float $x, float $y, float $scale, ?string $anchor = null, ?float $lng = null, ?float $lat = null, ?float $rotation = null, ?int $panel = null, ?array $geo = null): void
     {
         if (! $this->selectedSceneId) {
             return;
@@ -750,7 +834,7 @@ trait EditsSceneArtwork
         // A split stage says which panel the drag happened in; it may be quicker than the click
         // that made that panel the active one.
         if ($panel !== null) {
-            $this->activePanel = max(0, min(1, $panel));
+            $this->activePanel = $this->panelInLayout($panel);
         }
 
         $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
@@ -776,11 +860,15 @@ trait EditsSceneArtwork
         // caller that sends none leaves the stored angle alone.
         $rotation = $rotation === null ? null : max(-180.0, min(180.0, $rotation));
 
-        $shots = collect($shots)->map(function (array $shot, int $i) use ($assetId, $x, $y, $scale, $anchor, $pinned, $lng, $lat, $rotation, $scene): array {
+        // A pinned layer's map view (zoom, stage px tall and wide), so it grows exactly with the map
+        // (ArtworkOverlay geoZoomFactor). Only kept while the layer is pinned.
+        $geo = $pinned ? self::cleanGeo($geo) : null;
+
+        $shots = collect($shots)->map(function (array $shot, int $i) use ($assetId, $x, $y, $scale, $anchor, $pinned, $lng, $lat, $rotation, $geo, $scene): array {
             if (! $this->editsShot($scene, $i)) {
                 return $shot;
             }
-            $layers = collect($shot['layers'] ?? [])->map(function (array $l) use ($assetId, $x, $y, $scale, $anchor, $pinned, $lng, $lat, $rotation): array {
+            $layers = collect($shot['layers'] ?? [])->map(function (array $l) use ($assetId, $x, $y, $scale, $anchor, $pinned, $lng, $lat, $rotation, $geo): array {
                 if (($l['asset_id'] ?? null) === $assetId) {
                     $l['x'] = $x;
                     $l['y'] = $y;
@@ -795,8 +883,13 @@ trait EditsSceneArtwork
                             $l['anchor'] = 'map';
                             $l['lng'] = $lng;
                             $l['lat'] = $lat;
+                            // Every pinned picture keeps the map view it was pinned at, so it follows the map exactly
+                            // (ArtworkOverlay geoZoomFactor), not only a drawing (Bart 12-01).
+                            if ($geo !== null) {
+                                $l['geo'] = $geo;
+                            }
                         } else {
-                            unset($l['anchor'], $l['lng'], $l['lat']);
+                            unset($l['anchor'], $l['lng'], $l['lat'], $l['geo']);
                         }
                     }
                 }
@@ -891,6 +984,72 @@ trait EditsSceneArtwork
         $this->selectSceneInternal($scene->id);
     }
 
+    /**
+     * The picture's edge: painted (a soft, irregular edge with paper around it, the default) or
+     * straight (full-bleed). See resources/js/scene/paper-edge.js.
+     */
+    public function setPaperEdge(bool $painted): void
+    {
+        if (! $this->selectedSceneId) {
+            return;
+        }
+
+        $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
+        $config = $scene->config ?? [];
+        $config['paper_edge'] = $painted;
+        $scene->update(['config' => $config]);
+
+        // Keep the snapshot in step, or saveSelected() would write the pre-edit config back.
+        if ($this->selectedScene !== null) {
+            $this->selectedScene['config'] = $config;
+        }
+        $this->selectSceneInternal($scene->id);
+    }
+
+    /** The edge shapes in public/images/paper (paper-edge.js PAPER_MASKS). 'book' is Bart's book mask, the default. */
+    public const PAPER_MASKS = ['book', 'blot-004', 'blot-005', 'blot-011'];
+
+    /**
+     * The colour the painted edge fades into (Masker tab). null or anything but a hex colour puts
+     * the paper back (config.paper_color, resources/js/scene/paper-edge.js paperLook()).
+     */
+    public function setPaperColor(?string $hex): void
+    {
+        $hex = is_string($hex) && preg_match('/^#[0-9a-fA-F]{6}$/', $hex) ? strtolower($hex) : null;
+        $this->writePaperConfig('paper_color', $hex);
+    }
+
+    /** The edge's shape (Masker tab, config.paper_mask). The book mask is the default and is stored as nothing. */
+    public function setPaperMask(string $mask): void
+    {
+        if (! in_array($mask, self::PAPER_MASKS, true)) {
+            return;
+        }
+        $this->writePaperConfig('paper_mask', $mask === 'book' ? null : $mask);
+    }
+
+    private function writePaperConfig(string $key, ?string $value): void
+    {
+        if (! $this->selectedSceneId) {
+            return;
+        }
+
+        $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
+        $config = $scene->config ?? [];
+        if ($value === null) {
+            unset($config[$key]);
+        } else {
+            $config[$key] = $value;
+        }
+        $scene->update(['config' => $config]);
+
+        // Keep the snapshot in step, or saveSelected() would write the pre-edit config back.
+        if ($this->selectedScene !== null) {
+            $this->selectedScene['config'] = $config;
+        }
+        $this->selectSceneInternal($scene->id);
+    }
+
     /** @return array<int, array{asset_id: int, path: string, title: string, url: string, depth: float, scale: float, height: float, sway: bool, x?: float, y?: float, wobble?: int, opacity?: float, blur?: float, z?: int, blend?: string, kind?: string}> */
     #[Computed]
     public function sceneArtworkLayers(): array
@@ -940,7 +1099,10 @@ trait EditsSceneArtwork
 
                 return array_merge($l, [
                     'title' => $asset->title,
-                    'url' => $asset->url(),
+                    // a drawing is drawn again on its layer with every line (EditsDrawings): show that picture
+                    'url' => \App\Services\Editor\Drawings::isDrawingLayer($l) && is_string($l['path'] ?? null)
+                        ? \Illuminate\Support\Facades\Storage::disk('public')->url($l['path'])
+                        : $asset->url(),
                 ]);
             })
             ->filter()

@@ -136,15 +136,16 @@ describe('the question card', () => {
     expect(text()).toContain('Hannibal crossed in 218 BCE.')
   })
 
-  it('moves to the next question by itself once the feedback has been read', () => {
+  it('moves to the next question half a second after the answer (Bart 11-30)', () => {
     openQuiz()
     answer(1)
-    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')   // holds on the answer
+    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')   // the feedback shows first
+    expect(host.querySelector('.qz-correct')).not.toBeNull()
 
-    vi.advanceTimersByTime(1500)
-    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')   // still reading
+    vi.advanceTimersByTime(450)
+    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')
 
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(60)
     expect(host.querySelector('[data-pager]').textContent).toBe('2 / 3')
   })
 
@@ -169,16 +170,29 @@ describe('the question card', () => {
     expect(chips[0].className).toContain('quiz-answer-0')
   })
 
-  it('holds longer when there is an explanation to take in', () => {
+  it('does not hold longer for an explanation: half a second is the pace (Bart 11-30)', () => {
     openQuiz([QUESTIONS[1], QUESTIONS[2]])
     answer(1)
     expect(text()).toContain('Hannibal crossed in 218 BCE.')
-
-    vi.advanceTimersByTime(1700)                                            // the plain hold
-    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 2')    // not yet
-
-    vi.advanceTimersByTime(2000)
+    vi.advanceTimersByTime(510)
     expect(host.querySelector('[data-pager]').textContent).toBe('2 / 2')
+  })
+
+  it('carries the lesson score on from the earlier quizzes', () => {
+    completed = 0
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: QUESTIONS, shuffleMode: 'off', scoreBefore: 40, onComplete: () => { completed++ } })
+    expect(host.querySelector('[data-score-value]').textContent).toBe('40')
+    answer(1)
+    expect(overlay._score, 'the server still hears this quiz on its own').toBe(10)
+    expect(overlay._lessonScore).toBe(50)
+  })
+
+  it('carries a streak on across quizzes', () => {
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: QUESTIONS, shuffleMode: 'off', streakBefore: 2 })
+    answer(1)
+    expect(overlay._score, 'third in a row earns the streak bonus').toBe(15)
   })
 
   it('scores the answer before it moves on', () => {
@@ -193,9 +207,9 @@ describe('the question card', () => {
 describe('the end screen', () => {
   const playThrough = () => {
     openQuiz()
-    answer(1); vi.advanceTimersByTime(1700)
-    answer(1); vi.advanceTimersByTime(3700)
-    answer(2); vi.advanceTimersByTime(1700)
+    answer(1); vi.advanceTimersByTime(600)
+    answer(1); vi.advanceTimersByTime(600)
+    answer(2); vi.advanceTimersByTime(600)
   }
 
   it('counts down and hands the lesson back with no button to press', () => {
@@ -229,9 +243,9 @@ describe('the end screen', () => {
     completed = 0
     overlay = new QuizOverlay(host)
     overlay.show({ questions: QUESTIONS, shuffleMode: 'off', submitUrl: '/quiz-score', onComplete: () => { completed++ } })
-    answer(1); vi.advanceTimersByTime(1700)
-    answer(1); vi.advanceTimersByTime(3700)
-    answer(2); vi.advanceTimersByTime(1700)
+    answer(1); vi.advanceTimersByTime(600)
+    answer(1); vi.advanceTimersByTime(600)
+    answer(2); vi.advanceTimersByTime(600)
 
     // Nothing may snatch the card away while a student is typing their name.
     expect(host.querySelector('[data-done]')).not.toBeNull()
@@ -247,6 +261,85 @@ describe('the end screen', () => {
     expect(host.innerHTML).not.toMatch(/(text|fill|bg)-warning/)
   })
 
+  it('goes straight to the board on a later quiz once the child has joined, with their rank', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Fatima', score: 90 }, { nickname: 'Sem', score: 60 }], players: 2, rank: 2 }) }
+    }))
+    overlay = new QuizOverlay(host)
+    overlay._joinedAs = 'Sem'          // joined on the lesson's first quiz
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', scoreBefore: 50 })
+    answer(1); vi.advanceTimersByTime(600)
+    expect(calls).toHaveLength(0)      // the score counts up first
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(calls[0]).toMatchObject({ nickname: 'Sem', score: 10 })
+    expect(text()).toMatch(/Leaderboard/)
+    expect(text()).toMatch(/Sem · you/)
+    vi.unstubAllGlobals()
+  })
+
+  it('sends this quiz as it was, even when Skip closes it during the upload', async () => {
+    const calls = []
+    let release
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      calls.push(JSON.parse(init.body))
+      if (calls.length === 1) return new Promise((r) => { release = () => r({ ok: true, json: async () => ({}) }) })
+      return Promise.resolve({ ok: true, json: async () => ({ top: [], players: 1, rank: 1 }) })
+    }))
+    overlay = new QuizOverlay(host)
+    const earlier = { result: { score: 10, correct: 1, total: 1, quiz_scene_id: 7 }, submitted: false }
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 9, unsent: [earlier] })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-nickname]').value = 'Sem'
+    host.querySelector('[data-submit]').click()
+    host.querySelector('[data-done]').click()                 // Skip while the earlier one uploads
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls[1]).toMatchObject({ quiz_scene_id: 9, total: 1, score: 10 })
+    expect(host.innerHTML).toBe('')                            // nothing drawn over the lesson
+    vi.unstubAllGlobals()
+  })
+
+  it('uses the name given before the lesson, so no form is needed', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Noor', score: 10 }], players: 1, rank: 1 }) }
+    }))
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', joinedAs: 'Noor' })
+    answer(1); vi.advanceTimersByTime(600)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(calls[0]).toMatchObject({ nickname: 'Noor' })
+    expect(text()).toMatch(/Noor · you/)
+    vi.unstubAllGlobals()
+  })
+
+  it('sends the quizzes a child skipped the board on when they join later', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ top: [{ nickname: 'Sem', score: 20 }], players: 1, rank: 1 }) }
+    }))
+    let first
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 7, onComplete: (run) => { first = run } })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-done]').click()                  // skipped the board
+    expect(first.submitted).toBe(false)
+
+    overlay.show({ questions: [QUESTIONS[0]], shuffleMode: 'off', submitUrl: '/quiz-score', quizSceneId: 9, scoreBefore: first.score, unsent: [first] })
+    answer(1); vi.advanceTimersByTime(600)
+    host.querySelector('[data-nickname]').value = 'Sem'
+    host.querySelector('[data-submit]').click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls.map((c) => c.quiz_scene_id)).toEqual([7, 9])
+    expect(calls.every((c) => c.nickname === 'Sem' && c.score === 10)).toBe(true)
+    expect(first.submitted).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
   it('counts down on the leaderboard too', () => {
     openQuiz()
     overlay._renderLeaderboard({ top: [{ nickname: 'Fatima', score: 60 }], players: 4, rank: 1 }, 'Fatima')
@@ -255,5 +348,62 @@ describe('the end screen', () => {
 
     vi.advanceTimersByTime(5000)
     expect(completed).toBe(1)
+  })
+})
+
+describe('open questions', () => {
+  const MIXED = [
+    { question: 'Which city fought Rome?', options: ['Athens', 'Carthage', 'Sparta', 'Alexandria'], correct_index: 1 },
+    { type: 'open', question: 'Why did Hannibal take elephants?', options: [], correct_index: 0, explanation: 'To frighten the Roman army.' },
+    { type: 'open', question: 'What would you have done?', options: [], correct_index: 0 },
+  ]
+
+  const type = (value) => {
+    const area = host.querySelector('[data-open-input]')
+    area.value = value
+    area.dispatchEvent(new Event('input'))
+  }
+
+  it('has no read-gate, sends what was typed, and waits on Next when there is a model answer', () => {
+    openQuiz(MIXED)
+    answer(1)
+    vi.advanceTimersByTime(600)
+    expect(overlay._index).toBe(1)
+    expect(host.querySelector('[data-gate-note]')).toBeNull()
+    expect(host.querySelector('[data-open-send]').disabled).toBe(true)
+
+    type('  To scare them.  ')
+    host.querySelector('[data-open-send]').click()
+    expect(text()).toContain('To scare them.')
+    expect(host.querySelector('[data-open-model]').textContent).toContain('To frighten the Roman army.')
+
+    vi.advanceTimersByTime(5000)
+    expect(overlay._index).toBe(1)   // holds while the model answer is read
+    host.querySelector('[data-open-next]').click()
+    expect(overlay._index).toBe(2)
+
+    // No model answer: Skip moves on by itself, like any answered card.
+    host.querySelector('[data-open-skip]').click()
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('[data-final-score]')).not.toBeNull()
+    expect(text()).toContain('1 of 1 correct')
+
+    const result = overlay._result()
+    expect(result.total).toBe(1)
+    expect(result.correct).toBe(1)
+    expect(result.score).toBe(10)   // the open answers earn nothing
+    expect(result.answers[1]).toMatchObject({ chosen_text: 'To scare them.', correct_text: 'To frighten the Roman army.', was_correct: null, is_open: true })
+    expect(result.answers[2]).toMatchObject({ chosen_text: '', is_open: true })
+    expect(result.integrity.same_letter_streak).toBe(1)
+  })
+
+  it('a quiz of open questions only shows no stars and no "of correct"', () => {
+    openQuiz([MIXED[2]])
+    type('Stayed home.')
+    host.querySelector('[data-open-send]').click()
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('.qz-star')).toBeNull()
+    expect(text()).not.toContain('correct')
+    expect(overlay._result().total).toBe(0)
   })
 })

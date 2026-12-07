@@ -38,8 +38,11 @@ import { flashTooltip } from '../tooltip.js'
 import { mountPanZoom } from './pan-zoom.js'
 import { markup, syncSlider, TOOLS, TOLERANCE, SOFTNESS } from './cutout-markup.js'
 import { mountFrames } from './frames-tab.js'
+import { mountCharacter } from './character-tab.js'
+import { cropOf, trimState } from './trim.js'
 import { figureFromSheet, writeBack, sheetDataUrl } from './puppet-sheet.js'
 import { mountScenePeek } from './scene-peek.js'
+import { fillBehind } from '../scene/fill-behind.js'
 
 const ZOOM_STEP = 1.5
 const RING_MS = 700           // how long the eraser's size shows after its slider moved
@@ -85,15 +88,27 @@ const preload = (url) => (url ? Object.assign(new Image(), { src: url }).decode(
 const say = (type, message) => window.dispatchEvent(new CustomEvent('toast', { detail: { type, message } }))
 
 /** The biggest picture the server takes in one save, in bytes of its data URL (Cutouts::maxPictureBytes). */
+/** WebP quality a saved picture is tried at, best first. */
+const SAVE_QUALITIES = [0.85, 0.75, 0.6]
+/** The filled picture: lossless first (Chrome encodes WebP at 1 without loss), so the rest of it stays pixel for pixel. */
+const FILL_QUALITIES = [1, 0.95, ...SAVE_QUALITIES]
 const limitBytes = () => Number(document.querySelector('[data-cutout-limit]')?.dataset.cutoutLimit) || Infinity
 const MB = 1024 * 1024
 const megabytes = (bytes) => (Math.ceil((bytes / MB) * 10) / 10).toLocaleString(document.documentElement.lang || undefined)
 
 let open = null
 
+const SELECT_WAIT_MS = 8000
+const HALF_ALPHA = 128
+/** Select a stage row once the stage has built it (the server's new scene reaches it a moment after the call). */
+const selectWhenBuilt = (stage, id, until = Date.now() + SELECT_WAIT_MS) => {
+  if (stage?.editTarget?.(id)) stage.select(id)
+  else if (Date.now() < until) setTimeout(() => selectWhenBuilt(stage, id, until), 100)
+}
+
 /** Open the picture editor for one picture. Resolves when it closes (saved or not). */
 export async function openCutout (target) {
-  if (open || !target?.original) return
+  if (open || (!target?.original && !target?.character)) return
   const labels = words()
   const t = (en) => labels[en] ?? en
   const wire = wireFor(target.el)
@@ -108,7 +123,8 @@ export async function openCutout (target) {
   root.setAttribute('aria-modal', 'true')
   root.setAttribute('aria-label', target.title || t('Picture'))
   root.dataset.cutout = target.id
-  const modes = ['picture', ...(target.frames ? ['frames'] : [])]
+  // a person made in the Character tab opens on it; a new one has nothing else to show
+  const modes = target.character ? ['character', ...(target.original ? ['picture'] : [])] : ['picture', ...(target.frames ? ['frames'] : [])]
   // An already cleaned picture starts at 0: cleaning it again would fade the bottom twice. A sheet of frames or a figure's
   // atlas is no picture to clean as one, and on a sky or a landscape white is paint (clouds), not paper.
   const opensCleaned = modes.length === 1 && !target.edited && !target.plain
@@ -119,7 +135,7 @@ export async function openCutout (target) {
   for (const el of behind) el.inert = true
   document.body.appendChild(root)
   const $ = (sel) => root.querySelector(sel)
-  $('[data-cut-title]').textContent = target.title || t('Picture')
+  $('[data-cut-title]').textContent = target.title || t(target.character ? (target.character.id ? 'Character' : 'New character') : 'Picture')
   root.focus()
 
   let mask = null
@@ -127,10 +143,11 @@ export async function openCutout (target) {
   let figure = null      // a boned figure: its sheet, and the whole figure the editor works on (puppet-sheet.js)
   let figureUrls = []
   let state = { canUndo: false, canRedo: false, selected: false }
+  let making = false     // Make a layer is on its way to the server
   let tool = 'erase'
   let slid = false       // a clean-up or edge slider moved: there is something to lose
   const edges = { feather: 0, shift: 0 }
-  let mode = modes.at(-1)   // an animation opens on its frames
+  let mode = target.character ? 'character' : modes.at(-1)   // an animation opens on its frames, a character on itself
   const others = {}         // the modes other than Picture, once made
   const active = () => others[mode] ?? null
   let peek = null
@@ -169,7 +186,7 @@ export async function openCutout (target) {
       for (const el of root.children) if (el !== ask) el.inert = on
     }
     // A button clicked with the mouse gives the keyboard back: Space plays, it does not press that button again
-    root.addEventListener('click', (e) => { if (e.detail > 0 && !asking() && e.target.closest?.('button, label') && !e.target.closest('[data-cut-ask]')) root.focus({ preventScroll: true }) })
+    root.addEventListener('click', (e) => { if (e.detail > 0 && !asking() && e.target.closest?.('button, label') && !e.target.closest('input, textarea, select, [data-cut-ask]')) root.focus({ preventScroll: true }) })
     const stay = () => { setAsking(false); root.focus(); others[mode]?.show() }
     const leave = () => {
       if (!hasWork()) { close(); return }
@@ -182,10 +199,17 @@ export async function openCutout (target) {
       state = { ...state, ...s }
       $('[data-cut-undo]').disabled = !(active()?.canUndo() ?? state.canUndo)
       $('[data-cut-redo]').disabled = !(active()?.canRedo() ?? state.canRedo)
+      // one primary action: Make a layer once a part is selected, else Save
+      if (target.layerable) {
+        const lead = !!state.selected && !active()
+        $('[data-cut-layer]').disabled = !lead || making
+        $('[data-cut-layer]').classList.toggle('btn-primary', lead)
+        $('[data-cut-save]').classList.toggle('btn-primary', !lead)
+      }
       peek?.pictureChanged()
     }
-    const undo = () => (active() ?? mask)?.undo()
-    const redo = () => (active() ?? mask)?.redo()
+    const undo = () => { (active() ?? mask)?.undo(); showClone(null, null, 0) }
+    const redo = () => { (active() ?? mask)?.redo(); showClone(null, null, 0) }
 
     // the eraser's size on the picture, round the pointer
     const viewport = $('[data-cut-view]')
@@ -194,13 +218,44 @@ export async function openCutout (target) {
       if (tool === 'brush') return Number($('[data-cut-size]').value)
       return ['erase', 'restore', 'paint', 'clone'].includes(tool) ? Number($('[data-cut-esize]').value) * (view?.view.z ?? 1) : 0
     }
+    const ringPreview = $('[data-cut-ring-preview]')
+    const sourceMark = $('[data-cut-source]')
+    const art = $('[data-cut-art]')
+    /**
+     * The clone stamp, the way Photoshop shows it: the source as a crisp cross at screen size (on the picture's own
+     * pixels it blurred on a small picture), and inside the ring the pixels the next dab would lay (the picture around
+     * the source, at the ring's own size). Ring position `x, y` is viewport px.
+     */
+    const showClone = (x, y, px) => {
+      const st = tool === 'clone' ? mask?.cloneState?.() : null
+      const r = art.getBoundingClientRect(), v = viewport.getBoundingClientRect()
+      const scale = art.width / Math.max(1, r.width)   // picture px per screen px
+      sourceMark.hidden = !st
+      if (st) {
+        sourceMark.style.left = `${r.left - v.left + st.cross[0] / scale}px`
+        sourceMark.style.top = `${r.top - v.top + st.cross[1] / scale}px`
+      }
+      ringPreview.hidden = !st || x === null
+      if (ringPreview.hidden) return
+      const at = [(x + v.left - r.left) * scale, (y + v.top - r.top) * scale]   // the picture px under the ring's centre
+      const [cx, cy] = st.offset ? [at[0] + st.offset[0], at[1] + st.offset[1]] : st.from
+      const rad = (px / 2) * scale
+      const dpr = window.devicePixelRatio || 1
+      const size = Math.max(1, Math.round(px * dpr))
+      if (ringPreview.width !== size) { ringPreview.width = size; ringPreview.height = size }
+      const g = ringPreview.getContext('2d')
+      g.clearRect(0, 0, size, size)
+      g.imageSmoothingEnabled = true
+      g.drawImage(art, cx - rad, cy - rad, rad * 2, rad * 2, 0, 0, size, size)
+    }
     const showRing = (x, y) => {
       const px = ringPx()
       ring.hidden = px < MIN_RING_PX || !!view?.panning
-      if (ring.hidden) return
+      if (ring.hidden) { showClone(null, null, 0); return }
       ring.style.width = ring.style.height = `${px}px`
       ring.style.left = `${x}px`
       ring.style.top = `${y}px`
+      showClone(x, y, px)
     }
     let pointer = null
     viewport.addEventListener('pointermove', (e) => {
@@ -208,7 +263,9 @@ export async function openCutout (target) {
       pointer = [e.clientX - r.left, e.clientY - r.top]
       showRing(...pointer)
     })
-    viewport.addEventListener('pointerleave', () => { pointer = null; ring.hidden = true })
+    viewport.addEventListener('pointerleave', () => { pointer = null; ring.hidden = true; showClone(null, null, 0) })
+    // an Alt-click sets the source, a stroke moves it, undo takes it back: the cross and the preview follow at once
+    viewport.addEventListener('pointerup', () => requestAnimationFrame(() => (pointer ? showRing(...pointer) : showClone(null, null, 0))))
     viewport.addEventListener('wheel', () => { if (pointer) requestAnimationFrame(() => showRing(...pointer)) }, { passive: true })
     let ringTimer = 0
     /** A size slider moved: show the new size in the middle of the picture for a moment. */
@@ -227,6 +284,7 @@ export async function openCutout (target) {
       for (const el of root.querySelectorAll('[data-cut-for]')) el.hidden = !el.dataset.cutFor.split(' ').includes(next)
       $('[data-cut-tool-name]').textContent = t(TOOLS.find(([value]) => value === next)[1])
       ring.hidden = true
+      showClone(null, null, 0)   // the source cross shows with the clone stamp only, and comes back with it
     }
     for (const input of root.querySelectorAll('[name="cut-tool"]')) input.addEventListener('change', () => setTool(input.value))
     // Add / Remove: what the brush does, without a key to hold (Alt still works)
@@ -258,7 +316,8 @@ export async function openCutout (target) {
       setTool('paint')
     }
     // the clone stamp pressed before it knows where to copy from: its tool says how, instead of painting nothing
-    const needSource = () => setTimeout(() => flashTooltip(root.querySelector('[data-cut-tool="clone"]'), t('Option/Alt-click where to copy from first.')))
+    // after the press has ended: the release hides every tooltip, so a hint shown on the press never stayed up
+    const needSource = () => window.addEventListener('pointerup', () => setTimeout(() => flashTooltip(root.querySelector('[data-cut-tool="clone"]'), t('Option/Alt-click where to copy from first.'))), { once: true })
     let frame = 0
     const live = (name, group, apply) => onSlide(name, (v) => {
       group[name] = v
@@ -316,11 +375,16 @@ export async function openCutout (target) {
     const save = async (button) => {
       const modesChanged = Object.values(others).some((other) => other.dirty())
       if (!await saveOthers(button)) return
-      const work = mask && (pictureWork() || opensCleaned)
+      // the teacher's own copy saved before pictures were cropped: Save alone crops it, no stroke needed
+      const uncropped = !!mask && !!target.trim && target.edited && !figure && !!cropOf(mask.opaque(), mask.size.w, mask.size.h)
+      const work = mask && (pictureWork() || opensCleaned || uncropped)
       const back = work && figure ? sheetNow() : null
       const picture = work && (!figure || back.touched > 0)   // a figure's work may not reach its sheet: a selection, paint outside every part
-      const url = picture ? pictureUrl(back) : null
-      if (url && (!fits(url) || !await saving(button, () => wire.saveEditedImage(target.id, url, {})))) return
+      // a picture on the ground loses its empty edges, so what is left stands where its paint ends (editor/trim.js)
+      const crop = picture && target.trim && !figure ? cropOf(mask.opaque(), mask.size.w, mask.size.h) : null
+      const url = picture ? pictureUrl(back, crop) : null
+      const state = crop ? trimState(target.trim, crop) : target.trim?.state ?? {}
+      if (url && (!fits(url) || !await saving(button, () => wire.saveEditedImage(target.id, url, state)))) return
       if (!picture && modesChanged) say('success', t('Saved.'))
       if (back?.lost) say('error', t('Some paint lies outside the parts of this figure and was left out.'))
       close({ saved: true, pictureSaved: !!picture })
@@ -335,10 +399,31 @@ export async function openCutout (target) {
       const button = e.currentTarget
       if (await saveOthers(button) && await saving(button, () => wire.resetEditedImage(target.id))) close({ saved: true })
     })
+    // Make a layer: the selection as the teacher's cut-out AND a new layer over its own pixels, the picture behind
+    // filled where it was (Fill behind, in a copy: the original is kept). One server write, one Cmd-Z.
+    $('[data-cut-layer-box]').hidden = !target.layerable
+    $('[data-cut-layer]').addEventListener('click', async (e) => {
+      const cut = state.selected ? mask?.cutout() : null
+      if (!cut || !fits(cut.dataUrl)) return
+      const at = target.stage.cutPlacement(target.stageId, cut.box, cut.width, cut.height)
+      if (!at) { say('error', t('This part cannot be made into a layer here.')); return }
+      const from = target.from ? { ...target.from, box_h: cut.box.h, height: target.from.height ?? cut.height } : {}
+      const filled = $('[data-cut-fill]').checked ? filledUrl(cut) : null
+      if (filled && !fits(filled)) return
+      const button = e.currentTarget
+      making = true
+      let made = null
+      const ok = await saving(button, async () => (made = await wire.makeCutoutLayer(cut.dataUrl, target.title || '', from, target.stage.sceneId, target.stageId, at, filled)))
+      making = false
+      refresh()
+      if (!ok) return
+      close({ saved: true, pictureSaved: !!filled })
+      selectWhenBuilt(target.stage, `layer-${made.index}`)
+    })
     $('[data-cut-asset]').addEventListener('click', (e) => {
       const cut = mask?.cutout()
       if (!cut || !fits(cut.dataUrl)) return
-      const from = target.from ? { ...target.from, box_h: cut.box.h, height: cut.height } : {}
+      const from = target.from ? { ...target.from, box_h: cut.box.h, height: target.from.height ?? cut.height } : {}
       // an asset of its own, the picture itself untouched: the editor stays, with the work in it
       saving(e.currentTarget, () => wire.saveCutout(cut.dataUrl, target.title || '', from))
     })
@@ -408,7 +493,7 @@ export async function openCutout (target) {
           setTool(tool)
           mask.setClean(clean)   // opens already cleaned: the teacher only nudges
           // reopened after a save: Bring back reaches the picture from before any editing, when it can be found
-          if (target.edited && !target.puppet) wire.originalOfEdited?.(target.id).then((url) => url && mask.setSource(url)).catch(() => {})
+          if (target.edited && !target.puppet) wire.originalOfEdited?.(target.id).then((url) => url && mask.setSource(url, target.trim?.crop)).catch(() => {})
           peek?.pictureChanged()
         })
         .catch(() => {
@@ -420,7 +505,25 @@ export async function openCutout (target) {
 
     /** The picture as the stage loads it. A boned figure: its sheet, with the figure's edits written back. */
     const sheetNow = () => { const { opened, edited } = mask.pixels(); return writeBack(figure.sheet, opened, edited, target.puppet, figure.first) }
-    const pictureUrl = (back = figure ? sheetNow() : null) => (figure ? sheetDataUrl(back.pixels, figure.sheet.width, figure.sheet.height) : mask.resultDataURL())
+    // WebP, a little compressed; a picture the server would still refuse steps down until it fits (fits() says so if not)
+    const pictureUrl = (back = figure ? sheetNow() : null, crop = null) => {
+      const at = (q) => (figure ? sheetDataUrl(back.pixels, figure.sheet.width, figure.sheet.height, q) : mask.resultDataURL(q, crop))
+      let url = null
+      for (const q of SAVE_QUALITIES) if ((url = at(q)).length <= limitBytes()) break
+      return url
+    }
+    /** Where the cut is more than half there: under its soft outer edge the picture keeps its own pixels, so the layer
+     *  standing still looks exactly like the picture did (a filled ring there showed as a halo round the subject). */
+    const holeOf = (alpha) => alpha.map((a) => (a >= HALF_ALPHA ? 1 : 0))
+    /** The picture as it opened, the hole under the cut painted from round it (scene/fill-behind.js), as WebP. */
+    const filledUrl = (cut) => {
+      const { w, h } = mask.size
+      const c = document.createElement('canvas'); c.width = w; c.height = h
+      c.getContext('2d').putImageData(new ImageData(fillBehind(mask.pixels().opened, w, h, holeOf(cut.alpha), { growPx: 1 }), w, h), 0, 0)
+      let url = null
+      for (const q of FILL_QUALITIES) if ((url = c.toDataURL('image/webp', q)).length <= limitBytes()) break
+      return url
+    }
     /** What Save would put on the stage: nothing yet when the picture has no work on it, unless it opened cleaned. */
     const pictureNow = () => (mask && (pictureWork() || opensCleaned) ? pictureUrl() : null)
     /** The other tabs draw the picture as it is now, erased but not saved too. A short url: one tile each would repeat a data url. */
@@ -446,7 +549,7 @@ export async function openCutout (target) {
     }
     for (const input of root.querySelectorAll('[name="cut-mode"]')) input.addEventListener('change', () => { setMode(input.value); root.focus() })
 
-    if (target.stage) {
+    if (target.stage && target.stageId) {
       peek = mountScenePeek({
         button: $('[data-cut-scene]'), label: $('[data-cut-scene-label]'), pane: $('[data-cut-scene-pane]'), t, stage: target.stage, stageId: target.stageId,
         picture: pictureNow,
@@ -459,6 +562,14 @@ export async function openCutout (target) {
         view: $('[data-slot-view="frames"]'), strip: $('[data-slot-strip="frames"]'), panel: $('[data-slot-panel="frames"]'),
         t, sheet: target.original, frames: target.frames, stage: target.stage, stageId: target.stageId, saveLayer,
         onChange: () => refresh(), onTime: (seconds) => peek?.setTime(seconds),
+      })
+    }
+    if (target.character) {
+      others.character = mountCharacter({
+        view: $('[data-slot-view="character"]'), panel: $('[data-slot-panel="character"]'), t, target, wire, stage: target.stage, limit: limitBytes,
+        onChange: () => refresh(),
+        // a new person joins the scene; a saved one changed every scene that shows it: the stage builds again
+        onSaved: (row, isNew) => { if (isNew) target.stage?.addLayer?.(row.id); else target.stage?.show?.(target.stage.config) },
       })
     }
     setMode(mode)

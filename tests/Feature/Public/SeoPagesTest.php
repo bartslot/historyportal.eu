@@ -40,6 +40,18 @@ class SeoPagesTest extends TestCase
         return $lesson->refresh();
     }
 
+    public function test_the_featured_lesson_leads_the_library(): void
+    {
+        config(['demo.featured' => ['Marco Polo: And the journey to the Ancient World']]);
+        $this->publishedLesson(['title' => 'Marco Polo: And the journey to the Ancient World']);
+        $this->travel(1)->minutes();
+        $this->publishedLesson(['title' => 'The Silk Road']);
+
+        $this->get(route('public.lessons'))
+            ->assertOk()
+            ->assertSeeInOrder(['Marco Polo: And the journey to the Ancient World', 'The Silk Road']);
+    }
+
     public function test_the_lesson_library_lists_published_lessons(): void
     {
         $lesson = $this->publishedLesson();
@@ -100,7 +112,7 @@ class SeoPagesTest extends TestCase
 
     public function test_a_lesson_in_an_unshipped_language_is_canonical_in_english(): void
     {
-        $lesson = $this->publishedLesson(['language' => 'es']);
+        $lesson = $this->publishedLesson(['language' => 'sv']);
         $slug = Seo::lessonSlug($lesson);
 
         $this->get(Seo::url('lesson', ['slug' => $slug], 'de'))
@@ -213,6 +225,6 @@ class SeoPagesTest extends TestCase
     {
         // 'teacher' and 'login' are not languages; they must reach their own routes.
         $this->get('/login')->assertOk();
-        $this->get('/es/history-lessons')->assertNotFound();
+        $this->get('/sv/history-lessons')->assertNotFound();
     }
 }

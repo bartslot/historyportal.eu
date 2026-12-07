@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Lesson;
 use App\Models\User;
+use App\Services\Lessons\SceneIdRemap;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,11 +47,29 @@ class LessonCopier
             $lesson->forceFill($overrides);
             $lesson->save();
 
-            $source->scenes()->get()->each(function ($scene) use ($lesson): void {
+            $ids = [];
+            $copies = [];
+            $source->scenes()->get()->each(function ($scene) use ($lesson, &$ids, &$copies): void {
                 $copy = $scene->replicate();
                 $copy->lesson_id = $lesson->id;
                 $copy->save();
+                $ids[$scene->id] = $copy->id;
+                $copies[] = $copy;
             });
+            // Choices name the scene they jump to by id (SceneLinks): point them at the copies, or the copied
+            // lesson would link into the original and the player would drop every choice.
+            foreach ($copies as $copy) {
+                $config = SceneIdRemap::config($copy->config, $ids);
+                if ($config !== $copy->config) {
+                    $copy->config = $config;
+                    $copy->save();
+                }
+            }
+
+            // The story map places each scene by id too: carry the layout over to the copies.
+            if (is_array($source->story_map)) {
+                $lesson->forceFill(['story_map' => SceneIdRemap::storyMap($source->story_map, $ids)])->saveQuietly();
+            }
 
             $source->quizQuestions()->get()->each(function ($question) use ($lesson): void {
                 $copy = $question->replicate();

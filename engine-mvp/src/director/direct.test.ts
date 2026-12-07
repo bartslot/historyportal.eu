@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { direct } from './direct'
 import { audit, progressAt, HOOK_S } from './audit'
-import { readTime } from './timing'
+import { interactionSeconds, modelTotal, readTime, TIMING } from './timing'
 import { DEPTH_Z } from './camera'
 import { LESSON, LIBRARY } from './fixture'
 import type { Camera, Lesson } from './types'
@@ -55,6 +55,23 @@ describe('direct()', () => {
     const silent = directed.scenes.filter((s) => s.sound?.silence)
     expect(silent.map((s) => s.beat)).toEqual(['turn', 'climax'])
     silent.forEach((s) => expect(s.narration_at_s).toBe(s.sound!.silence!.dur_s))
+  })
+
+  it('gives no shot a narration lead in a lesson with chapters: the chapter card is the breath', () => {
+    const half = Math.ceil(LESSON.scenes.length / 2)
+    const l = { ...LESSON, scenes: LESSON.scenes.map((s, i) => ({ ...s, chapter: i < half ? 'The river' : 'The city' })) }
+    const out = direct(l, LIBRARY)
+    out.scenes.forEach((s) => expect(s.narration_at_s).toBe(0))
+    expect(out.scenes.filter((s) => s.sound?.silence)).toEqual([])
+    expect(out.scenes.map((s) => s.chapter)).toEqual(l.scenes.map((s) => s.chapter))
+  })
+
+  it('passes a painted panel through untouched, like a map', () => {
+    const panel = { id: 'sc99', beat: 'turn' as const, narration: 'The lion jumps.', est_s: 4, chapter: 'The lion', chapter_year: 'about 3000 BCE', narration_at_s: 0.4, panel: { image: '/tmp/sc99.webp' } }
+    const l = { ...LESSON, scenes: [...LESSON.scenes.slice(0, 2), panel as unknown as Lesson['scenes'][number], ...LESSON.scenes.slice(2)] }
+    const out = direct(l, LIBRARY)
+    expect(out.scenes[2]).toEqual(panel)
+    expect(out.scenes.length).toBe(l.scenes.length)
   })
 
   it('carries sound over at least two cuts (J/L)', () => {
@@ -136,5 +153,64 @@ describe('shotAt()', () => {
     const late = shotAt(s, s.dur_s! - 1)
     expect(late.cam).toBe(s.camera_more![0])
     expect(late.t).toBeCloseTo(s.dur_s! - 1 - s.camera_more![0].at_s!, 5)
+  })
+})
+
+describe('a branching story', () => {
+  const branched: Lesson = {
+    ...LESSON,
+    game: { meters: [{ key: 'moed', label: 'Moed', icon: 'ti-flame', start: 60 }], fail_threshold: 0 },
+    scenes: LESSON.scenes.map((s, i) => (
+      i === 1 ? { ...s, branch: { group: 1, role: 'question' as const, labels: { a: 'Blijf', b: 'Trek verder' } } }
+        : i === 2 ? { ...s, branch: { group: 1, role: 'option_a' as const, effects: { deltas: { moed: 10 }, consequence_line: 'Ze blijven.' } } }
+          : i === 3 ? { ...s, branch: { group: 1, role: 'option_b' as const, effects: { deltas: { moed: -10 } } } }
+            : s)),
+  }
+
+  it('passes branch and game through untouched', () => {
+    const out = direct(branched, LIBRARY)
+    expect(out.game).toEqual(branched.game)
+    out.scenes.forEach((s, i) => expect(s.branch).toEqual(branched.scenes[i].branch))
+  })
+
+  it('times a branch question as a choice, as validate.py does', () => {
+    const q = branched.scenes[1]
+    expect(interactionSeconds(q)).toBe(TIMING.interaction_s.choice)
+    expect(interactionSeconds(branched.scenes[2])).toBe(0)
+  })
+})
+
+describe('direct() with map scenes', () => {
+  // The lesson map: no set, figures, camera or sound (lesson.schema.json kind 'map'). Cast: Scene types a stage shot.
+  const mapScene = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, kind: 'map' as const, beat: 'setup' as const, narration: 'Hier, tussen twee rivieren, ligt een groene band.', est_s: 8,
+    interaction: null, fact_refs: ['s1'],
+    map: { labels: [{ name: 'Babylon', lng: 44.42, lat: 32.54 }], region: { name: 'Vruchtbare Halvemaan', highlight: 'fertile-crescent' }, camera: { center: [40.5, 32.5] as [number, number], zoom: 4.2 } },
+    ...extra,
+  }) as unknown as Lesson['scenes'][number]
+  const withMaps: Lesson = { ...LESSON, scenes: [LESSON.scenes[0], mapScene('sc10'), ...LESSON.scenes.slice(1, 4), mapScene('sc11', { branch: { group: 1, role: 'option_a' } }), ...LESSON.scenes.slice(4)] }
+
+  it('passes a map scene through untouched, in its place', () => {
+    const out = direct(withMaps, LIBRARY)
+    expect(out.scenes.map((s) => s.id)).toEqual(withMaps.scenes.map((s) => s.id))
+    expect(out.scenes[1]).toEqual(withMaps.scenes[1])
+    expect(out.scenes[5]).toEqual(withMaps.scenes[5])
+    expect(out.scenes[1]).not.toHaveProperty('camera')
+    expect(out.scenes[1]).not.toHaveProperty('director')
+  })
+
+  it('directs the stage scenes around it as it would without the map', () => {
+    const out = direct(withMaps, LIBRARY)
+    expect(out.scenes.filter((s) => s.kind !== 'map')).toEqual(directed.scenes)
+    expect(audit(out)).toEqual([])
+  })
+
+  it('does not crash on a lesson of only map scenes', () => {
+    const only: Lesson = { ...LESSON, scenes: [mapScene('sc01')] }
+    expect(direct(only, LIBRARY).scenes).toEqual(only.scenes)
+  })
+
+  it('times a map scene on its narration, like any shot', () => {
+    expect(modelTotal(withMaps)).toBeGreaterThan(modelTotal(LESSON))
   })
 })

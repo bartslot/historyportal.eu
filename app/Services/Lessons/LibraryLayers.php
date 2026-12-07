@@ -9,6 +9,7 @@ use App\Models\Scene;
 use App\Models\SvgAsset;
 use App\Services\SceneLayers;
 use App\Services\Support\LayerAmbient;
+use App\Services\Support\LayerCrop;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
 use Illuminate\Support\Facades\Storage;
@@ -51,11 +52,14 @@ class LibraryLayers
      * "blend into the scene" keys (LayerSitIn; mirroring is flip_x/flip_y, a tilt is rotation).
      * `occlude` 1: the parts of the backdrop that are nearer than the layer hide it (its depth map).
      */
+    /** A spec layer's `kind`: a cut-out figure, a whole picture (cover) or a repeating strip. */
+    public const KINDS = ['figure', 'cover', 'strip'];
+
     public const LAYER_KEYS = [
-        'kind', 'depth', 'scale', 'height', 'x', 'y', 'opacity', 'blend', 'white_key', 'rotation',
+        'kind', 'depth', 'scale', 'height', 'x', 'y', 'opacity', 'blend', 'edge', 'mask_shape', 'crop', 'white_key', 'rotation',
         'blur', 'wobble', 'sway', 'grayscale', 'tint', 'tint_opacity', 'z',
         'anim', 'anim_delay', 'anim_duration', 'anim_ease',
-        'anim_out', 'anim_out_delay', 'anim_out_ease', 'anim_out_duration',
+        'anim_out', 'anim_out_delay', 'anim_out_ease', 'anim_out_duration', 'anim_until',
         'ambient', 'ambient_speed', 'ambient_amount',
         'flip_x', 'flip_y', ...LayerSitIn::KEYS,
         'occlude',
@@ -144,7 +148,7 @@ class LibraryLayers
      * Library folders that hold full-colour watercolour plates, not ink on white paper: they fill the
      * frame and may move with a camera (Bart, 2026-10-13: no black-and-white pictures in a lesson).
      */
-    private const PAINTED_PLATES = ['history-line/backdrops/tasman/'];
+    private const PAINTED_PLATES = ['history-line/backdrops/tasman/', 'history-line/backdrops/marco-polo/'];
 
     /**
      * Background from the art library: its Cloudinary URL, uploaded on first use. Without Cloudinary
@@ -233,6 +237,7 @@ class LibraryLayers
         $entries = (array) ($s['layers'] ?? []);
         $where = $this->sceneLabel($s, $order);
         $layers = [];
+        $used = [];
         foreach ($entries as $i => $entry) {
             $unknown = array_diff(array_keys((array) $entry), ['asset', 'speaks', ...self::LAYER_KEYS]);
             if ($unknown !== []) {
@@ -252,6 +257,24 @@ class LibraryLayers
                     $entry[$key] = LayerSitIn::clamp($entry[$key]);
                 }
             }
+            // The Mask tab's crop ({l, t, r, b} shares hidden) and circle (LayerCrop): junk would silently draw nothing.
+            if (array_key_exists('crop', (array) $entry)) {
+                if (! is_array($entry['crop']) || array_diff(array_keys($entry['crop']), ['l', 't', 'r', 'b']) !== []) {
+                    throw new \InvalidArgumentException("{$where}, layer {$i}: crop must be {l, t, r, b}, each a share from 0 to 0.9.");
+                }
+                $entry['crop'] = LayerCrop::normalize($entry['crop']);
+                if ($entry['crop'] === null) {
+                    unset($entry['crop']);
+                }
+            }
+            // The kinds the player draws (Step3SceneConfigurator's payload). Any other reached it as a
+            // backdrop plate, which a map scene never draws: stored, and silently never shown.
+            if (isset($entry['kind']) && ! in_array($entry['kind'], self::KINDS, true)) {
+                throw new \InvalidArgumentException("{$where}, layer {$i}: kind must be one of ".implode(', ', self::KINDS).'.');
+            }
+            if (isset($entry['mask_shape']) && ! in_array($entry['mask_shape'], LayerCrop::SHAPES, true)) {
+                throw new \InvalidArgumentException("{$where}, layer {$i}: mask_shape must be one of ".implode(', ', LayerCrop::SHAPES).'.');
+            }
             if (array_key_exists('occlude', (array) $entry) && ! in_array($entry['occlude'], [0, 1, true, false], true)) {
                 throw new \InvalidArgumentException("{$where}, layer {$i}: occlude must be 0 or 1.");
             }
@@ -260,10 +283,26 @@ class LibraryLayers
             if ($upload) {
                 $this->cdn->ensure($asset);   // preflight only resolves; the real build uploads
             }
-            $layers[] = SceneLayers::figure($asset, array_diff_key((array) $entry, ['asset' => true, 'speaks' => true]));
+            $layer = SceneLayers::figure($asset, array_diff_key((array) $entry, ['asset' => true, 'speaks' => true]));
+            // The overlay keys every layer by asset_id, so a picture used again on this scene gets
+            // its own id and names the real asset in src_asset_id, as the editor's duplicate does.
+            if (isset($used[$asset->id])) {
+                $layer = ['asset_id' => self::copyId($asset->id, $order, (int) $i), 'src_asset_id' => $asset->id] + $layer;
+            }
+            $used[$asset->id] = true;
+            $layers[] = $layer;
         }
 
         return $layers;
+    }
+
+    /**
+     * A copy's id, in the editor's synthetic range (DuplicatesSceneObjects) and the same on every
+     * rebuild, so keys a teacher set on the copy still find it.
+     */
+    private static function copyId(int $assetId, int $order, int $index): int
+    {
+        return 1_000_000_001 + crc32("{$assetId}:{$order}:{$index}") % 999_999_998;
     }
 
     /**
@@ -374,12 +413,12 @@ class LibraryLayers
         }
 
         $assets = SvgAsset::query()->bundled()->where('source', 'bundled')
-            ->whereIn('id', array_filter(array_column($layers, 'asset_id')))->get()->keyBy('id');
+            ->whereIn('id', array_filter(array_map(fn ($l) => $l['src_asset_id'] ?? $l['asset_id'] ?? null, $layers)))->get()->keyBy('id');
 
         $entries = [];
         foreach ($layers as $layer) {
-            $asset = $assets->get($layer['asset_id'] ?? null);
-            $unknown = array_diff_key($layer, array_flip(['asset_id', 'path', ...self::LAYER_KEYS]));
+            $asset = $assets->get($layer['src_asset_id'] ?? $layer['asset_id'] ?? null);
+            $unknown = array_diff_key($layer, array_flip(['asset_id', 'src_asset_id', 'path', ...self::LAYER_KEYS]));
             if (! $asset || ! in_array($layer['path'] ?? null, [$asset->svg_path, $asset->cdn_url], true) || $unknown !== []) {
                 return null;
             }

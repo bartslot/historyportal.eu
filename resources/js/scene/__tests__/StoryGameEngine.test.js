@@ -88,6 +88,13 @@ describe('StoryGameEngine.resolveGroups (pure)', () => {
     expect(groups.get(5).question).toBeNull()
     expect(groups.get(5).afterIndex).toBe(2)
   })
+
+  it('takes a map scene into a run like any other shot (a 3D lesson shows where the choice leads)', () => {
+    const scenes = [optionScene(6, 'option_a', 'West'), { ...optionScene(6, 'option_a'), kind: 'map', branch_choice_label: null }, optionScene(6, 'option_b', 'Oost')]
+    const groups = StoryGameEngine.resolveGroups(scenes)
+    expect(groups.get(6).options.map(o => [o.index, o.last])).toEqual([[0, 1], [2, 2]])
+    expect(StoryGameEngine.computeBeforePlay(groups, { 6: { role: 'option_b' } }, 1, scenes[1])).toBe(3)
+  })
 })
 
 describe('StoryGameEngine.computeBeforePlay (pure)', () => {
@@ -303,5 +310,99 @@ describe('StoryGameEngine DOM + flow', () => {
       survived: true,
       restarts: 0,
     })
+  })
+})
+
+// An option may be a RUN of 1-3 consecutive shots (lessons:import-25d): the first carries label + effects.
+describe('StoryGameEngine option runs', () => {
+  const runScenes = () => [
+    { kind: 'scene' },                                                                       // 0
+    questionScene(1),                                                                        // 1
+    optionScene(1, 'option_a', 'Trek de steen', { deltas: { morale: 10 }, consequence_line: 'Moe maar blij.' }), // 2
+    { kind: 'scene', branch_group: 1, branch_role: 'option_a' },                             // 3
+    { kind: 'scene', branch_group: 1, branch_role: 'option_a' },                             // 4
+    optionScene(1, 'option_b', 'Wacht', { deltas: { troops: -20 } }),                        // 5
+    { kind: 'scene', branch_group: 1, branch_role: 'option_b' },                             // 6
+    { kind: 'scene' },                                                                       // 7 rejoin
+  ]
+
+  it('resolves one option per role with its first and last index', () => {
+    const g = StoryGameEngine.resolveGroups(runScenes()).get(1)
+    expect(g.options.map(o => [o.role, o.index, o.last, o.label])).toEqual([
+      ['option_a', 2, 4, 'Trek de steen'],
+      ['option_b', 5, 6, 'Wacht'],
+    ])
+    expect(g.options[0].effects.deltas).toEqual({ morale: 10 })
+    expect(g.afterIndex).toBe(7)
+  })
+
+  it('takes label and effects from a later shot when the first has none', () => {
+    const scenes = runScenes()
+    scenes[5] = { kind: 'scene', branch_group: 1, branch_role: 'option_b' }
+    scenes[6] = optionScene(1, 'option_b', 'Later', { deltas: { troops: 5 } })
+    const b = StoryGameEngine.resolveGroups(scenes).get(1).options[1]
+    expect([b.label, b.effects.deltas]).toEqual(['Later', { troops: 5 }])
+  })
+
+  it('plays every shot of the chosen run, skips the sibling run, applies effects once at the run end', () => {
+    vi.useFakeTimers()
+    const scenes = runScenes()
+    const { engine, onAdvanceTo } = makeEngine({ scenes })
+    engine.handleSceneEnd(1, scenes[1])
+    expect(engine.host.querySelectorAll('[data-sg-option]').length).toBe(2) // two buttons, not five
+    engine.host.querySelector('[data-sg-option="option_a"]').click()
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(2)
+
+    for (const i of [2, 3, 4]) expect(engine.beforePlay(i, scenes[i])).toBeNull()
+    expect(engine.beforePlay(5, scenes[5])).toBe(7)
+    expect(engine.handleSceneEnd(2, scenes[2])).toBe(false) // mid-run: the player advances to 3
+    expect(engine.handleSceneEnd(3, scenes[3])).toBe(false)
+    expect(engine.state.meters.morale).toBe(70)
+
+    expect(engine.handleSceneEnd(4, scenes[4])).toBe(true)
+    expect(engine.state.meters).toEqual({ morale: 80, troops: 100 })
+    vi.runAllTimers()
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(7)
+    vi.useRealTimers()
+  })
+
+  it('option_b run: plays 5 and 6, applies its effects after 6', () => {
+    const scenes = runScenes()
+    const { engine, onAdvanceTo } = makeEngine({ scenes })
+    engine.handleSceneEnd(1, scenes[1])
+    engine.host.querySelector('[data-sg-option="option_b"]').click()
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(5)
+    expect(engine.beforePlay(3, scenes[3])).toBe(7)
+    expect(engine.handleSceneEnd(5, scenes[5])).toBe(false)
+    expect(engine.handleSceneEnd(6, scenes[6])).toBe(true)
+    expect(engine.state.meters).toEqual({ morale: 70, troops: 80 })
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(7) // no consequence line: straight on
+  })
+})
+
+describe('StoryGameEngine without class meters (choices alone)', () => {
+  // The imported Twine shape: Venice asks, Destination | Cargo, both go on to Embark.
+  const scenes = () => [
+    questionScene(1),                                       // 0 Venice
+    optionScene(1, 'option_a', 'Ask Niccolò'),              // 1 Destination
+    optionScene(1, 'option_b', 'Watch the sailors'),        // 2 Cargo
+    { kind: 'scene' },                                      // 3 Embark
+  ]
+
+  it('asks at the question, plays only the picked option, then goes on at the join', () => {
+    const queue = scenes()
+    const { engine, onAdvanceTo } = makeEngine({ meters: [], scenes: queue })
+
+    expect(document.querySelector('[data-sg-hud]')).toBeNull()   // no meter bar
+    expect(engine.handleSceneEnd(0, queue[0])).toBe(true)
+    expect([...engine.host.querySelectorAll('[data-sg-option]')].map((b) => b.textContent)).toEqual(['Ask Niccolò', 'Watch the sailors'])
+
+    engine.host.querySelector('[data-sg-option="option_b"]').click()
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(2)              // Cargo, Destination skipped
+
+    expect(engine.handleSceneEnd(2, queue[2])).toBe(true)
+    expect(onAdvanceTo).toHaveBeenLastCalledWith(3)              // Embark
+    expect(engine.state.survived).toBe(true)
+    expect(engine.state.meters).toEqual({})
   })
 })

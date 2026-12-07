@@ -9,15 +9,27 @@
  * properties.js. There is no fixed list anywhere.
  */
 
-import { addKeyframe, sortedKeys, sameTime, segmentEasing, easingFn, keyStateAt, toggleKeyframe, baseOf } from './keyframes.js'
+import { addKeyframe, sortedKeys, sameTime, segmentEasing, easingFn, keyStateAt, toggleKeyframe, baseOf, cameraValueMoves } from './keyframes.js'
 import { keyId, moveKeys, deleteKeys, rubberBand, snapToNearest } from './timeline-edit.js'
 import { propertiesFor, propertyFor, sampleFrame, kindOfTarget, INTERPOLATE, keyGroupTogether } from './properties.js'
-import { wordSpans, snapTime, wordAt } from './narration-clock.js'
-import { textObjects, artObjects, balloonObjects, dioramaObjects, stage25dObjects, backgroundObjects, readObjectProperty, writeObjectProperty, setObjectHidden } from './scene-objects.js'
+import { wordSpans, snapTime, wordAt, sentenceAt } from './narration-clock.js'
+import { storedNarrationStart } from './narration-start.js'
+import { loopRestarts, videoLengthLabel, probeVideoLength } from './video-clip.js'
+import { setLoopsPaused, seekLoops } from '../scene/picture-loop.js'
+import { textObjects, artObjects, balloonObjects, dioramaObjects, stage25dObjects, backgroundObjects, territoryObjects, readObjectProperty, writeObjectProperty, setObjectHidden, canHide } from './scene-objects.js'
 import { createSaveQueue } from './save-queue.js'
+import { introCameraTracks, isIntroCamera } from './scene-animation.js'
+import { applyTextPreset, PRESET_PROPERTIES, EXIT_PRESETS } from './text-presets.js'
+import { applyMapPreset, MAP_PRESET_PROPERTIES, MAP_EXIT_PRESETS } from './map-presets.js'
+import { applyCameraPreset } from './map-camera-presets.js'
 import { balloonPatch } from '../scene/BalloonLayer.js'
-import { keysFromTracks, tracksFromKeys } from './stage25d-keys.js'
+import { LAYER_KEY_FIELDS, WORD_FIELDS, keysFromTracks, tracksFromKeys } from './stage25d-keys.js'
+
+/** A track the stage keeps on a layer's keys (stage25d-keys.js), not one of the timeline's own. */
+const isLayerKeyTrack = (t) => LAYER_KEY_FIELDS.includes(t.property) || WORD_FIELDS.includes(t.property)
 import { clipOf, shiftClip, stretchClip } from '../scene/diorama/clip.js'
+import { sailClip, storedSail, sailProgressAt } from './sail-clip.js'
+import { cutTracks, cutCamera } from './timeline-cut.js'
 
 /** Which part of a diorama cell a row edits: X across, Z away from the camera. */
 const DIO_AXIS = { x: 0, z: 1 }
@@ -80,7 +92,53 @@ const KEY_MENU_H = 120
  */
 const SESSIONS = new Map()
 
-const isPinnedObject = (o) => o.kind === 'camera' || o.kind === 's25cam'
+/**
+ * The scene's narration, one <audio> per scene, kept OUT of the Alpine component: a media element
+ * behind Alpine's reactive proxy misbehaves, and a scene switch rebuilds the component while the
+ * clip is still loaded and worth keeping (Bart, 2026-11-23: play in the timeline plays the voice).
+ */
+const NARRATION = new Map()
+
+/** The narration's preview volume in the editor, per teacher (not the lesson's: the class sets its own on the deck). */
+const VOLUME_KEY = 'timeline-narration-volume'
+const storedVolume = () => {
+  try { const v = Number(localStorage.getItem(VOLUME_KEY)); return localStorage.getItem(VOLUME_KEY) !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1 } catch { return 1 }
+}
+
+/** The clip as peaks for the narration lane: one 0..1 loudness per bucket, at most `max` buckets. */
+export const audioPeaks = (samples, buckets) => {
+  const n = Math.max(1, Math.floor(buckets))
+  const size = Math.max(1, Math.floor(samples.length / n))
+  const peaks = []
+  let top = 0
+  for (let i = 0; i < n && i * size < samples.length; i++) {
+    let peak = 0
+    for (let j = i * size, end = Math.min(samples.length, j + size); j < end; j++) { const v = Math.abs(samples[j]); if (v > peak) peak = v }
+    peaks.push(peak)
+    if (peak > top) top = peak
+  }
+  return top > 0 ? peaks.map((p) => p / top) : peaks
+}
+
+/** Peaks as one SVG path in a `0 0 {peaks.length} 100` box: a bar per bucket, mirrored about the middle. */
+export const peaksPath = (peaks) => peaks.map((p, i) => {
+  const h = Math.max(1, p * 92)
+  return `M${i + 0.5} ${(50 - h / 2).toFixed(1)}v${h.toFixed(1)}`
+}).join('')
+
+/** Word spans on the scene's clock: the clip's own times moved along by where the clip starts. */
+export const shiftSpans = (spans, by) => (by ? spans.map((w) => ({ ...w, start: w.start + by, end: w.end + by })) : spans)
+
+/** The latest key on any track, so a timeline that follows the narration never cuts a key off. */
+const lastKeyTime = (tracks) => {
+  let last = 0
+  for (const t of tracks ?? []) for (const k of t?.keyframes ?? []) if (Number.isFinite(k?.time) && k.time > last) last = k.time
+  return last
+}
+
+/** How long the Choices clip reads at the end of the ruler: the card comes when the scene is over. */
+const CHOICES_CLIP_S = 1.5
+const isPinnedObject = (o) => o.kind === 'choices' || o.kind === 'camera' || o.kind === 's25cam' || o.kind === 'sail'
 
 const pinStyle = (scrolled, layer) => ` position: relative; z-index: ${layer}; background: var(--color-timeline-ground); transform: translateY(${scrolled}px);`
 
@@ -89,6 +147,19 @@ const draftKey = (sceneId) => `timeline-draft:${sceneId}`
 
 /** A draft older than this is left behind: the server may have moved on since it was written. */
 const DRAFT_MAX_AGE_MS = 10 * 60 * 1000
+
+/**
+ * The stage's size in px, saved with the keys: a picture pinned to the map is keyed in % of THIS stage, and a bigger
+ * one shows more of the map at the same zoom, so the player scales its keyed x/y about the centre (Bart 11-30: the
+ * stalls "take a different path" when played). Null when the map's picture stage is not on screen.
+ */
+export const stageBox = () => {
+  const r = document.getElementById('lesson-voyage-art')?.getBoundingClientRect?.()
+  return r && r.width > 0 && r.height > 0 ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 } : null
+}
+
+/** Does this timeline key a picture's x or y (what the stage box is for)? */
+const keysArtXY = (tracks) => (tracks ?? []).some((t) => String(t.target).startsWith('art:') && (t.property === 'x' || t.property === 'y'))
 
 /**
  * How long a new scene's timeline runs, in seconds.
@@ -143,13 +214,53 @@ export const applyCamera = (map, values) => {
 }
 
 
+let stretchRaf = 0
+
+/**
+ * Play `from` → `to` once on the stage, then stay at `to` (a text preset just picked). Through window.__timelineKeying
+ * every frame, not one panel: the save re-renders the scene and the panel is rebuilt part way. Stops the moment the
+ * playhead is not where this left it (the teacher took it). Reduced motion: straight to `to`.
+ */
+function playStretch (from, to, reduced) {
+  cancelAnimationFrame(stretchRaf)
+  const keying = () => window.__timelineKeying
+  if (reduced || !(to > from)) { keying()?.seek?.(to); return }
+  let at = from
+  keying()?.seek?.(from)
+  const began = performance.now()
+  const step = (now) => {
+    const k = keying()
+    if (!k?.seek || Math.abs(k.time() - at) > 1e-3) return
+    at = Math.min(to, from + (now - began) / 1000)
+    k.seek(at)
+    if (at < to) stretchRaf = requestAnimationFrame(step)
+  }
+  stretchRaf = requestAnimationFrame(step)
+}
+
 export const animationTimeline = (config = {}) => ({
   ...labelColumn(),
   time: 0,
   duration: Number(config.duration) || DEFAULT_DURATION,
+  /** The teacher typed a Length: it stays theirs. Until then a scene with narration is as long as its clip. */
+  durationSet: !!config.durationSet,
+  /** Seconds of narration audio, once known; 0 for a scene without any. */
+  narrationLength: 0,
+  /** Where the clip starts on the scene's clock, in seconds; the teacher drags it (storedNarrationStart). */
+  narrationStart: storedNarrationStart(config),
+  /** The words on the clip's own clock, as the alignment gives them; `spans` is these moved to narrationStart. */
+  audioSpans: [],
+  /** The narration lane's waveform, as an SVG path over `waveBuckets` columns; '' until decoded. */
+  wavePath: '',
+  waveBuckets: 0,
+  /** The editor's preview volume for the narration, 0..1, and whether it is muted. */
+  narrationVolume: storedVolume(),
+  narrationMuted: false,
   zoom: 100,
   tracks: Array.isArray(config.tracks) ? config.tracks : [],
   targets: Array.isArray(config.targets) ? config.targets : [],
+  /** A voyage leg's crossing as the teacher set it, { start, end } in seconds; null plays the default (sail-clip.js). */
+  sail: storedSail(config),
   spans: [],
   objects: [],
   openGroups: {},
@@ -157,6 +268,7 @@ export const animationTimeline = (config = {}) => ({
   scrollLeft: 0,
 
   loop: false,               // playback returns to 0 at the end instead of stopping
+  cutting: false,            // a cut is on its way to the server (cutAtPlayhead)
   autoKey: true,             // a value change records itself at the playhead
   hiddenObjects: {},         // objects the author has taken off the canvas while working
 
@@ -170,9 +282,31 @@ export const animationTimeline = (config = {}) => ({
   /** Bumped whenever the canvas moves something, so fields that read live values re-render. */
   canvasTick: 0,
 
+  /** The background's moving version (SceneLoop): its URL from the server, its length once the browser has read it. */
+  videoLoop: config.loop ?? null,
+  videoLength: null,
+
   init () {
-    this.spans = wordSpans(config.alignment ?? [])
+    // The timeline is the scene's clock, the background video included: it rests with the playhead
+    // and moves only while the scene plays (Bart, 2026-11-26: "the video needs to be paused too").
+    setLoopsPaused(true)
+    this.audioSpans = wordSpans(config.alignment ?? [])
+    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
     this.refreshObjects()
+    if (this.videoLoop) probeVideoLength(this.videoLoop).then((s) => { this.videoLength = s })
+    // A video dropped on (or removed from) this scene arrives with its next scene:load, while the
+    // panel lives on: follow it, so the clip appears without switching scenes.
+    window.Livewire?.on?.('scene:load', (e) => {
+      const p = Array.isArray(e) ? e[0]?.payload : e?.payload
+      if (!p || p.sceneId !== config.sceneId) return
+      this.followRecording(p)
+      const url = p.imageLoop ?? null
+      if (url === this.videoLoop) return
+      this.videoLoop = url
+      this.videoLength = null
+      this.refreshObjects()
+      if (url) probeVideoLength(url).then((s) => { if (this.videoLoop === url) this.videoLength = s })
+    })
 
     // A live edit still waiting for its pause goes out BEFORE an action that moves the scene on: an
     // undo (fired before its server call) and a scene switch (a capture listener, so it runs before
@@ -180,17 +314,25 @@ export const animationTimeline = (config = {}) => ({
     // page closing gets the same flush, best effort.
     const flushBeforeRequest = () => this.flushSave()
     window.addEventListener('scene:before-undo', flushBeforeRequest)
+    window.addEventListener('scene:edit-step', flushBeforeRequest)   // a new gesture: the last one's edit is saved as its own undo step
     document.addEventListener('click', (event) => {
-      if (event.target.closest?.('[wire\\:click^="selectScene("]')) flushBeforeRequest()
+      if (event.target.closest?.('[wire\\:click*="selectScene("]')) flushBeforeRequest()
     }, true)
+    // The Script panel says when the words no longer match the clip (edited, not yet re-narrated).
+    window.addEventListener('script:audio-stale', (e) => {
+      if (e.detail?.sceneId === config.sceneId) this.narrationStale = !!e.detail.stale
+    })
     window.addEventListener('pagehide', () => {
       this.stashDraft()
       flushBeforeRequest()
     })
 
-    const saved = SESSIONS.get(config.sceneId)
-    if (saved) Object.assign(this, saved)
+    // Remembered under another cut count, the scene id held another scene (a cut, or its undo): start from the server's.
+    const { epoch: savedEpoch = 0, ...saved } = SESSIONS.get(config.sceneId) ?? {}
+    if (savedEpoch === (config.epoch ?? 0) && Object.keys(saved).length) Object.assign(this, saved)
     this.restoreDraft()
+    // Keyed before the stage's size was kept: save it once, from the stage the keys were set in.
+    if (!config.box && keysArtXY(this.tracks)) setTimeout(() => { if (stageBox()) this.saveSoon() }, 1500)
 
     // The Format panel's diamonds live in a different component, so the timeline publishes the
     // two things they need. Without this they were drawn but unpressable — which is what the
@@ -209,6 +351,8 @@ export const animationTimeline = (config = {}) => ({
       resetObject: (target) => this.resetObject(target),
       time: () => this.time,
       playing: () => this.playing,
+      play: () => this.play(),
+      pause: () => this.pause(),
       seekTo: (end) => { this.pause(); this.seek(end === 'to' ? this.duration : 0); this.revealPlayhead() },
       // A live edit still waiting for its pause: a re-fired scene:load must not overwrite it (stage25d adopt).
       pending: () => !!this._saves?.isPending(),
@@ -217,18 +361,35 @@ export const animationTimeline = (config = {}) => ({
       hasKeySelection: () => this.selected.length > 0 && this.transportHasTheKeyboard,
       // A diorama drag records a key at the playhead while this is on (never during playback).
       autoKey: () => this.autoKey && !this.playing,
+      // an animation preset (presets-picker.js): a stage25d layer's keys as one list, read and replaced in one edit
+      duration: () => this.duration,
+      layerKeys: (target) => keysFromTracks(this.tracks)[String(target).slice(4)] ?? [],
+      setLayerKeys: (target, keys) => this.replaceLayerKeys(target, keys),
+      // a text's motion preset (Motion tab, text-presets.js): keys on its rows at the playhead, one edit, played once
+      textPreset: (target, id) => this.applyTextPreset(target, id),
+      // the Map block's motion presets (Motion tab with the map selected): its territory rows, and its camera
+      mapPreset: (id) => this.applyMapPreset(id),
+      cameraPreset: (id) => this.applyCameraPreset(id),
+      seek: (time) => this.seek(time),
+      refresh: () => this.applyFrame(),
+      // the Object list's type icon: the same hidden state as this panel's eye
+      hideTarget: (id) => this.hideTargetOf(id),
+      isHidden: (target) => this.isHidden(target),
+      toggleHidden: (target) => this.toggleHidden(target),
     }
+    window.dispatchEvent(new CustomEvent('timeline-keying'))   // the Object list re-reads its hide icons
 
     // Cmd-Z / Cmd-Shift-Z restored the scene on the server: its timeline is the one to show now,
     // not the copy this panel remembered (which is exactly what the undo took back).
     window.addEventListener('timeline-restored', (event) => this.restore(event.detail?.timeline))
+    window.addEventListener('voyage-intro-changed', (event) => this.introChanged(!!event.detail?.on))
 
     // The stage25d layers keep their keys on the layer: whenever the stage shows a scene, or the server's copy
     // changed under it (undo), the s25 tracks are re-read from the layers.
     window.addEventListener('stage25d-synced', () => { this.adoptStage25d(); this.refreshObjects(); this.applyFrame() })
     this.adoptStage25d()
 
-    for (const event of ['scene-objects-changed', 'objscene-changed', 'stage25d-edited']) {
+    for (const event of ['scene-objects-changed', 'objscene-changed', 'stage25d-edited', 'scene-choices']) {
       window.addEventListener(event, () => { this.refreshObjects(); this.canvasTick++ })   // a diorama path changed: its rows re-read
     }
 
@@ -241,7 +402,13 @@ export const animationTimeline = (config = {}) => ({
      * animated yet" with a Title sitting on the canvas. Listening was never going to be enough on
      * its own; the moment a teacher looks at the timeline is the moment to look at the scene.
      */
-    this.$watch('$store.view.bottomTab', (tab) => { if (tab === 'timeline') this.refreshObjects() })
+    this.$watch('$store.view.bottomTab', (tab) => {
+      if (tab === 'timeline') this.refreshObjects()
+      const audio = NARRATION.get(config.sceneId)
+      if (audio) audio.volume = this.voiceVolume()   // Script plays at full volume, Timeline at the lane's level
+    })
+    this.listenToNarration()
+    this.fitSailIntoDuration()
     this.waitForObjects()
     this.listenToCanvas()
     this.$nextTick(() => { if (this.zoomIsMine) this.measureFit(); else this.fit() })
@@ -295,6 +462,10 @@ export const animationTimeline = (config = {}) => ({
       const map = window.__lessonMap
       if (!this.$el?.isConnected) return
       if (!map) { if (tries) setTimeout(() => hookMap(tries - 1), 250); return }
+      // The map opens on the camera at 0 s (lesson-map openingCamera). A playhead this panel
+      // remembered elsewhere puts the camera there once the map has settled, not at the next scrub.
+      if (this.time > 0) map.once('idle', () => { if (this.$el?.isConnected) this.applyFrame() })
+      this.holdMapCamera()
       if (map.__timelineHooked) return
       map.__timelineHooked = true
       const panel = () => document.querySelector('[data-timeline]')?._x_dataStack?.[0]
@@ -302,10 +473,20 @@ export const animationTimeline = (config = {}) => ({
       map.on('movestart', () => { if (!applyingCamera) panel()?.noteCanvasValues('camera') })
       map.on('moveend', () => {
         if (applyingCamera) return
-        panel()?.recordCanvasEdit('camera', cameraFromMap(map))
+        // only the selected camera keys itself ('move' above already ticks the canvas)
+        const p = panel()
+        if (p?.cameraSelected) p.recordCanvasEdit('camera', cameraFromMap(map))
       })
     }
     hookMap()
+  },
+
+  /** The camera changes and animates only while its row is selected (Bart 2026-12-01: "now it interferes too much"). */
+  get cameraSelected () { return this.activeTarget === 'camera' },
+
+  /** With a camera on the scene, the map holds still unless that camera is selected: a pan never moves or keys it. */
+  holdMapCamera () {
+    window.__lessonMap?.__holdCamera?.(this.canHaveCamera && this.hasCamera && !this.cameraSelected)
   },
 
   /** An object's values before the canvas moves it: what auto-key holds at 0 when a drag starts its first move. */
@@ -337,14 +518,16 @@ export const animationTimeline = (config = {}) => ({
   /** Remember everything a morph would otherwise throw away. */
   remember () {
     SESSIONS.set(config.sceneId, {
-      time: this.time, zoom: this.zoom, zoomIsMine: this.zoomIsMine, duration: this.duration,
+      epoch: config.epoch ?? 0,
+      time: this.time, zoom: this.zoom, zoomIsMine: this.zoomIsMine, duration: this.duration, durationSet: this.durationSet,
       openGroups: { ...this.openGroups },
       loop: this.loop, autoKey: this.autoKey, hiddenObjects: { ...this.hiddenObjects },
       // The tracks too, because between a save and the next server render the CLIENT holds the
       // newer copy. A rebuild reads the config attribute the server last rendered, which can still
       // be the state before the keyframe you just set — and the keyframes vanish off the lane
       // while sitting safely in the database. Measured: two diamonds to none, no action taken.
-      tracks: this.tracks, targets: this.targets,
+      tracks: this.tracks, targets: this.targets, sail: this.sail,
+      narrationStart: this.narrationStart, spans: this.spans,
     })
   },
 
@@ -362,10 +545,18 @@ export const animationTimeline = (config = {}) => ({
   refreshObjects () {
     const cameras = this.targets.filter((t) => kindOfTarget(t) === 'camera')
       .map((target) => ({ target, kind: 'camera', label: 'Camera' }))
-    const listed = [...cameras, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
-      ...backgroundObjects(config.objectLabels?.background)]   // the back-most, so the last row
+    // A voyage leg's crossing is a clip, under the camera that frames it (Bart 2026-11-21).
+    const crossing = this.isVoyageLeg ? [{ target: 'sail', kind: 'sail', icon: 'voyage', label: config.sailLabel ?? 'Crossing' }] : []
+    // The map block: its year, and its territory's area and border (Bart 2026-11-23).
+    const territory = config.sceneKind === 'map' ? territoryObjects(config.objectLabels?.mapBlock) : []
+    // The Choices layer (scene-links.js): it fades in when the scene is over, so its clip sits at the end (Bart 2026-11-24).
+    const choices = window.__objScene?.choices ? [{ target: 'choices', kind: 'choices', icon: 'choices', label: config.objectLabels?.choices ?? 'Choices' }] : []
+    const listed = [...choices, ...cameras, ...territory, ...crossing, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
+      // the back-most, so the last row; a background that moves wears the video glyph (Bart, 2026-11-23)
+      ...backgroundObjects(config.objectLabels?.background).map((o) => (this.videoLoop ? { ...o, icon: 'video' } : o))]
     this.objects = [...listed.filter(isPinnedObject), ...listed.filter((o) => !isPinnedObject(o))]
     for (const o of this.objects) if (!(o.target in this.openGroups)) this.openGroups[o.target] = false   // closed until a teacher opens one (Bart 2026-11-04)
+    this.applyAppearances()   // an entrance changed elsewhere (Motion tab) shows at once
   },
 
   /** How far the tracks box has scrolled: a pinned row is held at its top by this much. */
@@ -378,6 +569,37 @@ export const animationTimeline = (config = {}) => ({
   pinnedStyle (object) { return isPinnedObject(object) ? pinStyle(this.tracksScrolled, 5) : '' },
 
   get canHaveCamera () { return ['map', 'voyage'].includes(config.sceneKind) },
+
+  /** A voyage scene that sails a leg, or the itinerary sailing its whole journey: the crossing is a clip on this timeline. */
+  get isVoyageLeg () { return !!config.sailLeg },
+
+  /** The crossing on this scene's clock: the teacher's clip, or when the camera is done for as long as the dates say. */
+  sailSpan () { return sailClip({ tracks: this.tracks, sail: this.sail }, config.sailLeg) },
+
+  /** The ruler reaches past the crossing's end, so its end can always be taken. */
+  fitSailIntoDuration () {
+    if (!this.isVoyageLeg) return
+    const end = this.sailSpan().end
+    if (end > this.duration) { this.duration = Math.ceil(end * 10) / 10; this.measureFit() }
+  },
+
+  /** Scrubbing the timeline sails the ship to where it is at that moment, so a teacher sees the crossing they are timing. */
+  previewSail () {
+    if (!this.isVoyageLeg) return
+    const tour = window.__voyageTour
+    // The itinerary's journey: the traveller, its line and the stops reached so far, as the class will see them.
+    if (config.sailLeg?.journey) {
+      const clip = this.sailSpan()
+      tour?.previewJourney?.(sailProgressAt(clip, this.time), clip.end - clip.start)
+      return
+    }
+    if (!tour?.previewSail) return
+    const clip = this.sailSpan()
+    // The scene's own camera frames the shot while its keys play; after them the map follows the ship.
+    const cameraKeys = this.tracks.filter((t) => t.target === 'camera').flatMap((t) => sortedKeys(t).map((k) => k.time))
+    const cameraUntil = cameraKeys.length >= 2 ? Math.max(...cameraKeys) : 0
+    tour.previewSail(sailProgressAt(clip, this.time), { follow: this.time >= cameraUntil })
+  },
   get hasCamera () { return this.targets.includes('camera') },
 
   /**
@@ -391,6 +613,37 @@ export const animationTimeline = (config = {}) => ({
     if (this.hasCamera || !this.canHaveCamera) return
     this.targets = [...this.targets, 'camera']
     this.refreshObjects()
+    this.save()
+    this.selectObject('camera')   // a camera just added is the one to frame
+  },
+
+  /**
+   * The voyage's "from space" intro, as the scene's camera (Bart 2026-11-20: "i would like to see the camera
+   * automatically when intro is on in the timeline. and the camera should also do the angle"). Switching it
+   * on keys the camera from the whole globe down to the view on the stage now, ending tilted; the player
+   * plays those keys instead of a built-in fly-in, so what the timeline shows is what the class sees.
+   * Switching it off takes the camera away only while it is still the intro's: a camera a teacher keyed stays.
+   */
+  introChanged (on) {
+    if (!this.canHaveCamera) return
+    const mine = isIntroCamera(this.tracks)
+    const keyed = this.tracks.some((t) => t.target === 'camera' && sortedKeys(t).length)
+    if (on) {
+      const map = window.__lessonMap
+      if (!map || (keyed && !mine)) return
+      const tracks = introCameraTracks(cameraFromMap(map))
+      this.tracks = [...this.tracks.filter((t) => t.target !== 'camera'), ...tracks]
+      if (!this.hasCamera) this.targets = [...this.targets, 'camera']
+      const end = Math.max(...tracks.flatMap((t) => t.keyframes.map((k) => k.time)))
+      if (this.duration < end) this.duration = end
+      this.openGroups.camera = true
+    } else if (mine) {
+      this.tracks = this.tracks.filter((t) => t.target !== 'camera')
+      this.targets = this.targets.filter((t) => t !== 'camera')
+    } else return
+    this.fitSailIntoDuration()   // an untouched crossing sets off when the camera lands, so it moved with it
+    this.refreshObjects()
+    this.holdMapCamera()
     this.save()
   },
 
@@ -409,6 +662,26 @@ export const animationTimeline = (config = {}) => ({
     } else {
       this.openGroups[target] = !this.openGroups[target]
     }
+    if (this.openGroups[target]) this.closeOtherLayers(target)
+    this.remember()
+  },
+
+  /**
+   * One layer open at a time (Bart 2026-11-22: "clicking on a layer should collapse the others … so 1 click just
+   * changes its movement"). Only the layer rows close; each layer's own groups keep their state for when it reopens.
+   */
+  closeOtherLayers (target) {
+    for (const o of this.objects) if (o.target !== target) this.openGroups[o.target] = false
+  },
+
+  /** A click on a row's name: select the layer, and open its movement (closing the rest) or close it again. */
+  clickObjectName (target) {
+    // Read the row's state first: selecting on the canvas opens the layer, which would make the toggle close it.
+    const wasOpen = !!this.openGroups[target]
+    this.selectObject(target)
+    if (target === 'sail') return
+    this.openGroups[target] = !wasOpen
+    if (!wasOpen) this.closeOtherLayers(target)
     this.remember()
   },
 
@@ -417,7 +690,9 @@ export const animationTimeline = (config = {}) => ({
   groupLabel (group) { return config.groupLabels?.[group.id] ?? group.labelKey },
 
   /** The object's groups, each with its rows. */
-  groupsOf (target) { return groupsFor(kindOfTarget(target)).filter((g) => g.id !== 'bones' || this.hasBones(target)) },
+  groupsOf (target) { return groupsFor(kindOfTarget(target)).filter((g) => (g.id !== 'bones' || this.hasBones(target)) && (g.id !== 'face' || this.hasFaces(target))) },
+  /** A figure from the Character tab has an Expression row (stage25d engine layerInfo faces). */
+  hasFaces (target) { return kindOfTarget(target) === 's25' && (window.__stage25d?.layerInfo?.(String(target).slice(4))?.faces?.length ?? 0) > 0 },
   /** A stage25d layer drawn from a puppet: only that one has Bones rows. */
   hasBones (target) { return !!window.__stage25d?.layerInfo?.(String(target).slice(4))?.puppet },
 
@@ -446,7 +721,14 @@ export const animationTimeline = (config = {}) => ({
 
   // ── The value field: what the teacher reads, in the unit the Format panel uses ─────────────
 
-  displayFor (target, property) { return displayOf(kindOfTarget(target), property) },
+  displayFor (target, property) { return displayOf(kindOfTarget(target), property, { baseM: this.baseMOf(target, property) }) },
+
+  /** A 3D layer's own height in metres, so its size reads as a height (null: the sky, or not a 3D layer). */
+  baseMOf (target, property) {
+    if (property !== 'scale' || kindOfTarget(target) !== 's25' || target === 's25:sky') return null
+    void this.canvasTick
+    return window.__stage25d?.layerInfo?.(String(target).slice(4))?.baseM ?? null
+  },
 
   /** The number shown for a property at the playhead (opacity 0.5 reads 50). */
   shownValue (target, property) {
@@ -483,9 +765,28 @@ export const animationTimeline = (config = {}) => ({
    * on → off takes its keys away and returns it to what it was (Reset), which the next undo gives back.
    */
   toggleAnimated (target, property) {
-    if (this.canReset(target, property)) this.resetProperty(target, property)
+    if (kindOfTarget(target) === 's25cam') this.toggleCameraValue(property)
+    else if (this.canReset(target, property)) this.resetProperty(target, property)
     else this.toggleKey(target, property)
     this.announce()
+  },
+
+  /**
+   * A camera key holds the whole pose, so one value is "animated" when it differs between keys (cameraValueMoves).
+   * On: a key at the playhead, and the value waits there for the teacher to change it at another time. Off: the
+   * value on screen holds for the whole shot (Bart 11-17: the stopwatch did nothing on the camera).
+   */
+  cameraOn: {},
+  toggleCameraValue (property) {
+    const stage = window.__stage25d
+    if (this.isAnimated('s25cam', property)) {
+      stage?.holdCameraValue?.(property)
+      this.cameraOn = { ...this.cameraOn, [property]: false }
+    } else {
+      stage?.keyCameraHere?.()
+      this.cameraOn = { ...this.cameraOn, [property]: true }
+    }
+    this.canvasTick++
   },
 
   /** Are any groups open? Drives whether the collapse-all button collapses or expands. */
@@ -531,6 +832,17 @@ export const animationTimeline = (config = {}) => ({
   },
 
   /** A span as pixels on the lane. Kept above zero so a bar is never invisible. */
+  /** The background video's clip: the whole scene, since it loops until the scene ends. */
+  get videoSpan () { return this.videoLoop ? { from: 0, to: this.duration } : null },
+
+  /** Where the video starts over, as left offsets inside its bar. */
+  get videoRestarts () {
+    const left = this.xOf(0)
+    return loopRestarts(this.duration, this.videoLength).map((t) => Math.round(this.xOf(t) - left))
+  },
+
+  get videoLabel () { return videoLengthLabel(this.videoLength) },
+
   barStyle (span) {
     if (!span) return 'display: none'
     const left = this.xOf(span.from)
@@ -548,6 +860,17 @@ export const animationTimeline = (config = {}) => ({
     this.remember()
   },
 
+  /**
+   * The row an Object list id hides, or null where the eye has nothing to hide. The list's type icon
+   * toggles THIS state (window.__timelineKeying), so the icon and the eye always agree. Its single
+   * Background row is the background only while the scene has one (a split has one per panel).
+   */
+  hideTargetOf (id) {
+    const backgrounds = this.objects.filter((o) => o.kind === 'bg')
+    const target = id === '__bg__' ? (backgrounds.length === 1 ? backgrounds[0].target : null) : this.targetFromObjectId(id)
+    return canHide(target) && this.objects.some((o) => o.target === target) ? target : null
+  },
+
   removeObject (target) {
     this.targets = this.targets.filter((t) => t !== target)
     this.tracks = this.tracks.filter((t) => t.target !== target)
@@ -555,7 +878,14 @@ export const animationTimeline = (config = {}) => ({
     this.save()
   },
 
-  propertiesOf (target) { return propertiesFor(kindOfTarget(target)).filter((p) => p.group !== 'bones' || this.hasBones(target)) },
+  /** A puppet's rows are its own bones: Pieter has no legs, Ana has (stage25d engine layerInfo bones). */
+  propertiesOf (target) {
+    const info = window.__stage25d?.layerInfo?.(String(target).slice(4))
+    const bones = info?.puppet ? info.bones ?? [] : []
+    return propertiesFor(kindOfTarget(target))
+      .filter((p) => p.group !== 'bones' || bones.includes(p.key.slice('bone:'.length)))
+      .filter((p) => p.group !== 'face' || (info?.faces?.length ?? 0) > 0)
+  },
 
   trackFor (target, property) {
     return this.tracks.find((t) => t.target === target && t.property === property) ?? null
@@ -626,11 +956,231 @@ export const animationTimeline = (config = {}) => ({
 
   /** The timeline's length. Keys outside it stay where they are; the ruler simply stops there. */
   setDuration (seconds) {
+    this.durationSet = true   // typed by the teacher: the narration no longer decides it
     this.duration = Math.min(3600, Math.max(0.1, Number(seconds) || DEFAULT_DURATION))
     if (this.time > this.duration) this.seek(this.duration)
     if (this.zoomIsMine) this.measureFit(); else this.fit()
     this.remember()
     this.save()
+  },
+
+  // ── Narration ───────────────────────────────────────────────────────────────────────────
+
+  /** The scene's narration clip, made on first use; null on a scene with no audio (or no Audio, in tests). */
+  narration () {
+    if (!config.audioUrl || typeof Audio === 'undefined') return null
+    let audio = NARRATION.get(config.sceneId)
+    if (audio && audio.__src !== config.audioUrl) { audio.pause(); audio = null }   // the voice was re-recorded
+    if (!audio) {
+      audio = new Audio()
+      audio.preload = 'auto'
+      audio.__src = config.audioUrl
+      audio.src = config.audioUrl
+      NARRATION.set(config.sceneId, audio)
+    }
+    audio.volume = this.voiceVolume()
+    return audio
+  },
+
+  /**
+   * How loud the voice plays. The Script tab and the Timeline tab play the SAME clip with the same play/pause
+   * (Bart, 2026-11-27): from the Script tab always at full volume, in the Timeline tab at the lane's own level.
+   */
+  voiceVolume () {
+    if (this.$store?.view?.bottomTab === 'script') return 1
+    return this.narrationMuted ? 0 : this.narrationVolume
+  },
+
+  /** Load the clip, stop any other scene's voice, and let the timeline follow the clip's length. */
+  listenToNarration () {
+    for (const [id, other] of NARRATION) if (id !== config.sceneId) other.pause()
+    this.followNarration()   // from the word timings at once, so the ruler does not jump later
+    const audio = this.narration()
+    if (!audio) return
+    this.drawWaveform()
+    if (audio.readyState >= 1) this.followNarration()
+    else audio.addEventListener('loadedmetadata', () => { if (this.$el?.isConnected !== false) this.followNarration() }, { once: true })
+  },
+
+  /** Alpine calls this when the panel goes (a scene switch): the voice stops with it. */
+  destroy () {
+    NARRATION.get(config.sceneId)?.pause()
+  },
+
+  /**
+   * A scene with narration is as long as its clip (Bart, 2026-11-23: "automatically change the
+   * timeline based on the length of the audio clip"), until the teacher types a Length of their own.
+   * Never shorter than its last key (the save clamps keys to the length, so that would move them)
+   * or a voyage leg's crossing.
+   */
+  followNarration () {
+    if (!config.audioUrl) return
+    const audio = NARRATION.get(config.sceneId)
+    const fromAudio = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : 0
+    const length = fromAudio || (this.audioSpans.length ? this.audioSpans[this.audioSpans.length - 1].end : 0)
+    if (!(length > 0)) return
+    this.narrationLength = length
+    if (this.durationSet) return
+    // Nor shorter than a voyage leg's crossing, or the ship's landing falls off the ruler.
+    const crossing = this.isVoyageLeg ? this.sailSpan().end : 0
+    const want = Math.round(Math.max(this.narrationStart + length, lastKeyTime(this.tracks), crossing) * 100) / 100
+    if (Math.abs(want - this.duration) < 0.01) return
+    this.duration = Math.min(3600, want)
+    if (this.time > this.duration) this.seek(this.duration)
+    if (this.$refs?.lanes) { if (this.zoomIsMine) this.measureFit(); else this.fit() }
+    this.remember()
+  },
+
+  /**
+   * A new recording of this scene (a re-narration) reaches the lane while the panel lives on: the lane
+   * used to keep playing and drawing the old voice until the scene was opened again (Bart 11-27).
+   * Only a recording the server calls fresh: every other scene:load carries the one being replaced.
+   */
+  followRecording (p) {
+    if (!p.audioUrl || !p.audioFresh || p.audioUrl === config.audioUrl) return
+    NARRATION.get(config.sceneId)?.pause()
+    config.audioUrl = p.audioUrl
+    config.alignment = p.audioAlignment ?? []
+    this.narrationUrl = p.audioUrl
+    this.narrationStale = false
+    this.audioSpans = wordSpans(config.alignment)
+    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
+    this.narrationLength = 0
+    this.wavePath = ''
+    this.waveBuckets = 0
+    this.listenToNarration()
+  },
+
+  /** The clip on the lane: config.audioUrl, kept here as well so Alpine sees it change. */
+  narrationUrl: config.audioUrl ?? null,
+  /** The clip no longer says the scene's words: the Script panel's edit, or the server's word at load. */
+  narrationStale: !!config.audioStale,
+
+  /** Whether the timeline has a narration lane: a scene with audio. */
+  get hasNarration () { return !!this.narrationUrl },
+
+  /** The narration clip on the lane, from where it starts to the clip's end (dragged: the draft). */
+  get narrationSpan () {
+    const length = this.narrationLength || (this.audioSpans.length ? this.audioSpans[this.audioSpans.length - 1].end : 0)
+    const from = this.narrationDraft ?? this.narrationStart
+    return length > 0 ? { from, to: from + length } : null
+  },
+
+  /** The clip's start while it is being dragged; null otherwise. */
+  narrationDraft: null,
+
+  /**
+   * Pressing the narration clip drags it left or right: when the voice starts on the scene's clock (Bart, 2026-11-24).
+   * A press that does not move scrubs, as the lane always did. Saved with the timeline, so one undo takes it back.
+   */
+  startNarrationDrag (event) {
+    if (event.button !== 0) return
+    const startX = event.clientX
+    const from = this.narrationStart
+    let moved = false
+    const onMove = (e) => {
+      if (!moved && Math.abs(e.clientX - startX) < 4) return
+      if (!moved) { moved = true; this.pause() }
+      const want = from + (e.clientX - startX) / this.zoom
+      // Back to the start of the scene when it is dropped close to it; else to a twentieth of a second.
+      this.narrationDraft = want < 4 / this.zoom ? 0 : Math.min(3600, Math.round(want * 20) / 20)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      const draft = this.narrationDraft
+      this.narrationDraft = null
+      if (!moved || draft === null || Math.abs(draft - from) < 0.001) return
+      window.dispatchEvent(new CustomEvent('scene:edit-step'))
+      this.setNarrationStart(draft)
+      this.save()
+    }
+    if (!this.narrationLength && !this.audioSpans.length) return this.startScrub(event)
+    event.stopPropagation()
+    // Not moved by release: the lane's own press, which scrubs.
+    const scrubUnlessMoved = (e) => { if (!moved) this.seek(this.timeFromEvent(e)) }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', (e) => { scrubUnlessMoved(e); onUp() }, { once: true })
+  },
+
+  /** Move the clip's start, and with it the words, and the Length when the narration decides it. */
+  setNarrationStart (start) {
+    this.narrationStart = Math.max(0, Math.min(3600, Math.round(start * 100) / 100))
+    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
+    this.followNarration()
+    this.remember()
+  },
+
+  /**
+   * Draw the clip's waveform on its lane (Bart, 2026-11-24: the sound clip at the bottom of the
+   * timeline). Decoded once from the same file the voice plays; a clip that will not decode keeps
+   * a plain bar, which still says where the voice runs.
+   */
+  async drawWaveform () {
+    if (this.wavePath || !config.audioUrl || typeof fetch === 'undefined') return
+    const Ctx = window.AudioContext ?? window.webkitAudioContext
+    if (!Ctx) return
+    try {
+      const bytes = await (await fetch(config.audioUrl)).arrayBuffer()
+      const ctx = new Ctx()
+      const buffer = await ctx.decodeAudioData(bytes)
+      ctx.close?.()
+      // ~25 columns a second: fine enough to see the words, few enough to stay one light path.
+      const peaks = audioPeaks(buffer.getChannelData(0), Math.min(4000, Math.ceil(buffer.duration * 25)))
+      this.waveBuckets = peaks.length
+      this.wavePath = peaksPath(peaks)
+    } catch { /* no waveform: the bar stays plain */ }
+  },
+
+  /** The lane's volume slider: the editor's own listening level, remembered for this teacher. */
+  setNarrationVolume (value) {
+    this.narrationVolume = Math.min(1, Math.max(0, Number(value) || 0))
+    this.narrationMuted = this.narrationVolume === 0
+    try { localStorage.setItem(VOLUME_KEY, String(this.narrationVolume)) } catch { /* private mode: this visit only */ }
+    const audio = NARRATION.get(config.sceneId)
+    if (audio) audio.volume = this.voiceVolume()
+  },
+
+  /** The speaker on the lane mutes and unmutes, keeping the level to come back to. */
+  toggleNarrationMute () {
+    this.narrationMuted = !this.narrationMuted
+    if (!this.narrationMuted && this.narrationVolume === 0) this.narrationVolume = 1
+    const audio = NARRATION.get(config.sceneId)
+    if (audio) audio.volume = this.voiceVolume()
+  },
+
+  /** Hand the Length back to the narration after the teacher typed one. */
+  matchNarration () {
+    this.durationSet = false
+    this.followNarration()
+    this.save()
+  },
+
+  /**
+   * Play the voice from a time on the timeline; before the clip starts, or past its end, it simply stays quiet
+   * (play() starts it when the playhead reaches the clip).
+   */
+  speakFrom (time) {
+    const audio = this.narration()
+    if (!audio) return
+    const at = time - this.narrationStart
+    if (at < 0 || (Number.isFinite(audio.duration) && at >= audio.duration - 0.02)) { audio.pause(); return }
+    try { audio.currentTime = at } catch { /* not seekable yet: plays from the start */ }
+    audio.play()?.catch?.(() => {})   // blocked or missing: the timeline still plays, silently
+  },
+
+  /** Whether the playhead has just reached the clip while the voice waits: play() starts it then. */
+  voiceDue (t) {
+    if (this._voiceTried || !config.audioUrl) return false
+    const audio = NARRATION.get(config.sceneId)
+    if (!audio || !audio.paused) return false
+    const end = this.narrationStart + (this.narrationLength || Infinity)
+    return t >= this.narrationStart && t < end - 0.05
+  },
+
+  /** The voice while it is actually playing, which is the clock playback follows. */
+  speakingVoice () {
+    const audio = NARRATION.get(config.sceneId)
+    return audio && config.audioUrl && !audio.paused && !audio.ended && !audio.error ? audio : null
   },
 
   /** Keep the playhead in view when it moves under playback or a keyboard jump. */
@@ -645,6 +1195,37 @@ export const animationTimeline = (config = {}) => ({
 
   /** The word under the playhead, which is the only readout that means anything to a teacher. */
   get spokenWord () { return wordAt(this.spans, this.time)?.word ?? '' },
+
+  /** The sentence under the playhead and the word lit in it, for the narration strip (Bart, 2026-11-22). */
+  get spokenSentence () { return sentenceAt(this.spans, this.time) },
+
+  /**
+   * Keeps the lit word on screen in the narration strip. A long sentence is wider than the dock, and
+   * the strip does not wrap (a row that grew a line mid-playback would shove the tracks down), so it
+   * scrolls itself sideways instead, only when the word would otherwise sit outside the view.
+   */
+  /**
+   * A word pressed in the narration strip. Playback carries on FROM that word: play() counts from
+   * the moment it started, so a bare seek would be undone on the very next frame.
+   */
+  seekToWord (time) {
+    this.seek(time)
+    // Pressing a word plays the narration from it (Bart, 2026-11-23: "it should play this word").
+    if (!this.playing) return this.play()
+    this._startedFrom = this.time
+    this._startedAt = performance.now()
+    this.speakFrom(this.time)
+  },
+
+  revealSpokenWord (strip) {
+    const word = strip?.querySelector('[data-timeline-word]')
+    if (!word) return
+    const margin = 48
+    const left = word.offsetLeft
+    const right = left + word.offsetWidth
+    if (left < strip.scrollLeft + margin) strip.scrollLeft = Math.max(0, left - margin)
+    else if (right > strip.scrollLeft + strip.clientWidth - margin) strip.scrollLeft = right - strip.clientWidth + margin
+  },
 
   xOf (t) { return LANE_PAD_PX + t * this.zoom },
 
@@ -769,7 +1350,9 @@ export const animationTimeline = (config = {}) => ({
 
   seek (time) {
     this.time = Math.min(this.duration, Math.max(0, time))
+    if (!this.playing) seekLoops(this.time)   // a scrub shows the video's frame at the playhead
     this.applyFrame()
+    this.previewSail()
     this.remember()
     this.announce()
   },
@@ -778,6 +1361,17 @@ export const animationTimeline = (config = {}) => ({
   announce () {
     this.syncStage25d()   // keys edited here reach the stage before anything else reads it
     window.dispatchEvent(new CustomEvent('timeline-changed'))
+  },
+
+  /** A figure is not on screen before its layer bar starts (After Effects, Bart 2026-11-10), nor
+   *  after it ends, nor while its eye is off. */
+  applyAppearances () {
+    for (const o of this.objects) {
+      if (o.kind !== 'art') continue
+      const span = this.barOf(o.target)
+      const hidden = this.isHidden(o.target) || this.time < span.from || (span.to < this.duration && this.time >= span.to)
+      document.querySelectorAll(`[data-layer-id="art_${o.target.slice(4)}"]`).forEach((el) => { el.style.visibility = hidden ? 'hidden' : '' })
+    }
   },
 
   /** Push the sampled frame at the playhead onto whatever renders it. Scrub and play are the
@@ -794,6 +1388,8 @@ export const animationTimeline = (config = {}) => ({
     const frame = sampleFrame(live, this.time)
     const map = window.__lessonMap
     window.__balloons?.time?.(this.time)
+    window.__teamHud?.time?.(this.time)
+    this.applyAppearances()
 
     for (const [target, values] of Object.entries(frame)) {
       if (kindOfTarget(target) === 'camera') { if (map) applyCamera(map, values); continue }
@@ -818,6 +1414,116 @@ export const animationTimeline = (config = {}) => ({
     // a key past the stored length (a scene's narration is longer than its first timeline) stays reachable
     const lastKey = Math.max(0, ...this.tracks.filter(own).flatMap((t) => t.keyframes.map((k) => k.time)))
     if (lastKey > this.duration) { this.duration = lastKey; this.measureFit() }
+  },
+
+  /**
+   * A stage25d layer's keys replaced by `keys` (an animation preset laid in): its tracks become those keys' tracks, a
+   * track keeping what else it carried (its base), and it is saved as one edit, so one undo takes it back.
+   */
+  replaceLayerKeys (target, keys) {
+    this.stopEasingPreview()
+    window.dispatchEvent(new CustomEvent('scene:edit-step'))   // a pending edit saves as its own step first
+    const old = this.tracks.filter((t) => t.target === target)
+    const fresh = tracksFromKeys([{ id: String(target).slice(4), keys }])
+      .map((t) => ({ ...(old.find((o) => o.property === t.property) ?? {}), ...t }))
+    this.tracks = [...this.tracks.filter((t) => t.target !== target || !isLayerKeyTrack(t)), ...fresh]
+    this.applyFrame()
+    this.save()
+    this.announce()
+  },
+
+  /**
+   * A text's motion preset laid into its rows at the playhead (text-presets.js): saved as one edit, so one undo takes
+   * it back, then played once on the stage and left at its end, where the text has fully come in (or gone). Another
+   * entrance (or exit) picked while the playhead still sits where the last one ended takes that one's place, so trying them in a
+   * row compares them rather than stacking them one after the other.
+   */
+  applyTextPreset (target, id) {
+    this.stopEasingPreview()
+    this.pause()
+    const item = (window.__lessonTextLayer?._texts ?? []).find((t) => `text:${t.id}` === target)
+    const rest = (p) => { const track = this.trackFor(target, p); return track ? baseOf(track) : readObjectProperty(target, p) }
+    const last = this._lastPreset
+    const exit = EXIT_PRESETS.includes(id)
+    const start = last?.target === target && last.exit === exit && sameTime(this.time, last.to) ? last.from : this.time
+    const done = applyTextPreset(this.tracks, target, id, { start, duration: this.duration, text: item?.text ?? '', rest })
+    if (!done) return
+    this._lastPreset = { target, exit, from: done.from, to: done.to }
+    window.dispatchEvent(new CustomEvent('scene:edit-step'))   // a pending edit saves as its own step first
+    const before = this.tracks
+    this.tracks = done.tracks
+    // a row the preset emptied stops moving: the text goes back to its resting value there, not the last one played
+    for (const p of PRESET_PROPERTIES) {
+      if (sortedKeys(this.trackFor(target, p)).length >= 2) continue
+      const old = before.find((t) => t.target === target && t.property === p)
+      if (old) writeObjectProperty(target, p, baseOf(old) ?? readObjectProperty(target, p))
+    }
+    this.save()
+    this.announce()
+    playStretch(done.from, done.to, this.reducedMotion)
+  },
+
+  /**
+   * A Map block territory preset laid into its rows at the playhead (map-presets.js), the same way as a text's: one
+   * edit, one undo, played once; another one picked where the last one ended takes its place (Bart 11-24).
+   */
+  applyMapPreset (id) {
+    const target = 'terr:map'
+    if (!window.__lessonMapApi?.hasTerritory?.()) return
+    this.stopEasingPreview()
+    this.pause()
+    const api = window.__lessonMapApi
+    const rest = (p) => {
+      if (p === 'from') return api.territoryFromYear?.() ?? null
+      const track = this.trackFor(target, p)
+      return track ? baseOf(track) : readObjectProperty(target, p)
+    }
+    const last = this._lastPreset
+    const exit = MAP_EXIT_PRESETS.includes(id)
+    const start = last?.target === target && last.exit === exit && sameTime(this.time, last.to) ? last.from : this.time
+    const done = applyMapPreset(this.tracks, target, id, { start, duration: this.duration, rest })
+    if (!done) return
+    this._lastPreset = { target, exit, from: done.from, to: done.to }
+    window.dispatchEvent(new CustomEvent('scene:edit-step'))
+    const before = this.tracks
+    this.tracks = done.tracks
+    for (const p of MAP_PRESET_PROPERTIES) {
+      if (sortedKeys(this.trackFor(target, p)).length >= 2) continue
+      const old = before.find((t) => t.target === target && t.property === p)
+      if (old) writeObjectProperty(target, p, baseOf(old) ?? readObjectProperty(target, p))
+    }
+    this.openGroups[target] = true
+    this.refreshObjects()
+    this.save()
+    this.announce()
+    playStretch(done.from, done.to, this.reducedMotion)
+  },
+
+  /**
+   * A map camera preset (map-camera-presets.js), ending on the shot framed on the stage now: it replaces every camera
+   * key (a scene's camera makes one move), from the playhead, and lengthens the scene when the move runs past its end.
+   */
+  applyCameraPreset (id) {
+    const map = window.__lessonMap
+    if (!map || !this.canHaveCamera) return
+    this.stopEasingPreview()
+    this.pause()
+    const view = cameraFromMap(map)
+    const start = this._lastCameraPreset && sameTime(this.time, this._lastCameraPreset.to) ? this._lastCameraPreset.from : this.time
+    const done = applyCameraPreset(this.tracks, id, view, { start, focus: window.__lessonMapApi?.focusPoints?.() ?? [] })
+    if (!done) return
+    this._lastCameraPreset = { from: done.from, to: done.to }
+    window.dispatchEvent(new CustomEvent('scene:edit-step'))
+    this.tracks = done.tracks
+    if (!this.hasCamera) this.targets = [...this.targets, 'camera']
+    this.holdMapCamera()   // a camera the preset brought is held like any other
+    if (this.duration < done.to) this.duration = done.to
+    this.openGroups.camera = true
+    this.fitSailIntoDuration?.()
+    this.refreshObjects()
+    this.save()
+    this.announce()
+    playStretch(done.from, done.to, this.reducedMotion)
   },
 
   /** Hand the stage25d layers their keys, as the timeline holds them now: it eases them exactly as the player will. */
@@ -889,16 +1595,21 @@ export const animationTimeline = (config = {}) => ({
     window.addEventListener('pointerup', onUp, { once: true })
   },
 
-  // ── Bars. A balloon is on screen from its start to its end (no end: the scene's end); a figure's
-  //    entrance plays from its delay for as long as Appear's speed makes it. Its row's bar moves
-  //    it in time and its ends stretch it, like a diorama clip.
+  // ── Bars. A balloon is on screen from its start to its end (no end: the scene's end). A figure's
+  //    bar is its After Effects layer bar (Bart, 2026-11-10): on screen from when it appears to the
+  //    end of the scene. Dragging it sets when it appears; a balloon's ends stretch it.
 
   /** The live draft while a bar is dragged, else the object's own. */
   barOf (target) {
     if (this.spanDraft?.target === target) return this.spanDraft
+    if (target === 'sail') { const c = this.sailSpan(); return { from: c.start, to: c.end } }
+    if (target === 'choices') return { from: Math.max(0, this.duration - CHOICES_CLIP_S), to: this.duration }
     const o = this.objects.find((x) => x.target === target)
     if (!o) return null
-    if (o.kind === 'art') return o.entrance ?? null
+    if (o.kind === 'art') {
+      const until = Number.isFinite(o.until) ? Math.min(this.duration, o.until) : this.duration
+      return { from: o.entrance?.from ?? 0, to: until }
+    }
     return { from: o.start ?? 0, to: Number.isFinite(o.end) ? o.end : this.duration }
   },
 
@@ -910,6 +1621,9 @@ export const animationTimeline = (config = {}) => ({
     this.pause()
     const span0 = this.barOf(target)
     if (!span0) return
+    // The bar you take is the layer you work on: selected, so a balloon stays on the stage while
+    // its time moves past the playhead (Bart 11-16: it vanished when its bar was dragged).
+    if (this.activeTarget !== target && target !== 'sail') this.selectObject(target)
     const keys0 = [{ t: span0.from }, { t: span0.to }]
     const bar = event.currentTarget.getBoundingClientRect()
     const EDGE_PX = 8
@@ -920,9 +1634,25 @@ export const animationTimeline = (config = {}) => ({
       if (!moved && Math.abs(e.clientX - event.clientX) < DRAG_THRESHOLD_PX) return
       moved = true
       const dt = this.rawTimeFromEvent(e) - t0
+      if (target.startsWith('art:')) {
+        // Its start is when it appears (10 s is the server's cap on anim_delay, EditsSceneArtwork),
+        // its end when it leaves; by default the scene's end (Bart, 2026-11-28: grab it there).
+        const len = span0.to - span0.from
+        let from = span0.from
+        let to = span0.to
+        if (mode === 'end') to = Math.min(this.duration, Math.max(from + 0.1, span0.to + dt))
+        else if (mode === 'start') from = Math.min(10, to - 0.1, Math.max(0, span0.from + dt))
+        else {
+          from = Math.min(10, this.duration - len, Math.max(0, span0.from + dt))
+          to = from + len
+        }
+        this.spanDraft = { target, from, to }
+        return
+      }
       const keys = mode === 'move' ? shiftClip(keys0, dt)
         : stretchClip(keys0, mode, (mode === 'end' ? keys0[1].t : keys0[0].t) + dt)
-      this.spanDraft = { target, from: keys[0].t, to: Math.min(this.duration, keys[1].t) }
+      // The crossing may run past the ruler's end: the ruler grows to take it when it is let go.
+      this.spanDraft = { target, from: keys[0].t, to: target === 'sail' ? keys[1].t : Math.min(this.duration, keys[1].t) }
     }
     const onUp = () => {
       window.removeEventListener('pointermove', onMove)
@@ -934,15 +1664,31 @@ export const animationTimeline = (config = {}) => ({
     window.addEventListener('pointerup', onUp, { once: true })
   },
 
-  /** Save a dragged bar: a figure's entrance delay and length, or a balloon's start and end. */
+  /** Save a dragged bar: when a figure appears, or a balloon's start and end. */
   commitBar (target, draft) {
+    if (target === 'sail') {
+      // The crossing: when the ship sets off and how long it sails, saved with the timeline.
+      window.dispatchEvent(new CustomEvent('scene:edit-step'))
+      this.sail = { start: Math.round(draft.from * 100) / 100, end: Math.round(draft.to * 100) / 100 }
+      this.spanDraft = null
+      this.fitSailIntoDuration()
+      this.save()
+      this.previewSail()
+      return
+    }
     const o = this.objects.find((x) => x.target === target)
     if (o?.kind === 'art') {
-      const ms = Math.max(100, Math.round((draft.to - draft.from) * 1000))
-      this.$wire?.setLayerEntrance?.(Number(target.slice(4)), Math.round(draft.from * 10) / 10, ms)
+      const id = Number(target.slice(4))
+      const from = Math.round(draft.from * 10) / 10
+      // Up to the scene's end means it stays to the end, however long the scene becomes.
+      const until = draft.to >= this.duration - 0.05 ? null : Math.round(draft.to * 10) / 10
+      if (from !== (o.entrance?.from ?? 0)) this.$wire?.setLayerAppearAt?.(id, from)
+      if (until !== (o.until ?? null)) this.$wire?.setLayerLeaveAt?.(id, until)
       // The row shows the new bar now; the layer's own values arrive with the save.
-      o.entrance = { from: draft.from, to: draft.to }
+      o.entrance = { ...o.entrance, from }
+      o.until = until
       this.spanDraft = null
+      this.applyAppearances()
       return
     }
     // Up to the timeline's end means up to the scene's end, however long the narration runs.
@@ -963,10 +1709,22 @@ export const animationTimeline = (config = {}) => ({
     this.stopEasingPreview()   // an edit or the clock takes the stage back from a preview
     if (this.playing || !(this.duration > 0)) return
     this.playing = true
+    window.dispatchEvent(new CustomEvent('timeline-playing', { detail: true }))
     this._startedFrom = this.time >= this.duration ? 0 : this.time
     this._startedAt = performance.now()
+    this._voiceTried = false
+    this.speakFrom(this._startedFrom)
+    seekLoops(this._startedFrom)
+    setLoopsPaused(false)
     const step = () => {
       if (!this.playing) return
+      // While the voice plays, IT is the clock: the lit word is the word being heard, even when the
+      // clip stalls to buffer. Past its end (or with none) the frame clock carries on from there.
+      const voice = this.speakingVoice()
+      if (voice) {
+        this._startedFrom = this.narrationStart + voice.currentTime
+        this._startedAt = performance.now()
+      }
       const elapsed = (performance.now() - this._startedAt) / 1000
       let t = this._startedFrom + elapsed
       if (t >= this.duration) {
@@ -979,7 +1737,12 @@ export const animationTimeline = (config = {}) => ({
         t %= this.duration
         this._startedFrom = 0
         this._startedAt = performance.now() - t * 1000
+        this._voiceTried = false
+        this.speakFrom(t)
+        seekLoops(t)   // the video starts its lap with the scene's
       }
+      // The playhead reached a clip that starts later in the scene: the voice comes in now, once.
+      if (!voice && this.voiceDue(t)) { this._voiceTried = true; this.speakFrom(t) }
       this.seek(t)
       this.revealPlayhead()
       this._raf = requestAnimationFrame(step)
@@ -988,7 +1751,10 @@ export const animationTimeline = (config = {}) => ({
   },
 
   pause () {
+    if (this.playing) window.dispatchEvent(new CustomEvent('timeline-playing', { detail: false }))
     this.playing = false
+    NARRATION.get(config.sceneId)?.pause()
+    setLoopsPaused(true)
     if (this._raf) cancelAnimationFrame(this._raf)
     this._raf = null
   },
@@ -1033,6 +1799,9 @@ export const animationTimeline = (config = {}) => ({
     if (!isPlayPauseKey(event)) return
 
     event.preventDefault()   // only now that the key is ours: Space must not also scroll the page
+    // A button just pressed with the mouse (play, a word) still has focus, and the browser presses it
+    // again on Space's keyup: play-then-pause. Letting go of it leaves the key to the timeline.
+    if (event.target?.tagName === 'BUTTON') event.target.blur?.()
     if (this.playing) this.pause()
     else this.play()
   },
@@ -1158,6 +1927,17 @@ export const animationTimeline = (config = {}) => ({
     const s25 = this.tracks.filter((t) => kindOfTarget(t.target) === 's25')
     this.tracks = [...(Array.isArray(timeline.tracks) ? timeline.tracks : []), ...s25]
     this.targets = Array.isArray(timeline.targets) ? timeline.targets : this.targets
+    this.holdMapCamera()   // an undo can bring the camera back or take it away
+    // The stored length too: a paste into a scene with no timeline yet takes the source's, and a panel left at its old
+    // length hid the later keys and clamped them on its next save.
+    const duration = Number(timeline.duration)
+    if (duration > 0 && !sameTime(duration, this.duration)) {
+      this.duration = Math.min(3600, duration)
+      if (this.time > this.duration) this.seek(this.duration)
+      if (this.zoomIsMine) this.measureFit(); else this.fit()
+    }
+    this.sail = storedSail(timeline)
+    this.setNarrationStart(storedNarrationStart(timeline))
     this.selected = []
     this.remember()
     this.refreshObjects()
@@ -1166,7 +1946,10 @@ export const animationTimeline = (config = {}) => ({
   },
 
   /** A registry label in the teacher's language. */
-  propertyLabel (property) { return config.propertyLabels?.[property.key] ?? property.label },
+  propertyLabel (property, target = null) {
+    if (target && this.baseMOf(target, property.key)) return config.propertyLabels?.height ?? 'Height'
+    return config.propertyLabels?.[property.key] ?? property.label
+  },
 
   /** Is there a key exactly under the playhead? Drives the diamond's pressed state. */
   hasKeyHere (target, property) {
@@ -1210,7 +1993,11 @@ export const animationTimeline = (config = {}) => ({
    * nobody asked for, and leaves no way to simply POSITION something. The diamond is what starts
    * an animation; from the first key onwards, the timeline records what you do.
    */
-  isAnimated (target, property) { return this.keysOf(target, property).length > 0 },
+  isAnimated (target, property) {
+    const keys = this.keysOf(target, property)
+    if (kindOfTarget(target) === 's25cam') return cameraValueMoves(keys) || (this.cameraOn[property] === true && keys.length > 0)
+    return keys.length > 0
+  },
 
   /**
    * Typing a number moves the object, and records it at the playhead.
@@ -1376,6 +2163,8 @@ export const animationTimeline = (config = {}) => ({
     event.stopPropagation()
     this.pause()
     const id = keyId({ target, property, time })
+    // a map camera's key is the camera's: the layer is selected with it, so the map can frame that key again
+    if (kindOfTarget(target) === 'camera') { this.activeTarget = target; this.holdMapCamera() }
     if (kindOfTarget(target) === 's25cam') {   // a press selects that frame of the camera and goes to it, to look at it or frame it again; a drag moves the key
       window.__stage25d?.select?.('camera')
       this.selected = [id]
@@ -1430,7 +2219,11 @@ export const animationTimeline = (config = {}) => ({
     }
     if (String(id).startsWith('dio_')) return `dio:${String(id).slice(4)}`
     if (id === 's25_camera') return 's25cam'
+    // The sky's row is its own kind (scene-objects.js): 's25:sky' matched no row and lit none.
+    if (id === 's25_sky') return 's25sky:sky'
     if (String(id).startsWith('s25_')) return `s25:${String(id).slice(4)}`
+    if (String(id).startsWith('bg_')) return `bg:${String(id).slice(3)}`
+    if (id === '__choices__') return this.objects.some((o) => o.target === 'choices') ? 'choices' : null
     if (String(id).startsWith('bal_')) return `bal:${String(id).slice(4)}`
     const text = this.objects.find((o) => (o.kind === 'text' || o.kind === 'rect') && o.target.slice(o.target.indexOf(':') + 1) === String(id))
     return text?.target ?? null
@@ -1442,15 +2235,18 @@ export const animationTimeline = (config = {}) => ({
    * animation with it. Selecting keys stays a timeline gesture.
    */
   onObjectSelected (id) {
+    // A press on the bare map with the camera selected starts framing it (the editor reads it as the empty stage, '__bg__')
+    if (id === '__bg__' && this.cameraSelected) return
     // A layer (or the stage) is the selection now, so Delete is about IT, not about keyframes.
     this.selected = []
     this.keyMenu = null
     const target = this.targetFromObjectId(id)
     this.activeTarget = target
+    this.holdMapCamera()
     if (!target) return
     this.noteCanvasValues(target)
     // The 3D camera stays closed: its two keys are on its own row, and its panel frames them.
-    if (kindOfTarget(target) !== 's25cam' && !this.openGroups[target]) { this.openGroups[target] = true; this.remember() }
+    if (kindOfTarget(target) !== 's25cam' && !this.openGroups[target]) { this.openGroups[target] = true; this.closeOtherLayers(target); this.remember() }
     this.$nextTick(() => {
       const row = [...this.$el.querySelectorAll('[data-timeline-group]')].find((el) => el.dataset.timelineGroup === target)
       row?.scrollIntoView({ block: 'nearest' })
@@ -1463,6 +2259,7 @@ export const animationTimeline = (config = {}) => ({
    */
   selectObject (target) {
     this.activeTarget = target
+    this.holdMapCamera()
     // The row selects the LAYER, and only the layer: Delete then removes the layer, as the row
     // says. Its keys stay one press away on the lanes (a marquee takes them all).
     this.selected = []
@@ -1473,8 +2270,14 @@ export const animationTimeline = (config = {}) => ({
     else if (kind === 'dio') window.__diorama?.select?.(id)
     else if (kind === 's25') window.__stage25d?.select?.(id)
     else if (kind === 's25cam') window.__stage25d?.select?.('camera')
+    else if (kind === 's25sky') window.__stage25d?.select?.('sky')
     else if (kind === 'bal') window.__balloons?.select?.(`bal_${id}`)
     // the background has no selection of its own: choosing its row lets go of whatever was selected on the stage
+    // the Choices layer: the stage shows its card, the object list and the Choices panel follow
+    else if (kind === 'choices') {
+      window.dispatchEvent(new CustomEvent('scene-object-selected', { detail: { id: '__choices__' } }))
+      window.dispatchEvent(new CustomEvent('inspector-open'))
+    }
     else if (kind === 'bg') window.dispatchEvent(new CustomEvent('scene-object-selected', { detail: { id: `bg_${id}` } }))
   },
 
@@ -1880,16 +2683,52 @@ export const animationTimeline = (config = {}) => ({
   save () {
     this._saves?.cancel()
     this.remember()   // the client's copy is the newer one until the server renders again
-    this.$wire?.setTimeline?.({ duration: this.duration, targets: this.targets, tracks: this.tracks, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId })
+    this.$wire?.setTimeline?.({ duration: this.duration, durationSet: this.durationSet, targets: this.targets, tracks: this.tracks, sail: this.sail, narrationStart: this.narrationStart, stage25dKeys: this.stage25dKeys(), sceneId: config.sceneId, box: this.keyBox() })
+  },
+
+  /** The stage the keys are in: the one they were first set in, kept, or the stage now for a scene keyed for the first time. */
+  keyBox () {
+    if (!config.box) config.box = stageBox()
+    return config.box
+  },
+
+  /**
+   * The cut tool (Bart, 2026-11-24): the scene in two at the playhead, so each part can take its own
+   * background. The server says where the cut really falls (on a pause in the narration, never inside
+   * a word), the keys are split there with the sampling that plays them (timeline-cut.js), and the
+   * server makes the second scene and opens it (app/Livewire/Wizard/Concerns/CutsScenes.php). One undo.
+   */
+  async cutAtPlayhead () {
+    if (this.cutting || !this.$wire?.cutPointFor) return
+    if (this.playing) this.pause()
+    this.flushSave()
+    this.cutting = true
+    try {
+      const point = await this.$wire.cutPointFor(this.time)
+      if (!point?.ok) {
+        if (point?.message) window.dispatchEvent(new CustomEvent('toast', { detail: { type: 'warning', message: point.message } }))
+        return
+      }
+      const at = Number(point.at)
+      const { first, second } = cutTracks(this.tracks, at)
+      const stage = window.__stage25d
+      // The camera's own clock (the stage's scene length, which a last shot without dur_s runs to), not the timeline's.
+      const info = stage && String(stage.sceneId) === String(config.sceneId) ? stage.cameraInfo?.() : null
+      const camera = info ? cutCamera(info.shots, at, info.length ?? this.duration) : null
+      const half = (tracks, duration, cam) => ({ duration, durationSet: this.durationSet, targets: this.targets, tracks, stage25dKeys: this.stage25dKeys(tracks), ...(cam ? { stage25dCamera: cam } : {}) })
+      await this.$wire.cutSceneAt(at, half(first, at, camera?.first), half(second, Math.max(0, this.duration - at), camera?.second))
+    } finally {
+      this.cutting = false
+    }
   },
 
   /** `{ 'layer-3': keys, 'band-0': keys, sky: keys }` for EVERY row of the stage (an empty list clears a layer's keys), or null with no stage. */
-  stage25dKeys () {
+  stage25dKeys (tracks = this.tracks) {
     const stage = window.__stage25d
     if (!stage || String(stage.sceneId) !== String(config.sceneId)) return null   // not this scene's stage (yet): send nothing, clear nothing
     const items = (stage.items?.() ?? []).filter((i) => i.id !== 'camera')
     if (!items.length) return null
-    const byLayer = keysFromTracks(this.tracks)
+    const byLayer = keysFromTracks(tracks)
     return Object.fromEntries(items.map((i) => [i.id, byLayer[i.id] ?? []]))
   },
 })

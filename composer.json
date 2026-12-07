@@ -13,6 +13,7 @@
         "laravel/tinker": "^2.10.1",
         "livewire/livewire": "^3.5",
         "phpoffice/phpword": "^1.4",
+        "pusher/pusher-php-server": "^7.3",
         "smalot/pdfparser": "^2.12",
         "stripe/stripe-php": "^21.1",
         "symfony/dom-crawler": "^8.0"
@@ -49,7 +50,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"PHP_INI_SCAN_DIR=$PWD/build/php-ini php artisan serve\" \"php artisan queue:work --queue=default,worldlabs --tries=1 --timeout=0 --sleep=3\" \"bash -c 'while true; do php artisan pail --timeout=0; sleep 1; done'\" \"npm run dev\" --names=server,queue,logs,vite --restart-tries 5 --restart-after 2000"
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"PHP_INI_SCAN_DIR=$PWD/build/php-ini php artisan serve\" \"php artisan queue:work --queue=narrate,default,worldlabs --tries=1 --timeout=0 --sleep=3\" \"bash -c 'while true; do php artisan pail --timeout=0; sleep 1; done'\" \"npm run dev\" --names=server,queue,logs,vite --restart-tries 5 --restart-after 2000"
         ],
         "test": [
             "@php artisan config:clear --ansi",

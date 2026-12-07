@@ -7,9 +7,12 @@
 Checks: schema, timeline from timing.json (narration <= 12 s a shot; est_s
 is only the writer's note, still 6-12), every minute figure on the teacher card is rendered from teacher_template, interaction spacing (first <= 180 s, then
 every <= 180 s, also after the last), every scene has fact_refs that resolve to a source and a real
-source when it says a number or year, no verbatim overlap (6-word n-grams) between any prose string and
+source when it says a number or year, branch groups (game block, question + option_a run + option_b run, 1-3 shots
+each, effects on known meters, a normal scene where they rejoin; spacing on the LONGEST play, the 10-minute minimum
+on the SHORTEST), no verbatim overlap (6-word n-grams) between any prose string and
 any cached LessonUp dump, Bloom mix of the quizzes, 1-4 power meters, text hygiene (no dashes, no emoji,
-balloons <= 8 words), set layers resolve against the art library or are listed in needed_assets.
+balloons <= 8 words), set layers resolve against the art library or are listed in needed_assets, a map scene's
+region names a polygon in public/map-regions (a map scene has no set: it counts in the timeline, nothing to resolve).
 --resolve writes matching library asset ids into the layers and rebuilds needed_assets in place.
 Exit 1 on any error.
 """
@@ -28,15 +31,20 @@ HERE = Path(__file__).resolve().parent
 SCHEMA = json.loads((HERE / "lesson.schema.json").read_text())
 DEFAULT_CORPUS = HERE / ".cache" / "corpus"
 DEFAULT_LIBRARY = Path.home() / "BartsMedia" / "historyportal" / "library"
+MAP_REGIONS = HERE.parent.parent / "public" / "map-regions"  # the lesson map's named regions (lesson-map.js)
 
 TIMING = json.loads((HERE / "timing.json").read_text())  # shared with the S5 director
 SHOT_MIN_S, SHOT_MAX_S = TIMING["shot_min_s"], TIMING["shot_max_s"]
 FIRST_INTERACTION_MAX_S = 180
 INTERACTION_GAP_MAX_S = 180
 INTERACTION_GAP_MIN_S = 60
+MIN_TOTAL_S = 600  # a lesson plays at least 10 minutes, on its shortest branch path
+OPTION_SHOTS_MAX = 3
 NGRAM = 6
 RECALL_SHARE_MAX = 0.5
-POWER_METERS_MIN, POWER_METERS_MAX = 1, 4
+# Bart 11-12: "keep the stories as stories with the occasional choices and quizzes just 1 tap. not time bound games."
+# A power meter is allowed, never required.
+POWER_METERS_MIN, POWER_METERS_MAX = 0, 4
 BALLOON_WORDS_MAX = 8
 # Region tags (agreed with the art session). An asset carrying one only serves a need that asks for it.
 REGIONS = {"mideast", "egypt", "mesopotamia", "batavia", "banda", "ocean", "newzealand", "tasmania", "mauritius"}
@@ -53,7 +61,8 @@ HARD_FACT = re.compile(
 # Keys whose values are ids, enums, tags or paths, not prose.
 NOT_PROSE = {"id", "url", "need", "asset", "sky", "char", "pose", "depth", "facing", "expression", "beat", "type",
              "kind", "input", "format", "lang", "bundle", "canon_venster", "related_venster", "layer", "tags",
-             "fact_refs", "ledger", "level", "camera", "sound", "needed_assets", "lessonup_ids"}
+             "fact_refs", "ledger", "level", "camera", "sound", "needed_assets", "lessonup_ids", "key", "icon", "role",
+             "highlight"}
 
 # Every dash character, a spaced hyphen used as a dash, and the emoji blocks. "VOC-schip" is fine.
 BAD_CHARS = re.compile("[\u2010-\u2015\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]|\\s-\\s")
@@ -81,8 +90,41 @@ def interaction_s(it: dict) -> float:
 
 
 def total_s(lesson: dict) -> float:
-    """Lesson length per timing.json: every shot, its class action, its interaction."""
+    """Every scene once (both branches): timing.json's model, the director's parity number (--totals)."""
     return sum(scene_s(sc) for sc in lesson["scenes"])
+
+
+def is_map(sc: dict) -> bool:
+    return sc.get("kind") == "map"
+
+
+def is_panel(sc: dict) -> bool:
+    """A painted comic panel (`panel: {image}`): a picture, no stage set to resolve or check."""
+    return isinstance(sc.get("panel"), dict)
+
+
+def region_file(highlight: str) -> Path:
+    """'fertile-crescent' or 'indus-valley.geojson': both a polygon in public/map-regions."""
+    return MAP_REGIONS / (highlight if highlight.endswith(".geojson") else f"{highlight}.geojson")
+
+
+def option_of(sc: dict) -> tuple[int, str] | None:
+    b = sc.get("branch")
+    return (b["group"], b["role"]) if b and b["role"] != "question" else None
+
+
+def play(scenes: list[dict], longest: bool) -> list[dict]:
+    """The scenes one class sees: per branch group only the longer (or shorter) option run; a tie plays option_a."""
+    runs: dict[tuple[int, str], list[dict]] = {}
+    for sc in scenes:
+        if key := option_of(sc):
+            runs.setdefault(key, []).append(sc)
+    run_s = {k: sum(map(scene_s, r)) for k, r in runs.items()}
+    dropped = set()
+    for g in {k[0] for k in runs}:
+        a, b = run_s.get((g, "option_a"), 0), run_s.get((g, "option_b"), 0)
+        dropped.add((g, "option_b" if (a >= b) == longest else "option_a"))
+    return [sc for sc in scenes if option_of(sc) not in dropped]
 
 
 TYPED_MINUTES = re.compile(r"\d+\s*minuten")
@@ -90,20 +132,91 @@ MIN_RANGE = re.compile(r"\{min:(sc\d+)-(sc\d+)\}")
 
 
 def scene_s(sc: dict) -> float:
-    return shot_s(sc) + sc.get("class_action_s", 0) + (interaction_s(sc["interaction"]) if sc["interaction"] else 0)
+    return shot_s(sc) + sc.get("class_action_s", 0) + interaction_play_s(sc)
+
+
+def scene_interaction(sc: dict) -> dict | None:
+    """What plays after the shot: its interaction, or a branch question's choice (timing.json 'choice')."""
+    if sc["interaction"]:
+        return sc["interaction"]
+    return {"type": "choice"} if (sc.get("branch") or {}).get("role") == "question" else None
+
+
+def interaction_play_s(sc: dict) -> float:
+    it = scene_interaction(sc)
+    return interaction_s(it) if it else 0
 
 
 def render_teacher(lesson: dict) -> str:
-    """The teacher card from teacher_template: {total_min}, {story_min} and {min:scA-scB} come from timing.json."""
+    """The teacher card from teacher_template: {total_min}, {story_min} and {min:scA-scB} come from timing.json,
+    on the longest play (one option per branch group)."""
     ids = [sc["id"] for sc in lesson["scenes"]]
+    played = play(lesson["scenes"], longest=True)
 
     def span(m: re.Match) -> str:
         a, b = ids.index(m.group(1)), ids.index(m.group(2))  # ValueError = a range naming a missing scene
-        return str(half_up(sum(scene_s(sc) for sc in lesson["scenes"][a:b + 1]) / 60))
+        return str(half_up(sum(scene_s(sc) for sc in played if a <= ids.index(sc["id"]) <= b) / 60))
 
     text = MIN_RANGE.sub(span, lesson["teacher_template"])
-    return (text.replace("{total_min}", str(half_up(total_s(lesson) / 60)))
-                .replace("{story_min}", str(half_up(sum(shot_s(sc) for sc in lesson["scenes"]) / 60))))
+    return (text.replace("{total_min}", str(half_up(sum(map(scene_s, played)) / 60)))
+                .replace("{story_min}", str(half_up(sum(shot_s(sc) for sc in played) / 60))))
+
+
+def check_branches(lesson: dict) -> list[str]:
+    """Every group: one question, then 1-3 option_a shots, then 1-3 option_b shots, then a normal scene. The FIRST
+    shot of each run carries effects with deltas on the game's meters; no branch scene carries an interaction."""
+    scenes = lesson["scenes"]
+    branched = [sc for sc in scenes if sc.get("branch")]
+    game = lesson.get("game")
+    if not branched:
+        return ["game block but no branch scenes"] if game else []
+    if not game:
+        return ["branch scenes but no game block (meters)"]
+    errors: list[str] = []
+    meters = [m["key"] for m in game["meters"]]
+    if len(set(meters)) != len(meters):
+        errors.append("game meter keys are not unique")
+    seen: set[int] = set()
+    i = 0
+    while i < len(scenes):
+        b = scenes[i].get("branch")
+        if not b:
+            i += 1
+            continue
+        g, start = b["group"], scenes[i]["id"]
+        j = i
+        while j < len(scenes) and (scenes[j].get("branch") or {}).get("group") == g:
+            j += 1
+        roles = [sc["branch"]["role"] for sc in scenes[i:j]]
+        na, nb = roles.count("option_a"), roles.count("option_b")
+        if g in seen:
+            errors.append(f"{start}: branch group {g} appears twice: a group is one run of scenes")
+        seen.add(g)
+        if roles != ["question"] + ["option_a"] * na + ["option_b"] * nb:
+            errors.append(f"{start}: branch group {g} must be one question, then option_a shots, then option_b shots: {roles}")
+        for role, n in (("option_a", na), ("option_b", nb)):
+            if not 1 <= n <= OPTION_SHOTS_MAX:
+                errors.append(f"{start}: branch group {g} {role} has {n} shots, need 1-{OPTION_SHOTS_MAX}")
+        for k, sc in enumerate(scenes[i:j], i):
+            if sc["interaction"]:
+                errors.append(f"{sc['id']}: a branch scene carries no interaction (the choice is the interaction)")
+            if option_of(sc) is None:
+                continue
+            first = option_of(scenes[k - 1]) != option_of(sc)
+            effects = sc["branch"].get("effects")
+            if first and not effects:
+                errors.append(f"{sc['id']}: first shot of group {g} {sc['branch']['role']} needs effects with deltas")
+            if not first and effects:
+                errors.append(f"{sc['id']}: effects belong on the first shot of the option run only")
+            for key in (effects or {}).get("deltas", {}):
+                if key not in meters:
+                    errors.append(f"{sc['id']}: delta on unknown meter {key!r} (game meters: {meters})")
+        if j == len(scenes):
+            errors.append(f"branch group {g} never rejoins: the lesson ends inside option_b")
+        elif scenes[j].get("branch"):
+            errors.append(f"{scenes[j]['id']}: the scene after group {g} must be a normal scene where both branches rejoin")
+        i = j
+    return errors
 
 
 def all_texts(node: object, where: str = "") -> list[tuple[str, str]]:
@@ -172,7 +285,7 @@ def match_asset(need: str, depth: str, library: list[dict]) -> dict | None:
         return bool(a.get("tags")) and norm(a["tags"][0]) == want[0]
 
     hits.sort(key=lambda a: (not is_kind(a), -len(set(want) & tags_of(a)), a.get("layer") != depth,
-                             -(a.get("qa") or {}).get("score", 0)))
+                             -((a.get("qa") or {}).get("score") or 0)))
     return hits[0] if hits else None
 
 
@@ -195,6 +308,8 @@ def resolve(lesson: dict, library_root: Path) -> dict:
     libs = libraries(lesson, library_root)
     needed: dict[tuple[str, str, str], list[str]] = {}
     for sc in lesson["scenes"]:
+        if is_map(sc) or is_panel(sc):
+            continue
         bundle = scene_bundle(lesson, sc)
         wants = [(layer, layer["depth"]) for layer in sc["set"]["layers"]] + [({"need": sc["set"]["sky"]}, "sky")]
         for layer, depth in wants:
@@ -215,7 +330,34 @@ def resolve(lesson: dict, library_root: Path) -> dict:
     return lesson
 
 
-def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = DEFAULT_LIBRARY) -> tuple[list[str], list[str], dict]:
+
+# World logic (Bart 11-12, a man walking across a river: "people cannot walk on water ... donkey and horse are very far
+# away ... what was the check for the correctness/logics?"). There was none; these are the first two.
+WATER = ('water', 'sea', 'river-water', 'marsh-water', 'lake')
+ANIMALS = ('lion', 'donkey', 'horse', 'goat', 'oxen', 'ox-', 'sheep', 'cow', 'dog', 'gazelle', 'onager')
+
+
+def check_world(scenes: list[dict]) -> tuple[list[str], list[str]]:
+    """People stand on land; an animal that is part of the action stands with the people, not far behind them."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    for sc in scenes:
+        if is_panel(sc):
+            continue
+        st = sc.get("set") or {}
+        figs = [f for f in sc.get("figures") or [] if not str(f.get("pose", "")).startswith("bust")]
+        ground = str(st.get("ground") or "")
+        if figs and any(w in ground for w in WATER) and st.get("habitat") != "boat":
+            errors.append(f"{sc['id']}: {', '.join(f['char'] for f in figs)} stand on {ground}: people cannot stand on water (a bank or quay floor, the water as a band behind)")
+        if figs:
+            for l in st.get("layers") or []:
+                a = str(l.get("asset") or l.get("need") or "")
+                if any(w in a for w in ANIMALS) and l.get("depth") in ("bg", "mid"):
+                    warnings.append(f"{sc['id']}: {a} at {l.get('depth')} is far behind the people at fg: put an animal of the action at fg beside them")
+    return errors, warnings
+
+def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = DEFAULT_LIBRARY,
+          min_total_s: float = MIN_TOTAL_S) -> tuple[list[str], list[str], dict]:
     errors: list[str] = []
     warnings: list[str] = []
     stats: dict = {}
@@ -229,21 +371,28 @@ def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = 
     if len(set(ids)) != len(ids):
         errors.append("scene ids are not unique")
 
-    # Timeline per timing.json: each shot, then its class action, then its interaction.
-    t = 0.0
-    spans: list[tuple[float, float, str, str]] = []  # (start, end, scene id, type)
+    errors += check_branches(lesson)
     for sc in scenes:
         if not SHOT_MIN_S <= sc["est_s"] <= SHOT_MAX_S:
             errors.append(f"{sc['id']}: est_s {sc['est_s']} outside {SHOT_MIN_S}-{SHOT_MAX_S}")
         shot = shot_s(sc)
         if shot > SHOT_MAX_S:
             errors.append(f"{sc['id']}: narration takes {shot:.1f} s, max {SHOT_MAX_S}: split the shot")
-        t += shot + sc.get("class_action_s", 0)
-        if sc["interaction"]:
-            play = interaction_s(sc["interaction"])
-            spans.append((t, t + play, sc["id"], sc["interaction"]["type"]))
-            t += play
-    stats["total_s"] = half_up(t)
+
+    # Timeline per timing.json on the longest play: each shot, then its class action, then its interaction.
+    t = 0.0
+    spans: list[tuple[float, float, str, str]] = []  # (start, end, scene id, type)
+    for sc in play(scenes, longest=True):
+        t += shot_s(sc) + sc.get("class_action_s", 0)
+        if it := scene_interaction(sc):
+            spans.append((t, t + interaction_s(it), sc["id"], it["type"]))
+            t += interaction_s(it)
+    shortest = sum(map(scene_s, play(scenes, longest=False)))
+    stats["total_s"] = half_up(total_s(lesson))
+    if any(sc.get("branch") for sc in scenes):
+        stats["longest_s"], stats["shortest_s"] = half_up(t), half_up(shortest)
+    if shortest < min_total_s:
+        errors.append(f"the shortest play takes {half_up(shortest)} s, a lesson needs at least {round(min_total_s)} s")
     stats["story_s"] = half_up(sum(shot_s(sc) for sc in scenes))
     stats["class_actions_s"] = sum(sc.get("class_action_s", 0) for sc in scenes)
     if lesson.get("teacher_template"):
@@ -306,13 +455,13 @@ def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = 
     # Characters + balloons.
     known_chars = {c["id"] for c in lesson.get("characters", [])}
     for sc in scenes:
-        here = {f["char"] for f in sc["figures"]}
-        for b in sc["balloons"]:
+        here = {f["char"] for f in sc.get("figures", [])}
+        for b in sc.get("balloons", []):
             if len(b["text"].split()) > BALLOON_WORDS_MAX:
                 errors.append(f"{sc['id']}: balloon longer than {BALLOON_WORDS_MAX} words: {b['text']!r}")
             if b["char"] not in here | known_chars:
                 warnings.append(f"{sc['id']}: balloon by {b['char']!r} who is not in the scene")
-        for f in sc["figures"]:
+        for f in sc.get("figures", []):
             if known_chars and f["char"] not in known_chars:
                 warnings.append(f"{sc['id']}: figure {f['char']!r} not in characters")
 
@@ -337,6 +486,15 @@ def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = 
     stats["library"] = {b: "missing" if lib is None else f"{len(lib)} assets" for b, lib in sorted(libs.items())}
     listed = {needed_key(n.get("bundle", ""), n["tags"], n["layer"], lesson["bundle"]) for n in lesson["needed_assets"]}
     for sc in scenes:
+        if is_map(sc):
+            region = sc["map"].get("region")
+            if region and not region_file(region["highlight"]).is_file():
+                errors.append(f"{sc['id']}: map region {region['highlight']!r} has no polygon at {region_file(region['highlight'])}")
+            continue
+        if is_panel(sc):
+            if not Path(sc["panel"]["image"]).is_file():
+                errors.append(f"{sc['id']}: panel picture {sc['panel']['image']!r} does not exist")
+            continue
         bundle = scene_bundle(lesson, sc)
         library = libs[bundle]
         needs = [layer["need"] for layer in sc["set"]["layers"]] + [sc["set"]["sky"]]
@@ -351,6 +509,9 @@ def check(lesson: dict, corpus_dir: Path = DEFAULT_CORPUS, library_root: Path = 
             hit = match_asset(layer["need"], layer["depth"], library or [])
             if not hit and needed_key(bundle, layer["need"], layer["depth"], lesson["bundle"]) not in listed:
                 errors.append(f"{sc['id']}: need {layer['need']!r} ({layer['depth']}) neither in the library nor in needed_assets")
+    world_errors, world_warnings = check_world(scenes)
+    errors += world_errors
+    warnings += world_warnings
     return errors, warnings, stats
 
 

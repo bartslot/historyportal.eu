@@ -5,8 +5,10 @@
     $isBackdrop = $layerId === 'sky' || str_starts_with((string) $layerId, 'band-');
     $names = [
         'sheetGrain' => __('Paper grain'), 'groundDetail' => __('Ground detail'), 'sunLight' => __('Sunlight'),
-        'castShadow' => __('Shadows'), 'smoke' => __('Smoke'), 'birds' => __('Birds'), 'cloudDrift' => __('Clouds'), 'housePitch' => __('Tilt'),
+        'castShadow' => __('Shadows'), 'edgeSoft' => __('Soft edges'), 'cloudDrift' => __('Clouds'), 'housePitch' => __('Tilt'),
         'groundWash' => __('Watercolour'), 'groundGrain' => __('Grain size'), 'grass' => __('Grass'), 'grassSway' => __('Grass sway'), 'horizonBushes' => __('Horizon bushes'),
+        'worldReveal' => __('Build-up'), 'worldPaint' => __('Painted'),
+        'figureWash' => __('Watercolour on figures'), 'figureShade' => __('Shading on figures'), 'figurePigment' => __('Shade pigment'),
     ];
     // The poses a figure series is painted in (library.json `pose:` tags).
     $poses = [
@@ -21,10 +23,63 @@
      written back through it, so this panel, the canvas drag and the timeline rows share one set of rules; the
      diamonds are the timeline's own. No help text: the controls are the explanation. --}}
 <div wire:key="s25-inspector-root-{{ $layerId ?? 'scene' }}" data-stage25d-inspector="{{ $layerId ?? 'scene' }}" x-data="stage25dInspector(@js($layerId), @js($names), @js($poses))"
-     x-on:timeline-changed.window="sync()" x-on:scene-objects-changed.window="sync()" x-on:stage25d-synced.window="sync()" x-on:stage25d-edited.window="sync()"
+     x-on:timeline-changed.window="sync()" x-on:scene-objects-changed.window="sync()" x-on:stage25d-synced.window="sync()" x-on:stage25d-edited.window="sync()" x-on:timeline-playing.window="camPlaying = !!$event.detail"
      x-on:focusin="showHud($event)" x-on:input="showHud($event)">
 
-    @if ($layerId === 'camera')
+    @if ($layerId === 'world')
+        {{-- The World row (Bart 11-11): the ready-made world under the scene and how it looks. --}}
+        <div class="-mx-4 -mt-4 flex items-center gap-2 border-b border-panel-hairline px-4 py-3">
+            <x-ui.panel-breadcrumb :label="__('Scene')"
+                                   x-on:click="window.__stage25d?.select(null); window.__clearLayerGuard?.(); $wire.selectInspectorTarget('')" />
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content">{{ __('World') }}</span>
+        </div>
+
+        {{-- Save as world (Bart 11-11): this scene's place becomes a world of the teacher's own, first among the tiles. --}}
+        <div class="mt-3" x-data="{ naming: false, name: '' }" data-stage25d-world-save>
+            <button type="button" class="btn btn-sm w-full" x-show="!naming" x-on:click="naming = true; $nextTick(() => $refs.worldName.focus())">{{ __('Save as world') }}</button>
+            <form class="flex gap-2" x-show="naming" x-cloak x-on:submit.prevent="name.trim() && saveWorld(name.trim()); naming = false; name = ''">
+                <input type="text" x-ref="worldName" x-model="name" maxlength="60" class="input input-sm min-w-0 flex-1"
+                       placeholder="{{ __('World name') }}" aria-label="{{ __('World name') }}" x-on:keydown.escape.stop="naming = false; name = ''" />
+                <button type="submit" class="btn btn-sm btn-primary" :disabled="!name.trim()">{{ __('Save') }}</button>
+            </form>
+        </div>
+
+        {{-- The worlds: continent, region, world (Bart 11-14); None takes the world off. A pick brings sky, terrain, ground
+             strips and the layers standing in it, and keeps the teacher's own layers. --}}
+        <x-lesson.world-chooser :removable="true" class="mt-3" data-stage25d-world-picker />
+
+        {{-- What stands on the horizon when nothing else does (Bart 11-13): the world's own far piece, picked by what is
+             in the scene; the teacher can pick another or none. --}}
+        <template x-if="farEdge && farEdge.options.length">
+            <x-ui.panel-row :label="__('Horizon')" class="mt-3" data-stage25d-far-edge>
+                <select class="select select-sm w-full" :value="farEdge.value" aria-label="{{ __('Horizon') }}"
+                        x-on:change="farEdge.value = $event.target.value; window.__stage25d?.setFarEdge($event.target.value)">
+                    <option value="" x-text="farEdge.auto ? @js(__('Automatic')) + ': ' + farEdge.auto : @js(__('Automatic'))"></option>
+                    <template x-for="o in farEdge.options" :key="o.id">
+                        <option :value="o.id" x-text="o.label" :selected="farEdge.value === o.id"></option>
+                    </template>
+                    <option value="none" :selected="farEdge.value === 'none'">{{ __('None') }}</option>
+                </select>
+            </x-ui.panel-row>
+        </template>
+
+        {{-- How the world looks: light, grass, paper, clouds. --}}
+        <x-ui.settings-section :title="__('Look')" :open="true" class="-mx-4 mt-3 w-auto!" data-stage25d-look-section>
+            <div class="space-y-1">
+                <template x-for="c in look" :key="c.key">
+                    <label class="flex items-center gap-2" style="min-height: var(--settings-panel-row-h, 2rem)">
+                        <span class="w-28 shrink-0 select-none text-xs font-semibold uppercase leading-tight tracking-wide text-panel-label" x-text="names[c.key] ?? c.key"></span>
+                        <span class="range-panel-knob min-w-0 flex-1">
+                            <input type="range" class="range range-panel" :min="c.min" :max="c.max" :step="c.step"
+                                   :value="c.value" :aria-label="names[c.key] ?? c.key" :data-stage25d-look="c.key"
+                                   x-on:input="c.value = Number($event.target.value); setLook(c.key, c.value)" />
+                        </span>
+                        <span class="w-11 shrink-0 text-right text-xs font-medium text-panel-value" x-text="+Number(c.value ?? 0).toFixed(2)"></span>
+                    </label>
+                </template>
+            </div>
+        </x-ui.settings-section>
+    @elseif ($layerId === 'camera')
         {{-- The camera: the canvas shows the start or the end of its move, and the teacher frames it right there.
              The player glides from one to the other over the scene. --}}
         <div class="-mx-4 -mt-4 flex items-center gap-2 border-b border-panel-hairline px-4 py-3">
@@ -33,25 +88,65 @@
             <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content">{{ __('Camera') }}</span>
         </div>
 
-        {{-- Start and End move the playhead there; the frame at the playhead is what a drag changes. --}}
-        <div class="mt-3 grid grid-cols-2 gap-2" aria-label="{{ __('Camera') }}" data-stage25d-camera>
+        {{-- The set from a wider camera with the start and end frames on it (Figma 2775:2902). A frame moves the playhead
+             there; the frame at the playhead is what a drag changes. The smaller frame lies on top, so both stay clickable. --}}
+        <div class="relative -mx-4 mt-3 overflow-hidden bg-base-200" :style="`aspect-ratio: ${camPreview?.aspect ?? 16 / 9}`"
+             aria-label="{{ __('Camera') }}" data-stage25d-camera>
+            <img x-show="camPreview" :src="camPreview?.src" alt="" class="absolute inset-0 size-full object-cover" data-camera-preview />
+            {{-- Plays the scene from its start, so the canvas shows the move (the timeline's own play icon). --}}
+            <button type="button" class="absolute bottom-1 left-1 z-[200] grid h-8 w-8 place-items-center rounded bg-base-100/70 text-panel-value hover:text-base-content"
+                    data-camera-play x-on:click="playCamera()" :aria-label="camPlaying ? @js(__('Pause')) : @js(__('Play'))"
+                    :data-tooltip="camPlaying ? @js(__('Pause')) : @js(__('Play'))">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true">
+                    <path x-show="!camPlaying" stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 0 1 0 1.971l-11.54 6.347a1.125 1.125 0 0 1-1.667-.985V5.653Z"/>
+                    <path x-show="camPlaying" x-cloak stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                </svg>
+            </button>
             @foreach ([['from', __('Start')], ['to', __('End')]] as [$end, $label])
-                <button type="button" class="btn btn-sm" data-camera-end="{{ $end }}" x-on:click="frame('{{ $end }}')">{{ $label }}</button>
+                <button type="button" class="absolute rounded-xs border-base-content" data-camera-end="{{ $end }}" aria-label="{{ $label }}"
+                        x-show="camFrames && ('{{ $end }}' === 'from' || cam?.moves)" x-on:click="frame('{{ $end }}')"
+                        :class="camEnd === '{{ $end }}' ? 'border-2' : 'border opacity-70'" :style="frameStyle('{{ $end }}')">
+                    <span class="absolute left-1 top-1 rounded-xs bg-base-100/70 px-1 text-xs font-semibold uppercase leading-4 text-base-content">{{ $label }}</span>
+                </button>
             @endforeach
         </div>
-        <p class="mt-2 text-xs text-panel-hint">{{ __('Drag the picture to move the camera. Scroll to go closer, pinch to zoom.') }}</p>
-
-        <div class="mt-3 space-y-1" x-show="cam">
-            <x-ui.panel-row :label="__('Rotate')">
-                <label class="input input-xs flex w-full items-center gap-1.5 px-2" style="height: var(--settings-panel-row-h, 2rem)">
-                    <input type="number" min="-45" max="45" step="1" aria-label="{{ __('Rotate') }}" data-camera-roll
-                           :value="Math.round((cam?.pose?.roll ?? 0) * 10) / 10"
-                           x-on:change="cameraValue('roll', Number($event.target.value))" />
-                    <span class="text-panel-hint">°</span>
-                </label>
-            </x-ui.panel-row>
-        </div>
-        <x-ui.settings-section :title="__('Motion')" :open="false" closes-outside class="-mx-4 mt-3 w-auto!" x-show="cam" data-motion-section>
+        {{-- Start and End, each a section of its own (Figma 2775:2902): opening one shows that end on the canvas. Size is
+             how wide its frame is (100 = the house camera); a scroll or a pinch on the canvas changes it too. --}}
+        @foreach ([['from', __('Start')], ['to', __('End')]] as [$end, $label])
+            <x-ui.settings-section :title="$label" :open="$end === 'from'" class="-mx-4 w-auto!" data-camera-section="{{ $end }}"
+                                   x-on:click="camEnd !== '{{ $end }}' && frame('{{ $end }}')">
+                <div class="space-y-1">
+                    <x-ui.panel-row :label="__('Position')">
+                        <div class="flex w-full gap-2">
+                            @foreach (['x' => 'X', 'y' => 'Y'] as $axis => $letter)
+                                <label class="input input-xs flex min-w-0 flex-1 items-center gap-1.5 px-2" style="height: var(--settings-panel-row-h, 2rem)">
+                                    <span class="text-panel-label">{{ $letter }}</span>
+                                    <input type="number" step="0.1" aria-label="{{ $label }} {{ $letter }}" data-camera-field="{{ $end }}-{{ $axis }}"
+                                           :value="Math.round((camEnds?.{{ $end }}?.{{ $axis }} ?? 0) * 10) / 10"
+                                           x-on:change="setEnd('{{ $end }}', { {{ $axis }}: Number($event.target.value) })" />
+                                </label>
+                            @endforeach
+                        </div>
+                    </x-ui.panel-row>
+                    <x-ui.panel-row :label="__('Size')">
+                        <label class="input input-xs flex w-full items-center gap-1.5 px-2" style="height: var(--settings-panel-row-h, 2rem)">
+                            <input type="number" min="10" max="400" step="1" aria-label="{{ $label }} {{ __('Size') }}" data-camera-field="{{ $end }}-size"
+                                   :value="Math.round(camEnds?.{{ $end }}?.size ?? 100)"
+                                   x-on:change="setEnd('{{ $end }}', { size: Number($event.target.value) })" />
+                            <span class="text-panel-hint">%</span>
+                        </label>
+                    </x-ui.panel-row>
+                    <x-ui.panel-row :label="__('Rotate')">
+                        <span class="range-panel-knob min-w-0 flex-1">
+                            <input type="range" min="-45" max="45" step="1" class="range range-panel" aria-label="{{ $label }} {{ __('Rotate') }}" data-camera-field="{{ $end }}-roll"
+                                   :value="camEnds?.{{ $end }}?.roll ?? 0" x-on:input="setEnd('{{ $end }}', { roll: Number($event.target.value) })" />
+                        </span>
+                        <span class="w-11 shrink-0 text-right text-xs font-medium text-panel-value" x-text="Math.round(camEnds?.{{ $end }}?.roll ?? 0) + '°'"></span>
+                    </x-ui.panel-row>
+                </div>
+            </x-ui.settings-section>
+        @endforeach
+        <x-ui.settings-section :title="__('Motion')" :open="false" closes-outside class="-mx-4 w-auto!" x-show="cam" data-motion-section>
             <x-slot:icon><span class="h-2 w-[13px] shrink-0 bg-current text-panel-title" aria-hidden="true" style="mask: url('{{ asset('images/icons/motion.svg') }}') center / contain no-repeat; -webkit-mask: url('{{ asset('images/icons/motion.svg') }}') center / contain no-repeat"></span></x-slot:icon>
             <div class="space-y-1">
                 <x-ui.segmented panel class="w-full" name="stage25d-camera-motion" tab-class="flex-1 px-0" model="cameraMotionKind"
@@ -75,13 +170,34 @@
         </button>
     @elseif ($layerId)
         <div class="-mx-4 -mt-4 flex items-center gap-2 border-b border-panel-hairline px-4 py-3">
-            <x-ui.panel-breadcrumb :label="__('Scene')"
-                                   x-on:click="window.__stage25d?.select(null); window.__clearLayerGuard?.(); $wire.selectInspectorTarget('')" />
+            @if (str_starts_with((string) $layerId, 'band-'))
+                {{-- a strip lives inside the Terrain: back goes there --}}
+                <x-ui.panel-breadcrumb :label="__('Terrain')" x-on:click="window.__clearLayerGuard?.(); window.__stage25d?.select('terrain')" />
+            @else
+                <x-ui.panel-breadcrumb :label="__('Scene')"
+                                       x-on:click="window.__stage25d?.select(null); window.__clearLayerGuard?.(); $wire.selectInspectorTarget('')" />
+            @endif
             <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" x-text="info?.label"></span>
         </div>
 
         {{-- The picture stays in view while the settings below it scroll: a click changes it, a double-click edits it. --}}
-        <div class="sticky top-0 z-10 mt-3 h-28 w-full overflow-hidden rounded-md bg-base-200">
+        {{-- A group (Bart 11-25, as in Photoshop): no picture of its own. Its name, and Ungroup, which leaves every layer
+             standing where the group put it; its place, size, turn and fade are the rows below, keyed like a layer's. --}}
+        @if (str_starts_with((string) $layerId, 'group-'))
+            <div class="mt-3 space-y-2" data-stage25d-group>
+                <x-ui.panel-row :label="__('Name')">
+                    <input type="text" maxlength="40" class="input input-xs w-full" aria-label="{{ __('Name') }}" data-stage25d-group-name
+                           :value="info?.label" x-on:change="window.__stage25d?.commitLayerProp?.(@js($layerId), 'name', $event.target.value); sync()" />
+                </x-ui.panel-row>
+                <button type="button" class="btn btn-sm w-full" data-stage25d-ungroup
+                        x-on:click="window.__clearLayerGuard?.(); $wire.ungroupStage25d(@js(substr((string) $layerId, 6)))">
+                    <x-ui.icon name="layer-group" />
+                    {{ __('Ungroup') }}
+                </button>
+            </div>
+        @endif
+
+        <div class="sticky top-0 z-10 mt-3 h-28 w-full overflow-hidden rounded-md bg-base-200" x-show="info?.role !== 'terrain' && info?.role !== 'group' && !info?.own">
             <button type="button" class="absolute inset-0 flex items-center justify-center"
                     data-stage25d-picture data-tooltip="{{ __('Click to change, double-click to edit') }}" aria-label="{{ __('Change picture') }}"
                     x-on:click="pickPicture()" x-on:dblclick="editPicture()">
@@ -111,10 +227,15 @@
             @endif
         </div>
         {{-- The way in that shows: a double-click on the picture does the same. It opens on what the picture has: its bones, its frames. --}}
-        <button type="button" class="btn btn-sm mt-2 w-full" data-stage25d-edit x-show="info?.file" x-on:click="editPicture()">
+        <button type="button" class="btn btn-sm mt-2 w-full" data-stage25d-edit x-show="info?.file && info?.role !== 'terrain'" x-on:click="editPicture()">
             <x-icons.pencil class="h-4 w-4" />
             <span x-text="info?.anim ? @js(__('Edit frames')) : @js(__('Edit picture'))"></span>
         </button>
+
+        {{-- The sky: its time of day, colours, clouds and sun; the period's painted skies folded away under it. --}}
+        @if ($layerId === 'sky')
+            <x-lesson.stage25d-sky />
+        @endif
 
         {{-- A character (a figure of a series): its other pictures, another character in the same stance, and a balloon
              that is grouped with it (it moves along). --}}
@@ -155,20 +276,145 @@
             @foreach ([['x', __('X'), 0.01, 100], ['z', __('Distance'), 0.25, 1], ['y', $layerId === 'sky' ? __('Height') : __('Y'), 0.05, 1], ['scale', __('Size'), 0.05, 100], ['rotation', __('Angle'), 1, 1], ['opacity', __('Opacity'), 0.05, 100]] as [$prop, $glyph, $step, $factor])
                 <div x-show="info?.fields?.includes('{{ $prop }}')">
                 <x-ui.panel-row :label="$glyph" keyframe :keyframe-target="'s25:'.$layerId" :keyframe-property="$prop">
+                    @if ($prop === 'scale')
+                        {{-- a picture with a known height: its size IS that height in metres (Bart 11-17); the sky keeps a percent --}}
+                        <x-slot:label><span x-text="inMetres ? @js(__('Height')) : @js(__('Size'))"></span></x-slot:label>
+                    @endif
                     <label class="input input-xs flex w-full items-center gap-1.5 px-2" style="height: var(--settings-panel-row-h, 2rem)">
-                        <input type="number" step="{{ $step * $factor }}" aria-label="{{ $glyph }}"
+                        <input type="number" :step="{{ $prop === 'scale' ? 'inMetres ? 0.05 : '.($step * $factor) : $step * $factor }}" aria-label="{{ $glyph }}"
                                data-stage25d-field="{{ $prop }}"
                                :value="values.{{ $prop }}" x-on:change="set('{{ $prop }}', $event.target.value, {{ $factor }})"
                                class="w-full min-w-0 border-0 bg-transparent p-0 text-xs outline-none
                                       [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
                         @if ($prop === 'z')
                             <span class="text-xs text-panel-hint">m</span>
+                        @elseif ($prop === 'scale')
+                            <span class="text-xs text-panel-hint" x-show="inMetres">m</span>
                         @endif
                     </label>
                 </x-ui.panel-row>
                 </div>
             @endforeach
         </div>
+
+        {{-- The world's soil colour (Bart 11-12: one per world, and the teacher can change it): the floor's earth and every
+             earth strip take it, live on the canvas; the reset gives back the terrain's own colours. --}}
+        <template x-if="info?.role === 'terrain'">
+            <x-ui.panel-row :label="__('Soil')" data-stage25d-soil>
+                <div class="flex w-full items-center gap-2">
+                    <label class="relative grid h-8 w-8 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-panel-hairline"
+                           :style="`background: ${info.soil ?? 'transparent'}`" data-tooltip="{{ __('Soil') }}">
+                        <input type="color" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="{{ __('Soil') }}"
+                               data-stage25d-soil-colour :value="info.soil ?? '#8a7356'"
+                               x-on:input="info = { ...info, soil: $event.target.value }; window.__stage25d?.setSoil($event.target.value)" />
+                    </label>
+                    <span class="min-w-0 flex-1"></span>
+                    <button type="button" class="btn btn-ghost btn-square btn-sm" data-stage25d-soil-reset x-show="info.soil" x-cloak
+                            aria-label="{{ __('Terrain colours') }}" data-tooltip="{{ __('Terrain colours') }}"
+                            x-on:click="info = { ...info, soil: null }; window.__stage25d?.setSoil(null)">
+                        <x-icons.arrow-uturn-left class="h-4 w-4" />
+                    </button>
+                </div>
+            </x-ui.panel-row>
+        </template>
+
+        {{-- The terrain's strips (Bart 11-12: the ground bands live in the Terrain, not as rows of the World): a click opens
+             one; on the canvas a strip drags up and down for its distance. Bart 11-17 read them as locked ("you can't change
+             anything of this"): the row says it opens, like every other row that does (chevron, hover, pointer). --}}
+        <template x-if="info?.role === 'terrain' && info?.strips?.length">
+            <x-ui.settings-section :title="__('Strips')" :open="true" class="-mx-4 w-auto!" data-stage25d-strips>
+                <div class="space-y-2">
+                    <template x-for="strip in info.strips" :key="strip.id">
+                        <button type="button" class="group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-panel-hairline bg-base-200 p-1 pe-2 text-left transition-colors hover:border-base-content/40 hover:bg-base-300 focus-visible:border-base-content"
+                                :data-stage25d-strip="strip.id" :aria-label="strip.label" data-tooltip="{{ __('Edit strip') }}"
+                                x-on:click="window.__clearLayerGuard?.(); window.__stage25d?.select(strip.id)">
+                            <img :src="strip.file" alt="" class="h-8 w-24 shrink-0 rounded-xs object-cover" loading="lazy" />
+                            <span class="min-w-0 flex-1 truncate text-xs font-semibold text-base-content" x-text="strip.label"></span>
+                            <x-icons.chevron-right class="h-4 w-4 shrink-0 text-panel-hint transition-colors group-hover:text-base-content" />
+                        </button>
+                    </template>
+                </div>
+            </x-ui.settings-section>
+        </template>
+
+        {{-- The terrain's plants (Bart 11-24: "it's impossible for me to adjust this"): every low plant of the library, a
+             click switches it on or off for this floor (the first click makes the list the teacher's own); Shuffle throws
+             the same plants on new spots; Automatic gives the choice back to the terrain. How many: the World's Grass slider. --}}
+        <template x-if="info?.role === 'terrain' && strew && strew.plants.length">
+            <x-ui.settings-section :title="__('Plants')" :open="true" class="-mx-4 w-auto!" data-stage25d-plants>
+                <div class="grid grid-cols-3 gap-2">
+                    <template x-for="p in strew.plants" :key="p.key">
+                        <button type="button" class="flex flex-col items-stretch gap-1 rounded-md border bg-base-200 p-1 text-left transition-colors hover:border-base-content/40"
+                                :class="p.on ? 'border-base-content' : 'border-panel-hairline opacity-60'" :aria-pressed="p.on ? 'true' : 'false'"
+                                :aria-label="p.label" :data-stage25d-plant="p.key" x-on:click="togglePlant(p.key)">
+                            <span class="block aspect-square w-full rounded-xs" :style="plantCell(p)"></span>
+                            <span class="truncate text-xs font-semibold text-base-content" x-text="p.label"></span>
+                        </button>
+                    </template>
+                </div>
+                <div class="mt-2 flex items-center gap-2">
+                    <button type="button" class="btn btn-sm flex-1" data-stage25d-plants-shuffle x-on:click="shufflePlants()">{{ __('Shuffle') }}</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-stage25d-plants-auto x-show="strew.own" x-cloak x-on:click="setStrew({ plants: null })">{{ __('Automatic') }}</button>
+                </div>
+            </x-ui.settings-section>
+        </template>
+
+        {{-- The terrain's slots, near to far (Bart 11-11: the old ground layers, now inside the terrain): each a picture
+             from its distance on, the nearest from the camera; each brings its own billboards (strew). --}}
+        <template x-if="info?.role === 'terrain' && ground && ground.options.length">
+            <div class="mt-3 space-y-2" data-stage25d-ground
+                 x-on:dragover="if (terrainDrag($event)) $event.preventDefault()" x-on:drop.prevent="dropTerrain($event, null)">
+                <template x-for="(row, i) in ground.rows" :key="i + ':' + row.asset">
+                    <div class="overflow-hidden rounded-md border bg-base-200" draggable="true" data-stage25d-ground-slot
+                         :class="terrainAt === i ? 'border-base-content' : 'border-panel-hairline'"
+                         x-on:dragstart="$event.dataTransfer.setData('application/x-lp-terrain-slot', String(i)); $event.dataTransfer.effectAllowed = 'move'"
+                         x-on:dragover="if (terrainDrag($event)) $event.preventDefault()" x-on:drop.prevent.stop="dropTerrain($event, i)">
+                        <button type="button" class="relative block aspect-[3/1] w-full cursor-grab overflow-hidden active:cursor-grabbing" :aria-label="optionOf(row.asset)?.label"
+                                :data-stage25d-ground-asset="i" x-on:click="pickTerrain(i)">
+                            <img :src="optionOf(row.asset)?.thumb" alt="" class="size-full object-cover" :class="row.flip && '-scale-y-100'" loading="lazy" />
+                            <span class="absolute bottom-1 left-1 rounded-xs bg-base-100/70 px-1 text-xs font-semibold leading-4 text-base-content" x-text="optionOf(row.asset)?.label"></span>
+                        </button>
+                        <div class="flex items-center gap-1.5 p-1">
+                            <label class="input input-xs flex min-w-0 flex-1 items-center gap-1 px-1.5" x-show="i > 0">
+                                <span class="text-xs text-panel-hint">{{ __('From') }}</span>
+                                <input type="number" min="0" max="2000" step="1" :aria-label="@js(__('From'))" :data-stage25d-ground-from="i"
+                                       :value="row.from_m" x-on:change="groundRow(i, { from_m: Number($event.target.value) })"
+                                       class="w-full min-w-0 border-0 bg-transparent p-0 text-xs outline-none [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                                <span class="text-xs text-panel-hint">m</span>
+                            </label>
+                            <span class="min-w-0 flex-1" x-show="i === 0"></span>
+                            <label class="input input-xs flex w-16 shrink-0 items-center gap-0.5 px-1.5" :title="@js(__('Repeat'))">
+                                <span class="text-xs text-panel-hint">×</span>
+                                <input type="number" min="0.25" max="8" step="0.25" :aria-label="@js(__('Repeat'))" :data-stage25d-ground-repeat="i"
+                                       :value="row.repeat ?? 1" x-on:change="groundRow(i, { repeat: Number($event.target.value) })"
+                                       class="w-full min-w-0 border-0 bg-transparent p-0 text-xs outline-none [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                            </label>
+                            <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.flip && 'btn-active'" :aria-pressed="row.flip ? 'true' : 'false'"
+                                    :aria-label="@js(__('Flip'))" :title="@js(__('Flip'))" :data-stage25d-ground-flip="i" x-on:click="groundRow(i, { flip: !row.flip })">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" /></svg>
+                            </button>
+                            <button type="button" class="btn btn-ghost btn-xs btn-square" x-show="ground.rows.length > 1" :aria-label="@js(__('Remove'))"
+                                    :data-stage25d-ground-remove="i" x-on:click="removeGround(i)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-ghost btn-xs" x-show="ground.rows.length < ground.max" data-stage25d-ground-add x-on:click="addGround()">{{ __('Add terrain layer') }}</button>
+                {{-- Every terrain of the period: a click puts it in the slot picked above (Bart 11-11: choose here, not in
+                     the Assets tab, which no longer lists terrains). --}}
+                <div class="grid grid-cols-2 gap-2 pt-1" data-stage25d-terrain-grid>
+                    <template x-for="o in ground.options" :key="o.id">
+                        <button type="button" class="relative aspect-[3/2] overflow-hidden rounded-md border bg-base-200" :aria-label="o.label"
+                                :class="ground.rows[terrainAt]?.asset === o.id ? 'border-base-content' : 'border-panel-hairline'"
+                                :data-stage25d-terrain-option="o.id" x-on:click="groundRow(terrainAt, { asset: o.id, flip: false })">
+                            <img :src="o.thumb" alt="" class="size-full object-cover" loading="lazy" />
+                            <span class="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-xs bg-base-100/70 px-1 text-xs font-semibold leading-4 text-base-content" x-text="o.label"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </template>
 
         {{-- The picture's ink, drawn by the stage's shader: a black line inside its edge, hatching in its shade. --}}
         <div class="mt-1 space-y-1" x-show="info?.ink">
@@ -213,8 +459,10 @@
                 </div>
             </template>
         </div>
+        <x-lesson.character-expressions :layer-id="$layerId" />
+        <x-lesson.animation-presets :layer-id="$layerId" />
         {{-- Figma 2607:2626, closed; 2542:1938 inside: one picture per motion, moving that way from the moment it opens. Anything else clicked closes it. --}}
-        <x-ui.settings-section :title="__('Motion')" :open="false" closes-outside class="-mx-4 mt-3 w-auto!" x-show="info" data-motion-section>
+        <x-ui.settings-section :title="__('Motion')" :open="false" closes-outside class="-mx-4 mt-3 w-auto!" x-show="info?.motion" data-motion-section>
             <x-slot:icon><span class="h-2 w-[13px] shrink-0 bg-current text-panel-title" aria-hidden="true" style="mask: url('{{ asset('images/icons/motion.svg') }}') center / contain no-repeat; -webkit-mask: url('{{ asset('images/icons/motion.svg') }}') center / contain no-repeat"></span></x-slot:icon>
             <div class="space-y-1" data-stage25d-motion-kinds>
                 <x-ui.segmented panel class="w-full" :name="'stage25d-motion-'.$layerId" tab-class="flex-1 px-0" model="motionKind"
@@ -231,51 +479,8 @@
                         </x-ui.panel-row>
                     </div>
                 @endforeach
+                <x-lesson.stage25d-water :layer-id="$layerId" />
             </div>
         </x-ui.settings-section>
-    @else
-        <div class="space-y-1">
-            <template x-for="c in look" :key="c.key">
-                <label class="flex items-center gap-2" style="min-height: var(--settings-panel-row-h, 2rem)">
-                    <span class="w-28 shrink-0 select-none text-xs font-semibold uppercase leading-tight tracking-wide text-panel-label" x-text="names[c.key] ?? c.key"></span>
-                    <span class="range-panel-knob min-w-0 flex-1">
-                        <input type="range" class="range range-panel" :min="c.min" :max="c.max" :step="c.step"
-                               :value="c.value" :aria-label="names[c.key] ?? c.key" :data-stage25d-look="c.key"
-                               x-on:input="c.value = Number($event.target.value); setLook(c.key, c.value)" />
-                    </span>
-                    <span class="w-11 shrink-0 text-right text-xs font-medium text-panel-value" x-text="+Number(c.value ?? 0).toFixed(2)"></span>
-                </label>
-            </template>
-        </div>
-
-        {{-- The floor's ground pictures, near to far: each from its distance on (the nearest from the camera). --}}
-        <template x-if="ground && ground.options.length">
-            <div class="mt-3 space-y-1" data-stage25d-ground>
-                <div class="divider my-2" role="presentation"></div>
-                <span class="block select-none text-xs font-semibold uppercase tracking-wide text-panel-label">{{ __('Ground') }}</span>
-                <template x-for="(row, i) in ground.rows" :key="i">
-                    <div class="flex items-center gap-1.5" style="min-height: var(--settings-panel-row-h, 2rem)">
-                        <select class="select select-xs min-w-0 flex-1" :aria-label="@js(__('Ground')) + ' ' + (i + 1)" :data-stage25d-ground-asset="i"
-                                x-on:change="groundRow(i, { asset: $event.target.value })">
-                            <template x-for="o in ground.options" :key="o.id">
-                                <option :value="o.id" :selected="o.id === row.asset" x-text="o.label"></option>
-                            </template>
-                        </select>
-                        <label class="input input-xs flex w-24 shrink-0 items-center gap-1 px-1.5" x-show="i > 0">
-                            <span class="text-xs text-panel-hint">{{ __('From') }}</span>
-                            <input type="number" min="0" max="2000" step="1" :aria-label="@js(__('From'))" :data-stage25d-ground-from="i"
-                                   :value="row.from_m" x-on:change="groundRow(i, { from_m: Number($event.target.value) })"
-                                   class="w-full min-w-0 border-0 bg-transparent p-0 text-xs outline-none [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-                            <span class="text-xs text-panel-hint">m</span>
-                        </label>
-                        <button type="button" class="btn btn-ghost btn-xs btn-square" x-show="ground.rows.length > 1" :aria-label="@js(__('Remove'))"
-                                :data-stage25d-ground-remove="i" x-on:click="removeGround(i)">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                        </button>
-                    </div>
-                </template>
-                <button type="button" class="btn btn-ghost btn-xs" x-show="ground.rows.length < ground.max" data-stage25d-ground-add x-on:click="addGround()">{{ __('Add ground layer') }}</button>
-            </div>
-        </template>
     @endif
 </div>

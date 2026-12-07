@@ -12,7 +12,9 @@ use App\Jobs\GenerateSkyboxCandidates;
 use App\Jobs\GenerateSkyboxImage;
 use App\Jobs\GenerateWorldLabsScene;
 use App\Livewire\Wizard\Concerns\BlocksGuestDemoSpending;
+use App\Livewire\Wizard\Concerns\CutsScenes;
 use App\Livewire\Wizard\Concerns\DuplicatesSceneObjects;
+use App\Livewire\Wizard\Concerns\EditsCharacters;
 use App\Livewire\Wizard\Concerns\EditsDiorama;
 use App\Livewire\Wizard\Concerns\EditsDrawings;
 use App\Livewire\Wizard\Concerns\EditsImages;
@@ -22,13 +24,20 @@ use App\Livewire\Wizard\Concerns\EditsQuizQuestions;
 use App\Livewire\Wizard\Concerns\EditsSceneArtwork;
 use App\Livewire\Wizard\Concerns\EditsSceneBackground;
 use App\Livewire\Wizard\Concerns\EditsSceneBalloons;
+use App\Livewire\Wizard\Concerns\EditsSceneLinks;
+use App\Livewire\Wizard\Concerns\EditsSceneLoop;
 use App\Livewire\Wizard\Concerns\EditsSplitPanels;
 use App\Livewire\Wizard\Concerns\EditsStage25d;
 use App\Livewire\Wizard\Concerns\EditsStoryGame;
+use App\Livewire\Wizard\Concerns\EditsStoryMap;
 use App\Livewire\Wizard\Concerns\EditsTeamGame;
 use App\Livewire\Wizard\Concerns\EditsTitleScreen;
+use App\Livewire\Wizard\Concerns\EditsVoyageCheckpoints;
 use App\Livewire\Wizard\Concerns\EditsWithSpark;
 use App\Livewire\Wizard\Concerns\FixesLessonProblems;
+use App\Livewire\Wizard\Concerns\GroupsStage25dLayers;
+use App\Livewire\Wizard\Concerns\GuardsLessonClaims;
+use App\Livewire\Wizard\Concerns\LocksSceneObjects;
 use App\Livewire\Wizard\Concerns\RestylesImages;
 use App\Livewire\Wizard\Concerns\UndoesSceneEdits;
 use App\Models\AnimationClip;
@@ -39,25 +48,34 @@ use App\Models\Scene;
 use App\Models\StrategyGame;
 use App\Services\Billing\NarrationCreditLedger;
 use App\Services\Diorama\LibraryAssets;
+use App\Services\Editor\Drawings;
+use App\Services\Editor\SceneHistory;
 use App\Services\Lessons\PredictSpec;
 use App\Services\Lessons\TeamGameSpec;
 use App\Services\SceneArrow;
+use App\Services\Stage25d\LayerKeys;
 use App\Services\Stage25d\StageSet;
+use App\Services\Support\BackingPanel;
 use App\Services\Support\LayerAmbient;
 use App\Services\Support\LayerFrames;
 use App\Services\Support\LayerSitIn;
+use App\Services\Support\SceneLoop;
 use App\Services\Support\SceneSplit;
 use App\Services\Support\ShotCamera;
 use App\Services\Support\SpeechBalloons;
 use App\Services\Support\TextLayerStyle;
 use App\Services\Support\WebpEncoder;
 use App\Services\Support\WhiteCutout;
+use App\Services\VoyageLessonBuilder;
 use App\Support\LayerEntrances;
+use App\Support\LessonCode;
 use App\Support\MediaUrl;
 use App\Support\NarrationBudget;
 use App\Support\PolityCapitals;
 use App\Support\PortraitFocus;
 use App\Support\SafeOutboundUrl;
+use App\Support\TerritoryLook;
+use App\Support\TextStylePresets;
 use App\Support\UploadLimit;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -68,15 +86,19 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Attributes\Validate;
+use App\Services\Collaboration\LessonCollaboration;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 class Step3SceneConfigurator extends Component
 {
     use BlocksGuestDemoSpending;
+    use CutsScenes;
     use DuplicatesSceneObjects;
+    use EditsCharacters;
     use EditsDiorama;
     use EditsDrawings;
     use EditsImages;
@@ -86,13 +108,20 @@ class Step3SceneConfigurator extends Component
     use EditsSceneArtwork;
     use EditsSceneBackground;
     use EditsSceneBalloons;
+    use EditsSceneLinks;
+    use EditsSceneLoop;
     use EditsSplitPanels;
     use EditsStage25d;
     use EditsStoryGame;
+    use EditsStoryMap;
     use EditsTeamGame;
     use EditsTitleScreen;
+    use EditsVoyageCheckpoints;
     use EditsWithSpark;
     use FixesLessonProblems;
+    use GroupsStage25dLayers;
+    use GuardsLessonClaims;
+    use LocksSceneObjects;
     use RestylesImages;
     use UndoesSceneEdits;
     use WithFileUploads;
@@ -112,24 +141,13 @@ class Step3SceneConfigurator extends Component
     /** Brand deep-navy — the solid backdrop a scene falls back to when its image is removed. */
     public const BRAND_BACKGROUND = '#0f172a';
 
-    /** Mirrors BuildLessonOutline::MAX_BRANCH_GROUPS — hand-authored branches obey the same ceiling. */
-    private const MAX_BRANCH_GROUPS = 3;
+    /** A stage text's fonts (resources/js/scene/TextOverlayLayer.js FONTS); anything else falls back. */
+    public const TEXT_FONTS = ['sans', 'history', 'cinzel', 'comic', 'comic-america'];
 
     /** A teacher's time estimate for a scene the student paces: ten seconds to an hour. */
     private const ESTIMATE_MIN_SECONDS = 10;
 
     private const ESTIMATE_MAX_SECONDS = 3600;
-
-    /**
-     * Meters seeded on the first hand-authored branch. The generator invents topic-specific meters;
-     * authoring by hand has no LLM to invent anything, and meter KEYS are immutable once set, so
-     * these are deliberately generic — the teacher renames the labels/icons in the Meters panel.
-     */
-    private const DEFAULT_STORY_METERS = [
-        ['key' => 'support', 'label' => 'Support', 'icon' => '🤝', 'start' => 50],
-        ['key' => 'resources', 'label' => 'Resources', 'icon' => '💰', 'start' => 50],
-        ['key' => 'risk', 'label' => 'Risk', 'icon' => '⚠️', 'start' => 20],
-    ];
 
     public Lesson $lesson;
 
@@ -157,7 +175,9 @@ class Step3SceneConfigurator extends Component
      * it back where it was. One deep: the rail's delete is a single click, and a teacher who wants a
      * whole batch back reaches for the browser's back button, not a history stack.
      *
-     * @var array{id: int, order: int}|null
+     * `at` is when (seconds): Cmd-Z weighs it against the selected scene's own edits, newest first.
+     *
+     * @var array{id: int, order: int, at?: float}|null
      */
     public ?array $deletedScene = null;
 
@@ -179,7 +199,7 @@ class Step3SceneConfigurator extends Component
 
     public function mount(Lesson $lesson, bool $playOnOpen = false): void
     {
-        abort_unless(auth()->user()?->canManage($lesson), 403);
+        abort_unless(auth()->user()?->canEdit($lesson), 403);
         $this->lesson = $lesson;
         $this->playOnOpen = $playOnOpen;
         // Editing is not unpublishing. This used to set Configuring unconditionally, so a teacher
@@ -213,6 +233,55 @@ class Step3SceneConfigurator extends Component
         $this->titleSelected = ! $deepScene;
         $this->refreshTitleFrame();
         $this->openModalOnLoad = request()->boolean('modal');
+    }
+
+    // ── Several accounts in one lesson (GuardsLessonClaims, LessonCollaboration) ──────────────────────
+
+    protected function claimLesson(): ?Lesson
+    {
+        return $this->lesson ?? null;
+    }
+
+    protected function claimTarget(): ?string
+    {
+        if ($this->titleSelected) {
+            return LessonCollaboration::TITLE;
+        }
+
+        return $this->selectedSceneId ? LessonCollaboration::sceneTarget((int) $this->selectedSceneId) : null;
+    }
+
+    /** Looking, picking, opening a picker, and the lesson-wide edits that touch no single scene. */
+    protected function claimFreeMethods(): array
+    {
+        return [
+            '$refresh', 'startEditStep', 'poll', 'pollWorldStatus', 'pollRestyle', 'sparkStatus', 'sparkPending',
+            'selectScene', 'loadStageScene', 'selectTitle', 'refreshTitleFrame', 'showProblemScene', 'openProblems',
+            'selectInspectorTarget', 'clearActiveText', 'setActiveLayer', 'clearActiveLayer', 'clearActiveBalloon', 'selectPanel',
+            'scenesData', 'territoryResults', 'cityResults', 'paintingResults', 'pickerEra', 'pickerShelves',
+            'preparePaintings', 'loadLibraryCollection', 'originalOfEdited', 'canUndoVoyage',
+            'openAddScenePicker', 'openAddSceneAfter', 'openPaintingPicker', 'openImageLibrary', 'openStopImagePicker',
+            'openModelPicker', 'openMarkerImagePicker', 'openGalleryImagePicker', 'openSvgLibrary',
+            'openSettings', 'openFormat', 'openPlay', 'prepareToPlay', 'playSelected',
+            // Lesson-wide: a new scene, the order, the lesson's own settings, the teacher's own library.
+            'addScene', 'insertVoyage', 'reorder', 'duplicateScene', 'undoSceneDelete',
+            'setBackgroundMusic', 'setSubtitles', 'saveCharacter', 'removeCharacter', 'saveCutout', 'removeCutout',
+            'publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing',
+        ];
+    }
+
+    protected function claimFreeProperties(): array
+    {
+        return [
+            'addSceneOpen', 'paintingPickerOpen', 'paintingCommonsLoaded', 'paintingKind', 'paintingRegion',
+            'paintingQuery', 'svgLibraryOpen', 'publishNotice', 'changeRequest',
+        ];
+    }
+
+    /** Who may see the lesson stays the owner's decision. */
+    protected function claimOwnerOnlyMethods(): array
+    {
+        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'changeLessonCode'];
     }
 
     #[Computed]
@@ -301,6 +370,8 @@ class Step3SceneConfigurator extends Component
 
         return collect($scene->shots ?? [])->map(fn ($shot) => [
             'image_url' => MediaUrl::versioned($shot['image_path'] ?? null, $ts),
+            // The picture's moving version, when it has one (SceneLoop).
+            'loop' => SceneLoop::urlFor($scene, $shot['image_path'] ?? null),
             // bg_url/hero_url (E3b story-pack shots) — parallax layers, see ParallaxScene.js.
             'bg_url' => MediaUrl::versioned($shot['bg_path'] ?? null, $ts),
             'hero_url' => MediaUrl::versioned($shot['hero_path'] ?? null, $ts),
@@ -315,6 +386,7 @@ class Step3SceneConfigurator extends Component
             // Multiplane layers (E3c): [{path|url, depth, kind, scale, height, sway}] back→front.
             'layers' => collect($shot['layers'] ?? [])->map(fn ($l) => [
                 'url' => ! empty($l['path']) ? MediaUrl::versioned($l['path'], $ts) : ($l['url'] ?? null),
+                'loop' => ($l['kind'] ?? 'cover') === 'cover' ? SceneLoop::urlFor($scene, $l['path'] ?? null) : null,
                 // asset_id + x/y let the on-canvas editor identify and free-position each layer.
                 'asset_id' => isset($l['asset_id']) ? (int) $l['asset_id'] : null,
                 // A duplicated layer has its own synthetic id; its title lives on the original asset.
@@ -336,10 +408,17 @@ class Step3SceneConfigurator extends Component
                 'blur' => isset($l['blur']) ? (float) $l['blur'] : null,
                 'opacity' => isset($l['opacity']) ? (float) $l['opacity'] : null,
                 'blend' => in_array($l['blend'] ?? null, ['multiply', 'screen', 'overlay', 'darken', 'lighten'], true) ? $l['blend'] : null,
+                // The painted paper edge; null = the layer's default (ArtworkOverlay layerEdge).
+                'edge' => in_array($l['edge'] ?? null, ['painted', 'straight'], true) ? $l['edge'] : null,
+                // The sides cropped off and the circle mask (LayerCrop, the Mask tab).
+                ...\App\Services\Support\LayerCrop::payload($l),
                 // Pinned to a place on the map beneath the stage, rather than to the stage itself.
                 'anchor' => ($l['anchor'] ?? null) === 'map' ? 'map' : null,
                 'lng' => isset($l['lng']) ? (float) $l['lng'] : null,
                 'lat' => isset($l['lat']) ? (float) $l['lat'] : null,
+                'geo' => is_array($l['geo'] ?? null) ? $l['geo'] : null,
+                // A pen drawing (its strokes stay on the server): pinned, it grows exactly with the map.
+                'drawing' => Drawings::isDrawingLayer($l),
                 // Animate tab: entrance movement, its delay in seconds, and the easing key.
                 'wobble' => isset($l['wobble']) ? (int) $l['wobble'] : null,
                 // Colour treatment — knock out the paper, drain the colour, recolour the ink.
@@ -377,6 +456,8 @@ class Step3SceneConfigurator extends Component
                 ...LayerFrames::payload($l, $ts),
                 // Hidden where the backdrop is nearer than the layer (resources/js/scene/occlusion.js).
                 'occlude' => ! empty($l['occlude']),
+                // Locked on the canvas (LocksSceneObjects).
+                'locked' => ! empty($l['locked']),
             ])->filter(fn ($l) => $l['url'] || $l['embed'] || $l['kind'] === SceneArrow::KIND)->values()->all() ?: null,
             // Keep a shot when it has EITHER a background image OR clipart layers. Map-backed scenes
             // (voyage / map) carry layer-only shots — the MAP is the backdrop, so there's no image_url,
@@ -441,6 +522,9 @@ class Step3SceneConfigurator extends Component
 
         $scene = $this->lesson->scenes()->findOrFail($id);
         $this->selectedSceneId = $id;
+        // The computed model is memoised per request: read before the switch, it rendered the panels of
+        // the scene we just left under the new scene's key.
+        unset($this->selectedSceneModel);
         $this->selectedScene = $this->snapshot($scene);
         $this->prevSelectedStatus = (string) $scene->status;   // the status poller reloads only when this changes
 
@@ -463,6 +547,9 @@ class Step3SceneConfigurator extends Component
             // the save it makes just before asking, above all — carries the recording being
             // replaced. Without this the panel took the first of those as the answer.
             'audioFresh' => $scene->hasFreshAudio(),
+            // The word timings that go with that recording: the timeline's narration lane takes a new
+            // recording from here without being rebuilt.
+            'audioAlignment' => $scene->audio_alignment ?? [],
             // The Script panel spins while narration is being made; without these it had no way to
             // learn the job had failed and kept spinning for good.
             'status' => (string) $scene->status,
@@ -479,7 +566,7 @@ class Step3SceneConfigurator extends Component
             // A stage25d scene whose rail thumbnail is missing or out of date: the editor takes its picture off the stage.
             'stillStale' => $scene->isStage25d() && ! \App\Services\Stage25d\SceneStill::isFresh($scene),
             'stillHash' => $scene->isStage25d() ? \App\Services\Stage25d\SceneStill::hash($scene) : null,
-            // For voyages the projection is GLOBAL — inject the lesson-wide voyage_view so every
+            // For voyages the projection is GLOBAL — inject the lesson-wide Globe switch so every
             // waypoint previews with the same flat/globe setting (the JS reads config.view).
             'config' => $scene->kind === 'voyage'
                 ? array_merge($scene->config ?? [], ['view' => $this->voyageView()])
@@ -512,6 +599,7 @@ class Step3SceneConfigurator extends Component
             'skyboxOpacity' => (float) ($scene->skybox_opacity ?? 1.0),
             'backgroundColor' => (string) ($scene->background_color ?? '#000000'),
             'backgroundGradient' => $scene->config['background_gradient'] ?? null,
+            'imageLoop' => SceneLoop::urlForScene($scene),
             'focus' => $scene->config['background_focus'] ?? null,   // 'top' for portraits
             // Standard or split (two comic panels, SceneSplit); the panel the inspector edits.
             'split' => SceneSplit::of($scene->config),
@@ -673,6 +761,7 @@ class Step3SceneConfigurator extends Component
         $payload = $this->withCleanTeamGame($payload, $scene);
         $payload = $this->withCleanPredict($payload);
         $payload = $this->withCleanMoment($payload, $scene);
+        $payload = $this->withStoredSceneLinks($payload, $scene);
         $scriptDirty = ($scene->script_segment ?? '') !== ($payload['script_segment'] ?? '');
 
         // Detect changes that should re-paint the 3D stage so the canvas updates.
@@ -1059,12 +1148,15 @@ class Step3SceneConfigurator extends Component
         }
 
         // A stage25d layer (the stage selects 's25_layer-<n>'): its own Format panel.
-        if (preg_match('/^s25_(layer-(\d+)|band-(\d+)|sky|camera)$/', $objectId, $m) === 1) {
+        if (preg_match('/^s25_(layer-(\d+)|band-(\d+)|group-([A-Za-z0-9_-]+)|sky|terrain|camera|world)$/', $objectId, $m) === 1) {
             $set = $this->selectedScene['config']['stage25d']['set'] ?? [];
             $exists = match (true) {
-                $m[1] === 'camera' => isset($this->selectedScene['config']['stage25d']),
-                $m[1] === 'sky' => isset($set['sky']),
+                $m[1] === 'camera', $m[1] === 'world' => isset($this->selectedScene['config']['stage25d']),
+                $m[1] === 'sky' => isset($set['sky']) || \App\Services\Stage25d\Daylight::isOwn($set),
+                // Strips alone are terrain too: the stage builds its slot from them (engine.js terrainSlot).
+                $m[1] === 'terrain' => ! empty($set['groundSlots']) || ! empty($set['groundBands']) || ! str_starts_with((string) ($set['ground'] ?? '#'), '#'),
                 str_starts_with($m[1], 'band-') => isset($set['groundBands'][(int) $m[3]]),
+                str_starts_with($m[1], 'group-') => collect($set['groups'] ?? [])->contains('id', $m[4]),
                 default => isset($set['layers'][(int) $m[2]]),
             };
             if ($exists) {
@@ -1133,10 +1225,12 @@ class Step3SceneConfigurator extends Component
         }
 
         $text = $texts[$index];
-        $isPanel = ($text['kind'] ?? null) === 'rect';
-        $valid = $isPanel
-            ? ['side', 'color', 'opacity']
-            : ['font', 'size', 'align', 'list', 'bg', 'bgColor', 'bgOpacity', 'x', 'y', 'w', ...TextLayerStyle::FIELDS];
+        if (($text['kind'] ?? null) === 'rect') {
+            $this->patchBackingPanel($textId, [$field => $value]);
+
+            return;
+        }
+        $valid = ['font', 'size', 'align', 'list', 'bg', 'bgColor', 'bgOpacity', 'x', 'y', 'w', ...TextLayerStyle::FIELDS];
 
         if (! in_array($field, $valid, true)) {
             return;
@@ -1144,18 +1238,17 @@ class Step3SceneConfigurator extends Component
 
         // A text's colour, scale, rotation, blur, blend, opacity and grayscale (TextLayerStyle).
         // Anything that is not a value for the field leaves the text as it was.
-        $next = ! $isPanel && in_array($field, TextLayerStyle::FIELDS, true)
+        $next = in_array($field, TextLayerStyle::FIELDS, true)
             ? TextLayerStyle::value($field, $value)
             : match ($field) {
-                'font' => in_array($value, ['sans', 'history', 'cinzel'], true) ? $value : $text['font'] ?? 'sans',
+                'font' => in_array($value, self::TEXT_FONTS, true) ? $value : $text['font'] ?? 'sans',
                 'size' => in_array($value, ['sm', 'md', 'lg', 'xl'], true) ? $value : $text['size'] ?? 'md',
                 'align' => in_array($value, ['left', 'center', 'right'], true) ? $value : $text['align'] ?? 'left',
                 'list' => in_array($value, ['none', 'bullet', 'number'], true) ? $value : $text['list'] ?? 'none',
                 'bg' => $value === true || $value === '1' || $value === 1 ? 'glass' : 'none',
-                'bgColor', 'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $value)
+                'bgColor' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $value)
                 ? (string) $value : ($text[$field] ?? '#0f172a'),
-                'bgOpacity', 'opacity' => max(0.05, min(0.95, (float) $value)),
-                'side' => $value === 'right' ? 'right' : 'left',
+                'bgOpacity' => max(0.05, min(0.95, (float) $value)),
                 'x', 'y' => max(0.0, min(100.0, (float) $value)),
                 'w' => max(5.0, min(95.0, (float) $value)),
             };
@@ -1174,6 +1267,104 @@ class Step3SceneConfigurator extends Component
         unset($this->activeText);
 
         $this->dispatch('scene:text-updated', sceneId: $scene->id, textId: $textId, text: $text);
+    }
+
+    /**
+     * Change a backing panel (BackingPanel): one field from a control, or several at once from a
+     * preset. A picture must be one of this scene's own (BackingPanel::sceneImages); anything else
+     * is ignored, never stored.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function patchBackingPanel(string $textId, array $fields): void
+    {
+        if (! $this->selectedSceneId || $textId === '') {
+            return;
+        }
+
+        $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
+        $config = $scene->config ?? [];
+        $texts = array_values((array) ($config['texts'] ?? []));
+        $index = collect($texts)->search(fn ($text) => is_array($text) && ($text['id'] ?? null) === $textId);
+        if ($index === false || ! is_array($texts[$index]) || ($texts[$index]['kind'] ?? null) !== 'rect') {
+            return;
+        }
+
+        $fields = array_intersect_key($fields, array_flip(BackingPanel::FIELDS));
+        if (array_key_exists('image', $fields) && $fields['image'] !== null
+            && ! in_array($fields['image'], BackingPanel::sceneImages($scene->image_path, $config, $scene->shots), true)) {
+            unset($fields['image']);
+        }
+        if ($fields === []) {
+            return;
+        }
+
+        $merged = array_filter([...$texts[$index], ...$fields], fn ($v) => $v !== null);
+        // A new picture starts on its middle, uncropped.
+        if (array_key_exists('image', $fields) && ! array_key_exists('focus', $fields)) {
+            unset($merged['focus']);
+        }
+        $text = BackingPanel::clean($merged, $textId);
+        $texts[$index] = $text;
+        $config['texts'] = $texts;
+        $scene->update(['config' => $config]);
+
+        if ($this->selectedScene !== null) {
+            $this->selectedScene['config'] = $config;
+        }
+        unset($this->activeText);
+
+        // The canvas merges a patch into what it has, so a field the panel dropped goes as null.
+        $patch = [...array_fill_keys(BackingPanel::FIELDS, null), ...$text];
+        $this->dispatch('scene:text-updated', sceneId: $scene->id, textId: $textId, text: $patch);
+    }
+
+    /**
+     * The pictures a backing panel can crop: this scene's own (BackingPanel::sceneImages).
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function backingPanelImages(): array
+    {
+        $scene = $this->selectedSceneId ? $this->lesson->scenes()->find($this->selectedSceneId) : null;
+
+        return $scene ? BackingPanel::sceneImages($scene->image_path, $scene->config ?? [], $scene->shots) : [];
+    }
+
+    /** Put one of the ready-made looks (App\Support\TextStylePresets) on a text layer: one click, one save. */
+    public function applyTextStyle(string $textId, string $presetId): void
+    {
+        if (! $this->selectedSceneId || $textId === '') {
+            return;
+        }
+
+        $scene = $this->lesson->scenes()->findOrFail($this->selectedSceneId);
+        $config = $scene->config ?? [];
+        $texts = array_values((array) ($config['texts'] ?? []));
+        $index = collect($texts)->search(fn ($text) => is_array($text) && ($text['id'] ?? null) === $textId);
+
+        if ($index === false || ! is_array($texts[$index]) || ($texts[$index]['kind'] ?? null) === 'rect') {
+            return;
+        }
+
+        $text = TextStylePresets::apply($texts[$index], $presetId);
+        if ($text === null) {
+            return;
+        }
+
+        $texts[$index] = $text;
+        $config['texts'] = $texts;
+        $scene->update(['config' => $config]);
+
+        if ($this->selectedScene !== null) {
+            $this->selectedScene['config'] = $config;
+        }
+        unset($this->activeText);
+
+        // The canvas merges a patch into what it has, so a look field the preset dropped goes as null.
+        $patch = [...array_fill_keys(TextStylePresets::LOOK_FIELDS, null), ...$text];
+        $this->dispatch('scene:text-updated', sceneId: $scene->id, textId: $textId, text: $patch);
     }
 
     public function deleteSceneText(string $textId): void
@@ -1230,6 +1421,14 @@ class Step3SceneConfigurator extends Component
 
             return;
         }
+        if (preg_match('/^s25_group-([A-Za-z0-9_-]+)$/', $objectId, $m) === 1) {
+            $this->removeStage25dGroup($m[1]);   // the group with its layers, as in Photoshop
+
+            return;
+        }
+        if (str_starts_with($objectId, 's25_')) {
+            return;   // the ground, the sky and the camera: one each, swapped but never deleted
+        }
         if (str_starts_with($objectId, 'bal_')) {
             $this->deleteBalloon($objectId);
 
@@ -1260,19 +1459,9 @@ class Step3SceneConfigurator extends Component
                 // The id is client-supplied — cap it so it can't be used to bloat scene config.
                 $id = mb_substr((string) ($t['id'] ?? ''), 0, 64);
 
-                // Rectangle backing panel: side + colour + opacity, no text/position.
+                // Backing panel: where it sits, its colour or picture, its watercolour edge (BackingPanel).
                 if (($t['kind'] ?? null) === 'rect') {
-                    $color = (string) ($t['color'] ?? '#0f172a');
-
-                    return [
-                        'id' => $id !== '' ? $id : uniqid('rect_'),
-                        'kind' => 'rect',
-                        'side' => ($t['side'] ?? 'left') === 'right' ? 'right' : 'left',
-                        'color' => preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#0f172a',
-                        'opacity' => max(0.1, min(0.95, (float) ($t['opacity'] ?? 0.5))),
-                        // Stacking order set by drag-reorder in the object list (higher = in front).
-                        'z' => (isset($t['z']) && is_numeric($t['z'])) ? (int) $t['z'] : null,
-                    ];
+                    return BackingPanel::clean($t, $id !== '' ? $id : uniqid('rect_'));
                 }
 
                 // Map-pinned labels carry a lng/lat; anything malformed falls back to screen.
@@ -1298,7 +1487,7 @@ class Step3SceneConfigurator extends Component
                     'y' => max(0, min(100, (float) ($t['y'] ?? 40))),
                     // Optional resized width (% of host); null = auto (default max-width).
                     'w' => (isset($t['w']) && is_numeric($t['w'])) ? max(5.0, min(95.0, (float) $t['w'])) : null,
-                    'font' => in_array($font, ['sans', 'history', 'cinzel'], true) ? $font : 'sans',
+                    'font' => in_array($font, self::TEXT_FONTS, true) ? $font : 'sans',
                     'size' => in_array($size, ['sm', 'md', 'lg', 'xl'], true) ? $size : 'md',
                     'list' => in_array($list, ['bullet', 'number'], true) ? $list : 'none',
                     'align' => in_array($align, ['center', 'right'], true) ? $align : 'left',
@@ -1313,6 +1502,8 @@ class Step3SceneConfigurator extends Component
                     // Colour, scale, rotation, blur, blend, opacity, grayscale: kept through every
                     // canvas save, or moving a text would throw its look away.
                     ...TextLayerStyle::of($t),
+                    // Locked on the canvas (LocksSceneObjects): absent means unlocked.
+                    ...(! empty($t['locked']) ? ['locked' => 1] : []),
                 ];
             })
             ->take(12)
@@ -1492,6 +1683,27 @@ class Step3SceneConfigurator extends Component
         $this->dispatch('mapDetailChanged', key: $key, value: $this->selectedScene['config'][$key]);
     }
 
+    /**
+     * Map block: one field of the linked territory's look (config.territory, see App\Support\TerritoryLook).
+     * The live map takes the whole cleaned look at once, so the preview and the save never disagree.
+     */
+    public function setTerritoryLook(string $key, $value): void
+    {
+        if (! $this->selectedScene) {
+            return;
+        }
+        $clean = TerritoryLook::clean($key, $value);
+        if ($clean === null) {
+            return;
+        }
+        $stored = $this->selectedScene['config']['territory'] ?? [];
+        $stored = is_array($stored) ? $stored : [];
+        $stored[$key] = $clean;
+        $this->selectedScene['config']['territory'] = $stored;
+        $this->saveSelected();
+        $this->dispatch('territoryLookChanged', look: TerritoryLook::from($stored));
+    }
+
     /** Map block: flip the projection between flat 2D (mercator) and 3D globe; persists in scene.config. */
     public function setProjection(string $type): void
     {
@@ -1531,14 +1743,64 @@ class Step3SceneConfigurator extends Component
     private function selectedVoyageId(): ?string
     {
         $id = $this->selectedScene['config']['voyage']
-            ?? ($this->lesson->game_config['voyage'] ?? null);
+            ?? ($this->lesson->game_config['voyage'] ?? null)
+            ?? $this->nearestVoyageId();
 
         return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /**
+     * A voyage inserted into a story lesson sets no lesson-level hint, so "Route" from a story
+     * scene extends the voyage sailed last before it (or the first one, when none comes before).
+     */
+    private function nearestVoyageId(): ?string
+    {
+        $voyages = $this->lesson->scenes()->where('kind', 'voyage')->ordered()->get(['id', 'order', 'config']);
+        if ($voyages->isEmpty()) {
+            return null;
+        }
+        $at = (int) ($this->selectedScene['order'] ?? PHP_INT_MAX);
+        $scene = $voyages->last(fn (Scene $s) => (int) $s->order <= $at) ?? $voyages->first();
+
+        return $scene->config['voyage'] ?? null;
     }
 
     public function voyageDef(): ?array
     {
         return $this->voyageDefFor($this->selectedVoyageId());
+    }
+
+    /**
+     * The selected leg's dates, for its crossing on the timeline (resources/js/anim/sail-clip.js); on the itinerary, its
+     * journey and the preset's seconds. Null on anything that sails nothing: another kind of scene, or an itinerary set
+     * to draw its route or show it at once.
+     *
+     * @return array{depart: string, arrive: string}|null
+     */
+    public function sailLeg(): ?array
+    {
+        $scene = $this->selectedScene;
+        if (! $scene || ($scene['kind'] ?? null) !== 'voyage') {
+            return null;
+        }
+        // The itinerary's journey is a clip too (Bart 2026-11-30): its length is how long the whole voyage takes.
+        // Same rule as journeyLeg() in resources/js/anim/sail-clip.js.
+        if (! empty($scene['config']['overview'])) {
+            $anim = $scene['config']['overview_anim'] ?? [];
+            if (($anim['route'] ?? 'sail') !== 'sail') {
+                return null;
+            }
+            $set = (float) ($anim['duration'] ?? 0);
+            $legs = count($this->voyageDef()['legs'] ?? []);
+
+            return ['journey' => true, 'seconds' => $set > 0 ? $set : (float) max(10, min(90, 2 * max(1, $legs)))];
+        }
+        $leg = $this->voyageDef()['legs'][(int) ($scene['config']['leg'] ?? 0)] ?? null;
+        if (! is_array($leg)) {
+            return null;
+        }
+
+        return ['depart' => (string) ($leg['depart'] ?? ''), 'arrive' => (string) ($leg['arrive'] ?? '')];
     }
 
     /**
@@ -1647,27 +1909,21 @@ class Step3SceneConfigurator extends Component
      */
     private function ensureUniqueVoyageLegs(): void
     {
-        if (($this->lesson->game_type ?? null) !== 'voyage') {
-            return;
-        }
         // The itinerary sails nothing — its `leg` is only a seed for the map's era and style, so it
         // is NOT a claim on leg 0. Counting it as one made it collide with the first real leg, and
         // the repair below dutifully pushed that leg's scene to the end of the voyage.
         $scenes = $this->lesson->scenes()->where('kind', 'voyage')->orderBy('order')->get()
             ->reject(fn ($s) => ! empty($s->config['overview']))
             ->values();
-
-        // Cheap scan first — bail (no catalog clone) unless a leg index is genuinely shared.
-        $seen = [];
-        $hasDupe = false;
-        foreach ($scenes as $s) {
-            $leg = (int) ($s->config['leg'] ?? 0);
-            if (isset($seen[$leg])) {
-                $hasDupe = true;
-                break;
-            }
-            $seen[$leg] = true;
+        if ($scenes->isEmpty()) {
+            return;
         }
+
+        // Cheap scan first — bail (no catalog clone) unless a leg index is genuinely shared WITHIN
+        // one voyage. Tasman's 1642 and 1644 voyages both have a leg 0; that is no duplicate.
+        $voyageOf = fn (Scene $s) => $s->config['voyage'] ?? ($this->lesson->game_config['voyage'] ?? null);
+        $hasDupe = $scenes->groupBy($voyageOf)
+            ->contains(fn ($run) => $run->map(fn (Scene $s) => (int) ($s->config['leg'] ?? 0))->duplicates()->isNotEmpty());
         if (! $hasDupe) {
             return;
         }
@@ -1676,6 +1932,9 @@ class Step3SceneConfigurator extends Component
         if (empty($gc['voyage_def']['waypoints']) || empty($gc['voyage_def']['legs'])) {
             return;
         }
+        // Repair only the voyage whose route copy is loaded: another voyage's legs index another route.
+        $loaded = $gc['voyage_def']['id'] ?? $this->selectedVoyageId();
+        $scenes = $scenes->filter(fn (Scene $s) => $voyageOf($s) === $loaded)->values();
         $wps = array_values($gc['voyage_def']['waypoints']);
         $legs = array_values($gc['voyage_def']['legs']);
 
@@ -2114,6 +2373,127 @@ class Step3SceneConfigurator extends Component
         return $stops;
     }
 
+    /**
+     * How many of this voyage's stops the tour pack could fill: a leg scene whose date, gallery title
+     * story or name is still empty. 0 hides the "Fill in the stops" button.
+     */
+    public function fillableStops(): int
+    {
+        $voyageId = $this->selectedVoyageId();
+        $legs = (array) ($this->voyageDef()['legs'] ?? []);
+        $copy = $voyageId ? app(VoyageLessonBuilder::class)->stopCopy($voyageId, $legs, $this->lesson->language) : [];
+        if (! $copy) {
+            return 0;
+        }
+        $open = $this->stopFieldOpen($voyageId, $legs);
+
+        return $this->voyageLegScenes($voyageId)->filter(function (Scene $scene) use ($copy, $open): bool {
+            $leg = (int) ($scene->config['leg'] ?? 0);
+            $stop = $copy[$leg] ?? [];
+            $gallery = (array) ($scene->config['gallery'] ?? []);
+            foreach (['title', 'date_label', 'story'] as $field) {
+                if (($stop[$field] ?? '') !== '' && $stop[$field] !== ($gallery[$field] ?? null) && $open($leg, $field, $gallery[$field] ?? '')) {
+                    return true;
+                }
+            }
+
+            return (($stop['place'] ?? '') !== '' && $stop['place'] !== $scene->location && $open($leg, 'place', $scene->location, true))
+                || (($stop['story'] ?? '') !== '' && $stop['story'] !== $scene->script_segment && $open($leg, 'story', $scene->script_segment));
+        })->count();
+    }
+
+    /**
+     * Whether a stop's field may take the pack's copy: it is empty, or it still holds a pack's copy in another
+     * language, which the editor put there and no teacher wrote (Bart 2026-11-21: "Venetië is in dutch, while the
+     * lesson is in english"). A name only counts as empty when asked for; a name in the wrong language always may go.
+     *
+     * @return \Closure(int, string, ?string, bool=): bool
+     */
+    private function stopFieldOpen(string $voyageId, array $legs, bool $emptyNames = true): \Closure
+    {
+        $foreign = app(VoyageLessonBuilder::class)->foreignStopCopy($voyageId, $legs, $this->lesson->language);
+
+        return function (int $leg, string $field, ?string $value, bool $isName = false) use ($foreign, $emptyNames): bool {
+            $value = trim((string) $value);
+            if ($value === '') {
+                return ! $isName || $emptyNames;
+            }
+
+            return in_array($value, $foreign[$leg][$field] ?? [], true);
+        };
+    }
+
+    /**
+     * Fill this voyage's EMPTY stops from its tour pack (Bart 2026-11-20: "Can we auto populate the stops of
+     * Marco Polo?"): each leg's date, gallery title and short story, the story also as its script. The stop's name is left alone unless
+     * asked for. Never overwrites anything a teacher typed.
+     */
+    public function fillVoyageStops(bool $withNames = false): void
+    {
+        $voyageId = $this->selectedVoyageId();
+        $legs = (array) ($this->voyageDef()['legs'] ?? []);
+        $copy = $voyageId ? app(VoyageLessonBuilder::class)->stopCopy($voyageId, $legs, $this->lesson->language) : [];
+        if (! $copy) {
+            return;
+        }
+        $open = $this->stopFieldOpen($voyageId, $legs, $withNames);
+        $filled = 0;
+        $gc = $this->ensureVoyageDef();
+        $namesChanged = false;
+        foreach ($this->voyageLegScenes($voyageId) as $scene) {
+            $leg = (int) ($scene->config['leg'] ?? 0);
+            $stop = $copy[$leg] ?? [];
+            $config = $scene->config;
+            $gallery = (array) ($config['gallery'] ?? []);
+            $changed = false;
+            foreach (['title', 'date_label', 'story'] as $field) {
+                if (($stop[$field] ?? '') !== '' && $open($leg, $field, $gallery[$field] ?? '')) {
+                    $gallery[$field] = $stop[$field];
+                    $changed = true;
+                }
+            }
+            $updates = [];
+            if ($changed) {
+                $config['gallery'] = $gallery;
+                $updates['config'] = $config;
+            }
+            // The story is also the stop's script (Bart 2026-11-20: "add the text to the story in the writing of the
+            // script"), so the narration says it. Only into an empty script (or one still in another language's copy).
+            if (($stop['story'] ?? '') !== '' && $open($leg, 'story', $scene->script_segment)) {
+                $updates['script_segment'] = $stop['story'];
+            }
+            $title = $gc['voyage_def']['legs'][$leg]['title'] ?? null;
+            if (($stop['place'] ?? '') !== '' && isset($gc['voyage_def']['legs'][$leg])
+                && $open($leg, 'place', $scene->location, true) && $open($leg, 'place', $title)) {
+                $gc['voyage_def']['legs'][$leg]['title'] = $stop['place'];
+                $updates['location'] = $stop['place'];
+                $namesChanged = true;
+            }
+            if ($updates) {
+                $scene->update($updates);
+                $filled++;
+            }
+        }
+        if ($namesChanged) {
+            $this->saveGameConfig($gc);
+        }
+        $this->lesson->refresh();
+        unset($this->voyageDef);
+        if ($this->selectedSceneId) {
+            $this->selectSceneInternal((int) $this->selectedSceneId);
+        }
+        $this->dispatch('toast', type: 'success', message: trans_choice('{0} Every stop was already filled in.|{1} Filled in 1 stop.|[2,*] Filled in :count stops.', $filled, ['count' => $filled]));
+    }
+
+    /** This voyage's leg scenes (not its overview). */
+    private function voyageLegScenes(string $voyageId): \Illuminate\Support\Collection
+    {
+        return $this->lesson->scenes()->where('kind', 'voyage')->ordered()->get()
+            ->reject(fn (Scene $s) => (bool) ($s->config['overview'] ?? false))
+            ->filter(fn (Scene $s) => ($s->config['voyage'] ?? $voyageId) === $voyageId)
+            ->values();
+    }
+
     /** Does the last leg end where the first one began (within ~100 km)? */
     private function voyageReturnsHome(array $def): bool
     {
@@ -2195,15 +2575,29 @@ class Step3SceneConfigurator extends Component
         if (! $this->selectedScene || ($this->selectedScene['kind'] ?? null) !== 'voyage') {
             return;
         }
-        $anim = ($this->selectedScene['config']['overview_anim'] ?? []) + ['route' => 'draw', 'duration' => 3.0, 'stops' => true];
+        $anim = ($this->selectedScene['config']['overview_anim'] ?? []) + ['route' => 'sail', 'stops' => true];
         $anim[$key] = match ($key) {
-            'route' => in_array($value, ['draw', 'none'], true) ? $value : 'draw',
-            'duration' => max(0.5, min(10.0, (float) $value)),
+            'route' => in_array($value, ['draw', 'sail', 'none'], true) ? $value : 'sail',
+            // Sailing the whole voyage takes a while; drawing a line does not (Bart 2026-11-21).
+            'duration' => max(0.5, min($anim['route'] === 'sail' ? 90.0 : 10.0, (float) $value)),
             'stops' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             default => null,
         };
         if ($anim[$key] === null) {
             return;
+        }
+        // The preset: picking "Sail the whole voyage" gives it room to sail (two seconds a leg), and going back to a
+        // plain draw brings the time back inside what a draw allows.
+        if ($key === 'route') {
+            $legs = count($this->voyageDef()['legs'] ?? []);
+            $anim['duration'] = $value === 'sail'
+                ? (float) max(10, min(90, 2 * max(1, $legs)))
+                : min(10.0, (float) ($anim['duration'] ?? 3.0));
+        }
+        // The journey's clip on the timeline and this field are one length: a time typed here resizes the clip.
+        $clip = $this->selectedScene['config']['timeline']['sail'] ?? null;
+        if ($anim['route'] === 'sail' && isset($anim['duration']) && is_array($clip) && is_numeric($clip['start'] ?? null)) {
+            $this->selectedScene['config']['timeline']['sail']['end'] = round((float) $clip['start'] + (float) $anim['duration'], 2);
         }
         $this->selectedScene['config']['overview_anim'] = $anim;
         $this->saveSelected();
@@ -2227,7 +2621,54 @@ class Step3SceneConfigurator extends Component
         if (! $this->selectedScene || ! $this->selectedSceneId) {
             return;
         }
+        $before = $this->timelineAtStart();
+        $stored = $this->storedTimeline($timeline);
 
+        // A stage25d layer's keys live on the layer, not in the timeline (resources/js/anim/stage25d-keys.js).
+        if (is_array($timeline['stage25dKeys'] ?? null)) {
+            $this->saveStage25dKeys($timeline['stage25dKeys'], $stored['duration'], (int) ($timeline['sceneId'] ?? 0));
+        }
+
+        $this->selectedScene['config']['timeline'] = $stored;
+        // The itinerary's journey clip, resized on the timeline, is the time its Animate tab shows (setOverviewAnim).
+        if (isset($stored['sail']) && ! empty($this->selectedScene['config']['overview'])
+            && ($this->selectedScene['config']['overview_anim']['route'] ?? 'sail') === 'sail') {
+            $this->selectedScene['config']['overview_anim'] = ($this->selectedScene['config']['overview_anim'] ?? [])
+                + ['route' => 'sail', 'stops' => true];
+            $this->selectedScene['config']['overview_anim']['duration'] = max(0.5, min(90.0, $stored['sail']['end'] - $stored['sail']['start']));
+        }
+        $this->saveSelected();
+        // Only a stage layer's keys changed (a bone posed, a figure moved at the playhead): the stage and the panel show
+        // them already, like a plain move on the stage (isQuietCall). A render here made the next Cmd-Z wait behind it.
+        if ($stored == $before) {
+            $this->skipQuietRender();
+            $this->renderedFingerprint = $this->lessonFingerprint();
+        }
+    }
+
+    /** The selected scene's timeline as this request found it, before any setTimeline in it changed it. */
+    private function timelineAtStart(): ?array
+    {
+        if (! $this->timelineAtStartRead) {
+            $this->timelineAtStartRead = true;
+            $this->timelineAtStart = $this->selectedScene['config']['timeline'] ?? null;
+        }
+
+        return $this->timelineAtStart;
+    }
+
+    private bool $timelineAtStartRead = false;
+
+    private ?array $timelineAtStart = null;
+
+    /**
+     * A timeline from the browser as it is stored, rebuilt field by field.
+     *
+     * @param  array<string, mixed>  $timeline
+     * @return array{duration: float, durationSet?: true, targets: list<string>, tracks: list<array<string, mixed>>, sail?: array{start: float, end: float}}
+     */
+    private function storedTimeline(array $timeline): array
+    {
         $duration = max(0.0, min(3600.0, (float) ($timeline['duration'] ?? 0)));
 
         // The objects on this scene. A camera EXISTS whether or not anything is keyed on it, so it
@@ -2253,7 +2694,7 @@ class Step3SceneConfigurator extends Component
             $allowed = match (strtok($target, ':')) {
                 'camera' => ['lng', 'lat', 'zoom', 'heading', 'tilt'],
                 // Every row the timeline offers a text (properties.js): X and Y alone dropped its look.
-                'text' => ['x', 'y', 'w', 'scale', 'rotation', 'blur', 'opacity', 'color', 'colorOpacity'],
+                'text' => ['x', 'y', 'w', 'scale', 'rotation', 'blur', 'opacity', 'color', 'colorOpacity', 'reveal', 'revealWords'],
                 // A background picture, or a split panel's: its crop and opacity (background-crop.js).
                 'bg' => ['x', 'y', 'zoom', 'opacity'],
                 'rect' => ['opacity'],
@@ -2304,17 +2745,36 @@ class Step3SceneConfigurator extends Component
             $tracks[] = $stored;
         }
 
-        // A stage25d layer's keys live on the layer, not in the timeline (resources/js/anim/stage25d-keys.js).
-        if (is_array($timeline['stage25dKeys'] ?? null)) {
-            $this->saveStage25dKeys($timeline['stage25dKeys'], $duration, (int) ($timeline['sceneId'] ?? 0));
+        $stored = ['duration' => $duration, 'targets' => array_values(array_unique($targets)), 'tracks' => $tracks];
+        // The teacher typed a Length; without it a scene with narration is as long as its clip (timeline-panel.js followNarration).
+        if (($timeline['durationSet'] ?? false) === true) {
+            $stored['durationSet'] = true;
         }
 
-        $this->selectedScene['config']['timeline'] = [
-            'duration' => $duration,
-            'targets' => array_values(array_unique($targets)),
-            'tracks' => $tracks,
-        ];
-        $this->saveSelected();
+        // A voyage leg's crossing as a clip (resources/js/anim/sail-clip.js): when the ship sets off, when it lands.
+        $sail = $timeline['sail'] ?? null;
+        if (is_array($sail) && is_numeric($sail['start'] ?? null) && is_numeric($sail['end'] ?? null)) {
+            $start = max(0.0, min(3600.0, round((float) $sail['start'], 2)));
+            $end = max(0.0, min(3600.0, round((float) $sail['end'], 2)));
+            if ($end - $start >= 0.5) {
+                $stored['sail'] = ['start' => $start, 'end' => $end];
+            }
+        }
+
+        // The stage's size in px when its keys were set: a picture pinned to the map moves over the map, so in another
+        // stage its keyed x/y is scaled about the centre by this (ArtworkOverlay.setKeyBox).
+        $box = $timeline['box'] ?? null;
+        if (is_array($box) && is_numeric($box['w'] ?? null) && is_numeric($box['h'] ?? null) && (float) $box['w'] >= 50 && (float) $box['h'] >= 50) {
+            $stored['box'] = ['w' => round(min(20000.0, (float) $box['w']), 1), 'h' => round(min(10000.0, (float) $box['h']), 1)];
+        }
+
+        // When the narration starts on the scene's clock (timeline-panel.js startNarrationDrag); 0 is not stored.
+        $narrationStart = $timeline['narrationStart'] ?? null;
+        if (is_numeric($narrationStart) && (float) $narrationStart > 0) {
+            $stored['narrationStart'] = min(3600.0, round((float) $narrationStart, 2));
+        }
+
+        return $stored;
     }
 
     /**
@@ -2491,22 +2951,17 @@ class Step3SceneConfigurator extends Component
      */
     public function voyageView(): string
     {
-        $v = $this->lesson->game_config['voyage_view'] ?? null;
-        // Back-compat: seed from the first voyage scene's old per-scene view if the global isn't set.
-        if ($v === null) {
-            $seed = $this->lesson->scenes()->where('kind', 'voyage')->ordered()->get()
-                ->map(fn ($s) => $s->config['view'] ?? null)->filter()->first();
-            $v = $seed ?: 'flat';
-        }
-
-        return in_array($v, ['flat', 'globe'], true) ? $v : 'flat';
+        // Only the Globe switch counts (game_config.voyage_globe, 2026-11-30). The older 'voyage_view' and
+        // per-scene 'view' values date from before the chart went flat and are often 'globe' on lessons
+        // nobody meant to turn round, so they are not read; the player reads the same key.
+        return ($this->lesson->game_config['voyage_globe'] ?? false) === true ? 'globe' : 'flat';
     }
 
-    /** Flip the voyage's map projection (flat 2D mercator vs 3D globe) — GLOBAL to the whole voyage. */
-    public function setVoyageView(string $view): void
+    /** The Globe switch: flat chart or globe for the whole voyage (game_config.voyage_globe). */
+    public function setVoyageGlobe(bool $on): void
     {
         $gc = $this->lesson->game_config ?? [];
-        $gc['voyage_view'] = in_array($view, ['flat', 'globe'], true) ? $view : 'flat';
+        $gc['voyage_globe'] = $on;
         $this->saveGameConfig($gc);
         $this->lesson->refresh();
         // Re-fire scene:load so the running tour applies the new projection in place (no re-mount).
@@ -2611,6 +3066,30 @@ class Step3SceneConfigurator extends Component
         $this->lesson->refresh();
         unset($this->voyageDef);
         $this->selectSceneInternal($this->selectedSceneId);
+    }
+
+    /**
+     * Rename a stop right in the itinerary list, with or without a scene of its own (Bart 2026-11-21: "So how do I
+     * change Acre into Jerusalem"). Same storage as setLegTitle: the leg's title, mirrored into the leg scene's
+     * location when there is one.
+     */
+    public function renameVoyageStop(int $leg, string $title): void
+    {
+        $title = mb_substr(trim($title), 0, 80);
+        $gc = $this->ensureVoyageDef();
+        if (! isset($gc['voyage_def']['legs'][$leg])) {
+            return;
+        }
+        $gc['voyage_def']['legs'][$leg]['title'] = $title;
+        $this->saveGameConfig($gc);
+        $this->lesson->scenes()->where('kind', 'voyage')->get()
+            ->filter(fn ($s) => empty($s->config['overview']) && (int) ($s->config['leg'] ?? 0) === $leg)
+            ->each(fn ($s) => $s->update(['location' => $title !== '' ? $title : null]));
+        $this->lesson->refresh();
+        unset($this->voyageDef);
+        if ($this->selectedSceneId) {
+            $this->selectSceneInternal($this->selectedSceneId);
+        }
     }
 
     // ── How this leg was travelled ────────────────────────────────────────────────────────────
@@ -2844,6 +3323,42 @@ class Step3SceneConfigurator extends Component
     }
 
     /**
+     * Drag a numbered stop on the itinerary (overview) scene: moves that stop's own waypoint, the landfall of
+     * whichever leg ends there (or the home port). Bart 2026-11-21: "would be nice to just drag the location on
+     * the map … the number". Only a stop moves from here, never a bend: bends belong to their leg's own scene.
+     */
+    #[On('voyageStopMoved')]
+    public function setVoyageStop(int $sceneId, int $wpIndex, $lng, $lat): void
+    {
+        if (! $this->selectedScene || (int) ($this->selectedScene['id'] ?? 0) !== $sceneId
+            || empty($this->selectedScene['config']['overview'])) {
+            return;
+        }
+        $lng = (float) $lng;
+        $lat = (float) $lat;
+        if (! is_finite($lng) || $lat < -90 || $lat > 90) {
+            return;
+        }
+        $this->pushVoyageUndo();
+        $gc = $this->ensureVoyageDef();
+        $legs = array_values((array) ($gc['voyage_def']['legs'] ?? []));
+        $stops = array_map(fn ($L) => (int) ($L['wp'][1] ?? -1), $legs);
+        if ($legs) {
+            $stops[] = (int) ($legs[0]['wp'][0] ?? -1);
+        }
+        if (! in_array($wpIndex, $stops, true) || ! isset($gc['voyage_def']['waypoints'][$wpIndex])) {
+            return;
+        }
+        $ref = $gc['voyage_def']['waypoints'][$wpIndex - 1][0] ?? ($gc['voyage_def']['waypoints'][$wpIndex + 1][0] ?? null);
+        $lng = self::unwrapLngNear($lng, $ref === null ? null : (float) $ref);
+        $gc['voyage_def']['waypoints'][$wpIndex] = [round($lng, 3), round($lat, 3)];
+        $this->saveGameConfig($gc);
+        $this->lesson->refresh();
+        unset($this->voyageDef);
+        $this->selectSceneInternal($this->selectedSceneId);
+    }
+
+    /**
      * Insert a NEW bend waypoint into the current leg at an arbitrary position — fired when the teacher
      * drags the route line itself to bend it around land. The bend lands just after $afterWpIndex (which
      * must be inside the current leg), and every later leg index shifts by one to stay valid.
@@ -2885,6 +3400,77 @@ class Step3SceneConfigurator extends Component
 
         $gc['voyage_def']['waypoints'] = $wps;
         $gc['voyage_def']['legs'] = $legs;
+        $this->saveGameConfig($gc);
+        $this->lesson->refresh();
+        unset($this->voyageDef);
+        $this->selectSceneInternal($this->selectedSceneId);
+    }
+
+    /**
+     * Save the route the editor drew with its ship stretches sent round the land (resources/js/timemap/
+     * sea-route.js). A lesson's copy of a route can predate the catalog fix, or have a bend dragged
+     * over an island; the editor draws it at sea, and this stores what it drew, so the waypoint
+     * numbers its handles send keep matching the route on screen.
+     *
+     * Only bends may be added or moved: every leg keeps its other fields, and every stop (a leg's
+     * first and last waypoint) keeps its exact place.
+     *
+     * @param  array<int, mixed>  $waypoints
+     * @param  array<int, mixed>  $legWps
+     */
+    #[On('voyageRouteKeptAtSea')]
+    public function keepVoyageRouteAtSea(int $sceneId, array $waypoints, array $legWps, $labelAt = null): void
+    {
+        if (! $this->selectedScene || (int) ($this->selectedScene['id'] ?? 0) !== $sceneId) {
+            return;
+        }
+        $old = $this->voyageDefFor($this->selectedVoyageId());
+        $oldWps = array_values($old['waypoints'] ?? []);
+        $oldLegs = array_values($old['legs'] ?? []);
+        $n = count($waypoints);
+        // Fewer points is fine (a bend the route no longer needs goes); every stop is checked below.
+        if (! $oldLegs || $n < 2 || $n > count($oldWps) + 400 || count($legWps) !== count($oldLegs)) {
+            return;
+        }
+
+        $wps = [];
+        foreach (array_values($waypoints) as $p) {
+            if (! is_array($p) || count($p) < 2 || ! is_numeric($p[0] ?? null) || ! is_numeric($p[1] ?? null)) {
+                return;
+            }
+            $lng = (float) $p[0];
+            $lat = (float) $p[1];
+            if (! is_finite($lng) || abs($lng) > 720 || $lat < -90 || $lat > 90) {
+                return;
+            }
+            $wps[] = [round($lng, 3), round($lat, 3)];
+        }
+
+        $same = fn (array $a, array $b): bool => abs((float) $a[0] - (float) $b[0]) < 1e-3 && abs((float) $a[1] - (float) $b[1]) < 1e-3;
+        $legs = $oldLegs;
+        foreach (array_values($legWps) as $i => $wp) {
+            if (! is_array($wp) || count($wp) !== 2 || ! is_int($wp[0] ?? null) || ! is_int($wp[1] ?? null)) {
+                return;
+            }
+            $was = $oldLegs[$i]['wp'] ?? null;
+            foreach ([0, 1] as $k) {
+                if ($wp[$k] < 0 || $wp[$k] >= $n || ! is_array($was) || ! isset($oldWps[$was[$k]]) || ! $same($wps[$wp[$k]], $oldWps[$was[$k]])) {
+                    return;
+                }
+            }
+            $legs[$i]['wp'] = [$wp[0], $wp[1]];
+        }
+
+        $this->pushVoyageUndo();
+        $gc = $this->ensureVoyageDef();
+        if (! isset($gc['voyage_def']['legs'])) {
+            return;
+        }
+        $gc['voyage_def']['waypoints'] = $wps;
+        $gc['voyage_def']['legs'] = $legs;
+        if (is_int($labelAt) && $labelAt >= 0 && $labelAt < $n) {
+            $gc['voyage_def']['label_at'] = $labelAt;
+        }
         $this->saveGameConfig($gc);
         $this->lesson->refresh();
         unset($this->voyageDef);
@@ -3054,6 +3640,19 @@ class Step3SceneConfigurator extends Component
         } else {
             $this->selectedScene['config']['gallery']['images'] = array_values($imgs);
         }
+        $this->saveSelected();
+    }
+
+    /**
+     * The stop inspector's "Opens when the class arrives" switch (config.gallery.button): off, the class gets no button
+     * to open this stop. See App\Support\VoyageStopButton for the default while it is unset.
+     */
+    public function setStopButton(bool $on): void
+    {
+        if (! $this->selectedScene || ($this->selectedScene['kind'] ?? null) !== 'voyage') {
+            return;
+        }
+        $this->selectedScene['config']['gallery']['button'] = $on;
         $this->saveSelected();
     }
 
@@ -3518,6 +4117,11 @@ class Step3SceneConfigurator extends Component
      */
     public function updatedDroppedImage(): void
     {
+        if ($this->isDroppedVideo('droppedImage')) {
+            $this->applyDroppedLoop('droppedImage');
+
+            return;
+        }
         $path = $this->storeDroppedImage('droppedImage', $name);
         if ($path === null) {
             return;
@@ -3600,6 +4204,11 @@ class Step3SceneConfigurator extends Component
     /** Dropped on the background slot. The teacher pointed at the background, so it is the background. */
     public function updatedDroppedBackground(): void
     {
+        if ($this->isDroppedVideo('droppedBackground')) {
+            $this->applyDroppedLoop('droppedBackground');
+
+            return;
+        }
         $path = $this->storeDroppedImage('droppedBackground');
         if ($path === null) {
             return;
@@ -3771,15 +4380,32 @@ class Step3SceneConfigurator extends Component
      */
     public function updatedUploadImage(): void
     {
+        $mode = $this->paintingPickerMode;
+
+        // A video chosen in the picker is the scene's moving picture, the same as one dropped on the
+        // canvas (Bart, 2026-11-21: "the upload image field must be an image" for a Marco Polo loop).
+        // Landfall, marker and gallery images are pictures shown by URL, so a video has no place there.
+        if ($this->isDroppedVideo('uploadImage')) {
+            if (! $this->pickerTakesVideo()) {
+                $this->reset('uploadImage');
+                $this->addError('uploadImage', __('A video can only be a scene\'s moving picture. Choose a picture here.'));
+
+                return;
+            }
+            $this->paintingPickerOpen = false;
+            $this->applyDroppedLoop('uploadImage');
+
+            return;
+        }
+
         $this->validate(['uploadImage' => 'image|mimes:jpg,jpeg,png,webp,gif|max:8192']);   // 8 MB
 
-        $mode = $this->paintingPickerMode;
         $this->paintingPickerOpen = false;
 
         // Landfall/gallery images are referenced by URL in scene config, so host them on Cloudinary
         // (falls back to local storage when Cloudinary isn't configured). The scene BACKGROUND uses a
         // relative image_path rendered via asset('storage/…'), so that one stays local for now.
-        if (in_array($mode, ['voyage_stop', 'voyage_marker', 'gallery_image'], true)) {
+        if (in_array($mode, ['voyage_stop', 'voyage_marker', 'gallery_image', 'checkpoint_image'], true)) {
             $cloud = app(\App\Services\CloudinaryService::class);
             $url = $cloud->configured()
                 ? $cloud->uploadBytes($this->uploadImage->get(), "lessons/{$this->lesson->id}")
@@ -3789,6 +4415,7 @@ class Step3SceneConfigurator extends Component
             match ($mode) {
                 'voyage_stop' => $this->addStopImage($url),
                 'voyage_marker' => $this->setLegMarkerImage($url),
+                'checkpoint_image' => $this->addPickedCheckpointImage($url),
                 default => $this->addGalleryImage($url, ''),
             };
 
@@ -3993,6 +4620,7 @@ class Step3SceneConfigurator extends Component
             // A Sketchfab uid is all addEmbedLayer needs — EmbedParser reads the 32-hex id.
             'model3d' => $this->applyModelChoice($key),
             'gallery_image' => $this->applyPaintingAsGalleryImage($source, $key),
+            'checkpoint_image' => $this->applyPaintingAsCheckpointImage($source, $key),
             default => $this->applyPaintingBackground($source, $key),
         };
     }
@@ -4031,6 +4659,19 @@ class Step3SceneConfigurator extends Component
     }
 
     /** Download a picked painting to lesson storage and append it to this gallery scene. */
+    /** Download a picked painting into lesson storage and add it to the checkpoint the picker was opened for. */
+    public function applyPaintingAsCheckpointImage(string $source, string $key): void
+    {
+        if (! $this->selectedSceneId) {
+            return;
+        }
+        $this->paintingPickerOpen = false;
+        $stored = $this->storePickedPainting($source, $key, 'checkpoint');
+        if ($stored) {
+            $this->addPickedCheckpointImage($stored['url'], $stored['credit']);
+        }
+    }
+
     public function applyPaintingAsGalleryImage(string $source, string $key): void
     {
         if (! $this->selectedSceneId) {
@@ -4420,7 +5061,7 @@ class Step3SceneConfigurator extends Component
                 $live = collect();
                 // Landfall art is often maps / engravings / views, not "paintings" — appending that
                 // word buries the good period results, so search the raw term for voyage modes.
-                $isLandfall = in_array($this->paintingPickerMode, ['voyage_stop', 'gallery_image'], true);
+                $isLandfall = in_array($this->paintingPickerMode, ['voyage_stop', 'gallery_image', 'checkpoint_image'], true);
                 if ($term !== '') {
                     $live = collect($commons->searchText($isLandfall ? $term : $term.' painting'));
                 } else {
@@ -4587,7 +5228,39 @@ class Step3SceneConfigurator extends Component
     }
 
     /** Calls that may go out without a render (they change nothing the editor draws, or draw it later). */
-    private const QUIET_CALLS = ['poll', 'saveStage25dStill'];
+    private const QUIET_CALLS = ['poll', 'saveStage25dStill', 'startEditStep'];   // startEditStep: the undo's gesture marker rides along with saves (editor/edit-steps.js)
+
+    /**
+     * A call that changes nothing the server draws: a quiet one, or a stage25d layer moved, sized, turned, faded or
+     * posed on the stage, or a ground strip's values (`stage25d:layer` without a new picture, depth, keys or motion),
+     * which the stage and its Format panel already show.
+     *
+     * @param  array<string,mixed>  $call
+     */
+    private function isQuietCall(array $call): bool
+    {
+        if (in_array($call['method'] ?? null, self::QUIET_CALLS, true)) {
+            return true;
+        }
+        if (($call['method'] ?? null) === 'setTimeline') {   // keys on stage layers only: its own tracks are what the request found
+            return is_array($call['params'][0] ?? null) && $this->selectedScene !== null
+                && $this->storedTimeline($call['params'][0]) == $this->timelineAtStart();
+        }
+        if (($call['method'] ?? null) === '__dispatch' && ($call['params'][0] ?? null) === 'stage25d:soil') {
+            return true;   // the soil colour: the stage shows it already
+        }
+        $patch = ($call['params'][1] ?? [])['patch'] ?? null;
+        if (($call['method'] ?? null) !== '__dispatch' || ($call['params'][0] ?? null) !== 'stage25d:layer' || ! is_array($patch) || $patch === []) {
+            return false;
+        }
+        // a ground strip's distance, size or opacity, not another picture
+        $band = $patch['band'] ?? null;
+        if (is_array($band) && count($patch) === 1) {
+            return array_diff(array_keys($band), ['index', 'x', 'z', 'scale', 'opacity']) === [];
+        }
+
+        return array_diff(array_keys($patch), [...LayerKeys::FIELDS, 'water']) === [];   // water: the stage shows it already
+    }
 
     /**
      * Skip this request's render, unless a teacher's action rode along: Livewire sends calls made at the same moment
@@ -4600,13 +5273,17 @@ class Step3SceneConfigurator extends Component
             if (($memo['id'] ?? null) !== $this->getId()) {
                 continue;
             }
-            $calls = array_column((array) ($component['calls'] ?? []), 'method');
-            if (! empty($component['updates']) || array_diff($calls, self::QUIET_CALLS) !== []) {
+            $loud = array_filter((array) ($component['calls'] ?? []), fn ($call) => ! $this->isQuietCall((array) $call));
+            if (! empty($component['updates']) || $loud !== []) {
                 return;
             }
         }
         $this->skipRender();
     }
+
+    /** What the scene rail last drew (SceneRail::fingerprint). */
+    #[Locked]
+    public ?string $railShown = null;
 
     /** The lesson as the editor last drew it (lessonFingerprint): the poll renders only when it changed. */
     #[Locked]
@@ -4660,6 +5337,7 @@ class Step3SceneConfigurator extends Component
             'voyage_stop' => $this->addStopImage($url),
             'voyage_marker' => $this->setLegMarkerImage($url),
             'gallery_image' => $this->addGalleryImage($url),
+            'checkpoint_image' => $this->addPickedCheckpointImage($url),
             default => $this->useLessonImageBackground($url),
         };
     }
@@ -5219,10 +5897,22 @@ class Step3SceneConfigurator extends Component
             'script' => GenerateSceneScript::dispatch($scene->id),
             // Multi-shot storyboard when enabled; the job itself falls back to the single image.
             'image' => \App\Jobs\GenerateSceneShots::dispatch($scene->id),
-            'audio' => GenerateSceneAudio::dispatch($scene->id),
+            // its own queue: the pass below takes THIS narration, not the oldest job of a lesson being made
+            'audio' => GenerateSceneAudio::dispatch($scene->id)->onQueue('narrate'),
             'world' => $this->generateWorld($scene->id),
             default => null,
         };
+
+        // A narration is a few seconds of Azure, but prod's queue runs from a once-a-minute cron, so a
+        // click waited up to a minute before it began (Bart 11-16: "forever going on prod"). The job
+        // stays queued, so its retries and timeout still hold; one worker pass starts as this request
+        // ends, after the response has gone. Cut off by the host, the queue retries it as before.
+        if ($asset === 'audio') {
+            // Start the Script panel's countdown from what recordings like this one have taken.
+            $provider = (string) config('services.tts.provider_override', '') ?: (string) ($scene->lesson->narrator?->voice_provider ?? 'elevenlabs');
+            \App\Services\Support\NarrationEta::requested($scene->id, $provider, mb_strlen((string) ($scene->script_segment ?? '')));
+            app()->terminating(fn () => \Illuminate\Support\Facades\Artisan::call('queue:work', ['--once' => true, '--queue' => 'narrate', '--tries' => 3]));
+        }
 
         // Re-select so scene:load fires and the panel shows the scene as it now is — generating,
         // with no stale Play button offering to play the clip that is being replaced. generateWorld
@@ -5259,16 +5949,16 @@ class Step3SceneConfigurator extends Component
     public function addScene(string $kind = 'narration', ?string $gameType = null, $destLng = null, $destLat = null): void
     {
         $this->addSceneOpen = false;
-        $isVoyageLesson = ($this->lesson->game_type ?? null) === 'voyage';
+        session()->forget($this->voyageInsertKey());   // the insert is no longer the last structural edit
         // The itinerary is not its own kind — it is a route scene that stops nowhere, flagged with
         // `overview`. Adding it from the picker is the one place that distinction has a name.
         $wantsOverview = $kind === 'voyage-overview';
         if ($wantsOverview) {
             $kind = 'voyage';
         }
-        $allowed = $isVoyageLesson
-            ? ['game', 'map', 'voyage', 'gallery', 'video']
-            : ['game', 'map', 'gallery', 'branch', 'video', 'stage25d'];
+        // Every lesson takes every kind: a voyage, a Decision point and a 3D scene are things a
+        // teacher adds to make it more immersive, never a form the lesson was locked into at birth.
+        $allowed = ['game', 'map', 'voyage', 'gallery', 'branch', 'video', 'stage25d'];
         $kind = in_array($kind, $allowed, true) ? $kind : 'narration';
         if ($wantsOverview && $kind === 'voyage') {
             $this->addVoyageOverviewScene();
@@ -5276,9 +5966,10 @@ class Step3SceneConfigurator extends Component
             return;
         }
 
-        // A branch is three scenes, not one, so it has its own builder.
+        // A Decision point is choices on a scene the lesson already has, not new scenes (Bart 2026-11-21:
+        // "there is a keuzemoment, it adds 3 scenes"): the scene the menu was opened at gets two choices.
         if ($kind === 'branch') {
-            $this->addBranchGroup();
+            $this->addChoicesToScene($this->takeInsertionPoint());
 
             return;
         }
@@ -5403,7 +6094,8 @@ class Step3SceneConfigurator extends Component
 
         if ($kind === 'game') {
             $gameCount = $this->lesson->scenes()->where('kind', 'game')->count();
-            $gameType ??= $this->lesson->game_type ?: 'quiz';
+            // The scene carries its own game type; the lesson's is never read or written for it.
+            $gameType ??= 'quiz';
 
             $payload += [
                 'game_type' => $gameType,
@@ -5423,12 +6115,7 @@ class Step3SceneConfigurator extends Component
                 $payload['background_color'] = '#0f172a';
             }
 
-            $this->lesson->fill([
-                'include_game' => true,
-                // A predict moment is a moment, not the lesson's game: it never names the lesson's type.
-                'game_type' => $this->lesson->game_type ?: ($gameType === 'predict' ? null : $gameType),
-                'game_split_count' => $gameCount + 1,
-            ])->save();
+            $this->lesson->update(['game_split_count' => $gameCount + 1]);
             $this->lesson->refresh();
         }
 
@@ -5438,83 +6125,113 @@ class Step3SceneConfigurator extends Component
         $this->selectSceneInternal($scene->id);
     }
 
-    /**
-     * Add a hand-authored branch: one question scene followed by two option scenes.
-     *
-     * Until now `BuildLessonOutline` was the ONLY code that ever wrote branch_group/branch_role, so
-     * a branching story could not exist without a working LLM — and with the writing service out of
-     * credit there was no way to make one at all. This is the same manual escape hatch map/gallery/
-     * voyage scenes already have.
-     *
-     * The three scenes are plain narration scenes carrying branch metadata, which is exactly what
-     * the generator produces, so the player, the game-pack PDF and the publish gate all read them
-     * without knowing which route built them.
-     */
-    private function addBranchGroup(): void
+    /** @return array<string,string> catalog voyages that can be sailed (have legs), as [id => name] */
+    #[Computed]
+    public function voyageOptions(): array
     {
-        $used = $this->lesson->scenes()
-            ->whereNotNull('branch_group')
-            ->pluck('branch_group')
-            ->map(fn ($g) => (int) $g);
+        return app(VoyageLessonBuilder::class)->playableVoyages();
+    }
 
-        $group = ($used->max() ?? 0) + 1;
-        if ($group > self::MAX_BRANCH_GROUPS) {
-            $this->dispatch('toast', type: 'error', message: __('A story can hold at most :n decision points.', ['n' => self::MAX_BRANCH_GROUPS]));
+    /**
+     * Insert a historical voyage at the chosen spot of THIS lesson: its itinerary and one scene per
+     * leg, the same run "Start from a historical voyage" builds a voyage lesson from. The route is
+     * filed under its own id in game_config.voyage_defs, and the lesson's type and arc are left alone.
+     * ONE voyage per lesson (PM 11-17: "creative freedom with limitations, easy to understand the
+     * structure"). Reloads the editor on the first leg: the voyage renderer only loads on a page
+     * whose lesson sails (step3 head-scripts). One Cmd-Z there takes the whole insert back.
+     */
+    public function insertVoyage(string $voyageId = ''): void
+    {
+        $this->addSceneOpen = false;
+        if (! array_key_exists($voyageId, $this->voyageOptions)) {
+            $this->dispatch('toast', type: 'error', message: __('Choose a voyage from the list.'));
 
             return;
         }
+        if ($this->lesson->hasVoyage()) {
+            $this->dispatch('toast', type: 'error', message: __('A lesson sails one voyage. Delete its voyage scenes first to sail another.'));
 
-        // The effects panel only opens for option scenes of a story_game, and the meters it edits
-        // are lesson-level. Promote the lesson and seed meters here or the teacher would be left
-        // with option scenes whose effects can never be set — and the publish gate demands every
-        // option carry deltas, so the lesson would be permanently unpublishable.
-        $this->lesson->fill([
-            'include_game' => true,
-            'game_type' => 'story_game',
-            'narrative_framework' => 'branching',
-        ]);
-        if (($this->lesson->game_config['meters'] ?? []) === []) {
-            $this->lesson->game_config = array_merge($this->lesson->game_config ?? [], [
-                'meters' => self::DEFAULT_STORY_METERS,
-            ]);
+            return;
         }
-        $this->lesson->save();
-        $this->lesson->refresh();
+        $def = $this->catalogVoyage($voyageId);
+        if (! $def) {
+            return;
+        }
 
-        $insertAfterSceneId = $this->takeInsertionPoint();
+        $gc = $this->lesson->game_config ?? [];
+        $before = array_intersect_key($gc, array_flip(self::VOYAGE_INSERT_KEYS));
+        // A route-edit history or working copy left from a voyage the teacher deleted is not this one's.
+        unset($gc['voyage_undo'], $gc['voyage_def']);
+        $gc['voyage_defs'][$voyageId] = ['id' => $voyageId] + $def;
+        if (empty($gc['voyage_fog']) && ! empty($def['unknown']) && is_array($def['unknown'])) {
+            $gc['voyage_fog'] = array_values($def['unknown']);
+        }
+        $this->lesson->update(['game_config' => $gc]);
+
+        $after = $this->takeInsertionPoint();
         $next = ((int) $this->lesson->scenes()->max('order')) + 1;
-
-        $rows = [
-            ['role' => 'question', 'title' => __('Decision :n', ['n' => $group]), 'label' => null],
-            ['role' => 'option_a', 'title' => __('Decision :n: first choice', ['n' => $group]), 'label' => __('First choice')],
-            ['role' => 'option_b', 'title' => __('Decision :n: second choice', ['n' => $group]), 'label' => __('Second choice')],
-        ];
-
         $created = [];
-        foreach ($rows as $i => $row) {
-            $created[] = Scene::create([
-                'lesson_id' => $this->lesson->id,
-                'order' => $next + $i,
-                'kind' => 'narration',
-                'title' => $row['title'],
-                'image_style' => $this->lesson->image_style,
-                'branch_group' => $group,
-                'branch_role' => $row['role'],
-                'branch_choice_label' => $row['label'],
-                // Same as a hand-added Story scene: the teacher writes the script, then narrates.
-                'status' => 'pending',
-            ]);
+        foreach (app(VoyageLessonBuilder::class)->routeScenes($voyageId, $this->lesson->language) as $i => $payload) {
+            $created[] = Scene::create(['lesson_id' => $this->lesson->id, 'order' => $next + $i, ...$payload]);
         }
-
-        // Keep the trio together, in order, after whatever was selected.
-        $after = $insertAfterSceneId;
+        // Keep the run together, in order, after whatever was selected (as a Decision point does).
         foreach ($created as $scene) {
             $this->placeSceneAfterSelected($scene, $after);
-            $after = $scene->id;
+            $after = $after === null ? null : $scene->id;
         }
 
-        $this->selectSceneInternal($created[0]->id);
-        $this->dispatch('toast', message: __('Decision point added. Write the question, then set what each choice changes.'));
+        // The undo slot outlives the reload below, so it lives in the session, one deep like deletedScene.
+        $this->deletedScene = null;
+        session()->put($this->voyageInsertKey(), [
+            'voyage' => $voyageId,
+            'scenes' => array_map(fn (Scene $s) => $s->id, $created),
+            'before' => $before,
+        ]);
+
+        $this->redirect(route('teacher.lessons.wizard', [
+            'lesson' => $this->lesson->id, 'step' => 4, 'scene' => $created[0]->id,
+        ]));
+    }
+
+    /** The game_config keys an inserted voyage writes, and its undo puts back. */
+    private const VOYAGE_INSERT_KEYS = ['voyage_defs', 'voyage_fog', 'voyage_undo', 'voyage_def'];
+
+    private function voyageInsertKey(): string
+    {
+        return 'voyage-insert-undo.'.$this->lesson->id;
+    }
+
+    /**
+     * Take the last inserted voyage back in one step: every scene it added and its route. Only from
+     * one of its own scenes, and only while nothing structural happened since (addScene and
+     * deleteScene drop the slot). Returns false when there is no such insert to take back.
+     */
+    private function undoVoyageInsert(): bool
+    {
+        $slot = session($this->voyageInsertKey());
+        if (! is_array($slot) || ! in_array($this->selectedSceneId, $slot['scenes'] ?? [], true)) {
+            return false;
+        }
+        session()->forget($this->voyageInsertKey());
+
+        DB::transaction(function () use ($slot): void {
+            $this->lesson->scenes()->whereIn('id', $slot['scenes'])->forceDelete();
+            $this->renumberScenes();
+            $gc = array_diff_key($this->lesson->game_config ?? [], array_flip(self::VOYAGE_INSERT_KEYS));
+            $this->lesson->update(['game_config' => $gc + (array) ($slot['before'] ?? [])]);
+        });
+        $this->lesson->refresh();
+
+        $first = $this->lesson->scenes()->ordered()->first();
+        if ($first) {
+            $this->selectSceneInternal($first->id);
+        } else {
+            $this->selectedSceneId = null;
+            $this->selectedScene = null;
+        }
+        $this->dispatch('toast', type: 'info', message: __('Voyage taken back.'));
+
+        return true;
     }
 
     private function placeSceneAfterSelected(Scene $scene, ?int $afterSceneId): void
@@ -5564,17 +6281,10 @@ class Step3SceneConfigurator extends Component
         // and the renumbering below would otherwise collide with the scene we just took out.
         $scene->update(['order' => $this->parkingOrder()]);
         $scene->delete();
-        $this->deletedScene = ['id' => $sceneId, 'order' => $wasOrder];
+        $this->deletedScene = ['id' => $sceneId, 'order' => $wasOrder, 'at' => now()->getTimestampMs() / 1000];
+        session()->forget($this->voyageInsertKey());   // a newer structural edit: Cmd-Z means the delete now
 
-        $remaining = $this->lesson->scenes()->ordered()->get();
-        DB::transaction(function () use ($remaining) {
-            foreach ($remaining as $idx => $s) {
-                $s->update(['order' => -1 * ($idx + 1)]);
-            }
-            foreach ($remaining as $idx => $s) {
-                $s->update(['order' => $idx + 1]);
-            }
-        });
+        DB::transaction(fn () => $this->renumberScenes());
 
         if ($wasGame) {
             $this->syncGameSceneIndexes();
@@ -5634,21 +6344,49 @@ class Step3SceneConfigurator extends Component
     }
 
     /**
+     * The live scenes numbered 1..n again in their running order. Two passes, because (lesson_id, order)
+     * is unique: negative first, then the real numbers, both over ONE list read before either (read again,
+     * the negatives sort backwards). Call it inside a transaction.
+     */
+    private function renumberScenes(): void
+    {
+        $scenes = $this->lesson->scenes()->ordered()->get();
+        foreach ($scenes as $i => $s) {
+            $s->update(['order' => -1 * ($i + 1)]);
+        }
+        foreach ($scenes as $i => $s) {
+            $s->update(['order' => $i + 1]);
+        }
+    }
+
+    /**
      * Cmd-Z / Ctrl-Z. The SERVER picks what to take back, newest kind of edit first, because the
      * browser cannot know: a delete and its undo can be a keystroke apart, and asking the page
      * "is a delete pending?" raced the response that would have told it.
      */
     public function undoLastEdit(): void
     {
-        if ($this->deletedScene) {
+        // A cut made after every other edit goes first: it took one scene and made two.
+        if ($this->cutIsNewest()) {
+            $this->undoSceneCut();
+
+            return;
+        }
+        // A deleted scene waits while the open scene holds a NEWER edit: delete a scene, then a layer,
+        // and Cmd-Z brought the scene back and left the layer gone (Bart 11-19).
+        $editAt = $this->selectedSceneId ? SceneHistory::lastStepAt($this->selectedSceneId) : null;
+        if ($this->deletedScene && ($editAt === null || $editAt <= (float) ($this->deletedScene['at'] ?? 0))) {
             $this->undoSceneDelete();
 
             return;
         }
 
         // The route only on the voyage scene: anywhere else Cmd-Z silently took back a route edit.
+        // A route edit made after inserting the voyage goes first; then the insert itself.
         if ($this->selectedScene && ($this->selectedScene['kind'] ?? null) === 'voyage') {
-            $this->undoVoyage();
+            if ($this->canUndoVoyage || ! $this->undoVoyageInsert()) {
+                $this->undoVoyage();
+            }
 
             return;
         }
@@ -5848,20 +6586,31 @@ class Step3SceneConfigurator extends Component
     /**
      * Inline script edit from the Script panel — persist the edited narration text.
      * Guards against data loss: a focusout can fire while the panel is being rebuilt on a
-     * scene switch, dispatching empty or stale text. Never wipe a scene to empty, and never
-     * apply a save whose originating scene is no longer the selected one.
+     * scene switch, dispatching empty text. Never wipe a scene to empty.
+     *
+     * The panel names the scene its words belong to, and they are saved THERE, selected or not. This used
+     * to drop a save aimed at a scene the editor had already left, as "stale". But the words were the
+     * teacher's: an edit still waiting when the panel was replaced (a duplicate, a click on another scene)
+     * vanished, and the scene came back after a reload with its old script (Bart 11-27).
      */
     #[On('scene:update-script')]
     public function updateSceneScript(string $text, ?int $sceneId = null): void
     {
-        if (! $this->selectedScene || ! $this->selectedSceneId) {
+        $sceneId ??= $this->selectedSceneId;
+        if (! $sceneId) {
             return;
-        }
-        if ($sceneId !== null && $sceneId !== $this->selectedSceneId) {
-            return;   // stale save from a panel we already switched away from
         }
         if (trim($text) === '') {
             return;   // inline editing never clears all narration (delete the scene instead)
+        }
+        $scene = $this->lesson->scenes()->find($sceneId);
+        if (! $scene) {
+            return;   // deleted meanwhile
+        }
+        $selected = $sceneId === $this->selectedSceneId && $this->selectedScene;
+        if (! $selected && ($user = auth()->user())) {
+            // The claim guard judged this call by the scene on screen; the words go to another one.
+            app(LessonCollaboration::class)->authorizeEdit($this->lesson, $user, LessonCollaboration::sceneTarget($sceneId));
         }
 
         // Editing narration is the one keystroke in this app that becomes an ElevenLabs invoice, so
@@ -5871,8 +6620,7 @@ class Step3SceneConfigurator extends Component
         // Charged BEFORE the save, because charge() is also what decides. It checks and takes the
         // characters in one locked step, so two panels autosaving at once cannot both read the same
         // balance and both spend it. False means the teacher has run out and nothing was taken.
-        $scene = $this->lesson->scenes()->find($this->selectedSceneId);
-        $before = (string) ($scene?->script_segment ?? '');
+        $before = (string) ($scene->script_segment ?? '');
         $after = trim($text);
         $cost = NarrationBudget::costOfEdit($before, $after);
 
@@ -5882,13 +6630,35 @@ class Step3SceneConfigurator extends Component
             // saved the moment it sends it, so a refusal left it believing the scene held words
             // it does not: the next save was skipped as "no change", and a re-narration would
             // have spoken the OLD script while the new one sat on screen looking safe.
-            $this->dispatch('scene:script-rejected', sceneId: $this->selectedSceneId);
+            $this->dispatch('scene:script-rejected', sceneId: $sceneId);
 
             return;   // the edit is refused, so nothing is charged and nothing is re-narrated
         }
 
-        $this->selectedScene['script_segment'] = $after;
-        $this->saveSelected();
+        $wasFresh = $scene->hasFreshAudio();
+        if ($selected) {
+            $this->selectedScene['script_segment'] = $after;
+            $this->saveSelected();
+        } elseif ($before !== $after) {
+            $scene->update(['script_segment' => $after, 'audio_script_hash' => null]);
+        }
+
+        // Only punctuation, capitals or spaces changed (Bart 11-24: "if it's just one word, or a . ... it's really
+        // crazy we need to redo a whole paragraph"): the narrator says the same words, so the recording stays and
+        // counts as matching the script. Nothing to re-narrate, and the panel is told so.
+        if ($wasFresh && self::spokenWords($before) === self::spokenWords($after)) {
+            $scene->refresh();
+            $scene->forceFill(['audio_script_hash' => sha1((string) $scene->script_segment)])->saveQuietly();
+            $this->dispatch('scene:audio-still-fresh', sceneId: $scene->id);
+        }
+    }
+
+    /** The words a narrator says, without punctuation, capitals or spacing: "Ravenna, 1321." = "ravenna 1321". */
+    public static function spokenWords(string $text): string
+    {
+        $words = preg_replace('/[\p{P}\p{S}]+/u', ' ', mb_strtolower($text)) ?? '';
+
+        return trim(preg_replace('/\s+/u', ' ', $words) ?? '');
     }
 
     /**
@@ -5938,6 +6708,37 @@ class Step3SceneConfigurator extends Component
      * Flips the scene to "generating"; the status poll re-fires scene:load with the
      * fresh audio URL, and the Script panel reloads its waveform from that payload.
      */
+    /**
+     * The Script panel asks this every 2 s while it waits for a re-narration. The editor's own poll answers only
+     * when the selected scene's status changes and only every few seconds, and a recording that came back in two
+     * seconds could slip past it: Bart 11-24, one word changed, the audio was on the server two seconds later and
+     * the panel kept spinning for minutes. No render, one row.
+     *
+     * @return array{status: string, audioUrl?: ?string, audioFresh?: bool, audioAlignment?: array<int, mixed>, errorMessage?: ?string, etaSeconds?: ?int, etaTotal?: ?int}
+     */
+    #[Renderless]
+    public function narrationState(int $sceneId): array
+    {
+        $scene = $this->lesson->scenes()->find($sceneId);
+        if (! $scene) {
+            return ['status' => 'gone'];
+        }
+
+        $eta = $scene->status === 'generating' ? \App\Services\Support\NarrationEta::remaining($scene->id) : null;
+
+        return [
+            'status' => (string) $scene->status,
+            'audioUrl' => $scene->audioUrl(),
+            'audioFresh' => $scene->hasFreshAudio(),
+            // The timings of that recording: the timeline's clip (which the Script tab plays too) takes it from here.
+            'audioAlignment' => $scene->audio_alignment ?? [],
+            'errorMessage' => $scene->error_message,
+            // Seconds left on the countdown, from measured recordings; null when nobody is counting.
+            'etaSeconds' => $eta['remaining'] ?? null,
+            'etaTotal' => $eta['total'] ?? null,
+        ];
+    }
+
     #[On('scene:renarrate')]
     public function renarrateScene(int $sceneId): void
     {
@@ -6075,6 +6876,26 @@ class Step3SceneConfigurator extends Component
             : __('No longer shared. Only you can see this lesson.'));
 
         return (bool) $this->lesson->is_public;
+    }
+
+    /**
+     * The code the class types to open the lesson (historyportal.eu/CODE), changed from the Publish
+     * menu. The rules and the redirect from the old code live in LessonCode. Returns what the menu
+     * shows: the code the lesson has afterwards, and why a code was refused.
+     *
+     * @return array{code: string, error: ?string}
+     */
+    public function changeLessonCode(string $code): array
+    {
+        $error = auth()->user()?->isGuestDemo()
+            ? __('Create an account to publish a lesson.')
+            : LessonCode::problem($code, $this->lesson);
+        if ($error !== null) {
+            return ['code' => (string) $this->lesson->lesson_code, 'error' => $error];
+        }
+
+        // No toast: the open menu already shows the new code, and a toast there covered it.
+        return ['code' => LessonCode::change($this->lesson, $code), 'error' => null];
     }
 
     /**
@@ -6273,7 +7094,27 @@ class Step3SceneConfigurator extends Component
     {
         // what this render shows: the poll skips its own render until the lesson changes (poll())
         $this->renderedFingerprint = $this->lessonFingerprint();
+        // the scene rail renders on its own, only when what it draws changed (SceneRail)
+        $rail = SceneRail::fingerprint($this->lesson, $this->scenes, $this->problemsByScene);
+        if ($this->railShown !== null && $rail !== $this->railShown) {
+            $this->dispatch('rail-refresh')->to(SceneRail::class);
+        }
+        $this->railShown = $rail;
 
-        return view('livewire.wizard.step3-scene-configurator');
+        return view('livewire.wizard.step3-scene-configurator', ['pollEvery' => $this->isMaking() ? '3s' : '15s']);
+    }
+
+    /**
+     * Something for this lesson is being made in the background (a voice, a picture, a world, a painting
+     * search): the editor polls every 3 s. Otherwise every 15 s, which still brings in what changed
+     * elsewhere (the crew, another tab) without a request every 3 s from every open editor.
+     */
+    private function isMaking(): bool
+    {
+        return $this->paintingPickerOpen
+            || in_array($this->lesson->status, [LessonStatus::Pending, LessonStatus::Generating, LessonStatus::ScenesGenerating], true)
+            || $this->lesson->scenes()
+                ->where(fn ($q) => $q->awaitingMedia()->orWhereIn('world_labs_status', ['pending', 'generating']))
+                ->exists();
     }
 }

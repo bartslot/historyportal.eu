@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { filterMarkup, hasTreatment, applyLayerFilter, layerFilterId, isClipartLayer, backdropLayers } from '../layer-filters.js'
+import { filterMarkup, hasTreatment, applyLayerFilter, layerFilterId, isClipartLayer, backdropLayers, flatStageLayers } from '../layer-filters.js'
 
 describe('layer colour treatment', () => {
   it('asks for nothing when the layer is untreated', () => {
     expect(hasTreatment({})).toBe(false)
     expect(filterMarkup({})).toBeNull()
+  })
+
+  // A cut-out's clear pixels are black at alpha 0: 1 - luminance alone made them solid black.
+  it('keeps what was already transparent transparent', () => {
+    expect(filterMarkup({ white_key: 0.27 })).toMatch(/<feComposite in2="SourceGraphic" operator="in"\/>$/)
   })
 
   // The whole point of the white key: paper becomes transparent, ink does not. The alpha row
@@ -36,7 +41,18 @@ describe('layer colour treatment', () => {
 
     expect(svg).not.toContain('feFlood')
     expect(svg).toContain('type="saturate" values="0"')      // to luminance first
-    expect(svg).toContain('1 0 0 0 0 0 0 0 0 0 0 0 0 0 0')   // then scaled by pure red
+    // then luminance runs from pure red (black ink) to white (paper)
+    expect(svg).toContain('0.0000 0 0 0 1.0000 1.0000 0 0 0 0.0000 1.0000 0 0 0 0.0000')
+  })
+
+  it('colours black ink and keeps white paper white (Bart 11-16: a black shape stayed black)', () => {
+    const svg = filterMarkup({ tint: '#ff8000' })
+    const rows = svg.match(/type="matrix" values="([^"]+)"/)[1].trim().split(/\s+/).map(Number)
+    // after the saturate step R = G = B = luminance; apply the tint matrix to one grey
+    const tinted = (lum) => [0, 1, 2].map((r) => rows[r * 5] * lum + rows[r * 5 + 1] * lum + rows[r * 5 + 2] * lum + rows[r * 5 + 4])
+
+    expect(tinted(0).map((v) => +v.toFixed(3))).toEqual([1, 0.502, 0])   // the shape's black stroke takes the colour
+    expect(tinted(1).map((v) => +v.toFixed(3))).toEqual([1, 1, 1])       // paper and highlights stay white
   })
 
   it('keeps the keyed transparency when a tint is applied on top of it', () => {
@@ -132,5 +148,27 @@ describe('backdropLayers', () => {
 
   it('no layers, no backdrop', () => {
     expect(backdropLayers(null)).toEqual([])
+  })
+})
+
+// Bart 11-22: on a map scene the flat stage under the map drew the figures too, a hidden copy behind
+// the map whose edge peeked out past the stage. The map's own overlay draws them, above the map.
+describe('flatStageLayers', () => {
+  const cover = { url: '/bg.webp', kind: 'cover' }
+  const figure = { url: '/fig.webp', asset_id: 378, kind: 'figure' }
+
+  it('keeps only the backdrop on a map or voyage scene', () => {
+    expect(flatStageLayers('map', [cover, figure])).toEqual([cover])
+    expect(flatStageLayers('voyage', [figure])).toEqual([])
+  })
+
+  it('keeps every layer on any other scene', () => {
+    expect(flatStageLayers('slideshow', [cover, figure])).toEqual([cover, figure])
+    expect(flatStageLayers(undefined, [figure])).toEqual([figure])
+  })
+
+  it('passes "no layers" through unchanged', () => {
+    expect(flatStageLayers('map', null)).toBeNull()
+    expect(flatStageLayers('map', undefined)).toBeNull()
   })
 })

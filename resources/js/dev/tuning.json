@@ -44,7 +44,7 @@
                 "windAmount": 0.2,
                 "windScale": 0.06,
                 "windRate": 0.05,
-                "cloudShadow": 0.5,
+                "cloudShadow": 0,
                 "shadowSoftness": 0.75,
                 "patchTiles": 96,
                 "patchMean": 0.8,
@@ -112,11 +112,11 @@
                 "voyageWidth": 1.7,
                 "voyageOpacity": 0.85,
                 "voyageBlur": 0,
-                "voyageLabelColour": "#20618f",
-                "voyageLabelHalo": "#f3ead6",
-                "voyageLabelHaloWidth": 1.2,
+                "voyageLabelColour": "#ffffff",
+                "voyageLabelHalo": "#0f172a",
+                "voyageLabelHaloWidth": 0,
                 "voyageLabelSize": 11.5,
-                "voyageHitWidth": 16
+                "voyageHitWidth": 23
             },
             "Advance": {
                 "seconds": 4,
@@ -249,7 +249,7 @@
                 "windAmount": 0.2,
                 "windScale": 0.06,
                 "windRate": 0.05,
-                "cloudShadow": 0.5,
+                "cloudShadow": 0,
                 "shadowSoftness": 0.75,
                 "patchTiles": 144,
                 "patchMean": 0.4359,
@@ -317,11 +317,11 @@
                 "voyageWidth": 1.7,
                 "voyageOpacity": 0.85,
                 "voyageBlur": 0,
-                "voyageLabelColour": "#20618f",
-                "voyageLabelHalo": "#f3ead6",
-                "voyageLabelHaloWidth": 1.2,
+                "voyageLabelColour": "#ffffff",
+                "voyageLabelHalo": "#0f172a",
+                "voyageLabelHaloWidth": 0,
                 "voyageLabelSize": 11.5,
-                "voyageHitWidth": 16
+                "voyageHitWidth": 23
             },
             "Advance": {
                 "seconds": 4,
@@ -454,7 +454,7 @@
                 "windAmount": 0.2,
                 "windScale": 0.06,
                 "windRate": 0.05,
-                "cloudShadow": 0.5,
+                "cloudShadow": 0,
                 "shadowSoftness": 0.75,
                 "patchTiles": 144,
                 "patchMean": 0.4359,
@@ -522,11 +522,11 @@
                 "voyageWidth": 1.7,
                 "voyageOpacity": 0.85,
                 "voyageBlur": 0,
-                "voyageLabelColour": "#20618f",
-                "voyageLabelHalo": "#f3ead6",
-                "voyageLabelHaloWidth": 1.2,
+                "voyageLabelColour": "#ffffff",
+                "voyageLabelHalo": "#0f172a",
+                "voyageLabelHaloWidth": 0,
                 "voyageLabelSize": 11.5,
-                "voyageHitWidth": 16
+                "voyageHitWidth": 23
             },
             "Advance": {
                 "seconds": 4,
@@ -659,7 +659,7 @@
                 "windAmount": 0.45,
                 "windScale": 0.04,
                 "windRate": 0,
-                "cloudShadow": 0.5,
+                "cloudShadow": 0,
                 "shadowSoftness": 0.75,
                 "patchTiles": 248,
                 "patchMean": 0.65,
@@ -727,11 +727,11 @@
                 "voyageWidth": 8,
                 "voyageOpacity": 0.45,
                 "voyageBlur": 3.4,
-                "voyageLabelColour": "#0767ab",
-                "voyageLabelHalo": "#f3ead6",
-                "voyageLabelHaloWidth": 1.2,
+                "voyageLabelColour": "#ffffff",
+                "voyageLabelHalo": "#0f172a",
+                "voyageLabelHaloWidth": 0,
                 "voyageLabelSize": 17,
-                "voyageHitWidth": 16
+                "voyageHitWidth": 23
             },
             "Advance": {
                 "seconds": 4,
@@ -844,7 +844,7 @@
                 "windAmount": 0.45,
                 "windScale": 0.04,
                 "windRate": 0,
-                "cloudShadow": 0.5,
+                "cloudShadow": 0,
                 "shadowSoftness": 0.75,
                 "patchTiles": 248,
                 "patchMean": 0.65,
@@ -912,11 +912,11 @@
                 "voyageWidth": 8,
                 "voyageOpacity": 0.45,
                 "voyageBlur": 3.4,
-                "voyageLabelColour": "#0767ab",
-                "voyageLabelHalo": "#f3ead6",
-                "voyageLabelHaloWidth": 1.2,
+                "voyageLabelColour": "#ffffff",
+                "voyageLabelHalo": "#0f172a",
+                "voyageLabelHaloWidth": 0,
                 "voyageLabelSize": 17,
-                "voyageHitWidth": 16
+                "voyageHitWidth": 23
             },
             "Advance": {
                 "seconds": 4,

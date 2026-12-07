@@ -116,8 +116,9 @@
             <div class="@container">
             <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
             @forelse ($quizDraft as $i => $q)
+                @php $isOpen = ($q['type'] ?? 'choice') === 'open'; @endphp
                 <div class="rounded-box border border-slate-700/70 bg-base-200/50 p-3 space-y-2"
-                     wire:key="quiz-q-{{ $i }}">
+                     wire:key="quiz-q-{{ $i }}" data-quiz-question="{{ $i }}" data-quiz-type="{{ $isOpen ? 'open' : 'choice' }}">
                     <div class="flex items-center justify-between gap-2">
                         <span class="flex items-center gap-2">
                             <span class="text-2xs font-semibold text-base-content/85">{{ __('Question') }} {{ $i + 1 }}</span>
@@ -131,6 +132,11 @@
                         <button type="button" wire:click="removeQuizQuestion({{ $i }})"
                                 class="h-8 text-error/80 hover:text-error text-2xs underline">{{ __('Remove') }}</button>
                     </div>
+
+                    {{-- Four answers to pick from, or an answer your class types itself. Switching keeps what was typed. --}}
+                    <x-ui.segmented panel name="quiz-type-{{ $scene->id }}-{{ $i }}" :value="$isOpen ? 'open' : 'choice'"
+                                    :options="[['choice', __('Multiple choice')], ['open', __('Open question')]]"
+                                    on-change="$wire.call('setQuizQuestionType', {{ $i }}, $event.target.value)" />
 
                     {{-- Question + AI-generate: drafts the question WITH its linked correct answer
                          and three plausible distractors as one unit. --}}
@@ -165,6 +171,17 @@
                     </div>
                     @error('quizImageUploads.'.$i) <p class="text-2xs text-error">{{ $message }}</p> @enderror
 
+                    @if ($isOpen)
+                        {{-- No answers to pick: your class types one. Nothing marks it right or wrong; the teacher reads them in Results. --}}
+                        <label class="flex flex-col gap-1">
+                            <span class="text-2xs text-panel-hint">{{ __('Model answer (optional, shown after answering)') }}</span>
+                            <textarea wire:model.live.debounce.800ms="quizDraft.{{ $i }}.explanation" rows="2" maxlength="500"
+                                      data-quiz-model-answer="{{ $i }}"
+                                      placeholder="{{ __('What a good answer says') }}"
+                                      class="textarea textarea-sm textarea-bordered bg-slate-900 w-full"></textarea>
+                        </label>
+                        <p class="text-2xs text-panel-hint">{{ __('Your class types its own answer. It earns no points, and you can read every answer in Results.') }}</p>
+                    @else
                     {{-- Answers: drag handle in front to reorder A/B/C/D (Sortable). The correct
                          answer is locked (generated with the question, green) but still reorderable;
                          distractors get their own AI-redraw button. --}}
@@ -218,6 +235,7 @@
                             </div>
                         @endforeach
                     </div>
+                    @endif
 
                     @if (! empty($quizErrors[$i]))
                         <ul class="text-2xs text-error/80 list-disc list-inside space-y-0.5">
@@ -319,6 +337,7 @@
                     @if ($isGenerating)
                         <x-icons.spinner class="w-3 h-3 animate-spin" />
                         <span>{{ __('Re-narrating…') }}</span>
+                        <x-ui.elapsed class="opacity-70" />
                     @else
                         <x-icons.regenerate class="w-3 h-3" />
                         <span>{{ __('Re-narrate') }}</span>

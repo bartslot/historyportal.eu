@@ -31,6 +31,20 @@ export const isClipartLayer = (l) => !!l && l.asset_id != null && l.kind !== 'co
  */
 export const backdropLayers = (layers) => (Array.isArray(layers) ? layers.filter((l) => !isClipartLayer(l)) : [])
 
+/**
+ * The layers the editor's flat stage (wizard-bridge) may draw for a scene of this kind.
+ *
+ * A map or voyage scene draws its library layers in its own overlay ABOVE the map, positioned
+ * on the map. The flat stage sits UNDER the map, so when it drew them as well, a second copy
+ * lay hidden behind the map at the layer's raw x/y, its edge peeking out past the stage, while
+ * the real one could be far away on the map (Bart 11-22, Bukhara: "the Z index is not good").
+ * There it keeps the backdrop only. Every other scene keeps all its layers.
+ */
+export const flatStageLayers = (kind, layers) => {
+  if (!Array.isArray(layers)) return layers ?? null
+  return kind === 'map' || kind === 'voyage' ? backdropLayers(layers) : layers
+}
+
 /** '#rrggbb' → [r, g, b] in 0..1, the range feColorMatrix works in. */
 export function hexToUnit(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''))
@@ -79,7 +93,10 @@ export function filterMarkup({ white_key = 0, grayscale = false, tint = null, ti
     // Then stretch that alpha so only the top `tol` of the luminance range is soft: everything
     // darker saturates to fully opaque instead of going translucent along with the paper.
     steps.push(
-      `<feComponentTransfer><feFuncA type="linear" slope="${(1 / tol).toFixed(3)}" intercept="0"/></feComponentTransfer>`
+      `<feComponentTransfer><feFuncA type="linear" slope="${(1 / tol).toFixed(3)}" intercept="0"/></feComponentTransfer>`,
+      // Times the picture's own alpha: a cut-out's clear pixels are black at alpha 0, and
+      // 1 - luminance alone made them solid black.
+      '<feComposite in2="SourceGraphic" operator="in"/>'
     )
   }
 
@@ -88,14 +105,15 @@ export function filterMarkup({ white_key = 0, grayscale = false, tint = null, ti
     const mix = Math.min(1, Math.max(0, tint_opacity ?? 1))
     // A DUOTONE, not a flood. Flooding the colour through the alpha painted the whole layer one
     // flat block, because a photograph is opaque everywhere — the artwork simply disappeared.
-    // Mapping luminance onto the colour instead keeps every line and shadow, and just changes
-    // what colour the ink is.
+    // Luminance runs from the colour (black ink) to white (paper): every line and shadow stays,
+    // and the INK takes the colour. It used to run from black to the colour, so a black shape or
+    // line drawing stayed black whatever was picked (Bart 11-16: "vormen doesn't change color").
+    // After the saturate step R = G = B, so each row reads the red channel only.
+    const row = (c) => `${(1 - c).toFixed(4)} 0 0 0 ${c.toFixed(4)} `
     steps.push('<feColorMatrix type="saturate" values="0"/>')
     steps.push(
       '<feColorMatrix type="matrix" values="' +
-      `${r} 0 0 0 0 ` +
-      `0 ${g} 0 0 0 ` +
-      `0 0 ${b} 0 0 ` +
+      row(r) + row(g) + row(b) +
       '0 0 0 1 0"/>' +
       (mix < 1 ? ' ' : '')
     )

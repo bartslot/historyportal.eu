@@ -17,9 +17,20 @@ Schedule::command('elevenlabs:warm')->cron('*/50 * * * *');
 // The overlap lock expires after 15 minutes, not Laravel's default 24 hours: when SiteGround kills a
 // worker the lock stays behind, and lesson generation used to stop for a day (infra audit 2026-10-17).
 // 15 minutes is above the longest job (the WorldLabs skybox, 720 s), so a live worker is never doubled.
-Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=2')
+// A teacher's re-narrate goes on 'narrate' and is served first (Step3SceneConfigurator::regenerate).
+Schedule::command('queue:work --queue=narrate,default --stop-when-empty --max-time=55 --tries=2')
     ->everyMinute()
     ->withoutOverlapping(15)
+    ->runInBackground();
+
+// Narration has a worker of its own (Bart 11-24: one word re-narrated took minutes). The shared worker above can be
+// busy for up to ten minutes on one job, such as a picture waiting for ChatGPT on Bart's Mac, and while it runs the
+// overlap lock keeps every other pass out, so a re-narrate queued behind it waited that long. This one only takes
+// 'narrate' and keeps listening for the whole minute (--sleep=1, no --stop-when-empty), so a click starts within a
+// second or two even when the after-response pass in Step3SceneConfigurator::regenerate does not run.
+Schedule::command('queue:work --queue=narrate --max-time=55 --sleep=1 --tries=2 --timeout=240')
+    ->everyMinute()
+    ->withoutOverlapping(5)
     ->runInBackground();
 
 // Publish lessons whose scheduled publish time has arrived (schedule:run fires every minute).
@@ -46,3 +57,6 @@ Schedule::command('model:prune', ['--model' => [\App\Models\TestSession::class]]
 Schedule::command('model:prune', ['--model' => [\App\Models\PredictionAnswer::class]])->dailyAt('03:40')->withoutOverlapping(30);
 
 Schedule::call(fn () => app(\App\Services\Lessons\HarbourRace::class)->prune())->hourly()->name('races:prune')->withoutOverlapping(30);
+
+// Email each finished class session's results to its teacher(s) (results:email-due).
+Schedule::command('results:email-due')->everyFiveMinutes()->withoutOverlapping(10);

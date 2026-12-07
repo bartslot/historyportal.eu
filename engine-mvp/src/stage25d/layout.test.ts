@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bonesAt, bandOf, bandPose, BAND_NEAR_M, cameraFront, fovRad, HOUSE_PITCH_DEG, isBandPicture, distanceOf, groundHeight, isGroundStrip, landHeight, liesFlat, stripBottom, autoHorizon, bandBottom, bandHeight, bandSlot, bandWidth, GROUND_SLOT, cameraAt, DEPTH_Z, HOUSE, stainIndex, layerAt, motionOf, placeLayer, renderScale, sceneDuration, setShotDuration, setShotPose, shotAt, shotsEnd, nextTier, TIER0, ADAPT, viewWidthAt, type Tier } from './layout'
-import { cameraWobble } from './layout'
+import { BACKDROP_UPSCALE, bandCopyWidth, bombU, sharpWidth, skyCover, COVER_MARGIN, bonesAt, bandOf, bandPose, BAND_NEAR_M, cameraFront, fovRad, HOUSE_PITCH_DEG, isBandPicture, distanceOf, groundHeight, isGroundStrip, landHeight, liesFlat, stripBottom, autoHorizon, bandBottom, bandHeight, bandSlot, bandWidth, GROUND_SLOT, cameraAt, DEPTH_Z, HOUSE, stainIndex, layerAt, motionOf, placeLayer, renderScale, sceneDuration, setShotDuration, setShotPose, shotAt, shotsEnd, nextTier, TIER0, ADAPT, viewWidthAt, type Tier } from './layout'
+import { cameraWobble, faceAt, tileU, inGroup, withGroups } from './layout'
 import type { Scene } from './types'
 import { LessonDoc } from './edits'
 import type { Asset } from './types'
@@ -43,12 +43,13 @@ describe('placeLayer', () => {
       expect(p.uRepeat).toBe(1)
     }
   })
-  it('an untiled bg strip is never narrower than the view at its depth', () => {
+  it('an untiled bg strip is never narrower than the view at its depth, nor blown up past BACKDROP_UPSCALE', () => {
     const strip: Asset = { ...hills, w: 1536, h: 475, height_m: 2, tileable_x: false }
     const p = placeLayer(strip, { depth: 'bg', x: 0.5 }, 0)
-    expect(p.w).toBeCloseTo(viewWidthAt(DEPTH_Z.bg) * 1.6)
+    expect(p.w).toBeCloseTo(viewWidthAt(DEPTH_Z.bg) * 1.6)                // one painting covers the view (1.5x its px: fine far off)
     expect(p.w / p.h).toBeCloseTo(1536 / 475)
-    expect(placeLayer({ ...strip, height_m: 100 }, { depth: 'bg' }, 0).h).toBe(100)  // a taller strip keeps its size
+    const peaks = placeLayer({ ...strip, height_m: 100 }, { depth: 'bg' }, 0)   // its world size, but never past twice its px
+    expect(peaks.h).toBeCloseTo((BACKDROP_UPSCALE * sharpWidth(1536, peaks.z) * 475) / 1536)
     expect(placeLayer({ ...tree, height_m: 2 }, { depth: 'mid' }, 0).h).toBe(2)       // props are not covered
     const longhouse: Asset = { ...tree, layer: 'mid', w: 1200, h: 600, height_m: 6 }      // a prop placed far off (hunebedden sc09)
     expect(placeLayer(longhouse, { depth: 'bg', x: 0.3 }, 0)).toMatchObject({ h: 6, w: 12 })
@@ -109,10 +110,13 @@ describe('layerAt', () => {
 })
 
 describe('motionOf', () => {
-  it('uses the asset motion unless the layer overrides it', () => {
-    expect(motionOf(tree, { depth: 'fg' })).toEqual({ kind: 'sway', amount: 1, speed: 1 })
-    expect(motionOf(tree, { depth: 'fg', motion: 'none' }).kind).toBe('none')
-    expect(motionOf(tree, { depth: 'fg', motion: { amount: 2 } })).toEqual({ kind: 'sway', amount: 2, speed: 1 })
+  it('a library sway is no default: still until the teacher picks sway', () => {
+    expect(motionOf(tree, { depth: 'fg' })).toEqual({ kind: 'none', amount: 1, speed: 1 })
+    expect(motionOf(tree, { depth: 'fg', motion: 'sway' }).kind).toBe('sway')
+    expect(motionOf(tree, { depth: 'fg', motion: { kind: 'sway', amount: 2 } })).toEqual({ kind: 'sway', amount: 2, speed: 1 })
+  })
+  it('other library motions stay the default', () => {
+    expect(motionOf({ ...tree, motion: 'ripple' }, { depth: 'fg' }).kind).toBe('ripple')
   })
 })
 
@@ -386,6 +390,22 @@ describe('the ground pictures stand on (groundHeight)', () => {
   })
 })
 
+describe('terrain is never drawn larger than its px allow (Bart 11-15: "the terrain is bloated")', () => {
+  it('a backdrop keeps its world size up to twice its px, repeating mirrored to cover; a band stands at its own size', () => {
+    const small = { id: 'hills', layer: 'bg', tags: [], file: '', w: 512, h: 173, anchor: [0.5, 1], height_m: 20 } as Asset
+    const p = placeLayer(small, { depth: 'bg', x: 0.5 }, 0)
+    expect(p.h).toBeCloseTo((BACKDROP_UPSCALE * sharpWidth(512, p.z) * 173) / 512)   // a 512 px strip: twice its px, no more
+    expect(p.uRepeat % 2).toBe(1)                                         // odd: one copy centred, mirrored either side
+    expect(p.w).toBeGreaterThanOrEqual(viewWidthAt(p.z) * COVER_MARGIN)   // still covers a camera move
+    expect(placeLayer({ ...small, height_m: 20, w: 4096, h: 1384 }, { depth: 'bg' }, 0).uRepeat).toBe(1)   // sharp: one painting
+    const verge = { w: 4096, h: 744, height_m: 6 }                        // was three views (27 m tall) at 30 m
+    expect((bandCopyWidth(verge, 30) * 744) / 4096).toBeCloseTo(6)
+    expect(bandCopyWidth({ w: 1530, h: 408, height_m: 18 }, 30)).toBeCloseTo(sharpWidth(1530, 30))   // its px cap it first
+    const windows = Array.from({ length: 12 }, (_, i) => bombU((i + 0.4) * 0.5))   // a band's copies, mixed: never one strip twice running
+    windows.forEach((u, i) => { expect(u).toBeGreaterThanOrEqual(0); expect(u).toBeLessThanOrEqual(1); if (i) expect(Math.abs(u - windows[i - 1])).toBeGreaterThan(0.02) })
+  })
+})
+
 describe('a ground band with the teacher\'s values (bandPose)', () => {
   const band = { asset: 'meadow', z: 30 }
   const w0 = bandWidth(30), h0 = 10
@@ -475,7 +495,16 @@ describe('figures breathe by default', () => {
 
   it('the teacher can still turn it off, and an asset that names a motion keeps it', () => {
     expect(motionOf(fig, { asset: 'man', motion: 'none' } as never).kind).toBe('none')
-    expect(motionOf({ ...fig, motion: 'sway' } as Asset, { asset: 'man' } as never).kind).toBe('sway')
+    expect(motionOf({ ...fig, motion: 'flicker' } as Asset, { asset: 'man' } as never).kind).toBe('flicker')
+    expect(motionOf({ ...fig, motion: 'sway' } as Asset, { asset: 'man' } as never).kind).toBe('breathe')
+  })
+
+  it('a close-up (bust) does not breathe: the stretch swells a face; the teacher can still pick it', () => {
+    const bust = { id: 'fig-ana-bust-01', file: 'b.webp', layer: 'figure', tags: ['pose:bust'], motion: 'none' } as unknown as Asset
+    expect(motionOf(bust, { asset: bust.id } as never).kind).toBe('none')
+    expect(motionOf({ ...bust, id: 'fig-ana-bust-side-01-l', tags: [] } as Asset, { asset: 'x' } as never).kind).toBe('none')
+    expect(motionOf({ ...bust, id: 'x', tags: ['closeup'] } as Asset, { asset: 'x' } as never).kind).toBe('none')
+    expect(motionOf(bust, { asset: bust.id, motion: 'breathe' } as never).kind).toBe('breathe')
   })
 })
 
@@ -514,5 +543,116 @@ describe('bonesAt', () => {
   it('a bone with no key keeps the layer\'s turn while another one moves', () => {
     const layer = { depth: 'fg' as const, 'bone:chest': 5, keys: [{ t: 0, 'bone:head': 1 }] }
     expect(bonesAt(layer, 4)).toEqual({ chest: 5, head: 1 })
+  })
+})
+
+describe('skyCover: the sky reaches every frame the scene camera shows', () => {
+  it('a still house camera keeps the sky as before', () => expect(skyCover({})).toBe(COVER_MARGIN))
+  it('zoomed out wider and panned: wider', () => {
+    const k = skyCover({ camera: { from: { x: -2.4, y: 1.5, z: 0, fov: 75 }, to: { x: 0.3, fov: 50 } } as never })
+    expect(k).toBeGreaterThan(COVER_MARGIN * 1.6)
+  })
+  it('zoomed in only: unchanged', () => expect(skyCover({ camera: { from: { fov: 50 }, to: { fov: 30 } } as never })).toBe(COVER_MARGIN))
+})
+
+describe('a repeated ground band', () => {
+  it('maps a point on any copy into the one picture, every other copy mirrored', () => {
+    expect(tileU(0.5 / 7, 7, true)).toBeCloseTo(0.5)
+    expect(tileU(1.25 / 7, 7, true)).toBeCloseTo(0.75)   // the second copy is mirrored: its quarter is the picture's three quarters
+    expect(tileU(1.25 / 7, 7, false)).toBeCloseTo(0.25)  // a tileable picture repeats as it is
+    expect(tileU(2.25 / 7, 7, true)).toBeCloseTo(0.25)
+  })
+})
+
+describe('smooth keys (animation presets)', () => {
+  const keys = [{ t: 0, 'bone:thigh_n': 0, ease: 'smooth' as const }, { t: 1, 'bone:thigh_n': 10, ease: 'smooth' as const }, { t: 2, 'bone:thigh_n': 20, ease: 'smooth' as const }, { t: 3, 'bone:thigh_n': 30 }]
+  it('passes through every key', () => {
+    for (const k of keys) expect(bonesAt({ depth: 'fg', keys }, k.t).thigh_n).toBeCloseTo(k['bone:thigh_n'])
+  })
+  it('keeps moving through a key instead of stopping there', () => {
+    const at = (t: number) => bonesAt({ depth: 'fg', keys }, t).thigh_n
+    expect(at(1.05) - at(0.95)).toBeCloseTo(1, 1)   // a steady 10 a second runs on through the key at 1
+    expect(at(1.5)).toBeCloseTo(15)
+  })
+  it('never overshoots: a root that only goes forward never steps back between keys', () => {
+    const flat = [{ t: 0, x: 0, ease: 'smooth' as const }, { t: 1, x: 0.5, ease: 'smooth' as const }, { t: 1.2, x: 0.5, ease: 'smooth' as const }, { t: 2, x: 1 }]
+    let last = -Infinity
+    for (let t = 0; t <= 2; t += 0.01) {
+      const x = layerAt({ depth: 'fg', keys: flat }, t).x
+      expect(x).toBeGreaterThanOrEqual(last - 1e-9)
+      last = x
+    }
+  })
+  it('a joint\'s speed does not jump at a key, even where it turns round', () => {
+    const turn = [{ t: 0, 'bone:shin_n': 0, ease: 'smooth' as const }, { t: 0.5, 'bone:shin_n': 60, ease: 'smooth' as const }, { t: 1, 'bone:shin_n': 70, ease: 'smooth' as const }, { t: 1.4, 'bone:shin_n': 10, ease: 'smooth' as const }, { t: 2, 'bone:shin_n': 0 }]
+    const at = (t: number) => bonesAt({ depth: 'fg', keys: turn }, t).shin_n
+    for (const key of [0.5, 1, 1.4]) {
+      const before = (at(key) - at(key - 0.001)) / 0.001, after = (at(key + 0.001) - at(key)) / 0.001
+      expect(Math.abs(after - before)).toBeLessThan(2)
+    }
+  })
+  it('comes to rest at the last key instead of stopping dead', () => {
+    const at = (t: number) => bonesAt({ depth: 'fg', keys }, t).thigh_n
+    expect(at(3) - at(2.99)).toBeLessThan(0.05)
+  })
+  it('a key without ease still eases in and out, so old lessons play as before', () => {
+    const plain = [{ t: 0, x: 0 }, { t: 1, x: 1 }, { t: 2, x: 2 }]
+    expect(layerAt({ depth: 'fg', keys: plain }, 0.99).x - layerAt({ depth: 'fg', keys: plain }, 0.97).x).toBeLessThan(0.002)
+  })
+})
+
+describe('faceAt', () => {
+  it('steps to the last face at or before t', () => {
+    const layer = { depth: 'fg' as const, keys: [{ t: 0, face: 'neutral' }, { t: 2, face: 'smile' }, { t: 1, x: 0.3 }] }
+    expect([faceAt(layer, 0), faceAt(layer, 1.9), faceAt(layer, 2), faceAt({ depth: 'fg' }, 1)]).toEqual(['neutral', 'neutral', 'smile', null])
+  })
+})
+
+describe('groups: a parent that carries its layers (Babylon TransformNode, in metres)', () => {
+  const rest = { x: 0.5, z: 20 }
+  const child = { x: 0.6, y: 0, z: 20, scale: 1, opacity: 1, rotation: 0 }
+
+  it('a group that has not moved changes nothing', () => {
+    const now = inGroup(child, 20, { id: 'g', rest }, 0)
+    expect(now.x).toBeCloseTo(0.6)
+    expect(now.z).toBeCloseTo(20)
+    expect(now.scale).toBe(1)
+  })
+
+  it('moved sideways, every layer moves the same metres: a nearer one moves further across the view', () => {
+    const g = { id: 'g', rest, x: 0.6 }   // its middle 10 % of the view at 20 m to the right
+    const far = inGroup(child, 20, g, 0)
+    const near = inGroup({ ...child, x: 0.5, z: 10 }, 10, g, 0)
+    expect(far.x).toBeCloseTo(0.7)
+    const metres = 0.1 * viewWidthAt(20)
+    expect((near.x - 0.5) * viewWidthAt(10) - 0).toBeCloseTo(metres)
+  })
+
+  it('scaled about its middle: sizes and distances from the middle grow together', () => {
+    const now = inGroup(child, 20, { id: 'g', rest, scale: 2 }, 0)
+    expect(now.scale).toBe(2)
+    expect(now.x).toBeCloseTo(0.7)
+    const deeper = inGroup({ ...child, x: 0.5, z: 30 }, 30, { id: 'g', rest, scale: 2 }, 0)
+    expect(deeper.z).toBeCloseTo(40)
+  })
+
+  it('turned clockwise on screen: a layer to the right of the middle goes down, and turns along', () => {
+    const now = inGroup(child, 20, { id: 'g', rest, rotation: 90 }, 0)
+    expect(now.x).toBeCloseTo(0.5)
+    expect(now.y).toBeCloseTo(-0.1 * viewWidthAt(20))
+    expect(now.rotation).toBe(90)
+  })
+
+  it('its fade multiplies the layer\'s, and its keys move it over time', () => {
+    const g = { id: 'g', rest, opacity: 0.5, keys: [{ t: 0, x: 0.5 }, { t: 2, x: 0.7 }] }
+    expect(inGroup({ ...child, opacity: 0.8 }, 20, g, 0).opacity).toBeCloseTo(0.4)
+    expect(inGroup(child, 20, g, 2).x).toBeCloseTo(0.8)
+  })
+
+  it('layerAt carries a grouped layer; withGroups resolves the group and leaves a missing one alone', () => {
+    const layers = withGroups([{ depth: 'mid', x: 0.6, z: 20, group: 'g' }, { depth: 'mid', x: 0.6, group: 'gone' }], [{ id: 'g', rest, x: 0.6 }])
+    expect(layerAt(layers[0], 0).x).toBeCloseTo(0.7)
+    expect(layers[1]._group).toBeUndefined()
+    expect(layerAt(layers[1], 0).x).toBeCloseTo(0.6)
   })
 })

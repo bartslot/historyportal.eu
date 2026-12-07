@@ -102,4 +102,19 @@ class LessonReportTest extends TestCase
         $this->assertStringContainsString("'=1+1", $csv);
         $this->assertDoesNotMatchRegularExpression('/(?:^|,)=1\+1(?:,|$)/m', $csv);
     }
+
+    public function test_it_opens_on_the_latest_session_and_can_show_all(): void
+    {
+        $this->travel(5)->hours();
+        QuizScore::create(['lesson_id' => $this->lesson->id, 'nickname' => 'Noor', 'score' => 10, 'correct' => 1, 'total' => 1]);
+
+        Livewire::actingAs($this->teacher)
+            ->test(LessonReport::class, ['lesson' => $this->lesson])
+            ->assertSee('Latest session')
+            ->assertSee('Noor')
+            ->assertDontSee('Daan B.')
+            ->set('session', 'all')
+            ->assertSee('Daan B.')
+            ->assertSee('Noor');
+    }
 }

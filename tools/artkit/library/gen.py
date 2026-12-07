@@ -28,6 +28,8 @@ from chatgpt_mcp import ask_chatgpt, make_image  # noqa: E402  the same codex ch
 LIBRARY = prompts.MEDIA / 'library'
 TIMEOUT_S = 600
 JUDGE_GATE = 7.0
+# a band is a standing picture to the stage (layer mid, its tags make it a ground band)
+LIBRARY_LAYER = {'band': 'mid', 'field': 'mid', 'terrain': 'ground', 'horizon': 'mid'}
 
 
 def rgb(path: Path) -> np.ndarray:
@@ -37,11 +39,11 @@ def rgb(path: Path) -> np.ndarray:
 def ink_stage(job: dict, sheet: dict, work: Path, tries: int) -> dict:
     for t in range(tries):
         out = work / 'ink.png'
-        make_image(prompts.ink_prompt(sheet['layer'], job['era'], sheet['subject']), str(out), [str(prompts.INK_ANCHOR)], False, TIMEOUT_S)
+        make_image(prompts.ink_prompt(sheet['layer'], job['era'], sheet['subject'], view=sheet.get('view', 'three-quarter')), str(out), [str(prompts.INK_ANCHOR)], False, TIMEOUT_S)
         img = rgb(out)
-        inside = None if sheet['layer'] in ('sky', 'bg', 'ground') else cut.alpha_matte(img, cut.border_paper(img), islands=False) > 0.1
+        inside = None if sheet['layer'] in ('sky', 'bg', 'ground', 'terrain') else cut.alpha_matte(img, cut.border_paper(img), islands=False) > 0.1
         cov = qa.ink_coverage(img, inside)
-        gate = {'ink_coverage': round(cov, 4), 'ink_ok': qa.ink_ok(sheet['layer'], cov), 'try': t + 1}
+        gate = {'ink_coverage': round(cov, 4), 'ink_ok': qa.ink_ok(sheet['layer'], cov, sheet.get('view', 'three-quarter')), 'try': t + 1}
         print(f"  {sheet['id']}/ink try {t + 1}: coverage {cov:.3f} {'ok' if gate['ink_ok'] else 'OUT OF BAND'}")
         if gate['ink_ok']:
             return gate
@@ -50,11 +52,11 @@ def ink_stage(job: dict, sheet: dict, work: Path, tries: int) -> dict:
 
 def colour_stage(job: dict, sheet: dict, work: Path, tries: int) -> dict:
     ink = rgb(work / 'ink.png')
-    hexes = prompts.palette_hexes(job['era'])
+    hexes = prompts.palette_hexes(job['era']) + sheet.get('hexes', [])   # a sky's own light adds its colours
     for t in range(tries):
         v = next(c for c in string.ascii_lowercase if not (work / f'colour_{c}.png').exists())
         out = work / f'colour_{v}.png'
-        make_image(prompts.colour_prompt(sheet['layer'], job['era'], out.name), str(out),
+        make_image(prompts.colour_prompt(sheet['layer'], job['era'], out.name, sheet.get('light')), str(out),
                    [str(work / 'ink.png'), str(prompts.COLOUR_ANCHOR)], False, TIMEOUT_S)
         img = rgb(out)
         kept = qa.ink_kept(ink, img)
@@ -94,15 +96,17 @@ def cut_stage(job: dict, sheet: dict, work: Path, gates: dict) -> list[dict]:
     out = LIBRARY / job['bundle']
     entries = []
     for spec, p in zip(sheet['assets'], pieces):
-        im = Image.fromarray(p['rgba'], 'RGBA')
+        tiles = spec.get('tileable_x', sheet['layer'] in ('sky', 'bg', 'ground', 'terrain'))
+        seam = {'band': cut.tile_seam, 'horizon': cut.tile_seam, 'terrain': cut.tile_seam, 'ground': cut.tile_both}.get(sheet['layer']) if tiles else None
+        im = Image.fromarray(seam(p['rgba']) if seam else p['rgba'], 'RGBA')
         im.save(out / f"{spec['id']}.webp", quality=90, method=6)
-        entries.append({'id': spec['id'], 'layer': sheet['layer'], 'tags': spec['tags'], 'file': f"{spec['id']}.webp",
-                        'w': im.width, 'h': im.height, 'anchor': p['anchor'], 'height_m': spec['height_m'],
-                        'tileable_x': sheet['layer'] in ('sky', 'bg', 'ground'), 'motion': spec.get('motion', 'none'),
+        entries.append({'id': spec['id'], 'layer': LIBRARY_LAYER.get(sheet['layer'], sheet['layer']), 'tags': spec['tags'],
+                        'file': f"{spec['id']}.webp", 'w': im.width, 'h': im.height, 'anchor': p['anchor'], 'height_m': spec['height_m'],
+                        'tileable_x': tiles, **({'tileable_y': True} if sheet['layer'] == 'ground' else {}), **({'perspective': True} if sheet['layer'] == 'terrain' else {}), **({'horizon': spec['horizon']} if spec.get('horizon') else {}), 'motion': spec.get('motion', 'none'),
                         'era': job.get('era_label', job['era']),
                         'qa': {'sheet': sheet['id'], 'variant': v, 'ink_coverage': gates['ink']['ink_coverage'],
                                'palette_de': gates['colour']['palette_de'], 'ink_kept': gates['colour']['ink_kept'],
-                               'score': gates.get('judge'), 'alpha_ok': sheet['layer'] not in ('sky', 'ground')}})
+                               'score': gates.get('judge'), 'alpha_ok': sheet['layer'] not in ('sky', 'ground', 'terrain')}})
     return entries
 
 
@@ -121,6 +125,7 @@ def main() -> None:
     ap.add_argument('--only', nargs='*')
     ap.add_argument('--tries', type=int, default=3)
     ap.add_argument('--judge', action='store_true')
+    ap.add_argument('--accept', metavar='REASON', help='a person looked and passes the --only sheets past a failed gate; the reason is kept in gates.json')
     a = ap.parse_args()
     job = json.loads(Path(a.job).read_text())
     if job['era'] not in prompts.PALETTE:
@@ -136,6 +141,12 @@ def main() -> None:
         work.mkdir(parents=True, exist_ok=True)
         gf = work / 'gates.json'
         gates = json.loads(gf.read_text()) if gf.exists() else {}
+        if a.accept:   # never silent: only named sheets, and the reason stays beside the gate it overrides
+            if not a.only:
+                raise SystemExit('--accept needs --only: a person passes sheets they looked at, never a whole job')
+            for g, key in (('ink', 'ink_ok'), ('colour', 'colour_ok')):
+                if g in gates and not gates[g].get(key):
+                    gates[g] = {**gates[g], key: True, 'accepted_by': a.accept}
         if a.stage in ('ink', 'all'):
             gates['ink'] = ink_stage(job, sheet, work, a.tries)
         if a.stage in ('colour', 'all') and gates.get('ink', {}).get('ink_ok'):

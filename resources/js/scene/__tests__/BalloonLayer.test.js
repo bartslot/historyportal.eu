@@ -129,6 +129,18 @@ describe('BalloonLayer: balloons added in the editor', () => {
     expect(layer.lines.map(l => l.id)).toEqual(['bal_1'])
   })
 
+  it('keeps a balloon the timeline eye switched off hidden through every relayout, and shows it again', () => {
+    // Sweep 11-16: the eye set visibility from outside and the next layout wiped it.
+    const layer = new BalloonLayer(document.createElement('div'), () => null)
+    layer.setLines([balloon])
+    const el = layer.shown.get(0)
+    layer.setHidden('bal_0', true)
+    layer._relayout()
+    expect(el.style.visibility).toBe('hidden')
+    layer.setHidden('bal_0', false)
+    expect(el.style.visibility).toBe('')
+  })
+
   it('draws a thought as a cloud, with no speech tail', () => {
     const host = document.createElement('div')
     const layer = new BalloonLayer(host, () => null)
@@ -137,6 +149,29 @@ describe('BalloonLayer: balloons added in the editor', () => {
     expect(el.dataset.kind).toBe('thought')
     expect(el.querySelector('.lp-balloon__cloud path').getAttribute('d')).toMatch(/^M /)
     expect(el.querySelector('.lp-balloon__tail .ink').getAttribute('d')).toBe('')
+  })
+
+  it('draws a sound word as ComicAmerica letters alone: no cloud, no tail, plain balloons untouched', () => {
+    const host = document.createElement('div')
+    const layer = new BalloonLayer(host, () => null)
+    layer.setLines([
+      { ...balloon, kind: 'sound', text: 'Land!', tail: { tip: [0.5, 0.9] } },
+      { ...balloon, text: 'Gewoon praten' },
+    ])
+    const [sound, speech] = host.querySelectorAll('.lp-balloon')
+    expect(sound.dataset.kind).toBe('sound')
+    const letters = sound.querySelector('.lp-balloon__bubble > .lp-comic-america')
+    expect(letters.dataset.t).toBe('Land!')
+    expect(letters.textContent).toBe('Land!')
+    expect(sound.querySelector('.lp-balloon__cloud path').getAttribute('d')).toBe('')
+    expect(sound.querySelector('.lp-balloon__tail .ink').getAttribute('d')).toBe('')
+
+    layer.patchLine('bal_0', { text: 'Boem' })
+    expect(sound.querySelector('.lp-comic-america').dataset.t).toBe('Boem')
+
+    expect(speech.dataset.kind).toBe('speech')
+    expect(speech.querySelector('.lp-comic-america')).toBeNull()
+    expect(speech.querySelector('.lp-balloon__bubble').textContent).toBe('Gewoon praten')
   })
 
   it('in the editor a balloon shows during its own time, and stays while it is selected', () => {
@@ -152,6 +187,19 @@ describe('BalloonLayer: balloons added in the editor', () => {
     layer.markSelected(null)
     layer.update(9)
     expect(layer.shown.size).toBe(0)
+  })
+
+  it('a selected balloon outside its time is only its selection outline, so the stage agrees with its bar (Bart 11-16)', () => {
+    const layer = new BalloonLayer(document.createElement('div'), () => null, { editable: true })
+    layer.setLines([{ ...balloon, id: 'bal_0', start: 1.15, end: 2.95 }])
+    layer.markSelected('bal_0')
+    layer.update(0)
+    const el = layer.shown.get(0)
+    // data-ghost: app.css hides the balloon and keeps the selection outline where it sits
+    expect(el.hasAttribute('data-ghost')).toBe(true)
+
+    layer.update(2)   // inside its bar: the class sees it, so it is drawn in full
+    expect(el.hasAttribute('data-ghost')).toBe(false)
   })
 })
 
@@ -170,3 +218,22 @@ describe('patchLine', () => {
     expect(layer._place).toHaveBeenCalledWith(el, expect.objectContaining({ text: 'new' }))
   })
 })
+
+describe('a balloon whose speaker moves', () => {
+  it('moves with its speaker: bubble and tail tip shift by how far the figure moved (Bart 11-16)', () => {
+    const host = document.createElement('div')
+    Object.defineProperty(host, 'clientWidth', { value: 1000 })
+    Object.defineProperty(host, 'clientHeight', { value: 500 })
+    let shift = [0, 0]
+    const layer = new BalloonLayer(host, () => null, { figureShift: () => shift })
+    const line = { id: 'bal_0', speaker: 'visscher', text: 'x', figure: { asset_id: 111, mouth: [0.5, 0.1] }, at: [0.5, 0.2], tail: { tip: [0.88, 0.48] } }
+    layer.setLines([line])
+
+    expect(layer._fromMouth(layer.lines[0], [0.88, 0.48], null)).toEqual([0.88, 0.48])
+    shift = [100, -20]
+    expect(layer._fromMouth(layer.lines[0], [0.88, 0.48], null).map((v) => +v.toFixed(3))).toEqual([0.98, 0.44])
+    // a tip dragged while he stands there is saved at his saved spot, so it does not jump on reload
+    expect(layer.storedPoint('bal_0', [0.98, 0.44]).map((v) => +v.toFixed(3))).toEqual([0.88, 0.48])
+  })
+})
+

@@ -10,7 +10,9 @@
  *               facing: the side the face looks to (1 = right), where the balloon goes, so the
  *               tail comes in at an angle from in front of the face; 0 = unknown, toward the middle.
  *               null, or a figure not on stage = off-frame (a letter, a voice): no tail.
- *   kind      — 'speech' (default) or 'thought': a cloud with a trail of circles, no tail.
+ *   kind      — 'speech' (default) or 'thought': a cloud with a trail of circles, no tail; or
+ *               'sound': a sound word or a shouted word, the words alone in ComicAmerica (no
+ *               bubble, no tail; brand-kit.css .lp-comic-america).
  *   at        — [x, y] 0..1 of the host: where the teacher put the balloon's middle. Without it
  *               the balloon sits above its speaker's mouth (or top middle, off-frame).
  *   tail      — { tip: [x, y] 0..1 of the host, bend }: where the tail points, dragged out in the
@@ -24,6 +26,7 @@
 import { EASE } from '../easing.js'
 import { DEFAULT_BEND, clampToView, cloudPath, outlinePoint, outlineT, tailRoot, tailShape, thoughtRoot, thoughtTrail, tipShortOf } from './balloon-shape.js'
 import { playEntrance } from './animations.js'
+import { letterComicAmerica } from '../comic-america.js'
 
 /** Reference width the house rules are measured at. */
 const REF_WIDTH = 1920
@@ -58,6 +61,18 @@ export const MIN_FONT_PX = 13
 /** The widest bubble and the narrowest one kept on the face's side, in ems of its own words. */
 const MAX_WIDTH_EM = MAX_WIDTH_REF / FONT_REF
 const MIN_ROOM_EM = 140 / FONT_REF
+
+/** A sound word's letters against a balloon's words: big, it is shouted. */
+const SOUND_SCALE = 1.8
+
+const KINDS = ['speech', 'thought', 'sound']
+const kindOf = (line) => (KINDS.includes(line?.kind) ? line.kind : 'speech')
+
+/** A balloon's words into its bubble: a sound word lettered, the others as plain text (lesson copy). */
+function setWords (bubble, line) {
+  if (kindOf(line) === 'sound') letterComicAmerica(bubble, line.text)
+  else bubble.textContent = line.text
+}
 
 const ENTER_MS = 260
 const EXIT_MS = 180
@@ -161,6 +176,9 @@ const defaultFigureBox = (assetId, figure = null) => {
 
   return img ? img.getBoundingClientRect() : null
 }
+
+/** How far a figure layer stands from its saved spot now, px (ArtworkOverlay.shiftPx through its node), or null. */
+const defaultFigureShift = (assetId) => document.querySelector(`[data-layer-id="art_${assetId}"]`)?._shiftPx?.() ?? null
 
 /** A stored point [x, y] as fractions of the host (0..1), or null when it is not one. */
 export const fractionPoint = (p) => (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? p : null)
@@ -281,12 +299,14 @@ export class BalloonLayer {
   constructor (host, figureBox = defaultFigureBox, opts = {}) {
     this.host = host
     this.figureBox = figureBox
+    this.figureShift = opts.figureShift ?? defaultFigureShift
     this.editable = !!opts.editable
     this.opts = opts
     this._raf = 0
     this.lines = []
     this.shown = new Map() // line index → element
     this._selectedId = null
+    this._hidden = new Set()   // balloon ids the timeline's eye has switched off
     this._t = 0
     if (typeof ResizeObserver === 'function') {
       this._ro = new ResizeObserver(() => this._relayout())
@@ -307,9 +327,13 @@ export class BalloonLayer {
     this._t = Number(t) || 0
     this.lines.forEach((line, i) => {
       // No end = up to the scene's end. In the editor too (Bart 11-05), only the selected one stays, to be worked on.
-      const on = (this._t >= (Number(line.start) || 0) && this._t < (line.end ?? Infinity)) || (this.editable && line.id === this._selectedId)
+      const inTime = this._t >= (Number(line.start) || 0) && this._t < (line.end ?? Infinity)
+      const on = inTime || (this.editable && line.id === this._selectedId)
       if (on && !this.shown.has(i)) this._show(i, line)
       else if (!on && this.shown.has(i)) this._hide(i)
+      // ...but outside its bar it is only its selection outline, not the balloon (Bart 11-16: "outline, not
+      // the balloon itself"): the stage agrees with the timeline and the teacher can still take hold of it.
+      this.shown.get(i)?.toggleAttribute('data-ghost', on && !inTime)
     })
   }
 
@@ -330,7 +354,7 @@ export class BalloonLayer {
     this.lines = this.lines.map((l, j) => (j === i ? { ...l, ...patch } : l))
     const el = this.shown.get(i)
     if (!el) return
-    if ('text' in patch) el.querySelector('.lp-balloon__bubble').textContent = patch.text   // textContent: lesson copy
+    if ('text' in patch) setWords(el.querySelector('.lp-balloon__bubble'), this.lines[i])
     this._place(el, this.lines[i])
   }
 
@@ -349,6 +373,13 @@ export class BalloonLayer {
     return balloonValue(this.lines[i], property, this.shown.get(i)?._drawn)
   }
 
+  /** The timeline's eye: hide or show one balloon (by editor id) until it is switched back. */
+  setHidden (id, hidden) {
+    if (hidden) this._hidden.add(id)
+    else this._hidden.delete(id)
+    this._relayout()
+  }
+
   /** The editor's selection: ring the balloon (and show its tail handle); null clears it. */
   markSelected (id) {
     this._selectedId = id ?? null
@@ -363,7 +394,7 @@ export class BalloonLayer {
     const el = document.createElement('div')
     el.className = 'lp-balloon'
     el.dataset.speaker = line.speaker
-    el.dataset.kind = line.kind === 'thought' ? 'thought' : 'speech'
+    el.dataset.kind = kindOf(line)
     el.dataset.balloonId = line.id
     // The cloud of a thought sits under the words. The tail is painted OVER the bubble: under it,
     // the bubble's shadow greyed the tail. Its fill also covers the bubble's outline where they
@@ -374,7 +405,7 @@ export class BalloonLayer {
       + '<path class="ink" fill="none" stroke="#1b1712" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
       + '<g class="trail" fill="#fffdf7" stroke="#1b1712" stroke-width="2"></g></svg>'
     // textContent, never innerHTML: the words are lesson copy.
-    el.querySelector('.lp-balloon__bubble').textContent = line.text
+    setWords(el.querySelector('.lp-balloon__bubble'), line)
     if (this._selectedId === line.id) el.setAttribute('data-selected', '')
     this.host.appendChild(el)
     this.shown.set(i, el)
@@ -429,17 +460,34 @@ export class BalloonLayer {
    * its tail tip counted from the speaker's mouth, so the two move as one; any other point is the stage's own.
    */
   _fromMouth (line, p, mouth) {
-    if (!p || !line.group) return p
+    if (!p) return p
+    if (!line.group) {
+      // Its speaker walked (a keyframe, a map pan): the balloon walks along, bubble and tip together.
+      const [dx, dy] = this._speakerShift(line)
+      return dx || dy ? [p[0] + dx, p[1] + dy] : p
+    }
     if (!mouth) return null
     return [mouth[0] / (this.host.clientWidth || 1) + p[0], mouth[1] / (this.host.clientHeight || 1) + p[1]]
+  }
+
+  /** How far the balloon's speaker stands from its saved spot now, as host fractions; [0, 0] without one. */
+  _speakerShift (line) {
+    const s = line.figure ? this.figureShift(line.figure.asset_id) : null
+    if (!s) return [0, 0]
+    return [s[0] / (this.host.clientWidth || 1), s[1] / (this.host.clientHeight || 1)]
   }
 
   /** The other way round: a point on the stage (host fractions) as the line stores it. */
   storedPoint (id, p) {
     const line = this.lines[this.indexOf(id)]
+    const r = (v) => Math.round(v * 1e4) / 1e4
+    if (line && !line.group) {
+      // saved where it sits when its speaker stands on his saved spot, so it does not jump on reload
+      const [dx, dy] = this._speakerShift(line)
+      return dx || dy ? [r(p[0] - dx), r(p[1] - dy)] : p
+    }
     const mouth = line?.group ? this._mouth(line) : null
     if (!mouth) return p
-    const r = (v) => Math.round(v * 1e4) / 1e4
     return [r(p[0] - mouth[0] / (this.host.clientWidth || 1)), r(p[1] - mouth[1] / (this.host.clientHeight || 1))]
   }
 
@@ -447,7 +495,7 @@ export class BalloonLayer {
   middleOf (id) {
     const i = this.indexOf(id)
     if (i < 0) return null
-    return this.lines[i].group ? (this.shown.get(i)?._drawn?.center ?? null) : fractionPoint(this.lines[i].at)
+    return this.lines[i].group ? (this.shown.get(i)?._drawn?.center ?? null) : this._fromMouth(this.lines[i], fractionPoint(this.lines[i].at), null)
   }
 
   /**
@@ -485,10 +533,11 @@ export class BalloonLayer {
     const h = this.host.clientHeight
     const k = w / REF_WIDTH
     const view = this._view()
-    const thought = line.kind === 'thought'
+    const thought = kindOf(line) === 'thought'
+    const sound = kindOf(line) === 'sound'
     // Scale grows the words, the box, the tail root and the circles; the ink line stays one pencil.
     const scale = Number.isFinite(line.scale) ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, line.scale)) : 1
-    const font = this._font(k, scale, w)
+    const font = this._font(k, scale, w) * (sound ? SOUND_SCALE : 1)
     const ink = `${INK_PX}px`
     el.style.opacity = Number.isFinite(line.opacity) ? String(line.opacity) : ''
     for (const node of el.querySelectorAll('.lp-balloon__cloud path, .lp-balloon__tail .ink, .lp-balloon__tail .trail')) node.setAttribute('stroke-width', ink)
@@ -498,7 +547,8 @@ export class BalloonLayer {
       borderWidth: ink,
       maxWidth: `${Math.min(0.8 * (view.x1 - view.x0), MAX_WIDTH_EM * font)}px`,
       // A cloud's scallops eat into its box: the words get more room from the edge.
-      padding: thought ? `${0.95 * font}px ${1.3 * font}px` : `${0.55 * font}px ${0.9 * font}px`,
+      // A sound word has no box: only room for its outline and its drop.
+      padding: thought ? `${0.95 * font}px ${1.3 * font}px` : sound ? `${0.1 * font}px ${0.2 * font}px ${0.2 * font}px` : `${0.55 * font}px ${0.9 * font}px`,
       left: '0px',
       top: '0px',
       // Its own width: an absolutely placed box otherwise shrinks to the room left before its
@@ -509,7 +559,9 @@ export class BalloonLayer {
     const mouth = this._mouth(line)
     const at = this._fromMouth(line, fractionPoint(line.at), mouth)
     // A grouped balloon whose speaker is out of frame has nowhere to be.
-    el.style.visibility = line.group && !mouth ? 'hidden' : ''
+    // ...and one the timeline's eye switched off is not drawn either. Set here, where the layout
+    // writes visibility every frame: an inline style from outside was wiped at once (sweep 11-16).
+    el.style.visibility = this._hidden.has(line.id) || (line.group && !mouth) ? 'hidden' : ''
     const { side, room } = mouth && !at ? balloonSide(mouth, line.figure?.facing || 0, { w, h }, view) : { side: null, room: Infinity }
     // Narrower (more lines) rather than off the face's side.
     bubble.style.maxWidth = `${Math.max(MIN_ROOM_EM * font, Math.min(parseFloat(bubble.style.maxWidth), room))}px`
@@ -524,7 +576,7 @@ export class BalloonLayer {
     const rect = { left, top, w: bubble.offsetWidth || box.w, h: bubble.offsetHeight || box.h }
     this._drawCloud(el, rect, thought)
 
-    const tip = this._tip(line, rect, mouth, view, w, h, font)
+    const tip = sound ? null : this._tip(line, rect, mouth, view, w, h, font)
     const shape = tip ? this._drawTail(el, rect, tip, line, thought, font) : this._drawTail(el, rect, null)
     // What is drawn, as fractions of the host: the timeline reads a balloon nobody keyed from this.
     el._drawn = {

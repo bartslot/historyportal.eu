@@ -19,7 +19,11 @@
  * pan and zoom instead of sliding off it.
  */
 import { playEntrance, playExit } from './animations.js'
+import { isYouTubeSrc, lessonYouTubeSrc, controlYouTube } from './youtube-control.js'
 import { t } from '../i18n.js'
+import { handleCss, cropHandleCss } from './stage-handle.js'
+import { normalizeCrop, cropFactors, sameCrop, boxToPicture, dragSide, fromScreen, toScreen, centreShift, applyCropToImg, ghostCss } from './layer-crop.js'
+import { passPress } from './pass-press.js'
 import { applyLayerFilter } from './layer-filters.js'
 import { alphaAt, DRAWN_ALPHA, loadAlphaMask, picturePoint } from './diorama/alpha-mask.js'
 import { applyAmbient, trackStage } from './ambient.js'
@@ -71,10 +75,23 @@ const HANDLES = [
   { name: 'e', axis: 'x', pos: 'right:-5px; top:calc(50% - 5px);', cursor: 'ew-resize' },
 ]
 
-/** The look of a layer handle on the stage (the corner dots); speech balloons use it too. */
-export const handleCss = (pos, cursor) => `position:absolute; ${pos} width:10px; height:10px; pointer-events:auto;
-  border-radius:50%; background:#fff; border:1px solid rgba(15,23,42,0.55); cursor:${cursor};
-  box-shadow:0 1px 3px rgba(0,0,0,0.4); touch-action:none;`
+/**
+ * On a picture the four middle handles crop instead (Bart 2026-11-30: "the crop can be the top middle, left middle,
+ * bottom middle and right middle handles ... the corners are still the rounded ones"). Drawn as short bars, so a
+ * crop handle never looks like a resize dot. `side` is the crop side it moves (layer-crop.js).
+ */
+const CROP_HANDLES = [
+  { side: 't', pos: 'top:-3px; left:calc(50% - 9px);', cursor: 'ns-resize', across: true },
+  { side: 'b', pos: 'bottom:-3px; left:calc(50% - 9px);', cursor: 'ns-resize', across: true },
+  { side: 'l', pos: 'left:-3px; top:calc(50% - 9px);', cursor: 'ew-resize', across: false },
+  { side: 'r', pos: 'right:-3px; top:calc(50% - 9px);', cursor: 'ew-resize', across: false },
+]
+
+/** A picture layer that can be cropped: not a 3D or video embed, an arrow or a sprite sheet. */
+export const croppable = (item) => !!item && !!item.url && !item.embed && item.kind !== 'arrow' && !item.frames
+
+/** The look of a layer handle on the stage (the corner dots); speech balloons and text boxes use it too. */
+export { handleCss }
 
 // Object-list / selection id namespace so artwork ids never collide with text-box ids.
 export const artObjId = (assetId) => `art_${assetId}`
@@ -106,9 +123,9 @@ export const artObjId = (assetId) => `art_${assetId}`
  * nothing on screen, which looks exactly like a save that did not take.
  */
 const SYNCABLE = [
-  'x', 'y', 'scale', 'height', 'width', 'rotation', 'opacity', 'blur', 'blend',
+  'x', 'y', 'scale', 'height', 'width', 'rotation', 'opacity', 'blur', 'blend', 'edge', 'crop', 'mask_shape',
   'white_key', 'grayscale', 'tint', 'tint_opacity', 'flip_x', 'flip_y',
-  ...SIT_KEYS, 'occlude', ...ARROW_KEYS,
+  ...SIT_KEYS, 'occlude', ...ARROW_KEYS, 'locked',
 ]
 
 /**
@@ -127,8 +144,14 @@ const WATCHED = [
   ...SYNCABLE,
   'depth', 'anchor', 'lng', 'lat', 'arrow_style',
   'anim', 'anim_delay', 'anim_ease', 'anim_duration',
-  'anim_out', 'anim_out_delay', 'anim_out_ease', 'anim_out_duration',
+  'anim_out', 'anim_out_delay', 'anim_out_ease', 'anim_out_duration', 'anim_until',
 ]
+
+/** 'painted' or 'straight'. Unset: a whole picture (cover) is painted, a cut-out is not. */
+export function layerEdge(l) {
+  if (l.edge === 'painted' || l.edge === 'straight') return l.edge
+  return l.kind === 'cover' ? 'painted' : 'straight'
+}
 
 export function layersIdentity(layers) {
   return JSON.stringify((Array.isArray(layers) ? layers : []).map(l => [
@@ -144,15 +167,15 @@ export function layersSignature(layers) {
     l.asset_id,
     String(l.url || (l.embed && l.embed.src) || '').split('?')[0],
     l.x, l.y, l.scale, l.height, l.width, l.depth, l.rotation,
-    l.blur, l.opacity, l.blend,
+    l.blur, l.opacity, l.blend, l.edge, JSON.stringify(normalizeCrop(l.crop)), l.mask_shape === 'circle',
     l.white_key, l.grayscale, l.tint, l.tint_opacity,
     l.anim, l.anim_delay, l.anim_ease, l.anim_duration,
-    l.anim_out, l.anim_out_delay, l.anim_out_ease, l.anim_out_duration,
+    l.anim_out, l.anim_out_delay, l.anim_out_ease, l.anim_out_duration, l.anim_until,
     l.kind,
     l.ambient, l.ambient_speed, l.ambient_amount,
-    l.anchor, l.lng, l.lat, l.flip_x, l.flip_y,
+    l.anchor, l.lng, l.lat, JSON.stringify(l.geo || null), l.flip_x, l.flip_y,
     l.waterline, l.reflection, l.contact_shadow, l.color_match, l.foam, l.speed, l.occlude,
-    l.end_x, l.end_y, l.bend, l.shaft, l.head, l.arrow_style,
+    l.end_x, l.end_y, l.bend, l.shaft, l.head, l.arrow_style, !!l.locked,
     l.embed ? JSON.stringify(l.embed.opts || null) : null,
     l.frames ? JSON.stringify(l.frames) : null,
   ]))
@@ -189,6 +212,12 @@ export function normalizeLayer(l) {
         // CSS mix-blend-mode. 'multiply' is what makes a scanned engraving or map sit ON the
         // scene by dropping its white paper, instead of floating in a white box.
         blend: l.blend || 'normal',
+        // The painted paper edge (paper-edge.js): 'painted' or 'straight'. A whole picture (cover)
+        // is painted unless the teacher says otherwise; a cut-out keeps its own outline.
+        edge: layerEdge(l),
+        // The sides cropped off (layer-crop.js) or null, and the Mask tab's shape: 'rect' or 'circle' (always round).
+        crop: normalizeCrop(l.crop),
+        mask_shape: l.mask_shape === 'circle' ? 'circle' : 'rect',
         // Colour treatment: knock the paper out, drain the colour, recolour the ink.
         white_key: Number.isFinite(l.white_key) ? l.white_key : 0,
         grayscale: !!l.grayscale,
@@ -204,6 +233,8 @@ export function normalizeLayer(l) {
         anim_out_delay: Number.isFinite(l.anim_out_delay) ? l.anim_out_delay : 0,
         anim_out_ease: l.anim_out_ease || 'exit',
         anim_out_duration: Number.isFinite(l.anim_out_duration) ? l.anim_out_duration : 600,
+        // When it leaves the stage, scene seconds: the end of its timeline bar. null: the scene's end.
+        anim_until: Number.isFinite(l.anim_until) ? l.anim_until : null,
         rotation: Number.isFinite(l.rotation) ? l.rotation : 0,   // degrees, clockwise
         // Mirroring. Absent means unflipped, so every layer authored before the Angle control
         // renders exactly as it did. NOT a rotation: a 180-degree turn and a horizontal flip look
@@ -224,6 +255,8 @@ export function normalizeLayer(l) {
         ...Object.fromEntries(SIT_KEYS.map(k => [k, Number.isFinite(l[k]) ? l[k] : null])),
         // Hidden where the backdrop is nearer (occlusion.js): 1 on, 0 off.
         occlude: l.occlude ? 1 : 0,
+        // Locked on the canvas (the right-click menu's Lock): a press goes through to what is under it.
+        locked: !!l.locked,
         // A sprite sheet over the picture (layer-frames.js): {url, count, columns, play, fps} or null.
         frames: l.frames && typeof l.frames === 'object' ? l.frames : null,
         // How tall the drawn thing really is, for "fit to this spot" (null: a standing person).
@@ -232,11 +265,41 @@ export function normalizeLayer(l) {
         anchor: l.anchor === 'map' && l.kind !== 'arrow' ? 'map' : 'screen',
         lng: Number.isFinite(l.lng) ? l.lng : null,
         lat: Number.isFinite(l.lat) ? l.lat : null,
+        geo: isGeo(l) ? l.geo : null,
+        // A line drawn with the pen (EditsDrawings): once pinned it follows the map exactly (so does every pinned picture now).
+        // The editor's payload says so (`drawing`); the saved layer itself carries the strokes.
+        drawing: l.drawing === true || (Array.isArray(l.strokes) && l.strokes.length > 0 && !!l.drawn),
         // A vector arrow (arrow-shape.js): its end and its shape. Every other kind ignores these.
         ...(l.kind === 'arrow' ? arrowParams(l) : {}),
         title: l.title || (l.embed && l.embed.title) || 'Icon',
   }
 }
+
+/**
+ * The size factor for a picture pinned before pinning kept the map's view (`geo`): 1 at the scene's opening zoom, and
+ * from there exactly the map's own, doubling per zoom step. It used to grow by sqrt 2 a step and stop at 0.4x / 2.5x,
+ * so the picture slid over the places around its own as the map zoomed (Bart 12-01: "the stuck to map assets drift").
+ * Bounded like geoZoomFactor only so a runaway zoom cannot make a node millions of px tall.
+ */
+export function pinZoomFactor(projector) {
+  const z = projector?.zoom?.()
+  const ref = projector?.refZoom?.()
+  if (!Number.isFinite(z) || !Number.isFinite(ref)) return 1
+  return Math.max(0.01, Math.min(100, 2 ** (z - ref)))
+}
+
+/** A drawing pinned to the map (EditsDrawings): `geo` is the map's zoom and the stage's px when it was drawn. */
+export const isGeo = (l) => Number.isFinite(l?.geo?.zoom) && l.geo.px > 0 && l.geo.w > 0
+
+/** Its size factor: exactly the map's own (doubles per zoom step, smaller on a bigger stage); `axis` 'x' for its width. */
+export function geoZoomFactor(projector, item, stagePx, axis = 'y') {
+  const z = projector?.zoom?.()
+  if (!Number.isFinite(z) || !(stagePx > 0) || !isGeo(item)) return 1
+  return Math.max(0.01, Math.min(100, 2 ** (z - item.geo.zoom) * (axis === 'x' ? item.geo.w : item.geo.px) / stagePx))
+}
+
+/** A stage position (%) off the stage pulled back in, far enough that the picture can be seen and grabbed. */
+const onStage = (v) => (!Number.isFinite(v) ? 50 : v >= 0 && v <= 100 ? v : Math.max(10, Math.min(90, v)))
 
 export class ArtworkOverlay {
   constructor(hostEl, { onChange = null, readonly = false } = {}) {
@@ -386,7 +449,23 @@ export class ArtworkOverlay {
       .filter(l => l && (l.url || l.embed || l.kind === 'arrow') && (l.asset_id != null))
       .map(normalizeLayer)
     this._projectPinned()
+    this._keepRest()
     this._render()
+  }
+
+  /** Each figure's saved spot, before the timeline or a map pan moves it: what shiftPx() counts from. */
+  _keepRest() {
+    for (const l of this._layers) l._rest = [l.x, l.y]
+  }
+
+  /**
+   * How far a figure stands from its saved spot now, px of the stage: the timeline moves it, a pinned one moves with the
+   * map. The balloon it speaks moves the same way (Bart 11-16: a balloon stayed put while its speaker walked away).
+   */
+  shiftPx(assetId) {
+    const item = this._layers.find(l => String(l.asset_id) === String(assetId))
+    if (!item?._rest) return null
+    return [((item.x - item._rest[0]) / 100) * (this.host.clientWidth || 0), ((item.y - item._rest[1]) / 100) * (this.host.clientHeight || 0)]
   }
 
   /**
@@ -397,6 +476,7 @@ export class ArtworkOverlay {
   setProjector(projector) {
     this._projector = projector || null
     this._projectPinned()
+    this._keepRest()
     this._render()
   }
 
@@ -421,34 +501,110 @@ export class ArtworkOverlay {
     const item = this._layers.find((l) => String(l.asset_id) === String(assetId))
     if (!item || !this._projector) return false
 
+    // A drawing that scales with the map keeps the size it has on screen now, pinned or not.
+    const geo = isGeo(item)
     if (item.anchor === 'map') {
+      if (geo) item.scale *= this._mapFactor(item)
       item.anchor = 'screen'
       item.lng = null
       item.lat = null
+      // Pinned to a place the map is not showing, the layer sits off the stage, and letting go of
+      // the pin would leave it there: unpinned, and still nowhere to be seen. Bring it into view.
+      const x = onStage(item.x)
+      const y = onStage(item.y)
+      if (x !== item.x || y !== item.y) {
+        item.x = x
+        item.y = y
+        const el = this.host.querySelector(`[data-layer-id="${artObjId(item.asset_id)}"]`)
+        if (el) {
+          el.style.left = `${item.x}%`
+          el.style.top = `${item.y}%`
+          this._syncChrome(item)
+        }
+      }
     } else {
       const ll = this._projector.unproject(item.x, item.y)
       if (!ll) return false
       item.anchor = 'map'
       item.lng = ll.lng
       item.lat = ll.lat
+      if (geo) item.scale /= this._mapFactor(item)
+      // Pinned by hand, a picture or drawing gets the map's view now: it keeps its size this moment and grows and
+      // shrinks exactly with the map from here on, so it covers the same place at every zoom (Bart 12-01).
+      else item.geo = this._viewGeo(this._projector.zoom?.())
     }
     this._emit(item)
     return item.anchor === 'map'
+  }
+
+  /** The map's zoom and this stage's size in px: what a drawing's `geo` holds. Null when unknown. */
+  _viewGeo(zoom) {
+    const r = this.host.getBoundingClientRect()
+    if (!Number.isFinite(zoom) || !(r.height > 0) || !(r.width > 0)) return null
+    return { zoom: Math.round(zoom * 10000) / 10000, px: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10 }
+  }
+
+  /**
+   * Pinned drawings saved without `geo` (pinned by hand before it was kept) grew by sqrt 2 a step, so a route traced
+   * over the map slid off it as soon as the camera zoomed (Bart 11-26: "when I play it drifts"). Give each the view it
+   * shows at the scene's opening zoom, where it looks exactly as before, and save it. Editor only.
+   * @returns {number} how many layers were given one
+   */
+  adoptDrawingGeo() {
+    if (this.readonly || !this._projector) return 0
+    // No opening zoom (a voyage's projector): such a picture never grew with the map, so it looks right at today's zoom.
+    const ref = this._projector.refZoom?.()
+    const zoom = Number.isFinite(ref) ? ref : this._projector.zoom?.()
+    let n = 0
+    for (const item of this._layers) {
+      if (item.anchor !== 'map' || !item.drawing || item.geo) continue
+      const geo = this._viewGeo(zoom)
+      if (!geo) continue
+      item.geo = geo
+      this._emit(item)
+      n++
+    }
+    if (n) this.refreshPositions()
+    return n
+  }
+
+  /**
+   * The stage the scene's keys were set in ({w, h} px, timeline.box), or null. A picture pinned to the map and moved by
+   * its x/y keys is keyed in % of that stage; a bigger stage shows more map at the same zoom, so the player scales the
+   * key about the centre by box/stage and the picture travels over the same places (Bart 11-30, the Hormuz stalls).
+   */
+  setKeyBox(box) {
+    this._keyBox = box?.w > 0 && box?.h > 0 ? box : null
+  }
+
+  /** A keyed x or y of a pinned picture, in this stage's %: the same place on the map as in the stage it was keyed in. */
+  _keyedOnMap(key, value) {
+    const box = this._keyBox
+    const r = box && this.readonly && this._projector ? this.host.getBoundingClientRect() : null
+    const live = key === 'x' ? r?.width : r?.height
+    if (!(live > 0)) return value
+    return 50 + (value - 50) * (key === 'x' ? box.w : box.h) / live
   }
 
   /** Reposition map-anchored layers — call on every map move/zoom. */
   refreshPositions() {
     if (!this._projector) return
     for (const item of this._layers) {
-      if (!this._projectPinnedItem(item)) continue
+      // A keyed one keeps the place its keys give it, and still grows with the map.
+      if (item.anchor !== 'map' || (!item._keyedXY && !this._projectPinnedItem(item))) continue
       const el = this.host.querySelector(`[data-layer-id="${artObjId(item.asset_id)}"]`)
       if (el && el !== this._dragNode) {
         el.style.left = `${item.x}%`
         el.style.top = `${item.y}%`
+        // It grows with the map too (_mapFactor); only its size, never `max-content` (see the scale case).
+        el.style.height = `${this._heightPct(item)}%`
+        const w = this._widthPct(item)
+        if (w !== null) el.style.width = `${w}%`
         this._syncChrome(item)
       }
     }
   }
+
 
   /** Bring every pinned layer's x/y up to date with the live map, before the next paint. */
   _projectPinned() {
@@ -486,14 +642,33 @@ export class ArtworkOverlay {
     return `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))${spin}${mirror}`
   }
 
-  // On-screen height of the node = base height × user scale, as a % of the stage.
+  // On-screen height of the node = base height × user scale (× the map's zoom, when pinned), as a % of the stage.
   _heightPct(item) {
-    return item.height * item.scale
+    return item.height * item.scale * this._mapFactor(item) * this._cropF(item).fy
+  }
+
+  /** The share of the picture left after its crop (layer-crop.js): the box is that part of the whole picture. */
+  _cropF(item) {
+    return croppable(item) ? cropFactors(item.crop) : { fx: 1, fy: 1 }
   }
 
   // On-screen width, or null when the layer has none of its own.
   _widthPct(item) {
-    return Number.isFinite(item.width) ? item.width * item.scale : null
+    return Number.isFinite(item.width) ? item.width * item.scale * this._mapFactor(item, 'x') * this._cropF(item).fx : null
+  }
+
+  /**
+   * A picture pinned to a place grows and shrinks exactly with the map, so it keeps covering the same place
+   * (Bart 12-01, replacing the sqrt-2 rule of 11-24 that let pinned pictures drift). With `geo` the size is
+   * relative to the view it was pinned in; without it, to the scene's opening frame (pinZoomFactor).
+   */
+  _mapFactor(item, axis = 'y') {
+    if (item?.anchor !== 'map') return 1
+    if (isGeo(item)) {
+      const r = this.host.getBoundingClientRect()
+      return geoZoomFactor(this._projector, item, axis === 'x' ? r.width : r.height, axis)
+    }
+    return pinZoomFactor(this._projector)
   }
 
   /**
@@ -539,6 +714,10 @@ export class ArtworkOverlay {
         // width null, which is exactly what the server means by it, so the two agree.
         if (next[key] === undefined) continue
         if (item[key] === next[key]) continue
+        if (key === 'crop' && sameCrop(item.crop, next.crop)) continue
+        // A pinned picture's place is its lng/lat; its stage x/y is only where that projected to at the last save.
+        // Putting the saved x/y back would pull it off the place a teacher just typed (Bart 12-01).
+        if ((key === 'x' || key === 'y') && item.anchor === 'map' && next.anchor === 'map' && !item._keyedXY) continue
         // Anything setLayerProp cannot paint — `depth`, the animate settings, the anchor — has to
         // go the long way. Applying it here would update the held item and nothing on screen,
         // which reads exactly like a save that did not take.
@@ -582,7 +761,9 @@ export class ArtworkOverlay {
     if (!hostW || !hostH || !w || !h) return null
 
     // (w / hostW) / (h / hostH) — the box's width-% to height-% ratio in stage units.
-    return { ratio: (w * hostH) / (h * hostW) }
+    // The WHOLE picture's shape: height and width are stored for the whole picture, the box is its cropped part.
+    const { fx, fy } = this._cropF(item)
+    return { ratio: (w * hostH * fy) / (h * hostW * fx) }
   }
 
   /**
@@ -600,10 +781,18 @@ export class ArtworkOverlay {
     const item = this._layers.find(l => String(l.asset_id) === String(assetId))
     const node = item && this._nodeEl(item)
     if (!item || !node) return
+    // A pinned picture the timeline moves: its keys say where it goes, a map move no longer puts it back on its pin.
+    if ((key === 'x' || key === 'y') && item.anchor === 'map') {
+      item._keyedXY = true
+      value = this._keyedOnMap(key, Number(value))
+    }
 
-    const NUMERIC = ['x', 'y', 'scale', 'height', 'width', 'opacity', 'blur', 'white_key', 'depth', 'rotation', 'tint_opacity', 'occlude', ...SIT_KEYS, ...ARROW_KEYS]
-    const BOOLEAN = ['grayscale', 'flip_x', 'flip_y']
+    const NUMERIC = ['x', 'y', 'lng', 'lat', 'scale', 'height', 'width', 'opacity', 'blur', 'white_key', 'depth', 'rotation', 'tint_opacity', 'occlude', ...SIT_KEYS, ...ARROW_KEYS]
+    const BOOLEAN = ['grayscale', 'flip_x', 'flip_y', 'locked']
     item[key] = NUMERIC.includes(key) ? Number(value) : (BOOLEAN.includes(key) ? !!value : value)
+    // A width of null is "no width of its own", not zero: Number(null) is 0, which drew the layer
+    // as a 0%-wide box the moment a save cleared its width.
+    if (key === 'width' && (value === null || value === '' || value === undefined)) item.width = null
     // An arrow has no box to move or scale: its geometry and ink are repainted from its values.
     if (item.kind === 'arrow') {
       if (ARROW_KEYS.includes(key) || ['x', 'y', 'tint', 'opacity'].includes(key)) {
@@ -631,20 +820,47 @@ export class ArtworkOverlay {
       case 'blend':
         node.style.mixBlendMode = item.blend && item.blend !== 'normal' ? item.blend : ''
         break
+      case 'edge':
+        item.edge = layerEdge(item)
+        node.querySelector('img')?.classList.toggle('paper-edge', item.edge === 'painted')
+        break
+      case 'crop':
+      case 'mask_shape':
+        item.crop = normalizeCrop(item.crop)
+        item.mask_shape = item.mask_shape === 'circle' ? 'circle' : 'rect'
+        this._applyCrop(item, node)
+        break
       case 'scale':
       case 'height':
       case 'width': {
         node.style.height = `${this._heightPct(item)}%`
         const w = this._widthPct(item)
-        // Setting the property to '' returns the node to width:max-content, so clearing an
-        // explicit width puts the layer back on its own aspect rather than freezing the last one.
-        node.style.width = w === null ? '' : `${w}%`
+        // No explicit width means `max-content`, written out, never ''. Clearing the inline width
+        // dropped the node to width:auto, which on an absolutely placed box is shrink-to-fit: it
+        // is capped by the room between its left edge and the stage's right edge. The picture's
+        // `max-width:100%` (Tailwind's reset) then followed the box down while its height stayed,
+        // so every scale/height repaint squeezed a figure sideways, worse the further right it
+        // stood. Any save that came back (a drag, a balloon edit) repainted through here.
+        node.style.width = w === null ? 'max-content' : `${w}%`
         const liveImg = node.querySelector('img')
         if (liveImg) {
           liveImg.style.width = w === null ? 'auto' : '100%'
+          liveImg.style.maxWidth = w === null ? 'none' : ''
           liveImg.style.objectFit = w === null ? '' : 'fill'
         }
+        if (item.crop || item.mask_shape === 'circle') this._applyCrop(item, node)
         this._syncChrome(item)
+        break
+      }
+      // A place typed into Settings > Pin to map: the picture goes there on the map at once.
+      case 'lng':
+      case 'lat': {
+        if (!Number.isFinite(item[key])) break
+        if (item.anchor === 'map' && this._projectPinnedItem(item)) {
+          node.style.left = `${item.x}%`
+          node.style.top = `${item.y}%`
+          this._syncChrome(item)
+        }
         break
       }
       case 'rotation':
@@ -837,6 +1053,18 @@ export class ArtworkOverlay {
   }
 
   /**
+   * At scene time `t` (seconds), hide each layer whose timeline bar has ended. The player's scene clock
+   * calls this every frame, so a pause or a seek lands where the editor's timeline shows it.
+   */
+  applyLeaves(t) {
+    for (const item of this._layers) {
+      if (!Number.isFinite(item.anim_until)) continue
+      const el = this.host.querySelector(`[data-layer-id="${artObjId(item.asset_id)}"]`)
+      if (el) el.style.visibility = t >= item.anim_until ? 'hidden' : ''
+    }
+  }
+
+  /**
    * Run every layer's exit — the Build Out, at the end of the scene.
    *
    * Returns how long the longest one takes, so a caller that wants the scene to WAIT for the
@@ -933,6 +1161,13 @@ export class ArtworkOverlay {
     window.dispatchEvent(new CustomEvent('scene-object-selected', { detail: { id } }))
   }
 
+  /** Ring a layer again after the stage was rebuilt, without a selection event (nothing changed hands). */
+  restoreSelection(id) {
+    if (!this._layers.some(item => artObjId(item.asset_id) === id)) return
+    this._selectedId = id
+    this._applySelection()
+  }
+
   _applySelection() {
     for (const item of this._layers) {
       const chrome = this._chromeEl(item)
@@ -1012,13 +1247,25 @@ export class ArtworkOverlay {
     chrome.appendChild(spin)
     if (node) this._wireRotate(item, node, spin)
 
+    const crops = croppable(item)
     for (const c of HANDLES) {
+      if (crops && c.axis !== 'both') continue   // a picture's middle handles crop (CROP_HANDLES)
       const handle = document.createElement('div')
       handle.dataset.scaleHandle = '1'
       handle.setAttribute('data-tooltip', t('Drag to resize'))
       handle.style.cssText = handleCss(c.pos, c.cursor)
       chrome.appendChild(handle)
       if (node) this._wireScale(item, node, handle, c)
+    }
+    if (crops) {
+      for (const c of CROP_HANDLES) {
+        const handle = document.createElement('div')
+        handle.dataset.cropHandle = c.side
+        handle.setAttribute('data-tooltip', t('Drag to crop'))
+        handle.style.cssText = cropHandleCss(c.pos, c.cursor, c.across)
+        chrome.appendChild(handle)
+        if (node) this._wireCrop(item, node, handle, c.side)
+      }
     }
 
     return chrome
@@ -1028,6 +1275,7 @@ export class ArtworkOverlay {
     if (item.kind === 'arrow') return this._arrowNode(item)
     const node = document.createElement('div')
     node.dataset.layerId = artObjId(item.asset_id)
+    node._shiftPx = () => this.shiftPx(item.asset_id)   // read by the balloon this figure speaks (BalloonLayer)
     // width:max-content so the node sizes to the image's natural aspect at the given height.
     // (A plain shrink-to-fit box collapses to a wrong tall/narrow shape when the child img
     // uses percentage height — that distorted the selection box.)
@@ -1046,7 +1294,11 @@ export class ArtworkOverlay {
         z-index:${this.onTop ? this._zTop : this._zNormal}; ${interact} touch-action:none; user-select:none;`
 
       const frame = document.createElement('iframe')
-      frame.src = item.embed.src
+      // Playback: a YouTube layer loses YouTube's own bar and follows the lesson's play/pause
+      // (youtube-control.js). It is already inert to taps, below.
+      const drivenYouTube = this.readonly && item.embed.type === 'video' && isYouTubeSrc(item.embed.src)
+      frame.src = drivenYouTube ? lessonYouTubeSrc(item.embed.src) : item.embed.src
+      if (drivenYouTube) queueMicrotask(() => { if (frame.isConnected) controlYouTube(frame) })
       frame.title = item.title || item.embed.title || '3D / video'
       frame.setAttribute('frameborder', '0')
       frame.setAttribute('allow', 'autoplay; fullscreen; xr-spatial-tracking; encrypted-media; picture-in-picture')
@@ -1102,8 +1354,10 @@ export class ArtworkOverlay {
     // With no explicit width the node hugs the image and `width:auto` keeps its natural aspect.
     // Once a teacher unlocks the aspect and types a width, the box is theirs and the picture is
     // stretched to it — `contain` would letterbox and leave the ring around empty space.
+    // `max-width:none` because Tailwind's reset caps every img at 100% of its box: should the box
+    // ever be narrower than the picture, the picture must overflow it, never squeeze into it.
     img.style.cssText = this._widthPct(item) === null
-      ? 'height:100%; width:auto; display:block; pointer-events:none; user-select:none;'
+      ? 'height:100%; width:auto; max-width:none; display:block; pointer-events:none; user-select:none;'
       : 'height:100%; width:100%; object-fit:fill; display:block; pointer-events:none; user-select:none;'
     // The node sizes itself to the image's aspect, so the chrome can only be measured once the
     // file has decoded. Without this the ring is a sliver on first paint.
@@ -1119,6 +1373,8 @@ export class ArtworkOverlay {
     // context, so a blend on the img would only ever mix with the node's own empty backdrop.
     // On the node it mixes with whatever the overlay sits over — which is the point of Multiply.
     if (item.blend && item.blend !== 'normal') node.style.mixBlendMode = item.blend
+    // The painted paper edge masks the picture itself, so the selection ring stays square.
+    if (item.edge === 'painted') img.classList.add('paper-edge')
     // Ambient motion on its own inner wrapper, so it composes with the node's transform (position,
     // rotation, parallax, entrance) instead of replacing it. Origin bottom-centre = the image's base.
     const amb = document.createElement('div')
@@ -1128,6 +1384,7 @@ export class ArtworkOverlay {
     mountFrames(amb, img, item.frames)
     applyAmbient(amb, item, this._layers.indexOf(item))
     node.appendChild(amb)
+    if (item.crop || item.mask_shape === 'circle') this._applyCrop(item, node)
     this._sitIn(item, node)
     this._occlude(item, node)
 
@@ -1248,6 +1505,7 @@ export class ArtworkOverlay {
   /** Drag the arrow's body: the whole arrow moves, start and end together. */
   _wireArrowBody(item, el) {
     el.addEventListener('pointerdown', (e) => {
+      if (item.locked) return
       this.select(artObjId(item.asset_id))
       const [sx, sy] = this._pointPct(e)
       const origin = { x: item.x, y: item.y, ex: item.end_x, ey: item.end_y }
@@ -1279,6 +1537,7 @@ export class ArtworkOverlay {
   _wireArrowHandle(item, el, name) {
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation()
+      if (item.locked) return
       this.select(artObjId(item.asset_id))
       let moved = false
       const onMove = (ev) => {
@@ -1339,18 +1598,19 @@ export class ArtworkOverlay {
   _onEmptyPixels(item, node, e) {
     const mask = item.url && !item.embed ? this._masks.get(item.url) : null
     if (!mask) return false
-    const { fx, fy } = picturePoint(e.clientX, e.clientY, node.getBoundingClientRect(), node.offsetWidth, node.offsetHeight,
+    const box = picturePoint(e.clientX, e.clientY, node.getBoundingClientRect(), node.offsetWidth, node.offsetHeight,
       { rotation: item.rotation ?? 0, flipX: !!item.flip_x, flipY: !!item.flip_y })
+    // Outside a circle mask is empty too; inside a crop the box is only part of the picture.
+    if (item.mask_shape === 'circle') {
+      const r = Math.min(node.offsetWidth, node.offsetHeight) / 2
+      if (Math.hypot((box.fx - 0.5) * node.offsetWidth, (box.fy - 0.5) * node.offsetHeight) > r) return true
+    }
+    const { fx, fy } = croppable(item) ? boxToPicture(item.crop, box.fx, box.fy) : box
     return alphaAt(mask, fx, fy) <= DRAWN_ALPHA
   }
 
   /** Hand a press on empty pixels to whatever is under it: another layer, or the stage. */
-  _passDown(node, e) {
-    node.style.pointerEvents = 'none'
-    const under = document.elementFromPoint(e.clientX, e.clientY)
-    node.style.pointerEvents = 'auto'
-    under?.dispatchEvent(new PointerEvent(e.type, e))
-  }
+  _passDown(node, e) { passPress(node, e) }
 
   _wireDrag(item, node) {
     if (!this.readonly && item.url && !item.embed && !this._masks.has(item.url)) {
@@ -1361,6 +1621,8 @@ export class ArtworkOverlay {
       if (!e.buttons) node.style.cursor = this._onEmptyPixels(item, node, e) ? 'default' : 'grab'
     })
     node.addEventListener('pointerdown', (e) => {
+      // Locked: not this layer's press at all, as if it were not there (Figma's lock). The layer list unlocks it.
+      if (item.locked) { this._passDown(node, e); return }
       if (e.target === node || e.target.tagName === 'IMG') {
         if (this._onEmptyPixels(item, node, e)) { this._passDown(node, e); return }
       }
@@ -1433,6 +1695,7 @@ export class ArtworkOverlay {
     handle.addEventListener('pointerdown', (e) => {
       e.stopPropagation()
       e.preventDefault()
+      if (item.locked) return   // a locked layer keeps its size and angle
       this.select(artObjId(item.asset_id))
       this._dragNode = node   // pause parallax drift while resizing
       node.style.transform = this._transform(item)   // drop any parallax offset first
@@ -1504,6 +1767,7 @@ export class ArtworkOverlay {
     handle.addEventListener('pointerdown', (e) => {
       e.stopPropagation()
       e.preventDefault()
+      if (item.locked) return   // a locked layer keeps its size and angle
       this.select(artObjId(item.asset_id))
       this._dragNode = node
 
@@ -1533,6 +1797,133 @@ export class ArtworkOverlay {
     })
   }
 
+  /**
+   * Draw the layer's crop and its circle mask on its live node (layer-crop.js). The box becomes the part that is
+   * left: its height here, its width from the picture's own shape once it has decoded (or the layer's own width).
+   * A circle is always round (Bart 11-30: "circle mask should be always 1:1"): the largest circle in the box.
+   */
+  _applyCrop(item, node = this._nodeEl(item)) {
+    if (!node || !croppable(item)) return
+    const amb = node.querySelector(':scope > .art-ambient')
+    const img = amb?.querySelector(':scope > img')
+    if (!img) return
+    const w = this._widthPct(item)
+    const crop = normalizeCrop(item.crop)
+    node.style.height = `${this._heightPct(item)}%`
+    applyCropToImg(img, crop, { stretched: w !== null })
+    amb.style.clipPath = item.mask_shape === 'circle' ? 'circle(closest-side at 50% 50%)' : ''
+    if (!crop || w !== null) {
+      node.style.aspectRatio = ''
+      node.style.width = w === null ? 'max-content' : `${w}%`
+      this._syncChrome(item)
+      return
+    }
+    const fit = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return
+      const { fx, fy } = cropFactors(item.crop)
+      node.style.width = 'auto'
+      node.style.aspectRatio = `${img.naturalWidth * fx} / ${img.naturalHeight * fy}`
+      this._syncChrome(item)
+    }
+    if (img.complete && img.naturalWidth) fit()
+    else img.addEventListener('load', fit, { once: true })
+  }
+
+  /** Back to the whole picture, with the picture where it was (the Mask tab's Reset). */
+  resetCrop(assetId) {
+    const item = this._layers.find(l => String(l.asset_id) === String(assetId))
+    const node = item && this._nodeEl(item)
+    if (!item || !node || !item.crop) return
+    this._moveCrop(item, node, null)
+    this._emitCrop(item)
+  }
+
+  /** Set a new crop and keep the rest of the picture in place: x/y move by the shift of the box's middle. */
+  _moveCrop(item, node, crop) {
+    const hostRect = this.host.getBoundingClientRect()
+    const k = (hostRect.width / (this.host.offsetWidth || hostRect.width || 1)) || 1   // a zoomed editor
+    const { fx, fy } = this._cropF(item)
+    const W = (node.offsetWidth / fx) * k
+    const H = (node.offsetHeight / fy) * k
+    const shift = centreShift(item.crop, crop)
+    const s = toScreen(shift.dx * W, shift.dy * H, { rotation: item.rotation || 0, flipX: item.flip_x, flipY: item.flip_y })
+    item.crop = normalizeCrop(crop)
+    item.x += hostRect.width ? (s.x / hostRect.width) * 100 : 0
+    item.y += hostRect.height ? (s.y / hostRect.height) * 100 : 0
+    node.style.left = `${item.x}%`
+    node.style.top = `${item.y}%`
+    this._applyCrop(item, node)
+  }
+
+  /**
+   * A middle handle crops its side. The hand's move is turned back into the picture's own axes, so a turned or
+   * mirrored picture crops the side the handle sits on. The whole picture shows faintly while the handle is held.
+   */
+  _wireCrop(item, node, handle, side) {
+    handle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation()
+      e.preventDefault()
+      if (item.locked) return
+      this.select(artObjId(item.asset_id))
+      this._dragNode = node
+      node.style.transform = this._transform(item)   // drop any parallax offset first
+      const start = item.crop
+      const sx = item.x
+      const sy = item.y
+      const hostRect = this.host.getBoundingClientRect()
+      const k = (hostRect.width / (this.host.offsetWidth || hostRect.width || 1)) || 1
+      const f0 = this._cropF(item)
+      const W = (node.offsetWidth / f0.fx) * k || 1
+      const H = (node.offsetHeight / f0.fy) * k || 1
+      const turn = { rotation: item.rotation || 0, flipX: item.flip_x, flipY: item.flip_y }
+      const chrome = this._chromeEl(item)
+      const ghost = document.createElement('div')
+      ghost.dataset.cropGhost = '1'
+      ghost.style.cssText = ghostCss(start, item.url)
+      chrome?.prepend(ghost)
+
+      const onMove = (ev) => {
+        const d = fromScreen(ev.clientX - e.clientX, ev.clientY - e.clientY, turn)
+        const r = dragSide(start, side, d.dx / W, d.dy / H)
+        const s = toScreen(r.shift.dx * W, r.shift.dy * H, turn)
+        item.crop = r.crop
+        item.x = sx + (hostRect.width ? (s.x / hostRect.width) * 100 : 0)
+        item.y = sy + (hostRect.height ? (s.y / hostRect.height) * 100 : 0)
+        node.style.left = `${item.x}%`
+        node.style.top = `${item.y}%`
+        this._applyCrop(item, node)
+        ghost.style.cssText = ghostCss(item.crop, item.url)
+        this._syncChrome(item)
+      }
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        ghost.remove()
+        this._dragNode = null
+        if (!sameCrop(start, item.crop)) this._emitCrop(item)
+      }
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      try { handle.setPointerCapture(e.pointerId) } catch (_) { /* synthetic pointers */ }
+    })
+  }
+
+  /** Save a crop with the place that keeps the picture still: one save, one undo step. */
+  _emitCrop(item) {
+    this._occlude(item)
+    if (item.anchor === 'map' && this._projector) {
+      const ll = this._projector.unproject(item.x, item.y)
+      if (ll) { item.lng = ll.lng; item.lat = ll.lat }
+    }
+    this.onChange?.(item.asset_id, {
+      crop: item.crop,
+      x: Math.round(item.x * 100) / 100,
+      y: Math.round(item.y * 100) / 100,
+      lng: item.anchor === 'map' && Number.isFinite(item.lng) ? item.lng : null,
+      lat: item.anchor === 'map' && Number.isFinite(item.lat) ? item.lat : null,
+    })
+  }
+
   _emit(item) {
     // The end of every drag, resize and turn: the fit ghost goes, the mask is built for the new spot.
     this.host.querySelector(':scope > [data-fit-ghost]')?.remove()
@@ -1554,6 +1945,8 @@ export class ArtworkOverlay {
       anchor: item.anchor,
       lng: Number.isFinite(item.lng) ? item.lng : null,
       lat: Number.isFinite(item.lat) ? item.lat : null,
+      // A pinned drawing's map view (isGeo), so its size keeps following the map after a reload.
+      ...(item.anchor === 'map' && isGeo(item) ? { geo: item.geo } : {}),
     })
     // The timeline records a canvas move as a keyframe when the property is animated.
     window.dispatchEvent(new CustomEvent('scene-object-edited', {

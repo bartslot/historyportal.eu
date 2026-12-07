@@ -39,6 +39,7 @@ const HIT_PAD_PX = 8
 const layers = new Set()
 let selected = null
 let pendingEdit = null
+let clock = 0   // the timeline's playhead, s
 
 const live = () => {
   for (const l of layers) if (!l.host.isConnected) layers.delete(l)
@@ -65,6 +66,21 @@ export const selectedBalloon = () => selected
 /** Animated values onto a balloon on the stage: the timeline's scrub and play, a field's drag. */
 export function patchBalloon (id, values) {
   for (const l of live()) l.applyValues(id, values)
+}
+
+/** The timeline's eye on a balloon, in every layer that holds it. */
+/**
+ * The playhead moved: every balloon on the stage shows during its own time, a split scene's panels
+ * as well as a standard slide's layer (Bart 11-16: the panels stayed at 0, so a balloon starting
+ * later never showed and its eye had nothing to hide).
+ */
+export function timeBalloons (t) {
+  clock = Number(t) || 0
+  for (const l of live()) l.update(clock)
+}
+
+export function hideBalloon (id, hidden) {
+  for (const l of live()) l.setHidden(id, hidden)
 }
 
 /** The words on the stage as they are typed in the panel; the panel saves them after a pause. */
@@ -97,6 +113,8 @@ export function editableBalloons (onChange) {
     onPlace: placeHandles,
     onLines: (layer) => {
       layers.add(layer)
+      // A panel rebuilt after a save joins at the playhead, not at 0.
+      if (layer._t !== clock) layer.update(clock)
       layer.markSelected(selected)
       if (pendingEdit) startTyping(layer, pendingEdit)
     },
@@ -110,6 +128,9 @@ if (typeof window !== 'undefined' && !window.__balloonSelectionMounted) {
     const id = e.detail?.id
     if (selected && !(typeof id === 'string' && id.startsWith('bal_'))) selectBalloon(null, { silent: true })
   })
+  // A deleted balloon is no selection (the server forgot it too). Kept, an undo that brought it back
+  // ringed it again and the next Delete removed a balloon the inspector did not show as selected.
+  window.addEventListener('balloon:deleted', () => selectBalloon(null, { silent: true }))
 }
 
 function startTyping (layer, id) {
@@ -120,6 +141,8 @@ function startTyping (layer, id) {
   selectBalloon(id)
   const bubble = el.querySelector('.lp-balloon__bubble')
   const before = layer.lines[i].text
+  // Typed as plain words: a sound word's layered letters (ComicAmerica) come back when it is done.
+  bubble.textContent = before
   try { bubble.contentEditable = 'plaintext-only' } catch (_) { bubble.contentEditable = 'true' }
   if (bubble.contentEditable !== 'plaintext-only') bubble.contentEditable = 'true'
   bubble.focus()
@@ -135,7 +158,7 @@ function startTyping (layer, id) {
     bubble.contentEditable = 'false'
     const text = bubble.textContent.replace(/\s+/g, ' ').trim()
     if (!keep || !text || text === before) {
-      bubble.textContent = before
+      layer.patchLine(id, { text: before })
       return
     }
     layer.patchLine(id, { text })

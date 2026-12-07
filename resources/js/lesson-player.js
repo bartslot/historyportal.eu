@@ -17,44 +17,55 @@ import { watchDeckReserve } from './scene/deck-reserve.js'
 import Alpine from 'alpinejs'
 import QRCode from 'qrcode'
 import { resolveAnchorTime, pickShotIndex } from './scene/shot-sync.js'
-import { buildChapters, canSeek, reachedFurther, chapterTooltip, formatClock, formatMinutes } from './scene/chapter-timeline.js'
+import { buildChapters, canSeek, reachedFurther, chapterTooltip, formatClock, formatMinutes, chapterProgress, pointInChapter, chapterCardFor, chapterCardHoldMs } from './scene/chapter-timeline.js'
 import { createTelemetry } from './lesson-telemetry.js'
 import { createPausableTimeout } from './pausable-clock.js'
-import { hasAnimation, frameAt, applyFrameTo } from './anim/scene-animation.js'
+import { whenStageReady } from './stage-hold.js'
+import { hasAnimation, frameAt, applyFrameTo, cameraEnd, cameraDrives, openingCamera } from './anim/scene-animation.js'
+import { sceneViews } from './map/map-prefetch.js'
+import { voyageStart } from './voyage-opening.js'
+import { journeyLeg, sailClip, storedSail } from './anim/sail-clip.js'
+import { storedNarrationStart } from './anim/narration-start.js'
 import { renderGallery } from './gallery-scene.js'
 import { mountStage25d } from './scene/stage25d/mount.js'
 import { isStage25d } from './scene/stage25d/config.js'
+import { createStageSound, hasStageSound } from './scene/stage25d/sound.js'
 import { stageAdvance, stageFloorMs } from './scene/stage-auto.js'
 import { isTopAnchored, normalizeFit, PORTRAIT_TOP_CSS } from './scene/background-fit.js'
 import { isClipartLayer, backdropLayers } from './scene/layer-filters.js'
+import { attachLoop, setLoopsPaused } from './scene/picture-loop.js'
+import { setYouTubePaused, YT_STATE } from './scene/youtube-control.js'
 import { fitToPlate, plateAspect } from './scene/plate-box.js'
 import { outgoingStages, hideFlatLayers } from './scene/stage-handoff.js'
 import { sceneMode } from './scene/split-layout.js'
 import { gameFlowFor, playsPredict } from './scene/game-flow.js'
+import { hasChoices, hasMeters, hasVoyage } from './scene/lesson-content.js'
+import { isEnding, routeAfter, showLinkChoices } from './scene/scene-links.js'
 import { singleSource, cropBox, cropPlates } from './scene/background-crop.js'
 import { mountEmbedBg } from './scene/embed-bg.js'
 import { sameOriginMediaUrl } from './media-url.js'
-import { sceneTransitionFrames, easingBezier, EASINGS } from './scene/animations.js'
+import { playSceneTransition } from './scene/animations.js'
+import { applyPaperEdge, hasPaperEdge, maskContainedPicture, paperLook } from './scene/paper-edge.js'
 import { readProgress, saveProgress, clearProgress, canResume, safeStorage } from './scene/progress-store.js'
 import { crewText, readCrew, saveCrew, clearCrew, readBest, saveBest } from './scene/race.js'
 import { silentWavUrl, sceneSeconds } from './silent-audio.js'
 
-// Easing key → cubic-bezier, for the scene transition set in the wizard's Animate tab.
 // Player chrome idle timing (Bart 2026-10-14: "auto hide when the mouse doesn't move after 1
 // second"). Fade in fast, fade out slower: appearing answers the hand, leaving should not snap.
 // The bands are where the top bar and the deck sit. Live knobs: Test tools → Settings → Player.
 const CHROME_IDLE = { idleMs: 1000, fadeInMs: 150, fadeOutMs: 400, topBandPx: 88, bottomBandPx: 176 }
 
-const SCENE_EASINGS = Object.fromEntries(EASINGS.map(e => [e.key, easingBezier(e.key)]))
-
 // How long the challenge clock owns the middle of the stage before it shrinks to the corner HUD.
 const BIG_TIMER_MS = 5000
+/** Seconds of picture before the narrator starts a scene (Bart 11-24: "it needs a good second"). */
+const NARRATOR_LEAD_IN_MS = 1000
 // Two minutes left turns the clock red. Otherwise the brand amber, as on the corner HUD: the same
 // number in the same colour, whichever of the two places it is being read in.
 const BIG_TIMER_RED_FROM_SECS = 120
 const BIG_TIMER_DIGIT = (secs) =>
-  `font-history text-[20vw] ${secs <= BIG_TIMER_RED_FROM_SECS ? 'text-error' : 'text-primary'}`
+  `font-history text-[calc(var(--lp-stage-w,100vw)*0.2)] ${secs <= BIG_TIMER_RED_FROM_SECS ? 'text-error' : 'text-primary'}`
 import { cueAt } from './scene/captions.js'
+import { isAutoplayBlock, leaseAudio, releaseAudio, unlockAudio } from './unlocked-audio.js'
 import { translatedCues } from './scene/caption-menu.js'
 import { captionPanel } from './scene/caption-panel.js'
 import { createBackgroundMusic } from './scene/background-music.js'
@@ -64,6 +75,7 @@ import { captionVisible } from './scene/SceneOverlay.js'
 import { gradientCss } from './scene/background-gradient.js'
 import { t } from './i18n.js'
 import { PredictMoment, askDevices, predictSession, DEVICE_MODES } from './scene/PredictMoment.js'
+import { askName, lessonHasQuiz } from './scene/ask-name.js'
 import { mountBigCountdown } from './big-countdown.js'
 import { startSceneIndex, mayAutoplay, canStartLesson } from './player-start.js'
 import { mountTitlePoster as mountPoster, posterFit, episodeSize, posterVariants, variantFor, hasUpright } from './title-poster.js'
@@ -85,10 +97,10 @@ const LETTERS_MIN_PX = 24
 // Each preset is a CSS class set applied to the #avatar-wrap element.
 // The inner Three.js scene always fills the wrapper; we just move the wrapper.
 const AVATAR_POSITIONS = {
-  'bottom-right':  'absolute bottom-0 right-0 w-[38vw] max-w-[500px] translate-y-4',
-  'left-centre':   'absolute top-1/2 left-0 w-[32vw] max-w-[420px] -translate-y-1/2',
-  'middle':        'absolute top-1/2 left-1/2 w-[32vw] max-w-[420px] -translate-x-1/2 -translate-y-1/2',
-  'right-centre':  'absolute top-1/2 right-0 w-[32vw] max-w-[420px] -translate-y-1/2',
+  'bottom-right':  'absolute bottom-0 right-0 w-[calc(var(--lp-stage-w,100vw)*0.38)] max-w-[500px] translate-y-4',
+  'left-centre':   'absolute top-1/2 left-0 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-y-1/2',
+  'middle':        'absolute top-1/2 left-1/2 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-x-1/2 -translate-y-1/2',
+  'right-centre':  'absolute top-1/2 right-0 w-[calc(var(--lp-stage-w,100vw)*0.32)] max-w-[420px] -translate-y-1/2',
 }
 
 const DEFAULT_POSITION = 'bottom-right'
@@ -159,11 +171,59 @@ let _bgCanvas       = null   // module-level ref so both Alpine instances share 
 let _sceneQueue     = []   // [{kind, config, audio_url, script, image_url, alignment}] for scene-based playback
 let _mapInstance    = null   // MapLibre map block instance (lives outside Alpine's proxy)
 let _mapTimer       = null   // timed-mode auto-advance timer
+let _mapShown       = false  // the map block is the scene on screen (it stays mounted, hidden, between map scenes)
+let _mapLoading     = null   // the one mount in flight (preload or first map scene)
+const MAP_NARRATION_BEAT_MS = 600  // a narrated map moves on this long after its narrator stops
+/**
+ * One voyage's scenes, and what its tiles are warmed for: the zooms its timeline cameras fly through,
+ * and whether any leg dives in from space. Only THIS voyage's scenes: a lesson with Tasman's 1642 and
+ * 1644 voyages pinned 1642's "Tonga" and "Golden Bay" onto legs 2 and 3 of the 1644 route.
+ */
+const voyageScenes = (voyage) => {
+  const mine = _sceneQueue.filter(s => s.kind === 'voyage' && ((s.config || {}).voyage ?? voyage) === voyage)
+  return {
+    mine,
+    views: mine.flatMap(s => (cameraDrives((s.config || {}).timeline) ? sceneViews(s.config || {}) : [])),
+    intro: mine.some(s => !!(s.config || {}).intro),
+  }
+}
+// The editable copy of a voyage. A lesson can hold several, so the per-voyage store is asked first;
+// the older single copy is only good for its own id (voyage-tour.js checks that).
+const voyageDef = (lesson, voyage) => lesson.game_config?.voyage_defs?.[voyage] || lesson.game_config?.voyage_def || null
+// ONE map per lesson (Bart 11-24: "preloaded map per lesson, only the top changes. we don't do different
+// styles so it doesn't make sense to reload tiles"). It mounts, hidden, as the lesson loads, and every map
+// scene goes on it with showScene; between map scenes it is only hidden. These are a scene's map options.
+const mapSceneOpts = (cfg = {}) => ({
+  qid: cfg.qid || null,
+  fit: cfg.fit || null,                 // 'labels' → frame the pins, not the polity
+  year: cfg.year ?? 1600,
+  annotations: cfg.annotations || [],   // read-only focus cities for students
+  // A 3D lesson's map scene (LessonImporter): place names without a dot, a highlighted region,
+  // a route and the writer's camera; its names show at once.
+  labels: cfg.labels || [],
+  revealLabels: Array.isArray(cfg.labels),
+  region: cfg.region || null,
+  route: cfg.route || null,
+  camera: cfg.camera || null,
+  timeline: cfg.timeline || null,       // a timeline camera: the scene opens on its first frame
+  // Atlas place names + territory: off unless the teacher turned them on (Bart 10-26).
+  showCities: cfg.show_cities === true,
+  showBorders: cfg.show_borders === true,
+  territory: cfg.territory || null,     // the linked territory's look (map/territory-look.js)
+  interactive: cfg.playback_mode !== 'timed',
+})
 let _voyageInstance = null   // voyage tour instance (kind 'voyage'; outside Alpine's proxy)
+const _voyageWarmed = new Set()   // voyages whose tiles were fetched ahead (_warmVoyageAhead)
+// How far into a scene the next voyage's tiles start loading: after the scene's own pictures and voice.
+const VOYAGE_WARM_DELAY_MS = 3000
 let _galleryInstance = null  // gallery slideshow instance (kind 'gallery'; outside Alpine's proxy)
 const FURTHEST_STEP_SECONDS = 0.5  // how far narration runs before the chapter bar's furthest point moves
 let _autoAdvanceRaf = null    // voyage auto-advance progress loop
+let _stageGo = false          // a stop panel closed itself: the stage countdown moves on once the voice is done
 let _music          = null   // BackgroundMusic bed (owns its own Audio elements; outside Alpine's proxy)
+let _film          = null   // the video scene's YouTube controller (outside Alpine's proxy: compared by identity)
+let _ambience       = null   // the scenes' ambience beds (SceneAmbience): a second MusicMixer, beside the music
+let _primed         = { music: null, ambience: null }   // mixers whose AudioContext the Start click started (_unlockSound)
 let _initDone       = false  // guard: prevent double-init from Vite HMR / Alpine re-mount
 let _parallax       = null   // live ParallaxScene instance (layered bg+hero shot, E3b)
 let _split          = null   // live SplitStage: a split scene's two comic panels
@@ -172,6 +232,13 @@ let _parallaxMod    = null   // cached ./scene/ParallaxScene.js module (lazy-loa
 let _diorama        = null   // live DioramaStage (a scene with config.diorama)
 let _dioramaMod     = null   // cached ./scene/diorama/DioramaStage.js module
 let _stage25d       = null   // live Babylon 2.5D stage (a scene of kind stage25d), mounted lazily
+const _stageSound   = createStageSound()   // the stage scenes' beds + sfx; its AudioContext waits for startLesson's click
+if (typeof window !== 'undefined') window.__stageSound = _stageSound   // tests and the dev panel read engine.state() / engine.log
+if (typeof window !== 'undefined') window.__ambience = () => _ambience   // tests read the ambience mixer's voices
+// The editor's title-screen miniatures (?title_preview=1): they only ever show the title, so they fetch no narration.
+const TITLE_PREVIEW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('title_preview') === '1'
+// How many narrated scenes ahead the player fetches into the HTTP cache (_warmNarration).
+const WARM_AHEAD = 3
 
 // ── Alpine component ──────────────────────────────────────────────────────────
 // Alpine is imported directly (no Livewire on this page) — register before start()
@@ -181,12 +248,17 @@ Alpine.data('lessonGame', (lesson) => ({
     canResumeAfterGame: false,  // shows the "Continue the lesson" button on the TIME_UP screen
     lesson: lesson,             // exposed to templates (title screen meta, etc.)
     prevPhase: null,            // phase before INTEL_DROP, to return to
+    // The lesson sails (holds a voyage scene, whatever it was created as): one persistent map
+    // across its legs, voyage navigation on the deck, A/B keys. Content decides (lesson-content.js).
+    _sails: hasVoyage(lesson),
 
     /** The title's series (before ": ") and episode (after it). */
     get titleSplit () { return splitTitle(this.lesson.title) },
 
     /** The lettered title (ComicRoma) is drawn: chosen, and every series character is in the font. */
     get titleLettered () { return this.lesson.title_style === 'letters' && canLetter(this.lesson.title) },
+    /** The title in ComicAmerica (brand-kit.css .lp-comic-america): the teacher's pick, never a default. */
+    get titleComicAmerica () { return this.lesson.title_style === 'comic-america' },
 
     // Can the lesson start yet? Narration is still being made for a fresh lesson, but a scene that
     // carries itself — a map, a voyage leg, a gallery, a film — needs no audio to be playable.
@@ -206,6 +278,7 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // Audio controls
     audioPlaying: false,
+    soundBlocked: false,   // the browser refused the narration without a click: show "Tap for sound" (unblockSound)
     audioMuted: false,
     volumeLevel: 1.0,  // narration volume (0..1) — the deck's slider; survives scene changes
     playbackPaused: false,  // student paused the stage (narration AND any scene animation)
@@ -260,9 +333,13 @@ Alpine.data('lessonGame', (lesson) => ({
     // The Audio & Subtitles panel and the subtitle language (scene/caption-panel.js).
     ...captionPanel(lesson),
 
-    // Chapters (Spotify-style bar + list): one per scene, quizzes and games included. See
+    // Chapters (Spotify-style bar + list): a run of scenes with one chapter name, quizzes and cards
+    // joining the chapter before them (one per scene in a lesson without names). See
     // scene/chapter-timeline.js. A student jumps back anywhere they have been, never past `furthest`.
-    chapters:          [],   // [{index, name, type, seconds, estimated, start, afterEstimate}]
+    chapters:          [],   // [{index, last, key, name, type, seconds, estimated, start, afterEstimate, parts}]
+    // The chapter card: the chapter's name and year over the stage as playback enters a new chapter.
+    chapterCard:       null, // { name, year } — kept after it fades so the text does not vanish mid-fade
+    chapterCardOn:     false,
     furthest:          { index: 0, time: 0 },
     // Played on a pupil's own device (the join QR opens ?play=solo): no teams, and where they got
     // to is kept in this browser so they can stop and carry on (scene/progress-store.js).
@@ -270,6 +347,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // The board's answer to "Devices in class?" (scene/PredictMoment.js DEVICE_MODES), per start.
     devicesMode:       'paper',
     _devicesChosen:    false,
+    _playerName:       '',     // solo: the name asked for before the lesson opens, used by every quiz
     _classroomId:      null,
     _pendingDebrief:   null,  // { index, scene, predictions }: the debrief after the consequence scene
     debriefOpen:       false, // a predict debrief owns the stage on a story scene (no deck over its buttons)
@@ -467,6 +545,9 @@ Alpine.data('lessonGame', (lesson) => ({
         }
       } catch (_) { /* no params */ }
 
+      // A lesson that opens on a voyage loads its map behind the title screen.
+      this._prewarmVoyage()
+
       // Attach keyboard listeners for audio controls
       this._attachKeyboardListeners()
       this._attachStagePause()
@@ -547,6 +628,8 @@ Alpine.data('lessonGame', (lesson) => ({
     async startLesson () {
       // On the board, the first Start asks "Devices in class?" (a predict moment needs to know).
       if (this._needsDevicesChoice()) { this._chooseDevices(); return }
+      // A pupil on their own device gives their name first, so every quiz goes on one class board.
+      if (this._needsName()) { this._askName(); return }
       this._tel.log('lesson_started')
       // Solo "Start lesson" with progress saved = start over: what this device remembered goes.
       if (this.playSolo && !this._resuming) clearProgress(safeStorage('localStorage'), lesson.lesson_code)
@@ -559,10 +642,13 @@ Alpine.data('lessonGame', (lesson) => ({
       // Skip when embedded (the wizard preview iframe) — no gesture, and fullscreen would be wrong.
       if (!this._embed) document.documentElement.requestFullscreen?.().catch(() => {})
       // Unlock browser audio NOW — must happen synchronously before any await breaks the gesture chain
+      this._unlockSound()
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext
         if (AudioCtx) { const ctx = new AudioCtx(); ctx.resume(); ctx.close() }
       } catch (_) {}
+      // The 3D scenes' sound plan gets its one AudioContext here, inside the click (autoplay rules).
+      if (lesson.scenes?.some(hasStageSound)) _stageSound.unlock(this.audioMuted ? 0 : this.volumeLevel)
 
       // Narrator welcome video plays once, full-screen, before the first block. It runs
       // synchronously off this click gesture (so it keeps its sound), while lesson assets
@@ -650,10 +736,10 @@ Alpine.data('lessonGame', (lesson) => ({
         this._showBgScene()
       }
 
-      // Story game (Spel-verhaal): lazy-load the branch/meter engine once. Without
-      // meters the engine never constructs — plain branching keeps its pre-existing
-      // behaviour (both options play sequentially; branching was never wired before).
-      if (lesson.game_type === 'story_game' && lesson.game_config?.meters?.length && !this._storyGame) {
+      // Decision points: lazy-load the branch engine once for any lesson that has them. The class taps an
+      // option and only that option plays. Class meters are an add-on: with none, there is no meter bar,
+      // no game over and no closing summary, just the choice.
+      if (hasChoices(lesson) && !this._storyGame) {
         try {
           const { StoryGameEngine } = await import('./scene/StoryGameEngine.js')
           const host = document.createElement('div')
@@ -661,8 +747,8 @@ Alpine.data('lessonGame', (lesson) => ({
           host.className = 'absolute inset-0 z-40 pointer-events-none'
           document.getElementById('lesson-stage')?.appendChild(host)
           this._storyGame = new StoryGameEngine(host, {
-            meters: lesson.game_config.meters,
-            failThreshold: lesson.game_config.fail_threshold ?? 0,
+            meters: hasMeters(lesson) ? lesson.game_config.meters : [],
+            failThreshold: lesson.game_config?.fail_threshold ?? 0,
             scenes: _sceneQueue,
             onAdvanceTo: (i) => { this._sceneIndex = i; this._playScene(i) },
             onOverrideContinue: () => this._advanceScene(this._sceneIndex),
@@ -674,6 +760,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // a moment ago, so the browser will let it make a sound. It is created here rather than in
       // init() so a lesson opened and never started never downloads a track.
       this._startBackgroundMusic()
+      this._startAmbience()
 
       this.phase = 'INTRO'
       this._playIntro()
@@ -686,12 +773,51 @@ Alpine.data('lessonGame', (lesson) => ({
       if (_music) return
       // Music the teacher set per scene wins; otherwise the lesson-wide shuffled bed (if switched on).
       _music = hasSceneMusic(lesson.scenes)
-        ? createMusicMixer(lesson.music_tracks || {})
+        ? (_primed.music ?? createMusicMixer(lesson.music_tracks || {}))
         : createBackgroundMusic(lesson.background_music)
+      _primed.music = null
       if (!_music) return
       _music.setMuted(this.audioMuted)
       _music.setVolume(this.volumeLevel)
       _music.start()
+    },
+
+    // Wind, waves, a bazaar under each scene. Started with the lesson whether or not music plays.
+    _startAmbience () {
+      if (_ambience || !lesson.scenes?.some(s => s?.ambience)) return
+      _ambience = _primed.ambience ?? createMusicMixer(lesson.music_tracks || {})
+      _primed.ambience = null
+      _ambience.setMuted(this.audioMuted)
+      _ambience.setVolume(this.volumeLevel)
+      _ambience.start()
+    },
+
+    /**
+     * Inside the class's click (startLesson, Tap for sound): everything that will make a sound later
+     * gets its permission now. Safari unlocks one <audio> element or AudioContext at a time, and only
+     * in a click; Chrome remembers the click for the whole page. See unlocked-audio.js.
+     */
+    _unlockSound () {
+      try {
+        unlockAudio()
+        if (!_music && hasSceneMusic(lesson.scenes)) {
+          _primed.music ??= createMusicMixer(lesson.music_tracks || {})
+          _primed.music.prime()
+        }
+        if (!_ambience && lesson.scenes?.some(s => s?.ambience)) {
+          _primed.ambience ??= createMusicMixer(lesson.music_tracks || {})
+          _primed.ambience.prime()
+        }
+      } catch (e) { console.warn('lesson-player: could not unlock sound', e) }
+    },
+
+    /** "Tap for sound": the browser refused to start the narration without a click. This is the click. */
+    unblockSound () {
+      this.soundBlocked = false
+      this._unlockSound()
+      if (lesson.scenes?.some(hasStageSound)) { _stageSound.unlock(this.audioMuted ? 0 : this.volumeLevel); _stageSound.resume() }
+      if (!this._filmHoldsSound) { _music?.resume?.(); _ambience?.resume?.() }
+      if (!this.playbackPaused) this._audio?.play().catch(e => console.warn('lesson-player: still blocked', e))
     },
 
     // ── Background / Ken Burns ─────────────────────────────────────────
@@ -699,9 +825,11 @@ Alpine.data('lessonGame', (lesson) => ({
       const bg = document.getElementById('background-layer')
       if (!bg) return
 
+      // bg-no-repeat: a 'Whole image' (contain) picture is smaller than the stage on one side, and
+      // without it the browser tiled it above and below (Bart saw pictures repeat vertically).
       // Layer A
       const a = document.createElement('div')
-      a.className = 'absolute inset-0 bg-cover bg-center transition-opacity ease-in-out overflow-hidden'
+      a.className = 'absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity ease-in-out overflow-hidden'
       a.style.transitionDuration = `${this._bgFadeDuration}ms`
       a.style.opacity = '1'
       bg.appendChild(a)
@@ -709,7 +837,7 @@ Alpine.data('lessonGame', (lesson) => ({
 
       // Layer B
       const b = document.createElement('div')
-      b.className = 'absolute inset-0 bg-cover bg-center transition-opacity ease-in-out overflow-hidden'
+      b.className = 'absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity ease-in-out overflow-hidden'
       b.style.transitionDuration = `${this._bgFadeDuration}ms`
       b.style.opacity = '0'
       bg.appendChild(b)
@@ -721,16 +849,64 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _embedBg: null,   // mounted Sketchfab-3D / video background (see scene/embed-bg.js)
 
+    _filmTick: null,
+    _filmHoldsSound: false,   // a video scene is on: the music and ambience wait for it
+    filmPlaying: false,       // the video scene's film is running: the chrome idles away as on YouTube
+
     _hideEmbedBg () {
       if (this._embedBg) { this._embedBg.destroy(); this._embedBg = null }
+      _film = null
+      this.filmPlaying = false
+      clearInterval(this._filmTick); this._filmTick = null
     },
 
     // A Sketchfab 3D model or a video (YouTube/Vimeo/…) as the full-bleed scene background.
-    _showEmbedBg (embed) {
+    // A YouTube video is driven by the lesson's transport (scene/youtube-control.js): our play/pause,
+    // the chapter bar, mute and volume. In a video scene it is the film and has its sound; behind
+    // any other scene it is a muted moving picture that only follows play/pause.
+    _showEmbedBg (embed, { film = false } = {}) {
       const bg = document.getElementById('background-layer')
       if (!bg) return
       this._hideEmbedBg()
-      this._embedBg = mountEmbedBg(bg, embed)
+      const epoch = this._playEpoch
+      const mounted = mountEmbedBg(bg, embed, {
+        lessonControl: film
+          ? { onReady: (h) => this._filmReady(h, embed, epoch), onState: (state) => this._filmState(state, epoch) }
+          : {},
+      })
+      this._embedBg = mounted
+      // Kept off `this`: Alpine would hand back a proxy, and onReady compares the raw controller.
+      if (film && mounted?.video) _film = mounted.video
+    },
+
+    _filmReady (h, embed, epoch) {
+      if (epoch !== this._playEpoch || h !== _film) return
+      h.setSound({ level: this.volumeLevel, muted: this.audioMuted })
+      h.setCaptions(this.captionsOn, this.captionLang)
+      // A film set not to autoplay waits for the class: the big play glyph is the way in.
+      if (embed.autoplay === false && !this.playbackPaused) this.setPlaybackPaused(true)
+      else if (!this.playbackPaused) h.play()   // unmuted from here on: the lesson's click allows it
+      clearInterval(this._filmTick)
+      this._filmTick = setInterval(() => {
+        if (_film === h) this.sceneProgress = h.progress()
+      }, 250)
+    },
+
+    // The film stopped by itself (the browser refused sound without a click, or it reached its end
+    // while the lesson thinks it is playing): show the play glyph so one press starts it again.
+    _filmState (state, epoch) {
+      if (epoch !== this._playEpoch || !_film) return
+      this.filmPlaying = state === YT_STATE.PLAYING || state === YT_STATE.BUFFERING
+      if (state === YT_STATE.PAUSED && !this.playbackPaused) this.setPlaybackPaused(true)
+      if (state === YT_STATE.ENDED) this.sceneProgress = 1
+    },
+
+    /** A film's own sound replaces the music bed and the ambience for as long as it is on stage. */
+    _holdSoundForFilm (on) {
+      if (on === this._filmHoldsSound) return
+      this._filmHoldsSound = on
+      if (on) { _music?.pause(); _ambience?.pause() }
+      else if (!this.playbackPaused) { _music?.resume(); _ambience?.resume() }
     },
 
     // `still`: a lesson scene. Only the title screen drifts; a scene moves by its shot camera.
@@ -743,6 +919,7 @@ Alpine.data('lessonGame', (lesson) => ({
       el.style.backgroundImage = `url(${img.url})`
       el.style.backgroundSize  = fit
       el.style.backgroundColor = ''
+      maskContainedPicture(el, img.url, fit === 'contain' && !!this._paperEdge)
       // A timeline crop from the scene before (background-crop.js cropBox) does not carry over.
       el.style.scale = ''
       el.style.filter = ''
@@ -781,37 +958,43 @@ Alpine.data('lessonGame', (lesson) => ({
     },
 
     /**
-     * Apply the scene's transition (Animate tab) to the incoming background layer.
+     * Read the scene's transition (Animate tab) for whichever renderer brings the scene in.
      *
      * Crossfade is what the player has always done and stays the default. A slide moves the
-     * INCOMING layer only — sliding both at once reads as a shove rather than a change of scene —
-     * and 'cut' means exactly that: no fade, no movement, straight to the next picture.
+     * INCOMING picture only (sliding both reads as a shove rather than a change of scene), and
+     * 'cut' means exactly that. animations.js playSceneTransition plays it, the same code as the
+     * editor's preview. It was CSS on the incoming layer here, and _showBgImage reset that layer's
+     * transform in the same task, so a slide never moved (2026-11-19).
      */
-    _applySceneTransition (scene) {
+    _applySceneTransition (scene, cameFrom = null) {
       const t = (scene?.config || {}).transition || {}
-      const type = t.type || 'crossfade'
       const seconds = Number.isFinite(t.duration) ? t.duration : 0.8
-      const ms = type === 'cut' ? 0 : Math.max(0, Math.min(3, seconds)) * 1000
-      const ease = SCENE_EASINGS[t.ease] || SCENE_EASINGS.move
+      this._bgFadeDuration = t.type === 'cut' ? 0 : Math.max(0, Math.min(3, seconds)) * 1000
+      const from = cameFrom === null ? null : _sceneQueue[cameFrom]
+      this._pendingTransition = { transition: t, fromUrl: from?.image_url || null }
+    },
 
-      this._bgFadeDuration = ms
-      this._sceneTransition = { type, ms, ease }
+    /** The renderer that shows this scene plays its transition once; a later shot of the same scene just crossfades. */
+    _takePendingTransition () {
+      const pending = this._pendingTransition
+      this._pendingTransition = null
+      return pending
+    },
+    _pendingTransition: null,
 
-      const incoming = this._bgActive === 'A' ? this._bgLayerB : this._bgLayerA
-      if (!incoming) return
-
-      const frames = sceneTransitionFrames(type)
-      // Reset any transform left by the previous scene's slide before the next one starts, or the
-      // layer begins its entrance from wherever the last transition happened to leave it.
-      incoming.style.transition = 'none'
-      incoming.style.transform = frames ? frames.from : 'none'
-
-      if (!frames) return
-
-      requestAnimationFrame(() => {
-        incoming.style.transition = `opacity ${ms}ms ${ease}, transform ${ms}ms ${ease}`
-        incoming.style.transform = frames.to
-      })
+    /** A stage scene comes in over a still of the scene before it, laid under the stage's canvas until the transition ends. */
+    _transitionStageIn (host, pending) {
+      const canvas = host.querySelector('canvas.stage25d-canvas')
+      if (!canvas) return
+      let under = null
+      if (pending.fromUrl) {
+        under = document.createElement('img')
+        under.src = pending.fromUrl
+        under.alt = ''
+        under.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;'
+        canvas.before(under)
+      }
+      playSceneTransition(canvas, under, pending.transition).then(() => under?.remove())
     },
 
     // No image on this scene: a solid brand-navy backdrop instead of a stale leftover photo.
@@ -831,6 +1014,8 @@ Alpine.data('lessonGame', (lesson) => ({
       el.style.opacity = '1'
       const other = this._bgActive === 'A' ? this._bgLayerA : this._bgLayerB
       if (other) other.style.opacity = '0'
+      const pending = this._takePendingTransition()
+      if (pending) playSceneTransition(el, other, pending.transition)
       this._bgActive = this._bgActive === 'A' ? 'B' : 'A'
     },
 
@@ -878,7 +1063,9 @@ Alpine.data('lessonGame', (lesson) => ({
 
       const wrap = document.createElement('div')
       wrap.id = 'avatar-wrap'
-      wrap.className = `z-20 transition-all duration-700 ease-in-out ${AVATAR_POSITIONS[DEFAULT_POSITION]}`
+      // Never takes a click: it is a transparent box over the right of the stage, and it used to swallow the stop
+      // panel's Continue and ✕ (Bart 2026-11-30). Nothing on the avatar is clickable.
+      wrap.className = `z-20 pointer-events-none transition-all duration-700 ease-in-out ${AVATAR_POSITIONS[DEFAULT_POSITION]}`
       wrap.style.aspectRatio = '9/16'
 
       const newCanvas = document.createElement('canvas')
@@ -972,7 +1159,7 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // Flat 2D scene render: the scene image on the CSS Ken Burns layers, 3D canvas hidden.
     // This is the default per scene (skybox is opt-in via scene_view).
-    _showFlatScene (url) {
+    _showFlatScene (url, loop = null) {
       if (!url) return
       this._destroyParallax()   // a flat shot replaces any live layered (parallax) scene
       if (_bgCanvas) _bgCanvas.style.opacity = '0'
@@ -986,6 +1173,14 @@ Alpine.data('lessonGame', (lesson) => ({
       // Crossfade to this scene's image, held still (a camera move makes it a layered shot).
       const layer = this._bgActive === 'A' ? 'B' : 'A'
       this._showBgImage({ url }, layer, { still: true })
+      // The picture's moving version (picture-loop.js); the layer fading out lets its own go.
+      const [inEl, outEl] = layer === 'B' ? [this._bgLayerB, this._bgLayerA] : [this._bgLayerA, this._bgLayerB]
+      attachLoop(inEl, loop, { fit: normalizeFit(this._bgFit) })
+      const leaving = outEl?.querySelector(':scope > video.scene-picture-loop')
+      setTimeout(() => {
+        // Only the loop that was leaving: the layer may have been reused for a new scene since.
+        if (leaving?.isConnected && outEl.style.opacity === '0') { leaving.pause(); leaving.removeAttribute('src'); leaving.load(); leaving.remove() }
+      }, this._bgFadeDuration + 100)
       if (layer === 'B') {
         this._bgLayerB.style.opacity = '1'
         this._bgLayerA.style.opacity = '0'
@@ -995,6 +1190,9 @@ Alpine.data('lessonGame', (lesson) => ({
         this._bgLayerB.style.opacity = '0'
         this._bgActive = 'A'
       }
+      const pending = this._takePendingTransition()
+      const [incoming, outgoing] = layer === 'B' ? [this._bgLayerB, this._bgLayerA] : [this._bgLayerA, this._bgLayerB]
+      if (pending) playSceneTransition(incoming, outgoing, pending.transition)
     },
 
     // ── Storyboard shots: switch the flat image exactly when the narration reaches
@@ -1005,9 +1203,9 @@ Alpine.data('lessonGame', (lesson) => ({
 
     // Route one shot to the right renderer: LAYERED (2-layer parallax) when it carries
     // a bg_url, otherwise a still flat picture — every existing lesson stays flat.
-    _showShot (shot, fallbackUrl = null) {
+    _showShot (shot, fallbackUrl = null, fallbackLoop = null) {
       if (shot?.bg_url || (Array.isArray(shot?.layers) && shot.layers.length)) { this._showLayeredShot(shot); return }
-      this._showFlatScene(shot?.image_url || shot?.url || fallbackUrl)
+      this._showFlatScene(shot?.image_url || shot?.url || fallbackUrl, shot?.image_url ? shot.loop : fallbackLoop)
     },
 
     // Layered shot (E3b): bg layer + optional transparent hero PNG, hero panning at
@@ -1107,7 +1305,7 @@ Alpine.data('lessonGame', (lesson) => ({
         hideFlatLayers([this._bgLayerA, this._bgLayerB])
       } catch (e) {
         console.warn('lesson-player: split scene failed, falling back to the first panel', e)
-        this._showShot(scene.shots?.[0], scene.image_url)
+        this._showShot(scene.shots?.[0], scene.image_url, scene.image_loop)
       }
     },
 
@@ -1134,10 +1332,10 @@ Alpine.data('lessonGame', (lesson) => ({
         _diorama = new _dioramaMod.DioramaStage(host)
         _diorama.show(scene.config.diorama, { ...assets, ...(scene.diorama_assets ?? {}) })
         // Keyframes follow the narration clock, like the speech balloons.
-        _diorama.play(() => this._audio?.currentTime ?? 0)
+        _diorama.play(() => this._sceneTime())
       } catch (e) {
         console.warn('lesson-player: diorama failed, falling back to flat', e)
-        this._showFlatScene(scene.image_url)
+        this._showFlatScene(scene.image_url, scene.image_loop)
       }
     },
 
@@ -1145,26 +1343,39 @@ Alpine.data('lessonGame', (lesson) => ({
     // One stage is kept across consecutive stage scenes (a WebGL context per scene would be slow).
     async _showStage25d (scene) {
       const req = ++this._parallaxReq
+      const pending = this._takePendingTransition()   // now, before any await: the next scene sets its own
       try {
         const host = document.getElementById('background-layer')
         if (!host) return
-        this._destroyParallax()
         if (_diorama) { try { _diorama.destroy() } catch (_) { /* already detached */ } _diorama = null }
         _stage25d ??= mountStage25d(host)   // a promise: two quick scenes share one mount
         const stage = await _stage25d
         if (req !== this._parallaxReq) return
         await stage.show(scene.config.stage25d)
         if (req !== this._parallaxReq) return
+        if (pending) this._transitionStageIn(host, pending)
+        this._destroyParallax()   // a picture panel before stays up until the set is drawn: no black between them
         if (_bgCanvas) _bgCanvas.style.opacity = '0'
         host.style.opacity = '1'
         if (this._kbInterval) { clearInterval(this._kbInterval); this._kbInterval = null }
-        stage.play(() => this._audio?.currentTime ?? 0)
+        stage.play(() => this._sceneTime(), () => this.playbackPaused)
         window.__stage25d = stage   // balloon tails ask it where a speaker's head is (BalloonLayer)
+        this._preloadNextStage(stage, scene)
       } catch (e) {
         console.warn('lesson-player: stage25d failed, falling back to flat', e)
         this._destroyStage25d()
         this._showFlatColor(scene.background_color, scene.background_gradient)
       }
+    },
+
+    // A picture panel between two stage scenes parks the stage instead of tearing it down: a remount plus a set
+    // rebuild left ~2 s of black after the panel (the Uruk lion panels). It loads the next stage scene meanwhile.
+    _leaveStage25d (scene) {
+      const index = _sceneQueue.indexOf(scene)
+      const ahead = index >= 0 && _sceneQueue.slice(index + 1).some(isStage25d)
+      if (!_stage25d || !ahead) return this._destroyStage25d()
+      window.__stage25d = null
+      _stage25d.then(stage => { stage.park?.(); this._preloadNextStage(stage, scene) }).catch(() => { /* never mounted */ })
     },
 
     _destroyStage25d () {
@@ -1191,7 +1402,7 @@ Alpine.data('lessonGame', (lesson) => ({
 
     _startShotPlayback (scene) {
       const shots = scene.shots || []
-      this._showShot(shots[0], scene.image_url)
+      this._showShot(shots[0], scene.image_url, scene.image_loop)
       this._shotCursor = 0
       // time: seconds when the shot should appear; null = unresolved (even-split fallback).
       // resolveAnchorTime / pickShotIndex are pure + unit-tested in scene/shot-sync.js.
@@ -1231,8 +1442,8 @@ Alpine.data('lessonGame', (lesson) => ({
       }
 
       this._updateCaptions()
-      this._balloons?.update(this._audio.currentTime)
-      _split?.setTime(this._audio.currentTime)
+      this._balloons?.update(this._sceneTime())
+      _split?.setTime(this._sceneTime())
 
       if (!this._shotPlan || this._shotPlan.length < 2) return
 
@@ -1274,15 +1485,17 @@ Alpine.data('lessonGame', (lesson) => ({
             kind: s.kind, game_type: s.game_type ?? null, config: s.config ?? null, diorama_assets: s.diorama_assets ?? {}, scene_view: s.scene_view,
             branch_group: s.branch_group ?? null, branch_role: s.branch_role ?? null,
             branch_choice_label: s.branch_choice_label ?? null,
-            audio_url: s.audio_url, music: s.music ?? null, script: s.script, image_url: s.image_url,
+            audio_url: s.audio_url, music: s.music ?? null, ambience: s.ambience ?? null, script: s.script, image_url: s.image_url,
+            choices_audio_url: s.choices_audio_url ?? null,   // the narrator reading the choices out (_speakChoices)
             image_credit: s.image_credit ?? null,   // shown under the deck — CC BY obliges us to
-            chapter_name: s.chapter_name ?? null, year: s.year ?? null, location: s.location ?? null,
+            chapter: s.chapter ?? null, chapter_name: s.chapter_name ?? null, year: s.year ?? null, location: s.location ?? null,
             duration_seconds: s.duration_seconds ?? null,
             timeline: s.timeline ?? null,
             // shots entries carry image_url + anchor_sentence, plus optional bg_url/hero_url
             // (layered parallax shots, E3b) — the whole array passes through untouched.
             shots: s.shots ?? null, alignment: s.alignment ?? null,
             background_color: s.background_color ?? null, background_gradient: s.background_gradient ?? null,
+            image_loop: s.image_loop ?? null,
             quiz_questions: s.quiz_questions ?? null,
             quiz_shuffle: s.quiz_shuffle ?? 'per_player',
           }))
@@ -1290,12 +1503,16 @@ Alpine.data('lessonGame', (lesson) => ({
 
       if (!_sceneQueue.length) return
 
-      // Every scene is a chapter on the bar, quizzes and games too: the class sees what is coming.
-      this.chapters = buildChapters(_sceneQueue, i => t('Chapter :number', { number: i + 1 }))
+      // The chapters on the bar, quizzes and games in them too: the class sees what is coming.
+      this.chapters = buildChapters(_sceneQueue, n => t('Chapter :number', { number: n + 1 }))
+      if (TITLE_PREVIEW) return
 
-      // Warm every narrated scene up front, BEFORE the early return below — a lesson can open with
+      // The lesson's map, mounted out of sight while the title is up, with the first map scenes' tiles.
+      this._preloadMap()
+
+      // Warm the next narrated scenes, BEFORE the early return below — a lesson can open with
       // a quiz or map scene that has no audio of its own, and those lessons need warming most.
-      this._warmNarration()
+      this._warmNarration(this._startSceneIndex ?? 0)
 
       // A map block can be first in the queue — only preload audio when the first scene has it.
       if (!_sceneQueue[0].audio_url) return
@@ -1325,27 +1542,30 @@ Alpine.data('lessonGame', (lesson) => ({
     },
 
     /**
-     * Warm every scene's narration into the HTTP cache, in order, one at a time.
+     * Warm the narration of the next WARM_AHEAD narrated scenes into the HTTP cache, in order, one at a time,
+     * and move the window on as the lesson plays (_playScene calls this with its index).
      *
-     * A lesson is roughly 750 KB of audio per scene. Fetched on demand, jumping to a chapter meant
-     * waiting for that download — one to two seconds on classroom wifi, on a click that should feel
-     * instant. Warming them while the first scene plays makes every later jump a cache hit.
+     * A lesson is roughly 750 KB of audio per scene. Fetched on demand, the next scene waited for its download,
+     * one to two seconds on classroom wifi. Warming the whole lesson up front fixed that but fetched every file
+     * before the teacher pressed start: 155 files and 14.5 MB for a long lesson, sharing the line with the first
+     * scene. Three ahead keeps the next scenes instant and leaves a class that loses wifi three scenes in hand.
      *
-     * Deliberately sequential and started after the first scene is ready, so it never competes with
-     * the audio the class is listening to right now. Failures are ignored: this is an optimisation,
-     * and the player still fetches on demand if a warm never happened.
+     * Sequential, and the first round waits a moment, so it never competes with the audio the class is
+     * listening to right now. Failures are ignored: the player still fetches on demand.
      */
-    _warmNarration () {
+    _warmNarration (from = 0) {
+      this._warmed ??= new Set()
+      this._warmQueue = _sceneQueue.slice(from + 1)
+        .map(s => s.audio_url)
+        .filter(url => url && !this._warmed.has(url))
+        .slice(0, WARM_AHEAD)
       if (this._warmingNarration) return
       this._warmingNarration = true
 
-      const urls = _sceneQueue
-        .map(s => s.audio_url)
-        .filter((url, i) => url && i > 0)
-
       const warmNext = () => {
-        const url = urls.shift()
+        const url = this._warmQueue.shift()
         if (!url) { this._warmingNarration = false; return }
+        this._warmed.add(url)
 
         const probe = new Audio()
         probe.preload = 'auto'
@@ -1370,7 +1590,7 @@ Alpine.data('lessonGame', (lesson) => ({
       }
 
       // Give the first scene a moment of clear air before competing for bandwidth.
-      setTimeout(warmNext, 1200)
+      setTimeout(warmNext, this._warmed.size ? 0 : 1200)
     },
 
     // ── Script event processing ────────────────────────────────────────
@@ -1403,10 +1623,15 @@ Alpine.data('lessonGame', (lesson) => ({
       const start = Math.min(Math.max(0, this._startSceneIndex || 0), _sceneQueue.length - 1)
       this._startSceneIndex = 0
       this._sceneIndex = start
+      this._lastPlayed = null   // the title screen just showed: no chapter card for the opening chapter
       this._playScene(start)
     },
 
     _sceneIndex: 0,
+    _closeLinkChoices: null,   // closes the scene-links choice card while it is up (scene/scene-links.js)
+    _choicesAudio: null,       // the narrator reading those choices out (_speakChoices)
+    _choicesAudioTimer: null,
+    _trail: null,              // [{from, to}] per link jump, newest last: Back walks it home (loops included)
 
     // The small grey line under the deck: where the words came from, and who made the picture.
     //
@@ -1460,23 +1685,28 @@ Alpine.data('lessonGame', (lesson) => ({
     },
 
     // ── Chapter bar ─────────────────────────────────────────────────────
+    // May the class go to scene `i`, `time` seconds in? (A chapter is entered at its first scene, c.index.)
     mayEnter (i, time = 0) {
-      const chapter = this.chapters[i]
-      if (!chapter) return false
-      return canSeek({ index: i, time }, this.furthest, { type: chapter.type, teacher: !!lesson.can_skip_quiz })
+      const scene = _sceneQueue[i]
+      if (!scene) return false
+      return canSeek({ index: i, time }, this.furthest, { type: scene.timeline?.type ?? 'narration', teacher: !!lesson.can_skip_quiz })
+    },
+
+    isCurrentChapter (c) {
+      return this._sceneIndex >= c.index && this._sceneIndex <= c.last
     },
 
     // How full a segment is drawn: `played` up to the playhead, `reached` up to the furthest point.
     segmentFill (c) {
-      const played = c.index < this._sceneIndex ? 1 : (c.index === this._sceneIndex ? this.sceneProgress : 0)
-      const f = this.furthest
-      const reached = c.index < f.index ? 1 : (c.index === f.index && c.seconds ? Math.min(1, f.time / c.seconds) : 0)
+      const part = c.parts.find(p => p.index === this._sceneIndex)
+      const played = chapterProgress(c, { index: this._sceneIndex, time: this.sceneProgress * (part?.seconds ?? 0) })
+      const reached = chapterProgress(c, this.furthest)
       return { played: played * 100, reached: Math.max(played, reached) * 100 }
     },
 
-    // Seconds into chapter `c` under the pointer. Only a narrated scene has a time to land on.
+    // Seconds into chapter `c` under the pointer. A chapter of estimates only has no clock to land on.
     _offsetAt (c, e) {
-      if (c.estimated || !_sceneQueue[c.index]?.audio_url) return 0
+      if (c.estimated) return 0
       const r = e.currentTarget.getBoundingClientRect()
       return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * c.seconds
     },
@@ -1500,8 +1730,23 @@ Alpine.data('lessonGame', (lesson) => ({
       e.currentTarget.dataset.tooltip = this.segmentTooltip(c, e)
     },
 
+    // The scene under the pointer; only a narrated scene has a time to land on.
     clickSegment (c, e) {
-      this.goToChapter(c.index, this._offsetAt(c, e))
+      // A click on the film's own stretch of its chapter scrubs the video (estimated or not).
+      const part = _film?.ready && this.isCurrentChapter(c) && c.seconds > 0 && c.parts.find(p => p.index === this._sceneIndex)
+      if (part?.seconds > 0) {
+        const r = e.currentTarget.getBoundingClientRect()
+        const offset = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * c.seconds
+        if (offset >= part.start && offset <= part.start + part.seconds) {
+          const f = (offset - part.start) / part.seconds
+          _film.seek(f)
+          this.sceneProgress = f
+          return
+        }
+      }
+      const p = pointInChapter(c, this._offsetAt(c, e))
+      const scene = _sceneQueue[p.index]
+      this.goToChapter(p.index, scene?.audio_url && !scene.timeline?.estimated ? p.time : 0)
     },
 
     // Jump to a chapter from the bar / list, optionally `at` seconds into its narration.
@@ -1534,21 +1779,28 @@ Alpine.data('lessonGame', (lesson) => ({
     _stopAudio () {
       const a = this._audio
       this._audio = null
+      this._voiceToken++   // a voice still waiting for its stage (_voiceWhenSet) belongs to a scene nobody is on
       // A pending no-audio scene hold is the same kind of stale timer — cancel it too, along with
       // a scene waiting on its layers to leave: if the student jumps, that wait is now for a scene
       // nobody is looking at, and letting it fire would advance them a second time.
       this._noAudioHold?.cancel()
+      this._leadInHold?.cancel()
+      this._leadInHold = null
+      this._preVoiceHold?.cancel()
+      this._preVoiceHold = null
+      this._cancelChapterCard()
       clearTimeout(this._exitTimer)
       if (!a) return
-      try {
-        a.pause()
-        a.removeAttribute('src')
-        a.load()          // aborts any in-flight download
-      } catch (_) { /* element already torn down */ }
+      releaseAudio(a)     // stops it, aborts the download, and hands a pooled element back
+      // The release drops the track's own pause listener, which used to lift the music's dip.
+      _music?.duck?.(false); _ambience?.duck(false)
       this.audioPlaying = false
     },
 
     _playScene (index) {
+      // A choice card still up belongs to the scene the class is leaving (Back, a chapter jump).
+      this._closeLinkChoices?.()
+      this._closeLinkChoices = null
       // marks drawn in class belong to the scene they were drawn on: the pen closes with them
       if (this.drawing) this.stopDraw()
       // A mid-segment click is for THIS scene's narration only; a scene that never starts narration
@@ -1557,11 +1809,15 @@ Alpine.data('lessonGame', (lesson) => ({
       this._pendingSeek = 0
       const scene = _sceneQueue[index]
       if (!scene) { this._onAudioEnded(); return }
+      const cameFrom = this._lastPlayed ?? null
+      this._lastPlayed = index
+      if (!TITLE_PREVIEW) { this._warmNarration(index); this._warmVoyageAhead(index) }
 
       this._tel.log('scene_started', { sceneIndex: index, sceneId: scene.id })
 
       // This scene's music, or the scene before it's still playing on (a chapter jump lands mid-chapter).
       _music?.enterScene?.(resolveSceneMusic(_sceneQueue, index))
+      _ambience?.enterScene(scene.ambience ?? null)
 
       // A landfall gallery freezes this scene's auto-advance while it is open, and it is a GLOBAL
       // flag. If a tour is torn down with its modal still up, nothing ever clears it and every
@@ -1577,6 +1833,8 @@ Alpine.data('lessonGame', (lesson) => ({
       if (this.playbackPaused) {
         this.playbackPaused = false
         try { _voyageInstance?.setPaused?.(false) } catch (_) { /* map gone */ }
+        setLoopsPaused(false)
+        setYouTubePaused(false)
       }
 
       // The outgoing scene's place/date must not linger on the next one — a voyage leg republishes
@@ -1584,7 +1842,8 @@ Alpine.data('lessonGame', (lesson) => ({
       this.infoPlace = ''
       this.infoDate = ''
       this.sceneCaption = captionVisible(scene) ? { place: scene.location, year: scene.year || '' } : null
-      // the 2.5D stage paints its own watercolour on paper: the 50% shade halved it (Bart, 11-03: "why so dark?")
+      // The edge scrims behind the controls (the full-scene 50% shade is gone: Bart, 11-26). A line-art
+      // scene and the 2.5D stage keep their paper white to the edge (Bart, 11-03: "why so dark?").
       this.backdropShade = scene.config?.backdrop_shade !== false && !isStage25d(scene)
 
       // Whatever was narrating belongs to the scene we are leaving — silence it before anything
@@ -1595,6 +1854,8 @@ Alpine.data('lessonGame', (lesson) => ({
       // through a chapter jump left the card painted over every later scene.
       this._quizOverlay?.hide()
       this._teamGame?.hide()
+      this._caravan?.close()
+      this._caravan = null
       this._predict?.hide()
       this.debriefOpen = false
       this._powerMeter?.hide()
@@ -1628,9 +1889,14 @@ Alpine.data('lessonGame', (lesson) => ({
       // a number = skip a non-chosen branch option to the reconvergence index.
       if (this._storyGame) {
         const redirect = this._storyGame.beforePlay(index, scene)
-        if (redirect === 'hold') return
+        if (redirect === 'hold') { _stageSound.hold(_sceneQueue); return }
         if (redirect != null && redirect !== index) { this._sceneIndex = redirect; return this._playScene(redirect) }
       }
+
+      // The 3D scenes' sound: a stage scene starts its own with its narration (below), a quiz keeps the last
+      // stage scene's beds low under its card, anything else (a map, a flat scene) fades it out.
+      if (scene.kind === 'game') _stageSound.hold(_sceneQueue)
+      else if (!isStage25d(scene)) _stageSound.leave()
 
       // Reset per-scene shot playback state (storyboard scenes rebuild it below).
       this._shotPlan = null
@@ -1658,13 +1924,15 @@ Alpine.data('lessonGame', (lesson) => ({
       // out, but a chapter jump comes straight here, so a map left open covered the narration scene
       // after it and kept its "waiting on the student" state. Idempotent, and a voyage lesson's
       // persistent map survives it (see _teardownStageScene).
-      this._teardownStageScene()
+      this._teardownStageScene(false, scene)
       this._destroyDiorama()
-      if (!isStage25d(scene)) this._destroyStage25d()   // consecutive stage scenes keep one WebGL context
+      if (!isStage25d(scene)) this._leaveStage25d(scene)   // consecutive stage scenes keep one WebGL context
 
       // Teacher text annotations for this scene (URLs render as link chips → iframe modal).
       // Before the map early-return, so a map scene clears the previous scene's texts too.
       this._renderSceneTexts(scene)
+      // A team's hearts and silver (config.hud); any other scene hides the last one's.
+      this._renderSceneHud(scene)
       // Teacher clipart layers a voyage scene carries ON TOP of the map (read-only in playback).
       // Also before the early-returns, so leaving a decorated scene clears its clipart.
       this._renderSceneArtwork(scene)
@@ -1677,10 +1945,17 @@ Alpine.data('lessonGame', (lesson) => ({
       // Works for flat AND game scenes (quiz/debate); map/voyage own their whole stage so skip them.
       const _embed = scene.config && scene.config.bg_embed
       if (_embed && _embed.src && scene.kind !== 'map' && scene.kind !== 'voyage') {
-        this._showEmbedBg(_embed)
+        this._showEmbedBg(_embed, { film: scene.kind === 'video' })
       } else {
         this._hideEmbedBg()
       }
+      this._holdSoundForFilm(scene.kind === 'video' && !!_embed?.src)
+
+      // The picture is painted on the page: a soft irregular edge with paper around it, unless the
+      // scene turned it off. Maps, films and embeds keep their plain full-bleed frame.
+      const paintsPicture = !_embed?.src && !['map', 'voyage', 'video'].includes(scene.kind) && !!(scene.image_url || scene.shots?.length)
+      this._paperEdge = hasPaperEdge(scene.config, paintsPicture)
+      applyPaperEdge(document.getElementById('background-layer'), this._paperEdge, paperLook(scene.config))
 
       // Map block — render the historical atlas as a slide (no audio).
       if (scene.kind === 'map') { this._playMapScene(index, scene); return }
@@ -1702,12 +1977,13 @@ Alpine.data('lessonGame', (lesson) => ({
 
       // How this scene replaces the one before it (Animate tab). Read before the swap below so
       // _showBgImage / _showFlatColor apply it to whichever layer is coming in.
-      this._applySceneTransition(scene)
+      this._applySceneTransition(scene, cameFrom)
 
       // Swap background. Default scenes are a still flat picture (2D); skybox is opt-in per
       // scene; no image at all = the scene's solid backdrop (brand navy by default).
+      let stageShown = null   // the voice waits for this (stage-hold.js)
       if (isStage25d(scene)) {
-        this._showStage25d(scene)                             // Babylon 2.5D stage, set from config.stage25d
+        stageShown = this._showStage25d(scene)                // Babylon 2.5D stage, set from config.stage25d
       } else if (scene.config?.diorama) {
         this._showDiorama(scene)                              // plate + occluders + items on floor grids
       } else if (scene.image_url || scene.shots?.length) {
@@ -1719,12 +1995,51 @@ Alpine.data('lessonGame', (lesson) => ({
         } else if (scene.shots?.length > 1) {
           this._startShotPlayback(scene)                        // storyboard: images follow the narration
         } else {
-          this._showShot(scene.shots?.[0], scene.image_url)     // still flat 2D, or layered when the shot has bg_url
+          this._showShot(scene.shots?.[0], scene.image_url, scene.image_loop)     // still flat 2D, or layered when the shot has bg_url
         }
       } else if (scene.kind !== 'map') {
         this._showFlatColor(scene.background_color, scene.background_gradient)
       }
 
+      // The first scene of a new chapter opens on its chapter card; the voice starts as the card fades.
+      const card = chapterCardFor(this.chapters, index, { from: cameFrom, at: this._seekOnStart })
+      // after a chapter card the narrator starts as it fades: the card was the breath already
+      const voice = () => this._voiceWhenSet(index, scene, stageShown, !card)
+      if (card) this._showChapterCard(card, scene, voice)
+      else voice()
+    },
+
+    /**
+     * A stage scene's voice (the stage's clock) starts once its set is shown, or after STAGE_HOLD_MS; any other scene's
+     * at once. A jump meanwhile (_stopAudio) drops the wait; a class that paused meanwhile stays paused.
+     */
+    _voiceWhenSet (index, scene, shown, leadIn = true) {
+      if (!shown) { this._beginSceneVoice(index, scene, leadIn); return }
+      const token = this._voiceToken
+      whenStageReady(shown).then(() => {
+        if (this._voiceToken !== token) return   // the class moved on
+        this._beginSceneVoice(index, scene, leadIn)
+        if (this.playbackPaused) this._audio?.pause()
+      })
+    },
+    _voiceToken: 0,
+    /** Where this scene's narration starts on its clock, in seconds (the editor's dragged clip, storedNarrationStart). */
+    _voiceOffset: 0,
+    /** The wait before a narration that starts later in its scene; the scene's clock runs on it meanwhile. */
+    _preVoiceHold: null,
+
+    /**
+     * The scene's clock in seconds, which the keyframes, the stage and the balloons follow: the narration's own time
+     * moved along by where the clip starts, and while the voice waits to come in, the time waited.
+     * Captions and shot anchors stay on the voice's own time (this._audio.currentTime).
+     */
+    _sceneTime () {
+      if (this._preVoiceHold) return this._preVoiceHold.elapsed() / 1000
+      return this._audio ? this._voiceOffset + this._audio.currentTime : 0
+    },
+
+    _beginSceneVoice (index, scene, leadIn = false, waitForStart = true) {
+      this._voiceOffset = scene.audio_url ? storedNarrationStart(scene.config?.timeline) : 0
       // No narration audio (e.g. a not-yet-narrated scene): hold on the visual for its set duration
       // (or a short default), then advance — never build `new Audio(null)`, which would hang the queue.
       if (!scene.audio_url) {
@@ -1732,11 +2047,84 @@ Alpine.data('lessonGame', (lesson) => ({
         // Pausable: a paused class stays on this scene, and resume continues the hold (pair test 10-24).
         this._noAudioHold?.cancel()
         this._noAudioHold = createPausableTimeout(() => this._afterSceneAudio(index, scene), holdMs, { paused: this.playbackPaused })
+        if (isStage25d(scene)) _stageSound.play(_sceneQueue, index)
+        return
+      }
+
+      // A breath before the narrator speaks (Bart 11-24: "it needs a good second"): the picture is on screen for
+      // NARRATOR_LEAD_IN_MS first. Not when the class lands mid-scene (a seek) or after a chapter card. Pausable,
+      // and a jump cancels it like any other hold (_stopAudio).
+      if (leadIn && !(this._seekOnStart > 0)) {
+        this._leadInHold?.cancel()
+        this._leadInHold = createPausableTimeout(() => {
+          this._leadInHold = null
+          this._beginSceneVoice(index, scene, false)
+          if (this.playbackPaused) this._audio?.pause()
+        }, NARRATOR_LEAD_IN_MS, { paused: this.playbackPaused })
+        return
+      }
+
+      // A clip the teacher dragged later in the scene: the scene plays on its own clock until the voice comes in.
+      // Not when the class lands mid-scene (a seek is on the voice's own time).
+      if (waitForStart && this._voiceOffset > 0 && !(this._seekOnStart > 0)) {
+        this._preVoiceHold?.cancel()
+        this._preVoiceHold = createPausableTimeout(() => {
+          this._preVoiceHold = null
+          this._beginSceneVoice(index, scene, false, false)
+          if (this.playbackPaused) this._audio?.pause()
+        }, this._voiceOffset * 1000, { paused: this.playbackPaused })
         return
       }
 
       // Narrator is a flat 2D portrait badge — play the scene audio directly; its end moves on.
-      this._startNarration(scene, { onEnded: () => this._afterSceneAudio(index, scene) })
+      const voice = this._startNarration(scene, { onEnded: () => this._afterSceneAudio(index, scene) })
+      // The stage's sound runs on this narration's clock, from the moment the voice is really playing.
+      if (isStage25d(scene)) {
+        voice.addEventListener('playing', () => {
+          if (this._audio === voice) _stageSound.play(_sceneQueue, index, () => voice.currentTime, voice.duration)
+        }, { once: true })
+      }
+    },
+
+    /**
+     * The chapter card: the chapter's name and year over the stage, held for its reading time, then faded
+     * (.lp-chapter-card in the view). `then` (the scene's voice) runs as the fade starts: the card is the
+     * breath before a new chapter. Pause holds it; Next skips it (skipChapterCard); any jump cancels it (_stopAudio).
+     */
+    _showChapterCard (chapter, scene, then) {
+      const year = scene.year || ''
+      this.chapterCard = { name: chapter.name, year }
+      this.chapterCardOn = true
+      this._chapterCardDone = () => {
+        this._chapterCardHold = null
+        this._chapterCardDone = null
+        this.chapterCardOn = false
+        then()
+      }
+      this._chapterCardHold = createPausableTimeout(this._chapterCardDone, chapterCardHoldMs(`${chapter.name} ${year}`.trim()), { paused: this.playbackPaused })
+    },
+
+    skipChapterCard () {
+      const done = this._chapterCardDone
+      if (!done) return
+      this._chapterCardHold?.cancel()
+      done()
+    },
+
+    _cancelChapterCard () {
+      this._chapterCardHold?.cancel()
+      this._chapterCardHold = null
+      this._chapterCardDone = null
+      this.chapterCardOn = false
+    },
+
+    // Once a stage scene is on screen, load the next stage scene's set (its textures), so a change of world
+    // does not hold up that scene's voice. Only the next one: the stage keeps memory for one set ahead.
+    _preloadNextStage (stage, scene) {
+      const index = _sceneQueue.indexOf(scene)
+      const next = index < 0 ? null : _sceneQueue.slice(index + 1).find(isStage25d)
+      if (!next) return
+      stage.preload?.(next.config.stage25d)?.catch?.(() => { /* an optimisation: show() loads it anyway */ })
     },
 
     /**
@@ -1752,7 +2140,8 @@ Alpine.data('lessonGame', (lesson) => ({
      *   A voice-over (map, voyage, gallery) leaves it off: the stage itself decides when to move on.
      */
     _startNarration (scene, { onDuration = null, onEnded = null } = {}) {
-      const a = this._audio = new Audio(scene.audio_url)
+      // An element the Start click unlocked: Safari blocks a fresh Audio that starts outside a click.
+      const a = this._audio = leaseAudio(scene.audio_url)
       this._attachAudioListeners()
       this._lastEventIndex = 0
       const seekTo = this._seekOnStart
@@ -1767,6 +2156,7 @@ Alpine.data('lessonGame', (lesson) => ({
         if (this._audio !== a) return
         this._processScriptEvents()
         this._momentAtTime(scene, a)
+        this._hud?.setTime(this._sceneTime())
       })
       if (onEnded) a.addEventListener('ended', () => { if (this._audio === a) onEnded() }, { once: true })
       // A missing file or no network: the track errors and never ends, so the stage, the captions and the move
@@ -1777,7 +2167,12 @@ Alpine.data('lessonGame', (lesson) => ({
         a.src = silentWavUrl(sceneSeconds(scene))
         if (!this.playbackPaused) a.play().catch(() => {})
       })
-      a.play().catch(e => console.warn('lesson-player: autoplay blocked', e))
+      a.play().catch(e => {
+        console.warn('lesson-player: autoplay blocked', e)
+        // The browser wants a click first (Safari with no unlocked element left): ask for one, or
+        // the scene never ends and the subtitles stand still with it.
+        if (isAutoplayBlock(e) && this._audio === a) this.soundBlocked = true
+      })
       return a
     },
 
@@ -1787,7 +2182,7 @@ Alpine.data('lessonGame', (lesson) => ({
     // we go straight into the challenge — a quiz used to be silently skipped when its intro had no audio.
     _playGameScene (index, scene) {
       if (scene.image_url || scene.shots?.length) {
-        this._showShot(scene.shots?.[0], scene.image_url)
+        this._showShot(scene.shots?.[0], scene.image_url, scene.image_loop)
       } else {
         this._showFlatColor(scene.background_color, scene.background_gradient)
       }
@@ -1806,67 +2201,133 @@ Alpine.data('lessonGame', (lesson) => ({
       const cfg = scene.config || {}
       const mode = cfg.playback_mode === 'timed' ? 'timed' : 'interactive'
 
-      // Load the MapLibre map block (+ its ~1 MB volcanoes/terrain chunk) on demand — it is no
-      // longer eagerly bundled with the player. The module sets window.renderLessonMap on import.
-      if (!window.renderLessonMap) {
-        try {
-          await import('./lesson-map.js')
-        } catch (e) {
-          console.warn('lesson-player: map block failed to load — skipping map scene', e)
-          this._advanceScene(index)
-          return
-        }
-      }
-
-      const stage = document.getElementById('lesson-map-stage')
-      if (stage && window.renderLessonMap) {
-        stage.style.display = 'block'
-        stage.innerHTML = ''
-        // Inner child: MapLibre stamps position:relative on its container, which would collapse
-        // a full-bleed host to height 0.
-        const inner = document.createElement('div')
-        inner.style.width = '100%'
-        inner.style.height = '100%'
-        stage.appendChild(inner)
-        _mapInstance = window.renderLessonMap(inner, {
-          qid: cfg.qid || null,
-          fit: cfg.fit || null,                 // 'labels' → frame the pins, not the polity
-          year: cfg.year ?? 1600,
-          projection: cfg.projection || 'mercator',
-          interactive: mode === 'interactive',
-          annotations: cfg.annotations || [],   // read-only focus cities for students
-          // Atlas place names + territory: off unless the teacher turned them on (Bart 10-26).
-          showCities: cfg.show_cities === true,
-          showBorders: cfg.show_borders === true,
-        })
-
-        // Map-pinned text labels follow the map as the student pans/zooms.
-        const textHost = document.getElementById('lesson-text-overlay')
-        if (this._textLayer && textHost) {
-          this._textLayer.setProjector(_mapInstance.textProjector(textHost))
-          _mapInstance.map.on('move', () => this._textLayer?.refreshPositions())
-        }
-      }
+      // The lesson's one map (see mapSceneOpts): mounted as the lesson loaded, or now if it was not.
+      const epoch = this._playEpoch
+      const live = await this._ensureMap(cfg)
+      if (epoch !== this._playEpoch) return   // the class moved on while the map mounted
+      if (!live) { console.warn('lesson-player: map block failed to load, skipping map scene'); this._advanceScene(index); return }
+      // Always, even on a map just mounted for this scene: showScene also ends a warm still flying the hidden
+      // map through frames (the preload's), and puts the camera back on this scene's opening.
+      // Out of sight until now (another kind of scene, or the title): open on this scene's frame, no glide.
+      live.showScene({ ...mapSceneOpts(cfg), jump: !_mapShown })
+      this._showMapHost(true)
+      // Texts and pictures pinned to a place follow the map as the class pans and zooms.
+      this._pinTextsToMap()
+      this._pinArtToMap()
+      // This scene's camera move, and the next map scene's frames: fetched now, so no tile loads on screen.
+      this._prefetchMapViews(index)
 
       // Narrate the map as a VOICE-OVER, exactly as a voyage leg does. A map scene is paced by the
       // map itself (interactive Continue, or the timed hold below), never by the length of the
       // audio, so this must not be wired to _afterSceneAudio or it would advance the queue twice.
       // Without this the script authored for a map scene was generated and stored but never heard.
+      // A timed map with a narrator moves on when the narrator is done, like every other scene: holding it for
+      // its full Hold left seconds of silence and then a new map between two sentences (Bart 11-13). The Hold
+      // times a map without narration. (Wired to the map's own advance, never _afterSceneAudio, see above.)
+      const timed = mode === 'timed'
+      const advanceIn = (ms) => {
+        _mapTimer?.cancel()
+        _mapTimer = createPausableTimeout(() => this._advanceFromMap(index), ms, { paused: this.playbackPaused })
+      }
       if (scene.audio_url) {
         // Walk the camera through the focus cities in the order the script names them, paced to
         // this narration. Started once the duration is known rather than at mount because the
         // pacing needs it, and MapLibre needs the style up before it will ease anywhere.
-        this._startNarration(scene, { onDuration: (sec) => this._startMapItinerary(sec * 1000) })
+        this._startNarration(scene, {
+          onDuration: (sec) => this._startMapItinerary(sec * 1000),
+          onEnded: timed ? () => advanceIn(MAP_NARRATION_BEAT_MS) : null,
+        })
       } else {
         this._startMapItinerary(null)   // no narration — the itinerary's own natural pace
+        if (timed) advanceIn(Math.max(2, Number(cfg.hold_seconds) || 7) * 1000)
       }
 
       this.showMapContinue = (mode === 'interactive')
-      if (mode === 'timed') {
-        const hold = Math.max(2, Number(cfg.hold_seconds) || 7) * 1000
-        _mapTimer?.cancel()
-        _mapTimer = createPausableTimeout(() => this._advanceFromMap(index), hold, { paused: this.playbackPaused })
-      }
+    },
+
+    /**
+     * The host the lesson's one map lives in: beside the voyage/gallery stage (which empties itself
+     * between scenes), the same box and layer, shown only while a map scene plays.
+     */
+    _mapKeepHost () {
+      let keep = document.getElementById('lesson-map-keep')
+      if (keep) return keep
+      const stage = document.getElementById('lesson-map-stage')
+      if (!stage) return null
+      keep = document.createElement('div')
+      keep.id = 'lesson-map-keep'
+      keep.className = stage.className
+      keep.setAttribute('lang', stage.getAttribute('lang') || '')
+      keep.style.visibility = 'hidden'
+      keep.style.pointerEvents = 'none'
+      keep.setAttribute('aria-hidden', 'true')
+      stage.parentNode.insertBefore(keep, stage)
+      return keep
+    },
+
+    _showMapHost (on) {
+      const keep = document.getElementById('lesson-map-keep')
+      _mapShown = !!on
+      if (!keep) return
+      keep.style.visibility = on ? 'visible' : 'hidden'
+      keep.style.pointerEvents = on ? '' : 'none'
+      keep.setAttribute('aria-hidden', on ? 'false' : 'true')
+      if (on) { try { _mapInstance?.map?.resize() } catch (_) {} }
+    },
+
+    /** Mount the lesson's map (once), on `cfg`'s scene. Resolves to the map block, or null. */
+    _ensureMap (cfg) {
+      if (_mapInstance) return Promise.resolve(_mapInstance)
+      if (_mapLoading) return _mapLoading.promise
+      const loading = { cfg, promise: null }
+      _mapLoading = loading
+      loading.promise = (async () => {
+        // The MapLibre map block (+ its ~1 MB chunk) loads on demand; the module sets window.renderLessonMap.
+        if (!window.renderLessonMap) {
+          try { await import('./lesson-map.js') } catch (e) {
+            console.warn('lesson-player: map block failed to load', e)
+            if (_mapLoading === loading) _mapLoading = null
+            return null
+          }
+        }
+        if (_mapLoading !== loading) return _mapInstance   // torn down meanwhile
+        const keep = this._mapKeepHost()
+        if (!keep || !window.renderLessonMap) return null
+        keep.innerHTML = ''
+        // Inner child: MapLibre stamps position:relative on its container, which would collapse
+        // a full-bleed host to height 0.
+        const inner = document.createElement('div')
+        inner.style.width = '100%'
+        inner.style.height = '100%'
+        keep.appendChild(inner)
+        _mapInstance = window.renderLessonMap(inner, { ...mapSceneOpts(cfg), projection: 'mercator', interactive: true })
+        _mapInstance.setInteractive?.(cfg.playback_mode !== 'timed')
+        return _mapInstance
+      })()
+      return loading.promise
+    },
+
+    /** As the lesson loads: mount the map behind the title, then load the first map scenes' ground. */
+    async _preloadMap () {
+      const first = _sceneQueue.findIndex(s => s.kind === 'map')
+      if (first < 0) return
+      const live = await this._ensureMap(_sceneQueue[first].config || {})
+      if (live && !_mapShown) this._warmNextMap(_sceneQueue[first])
+    },
+
+    /** While the map is out of sight: fly it through the next map scene's frames, so their tiles are in. */
+    _warmNextMap (from) {
+      if (!_mapInstance?.warmScene) return
+      const start = from ? _sceneQueue.indexOf(from) : this._sceneIndex + 1
+      const next = _sceneQueue.slice(Math.max(0, start)).find(s => s.kind === 'map')
+      if (next) _mapInstance.warmScene(next.config || {}).catch(() => {})
+    },
+
+    /** On screen: fetch (never fly to) this map scene's camera frames and the next map scene's. */
+    _prefetchMapViews (index) {
+      if (!_mapInstance?.prefetchScene) return
+      const next = _sceneQueue.slice(index + 1).find(s => s.kind === 'map')
+      for (const s of [_sceneQueue[index], next]) if (s) _mapInstance.prefetchScene(s.config || {}).catch(() => {})
     },
 
     /**
@@ -1883,6 +2344,115 @@ Alpine.data('lessonGame', (lesson) => ({
     },
 
     // ── Voyage tour leg (kind 'voyage') ────────────────────────────────
+    /**
+     * Build the persistent voyage map for `scene`, opening on that scene's first frame.
+     *
+     * The tour is told which scene it is being built for (`start`, `camera`) so the map opens where
+     * the scene begins instead of loading one view and then moving to another, which the class saw
+     * as the map arriving late and jumping into place.
+     */
+    _buildVoyageTour (stage, scene) {
+      const cfg = scene.config || {}
+      stage.innerHTML = ''
+      const inner = document.createElement('div')
+      inner.style.width = '100%'
+      inner.style.height = '100%'
+      stage.appendChild(inner)
+      // Period place labels come from the landfalls themselves — each voyage scene's location
+      // pinned at its leg's arrival. The teacher hides modern cities/borders via game_config.voyage_map.
+      const { mine, views, intro } = voyageScenes(cfg.voyage)
+      const legLabels = mine
+        .filter(s => s.location)
+        .map(s => ({
+          text: s.location,
+          leg: Number((s.config || {}).leg) || 0,
+          // Overview scene = the port the voyage leaves from; the rest = the leg's landfall.
+          at: (s.config || {}).overview ? 'depart' : 'arrive',
+        }))
+      const sail = storedSail(cfg.timeline)
+      _voyageInstance = window.renderVoyageTour(inner, {
+        voyage: cfg.voyage,
+        def: voyageDef(lesson, cfg.voyage),
+        // The lesson's Globe switch, lesson-wide like the editor's (old 'view' values are ignored: see voyageView()).
+        view: lesson.game_config?.voyage_globe === true ? 'globe' : 'flat',
+        routeLine: lesson.game_config?.route_line || null, // styled/animated trail (lesson-wide)
+        mapOptions: lesson.game_config?.voyage_map || null, // hide cities/borders, show place labels
+        legLabels,
+        paintedFog: lesson.game_config?.voyage_fog || null, // teacher-painted undiscovered regions
+        overviewAnim: cfg.overview_anim || null,            // itinerary: draw the route on
+        // Where the map opens: this scene's own first frame.
+        start: voyageStart(cfg, { cameraHold: cameraEnd(cfg.timeline), sailStart: sail?.start || 0 }),
+        camera: cameraEnd(cfg.timeline) ? openingCamera(cfg.timeline) : null,
+        views,
+        intro,
+        // On each arrival: show the carousel controls + start the 10s auto-advance.
+        onArrived: () => { this.showMapContinue = true; this._startStageAuto(_sceneQueue[this._sceneIndex]) },
+        // The stop's panel closed by itself after its time: move on once the voice is done, with no second wait.
+        onStopAutoClosed: () => { _stageGo = true },
+        // The class pressed Continue on a stop's panel: on to the next scene now, the voice included.
+        onStopContinue: () => { _stageGo = false; this._cancelVoyageAuto(); this.advanceMap() },
+      })
+      _voyageInstance.voyageId = cfg.voyage
+    },
+
+    /**
+     * While the scenes before a voyage play: fetch that voyage's tiles into the browser cache.
+     *
+     * The trip's tiles (about 9 MB for Marco Polo) used to be asked for the moment the first voyage
+     * scene started, on top of the map it was drawing; on a classroom laptop that is where the map
+     * arrived late. Started a few seconds into the scene, so this scene's own pictures and voice go
+     * first, and fetched at low priority. Needs the lesson's map block, whose style names the same
+     * tile sets; a lesson without one warms at the voyage, as before.
+     */
+    _warmVoyageAhead (index) {
+      const next = _sceneQueue.slice(index + 1).find(s => s.kind === 'voyage')
+      const id = next?.config?.voyage
+      if (id == null || _voyageWarmed.has(id) || _voyageInstance?.voyageId === id || !_mapInstance?.map) return
+      _voyageWarmed.add(id)
+      setTimeout(async () => {
+        try {
+          const { warmVoyageTiles } = await import('./voyage-tour.js')
+          const { views, intro } = voyageScenes(id)
+          const asked = await warmVoyageTiles(_mapInstance?.map, {
+            voyage: id, def: voyageDef(lesson, id), mapOptions: lesson.game_config?.voyage_map || null, views, intro,
+          })
+          if (!asked) _voyageWarmed.delete(id)   // no map or no style yet: the next scene tries again
+        } catch (_) { _voyageWarmed.delete(id) }
+      }, VOYAGE_WARM_DELAY_MS)
+    },
+
+    /**
+     * A lesson that opens on a voyage builds its map while the title screen is up.
+     *
+     * The map, its tiles, the ship and the route all load behind the title, out of sight, so the
+     * first scene starts on a finished map instead of loading one in front of the class. Only for
+     * the scene the lesson will actually start on; any other first scene leaves the stage alone.
+     */
+    async _prewarmVoyage () {
+      if (TITLE_PREVIEW || _voyageInstance) return
+      const scene = _sceneQueue[this._startSceneIndex || 0]
+      if (scene?.kind !== 'voyage') return
+      try {
+        if (!window.renderVoyageTour) await import('./voyage-tour.js')
+        await window.voyageSeaGridReady   // ships round the land: the mask first (sea-route.js)
+      } catch (_) { return }   // the scene itself retries, and says so
+      // Start may have been pressed while the module loaded: then the scene builds its own map.
+      if (this.phase !== 'TITLE_SCREEN' || _voyageInstance || !window.renderVoyageTour) return
+      const stage = document.getElementById('lesson-map-stage')
+      if (!stage) return
+      // Laid out at full size (a map in a display:none box has no size to frame), but not drawn
+      // and not clickable over the title screen.
+      stage.style.visibility = 'hidden'
+      stage.style.display = 'block'
+      try { this._buildVoyageTour(stage, scene) } catch (e) {
+        console.warn('lesson-player: voyage prewarm failed', e)
+        _voyageInstance = null
+        stage.style.display = 'none'
+        stage.style.visibility = ''
+        stage.innerHTML = ''
+      }
+    },
+
     async _playVoyageScene (index, scene) {
       // (_playScene has already silenced the previous scene's narration.)
       const cfg = scene.config || {}
@@ -1902,65 +2472,66 @@ Alpine.data('lessonGame', (lesson) => ({
           return
         }
       }
+      try { await window.voyageSeaGridReady } catch (_) { /* no mask: the route is drawn as stored */ }
       const stage = document.getElementById('lesson-map-stage')
       if (!stage || !window.renderVoyageTour) { this._advanceScene(index); return }
       stage.style.display = 'block'
+      stage.style.visibility = ''   // built ahead behind the title screen (_prewarmVoyage)
       this.showMapContinue = false
       // ONE persistent map for the whole voyage — build it once, then play each leg on it (no
       // rebuild/re-fit between scenes). The map/ships/fog/trail survive; playLeg eases the camera.
-      if (!_voyageInstance) {
-        stage.innerHTML = ''
-        const inner = document.createElement('div')
-        inner.style.width = '100%'
-        inner.style.height = '100%'
-        stage.appendChild(inner)
-        // Period place labels come from the landfalls themselves — each voyage scene's location
-        // pinned at its leg's arrival. The teacher hides modern cities/borders via game_config.voyage_map.
-        // Only THIS voyage's scenes: a lesson with Tasman's 1642 and 1644 voyages pinned 1642's
-        // "Tonga" and "Golden Bay" onto legs 2 and 3 of the 1644 route (Arnhem Land, the Gulf).
-        const legLabels = _sceneQueue
-          .filter(s => s.kind === 'voyage' && s.location && ((s.config || {}).voyage ?? cfg.voyage) === cfg.voyage)
-          .map(s => ({
-            text: s.location,
-            leg: Number((s.config || {}).leg) || 0,
-            // Overview scene = the port the voyage leaves from; the rest = the leg's landfall.
-            at: (s.config || {}).overview ? 'depart' : 'arrive',
-          }))
-        _voyageInstance = window.renderVoyageTour(inner, {
-          voyage: cfg.voyage,
-          // The editable copy for THIS scene's voyage. A lesson can hold several voyages, so the
-          // per-voyage store is asked first; the older single copy is only good for its own id.
-          def: lesson.game_config?.voyage_defs?.[cfg.voyage]
-            || lesson.game_config?.voyage_def
-            || null,
-          view: cfg.view || 'globe',
-          routeLine: lesson.game_config?.route_line || null, // styled/animated trail (lesson-wide)
-          mapOptions: lesson.game_config?.voyage_map || null, // hide cities/borders, show place labels
-          legLabels,
-          paintedFog: lesson.game_config?.voyage_fog || null, // teacher-painted undiscovered regions
-          overviewAnim: cfg.overview_anim || null,            // itinerary: draw the route on
-          // On each arrival: show the carousel controls + start the 10s auto-advance.
-          onArrived: () => { this.showMapContinue = true; this._startStageAuto(_sceneQueue[this._sceneIndex]) },
-        })
+      // A map of ANOTHER voyage is not this one's: a lesson can hold two (Tasman sailed twice), and
+      // the map built behind the title is the opening scene's, while Continue may resume elsewhere.
+      if (_voyageInstance && _voyageInstance.voyageId !== cfg.voyage) {
+        try { _voyageInstance.destroy() } catch (_) { /* already gone */ }
+        _voyageInstance = null
       }
+      if (!_voyageInstance) this._buildVoyageTour(stage, scene)
+      // Texts and pictures pinned on this voyage follow its map as it flies.
+      this._pinTextsToMap()
+      this._pinArtToMap()
       // The itinerary scene: the whole voyage on one screen, no leg sailed. Same branch the editor
       // takes (see step3-scene-configurator) — without it the player sailed leg 0 instead, so a
       // scene the teacher had set to Overview arrived as just another waypoint.
       if (cfg.overview) {
         // Already fitted when it appears — no fly-in. A lesson that opens by panning across the
         // world before it settles reads as the map loading, not as the itinerary being presented.
-        _voyageInstance.showOverview({ animate: false })
+        // Coming back to it from a leg is different: the class has been on this map, so it zooms out
+        // the way it zoomed in, instead of cutting to the wide view.
+        // The journey is a clip on its timeline (anim/sail-clip.js): the traveller sets off at its start and lands
+        // at its end. The one map serves every voyage scene, so this scene hands over its own reveal.
+        const voyageLegs = _voyageInstance.legCount?.() ?? voyageDef(lesson, cfg.voyage)?.legs?.length ?? 0
+        const journey = journeyLeg(cfg, voyageLegs)
+        const clip = journey ? sailClip(cfg.timeline, journey) : null
+        _voyageInstance.showOverview({
+          animate: !!_voyageInstance.played,
+          anim: clip
+            ? { route: 'sail', duration: clip.end - clip.start, delay: clip.start, stops: cfg.overview_anim?.stops ?? true }
+            : (cfg.overview_anim || null),
+        })
+        _voyageInstance.played = true
         // Nothing sails, so no arrival will ever fire: hand the class the same controls a landfall
         // gets — side arrows and the 10s auto-advance — or the lesson would stop here for good.
         this.showMapContinue = true
-        this._startStageAuto(scene)
+        this._startStageAuto(scene, { voyageLegs })
         return
       }
+      // A camera keyed in the timeline IS the opening (the space intro is seeded there): the built-in fly-in
+      // stands down and the ship waits for the camera to finish.
+      const camHold = cameraEnd(cfg.timeline)
+      // The crossing's own clip on the timeline (anim/sail-clip.js): when the ship sets off and how long it sails.
+      // Without one the leg sets off after the camera and sails as long as its dates say.
+      const sail = storedSail(cfg.timeline)
+      _voyageInstance.played = true
       _voyageInstance.playLeg(Number(cfg.leg) || 0, {
-        intro: !!cfg.intro,
+        intro: voyageStart(cfg, { cameraHold: camHold, sailStart: sail?.start || 0 }).intro,
+        holdMs: (sail ? sail.start : camHold) * 1000,
+        sailMs: sail ? (sail.end - sail.start) * 1000 : 0,
+        cameraUntilMs: camHold * 1000,
         stopImages: cfg.stop_images || [],
         gallery: cfg.gallery || null,
         hotspot: cfg.hotspot || null,
+        checkpoints: cfg.checkpoints || [],
       })
     },
 
@@ -1974,9 +2545,10 @@ Alpine.data('lessonGame', (lesson) => ({
     // It must outlast the narration: this used to advance on a flat ten seconds from the ship's
     // arrival, and a leg with thirty seconds to say was cut mid-sentence ("hij is om Australië
     // heen gevaren zonder het te zien,"). So the voice decides; the floor is for a silent slide.
-    _startStageAuto (scene) {
+    _startStageAuto (scene, { voyageLegs = 0 } = {}) {
       this._cancelVoyageAuto()
-      const floorMs = stageFloorMs(scene)
+      _stageGo = false
+      const floorMs = stageFloorMs(scene, { voyageLegs })
 
       let elapsed = 0
       let last = performance.now()
@@ -1997,7 +2569,9 @@ Alpine.data('lessonGame', (lesson) => ({
 
         const { progress, done } = stageAdvance({ elapsed, silentAt, floorMs })
         this.autoAdvanceProgress = progress
-        if (done) { this.advanceMap(); return }
+        // A stop panel that already had its time (Bart 2026-11-30: "it should just continue and not wait another
+        // time") moves on as soon as the voice is done, never after a second floor on the bare map.
+        if (done || (_stageGo && silentAt !== null && !this.playbackPaused && !window.__voyageGalleryOpen)) { _stageGo = false; this.advanceMap(); return }
         _autoAdvanceRaf = requestAnimationFrame(tick)
       }
       _autoAdvanceRaf = requestAnimationFrame(tick)
@@ -2057,51 +2631,89 @@ Alpine.data('lessonGame', (lesson) => ({
     // A stage slide's Next finishes the scene, so it is always allowed; a jump is only allowed into
     // a scene the student already reached.
     get hasNextSlide () {
+      if (this.chapterCardOn) return true   // Next skips the chapter card
+      // A scene that ends in choices or a jump: Next brings up the choice card or makes the jump.
+      const route = routeAfter(_sceneQueue, this._sceneIndex).kind
+      if (route === 'choose' || route === 'jump') return !this._closeLinkChoices
+      // An ending marked mid-list: Next finishes the lesson (a map or video scene can only end through Next).
+      if (isEnding(_sceneQueue[this._sceneIndex])) return true
       if (this._sceneIndex >= _sceneQueue.length - 1) return false
-      return this.showMapContinue || lesson.game_type === 'voyage' || this.mayEnter(this._sceneIndex + 1)
+      return this.showMapContinue || this._sails || this.mayEnter(this._sceneIndex + 1)
     },
 
     // Next slide (→). A stage slide leaves through its own exits (Build Out, the voyage's persistent
     // map); a narrated scene jumps like a chapter click.
     nextSlide () {
+      if (this.chapterCardOn) { this.skipChapterCard(); return }
       if (!this.canSkip) return
-      if (this.showMapContinue || lesson.game_type === 'voyage') { this.advanceMap(); return }
+      if (this.showMapContinue || this._sails) { this.advanceMap(); return }
+      // A scene that ends in choices, a jump or the end goes there, not to the next one in the list.
+      const route = routeAfter(_sceneQueue, this._sceneIndex).kind
+      if (route === 'choose' || route === 'jump' || isEnding(_sceneQueue[this._sceneIndex])) {
+        if (this._closeLinkChoices) return   // the choice card is already up: the class taps a choice
+        this._stopAudio()
+        this._advanceSceneNow(this._sceneIndex)
+        return
+      }
       this.goToChapter(this._sceneIndex + 1)
     },
 
     // Previous slide (←). Replays the previous scene from its start.
     previousSlide () {
       // Step over a game the class already played: those are never replayed (mayEnter).
-      let i = this._sceneIndex - 1
+      // A scene the class reached by a link: Back returns the way it came, one jump at a time.
+      const last = this._trail?.[this._trail.length - 1]
+      const came = last && last.to === this._sceneIndex ? this._trail.pop().from : null
+      let i = came ?? this._sceneIndex - 1
       while (i >= 0 && !this.mayEnter(i)) i--
       if (i < 0) return
-      this._teardownStageScene()
+      this._teardownStageScene(false, _sceneQueue[i])
       this._sceneIndex = i
       this._playScene(i)
     },
 
-    _teardownStageScene (full = false) {
+    // `next`: the scene about to play. The lesson keeps its one map (see mapSceneOpts); a map scene next keeps it on screen.
+    _teardownStageScene (full = false, next = null) {
       _mapTimer?.cancel()
       _mapTimer = null
       this._cancelVoyageAuto()
-      // Voyage lessons keep ONE persistent map across all legs — between scenes we only stop the
+      // The map stays mounted (one per lesson): the next map scene puts itself on it. Any other scene hides it.
+      const keepMap = !full && next?.kind === 'map'
+      if (_mapInstance && !full) {
+        try { _mapInstance.stopItinerary?.() } catch (_) {}
+        if (!keepMap && _mapShown) { this._textLayer?.setProjector(null); this._showMapHost(false); this._warmNextMap(next) }
+      }
+      // A lesson that sails keeps ONE persistent map across all legs — between scenes we only stop the
       // sail (playLeg re-drives it) and keep the map alive. Full teardown runs at lesson end /
       // player unmount (below), or when leaving voyage for a different scene kind.
-      if (_voyageInstance && lesson.game_type === 'voyage' && !full) { this.showMapContinue = false; return }
+      if (_voyageInstance && this._sails && !full) {
+        // The voyage's stage sits over the map's host: out of the way for a map scene (the next leg shows it again).
+        if (keepMap) { const st = document.getElementById('lesson-map-stage'); if (st) st.style.display = 'none' }
+        this.showMapContinue = false
+        return
+      }
       if (_galleryInstance) { try { _galleryInstance.destroy() } catch (_) {} _galleryInstance = null }
       this._textLayer?.setProjector(null)   // map gone — pinned labels fall back to screen spots
-      if (_mapInstance) { try { _mapInstance.destroy() } catch (_) {} _mapInstance = null }
+      if (full) {
+        if (_mapInstance) { try { _mapInstance.destroy() } catch (_) {} }
+        _mapInstance = null; _mapShown = false; _mapLoading = null
+        document.getElementById('lesson-map-keep')?.remove()
+      }
       if (_voyageInstance) { try { _voyageInstance.destroy() } catch (_) {} _voyageInstance = null }
       const stage = document.getElementById('lesson-map-stage')
-      if (stage) { stage.style.display = 'none'; stage.innerHTML = '' }
+      // visibility: a map built ahead behind the title screen (_prewarmVoyage) that never played
+      if (stage) { stage.style.display = 'none'; stage.style.visibility = ''; stage.innerHTML = '' }
       this.showMapContinue = false
     },
 
     _advanceFromMap (index) {
+      // A map inside a story game ends like any scene: a question opens its choice, the last shot of the
+      // chosen run its consequence. The map stays up under the overlay; the next scene tears it down.
+      if (this._storyGame?.handleSceneEnd(index, _sceneQueue[index])) { this.showMapContinue = false; return }
       // Exits BEFORE the teardown: tearing the stage down first removes the very layers that are
       // supposed to be leaving, so the teacher's Build Out would never be seen on a map scene.
       this._afterExits(() => {
-        this._teardownStageScene()
+        this._teardownStageScene(false, _sceneQueue[index + 1])
         this._advanceSceneNow(index)
       })
     },
@@ -2127,15 +2739,59 @@ Alpine.data('lessonGame', (lesson) => ({
       this._afterExits(() => this._advanceSceneNow(index))
     },
 
+    // Where the lesson goes after a scene: the next one in the list, or where the scene's links say
+    // (scene/scene-links.js): an ending, a straight jump, or a choice the class taps.
     _advanceSceneNow (index) {
       this._tel.log('scene_completed', { sceneIndex: index, sceneId: _sceneQueue[index]?.id })
-      const next = index + 1
-      if (next < _sceneQueue.length) {
-        this._sceneIndex = next
-        this._playScene(next)
+      const route = routeAfter(_sceneQueue, index)
+      if (route.kind === 'next') {
+        this._sceneIndex = route.index
+        this._playScene(route.index)
+      } else if (route.kind === 'jump') {
+        this._followLink(index, route.index)
+      } else if (route.kind === 'choose') {
+        const host = document.getElementById('lesson-stage')
+        if (!host) { this._followLink(index, route.links[0].index); return }
+        _stageSound.hold(_sceneQueue)
+        const close = showLinkChoices(host, route.links, _sceneQueue, (link) => {
+          this._hushChoices()
+          this._closeLinkChoices = null
+          this._tel.log('scene_link_chosen', { sceneIndex: index, sceneId: _sceneQueue[index]?.id, to: link.to })
+          this._followLink(index, link.index)
+        })
+        this._closeLinkChoices = () => { this._hushChoices(); close() }
+        this._speakChoices(_sceneQueue[index]?.choices_audio_url)
       } else {
         this._onAudioEnded()
       }
+    },
+
+    // The narrator asks and reads the choices out as the card fades in (App\Services\Lessons\ChoicePrompt).
+    // It starts once the buttons have risen, and never holds the class: a tap stops it and jumps.
+    _speakChoices (url) {
+      this._hushChoices()
+      if (!url) return
+      this._choicesAudioTimer = setTimeout(() => {
+        this._choicesAudioTimer = null
+        const a = this._choicesAudio = leaseAudio(url)
+        a.volume = this.audioMuted ? 0 : this.volumeLevel
+        a.play().catch(() => {})
+      }, 500)
+    },
+
+    _hushChoices () {
+      clearTimeout(this._choicesAudioTimer)
+      this._choicesAudioTimer = null
+      releaseAudio(this._choicesAudio)
+      this._choicesAudio = null
+    },
+
+    // A jump by a link: Back from the scene it lands on returns to the scene the class came from.
+    _followLink (from, to) {
+      this._trail = [...(this._trail || []), { from, to }]
+      this._teardownStageScene(false, _sceneQueue[to])
+      this._sceneIndex = to
+      this._playScene(to)
     },
 
     _onAudioEnded () {
@@ -2191,7 +2847,7 @@ Alpine.data('lessonGame', (lesson) => ({
     _afterSceneAudio (index, scene) {
       // Story game: branch scenes hand control to the engine (choice overlay after a
       // question, delta/consequence/game-over flow after a chosen option).
-      if (this._storyGame?.handleSceneEnd(index, scene)) return
+      if (this._storyGame?.handleSceneEnd(index, scene)) { _stageSound.hold(_sceneQueue); return }
       // A power-meter moment the narration reached the end of (or one timed past the narration).
       if (this._momentDue(index, scene)) {
         this._beginMoment(index, scene, () => this._afterSceneAudio(index, scene))
@@ -2212,16 +2868,40 @@ Alpine.data('lessonGame', (lesson) => ({
         if (flow === 'quiz') { this._beginQuizFlow(questions, scene.quiz_shuffle, scene.id ?? null); return }
         if (flow === 'predict') { this._beginPredictFlow(index, scene); return }
         if (flow === 'team') { this._beginTeamFlow(scene); return }
+        if (flow === 'caravan') { this._beginCaravanFlow(scene); return }
         if (flow === 'strategy') { this._beginGameFlow(scene); return }
         this.canResumeAfterGame = false
       }
-      this._tel.log('scene_completed', { sceneIndex: index, sceneId: _sceneQueue[index]?.id })
-      const next = index + 1
-      if (next < _sceneQueue.length) {
-        this._sceneIndex = next
-        this._playScene(next)
-      } else {
-        this._onAudioEnded()
+      this._advanceSceneNow(index)
+    },
+
+    /**
+     * The map a pinned text or picture follows: the map block's, or a voyage's (Bart 11-23, a pinned
+     * picture on a voyage scene did not stick to the map). Null when no map is on the stage.
+     */
+    _pinMap () {
+      const m = (_mapShown ? _mapInstance : null) || _voyageInstance
+      return m && typeof m.textProjector === 'function' && m.map ? m : null
+    },
+
+    _pinTextsToMap () {
+      const m = this._pinMap()
+      const host = document.getElementById('lesson-text-overlay')
+      if (!m || !host || !this._textLayer) return
+      this._textLayer.setProjector(m.textProjector(host))
+      if (!m.map.__textMoveBound) {
+        m.map.__textMoveBound = true
+        m.map.on('move', () => this._textLayer?.refreshPositions())
+      }
+    },
+
+    _pinArtToMap () {
+      const m = this._pinMap()
+      if (!m || !this._artLayer?.host) return
+      this._artLayer.setProjector(m.textProjector(this._artLayer.host))
+      if (!m.map.__artMoveBound) {
+        m.map.__artMoveBound = true
+        m.map.on('move', () => this._artLayer?.refreshPositions())
       }
     },
 
@@ -2234,10 +2914,18 @@ Alpine.data('lessonGame', (lesson) => ({
       this._textLayer = this._textLayer || new TextOverlayLayer(host, { editable: false })
       this._textLayer.setTexts(texts)
       // The map block may already be up (this import is async) — pin labels to it now.
-      if (_mapInstance) {
-        this._textLayer.setProjector(_mapInstance.textProjector(host))
-        _mapInstance.map.on('move', () => this._textLayer?.refreshPositions())
-      }
+      this._pinTextsToMap()
+    },
+
+    async _renderSceneHud (scene) {
+      const req = this._hudReq = (this._hudReq || 0) + 1   // a quick skip must not land the scene before's hud
+      const host = document.getElementById('lesson-hud')
+      const hud = scene?.config?.hud || null
+      if (!host || (!hud && !this._hud)) return
+      const { TeamHud } = await import('./scene/TeamHud.js')
+      if (req !== this._hudReq) return
+      this._hud = this._hud || new TeamHud(host)
+      this._hud.set(hud)
     },
 
     // Balloons sit in the plate's box, the same box as the figures, so a mouth given in % of it
@@ -2264,7 +2952,7 @@ Alpine.data('lessonGame', (lesson) => ({
     _refreshBalloonText () {
       if (_split) {   // a split scene: the same words, in its panels
         _split.setLines(this._splitLines(_sceneQueue[this._sceneIndex]?.config?.lines))
-        if (this._audio) _split.setTime(this._audio.currentTime)
+        if (this._audio) _split.setTime(this._sceneTime())
       }
       const host = document.getElementById('lesson-balloons')
       if (!this._balloons || !host) return
@@ -2273,7 +2961,7 @@ Alpine.data('lessonGame', (lesson) => ({
       host.lang = lang
       host.dir = this.ccDir(lang)
       this._balloons.setLines(this._splitLines(this._balloonSource))
-      if (this._audio) this._balloons.update(this._audio.currentTime)
+      if (this._audio) this._balloons.update(this._sceneTime())
     },
 
     // Read-only clipart layers a teacher placed ON TOP of a voyage map. Same %-coordinate box as
@@ -2304,16 +2992,12 @@ Alpine.data('lessonGame', (lesson) => ({
       // Layers pinned to a place need the map before they are seeded, or the first paint puts
       // them at whatever x/y the editor's camera happened to leave behind. Same projector, same
       // host box, as the text labels above.
-      if (_mapInstance && typeof _mapInstance.textProjector === 'function') {
-        this._artLayer.setProjector(_mapInstance.textProjector(host))
-        if (!_mapInstance.map.__artMoveBound) {
-          _mapInstance.map.__artMoveBound = true
-          _mapInstance.map.on('move', () => this._artLayer?.refreshPositions())
-        }
-      }
+      this._pinArtToMap()
       // Blend-into-scene samples its colours here; occlusion reads the plate's depth map.
       this._artLayer.setBackdrop(cover?.url, (scene.config || {}).backdrop_depth)
       this._artLayer.setLayers(layers)
+      // The stage its keys were set in: a keyed picture pinned to the map travels over the same places here.
+      this._artLayer.setKeyBox(scene.config?.timeline?.box ?? null)
       // Each layer arrives the way the teacher set it in the Animate tab. Run after setLayers,
       // which rebuilds the nodes the animation targets.
       this._artLayer.playEntrances()
@@ -2328,7 +3012,11 @@ Alpine.data('lessonGame', (lesson) => ({
       if (this._timelineRaf) cancelAnimationFrame(this._timelineRaf)
       this._timelineRaf = null
       const timeline = scene?.config?.timeline
-      if (!hasAnimation(timeline)) return
+      const animated = hasAnimation(timeline)
+      // A layer whose timeline bar ends before the scene does leaves on the same clock. Read from the
+      // scene, not the overlay: the overlay is filled after the plate loads, a beat after this starts.
+      const leaves = (scene?.shots || []).some((shot) => (shot?.layers || []).some((l) => Number.isFinite(l?.anim_until)))
+      if (!animated && !leaves) return
       const epoch = this._playEpoch
       const started = performance.now()
       // Balloons keyframed like layers: the full-stage ones, or a split scene's in their panels.
@@ -2336,10 +3024,27 @@ Alpine.data('lessonGame', (lesson) => ({
       // The background keyed like a layer: a split scene's panels, else the scene's own picture.
       const single = this._backgroundSource()
       const bgSink = { patch: (id, values) => (_split ? _split.backgrounds() : single).patch(id, values) }
-      const clock = () => (scene.audio_url && this._audio ? this._audio.currentTime : (performance.now() - started) / 1000)
+      const camEnd = cameraEnd(timeline)
+      // A silent scene's clock stands still while the class has paused, as its hold does (setPlaybackPaused).
+      let silent = 0
+      let last = started
+      const clock = (now) => {
+        if (!this.playbackPaused) silent += (now - last) / 1000
+        last = now
+        return scene.audio_url && (this._audio || this._preVoiceHold) ? this._sceneTime() : silent
+      }
       const step = () => {
         if (epoch !== this._playEpoch) return
-        applyFrameTo(frameAt(timeline, clock()), { art: this._artLayer, text: this._textLayer, bal: balloonSink, bg: bgSink, map: _mapInstance?.map })
+        const t = clock(performance.now())
+        if (animated) {
+          const frame = frameAt(timeline, t)
+          if (t > camEnd) delete frame.camera   // the camera move is over: let the voyage camera have the map
+          applyFrameTo(frame, { art: this._artLayer, text: this._textLayer, bal: balloonSink, bg: bgSink, map: (_mapShown ? _mapInstance?.map : null) ?? _voyageInstance?.map, territory: _mapShown ? _mapInstance : null })
+        }
+        if (leaves) {
+          this._artLayer?.applyLeaves(t)
+          _split?.applyLeaves(t)   // a split scene's figures live in its panels
+        }
         this._timelineRaf = requestAnimationFrame(step)
       }
       this._timelineRaf = requestAnimationFrame(step)
@@ -2385,11 +3090,28 @@ Alpine.data('lessonGame', (lesson) => ({
         hasClassroom: Boolean(lesson.has_classroom),
         shuffleMode,
         quizSceneId,
+        // One running score for the whole lesson: start from what the earlier quizzes earned
+        // (a retried quiz replaces its own run, so it is left out of its own starting total).
+        ...this._lessonQuizTotals(quizIndex),
+        joinedAs: this._playerName || null,
         onComplete: (run) => {
           if (run) this._quizRuns.set(quizIndex, run)
           this._resumeAfterQuiz()
         },
       })
+    },
+
+    _lessonQuizTotals (exceptIndex) {
+      let scoreBefore = 0
+      let streakBefore = 0
+      const unsent = []
+      for (const [index, run] of [...this._quizRuns.entries()].sort((a, b) => a[0] - b[0])) {
+        if (index >= exceptIndex) continue
+        scoreBefore += Number(run?.score) || 0
+        streakBefore = Number(run?.streak) || 0
+        if (!run?.submitted) unsent.push(run)   // QuizOverlay marks these submitted when it sends them
+      }
+      return { scoreBefore, streakBefore, unsent }
     },
 
     async _beginTeamFlow (scene) {
@@ -2408,6 +3130,23 @@ Alpine.data('lessonGame', (lesson) => ({
       const interaction = _sceneQueue.slice(0, index).filter(s => s.config?.moment?.race?.enabled
         || (s.kind === 'game' && s.game_type === 'team')).length
       this._teamGame.show({ config: { ...team, ...crewed, interaction }, solo: this.playSolo, onComplete: () => this._resumeAfterQuiz() })
+    },
+
+    // The caravan game (caravan/board): the class board opens a run the teams join on their devices.
+    // Only a lesson manager has lesson.caravan; for pupils and guests the scene passes by.
+    async _beginCaravanFlow (scene) {
+      const host = document.getElementById('lesson-game-overlay')
+      if (!host || !lesson.caravan) { this._resumeAfterQuiz(); return }
+      const index = this._sceneIndex
+      const { CaravanBoard } = await import('./caravan/board/index.js')
+      // A chapter jump during the import has moved the class on; the game must not open over it.
+      if (this._sceneIndex !== index) return
+      this._caravan?.close()
+      this._caravan = new CaravanBoard(host, { ...lesson.caravan, sceneId: scene.id, title: scene.config?.caravan?.title })
+      // Bart, 2026-12-03: "the sound is really annoying". No music or ambience under the class game:
+      // held like a film's (the next scene's own hold lets them go again after a chapter jump).
+      this._holdSoundForFilm(true)
+      this._caravan.open({ onComplete: () => { this._caravan = null; this._holdSoundForFilm(false); this._resumeAfterQuiz() } })
     },
 
     // ── Predict moment (scene game_type=predict; scene/PredictMoment.js) ─────────────────
@@ -2468,6 +3207,19 @@ Alpine.data('lessonGame', (lesson) => ({
     _needsDevicesChoice () {
       return !this.playSolo && !this._embed && !this._devicesChosen && !!lesson.can_skip_quiz
         && playsPredict(lesson.scenes, lesson.quiz_questions, lesson.game_type)
+    },
+
+    _needsName () {
+      return this.playSolo && !this._embed && !this._playerName && !!lesson.quiz_score_url && lessonHasQuiz(lesson)
+    },
+
+    _askName () {
+      askName(document.body, {
+        storage: safeStorage('localStorage'),
+        hasClassroom: Boolean(lesson.has_classroom),
+        // Called from the Start press itself, so startLesson still has the gesture for sound.
+        onDone: ({ name }) => { this._playerName = name; this.startLesson() },
+      })
     },
 
     _chooseDevices () {
@@ -2583,6 +3335,7 @@ Alpine.data('lessonGame', (lesson) => ({
         this._hideBalloons(false)
         this._momentActive = false
         this.playbackPaused = false
+        setLoopsPaused(false)
         resume()
       }
       const avoid = () => [...figureRects(art, host, [cfg.react?.layer, cfg.payoff?.layer].filter(Boolean)), ...(race ? race.band(host) : [])]
@@ -2754,13 +3507,14 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!m.after) return
       this._powerMeter.say(m.after)
       if (m.afterAudio) {
-        const a = this._momentAudio = new Audio(m.afterAudio)
+        const a = this._momentAudio = leaseAudio(m.afterAudio)
         a.volume = this.audioMuted ? 0 : this.volumeLevel
         await new Promise((done) => {
           ['ended', 'error', 'pause'].forEach(e => a.addEventListener(e, done, { once: true }))
           a.play().catch(done)
         })
-        this._momentAudio = null
+        if (this._momentAudio === a) this._momentAudio = null
+        releaseAudio(a)
       } else {
         await new Promise((done) => setTimeout(done, mod.readingMs(m.after)))
       }
@@ -2819,12 +3573,15 @@ Alpine.data('lessonGame', (lesson) => ({
       // The bed fades away over the closing screen rather than cutting on the last word.
       try { _music?.stop() } catch (_) {}
       _music = null
+      try { _ambience?.stop() } catch (_) {}
+      _ambience = null
+      _stageSound.leave()
       try { this._teardownStageScene(true) } catch (_) { /* tear down the persistent voyage map */ }
       this.phase = 'ENDED'
       this.audioPlaying = false
-      // Story game: the blade has no ENDED markup (everything x-hides), so the run
-      // summary rendered into the engine's overlay host IS the finale screen.
-      if (this._storyGame) this._storyGame.showSummaryInto(document.getElementById('story-game-overlay'))
+      // Class meters: the run summary rendered into the engine's overlay host is the finale screen.
+      // Choices without meters end like any lesson (no meters to sum up, no game to survive).
+      if (this._storyGame && hasMeters(lesson)) this._storyGame.showSummaryInto(document.getElementById('story-game-overlay'))
     },
 
     // ── Timer ──────────────────────────────────────────────────────────
@@ -2903,13 +3660,16 @@ Alpine.data('lessonGame', (lesson) => ({
      * "Playing" for the overlay is broader than narration: on a voyage the ship sailing
      * between stops IS playback (showMapContinue only turns true at a landfall). The
      * player chrome hides while this is true and the pointer is away from the edges.
-     * A stage slide (interactive map, video, a landfall or gallery counting down) never counts:
+     * A stage slide (interactive map, a landfall or gallery counting down) never counts, a film only while it runs:
      * its Next stays in reach, so the deck stays up even while its narration plays.
      */
     get isPlaying () {
-      if (this.playbackPaused || this.showMapContinue) return false
-      if (this.audioPlaying) return true
-      return lesson.game_type === 'voyage'
+      if (this.playbackPaused) return false
+      // A running film is a stage slide that still idles the chrome away (Bart, 2026-12-02); a move brings Next back.
+      if (this.filmPlaying) return true
+      if (this.showMapContinue) return false
+      if (this.audioPlaying || this.chapterCardOn) return true
+      return this._sails
         && (this.phase === 'INTRO' || this.phase === 'GAME_ACTIVE')
         && !this.showMapContinue
     },
@@ -2963,7 +3723,7 @@ Alpine.data('lessonGame', (lesson) => ({
       if (!host) return
       const { mountDraw } = await import('./editor/draw-layer.js')
       this._draw = mountDraw(host, { keep: true, onSelect: (s) => { this.drawPicked = !!s } })
-      this._draw.canvas.style.zIndex = '29'   // over the picture, under the UI layer (z-30: deck, buttons) and the strip
+      this._draw.canvas.style.zIndex = '29'   // over the picture, under the UI layer (z-40: deck, buttons) and the strip
       this.drawSet()
       this.drawing = true
     },
@@ -2982,7 +3742,8 @@ Alpine.data('lessonGame', (lesson) => ({
      * mouse moved (Bart, 2026-10-21: "only if you click on the story to pause it, then it shows").
      */
     get centreGlyphShown () {
-      if (this.overlayOwnsStage || this.drawing) return false
+      // Choice buttons own the middle of the stage: the big play button would sit over them.
+      if (this.overlayOwnsStage || this.drawing || this._closeLinkChoices) return false
       return this.playbackPaused || this.playbackGlyph
     },
 
@@ -2996,8 +3757,11 @@ Alpine.data('lessonGame', (lesson) => ({
     /** Mouse over the top or bottom band keeps the chrome up. A touch has no hover to end it, so it never counts. */
     probeZones (e) {
       this.wakeChrome()
+      // Measured on the stage, not the window: in a 16:9 frame with bars above and below, the
+      // controls sit at the frame's edges.
+      const frame = document.getElementById('lesson-stage').getBoundingClientRect()
       const z = e.pointerType !== 'touch'
-        && (e.clientY <= CHROME_IDLE.topBandPx || e.clientY >= window.innerHeight - CHROME_IDLE.bottomBandPx)
+        && (e.clientY <= frame.top + CHROME_IDLE.topBandPx || e.clientY >= frame.bottom - CHROME_IDLE.bottomBandPx)
       if (z !== this.zoneHover) this.zoneHover = z
     },
 
@@ -3037,8 +3801,14 @@ Alpine.data('lessonGame', (lesson) => ({
       // auto-advance countdown stops accumulating (see _startStageAuto).
       try { _voyageInstance?.setPaused?.(this.playbackPaused) } catch (_) { /* map gone */ }
 
+      // The scene picture's moving version (a background video) stops on the same frame and goes on
+      // from there (picture-loop.js), including in a layered shot.
+      setLoopsPaused(this.playbackPaused)
+      // A YouTube video on the stage, film or moving background, the same (youtube-control.js).
+      setYouTubePaused(this.playbackPaused)
+
       // A silent scene's hold and a timed map's hold wait with the class instead of moving on.
-      for (const hold of [this._noAudioHold, _mapTimer]) {
+      for (const hold of [this._noAudioHold, _mapTimer, this._chapterCardHold, this._leadInHold, this._preVoiceHold]) {
         if (this.playbackPaused) hold?.pause()
         else hold?.resume()
       }
@@ -3052,8 +3822,12 @@ Alpine.data('lessonGame', (lesson) => ({
 
       // Pausing the lesson pauses everything the lesson is making, music included — a bed still
       // playing over a frozen picture is how you get a teacher hunting for a second stop button.
-      if (this.playbackPaused) _music?.pause()
-      else _music?.resume()
+      // A video scene keeps them held either way: the film has its own sound.
+      if (this.playbackPaused) { _music?.pause(); _ambience?.pause(); _stageSound.pause() }
+      else {
+        if (!this._filmHoldsSound) { _music?.resume(); _ambience?.resume() }
+        _stageSound.resume()
+      }
     },
 
     _attachAudioListeners () {
@@ -3062,9 +3836,9 @@ Alpine.data('lessonGame', (lesson) => ({
       // without this, a muted lesson came back at full volume on the next scene.
       this._audio.volume = this.audioMuted ? 0 : this.volumeLevel
       // The scene music dips while the narrator speaks and comes back up in the pauses.
-      this._audio.addEventListener('play', () => { this.audioPlaying = true; _music?.duck?.(true) }, { once: false })
-      this._audio.addEventListener('pause', () => { this.audioPlaying = false; _music?.duck?.(false) }, { once: false })
-      this._audio.addEventListener('ended', () => { this.audioPlaying = false; _music?.duck?.(false) }, { once: false })
+      this._audio.addEventListener('play', () => { this.audioPlaying = true; _music?.duck?.(true); _ambience?.duck(true) }, { once: false })
+      this._audio.addEventListener('pause', () => { this.audioPlaying = false; _music?.duck?.(false); _ambience?.duck(false) }, { once: false })
+      this._audio.addEventListener('ended', () => { this.audioPlaying = false; _music?.duck?.(false); _ambience?.duck(false) }, { once: false })
     },
 
     toggleAudio () {
@@ -3110,8 +3884,13 @@ Alpine.data('lessonGame', (lesson) => ({
       const level = this.audioMuted ? 0 : this.volumeLevel
       _music?.setMuted(this.audioMuted)
       _music?.setVolume(this.volumeLevel)
+      _ambience?.setMuted(this.audioMuted)
+      _ambience?.setVolume(this.volumeLevel)
       Sfx.setMuted(this.audioMuted)
       Sfx.setVolume(level)
+      _stageSound.setLevel(level)
+      if (this._choicesAudio) this._choicesAudio.volume = level
+      _film?.setSound({ level: this.volumeLevel, muted: this.audioMuted })
     },
 
     // ── Subtitles ──────────────────────────────────────────────────────
@@ -3310,7 +4089,7 @@ Alpine.data('lessonGame', (lesson) => ({
       }
       const logo = host.querySelector('[data-title-piece="logo"]')
       if (logo) {
-        const width = n ? `calc(clamp(16rem, 40vw, 40rem) * ${FIT.logoScale ** n})` : ''
+        const width = n ? `calc(clamp(16rem, calc(var(--lp-stage-w, 100vw) * 0.4), 40rem) * ${FIT.logoScale ** n})` : ''
         // Compared by step: the browser rewrites a calc() it is given, so the style never reads back the same.
         moved ||= (logo.dataset.shrink ?? '0') !== String(n)
         logo.dataset.shrink = String(n)
@@ -3324,13 +4103,17 @@ Alpine.data('lessonGame', (lesson) => ({
      * phone): its size steps down from the CSS clamp until it does (title-letters.js fitLines).
      */
     _fitLetters (host) {
-      const el = host.querySelector('[data-title-series].title-letters')
+      const el = host.querySelector('[data-title-series].title-letters, [data-title-series].title-comic-america')
       if (!el?.offsetWidth) return
       el.style.fontSize = ''
+      const comic = el.querySelector('.lp-comic-america')
       const base = parseFloat(getComputedStyle(el).fontSize)
       const size = fitLines((px) => {
         el.style.fontSize = `${px}px`
-        return { lines: Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)), overflow: el.scrollWidth > el.clientWidth + 1 }
+        // ComicAmerica's slant, outline and drop spill past the box by design (scrollWidth counts
+        // them): its letters overflow only when their own box is wider than the title's.
+        const wide = comic ? comic.offsetWidth : el.scrollWidth
+        return { lines: Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)), overflow: wide > el.clientWidth + 1 }
       }, base, LETTERS_MIN_PX)
       el.style.fontSize = size === base ? '' : `${Math.floor(size)}px`
     },
@@ -3379,6 +4162,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // Someone who needs captions needs them in every lesson, so the choice outlives this one.
       try { localStorage.setItem('lp:captions', this.captionsOn ? '1' : '0') } catch (_) { /* private mode */ }
       this._captionLanguageChanged()
+      _film?.setCaptions(this.captionsOn, this.captionLang)   // the film's own captions follow the CC button
     },
 
     toggleCaptions () {
@@ -3396,10 +4180,16 @@ Alpine.data('lessonGame', (lesson) => ({
         // Find), so leave those alone.
         if (e.metaKey || e.ctrlKey || e.altKey) return
 
+        // An open dialog owns its keys: Esc closes it (the caravan board's code window).
+        if (e.target.closest?.('dialog[open]')) return
+        // The caravan board is the class's game screen: an arrow (a presenter clicker) would leave
+        // it, Space would pause a lesson nobody hears, and Esc belongs to its menus. F and M still work.
+        if (this._caravan && e.code !== 'KeyF' && e.code !== 'KeyM') return
+
         // The Audio & Subtitles panel owns the arrows, Enter and Esc while it is open (ccKeydown).
         if (this.ccOpen) { this.ccKeydown(e); return }
 
-        const isVoyage = lesson.game_type === 'voyage'
+        const isVoyage = this._sails
         if (e.code === 'ArrowRight' || (isVoyage && e.code === 'KeyB')) {
           e.preventDefault()
           this.nextSlide()
@@ -3493,6 +4283,9 @@ Alpine.data('lessonGame', (lesson) => ({
         if (isControl(e.target)) return
         if (wakeOnly) return
         if (this.drawing) return                    // a tap while drawing picks a mark, never plays
+        // A film is not paused by a tap on it: choices or buttons may sit over it (Bart, 2026-12-02).
+        // The deck's play/pause, Space and K still drive it.
+        if (_film) return
 
         this.togglePlayback()
       })
@@ -3511,6 +4304,9 @@ Alpine.data('lessonGame', (lesson) => ({
       }
       try { _music?.destroy() } catch (_) {}
       _music = null
+      try { _ambience?.destroy() } catch (_) {}
+      _ambience = null
+      _stageSound.destroy()
       this.audioPlaying = false
     },
 
@@ -3544,7 +4340,8 @@ Alpine.data('lessonGame', (lesson) => ({
       try { _mapInstance?.destroy?.() } catch (_) {}
       try { _voyageInstance?.destroy?.() } catch (_) {}
       _bgInstance = null
-      _mapInstance = null
+      _mapInstance = null; _mapShown = false; _mapLoading = null
+      document.getElementById('lesson-map-keep')?.remove()
       _voyageInstance = null
       _initDone = false  // allow a later mount (e.g. opening another lesson) to re-init
     },

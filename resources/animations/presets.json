@@ -1,0 +1,4 @@
+{
+ "_": "The animation presets the picker and the agents' schema offer: none (Bart 11-17: every bone animation went; drawn 8-frame walks come later). Each id would have a clip in clips/ and its label in lang/*.json. A lesson that names a preset that is not here is imported without it, and the server logs it.",
+ "presets": []
+}

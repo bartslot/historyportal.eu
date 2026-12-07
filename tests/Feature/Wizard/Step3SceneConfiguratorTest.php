@@ -238,6 +238,24 @@ class Step3SceneConfiguratorTest extends TestCase
         $this->assertSame('generating', $this->s1->fresh()->status);
     }
 
+    public function test_a_renarrate_starts_a_queue_pass_right_after_the_response(): void
+    {
+        // Bart 11-16: "forever going on prod". Prod's queue runs from a once-a-minute cron, so a
+        // click waited up to a minute before Azure (about 7 s) even began. The job stays queued (its
+        // retries and timeout are the safety net); one worker pass now starts as the request ends.
+        Bus::fake();
+        \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()
+            ->with('queue:work', \Mockery::subset(['--once' => true, '--queue' => 'narrate']));
+
+        Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->dispatch('scene:renarrate', sceneId: $this->s1->id);
+
+        // the Livewire test request ends the app itself, which runs the terminating callback; the job is on its
+        // own queue, so the pass takes this narration and not the oldest job of a lesson being generated
+        Bus::assertDispatched(GenerateSceneAudio::class, fn ($j) => $j->sceneId === $this->s1->id && $j->queue === 'narrate');
+    }
+
     public function test_scene_renarrate_ignores_a_foreign_scene(): void
     {
         Bus::fake();
@@ -327,16 +345,40 @@ class Step3SceneConfiguratorTest extends TestCase
         $this->assertSame('Old script.', $this->s1->fresh()->script_segment, 'empty save must be ignored');
     }
 
-    public function test_update_scene_script_ignores_a_save_from_a_scene_we_left(): void
+    public function test_update_scene_script_from_a_scene_we_left_lands_on_that_scene(): void
     {
-        // The dispatch carries the originating sceneId; a stale save aimed at a scene that is no
-        // longer selected must not overwrite the current one.
+        // The dispatch carries the originating sceneId. A save that arrives after the editor moved on
+        // (a duplicate, a click on another scene) belongs to the scene it came from: it never touches the
+        // open scene, and it is not thrown away either (Bart 11-27, the duplicate came back with old words).
         Livewire::actingAs($this->teacher)
             ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
             ->set('selectedSceneId', $this->s1->id)
-            ->dispatch('scene:update-script', text: 'Contamination from scene two.', sceneId: $this->s2->id);
+            ->dispatch('scene:update-script', text: 'Words for scene two.', sceneId: $this->s2->id);
 
-        $this->assertSame('Old script.', $this->s1->fresh()->script_segment, 'stale-scene save must be ignored');
+        $this->assertSame('Old script.', $this->s1->fresh()->script_segment, 'the open scene keeps its words');
+        $this->assertSame('Words for scene two.', $this->s2->fresh()->script_segment, 'the words reach their own scene');
+    }
+
+    public function test_a_duplicate_keeps_its_own_edited_script_and_its_audio_goes_stale(): void
+    {
+        $component = Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->s1->id)
+            ->call('duplicateScene', $this->s1->id);
+
+        $copyId = (int) $component->get('selectedSceneId');
+        $this->assertNotSame($this->s1->id, $copyId, 'the copy is selected');
+        $this->assertTrue(\App\Models\Scene::find($copyId)->hasFreshAudio(), 'a fresh copy plays the same recording');
+        // The Script panel of the copy is the copy's own, not the original's.
+        $this->assertSame($copyId, $component->instance()->selectedSceneModel->id);
+
+        $component->dispatch('scene:update-script', text: 'Only the second half.', sceneId: $copyId);
+
+        $copy = \App\Models\Scene::find($copyId);
+        $this->assertSame('Only the second half.', $copy->script_segment);
+        $this->assertFalse($copy->hasFreshAudio(), 'the copied recording no longer matches the new words');
+        $this->assertSame('Old script.', $this->s1->fresh()->script_segment, 'the original keeps its words');
+        $this->assertTrue($this->s1->fresh()->hasFreshAudio(), 'and its recording');
     }
 
     public function test_scene_add_event_opens_the_scene_picker(): void
@@ -486,6 +528,35 @@ class Step3SceneConfiguratorTest extends TestCase
 
         $c->call('removeQuizImage', 0);
         $this->assertNull($this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->value('image_path'));
+    }
+
+    public function test_an_open_question_saves_with_only_its_text_and_switching_back_keeps_the_answers(): void
+    {
+        $this->s2->update(['game_type' => 'quiz']);
+
+        $c = Livewire::actingAs($this->teacher)
+            ->test(Step3SceneConfigurator::class, ['lesson' => $this->lesson])
+            ->call('selectScene', $this->s2->id)
+            ->call('addQuizQuestion')
+            ->set('quizDraft.0.question', 'Who sailed?')
+            ->set('quizDraft.0.options', ['Tasman', 'Cook', '', ''])
+            ->call('setQuizQuestionType', 0, 'open')
+            ->assertSeeHtml('data-quiz-type="open"')
+            ->set('quizDraft.0.explanation', 'Abel Tasman, in 1642.');
+
+        $saved = $this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->sole();
+        $this->assertSame('open', $saved->type);
+        $this->assertSame([], $saved->options);
+        $this->assertSame('Abel Tasman, in 1642.', $saved->explanation);
+        $this->assertSame('ready', $this->s2->fresh()->status, 'a question with only its text is finished');
+
+        // The hidden answers were kept in the draft: back to multiple choice, they are there again.
+        $c->call('setQuizQuestionType', 0, 'choice');
+        $this->assertSame(['Tasman', 'Cook', '', ''], $c->get('quizDraft.0.options'));
+        $this->assertSame('choice', $this->lesson->quizQuestions()->where('scene_id', $this->s2->id)->sole()->type);
+
+        $c->call('setQuizQuestionType', 0, 'essay');   // not a type: nothing changes
+        $this->assertSame('choice', $c->get('quizDraft.0.type'));
     }
 
     public function test_question_count_field_adds_and_trims_draft_slots(): void
@@ -823,7 +894,9 @@ class Step3SceneConfiguratorTest extends TestCase
         $draft = $component->get('quizDraft');
         $this->assertCount(2, $draft);
         $this->assertSame('Why did the war start?', $draft[0]['question']);
-        $this->assertSame(1, $draft[1]['correct_index']);
+        // Generated options are stored shuffled (QuizQuestion::shuffleOptions); the right answer
+        // must still be the one marked correct.
+        $this->assertSame('Treaty', $draft[1]['options'][$draft[1]['correct_index']]);
     }
 
     public function test_background_color_sets_and_persists_in_one_call(): void
@@ -968,7 +1041,7 @@ class Step3SceneConfiguratorTest extends TestCase
             ->assertSet('svgLibraryOpen', false)
             ->dispatch('open-svg-library')
             ->assertSet('svgLibraryOpen', true)
-            ->assertSee('Import icons')
+            ->assertSee('Import assets')
             ->assertSeeLivewire('svg-asset-library');
     }
 

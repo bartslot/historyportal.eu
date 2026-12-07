@@ -9,6 +9,7 @@ use App\Enums\NarrativeFramework;
 use App\Enums\TitlePosition;
 use App\Models\Concerns\BelongsToTeacher;
 use App\Support\LessonTypes;
+use App\Support\LessonCode;
 use App\Support\LessonVersion;
 use App\Support\MediaUrl;
 use App\Support\TitlePoster;
@@ -20,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class Lesson extends Model
 {
@@ -49,6 +49,9 @@ class Lesson extends Model
         'include_game',
         'game_type',
         'game_config',
+        'import_report',
+        'script_review',
+        'story_map',
         'game_pack_path',
         'quiz_question_count',
         'quiz_timing',
@@ -117,6 +120,22 @@ class Lesson extends Model
         'protagonist_name',
     ];
 
+    /**
+     * {lesson:lesson_code} (the offline-copy API) also finds a lesson by a code it used to have: an
+     * offline copy taken before the teacher changed the code still syncs back (LessonCode).
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $lesson = parent::resolveRouteBinding($value, $field);
+
+        if ($lesson === null && $field === 'lesson_code' && is_string($value)
+            && ($current = LessonCode::redirectFor($value)) !== null) {
+            $lesson = parent::resolveRouteBinding($current, $field);
+        }
+
+        return $lesson;
+    }
+
     protected static function booted(): void
     {
         // A content change is a new version (LessonVersion); a new lesson starts at 1.
@@ -128,10 +147,7 @@ class Lesson extends Model
 
         static::creating(function (Lesson $lesson): void {
             if (empty($lesson->lesson_code)) {
-                do {
-                    $code = strtoupper(Str::random(6));
-                } while (static::where('lesson_code', $code)->exists());
-                $lesson->lesson_code = $code;
+                $lesson->lesson_code = LessonCode::generate();
             }
 
             if (empty($lesson->canon_theme) && $lesson->teacher_id) {
@@ -190,6 +206,9 @@ class Lesson extends Model
             'intel_drop_at_minutes' => 'integer',
             'outline' => 'array',
             'game_config' => 'array',
+            'import_report' => 'array',
+            'script_review' => 'array',
+            'story_map' => 'array',
             'teacher_guide' => 'array',
             'include_game' => 'boolean',
             'quiz_question_count' => 'integer',
@@ -283,6 +302,12 @@ class Lesson extends Model
         return $this->belongsTo(User::class, 'teacher_id');
     }
 
+    /** Accounts the owner let into the editor (lesson_editors). The owner is not in this list. */
+    public function editors(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'lesson_editors')->withTimestamps();
+    }
+
     public function quizQuestions(): HasMany
     {
         return $this->hasMany(QuizQuestion::class)->orderBy('order');
@@ -307,6 +332,12 @@ class Lesson extends Model
     public function scenes(): HasMany
     {
         return $this->hasMany(Scene::class)->orderBy('order');
+    }
+
+    /** Story to video: character sheets, world shots and clips (App\Services\StoryVideo\StoryVideoRun). */
+    public function storyMedia(): HasMany
+    {
+        return $this->hasMany(StoryMediaItem::class)->orderBy('position');
     }
 
     /** "≈ N min" on the lesson card and the player's title screen. Eager-load `scenes` when listing. */
@@ -338,7 +369,7 @@ class Lesson extends Model
      */
     public function cardEntryStep(): ?int
     {
-        if ($this->status->isGenerating() || $this->status === LessonStatus::Failed) {
+        if ($this->status->isGenerating() || in_array($this->status, [LessonStatus::Failed, LessonStatus::ScriptReview], true)) {
             return null;
         }
 
@@ -393,13 +424,22 @@ class Lesson extends Model
             ->get();
     }
 
-    public function startGenerationPipeline(): void
+    /**
+     * @param  bool  $reviewScript  Stop once the script is written, so the teacher can approve it or ask
+     *                              the assistant for changes before pictures and narration are made
+     *                              (App\Services\Lessons\ScriptReview). The teacher's own paths pass true;
+     *                              commands and benchmarks run straight through.
+     */
+    public function startGenerationPipeline(bool $reviewScript = false): void
     {
         if (! $this->source()->exists()) {
             throw new \RuntimeException('Cannot start pipeline: no LessonSource attached.');
         }
 
-        $this->update(['status' => LessonStatus::SourceReady]);
+        $this->update([
+            'status' => LessonStatus::SourceReady,
+            'script_review' => $reviewScript ? ['state' => 'writing', 'messages' => []] : null,
+        ]);
         \App\Jobs\BuildLessonOutline::dispatch($this->id);
     }
 
@@ -432,6 +472,26 @@ class Lesson extends Model
     public function scopeReady($query)
     {
         return $query->whereIn('status', [LessonStatus::Ready, LessonStatus::Published]);
+    }
+
+    /**
+     * The lessons named in config('demo.featured') first, in that order; call before any other
+     * ordering so the rest keeps its own order behind them.
+     */
+    public function scopeFeaturedFirst($query)
+    {
+        $titles = array_values(array_filter((array) config('demo.featured', [])));
+
+        if ($titles === []) {
+            return $query;
+        }
+
+        $cases = implode(' ', array_map(fn (int $i) => "WHEN ? THEN {$i}", array_keys($titles)));
+
+        return $query->orderByRaw(
+            "CASE {$query->getModel()->qualifyColumn('title')} {$cases} ELSE ".count($titles).' END',
+            $titles,
+        );
     }
 
     // ── Media URL helpers ────────────────────────────────────────────────────
@@ -570,8 +630,8 @@ class Lesson extends Model
     /**
      * The title styles this lesson can show, in the picker's order: the series' comic candidates
      * (public/lesson-titles/{group}/{candidate}/, by their `order`), then the logo when the series
-     * has one, then the lettered title (ComicRoma) and the plain title, which always work. The
-     * first is the default.
+     * has one, then the lettered title (ComicRoma), ComicAmerica and the plain title, which always
+     * work. The first is the default, so ComicAmerica is only ever the teacher's own pick.
      *
      * @return list<array{key: string, label: string, thumb_url: ?string}>
      */
@@ -586,29 +646,64 @@ class Lesson extends Model
             $choices[] = ['key' => TitlePoster::LOGO, 'label' => __('Logo'), 'thumb_url' => $logo];
         }
         $choices[] = ['key' => TitlePoster::LETTERS, 'label' => __('Letters'), 'thumb_url' => $this->titleBgUrl()];
+        $choices[] = ['key' => TitlePoster::COMIC_AMERICA, 'label' => __('ComicAmerica'), 'thumb_url' => $this->titleBgUrl()];
         $choices[] = ['key' => TitlePoster::PLAIN, 'label' => __('Plain title'), 'thumb_url' => $this->titleBgUrl()];
 
         return $choices;
     }
 
+    /*
+     * What the lesson CONTAINS decides how it behaves, never a type picked up front (Bart
+     * 2026-11-17: choices, class meters and a voyage are things any lesson can take). game_type and
+     * narrative_framework stay on the row for generation prompts and old data; they gate nothing.
+     */
+
+    /** The lesson holds a Decision point: a scene with a branch role. */
+    public function hasChoices(): bool
+    {
+        return $this->relationLoaded('scenes')
+            ? $this->scenes->contains(fn (Scene $s): bool => $s->branch_role !== null)
+            : $this->scenes()->whereNotNull('branch_role')->exists();
+    }
+
+    /** The class plays with meters that choices push up and down (game_config.meters). */
+    public function hasMeters(): bool
+    {
+        $meters = ($this->game_config ?? [])['meters'] ?? [];
+
+        return is_array($meters) && $meters !== [];
+    }
+
+    /** The lesson sails somewhere: it holds a voyage scene (a route leg or the itinerary). */
+    public function hasVoyage(): bool
+    {
+        return $this->relationLoaded('scenes')
+            ? $this->scenes->contains(fn (Scene $s): bool => $s->kind === 'voyage')
+            : $this->scenes()->where('kind', 'voyage')->exists();
+    }
+
     /**
-     * Story-game publish gate: every branch OPTION scene must carry meter deltas
+     * Story-game publish gate: every branch OPTION must carry meter deltas
      * (config.branch_effects.deltas) before the lesson can go live, or the player would show a
-     * choice with no consequences. A lesson that is not a story game has none.
+     * choice with no consequences. An option may be a run of scenes with the same role (an
+     * imported 3D lesson plays 1-3 shots per option); one scene of the run carrying deltas is
+     * enough, the player applies them once when the run ends. A lesson without meters has none:
+     * its choices play both options in a row, so there is nothing for an effect to change.
      *
      * @return list<int> incomplete branch group numbers, ascending
      */
     public function incompleteStoryGameGroups(): array
     {
-        if ($this->game_type !== 'story_game') {
+        if (! $this->hasMeters()) {
             return [];
         }
 
         return $this->scenes()
             ->whereIn('branch_role', ['option_a', 'option_b'])
             ->get()
-            ->filter(fn (Scene $s) => empty((($s->config ?? [])['branch_effects']['deltas'] ?? null)))
-            ->map(fn (Scene $s) => (int) ($s->branch_group ?? 0))
+            ->groupBy(fn (Scene $s) => ($s->branch_group ?? 0).'|'.$s->branch_role)
+            ->reject(fn ($run) => $run->contains(fn (Scene $s) => ! empty((($s->config ?? [])['branch_effects']['deltas'] ?? null))))
+            ->map(fn ($run) => (int) ($run->first()->branch_group ?? 0))
             ->unique()
             ->sort()
             ->values()
@@ -781,6 +876,18 @@ class Lesson extends Model
     }
 
     /** The title screen's picture: the teacher's choice, else the automatic lead image. */
+    /**
+     * The picture the title screen actually shows: the teacher's own title picture, else the lesson's card picture. The
+     * player has always fallen back like this; the editor's rail did not, so a lesson made of 3D scenes (no title
+     * picture of its own) showed an empty dark title card in the rail over a title screen with a picture on it
+     * (Bart 2026-11-21: "the preview for the title from a 3D scene is not loading").
+     */
+    public function titleScreenImageUrl(): ?string
+    {
+        // The card chain reads the first scene and the source only when they are loaded.
+        return $this->titleBgUrl() ?? $this->loadMissing(['firstScene', 'source'])->cardImageUrl();
+    }
+
     public function titleBgUrl(): ?string
     {
         $chosen = trim((string) ($this->title_image ?? ''));
@@ -1108,6 +1215,11 @@ class Lesson extends Model
             }
             foreach ((($cfg['gallery'] ?? [])['images'] ?? []) as $u) {
                 $push(is_array($u) ? ($u['url'] ?? null) : $u, __('Gallery image'));
+            }
+            foreach ((array) ($cfg['checkpoints'] ?? []) as $cp) {
+                foreach ((array) (is_array($cp) ? ($cp['images'] ?? []) : []) as $u) {
+                    $push(is_array($u) ? ($u['url'] ?? null) : $u, __('Checkpoint picture'));
+                }
             }
         }
 

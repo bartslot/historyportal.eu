@@ -6,7 +6,7 @@
 //   line by depth: far layers draw their ink lighter, thinner and into the sky's haze (aerial perspective), so a
 //          line-weight mismatch between layers reads as distance, not as a cut-out.
 // Every value is a key of lesson.look (teacher-editable, undoable, a slider in the panel).
-import { Matrix, Vector3 } from '@babylonjs/core'
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { fovRad, HOUSE, HOUSE_PITCH_DEG } from './layout'
 import type { Depth } from './types'
 
@@ -31,7 +31,15 @@ export const STAGE_SHEET: Record<string, number> = {
   // amount), bushes breaking the horizon. On for every scene, the teacher turns each down or off.
   groundWash: 0.5, groundGrain: 1, grass: 0.5, grassSway: 0.15, horizonBushes: 0.5,
   edgeSoft: 0.8, grounding: 0.8, grassOverlap: 0.6, sunLight: 0.6, castShadow: 0.55,
-  cloudDrift: 0.4, smoke: 0.6, birds: 0.4,
+  cloudDrift: 0.4,
+  // a splat world (config.stage25d.world) builds itself around the class over this many seconds; 0 = there at once
+  worldReveal: 7,
+  // ...and is painted in our style (flat colour, calmer, its far edge left to the paper); 0 = as captured
+  worldPaint: 1,
+  // a figure painted flat (puppet.paint 'flat', plan 11): the stage paints its watercolour and its shading.
+  // figurePigment 1..8: how far the shade's pigment moves from the base colour (Bart 11-14: "8 options with small to big
+  // pigment differences"); Bart 11-14 picked the default: "i believe pigment 2 is best"
+  figureWash: 1, figureShade: 1, figurePigment: 2,
 }
 export const INK_FLOOR = 0.65
 /** The one light every picture is lit by: warm on the sun's side, cool in the shade. */
@@ -51,11 +59,43 @@ export function aliveOf(look: Record<string, unknown>, kind: 'sky' | 'strip' | '
     // its contact is the stain and the cast shadow under it
     grounding: kind === 'figure' ? 0 : num(look, 'grounding'), grass: kind === 'figure' ? 0 : num(look, 'grassOverlap'),
     light: sky ? 0 : num(look, 'sunLight') * (kind === 'strip' ? 0.5 : 1),
-    sunSide: sunX > 0 ? -1 : 1,                        // light travelling right comes from the left
+    // light travelling right comes from the left; a sun straight ahead lights both sides alike
+    sunSide: Math.max(-1, Math.min(1, -sunX * 2.5)),
     drift: sky ? num(look, 'cloudDrift') : 0,
     footTint,
   }
 }
+/** A flat figure's watercolour and the colour of its baked shade in the shader (layer.ts AQUAREL). */
+export interface Aquarel {
+  /** the wash's grain, pooling and blooms, 0..1 */
+  wash: number
+  /** how much of the shading there is, 0..1 */
+  shade: number
+  /** the shade's pigment: darker by `depth`, times `tint` per channel, saturation up by `sat`, granulating by `gran` */
+  depth: number
+  tint: [number, number, number]
+  sat: number
+  gran: number
+}
+export const PIGMENT_STEPS = 8
+/** The cool shadow pigment a big step glazes toward (ultramarine-ish), per channel. */
+const SHADOW_PIGMENT: [number, number, number] = [0.8, 0.86, 1.18]
+/** A step 1..8 of pigment difference: 1 a little darker in the same hue, 8 much darker, cool, richer and granulating. */
+export function pigmentOf(step: number): Omit<Aquarel, 'wash' | 'shade'> {
+  const t = (Math.max(1, Math.min(PIGMENT_STEPS, Math.round(step))) - 1) / (PIGMENT_STEPS - 1)
+  // spread so neighbouring steps tell apart at stage size (at 0.05..0.30 dark they barely did, fresh tester 11-14)
+  // granulation stays moderate: at 1.2 its noise lightened as many px as it darkened and step 8 read weaker than 7
+  const hue = 0.04 + 0.7 * t ** 1.2
+  return {
+    depth: 0.04 + 0.4 * t,
+    tint: SHADOW_PIGMENT.map((c) => 1 + (c - 1) * hue) as [number, number, number],
+    sat: -0.05 + 0.3 * t,
+    gran: 0.15 + 0.45 * t,
+  }
+}
+export const aquarelOf = (look: Record<string, unknown>): Aquarel =>
+  ({ wash: num(look, 'figureWash'), shade: num(look, 'figureShade'), ...pigmentOf(num(look, 'figurePigment')) })
+
 /** The warm raw-sienna wash the whole picture is painted over (sheet.ts even part, PAPER_GLSL patches). */
 export const WASH_COLOUR: [number, number, number] = [0.93, 0.86, 0.74]
 export interface Paper { paper: number; grain: number; patches: number; wash: number; washColour: [number, number, number] }
@@ -67,7 +107,8 @@ export const lineContrast = (l: { fade: number; haze: number }) => (1 - 0.75 * l
 
 /** Slider ranges for the panel (same order as STAGE_SHEET). */
 const RANGES: Record<string, [number, number, number]> = {
-  groundScale: [0.5, 5, 0.1], nearFar: [4, 40, 0.5], bandHeight: [0.02, 0.6, 0.01], bandFade: [0, 3, 0.05], housePitch: [-6, 12, 0.5], lineInk: [0.05, 0.6, 0.01], groundGrain: [0.5, 3, 0.05],
+  groundScale: [0.5, 5, 0.1], nearFar: [4, 40, 0.5], bandHeight: [0.02, 0.6, 0.01], bandFade: [0, 3, 0.05], housePitch: [-6, 12, 0.5], lineInk: [0.05, 0.6, 0.01], groundGrain: [0.5, 3, 0.05], worldReveal: [0, 20, 0.5],
+  figurePigment: [1, 8, 1],
 }
 export const LOOK_RANGE: Record<string, [number, number, number]> = Object.fromEntries(Object.keys(STAGE_SHEET).map((k) => [
   k, RANGES[k] ?? (k.startsWith('lineThin') ? [0, 2, 0.05] : [0, 1, 0.01]),
@@ -101,11 +142,12 @@ export const pxUV = (wM: number, hM: number, uRepeat: number, ppm: number, rende
 
 /** The near band's projection: the house camera (eye 1.6 m, fov 50, pitched `pitchDeg` down) as a view-projection,
  *  and where on screen (ndc y) the floor `nearFar` metres out is: the band's far edge. */
-export function houseProjection(pitchDeg: number, aspect: number, nearFar: number): { vp: Matrix; top: number } {
-  const eye = new Vector3(HOUSE.x, HOUSE.y, HOUSE.z)
+export function houseProjection(pitchDeg: number, aspect: number, nearFar: number, pose?: { x: number; y: number; z: number; fov: number }): { vp: Matrix; top: number } {
+  // pose: another eye than the house camera (a perspective terrain is laid from the scene's opening camera); fov in radians
+  const eye = pose ? new Vector3(pose.x, pose.y, pose.z) : new Vector3(HOUSE.x, HOUSE.y, HOUSE.z)
   const turn = Matrix.RotationX((pitchDeg * Math.PI) / 180)
   const view = Matrix.LookAtLH(eye, eye.add(Vector3.TransformNormal(new Vector3(0, 0, 1), turn)), Vector3.TransformNormal(Vector3.Up(), turn))
-  const vp = view.multiply(Matrix.PerspectiveFovLH(fovRad(HOUSE.fov), aspect, 0.1, 2000))
-  return { vp, top: Vector3.TransformCoordinates(new Vector3(0, 0, nearFar), vp).y }
+  const vp = view.multiply(Matrix.PerspectiveFovLH(pose ? pose.fov : fovRad(HOUSE.fov), aspect, 0.1, 2000))
+  return { vp, top: Vector3.TransformCoordinates(new Vector3(eye.x, 0, eye.z + nearFar), vp).y }
 }
 

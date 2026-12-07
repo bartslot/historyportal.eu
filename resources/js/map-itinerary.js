@@ -14,7 +14,7 @@
  * Venice to Chang'an in a straight line, and drawing one would teach that he did. So the line
  * belongs to the voyage and the itinerary belongs to both.
  *
- *   renderItineraryPins(map, hostEl, stops, opts)  // numbered dots + name pills that track the map
+ *   renderItineraryPins(map, hostEl, stops, opts)  // numbered ink rings + lettered names that track the map
  *   itinerarySchedule(count, totalMs, opts)        // when the camera leaves for each stop
  *   itineraryTour(map, stops, opts)                // the camera walk itself
  *
@@ -22,14 +22,10 @@
  * leaves its departure port unnumbered (stop 1 is the first place it ARRIVES at), a map block
  * numbers every city from 1. Pass `number: null` for a pin that shows a name but no dot.
  */
-import { PLACE_LABEL } from './map-place-label.js'
 import { EASE } from './easing.js'
 import { boxView } from './map-view.js'
 import { PITCH } from './map-imagery.js'
 
-/** Ink for the numbered dot. The last stop is lighter, so a class can see where the list ends. */
-const DOT_INK = '#7c2d12'
-const DOT_INK_LAST = '#b45309'
 
 /** How long the opening overview holds before the camera sets off, and the default per-stop beats. */
 export const ITINERARY_TIMING = {
@@ -115,28 +111,55 @@ export function itinerarySchedule (count, totalMs = null, opts = {}) {
  * @param {object} map MapLibre map
  * @param {HTMLElement} hostEl absolutely-positioned host covering the map
  * @param {Array<{lng:number, lat:number, name?:string, number?:number|null}>} stops
- * @param {{ hidden?: boolean }} [opts] hidden: start invisible, for a tour that reveals as it goes
- * @returns {{ reveal(i:number):void, revealAll():void, highlight(i:number|null):void, destroy():void }}
+ * @param {{ hidden?: boolean, onDrop?: Function|null }} [opts] hidden: start invisible, for a tour that reveals as it
+ *   goes; onDrop: the editor's stop drag
+ * @returns {{ reveal(i:number):void, revealAll():void, showOnly(indices:Set<number>):void, highlight(i:number|null):void, destroy():void }}
  */
-export function renderItineraryPins (map, hostEl, stops, { hidden = false } = {}) {
+/**
+ * On the globe, is this place on the far side of the earth? map.project() still gives the far side a spot on screen
+ * (Bart 11-30: numbers showing through the globe), so ask the map which place it sees at that spot: the front of the
+ * earth answers with somewhere else. Public API only (project/unproject); always false on the flat chart.
+ */
+export function behindGlobe (map, lngLat, pt = map.project(lngLat)) {
+  try {
+    if (map.getProjection?.()?.type !== 'globe') return false
+    const seen = map.unproject(pt)
+    let dLng = Math.abs(seen.lng - lngLat[0]) % 360
+    if (dLng > 180) dLng = 360 - dLng
+    return dLng > 0.5 || Math.abs(seen.lat - lngLat[1]) > 0.5
+  } catch (_) { return false }
+}
+
+export function renderItineraryPins (map, hostEl, stops, { hidden = false, onDrop = null } = {}) {
   const list = Array.isArray(stops) ? stops : []
   const pins = []
+  // The comic stop look, the only one (Bart 2026-11-30: "remove the text with the pills", "only the Hormuz style text
+  // i want"): an inked ring on the exact spot, the name hand-lettered beside it on a paper halo. The same ink and paper
+  // as a leg's stop (map-place-label.js STOP_LABEL, app.css .lp-stop-pin). A numbered stop's ring is big enough to hold
+  // its number in balloon lettering.
+
+  // A voyage that comes back through a place (Acre after Jerusalem, Hormuz on the way home, Venice at the end) arrives
+  // at the SAME point twice. Two comic rings on one spot covered each other, so the class read Hormuz as stop 11 and
+  // never saw 4. The place gets one ring that carries every number it has been reached as, "4 · 11",
+  // each added as the route gets there.
+  const samePlace = (a, b) => Math.abs(Number(a.lng) - Number(b.lng)) < 1e-3 && Math.abs(Number(a.lat) - Number(b.lat)) < 1e-3
+  const leaderOf = list.map((s, i) => list.findIndex((o, j) => j <= i && samePlace(o, s)))
 
   list.forEach((s, i) => {
-    const last = i === list.length - 1
+    if (leaderOf[i] !== i) {
+      const el = pins[leaderOf[i]]
+      pins.push(el)
+      el._members.push(i)
+      const label = el.querySelector('[data-name]')
+      if (s.name && label && !label.textContent) label.textContent = String(s.name)
+      return
+    }
     const pin = document.createElement('div')
-    pin.className = 'absolute -translate-x-1/2 -translate-y-full'
-    pin.style.cssText = 'pointer-events:none;z-index:30;transition:opacity .3s ease'
-    pin.innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
-        ${s.name ? `<span data-name style="white-space:nowrap;font-size:var(--text-2xs);font-weight:${PLACE_LABEL.weight};color:${PLACE_LABEL.ink};
-            background:${PLACE_LABEL.fill};border-radius:9999px;padding:${PLACE_LABEL.padY}px ${PLACE_LABEL.padX}px;
-            box-shadow:0 1px 3px rgba(0,0,0,0.25)"></span>` : ''}
-        ${s.number == null ? '' : `<span data-number style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;
-            border-radius:9999px;font-size:var(--text-2xs);font-weight:700;color:#fff;
-            background:${last ? DOT_INK_LAST : DOT_INK};box-shadow:0 1px 4px rgba(0,0,0,0.4);
-            border:2px solid rgba(255,255,255,0.9);transition:transform .3s ${EASE.pop}">${Number(s.number)}</span>`}
-      </div>`
+    pin.className = 'lp-stop-pin'
+    pin.dataset.stopPin = String(i)
+    pin.innerHTML = '<span class="lp-stop-pin-dot"></span><span class="lp-stop-pin-name" data-name></span>'
+    pin._members = [i]
+    pin._shown = new Set()
     // Place names are teacher-authored. Set as text so a name can never become markup.
     const label = pin.querySelector('[data-name]')
     if (s.name && label) label.textContent = String(s.name)
@@ -144,14 +167,94 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false } = {}
     hostEl.appendChild(pin)
     pins.push(pin)
   })
+  const elements = [...new Set(pins)]
+  let partial = hidden   // only the stops reached so far are up (a reveal under way, or a timeline being scrubbed)
+  // A pin is built with a name slot; a stop with no name (the start, a numbered landfall nobody named) drops it.
+  elements.forEach((el) => { const name = el.querySelector('[data-name]'); if (name && !name.textContent) name.remove() })
+
+  /** A comic ring shows the numbers its place has been reached as so far (all of them when nothing is hidden). */
+  const paintComic = (el) => {
+    const dot = el.querySelector('.lp-stop-pin-dot')
+    // Not reached yet (still hidden): the ring already wears its first number, so it pops in finished.
+    const reached = el._members.filter((i) => !partial || el._shown.has(i))
+    const nums = (reached.length ? reached : el._members.slice(0, 1)).map((i) => list[i].number).filter((n) => n != null)
+    if (nums.length) {
+      dot.dataset.number = ''
+      dot.textContent = nums.map(Number).join(' · ')
+    } else {
+      delete dot.dataset.number
+      dot.textContent = ''
+    }
+    el.classList.toggle('is-numbered', nums.length > 0)
+    el.classList.toggle('is-multi', nums.length > 1)
+    // The name starts just clear of the ring, however wide its numbers made it.
+    if (dot.offsetWidth) el.style.setProperty('--stop-dot-half', `${dot.offsetWidth / 2}px`)
+  }
+  elements.forEach(paintComic)
+  if (onDrop) elements.forEach((el) => dragPin(el, el._members[0]))
+
+  // The editor: a stop's number is a handle (Bart 2026-11-21: "would be nice to just drag the location on the map …
+  // the number"). The pin follows the pointer, and the drop hands the new place to the host, which saves and redraws.
+  function dragPin (pin, i) {
+    const dot = pin.querySelector('[data-number]')
+    if (!dot) return
+    pin.dataset.stopHandle = String(i)
+    dot.style.pointerEvents = 'auto'
+    dot.style.cursor = 'grab'
+    dot.style.touchAction = 'none'
+    let down = null
+    let moved = false
+    const at = (e) => {
+      const cr = map.getContainer().getBoundingClientRect()
+      return [e.clientX - cr.left, e.clientY - cr.top]
+    }
+    const end = (persist) => (e) => {
+      if (!down) return
+      const was = moved
+      down = null; moved = false
+      dot.style.cursor = 'grab'
+      pin.style.zIndex = '30'
+      if (!was) return
+      if (!persist) { position(); return }
+      const [x, y] = at(e)
+      const c = map.unproject([x, y])
+      list[i] = { ...list[i], lng: c.lng, lat: c.lat }
+      position()
+      try { onDrop(i, c.lng, c.lat) } catch (_) { /* the host decides */ }
+    }
+    dot.addEventListener('pointerdown', (e) => {
+      if (e.button) return
+      down = { x: e.clientX, y: e.clientY }; moved = false
+      try { dot.setPointerCapture(e.pointerId) } catch (_) { /* older Safari */ }
+      e.preventDefault(); e.stopPropagation()
+    })
+    dot.addEventListener('pointermove', (e) => {
+      if (!down) return
+      if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 3) return
+      moved = true
+      dot.style.cursor = 'grabbing'
+      pin.style.zIndex = '40'
+      const [x, y] = at(e)
+      // The ring is centred on its point: keep it under the pointer.
+      pin.style.left = `${x}px`
+      pin.style.top = `${y}px`
+    })
+    dot.addEventListener('pointerup', end(true))
+    dot.addEventListener('pointercancel', end(false))
+  }
 
   const position = () => {
+    // A name near the right edge goes on the dot's left, so it is never cut off by the frame.
+    const w = map.getContainer().clientWidth || 0
     list.forEach((s, i) => {
       const el = pins[i]
       if (!el) return
-      const pt = map.project([Number(s.lng), Number(s.lat)])
+      const lngLat = [Number(s.lng), Number(s.lat)]
+      const pt = map.project(lngLat)
       el.style.left = `${pt.x}px`
       el.style.top = `${pt.y}px`
+      el.style.visibility = behindGlobe(map, lngLat, pt) ? 'hidden' : ''
+      if (w) el.classList.toggle('is-left', pt.x > w * 0.75)
     })
   }
   map.on('move', position)
@@ -160,24 +263,40 @@ export function renderItineraryPins (map, hostEl, stops, { hidden = false } = {}
   return {
     reveal (i) {
       const pin = pins[i]
-      if (!pin || pin.style.opacity === '1') return
+      if (!pin) return
+      if (!pin._shown.has(i)) { pin._shown.add(i); paintComic(pin) }
+      if (pin.style.opacity === '1') return
       pin.style.opacity = '1'
       pin.animate(
         [{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }],
         { duration: 320, easing: EASE.pop, fill: 'backwards' },
       )
     },
-    revealAll () { pins.forEach((p) => { p.style.opacity = '1' }) },
+    revealAll () {
+      partial = false
+      pins.forEach((p, i) => { p.style.opacity = '1'; p._shown.add(i) })
+      elements.forEach(paintComic)
+    },
+    /** Exactly these stops up and the rest down, with no pop: a timeline scrubbed back and forth over the journey. */
+    showOnly (indices) {
+      partial = true
+      elements.forEach((el) => {
+        el._shown = new Set(el._members.filter((i) => indices.has(i)))
+        el.style.opacity = el._shown.size ? '1' : '0'
+        paintComic(el)
+      })
+    },
     /** Swell the stop the camera is sitting on, so the class knows which name is being spoken. */
     highlight (i) {
       pins.forEach((p, j) => {
+        if (pins[i] === p && j !== i) return   // one ring for a place reached twice: the stop asked for decides
         const dot = p.querySelector('[data-number]')
-        if (dot) dot.style.transform = j === i ? 'scale(1.35)' : 'scale(1)'
+        if (dot) dot.style.transform = `translate(-50%, -50%) scale(${j === i ? 1.35 : 1})`
       })
     },
     destroy () {
       try { map.off('move', position) } catch (_) { /* map already gone */ }
-      pins.forEach((p) => { try { p.remove() } catch (_) { /* already detached */ } })
+      elements.forEach((p) => { try { p.remove() } catch (_) { /* already detached */ } })
     },
   }
 }

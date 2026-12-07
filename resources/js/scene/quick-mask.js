@@ -358,21 +358,38 @@ export const CLEAN_DEFAULTS = { white: 50, fringe: 3, fade: 0 };
  * 225 at 100) and how big a patch must be to go. Returns the mask of what goes (Uint8Array).
  */
 export function whiteHoles(data, w, h, strength = CLEAN_DEFAULTS.white) {
-    const out = new Uint8Array(w * h);
-    if (strength <= 0) return out;
+    if (strength <= 0) return new Uint8Array(w * h);
     const s = Math.min(100, strength) / 100;
     const minLum = 252 - 27 * s, maxChroma = 8 + 14 * s;
     const minArea = Math.max(4, Math.round(w * h * 0.0004 * (1 - 0.8 * s)));
-    const white = (p) => { const i = p * 4; return data[i + 3] > 0 && lum(data, i) >= minLum && chroma(data, i) <= maxChroma; };
+    return patches(w, h, (p) => { const i = p * 4; return data[i + 3] > 0 && lum(data, i) >= minLum && chroma(data, i) <= maxChroma; }, minArea);
+}
+
+/** The green screen every cut-out is painted on (CLAUDE.md: solid #00FF00, keyed out). */
+const KEY_GREEN = [0, 255, 0];
+
+/**
+ * Green holes: what is left of the #00FF00 screen, between curls or under an arm, goes whatever its size: no painting
+ * has that colour. Close to the key itself, not merely green, so painted grass stays. Same strength as white holes.
+ */
+export function greenHoles(data, w, h, strength = CLEAN_DEFAULTS.white) {
+    if (strength <= 0) return new Uint8Array(w * h);
+    const tol = 24 + 32 * (Math.min(100, strength) / 100);
+    return patches(w, h, (p) => data[p * 4 + 3] > 0 && dist(data, p * 4, KEY_GREEN) <= tol, 1);
+}
+
+/** Every 4-connected patch of pixels that pass `test` and is at least `minArea` big, as a mask (Uint8Array). */
+function patches(w, h, test, minArea) {
+    const out = new Uint8Array(w * h);
     const seen = new Uint8Array(w * h);
     for (let start = 0; start < w * h; start++) {
-        if (seen[start] || !white(start)) continue;
+        if (seen[start] || !test(start)) continue;
         const region = [start];
         seen[start] = 1;
         for (let r = 0; r < region.length; r++) {
             const p = region[r], x = p % w;
             for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
-                if (q < 0 || q >= w * h || seen[q] || !white(q)) continue;
+                if (q < 0 || q >= w * h || seen[q] || !test(q)) continue;
                 seen[q] = 1;
                 region.push(q);
             }
@@ -405,21 +422,28 @@ function distanceToClear(data, w, h, max) {
 /** How coloured a light pixel may be and still be white paper: paper is near neutral, a shirt or skin is not. */
 const PAPER_MAX_CHROMA = 24;
 
+/** A pixel tinted by the green screen: green well above its red and blue. */
+const GREEN_SPILL = 24;
+
 /**
  * White edges: within `px` of anything clear, a light pixel is part picture, part white paper, so (as cut() does at a
  * matte's edge) its alpha becomes how far it is from white and its colour is un-blended from white. Kills the halo.
+ * `onGreen`: the picture was made on the green screen, so a green-tinted edge pixel is un-blended from #00FF00 the
+ * same way (only then: at the edge of any other picture that tint is its own grass).
  */
-export function defringe(data, w, h, px = CLEAN_DEFAULTS.fringe) {
+export function defringe(data, w, h, px = CLEAN_DEFAULTS.fringe, onGreen = false) {
     const out = new Uint8ClampedArray(data);
     if (px <= 0) return out;
     const near = distanceToClear(data, w, h, Math.min(12, Math.round(px)));
     for (let p = 0; p < w * h; p++) {
         if (near[p] === 0 || near[p] > px) continue;
         const i = p * 4;
-        if (chroma(data, i) > PAPER_MAX_CHROMA) continue;   // a cream shirt or pale skin at the edge is the picture
-        const a = Math.min(1, dist(data, i, [255, 255, 255]) / 120);
+        const green = onGreen && data[i + 1] - Math.max(data[i], data[i + 2]) > GREEN_SPILL;
+        if (!green && chroma(data, i) > PAPER_MAX_CHROMA) continue;   // a cream shirt or pale skin at the edge is the picture
+        const key = green ? KEY_GREEN : [255, 255, 255];
+        const a = Math.min(1, dist(data, i, key) / 120);
         if (a >= 1) continue;
-        for (let c = 0; c < 3; c++) out[i + c] = a > 0.02 ? (data[i + c] - (1 - a) * 255) / a : data[i + c];
+        for (let c = 0; c < 3; c++) out[i + c] = a > 0.02 ? (data[i + c] - (1 - a) * key[c]) / a : data[i + c];
         out[i + 3] = data[i + 3] * a;
     }
     return out;
@@ -453,12 +477,14 @@ export function fadeBottom(data, w, h, px = CLEAN_DEFAULTS.fade) {
     return out;
 }
 
-/** All three, in order: holes, then the edges they leave, then the bottom. */
+/** All three, in order: holes (white paper and green screen), then the edges they leave, then the bottom. */
 export function cleanUp(data, w, h, { white = 0, fringe = 0, fade = 0 } = {}) {
     let out = new Uint8ClampedArray(data);
     const holes = whiteHoles(out, w, h, white);
-    if (holes.some(Boolean)) for (let p = 0; p < w * h; p++) if (holes[p]) out[p * 4 + 3] = 0;
-    out = defringe(out, w, h, fringe);
+    const green = greenHoles(out, w, h, white);
+    const onGreen = green.some(Boolean);   // what is left of the screen says the picture was made on it
+    for (let p = 0; p < w * h; p++) if (holes[p] || green[p]) out[p * 4 + 3] = 0;
+    out = defringe(out, w, h, fringe, onGreen);
     return fadeBottom(out, w, h, fade);
 }
 
@@ -677,8 +703,6 @@ export async function mountQuickMask(canvas, overlay, url, onChange = () => {}, 
     /** Outside the selection the picture is dimmed; the patches a stroke is taking show amber. */
     const showSelection = (taking = null) => {
         octx.clearRect(0, 0, w, h);
-        // the clone stamp's cross shows as long as it has a source: after an undo, back from another tool
-        if (mode === 'clone' && cloneFrom && crossAt) drawCross(...crossAt);
         if (!selectedAny() && !taking) return;
         const film = new ImageData(ww, wh);
         for (let p = 0; p < ww * wh; p++) {
@@ -691,19 +715,6 @@ export async function mountQuickMask(canvas, overlay, url, onChange = () => {}, 
         octx.drawImage(c, 0, 0, w, h);
     };
 
-    /** A small cross on the film at a point of the picture: where the clone stamp copies from. */
-    const drawCross = (x, y) => {
-        const s = w / canvas.getBoundingClientRect().width;   // picture px per screen px: the cross stays one size on screen
-        const arm = 7 * s;
-        for (const [colour, width] of [['#000', 3 * s], ['#fff', 1.5 * s]]) {
-            octx.strokeStyle = colour;
-            octx.lineWidth = width;
-            octx.beginPath();
-            octx.moveTo(x - arm, y); octx.lineTo(x + arm, y);
-            octx.moveTo(x, y - arm); octx.lineTo(x, y + arm);
-            octx.stroke();
-        }
-    };
     /** While the clone stamp paints, the cross follows where it copies from; after, it stays there. */
     const showCloneSource = (point) => {
         if (point && cloneOffset) crossAt = [point[0] + cloneOffset[0], point[1] + cloneOffset[1]];
@@ -864,7 +875,10 @@ export async function mountQuickMask(canvas, overlay, url, onChange = () => {}, 
         const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
         tmp.getContext('2d').putImageData(full, 0, 0);
         c.getContext('2d').drawImage(tmp, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-        return { dataUrl: c.toDataURL('image/webp', 0.9), box, width: w, height: h };
+        // alpha: where the cut-out has paint, picture px (Make a layer fills the picture behind it there)
+        const alpha = new Uint8Array(w * h);
+        for (let p = 0; p < w * h; p++) alpha[p] = out[p * 4 + 3];
+        return { dataUrl: c.toDataURL('image/webp', 0.9), box, width: w, height: h, alpha };
     };
 
     surface.addEventListener('pointerdown', down);
@@ -881,13 +895,15 @@ export async function mountQuickMask(canvas, overlay, url, onChange = () => {}, 
         setBrush(next) { brush = { ...brush, ...next }; },
         /** How far a press with the colour tool reaches before any drag: a plain click takes this much. */
         setTolerance(tol) { wandTol = Number(tol); },
-        /** A picture reopened after a save: Bring back reaches past it to this one. A different size (a crop) cannot line up, so it is left. */
-        async setSource(from) {
+        /** A picture reopened after a save: Bring back reaches past it to this one. `crop`: where the reopened picture sits
+         *  in it (a save crops a stage picture to its paint, editor/trim.js); a size that cannot line up is left. */
+        async setSource(from, crop = [0, 0]) {
             const image = await loadImage(from);
-            if (image.naturalWidth !== w || image.naturalHeight !== h) return;
+            if (image.naturalWidth < crop[0] + w || image.naturalHeight < crop[1] + h) return;
+            if (!crop[0] && !crop[1] && (image.naturalWidth !== w || image.naturalHeight !== h)) return;
             const c = document.createElement('canvas'); c.width = w; c.height = h;
             const g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(image, 0, 0);
+            g.drawImage(image, -crop[0], -crop[1]);
             source = g.getImageData(0, 0, w, h).data;
         },
         /** Held: the picture exactly as it came in, whatever was done to it. */
@@ -901,11 +917,24 @@ export async function mountQuickMask(canvas, overlay, url, onChange = () => {}, 
         setEverywhere(on) { everywhere = !!on; },
         /** The clean-up's three strengths (white holes, white edges, soft bottom), live. */
         setClean(next) { clean = { ...clean, ...next }; paint(); },
-        /** The whole picture as it is on screen now (the item's new picture), as a data URL. */
-        resultDataURL: () => canvas.toDataURL('image/webp', 0.9),
+        /** The whole picture as it is on screen now (the item's new picture), as a WebP data URL. */
+        resultDataURL: (quality = 0.85, box = null) => {
+            if (!box) return canvas.toDataURL('image/webp', quality);
+            const c = document.createElement('canvas'); c.width = box.w; c.height = box.h;
+            c.getContext('2d').drawImage(canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+            return c.toDataURL('image/webp', quality);
+        },
+        /** Where the picture has paint now ({ x, y, w, h }), null when none is left. */
+        opaque: () => opaqueBox(ctx.getImageData(0, 0, w, h).data, w, h),
         /** The pixels it opened on and the pixels now: what a save onto a figure's sheet compares (puppet-sheet.js). */
         pixels: () => ({ opened: original, edited: shown.data }),
         cancelPress,
+        /**
+         * The clone stamp's source, for the editor to draw at screen size (a mark on the picture's own pixels blurs
+         * on a small picture): `cross` where the next dab copies from, `offset` source minus brush once a stroke has
+         * fixed it (null before: the next stroke copies from `from`). null when the stamp has no source or is not on.
+         */
+        cloneState() { return mode === 'clone' && cloneFrom ? { cross: crossAt ?? cloneFrom, offset: cloneOffset, from: cloneFrom } : null; },
         setMode(next) {
             cancelPress();
             mode = ['brush', 'erase', 'restore', 'paint', 'pipette', 'clone'].includes(next) ? next : 'colour';

@@ -1,0 +1,157 @@
+{
+ "bundle": "nl-prehistory",
+ "era": "nl-prehistory",
+ "note": "Bart 11-11: more terrain layers like the sea: painted from eye height to the horizon (perspective: true).",
+ "sheets": [
+  {
+   "id": "terrain-meadow-02",
+   "layer": "terrain",
+   "subject": "A wide open meadow of fresh green grass with clover, buttercups and a few taller seed heads, uneven and alive, no paths",
+   "assets": [
+    {
+     "id": "terrain-meadow-02",
+     "tags": [
+      "grass",
+      "meadow",
+      "field"
+     ],
+     "height_m": 4,
+     "horizon": "horizon-meadow-01"
+    }
+   ],
+   "hexes": [
+    "#7f9a4a",
+    "#9fb267",
+    "#5f7a3a"
+   ]
+  },
+  {
+   "id": "terrain-heath-02",
+   "layer": "terrain",
+   "subject": "An open heath of purple heather and low grass with patches of pale sand and a few small grey stones, no paths",
+   "assets": [
+    {
+     "id": "terrain-heath-02",
+     "tags": [
+      "heath",
+      "heather",
+      "grass"
+     ],
+     "height_m": 4,
+     "horizon": "horizon-heath-01"
+    }
+   ]
+  },
+  {
+   "id": "terrain-woodland-floor-02",
+   "layer": "terrain",
+   "subject": "A sunlit woodland clearing floor: green grass and moss cushions broken by patches of brown leaf litter, small ferns and low herbs, no tree trunks",
+   "assets": [
+    {
+     "id": "terrain-woodland-floor-02",
+     "tags": [
+      "forest",
+      "moss",
+      "leaf-litter"
+     ],
+     "height_m": 4,
+     "horizon": "horizon-woodland-floor-01"
+    }
+   ],
+   "hexes": [
+    "#7f9a4a",
+    "#9fb267",
+    "#5f7a3a"
+   ]
+  },
+  {
+   "id": "terrain-grain-field-02",
+   "layer": "terrain",
+   "subject": "A small hand-sown field of ripening emmer wheat, slightly irregular rows, a grassy edge along the bottom, no fences",
+   "assets": [
+    {
+     "id": "terrain-grain-field-02",
+     "tags": [
+      "field",
+      "wheat",
+      "crop"
+     ],
+     "height_m": 4,
+     "horizon": "horizon-grain-field-01"
+    }
+   ]
+  },
+  {
+   "id": "horizon-meadow-01",
+   "layer": "horizon",
+   "subject": "A wide open meadow of fresh green grass with clover, buttercups and a few taller seed heads, uneven and alive, no paths",
+   "assets": [
+    {
+     "id": "horizon-meadow-01",
+     "tags": [
+      "horizon",
+      "far",
+      "grass",
+      "meadow"
+     ],
+     "height_m": 8,
+     "tileable_x": true
+    }
+   ]
+  },
+  {
+   "id": "horizon-heath-01",
+   "layer": "horizon",
+   "subject": "An open heath of purple heather and low grass with patches of pale sand and a few small grey stones, no paths",
+   "assets": [
+    {
+     "id": "horizon-heath-01",
+     "tags": [
+      "horizon",
+      "far",
+      "heath",
+      "heather"
+     ],
+     "height_m": 8,
+     "tileable_x": true
+    }
+   ]
+  },
+  {
+   "id": "horizon-woodland-floor-01",
+   "layer": "horizon",
+   "subject": "A sunlit woodland clearing floor: green grass and moss cushions broken by patches of brown leaf litter, small ferns and low herbs, no tree trunks",
+   "assets": [
+    {
+     "id": "horizon-woodland-floor-01",
+     "tags": [
+      "horizon",
+      "far",
+      "forest",
+      "moss"
+     ],
+     "height_m": 8,
+     "tileable_x": true
+    }
+   ]
+  },
+  {
+   "id": "horizon-grain-field-01",
+   "layer": "horizon",
+   "subject": "A small hand-sown field of ripening emmer wheat, slightly irregular rows, a grassy edge along the bottom, no fences",
+   "assets": [
+    {
+     "id": "horizon-grain-field-01",
+     "tags": [
+      "horizon",
+      "far",
+      "field",
+      "wheat"
+     ],
+     "height_m": 8,
+     "tileable_x": true
+    }
+   ]
+  }
+ ]
+}

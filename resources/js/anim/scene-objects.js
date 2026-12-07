@@ -19,7 +19,7 @@ export const textObjects = () => {
     target: `${t.kind === 'rect' ? 'rect' : 'text'}:${t.id}`,
     kind: t.kind === 'rect' ? 'rect' : 'text',
     label: t.kind === 'rect'
-      ? `${t.side || 'left'} half`
+      ? `${t.side === 'full' ? 'Full screen' : `${t.side || 'left'} half`}`
       : (String(t.text || 'Text').trim().slice(0, 28) || 'Text'),
   }))
 }
@@ -33,6 +33,8 @@ export const artObjects = () => {
     kind: l.kind === 'arrow' ? 'arw' : 'art',
     label: l.title || (l.embed ? (l.embed.type === 'video' ? 'Video' : '3D model') : 'Icon'),
     entrance: entranceSpan(l),
+    // When it leaves the stage: the end of its layer bar. null: it stays to the scene's end.
+    until: Number.isFinite(l.anim_until) ? l.anim_until : null,
   }))
 }
 
@@ -90,9 +92,21 @@ export const stage25dObjects = () => (window.__stage25d?.items?.() ?? []).map((i
     ? { target: 's25sky:sky', kind: 's25sky', label: i.label, icon: i.icon }   // the back of the backdrop: a row, no properties
     : { target: `s25:${i.id}`, kind: 's25', label: i.label || i.id, icon: i.icon }))
 
+/**
+ * The map block itself (Bart 11-23: "Can you add Map or Kaartblok to the animation settings?"):
+ * its year, and the linked territory's area and border. One per map scene, so its target is fixed:
+ * 'terr:map'. Listed whenever a lesson map is on stage; Area and Border only show something once a
+ * territory is linked.
+ */
+export const territoryObjects = (label = 'Map block') => (window.__lessonMapApi
+  ? [{ target: 'terr:map', kind: 'terr', icon: 'map', label }]
+  : [])
+
 /** Read one animatable property off the live layer, so a row never shows a number nothing uses. */
 export const readObjectProperty = (target, property) => {
   const [kind, id] = String(target).split(':')
+
+  if (kind === 'terr') return window.__lessonMapApi?.territoryValue?.(property) ?? null
 
   if (kind === 'art' || kind === 'arw') {
     const overlay = window.__artOverlay?.() ?? window.__lessonArtworkLayer
@@ -124,7 +138,7 @@ export const readObjectProperty = (target, property) => {
 }
 
 /** What TextOverlayLayer draws a text with when the field is not set. */
-const TEXT_LOOK = { color: '#f8fafc', colorOpacity: 1, scale: 1, rotation: 0, blur: 0, opacity: 1 }
+const TEXT_LOOK = { color: '#f8fafc', colorOpacity: 1, scale: 1, rotation: 0, blur: 0, opacity: 1, reveal: 1, revealWords: 1 }
 
 /** A text box's drawn width, as a % of the stage, or null while it is not on screen. */
 const measuredWidth = (id) => {
@@ -150,6 +164,7 @@ export const setObjectHidden = (target, hidden) => {
   // The background: fade it right out rather than leave the stage blank behind a hidden node.
   if (kind === 'bg') return void window.__backgrounds?.hide?.(id, hidden)
   if (kind === 's25') return void window.__stage25d?.setHidden?.(id, hidden)
+  if (kind === 'bal') return void window.__balloons?.hide?.(`bal_${id}`, hidden)
   const selector = kind === 'art' || kind === 'arw'
     ? `[data-layer-id="art_${id}"], [data-layer-chrome="art_${id}"]`
     : kind === 'bal' ? `[data-balloon-id="bal_${id}"]` : `[data-text-id="${id}"]`
@@ -157,6 +172,16 @@ export const setObjectHidden = (target, hidden) => {
   for (const node of document.querySelectorAll(selector)) {
     node.style.visibility = hidden ? 'hidden' : ''
   }
+}
+
+/**
+ * Whether setObjectHidden can take this target off the canvas. The stage hides only its layers and
+ * ground bands; a diorama item, the sky, the terrain and a camera have nothing it can hide.
+ */
+export const canHide = (target) => {
+  const [kind, id = ''] = String(target ?? '').split(':')
+  if (kind === 's25') return /^(layer|band)-\d+$/.test(id)
+  return ['text', 'rect', 'art', 'arw', 'bal', 'bg'].includes(kind)
 }
 
 /** Put one property back on the live layer. */
@@ -169,6 +194,7 @@ export const writeObjectProperty = (target, property, value) => {
   if (kind === 'bal') return void window.__balloons?.patch?.(`bal_${id}`, { [property]: value })
   if (kind === 'bg') return void window.__backgrounds?.patch?.(id, { [property]: value })
   if (kind === 's25') return void window.__stage25d?.setLayerProp?.(id, property, value)
+  if (kind === 'terr') return void window.__lessonMapApi?.setTerritoryValues?.({ [property]: value })
 
   if (kind !== 'text' && kind !== 'rect') return
   window.__lessonTextLayer?.patch?.(id, { [property]: value })

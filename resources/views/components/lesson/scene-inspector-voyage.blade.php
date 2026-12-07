@@ -1,4 +1,4 @@
-@props(['scene' => null, 'voyageDef' => null, 'routeLine' => [], 'voyageMap' => ['cities' => true, 'borders' => true, 'labels' => true], 'voyageFog' => [], 'voyageView' => 'flat', 'transports' => [], 'stops' => []])
+@props(['scene' => null, 'voyageDef' => null, 'routeLine' => [], 'voyageMap' => ['cities' => true, 'borders' => true, 'labels' => true], 'voyageFog' => [], 'voyageView' => 'flat', 'transports' => [], 'stops' => [], 'fillableStops' => 0])
 
 @php
     $config = $scene->config ?? [];
@@ -13,6 +13,11 @@
     $stopTitle = $legDef['title'] ?? ($scene->location ?? '');
     $intro = (bool) ($config['intro'] ?? false);
     $legCount = count($legs);
+    // "Play the journey" plays for as long as the journey's clip on the timeline (anim/sail-clip.js); 0 = the preset.
+    $clip = $config['timeline']['sail'] ?? null;
+    $journeySeconds = is_array($clip) && is_numeric($clip['start'] ?? null) && is_numeric($clip['end'] ?? null)
+        ? max(0.0, (float) $clip['end'] - (float) $clip['start'])
+        : (float) (($config['overview_anim']['route'] ?? 'sail') === 'sail' ? ($config['overview_anim']['duration'] ?? 0) : 0);
     $gallery = $config['gallery'] ?? [];
     $galleryImages = array_values($gallery['images'] ?? []);
     $rl = array_merge(['enabled' => true, 'color' => '#7c2d12', 'opacity' => 0.9, 'thickness' => 3, 'wobble' => 0.3, 'curve' => 'bezier'], $routeLine ?? []);
@@ -39,7 +44,7 @@
      that state across the component's 3s wire:poll, and every panel stays in the DOM (x-show) so the
      wire:model bindings never detach. --}}
 <div class="text-sm" x-data="{ tab: @js($isOverview ? 'map' : 'leg'), wide: @js($isOverview) }"
-     x-on:voyage-obj-focus.window="if (wide) return; tab = 'leg'; if ($event.detail?.which === 'gallery') $nextTick(() => { if ($refs.gallerySection) $refs.gallerySection.open = true; $refs.gallerySection?.scrollIntoView({ block: 'start', behavior: 'smooth' }) })">
+     x-on:voyage-obj-focus.window="if (wide) return; tab = 'leg'; if ($event.detail?.which === 'gallery') $nextTick(() => { if ($refs.gallerySection) $refs.gallerySection.open = true; $refs.gallerySection?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }); if ($event.detail?.which === 'checkpoint') $nextTick(() => { const d = $el.querySelector(`[data-checkpoint-id='${$event.detail.id}']`); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } })">
     {{-- Header. Wraps rather than clips: the inspector is a narrow column and the rail beside it is
          resizable, so the switch and the waypoint counter have to be able to drop onto a second row. --}}
     <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
@@ -52,6 +57,18 @@
             <span x-show="!wide" class="rounded-full bg-slate-800 px-2 py-0.5 text-2xs font-medium text-panel-hint">{{ __('Waypoint :n / :total', ['n' => $legIndex + 1, 'total' => $legCount]) }}</span>
         @endif
     </div>
+
+    {{-- The voyage's own stop copy (resources/js/timemap/<id>-tour.json) can fill the stops a teacher has not
+         written yet: name, date, title and story (Step3SceneConfigurator::fillVoyageStops), in the lesson's language,
+         also replacing pack text left in another language. Shown only while there is something to fill; it never
+         overwrites what a teacher wrote. --}}
+    @if ($fillableStops > 0)
+        <button type="button" wire:click="fillVoyageStops(true)" wire:loading.attr="disabled" wire:target="fillVoyageStops" data-fill-voyage-stops
+                class="btn btn-sm mt-3 w-full justify-start gap-2">
+            <x-ui.icon name="voyage-overview" />
+            {{ trans_choice('{1} Fill in 1 stop|[2,*] Fill in :count stops', $fillableStops, ['count' => $fillableStops]) }}
+        </button>
+    @endif
 
     {{-- What the editor is looking at: one waypoint, or the whole voyage. Same control as the tab
          row below — same box, same button size — because it is the same kind of choice, and two
@@ -67,6 +84,19 @@
                 :class="wide ? 'bg-primary text-slate-950' : 'text-slate-300 hover:text-slate-100'"
                 class="rounded-lg py-1.5 text-xs font-medium transition-colors">{{ __('Overview') }}</button>
     </div>
+
+    {{-- Play the journey (Bart 2026-11-30: "I would like to have the ability to show the journey animated"): the
+         whole voyage sailed on the overview, the line drawn behind the traveller, each stop numbering as it lands.
+         The same sail the class sees when the scene's Animate tab says "Sail the whole voyage"; here it is on demand,
+         and nothing is saved. Pressed again it stops, with the whole route shown. --}}
+    <button type="button" x-show="wide" x-cloak x-data="{ playing: false }" data-play-journey
+            x-on:click="const tour = window.__voyageTour; if (!tour?.playJourney) return; if (playing) { tour.stopJourney(); return } playing = true; tour.playJourney({ seconds: {{ $journeySeconds }}, onDone: () => { playing = false } })"
+            :aria-pressed="playing"
+            class="btn btn-sm mt-2 w-full gap-2">
+        <template x-if="!playing"><x-icons.play class="h-3.5 w-3.5" /></template>
+        <template x-if="playing"><x-icons.pause class="h-3.5 w-3.5" /></template>
+        <span x-text="playing ? @js(__('Stop the journey')) : @js(__('Play the journey'))"></span>
+    </button>
 
     {{-- TABS --}}
     <div role="tablist" class="tabs tabs-box tabs-sm mt-3 w-full">
@@ -188,8 +218,12 @@
                      by canoe). Drawn on the map as this same round portrait with its ring. --}}
                 <div class="mt-2.5 flex items-center gap-2 rounded-lg border border-slate-700/50 bg-slate-900/40 p-2">
                     @if ($legMarkerImage !== '')
-                        <img src="{{ $legMarkerImage }}" alt=""
-                             class="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-primary" />
+                        {{-- The whole picture, zoomed out inside the disc, as the map draws it (voyage-ships.js
+                             roundTexture). The disc takes the picture's corner colour once it loads. --}}
+                        <span class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-base-content ring-2 ring-primary">
+                            <img src="{{ $legMarkerImage }}" alt="" class="h-[72%] w-[72%] object-contain"
+                                 x-data x-on:load="(() => { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage($el, 0, 0, 1, 1, 0, 0, 1, 1); const [r, g, b, a] = x.getImageData(0, 0, 1, 1).data; if (a > 15) $el.parentElement.style.backgroundColor = `rgb(${r},${g},${b})` } catch (e) {} })()" />
+                        </span>
                         <div class="min-w-0 flex-1">
                             <p class="text-prose text-slate-300">{{ __('A picture travels this leg.') }}</p>
                             <div class="mt-1 flex gap-2">
@@ -201,7 +235,7 @@
                         </div>
                     @else
                         <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-600 text-panel-hint">
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M18 6.75h.008v.008H18V6.75Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6a2.25 2.25 0 0 1 2.25-2.25h15A2.25 2.25 0 0 1 21.75 6v12a2.25 2.25 0 0 1-2.25 2.25h-15A2.25 2.25 0 0 1 2.25 18V6Z"/></svg>
+                            <x-ui.icon name="image" class="h-6 w-6" />
                         </span>
                         <div class="min-w-0 flex-1">
                             <button type="button" wire:click="openMarkerImagePicker"
@@ -211,6 +245,22 @@
                 </div>
             </section>
         @endif
+
+        {{-- OPENS ON ARRIVAL — whether this stop opens for the class (config.gallery.button): by itself when they
+             arrive (Bart 2026-11-26), and again from its bubble.
+             Bart 2026-11-23: an empty stop kept a button the children could click. Unset, it is on once the stop
+             has a story or a picture (App\Support\VoyageStopButton); flipping it pins the teacher's choice. Off,
+             the name stays on the map as plain text and the pictures stay as pictures. --}}
+        @php $stopButtonOn = \App\Support\VoyageStopButton::isOn($config); @endphp
+        <div class="flex items-center justify-between gap-3 border-t border-slate-700/50 pt-3" data-stop-button-switch>
+            <span class="min-w-0">
+                <span class="block text-xs uppercase tracking-wider text-panel-hint">{{ __('Opens when the class arrives') }}</span>
+                <span class="block text-2xs text-panel-hint">{{ $stopButtonOn ? __('Opens by itself; the bubble opens it again.') : __('Nothing opens; the class sees the name only.') }}</span>
+            </span>
+            <input type="checkbox" @checked($stopButtonOn) aria-label="{{ __('Opens when the class arrives') }}"
+                   wire:change="setStopButton($event.target.checked)"
+                   class="toggle toggle-sm toggle-warning" />
+        </div>
 
         {{-- GALLERY / DESCRIPTION — the "just a description" layer. Opens as a modal over the map when
              the landfall hotspot (or a thumbnail) is clicked, so it lives in THIS voyage scene. --}}
@@ -294,7 +344,7 @@
             <div x-data="{ url: '' }" class="mt-2">
                 <button type="button" wire:click="openGalleryImagePicker"
                         class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-400 hover:text-slate-100">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> {{ __('Add image') }}
+                    <x-ui.icon name="add" class="h-4 w-4" /> {{ __('Add image') }}
                 </button>
                 <div class="mt-1.5 flex items-center gap-1.5">
                     <input type="url" x-model="url" placeholder="{{ __('or paste an image URL') }}"
@@ -304,18 +354,123 @@
                 </div>
             </div>
         </details>
+
+        {{-- CHECKPOINTS — pictures and text along the route (Bart 2026-11-26). Added by clicking the route line on
+             the map; the class sees each one as a card bottom-left as the traveller passes (voyage-checkpoints.js).
+             Stored at config.checkpoints (App\Support\VoyageCheckpoints). --}}
+        @php
+            $checkpoints = \App\Support\VoyageCheckpoints::clean($config['checkpoints'] ?? []);
+            $cpFocus = $this->voyageCheckpointFocus ?? null;
+        @endphp
+        <section class="border-t border-slate-700/50 pt-3" data-voyage-checkpoints>
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs uppercase tracking-wider text-panel-hint">{{ __('Checkpoints') }}</span>
+                @if (count($checkpoints))
+                    <span class="text-2xs text-panel-hint">{{ count($checkpoints) }}</span>
+                @endif
+            </div>
+            @if (! count($checkpoints))
+                <p class="mt-1 text-prose text-panel-hint">{{ __('Click the route on the map to add one.') }}</p>
+            @endif
+            <div class="mt-2 space-y-2">
+                @foreach ($checkpoints as $n => $cp)
+                    @php $cpImages = $cp['images']; @endphp
+                    <details wire:key="cp-{{ $cp['id'] }}" wire:ignore.self data-checkpoint-id="{{ $cp['id'] }}"
+                             @if ($cpFocus === $cp['id']) open @endif
+                             x-on:toggle="if ($el.open) window.__voyageTour?.showCheckpoint?.(@js($cp['id']))"
+                             class="group rounded-lg border border-slate-700/50 bg-slate-900/40 px-2 py-1.5">
+                        <summary class="flex h-8 cursor-pointer list-none items-center justify-between gap-2">
+                            <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-200">
+                                <svg class="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                                <span class="truncate">{{ trim($cp['title']) !== '' ? $cp['title'] : __('Checkpoint :n', ['n' => $n + 1]) }}</span>
+                            </span>
+                            @if (count($cpImages))
+                                <span class="shrink-0 text-2xs text-panel-hint">{{ trans_choice('{1} 1 picture|[2,*] :count pictures', count($cpImages), ['count' => count($cpImages)]) }}</span>
+                            @endif
+                        </summary>
+
+                        <label class="form-control mt-2">
+                            <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Title') }}</span>
+                            <input type="text" value="{{ $cp['title'] }}" maxlength="120"
+                                   wire:change="setCheckpointText(@js($cp['id']), 'title', $event.target.value)"
+                                   class="input input-sm input-bordered bg-slate-900 mt-1" />
+                        </label>
+                        <label class="form-control mt-2">
+                            <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Text') }}</span>
+                            <textarea rows="3" maxlength="2000"
+                                      wire:change="setCheckpointText(@js($cp['id']), 'story', $event.target.value)"
+                                      class="textarea textarea-bordered bg-slate-900 mt-1 leading-relaxed">{{ $cp['story'] }}</textarea>
+                        </label>
+
+                        <span class="mt-3 block text-2xs uppercase tracking-wider text-panel-hint">{{ __('Pictures') }}</span>
+                        @if (count($cpImages))
+                            <ul class="mt-1 space-y-1.5" x-data="{ drag: null }">
+                                @foreach ($cpImages as $i => $img)
+                                    <li wire:key="cpimg-{{ $cp['id'] }}-{{ $i }}" draggable="true"
+                                        x-on:dragstart="drag = {{ $i }}; $el.classList.add('opacity-50')"
+                                        x-on:dragend="$el.classList.remove('opacity-50')"
+                                        x-on:dragover.prevent
+                                        x-on:drop.prevent="if (drag !== null && drag !== {{ $i }}) $wire.moveCheckpointImage(@js($cp['id']), drag, {{ $i }}); drag = null"
+                                        class="flex items-center gap-2 rounded-lg border border-slate-700/50 bg-slate-900/60 p-1.5 cursor-grab active:cursor-grabbing">
+                                        <img src="{{ $img['url'] }}" alt="" class="h-9 w-16 shrink-0 rounded object-cover" onerror="this.style.visibility='hidden'" />
+                                        <span class="min-w-0 flex-1 truncate text-2xs text-panel-hint">{{ $img['credit'] !== '' ? $img['credit'] : basename(parse_url($img['url'], PHP_URL_PATH) ?: $img['url']) }}</span>
+                                        <button type="button" wire:click="removeCheckpointImage(@js($cp['id']), {{ $i }})"
+                                                class="grid h-8 w-8 shrink-0 place-items-center text-error/80 hover:text-error" data-tooltip="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                            <x-ui.icon name="close" class="h-4 w-4" />
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <div x-data="{ url: '' }" class="mt-2">
+                            <button type="button" wire:click="openCheckpointImagePicker(@js($cp['id']))"
+                                    class="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 text-xs font-medium text-slate-300 hover:border-slate-400 hover:text-slate-100">
+                                <x-ui.icon name="add" class="h-4 w-4" /> {{ __('Add picture') }}
+                            </button>
+                            <div class="mt-1.5 flex items-center gap-1.5">
+                                <input type="url" x-model="url" placeholder="{{ __('or paste an image URL') }}"
+                                       class="input input-xs input-bordered bg-slate-900 flex-1" />
+                                <button type="button" class="btn btn-xs btn-primary"
+                                        @click="if (url.trim()) { $wire.addCheckpointImage(@js($cp['id']), url); url='' }">{{ __('Add') }}</button>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 flex items-center justify-between gap-3">
+                            <span class="min-w-0">
+                                <span class="block text-xs uppercase tracking-wider text-panel-hint">{{ __('Behind a button') }}</span>
+                                <span class="block text-2xs text-panel-hint">{{ $cp['button'] ? __('A bubble on the map opens it.') : __('Shows by itself as they pass.') }}</span>
+                            </span>
+                            <input type="checkbox" @checked($cp['button']) aria-label="{{ __('Behind a button') }}"
+                                   wire:change="setCheckpointButton(@js($cp['id']), $event.target.checked)"
+                                   class="toggle toggle-sm toggle-warning" />
+                        </div>
+
+                        <button type="button" wire:click="removeVoyageCheckpoint(@js($cp['id']))"
+                                class="mt-3 h-8 text-xs text-error/80 underline hover:text-error">{{ __('Delete checkpoint') }}</button>
+                    </details>
+                @endforeach
+            </div>
+        </section>
     </div>
 
     {{-- ══════════════════ TAB: MAP — projection, visible detail, fog of war ══════════════════ --}}
     <div x-show="tab === 'map'" x-cloak class="mt-3 space-y-4">
-        {{-- Space intro. The chart is flat, so there is no Flat/Globe view to choose (Bart 10-24: one map). --}}
+        {{-- Space intro, and the Globe switch: the same painted chart on a sphere, lesson-wide (Bart 11-30). --}}
         <section>
             <div class="mt-2 flex items-end justify-between gap-3">
-                {{-- INTRO — the "from space" fly-in. Only the first leg plays it. --}}
+                <label class="flex items-center gap-2" data-tooltip="{{ __('Show the map on a globe') }}">
+                    <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Globe') }}</span>
+                    <input type="checkbox" @checked($view === 'globe') data-voyage-globe
+                           wire:change="setVoyageGlobe($event.target.checked)"
+                           class="toggle toggle-sm toggle-warning" />
+                </label>
+                {{-- INTRO — the "from space" fly-in. Switching it on keys the scene's camera in the timeline (timeline-panel
+                     introChanged), from the globe down to the stage's view, ending tilted; the player plays those keys. --}}
                 <label class="flex items-center gap-2" data-tooltip="{{ __('Fly in from orbit before departure (first leg only)') }}">
                     <span class="text-2xs uppercase tracking-wider text-panel-hint">{{ __('Space intro') }}</span>
                     <input type="checkbox" @checked($intro)
                            wire:change="setVoyageIntro($event.target.checked)"
+                           x-on:change="$dispatch('voyage-intro-changed', { on: $event.target.checked })"
                            class="toggle toggle-sm toggle-warning" />
                 </label>
             </div>
@@ -325,7 +480,7 @@
              landfall names as period place labels. Lesson-wide, applies to every leg. --}}
         <section class="border-t border-slate-700/50 pt-3">
             <div class="flex items-center gap-1.5 text-xs uppercase tracking-wider text-panel-hint">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                <x-ui.icon name="visible" class="h-4 w-4" />
                 {{ __('Visible detail') }}
             </div>
             <div class="mt-2 space-y-2">
@@ -504,6 +659,9 @@
                              // Pointer dragging, like the object list: reliable inside this fixed panel.
                              forceFallback: true,
                              fallbackTolerance: 4,
+                             // Typing a stop's new name is not a drag.
+                             filter: 'input',
+                             preventOnFilter: false,
                              onStart: (evt) => { evt.item._stopNext = evt.item.nextSibling },
                              onEnd: (evt) => {
                                  const order = [...evt.to.querySelectorAll('[data-stop-leg]')]
@@ -524,8 +682,19 @@
                              data-stop-leg="{{ $stop['leg'] }}"
                              @if ($stop['scene_id']) wire:click="selectScene({{ $stop['scene_id'] }})" @endif>
                             <span data-stop-number class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-700/70 text-2xs font-semibold text-slate-200">{{ $stop['n'] }}</span>
-                            <span class="flex-1 truncate">
-                                {{ $stop['title'] ?: __('Unnamed stop') }}
+                            {{-- Double-click (or the pencil) to rename the stop in place, scene or no scene. --}}
+                            <span class="flex min-w-0 flex-1 items-center gap-1" x-data="{ editing: false, name: @js($stop['title']),
+                                    edit() { this.editing = true; this.$nextTick(() => { this.$refs.name.focus(); this.$refs.name.select() }) },
+                                    save() { if (!this.editing) return; this.editing = false; if (this.name.trim() !== @js($stop['title'])) $wire.renameVoyageStop({{ $stop['leg'] }}, this.name) } }">
+                                <span x-show="!editing" x-on:dblclick.stop="edit()" class="min-w-0 flex-1 truncate">{{ $stop['title'] ?: __('Unnamed stop') }}</span>
+                                <input x-show="editing" x-cloak x-ref="name" type="text" x-model="name" maxlength="80" data-stop-rename
+                                       x-on:click.stop x-on:keydown.enter.prevent="save()" x-on:keydown.escape.prevent="name = @js($stop['title']); editing = false"
+                                       x-on:blur="save()" aria-label="{{ __('Stop name') }}" class="input input-xs min-w-0 flex-1 select-text" />
+                                <button type="button" data-nodrag data-stop-rename-button x-show="!editing" x-on:click.stop="edit()"
+                                        class="btn btn-ghost btn-xs shrink-0 px-1 text-panel-hint opacity-0 transition group-hover:opacity-100 hover:text-primary focus-visible:opacity-100"
+                                        aria-label="{{ __('Rename this stop') }}" data-tooltip="{{ __('Rename this stop') }}">
+                                    <x-icons.pencil class="h-3.5 w-3.5" />
+                                </button>
                             </span>
                             @if (! $stop['scene_id'])
                                 {{-- A stop the class cannot watch: this leg has no scene. One click makes
@@ -753,7 +922,7 @@
             x-show="!wide"
             wire:confirm="{{ __('Delete this waypoint?') }}"
             class="mt-4 flex items-center gap-1 border-t border-slate-700/50 pt-3 text-xs text-error/80 hover:text-error">
-        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+        <x-ui.icon name="delete" class="h-3.5 w-3.5" />
         {{ __('Delete waypoint') }}
     </button>
 </div>

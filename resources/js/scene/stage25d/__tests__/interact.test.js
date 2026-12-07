@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // the house view: 2 m wide per metre of distance, to keep the numbers readable
 vi.mock('@stage25d/stage25d/layout', async (importOriginal) => ({ ...(await importOriginal()), GROUND_NEAR_M: 2, GROUND_FAR_M: 120, viewWidthAt: (z) => 2 * z }))
 
-const { attachInteraction, figureInView, inFrontOf, pickOf } = await import('../interact.js')
+const { attachInteraction, figureInView, inFrontOf, nearestJoint, pickOf } = await import('../interact.js')
 
 const rect = { left: 100, top: 50, width: 400, height: 225, right: 500, bottom: 275, x: 100, y: 50 }
 
@@ -27,7 +27,7 @@ function setup (over = {}) {
   const api = attachInteraction({
     canvas, host, stage: () => stage, valueOf: (i, prop) => values[prop], alpha: { opaque }, onChange, onSettled,
     onGround: over.onGround ?? (() => false), byDistance: over.byDistance ?? (() => false), groundUnder: over.groundUnder ?? (() => null),
-    footY: over.footY ?? (() => 0), onEmpty: over.onEmpty,
+    footY: over.footY ?? (() => 0), onEmpty: over.onEmpty, isLocked: over.isLocked,
   })
   return { canvas, host, stage, onChange, onSettled, api }
 }
@@ -62,6 +62,24 @@ describe('stage25d canvas interaction', () => {
     canvas.dispatchEvent(pointer('pointerdown', 200, 100))
     canvas.dispatchEvent(pointer('pointerup', 200, 100))
     expect(api.selected).toBe(2)
+  })
+
+  it('a locked layer is not there for a press: it is neither picked nor dragged, even selected', () => {
+    const { canvas, api, onChange } = setup({ isLocked: (i) => i === 2 })
+    canvas.dispatchEvent(pointer('pointerdown', 200, 100))
+    expect(api.selected).toBeNull()
+    api.select(2)   // picked in the layer list
+    canvas.dispatchEvent(pointer('pointerdown', 200, 100))
+    canvas.dispatchEvent(pointer('pointermove', 260, 100))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('pickAt names the picture under a page point for the right-click menu, a locked one too', () => {
+    const { api, stage } = setup({ isLocked: () => true })
+    expect(api.pickAt(200, 100)).toBe(2)
+    expect(stage.pickLayers).toHaveBeenLastCalledWith(100, 50)
+    stage.pickLayers.mockReturnValue([])
+    expect(api.pickAt(200, 100)).toBeNull()
   })
 
   it('a press on the transparent margin of a picture picks nothing', () => {
@@ -314,5 +332,75 @@ describe('figureInView', () => {
     expect(figureInView(boxes, null)).toBe(2)
     expect(figureInView(boxes, 3)).toBe(2)
     expect(figureInView([{ index: 3, box: box(1.2, 1.5) }], null)).toBe(null)
+  })
+
+  it('the selected picture shows whole at half strength, past the frame, inside the work area', () => {
+    const { api, host } = setup({ stage: { layerGhost: () => ({ url: '/a.webp', tl: [-0.25, 0], tr: [0.25, 0], bl: [-0.25, 1] }) } })
+    const area = document.createElement('div')
+    area.id = 'lesson-stage-letterbox'
+    area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 400, right: 800, bottom: 400 })
+    document.body.appendChild(area)
+    api.select(2)
+    const wrap = host.querySelector('[data-stage25d-ghost]')
+    const img = wrap.querySelector('img')
+    expect(wrap.style.display).toBe('block')
+    expect(img.getAttribute('src')).toBe('/a.webp')
+    expect(img.style.opacity).toBe('0.5')
+    // canvas at (100, 50) 400 x 225: the left edge 0.25 of the canvas past its left side, 100 px wide on screen
+    expect(img.style.transform).toBe('matrix(2, 0, 0, 2.25, 0, 50)')
+    api.select(null)
+    expect(wrap.style.display).toBe('none')
+  })
+})
+
+describe('overlapping bone handles', () => {
+  // a knee and a foot 10 px apart on a small figure: their 32 px handles overlap
+  const joints = [{ name: 'shin_n', tip: [0.5, 0.5] }, { name: 'foot_n', tip: [0.51, 0.5] }]
+  it('a press goes to the handle whose dot is nearest, whichever handle is on top', () => {
+    expect(nearestJoint(joints, 0.502, 0.5, 1000, 600).name).toBe('shin_n')
+    expect(nearestJoint(joints, 0.509, 0.5, 1000, 600).name).toBe('foot_n')
+  })
+  it('no joints: nothing', () => {
+    expect(nearestJoint([], 0.5, 0.5, 100, 100)).toBe(null)
+  })
+})
+
+describe('a group on the canvas', () => {
+  beforeEach(() => { document.body.innerHTML = '' })
+
+  const groupSetup = () => {
+    const values = { x: 0.5, z: 20, scale: 1, rotation: 0 }
+    const change = vi.fn((id, prop, v) => { values[prop] = v })
+    const group = { box: vi.fn(() => ({ x0: 0.1, y0: 0.2, x1: 0.5, y1: 0.8, z: 20 })), value: vi.fn((id, prop) => values[prop]), change }
+    document.body.innerHTML = '<div id="host"><canvas id="c"></canvas></div>'
+    const host = document.getElementById('host')
+    const canvas = document.getElementById('c')
+    canvas.getBoundingClientRect = () => rect
+    host.getBoundingClientRect = () => rect
+    canvas.setPointerCapture = vi.fn()
+    canvas.releasePointerCapture = vi.fn()
+    const stage = { pickLayers: vi.fn(() => []), layerBox: vi.fn(() => null), worldXAt: vi.fn((x) => x / 10) }
+    const api = attachInteraction({ canvas, host, stage: () => stage, valueOf: () => 0, alpha: { opaque: () => true }, onChange: vi.fn(), group })
+    return { canvas, api, change }
+  }
+
+  it('selected, its box drags the whole group sideways at its own distance', () => {
+    const { canvas, api, change } = groupSetup()
+    api.selectGroup('g1')
+    expect(api.selectedGroup).toBe('g1')
+    canvas.dispatchEvent(pointer('pointerdown', 200, 150))   // inside the box (x 40..200 css px, y 45..180)
+    canvas.dispatchEvent(pointer('pointermove', 240, 150))
+    canvas.dispatchEvent(pointer('pointerup', 240, 150))
+    expect(change).toHaveBeenCalled()
+    const [id, prop, x] = change.mock.calls.at(-1)
+    expect([id, prop]).toEqual(['g1', 'x'])
+    expect(x).toBeGreaterThan(0.5)
+  })
+
+  it('a press outside its box lets the group go', () => {
+    const { canvas, api } = groupSetup()
+    api.selectGroup('g1')
+    canvas.dispatchEvent(pointer('pointerdown', 450, 260))
+    expect(api.selectedGroup).toBeNull()
   })
 })

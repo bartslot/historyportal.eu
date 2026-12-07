@@ -59,6 +59,24 @@ class HomeLessonLanguageTest extends TestCase
         $this->assertSame(['nl', 'en'], $lessons->pluck('language')->all());
     }
 
+    public function test_the_featured_lesson_leads_the_row_in_every_language(): void
+    {
+        // Bart, 2026-11-30: Marco Polo is the first lesson a student sees, even on the Dutch page.
+        config(['demo.featured' => ['Marco Polo: And the journey to the Ancient World']]);
+        $this->lesson('Marco Polo: And the journey to the Ancient World', 'en');
+        $this->lesson('De reis van Abel Tasman', 'nl');
+        $this->lesson('The Silk Road', 'en');
+
+        $this->assertSame(
+            ['Marco Polo: And the journey to the Ancient World', 'De reis van Abel Tasman', 'The Silk Road'],
+            $this->get('/nl')->viewData('playableLessons')->pluck('title')->all(),
+        );
+        $this->assertSame(
+            'Marco Polo: And the journey to the Ancient World',
+            $this->get('/')->viewData('playableLessons')->first()->title,
+        );
+    }
+
     public function test_own_language_comes_before_english_even_when_english_is_newer(): void
     {
         $this->lesson('De reis van Abel Tasman', 'nl');

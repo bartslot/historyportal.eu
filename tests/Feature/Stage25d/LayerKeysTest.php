@@ -165,6 +165,37 @@ class LayerKeysTest extends TestCase
         $this->assertEquals(5.0, $scene->fresh()->config['stage25d']['set']['layers'][0]['play']['speed'], 'a non-number changes nothing');
     }
 
+    public function test_water_is_saved_held_to_range_with_only_a_mask_of_its_own_lesson(): void
+    {
+        Storage::fake('public');
+        $scene = $this->sceneWith($this->stage());
+        $editor = Livewire::actingAs($scene->lesson->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $scene->lesson])
+            ->call('selectScene', $scene->id);
+        $png = 'data:image/png;base64,'.base64_encode((string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='));
+        $saved = $editor->instance()->saveStage25dWaterMask($scene->id, 0, $png);
+        $this->assertTrue($saved['ok']);
+        $this->assertMatchesRegularExpression('#^/storage/lessons/'.$scene->lesson_id.'/water/[0-9a-f-]{36}\.png$#', $saved['url']);
+        $this->assertFalse($editor->instance()->saveStage25dWaterMask($scene->id, 0, 'data:image/gif;base64,R0lGOD')['ok']);
+        $this->assertFalse($editor->instance()->saveStage25dWaterMask($scene->id, 9, $png)['ok'], 'no such layer');
+
+        $editor->call('saveStage25dLayer', 0, ['water' => ['look' => 'lively', 'amount' => 9, 'loop' => 1, 'glints' => 'x', 'mask' => $saved['url']]], $scene->id);
+        $this->assertEquals(['on' => true, 'look' => 'lively', 'amount' => 3.0, 'loop' => 2.0, 'mask' => $saved['url']], $scene->fresh()->config['stage25d']['set']['layers'][0]['water']);
+
+        $editor->call('saveStage25dLayer', 0, ['water' => ['on' => false, 'look' => 'neon', 'mask' => '/storage/lessons/'.($scene->lesson_id + 1).'/water/'.str_repeat('a', 36).'.webp']], $scene->id);
+        $this->assertEquals(['on' => false], $scene->fresh()->config['stage25d']['set']['layers'][0]['water'], 'another lesson\'s mask is dropped');
+    }
+
+    public function test_a_figure_with_legs_keeps_its_leg_and_braid_bones(): void
+    {
+        $scene = $this->sceneWith(['bundle' => 'nl-prehistory', 'set' => ['layers' => [['asset' => 'a', 'depth' => 'mid']]]]);
+        Livewire::actingAs($scene->lesson->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $scene->lesson])
+            ->call('selectScene', $scene->id)
+            ->call('saveStage25dLayer', 0, ['bone:braid' => 10, 'keys' => [['t' => 1, 'bone:thigh_n' => -30, 'bone:shin_n' => 60, 'bone:foot_f' => 400]]], $scene->id);
+        $layer = $scene->fresh()->config['stage25d']['set']['layers'][0];
+        $this->assertEquals(10.0, $layer['bone:braid']);
+        $this->assertEquals([['t' => 1.0, 'bone:thigh_n' => -30.0, 'bone:shin_n' => 60.0, 'bone:foot_f' => 180.0]], $layer['keys']);
+    }
+
     public function test_a_bone_is_a_field_of_a_layer_and_of_its_keys(): void
     {
         $scene = $this->sceneWith(['bundle' => 'nl-prehistory', 'set' => ['layers' => [['asset' => 'a', 'depth' => 'mid', 'keys' => [['t' => 1, 'x' => 0.2]]]]]]);
@@ -225,6 +256,28 @@ class LayerKeysTest extends TestCase
     }
 
     /** @param  array<string,mixed>  $stage */
+    public function test_a_stage_layer_pastes_into_another_stage_scene_where_it_was_with_its_keys(): void
+    {
+        $source = $this->sceneWith(['bundle' => 'nl-prehistory', 'set' => ['layers' => [
+            ['asset' => 'stone', 'depth' => 'mid', 'x' => 0.6],
+            ['asset' => 'fig-a', 'depth' => 'fg', 'x' => 0.4, 'z' => 9.0, 'scale' => 1.3, 'figure' => 'meisje', 'keys' => [['t' => 2.0, 'x' => 0.7]]],
+        ]]]);
+        $target = Scene::create([
+            'lesson_id' => $source->lesson_id, 'order' => 2, 'kind' => 'stage25d', 'script_segment' => 'y', 'duration_seconds' => 8,
+            'config' => ['stage25d' => ['bundle' => 'nl-prehistory', 'set' => ['layers' => [['asset' => 'tree', 'depth' => 'bg']]]]], 'status' => 'ready',
+        ]);
+
+        Livewire::actingAs($source->lesson->teacher)->test(Step3SceneConfigurator::class, ['lesson' => $source->lesson])
+            ->call('selectScene', $target->id)
+            ->call('duplicateObjects', ['s25_layer-1'], $source->id)
+            ->assertDispatched('stage25d:select', index: 1);
+
+        $layers = $target->fresh()->config['stage25d']['set']['layers'];
+        $this->assertCount(2, $layers);
+        $this->assertEquals(['asset' => 'fig-a', 'depth' => 'fg', 'x' => 0.4, 'z' => 9.0, 'scale' => 1.3, 'figure' => 'meisje', 'keys' => [['t' => 2.0, 'x' => 0.7]]], $layers[1], 'the same place, size, character and keys');
+        $this->assertCount(2, $source->fresh()->config['stage25d']['set']['layers'], 'the source scene is untouched');
+    }
+
     private function sceneWith(array $stage): Scene
     {
         $lesson = Lesson::create([

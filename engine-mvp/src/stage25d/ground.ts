@@ -96,6 +96,49 @@ export function landTop(data: Uint8ClampedArray | Uint8Array, w: number, h: numb
   return 0
 }
 
+/** How far below the land start a far strip's ground line is looked for (share of its height), and how much brighter
+ *  the rows under it must be than the rows over it (mean luminance) to count. */
+const GROUND_LINE_SPAN = 0.25
+const GROUND_LINE_STEP = 0.075
+/** Where a far strip's painted ground meets what stands on it (share of the height, from the top): the foot of its
+ *  treeline, houses, cliffs or town, where the darker band above gives way to lighter field, beach or water. landTop
+ *  is the first mostly painted row: the treetops on a farmland strip (Bart 11-24: the floor, the far bushes and the
+ *  grid all met the trees there). Looked for in a band under landTop; with no clear step, landTop itself. A strip
+ *  whose line this misses carries its own (Asset.ground_line). */
+export function groundLine(data: Uint8ClampedArray | Uint8Array, w: number, h: number): number {
+  const top = landTop(data, w, h)
+  const lum = new Float32Array(h).fill(NaN)
+  const stepX = Math.max(1, Math.floor(w / 400))
+  for (let y = 0; y < h; y++) {
+    let sum = 0, n = 0
+    for (let x = 0; x < w; x += stepX) {
+      const i = (y * w + x) * 4
+      if (data[i + 3] > 128) { sum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255; n++ }
+    }
+    if (n) lum[y] = sum / n
+  }
+  const mean = (a: number, b: number) => { let sum = 0, n = 0; for (let y = a; y < b; y++) if (!Number.isNaN(lum[y])) { sum += lum[y]; n++ } return n ? sum / n : NaN }
+  const k = Math.max(2, Math.round(h * 0.03))
+  const from = Math.round(top * h) + k, to = Math.min(h - k - 1, Math.round((top + GROUND_LINE_SPAN) * h))
+  let best = 0, at = -1
+  for (let y = from; y <= to; y++) {
+    const step = mean(y, y + k) - mean(y - k, y)
+    if (step > best) { best = step; at = y }
+  }
+  return best > GROUND_LINE_STEP ? at / h : top
+}
+
+/** Ground lines measured by eye for the far strips the luminance step misses (share of the height, from the top),
+ *  used when library.json carries no ground_line of its own. Kept here because the live library is edited on the
+ *  server, not in the repo. */
+export const GROUND_LINES: Readonly<Record<string, number>> = {
+  'trb-forest-backdrop-01': 0.88,
+  'bb-town-skyline-01': 0.62,
+  'pa-snowy-peaks-backdrop-01': 0.92,
+  'river-euphrates-01': 0.37,
+  'bg-mohua-01': 0.62,
+}
+
 /** Eye height of the house camera (layout HOUSE.y): a flat stain is foreshortened by eye / distance. */
 const EYE_M = 1.6
 /** On screen a stain is this share of its width tall, at any distance. */
@@ -118,9 +161,10 @@ export function stainSize(asset: Asset, w: number, h: number, z: number): { w: n
 /** Near ground choices in the scene's own bundle: the wide painted strips that are not sky, far landscape or floor tile. */
 export const nearOptions = (sceneLib: Library): string[] =>
   sceneLib.assets.filter((a) => a.layer === 'near_ground' || (!['sky', 'bg', 'ground', 'decal'].includes(a.layer) && !a.tileable_x && a.w / a.h >= NEAR_MIN_RATIO)).map((a) => a.id).sort()
-/** The near band a scene gets: its own set.near ('none' = none), else the bundle's first near_ground painting. */
-export const defaultNear = (near: string | undefined, lib: Library): string | null =>
-  near === 'none' ? null : near || [...lib.assets].filter((a) => a.layer === 'near_ground').map((a) => a.id).sort()[0] || null
+/** The near band a scene gets: only the one it names in set.near ('none' = none). Never one picked for it (Bart 11-10:
+ *  a ship's deck laid under an open-sea scene was a second ground that morphed with the camera). */
+export const defaultNear = (near: string | undefined, _lib: Library): string | null =>
+  !near || near === 'none' ? null : near
 /** A near band is wide: at least this many times as wide as it is tall. */
 export const NEAR_MIN_RATIO = 2.2
 export const groundOptions = (sceneLib: Library): string[] => sceneLib.assets.filter((a) => a.layer === 'ground').map((a) => a.id).sort()
@@ -132,14 +176,19 @@ export const hexRgb = (hex: string): [number, number, number] => {
 
 /** A floor holds at most this many ground pictures, near to far (set.groundSlots). */
 export const GROUND_SLOTS_MAX = 6
-export interface GroundSlot { asset: Asset; from: number }
+/** flip: the picture mirrored top to bottom (a teacher's choice when its drawing reads upside down on the floor). */
+/** repeat: how many times the picture repeats per its own size (2 = half the tile, twice as often). */
+export interface GroundSlot { asset: Asset; from: number; flip?: boolean; repeat?: number }
 
 /** The floor's ground pictures near to far: the teacher's set.groundSlots (unknown pictures skipped, sorted, at most
  *  six, the nearest from 0 m), else the scene's one ground from 0 m (an old scene looks as before); a paper floor: none. */
+/** A slot's repeat, kept between 0.25 and 8 (1 when missing or not a number). */
+export const repeatOf = (r: unknown): number => (Number.isFinite(Number(r)) && r !== null && r !== undefined ? Math.min(8, Math.max(0.25, Number(r))) : 1)
+
 export function groundSlots(set: Scene['set'], lib: Library & { paper?: string }): GroundSlot[] {
   const grounds = lib.assets.filter((a) => a.layer === 'ground')
   const own = (set.groundSlots ?? [])
-    .map((s) => ({ asset: grounds.find((a) => a.id === s.asset), from: Math.max(0, Number(s.from_m) || 0) }))
+    .map((s) => ({ asset: grounds.find((a) => a.id === s.asset), from: Math.max(0, Number(s.from_m) || 0), ...(s.flip ? { flip: true } : {}), ...(repeatOf(s.repeat) !== 1 ? { repeat: repeatOf(s.repeat) } : {}) }))
     .filter((s): s is GroundSlot => !!s.asset)
     .sort((p, q) => p.from - q.from)
     .slice(0, GROUND_SLOTS_MAX)
