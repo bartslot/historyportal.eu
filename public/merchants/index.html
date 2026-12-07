@@ -185,6 +185,10 @@
   #sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 4px; mix-blend-mode: multiply; opacity: .5;
                   background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120, 84, 30, .38) 100%), var(--grain); }
   #map { display: block; width: 100%; height: 100%; }
+  /* Bart 12-07: "make the players marker real 3D (not fake 2D) and bigger": three.js pawns on a see-through layer over the
+     board. The SVG pawns stay as invisible anchors, so every walk and replay moves the 3D ones too. */
+  #pawn3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  body.pawn3d #pawns > g > * { visibility: hidden; }
   #map image { filter: saturate(.92) sepia(.12); }
   #layer { position: absolute; inset: 0; pointer-events: none;
            --mw: min(97cqw, 95cqh * 1.7706); --mh: calc(var(--mw) / 1.7706); --mx: calc((100cqw - var(--mw)) / 2); --my: calc((100cqh - var(--mh)) / 2); }
@@ -426,7 +430,7 @@
   .tcard { position: relative; box-sizing: border-box; width: calc(791 * var(--u)); height: calc(752 * var(--u)); display: grid; grid-template-rows: auto auto 1fr auto;
            justify-items: center; padding: calc(32 * var(--u)) calc(60 * var(--u)) calc(58 * var(--u)); color: #f8f1e9;
            border: calc(6 * var(--u)) solid #f6cf88; border-radius: calc(48 * var(--u)); box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
-           background: radial-gradient(closest-side, rgba(255, 255, 255, .1), rgba(0, 0, 0, .1)), url(ui/travel-panel.webp) center / cover; }
+           background: radial-gradient(closest-side, rgba(255, 255, 255, .1), rgba(0, 0, 0, .1)), url(ui/travel-panel.webp?v=2) center / cover; }
   .tcard .tto { margin: 0; font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
   .tcard h3 { margin: 0; font: 600 calc(66 * var(--u))/1 Fraunces, Georgia, serif; letter-spacing: -.04em; }
   .tcard .tfrom { margin: 0; font: 600 calc(36 * var(--u))/1.2 Fraunces, Georgia, serif; letter-spacing: -.04em; }
@@ -757,6 +761,7 @@
           </defs>
           <g id="routes"></g><g id="roadhits" class="roadhits"></g><g id="towns"></g><g id="ov"></g><g id="pawns"></g>
         </svg>
+        <canvas id="pawn3d" aria-hidden="true"></canvas>
       </div></div>
       <div id="layer">
         <div id="others"></div>
@@ -812,6 +817,66 @@
 </div>
 
 <!-- lib/, not vendor/: the deploy's rsync skips every folder named vendor (no GSAP on prod, 2026-12-07) -->
+<script type="module">
+// the 3D pawns (Bart 12-07). Each frame: read the anchors' spots, stand a lathe-turned wooden pawn on each, draw only on change.
+import * as THREE from './lib/three.module.min.js';
+const cv = document.getElementById('pawn3d'), anchors = document.getElementById('pawns');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); } catch (e) { console.warn('no WebGL: flat pawns', e); cv.remove(); }
+if (renderer) {
+  document.body.classList.add('pawn3d');
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const VB = [188, 92, 772, 436], TILT = THREE.MathUtils.degToRad(45), FOOT = 4, SIZE = 34, YOU = 40;   // board units
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 6000);
+  cam.position.set(0, 3000 * Math.sin(TILT), 3000 * Math.cos(TILT)); cam.lookAt(0, 0, 0);      // from the south, above
+  scene.add(new THREE.HemisphereLight(0xfff4dc, 0x4a3a28, 1.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-.6, 1, .7); scene.add(sun);
+  const prof = [[0, 0], [.3, 0], [.32, .03], [.31, .08], [.25, .12], [.2, .2], [.14, .4], [.115, .58], [.19, .62], [.19, .66], [.1, .69], [0, .69]];
+  const bodyGeo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 48), headGeo = new THREE.SphereGeometry(.17, 32, 20);
+  const ink = new THREE.MeshBasicMaterial({ color: 0x2a1a0a, side: THREE.BackSide });             // a thin dark edge, like the board's ink
+  const blot = document.createElement('canvas'); blot.width = blot.height = 64;
+  const bg = blot.getContext('2d'), rg = bg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(40,24,8,.5)'); rg.addColorStop(1, 'rgba(40,24,8,0)'); bg.fillStyle = rg; bg.fillRect(0, 0, 64, 64);
+  const shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blot), transparent: true, depthWrite: false });
+  const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  function pawn(colour) {
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness: .5 }), g = new THREE.Group();
+    const head = new THREE.Mesh(headGeo, mat), edge = new THREE.Mesh(bodyGeo, ink), headEdge = new THREE.Mesh(headGeo, ink), shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    head.position.y = headEdge.position.y = .84;
+    edge.scale.set(1.07, 1.02, 1.07); headEdge.scale.setScalar(1.09);
+    shadow.scale.set(.85, 1, .85); shadow.position.set(.08, .001, .05);                         // soft, under the base only
+    g.add(shadow, edge, headEdge, new THREE.Mesh(bodyGeo, mat), head);
+    return g;
+  }
+  const pawns = new Map();
+  let w = 0, h = 0, last = '';
+  const frame = () => {
+    requestAnimationFrame(frame);
+    const cw = cv.clientWidth, ch = cv.clientHeight;
+    if (!cw || !ch) return;
+    if (cw !== w || ch !== h) {
+      w = cw; h = ch; renderer.setSize(w, h, false); last = '';
+      Object.assign(cam, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 }); cam.updateProjectionMatrix();
+    }
+    const k = w / VB[2], seen = new Set();
+    let key = `${w}x${h}`;
+    for (const a of anchors.children) {
+      const m = a.transform.baseVal.consolidate()?.matrix, c = a.dataset.c;
+      if (!m || !c) continue;
+      seen.add(a.id);
+      let p = pawns.get(a.id);
+      if (!p || p.userData.c !== c) { if (p) scene.remove(p); p = pawn(c); p.userData.c = c; pawns.set(a.id, p); scene.add(p); }
+      const u = (m.e - VB[0]) * k - w / 2, v = h / 2 - (m.f + FOOT - VB[1]) * k;
+      p.position.set(u, 0, -v / Math.sin(TILT));          // the spot on the ground that the camera sees at (u, v)
+      p.scale.setScalar(k * (a.dataset.you === '1' ? YOU : SIZE));
+      key += `|${a.id}${c}${u.toFixed(1)},${v.toFixed(1)}${a.dataset.you}`;
+    }
+    for (const [id, p] of pawns) if (!seen.has(id)) { scene.remove(p); pawns.delete(id); }
+    if (key !== last) { last = key; renderer.render(scene, cam); }
+  };
+  frame();
+}
+</script>
 <script src="lib/gsap.min.js"></script>
 <script src="lib/Flip.min.js"></script>
 <script>
@@ -1460,9 +1525,9 @@ function renderPawns() {
   for (const [tw, ts] of Object.entries(at)) {
     const p = S.towns[tw];
     ts.forEach((t, j) => {
-      const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 6 : 0;
+      const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? (document.body.classList.contains('pawn3d') ? 11 : 6) : 0;
       const [dx, dy] = spot(tw), x = p.x + dx + d * Math.cos(a), y = p.y + dy + d * Math.sin(a);
-      const pawn = sv('g', { id: 'pawn-' + t.i, transform: `translate(${x} ${y})`, 'pointer-events': 'none' });
+      const pawn = sv('g', { id: 'pawn-' + t.i, transform: `translate(${x} ${y})`, 'pointer-events': 'none', 'data-c': t.colour, 'data-you': t.i === S.you ? '1' : '0' });
       pawn.append(pawnPiece(t.colour, t.i === S.you));
       g.append(pawn);
     });
