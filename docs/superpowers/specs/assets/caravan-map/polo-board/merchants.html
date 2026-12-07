@@ -575,6 +575,23 @@
       <div id="table"><div id="sheet">
         <svg id="map" viewBox="188 92 772 436" preserveAspectRatio="xMidYMid meet">
           <image href="board-web.webp" x="188" y="92" width="772" height="436"/>
+          <defs>  <!-- Bart 2026-12-07: players and cities are painted wooden pieces; a fortified city stands on a cardboard wall chip -->
+            <filter id="wood" x="-40%" y="-30%" width="180%" height="170%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="1.4 .09" numOctaves="2" seed="7" result="grain"/>
+              <feComponentTransfer in="grain" result="tone"><feFuncR type="linear" slope=".34" intercept=".78"/><feFuncG type="linear" slope=".34" intercept=".78"/>
+                <feFuncB type="linear" slope=".34" intercept=".78"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+              <feComposite in="SourceGraphic" in2="tone" operator="arithmetic" k1="1" result="painted"/>
+              <feComposite in="painted" in2="SourceGraphic" operator="in" result="piece"/>
+              <feDropShadow in="piece" dx=".6" dy="1.2" stdDeviation=".8" flood-color="#1d140a" flood-opacity=".6"/>
+            </filter>
+            <filter id="chip" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx=".5" dy="1.1" stdDeviation=".7" flood-color="#1d140a" flood-opacity=".55"/></filter>
+            <linearGradient id="roundshade"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset=".3" stop-color="#fff" stop-opacity=".3"/>
+              <stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
+            <radialGradient id="ballshade" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/>
+              <stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+            <pattern id="stones" width="5" height="3.2" patternUnits="userSpaceOnUse"><rect width="5" height="3.2" fill="#a59d90"/>
+              <path d="M0 .1H5M0 1.7H5M1.2 .1V1.7M3.7 1.7V3.2" stroke="#5c564d" stroke-width=".45"/></pattern>
+          </defs>
           <g id="routes"></g><g id="roadhits" class="roadhits"></g><g id="towns"></g><g id="ov"></g><g id="pawns"></g>
         </svg>
       </div></div>
@@ -1090,10 +1107,27 @@ function roadMid(a, b) {
 }
 const PIECE = [['M-2 0L4-4L4-15L-2-11Z', 'side'], ['M-7-18L-1-22L4-15L-2-11Z', 'top'], ['M-12 0L-2 0L-2-11L-7-18L-12-11Z', 'front'],
                ['M-2-7L6-7L12-11L4-11Z', 'top'], ['M-2 0L6 0L6-7L-2-7Z', 'front'], ['M6 0L12-4L12-11L6-7Z', 'side']];
-function cityPiece(x, y, c) {
-  const fill = { front: c, side: `color-mix(in srgb, ${c} 66%, #000)`, top: `color-mix(in srgb, ${c} 78%, #fff)` };
-  const g = sv('g', { transform: `translate(${x - 1} ${y - 3}) scale(.72)`, 'pointer-events': 'none' });
-  for (const [d, face] of PIECE) g.append(sv('path', { d, style: `fill:${fill[face]}`, stroke: '#000', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
+function cityPiece(x, y, c) {      // a painted wooden city (Bart 12-07: "should look like wood")
+  const fill = { front: c, side: `color-mix(in srgb, ${c} 62%, #000)`, top: `color-mix(in srgb, ${c} 74%, #fff)` };
+  const g = sv('g', { transform: `translate(${x - 1} ${y - 3}) scale(.72)`, filter: 'url(#wood)', 'pointer-events': 'none' });
+  for (const [d, face] of PIECE) g.append(sv('path', { d, style: `fill:${fill[face]}`, stroke: '#2a1a0a', 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+  return g;
+}
+function wallChip(x, y) {         // fortified: the city stands on a cardboard city wall, like the Catan expansion
+  const g = sv('g', { transform: `translate(${x - 1} ${y - 3.5})`, filter: 'url(#chip)', 'pointer-events': 'none' });
+  g.append(sv('path', { d: 'M-13 0V2.2A13 5.6 0 0 0 13 2.2V0Z', fill: '#76664f', stroke: '#2a1a0a', 'stroke-width': .5 }),       // the card's edge
+    sv('path', { d: 'M-13 1.1A13 5.6 0 0 0 13 1.1', fill: 'none', stroke: '#b3a17f', 'stroke-width': .5 }),                      // its layers
+    sv('ellipse', { rx: 13, ry: 5.6, fill: 'url(#stones)', stroke: '#2a1a0a', 'stroke-width': .6 }),
+    sv('ellipse', { rx: 10.6, ry: 4.3, fill: 'none', stroke: '#e6dccb', 'stroke-width': .6, 'stroke-dasharray': '1.6 1' }));      // battlements
+  return g;
+}
+function pawnPiece(c, big) {      // a painted wooden pawn; the anchor is its middle
+  const dark = `color-mix(in srgb, ${c} 60%, #000)`, ink = { stroke: '#2a1a0a', 'stroke-width': .45, 'stroke-linejoin': 'round' };
+  const body = 'M-3.1 3.2C-2.6 0-1.5-3.6-1.1-5.6H1.1C1.5-3.6 2.6 0 3.1 3.2Z';
+  const g = sv('g', { transform: `scale(${big ? 1.2 : 1})`, filter: 'url(#wood)' });
+  g.append(sv('path', { d: 'M-4.4 3.2V4.6A4.4 1.7 0 0 0 4.4 4.6V3.2Z', fill: dark, ...ink }), sv('ellipse', { cy: 3.2, rx: 4.4, ry: 1.7, fill: c, ...ink }),
+    sv('path', { d: body, fill: c, ...ink }), sv('path', { d: body, fill: 'url(#roundshade)' }),
+    sv('circle', { cy: -7.6, r: 2.7, fill: c, ...ink }), sv('circle', { cy: -7.6, r: 2.7, fill: 'url(#ballshade)' }));
   return g;
 }
 function renderBoard() {
@@ -1151,13 +1185,13 @@ function renderBoard() {
   }
   for (const k of Object.keys(S.regions)) {
     const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
-    if (t.fort) ov.append(sv('circle', { cx: t.x, cy: t.y, r: 9.5, ...off, stroke: c, 'stroke-width': 1.8, 'stroke-dasharray': '2.5 1.5' }));
+    if (t.fort) ov.append(wallChip(t.x, t.y));
     ov.append(cityPiece(t.x, t.y, c));
   }
   renderPawns();
 }
 let guideKey = null, guideT0 = 0;
-const lift = k => k in S.regions ? 15 : 8;
+const spot = k => k in S.regions ? [10, -3] : [0, -4];      // where a pawn stands: beside a city's piece, on a town
 function renderInplay() {        // a free passage played this turn lies on the board until the turn ends
   const box = $('inplay'), cards = playing || queue.length ? [] : S.inplay || [];
   box.hidden = !cards.length;
@@ -1177,9 +1211,9 @@ function renderPawns() {
     const p = S.towns[tw];
     ts.forEach((t, j) => {
       const a = ts.length > 1 ? (j / ts.length) * Math.PI * 2 - Math.PI / 2 : 0, d = ts.length > 1 ? 6 : 0;
-      const x = p.x + d * Math.cos(a), y = p.y - lift(tw) + d * Math.sin(a);
-      const r = t.i === S.you ? 4.6 : 3.8, pawn = sv('g', { id: 'pawn-' + t.i, transform: `translate(${x} ${y})`, 'pointer-events': 'none' });
-      pawn.append(sv('circle', { r: r + 1.5, fill: '#fff', stroke: '#000', 'stroke-width': .8 }), sv('circle', { r, fill: t.colour, stroke: '#000', 'stroke-width': .8 }));
+      const [dx, dy] = spot(tw), x = p.x + dx + d * Math.cos(a), y = p.y + dy + d * Math.sin(a);
+      const pawn = sv('g', { id: 'pawn-' + t.i, transform: `translate(${x} ${y})`, 'pointer-events': 'none' });
+      pawn.append(pawnPiece(t.colour, t.i === S.you));
       g.append(pawn);
     });
   }
@@ -1686,7 +1720,8 @@ function walk(i, line, ms, from, to) {
       let k = 1;
       while (k < run.length - 1 && run[k] < d) k++;
       const u = (d - run[k - 1]) / ((run[k] - run[k - 1]) || 1);
-      pawn.setAttribute('transform', `translate(${line[k - 1][0] + u * (line[k][0] - line[k - 1][0])} ${line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) - (lift(from) + (lift(to) - lift(from)) * ease(f))})`);
+      const [ax, ay] = spot(from), [bx, by] = spot(to), e = ease(f);
+      pawn.setAttribute('transform', `translate(${line[k - 1][0] + u * (line[k][0] - line[k - 1][0]) + ax + (bx - ax) * e} ${line[k - 1][1] + u * (line[k][1] - line[k - 1][1]) + ay + (by - ay) * e})`);
       if (f < 1 && !skip) requestAnimationFrame(frame); else done();
     };
     requestAnimationFrame(frame);
