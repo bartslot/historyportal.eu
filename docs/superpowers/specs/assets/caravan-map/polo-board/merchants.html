@@ -304,9 +304,9 @@
             padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
             pointer-events: none; z-index: 5; white-space: nowrap; }
   #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
-  #reveal { position: absolute; left: 50%; top: calc(var(--my) + var(--mh) * .36); transform: translateX(-50%); display: none; flex-direction: column;
+  #reveal { position: absolute; left: var(--rx, 50%); top: calc(var(--my) + var(--mh) * .22); transform: translateX(-50%); display: none; flex-direction: column;
             align-items: center; gap: 10px; padding: 12px 18px 14px; border-radius: 12px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line);
-            z-index: 5; pointer-events: none; max-width: 80%; }
+            z-index: 5; pointer-events: none; max-width: min(46%, 440px); }   /* --rx: the half of the map away from the caravan (reveal()) */
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
   #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
   #reveal .cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -359,7 +359,8 @@
     .blink { animation: none; opacity: .6; }
     .fan > .pile, .seat { transition: none; }
   }
-  @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; } }   /* the turn steps need the room */
+  @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
+    .seat.you { grid-template-columns: auto minmax(0, 1fr); } .seat.you .coin img { width: 36px; } .seat.you .coin b { font-size: 22px; } #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } }
 </style>
 </head>
@@ -701,13 +702,14 @@ function bootStart() {
 }
 
 // the lobbies you can join, fresh every few seconds while the start screen shows; the game in the link stands out
-let gamesTimer = null;
+let gamesTimer = null, gamesShown = null;
 async function loadGames() {
   clearTimeout(gamesTimer);
   if ($('start').hidden) return;
   let games = null;
   try { const r = await fetch(`${API}/games`, { headers: { Accept: 'application/json' } }); if (r.ok) games = (await r.json()).games; } catch { /* keep the list */ }
-  if (games) {
+  if (games && JSON.stringify(games) !== gamesShown) {      // same list: leave the rows alone, a click may be on its way
+    gamesShown = JSON.stringify(games);
     const q = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
     $('games').replaceChildren(...(games.length ? games.map(g => el('button', { class: `game ${g.code === q ? 'here' : ''}`, type: 'submit', 'data-code': g.code, role: 'listitem' },
       el('b', {}, g.host), el('span', { class: 'note' }, `${plural(g.players, 'player')} waiting`), el('span', { class: 'chip' }, g.code)))
@@ -784,10 +786,10 @@ function prompt() {
   if (sabotaging) { $('prompt').textContent = 'Click the road you want to block. Click your Saboteur again to stop.'; return; }
   const cur = S.teams[S.cur];
   const text = {
-    draw: `Pick ${plural(S.draws_left, 'card')} below: open cards or the stack.`,
+    draw: `Pick ${plural(S.draws_left, 'card')}: open or the stack.`,
     act: S.moved ? (S.stopped ? 'You stopped here. Buy goods or end your turn.' : 'Travel on, buy goods here, or end your turn.')
        : S.dealt ? 'You are trading this turn: trade more, or end your turn.'
-       : 'Click a ringed town to travel, or trade here.',
+       : 'Click a ringed town, or trade here.',
     reward: `Delivered! Pick ${plural(S.rewards, 'reward card')}.`,
     objective: 'Pick your next objective.',
     over: 'Game over.',
@@ -845,7 +847,7 @@ function renderRobber() {
   t.title = wait ? `The robber comes in ${plural(wait, 'round')}` : 'The robber comes at the end of this round';
   t.querySelector('.mark').style.top = `${ROB_Y[Math.min(wait, 5)]}px`;
 }
-addEventListener('resize', () => { if (S && !$('game').hidden) renderRobber(); });
+addEventListener('resize', () => { if (S && !$('game').hidden) { renderRobber(); placeYou(); } });
 
 // seats --------------------------------------------------------------------------------------------------------------
 function seatMeta(t) {
@@ -870,7 +872,7 @@ function renderSeats() {
       coin, el('div', { class: 'sname' }, (me ? 'You' : t.name) + ` (${t.score} points)`), el('div', { class: 'smeta', title: seatMeta(t) }, seatMeta(t)), chips);
     const a = answers[t.i];
     if (S.deal && S.deal.from === S.you && a) box.append(el('span', { class: 'ans', style: `background:${a === 'yes' ? 'var(--ok)' : 'var(--bad)'}` }, icon(a === 'yes' ? 'check' : 'x')));
-    if (!me && t.human && S.host && S.phase !== 'over')
+    if (!me && t.human && S.host && S.phase !== 'over' && t.i === S.cur && !playing)
       box.append(el('button', { class: 'bot', title: 'Let a bot play this seat (when a player has left)', onclick: () => botplay(t.i) }, 'Bot'));
     return box;
   };
@@ -994,11 +996,12 @@ function renderBoard() {
   for (const r of S.reach) if (!seen[r.to] || !seen[r.to].ok) seen[r.to] = r;
   for (const r of playing ? [] : Object.values(seen)) {
     const t = S.towns[r.to];
-    const ring = sv('circle', { cx: t.x, cy: t.y, r: 8.5, class: r.ok ? 'reach go' : 'reach', fill: r.ok ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.12)',
-      stroke: r.blocked ? '#b91c1c' : LAND[r.land], 'stroke-width': r.ok ? 2.6 : 1.4, 'stroke-dasharray': r.ok ? 'none' : '2.5 2' });
-    ring.append(Object.assign(sv('title'), { textContent: `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn' : plural(r.n, r.animal)}` }));
-    ring.addEventListener('click', () => openTown(r.to));
-    ov.append(ring);
+    const ring = sv('circle', { cx: t.x, cy: t.y, r: 10, class: r.ok ? 'reach go' : 'reach', fill: r.ok ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.12)',
+      stroke: r.blocked ? '#b91c1c' : LAND[r.land], 'stroke-width': r.ok ? 2.8 : 1.5, 'stroke-dasharray': r.ok ? 'none' : '2.5 2', 'pointer-events': 'none' });
+    const hit = sv('circle', { cx: t.x, cy: t.y, r: 17, class: 'reach', fill: 'rgba(0,0,0,0)' });     // a child's trackpad: about 32 px at 1024
+    hit.append(Object.assign(sv('title'), { textContent: `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn' : plural(r.n, r.animal)}` }));
+    hit.addEventListener('click', () => openTown(r.to));
+    ov.append(ring, hit);
   }
   for (const k of Object.keys(S.regions)) {
     const t = S.towns[k], c = owner[k] === undefined ? '#ffffff' : S.teams[owner[k]].colour;
@@ -1157,6 +1160,17 @@ function renderDraw() {
     gsap.from(p.querySelector('.cap'), { opacity: 0, y: 6, duration: .3, delay: .1 + cards.length * .12 + .2, clearProps: 'all' });
   }
   if (draw) turnSeen = key;
+  placeYou();
+}
+// your seat: right of the open cards, or above them when the map is too narrow for both side by side
+function placeYou() {
+  const y = $('youseat'), box = [$('dock'), $('drawpanel')].find(e => !e.hidden);
+  y.style.left = y.style.bottom = '';
+  if (!box || !y.firstChild) return;
+  const a = y.getBoundingClientRect(), b = box.getBoundingClientRect(), L = $('layer').getBoundingClientRect();
+  if (a.left >= b.right + 10) return;
+  if (b.right + 10 + a.width <= $('map').getBoundingClientRect().right - 8) y.style.left = `${b.right + 10 - L.left}px`;
+  else { y.style.left = `${b.left - L.left}px`; y.style.bottom = `${L.bottom - b.top + 8}px`; }
 }
 
 // objective and reward choices, in the same spot
@@ -1171,6 +1185,7 @@ function renderChoice() {
 function dockObjective() {
   const d = $('dock'), key = `${S.round}:` + S.offer.map(o => o.dest).join('|');
   d.hidden = false; $('drawpanel').hidden = true;
+  placeYou();
   if (objSeen === key) return;
   objSeen = key;
   const cards = S.offer.map((o, i) => {
@@ -1186,7 +1201,7 @@ function dockObjective() {
     gsap.from(d.querySelector('.cap'), { opacity: 0, duration: .3, delay: .7, clearProps: 'all' });
   }
 }
-function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; }
+function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; placeYou(); }
 
 function modal(...kids) { $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = /Delivered/.test(kids[0].textContent) ? 'reward' : 'x'; }
 function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; }
@@ -1274,7 +1289,7 @@ async function answer(yes) { $('offer').className = 'box'; await act({ type: 'an
 let tickSent = null;
 function renderClock() {
   const c = $('clock'), t = $('toast');
-  if (!S || !S.deadline || S.phase === 'over' || !S.secs) { c.hidden = true; t.className = ''; return; }
+  if (!S || !S.deadline || S.phase === 'over' || !S.secs || playing || queue.length) { c.hidden = true; t.className = ''; return; }
   const left = Math.max(0, Math.ceil(S.deadline - (Date.now() / 1000 + skew)));
   const cur = S.teams[S.cur], meNow = S.cur === S.you;
   c.hidden = false;
@@ -1290,7 +1305,7 @@ function renderClock() {
     post('tick', { code: ME.code, token: ME.token }).then(res => { if (!res.error) take(res); });
   }
 }
-setInterval(() => { if (S && !$('game').hidden) renderClock(); }, 500);
+setInterval(() => { if (tour) tourClock(); else if (S && !$('game').hidden) renderClock(); }, 500);
 
 // motion: cards you take fly to your hand ----------------------------------------------------------------------------
 // Bart 2026-12-07: "we need to see animations when you draw a card, it should then go to your hand and flip if it's
@@ -1362,14 +1377,16 @@ function flyToSeat(i, key) {
 // playback of what the others did ------------------------------------------------------------------------------------
 const sleep = ms => skip ? Promise.resolve() : new Promise(r => { const id = setTimeout(r, ms); wake.push(() => { clearTimeout(id); r(); }); });
 function skipNow() { skip = true; wake.splice(0).forEach(f => f()); document.querySelectorAll('.blink').forEach(b => b.remove()); }
-function reveal(caption, cards) {
-  const r = $('reveal');
+function reveal(caption, cards, towns = []) {
+  const r = $('reveal'), xs = towns.map(k => S.towns[k]?.x).filter(x => x != null);
   r.className = '';
+  r.style.setProperty('--rx', !xs.length ? '50%' : xs.reduce((a, b) => a + b) / xs.length < MAP_MID_X ? '74%' : '26%');   // the other half of the map
   r.replaceChildren(el('div', { class: 'cap' }, caption), el('div', { class: 'cards' }, ...cards));
   void r.offsetWidth;
   r.className = 'on';
   if (MOTION) cards.forEach((c, i) => { gsap.set(c, { transformPerspective: 700 }); gsap.from(c, { rotationY: -90, y: 16, opacity: 0, duration: .4, ease: 'power2.out', delay: .08 + i * .08, clearProps: 'transform,opacity' }); });
 }
+const MAP_MID_X = 188 + 772 / 2;          // the middle of the map's viewBox
 function hideReveal() { $('reveal').className = ''; }
 function banner(text, colour) {
   const b = $('banner');
@@ -1423,6 +1440,10 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
   const stolen = steps.find(x => x.kind === 'thief' && x.card);
   if (stolen) { reveal(`You take a ${stolen.card} from ${S.teams[stolen.victim].name}`, [mc(stolen.card, { cls: 'mid' })]); clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, HOLD); }
 }
+function drawText(group) {     // "a horse and 2 cards from the stack"
+  const open = group.filter(g => g.row).map(g => 'a ' + g.card), n = group.length - open.length;
+  return [...open, ...(n ? [n > 1 ? `${n} cards from the stack` : 'a card from the stack'] : [])].join(' and ');
+}
 async function showStep(st) {
   const me = st.who === S.you, t = st.who === null || st.who === undefined ? null : S.teams[st.who];
   const t0 = performance.now(), hold = async ms => { await sleep(Math.max(0, ms - (performance.now() - t0))); };
@@ -1430,7 +1451,7 @@ async function showStep(st) {
   switch (st.kind) {
     case 'home':
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'start' : 'starts'} in ${town(st.town)} with ${goodsText(st.cargo)} for ${town(st.dest)}`, [cityCardMc(st.town, 'mid')]);
+      reveal(`${who(st.who)} ${me ? 'start' : 'starts'} in ${town(st.town)} with ${goodsText(st.cargo)} for ${town(st.dest)}`, [cityCardMc(st.town, 'mid')], [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'turn':
@@ -1443,7 +1464,7 @@ async function showStep(st) {
       const group = [st];
       while (queue[0] && queue[0].kind === 'draw' && queue[0].who === st.who) group.push(queue.shift());
       if (!me) group.forEach((g, j) => setTimeout(() => flyToSeat(st.who, g.row ? g.card : null), j * 220));
-      reveal(me ? `You take ${group.map(g => g.card ? 'a ' + g.card : 'a card').join(' and ')}` : `${t.name} takes ${group.map(g => g.row ? 'a ' + g.card : 'a card from the stack').join(' and ')}`,
+      reveal(me ? `You take ${group.map(g => g.card ? 'a ' + g.card : 'a card').join(' and ')}` : `${t.name} takes ${drawText(group)}`,
         group.map(g => g.card ? mc(g.card, { cls: 'mid' }) : mc('back', { cls: 'mid' })));
       await hold(me ? 1000 : HOLD);
       applyStep(group[group.length - 1]);
@@ -1453,7 +1474,7 @@ async function showStep(st) {
       const pays = st.by_pass ? (st.n ? 'a free passage card' : 'nothing: free passage this turn') : plural(st.n, st.animal);
       const tax = st.tax ? `, ${st.tax} coins tax to ${who(st.owner)}` : '';
       if (!me) reveal(`${t.name} travels ${town(st.frm)} to ${town(st.to)}: pays ${pays}${tax}`,
-        st.by_pass ? (st.n ? [mc(st.card, { cls: 'mid' })] : []) : Array.from({ length: st.n }, () => mc(st.animal, { cls: 'mid' })));
+        st.by_pass ? (st.n ? [mc(st.card, { cls: 'mid' })] : []) : Array.from({ length: st.n }, () => mc(st.animal, { cls: 'mid' })), [st.frm, st.to]);
       await walk(st.who, st.line, me ? 600 : 900, st.frm, st.to);
       applyStep(st);
       if (!me) { blinkTowns([st.to]); await hold(HOLD); }
@@ -1463,7 +1484,7 @@ async function showStep(st) {
       applyStep(st);
       if (me) return;
       reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}` + (st.owner != null ? `: ${plural(st.paid, 'coin')} to ${who(st.owner)}` : ''),
-        Object.entries(st.goods).flatMap(([g, n]) => Array.from({ length: n }, () => goodTile(g, 1))));
+        Object.entries(st.goods).flatMap(([g, n]) => Array.from({ length: n }, () => goodTile(g, 1))), [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'special': case 'buycard': {
@@ -1477,13 +1498,13 @@ async function showStep(st) {
     }
     case 'claim':
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'take' : 'takes'} ${town(st.town)}`, [cityCardMc(st.town, 'mid'), mc('knight', { cls: 'mid' })]);
+      reveal(`${who(st.who)} ${me ? 'take' : 'takes'} ${town(st.town)}`, [cityCardMc(st.town, 'mid'), mc('knight', { cls: 'mid' })], [st.town]);
       blinkTowns([st.town]);
       return hold(me ? 1200 : HOLD);
     case 'deliver':
       if (me) banner('You reached your objective', t.colour);
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCardMc(st.town, 'mid')]);
+      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCardMc(st.town, 'mid')], [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'swap':
@@ -1559,14 +1580,23 @@ async function startTour(from) {
     return from === 'game' ? flash(msg) : ($(from === 'lobby' ? 'lobbyerr' : 'joinerr').textContent = msg);
   }
   tour = { data, i: -1, from, pending: null, timer: null, moves: [], audio: new Audio(), t0: 0, read: 0,
-           back: { S, view, turnSeen, objSeen, lobby: !$('lobby').hidden } };
-  tour.audio.addEventListener('ended', () => tour && tourNext(900));
+           back: { S, view, turnSeen, objSeen, lobby: !$('lobby').hidden, scroll: document.querySelector('aside').scrollTop } };
+  tour.audio.addEventListener('ended', () => tour && tourNext(1500));
   document.body.classList.add('touring'); closeModal(); closeTown();
   $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false; backdrop(false);
   $('tour').hidden = false;
   tourSound(soundOn);
   goTour(0);
   requestAnimationFrame(tourBar);
+}
+const TOUR_SPARE = 15;          // seconds of your own turn left when the tour gives the game back
+function tourClock() {          // tester 12-07: watching on your own timed turn ran the clock out, and closing it lost the turn
+  const p = tour.pending || tour.back.S;
+  if (!p || p.lobby || !p.deadline || !p.secs || p.cur !== p.you || p.phase === 'over') return;
+  const left = p.deadline - (Date.now() / 1000 + skew);
+  if (left > TOUR_SPARE) return;
+  endTour();
+  flash(`Your turn: ${Math.max(0, Math.ceil(left))} seconds left.`);           // the clock's own toast says hurry
 }
 function tourPage(p) {          // a page from tour.json on the real screen, as if the server sent it
   S = p; view = null;
@@ -1602,8 +1632,8 @@ function goTour(i) {
 function tourLight(r) {
   const hole = $('tour').querySelector('.hole'), c = $('tour').querySelector('.tcard'), m = 16, pad = 8;
   const W = innerWidth, H = innerHeight;
-  const to = r ? { left: Math.max(4, r.left - pad), top: Math.max(4, r.top - pad), width: Math.min(W - 8, r.width + pad * 2), height: Math.min(H - 8, r.height + pad * 2) }
-               : { left: W / 2, top: H / 2, width: 0, height: 0 };
+  const box = r && { left: Math.max(4, r.left - pad), top: Math.max(4, r.top - pad), right: Math.min(W - 4, r.right + pad), bottom: Math.min(H - 4, r.bottom + pad) };
+  const to = box ? { left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top } : { left: W / 2, top: H / 2, width: 0, height: 0 };
   const w = c.offsetWidth, h = c.offsetHeight, R = { left: to.left, top: to.top, right: to.left + to.width, bottom: to.top + to.height };
   let x, y;                     // the line goes under the spot, else above it, else beside it, else inside its corner
   if (!r) { x = (W - w) / 2; y = (H - h) / 2; }
@@ -1620,7 +1650,7 @@ function tourLight(r) {
 const px = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `${v}px`]));
 function tourSay(st) {
   const t = tour;
-  t.t0 = performance.now(); t.read = Math.max(3500, st.text.split(/\s+/).length * 340);     // as long as reading it takes
+  t.t0 = performance.now(); t.read = Math.max(4000, st.text.split(/\s+/).length * 450);     // as long as a child takes to read it
   if (soundOn && st.audio) {
     t.audio.src = `tour/${st.audio}`;
     t.audio.play().catch(() => tourNext(t.read));            // blocked or missing: carry on at reading speed
@@ -1666,11 +1696,10 @@ function endTour() {
   document.querySelectorAll('body > .mc').forEach(g => g.remove());
   document.body.classList.remove('touring'); $('tour').hidden = true;
   S = t.back.S; view = t.back.view; turnSeen = t.back.turnSeen; objSeen = t.back.objSeen;
-  if (t.pending) return take(t.pending);
-  if (S) return render(S);
-  $('game').hidden = true;
-  $(t.back.lobby ? 'lobby' : 'start').hidden = false;
-  backdrop(true);
+  if (t.pending) take(t.pending);
+  else if (S) render(S);
+  else { $('game').hidden = true; $(t.back.lobby ? 'lobby' : 'start').hidden = false; backdrop(true); }
+  document.querySelector('aside').scrollTop = t.back.scroll;          // the tour scrolled it to its spots
 }
 
 function rules() {
