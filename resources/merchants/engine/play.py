@@ -924,6 +924,14 @@ class Table(Game):
         finally:
             self.seat_i = self.cur
 
+    def watch(self) -> dict:
+        """Bart 12-07: the admin (the teacher) runs a game without a seat: the board and every seat, nobody's hand. Like a
+        player waiting for their turn, so the page shows the turns go by."""
+        p = self.state(self.cur)
+        return {**p, 'you': None, 'watch': True, 'phase': 'over' if self.over else 'wait', 'hand': {}, 'objs': [],
+                'offer': None, 'rewards': 0, 'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
+                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'deal': None}
+
     def page(self) -> dict:
         t = self.you
         ph = self.phase()
@@ -1013,7 +1021,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(code, body)
         rel = path.removeprefix('/merchants/').lstrip('/')
         f = (WEB / rel).resolve()
-        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+(\.[a-z]+)?\.min\.js|[a-z-]+\.(webp|svg|json)|tour/[a-z]+-[0-9a-f]{8}\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
+        if re.fullmatch(r'[a-z]+(/[a-z_]+)?(-[a-z]+)?\.(webp|svg)|(vendor|lib)/[A-Za-z]+(\.[a-z]+)?\.min\.js|[a-z-]+\.(webp|svg|json)|tour/[a-z]+-[0-9a-f]{8}\.mp3|sfx/[a-z]+\.mp3|ava/[0-9]{1,2}\.webp|fonts/[a-z0-9-]+\.woff2', rel) \
                 and f.is_relative_to(WEB) and f.is_file():
             return self.send(200, f.read_bytes(), TYPES[f.suffix])
         self.send(404, b'not found', 'text/plain')

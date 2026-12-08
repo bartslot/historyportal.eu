@@ -28,15 +28,22 @@ OPEN_HOURS = 2          # a lobby shows in the start screen's list of open games
 
 
 class Room:
-    def __init__(self, code: str, host: str, bots: list, secs: int, ava=None):
+    def __init__(self, code: str, host: str, bots: list, secs: int, ava=None, admin=False):
+        """Bart 12-07: "I would love to admin the game and create 3 lessons". An admin hosts without a seat: the teacher
+        runs the game and watches the board (every seat, nobody's hand)."""
         self.code, self.bots, self.secs = code, bots, secs
-        self.seats = [{'kind': 'human', 'name': host, 'token': token()}]
-        self.seats[0]['ava'] = free_ava(self, ava)
+        self.admin, self.admin_name = (token(), host) if admin else (None, None)
+        self.seats = [] if admin else [{'kind': 'human', 'name': host, 'token': token()}]
+        if not admin:
+            self.seats[0]['ava'] = free_ava(self, ava)
         self.table, self.ver = None, 0
 
     @property
     def host(self) -> str:
-        return self.seats[0]['token']
+        return getattr(self, 'admin', None) or self.seats[0]['token']
+
+    def is_admin(self, tok) -> bool:
+        return bool(tok) and tok == getattr(self, 'admin', None)
 
     def seat_of(self, tok: str) -> int:
         """The token's seat at the table (or in the lobby before the start)."""
@@ -51,7 +58,12 @@ class Room:
         if self.table is None:
             seats = [{'name': x['name'], 'kind': 'human', 'ava': x['ava'], 'colour': AVATARS[x['ava']]} for x in self.seats]
             seats += [{'name': NAMES[b], 'kind': 'bot', 'ava': a, 'colour': AVATARS[a]} for b, a in zip(self.bots, bot_avas(self))]
-            return {**base, 'lobby': True, 'you': self.seat_of(tok), 'seats': seats, 'bots': self.bots, 'max': MAX_SEATS}
+            you = None if self.is_admin(tok) else self.seat_of(tok)
+            run = getattr(self, 'admin', None) is not None           # an admin runs this lobby: nobody in the seats hosts
+            return {**base, 'lobby': True, 'you': you, 'admin': self.is_admin(tok), 'run': run,
+                    'hostname': self.admin_name if run else self.seats[0]['name'], 'seats': seats, 'bots': self.bots, 'max': MAX_SEATS}
+        if self.is_admin(tok):
+            return {**base, 'lobby': False, **self.table.watch()}
         return {**base, 'lobby': False, **self.table.state(self.seat_of(tok))}
 
 
@@ -129,11 +141,11 @@ def save(data: Path, room: Room):
     pages = data / room.code
     pages.mkdir(exist_ok=True)
     seats = room.table.meta if room.table else room.seats
-    for x in seats:
-        if x.get('token'):
-            out = pages / f'{x["token"]}.json.tmp'
-            out.write_text(json.dumps(room.page(x['token'])))
-            out.replace(pages / f'{x["token"]}.json')
+    for tok in [x.get('token') for x in seats] + [getattr(room, 'admin', None)]:
+        if tok:
+            out = pages / f'{tok}.json.tmp'
+            out.write_text(json.dumps(room.page(tok)))
+            out.replace(pages / f'{tok}.json')
     (pages / 'ver.tmp').write_text(str(room.ver))
     (pages / 'ver.tmp').replace(pages / 'ver')
     # Bart 2026-12-07: "you should see active games in a list to get access". A lobby leaves a small public card
@@ -141,7 +153,7 @@ def save(data: Path, room: Room):
     card = data / 'open' / f'{room.code}.json'
     if room.table is None:
         card.parent.mkdir(exist_ok=True)
-        card.with_suffix('.tmp').write_text(json.dumps({'code': room.code, 'host': room.seats[0]['name'],
+        card.with_suffix('.tmp').write_text(json.dumps({'code': room.code, 'host': getattr(room, 'admin_name', None) or room.seats[0]['name'],
                                                         'players': len(room.seats), 'max': MAX_SEATS}))   # bots give up their seats
         card.with_suffix('.tmp').replace(card)
     else:
@@ -202,7 +214,7 @@ def new(data: Path, body: dict) -> dict:
             if (data / f'{code}.pickle').exists():
                 continue
             room = Room(code, clean_name(body.get('name')), clean_bots(body.get('bots')), secs if secs in TIMERS else 90,
-                        body.get('ava'))
+                        body.get('ava'), admin=bool(body.get('admin')))
             if body.get('start'):                     # play against the bots now, no lobby
                 start_table(room)
             save(data, room)
@@ -214,7 +226,7 @@ def new(data: Path, body: dict) -> dict:
 
 def join(room: Room, body: dict) -> dict:
     tok = body.get('token')
-    if tok and any(x.get('token') == tok for x in (room.table.meta if room.table else room.seats)):
+    if room.is_admin(tok) or tok and any(x.get('token') == tok for x in (room.table.meta if room.table else room.seats)):
         return {'token': tok, **room.page(tok)}          # back after a reload or a closed laptop
     if room.table:
         raise Nope('This game has started. Pick an open game from the list.')
@@ -264,6 +276,8 @@ def set_bots(room: Room, body: dict) -> dict:
 
 
 def start_table(room: Room):
+    if getattr(room, 'admin', None) and not room.seats:
+        raise Nope('Wait for at least one player to join.')
     if len(room.seats) + len(room.bots) < 2:
         raise Nope('A game needs at least 2 players or bots.')
     seats = [{'kind': 'human', 'name': x['name'], 'token': x['token'], 'ava': x['ava']} for x in room.seats]
@@ -297,11 +311,12 @@ def act(room: Room, body: dict) -> dict:
 
 
 def tick(room: Room, body: dict) -> dict:
-    """Any player's page calls this when the clock of the player on turn shows 0."""
+    """Any player's page (and the admin's) calls this when the clock of the player on turn shows 0."""
     if room.table is None:
         raise Nope('The game has not started yet.')
     tok = body.get('token')
-    room.seat_of(tok)
+    if not room.is_admin(tok):
+        room.seat_of(tok)
     room.table.timeout()
     return room.page(tok)
 
@@ -317,9 +332,11 @@ def botplay(room: Room, body: dict) -> dict:
 def leave(room: Room, body: dict) -> dict:
     """Bart 12-07: "when a live player leaves, its seat will go to a bot. so people can continue playing". In the lobby the
     seat goes (the next player hosts when the host leaves); a lobby the last player leaves stays until the sweep."""
+    if room.is_admin(body.get('token')):          # the game goes on without the admin
+        return {'left': True}
     i = room.seat_of(body.get('token'))
     if room.table is None:
-        if len(room.seats) > 1:
+        if getattr(room, 'admin', None) or len(room.seats) > 1:
             room.seats.pop(i)
     elif i in room.table.humans and not room.table.over:
         room.table.to_bot(i)

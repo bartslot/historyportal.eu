@@ -222,6 +222,9 @@
   .tovisit { width: 100%; height: 44px; margin-top: 12px; gap: 8px; background: var(--amber); color: #1d140a; border-color: var(--amber); font-weight: 700; }
   .tovisit svg.i { width: 18px; height: 18px; }
   /* your cards: the same navy panel as the side panel (Bart 2026-12-07: the brown "table" was not a table) */
+  body.watch footer, body.watch #townbox, body.watch #steps { display: none; }   /* the admin watches (Bart 12-07) */
+  .playtoo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+  .playtoo input { width: 18px; height: 18px; margin: 0; }
   footer { display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px; overflow-x: auto;
            background: var(--panel); border-top: 1px solid var(--line); }
   footer .group { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 20px; }
@@ -678,6 +681,8 @@
         <button class="main" type="submit" data-mode="class">Open a game for the class</button>
         <button class="big" type="submit" data-mode="bots">Play against bots</button>
       </div>
+      <!-- Bart 12-07: "I would love to admin the game and create 3 lessons": the teacher runs a class game and watches -->
+      <label class="note playtoo"><input type="checkbox" id="nplay"> I play too (take a seat in the class game)</label>
       <div class="err" id="newerr"></div>
     </form>
     <button class="big tourbtn" type="button" data-from="start"><svg class="i" viewBox="0 0 24 24"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>How to play <span class="note">2 min, with sound</span></button>
@@ -737,6 +742,7 @@
     <span class="pill" id="clock" hidden></span>
     <button id="skipbtn" hidden>Skip</button>
     <button class="icon" id="rulesbtn" title="How to play" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg></button>
+    <button class="icon" id="soundbtn" type="button"></button>
     <!-- Bart 12-07: "I want to sign out and start a new game, but I can't." -->
     <button class="icon" id="leavebtn" title="Leave game" aria-label="Leave game"><svg class="i" viewBox="0 0 24 24"><path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg></button>
     <button class="icon" id="fullbtn" title="Full screen" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg></button>
@@ -925,6 +931,29 @@ const $ = id => document.getElementById(id);
 // Bart 12-07 bug: the host sends static files with max-age 30 days, so a browser kept the board from before Durazzo was
 // folded into Ragusa (sea lanes ending at nothing). Files that change in place carry the deploy time: index.html's own date.
 const BUILD = Date.parse(document.lastModified) / 1000 | 0;
+// Bart 12-07: "use elevenlabs to create short game sounds ... Especially rewards, and short and subtle tick sounds when you
+// select something". Made with ElevenLabs sound effects, trimmed and levelled (sfx/*.mp3); the sound button mutes them.
+const SFX_NAMES = ['tick', 'card', 'coins', 'reward', 'turn', 'win'];
+let sfxCtx = null;
+const sfxBuf = {};
+function sfxLoad(n) {
+  return sfxBuf[n] ??= fetch(`sfx/${n}.mp3?v=${BUILD}`).then(r => r.arrayBuffer()).then(a => sfxCtx.decodeAudioData(a)).catch(() => null);
+}
+function sfx(n) {
+  if (!soundOn || !sfxCtx) return;            // the context starts on the first tap (browsers allow sound after one)
+  if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
+  sfxLoad(n).then(b => { if (!b) return; const s = sfxCtx.createBufferSource(); s.buffer = b; s.connect(sfxCtx.destination); s.start(); });
+}
+document.addEventListener('pointerdown', () => {
+  if (sfxCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  sfxCtx = new AC(); SFX_NAMES.forEach(sfxLoad);
+}, true);
+document.addEventListener('click', e => {      // a soft tick on anything you choose; drawing a card has its own sound
+  if (e.target.closest('#drawpanel .mc.pick')) return;
+  if (e.target.closest('button:not(:disabled), .mc.pick, .reach, [role="tab"]')) sfx('tick');
+}, true);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOTION = !REDUCED && !!window.gsap && !!window.Flip;
 if (MOTION) gsap.registerPlugin(Flip);
@@ -1122,7 +1151,8 @@ function bootStart() {
     const mode = e.submitter && e.submitter.dataset.mode, name = $('pname').value.trim();
     $('newerr').textContent = '';
     const bots = BOT_ORDER.slice(0, mode === 'bots' ? Math.max(1, botN) : botN);
-    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots', ava: avaWish.get() });
+    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots', ava: avaWish.get(),
+                                    admin: mode === 'class' && !$('nplay').checked });
     if (res.error) { $('newerr').textContent = res.error; return; }
     startedNow = mode === 'bots';
     enter(res, name);
@@ -1174,17 +1204,20 @@ function showLobby(p) {
   $('lobbyurl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
   $('lobbycode').textContent = p.code;
   $('lobbyhow').hidden = $('lobbycode').hidden = !p.host;      // the code is for the class to join; a player is in already
-  const host = p.seats[0];
-  $('lobbywho').textContent = p.host ? 'You are the host. Start when everyone is in.' : `You are in. Waiting for ${host.name} to start the game.`;
+  $('lobbywho').textContent = p.admin ? 'You run this game and watch the board; you have no seat. Start when everyone is in.'
+    : p.host ? 'You are the host. Start when everyone is in.' : `You are in. Waiting for ${p.hostname || p.seats[0].name} to start the game.`;
   $('lobbycount').textContent = `${p.seats.length} of ${p.max}`;
   $('lobbyseats').replaceChildren(...p.seats.map((s, i) => el('div', { style: `--c:${s.colour}` }, avaImg(s.ava), s.name,
-    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 ? 'host' : i === p.you ? 'you' : ''))));
-  const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
-  avaPicker($('lavas'), p.seats[p.you].ava, holders, i => { avaWish.set(i); lobbyOp('ava', { ava: i }); });
+    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 && !p.run ? 'host' : i === p.you ? 'you' : ''))));
+  $('lavas').closest('.box').hidden = p.you == null;            // the admin has no seat, so no merchant
+  if (p.you != null) {
+    const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
+    avaPicker($('lavas'), p.seats[p.you].ava, holders, i => { avaWish.set(i); lobbyOp('ava', { ava: i }); });
+  }
   $('hostctl').hidden = !p.host;
   $('lbotn').textContent = p.bots.length;
   $('lsecs').value = String(p.secs);
-  $('startbtn').disabled = p.seats.length < 2;
+  $('startbtn').disabled = p.seats.length < 2 || p.run && !p.seats.some(s => s.kind === 'human');
 }
 async function lobbyOp(op, extra = {}) {
   $('lobbyerr').textContent = '';
@@ -1211,6 +1244,7 @@ async function act(a) {
   const res = await post('act', { code: ME.code, token: ME.token, action: a });
   if (res.error) { flash(res.error); return null; }
   take(res);
+  if (['goods', 'sell', 'buycard'].includes(a.type)) sfx('coins');
   playCards(before, snap, a);
   return res;
 }
@@ -1276,7 +1310,9 @@ function render(s) {
   const replay = playing || queue.length > 0;
   prompt();
   renderSeats(); renderBoard(); renderInplay(); renderLog(); renderStock(); renderClock(); renderOffer();
-  renderHere(); renderCards(); renderDraw();          // yours to see during a replay too; clicks wait (body.playing)
+  document.body.classList.toggle('watch', !!s.watch);     // the admin: the board and every seat, no hand, no town of their own
+  if (!s.watch) { renderHere(); renderCards(); }
+  renderDraw();                                          // yours to see during a replay too; clicks wait (body.playing)
   if (!replay && !celebrating) renderChoice(); else hideDock();
   $('endbtn').disabled = s.phase !== 'act' || replay;
   $('tradebtn').disabled = s.phase !== 'act' || replay;
@@ -1356,7 +1392,7 @@ function renderSeats() {
     return box;
   };
   $('others').replaceChildren(...all.filter(t => t.i !== S.you).map(seatEl));
-  $('youseat').replaceChildren(seatEl(all[S.you]));
+  $('youseat').replaceChildren(...(S.you == null ? [] : [seatEl(all[S.you])]));     // the admin has no seat
 }
 async function botplay(i) {
   if (!confirm(`Let a bot play for ${S.teams[i].name} for the rest of the game?`)) return;
@@ -1832,6 +1868,7 @@ function rewardPick() {           // Bart 12-07: "Delivery successful!", then th
     if (r && ic) { r.classList.add('withicon'); r.prepend(ic); }
     return c;
   });
+  if (fresh) sfx('reward');
   modal(el('div', { class: 'ribbon' }, laurel(false), el('b', {}, 'Delivery successful!'), laurel(true)),
     el('h2', { class: 'rhead' }, n > 1 ? `Choose ${n} rewards` : 'Choose your reward'),
     el('p', { class: 'rsub' }, n > 1 ? `Select ${n} of the ${of} cards.` : `Select one of the ${of} cards.`),
@@ -1912,6 +1949,7 @@ function gameOver() {
   if ($('modal').dataset.kind === 'over') return;
   const ranked = [...S.teams].sort((a, b) => b.score - a.score || b.deliveries - a.deliveries);
   const won = S.won.map(i => S.teams[i]);
+  if (S.won.includes(S.you)) sfx('win');
   const nm = t => t.i === S.you ? 'You' : t.name;
   const deliv = t => plural(t.deliveries, 'delivery').replace('deliverys', 'deliveries');
   const coins = () => el('img', { src: 'ui/coins.webp?v=2', alt: '' }), bag = () => el('img', { src: 'ui/bag.webp', alt: '' });
@@ -2093,6 +2131,7 @@ function fly(g, dst, face = null) {
 async function deal(src, a) {
   const box = a.type === 'draw' ? 'hand' : 'myspec', have = () => box === 'hand' ? S.hand : S.teams[S.you].spec;
   const before = { ...have() }, fromStack = src.classList.contains('back'), g = MOTION ? liftCard(src) : null;
+  if (a.type === 'draw') sfx('card');
   const res = await act(a);
   if (!g) return;
   if (!res) return gsap.to(g, { y: 0, scale: 1, opacity: 0, duration: .2, onComplete: () => g.remove() });
@@ -2290,6 +2329,7 @@ async function showStep(st) {
   switch (st.kind) {
     case 'turn':
       activeSeat = st.who; banner(me ? 'Your turn' : `${t.name}'s turn`, t.colour); applyStep(st);
+      if (me) sfx('turn');
       return hold(me ? 700 : 600);
     case 'round':
       banner(`Round ${st.n}`); applyStep(st);
@@ -2461,7 +2501,7 @@ async function play() {
 // the engine and one spoken line per spot. The game's own render shows them; a lit hole moves from spot to spot; the
 // narrator (George, British) says the line and the tour moves on when he is done. Next, Back, the arrow keys and Escape
 // work too. A live game waits behind it and takes the screen back when it is your turn.
-let tour = null, soundOn = true;
+let tour = null, soundOn = localStorage.getItem('mb-sound') !== '0';
 const SOUND_ON = '<svg class="i" viewBox="0 0 24 24"><path d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"/></svg>';
 const SOUND_OFF = '<svg class="i" viewBox="0 0 24 24"><path d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"/></svg>';
 
@@ -2479,7 +2519,7 @@ async function startTour(from) {
   document.body.classList.add('touring'); closeModal(); closeTown(); closeCardMenu();
   $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false;
   $('tour').hidden = false;
-  tourSound(soundOn);
+  setSound(soundOn);
   goTour(0);
   requestAnimationFrame(tourBar);
 }
@@ -2554,11 +2594,13 @@ function tourNext(ms) {         // the last line stays up until Done
   clearTimeout(tour.timer);
   if (tour.i < tour.data.steps.length - 1) tour.timer = setTimeout(() => tour && goTour(tour.i + 1), ms);
 }
-function tourSound(on) {
+function setSound(on) {           // one switch: the tour's narrator and the game sounds, kept between visits
   soundOn = on;
-  const b = $('tsound');
-  b.innerHTML = on ? SOUND_ON : SOUND_OFF;
-  b.title = on ? 'Sound off' : 'Sound on'; b.setAttribute('aria-label', b.title);
+  localStorage.setItem('mb-sound', on ? '1' : '0');
+  for (const b of [$('tsound'), $('soundbtn')]) {
+    b.innerHTML = on ? SOUND_ON : SOUND_OFF;
+    b.title = on ? 'Sound off' : 'Sound on'; b.setAttribute('aria-label', b.title);
+  }
   if (!tour || tour.i < 0) return;
   if (on) tourSay(tour.data.steps[tour.i]);
   else { tour.audio.pause(); tour.t0 = performance.now(); tourNext(tour.read); }
@@ -2620,14 +2662,16 @@ async function boot() {
   $('skipbtn').onclick = skipNow;
   $('rulesbtn').onclick = rules;
   $('lobbyleave').onclick = leaveGame;
-  $('leavebtn').onclick = () => modal(el('h2', {}, 'Leave this game?'), el('div', { class: 'note' }, 'A bot plays your seat from now on, so the others can go on. You go back to the start to begin or join another game.'),
+  $('leavebtn').onclick = () => modal(el('h2', {}, 'Leave this game?'), el('div', { class: 'note' }, S && S.watch ? 'The game goes on without you. You go back to the start to open or join another game.'
+      : 'A bot plays your seat from now on, so the others can go on. You go back to the start to begin or join another game.'),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: closeModal }, 'Stay'),
       el('button', { class: 'main', onclick: leaveGame }, 'Leave game')));
   document.querySelectorAll('.tourbtn').forEach(b => { b.onclick = () => startTour(b.dataset.from); });
   $('tnext').onclick = () => tour && (tour.i === tour.data.steps.length - 1 ? endTour() : goTour(tour.i + 1));
   $('tback').onclick = () => tour && tour.i > 0 && goTour(tour.i - 1);
   $('tclose').onclick = endTour;
-  $('tsound').onclick = () => tourSound(!soundOn);
+  $('tsound').onclick = $('soundbtn').onclick = () => setSound(!soundOn);
+  setSound(soundOn);
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'objective', 'over'].includes($('modal').dataset.kind)) closeModal(); });
