@@ -64,7 +64,7 @@ TOUR = [
      'On your turn you can also swap cards with the other players. Press Trade and make them an offer.'),
     ('end', '#endbtn', 'act', None,
      'Step three: press End turn. If the clock runs out first, your turn ends anyway.'),
-    ('robber', '#robtrack', 'act', None,
+    ('robber', '#rounds', 'act', None,
      'Watch the robber. He comes every six rounds. Be in a capital that somebody owns, or you lose half your coins.'),
     ('win', None, 'act', None,
      "That's it. Deliver goods, take capitals and keep clear of the robber. Most points after fifteen rounds wins. Good luck."),
