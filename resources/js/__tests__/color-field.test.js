@@ -110,6 +110,63 @@ describe('the field is released', () => {
   })
 })
 
+describe('a picked colour is saved before the field lets go', () => {
+  // On macOS the picker is a panel that stays open: `change` (the save) only comes when it closes. Bart picked
+  // white for a circle, pressed Draw, and the first line's save redrew the circle with no colour (2026-12-07).
+  const pick = (picker, colour) => {
+    press(picker)
+    picker.value = colour
+    picker.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  const saves = (el) => {
+    const seen = []
+    el.addEventListener('change', () => seen.push(el.value))
+    return seen
+  }
+
+  it('on a press anywhere else while the picker is still open', () => {
+    const picker = document.getElementById('picker')
+    const saved = saves(picker)
+    pick(picker, '#ffffff')
+    press(document.getElementById('out'))
+    expect(saved).toEqual(['#ffffff'])
+  })
+
+  it.each(['Escape', 'Enter'])('on %s', (key) => {
+    const picker = document.getElementById('picker')
+    const saved = saves(picker)
+    pick(picker, '#e63946')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    expect(saved).toEqual(['#e63946'])
+  })
+
+  it('once: a picker that closed itself is not saved again by the next press', () => {
+    const picker = document.getElementById('picker')
+    const saved = saves(picker)
+    pick(picker, '#ffffff')
+    picker.dispatchEvent(new Event('change', { bubbles: true }))
+    press(document.getElementById('out'))
+    expect(saved).toEqual(['#ffffff'])
+  })
+
+  it('never for a field a scene switch tore out: its save would land on the next scene', () => {
+    const picker = document.getElementById('picker')
+    const saved = saves(picker)
+    pick(picker, '#ffffff')
+    document.body.innerHTML = '<div id="out">outside</div>'
+    press(document.getElementById('out'))
+    expect(saved).toEqual([])
+  })
+
+  it('never for a field that was only opened, not changed', () => {
+    const picker = document.getElementById('picker')
+    const saved = saves(picker)
+    press(picker)
+    press(document.getElementById('out'))
+    expect(saved).toEqual([])
+  })
+})
+
 describe('the swatch and hex follow the drag locally', () => {
   it('paint the colour the picker holds', () => {
     const picker = document.getElementById('picker')
