@@ -12,6 +12,11 @@
  * Enter. While engaged the swatch and hex follow the input locally, so skipping the morph costs
  * nothing. The engaged field is remembered here, outside the DOM, because a morph strips whatever
  * a node carries.
+ *
+ * A colour picked but not saved yet is saved when the field lets go. Only `change` saves, and on
+ * macOS the picker is a panel that stays open, so `change` waits until it is closed. Bart picked
+ * white for a circle, pressed Draw, and the first line's save redrew the circle from the server
+ * with no colour at all (2026-12-07). Letting go now sends that `change` itself, once.
  */
 
 const FIELD = '[data-color-field]'
@@ -23,8 +28,17 @@ let engaged = null
 /** The field the teacher is in right now, or null (a field torn down by a scene switch is not it). */
 export const engagedField = () => (engaged?.isConnected ? engaged : null)
 
+/** @type {HTMLInputElement | null} the colour input whose picked colour has not been saved (no `change` yet) */
+let unsaved = null
+
 export const engage = (field) => { engaged = field }
-export const settle = () => { engaged = null }
+export const settle = () => {
+  const input = unsaved
+  unsaved = null
+  engaged = null
+  // its wire:change saves it, or keyed-fields keys it; never one a scene switch tore out (it would save on the next scene)
+  if (input?.isConnected) input.dispatchEvent(new Event('change', { bubbles: true }))
+}
 
 /** Show a colour in the field's own swatch and hex readout, with no round trip. */
 export const paintField = (field, color) => {
@@ -55,11 +69,17 @@ export function initColorFields () {
   document.addEventListener('input', (e) => {
     if (!isFieldInput(e.target)) return
     engage(fieldOf(e.target))
-    if (e.target.type === 'color') paintField(fieldOf(e.target), e.target.value)
+    if (e.target.type !== 'color') return
+    unsaved = e.target
+    paintField(fieldOf(e.target), e.target.value)
   })
 
   // The picker closing is the teacher settling on a colour; the save that follows may now morph.
-  document.addEventListener('change', (e) => { if (isFieldInput(e.target)) settle() }, true)
+  document.addEventListener('change', (e) => {
+    if (!isFieldInput(e.target)) return
+    if (e.target === unsaved) unsaved = null   // this change is its save
+    settle()
+  }, true)
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') settle() }, true)
   document.addEventListener('focusout', (e) => {
     if (isFieldInput(e.target) && !fieldOf(e.relatedTarget)) settle()
