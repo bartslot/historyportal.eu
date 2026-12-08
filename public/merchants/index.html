@@ -222,6 +222,9 @@
   .tovisit { width: 100%; height: 44px; margin-top: 12px; gap: 8px; background: var(--amber); color: #1d140a; border-color: var(--amber); font-weight: 700; }
   .tovisit svg.i { width: 18px; height: 18px; }
   /* your cards: the same navy panel as the side panel (Bart 2026-12-07: the brown "table" was not a table) */
+  body.watch footer, body.watch #townbox, body.watch #steps { display: none; }   /* the admin watches (Bart 12-07) */
+  .playtoo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+  .playtoo input { width: 18px; height: 18px; margin: 0; }
   footer { display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px; overflow-x: auto;
            background: var(--panel); border-top: 1px solid var(--line); }
   footer .group { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 20px; }
@@ -678,6 +681,8 @@
         <button class="main" type="submit" data-mode="class">Open a game for the class</button>
         <button class="big" type="submit" data-mode="bots">Play against bots</button>
       </div>
+      <!-- Bart 12-07: "I would love to admin the game and create 3 lessons": the teacher runs a class game and watches -->
+      <label class="note playtoo"><input type="checkbox" id="nplay"> I play too (take a seat in the class game)</label>
       <div class="err" id="newerr"></div>
     </form>
     <button class="big tourbtn" type="button" data-from="start"><svg class="i" viewBox="0 0 24 24"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>How to play <span class="note">2 min, with sound</span></button>
@@ -1146,7 +1151,8 @@ function bootStart() {
     const mode = e.submitter && e.submitter.dataset.mode, name = $('pname').value.trim();
     $('newerr').textContent = '';
     const bots = BOT_ORDER.slice(0, mode === 'bots' ? Math.max(1, botN) : botN);
-    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots', ava: avaWish.get() });
+    const res = await post('new', { name, bots, secs: +$('nsecs').value, start: mode === 'bots', ava: avaWish.get(),
+                                    admin: mode === 'class' && !$('nplay').checked });
     if (res.error) { $('newerr').textContent = res.error; return; }
     startedNow = mode === 'bots';
     enter(res, name);
@@ -1198,17 +1204,20 @@ function showLobby(p) {
   $('lobbyurl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
   $('lobbycode').textContent = p.code;
   $('lobbyhow').hidden = $('lobbycode').hidden = !p.host;      // the code is for the class to join; a player is in already
-  const host = p.seats[0];
-  $('lobbywho').textContent = p.host ? 'You are the host. Start when everyone is in.' : `You are in. Waiting for ${host.name} to start the game.`;
+  $('lobbywho').textContent = p.admin ? 'You run this game and watch the board; you have no seat. Start when everyone is in.'
+    : p.host ? 'You are the host. Start when everyone is in.' : `You are in. Waiting for ${p.hostname || p.seats[0].name} to start the game.`;
   $('lobbycount').textContent = `${p.seats.length} of ${p.max}`;
   $('lobbyseats').replaceChildren(...p.seats.map((s, i) => el('div', { style: `--c:${s.colour}` }, avaImg(s.ava), s.name,
-    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 ? 'host' : i === p.you ? 'you' : ''))));
-  const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
-  avaPicker($('lavas'), p.seats[p.you].ava, holders, i => { avaWish.set(i); lobbyOp('ava', { ava: i }); });
+    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 && !p.run ? 'host' : i === p.you ? 'you' : ''))));
+  $('lavas').closest('.box').hidden = p.you == null;            // the admin has no seat, so no merchant
+  if (p.you != null) {
+    const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
+    avaPicker($('lavas'), p.seats[p.you].ava, holders, i => { avaWish.set(i); lobbyOp('ava', { ava: i }); });
+  }
   $('hostctl').hidden = !p.host;
   $('lbotn').textContent = p.bots.length;
   $('lsecs').value = String(p.secs);
-  $('startbtn').disabled = p.seats.length < 2;
+  $('startbtn').disabled = p.seats.length < 2 || p.run && !p.seats.some(s => s.kind === 'human');
 }
 async function lobbyOp(op, extra = {}) {
   $('lobbyerr').textContent = '';
@@ -1301,7 +1310,9 @@ function render(s) {
   const replay = playing || queue.length > 0;
   prompt();
   renderSeats(); renderBoard(); renderInplay(); renderLog(); renderStock(); renderClock(); renderOffer();
-  renderHere(); renderCards(); renderDraw();          // yours to see during a replay too; clicks wait (body.playing)
+  document.body.classList.toggle('watch', !!s.watch);     // the admin: the board and every seat, no hand, no town of their own
+  if (!s.watch) { renderHere(); renderCards(); }
+  renderDraw();                                          // yours to see during a replay too; clicks wait (body.playing)
   if (!replay && !celebrating) renderChoice(); else hideDock();
   $('endbtn').disabled = s.phase !== 'act' || replay;
   $('tradebtn').disabled = s.phase !== 'act' || replay;
@@ -1381,7 +1392,7 @@ function renderSeats() {
     return box;
   };
   $('others').replaceChildren(...all.filter(t => t.i !== S.you).map(seatEl));
-  $('youseat').replaceChildren(seatEl(all[S.you]));
+  $('youseat').replaceChildren(...(S.you == null ? [] : [seatEl(all[S.you])]));     // the admin has no seat
 }
 async function botplay(i) {
   if (!confirm(`Let a bot play for ${S.teams[i].name} for the rest of the game?`)) return;
@@ -2651,7 +2662,8 @@ async function boot() {
   $('skipbtn').onclick = skipNow;
   $('rulesbtn').onclick = rules;
   $('lobbyleave').onclick = leaveGame;
-  $('leavebtn').onclick = () => modal(el('h2', {}, 'Leave this game?'), el('div', { class: 'note' }, 'A bot plays your seat from now on, so the others can go on. You go back to the start to begin or join another game.'),
+  $('leavebtn').onclick = () => modal(el('h2', {}, 'Leave this game?'), el('div', { class: 'note' }, S && S.watch ? 'The game goes on without you. You go back to the start to open or join another game.'
+      : 'A bot plays your seat from now on, so the others can go on. You go back to the start to begin or join another game.'),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: closeModal }, 'Stay'),
       el('button', { class: 'main', onclick: leaveGame }, 'Leave game')));
   document.querySelectorAll('.tourbtn').forEach(b => { b.onclick = () => startTour(b.dataset.from); });

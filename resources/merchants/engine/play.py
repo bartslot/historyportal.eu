@@ -924,6 +924,14 @@ class Table(Game):
         finally:
             self.seat_i = self.cur
 
+    def watch(self) -> dict:
+        """Bart 12-07: the admin (the teacher) runs a game without a seat: the board and every seat, nobody's hand. Like a
+        player waiting for their turn, so the page shows the turns go by."""
+        p = self.state(self.cur)
+        return {**p, 'you': None, 'watch': True, 'phase': 'over' if self.over else 'wait', 'hand': {}, 'objs': [],
+                'offer': None, 'rewards': 0, 'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
+                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'deal': None}
+
     def page(self) -> dict:
         t = self.you
         ph = self.phase()

@@ -341,10 +341,39 @@ def leave_check():
     print('leave ok')
 
 
+def admin_check():
+    """Bart 12-07: "I would love to admin the game and create 3 lessons". The admin hosts without a seat and watches."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        adm = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han'], 'secs': 90, 'admin': True}))
+        code, atok = adm['code'], adm['token']
+        assert adm['lobby'] and adm['host'] and adm['admin'] and adm['you'] is None
+        assert [s['kind'] for s in adm['seats']] == ['bot'], adm['seats']
+        assert merchants.open_games(data)[0]['host'] == 'Juf Anna'
+        status, body = handle(data, 'start', {'code': code, 'token': atok})
+        assert status == 400 and 'player' in body['error'], body          # bots alone: wait for a player
+        sem = ok(handle(data, 'join', {'code': code, 'name': 'Sem'}))
+        assert not sem['host'] and sem['you'] == 0
+        back = ok(handle(data, 'join', {'code': code, 'token': atok}))    # the admin reloads
+        assert back['token'] == atok and back['admin']
+        g = ok(handle(data, 'start', {'code': code, 'token': atok}))
+        assert g['watch'] and g['you'] is None and g['hand'] == {} and g['objs'] == [] and g['phase'] in ('wait', 'over')
+        assert len(g['teams']) == 2 and json.loads((data / code / f'{atok}.json').read_text())['watch']
+        status, body = handle(data, 'act', {'code': code, 'token': atok, 'action': {'type': 'end'}})
+        assert status == 400, body                                       # the admin can't play a seat
+        status, body = handle(data, 'tick', {'code': code, 'token': atok})
+        assert 'seat' not in body.get('error', ''), body                   # the admin's page keeps the clock going
+        assert ok(handle(data, 'leave', {'code': code, 'token': atok}))['left']
+        sem_page = ok(handle(data, 'join', {'code': code, 'token': sem['token']}))
+        assert sem_page['you'] == next(t['i'] for t in sem_page['teams'] if t['name'] == 'Sem') and not sem_page.get('watch')
+    print('admin ok')
+
+
 if __name__ == '__main__':
     t0 = time.time()
     avatars_check()
     leave_check()
+    admin_check()
     open_games_check()
     cards_check()
     rules_check()
