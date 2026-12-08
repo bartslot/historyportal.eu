@@ -132,7 +132,7 @@ rsync -az --delete $DRY --stats \
   --exclude='vendor/' --exclude='vendor.prev/' --exclude='vendor.next/' --exclude='node_modules/' --exclude='.git/' \
   --exclude='tests/' --exclude='.claude/' \
   -e "ssh -p $PORT -i $KEY" \
-  "$STAGE/" "$HOST:$DEST" | grep -E 'Number of|deleted' || true
+  "$STAGE/" "$HOST:$DEST" | { grep -E 'Number of|deleted' || true; }   # rsync's own failure still stops the deploy (pipefail)
 
 [[ -n "$DRY" ]] && { echo "▸ dry run only, nothing changed"; exit 0; }
 
