@@ -150,6 +150,9 @@
   header .logo { font-size: 20px; }
   .pill { height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: #0b1222; display: inline-flex;
           align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+  #turn { padding: 0 12px 0 4px; gap: 8px; border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+  #turn[hidden] { display: none; }
+  #turn img, #turn .tava { width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--c); }
   #prompt { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #steps { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
   #steps li { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; }
@@ -175,12 +178,18 @@
   #timebar i { display: block; height: 100%; background: var(--c, var(--amber)); transform-origin: left; transition: transform .5s linear; }
   #timebar.low i { background: var(--bad); }
   main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  /* Bart 12-08: nothing covers the map. The round track has its own gutter on the left (--gut), the other players a row
+     above the map (--top, measured), and the map fills what is left. The vars are unevaluated until used, so cq units
+     resolve against #board wherever they are used. */
   #board { position: relative; min-height: 0; overflow: hidden; container-type: size;
-           background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%); }   /* navy under the parchment */
-  #table { position: absolute; inset: 0; display: grid; place-items: center; perspective: 2000px; }
+           background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%);   /* navy under the parchment */
+           --gut: 64px; --top: 0px; --aw: calc(100cqw - var(--gut)); --ah: calc(100cqh - var(--top));
+           --mw: min(calc(var(--aw) * .97), calc(var(--ah) * .95 * 1.7706)); --mh: calc(var(--mw) / 1.7706);
+           --mx: calc(var(--gut) + (var(--aw) - var(--mw)) / 2); --my: calc(var(--top) + (var(--ah) - var(--mh)) / 2); }
+  #table, #names { position: absolute; inset: var(--top) 0 0 var(--gut); display: grid; place-items: center; perspective: 2000px; }
   /* Bart, 2026-12-07: "as if it's on parchment paper printed": the board lies on the table, a little tilted */
-  #sheet { width: min(97cqw, 95cqh * 1.7706); aspect-ratio: 772 / 436; position: relative; transform: rotateX(9deg); transform-origin: 50% 60%;
-           background: var(--paper); padding: 0; border-radius: 4px;
+  #sheet, #names > div { width: var(--mw); aspect-ratio: 772 / 436; position: relative; transform: rotateX(9deg); transform-origin: 50% 60%; }
+  #sheet { background: var(--paper); padding: 0; border-radius: 4px;
            box-shadow: 0 2px 0 #c9b282, 0 26px 50px rgba(0, 0, 0, .55), 0 6px 14px rgba(0, 0, 0, .4); }
   #sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 4px; mix-blend-mode: multiply; opacity: .5;
                   background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120, 84, 30, .38) 100%), var(--grain); }
@@ -190,9 +199,15 @@
   #pawn3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   body.pawn3d #pawns > g > *, body.pawn3d #ov .cityp > * { visibility: hidden; }
   #map image { filter: saturate(.92) sepia(.12); }
-  #layer { position: absolute; inset: 0; pointer-events: none;
-           --mw: min(97cqw, 95cqh * 1.7706); --mh: calc(var(--mw) / 1.7706); --mx: calc((100cqw - var(--mw)) / 2); --my: calc((100cqh - var(--mh)) / 2); }
+  #layer { position: absolute; inset: 0; pointer-events: none; }
   #layer > * { pointer-events: auto; }
+  /* Bart 12-08: "city names must always be top layer of the map interface ... not over the modals logically though".
+     A copy of the tilted sheet, above the pieces, pawns and the small card strips (z 5), below popups and the card panel you
+     are working in (z 6 and up). */
+  #layer > #names { z-index: 5; pointer-events: none; }
+  #names svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  #names text { font-family: Georgia, serif; font-weight: 700; fill: #1d140a; paint-order: stroke; stroke: #f6ecd2; stroke-linejoin: round;
+                pointer-events: visiblePainted; cursor: pointer; }
   aside { border-left: 1px solid var(--line); overflow-y: auto; background: var(--panel); }
   aside section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
   aside h2 { margin: 0 0 8px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
@@ -239,40 +254,53 @@
   /* seats over the map's empty top band and Arabia (Bart: "use the empty space"). Bart 12-07: scoreboards, not info cards.
      A third is the player's own colour (the same one as their pawn, cities and flags), the rest parchment like the board.
      Silver is the big number, all four goods always show, a crown for the leader, a lit outline for the turn. */
-  #others { position: absolute; top: calc(var(--my) + 8px); left: calc(var(--mx) + var(--mw) * .115); width: calc(var(--mw) * .87);
-            display: flex; gap: 8px; justify-content: flex-start; }
-  #youseat { position: absolute; left: calc(var(--mx) + var(--mw) * .47); bottom: calc(var(--my) + 10px); }
-  .seat { position: relative; display: flex; width: calc(var(--mw) * .21); max-width: 270px; min-width: 196px; color: #2b1d0e;
+  /* Bart 12-08: the others sit in a row above the map, never on it; yours sits with your cards, bottom left */
+  #others { position: absolute; top: 0; left: var(--gut); right: 0; padding: 14px 12px 6px; display: flex; gap: 8px; justify-content: center; }
+  #others:empty { padding: 0; }
+  #others .seat { flex: 1 1 0; min-width: 0; }
+  #others .seat .goods { flex-wrap: wrap; }
+  #others .seat .coin img { width: 24px; } #others .seat .coin b { font-size: 19px; min-width: 0; } #others .seat .caps { padding-left: 6px; }
+  /* .wide (each seat 170 px or more): the player's colour a column on the left, so the row stays low and the map big */
+  #others.wide .seat { flex-direction: row; }
+  #others.wide .seat .sid { flex: 0 0 38%; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 9px 0 0 9px; }
+  #others.wide .seat .sava { width: 30px; height: 30px; }
+  #others.wide .seat .sname { max-width: 100%; font-size: 12px; line-height: 1.15; white-space: normal; text-align: center; display: -webkit-box;
+                              -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  #others.wide .seat .crown { left: calc(50% - 24px); }
+  #others.wide .seat .sstats { flex: 1; align-content: center; padding: 4px 6px; }
+  #mygrp:has(#youseat:empty) { display: none; }
+  /* Bart 12-08: a seat is a small stacked card, so six players fit above the map: name band in the player's colour, then
+     coins (the score) and capitals, then the goods everyone can see */
+  .seat { position: relative; display: flex; flex-direction: column; max-width: 230px; color: #2b1d0e;
           border: 2px solid var(--c); border-radius: 12px; background: #efdfbd url(ui/paper.webp) center / 192px; background-blend-mode: multiply;
           box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: box-shadow .2s; }
   .seat.active { box-shadow: 0 0 0 3px #fff4cf, 0 0 18px 5px rgba(255, 236, 180, .75), 0 6px 16px rgba(0, 0, 0, .35); }
-  .seat .sid { position: relative; flex: 0 0 33%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-               gap: 3px; padding: 6px 2px 5px; background: var(--c); color: var(--ink); border-radius: 9px 0 0 9px; }
-  .seat .sava { width: 38px; height: 38px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px #f6ead0, 0 0 0 3px rgba(0, 0, 0, .45); }
-  .seat .sname { max-width: 100%; font: 700 12px Georgia, serif; line-height: 1.15; text-align: center; overflow-wrap: break-word; overflow: hidden;
-                display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }       /* "All-rounder" takes two lines */
-  .seat .crown { position: absolute; top: -13px; left: calc(50% - 25px); width: 26px; transform: rotate(-16deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
-  .seat .sstats { flex: 1; min-width: 0; display: grid; align-content: center; justify-items: start; gap: 4px; padding: 5px 6px; }
+  .seat .sid { position: relative; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px;
+               background: var(--c); color: var(--ink); border-radius: 9px 9px 0 0; }
+  .seat .sava { width: 26px; height: 26px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px #f6ead0, 0 0 0 3px rgba(0, 0, 0, .45); }
+  .seat .sname { min-width: 0; font: 700 13px Georgia, serif; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .crown { position: absolute; top: -13px; left: -6px; width: 24px; transform: rotate(-16deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+  .seat .sstats { min-width: 0; display: grid; justify-items: start; gap: 4px; padding: 5px 7px 6px; }
   .seat .srow { display: flex; align-items: center; gap: 8px; }
   .seat .coin, .seat .caps { position: relative; display: flex; align-items: center; gap: 3px; font: 700 16px Georgia, serif; line-height: 1; }
-  .seat .coin img { width: 30px; display: block; }
-  .seat .coin b { font-size: 23px; min-width: 22px; }
+  .seat .coin img { width: 28px; display: block; }
+  .seat .coin b { font-size: 21px; min-width: 20px; }
   .seat .caps { padding-left: 8px; border-left: 1px solid rgba(43, 29, 14, .3); }
-  .seat .caps svg { width: 17px; height: 23px; overflow: visible; }
-  .seat .goods { display: flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 6px; background: rgba(120, 84, 30, .14);
+  .seat .caps svg { width: 16px; height: 21px; overflow: visible; }
+  .seat .goods { display: flex; align-items: center; gap: 2px 6px; padding: 2px 5px; border-radius: 6px; background: rgba(120, 84, 30, .14);
                  font: 700 12px system-ui, sans-serif; }
   .seat .goods span { position: relative; display: inline-flex; align-items: center; }
   .seat .goods img { width: 16px; height: 16px; object-fit: contain; }
   .seat .goods .none { color: #6b5a44; } .seat .goods .none img { opacity: .35; }
-  .seat .bot { position: absolute; right: 6px; top: 6px; height: 32px; font-size: 12px; padding: 0 8px; }
-  .seat.you { width: auto; max-width: none; min-width: 0; }
-  .seat.you .sid { flex: none; flex-direction: row; gap: 10px; padding: 6px 14px 6px 8px; }
-  .seat.you .sava { width: 52px; height: 52px; }
-  .seat.you .sname { font-size: 22px; display: block; white-space: nowrap; }
-  .seat.you .crown { top: -14px; left: 4px; width: 30px; }
-  .seat.you .sstats { padding: 6px 12px; gap: 5px; } .seat.you .goods { gap: 6px; padding: 2px 6px; }
-  .seat.you .coin img { width: 42px; } .seat.you .coin b { font-size: 30px; }
-  .seat.you .caps { font-size: 22px; } .seat.you .caps svg { width: 21px; height: 28px; }
+  .seat .bot { position: absolute; right: 4px; top: 2px; height: 26px; font-size: 12px; padding: 0 8px; }
+  .seat.you { max-width: none; }
+  .seat.you .sid { gap: 10px; padding: 5px 14px 5px 6px; }
+  .seat.you .sava { width: 40px; height: 40px; }
+  .seat.you .sname { font-size: 20px; }
+  .seat.you .crown { top: -14px; left: -6px; width: 30px; }
+  .seat.you .sstats { padding: 6px 10px 8px; gap: 6px; } .seat.you .goods { gap: 6px; padding: 2px 6px; }
+  .seat.you .coin img { width: 38px; } .seat.you .coin b { font-size: 28px; }
+  .seat.you .caps { font-size: 22px; } .seat.you .caps svg { width: 20px; height: 27px; }
   .seat .ans { position: absolute; left: -10px; top: -10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
                border: 2px solid #000; color: #fff; }
   .delta { position: absolute; right: -6px; top: -12px; font: 700 15px system-ui; animation: rise 1.4s cubic-bezier(.2,0,0,1) forwards; pointer-events: none; }
@@ -360,8 +388,6 @@
   .good img { max-width: 100%; max-height: 100%; display: block; }
   .good .n { position: absolute; right: -7px; bottom: -7px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #1d140a;
              border: 2px solid var(--g); color: #f2e6c8; font: 700 13px/18px Georgia, serif; text-align: center; }
-  .good.need { box-shadow: 0 0 0 3px var(--amber); }
-  #bag { display: flex; gap: 12px; align-items: center; padding: 8px 4px; }
 
   /* aside panels */
   .wares { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
@@ -396,8 +422,6 @@
 
   /* map pieces */
   #map .town { cursor: pointer; }
-  #map .tlabel { font: 700 7.4px Georgia, serif; fill: #1d140a; paint-order: stroke; stroke: #f6ecd2; stroke-width: 2.2px; stroke-linejoin: round;
-                 pointer-events: none; }
   #map .reach { cursor: pointer; }
   #map .reach.go { transform-box: fill-box; transform-origin: center; animation: ringpulse 1.3s ease-in-out infinite; }
   @keyframes ringpulse { 50% { transform: scale(1.3); stroke-opacity: .55; } }
@@ -413,18 +437,33 @@
 
   /* robber countdown (Bart 2026-12-07, Figma 1095-327 after Catan's barbarian track): drawn at its Figma size in px and
      scaled to the map (--rs); a bandit token drops one slot per round and reaches the swords in the robber's round */
-  #robtrack { position: absolute; top: calc(var(--my) + var(--mh) * .2); right: calc(var(--mx) + var(--mw) * .015); width: 116.098px; height: 389.25px;
-              transform-origin: top right; transform: scale(var(--rs, .5)); }
-  #robtrack .rbox { position: absolute; inset: 0; border: 2px dashed #000; border-radius: 21px; }
-  #robtrack .ln { position: absolute; }
-  #robtrack .sw { position: absolute; left: 26.65px; top: 316.96px; width: 69.293px; height: 69.293px; border-radius: 99px; background: #000; }
-  #robtrack .sw img { position: absolute; left: 13.04px; top: 12.85px; }
-  #robtrack .mark { position: absolute; left: 50%; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
-                    border: 4px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover; box-shadow: 0 4px 10px rgba(0, 0, 0, .45);
-                    transition: top .7s cubic-bezier(.34, 1.56, .64, 1); }
-  #robtrack.now .mark { animation: robnow 1s ease-in-out infinite; }
-  @keyframes robnow { 50% { box-shadow: 0 0 0 8px rgba(196, 32, 42, .55), 0 4px 10px rgba(0, 0, 0, .45); } }
-  @media (prefers-reduced-motion: reduce) { #robtrack .mark { transition: none; } #robtrack.now .mark { animation: none; } }
+  /* the round track (Bart's plan 12-08, ux.5): its own gutter left of the map. One node a round, top to bottom; done ones
+     faded, the coming ones outlined, a gold ring on this round. The robber's rounds carry his picture, the last round a
+     trophy, and the top says how many rounds until he comes. */
+  #rounds { position: absolute; left: 0; top: var(--top); bottom: 0; width: var(--gut); display: flex; flex-direction: column; align-items: center;
+            gap: 6px; padding: 10px 0 12px; border-right: 1px solid rgba(226, 180, 86, .35); background: linear-gradient(90deg, rgba(11, 18, 34, .65), rgba(11, 18, 34, .25)); }
+  #rounds[hidden] { display: none; }
+  #rounds .next { display: grid; justify-items: center; gap: 2px; font: 700 12px system-ui, sans-serif; color: #f2e6c8; text-align: center; line-height: 1.1; }
+  #rounds .next[hidden] { display: none; }
+  #rounds .next .rob { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover;
+                       box-shadow: 0 3px 8px rgba(0, 0, 0, .45); }
+  #rounds .next.now .rob { animation: robnow 1s ease-in-out infinite; }
+  @keyframes robnow { 50% { box-shadow: 0 0 0 6px rgba(196, 32, 42, .55), 0 3px 8px rgba(0, 0, 0, .45); } }
+  #rounds ol { position: relative; flex: 1; min-height: 0; width: 100%; margin: 0; padding: 0; list-style: none; container-type: size;
+               display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+  #rounds ol::before { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; border-left: 1px solid rgba(226, 180, 86, .45); }
+  #rounds li { --d: min(26px, calc(100cqh / var(--n) - 3px)); position: relative; width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center;
+               font: 700 12px system-ui, sans-serif; color: #f2e6c8; background: #0f1a2e; border: 1.5px solid rgba(242, 230, 200, .7); }
+  #rounds li.done { opacity: .45; border-color: transparent; background: #24304a; }
+  #rounds li.rob { --d: min(30px, calc(100cqh / var(--n) + 3px)); z-index: 1; border: 2px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover;
+                   color: transparent; }
+  #rounds li.rob::after { content: attr(data-r); position: absolute; left: calc(100% - 2px); top: 50%; transform: translateY(-50%); min-width: 18px; height: 18px;
+                          padding: 0 3px; border-radius: 9px; display: grid; place-items: center; background: #c4202a; color: #fff; font-size: 12px; }
+  #rounds li.now:not(.rob) { background: #f2c14e; border-color: #f2c14e; color: #1d140a; opacity: 1; }
+  #rounds .token { position: absolute; left: 50%; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none;
+                   border: 3px solid #f2c14e; box-shadow: 0 0 0 1px #6b4a10, 0 0 12px 3px rgba(242, 193, 78, .6); transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
+  #rounds .end { width: 26px; height: 26px; flex: none; }
+  @media (prefers-reduced-motion: reduce) { #rounds .token { transition: none; } #rounds .next.now .rob { animation: none; } }
 
   /* popups, banners, reveal */
   /* the way to a town (Figma 1109-417). --u is one design pixel, so the card keeps its shape on any board. */
@@ -473,9 +512,9 @@
   .tline { font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
   .tnote { font: max(12px, calc(16 * var(--u))) Georgia, serif; color: #cbd5e1; }
   @media (prefers-reduced-motion: reduce) { .tpic { transition: none; } }
-  #banner { position: absolute; top: calc(var(--my) + 96px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px;
+  #banner { position: absolute; z-index: 6; top: calc(var(--my) + 96px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px;
             padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
-            pointer-events: none; z-index: 5; white-space: nowrap; }
+            pointer-events: none; white-space: nowrap; }
   #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
   /* Bart 2026-12-07: "City taken! Isfahan is now under the control of Bart", the city with flags in the player's colour */
   #citynews { position: absolute; top: calc(var(--my) + 64px); left: 50%; transform: translateX(-50%); z-index: 15; display: none;
@@ -486,13 +525,13 @@
   #citynews h3 { margin: 0; font: 700 28px Georgia, serif; color: #f2e6c8; }
   #citynews p { margin: 6px 0 0; font: 500 16px system-ui, sans-serif; color: #e2e8f0; max-width: 300px; }
   #citynews p.was { font-size: 13px; color: var(--mute); }
-  #reveal { position: absolute; left: var(--rx, 50%); top: calc(var(--my) + var(--mh) * .22); transform: translateX(-50%); display: none; flex-direction: column;
+  #reveal { position: absolute; z-index: 6; left: var(--rx, 50%); top: calc(var(--my) + var(--mh) * .22); transform: translateX(-50%); display: none; flex-direction: column;
             align-items: center; gap: 10px; padding: 12px 18px 14px; border-radius: 12px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line);
-            z-index: 5; pointer-events: none; max-width: min(46%, 440px); }   /* --rx: the half of the map away from the caravan (reveal()) */
+            pointer-events: none; max-width: min(46%, 440px); }   /* --rx: the half of the map away from the caravan (reveal()) */
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
   #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
   #reveal .cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-  #dock { position: absolute; left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 12px); z-index: 4; padding: 12px 14px; border-radius: 12px;
+  #dock { position: absolute; left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 12px); z-index: 6; padding: 12px 14px; border-radius: 12px;
           background: rgba(15, 23, 42, .95); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 10px 26px rgba(0, 0, 0, .45); }
   #dock .cap { font: 700 16px Georgia, serif; color: #f2e6c8; margin: 0 0 8px; }
   #dock .cards { display: flex; gap: 10px; flex-wrap: wrap; max-width: 600px; }
@@ -627,17 +666,18 @@
   body.playing #drawpanel, body.playing footer, body.playing aside .act { pointer-events: none; }
   /* Bart 2026-12-07: "dim everything to highlight the current step". While you take cards, only the open cards, the stack
      and your hand (where they land) stay lit */
-  #table, #others, #youseat, #robtrack, aside, footer .group:not(#handgrp):not(#objgrp), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
-  body.step-draw #table, body.step-draw #others, body.step-draw #youseat, body.step-draw #robtrack, body.step-draw aside, body.step-draw footer .group:not(#handgrp):not(#objgrp),
+  #table, #names, #others, #youseat, #rounds, aside, footer .group:not(#handgrp):not(#objgrp), header #tradebtn, header #endbtn { transition: filter .3s, opacity .3s; }
+  body.step-draw #table, body.step-draw #names, body.step-draw #others, body.step-draw #youseat, body.step-draw #rounds, body.step-draw aside, body.step-draw footer .group:not(#handgrp):not(#objgrp),
   body.step-draw header #tradebtn, body.step-draw header #endbtn { filter: brightness(.4) saturate(.6); pointer-events: none; }
-  body.step-draw #drawpanel { z-index: 5; }
+  body.step-draw #drawpanel { z-index: 6; }
+  body.step-draw #names text { pointer-events: none; }   /* the dimmed board takes no clicks, its names neither */   /* the card panel you work in sits over the city names, like a popup */
   @media (prefers-reduced-motion: reduce) {
     #banner.on, #reveal.on, #toast.on, #offer.on, .delta, .guide { animation: none; }
     .blink { animation: none; opacity: .6; }
     .fan > .pile, .seat { transition: none; }
   }
   @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
-    .seat.you .sava { width: 44px; height: 44px; } .seat.you .sname { font-size: 18px; } .seat.you .coin img { width: 34px; } .seat.you .coin b { font-size: 24px; } #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
+    #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } .avas.big { --av: 56px; gap: 10px; } }
 </style>
 </head>
@@ -727,7 +767,7 @@
 <div id="game" hidden>
   <header>
     <div class="logo">Merchants &amp; Bandits</div>
-    <span class="pill" id="round"></span>
+    <span class="pill" id="turn" hidden></span>   <!-- whose turn it is; the round is on the track left of the map -->
     <!-- Bart 2026-12-07: "Use step based system. Choose Cards > move / trade / play Special cards > end turn." The step you are on
          carries the hint (the #prompt moves into it); End turn is step 3 itself. -->
     <ol id="steps" aria-label="Your turn" hidden>
@@ -775,14 +815,11 @@
       </div></div>
       <div id="layer">
         <div id="others"></div>
-        <div id="youseat"></div>
+        <div id="rounds" hidden></div>
         <div id="inplay" hidden></div>
-        <div id="robtrack" hidden><div class="rbox"></div>
-          <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:82.67px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:158.82px">
-          <img class="ln" src="ui/robber-line.svg" alt="" style="left:16.31px;top:234.97px"><img class="ln" src="ui/robber-line.svg" alt="" style="left:15.06px;top:311.12px">
-          <div class="sw"><img src="ui/robber-swords.svg" alt=""></div><div class="mark"></div></div>
         <div id="drawpanel"></div>
         <div id="dock" hidden></div>
+        <div id="names" aria-hidden="true"><div><svg id="nm" viewBox="188 92 772 436" preserveAspectRatio="xMidYMid meet"></svg></div></div>
         <div id="banner"></div>
         <div id="citynews"></div>
         <div id="reveal"></div>
@@ -804,10 +841,10 @@
     </aside>
   </main>
   <footer>
+    <div class="group" id="mygrp"><div id="youseat"></div></div>   <!-- your coins, capitals and goods (it was "Your bag" too) -->
     <div class="group" id="objgrp"><h3 id="objhead">Your objectives</h3><div id="objective"></div></div>
     <div class="group" id="handgrp"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
     <div class="group"><h3>Your special cards <span class="note" id="specnote"></span></h3><div class="fan" id="myspec"></div></div>
-    <div class="group"><h3>Your bag</h3><div id="bag"></div></div>
   </footer>
 </div>
 <div id="offer" class="box"></div>
@@ -1326,21 +1363,56 @@ function robberWait() {
 }
 function renderLog() {
   const n = view ? view.evn : S.evn, rnd = view ? view.round : S.round;
-  $('round').textContent = `Round ${rnd} of ${S.rounds}`;       // when the robber comes: the track on the board
   $('log').replaceChildren(...S.events.filter((e, j) => S.evn - j <= n).map(e => el('div', {}, e)));
-  renderRobber();
+  renderRounds(rnd);
 }
-const ROB_Y = [351.6, 275, 198.9, 122.7, 42.3, 0];   // rounds to wait 0..5: the swords, the four slots, the top edge
-function renderRobber() {
-  const t = $('robtrack'), wait = robberWait();
-  t.hidden = wait === null;
-  if (wait === null) return;
-  t.style.setProperty('--rs', ($('map').getBoundingClientRect().height * .42 / 389.25).toFixed(3));
-  t.classList.toggle('now', wait === 0);
-  t.title = wait ? `The robber comes in ${plural(wait, 'round')}` : 'The robber comes at the end of this round';
-  t.querySelector('.mark').style.top = `${ROB_Y[Math.min(wait, 5)]}px`;
+const TROPHY = [['M7 3h10v5a5 5 0 0 1-10 0Z', '#f2c14e'], ['M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5a3.5 3.5 0 0 1-3.5 3.5', 'none'],
+                ['M10.5 13h3v3h-3Z', '#d49b2a'], ['M7.5 21h9l-1-5h-7Z', '#f2c14e']];
+function renderRounds(rnd) {     // the round track: built once a game, a new round moves the classes and the gold ring
+  const box = $('rounds'), n = S.rounds, every = S.robber.every, wait = robberWait();
+  box.hidden = !n;
+  if (!n) return;
+  if (box.dataset.key !== `${n}:${every}`) {
+    box.dataset.key = `${n}:${every}`;
+    const cup = sv('svg', { class: 'end', viewBox: '0 0 24 24', role: 'img', 'aria-label': 'Last round' });
+    for (const [d, fill] of TROPHY) cup.append(sv('path', { d, fill, stroke: '#6b4a10', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    box.replaceChildren(el('div', { class: 'next' }, el('span', { class: 'rob' }), el('span', { class: 'in' })),
+      el('ol', { style: `--n:${n}` }, ...Array.from({ length: n }, (_, j) => el('li', { class: every && (j + 1) % every === 0 ? 'rob' : '', 'data-r': j + 1 }, String(j + 1))),
+        el('i', { class: 'token' })),
+      cup);
+  }
+  box.querySelectorAll('li').forEach((li, j) => { li.classList.toggle('done', j + 1 < rnd); li.classList.toggle('now', j + 1 === rnd); });
+  const next = box.querySelector('.next');
+  next.hidden = wait === null;
+  next.classList.toggle('now', wait === 0);
+  next.querySelector('.in').textContent = wait === 0 ? 'This round' : wait ? `in ${plural(wait, 'round')}` : '';
+  const say = `Round ${rnd} of ${n}. ` + (wait === null ? '' : wait ? `The robber comes in ${plural(wait, 'round')}.` : 'The robber comes at the end of this round.');
+  box.title = say; box.setAttribute('aria-label', say);
+  placeToken();
 }
-addEventListener('resize', () => { if (S && !$('game').hidden) { renderRobber(); placeYou(); } });
+function placeToken() {
+  const ol = $('rounds').querySelector('ol'), li = ol?.querySelector('li.now'), t = ol?.querySelector('.token');
+  if (!t) return;
+  t.style.opacity = li ? 1 : 0;
+  if (!li) return;
+  if (t.dataset.r === li.dataset.r) t.style.transition = 'none';    // it only travels when the round changes, not on a resize
+  t.dataset.r = li.dataset.r;
+  t.style.transform = `translateY(${li.offsetTop + li.offsetHeight / 2}px)`;
+  if (t.style.transition) requestAnimationFrame(() => { t.style.transition = ''; });
+}
+function sizeNames() {           // city names at least 13 px on screen, whatever size the map is (Bart 12-08)
+  const w = $('map').getBoundingClientRect().width, fs = Math.max(7.4, 13 * 772 / (w || 772));
+  $('nm').setAttribute('font-size', fs.toFixed(2));
+  $('nm').setAttribute('stroke-width', (fs * .32).toFixed(2));
+}
+// the others' row sets how much room the map has; the map's size sets the names and the track's ring
+new ResizeObserver(() => requestAnimationFrame(() => {
+  const o = $('others');
+  o.classList.toggle('wide', (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
+  $('board').style.setProperty('--top', `${o.offsetHeight}px`);
+})).observe($('others'));
+const refit = new ResizeObserver(() => { if (S) { sizeNames(); placeToken(); } });
+refit.observe($('sheet')); refit.observe($('rounds'));
 
 // seats --------------------------------------------------------------------------------------------------------------
 function seatMeta(t) {           // on hover: what the scoreboard leaves out (where they are is on the board)
@@ -1391,6 +1463,12 @@ function renderSeats() {
       box.append(el('button', { class: 'bot', title: 'Let a bot play this seat (when a player has left)', onclick: () => botplay(t.i) }, 'Bot'));
     return box;
   };
+  const at = all.find(t => t.i === active), chip = $('turn');      // whose turn it is, in their colour
+  chip.hidden = !at;
+  if (at) {
+    chip.style.setProperty('--c', at.colour);
+    chip.replaceChildren(at.ava != null ? avaImg(at.ava, 'tava') : el('span', { class: 'tava' }), at.i === S.you ? 'Your turn' : `${at.name}'s turn`);
+  }
   $('others').replaceChildren(...all.filter(t => t.i !== S.you).map(seatEl));
   $('youseat').replaceChildren(...(S.you == null ? [] : [seatEl(all[S.you])]));     // the admin has no seat
 }
@@ -1429,6 +1507,7 @@ async function loadBoard() {
     hits.append(p);
   }
 }
+const NAME_AT = { thessalonica: ['end', 6] };   // a name that would run into its neighbour's sits to one side of its city
 function drawTowns() {           // once per game: villages are plain circles, cities a small framed square with the name
   const g = $('towns');
   if (g.dataset.done) return;
@@ -1440,9 +1519,11 @@ function drawTowns() {           // once per game: villages are plain circles, c
       grp.append(sv('rect', { x: t.x - 5.2, y: t.y - 5.2, width: 10.4, height: 10.4, rx: 1.2, fill: '#f6ecd2', stroke: '#2b1d10', 'stroke-width': 1.3 }),
                  sv('rect', { x: t.x - 3.3, y: t.y - 3.3, width: 6.6, height: 6.6, rx: .6, fill: 'none', stroke: '#b5893a', 'stroke-width': .9 }),
                  sv('rect', { x: t.x - 1.3, y: t.y - 1.3, width: 2.6, height: 2.6, fill: '#2b1d10', transform: `rotate(45 ${t.x} ${t.y})` }));
-      const lb = sv('text', { x: t.x, y: t.y + 14, class: 'tlabel', 'text-anchor': 'middle' });
+      const [anchor, dx] = NAME_AT[k] || ['middle', 0];
+      const lb = sv('text', { x: t.x + dx, y: t.y + 7, 'text-anchor': anchor, 'dominant-baseline': 'hanging' });
       lb.textContent = t.name;
-      grp.append(lb);
+      lb.addEventListener('click', e => { e.stopPropagation(); openTown(k); });
+      $('nm').append(lb);
       if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
     } else {
       grp.append(sv('circle', { cx: t.x, cy: t.y, r: 3.3, fill: '#f6ecd2', stroke: t.kind === 'port' ? '#1d5fa3' : '#2b1d10', 'stroke-width': 1.2 }));
@@ -1452,6 +1533,7 @@ function drawTowns() {           // once per game: villages are plain circles, c
     grp.addEventListener('click', e => { e.stopPropagation(); openTown(k); });
     g.append(grp);
   }
+  sizeNames();
 }
 
 function roadMid(a, b) {
@@ -1716,11 +1798,6 @@ function renderStock() {
     el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
-function needAll() {              // the goods all your objectives want, less what you carry
-  const need = {};
-  for (const o of S.objs) for (const [g, n] of Object.entries(o.cargo)) need[g] = (need[g] || 0) + n;
-  return need;
-}
 function renderObjective() {
   const objs = S.objs, carry = S.teams[S.you].carry;
   $('objhead').textContent = objs.length > 1 ? 'Your objectives' : 'Your objective';
@@ -1757,9 +1834,6 @@ function renderCards() {
     const usable = on && (k === 'thief' || k === 'saboteur'), pass = passOn && PASSES.includes(k) && !played.includes(k);
     return pile(mc(k, { count: me.spec[k], pick: usable ? () => useSpecial(k) : pass ? e => passMenu(e.currentTarget, k) : null, cls: k === 'saboteur' && sabotaging ? 'lit' : '' }), me.spec[k]);
   })) : [el('div', { class: 'slot' }, 'None yet. Buy them in a city.')]));
-  const b = Object.entries(me.carry).filter(([, n]) => n > 0);
-  const need = needAll();
-  $('bag').replaceChildren(...(b.length ? b.map(([g, n]) => goodTile(g, n, need[g] ? 'need' : '')) : [el('div', { class: 'slot wide' }, 'Empty. Buy goods in a city.')]));
   renderObjective();
 }
 const PASSES = ['pass_mountains', 'pass_steppe', 'pass_desert'];
@@ -1838,17 +1912,6 @@ function renderDraw() {
     gsap.from(p.querySelector('.cap'), { opacity: 0, y: 6, duration: .3, delay: .1 + cards.length * .12 + .2, clearProps: 'all' });
   }
   if (draw) turnSeen = key;
-  placeYou();
-}
-// your seat: right of the open cards, or above them when the map is too narrow for both side by side
-function placeYou() {
-  const y = $('youseat'), box = [$('dock'), $('drawpanel')].find(e => !e.hidden);
-  y.style.left = y.style.bottom = '';
-  if (!box || !y.firstChild) return;
-  const a = y.getBoundingClientRect(), b = box.getBoundingClientRect(), L = $('layer').getBoundingClientRect();
-  if (a.left >= b.right + 10) return;
-  if (b.right + 10 + a.width <= $('map').getBoundingClientRect().right - 8) y.style.left = `${b.right + 10 - L.left}px`;
-  else { y.style.left = `${b.left - L.left}px`; y.style.bottom = `${L.bottom - b.top + 8}px`; }
 }
 
 // objective and reward choices: the centred panel over everything (Bart 12-07: "whenever there is no other choice")
@@ -1929,13 +1992,12 @@ function objectivePick() {
 function dockDraft() {            // Bart 12-07, "like catan": everyone sees the open row while the others pick
   const d = $('dock'), key = `draft:${S.cur}:` + S.draft.map(o => o.dest).join('|');
   d.hidden = false; d.classList.add('idle'); $('drawpanel').hidden = true;
-  placeYou();
   if (objSeen === key) return;
   objSeen = key;
   d.replaceChildren(el('div', { class: 'cap' }, `${S.teams[S.cur].name} is picking. Everyone gets 2 objectives.`),
     el('div', { class: 'cards' }, ...S.draft.map(o => objectiveCard(o, { cls: S.draft.length > 5 ? '' : 'mid' }))));
 }
-function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; placeYou(); }
+function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; }
 
 function modal(...kids) { tradeWait = null; $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = 'x'; }
 function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; tradeWait = null; }
