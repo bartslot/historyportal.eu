@@ -216,7 +216,7 @@
   aside section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
   aside h2 { margin: 0 0 8px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
   aside h2 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
-  /* the town you are in: City (who owns it, what it gives, claim it) and Market (everything you buy or sell), Bart 12-07 */
+  /* the town you are in: City (who owns it, what it gives, claim it) and Market (everything you buy), Bart 12-07 */
   #townpic { display: block; width: calc(100% + 28px); height: 120px; margin: -12px -14px 10px; object-fit: cover; }
   #townbox .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   #townbox .thead h2 { margin: 0; font-size: 26px; line-height: 1.1; }
@@ -882,11 +882,10 @@
   #steps li > #acts[hidden] { display: none; }
   #acts i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--amber); background: transparent; transition: background .2s, box-shadow .2s; }
   #acts i.on { background: radial-gradient(circle at 35% 30%, #ffe2a0, var(--amber) 60%, #b07a12); box-shadow: 0 0 8px rgba(242, 179, 61, .55); }
-  /* buy and sell transport cards: the card's picture and the coins, no sentence */
+  /* buy a transport card: the card's picture and the coins, no sentence */
   .chip { height: 44px; padding: 0 10px 0 4px; display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; font: 800 16px Georgia, serif; }
   .chip img.pic { width: 46px; height: 34px; object-fit: cover; border-radius: 6px; }
   .chip img.c { width: 22px; }
-  .chip.sell { border-color: #4d7c4f; }
   /* a town on the map: its name and what its market holds, when you point at it (a tap on a phone, with Travel) */
   #cityinfo { position: fixed; z-index: 12; display: grid; justify-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; pointer-events: none;
               background: rgba(15, 23, 42, .94); border: 1px solid #c9a253; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); transform: translate(-50%, calc(-100% - 14px)); }
@@ -1581,7 +1580,7 @@ async function act(a) {
   const res = await post('act', { code: ME.code, token: ME.token, action: a });
   if (res.error) { flash(res.error); return null; }
   take(res);
-  if (['goods', 'sell', 'buycard'].includes(a.type)) sfx('coins');
+  if (['goods', 'buycard'].includes(a.type)) sfx('coins');
   playCards(before, snap, a);
   return res;
 }
@@ -2067,7 +2066,7 @@ function renderActs() {            // Bart 12-09 (test): 2 actions a turn; a tok
   const [left, max] = a, key = `${S.round}:${S.cur}:${left}`;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  box.dataset.why = `${plural(left, 'action')} left this turn. Buying, selling, a trade, taking a city or playing a special card uses one. Travel is free.`;
+  box.dataset.why = `${plural(left, 'action')} left this turn. Buying, a trade, taking a city or playing a special card uses one. Travel is free.`;
   box.replaceChildren(...Array.from({ length: max }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
   if (MOTION && actsSeen !== null && left < actsSeen && box.children[left]) gsap.from(box.children[left], { scale: 1.7, duration: .45, ease: 'back.out(2)', clearProps: 'transform' });
   actsSeen = left;
@@ -2119,7 +2118,7 @@ function renderHere() {
   $('townbox').querySelector('.tabs').hidden = !tabs;
   if (!tabs) showTab('market');
 
-  // Market: everything you buy or sell
+  // Market: everything you buy
   const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const why = g.goal ? 'Not in your goal city: bring it from another town.' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? `You have all the ${g.good} your card needs.` : `Your card needs no ${g.good}.`)
@@ -2135,8 +2134,6 @@ function renderHere() {
     const why = me.coins < S.stuck ? `Too few coins: a ${a} card costs ${S.stuck}.` : noAct() ? NOACT : null;
     trade.append(el('button', { class: 'chip', disabled: !!why, why, title: why ? null : `Buy a ${a} card for ${S.stuck} coins`, onclick: () => act({ type: 'buycard', animal: a }) }, cardPic(a), coin(), String(S.stuck)));
   }
-  if (S.sell) for (const [a] of Object.entries(S.hand).filter(([, n]) => n > 0))
-    trade.append(el('button', { class: 'chip sell', disabled: noAct(), why: noAct() ? NOACT : null, title: noAct() ? null : `Sell a ${a} card for ${S.sell} coin`, onclick: () => act({ type: 'sell', animal: a }) }, cardPic(a), `+${S.sell}`, coin()));
   if (trade.children.length) box.push(trade);
   $('here').replaceChildren(...box);
 
@@ -2293,7 +2290,6 @@ function handMenu(src, a) {         // Bart 12-07: "click your own card ... sele
     ...roads.map(r => [r.free ? `Travel to ${town(r.to)}: free this turn` : `Travel to ${town(r.to)}: ${plural(r.n, a)}`,
       () => act({ type: 'move', to: r.to, land: r.land, ...(r.free ? {} : { use: 'cards' }) }),
       r.blocked ? 'Blocked by the saboteur' : by(r) ? null : `You hold ${n}`, () => blinkTowns([r.to])]),
-    ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a }), noAct() ? NOACT : null]] : []),
     // Bart 12-07 "trading ... takes too much time.. too many steps": pick the card you want, that is the whole trade
     quickRow(`Swap 1 ${a} with a player for`, a, b => quickOffer({ [a]: 1 }, { [b]: 1 }), S.phase !== 'act' ? 'Take your cards first' : noAct() ? NOACT : null),
     quickRow(`Bank: ${S.bank} ${a}s for 1`, a, b => act({ type: 'bank', give: a, get: b }),
@@ -3103,11 +3099,11 @@ function endTour() {
 function rules() {
   modal(el('h2', {}, 'How to play'), el('details', { class: 'rules', open: '' }, el('summary', {}, 'In short'), el('ul', {},
     ...['Your turn: a card from the stack comes by itself, then you pick 2 more, open or from the stack. Everyone starts with 12 coins. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
-      'You have 2 actions a turn (the gold tokens beside End turn). Buying, selling, a trade, taking a city and playing a special card use one each. Travel is free, free passages too.',
+      'You have 2 actions a turn (the gold tokens beside End turn). Buying, a trade, taking a city and playing a special card use one each. Travel is free, free passages too.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: it pays coins, gives you 1 special card and deals you a new objective. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
-      'Coins buy goods, transport cards (5 coins, in cities) and special cards (4 coins, 1 a turn).',
+      'Coins buy goods, transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
       'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',
       'Thief: take 1 transport card blind from another player. Saboteur: block a road with the one saboteur tile. A knight clears it, but then you cannot travel that turn. Another Saboteur moves the tile.',

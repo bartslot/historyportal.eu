@@ -20,7 +20,7 @@ try:
 except ImportError:
     build = None
 import polosim
-from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, STACK, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 # Card picture numbers from specs/2026-12-06-caravan-v4-card-art.md
@@ -71,7 +71,7 @@ def cards_text(cards: dict) -> str:
 
 
 ACTIONS = 2                      # Bart 12-09 (test): actions a turn in a new game; see Game.act_left
-ACTS = ('goods', 'sell', 'buycard', 'special', 'bank', 'offer', 'claim', 'fortify', 'thief', 'sabotage', 'clear')
+ACTS = ('goods', 'buycard', 'special', 'bank', 'offer', 'claim', 'fortify', 'thief', 'sabotage', 'clear')
 PLAY_ANY_TIME = ('thief', 'pass', 'sabotage', 'clear', 'claim', 'fortify')   # special cards, also before the draws are done
 BANK = 4          # cards the bank takes for 1 card of your choice (Bart 12-09: going far costs more; was 3)
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
@@ -572,8 +572,6 @@ class Table(Game):
             self.end_turn()
         elif kind == 'goods':
             self.buy_good(a['good'])
-        elif kind == 'sell':
-            self.sell_card(a.get('animal'))
         else:
             self.trade(kind, a)
         self.last_human = getattr(self, 'stepn', 0)
@@ -737,16 +735,6 @@ class Table(Game):
         self.step('goods', t, town=t.town, goods={good: 1}, card=good, **self.market_to(t, {good: 1}))
         self.say(f'{self.label(t)} buys 1 {good} in {name(t.town)} for {VALUE[good]}.')
 
-    def sell_card(self, animal: str):
-        """Any city buys a spare transport card for SELL coins (Bart, 2026-12-06: "how do I trade my cards?")."""
-        t = self.you
-        if TOWNS[t.town][3] != 'city':
-            raise Nope('Only cities buy transport cards.')
-        if animal not in STACK or not t.hand[animal]:
-            raise Nope(f'You have no {animal} card to sell.')
-        self.sell(t, animal)
-        self.say(f'{self.label(t)} sells a {animal} card in {name(t.town)} for {SELL} coin.')
-
     def trade(self, kind: str, a: dict):
         t = self.you
         if kind == 'special':
@@ -907,7 +895,7 @@ class Table(Game):
         player waiting for their turn, so the page shows the turns go by."""
         p = self.state(self.cur)
         return {**p, 'you': None, 'watch': True, 'phase': 'over' if self.over else 'wait', 'hand': {}, 'objs': [],
-                'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
+                'reach': [], 'giveup': [], 'buycards': [], 'fortify': [],
                 'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'delivered': False, 'shopped': False, 'deal': None}
 
     def page(self) -> dict:
@@ -952,7 +940,6 @@ class Table(Game):
             'events': self.events[::-1],
             'giveup': [i for i, o in enumerate(t.objs) if o in self.stuck_objs()] if can_trade and not self.gave_up else [],
             'buycards': sorted(self.missing_cards()) if can_trade else [],
-            'sell': SELL if ph == 'act' and TOWNS[here][3] == 'city' else 0,
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
                        if can_play and t.spec['fortify'] and not self.fortified and self.act_left() else [],
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),

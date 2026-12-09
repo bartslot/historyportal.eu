@@ -55,7 +55,7 @@ TOUR = [
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
-     'Trade here too. Buy the goods on your card, sell a spare card, or take the city with your knights. '
+     'Trade here too. Buy the goods on your card, or take the city with your knights. '
      'Travel and trade in any order until the clock runs out. You can deliver once a turn.'),
     ('special', '#forsale', 'act', None,
      'A special card costs six coins, and you can buy one a turn. It comes face down, so you never know which one you get. '

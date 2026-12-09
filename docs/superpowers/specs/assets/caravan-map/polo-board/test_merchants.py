@@ -419,7 +419,7 @@ def economy_check():
 
 
 def actions_check():
-    """Bart 12-09 (test): 2 actions a turn. Buying, selling, a trade, taking a town and playing a special card use one;
+    """Bart 12-09 (test): 2 actions a turn. Buying, a trade, taking a town and playing a special card use one;
     travel and free passages are free; bots keep to it too."""
     from collections import Counter
     from play import ACTIONS, Nope, Table

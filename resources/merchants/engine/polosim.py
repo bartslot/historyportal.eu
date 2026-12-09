@@ -3,7 +3,7 @@ numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 12]
                      [--hand 7] [--row 4] [--draw 3] [--buy arrive|deal] [--own capitals|all]
                      [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 4] [--tax 2] [--cap 0]
-                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--sell] [--log]
+                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--log]
 
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
 - Board: the towns, roads, sea lanes and Tigris ferry of places.py. A road is paid whole: 1 card of its land (horse,
@@ -33,7 +33,6 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
   at the end of the round, the robber robs every team that is not in a town someone owns: --rob % of its coins, --robk %
   with a knight (the knight stays). Hiding in a rival's town costs its tax, unless paid on entry that round. Bots hide
   (--hide 1). Tax 2 rather than 3: owners gain without sinking the traveller (600 games, 2026-12-07).
-- --sell: a city buys spare transport cards for 1 coin (Bart's v3 rule), so a broke team gets going again.
 - Score: coins after the last round, plus --cappts for every capital you own and --townpts for any other town.
 
 Personas (Bart: "the Han bot, the traveller, the eco oriented one"):
@@ -81,7 +80,6 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
 STUCK = 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
-SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
 assert set(REGION_OF) == set(TOWNS), set(TOWNS) ^ set(REGION_OF)
 
 def baked() -> dict:
@@ -433,7 +431,7 @@ class Game:
         self.deal_obj(t)
 
     # actions ---------------------------------------------------------------------------------------------------------
-    # Bart 12-09 (test): opt.actions a turn. Buying (a good, a special card, a transport card), selling, a trade, taking a
+    # Bart 12-09 (test): opt.actions a turn. Buying (a good, a special card, a transport card), a trade, taking a
     # town and playing a special card use one each; travel is free, free passages too (they are transport).
     def act_left(self) -> int:
         n = getattr(self.opt, 'actions', 0)
@@ -484,13 +482,6 @@ class Game:
         self.blind(t)
         for _ in range(self.opt.draw - 1):    # then the ones you pick (2, Bart 12-07)
             self.pick_one(t)
-
-    def spare(self, t: Team) -> Counter:
-        """Cards the route to the goal does not need."""
-        want = Counter()
-        for _, land, n in self.route(t, self.goal(t)):
-            want[ANIMAL[land]] += n
-        return t.hand - want
 
     def pick_one(self, t: Team):
         legs = self.route(t, self.goal(t))
@@ -639,21 +630,8 @@ class Game:
             self.use_act()
             t.st['forts'] += 1
 
-    def sell(self, t: Team, card: str):
-        """A city buys a spare transport card for SELL coins."""
-        t.hand[card] -= 1
-        self.discard.append(card)
-        self.use_act()
-        t.coins += SELL
-        self.bank_out += SELL
-        t.st['cards_sold'] += 1
-
     def deal(self, t: Team, stuck=None):
         cheapest = min((VALUE[g] for g in self.missing(t)), default=0)
-        if self.opt.sell and t.coins < cheapest and TOWNS[t.town][3] == 'city':
-            spare = self.spare(t)
-            for c in list(spare.elements())[:min(cheapest - t.coins, self.act_left())]:
-                self.sell(t, c)
         if t.coins < cheapest:
             self.swap_obj(t, t.obj)
             t.st['dropped'] += 1
@@ -823,8 +801,7 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--cappts', type=int, default=2)
     ap.add_argument('--tax', type=int, default=2)
     ap.add_argument('--townpts', type=int, default=0)
-    ap.add_argument('--actions', type=int, default=0)   # Bart 12-09 test: actions a turn (buy, sell, take a town, play a card); 0 no limit
-    ap.add_argument('--sell', type=int, default=1)    # 1: cities buy spare cards (Bart 12-06); 0: off
+    ap.add_argument('--actions', type=int, default=0)   # Bart 12-09 test: actions a turn (buy, trade, take a town, play a card); 0 no limit
     ap.add_argument('--far', type=int, default=1)       # coins per card of reach on delivery (Bart, 2026-12-06)
     ap.add_argument('--robber', type=int, default=6)    # every N rounds the robber robs all outside an owned town; 0: off
     ap.add_argument('--rob', type=int, default=50)      # % of coins taken without a knight
@@ -858,7 +835,7 @@ def main():
     seats_of = Counter(bots)
     print(f"{opt.games} games, {len(bots)} teams, {opt.rounds} rounds, cap {opt.cap or '-'}, reward {opt.reward}, "
           f"robber {opt.robber or 'off'}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
-          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, far {opt.far}, "
+          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, far {opt.far}, "
           f"market {opt.market}, row {opt.row}")
     print(f"{'persona':10s} {'win%':>5s} " + ' '.join(f'{k[:9]:>9s}' for k in keys))
     for p in seats_of:
