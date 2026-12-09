@@ -383,7 +383,7 @@ def economy_check():
     card a turn, the bank takes 4."""
     from collections import Counter
     from play import BANK, Nope, Table
-    from polosim import ANIMAL, DIST, EDGES, NEAR, level, obj_pay
+    from polosim import ANIMAL, DELIVER_COINS, DIST, EDGES, NEAR, level, obj_pay
 
     def nope(a):
         try:
@@ -418,9 +418,10 @@ def economy_check():
     me.hand = Counter({a: BANK - 1 for a in ('horse', 'camel', 'donkey', 'boat')})
     nope({'type': 'bank', 'give': 'horse', 'get': 'boat'})
     coins, pay = me.coins, obj_pay((to, Counter(glass=2)), tb.opt.far)
-    tb.act({'type': 'move', 'to': to})                     # arrives and delivers: points, not coins
+    tb.act({'type': 'move', 'to': to})                     # arrives and delivers: points and some coins (Bart 12-09)
     assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.delivered
-    assert me.pts == pay and me.coins == coins and tb.score(me)[0] == pay
+    assert me.pts == pay and DELIVER_COINS == 5 and me.coins == coins + DELIVER_COINS and tb.score(me)[0] == pay
+    assert next(x for x in reversed(tb.steps_()) if x['kind'] == 'deliver')['coins'] == DELIVER_COINS
     assert level(me.objs[0]) == 1 and DIST[to][me.objs[0][0]] >= NEAR     # then the mid pile
     assert sum(me.spec.values()) == specs + 2 and tb.phase() == 'act'   # the reward card came blind: nothing to choose
     back = EDGES[to][0]                                    # moving is always allowed (Bart 12-09), a second delivery waits

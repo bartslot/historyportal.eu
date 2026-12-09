@@ -81,6 +81,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
+DELIVER_COINS = 5   # Bart 12-09: "You should get some money for every delivery. so you can progress in the game"
 STUCK = 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
 assert set(REGION_OF) == set(TOWNS), set(TOWNS) ^ set(REGION_OF)
 
@@ -547,6 +548,8 @@ class Game:
         dest, cargo = o
         pay = obj_pay(o, self.opt.far)
         t.pts += pay
+        t.coins += DELIVER_COINS
+        self.bank_out += DELIVER_COINS
         t.carry -= cargo
         self.stock[dest] += cargo
         t.deliveries += 1

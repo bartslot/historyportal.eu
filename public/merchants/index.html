@@ -349,6 +349,7 @@
   .mc .pay { display: flex; align-items: center; gap: calc(var(--w) * .03); margin-top: auto; padding-bottom: calc(var(--w) * .03);
              font: 700 calc(var(--w) * .1)/1 Georgia, serif; color: var(--brown); }
   .mc .pay img, .mc .pay svg { height: calc(var(--w) * .14); width: auto; }
+  .mc .pay img { margin-left: calc(var(--w) * .06); }     /* the coins after the points */
   .mc .dia { width: 70%; height: 6px; margin: calc(var(--w) * .03) 0; flex: none;
              background: linear-gradient(var(--frame, #8a6a3a), var(--frame, #8a6a3a)) center / 100% 1px no-repeat; position: relative; }
   .mc .dia::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--frame, #8a6a3a);
@@ -1328,10 +1329,10 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
   const icons = Object.entries(o.cargo).flatMap(([g, n]) => Array.from({ length: n }, (_, j) =>
     el('img', { src: `ui/good-${g}.webp?v=3`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
-  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points.` },
+  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points and ${o.coins ?? 5} coins.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp?v=${BUILD}`, alt: '' })),
     el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
-      el('div', { class: 'cargo' }, ...icons), el('div', { class: 'pay' }, cup(), `${o.pay} points`)));
+      el('div', { class: 'cargo' }, ...icons), el('div', { class: 'pay' }, cup(), String(o.pay), el('img', { src: 'ui/coins.webp?v=2', alt: 'coins' }), String(o.coins ?? 5))));   // Bart 12-09: some money every delivery
   if (pick) c.addEventListener('click', pick);
   return c;
 }
@@ -2598,7 +2599,7 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
   if (done) {
     celebrating = true; clearTimeout(peekTimer);
     banner('You reached your objective', S.teams[S.you].colour);
-    reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} points`, [cityCardMc(done.town, 'mid')]);
+    reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} points, +${done.coins ?? 5} coins`, [cityCardMc(done.town, 'mid')]);
     blinkTowns([done.town]);
     peekTimer = setTimeout(() => { celebrating = false; hideReveal(); render(S); }, HOLD + 600);
     return;
@@ -2709,7 +2710,7 @@ async function showStep(st) {
     case 'dealt':                 // Bart 12-09: objectives are dealt, not picked; only yours shows
       applyStep(st);
       if (!me || !st.town) return;
-      reveal('Your new objective', [objectiveCard({ dest: st.town, name: town(st.town), cargo: st.cargo, pay: st.pay ?? 0 }, { cls: 'mid' })], [st.town]);
+      reveal('Your new objective', [objectiveCard({ dest: st.town, name: town(st.town), cargo: st.cargo, pay: st.pay ?? 0, coins: st.coins }, { cls: 'mid' })], [st.town]);
       blinkTowns([st.town]);
       return hold(1400);
     case 'pass':
@@ -2724,7 +2725,7 @@ async function showStep(st) {
     case 'deliver':
       if (me) banner('You reached your objective', t.colour);
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} points`, [cityCardMc(st.town, 'mid')], [st.town]);
+      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} points, +${st.coins ?? 5} coins`, [cityCardMc(st.town, 'mid')], [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'swap':
@@ -2952,7 +2953,7 @@ function rules() {
       'You have 2 actions a turn (the gold tokens beside End turn). Buying, a trade, taking a city and playing a special card use one each. Travel is free, free passages too.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
-      'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: you earn its points (nobody can take them), 1 special card and a new objective: first an easy one, then a medium one, then hard ones that earn more. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
+      'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: you earn its points (nobody can take them), 5 coins, 1 special card and a new objective: first an easy one, then a medium one, then hard ones that earn more. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
       'A good costs 2 transport cards of its colour: jade 2 horses, glass 2 boats, spices 2 donkeys, silk 2 camels.',
       'Coins buy transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
       'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',

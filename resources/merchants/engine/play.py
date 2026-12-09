@@ -174,7 +174,7 @@ class Table(Game):
     def deal_obj(self, t: Team) -> list:
         new = super().deal_obj(t)
         for o in new:                 # the card shows to its owner only (seen())
-            self.step('dealt', t, town=o[0], card=o[0], cargo=dict(o[1]), pay=polosim.obj_pay(o, self.opt.far))
+            self.step('dealt', t, town=o[0], card=o[0], cargo=dict(o[1]), pay=polosim.obj_pay(o, self.opt.far), coins=polosim.DELIVER_COINS)
         return new
 
     def reward(self, t: Team, n: int):
@@ -246,7 +246,7 @@ class Table(Game):
         dest, cargo = self.ready(t) or (None, None)
         ok = super().deliver(t)
         if ok:
-            self.step('deliver', t, town=dest, card=dest, cargo=dict(cargo), pay=t.pts - pts)
+            self.step('deliver', t, town=dest, card=dest, cargo=dict(cargo), pay=t.pts - pts, coins=polosim.DELIVER_COINS)
             steps = self.steps_()
             if n0 < len(steps) - 1:                       # show the delivery before the reward cards it brought
                 ids = [x['id'] for x in steps[n0:]]
@@ -708,13 +708,13 @@ class Table(Game):
         self.moved = True
         owner = self.owner.get(to)
         self.say(f'{self.label(t)} travels to {name(to)}' + (f' and pays {tax} tax to {self.label(self.teams[owner])}' if tax else '') + '.')
-        coins = t.coins
+        pts = t.pts
         if getattr(self, 'delivered', False):     # Bart 12-09: one delivery a turn, but "moving should always be allowed"
             if self.ready(t):
                 self.say(f'{self.label(t)} has the cargo for {name(to)}: it is delivered at the start of the next turn.')
         elif self.deliver(t):
             self.delivered = True
-            self.say(f'{self.label(t)} delivers the cargo in {name(to)} for {t.coins - coins} coins.')
+            self.say(f'{self.label(t)} delivers the cargo in {name(to)} for {t.pts - pts} points and {polosim.DELIVER_COINS} coins.')
 
     def buy_good(self, good: str):
         """Only goods your objective still needs (Bart 12-09: "I was able to stuff my baskets full of spices and glass"; a
@@ -868,7 +868,7 @@ class Table(Game):
 
     def objective(self, o) -> dict:
         dest, cargo = o
-        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': polosim.obj_pay(o, self.opt.far)}
+        return {'dest': dest, 'name': name(dest), 'cargo': dict(cargo), 'pay': polosim.obj_pay(o, self.opt.far), 'coins': polosim.DELIVER_COINS}
 
     def state(self, viewer: int) -> dict:
         """The page of one seat: its own hand, objective and choices; the others' seats as everyone sees them."""

@@ -43,7 +43,7 @@ TOUR = [
      'Every capital city you own is worth two more, and gives you a transport card every turn.'),
     ('objective', '#objective', 'draw', None,
      'This is your objective card. It shows a city and the goods it wants. Point at the card, and the map shows where '
-     'those goods are sold. Buy them, carry them there, and you earn its points and a special card. Then you get a new card, '
+     'those goods are sold. Buy them, carry them there, and you earn its points, five coins and a special card. Then you get a new card, '
      'a little harder each time.'),
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
