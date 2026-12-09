@@ -271,6 +271,19 @@
   /* Bart 12-08: the others sit in a row above the map, never on it; yours sits with your cards, bottom left */
   #others { position: absolute; top: 0; left: var(--gut); right: 0; padding: 14px 12px 6px; display: flex; gap: 8px; justify-content: center; }
   #others:empty { padding: 0; }
+  /* Bart 12-09 play test: "the map is WAY too small for smaller screens": when the map is short of height the others stand
+     in a column beside it (body.side, fitSeats()) and the footer's cards shrink on short screens */
+  body.side #board { --rgt: 184px; }
+  @media (max-height: 800px) {
+    body:not(.phone) #game { grid-template-rows: 50px 30px 1fr auto; }
+    body:not(.phone) #news { font-size: 14px; } body:not(.phone) #news .mc { height: 24px; --w: 32px; } body:not(.phone) #news .good { width: 24px; height: 24px; }
+    body:not(.phone) footer { min-height: 0; padding: 6px 16px 8px; }
+    body:not(.phone) .fan { min-height: 0; padding-top: 4px; }
+    body:not(.phone) #hand .mc, body:not(.phone) .specpile .mc { --w: 62px; }
+    body:not(.phone) #objective { height: 92px; } body:not(.phone) #objective .pile .mc { --w: 96px; }
+    body:not(.phone) .slot { width: 62px; margin-top: 4px; padding: 4px; font-size: 11px; }
+    body:not(.phone) #youseat { zoom: .8; }
+  }
   #others .seat { flex: 1 1 0; min-width: 0; }
   #others .seat .goods { flex-wrap: wrap; }
   #others .seat .coin img { width: 24px; } #others .seat .coin b { font-size: 19px; min-width: 0; } #others .seat .caps { padding-left: 6px; }
@@ -330,6 +343,7 @@
   #drawpanel .cards { display: flex; gap: 8px; align-items: flex-end; }
   #drawpanel .deck { margin-left: 6px; }
   #drawpanel.mine { box-shadow: 0 0 0 2px var(--amber), 0 10px 26px rgba(0, 0, 0, .45); }
+  #drawpanel:not(.mine) { display: none; }     /* Bart 12-09: open cards only while you pick; the rest of the turn the map is free */
 
   /* cards (Bart, 2026-12-07, after ChatGPT's sketch): picture on top, a parchment plate with the name, a diamond divider,
      a coin with the price; a small line says what the card does */
@@ -368,14 +382,6 @@
   .mc.sm .rule, .mc.sm .dia { display: none; }
   /* the open cards outside step 1 (Bart 12-07: "make it (much) smaller and remove attention"): pictures only, the
      border says the kind, the name is in the tooltip */
-  #drawpanel:not(.mine) { padding: 6px 8px 8px; background: rgba(15, 23, 42, .6); box-shadow: none; border-color: transparent; }
-  #drawpanel:not(.mine) .cap { font: 600 12px system-ui, sans-serif; color: #cbd5e1; margin: 0 0 4px; min-height: 0; }
-  #drawpanel:not(.mine) .cards { gap: 4px; }
-  #drawpanel:not(.mine) .mc { --w: 50px; aspect-ratio: 4 / 3; box-shadow: none; }
-  #drawpanel:not(.mine) .mc .plate { display: none; }
-  #drawpanel:not(.mine) .mc .art { border-bottom: 0; height: 100%; aspect-ratio: auto; }
-  #drawpanel:not(.mine) .deck { margin-left: 4px; }
-  #drawpanel:not(.mine) .mc .count { top: 1px; right: 1px; min-width: 20px; height: 20px; padding: 0 4px 1px; font-size: 12px; }
   .mc.back { background: #2b1d10 url(back.webp) center / cover; border-color: #b5893a; }
   .mc.back > * { display: none; }
   .mc.flipback::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #2b1d10 url(back.webp) center / cover; }
@@ -386,7 +392,9 @@
   .mc.off { filter: grayscale(.5) brightness(.8); }
   .mc.lit { box-shadow: 0 0 0 3px var(--amber), 0 10px 18px rgba(0, 0, 0, .4); }
   .mc.obj .plate { justify-content: flex-start; }
-  .mc .cargo { display: flex; gap: calc(var(--w) * .02); justify-content: center; align-items: flex-end; margin-top: calc(var(--w) * .025); }
+  .mc .cargo { display: flex; gap: calc(var(--w) * .07); justify-content: center; align-items: center; margin-top: calc(var(--w) * .025); }
+  .mc .cargo .need { display: flex; align-items: center; gap: calc(var(--w) * .015); }
+  .mc .cargo b { font: 800 calc(var(--w) * .13)/1 Georgia, serif; color: var(--brown); }
   .mc .cargo img { height: calc(var(--w) * .15); width: auto; filter: drop-shadow(0 1px 0 rgba(60, 40, 20, .35)); }
   .mc .cargo .done { opacity: .35; }
 
@@ -754,15 +762,14 @@
   body.phone #rounds .token { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-width: 2px; }   /* one dot, not three */
   body.phone #rounds li:not(.now) { font-size: 0; }        /* 15 numbers do not fit in 250 px: dots, the round you are in keeps its number */
   body.phone #drawpanel .mc.mid { --w: 92px; }
-  body.phone #others { top: 6px; bottom: 6px; left: auto; right: 6px; width: calc(var(--rgt) - 12px); padding: 0;
+  body.phone #others, body.side #others { top: 6px; bottom: 6px; left: auto; right: 6px; width: calc(var(--rgt) - 12px); padding: 0;
                        flex-direction: column; justify-content: flex-start; gap: 6px; overflow-y: auto; }
-  body.phone #others .seat { flex: none; max-width: none; border-radius: 10px; }
+  body.phone #others .seat, body.side #others .seat { flex: none; max-width: none; border-radius: 10px; }
   body.phone #others .seat .sid { padding: 2px 6px 2px 2px; border-radius: 8px 8px 0 0; }
   body.phone #others .seat .sava { width: 22px; height: 22px; }
   body.phone #others .seat .sname { font-size: 12px; }
   body.phone #others .seat .sstats { padding: 3px 6px 4px; }
   body.phone #others .seat .goods, body.phone #others .seat .bot { display: none; }
-  body.phone #drawpanel:not(.mine) { display: none; }      /* the small open cards would cover half the little map */
   body.phone #drawpanel.mine { left: calc(var(--mx) + var(--mw) / 2); top: calc(var(--my) + var(--mh) / 2); bottom: auto; transform: translate(-50%, -50%); }
   body.phone #map .roadhit { stroke-width: 44px; vector-effect: non-scaling-stroke; }   /* finger-sized, whatever the map's size */
   body.phone #map .roadhit:hover { stroke: transparent; }
@@ -1090,8 +1097,16 @@ if (renderer) {
   rg.addColorStop(0, 'rgba(40,24,8,.5)'); rg.addColorStop(1, 'rgba(40,24,8,0)'); bg.fillStyle = rg; bg.fillRect(0, 0, 64, 64);
   const shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blot), transparent: true, depthWrite: false });
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  function pawn(colour) {
+  // Bart 12-09: "You should see a glowing line around your own player indicator": a gold ring of light on the ground round yours
+  const halo = document.createElement('canvas'); halo.width = halo.height = 128;
+  const hg = halo.getContext('2d'), hr = hg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, c] of [[0, 'rgba(255,190,40,0)'], [.36, 'rgba(255,190,40,0)'], [.46, 'rgba(255,236,150,1)'], [.54, 'rgba(255,200,40,1)'],
+    [.7, 'rgba(255,160,0,.45)'], [1, 'rgba(255,160,0,0)']]) hr.addColorStop(at, c);      // a bright line with a soft glow outside it
+  hg.fillStyle = hr; hg.fillRect(0, 0, 128, 128);
+  const haloMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), transparent: true, depthWrite: false });   // additive vanished on parchment
+  function pawn(colour, you) {
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness: .5 }), g = new THREE.Group();
+    if (you) { const ring = new THREE.Mesh(shadowGeo, haloMat); ring.scale.set(2.6, 1, 2.6); ring.position.y = .002; g.add(ring); }
     const head = new THREE.Mesh(headGeo, mat), edge = new THREE.Mesh(bodyGeo, ink), headEdge = new THREE.Mesh(headGeo, ink), shadow = new THREE.Mesh(shadowGeo, shadowMat);
     head.position.y = headEdge.position.y = .84;
     edge.scale.set(1.07, 1.02, 1.07); headEdge.scale.setScalar(1.09);
@@ -1130,7 +1145,8 @@ if (renderer) {
       if (!m || !c) continue;
       seen.add(id);
       let p = pawns.get(id);
-      if (!p || p.userData.c !== c) { if (p) scene.remove(p); p = (isCity ? city : pawn)(c); p.userData.c = c; pawns.set(id, p); scene.add(p); }
+      const look = c + (a.dataset.you || '');
+      if (!p || p.userData.c !== look) { if (p) scene.remove(p); p = isCity ? city(c) : pawn(c, a.dataset.you === '1'); p.userData.c = look; pawns.set(id, p); scene.add(p); }
       const u = (m.e - VB[0]) * k - w / 2, v = h / 2 - (m.f + FOOT - VB[1]) * k;
       p.position.set(u, 0, -v / Math.sin(TILT));          // the spot on the ground that the camera sees at (u, v)
       p.scale.setScalar(k * (isCity ? CITY : a.dataset.you === '1' ? YOU : SIZE));
@@ -1327,8 +1343,9 @@ function cityCardMc(k, cls = '') {
 }
 function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
-  const icons = Object.entries(o.cargo).flatMap(([g, n]) => Array.from({ length: n }, (_, j) =>
-    el('img', { src: `ui/good-${g}.webp?v=3`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
+  // Bart 12-09: "how many glasses do i need?": one icon per good with its number; yours counts up as you carry them
+  const icons = Object.entries(o.cargo).map(([g, n]) => { const have = mine ? Math.min(carry[g] || 0, n) : 0;
+    return el('span', { class: `need${have >= n ? ' done' : ''}` }, el('b', {}, have && have < n ? `${have}/${n}` : `${n}`), el('img', { src: `ui/good-${g}.webp?v=3`, alt: g })); });
   const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points and ${o.coins ?? 5} coins.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp?v=${BUILD}`, alt: '' })),
     el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
@@ -1675,12 +1692,21 @@ function sizeNames() {           // city names at least 13 px on screen, whateve
   $('nm').setAttribute('font-size', fs.toFixed(2));
   $('nm').setAttribute('stroke-width', (fs * .32).toFixed(2));
 }
-// the others' row sets how much room the map has; the map's size sets the names and the track's ring
-new ResizeObserver(() => requestAnimationFrame(() => {
-  const o = $('others');
-  o.classList.toggle('wide', !PHONE && (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
-  $('board').style.setProperty('--top', `${PHONE ? 0 : o.offsetHeight}px`);
-})).observe($('others'));
+// the others' row sets how much room the map has; the map's size sets the names and the track's ring. When a row above the
+// map leaves it smaller than a column beside it, the others stand in the column (Bart 12-09 play test: laptops)
+let rowH = 0;
+function fitSeats() {
+  const o = $('others'), b = $('board'), side = document.body.classList.contains('side');
+  if (!side) rowH = o.offsetHeight;
+  const W = b.clientWidth - 64, H = b.clientHeight, A = 1.7706;
+  const inRow = Math.min(W * .97, (H - (rowH || 112)) * .95 * A), inCol = Math.min((W - 184) * .97, H * .95 * A);
+  const col = !PHONE && o.childElementCount > 0 && inCol > inRow + 24;
+  document.body.classList.toggle('side', col);
+  o.classList.toggle('wide', !PHONE && !col && (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
+  b.style.setProperty('--top', `${PHONE || col ? 0 : o.offsetHeight}px`);
+}
+const seatFit = new ResizeObserver(() => requestAnimationFrame(fitSeats));
+seatFit.observe($('others')); seatFit.observe($('board'));
 const refit = new ResizeObserver(() => { if (S) { sizeNames(); placeToken(); } });
 refit.observe($('sheet')); refit.observe($('rounds'));
 
@@ -1842,6 +1868,7 @@ function pawnPiece(c, big) {      // a painted wooden pawn; the anchor is its mi
   const dark = `color-mix(in srgb, ${c} 60%, #000)`, ink = { stroke: '#2a1a0a', 'stroke-width': .45, 'stroke-linejoin': 'round' };
   const body = 'M-3.1 3.2C-2.6 0-1.5-3.6-1.1-5.6H1.1C1.5-3.6 2.6 0 3.1 3.2Z';
   const g = sv('g', { transform: `scale(${big ? 1.2 : 1})`, filter: 'url(#wood)' });
+  if (big) g.append(sv('ellipse', { cy: 4, rx: 7, ry: 2.8, fill: 'none', stroke: '#ffd666', 'stroke-width': 1.4, opacity: .9 }));   // yours glows (Bart 12-09)
   g.append(sv('path', { d: 'M-4.4 3.2V4.6A4.4 1.7 0 0 0 4.4 4.6V3.2Z', fill: dark, ...ink }), sv('ellipse', { cy: 3.2, rx: 4.4, ry: 1.7, fill: c, ...ink }),
     sv('path', { d: body, fill: c, ...ink }), sv('path', { d: body, fill: 'url(#roundshade)' }),
     sv('circle', { cy: -7.6, r: 2.7, fill: c, ...ink }), sv('circle', { cy: -7.6, r: 2.7, fill: 'url(#ballshade)' }));
@@ -2280,17 +2307,17 @@ function renderDraw() {
   const p = $('drawpanel'), draw = S.phase === 'draw' && !playing && !queue.length, key = `${S.round}:${S.cur}`;   // not before a replay: the map stays lit for it
   p.classList.toggle('mine', draw);
   document.body.classList.toggle('step-draw', draw);
-  const size = draw ? 'mid' : 'sm';          // big only in step 1: the rest of the turn the map needs the room
-  const cards = S.row.map((a, i) => mc(a, { cls: size, pick: draw ? e => deal(e.currentTarget, { type: 'draw', i }) : null }));
-  const deck = mc('back', { cls: `${size} deck`, count: S.stack, pick: draw && S.stack ? e => deal(e.currentTarget, { type: 'draw', i: null }) : null, title: `The stack: ${S.stack} cards` });
-  p.replaceChildren(el('div', { class: 'cap' }, draw ? `Pick ${plural(S.draws_left, 'card')} or draw from the stack` : 'Open cards'), el('div', { class: 'cards' }, ...cards, deck));
-  if (draw && turnSeen !== key && MOTION) {
+  if (!draw) { p.replaceChildren(); return; }     // shown only while you pick (Bart 12-09)
+  const cards = S.row.map((a, i) => mc(a, { cls: 'mid', pick: e => deal(e.currentTarget, { type: 'draw', i }) }));
+  const deck = mc('back', { cls: 'mid deck', count: S.stack, pick: S.stack ? e => deal(e.currentTarget, { type: 'draw', i: null }) : null, title: `The stack: ${S.stack} cards` });
+  p.replaceChildren(el('div', { class: 'cap' }, `Pick ${plural(S.draws_left, 'card')} or draw from the stack`), el('div', { class: 'cards' }, ...cards, deck));
+  if (turnSeen !== key && MOTION) {
     turnSeen = key;
     const d = deck.getBoundingClientRect();
     cards.forEach((c, i) => flipIn(c, d.left - c.getBoundingClientRect().left, .1 + i * .12));
     gsap.from(p.querySelector('.cap'), { opacity: 0, y: 6, duration: .3, delay: .1 + cards.length * .12 + .2, clearProps: 'all' });
   }
-  if (draw) turnSeen = key;
+  turnSeen = key;
 }
 
 // the reward: the centred panel (Bart 12-07: "Delivery successful!"); the card comes blind (Bart 12-09), nothing to choose
@@ -2527,7 +2554,7 @@ function playCards(before, snap, a) {
 function flyToSeat(i, key) {
   if (!MOTION || skip) return;
   const seat = $('seat-' + i), deck = $('drawpanel').querySelector('.deck');
-  if (!seat || !deck) return;
+  if (!seat || !deck) return;                    // the open cards show only on your own pick, so mostly no flight
   const src = key ? $('drawpanel').querySelector(`.mc[data-key="${key}"]`) || deck : deck;
   const g = liftCard(src);
   if (!key) g.replaceChildren();
