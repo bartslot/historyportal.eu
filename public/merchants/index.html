@@ -262,6 +262,7 @@
   #others .seat { flex: 1 1 0; min-width: 0; }
   #others .seat .goods { flex-wrap: wrap; }
   #others .seat .coin img { width: 24px; } #others .seat .coin b { font-size: 19px; min-width: 0; } #others .seat .caps { padding-left: 6px; }
+  #others .seat .srow { gap: 5px; } #others .seat .pts svg { width: 18px; height: 18px; } #others .seat .pts b { font-size: 19px; }
   /* .wide (each seat 170 px or more): the player's colour a column on the left, so the row stays low and the map big */
   #others.wide .seat { flex-direction: row; }
   #others.wide .seat .sid { flex: 0 0 38%; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 9px 0 0 9px; }
@@ -284,8 +285,9 @@
   .seat .crown { position: absolute; top: -13px; left: -6px; width: 24px; transform: rotate(-16deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
   .seat .sstats { min-width: 0; display: grid; justify-items: start; gap: 4px; padding: 5px 7px 6px; }
   .seat .srow { display: flex; align-items: center; gap: 8px; }
-  .seat .coin, .seat .caps { position: relative; display: flex; align-items: center; gap: 3px; font: 700 16px Georgia, serif; line-height: 1; }
-  .seat .coin img { width: 28px; display: block; }
+  .seat .pts, .seat .coin, .seat .caps { position: relative; display: flex; align-items: center; gap: 3px; font: 700 16px Georgia, serif; line-height: 1; }
+  .seat .coin img { width: 28px; display: block; } .seat .pts svg { width: 22px; height: 22px; display: block; }
+  .seat .pts b { font-size: 21px; } .seat.you .pts svg { width: 30px; height: 30px; } .seat.you .pts b { font-size: 28px; }
   .seat .coin b { font-size: 21px; min-width: 20px; }
   .seat .caps { padding-left: 8px; border-left: 1px solid rgba(43, 29, 14, .3); }
   .seat .caps svg { width: 16px; height: 21px; overflow: visible; }
@@ -334,7 +336,7 @@
   .mc .nm.obj { font-size: calc(var(--w) * min(.13, 1.25 / var(--n))); margin-top: calc(var(--w) * .01); }
   .mc .pay { display: flex; align-items: center; gap: calc(var(--w) * .03); margin-top: auto; padding-bottom: calc(var(--w) * .03);
              font: 700 calc(var(--w) * .1)/1 Georgia, serif; color: var(--brown); }
-  .mc .pay img { height: calc(var(--w) * .14); width: auto; }
+  .mc .pay img, .mc .pay svg { height: calc(var(--w) * .14); width: auto; }
   .mc .dia { width: 70%; height: 6px; margin: calc(var(--w) * .03) 0; flex: none;
              background: linear-gradient(var(--frame, #8a6a3a), var(--frame, #8a6a3a)) center / 100% 1px no-repeat; position: relative; }
   .mc .dia::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--frame, #8a6a3a);
@@ -396,7 +398,7 @@
   .wares { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
   .ware { height: auto; min-height: 44px; display: grid; grid-template-columns: auto auto 1fr; gap: 6px; align-items: center; padding: 6px 8px;
           background: var(--paper); color: var(--brown); border: 2px solid #b5893a; border-radius: 10px; text-align: left; }
-  .ware img.c { width: 24px; }
+  .ware img.cc { width: 36px; height: 28px; object-fit: cover; border-radius: 5px; border: 3px solid; }
   .ware .p { font: 800 18px Georgia, serif; }
   .ware .good { width: 40px; height: 40px; padding: 4px; justify-self: end; }
   .ware.need { box-shadow: 0 0 0 3px var(--amber); }
@@ -566,11 +568,9 @@
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
   #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
   #reveal .cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-  #coinfx, .taxfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+  .taxfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
   .taxfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
   .taxfx .taxword { position: absolute; font: 800 26px Georgia, serif; color: #f2e6c8; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
-  #coinfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
-  #coinfx .plus { position: absolute; font: 800 28px Georgia, serif; color: #f6d77a; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
   #cardmenu { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; min-width: 220px;
               background: rgba(15, 23, 42, .97); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 12px 28px rgba(0, 0, 0, .5); }
   #cardmenu .cap { font: 700 14px Georgia, serif; color: #f2e6c8; margin: 0 2px 2px; }
@@ -649,7 +649,7 @@
   .gcard b { display: block; margin-bottom: 4px; font: 700 18px Georgia, serif; }
   .gstat { display: grid; gap: 2px; justify-items: center; font-size: 13px; font-weight: 600; }
   .gstat span, .grows span { display: inline-flex; align-items: center; gap: 6px; }
-  .gstat img, .grows img { width: 18px; height: 18px; object-fit: contain; }
+  .gstat :is(img, svg), .grows :is(img, svg) { width: 18px; height: 18px; object-fit: contain; }
   .gblock { width: 88%; height: var(--h); display: grid; justify-items: center; border: 2px solid #5b6782; border-top: 0; border-radius: 0 0 6px 6px;
     background: linear-gradient(#3a4660, #232d42); }
   .p1 { --h: 124px; } .p2 { --h: 84px; } .p3 { --h: 58px; }
@@ -1179,8 +1179,9 @@ if (renderer) {
 <script>
 'use strict';
 const API = '/api/merchants';
-const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
-const LAND = { steppe: '#3f8f2a', mountains: '#7d7d7d', desert: '#e07418', water: '#1d5fa3' };
+const LAND = { steppe: '#3f8f2a', mountains: '#4f4f4f', desert: '#e07418', water: '#1d5fa3' };   // Bart 12-09: donkey dark grey
+// Bart 12-09: goods are bought with 2 transport cards of their colour: jade horses, glass boats, spices donkeys, silk camels
+const GOODS = { glass: LAND.water, silk: LAND.desert, spices: LAND.mountains, jade: LAND.steppe };
 const RED = '#c4202a';       // Thief and Saboteur: cards played against another player
 const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
 // name, the small rule line, frame colour (Bart: "clean - mountains ... add the text small: 1 turn free travel")
@@ -1360,10 +1361,10 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
   const icons = Object.entries(o.cargo).flatMap(([g, n]) => Array.from({ length: n }, (_, j) =>
     el('img', { src: `ui/good-${g}.webp?v=2`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
-  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} profit.` },
+  const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp?v=${BUILD}`, alt: '' })),
     el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
-      el('div', { class: 'cargo' }, ...icons), el('div', { class: 'pay' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), `${o.pay} profit`)));
+      el('div', { class: 'cargo' }, ...icons), el('div', { class: 'pay' }, cup(), `${o.pay} points`)));
   if (pick) c.addEventListener('click', pick);
   return c;
 }
@@ -1667,18 +1668,22 @@ function renderLog() {
 }
 const TROPHY = [['M7 3h10v5a5 5 0 0 1-10 0Z', '#f2c14e'], ['M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5a3.5 3.5 0 0 1-3.5 3.5', 'none'],
                 ['M10.5 13h3v3h-3Z', '#d49b2a'], ['M7.5 21h9l-1-5h-7Z', '#f2c14e']];
+function cup(cls = '', label = 'Points') {
+  const s = sv('svg', { class: cls, viewBox: '0 0 24 24', role: 'img', 'aria-label': label });
+  for (const [d, fill] of TROPHY) s.append(sv('path', { d, fill, stroke: '#6b4a10', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  return s;
+}
 function renderRounds(rnd) {     // the round track: built once a game, a new round moves the classes and the gold ring
   const box = $('rounds'), n = S.rounds, every = S.robber.every, wait = robberWait();
   box.hidden = !n;
   if (!n) return;
   if (box.dataset.key !== `${n}:${every}`) {
     box.dataset.key = `${n}:${every}`;
-    const cup = sv('svg', { class: 'end', viewBox: '0 0 24 24', role: 'img', 'aria-label': 'Last round' });
-    for (const [d, fill] of TROPHY) cup.append(sv('path', { d, fill, stroke: '#6b4a10', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const end = cup('end', 'Last round');
     box.replaceChildren(
       el('ol', { style: `--n:${n}` }, el('i', { class: 'fuse' }), ...Array.from({ length: n }, (_, j) => el('li', { class: every && (j + 1) % every === 0 ? 'rob' : '', 'data-r': j + 1 }, String(j + 1))),
         el('i', { class: 'token' })),
-      cup);
+      end);
   }
   box.querySelectorAll('li').forEach((li, j) => {
     li.classList.toggle('done', j + 1 < rnd); li.classList.toggle('now', j + 1 === rnd);
@@ -1742,6 +1747,9 @@ function renderSeats() {
     const coin = el('div', { class: 'coin' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), el('b', {}, String(t.coins)));
     if (was.coins !== undefined && was.coins !== t.coins) countUp(coin.querySelector('b'), was.coins, t.coins);
     bump(coin, was.coins, t.coins);
+    const pts = el('div', { class: 'pts', title: 'Points from deliveries: nobody can take them' }, cup(), el('b', {}, String(t.pts || 0)));
+    if (was.pts !== undefined && was.pts !== t.pts) countUp(pts.querySelector('b'), was.pts, t.pts || 0);
+    bump(pts, was.pts, t.pts || 0);
     const caps = el('div', { class: 'caps' }, castle(t.colour), el('b', {}, String(n)));
     bump(caps, was.owns, n);
     const goods = el('div', { class: 'goods' },
@@ -1750,12 +1758,12 @@ function renderSeats() {
         bump(chip, was.carry && (was.carry[g] || 0), k);
         return chip;
       }));
-    shown[t.i] = { coins: t.coins, owns: n, carry: { ...t.carry } };
+    shown[t.i] = { coins: t.coins, pts: t.pts || 0, owns: n, carry: { ...t.carry } };
     const crown = lead.length < all.length && lead.includes(t) ? sv('svg', { class: 'crown', viewBox: '0 0 20 14', role: 'img', 'aria-label': 'Leading' }) : null;
     crown?.append(sv('path', { d: CROWN, fill: '#f2c14e', stroke: '#6b4a10', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
     const box = el('div', { class: `seat ${me ? 'you' : ''} ${t.i === active ? 'active' : ''}`, style: `--c:${t.colour};--ink:${INK(t.colour)}`, id: 'seat-' + t.i, title: seatMeta(t) },
       el('div', { class: 'sid' }, t.ava != null ? avaImg(t.ava, 'sava') : el('span', { class: 'sava', style: 'background:var(--c)' }), el('div', { class: 'sname' }, me ? 'You' : t.name), crown),
-      el('div', { class: 'sstats' }, el('div', { class: 'srow' }, coin, caps), goods));
+      el('div', { class: 'sstats' }, el('div', { class: 'srow' }, pts, coin, caps), goods));
     if (crown && MOTION && !skip && !was.lead) gsap.from(crown, { y: -14, opacity: 0, duration: .4, ease: 'back.out(2)' });
     shown[t.i].lead = !!crown;
     const a = answers[t.i];
@@ -2108,8 +2116,6 @@ function renderHere() {
       el('span', { class: 'kn' }, el('img', { src: `pic/knight.webp?v=${BUILD}`, alt: 'knights' }), String(n))));
   }
   const acts = el('div', { class: 'row', style: 'margin-top:10px' });
-  for (const i of S.giveup) acts.append(el('button', { onclick: () => act({ type: 'drop', i }), title: 'You cannot pay for its goods: swap it for a new one' },
-    `Give up ${S.objs[i].name}`));
   if (acts.children.length) city.push(acts);
   city.push(el('button', { class: 'tovisit', type: 'button', onclick: () => showTab('market') }, 'Visit market', icon('arrow')));
   $('citytab').replaceChildren(...city);
@@ -2122,10 +2128,10 @@ function renderHere() {
   const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const why = g.goal ? 'Not in your goal city: bring it from another town.' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? `You have all the ${g.good} your card needs.` : `Your card needs no ${g.good}.`)
-      : !g.stock ? 'Sold out.' : me.coins < g.price ? `Too few coins: ${g.good} costs ${g.price}.` : S.phase === 'draw' ? 'Take your transport cards first.'
+      : !g.stock ? 'Sold out.' : (S.hand[g.card] || 0) < g.cost ? `1 ${g.good} costs ${g.cost} ${g.card} cards.` : S.phase === 'draw' ? 'Take your transport cards first.'
       : !trading ? 'It is not your turn.' : noAct() ? NOACT : null;   // Bart 12-09: no stuffed baskets
-    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !!why, why, onclick: () => act({ type: 'goods', good: g.good }), title: why ? null : `Buy 1 ${g.good} for ${g.price}` },
-      el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock));
+    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !!why, why, onclick: () => act({ type: 'goods', good: g.good }), title: why ? null : `Buy 1 ${g.good} for ${g.cost} ${g.card} cards` },
+      el('span', { class: 'p' }, String(g.cost)), el('img', { class: 'cc', src: `pic/${g.card}.webp?v=${BUILD}`, alt: g.card, style: `border-color:${CARD[g.card][2]}` }), goodTile(g.good, g.stock));
   })));
   else box.push(el('div', { class: 'note' }, 'No goods for sale here.'));
   const trade = el('div', { class: 'row', style: 'margin-top:6px' });
@@ -2401,11 +2407,11 @@ function gameOver() {
   if (S.won.includes(S.you)) sfx('win');
   const nm = t => t.i === S.you ? 'You' : t.name;
   const deliv = t => plural(t.deliveries, 'delivery').replace('deliverys', 'deliveries');
-  const coins = () => el('img', { src: 'ui/coins.webp?v=2', alt: '' }), bag = () => el('img', { src: 'ui/bag.webp', alt: '' });
+  const bag = () => el('img', { src: 'ui/bag.webp', alt: '' });
   const tied = t => ranked.some(x => x !== t && x.score === t.score);      // then deliveries decide
-  const why = t => {                 // Bart 12-09: no rules line; the points as pictures: coins + capitals = points
-    const caps = (t.owns || []).filter(k => k in S.regions).length, per = caps ? (t.score - t.coins) / caps : 0;
-    return el('div', { class: 'gwhy' }, coins(), String(t.coins), ...(caps ? [el('i', {}, '+'), castle(t.colour), `${caps} x ${per}`] : []),
+  const why = t => {                 // Bart 12-09: no rules line; the points as pictures: deliveries + capitals = points
+    const caps = (t.owns || []).filter(k => k in S.regions).length, per = caps ? (t.score - (t.pts || 0)) / caps : 0;
+    return el('div', { class: 'gwhy' }, cup(), String(t.pts || 0), ...(caps ? [el('i', {}, '+'), castle(t.colour), `${caps} x ${per}`] : []),
       el('i', {}, '='), String(t.score), ...(tied(t) ? [el('i', {}, '|'), bag(), String(t.deliveries)] : []));
   };
   const step = t => {
@@ -2413,7 +2419,7 @@ function gameOver() {
     return el('div', { class: `gstep gwhost p${place}`, style: `--c:${t.colour}`, tabindex: '0' }, why(t),
       el('div', { class: 'gava' }, t.ava != null ? avaImg(t.ava) : castle(t.colour)),
       el('div', { class: 'gcard' }, el('b', {}, nm(t)),
-        el('div', { class: 'gstat' }, el('span', {}, coins(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t)))),
+        el('div', { class: 'gstat' }, el('span', {}, cup(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t)))),
       el('div', { class: 'gblock' }, el('div', { class: 'gflag' }, String(place))));
   };
   const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
@@ -2421,7 +2427,7 @@ function gameOver() {
     el('h2', { class: 'ghead' }, won.length > 1 ? `A tie: ${won.map(nm).join(' and ')}` : `${won[0].i === S.you ? 'You win' : won[0].name + ' wins'}!`),
     el('div', { class: 'gstage' }, ...order.map(step)),
     ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { class: 'gwhost', style: `--c:${t.colour}`, tabindex: '0' },
-      why(t), el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t))))) : null,
+      why(t), el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, cup(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t))))) : null,
     el('button', { class: 'gnew', onclick: leaveGame }, 'New game')));
   $('modal').dataset.kind = 'over';
   if (!MOTION) return;
@@ -2688,9 +2694,8 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
   if (done) {
     celebrating = true; clearTimeout(peekTimer);
     banner('You reached your objective', S.teams[S.you].colour);
-    reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} coins`, [cityCardMc(done.town, 'mid')]);
+    reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} points`, [cityCardMc(done.town, 'mid')]);
     blinkTowns([done.town]);
-    coinRain(done.pay);
     peekTimer = setTimeout(() => { celebrating = false; hideReveal(); $('banner').className = ''; render(S); }, HOLD + 600);
     return;
   }
@@ -2702,39 +2707,6 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
   }
   const stolen = steps.find(x => x.kind === 'thief' && x.card);
   if (stolen) { reveal(`You take a ${stolen.card} from ${S.teams[stolen.victim].name}`, [mc(stolen.card, { cls: 'mid' })]); clearTimeout(peekTimer); peekTimer = setTimeout(hideReveal, HOLD); }
-}
-// Bart 12-07: "if you complete your quest ... that amount of coins quickly moving in the YOU from a bit above it, fading them
-// in and out. Coin animation should feel good!" An open bag (ChatGPT, keyed in bundle.py) pops up on your coin; every coin
-// you earn fades in above it, drops in an arc (sideways eases out, down eases in: a throw), and the bag gives a little each time.
-function coinRain(n) {
-  const icon = $('youseat').querySelector('.coin img');
-  if (!icon || !MOTION || !(n > 0)) return;
-  $('coinfx')?.remove();
-  const r = icon.getBoundingClientRect(), fx = el('div', { id: 'coinfx' }), W = 96, C = 28;
-  const bag = el('img', { src: 'ui/bag.webp', class: 'bag', alt: '' }), plus = el('div', { class: 'plus' }, `+${n}`);
-  fx.append(bag, plus);
-  document.body.append(fx);
-  const bx = r.left + r.width / 2 - W / 2, by = r.top - W * .83 + 10, mx = bx + W / 2, my = by + W * .32;   // my: the bag's mouth
-  gsap.set(bag, { left: bx, top: by, width: W, transformOrigin: '50% 100%' });
-  gsap.set(plus, { left: mx, top: by - 30, xPercent: -50, opacity: 0 });
-  const tl = gsap.timeline({ onComplete: () => fx.remove() });
-  tl.from(bag, { scale: .3, opacity: 0, y: 14, duration: .35, ease: 'back.out(2.2)' });
-  const count = Math.min(n, 30), gap = Math.min(.07, 1.3 / count);
-  for (let i = 0; i < count; i++) {
-    const c = el('img', { src: 'ui/coin.webp', class: 'fly', alt: '' });
-    fx.append(c);
-    const sx = mx + gsap.utils.random(-110, 110), sy = my - gsap.utils.random(80, 150), at = .2 + i * gap;
-    gsap.set(c, { left: sx - C / 2, top: sy - C / 2, width: C, opacity: 0, scale: .5, rotation: gsap.utils.random(-30, 30) });
-    tl.to(c, { opacity: 1, scale: 1, duration: .14, ease: 'power1.out' }, at)
-      .to(c, { x: mx - sx, duration: .5, ease: 'power1.out' }, at + .06)
-      .to(c, { y: my - sy, rotation: `+=${gsap.utils.random(140, 320)}`, duration: .5, ease: 'power2.in' }, at + .06)
-      .to(c, { opacity: 0, scale: .55, duration: .1, ease: 'power1.in' }, at + .48)
-      .to(bag, { scaleY: .92, scaleX: 1.05, duration: .06, yoyo: true, repeat: 1, ease: 'sine.inOut' }, at + .55);
-  }
-  const end = .2 + count * gap + .55;
-  tl.to(plus, { opacity: 1, y: -8, duration: .3, ease: 'power2.out' }, .3)
-    .to(plus, { opacity: 0, y: -30, duration: .45, ease: 'power1.in' }, end)
-    .to(bag, { opacity: 0, scale: .7, y: 6, duration: .3, ease: 'power2.in' }, end + .2);
 }
 // Bart 12-07: "when a player pays taxes, the money flows from the bag of the player to your bag, and the word Taxes fades
 // in". A bag opens on each seat's coins, the coins arc across (sideways eased, up then down: a throw) and the receiving bag
@@ -2812,7 +2784,7 @@ async function showStep(st) {
     case 'goods':
       applyStep(st);
       if (me) return;
-      reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}` + (st.owner != null ? `: ${plural(st.paid, 'coin')} to ${who(st.owner)}` : ''),
+      reveal(`${t.name} buys ${goodsText(st.goods)} in ${town(st.town)}`,
         Object.entries(st.goods).flatMap(([g, n]) => Array.from({ length: n }, () => goodTile(g, 1))), [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
@@ -2846,9 +2818,9 @@ async function showStep(st) {
       blinkTowns([st.town]);
       return cityNews(st, me);
     case 'deliver':
-      if (me) { banner('You reached your objective', t.colour); coinRain(st.pay); }
+      if (me) banner('You reached your objective', t.colour);
       applyStep(st);
-      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} coins`, [cityCardMc(st.town, 'mid')], [st.town]);
+      reveal(`${who(st.who)} ${me ? 'deliver' : 'delivers'} ${goodsText(st.cargo)} to ${town(st.town)}: +${st.pay} points`, [cityCardMc(st.town, 'mid')], [st.town]);
       blinkTowns([st.town]);
       return hold(HOLD);
     case 'swap':
@@ -3102,14 +3074,15 @@ function rules() {
       'You have 2 actions a turn (the gold tokens beside End turn). Buying, a trade, taking a city and playing a special card use one each. Travel is free, free passages too.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
-      'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: it pays coins, gives you 1 special card and deals you a new objective. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
-      'Coins buy goods, transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
+      'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: you earn its points (nobody can take them), 1 special card and a new objective: first an easy one, then a medium one, then hard ones that earn more. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
+      'A good costs 2 transport cards of its colour: jade 2 horses, glass 2 boats, spices 2 donkeys, silk 2 camels.',
+      'Coins buy transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
       'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',
       'Thief: take 1 transport card blind from another player. Saboteur: block a road with the one saboteur tile. A knight clears it, but then you cannot travel that turn. Another Saboteur moves the tile.',
-      'Knights take capitals (1 for a free one, 2 for a rival\'s, 3 if fortified). You earn from goods bought in your region and tax from rivals who enter.',
+      'Knights take capitals (1 for a free one, 2 for a rival\'s, 3 if fortified). Rivals who enter pay you tax.',
       'The robber comes every 6 rounds. Be in a capital someone owns, or lose half your coins (a knight halves the loss).',
-      'After 15 rounds: coins plus 2 for every capital. Most points wins.'].map(x => el('li', {}, x)))),
+      'After 15 rounds: your points plus 2 for every capital. Most points wins.'].map(x => el('li', {}, x)))),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: closeModal }, 'Close'),
       playing || queue.length ? '' : el('button', { class: 'big', onclick: () => startTour('game') }, 'Show me how')));
 }

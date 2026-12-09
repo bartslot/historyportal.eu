@@ -39,11 +39,12 @@ TOUR = [
      'This is the Silk Road, from Venice all the way to Hormuz. You are a merchant with a caravan. '
      'After fifteen rounds, the merchant with the most points wins.'),
     ('you', '#youseat', 'draw', None,
-     'This is you, and this number is your points. Every coin is a point. Every capital city you own is worth two more, '
-     'and gives you a transport card every turn.'),
+     'This is you. The cup shows your points. You earn them by delivering goods, and nobody can take them away. '
+     'Every capital city you own is worth two more, and gives you a transport card every turn.'),
     ('objective', '#objective', 'draw', None,
      'This is your objective card. It shows a city and the goods it wants. Point at the card, and the map shows where '
-     'those goods are sold. Buy them, carry them there, and you get paid in coins and a special card. Then you get a new card.'),
+     'those goods are sold. Buy them, carry them there, and you earn its points and a special card. Then you get a new card, '
+     'a little harder each time.'),
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
@@ -55,7 +56,8 @@ TOUR = [
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
-     'Trade here too. Buy the goods on your card, or take the city with your knights. '
+     'Trade here too. A good costs two transport cards of its colour: two horses for jade, two boats for glass, two donkeys '
+     'for spices, two camels for silk. Or take the city with your knights. '
      'Travel and trade in any order until the clock runs out. You can deliver once a turn.'),
     ('special', '#forsale', 'act', None,
      'A special card costs six coins, and you can buy one a turn. It comes face down, so you never know which one you get. '

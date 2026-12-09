@@ -57,8 +57,8 @@ def play_turn(data, code, tok, rng, call=handle):
                 a = {'type': 'bank', 'give': give, 'get': rng.choice([k for k in ('horse', 'camel', 'donkey', 'boat') if k != give])}
             elif s['reach'] and any(r['ok'] for r in s['reach']) and not s['moved'] and rng.random() < 0.8:
                 a = {'type': 'move', 'to': rng.choice([r['to'] for r in s['reach'] if r['ok']])}
-            elif s['here']['can_trade'] and any(g['stock'] and g['need'] for g in s['here']['goods']):
-                a = {'type': 'goods', 'good': next(g['good'] for g in s['here']['goods'] if g['stock'] and g['need'])}
+            elif s['here']['can_trade'] and any(g['stock'] and g['need'] and hand.get(g['card'], 0) >= g['cost'] for g in s['here']['goods']):
+                a = {'type': 'goods', 'good': next(g['good'] for g in s['here']['goods'] if g['stock'] and g['need'] and hand.get(g['card'], 0) >= g['cost'])}
             else:
                 a = {'type': 'end'}
         status, body = call(data, 'act', {'code': code, 'token': tok, 'action': a})
@@ -178,6 +178,7 @@ def cards_check():
 def rules_check():
     """Bart 2026-12-07: any order in a turn, 1 blind card + 1 pick, capitals pay their card, close towns folded."""
     import pickle
+    from collections import deque
     from play import BOARD, Table
     from polosim import EDGES, INCOME
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
@@ -216,6 +217,13 @@ def rules_check():
     back = pickle.loads(pickle.dumps(old))
     assert back.board == BOARD and back.teams[0].town == 'hamadan' and back.stock['hamadan']['silk'] == 3
     assert 'saveh' not in back.stock and back.block is None
+    old = Table(seats, 13)                                 # saved before points and the three objective piles (Bart 12-09)
+    old.objs = deque(o for pile in old.__dict__.pop('piles') for o in pile)
+    for t in old.teams:
+        del t.pts
+    back = pickle.loads(pickle.dumps(old))
+    assert 'objs' not in back.__dict__ and sum(map(len, back.piles)) + sum(len(t.objs) for t in back.teams) == 45
+    assert all(t.pts == 0 for t in back.teams)
     deal_check()
     print('rules ok')
 
@@ -375,7 +383,7 @@ def economy_check():
     card a turn, the bank takes 4."""
     from collections import Counter
     from play import BANK, Nope, Table
-    from polosim import ANIMAL, EDGES
+    from polosim import ANIMAL, DIST, EDGES, NEAR, level, obj_pay
 
     def nope(a):
         try:
@@ -388,6 +396,7 @@ def economy_check():
     tb = Table(seats, 21)
     tb.opt.actions = 0
     assert all(len(t.objs) == 1 for t in tb.teams) and not getattr(tb, 'draft', None)
+    assert all(level(t.objs[0]) == 0 and DIST[t.town][t.objs[0][0]] >= NEAR for t in tb.teams)   # easy, never close by
     while tb.phase() == 'draw':
         tb.act({'type': 'draw', 'i': None})
     me = tb.you
@@ -396,7 +405,11 @@ def economy_check():
     me.objs = [(to, Counter(glass=2))]
     nope({'type': 'goods', 'good': 'jade'})                # not on the card
     tb.stock[me.town]['glass'] = 5
+    me.hand['boat'] = 1
+    nope({'type': 'goods', 'good': 'glass'})               # a good costs 2 cards of its colour (Bart 12-09)
+    me.hand['boat'] = 3
     tb.act({'type': 'goods', 'good': 'glass'})             # 1 glass from the start + 1 bought: the cargo is complete
+    assert me.hand['boat'] == 1
     nope({'type': 'goods', 'good': 'glass'})               # no spares
     specs, coins = sum(me.spec.values()), me.coins
     tb.act({'type': 'special'})                            # blind, the top card of the deck (Bart 12-09)
@@ -404,8 +417,11 @@ def economy_check():
     nope({'type': 'special'})                              # one a turn
     me.hand = Counter({a: BANK - 1 for a in ('horse', 'camel', 'donkey', 'boat')})
     nope({'type': 'bank', 'give': 'horse', 'get': 'boat'})
-    tb.act({'type': 'move', 'to': to})                     # arrives and delivers
+    coins, pay = me.coins, obj_pay((to, Counter(glass=2)), tb.opt.far)
+    tb.act({'type': 'move', 'to': to})                     # arrives and delivers: points, not coins
     assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.delivered
+    assert me.pts == pay and me.coins == coins and tb.score(me)[0] == pay
+    assert level(me.objs[0]) == 1 and DIST[to][me.objs[0][0]] >= NEAR     # then the mid pile
     assert sum(me.spec.values()) == specs + 2 and tb.phase() == 'act'   # the reward card came blind: nothing to choose
     back = EDGES[to][0]                                    # moving is always allowed (Bart 12-09), a second delivery waits
     me.hand[ANIMAL[back[1]]] += back[2]
@@ -436,6 +452,7 @@ def actions_check():
     to = next(x for x, land, n in EDGES[me.town] if land != 'water')
     me.objs = [(to, Counter(glass=3))]
     tb.stock[me.town]['glass'] = 5
+    me.hand['boat'] += 6
     tb.act({'type': 'goods', 'good': 'glass'})
     assert tb.page()['acts'] == [1, 2]
     tb.act({'type': 'thief', 'target': 1 - me.i})
