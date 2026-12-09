@@ -56,7 +56,7 @@ TOUR = [
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
      'Trade here too. Buy the goods on your card, sell a spare card, or take the city with your knights. '
-     'Travel and trade in any order until the clock runs out. After a delivery, your caravan rests until your next turn.'),
+     'Travel and trade in any order until the clock runs out. You can deliver once a turn.'),
     ('special', '#forsale', 'act', None,
      'Special cards cost four coins each, and you can buy one a turn. A knight helps you take a capital. A free passage lets you cross one kind of land '
      'for free that turn. The thief steals a card, and the saboteur blocks a road.'),

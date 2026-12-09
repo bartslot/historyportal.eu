@@ -374,7 +374,7 @@ def economy_check():
     card a turn, the bank takes 4."""
     from collections import Counter
     from play import BANK, Nope, Table
-    from polosim import EDGES
+    from polosim import ANIMAL, EDGES
 
     def nope(a):
         try:
@@ -401,10 +401,13 @@ def economy_check():
     me.hand = Counter({a: BANK - 1 for a in ('horse', 'camel', 'donkey', 'boat')})
     nope({'type': 'bank', 'give': 'horse', 'get': 'boat'})
     tb.act({'type': 'move', 'to': to})                     # arrives and delivers
-    assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.rested
+    assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.delivered
     while tb.rewards:
         tb.act({'type': 'reward', 'i': 0})
-    nope({'type': 'move', 'to': me.town == to and EDGES[to][0][0]})   # the caravan rests
+    back = EDGES[to][0]                                    # moving is always allowed (Bart 12-09), a second delivery waits
+    me.hand[ANIMAL[back[1]]] += back[2]
+    tb.act({'type': 'move', 'to': back[0], 'land': back[1]})
+    assert me.town == back[0] and me.deliveries == 1
     dealt = [x for x in tb.steps_() if x['kind'] == 'dealt' and x['who'] == me.i][-1]
     assert dealt['town'] == me.objs[0][0]
     tb.seat_i = 1 - me.i

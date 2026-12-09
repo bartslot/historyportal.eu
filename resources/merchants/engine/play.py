@@ -70,6 +70,7 @@ def cards_text(cards: dict) -> str:
     return ' and '.join(f'{n} {a}' + ('s' if n > 1 else '') for a, n in sorted(cards.items()))
 
 
+PLAY_ANY_TIME = ('thief', 'pass', 'sabotage', 'clear', 'claim', 'fortify')   # special cards, also before the draws are done
 BANK = 4          # cards the bank takes for 1 card of your choice (Bart 12-09: going far costs more; was 3)
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
 TRADE_SECS, TRADE_BONUSES = 20, 3   # an offer adds 20 s to the clock, at most 3 times a turn (Bart 12-07)
@@ -469,7 +470,7 @@ class Table(Game):
 
     def start_turn(self):
         self.turn_on, self.moved, self.auto_end, self.gave_up = True, False, False, False
-        self.fortified = self.cleared = self.rested = self.shopped = False
+        self.fortified = self.cleared = self.delivered = self.shopped = False
         self.trade_bonus = 0
         self.you.free = set()
         self.step('turn', self.you)
@@ -550,6 +551,8 @@ class Table(Game):
             raise Nope('It is not your turn.')
         elif kind == 'draw':
             self.draw_card(a.get('i'))
+        elif kind in PLAY_ANY_TIME:       # Bart 12-09: special cards play "any time" in your turn, the draw step too
+            self.play_special(kind, a)
         elif self.phase() == 'draw':
             raise Nope(f'Take {self.draws_left} more transport card{"s" if self.draws_left > 1 else ""} first.')
         elif kind == 'offer':
@@ -566,7 +569,13 @@ class Table(Game):
             self.buy_good(a['good'])
         elif kind == 'sell':
             self.sell_card(a.get('animal'))
-        elif kind == 'thief':
+        else:
+            self.trade(kind, a)
+        self.last_human = getattr(self, 'stepn', 0)
+        self.run()
+
+    def play_special(self, kind: str, a: dict):
+        if kind == 'thief':
             self.rob(int(a['target']))
         elif kind == 'pass':
             self.play_pass(a.get('card'))
@@ -575,9 +584,7 @@ class Table(Game):
         elif kind == 'clear':
             self.clear_road()
         else:
-            self.trade(kind, a)
-        self.last_human = getattr(self, 'stepn', 0)
-        self.run()
+            self.trade(kind, a)            # claim, fortify
 
     def play_pass(self, card):
         """Bart 2026-12-07: click a free passage to play it; its land costs nothing for the rest of the turn and the card
@@ -686,8 +693,6 @@ class Table(Game):
             raise Nope('Pay a road with transport cards or a free passage card.')
         if getattr(self, 'cleared', False):
             raise Nope('You cleared the saboteur this turn: travel on next turn.')
-        if getattr(self, 'rested', False):
-            raise Nope('Your caravan rests after a delivery: buy here or end your turn.')
         roads = sorted((e for e in EDGES[t.town] if e[0] == to and land in (None, e[1])), key=lambda e: (e[2], e[1] == 'water'))
         if not roads:
             raise Nope(f'No road from {name(t.town)} to {name(to)}.')
@@ -708,8 +713,11 @@ class Table(Game):
         owner = self.owner.get(to)
         self.say(f'{self.label(t)} travels to {name(to)}' + (f' and pays {tax} tax to {self.label(self.teams[owner])}' if tax else '') + '.')
         coins = t.coins
-        if self.deliver(t):         # Bart 12-09: one delivery a turn; buying here and ending the turn still go
-            self.rested = True
+        if getattr(self, 'delivered', False):     # Bart 12-09: one delivery a turn, but "moving should always be allowed"
+            if self.ready(t):
+                self.say(f'{self.label(t)} has the cargo for {name(to)}: it is delivered at the start of the next turn.')
+        elif self.deliver(t):
+            self.delivered = True
             self.say(f'{self.label(t)} delivers the cargo in {name(to)} for {t.coins - coins} coins.')
 
     def buy_good(self, good: str):
@@ -900,14 +908,14 @@ class Table(Game):
         p = self.state(self.cur)
         return {**p, 'you': None, 'watch': True, 'phase': 'over' if self.over else 'wait', 'hand': {}, 'objs': [],
                 'rewards': 0, 'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
-                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'rested': False, 'shopped': False, 'deal': None}
+                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'delivered': False, 'shopped': False, 'deal': None}
 
     def page(self) -> dict:
         t = self.you
         ph = self.phase()
         mine = ph not in ('wait', 'over')
         reach = []
-        if ph in ('draw', 'act') and not getattr(self, 'cleared', False) and not getattr(self, 'rested', False):   # also while drawing, to plan
+        if ph in ('draw', 'act') and not getattr(self, 'cleared', False):   # also while drawing, to plan
             for to, land, n in EDGES[t.town]:
                 ways, blocked = self.ways(t, land, n), self.block == frozenset((t.town, to))
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ways': ways, 'pass': PASS.get(land),
@@ -919,10 +927,11 @@ class Table(Game):
                  for g in VALUE if self.stock[here][g] or need[g]]
         # Bart 2026-12-07: "The rule either move or trade is bad. you can do everything but in the time limit."
         can_trade = ph == 'act'
+        can_play = ph in ('act', 'draw')   # special cards (PLAY_ANY_TIME)
         return {
             'phase': ph, 'round': self.rnd + 1, 'rounds': self.opt.rounds, 'draws_left': self.draws_left if mine else 0,
             'moved': mine and self.moved, 'cleared': mine and getattr(self, 'cleared', False),
-            'rested': mine and getattr(self, 'rested', False), 'shopped': mine and getattr(self, 'shopped', False),
+            'delivered': mine and getattr(self, 'delivered', False), 'shopped': mine and getattr(self, 'shopped', False),
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
             'you': t.i, 'cur': self.cur, 'cappts': self.opt.cappts,
             'teams': [{'i': x.i, 'name': self.label(x), 'colour': self.colours[x.i], 'ava': self.avas[x.i],
@@ -945,14 +954,14 @@ class Table(Game):
             'buycards': sorted(self.missing_cards()) if can_trade else [],
             'sell': SELL if ph == 'act' and TOWNS[here][3] == 'city' else 0,
             'fortify': [k for k, o in self.owner.items() if o == t.i and k not in self.fort]
-                       if can_trade and t.spec['fortify'] and not self.fortified else [],
+                       if can_play and t.spec['fortify'] and not self.fortified else [],
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
             'steps': [self.seen(x) for x in self.steps_()[-100:]], 'stepn': getattr(self, 'stepn', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
             'bank': BANK,
             'block': sorted(self.block) if getattr(self, 'block', None) else None,
             'inplay': sorted(PASS[l] for l in self.teams[self.cur].free if l in PASS) if self.turn_on else [],   # passes on the board
-            'can_clear': can_trade and bool(getattr(self, 'block', None)) and here in self.block and t.spec['knight'] > 0,
+            'can_clear': can_play and bool(getattr(self, 'block', None)) and here in self.block and t.spec['knight'] > 0,
             'deal': self.deal_offer, 'deal_done': getattr(self, 'deal_done', None), 'deadline': self.deadline, 'secs': getattr(self, 'turn_secs', 0),
         }
 
