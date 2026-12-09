@@ -417,7 +417,7 @@
   .wares { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
   .ware { height: auto; min-height: 44px; display: grid; grid-template-columns: auto auto 1fr; gap: 6px; align-items: center; padding: 6px 8px;
           background: var(--paper); color: var(--brown); border: 2px solid #b5893a; border-radius: 10px; text-align: left; }
-  .ware img.cc { width: 36px; height: 28px; object-fit: cover; border-radius: 5px; border: 3px solid; }
+  .ware img.c { width: 24px; }
   .ware .p { font: 800 18px Georgia, serif; }
   .ware .good { width: 40px; height: 40px; padding: 4px; justify-self: end; }
   .ware.need { box-shadow: 0 0 0 3px var(--amber); }
@@ -1162,8 +1162,8 @@ if (renderer) {
 'use strict';
 const API = '/api/merchants';
 const LAND = { steppe: '#3f8f2a', mountains: '#4f4f4f', desert: '#e07418', water: '#1d5fa3' };   // Bart 12-09: donkey dark grey
-// Bart 12-09: goods are bought with 2 transport cards of their colour: jade horses, glass boats, spices donkeys, silk camels
-const GOODS = { glass: LAND.water, silk: LAND.desert, spices: LAND.mountains, jade: LAND.steppe };
+// the goods' own colours again (Bart 12-09 play test: goods cost coins; rings in the transport cards' colours promised a link)
+const GOODS = { glass: '#1f6f9a', silk: '#b02a6b', spices: '#b5401f', jade: '#2f7d5b' };
 const RED = '#c4202a';       // Thief and Saboteur: cards played against another player
 const ANIMALS = ['horse', 'donkey', 'camel', 'boat'];
 // name, the small rule line, frame colour (Bart: "clean - mountains ... add the text small: 1 turn free travel")
@@ -1354,7 +1354,7 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
   // Bart 12-09: "how many glasses do i need?": one icon per good with its number; yours counts up as you carry them
   const icons = Object.entries(o.cargo).map(([g, n]) => { const have = mine ? Math.min(carry[g] || 0, n) : 0;
-    return el('span', { class: `need${have >= n ? ' done' : ''}` }, el('b', {}, have && have < n ? `${have}/${n}` : `${n}`), el('img', { src: `ui/good-${g}.webp?v=3`, alt: g })); });
+    return el('span', { class: `need${have >= n ? ' done' : ''}` }, el('b', {}, have && have < n ? `${have}/${n}` : `${n}`), el('img', { src: `ui/good-${g}.webp?v=4`, alt: g })); });
   const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points and ${o.coins ?? 5} coins.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp?v=${BUILD}`, alt: '' })),
     el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
@@ -1364,7 +1364,7 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
 }
 function goodTile(g, n, cls = '') {
   return el('div', { class: `good ${cls}`, style: `--g:${GOODS[g]}`, title: `${n} ${g}` },
-    el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), el('span', { class: 'n' }, String(n)));
+    el('img', { src: `ui/good-${g}.webp?v=4`, alt: g }), el('span', { class: 'n' }, String(n)));
 }
 
 // session ------------------------------------------------------------------------------------------------------------
@@ -1753,7 +1753,7 @@ function renderSeats() {
     bump(caps, was.owns, n);
     const goods = el('div', { class: 'goods' },
       ...Object.keys(GOODS).map(g => {
-        const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), String(k));
+        const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=4`, alt: g }), String(k));
         bump(chip, was.carry && (was.carry[g] || 0), k);
         return chip;
       }));
@@ -1837,10 +1837,10 @@ function drawTowns() {           // once per game: villages are plain circles, c
       lb.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
       hoverTown(lb, k);
       $('nm').append(lb);
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=3`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=4`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
     } else {
       grp.append(sv('circle', { cx: t.x, cy: t.y, r: 3.3, fill: '#f6ecd2', stroke: t.kind === 'port' ? '#1d5fa3' : '#2b1d10', 'stroke-width': 1.2 }));
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=3`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=4`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
     }
     grp.append(sv('circle', { cx: t.x, cy: t.y, r: 9, fill: 'transparent' }));         // a bigger target for small fingers
     grp.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
@@ -2034,7 +2034,7 @@ function cityInfo(k, pin = false) {
   const near = pin && !sabotaging && !playing && mine() && S.phase === 'act' && S.reach.some(r => r.to === k);
   box.replaceChildren(el('b', {}, t.name),
     goods.length ? el('div', { class: 'cgoods' }, ...goods.map(([g, n]) => el('span', { class: 'cg', style: `--g:${GOODS[g]}` },
-      el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), el('span', {}, String(n))))) : '',
+      el('img', { src: `ui/good-${g}.webp?v=4`, alt: g }), el('span', {}, String(n))))) : '',
     near ? el('button', { class: 'tgo', type: 'button', onclick: () => { cityInfo(false); openTown(k); } }, 'Travel here') : '');
   box.classList.toggle('pin', pin);
   box.dataset.k = k;
@@ -2110,10 +2110,10 @@ function renderHere() {
   const box = [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const why = g.goal ? 'Not in your goal city: bring it from another town.' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? `You have all the ${g.good} your card needs.` : `Your card needs no ${g.good}.`)
-      : !g.stock ? 'Sold out.' : (S.hand[g.card] || 0) < g.cost ? `1 ${g.good} costs ${g.cost} ${g.card} cards.` : S.phase === 'draw' ? 'Take your transport cards first.'
+      : !g.stock ? 'Sold out.' : me.coins < g.price ? `Too few coins: ${g.good} costs ${g.price}.` : S.phase === 'draw' ? 'Take your transport cards first.'
       : !trading ? 'It is not your turn.' : noAct() ? NOACT : null;   // Bart 12-09: no stuffed baskets
-    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !!why, why, onclick: () => act({ type: 'goods', good: g.good }), title: why ? null : `Buy 1 ${g.good} for ${g.cost} ${g.card} cards` },
-      el('span', { class: 'p' }, String(g.cost)), el('img', { class: 'cc', src: `pic/${g.card}.webp?v=${BUILD}`, alt: g.card, style: `border-color:${CARD[g.card][2]}` }), goodTile(g.good, g.stock));
+    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !!why, why, onclick: () => act({ type: 'goods', good: g.good }), title: why ? null : `Buy 1 ${g.good} for ${g.price} coins` },
+      el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock));
   })));
   else box.push(el('div', { class: 'note' }, 'No goods for sale here.'));
   const trade = el('div', { class: 'row', style: 'margin-top:6px' });
@@ -2136,7 +2136,7 @@ function renderHere() {
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
   $('stock').replaceChildren(el('table', { class: 'stock' },
-    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=3`, alt: g })))),
+    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=4`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
 let hinted = null;                // the objective card under the pointer: its hint survives a re-render
@@ -2168,7 +2168,7 @@ function drawHint(o) {            // Bart 12-09: the goods your card still needs
     const b = sv('g', { class: 'hint', style: `animation-delay:${i * 40}ms` });
     b.append(sv('circle', { cx: x, cy: y + 2 * u, r: r + u, fill: 'rgba(20, 12, 4, .45)' }),
              sv('circle', { cx: x, cy: y, r, fill: '#f6ecd2', stroke: GOODS[good], 'stroke-width': .18 * r }),
-             sv('image', { href: `ui/good-${good}.webp?v=3`, x: x - .72 * r, y: y - .72 * r, width: 1.44 * r, height: 1.44 * r }));
+             sv('image', { href: `ui/good-${good}.webp?v=4`, x: x - .72 * r, y: y - .72 * r, width: 1.44 * r, height: 1.44 * r }));
     g.append(b);
   }));
 }
@@ -2991,7 +2991,7 @@ function rules() {
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: you earn its points (nobody can take them), 5 coins, 1 special card and a new objective: first an easy one, then a medium one, then hard ones that earn more. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
-      'A good costs 2 transport cards of its colour: jade 2 horses, glass 2 boats, spices 2 donkeys, silk 2 camels.',
+      'Goods cost coins: glass 2, silk 3, spices 3, jade 4. Every delivery pays 5 coins.',
       'Coins buy transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
       'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',

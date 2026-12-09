@@ -20,7 +20,7 @@ try:
 except ImportError:
     build = None
 import polosim
-from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, STACK, STUCK, GOOD_CARD, GOOD_COST, Game, Team
+from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, STACK, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 # Card picture numbers from specs/2026-12-06-caravan-v4-card-art.md
@@ -727,16 +727,16 @@ class Table(Game):
             raise Nope('Your cargo must come from another town than its goal.')
         if not self.stock[t.town][good]:
             raise Nope(f'{name(t.town)} has no {good} left.')
-        card = GOOD_CARD[good]                  # Bart 12-09: goods are bought with 2 transport cards of their colour
-        if t.hand[card] < GOOD_COST:
-            raise Nope(f'1 {good} costs {GOOD_COST} {card} cards; you have {t.hand[card]}.')
+        price = VALUE[good]                     # Bart 12-09 play test: goods cost coins again
+        if t.coins < price:
+            raise Nope(f'1 {good} costs {price} coins; you have {t.coins}.')
         self.stock[t.town][good] -= 1
         t.carry[good] += 1
-        t.hand[card] -= GOOD_COST
-        self.discard += [card] * GOOD_COST
+        t.coins -= price
+        self.bank_in += price
         self.use_act()
         self.step('goods', t, town=t.town, goods={good: 1}, card=good)
-        self.say(f'{self.label(t)} buys 1 {good} in {name(t.town)} for {GOOD_COST} {card} cards.')
+        self.say(f'{self.label(t)} buys 1 {good} in {name(t.town)} for {price} coins.')
 
     def trade(self, kind: str, a: dict):
         t = self.you
@@ -897,10 +897,10 @@ class Table(Game):
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ways': ways, 'pass': PASS.get(land),
                               'ok': bool(ways) and not blocked, 'free': land in t.free, 'blocked': blocked})
         here, need = t.town, self.need_all(t)
-        wants = {g: [o[0] for o in t.objs if g in o[1]] for g in GOOD_CARD}     # 'goal': this good is not sold to you here
-        goods = [{'good': g, 'card': GOOD_CARD[g], 'cost': GOOD_COST, 'stock': self.stock[here][g], 'need': need[g],
+        wants = {g: [o[0] for o in t.objs if g in o[1]] for g in VALUE}     # 'goal': this good is not sold to you here
+        goods = [{'good': g, 'price': VALUE[g], 'stock': self.stock[here][g], 'need': need[g],
                   'goal': bool(wants[g]) and all(d == here for d in wants[g])}
-                 for g in GOOD_CARD if self.stock[here][g] or need[g]]
+                 for g in VALUE if self.stock[here][g] or need[g]]
         # Bart 2026-12-07: "The rule either move or trade is bad. you can do everything but in the time limit."
         can_trade = ph == 'act'
         can_play = ph in ('act', 'draw')   # special cards (PLAY_ANY_TIME)

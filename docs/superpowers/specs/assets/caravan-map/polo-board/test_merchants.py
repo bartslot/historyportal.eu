@@ -47,6 +47,7 @@ def play_turn(data, code, tok, rng, call=handle):
             a = {'type': 'draw', 'i': rng.choice([None, 0, 1])}
         else:
             hand = {k: n for k, n in s['hand'].items() if n}
+            coins = next(t['coins'] for t in s['teams'] if t['i'] == s['you'])
             if not s['deal'] and len(hand) >= 2 and rng.random() < 0.3:
                 give, want = rng.sample(sorted(hand), 1)[0], rng.choice(['horse', 'camel', 'donkey', 'boat'])
                 a = {'type': 'offer', 'give': {give: 1}, 'want': {want: 1}} if want != give else {'type': 'end'}
@@ -57,8 +58,8 @@ def play_turn(data, code, tok, rng, call=handle):
                 a = {'type': 'bank', 'give': give, 'get': rng.choice([k for k in ('horse', 'camel', 'donkey', 'boat') if k != give])}
             elif s['reach'] and any(r['ok'] for r in s['reach']) and not s['moved'] and rng.random() < 0.8:
                 a = {'type': 'move', 'to': rng.choice([r['to'] for r in s['reach'] if r['ok']])}
-            elif s['here']['can_trade'] and any(g['stock'] and g['need'] and hand.get(g['card'], 0) >= g['cost'] for g in s['here']['goods']):
-                a = {'type': 'goods', 'good': next(g['good'] for g in s['here']['goods'] if g['stock'] and g['need'] and hand.get(g['card'], 0) >= g['cost'])}
+            elif s['here']['can_trade'] and any(g['stock'] and g['need'] and coins >= g['price'] for g in s['here']['goods']):
+                a = {'type': 'goods', 'good': next(g['good'] for g in s['here']['goods'] if g['stock'] and g['need'] and coins >= g['price'])}
             else:
                 a = {'type': 'end'}
         status, body = call(data, 'act', {'code': code, 'token': tok, 'action': a})
@@ -383,7 +384,7 @@ def economy_check():
     card a turn, the bank takes 4."""
     from collections import Counter
     from play import BANK, Nope, Table
-    from polosim import ANIMAL, DELIVER_COINS, DIST, EDGES, NEAR, level, obj_pay
+    from polosim import ANIMAL, DELIVER_COINS, DIST, EDGES, NEAR, VALUE, level, obj_pay
 
     def nope(a):
         try:
@@ -405,11 +406,11 @@ def economy_check():
     me.objs = [(to, Counter(glass=2))]
     nope({'type': 'goods', 'good': 'jade'})                # not on the card
     tb.stock[me.town]['glass'] = 5
-    me.hand['boat'] = 1
-    nope({'type': 'goods', 'good': 'glass'})               # a good costs 2 cards of its colour (Bart 12-09)
-    me.hand['boat'] = 3
+    me.coins = VALUE['glass'] - 1
+    nope({'type': 'goods', 'good': 'glass'})               # goods cost coins (Bart 12-09 play test: "Coins")
+    me.coins, boats = 30, me.hand['boat']
     tb.act({'type': 'goods', 'good': 'glass'})             # 1 glass from the start + 1 bought: the cargo is complete
-    assert me.hand['boat'] == 1
+    assert me.coins == 30 - VALUE['glass'] and me.hand['boat'] == boats
     nope({'type': 'goods', 'good': 'glass'})               # no spares
     specs, coins = sum(me.spec.values()), me.coins
     tb.act({'type': 'special'})                            # blind, the top card of the deck (Bart 12-09)
@@ -453,7 +454,6 @@ def actions_check():
     to = next(x for x, land, n in EDGES[me.town] if land != 'water')
     me.objs = [(to, Counter(glass=3))]
     tb.stock[me.town]['glass'] = 5
-    me.hand['boat'] += 6
     tb.act({'type': 'goods', 'good': 'glass'})
     assert tb.page()['acts'] == [1, 2]
     tb.act({'type': 'thief', 'target': 1 - me.i})
