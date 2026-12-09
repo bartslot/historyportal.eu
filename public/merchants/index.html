@@ -151,6 +151,7 @@
 
   /* game layout ------------------------------------------------------------------------------------------------------ */
   #game { position: fixed; inset: 0; display: grid; grid-template-rows: 56px 40px 1fr auto; }
+  #game, #modal { zoom: var(--z, 1); }      /* fitZoom(): smaller on laptops (Bart 12-09) */
   #news { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; padding: 0 14px; overflow: hidden;
           border-bottom: 1px solid var(--line); background: #0d1424; font: 700 15px Georgia, serif; color: #f2e6c8; white-space: nowrap; }
   #newsmsg { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -277,12 +278,9 @@
   @media (max-height: 800px) {
     body:not(.phone) #game { grid-template-rows: 50px 30px 1fr auto; }
     body:not(.phone) #news { font-size: 14px; } body:not(.phone) #news .mc { height: 24px; --w: 32px; } body:not(.phone) #news .good { width: 24px; height: 24px; }
-    body:not(.phone) footer { min-height: 0; padding: 6px 16px 8px; }
+    body:not(.phone) footer { min-height: 0; padding: 6px 16px 8px; }      /* the cards keep their size: the whole game is zoomed (fitZoom) */
     body:not(.phone) .fan { min-height: 0; padding-top: 4px; }
-    body:not(.phone) #hand .mc, body:not(.phone) .specpile .mc { --w: 62px; }
-    body:not(.phone) #objective { height: 92px; } body:not(.phone) #objective .pile .mc { --w: 96px; }
-    body:not(.phone) .slot { width: 62px; margin-top: 4px; padding: 4px; font-size: 11px; }
-    body:not(.phone) #youseat { zoom: .8; }
+    body:not(.phone) #objective { height: 108px; } body:not(.phone) #objective .pile .mc { --w: 116px; }
   }
   #others .seat { flex: 1 1 0; min-width: 0; }
   #others .seat .goods { flex-wrap: wrap; }
@@ -1199,8 +1197,19 @@ function setPhone() {
   PHONE = PHONE_FORCE || PHONE_Q.matches;
   document.body.classList.toggle('phone', PHONE);
   if (!PHONE) document.body.classList.remove('drawer', 'sheet');
+  fitZoom();          // declared below; setPhone() first runs after it
 }
 PHONE_Q.addEventListener('change', setPhone);
+// Bart 12-09 play test: "the game looks much more logical when it's smaller" (tester: Windows laptop, 1366x768). Below
+// 1600x820 the game and its windows are drawn smaller, as if the browser zoomed out, down to 80%. Z for the few places that
+// turn screen pixels into the game's own (a card sliding inside the zoomed game); cards lifted onto the page take their
+// size from the screen (ghost()).
+let Z = 1;
+function fitZoom() {
+  Z = PHONE ? 1 : Math.max(.8, Math.min(1, innerHeight / 820, innerWidth / 1600));
+  document.documentElement.style.setProperty('--z', String(Z));
+}
+addEventListener('resize', fitZoom);
 setPhone();
 // Bart 12-07: "use elevenlabs to create short game sounds ... Especially rewards, and short and subtle tick sounds when you
 // select something". Made with ElevenLabs sound effects, trimmed and levelled (sfx/*.mp3); the sound button mutes them.
@@ -2314,7 +2323,7 @@ function renderDraw() {
   if (turnSeen !== key && MOTION) {
     turnSeen = key;
     const d = deck.getBoundingClientRect();
-    cards.forEach((c, i) => flipIn(c, d.left - c.getBoundingClientRect().left, .1 + i * .12));
+    cards.forEach((c, i) => flipIn(c, (d.left - c.getBoundingClientRect().left) / Z, .1 + i * .12));
     gsap.from(p.querySelector('.cap'), { opacity: 0, y: 6, duration: .3, delay: .1 + cards.length * .12 + .2, clearProps: 'all' });
   }
   turnSeen = key;
@@ -2478,6 +2487,7 @@ function ghost(r, g) {               // a copy of a card, loose on top of the pa
   g.classList.remove('pick', 'lit');
   g.querySelector('.price')?.remove();
   Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: 0, zIndex: 50, pointerEvents: 'none' });
+  if (Z !== 1) g.style.setProperty('--w', `${r.width}px`);     // out of the zoomed game: the card's own sizes follow the screen size
   document.body.append(g);
   gsap.set(g, { transformPerspective: 800, boxShadow: g.classList.contains('chosen') ? '0 0 0 4px #f2c14e, 0 0 30px 8px rgba(242, 193, 78, .65)' : '0 18px 30px rgba(2, 6, 23, .55)' });   // a picked reward keeps its glow
   return g;
