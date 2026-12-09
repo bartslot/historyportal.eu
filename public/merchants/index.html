@@ -231,14 +231,13 @@
   aside section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
   aside h2 { margin: 0 0 8px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; gap: 8px; }
   aside h2 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
-  /* the town you are in: City (who owns it, what it gives, claim it) and Market (everything you buy), Bart 12-07 */
+  /* the town you are in, one panel (Bart 12-09: switching City/Market "was not logical"; a tester kept clicking Market while on it):
+     who owns it, what it gives, claim it, then everything you buy */
   #townpic { display: block; width: calc(100% + 28px); height: 120px; margin: -12px -14px 10px; object-fit: cover; }
   #townbox .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   #townbox .thead h2 { margin: 0; font-size: 26px; line-height: 1.1; }
   #townstate { margin-left: auto; font-size: 13px; color: var(--mute); text-align: right; }
-  #townbox .tabs { margin: 0 0 10px; }
-  #townbox .tabs[hidden] { display: none; }
-  #townbox .tabs button { min-width: 88px; }
+  #citytab:not(:empty) { margin-bottom: 14px; }
   #townbox h3 { margin: 14px 0 6px; font: 700 15px Georgia, serif; color: #f2e6c8; display: flex; align-items: center; }
   #townbox h3 .note { font: 500 12px system-ui, sans-serif; margin-left: auto; }
   .tline { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; }
@@ -253,8 +252,6 @@
   button.claim:is(:disabled, [aria-disabled="true"]) { opacity: .5; filter: grayscale(.8); }
   button.claim .kn { grid-area: 1 / 3 / 3; display: flex; align-items: center; gap: 4px; font: 700 18px Georgia, serif; color: #f2e6c8; }
   button.claim .kn img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; }
-  .tovisit { width: 100%; height: 44px; margin-top: 12px; gap: 8px; background: var(--amber); color: #1d140a; border-color: var(--amber); font-weight: 700; }
-  .tovisit svg.i { width: 18px; height: 18px; }
   /* your cards: the same navy panel as the side panel (Bart 2026-12-07: the brown "table" was not a table) */
   body.watch footer, body.watch #townbox, body.watch #steps { display: none; }   /* the admin watches (Bart 12-07) */
   .playtoo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; }
@@ -1035,9 +1032,8 @@
         <img id="townpic" alt="" hidden>
         <div class="thead"><h2 id="herehead">Here</h2><span id="townstate"></span></div>
         <div id="herewarn"></div>
-        <div class="tabs" role="tablist"><button id="tabcity" type="button" role="tab">City</button><button id="tabmarket" type="button" role="tab">Market</button></div>
-        <div id="citytab" role="tabpanel" aria-labelledby="tabcity"></div>
-        <div id="markettab" role="tabpanel" aria-labelledby="tabmarket"><div id="here"></div>
+        <div id="citytab"></div>
+        <div id="markettab"><div id="here"></div>
           <h3>Special cards <span class="note" id="salenote"></span></h3><div class="forsale" id="forsale"></div><div class="note" id="salehint"></div></div>
       </section>
       <section><h2>Cities and stock</h2><div id="stock"></div></section>
@@ -2020,16 +2016,6 @@ function hoverTown(node, k) {
 function townTap(k) { if (PHONE) cityInfo(k, true); else { cityInfo(false); openTown(k); } }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
-let townTab = 'market', townAt = null;      // arriving in a town opens its Market (Bart 12-07)
-function showTab(tab) {
-  townTab = tab;
-  for (const k of ['city', 'market']) {
-    const on = k === tab;
-    $('tab' + k).classList.toggle('on', on); $('tab' + k).setAttribute('aria-selected', on); $(k + 'tab').hidden = !on;
-  }
-}
-$('tabcity').onclick = () => showTab('city');
-$('tabmarket').onclick = () => showTab('market');
 // on a phone the city panel is a drawer: the header button carries the town's name, lit when you can trade there, and the
 // drawer opens by itself when you arrive in a city on your turn
 let hereSeen = null;
@@ -2058,7 +2044,6 @@ function setDrawer(on) { document.body.classList.toggle('drawer', on); if (on) d
 function setSheet(on) { document.body.classList.toggle('sheet', on); if (on) document.body.classList.remove('drawer'); }
 function renderHere() {
   const h = S.here, me = S.teams[S.you], trading = S.phase === 'act', mineCap = h.owner === S.you;
-  if (h.town !== townAt) { townAt = h.town; townTab = 'market'; }
   $('herehead').textContent = h.name;
   phoneHere(h);
   const pic = $('townpic');          // cities have a picture (the square towns), small towns none
@@ -2082,17 +2067,10 @@ function renderHere() {
       cs, el('b', {}, `Claim ${h.name}`),
       el('span', { class: 'kn' }, el('img', { src: `pic/knight.webp?v=${BUILD}`, alt: 'knights' }), String(n))));
   }
-  const acts = el('div', { class: 'row', style: 'margin-top:10px' });
-  if (acts.children.length) city.push(acts);
-  city.push(el('button', { class: 'tovisit', type: 'button', onclick: () => showTab('market') }, 'Visit market', icon('arrow')));
   $('citytab').replaceChildren(...city);
-  // Bart 12-07: no tabs when there is only a market: a town nobody can capture and nothing to do there but trade
-  const tabs = h.capital || acts.children.length > 0;
-  $('townbox').querySelector('.tabs').hidden = !tabs;
-  if (!tabs) showTab('market');
 
   // Market: everything you buy
-  const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
+  const box = [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
     const why = g.goal ? 'Not in your goal city: bring it from another town.' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? `You have all the ${g.good} your card needs.` : `Your card needs no ${g.good}.`)
       : !g.stock ? 'Sold out.' : (S.hand[g.card] || 0) < g.cost ? `1 ${g.good} costs ${g.cost} ${g.card} cards.` : S.phase === 'draw' ? 'Take your transport cards first.'
@@ -2117,7 +2095,6 @@ function renderHere() {
     pick: e => deal(e.currentTarget, { type: 'special' }) }));
   $('salenote').textContent = '';
   $('salehint').textContent = '';
-  showTab(townTab);
 }
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
