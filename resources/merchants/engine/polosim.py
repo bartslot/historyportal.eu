@@ -15,7 +15,7 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
   goods are bought on arrival and the team stops there (--buy deal: buying is a DEAL).
   DEAL (in your town, all in one turn): buy goods, buy special cards (cities only), take the town with knights,
   fortify one of your towns, buy a missing transport card for STUCK coins (taken from the stack, never made).
-- Goods: glass, silk, spices, jade, bought with GOOD_COST transport cards of their colour (GOOD_CARD), paid at the goal (PAY). Only the producer restocks
+- Goods: glass, silk, spices, jade, each its own price in coins (VALUE), paid at the goal (PAY). Only the producer restocks
   (PRODUCERS); a delivered good stays in the city and can be bought there, but does not restock. You may not buy your
   cargo in its own goal city.
 - Objective: a cargo of 2 or 3 goods to a city, paid half of PAY a good (12-09 later: "make payouts much less"; was 2/3) (Bart, 2026-12-09: "the payout per trip should
@@ -68,8 +68,7 @@ SPECIALS = Counter({'knight': 15, 'fortify': 6, 'pass_mountains': 2, 'pass_stepp
                     'saboteur': 3})   # Bart 2026-12-07: the Saboteur blocks a road with the one tile until a knight clears it
 # Bart 12-09: "You should buy goods with transport cards ... 2 horses for 1 jade", "Camels, they equal silk": a good costs
 # 2 cards of its colour, so coins only come in by delivering (and taxes). It was coins: 2/3/3/4.
-GOOD_CARD = {'glass': 'boat', 'silk': 'camel', 'spices': 'donkey', 'jade': 'horse'}
-GOOD_COST = 2
+VALUE = {'glass': 2, 'silk': 3, 'spices': 3, 'jade': 4}     # coins (Bart 12-09 play test: "Coins"; 2 cards of the good's colour was not logical)
 PAY = {'glass': 3, 'silk': 5, 'spices': 6, 'jade': 8}                  # draft, paid a good on delivery
 PRODUCERS = {'venice': ('glass', 3, 1), 'damascus': ('glass', 3, 1),        # Bart 12-07: no glass in Aleppo
              'yazd': ('silk', 3, 1), 'isfahan': ('silk', 3, 1), 'hormuz': ('spices', 4, 2),
@@ -81,6 +80,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
+DELIVER_COINS = 5   # Bart 12-09: "You should get some money for every delivery. so you can progress in the game"
 STUCK = 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
 assert set(REGION_OF) == set(TOWNS), set(TOWNS) ^ set(REGION_OF)
 
@@ -167,7 +167,7 @@ def make_objectives(rng: random.Random, n: int = 15) -> list:
     piles = [deque(), deque(), deque()]
     while min(map(len, piles)) < n:
         dest = rng.choice(CITIES)
-        kinds = rng.sample(list(GOOD_CARD), rng.choice((1, 2)))
+        kinds = rng.sample(list(VALUE), rng.choice((1, 2)))
         cargo = Counter(kinds[i % len(kinds)] for i in range(rng.choice((2, 3))))
         if PRODUCERS.get(dest, (None,))[0] in cargo or reach((dest, cargo)) < MIN_REACH:
             continue
@@ -490,7 +490,7 @@ class Game:
 
     def pick_one(self, t: Team):
         legs = self.route(t, self.goal(t))
-        want = Counter({GOOD_CARD[g]: n * GOOD_COST for g, n in self.missing(t).items()})    # the cargo's cards too
+        want = Counter()
         for _, land, n in legs:
             want[ANIMAL[land]] += n
         want -= t.hand
@@ -547,6 +547,8 @@ class Game:
         dest, cargo = o
         pay = obj_pay(o, self.opt.far)
         t.pts += pay
+        t.coins += DELIVER_COINS
+        self.bank_out += DELIVER_COINS
         t.carry -= cargo
         self.stock[dest] += cargo
         t.deliveries += 1
@@ -565,14 +567,13 @@ class Game:
         if t.town == t.obj[0]:
             return 0
         for g, n in self.missing(t).items():
-            card = GOOD_CARD[g]
-            k = min(n, self.stock[t.town][g], t.hand[card] // GOOD_COST, self.act_left())
+            k = min(n, self.stock[t.town][g], t.coins // VALUE[g], self.act_left())
             if k:
                 self.use_act(k)
                 self.stock[t.town][g] -= k
                 t.carry[g] += k
-                t.hand[card] -= k * GOOD_COST
-                self.discard += [card] * (k * GOOD_COST)
+                t.coins -= k * VALUE[g]
+                self.bank_in += k * VALUE[g]
                 bought += k
         return bought
 
@@ -580,7 +581,7 @@ class Game:
         if TOWNS[t.town][3] != 'city':
             return
         price, p, k = self.opt.knight, t.persona, t.spec['knight']
-        spare = t.coins >= price
+        spare = t.coins >= price + sum(VALUE[g] * n for g, n in self.missing(t).items())    # bots keep the money for their cargo
         want = spare and {'han': k < 3, 'warlord': k < 4, 'balanced': not k,      # a blind card is most often a knight
                           'eco': not k and obj_pay(t.obj, self.opt.far) >= 8}.get(p, False)
         if want and self.act_left() and (self.sdeck or self.sdiscard):   # one a turn (Bart 12-09)
