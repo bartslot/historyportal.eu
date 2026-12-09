@@ -22,7 +22,7 @@ use Symfony\Component\Process\Process;
  */
 class MerchantsController extends Controller
 {
-    public const OPS = ['new', 'join', 'ava', 'start', 'bots', 'act', 'botplay', 'tick', 'leave'];
+    public const OPS = ['new', 'join', 'ava', 'start', 'bots', 'act', 'botplay', 'tick', 'leave', 'kick', 'again'];
 
     private const TIMEOUT_SECONDS = 20;
 

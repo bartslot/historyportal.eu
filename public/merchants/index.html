@@ -118,6 +118,9 @@
   .seatlist div { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 10px; background: var(--panel2); font-weight: 600; }
   .seatlist .tag { margin-left: auto; font-size: 12px; color: var(--mute); font-weight: 500; }
   .seatlist img { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); flex: none; }
+  .seatlist .kick { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; display: grid; place-items: center; }   /* the host takes a player out */
+  .seatlist .tag + .kick { margin-left: -2px; }
+  .seatlist .kick svg, .seat .bot svg { width: 14px; height: 14px; }
   /* Bart 2026-12-07: pick a merchant, play in the colour of their clothes; one someone holds can't be picked */
   /* a merchant sits on their own colour, darker, laid over paper (Bart 12-07) */
   img.ava { background: color-mix(in srgb, var(--ac) 45%, #000) url(ui/paper.webp) center / cover; background-blend-mode: overlay; }
@@ -319,7 +322,8 @@
   .seat .goods span { position: relative; display: inline-flex; align-items: center; }
   .seat .goods img { width: 16px; height: 16px; object-fit: contain; }
   .seat .goods .none { color: #6b5a44; } .seat .goods .none img { opacity: .35; }
-  .seat .bot { position: absolute; right: 4px; top: 2px; height: 26px; font-size: 12px; padding: 0 8px; }
+  .seat .bot { position: absolute; right: -9px; top: -9px; z-index: 2; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: grid; place-items: center; }   /* the host takes a player out */
+  @media (hover: hover) { .seat .bot { opacity: 0; transition: opacity .15s; } .seat:hover .bot, .seat .bot:focus-visible { opacity: 1; } }
   .seat.you { max-width: none; }
   .seat.you .sid { gap: 10px; padding: 5px 14px 5px 6px; }
   .seat.you .sava { width: 40px; height: 40px; }
@@ -1374,6 +1378,14 @@ const store = {
   set(v) { const s = JSON.stringify(v); sessionStorage.setItem('mb-seat', s); localStorage.setItem('mb-seat', s); },
   clear() { sessionStorage.removeItem('mb-seat'); localStorage.removeItem('mb-seat'); },
 };
+async function playAgain(e) {     // Bart 12-09: everyone back in one lobby, same names and merchants; the host starts
+  if (!ME) return leaveGame();
+  e.currentTarget.disabled = true;
+  const res = await post('again', { code: ME.code, token: ME.token });
+  if (res.error) return leaveGame();       // no next lobby for this seat: the start screen, as New game did
+  store.set({ code: res.code, token: res.token, name: ME.name });
+  location.href = `${location.pathname}?code=${res.code}`;
+}
 const leaveGame = async () => {    // Bart 12-07: "when a live player leaves, its seat will go to a bot. so people can continue playing"
   if (ME) await post('leave', { code: ME.code, token: ME.token });
   store.clear(); location.href = location.pathname;
@@ -1394,6 +1406,7 @@ async function post(op, body) {
 let V = -1, skew = 0, pollTimer = null, polling = false;
 function take(page) {           // every page from the server comes through here
   if (!page || page.error) return;
+  if (page.gone) return lost(page.gone);       // the host took this seat out
   if (typeof page.now === 'number') skew = page.now - Date.now() / 1000;
   V = page.v;
   if (tour) {                     // the walkthrough holds the screen: keep the page for later, unless it needs you now
@@ -1434,7 +1447,7 @@ async function poll() {
   pollTimer = setTimeout(poll, document.hidden ? 4000 : 1500);   // a class of 30 on shared hosting: ~20 reads a second
 }
 function lost(msg) {
-  ME = null; store.clear();
+  ME = null; store.clear(); closeModal();
   $('game').hidden = true; $('lobby').hidden = true; $('start').hidden = false;
   $('joinerr').textContent = msg || 'That game is gone. Pick another one from the list.';
   startStep(2);
@@ -1442,6 +1455,7 @@ function lost(msg) {
 }
 function enter(res, name) {
   ME = { code: res.code, token: res.token, name };
+  if (name) localStorage.setItem('mb-name', name);
   store.set(ME);
   history.replaceState(null, '', `?code=${res.code}`);
   take(res);
@@ -1453,11 +1467,12 @@ let botN = 2, startedNow = false;
 const BOT_ORDER = ['balanced', 'han', 'eco', 'warlord', 'traveller'];
 function bootStart() {
   const saved = store.get(), q = new URLSearchParams(location.search).get('code');
-  $('pname').value = (saved && saved.name) || '';
+  $('pname').value = (saved && saved.name) || localStorage.getItem('mb-name') || '';   // Bart 12-09: no typing your name again for each game
   if (avaWish.get() === null) avaWish.set(Math.floor(Math.random() * AVA.length));
   const drawAvas = () => avaPicker($('navas'), avaWish.get(), {}, i => { avaWish.set(i); drawAvas(); });
   drawAvas();
-  $('whoform').onsubmit = e => { e.preventDefault(); startStep(2); };
+  $('whoform').onsubmit = e => { e.preventDefault(); localStorage.setItem('mb-name', $('pname').value.trim()); startStep(2); };
+  if ($('pname').value.trim()) startStep(2);
   $('whoback').onclick = () => startStep(1);
   if (MOTION) {
     gsap.from('.hero', { y: -18, opacity: 0, duration: .6, ease: 'power2.out' });
@@ -1539,7 +1554,9 @@ function showLobby(p) {
     : p.host ? 'You are the host. Start when everyone is in.' : `You are in. Waiting for ${p.hostname || p.seats[0].name} to start the game.`;
   $('lobbycount').textContent = `${p.seats.length} of ${p.max}`;
   $('lobbyseats').replaceChildren(...p.seats.map((s, i) => el('div', { style: `--c:${s.colour}` }, avaImg(s.ava), s.name,
-    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 && !p.run ? 'host' : i === p.you ? 'you' : ''))));
+    el('span', { class: 'tag' }, s.kind === 'bot' ? 'bot' : i === 0 && !p.run ? 'host' : i === p.you ? 'you' : ''),
+    p.host && s.kind === 'human' && i !== p.you      // Bart 12-09: the host or teacher can take a player out
+      ? el('button', { type: 'button', class: 'kick', title: `Take ${s.name} out`, 'aria-label': `Take ${s.name} out of this game`, onclick: () => lobbyOp('kick', { seat: i, name: s.name }) }, icon('x')) : null)));
   $('lavas').closest('.box').hidden = p.you == null;            // the admin has no seat, so no merchant
   if (p.you != null) {
     const holders = Object.fromEntries(p.seats.filter((s, i) => s.kind === 'human' && i !== p.you).map(s => [s.ava, s.name]));
@@ -1767,8 +1784,8 @@ function renderSeats() {
     shown[t.i].lead = !!crown;
     const a = answers[t.i];
     if (S.deal && S.deal.from === S.you && a) box.append(el('span', { class: 'ans', style: `background:${a === 'yes' ? 'var(--ok)' : 'var(--bad)'}` }, icon(a === 'yes' ? 'check' : 'x')));
-    if (!me && t.human && S.host && S.phase !== 'over' && t.i === S.cur && !playing)
-      box.append(el('button', { class: 'bot', title: 'Let a bot play this seat (when a player has left)', onclick: () => botplay(t.i) }, 'Bot'));
+    if (!me && t.human && S.host && S.phase !== 'over' && !playing)
+      box.append(el('button', { class: 'bot', title: `Take ${t.name} out: a bot plays on`, 'aria-label': `Take ${t.name} out of the game`, onclick: () => kickSeat(t.i) }, icon('x')));
     return box;
   };
   const at = all.find(t => t.i === active), chip = $('turn');      // whose turn it is, in their colour
@@ -1780,9 +1797,9 @@ function renderSeats() {
   $('others').replaceChildren(...all.filter(t => t.i !== S.you).map(seatEl));
   $('youseat').replaceChildren(...(S.you == null ? [] : [seatEl(all[S.you])]));     // the admin has no seat
 }
-async function botplay(i) {
-  if (!confirm(`Let a bot play for ${S.teams[i].name} for the rest of the game?`)) return;
-  const res = await post('botplay', { code: ME.code, token: ME.token, seat: i });
+async function kickSeat(i) {      // Bart 12-09: "the boot player option for the host/teacher"
+  if (!confirm(`Take ${S.teams[i].name} out of the game? A bot plays the seat from now on.`)) return;
+  const res = await post('kick', { code: ME.code, token: ME.token, seat: i, name: S.teams[i].name });
   if (res.error) flash(res.error); else take(res);
 }
 function countUp(b, from, to) {
@@ -2341,7 +2358,7 @@ function timeUp() {          // Bart 12-07: "modals stay open if the player time
   if (!['over', 'robber'].includes($('modal').dataset.kind)) closeModal();
 }
 
-// Bart 12-07, Figma 1102-329 (a painted idea): a podium, the winner in the middle and highest, the rest in rows, New game
+// Bart 12-07, Figma 1102-329 (a painted idea): a podium, the winner in the middle and highest, the rest in rows, Play again
 function gameOver() {
   if ($('modal').dataset.kind === 'over') return;
   const ranked = [...S.teams].sort((a, b) => b.score - a.score || b.deliveries - a.deliveries);
@@ -2370,7 +2387,7 @@ function gameOver() {
     el('div', { class: 'gstage' }, ...order.map(step)),
     ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { class: 'gwhost', style: `--c:${t.colour}`, tabindex: '0' },
       why(t), el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, cup(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t))))) : null,
-    el('button', { class: 'gnew', onclick: leaveGame }, 'New game')));
+    el('button', { class: 'gnew', onclick: playAgain }, 'Play again')));
   $('modal').dataset.kind = 'over';
   if (!MOTION) return;
   const g = $('modalbox');
