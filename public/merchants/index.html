@@ -1360,7 +1360,7 @@ function cityCardMc(k, cls = '') {
 function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
   const carry = mine ? S.teams[S.you].carry : {};
   const icons = Object.entries(o.cargo).flatMap(([g, n]) => Array.from({ length: n }, (_, j) =>
-    el('img', { src: `ui/good-${g}.webp?v=2`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
+    el('img', { src: `ui/good-${g}.webp?v=3`, alt: g, class: mine && j < (carry[g] || 0) ? 'done' : null })));
   const c = el('div', { class: `mc obj ${cls} ${pick ? 'pick' : ''}`, style: '--frame:#b5893a', title: `Destination ${o.name}: ${goodsText(o.cargo)}. ${o.pay} points.` },
     el('div', { class: 'art' }, el('img', { src: `pic/${o.dest}.webp?v=${BUILD}`, alt: '' })),
     el('div', { class: 'plate' }, el('div', { class: 'kick' }, 'Destination'), el('div', { class: 'nm obj', style: `--n:${o.name.length}` }, o.name),
@@ -1370,7 +1370,7 @@ function objectiveCard(o, { mine = false, pick = null, cls = '' } = {}) {
 }
 function goodTile(g, n, cls = '') {
   return el('div', { class: `good ${cls}`, style: `--g:${GOODS[g]}`, title: `${n} ${g}` },
-    el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), el('span', { class: 'n' }, String(n)));
+    el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), el('span', { class: 'n' }, String(n)));
 }
 
 // session ------------------------------------------------------------------------------------------------------------
@@ -1754,7 +1754,7 @@ function renderSeats() {
     bump(caps, was.owns, n);
     const goods = el('div', { class: 'goods' },
       ...Object.keys(GOODS).map(g => {
-        const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), String(k));
+        const k = t.carry[g] || 0, chip = el('span', { class: k ? '' : 'none', title: `${k} ${g}` }, el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), String(k));
         bump(chip, was.carry && (was.carry[g] || 0), k);
         return chip;
       }));
@@ -1838,10 +1838,10 @@ function drawTowns() {           // once per game: villages are plain circles, c
       lb.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
       hoverTown(lb, k);
       $('nm').append(lb);
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=3`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
     } else {
       grp.append(sv('circle', { cx: t.x, cy: t.y, r: 3.3, fill: '#f6ecd2', stroke: t.kind === 'port' ? '#1d5fa3' : '#2b1d10', 'stroke-width': 1.2 }));
-      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
+      if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=3`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
     }
     grp.append(sv('circle', { cx: t.x, cy: t.y, r: 9, fill: 'transparent' }));         // a bigger target for small fingers
     grp.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
@@ -2034,7 +2034,7 @@ function cityInfo(k, pin = false) {
   const near = pin && !sabotaging && !playing && mine() && S.phase === 'act' && S.reach.some(r => r.to === k);
   box.replaceChildren(el('b', {}, t.name),
     goods.length ? el('div', { class: 'cgoods' }, ...goods.map(([g, n]) => el('span', { class: 'cg', style: `--g:${GOODS[g]}` },
-      el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), el('span', {}, String(n))))) : '',
+      el('img', { src: `ui/good-${g}.webp?v=3`, alt: g }), el('span', {}, String(n))))) : '',
     near ? el('button', { class: 'tgo', type: 'button', onclick: () => { cityInfo(false); openTown(k); } }, 'Travel here') : '');
   box.classList.toggle('pin', pin);
   box.dataset.k = k;
@@ -2155,7 +2155,7 @@ function renderHere() {
 function renderStock() {
   const cities = Object.entries(S.towns).filter(([, t]) => t.kind === 'city').sort((a, b) => a[1].name.localeCompare(b[1].name));
   $('stock').replaceChildren(el('table', { class: 'stock' },
-    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
+    el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=3`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
 let hinted = null;                // the objective card under the pointer: its hint survives a re-render
@@ -2187,7 +2187,7 @@ function drawHint(o) {            // Bart 12-09: the goods your card still needs
     const b = sv('g', { class: 'hint', style: `animation-delay:${i * 40}ms` });
     b.append(sv('circle', { cx: x, cy: y + 2 * u, r: r + u, fill: 'rgba(20, 12, 4, .45)' }),
              sv('circle', { cx: x, cy: y, r, fill: '#f6ecd2', stroke: GOODS[good], 'stroke-width': .18 * r }),
-             sv('image', { href: `ui/good-${good}.webp?v=2`, x: x - .72 * r, y: y - .72 * r, width: 1.44 * r, height: 1.44 * r }));
+             sv('image', { href: `ui/good-${good}.webp?v=3`, x: x - .72 * r, y: y - .72 * r, width: 1.44 * r, height: 1.44 * r }));
     g.append(b);
   }));
 }
