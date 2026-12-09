@@ -457,6 +457,10 @@ def actions_check():
             t.coins, t.spec = 40, Counter(thief=1, saboteur=1, knight=3)
             bots.turn(t)
             assert bots.acts <= 2, bots.acts
+    bot = next(t for t in bots.teams if t.i not in bots.humans)    # a knight with no action left: no crash, road stays shut
+    road = frozenset((bot.town, EDGES[bot.town][0][0]))
+    bots.acts, bots.block, bot.spec = 2, road, Counter(knight=1)
+    assert bots.clear(bot) is None and bots.block == road and bot.spec['knight'] == 1
     print('actions ok')
 
 

@@ -1571,6 +1571,8 @@ function render(s) {
   document.body.classList.toggle('watch', !!s.watch);     // the admin: the board and every seat, no hand, no town of their own
   if (!s.watch) { renderHere(); renderCards(); }
   renderDraw();                                          // yours to see during a replay too; clicks wait (body.playing)
+  const ci = $('cityinfo');                              // a pinned town card follows the new state; a hover one waits for the pointer
+  if (!ci.hidden) ci.classList.contains('pin') ? cityInfo(ci.dataset.k, true) : cityInfo(false);
   if (!replay && !celebrating) renderChoice();
   const wait = replay ? 'Wait for the moves to finish.' : s.phase === 'draw' ? 'Take your transport cards first.' : s.phase !== 'act' ? 'It is not your turn.' : null;
   setOff($('endbtn'), wait);
@@ -1947,6 +1949,7 @@ function cityInfo(k, pin = false) {
       el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), el('span', {}, String(n))))) : '',
     near ? el('button', { class: 'tgo', type: 'button', onclick: () => { cityInfo(false); openTown(k); } }, 'Travel here') : '');
   box.classList.toggle('pin', pin);
+  box.dataset.k = k;
   box.hidden = false;
   const r = document.querySelector(`#map .town[data-key="${k}"]`)?.getBoundingClientRect();
   if (!r) return;

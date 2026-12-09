@@ -427,6 +427,9 @@ class Table(Game):
 
     def deal_confirm(self, other: int):
         o = self.deal_offer
+        if not self.act_left():           # a yes after the offering player spent their last action
+            self.deal_offer = None
+            raise Nope('No actions left this turn: the trade is off.')
         t, x = self.teams[o['from']], self.teams[other]      # also when the yes comes from another seat's page
         if any(t.hand[a] < n for a, n in o['give'].items()) or any(x.hand[a] < n for a, n in o['want'].items()):
             self.deal_offer = None
@@ -652,6 +655,8 @@ class Table(Game):
 
     def clear(self, t: Team):
         road = super().clear(t)
+        if road is None:                  # no action left this turn
+            return None
         a, b = sorted(road)
         self.step('clear', t, road=[a, b])
         self.say(f'{self.label(t)} pays a knight and opens the road {name(a)} to {name(b)}.')

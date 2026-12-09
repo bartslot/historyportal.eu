@@ -715,7 +715,7 @@ class Game:
             self.deal(t)
             return
         legs = self.route(t, goal)
-        if self.block and t.town in self.block and t.spec['knight']:
+        if self.block and t.town in self.block and t.spec['knight'] and self.act_left():
             way = self.route(t, goal, blocked=False)
             if way and way[0][0] in self.block and (not legs or sum(n for *_, n in legs) > sum(n for *_, n in way) + 2):
                 self.clear(t)           # a knight opens the road; it costs this turn's travel
