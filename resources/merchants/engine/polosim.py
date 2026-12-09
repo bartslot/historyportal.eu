@@ -2,7 +2,7 @@
 numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 12]
                      [--hand 7] [--row 4] [--draw 3] [--buy arrive|deal] [--own capitals|all]
-                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 3] [--tax 2] [--cap 0]
+                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 4] [--tax 2] [--cap 0]
                      [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--sell] [--log]
 
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
@@ -18,7 +18,7 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
 - Goods: glass, silk, spices, jade, each its own price (VALUE) and pay at the goal (PAY). Only the producer restocks
   (PRODUCERS); a delivered good stays in the city and can be bought there, but does not restock. You may not buy your
   cargo in its own goal city.
-- Objective: a cargo of 2 or 3 goods to a city, paid 2/3 of PAY a good (Bart, 2026-12-09: "the payout per trip should
+- Objective: a cargo of 2 or 3 goods to a city, paid half of PAY a good (12-09 later: "make payouts much less"; was 2/3) (Bart, 2026-12-09: "the payout per trip should
   be much less"; half left a delivering bot poorer than it started). One objective each, dealt, never picked (Bart
   12-09: "more fun if you can't keep on picking the city next to you"); after a delivery the next one is dealt. A team
   that cannot pay for its cargo may give the objective up in a DEAL and is dealt a new one (it keeps its goods).
@@ -68,7 +68,7 @@ STACK = {'horse': 18, 'camel': 14, 'donkey': 30, 'boat': 18}   # Bart 12-06: "to
 # Bart 2026-12-07: free passages "very strong", fewer of them; the Thief takes 1 card blind from a rival's hand
 SPECIALS = Counter({'knight': 15, 'fortify': 6, 'pass_mountains': 2, 'pass_steppe': 2, 'pass_desert': 2, 'thief': 3,
                     'saboteur': 3})   # Bart 2026-12-07: the Saboteur blocks a road with the one tile until a knight clears it
-VALUE = {'glass': 1, 'silk': 2, 'spices': 2, 'jade': 3}                # draft buying price, by rarity
+VALUE = {'glass': 2, 'silk': 3, 'spices': 3, 'jade': 4}                # buying price, by rarity (Bart 12-09: all up; was 1/2/2/3)
 PAY = {'glass': 3, 'silk': 5, 'spices': 6, 'jade': 8}                  # draft, paid a good on delivery
 PRODUCERS = {'venice': ('glass', 3, 1), 'damascus': ('glass', 3, 1),        # Bart 12-07: no glass in Aleppo
              'yazd': ('silk', 3, 1), 'isfahan': ('silk', 3, 1), 'hormuz': ('spices', 4, 2),
@@ -80,7 +80,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
-SROW, STUCK = 3, 4   # Bart 12-09: transport cards "more expensive in the cities" (was 2)
+SROW, STUCK = 3, 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
 SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
 PREF = {'han': ['knight', 'fortify', 'saboteur', 'thief', 'pass_mountains', 'pass_steppe', 'pass_desert'],
         'warlord': ['knight', 'saboteur', 'thief', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
@@ -177,7 +177,7 @@ def reach(obj: tuple) -> int:
 def obj_pay(obj: tuple, far: int) -> int:
     """Goods pay plus far coins for every card of reach: a long trip pays more (Bart, 2026-12-06: Venice was never
     worth the trip)."""
-    return round((sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)) * 2 / 3)
+    return round((sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)) / 2)   # Bart 12-09: "much less" (was 2/3)
 
 
 def path(prev: dict, src: str, dst: str) -> list:
@@ -809,7 +809,7 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--hand', type=int, default=7)
     ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
     ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
-    ap.add_argument('--knight', type=int, default=3)
+    ap.add_argument('--knight', type=int, default=4)    # special card price (Bart 12-09: "special cards should cost 4 coins")
     ap.add_argument('--log', action='store_true')
     ap.add_argument('--row', type=int, default=3)    # Bart 2026-12-07: 3 face-up cards flip open beside the stack
     ap.add_argument('--draw', type=int, default=3)      # Bart 12-07: 1 blind, then pick 2 (was 1)
