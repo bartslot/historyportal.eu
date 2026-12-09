@@ -62,6 +62,13 @@ class MerchantsApiTest extends TestCase
             ->assertOk()->assertJson(['op' => 'ava', 'got' => ['ava' => 3]]);
     }
 
+    public function test_removing_a_player_and_playing_again_are_moves(): void
+    {
+        $this->postJson('/api/merchants/kick', ['code' => 'K7QP', 'seat' => 2])
+            ->assertOk()->assertJson(['op' => 'kick', 'got' => ['seat' => 2]]);
+        $this->postJson('/api/merchants/again', ['code' => 'K7QP'])->assertOk()->assertJson(['op' => 'again']);
+    }
+
     public function test_an_unknown_move_is_404(): void
     {
         $this->postJson('/api/merchants/hack', [])->assertNotFound();

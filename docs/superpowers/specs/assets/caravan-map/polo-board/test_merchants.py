@@ -379,6 +379,83 @@ def admin_check():
     print('admin ok')
 
 
+def end_now(data, code):
+    """Skip to the podium."""
+    with merchants.locked(data, code):
+        room = merchants.load(data, code)
+        room.table.over = True
+        merchants.save(data, room)
+
+
+def again_check():
+    """Bart 12-09: "I want that you immediately go back to the same lobby so the host can start the game". After the game
+    the first "Play again" opens one lobby with every player seated (same names, same merchants, same host and bots);
+    the others land in the same one."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': ['han'], 'secs': 60, 'ava': 4}))
+        code = host['code']
+        sem = ok(handle(data, 'join', {'code': code, 'name': 'Sem', 'ava': 7}))
+        ok(handle(data, 'start', {'code': code, 'token': host['token']}))
+        status, body = handle(data, 'again', {'code': code, 'token': sem['token']})
+        assert status == 400 and 'not over' in body['error'], body
+        end_now(data, code)
+        a = ok(handle(data, 'again', {'code': code, 'token': sem['token']}))
+        assert a['code'] != code and a['token'] != sem['token']
+        b = ok(handle(data, 'again', {'code': code, 'token': host['token']}))
+        assert b['code'] == a['code'] and b['token'] != a['token']           # one lobby for all, a seat each
+        lob = page(data, a['code'], b['token'])
+        assert lob['lobby'] and lob['host'] and lob['secs'] == 60 and lob['bots'] == ['han']
+        assert [(s['name'], s['ava']) for s in lob['seats'] if s['kind'] == 'human'] == [('Juf Anna', 4), ('Sem', 7)], lob['seats']
+        assert not page(data, a['code'], a['token'])['host']
+        assert ok(handle(data, 'again', {'code': code, 'token': sem['token']}))['token'] == a['token']   # asking twice: same seat
+        status, body = handle(data, 'again', {'code': code, 'token': 'x' * 24})
+        assert status == 400, body
+        # the teacher runs the game without a seat: the new lobby is hers too
+        adm = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': [], 'secs': 90, 'admin': True}))
+        ana = ok(handle(data, 'join', {'code': adm['code'], 'name': 'Ana'}))
+        ok(handle(data, 'join', {'code': adm['code'], 'name': 'Bo'}))
+        ok(handle(data, 'start', {'code': adm['code'], 'token': adm['token']}))
+        end_now(data, adm['code'])
+        t = ok(handle(data, 'again', {'code': adm['code'], 'token': adm['token']}))
+        lob = page(data, t['code'], t['token'])
+        assert lob['admin'] and lob['host'] and [s['name'] for s in lob['seats']] == ['Ana', 'Bo'], lob
+        assert page(data, t['code'], ok(handle(data, 'again', {'code': adm['code'], 'token': ana['token']}))['token'])['you'] == 0
+    print('again ok')
+
+
+def kick_check():
+    """Bart 12-09: "the boot player option for the host/teacher". In the lobby the seat goes; in a game a bot takes it.
+    The player who was taken out gets a page that says so (and can't play on)."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d)
+        host = ok(handle(data, 'new', {'name': 'Juf Anna', 'bots': [], 'secs': 90}))
+        code = host['code']
+        sem = ok(handle(data, 'join', {'code': code, 'name': 'Sem'}))
+        ana = ok(handle(data, 'join', {'code': code, 'name': 'Ana'}))
+        status, body = handle(data, 'kick', {'code': code, 'token': sem['token'], 'seat': 2})
+        assert status == 400 and 'host' in body['error'], body                # only the host
+        status, body = handle(data, 'kick', {'code': code, 'token': host['token'], 'seat': 0})
+        assert status == 400, body                                              # not yourself
+        status, body = handle(data, 'kick', {'code': code, 'token': host['token'], 'seat': 1, 'name': 'Ana'})
+        assert status == 400, body                                              # the list moved: not Sem by mistake
+        lob = ok(handle(data, 'kick', {'code': code, 'token': host['token'], 'seat': 1, 'name': 'Sem'}))
+        assert [s['name'] for s in lob['seats']] == ['Juf Anna', 'Ana'], lob['seats']
+        assert 'gone' in page(data, code, sem['token'])
+        status, body = handle(data, 'join', {'code': code, 'token': sem['token'], 'name': 'Sem'})
+        assert status == 400 and 'took you out' in body['error'], body          # a reload doesn't bring them back
+        assert ok(handle(data, 'join', {'code': code, 'name': 'Sem'}))['token'] != sem['token']   # from the list: a new seat
+        ok(handle(data, 'start', {'code': code, 'token': host['token']}))
+        i = next(i for i, m in enumerate(merchants.load(data, code).table.meta) if m.get('token') == ana['token'])
+        g = ok(handle(data, 'kick', {'code': code, 'token': host['token'], 'seat': i}))
+        t = merchants.load(data, code).table
+        assert i not in t.humans and not t.meta[i].get('token') and 'gone' in page(data, code, ana['token'])
+        status, body = handle(data, 'act', {'code': code, 'token': ana['token'], 'action': {'type': 'end'}})
+        assert status == 400, body
+        assert g['teams'][i]['name'] == 'Ana (bot)', g['teams'][i]['name']
+    print('kick ok')
+
+
 def economy_check():
     """Bart 12-09 after a game won 142 to 50: one dealt objective, only the goods it needs, one delivery and one special
     card a turn, the bank takes 4."""
@@ -486,6 +563,8 @@ if __name__ == '__main__':
     avatars_check()
     leave_check()
     admin_check()
+    again_check()
+    kick_check()
     open_games_check()
     cards_check()
     rules_check()

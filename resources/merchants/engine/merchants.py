@@ -141,11 +141,12 @@ def save(data: Path, room: Room):
     pages = data / room.code
     pages.mkdir(exist_ok=True)
     seats = room.table.meta if room.table else room.seats
-    for tok in [x.get('token') for x in seats] + [getattr(room, 'admin', None)]:
-        if tok:
-            out = pages / f'{tok}.json.tmp'
-            out.write_text(json.dumps(room.page(tok)))
-            out.replace(pages / f'{tok}.json')
+    pages_of = {tok: room.page(tok) for tok in [x.get('token') for x in seats] + [getattr(room, 'admin', None)] if tok}
+    pages_of.update({tok: {'gone': GONE, 'v': room.ver} for tok in getattr(room, 'gone', ())})   # taken out by the host
+    for tok, p in pages_of.items():
+        out = pages / f'{tok}.json.tmp'
+        out.write_text(json.dumps(p))
+        out.replace(pages / f'{tok}.json')
     (pages / 'ver.tmp').write_text(str(room.ver))
     (pages / 'ver.tmp').replace(pages / 'ver')
     # Bart 2026-12-07: "you should see active games in a list to get access". A lobby leaves a small public card
@@ -189,12 +190,12 @@ def handle(data: Path, op: str, body: dict) -> tuple:
     try:
         if op == 'new':
             return 200, new(data, body)
-        if op not in OPS:
+        if op not in OPS and op != 'again':
             return 404, {'error': 'Unknown request.'}
         code = clean_code(body.get('code'))
         with locked(data, code):
             room = load(data, code)
-            out = OPS[op](room, body)
+            out = again(data, room, body) if op == 'again' else OPS[op](room, body)
             save(data, room)
             return 200, out
     except Nope as e:
@@ -203,24 +204,31 @@ def handle(data: Path, op: str, body: dict) -> tuple:
         return 400, {'error': f'Bad request ({e}).'}
 
 
-def new(data: Path, body: dict) -> dict:
+def open_room(data: Path, make) -> Room:
+    """make(code) -> Room for a free code; saved before the code's lock lets go."""
     data.mkdir(parents=True, exist_ok=True)
-    sweep(data)
-    secs = int(body.get('secs', 90))
-    room = None
     for _ in range(50):
         code = ''.join(secrets.choice(CODE_CHARS) for _ in range(4))
         with locked(data, code):
             if (data / f'{code}.pickle').exists():
                 continue
-            room = Room(code, clean_name(body.get('name')), clean_bots(body.get('bots')), secs if secs in TIMERS else 90,
-                        body.get('ava'), admin=bool(body.get('admin')))
-            if body.get('start'):                     # play against the bots now, no lobby
-                start_table(room)
+            room = make(code)
             save(data, room)
-            break
-    if room is None:
-        raise Nope('No free game code. Try again.')
+            return room
+    raise Nope('No free game code. Try again.')
+
+
+def new(data: Path, body: dict) -> dict:
+    sweep(data)
+    secs = int(body.get('secs', 90))
+
+    def make(code):
+        room = Room(code, clean_name(body.get('name')), clean_bots(body.get('bots')), secs if secs in TIMERS else 90,
+                    body.get('ava'), admin=bool(body.get('admin')))
+        if body.get('start'):                     # play against the bots now, no lobby
+            start_table(room)
+        return room
+    room = open_room(data, make)
     return {'code': room.code, 'token': room.host, **room.page(room.host)}
 
 
@@ -228,6 +236,8 @@ def join(room: Room, body: dict) -> dict:
     tok = body.get('token')
     if room.is_admin(tok) or tok and any(x.get('token') == tok for x in (room.table.meta if room.table else room.seats)):
         return {'token': tok, **room.page(tok)}          # back after a reload or a closed laptop
+    if tok in getattr(room, 'gone', {}):
+        raise Nope(GONE)                                  # taken out by the host: not back in on a reload
     if room.table:
         raise Nope('This game has started. Pick an open game from the list.')
     if len(room.seats) + len(room.bots) >= MAX_SEATS:
@@ -343,8 +353,66 @@ def leave(room: Room, body: dict) -> dict:
     return {'left': True}
 
 
+def kick(room: Room, body: dict) -> dict:
+    """Bart 12-09: "the boot player option for the host/teacher". In the lobby the seat goes; in a game a bot plays it
+    on. The player taken out gets a page saying so; their seat token stops working."""
+    host_only(room, body)
+    i = int(body['seat'])
+    seats = room.table.meta if room.table else room.seats
+    if not 0 <= i < len(seats) or not seats[i].get('token'):
+        raise Nope('That is not a player.')
+    if body.get('name') not in (None, seats[i].get('name')):
+        raise Nope('That player is not in this game any more.')     # the list moved on (someone left) before the click
+    tok = seats[i]['token']
+    if tok == room.host:
+        raise Nope('You host this game: leave it instead.')
+    if room.table is None:
+        room.seats.pop(i)
+    elif room.table.over:
+        raise Nope('The game is over.')
+    else:
+        if i in room.table.humans:
+            room.table.to_bot(i)
+        seats[i]['token'] = None
+    room.gone = {**getattr(room, 'gone', {}), tok: True}
+    return room.page(room.host)
+
+
+def again(data: Path, room: Room, body: dict) -> dict:
+    """Bart 12-09: "I want that you immediately go back to the same lobby so the host can start the game". The first
+    "Play again" after a game opens one lobby with every player still in it seated in the same order (same names,
+    merchants, host, bots and timer); everyone who asks gets their seat in that same lobby."""
+    tok = body.get('token')
+    if not room.is_admin(tok):
+        room.seat_of(tok)
+    if room.table is None or not room.table.over:
+        raise Nope('The game is not over yet.')
+    if getattr(room, 'again', None) is None:
+        t = room.table
+        playing = {m['token'] for i, m in enumerate(t.meta) if i in t.humans and m.get('token')}
+        humans = [x for x in room.seats if x['token'] in playing]   # all seated now; the host takes out who doesn't come
+        admin = getattr(room, 'admin', None)
+        if not humans and not admin:
+            raise Nope('Everybody left this game. Open a new one.')
+
+        def make(code):
+            first = humans[0] if humans and not admin else {'name': room.admin_name, 'ava': None}
+            nxt = Room(code, first['name'], room.bots[:MAX_SEATS - len(humans)], room.secs, first['ava'], admin=bool(admin))
+            for x in humans[0 if admin else 1:]:
+                nxt.seats.append({'kind': 'human', 'name': x['name'], 'token': token(), 'ava': x['ava']})
+            return nxt
+        nxt = open_room(data, make)
+        new_toks = ([nxt.admin] if admin else []) + [x['token'] for x in nxt.seats]
+        old_toks = ([admin] if admin else []) + [x['token'] for x in humans]
+        room.again = {'code': nxt.code, 'tokens': dict(zip(old_toks, new_toks))}
+    if tok not in room.again['tokens']:
+        raise Nope('Your seat is not in the next game. Join it from the list.')
+    return {'code': room.again['code'], 'token': room.again['tokens'][tok]}
+
+
 OPS = {'join': join, 'ava': pick_ava, 'bots': set_bots, 'start': start, 'act': act, 'tick': tick, 'botplay': botplay,
-       'leave': leave}
+       'leave': leave, 'kick': kick}
+GONE = 'The host took you out of that game. Join another one from the list.'
 
 
 def read_page(data: Path, code: str, tok: str, v=None, after=None) -> tuple:
