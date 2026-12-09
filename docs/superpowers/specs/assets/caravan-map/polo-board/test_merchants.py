@@ -369,6 +369,49 @@ def admin_check():
     print('admin ok')
 
 
+def economy_check():
+    """Bart 12-09 after a game won 142 to 50: one dealt objective, only the goods it needs, one delivery and one special
+    card a turn, the bank takes 4."""
+    from collections import Counter
+    from play import BANK, Nope, Table
+    from polosim import EDGES
+
+    def nope(a):
+        try:
+            tb.act(a)
+        except Nope:
+            return
+        raise AssertionError(f'allowed {a}')
+
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 21)
+    assert all(len(t.objs) == 1 for t in tb.teams) and not getattr(tb, 'draft', None)
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    me = tb.you
+    me.coins = 30
+    to = next(x for x, land, n in EDGES[me.town] if land != 'water')
+    me.objs = [(to, Counter(glass=2))]
+    nope({'type': 'goods', 'good': 'jade'})                # not on the card
+    tb.stock[me.town]['glass'] = 5
+    tb.act({'type': 'goods', 'good': 'glass'})             # 1 glass from the start + 1 bought: the cargo is complete
+    nope({'type': 'goods', 'good': 'glass'})               # no spares
+    tb.act({'type': 'special', 'i': 0})
+    nope({'type': 'special', 'i': 0})                      # one a turn
+    me.hand = Counter({a: BANK - 1 for a in ('horse', 'camel', 'donkey', 'boat')})
+    nope({'type': 'bank', 'give': 'horse', 'get': 'boat'})
+    tb.act({'type': 'move', 'to': to})                     # arrives and delivers
+    assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.rested
+    while tb.rewards:
+        tb.act({'type': 'reward', 'i': 0})
+    nope({'type': 'move', 'to': me.town == to and EDGES[to][0][0]})   # the caravan rests
+    dealt = [x for x in tb.steps_() if x['kind'] == 'dealt' and x['who'] == me.i][-1]
+    assert dealt['town'] == me.objs[0][0]
+    tb.seat_i = 1 - me.i
+    assert tb.seen(dealt)['town'] is None                  # the others don't see your card
+    print('economy ok')
+
+
 if __name__ == '__main__':
     t0 = time.time()
     avatars_check()
@@ -377,6 +420,7 @@ if __name__ == '__main__':
     open_games_check()
     cards_check()
     rules_check()
+    economy_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
