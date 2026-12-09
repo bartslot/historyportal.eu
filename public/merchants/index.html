@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Merchants">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ui/icon-180.png">
 <title>Merchants &amp; Bandits</title>
 <style>
   :root { --bg: #0f172a; --panel: #172033; --panel2: #1d2842; --line: #2c3a55; --ink: #e8edf6; --mute: #a3b3cf; --amber: #f2b33d;
@@ -183,10 +189,10 @@
      resolve against #board wherever they are used. */
   #board { position: relative; min-height: 0; overflow: hidden; container-type: size;
            background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%);   /* navy under the parchment */
-           --gut: 64px; --top: 0px; --aw: calc(100cqw - var(--gut)); --ah: calc(100cqh - var(--top));
+           --gut: 64px; --rgt: 0px; --top: 0px; --aw: calc(100cqw - var(--gut) - var(--rgt)); --ah: calc(100cqh - var(--top));
            --mw: min(calc(var(--aw) * .97), calc(var(--ah) * .95 * 1.7706)); --mh: calc(var(--mw) / 1.7706);
            --mx: calc(var(--gut) + (var(--aw) - var(--mw)) / 2); --my: calc(var(--top) + (var(--ah) - var(--mh)) / 2); }
-  #table, #names { position: absolute; inset: var(--top) 0 0 var(--gut); display: grid; place-items: center; perspective: 2000px; }
+  #table, #names { position: absolute; inset: var(--top) var(--rgt) 0 var(--gut); display: grid; place-items: center; perspective: 2000px; }
   /* Bart, 2026-12-07: "as if it's on parchment paper printed": the board lies on the table, a little tilted */
   #sheet, #names > div { width: var(--mw); aspect-ratio: 772 / 436; position: relative; transform: rotateX(9deg); transform-origin: 50% 60%; }
   #sheet { background: var(--paper); padding: 0; border-radius: 4px;
@@ -704,6 +710,102 @@
   @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
     #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } .avas.big { --av: 56px; gap: 10px; } }
+
+  /* iPhone held sideways (Bart 12-09, docs/superpowers/plans/2026-12-09-merchants-iphone-landscape.md). body.phone comes
+     from (orientation: landscape) and (max-height: 500px) and (pointer: coarse); ?phone forces it on a desktop. The map
+     gets the height: a 40 px header, a 60 px bar for your cards (tap it: they open as a sheet), the other players in a
+     column on the right, the city panel a drawer. Desktop is untouched: every rule here starts with body.phone. */
+  #drawertab, #drawerx, #sheetx, #turnphone { display: none; }
+  .hometip { margin: 10px auto 0; max-width: 440px; font-size: 13px; line-height: 1.4; color: #f2e6c8; }
+  body.phone { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+  body.phone #game { grid-template-rows: 40px 1fr 60px; padding: 0 var(--sr) 0 var(--sl);
+                     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  body.phone header { gap: 6px; padding: 0 6px; }
+  body.phone header .logo, body.phone #steps .sep, body.phone #steps li:not(.now):not(#st3), body.phone #fullbtn { display: none; }
+  body.phone #steps li.now { height: 34px; padding: 0 4px 0 8px; }
+  body.phone #steps li > b, body.phone #endbtn b { width: 22px; height: 22px; }
+  body.phone #steps strong, body.phone #steps #prompt, body.phone #prompt { font-size: 12px; }
+  body.phone #endbtn { padding: 0 12px 0 6px; }
+  body.phone #drawertab { display: inline-flex; align-items: center; gap: 4px; max-width: 120px; padding: 0 10px; border-radius: 16px; font-weight: 700;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.phone #drawertab.here { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); color: #f6ecd2; }
+  body.phone.drawer #drawertab { background: var(--amber); color: #1d140a; }
+  body.phone main { grid-template-columns: 1fr; }
+  body.phone #board { --gut: 40px; --rgt: 128px; }
+  body.phone #rounds .next .rob { width: 30px; height: 30px; border-width: 2px; }
+  body.phone #rounds li:not(.now) { font-size: 0; }        /* 15 numbers do not fit in 250 px: dots, the round you are in keeps its number */
+  body.phone #drawpanel .mc.mid { --w: 92px; }
+  body.phone #others { top: 6px; bottom: 6px; left: auto; right: 6px; width: calc(var(--rgt) - 12px); padding: 0;
+                       flex-direction: column; justify-content: flex-start; gap: 6px; overflow-y: auto; }
+  body.phone #others .seat { flex: none; max-width: none; border-radius: 10px; }
+  body.phone #others .seat .sid { padding: 2px 6px 2px 2px; border-radius: 8px 8px 0 0; }
+  body.phone #others .seat .sava { width: 22px; height: 22px; }
+  body.phone #others .seat .sname { font-size: 12px; }
+  body.phone #others .seat .sstats { padding: 3px 6px 4px; }
+  body.phone #others .seat .goods, body.phone #others .seat .bot { display: none; }
+  body.phone #drawpanel:not(.mine) { display: none; }      /* the small open cards would cover half the little map */
+  body.phone #drawpanel.mine { left: calc(var(--mx) + var(--mw) / 2); top: calc(var(--my) + var(--mh) / 2); bottom: auto; transform: translate(-50%, -50%); }
+  body.phone #map .roadhit { stroke-width: 26px; vector-effect: non-scaling-stroke; }   /* finger-sized, whatever the map's size */
+  body.phone.sabotage #map .roadhit:hover { stroke-width: 26px; }
+  body.phone #map .town .hit { stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
+  body.phone #sabhint { font-size: 12px; }
+  body.phone #offer { right: calc(8px + var(--sr)); bottom: 68px; width: min(360px, 60vw); }
+  /* the city panel: a drawer from the right, opened from the header or by itself when you arrive in a city on your turn */
+  body.phone aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 13; width: min(340px, 50vw); padding-right: var(--sr);
+                     transform: translateX(100%); transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+  body.phone.drawer aside { transform: none; box-shadow: -14px 0 30px rgba(0, 0, 0, .5); }
+  body.phone #drawerx { display: grid; place-items: center; position: absolute; top: 8px; right: calc(8px + var(--sr)); z-index: 2;
+                        width: 44px; height: 44px; border-radius: 22px; background: rgba(15, 23, 42, .85); }
+  body.phone #townpic { height: 96px; }
+  /* your cards: a bar of small cards (picture and count); tap it and they open full size as a sheet over the map */
+  body.phone footer { min-height: 0; height: 60px; padding: 6px 8px; overflow: hidden; align-items: center; }
+  body.phone footer .group { padding: 0 10px; flex-direction: row; align-items: center; gap: 6px; }
+  body.phone footer h3 { display: none; }
+  body.phone:not(.sheet) footer .mc { --w: 44px; aspect-ratio: 4 / 3; box-shadow: none; }
+  body.phone:not(.sheet) footer .mc .plate, body.phone:not(.sheet) footer .mc .price { display: none; }
+  body.phone:not(.sheet) footer .mc .art { height: 100%; aspect-ratio: auto; border-bottom: 0; }
+  body.phone:not(.sheet) footer .mc .count { top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 4px; font-size: 12px; }
+  body.phone:not(.sheet) footer .fan { min-height: 0; height: auto; padding: 0; align-items: center; }
+  body.phone:not(.sheet) footer .fan > .pile { transform: none; margin-left: 6px; }
+  body.phone:not(.sheet) footer .fan > .pile:first-child { margin-left: 0; }
+  body.phone:not(.sheet) footer .pile.deep .mc, body.phone:not(.sheet) footer .pile.two .mc { box-shadow: 2px 2px 0 #d8c69c; }
+  body.phone:not(.sheet) #objective { height: auto; } body.phone:not(.sheet) #objective .pile .mc { --w: 44px; }
+  body.phone:not(.sheet) #objective .pile + .pile { margin-left: 6px; }
+  body.phone:not(.sheet) .specpile { padding: 0 4px 0 0; } body.phone:not(.sheet) .specpile:hover { transform: none; }
+  body.phone:not(.sheet) .specpile .specn { top: -5px; right: -4px; min-width: 20px; height: 20px; font-size: 12px; }
+  body.phone:not(.sheet) #inplay > div:last-child, body.phone:not(.sheet) footer .slot { display: none; }
+  body.phone:not(.sheet) .seat.you { flex-direction: row; align-items: center; border-radius: 10px; }
+  body.phone:not(.sheet) .seat.you .sid { padding: 2px; border-radius: 8px 0 0 8px; }
+  body.phone:not(.sheet) .seat.you .sname, body.phone:not(.sheet) .seat.you .goods { display: none; }
+  body.phone:not(.sheet) .seat.you .sava { width: 30px; height: 30px; }
+  body.phone:not(.sheet) .seat.you .sstats { padding: 2px 8px; }
+  body.phone:not(.sheet) .seat.you .coin img { width: 24px; } body.phone:not(.sheet) .seat.you .coin b { font-size: 18px; }
+  body.phone:not(.sheet) .seat.you .caps { font-size: 16px; } body.phone:not(.sheet) .seat.you .caps svg { width: 14px; height: 19px; }
+  body.phone.sheet footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; height: auto; overflow: auto visible;
+                            padding: 12px calc(12px + var(--sr)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(12px + var(--sl));
+                            align-items: flex-start; box-shadow: 0 -14px 30px rgba(0, 0, 0, .5); }
+  body.phone.sheet footer .group { flex-direction: column; align-items: flex-start; }
+  body.phone.sheet footer h3 { display: flex; font-size: 13px; }
+  body.phone.sheet footer .pile .mc, body.phone.sheet .specpile .mc { --w: 74px; }
+  body.phone.sheet #objective { height: auto; } body.phone.sheet #objective .pile .mc { --w: 96px; }
+  body.phone.sheet #sheetx { display: grid; place-items: center; position: absolute; top: 6px; right: calc(8px + var(--sr)); width: 44px; height: 44px; border-radius: 22px; }
+  /* windows sized by the screen's height, so they fit in 375 px */
+  body.phone #modal { padding: 6px calc(8px + var(--sr)) 6px calc(8px + var(--sl)); }
+  body.phone #modal .box { max-height: calc(100dvh - 12px); padding: 12px 16px; }
+  body.phone #modal[data-kind="reward"] .box { margin-top: 18px; padding: 30px 20px 14px; }
+  body.phone #modal[data-kind="reward"] .mc { --w: 100px; }
+  body.phone #modal[data-kind="reward"] .cards { gap: 14px; }
+  body.phone .rhead { font-size: 20px; } body.phone .rsub { margin: 2px 0 10px; }
+  body.phone #modal[data-kind="specials"] .mc { --w: 76px; }
+  body.phone .specplay { margin-top: 8px; padding: 10px 12px; }
+  @media (orientation: portrait) and (pointer: coarse) and (max-width: 500px) {
+    #game:not([hidden]) ~ #turnphone { display: grid; }
+  }
+  #turnphone { position: fixed; inset: 0; z-index: 60; place-items: center; align-content: center; gap: 16px; padding: 24px; text-align: center;
+               background: var(--bg); color: #f2e6c8; font: 700 20px Georgia, serif; }
+  #turnphone svg { width: 64px; height: 64px; stroke-width: 1.3; animation: turnme 2.4s ease-in-out infinite; }
+  @keyframes turnme { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (prefers-reduced-motion: reduce) { #turnphone svg { animation: none; transform: rotate(-90deg); } }
 </style>
 </head>
 <body>
@@ -712,6 +814,7 @@
   <div class="hero">
     <h1 class="title">Merchants &amp; Bandits</h1>
     <p class="sub">Trade your way from Venice to Hormuz.</p>
+    <p class="hometip" id="hometip" hidden>Full screen on iPhone: tap Share, then Add to Home Screen, and play from the icon.</p>
   </div>
   <form class="panel" id="whoform">
     <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
@@ -806,6 +909,7 @@
     <span id="prompt"></span>
     <span class="pill" id="clock" hidden></span>
     <button id="skipbtn" hidden>Skip</button>
+    <button id="drawertab" type="button" aria-label="Open the city panel"></button>
     <button class="icon" id="rulesbtn" title="How to play" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg></button>
     <button class="icon" id="soundbtn" type="button"></button>
     <!-- Bart 12-07: "I want to sign out and start a new game, but I can't." -->
@@ -851,6 +955,7 @@
       </div>
     </div>
     <aside>
+      <button class="icon" id="drawerx" type="button" aria-label="Close" title="Close"></button>
       <section class="act" id="townbox">
         <img id="townpic" alt="" hidden>
         <div class="thead"><h2 id="herehead">Here</h2><span id="townstate"></span></div>
@@ -865,6 +970,7 @@
     </aside>
   </main>
   <footer>
+    <button class="icon" id="sheetx" type="button" aria-label="Close your cards" title="Close"></button>
     <div class="group" id="mygrp"><div id="youseat"></div></div>   <!-- your coins, capitals and goods (it was "Your bag" too) -->
     <div class="group" id="objgrp"><div class="fan" id="objective"></div></div>
     <div class="group" id="handgrp"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
@@ -875,6 +981,7 @@
 <div id="toast"></div>
 <div id="timebar" hidden><i></i></div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
+<div id="turnphone" aria-live="polite"><svg class="i" viewBox="0 0 24 24"><path d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>Turn your phone sideways</div>
 <!-- the walkthrough: a lit spot on the screen, a line under it, the narrator saying it -->
 <div id="tour" hidden>
   <div class="hole"></div>
@@ -992,6 +1099,19 @@ const $ = id => document.getElementById(id);
 // Bart 12-07 bug: the host sends static files with max-age 30 days, so a browser kept the board from before Durazzo was
 // folded into Ragusa (sea lanes ending at nothing). Files that change in place carry the deploy time: index.html's own date.
 const BUILD = Date.parse(document.lastModified) / 1000 | 0;
+if (new URLSearchParams(location.search).has('mute')) localStorage.setItem('mb-sound', '0');   // silent test runs
+// iPhone held sideways (Bart 12-09): body.phone switches the layout; ?phone forces it for a check on a desktop
+const PHONE_Q = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+if (new URLSearchParams(location.search).has('phone')) sessionStorage.setItem('mb-phone', '1');   // the page drops the query later
+const PHONE_FORCE = sessionStorage.getItem('mb-phone') === '1';
+let PHONE = false;
+function setPhone() {
+  PHONE = PHONE_FORCE || PHONE_Q.matches;
+  document.body.classList.toggle('phone', PHONE);
+  if (!PHONE) document.body.classList.remove('drawer', 'sheet');
+}
+PHONE_Q.addEventListener('change', setPhone);
+setPhone();
 // Bart 12-07: "use elevenlabs to create short game sounds ... Especially rewards, and short and subtle tick sounds when you
 // select something". Made with ElevenLabs sound effects, trimmed and levelled (sfx/*.mp3); the sound button mutes them.
 const SFX_NAMES = ['tick', 'card', 'coins', 'reward', 'turn', 'win'];
@@ -1431,8 +1551,8 @@ function sizeNames() {           // city names at least 13 px on screen, whateve
 // the others' row sets how much room the map has; the map's size sets the names and the track's ring
 new ResizeObserver(() => requestAnimationFrame(() => {
   const o = $('others');
-  o.classList.toggle('wide', (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
-  $('board').style.setProperty('--top', `${o.offsetHeight}px`);
+  o.classList.toggle('wide', !PHONE && (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
+  $('board').style.setProperty('--top', `${PHONE ? 0 : o.offsetHeight}px`);
 })).observe($('others'));
 const refit = new ResizeObserver(() => { if (S) { sizeNames(); placeToken(); } });
 refit.observe($('sheet')); refit.observe($('rounds'));
@@ -1537,7 +1657,7 @@ function drawTowns() {           // once per game: villages are plain circles, c
   g.dataset.done = '1';
   for (const [k, t] of Object.entries(S.towns)) {
     const grp = sv('g', { class: 'town', 'data-key': k });
-    grp.append(Object.assign(sv('title'), { textContent: t.name }));
+    grp.append(Object.assign(sv('title'), { textContent: t.name }), sv('circle', { cx: t.x, cy: t.y, r: 5, class: 'hit', fill: 'transparent' }));
     if (t.kind === 'city') {
       grp.append(sv('rect', { x: t.x - 5.2, y: t.y - 5.2, width: 10.4, height: 10.4, rx: 1.2, fill: '#f6ecd2', stroke: '#2b1d10', 'stroke-width': 1.3 }),
                  sv('rect', { x: t.x - 3.3, y: t.y - 3.3, width: 6.6, height: 6.6, rx: .6, fill: 'none', stroke: '#b5893a', 'stroke-width': .9 }),
@@ -1744,10 +1864,24 @@ function showTab(tab) {
 }
 $('tabcity').onclick = () => showTab('city');
 $('tabmarket').onclick = () => showTab('market');
+// on a phone the city panel is a drawer: the header button carries the town's name, lit when you can trade there, and the
+// drawer opens by itself when you arrive in a city on your turn
+let hereSeen = null;
+function phoneHere(h) {
+  const tab = $('drawertab'), act = mine() && S.phase === 'act';
+  tab.textContent = h.name;
+  tab.classList.toggle('here', act);
+  const key = `${S.round}:${S.cur}:${h.town}`;
+  if (PHONE && hereSeen !== null && key !== hereSeen && act && h.city) setDrawer(true);
+  hereSeen = key;
+}
+function setDrawer(on) { document.body.classList.toggle('drawer', on); if (on) document.body.classList.remove('sheet'); }
+function setSheet(on) { document.body.classList.toggle('sheet', on); if (on) document.body.classList.remove('drawer'); }
 function renderHere() {
   const h = S.here, me = S.teams[S.you], trading = S.phase === 'act', mineCap = h.owner === S.you;
   if (h.town !== townAt) { townAt = h.town; townTab = 'market'; }
   $('herehead').textContent = h.name;
+  phoneHere(h);
   const pic = $('townpic');          // cities have a picture (the square towns), small towns none
   pic.hidden = !h.city;
   if (h.city) pic.src = `pic/${h.town}.webp?v=${BUILD}`;
@@ -1817,8 +1951,11 @@ function renderObjective() {
     box.dataset.key = key;
     box.replaceChildren(...fanOut(S.objs.map(o => {
       const c = objectiveCard(o, { mine: true });
-      c.addEventListener('pointerenter', () => { hinted = o.dest; drawHint(o); });
-      c.addEventListener('pointerleave', () => { hinted = null; drawHint(null); });
+      let pt = 'mouse';
+      c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hinted = o.dest; drawHint(o); } });
+      c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hinted = null; drawHint(null); } });
+      c.addEventListener('pointerdown', e => { pt = e.pointerType; });
+      c.addEventListener('click', () => { if (pt !== 'mouse') { hinted = hinted === o.dest ? null : o.dest; drawHint(hinted ? o : null); } });   // a finger has no hover
       return el('div', { class: 'pile', 'data-key': o.dest }, c);
     })));
   }
@@ -2784,6 +2921,16 @@ async function boot() {
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
   $('sabstop').append(icon('x')); $('sabstop').onclick = stopSabotage;
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!document.documentElement.requestFullscreen) $('fullbtn').style.display = 'none';     // iPhone Safari: Add to Home Screen instead
+  $('hometip').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone);
+  $('drawerx').append(icon('x')); $('sheetx').append(icon('x'));
+  $('drawertab').onclick = () => setDrawer(!document.body.classList.contains('drawer'));
+  $('drawerx').onclick = () => setDrawer(false);
+  $('sheetx').onclick = e => { e.stopPropagation(); setSheet(false); };
+  document.querySelector('footer').addEventListener('click', e => {      // on a phone the bar opens as a sheet first
+    if (PHONE && !document.body.classList.contains('sheet')) { e.stopPropagation(); e.preventDefault(); setSheet(true); }
+  }, true);
+  $('board').addEventListener('pointerdown', () => { if (PHONE) { setDrawer(false); setSheet(false); } });
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
   $('board').addEventListener('click', e => { if (!e.target.closest('.tcard') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
