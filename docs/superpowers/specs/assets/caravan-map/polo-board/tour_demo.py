@@ -58,10 +58,9 @@ TOUR = [
      'Trade here too. Buy the goods on your card, sell a spare card, or take the city with your knights. '
      'Travel and trade in any order until the clock runs out. You can deliver once a turn.'),
     ('special', '#forsale', 'act', None,
-     'Special cards cost four coins each, and you can buy one a turn. A knight helps you take a capital. A free passage lets you cross one kind of land '
+     'A special card costs six coins, and you can buy one a turn. It comes face down, so you never know which one you get. '
+     'A knight helps you take a capital. A free passage lets you cross one kind of land '
      'for free that turn. The thief steals a card, and the saboteur blocks a road.'),
-    ('swap', '#tradebtn', 'act', None,
-     'On your turn you can also swap cards with the other players. Press Trade and make them an offer.'),
     ('end', '#endbtn', 'act', None,
      'Step three: press End turn. If the clock runs out first, your turn ends anyway.'),
     ('robber', '#rounds', 'act', None,
@@ -86,9 +85,6 @@ def build(seed: int) -> dict | None:
     draw = page(t, me)
     if draw['phase'] != 'draw' or draw['cur'] != me:
         return None
-    shop = set(draw['srow'])           # the special cards the line names: knight, a free passage, thief or saboteur
-    if 'knight' not in shop or not any(k.startswith('pass_') for k in shop) or not shop & {'thief', 'saboteur'}:
-        return None
     while t.state(me)['phase'] == 'draw':      # 1 card came by itself, 2 to pick (Bart 2026-12-07)
         t.act({'type': 'draw', 'i': 0})
     act = page(t, me)
@@ -102,7 +98,7 @@ def build(seed: int) -> dict | None:
 
 def check(p: dict) -> None:
     """The script says numbers out loud: stop when the rules change under it."""
-    said = {'rounds': (p['rounds'], 15), 'robber': (p['robber']['every'], 6), 'price': (p['price'], 4), 'capital': (p['cappts'], 2),
+    said = {'rounds': (p['rounds'], 15), 'robber': (p['robber']['every'], 6), 'price': (p['price'], 6), 'capital': (p['cappts'], 2),
             'robbed': (p['robber']['rob'], 50), 'picks': (p['draws_left'], 2)}
     wrong = {k: v for k, v in said.items() if v[0] != v[1]}
     if wrong:

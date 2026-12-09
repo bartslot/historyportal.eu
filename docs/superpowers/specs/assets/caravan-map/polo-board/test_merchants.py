@@ -41,9 +41,7 @@ def play_turn(data, code, tok, rng, call=handle):
         ph = s['phase']
         if ph in ('wait', 'over'):
             return s
-        if ph == 'reward':
-            a = {'type': 'reward', 'i': 0}
-        elif ph == 'objective':
+        if ph == 'objective':
             a = {'type': 'objective', 'i': rng.randrange(len(s['offer']))}
         elif ph == 'draw':
             a = {'type': 'draw', 'i': rng.choice([None, 0, 1])}
@@ -139,7 +137,7 @@ def cards_check():
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 7)
     tb.opt.actions = 0
-    while tb.phase() in ('objective', 'reward'):
+    while tb.phase() == 'objective':
         tb.act({'type': tb.phase(), 'i': 0})
     while tb.phase() == 'draw':
         tb.act({'type': 'draw', 'i': None})
@@ -185,7 +183,7 @@ def rules_check():
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 11)
     tb.opt.actions = 0
-    while tb.phase() in ('objective', 'reward'):
+    while tb.phase() == 'objective':
         tb.act({'type': tb.phase(), 'i': 0})
     me = tb.you
     assert tb.phase() == 'draw' and tb.draws_left == 2, (tb.phase(), tb.draws_left)   # 1 card came by itself, 2 to pick
@@ -197,7 +195,7 @@ def rules_check():
     for a in ('donkey', 'donkey', 'boat'):                 # cards for either Venice road, out of the stack
         (tb.stack if a in tb.stack else tb.discard).remove(a)
         me.hand[a] += 1
-    tb.act({'type': 'special', 'i': 0})
+    tb.act({'type': 'special'})
     to = EDGES[me.town][0][0]
     tb.act({'type': 'move', 'to': to})
     assert me.town == to
@@ -227,7 +225,7 @@ def deal_check():
     no cap on capitals; a move names its road (Venice-Ragusa has a sea lane and a mountain road)."""
     from play import TRADE_SECS, Table
     tb = Table([{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB'], 5, secs=90)
-    while tb.phase() in ('objective', 'reward', 'draw'):
+    while tb.phase() in ('objective', 'draw'):
         tb.act({'type': tb.phase(), 'i': 0} if tb.phase() != 'draw' else {'type': 'draw', 'i': None})
     me, other = tb.you, tb.teams[1 - tb.cur]
     me.hand['horse'], me.hand['camel'], other.hand['camel'], other.hand['horse'] = 2, 0, 1, 0   # (card count not checked here)
@@ -400,14 +398,15 @@ def economy_check():
     tb.stock[me.town]['glass'] = 5
     tb.act({'type': 'goods', 'good': 'glass'})             # 1 glass from the start + 1 bought: the cargo is complete
     nope({'type': 'goods', 'good': 'glass'})               # no spares
-    tb.act({'type': 'special', 'i': 0})
-    nope({'type': 'special', 'i': 0})                      # one a turn
+    specs, coins = sum(me.spec.values()), me.coins
+    tb.act({'type': 'special'})                            # blind, the top card of the deck (Bart 12-09)
+    assert tb.opt.knight == 6 and me.coins == coins - 6 and sum(me.spec.values()) == specs + 1
+    nope({'type': 'special'})                              # one a turn
     me.hand = Counter({a: BANK - 1 for a in ('horse', 'camel', 'donkey', 'boat')})
     nope({'type': 'bank', 'give': 'horse', 'get': 'boat'})
     tb.act({'type': 'move', 'to': to})                     # arrives and delivers
     assert me.deliveries == 1 and len(me.objs) == 1 and me.objs[0][0] != to and tb.delivered
-    while tb.rewards:
-        tb.act({'type': 'reward', 'i': 0})
+    assert sum(me.spec.values()) == specs + 2 and tb.phase() == 'act'   # the reward card came blind: nothing to choose
     back = EDGES[to][0]                                    # moving is always allowed (Bart 12-09), a second delivery waits
     me.hand[ANIMAL[back[1]]] += back[2]
     tb.act({'type': 'move', 'to': back[0], 'land': back[1]})

@@ -80,15 +80,9 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
-SROW, STUCK = 3, 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
+STUCK = 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
 SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
-PREF = {'han': ['knight', 'fortify', 'saboteur', 'thief', 'pass_mountains', 'pass_steppe', 'pass_desert'],
-        'warlord': ['knight', 'saboteur', 'thief', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
-        'balanced': ['knight', 'pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'saboteur', 'fortify'],
-        'eco': ['pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'knight', 'saboteur', 'fortify'],
-        'traveller': ['pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'knight', 'saboteur', 'fortify']}
 assert set(REGION_OF) == set(TOWNS), set(TOWNS) ^ set(REGION_OF)
-
 
 def baked() -> dict:
     import json
@@ -264,13 +258,13 @@ class Game:
     def refill(self):
         while len(self.row) < self.opt.row and (c := self.draw()):
             self.row.append(c)
-        while len(self.srow) < SROW and (c := self.sdraw()):
-            self.srow.append(c)
 
-    def take_special(self, t: Team, card: str):
-        self.srow.remove(card)
-        t.spec[card] += 1
-        self.refill()
+    def take_special(self, t: Team):
+        """The top card of the special deck, blind (Bart 12-09: knights cost more "and you shouldn't be able to choose")."""
+        card = self.sdraw()
+        if card:
+            t.spec[card] += 1
+        return card
 
     def spend_special(self, t: Team, card: str, n: int = 1):
         t.spec[card] -= n
@@ -395,7 +389,7 @@ class Game:
             near = [x for x in free if DIST[t.town][x] <= 4]
             if k and near:
                 return max(near, key=lambda x: self.worth(x) / (DIST[t.town][x] + 1))
-            if not k and 'knight' in self.srow and t.coins >= self.opt.knight + self.goods_due(t):
+            if not k and t.coins >= self.opt.knight + self.goods_due(t):
                 return self.nearest_city(t, 3)
         if p == 'warlord':
             lead = self.leader()
@@ -405,7 +399,7 @@ class Game:
             near = [x for x in free if DIST[t.town][x] <= 3]
             if k and near:
                 return min(near, key=lambda x: DIST[t.town][x])
-            if k < 2 and 'knight' in self.srow and t.coins >= 2 * self.opt.knight + self.goods_due(t):
+            if k < 2 and t.coins >= 2 * self.opt.knight + self.goods_due(t):
                 return self.nearest_city(t, 3)
         return None
 
@@ -567,11 +561,9 @@ class Game:
         return True
 
     def reward(self, t: Team, n: int):
-        """n special cards from the face-up row for a delivery."""
+        """n special cards for a delivery, blind from the deck."""
         for _ in range(n):
-            pick = next((c for c in PREF[t.persona] if c in self.srow), None)
-            if pick:
-                self.take_special(t, pick)
+            self.take_special(t)
 
     def pay_market(self, t: Team, amount: int):
         """Goods are paid to the region capital's owner (market rule), else to the bank."""
@@ -600,31 +592,16 @@ class Game:
     def shop(self, t: Team):
         if TOWNS[t.town][3] != 'city':
             return
-        price, p = self.opt.knight, t.persona
-        goods_due = self.goods_due(t)
-        cargo_worth = obj_pay(t.obj, self.opt.far)
-
-        def want(card: str) -> bool:
-            if card == 'knight':
-                spare = t.coins >= price + goods_due                   # bots keep the money for their cargo
-                return {'han': t.spec['knight'] < 3 and spare, 'warlord': t.spec['knight'] < 4 and spare,
-                        'balanced': not t.spec['knight'] and t.coins >= price + goods_due,
-                        'eco': not t.spec['knight'] and cargo_worth >= 8 and t.coins >= price + goods_due}.get(p, False)
-            if card == 'fortify':
-                return p in ('han', 'warlord') and any(o == t.i and x in REGIONS and x not in self.fort
-                                                        for x, o in self.owner.items())
-            if card not in PASS.values():              # thief, saboteur
-                return p == 'warlord' and not t.spec[card] and t.coins >= price + goods_due
-            if p == 'eco' and t.coins >= price + goods_due + 2:
-                land = next(l for l, c in PASS.items() if c == card)
-                return any(l == land and n == 2 for _, l, n in self.route(t, self.objective_goal(t)))
-            return False
-        if t.coins >= price and self.act_left() and (c := next((c for c in self.srow if want(c)), None)):   # one a turn (Bart 12-09)
+        price, p, k = self.opt.knight, t.persona, t.spec['knight']
+        spare = t.coins >= price + self.goods_due(t)                    # bots keep the money for their cargo
+        want = spare and {'han': k < 3, 'warlord': k < 4, 'balanced': not k,      # a blind card is most often a knight
+                          'eco': not k and obj_pay(t.obj, self.opt.far) >= 8}.get(p, False)
+        if want and self.act_left() and (self.sdeck or self.sdiscard):   # one a turn (Bart 12-09)
             self.use_act()
             t.coins -= price
             self.bank_in += price
+            c = self.take_special(t)
             t.st['knights_bought' if c == 'knight' else 'specials_bought'] += 1
-            self.take_special(t, c)
 
     def conquer(self, t: Team):
         town, p, o = t.town, t.persona, self.owner.get(t.town)
@@ -836,7 +813,7 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--hand', type=int, default=7)
     ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
     ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
-    ap.add_argument('--knight', type=int, default=4)    # special card price (Bart 12-09: "special cards should cost 4 coins")
+    ap.add_argument('--knight', type=int, default=6)    # special card price, a blind card (Bart 12-09: "knights should be more expensive"; was 4)
     ap.add_argument('--log', action='store_true')
     ap.add_argument('--row', type=int, default=3)    # Bart 2026-12-07: 3 face-up cards flip open beside the stack
     ap.add_argument('--draw', type=int, default=3)      # Bart 12-07: 1 blind, then pick 2 (was 1)
