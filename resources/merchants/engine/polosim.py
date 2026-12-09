@@ -278,6 +278,8 @@ class Game:
 
     def thieve(self, t: Team, v: Team | None = None):
         """The Thief card: 1 transport card drawn blind from a rival's hand (bots rob the fullest hand). (victim, card) or None."""
+        if not self.act_left():
+            return None
         if v is None:
             rich = [x for x in self.teams if x is not t and sum(x.hand.values())]
             if not rich:
@@ -287,11 +289,14 @@ class Game:
         v.hand[card] -= 1
         t.hand[card] += 1
         self.spend_special(t, 'thief')
+        self.use_act()
         t.st['thefts'] += 1
         return v, card
 
     def sabotage(self, t: Team, road: frozenset | None = None):
         """The Saboteur card moves the one tile onto a road. Bots block the next road of the leading rival."""
+        if not self.act_left():
+            return None
         if road is None:
             for r in sorted((x for x in self.teams if x is not t), key=self.score, reverse=True):
                 legs = r.obj and self.route(r, self.goal(r))
@@ -301,25 +306,32 @@ class Game:
             else:
                 return None
         self.spend_special(t, 'saboteur')
+        self.use_act()
         self.block = road
         t.st['sabotage'] += 1
         return road
 
     def clear(self, t: Team):
         """A knight card takes the saboteur's tile off the road."""
+        if not self.act_left():
+            return None
         self.spend_special(t, 'knight')
+        self.use_act()
         road, self.block = self.block, None
         t.st['cleared'] += 1
         return road
 
     def buy_card(self, t: Team, animal: str) -> bool:
         """A stuck team buys the card from the stack (or the discards): never out of nothing."""
+        if not self.act_left():
+            return False
         for pile in (self.row, self.stack, self.discard):
             if animal in pile and t.coins >= STUCK:
                 pile.remove(animal)
                 t.hand[animal] += 1
                 t.coins -= STUCK
                 self.bank_in += STUCK
+                self.use_act()
                 t.st['cards_bought'] += 1
                 return True
         return False
@@ -427,6 +439,15 @@ class Game:
         self.deal_obj(t)
 
     # actions ---------------------------------------------------------------------------------------------------------
+    # Bart 12-09 (test): opt.actions a turn. Buying (a good, a special card, a transport card), selling, a trade, taking a
+    # town and playing a special card use one each; travel is free, free passages too (they are transport).
+    def act_left(self) -> int:
+        n = getattr(self.opt, 'actions', 0)
+        return max(0, n - getattr(self, 'acts', 0)) if n else 99
+
+    def use_act(self, n: int = 1):
+        self.acts = getattr(self, 'acts', 0) + n
+
     def can_pay(self, t: Team, land: str, n: int) -> bool:
         return land in t.free or (land in PASS and t.spec[PASS[land]] > 0) or t.hand[ANIMAL[land]] >= n
 
@@ -567,8 +588,9 @@ class Game:
         if t.town == t.obj[0]:
             return 0
         for g, n in self.missing(t).items():
-            k = min(n, self.stock[t.town][g], t.coins // VALUE[g])
+            k = min(n, self.stock[t.town][g], t.coins // VALUE[g], self.act_left())
             if k:
+                self.use_act(k)
                 self.stock[t.town][g] -= k
                 t.carry[g] += k
                 self.pay_market(t, k * VALUE[g])
@@ -597,7 +619,8 @@ class Game:
                 land = next(l for l, c in PASS.items() if c == card)
                 return any(l == land and n == 2 for _, l, n in self.route(t, self.objective_goal(t)))
             return False
-        if t.coins >= price and (c := next((c for c in self.srow if want(c)), None)):     # one a turn (Bart 12-09)
+        if t.coins >= price and self.act_left() and (c := next((c for c in self.srow if want(c)), None)):   # one a turn (Bart 12-09)
+            self.use_act()
             t.coins -= price
             self.bank_in += price
             t.st['knights_bought' if c == 'knight' else 'specials_bought'] += 1
@@ -605,7 +628,7 @@ class Game:
 
     def conquer(self, t: Team):
         town, p, o = t.town, t.persona, self.owner.get(t.town)
-        if o == t.i or not self.ownable(town) or not self.may_claim(t):
+        if o == t.i or not self.ownable(town) or not self.may_claim(t) or not self.act_left():
             return
         need = self.needed(town)
         ok = {'han': o is None or (town in REGIONS and t.spec['knight'] >= need),
@@ -619,6 +642,7 @@ class Game:
         """Spend the knights the town needs (1, 2, 3 if fortified) and own it; a takeover breaks the fort."""
         o = self.owner.get(town)
         self.spend_special(t, 'knight', self.needed(town))
+        self.use_act()
         self.owner[town] = t.i
         self.fort.discard(town)
         if o is None:
@@ -629,18 +653,20 @@ class Game:
         self.log.append(f'  {t.persona} takes {town}' + (f' from {self.teams[o].persona}' if o is not None else ''))
 
     def fortify(self, t: Team):
-        if not t.spec['fortify'] or t.persona not in ('han', 'warlord', 'balanced'):
+        if not t.spec['fortify'] or t.persona not in ('han', 'warlord', 'balanced') or not self.act_left():
             return
         mine = [x for x, o in self.owner.items() if o == t.i and x not in self.fort]
         if mine:
             self.fort.add(max(mine, key=lambda x: self.worth(x)))
             self.spend_special(t, 'fortify')
+            self.use_act()
             t.st['forts'] += 1
 
     def sell(self, t: Team, card: str):
         """A city buys a spare transport card for SELL coins."""
         t.hand[card] -= 1
         self.discard.append(card)
+        self.use_act()
         t.coins += SELL
         self.bank_out += SELL
         t.st['cards_sold'] += 1
@@ -649,7 +675,7 @@ class Game:
         cheapest = min((VALUE[g] for g in self.missing(t)), default=0)
         if self.opt.sell and t.coins < cheapest and TOWNS[t.town][3] == 'city':
             spare = self.spare(t)
-            for c in list(spare.elements())[:cheapest - t.coins]:
+            for c in list(spare.elements())[:min(cheapest - t.coins, self.act_left())]:
                 self.sell(t, c)
         if t.coins < cheapest:
             self.swap_obj(t, t.obj)
@@ -666,6 +692,7 @@ class Game:
 
     def turn(self, t: Team):
         t.free = set()
+        self.acts = 0
         self.deliver(t)
         self.income(t)
         self.pick_card(t)
@@ -819,6 +846,7 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--cappts', type=int, default=2)
     ap.add_argument('--tax', type=int, default=2)
     ap.add_argument('--townpts', type=int, default=0)
+    ap.add_argument('--actions', type=int, default=0)   # Bart 12-09 test: actions a turn (buy, sell, take a town, play a card); 0 no limit
     ap.add_argument('--sell', type=int, default=1)    # 1: cities buy spare cards (Bart 12-06); 0: off
     ap.add_argument('--far', type=int, default=1)       # coins per card of reach on delivery (Bart, 2026-12-06)
     ap.add_argument('--robber', type=int, default=6)    # every N rounds the robber robs all outside an owned town; 0: off
