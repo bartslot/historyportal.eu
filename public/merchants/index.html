@@ -370,7 +370,7 @@
   .mc.flipback::after { content: ''; position: absolute; inset: 0; z-index: 3; background: #2b1d10 url(back.webp) center / cover; }
   .mc.back .count { display: flex; }
   .mc.pick { cursor: pointer; }
-  .mc.pick:hover { transform: translateY(-5px); box-shadow: 0 0 0 3px var(--amber), 0 0 22px rgba(242, 179, 61, .55), 0 10px 18px rgba(0, 0, 0, .4); }
+  @media (hover: hover) { .mc.pick:hover { transform: translateY(-5px); box-shadow: 0 0 0 3px var(--amber), 0 0 22px rgba(242, 179, 61, .55), 0 10px 18px rgba(0, 0, 0, .4); } }   /* a finger leaves no sticky hover glow */
   .mc.off { filter: grayscale(.5) brightness(.8); }
   .mc.lit { box-shadow: 0 0 0 3px var(--amber), 0 10px 18px rgba(0, 0, 0, .4); }
   .mc.obj .plate { justify-content: flex-start; }
@@ -478,15 +478,11 @@
      scaled to the map (--rs); a bandit token drops one slot per round and reaches the swords in the robber's round */
   /* the round track (Bart's plan 12-08, ux.5): its own gutter left of the map. One node a round, top to bottom; done ones
      faded, the coming ones outlined, a gold ring on this round. The robber's rounds carry his picture, the last round a
-     trophy, and the top says how many rounds until he comes. */
+     trophy. Bart 12-09: no text, no red numbers: a fuse burns from this round down to the next robber, who stands bigger
+     than the others and pulses in his own round. The sentence lives in the hover title. */
   #rounds { position: absolute; left: 0; top: var(--top); bottom: 0; width: var(--gut); display: flex; flex-direction: column; align-items: center;
             gap: 6px; padding: 10px 0 12px; border-right: 1px solid rgba(226, 180, 86, .35); background: linear-gradient(90deg, rgba(11, 18, 34, .65), rgba(11, 18, 34, .25)); }
   #rounds[hidden] { display: none; }
-  #rounds .next { display: grid; justify-items: center; gap: 2px; font: 700 12px system-ui, sans-serif; color: #f2e6c8; text-align: center; line-height: 1.1; }
-  #rounds .next[hidden] { display: none; }
-  #rounds .next .rob { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover;
-                       box-shadow: 0 3px 8px rgba(0, 0, 0, .45); }
-  #rounds .next.now .rob { animation: robnow 1s ease-in-out infinite; }
   @keyframes robnow { 50% { box-shadow: 0 0 0 6px rgba(196, 32, 42, .55), 0 3px 8px rgba(0, 0, 0, .45); } }
   #rounds ol { position: relative; flex: 1; min-height: 0; width: 100%; margin: 0; padding: 0; list-style: none; container-type: size;
                display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
@@ -496,13 +492,16 @@
   #rounds li.done { opacity: .45; border-color: transparent; background: #24304a; }
   #rounds li.rob { --d: min(30px, calc(100cqh / var(--n) + 3px)); z-index: 1; border: 2px solid #c4202a; background: #2b1d10 url(pic/bandits.webp) center / cover;
                    color: transparent; }
-  #rounds li.rob::after { content: attr(data-r); position: absolute; left: calc(100% - 2px); top: 50%; transform: translateY(-50%); min-width: 18px; height: 18px;
-                          padding: 0 3px; border-radius: 9px; display: grid; place-items: center; background: #c4202a; color: #fff; font-size: 12px; }
+  #rounds li.rob.next { transform: scale(1.35); box-shadow: 0 0 10px 2px rgba(196, 32, 42, .55); transition: transform .4s ease-out; }
+  #rounds li.rob.next.now { animation: robnow 1s ease-in-out infinite; }
+  #rounds li.fused { border-color: #f0a040; box-shadow: 0 0 6px 1px rgba(240, 140, 50, .55); }   /* the rounds left before he comes */
+  #rounds .fuse { position: absolute; left: 50%; top: 0; width: 6px; height: 0; margin-left: -3px; border-radius: 2px; pointer-events: none;
+                  background: linear-gradient(#f2c14e, #c4202a); box-shadow: 0 0 8px 1px rgba(242, 140, 60, .6); transition: top .7s ease-out, height .7s ease-out; }
   #rounds li.now:not(.rob) { background: #f2c14e; border-color: #f2c14e; color: #1d140a; opacity: 1; }
   #rounds .token { position: absolute; left: 50%; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none;
                    border: 3px solid #f2c14e; box-shadow: 0 0 0 1px #6b4a10, 0 0 12px 3px rgba(242, 193, 78, .6); transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
   #rounds .end { width: 26px; height: 26px; flex: none; }
-  @media (prefers-reduced-motion: reduce) { #rounds .token { transition: none; } #rounds .next.now .rob { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #rounds .token, #rounds .fuse { transition: none; } #rounds li.rob.next.now { animation: none; } }
 
   /* popups, banners, reveal */
   /* the way to a town (Figma 1109-417). --u is one design pixel, so the card keeps its shape on any board. */
@@ -623,7 +622,7 @@
   .rsub { margin: 4px 0 18px; font-size: 14px; color: var(--mute); }
   #modal[data-kind="reward"] .cards { justify-content: center; gap: 22px; margin: 0; flex-wrap: nowrap; }
   #modal[data-kind="reward"] .mc { --w: 164px; transition: transform .15s ease-out, box-shadow .15s; }
-  #modal[data-kind="reward"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(242, 193, 78, .55), 0 12px 22px rgba(0, 0, 0, .45); }
+  @media (hover: hover) { #modal[data-kind="reward"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(242, 193, 78, .55), 0 12px 22px rgba(0, 0, 0, .45); } }   /* a finger leaves no sticky hover glow */
   .mc .rule.withicon { display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left; font-size: calc(var(--w) * .096); }
   .mc .ricon { width: 30px; height: 32px; flex: none; overflow: visible; }
   /* end of game (Figma 1102-329): podium over the harbour painting */
@@ -731,7 +730,7 @@
   body.phone.drawer #drawertab { background: var(--amber); color: #1d140a; }
   body.phone main { grid-template-columns: 1fr; }
   body.phone #board { --gut: 40px; --rgt: 128px; }
-  body.phone #rounds .next .rob { width: 30px; height: 30px; border-width: 2px; }
+  body.phone #rounds .token { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-width: 2px; }   /* one dot, not three */
   body.phone #rounds li:not(.now) { font-size: 0; }        /* 15 numbers do not fit in 250 px: dots, the round you are in keeps its number */
   body.phone #drawpanel .mc.mid { --w: 92px; }
   body.phone #others { top: 6px; bottom: 6px; left: auto; right: 6px; width: calc(var(--rgt) - 12px); padding: 0;
@@ -744,8 +743,15 @@
   body.phone #others .seat .goods, body.phone #others .seat .bot { display: none; }
   body.phone #drawpanel:not(.mine) { display: none; }      /* the small open cards would cover half the little map */
   body.phone #drawpanel.mine { left: calc(var(--mx) + var(--mw) / 2); top: calc(var(--my) + var(--mh) / 2); bottom: auto; transform: translate(-50%, -50%); }
-  body.phone #map .roadhit { stroke-width: 26px; vector-effect: non-scaling-stroke; }   /* finger-sized, whatever the map's size */
-  body.phone.sabotage #map .roadhit:hover { stroke-width: 26px; }
+  body.phone #map .roadhit { stroke-width: 44px; vector-effect: non-scaling-stroke; }   /* finger-sized, whatever the map's size */
+  body.phone #map .roadhit:hover { stroke: transparent; }
+  body.phone.sabotage #map .roadhit:hover { stroke: rgba(242, 179, 61, .5); stroke-width: 44px; stroke-dasharray: 6 4; }
+  body.phone.sabotage #map .roadhit.armed { stroke: rgba(196, 32, 42, .9); stroke-dasharray: none; }   /* tapped once: tap again to block */
+  body.phone .avas button:hover { transform: none; }
+  body.phone { -webkit-touch-callout: none; }
+  #zoom { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(5, 10, 25, .55); pointer-events: none; }
+  #zoom[hidden] { display: none; }
+  #zoom .mc { --w: calc(min(70vh, 320px) * 63 / 88); box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
   body.phone #map .town .hit { stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
   body.phone #sabhint { font-size: 12px; }
   body.phone #offer { right: calc(8px + var(--sr)); bottom: 68px; width: min(360px, 60vw); }
@@ -785,8 +791,13 @@
                             align-items: flex-start; box-shadow: 0 -14px 30px rgba(0, 0, 0, .5); }
   body.phone.sheet footer .group { flex-direction: column; align-items: flex-start; }
   body.phone.sheet footer h3 { display: flex; font-size: 13px; }
-  body.phone.sheet footer .pile .mc, body.phone.sheet .specpile .mc { --w: 74px; }
-  body.phone.sheet #objective { height: auto; } body.phone.sheet #objective .pile .mc { --w: 96px; }
+  body.phone.sheet footer .pile .mc, body.phone.sheet .specpile .mc { --w: 80px; }
+  body.phone.sheet #objective { height: auto; } body.phone.sheet #objective .pile .mc { --w: 120px; }
+  /* text at 12 px or more (plan phase 2): the small rule lines go, a long press shows the whole card */
+  body.phone.sheet footer .mc .rule, body.phone.sheet footer .mc .kick { display: none; }
+  body.phone.sheet footer .mc .nm { font-size: max(12px, calc(var(--w) * .15)); }
+  body.phone.sheet footer .mc .nm.obj { font-size: max(12px, calc(var(--w) * min(.13, 1.25 / var(--n)))); }
+  body.phone.sheet footer .mc .pay { font-size: 12px; }
   body.phone.sheet #sheetx { display: grid; place-items: center; position: absolute; top: 6px; right: calc(8px + var(--sr)); width: 44px; height: 44px; border-radius: 22px; }
   /* windows sized by the screen's height, so they fit in 375 px */
   body.phone #modal { padding: 6px calc(8px + var(--sr)) 6px calc(8px + var(--sl)); }
@@ -991,7 +1002,7 @@
         <div id="drawpanel"></div>
         <div id="names" aria-hidden="true"><div><svg id="nm" viewBox="188 92 772 436" preserveAspectRatio="xMidYMid meet"></svg></div></div>
         <div id="banner"></div>
-        <div id="sabhint">Click a road to block it<button type="button" id="sabstop" aria-label="Stop" title="Stop"></button></div>
+        <div id="sabhint"><span id="sabtext">Click a road to block it</span><button type="button" id="sabstop" aria-label="Stop" title="Stop"></button></div>
         <div id="citynews"></div>
         <div id="reveal"></div>
         <div id="travel" hidden></div>
@@ -1023,6 +1034,7 @@
 <div id="offer" class="box"></div>
 <div id="toast"></div>
 <div id="cityinfo" hidden></div>
+<div id="zoom" hidden></div>
 <div id="why" role="tooltip"></div>
 <div id="timebar" hidden><i></i></div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
@@ -1224,6 +1236,28 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopImmediatePropagation();
   showWhy(off); clearTimeout(whyT); whyT = setTimeout(hideWhy, 2600);
 }, true);
+let lpTimer = 0, lpAt = null, lpUntil = 0, lpCard = null;
+function hideZoom() { clearTimeout(lpTimer); lpAt = null; const z = $('zoom'); if (z && !z.hidden) { z.hidden = true; z.replaceChildren(); lpUntil = Date.now() + 500; } }
+document.addEventListener('pointerdown', e => {
+  const c = PHONE && e.pointerType === 'touch' && e.target.closest?.('.mc');
+  if (!c || c.closest('#zoom')) return;
+  lpAt = [e.clientX, e.clientY];
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => {
+    lpCard = c;
+    const big = c.cloneNode(true);
+    big.classList.remove('pick', 'off', 'lit');
+    big.removeAttribute('aria-disabled');
+    big.removeAttribute('style');
+    big.style.setProperty('--frame', getComputedStyle(c).getPropertyValue('--frame'));
+    $('zoom').replaceChildren(big);
+    $('zoom').hidden = false;
+  }, 450);
+}, true);
+document.addEventListener('pointermove', e => { if (lpAt && Math.hypot(e.clientX - lpAt[0], e.clientY - lpAt[1]) > 10 && $('zoom').hidden) { clearTimeout(lpTimer); lpAt = null; } }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, hideZoom, true));
+document.addEventListener('click', e => { if (Date.now() < lpUntil && lpCard?.contains(e.target)) { lpUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // only the held card's own click
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.mc') && PHONE) e.preventDefault(); });
 function setOff(b, why) {          // the same for the header's own buttons
   b.disabled = false;
   if (why) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else { b.removeAttribute('aria-disabled'); delete b.dataset.why; }
@@ -1529,7 +1563,7 @@ function prompt() {
   renderSteps();
   if ($('prompt').className === 'err') return;
   if (playing) { $('prompt').textContent = 'Watch what the others do. Skip jumps to the end.'; return; }
-  if (sabotaging) { $('prompt').textContent = 'Click the road you want to block.'; return; }
+  if (sabotaging) { $('prompt').textContent = armedRoad ? armedRoad.dataset.ask : PHONE ? 'Tap the road you want to block.' : 'Click the road you want to block.'; return; }
   const cur = S.teams[S.cur];
   const text = {
     draw: `Pick ${plural(S.draws_left, 'card')}: open or the stack.`,
@@ -1601,29 +1635,31 @@ function renderRounds(rnd) {     // the round track: built once a game, a new ro
     box.dataset.key = `${n}:${every}`;
     const cup = sv('svg', { class: 'end', viewBox: '0 0 24 24', role: 'img', 'aria-label': 'Last round' });
     for (const [d, fill] of TROPHY) cup.append(sv('path', { d, fill, stroke: '#6b4a10', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    box.replaceChildren(el('div', { class: 'next' }, el('span', { class: 'rob' }), el('span', { class: 'in' })),
-      el('ol', { style: `--n:${n}` }, ...Array.from({ length: n }, (_, j) => el('li', { class: every && (j + 1) % every === 0 ? 'rob' : '', 'data-r': j + 1 }, String(j + 1))),
+    box.replaceChildren(
+      el('ol', { style: `--n:${n}` }, el('i', { class: 'fuse' }), ...Array.from({ length: n }, (_, j) => el('li', { class: every && (j + 1) % every === 0 ? 'rob' : '', 'data-r': j + 1 }, String(j + 1))),
         el('i', { class: 'token' })),
       cup);
   }
-  box.querySelectorAll('li').forEach((li, j) => { li.classList.toggle('done', j + 1 < rnd); li.classList.toggle('now', j + 1 === rnd); });
-  const next = box.querySelector('.next');
-  next.hidden = wait === null;
-  next.classList.toggle('now', wait === 0);
-  next.querySelector('.in').textContent = wait === 0 ? 'This round' : wait ? `in ${plural(wait, 'round')}` : '';
+  box.querySelectorAll('li').forEach((li, j) => {
+    li.classList.toggle('done', j + 1 < rnd); li.classList.toggle('now', j + 1 === rnd);
+    li.classList.toggle('next', wait !== null && j + 1 === rnd + wait);
+    li.classList.toggle('fused', wait !== null && j + 1 > rnd && j + 1 < rnd + wait);
+  });
   const say = `Round ${rnd} of ${n}. ` + (wait === null ? '' : wait ? `The robber comes in ${plural(wait, 'round')}.` : 'The robber comes at the end of this round.');
   box.title = say; box.setAttribute('aria-label', say);
   placeToken();
 }
 function placeToken() {
-  const ol = $('rounds').querySelector('ol'), li = ol?.querySelector('li.now'), t = ol?.querySelector('.token');
+  const ol = $('rounds').querySelector('ol'), li = ol?.querySelector('li.now'), t = ol?.querySelector('.token'), f = ol?.querySelector('.fuse');
   if (!t) return;
-  t.style.opacity = li ? 1 : 0;
+  t.style.opacity = f.style.opacity = li ? 1 : 0;
   if (!li) return;
-  if (t.dataset.r === li.dataset.r) t.style.transition = 'none';    // it only travels when the round changes, not on a resize
+  if (t.dataset.r === li.dataset.r) t.style.transition = f.style.transition = 'none';    // it only travels when the round changes, not on a resize
   t.dataset.r = li.dataset.r;
-  t.style.transform = `translateY(${li.offsetTop + li.offsetHeight / 2}px)`;
-  if (t.style.transition) requestAnimationFrame(() => { t.style.transition = ''; });
+  const y = n => n.offsetTop + n.offsetHeight / 2, rob = ol.querySelector('li.next');
+  t.style.transform = `translateY(${y(li)}px)`;
+  f.style.top = `${y(li)}px`; f.style.height = `${rob ? Math.max(0, y(rob) - y(li)) : 0}px`;   // the fuse burns down to the next robber
+  if (t.style.transition) requestAnimationFrame(() => { t.style.transition = f.style.transition = ''; });
 }
 function sizeNames() {           // city names at least 13 px on screen, whatever size the map is (Bart 12-08)
   const w = $('map').getBoundingClientRect().width, fs = Math.max(7.4, 13 * 772 / (w || 772));
@@ -1727,7 +1763,11 @@ async function loadBoard() {
   const hits = $('roadhits');
   for (const [a, b, line] of roads) {
     const p = sv('polyline', { points: line.map(q => q.join(',')).join(' '), class: 'roadhit' });
-    p.addEventListener('click', () => { if (sabotaging) { stopSabotage(); act({ type: 'sabotage', road: [a, b] }); } });
+    p.addEventListener('click', () => {
+      if (!sabotaging) return;
+      if (PHONE && armedRoad !== p) { armRoad(p, a, b); return; }       // a fat finger never blocks the wrong road
+      stopSabotage(); act({ type: 'sabotage', road: [a, b] });
+    });
     p.append(Object.assign(sv('title'), { textContent: [a, b].map(k => k[0].toUpperCase() + k.slice(1)).join(' to ') }));
     hits.append(p);
   }
@@ -2236,9 +2276,17 @@ function afterOffer() {          // the first yes trades at once; a player still
   closeModal();
 }
 function useSpecial(k) {
-  if (k === 'saboteur') { if (sabotaging) stopSabotage(); else { sabotaging = true; document.body.classList.add('sabotage'); closeTown(); prompt(); renderCards(); } }
+  if (k === 'saboteur') { if (sabotaging) stopSabotage(); else { sabotaging = true; armRoad(null); document.body.classList.add('sabotage'); closeTown(); prompt(); renderCards(); } }
 }
-function stopSabotage() { sabotaging = false; document.body.classList.remove('sabotage'); prompt(); if (S) renderCards(); }
+function stopSabotage() { sabotaging = false; armRoad(null); document.body.classList.remove('sabotage'); prompt(); if (S) renderCards(); }
+let armedRoad = null;
+function armRoad(p, a, b) {
+  armedRoad?.classList.remove('armed');
+  armedRoad = p;
+  if (p) { p.classList.add('armed'); p.dataset.ask = `Tap again to block ${town(a)} to ${town(b)}.`; }
+  $('sabtext').textContent = p ? p.dataset.ask : PHONE ? 'Tap a road to block it' : 'Click a road to block it';
+  if (sabotaging) prompt();
+}
 
 // face-up cards and the stack over Africa: on your turn three cards flip and slide open beside the stack
 function renderDraw() {
@@ -3062,7 +3110,7 @@ async function boot() {
   $('drawerx').onclick = () => setDrawer(false);
   $('sheetx').onclick = e => { e.stopPropagation(); setSheet(false); };
   document.querySelector('footer').addEventListener('click', e => {      // on a phone the bar opens as a sheet first
-    if (PHONE && !document.body.classList.contains('sheet')) { e.stopPropagation(); e.preventDefault(); setSheet(true); }
+    if (PHONE && !document.body.classList.contains('sheet') && !e.target.closest('.specpile, #objgrp')) { e.stopPropagation(); e.preventDefault(); setSheet(true); }   // special cards open their picker, the objective shows its goods on the map
   }, true);
   $('board').addEventListener('pointerdown', () => { if (PHONE) { setDrawer(false); setSheet(false); cityInfo(false); } });
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
