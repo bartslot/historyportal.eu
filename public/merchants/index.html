@@ -714,7 +714,61 @@
      gets the height: a 40 px header, a 60 px bar for your cards (tap it: they open as a sheet), the other players in a
      column on the right, the city panel a drawer. Desktop is untouched: every rule here starts with body.phone. */
   #drawertab, #drawerx, #sheetx, #turnphone { display: none; }
-  .hometip { margin: 10px auto 0; max-width: 440px; font-size: 13px; line-height: 1.4; color: #f2e6c8; }
+  /* Bart's plan phase 3: how to get the game full screen on an iPhone, as the buttons Safari shows, once (an X hides it for good) */
+  .hometip { display: inline-flex; align-items: center; gap: 6px; margin: 10px auto 0; padding: 4px 4px 4px 14px; border-radius: 22px;
+             background: rgba(11, 18, 34, .7); border: 1px solid rgba(226, 180, 86, .45); font: 600 13px system-ui, sans-serif; color: #f2e6c8; }
+  .hometip[hidden] { display: none; }
+  .hometip svg { width: 22px; height: 22px; stroke-width: 1.8; }
+  .hometip b { color: #e2b456; font-size: 16px; }
+  .hometip button { display: grid; place-items: center; width: 32px; height: 32px; margin-left: 4px; border: 0; border-radius: 50%; background: #334155; color: #fff; cursor: pointer; }
+  .hometip button svg { width: 16px; height: 16px; }
+  /* Bart 12-09: "all elements should be visible immediately" on the start screens, sideways, without scrolling. The hero
+     goes on one line; each panel splits in two columns (name | merchants, join | start). */
+  body.phone .screen { padding: 6px calc(10px + var(--sr)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + var(--sl)); }
+  body.phone .start { gap: 6px; padding-top: 6px; align-content: center; }
+  body.phone .hero { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 14px; }
+  body.phone .title { font-size: 28px; }
+  body.phone .sub { margin: 0; font-size: 15px; }
+  body.phone .sub::before, body.phone .sub::after { display: none; }
+  body.phone .hero::after { content: ''; flex-basis: 100%; order: 1; }   /* the tip, when shown, gets its own line */
+  body.phone .hometip { order: 2; margin-top: 4px; }
+  #start:has(#where:not([hidden])) .hometip { display: none; }   /* the tip belongs to the first step only */
+  body.phone .panel { padding: 12px 22px 14px; }
+  body.phone .panel h2 { font-size: 20px; }
+  body.phone .panel .hint { margin: 2px 0 8px; font-size: 13px; }
+  body.phone .panel .star, body.phone #whoform p.hint { display: none; }
+  body.phone #pname { height: 40px; font-size: 16px; }
+  body.phone button.gold { height: 44px; margin-top: 12px; font-size: 20px; }
+  body.phone #whoform:not([hidden]), body.phone #where:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: start; }
+  body.phone #whoform > h2:first-of-type { grid-area: 1 / 1; }
+  body.phone #whoform > .hint { grid-area: 2 / 1; }
+  body.phone #whoform > input { grid-area: 3 / 1; }
+  body.phone #whoform > button.gold { grid-area: 4 / 1; }
+  body.phone #navashead { grid-area: 1 / 2; }
+  body.phone #navas { grid-area: 2 / 2 / span 3 / span 1; }
+  body.phone #navas, body.phone #lavas { gap: 8px; max-width: calc(6 * var(--av) + 5 * 8px + 12px);
+                      --av: min(44px, calc((100vw - 200px - var(--sl) - var(--sr)) / 12)); }   /* half the screen: always 6 x 2, the SE too */
+  body.phone #where .who { grid-area: 1 / 1; margin: 0 0 8px; font-size: 18px; }
+  body.phone #where .who img { width: 36px; height: 36px; }
+  body.phone #joinform { grid-area: 2 / 1; }
+  body.phone #games { max-height: 96px; overflow-y: auto; }   /* more open games scroll inside the list */
+  body.phone #newform { grid-area: 1 / 2 / span 3 / span 1; }
+  body.phone #newform .row.center { margin: 8px 0 !important; flex-wrap: wrap; gap: 8px; }
+  body.phone #newform button:not(.icon) { height: 40px; }
+  body.phone #where .tourbtn { grid-area: 3 / 1; justify-self: center; margin-top: 10px; }
+  body.phone #lobby .wrap { grid-template-columns: 1fr 1fr; gap: 12px; }   /* the waiting room: code | players, side by side */
+  body.phone #lobby .box { padding: 10px 14px; }
+  body.phone #lobby .box + .box { margin-top: 10px; }
+  body.phone #lobby .box h2 { margin: 0; font-size: 18px; }
+  body.phone .bigcode { margin: 2px 0; font-size: 40px; }
+  body.phone #lobby .tourbtn { height: 40px; margin-top: 8px; }
+  body.phone #lobby .seatlist { gap: 4px; margin: 6px 0 8px; max-height: 150px; overflow-y: auto; }
+  body.phone #lobby .seatlist div { height: 34px; }
+  body.phone #lobby .seatlist img { width: 26px; height: 26px; }
+  body.phone #hostctl .row { flex-wrap: nowrap; gap: 6px; margin-bottom: 8px !important; }
+  body.phone #hostctl .row .note { margin-left: 0 !important; font-size: 12px !important; white-space: nowrap; }
+  body.phone #hostctl .stepper { gap: 4px; }
+  body.phone #lobbyleave { margin-top: 8px !important; }
   body.phone { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
   body.phone #game { grid-template-rows: 40px 1fr 60px; padding: 0 var(--sr) 0 var(--sl);
                      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
@@ -868,7 +922,9 @@
   <div class="hero">
     <h1 class="title">Merchants &amp; Bandits</h1>
     <p class="sub">Trade your way from Venice to Hormuz.</p>
-    <p class="hometip" id="hometip" hidden>Full screen on iPhone: tap Share, then Add to Home Screen, and play from the icon.</p>
+    <p class="hometip" id="hometip" hidden aria-label="Full screen on iPhone: tap Share in Safari, then Add to Home Screen, and play from the icon.">
+      <span>Full screen</span><svg class="i" viewBox="0 0 24 24"><path d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15"/></svg><b>&rsaquo;</b><span>Add to Home Screen</span>
+      <button type="button" id="hometipx" aria-label="Hide this tip" title="Hide"><svg class="i" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6l12 12"/></svg></button></p>
   </div>
   <form class="panel" id="whoform">
     <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
@@ -3104,7 +3160,8 @@ async function boot() {
   $('sabstop').append(icon('x')); $('sabstop').onclick = stopSabotage;
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   if (!document.documentElement.requestFullscreen) $('fullbtn').style.display = 'none';     // iPhone Safari: Add to Home Screen instead
-  $('hometip').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone);
+  $('hometip').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !localStorage.getItem('mb-hometip-off'));
+  $('hometipx').onclick = () => { localStorage.setItem('mb-hometip-off', '1'); $('hometip').hidden = true; };
   $('drawerx').append(icon('x')); $('sheetx').append(icon('x'));
   $('drawertab').onclick = () => setDrawer(!document.body.classList.contains('drawer'));
   $('drawerx').onclick = () => setDrawer(false);
