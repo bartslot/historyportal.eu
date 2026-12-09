@@ -150,7 +150,23 @@
   body.touring #game { pointer-events: none; }
 
   /* game layout ------------------------------------------------------------------------------------------------------ */
-  #game { position: fixed; inset: 0; display: grid; grid-template-rows: 56px 1fr auto; }
+  #game { position: fixed; inset: 0; display: grid; grid-template-rows: 56px 40px 1fr auto; }
+  #news { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; padding: 0 14px; overflow: hidden;
+          border-bottom: 1px solid var(--line); background: #0d1424; font: 700 15px Georgia, serif; color: #f2e6c8; white-space: nowrap; }
+  #newsmsg { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #newsmsg .txt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #newsmsg.err { color: #fca5a5; } #newsmsg.clock { color: #fdba74; } #newsmsg.big { color: #f6d77a; }
+  #news .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  #news svg.i { width: 20px; height: 20px; flex: none; } #news .lead svg { width: 22px; height: 28px; flex: none; overflow: visible; display: block; }
+  #news .cards { display: flex; gap: 4px; flex: none; }
+  #news .mc { --w: 40px; height: 30px; aspect-ratio: auto; border-width: 2px; border-radius: 5px; box-shadow: none; }
+  #news .mc .plate, #news .mc .count, #news .mc .price, #news .good .n { display: none; }
+  #news .mc .art { height: 100%; aspect-ratio: auto; border: 0; }
+  #news .good { width: 30px; height: 30px; padding: 3px; border-width: 2px; }
+  #offer { display: none; align-items: center; gap: 8px; } #offer.on { display: flex; }
+  #offer button { height: 32px; min-width: 32px; padding: 0 12px; border-radius: 16px; border: 0; color: #fff; font: 700 14px system-ui, sans-serif; }
+  #offer .ok { background: var(--ok); } #offer .no { background: var(--bad); } #offer .ok:disabled { opacity: .45; }
+  #offer.on ~ #newsmsg, body.sabotage #news > :not(#sabhint) { display: none; }
   header { display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line);
            background: linear-gradient(#141d31, #101828); }
   header .logo { font-size: 20px; }
@@ -175,7 +191,6 @@
   #steps li.done > b { border-color: #4d7c4f; background: #24402b; color: #bbf7d0; }
   #endbtn { padding: 0 18px 0 10px; }
   #endbtn b { background: rgba(29, 20, 14, .18); }
-  #prompt.err { color: #fca5a5; }
   #clock.low { border-color: var(--bad); color: #fecaca; }
   /* Bart 12-07: "a thin timer indicator going from right to left"; above the modal, so a trade window shows it too */
   #timebar { position: fixed; left: 0; right: 0; top: 0; height: 4px; z-index: 31; pointer-events: none; }
@@ -460,10 +475,8 @@
   body.sabotage #map .roadhit { stroke: rgba(242, 179, 61, .5); stroke-dasharray: 6 4; }
   body.sabotage #map .roadhit:hover { stroke: rgba(196, 32, 42, .9); stroke-width: 11; stroke-dasharray: none; }
   body.sabotage #towns, body.sabotage #ov { pointer-events: none; opacity: .55; }
-  #sabhint { position: absolute; top: calc(var(--my) + 14px); left: 50%; transform: translateX(-50%); z-index: 6; display: none;
-             align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 999px; pointer-events: auto;
-             background: rgba(15, 23, 42, .94); box-shadow: 0 0 0 2px #c4202a, 0 8px 20px rgba(0, 0, 0, .45);
-             font: 700 15px system-ui, sans-serif; color: #f2e6c8; white-space: nowrap; }
+  #sabhint { display: none; align-items: center; gap: 10px; padding: 0 0 0 14px; height: 32px; border-radius: 999px;
+             box-shadow: inset 0 0 0 2px #c4202a; font: 700 15px system-ui, sans-serif; color: #f2e6c8; }
   body.sabotage #sabhint { display: flex; }
   #sabhint button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #334155; color: #fff; cursor: pointer;
                     display: grid; place-items: center; }
@@ -549,25 +562,6 @@
   .tline { font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
   .tnote { font: max(12px, calc(16 * var(--u))) Georgia, serif; color: #cbd5e1; }
   @media (prefers-reduced-motion: reduce) { .tpic { transition: none; } }
-  #banner { position: absolute; z-index: 6; top: calc(var(--my) + 96px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px;
-            padding: 8px 18px; border-radius: 22px; background: rgba(15, 23, 42, .95); border: 1px solid var(--line); font: bold 17px Georgia, serif;
-            pointer-events: none; white-space: nowrap; }
-  #banner.on { display: flex; animation: drop .3s cubic-bezier(.2,0,0,1); }
-  /* Bart 2026-12-07: "City taken! Isfahan is now under the control of Bart", the city with flags in the player's colour */
-  #citynews { position: absolute; top: calc(var(--my) + 64px); left: 50%; transform: translateX(-50%); z-index: 15; display: none;
-              grid-template-columns: auto auto; gap: 18px; align-items: center; padding: 14px 26px 14px 16px; border-radius: 16px;
-              background: rgba(15, 23, 42, .97); border: 2px solid var(--c); box-shadow: 0 18px 40px rgba(2, 6, 23, .6); pointer-events: none; }
-  #citynews.on { display: grid; }
-  #citynews svg { width: 106px; height: 140px; overflow: visible; }
-  #citynews h3 { margin: 0; font: 700 28px Georgia, serif; color: #f2e6c8; }
-  #citynews p { margin: 6px 0 0; font: 500 16px system-ui, sans-serif; color: #e2e8f0; max-width: 300px; }
-  #citynews p.was { font-size: 13px; color: var(--mute); }
-  #reveal { position: absolute; z-index: 6; left: var(--rx, 50%); top: calc(var(--my) + var(--mh) * .22); transform: translateX(-50%); display: none; flex-direction: column;
-            align-items: center; gap: 10px; padding: 12px 18px 14px; border-radius: 12px; background: rgba(15, 23, 42, .93); border: 1px solid var(--line);
-            pointer-events: none; max-width: min(46%, 440px); }   /* --rx: the half of the map away from the caravan (reveal()) */
-  #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
-  #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
-  #reveal .cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .taxfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
   .taxfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
   .taxfx .taxword { position: absolute; font: 800 26px Georgia, serif; color: #f2e6c8; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
@@ -589,13 +583,6 @@
   #inplay .row { display: flex; gap: 6px; }
   #inplay .mc { --w: 64px; }
   #inplay .mc .rule, #inplay .mc .dia { display: none; }
-  @keyframes rvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-  @keyframes drop { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
-  #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 30; display: none; align-items: center; gap: 12px;
-           padding: 10px 16px; border-radius: 12px; background: #fff7e6; color: #3b2412; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
-  #toast.on { display: flex; animation: drop .25s cubic-bezier(.2,0,0,1); }
-  #toast .big { font: 800 22px Georgia, serif; }
-  #toast svg.i { width: 28px; height: 28px; color: #c2410c; }
   #modal { position: fixed; inset: 0; z-index: 15; background: rgba(5, 10, 20, .7); display: none; align-items: center; justify-content: center; padding: 20px; }
   #modal.on { display: flex; }
   #modal .box { max-width: 820px; width: 100%; max-height: 92vh; overflow: auto; }
@@ -605,22 +592,11 @@
   #modal[data-kind="reward"] .box { position: relative; width: auto; overflow: visible; margin-top: 34px; padding: 50px 36px 30px; text-align: center;
      background: #13203a; border: 2px solid #c9a253; border-radius: 16px;
      box-shadow: inset 0 0 0 5px #13203a, inset 0 0 0 6px rgba(201, 162, 83, .5), 0 24px 60px rgba(0, 0, 0, .55); }
-  .ribbon { position: absolute; left: 50%; top: 0; z-index: 1; transform: translate(-50%, -58%); display: flex; align-items: flex-end; white-space: nowrap; }
-  .ribbon b { position: relative; padding: 9px 30px 11px; font: 700 30px Georgia, serif; color: #3a2410;
      background: linear-gradient(#f9ebc8, #e4c58a); border: 2px solid #9a7434; border-radius: 6px; box-shadow: 0 6px 14px rgba(0, 0, 0, .4); }
-  .ribbon b::before, .ribbon b::after { content: ''; position: absolute; z-index: -1; top: 12px; width: 34px; height: 100%; background: #cfa865;
      border: 2px solid #9a7434; }
-  .ribbon b::before { left: -24px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 34% 50%); }
-  .ribbon b::after { right: -24px; clip-path: polygon(0 0, 100% 0, 66% 50%, 100% 100%, 0 100%); }
-  .ribbon .laurel { width: 40px; height: 56px; margin: 0 26px; overflow: visible; }     /* clear of the ribbon's tails */
-  .rhead { display: flex; align-items: center; gap: 14px; margin: 0; font: 700 26px Georgia, serif; color: #f6ecd2; }
-  .rhead::before, .rhead::after { content: ''; flex: 1; min-width: 40px; height: 2px; background: linear-gradient(90deg, transparent, #c9a253); }
-  .rhead::after { transform: scaleX(-1); }
   #modal[data-kind="reward"] .cards { justify-content: center; gap: 22px; margin: 0; flex-wrap: nowrap; }
   #modal[data-kind="reward"] .mc { --w: 164px; transition: transform .15s ease-out, box-shadow .15s; }
   @media (hover: hover) { #modal[data-kind="reward"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(242, 193, 78, .55), 0 12px 22px rgba(0, 0, 0, .45); } }   /* a finger leaves no sticky hover glow */
-  .mc .rule.withicon { display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left; font-size: calc(var(--w) * .096); }
-  .mc .ricon { width: 30px; height: 32px; flex: none; overflow: visible; }
   /* end of game (Figma 1102-329): podium over the harbour painting */
   #modal[data-kind="over"] .box { max-width: 860px; padding: 0; border: 2px solid #c9a253; background: #0f1a2e; }
   .gover { position: relative; padding: 0 22px 22px; text-align: center; }
@@ -663,9 +639,6 @@
   .grows .gpic { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--c); }
   .gnew { height: 44px; margin-top: 20px; padding: 0 48px; border-radius: 22px; border: 2px solid #8a6a2a; color: #1d140a;
     background: linear-gradient(#f6d77a, #d9a441); font: 700 18px Georgia, serif; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
-  #offer { position: fixed; right: 360px; bottom: 170px; z-index: 12; width: 360px; display: none; }
-  #offer.on { display: block; animation: rvin2 .3s cubic-bezier(.2,0,0,1); }
-  @keyframes rvin2 { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
   /* trade window (Catan's player trade: their resource, your resource, tick and cross, player circles) */
   .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
@@ -697,12 +670,12 @@
   body.step-draw #drawpanel { z-index: 6; }
   body.step-draw #names text { pointer-events: none; }   /* the dimmed board takes no clicks, its names neither */   /* the card panel you work in sits over the city names, like a popup */
   @media (prefers-reduced-motion: reduce) {
-    #banner.on, #reveal.on, #toast.on, #offer.on, .delta, .guide, #nm .hint { animation: none; }
+    .delta, .guide, #nm .hint { animation: none; }
     .blink { animation: none; opacity: .6; }
     .fan > .pile, .seat { transition: none; }
   }
   @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
-    #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
+    .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } .avas.big { --av: 56px; gap: 10px; } }
 
   /* iPhone held sideways (Bart 12-09, docs/superpowers/plans/2026-12-09-merchants-iphone-landscape.md). body.phone comes
@@ -766,7 +739,7 @@
   body.phone #hostctl .stepper { gap: 4px; }
   body.phone #lobbyleave { margin-top: 8px !important; }
   body.phone { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
-  body.phone #game { grid-template-rows: 40px 1fr 60px; padding: 0 var(--sr) 0 var(--sl);
+  body.phone #game { grid-template-rows: 40px 28px 1fr 60px; padding: 0 var(--sr) 0 var(--sl);
                      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   body.phone header { gap: 6px; padding: 0 6px; }
   body.phone header .logo, body.phone #steps .sep, body.phone #steps li:not(.now):not(#st3), body.phone #fullbtn { display: none; }
@@ -803,8 +776,7 @@
   #zoom[hidden] { display: none; }
   #zoom .mc { --w: calc(min(70vh, 320px) * 63 / 88); box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
   body.phone #map .town .hit { stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
-  body.phone #sabhint { font-size: 12px; }
-  body.phone #offer { right: calc(8px + var(--sr)); bottom: 68px; width: min(360px, 60vw); }
+  body.phone #sabhint, body.phone #news { font-size: 12px; } body.phone #news .mc { --w: 30px; height: 22px; } body.phone #news .good { width: 22px; height: 22px; } body.phone #offer button { height: 24px; font-size: 12px; }
   /* the city panel: a drawer from the right, opened from the header or by itself when you arrive in a city on your turn */
   body.phone aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 13; width: min(340px, 50vw); padding-right: var(--sr);
                      transform: translateX(100%); transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
@@ -853,7 +825,6 @@
   body.phone #modal[data-kind="reward"] .box { margin-top: 18px; padding: 30px 20px 14px; }
   body.phone #modal[data-kind="reward"] .mc { --w: 100px; }
   body.phone #modal[data-kind="reward"] .cards { gap: 14px; }
-  body.phone .rhead { font-size: 20px; }
   body.phone #modal[data-kind="specials"] .mc { --w: 76px; }
   body.phone .specplay { margin-top: 8px; padding: 10px 12px; }
   @media (orientation: portrait) and (pointer: coarse) and (max-width: 500px) {
@@ -1018,6 +989,12 @@
     <button class="icon" id="leavebtn" title="Leave game" aria-label="Leave game"><svg class="i" viewBox="0 0 24 24"><path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg></button>
     <button class="icon" id="fullbtn" title="Full screen" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg></button>
   </header>
+  <!-- Bart 12-09: "make all notifications not overlaying the board. they should be in the top on 1 line" -->
+  <div id="news" aria-live="polite">
+    <div id="sabhint"><span id="sabtext">Click a road to block it</span><button type="button" id="sabstop" aria-label="Stop" title="Stop"></button></div>
+    <div id="offer"></div>
+    <div id="newsmsg"></div>
+  </div>
   <main>
     <div id="board">
       <div id="table"><div id="sheet">
@@ -1049,10 +1026,6 @@
         <div id="rounds" hidden></div>
         <div id="drawpanel"></div>
         <div id="names" aria-hidden="true"><div><svg id="nm" viewBox="188 92 772 436" preserveAspectRatio="xMidYMid meet"></svg></div></div>
-        <div id="banner"></div>
-        <div id="sabhint"><span id="sabtext">Click a road to block it</span><button type="button" id="sabstop" aria-label="Stop" title="Stop"></button></div>
-        <div id="citynews"></div>
-        <div id="reveal"></div>
         <div id="travel" hidden></div>
       </div>
     </div>
@@ -1079,8 +1052,6 @@
     <div class="group" id="specgrp"><div class="specrow"><div class="fan" id="myspec"></div><div id="inplay" hidden></div></div></div>
   </footer>
 </div>
-<div id="offer" class="box"></div>
-<div id="toast"></div>
 <div id="cityinfo" hidden></div>
 <div id="zoom" hidden></div>
 <div id="why" role="tooltip"></div>
@@ -1572,7 +1543,7 @@ function bootLobby() {
 
 // game ---------------------------------------------------------------------------------------------------------------
 let S = null, lastStep = null, queue = [], playing = false, view = null, activeSeat = null, skip = false, wake = [];
-let errTimer = null, sabotaging = false, turnSeen = null, celebrating = false, peekTimer = null;
+let sabotaging = false, turnSeen = null, celebrating = false, peekTimer = null;
 const shown = {};          // per seat, what its scoreboard showed last
 
 async function act(a) {
@@ -1585,10 +1556,7 @@ async function act(a) {
   playCards(before, snap, a);
   return res;
 }
-function flash(msg, ms = 4500) {
-  const p = $('prompt'); p.textContent = msg; p.className = 'err';
-  clearTimeout(errTimer); errTimer = setTimeout(() => { p.className = ''; prompt(); }, ms);
-}
+function flash(msg, ms = 4500) { news(msg, { kind: 'err', ms }); }
 const mine = () => S && S.cur === S.you && !['wait', 'over'].includes(S.phase);
 const nameOf = i => i === S.you ? 'You' : S.teams[i].name;
 const town = k => S.towns[k].name;
@@ -1605,7 +1573,6 @@ function renderSteps() {
 function prompt() {
   if (!S) return;
   renderSteps();
-  if ($('prompt').className === 'err') return;
   if (playing) { $('prompt').textContent = 'Watch what the others do. Skip jumps to the end.'; return; }
   if (sabotaging) { $('prompt').textContent = armedRoad ? armedRoad.dataset.ask : PHONE ? 'Tap the road you want to block.' : 'Click the road you want to block.'; return; }
   const cur = S.teams[S.cur];
@@ -2349,48 +2316,9 @@ function renderDraw() {
 }
 
 // the reward: the centred panel (Bart 12-07: "Delivery successful!"); the card comes blind (Bart 12-09), nothing to choose
-function rewardShow(keys) {
-  const cards = keys.map(k => {
-    const c = mc(k), r = c.querySelector('.rule'), ic = RICON[k]?.();
-    if (r && ic) { r.classList.add('withicon'); r.prepend(ic); }
-    return c;
-  });
+function rewardShow(keys) {       // Bart 12-09: notifications on the top line, never over the board
   sfx('reward');
-  modal(el('div', { class: 'ribbon' }, laurel(false), el('b', {}, 'Delivery successful!'), laurel(true)),
-    el('h2', { class: 'rhead' }, keys.length > 1 ? 'Your rewards' : 'Your reward'),
-    el('div', { class: 'cards' }, ...cards));
-  $('modal').dataset.kind = 'reward';
-  if (!MOTION) return;
-  gsap.timeline({ defaults: { clearProps: 'transform,opacity' } })
-    .from('#modalbox', { opacity: 0, scale: .96, duration: .2, ease: 'power2.out' })
-    .from('#modalbox .ribbon', { opacity: 0, y: -10, duration: .25, ease: 'back.out(2)', clearProps: 'opacity' }, .05)
-    .from(cards, { opacity: 0, y: 24, duration: .3, ease: 'back.out(1.6)', stagger: .1 }, .1);
-}
-function laurel(right) {          // a gold branch either side of the ribbon
-  const s = sv('svg', { class: 'laurel', viewBox: '0 0 34 48', 'aria-hidden': 'true' }), gold = { fill: '#e2b13c', stroke: '#8a6414', 'stroke-width': 1 };
-  if (right) s.style.transform = 'scaleX(-1)';
-  s.append(sv('path', { d: 'M28 47C14 40 7 26 12 4', fill: 'none', stroke: '#a87a1c', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-  for (const [x, y, r] of [[8, 9, -25], [6, 19, -45], [7, 29, -60], [11, 38, -75], [12, 6, 30], [14, 16, 20], [16, 26, 0], [20, 35, -20]])
-    s.append(sv('ellipse', { cx: x, cy: y, rx: 2.8, ry: 6.5, transform: `rotate(${r} ${x} ${y})`, ...gold }));
-  return s;
-}
-const RICON = {                   // a picture beside the reward card's rule, like the board game's card icons
-  knight: () => { const c = castle('#e2ad3a'); c.classList.add('ricon'); return c; },
-  fortify: () => icoSvg('0 0 24 28', [['M12 1.5 2.5 5v7.5c0 6.3 4 11.2 9.5 13.5 5.5-2.3 9.5-7.2 9.5-13.5V5Z', '#d79f2f'], ['M12 1.5 2.5 5v7.5c0 6.3 4 11.2 9.5 13.5Z', '#f0c55a']]),
-  pass_mountains: () => route(), pass_steppe: () => route(), pass_desert: () => route(),
-  thief: () => icoSvg('0 0 28 28', [['M4 6h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', '#f6ecd2'], ['M17 9l7-6m0 0h-5m5 0v5', 'none']]),
-  saboteur: () => icoSvg('0 0 28 28', [['M14 2.5a11.5 11.5 0 1 0 0 23 11.5 11.5 0 0 0 0-23ZM5.9 5.9l16.2 16.2', 'none', '#c4202a', 3]]),
-};
-function icoSvg(box, paths) {
-  const s = sv('svg', { class: 'ricon', viewBox: box, 'aria-hidden': 'true' });
-  for (const [d, fill, stroke = '#6b4a10', w = 1.4] of paths) s.append(sv('path', { d, fill, stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  return s;
-}
-function route() {                // two pins and the dashed way between them
-  const s = icoSvg('0 0 32 30', [['M8 24C14 29 19 17 24 13', 'none', '#8a6414', 1.6]]);
-  s.lastChild.setAttribute('stroke-dasharray', '2.5 2.5');
-  for (const [x, y] of [[7, 17], [24, 7]]) s.append(...icoSvg('0 0 1 1', [[`M${x} ${y + 7}s-5.5-5-5.5-9a5.5 5.5 0 0 1 11 0c0 4-5.5 9-5.5 9Z`, '#e2ad3a'], [`M${x} ${y - 4.2}a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z`, '#6b4a10', 'none']]).children);
-  return s;
+  news(keys.length > 1 ? 'Delivery successful! Your rewards' : 'Delivery successful! Your reward', { cards: keys.map(k => mc(k)), kind: 'big' });
 }
 function modal(...kids) { tradeWait = null; $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = 'x'; }
 function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; tradeWait = null; }
@@ -2500,25 +2428,23 @@ function drawTrade() {
 // someone else's offer, on your screen
 function renderOffer() {
   const box = $('offer'), o = S.deal;
-  if (!o || o.from === S.you || o.answers[S.you] !== undefined) { box.className = 'box'; return; }
+  if (!o || o.from === S.you || o.answers[S.you] !== undefined) { box.className = ''; return; }
   if (box.dataset.id === String(o.id) && box.classList.contains('on')) return;
   box.dataset.id = String(o.id);
   const from = S.teams[o.from], can = Object.entries(o.want).every(([a, n]) => (S.hand[a] || 0) >= n);
-  box.replaceChildren(el('h2', {}, el('span', { class: 'dot', style: `background:${from.colour}` }), ` ${from.name} wants to trade`),
-    el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You get'), el('div', { class: 'tcards' }, ...Object.entries(o.give).map(([a, n]) => mc(a, { count: n, rule: false })))),
-    el('div', { class: 'trow' }, el('div', { class: 'lbl' }, 'You give'), el('div', { class: 'tcards' }, ...Object.entries(o.want).map(([a, n]) => mc(a, { count: n, rule: false })))),
-    can ? null : el('div', { class: 'note bad' }, 'You do not hold those cards.'),
-    el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: () => answer(false) }, icon('x'), 'No'),
-      el('button', { class: 'ok', disabled: !can, onclick: () => answer(true) }, icon('check'), 'Yes')));
-  box.className = 'box on';
+  const cards = d => el('span', { class: 'cards' }, ...Object.entries(d).flatMap(([a, n]) => Array.from({ length: n }, () => mc(a))));
+  box.replaceChildren(el('span', { class: 'dot', style: `background:${from.colour}` }), `${from.name} gives`, cards(o.give), 'for your', cards(o.want),
+    el('button', { class: 'no', onclick: () => answer(false), title: 'No' }, 'No'),
+    el('button', { class: 'ok', disabled: !can, onclick: () => answer(true), title: can ? 'Yes' : 'You do not hold those cards' }, 'Yes'));
+  box.className = 'on';
 }
-async function answer(yes) { $('offer').className = 'box'; await act({ type: 'answer', yes }); }
+async function answer(yes) { $('offer').className = ''; await act({ type: 'answer', yes }); }
 
 // the turn clock and its kick timer (Bart's colonist screenshot: "Kicktimer, 101 seconds") ----------------------------
 let tickSent = null;
 function renderClock() {
-  const c = $('clock'), t = $('toast');
-  if (!S || !S.deadline || S.phase === 'over' || !S.secs || playing || queue.length) { c.hidden = true; $('timebar').hidden = true; t.className = ''; return; }
+  const c = $('clock');
+  if (!S || !S.deadline || S.phase === 'over' || !S.secs || playing || queue.length) { c.hidden = true; $('timebar').hidden = true; clearNews('clock'); return; }
   const exact = S.deadline - (Date.now() / 1000 + skew), left = Math.max(0, Math.ceil(exact));
   const cur = S.teams[S.cur], meNow = S.cur === S.you, bar = $('timebar');
   c.hidden = false;
@@ -2526,11 +2452,10 @@ function renderClock() {
   bar.firstChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (exact - .5) / S.secs))})`;   // where it is when the .5 s slide ends
   c.replaceChildren(icon('clock'), `${meNow ? 'You' : cur.name}: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
   c.classList.toggle('low', left <= 20);
-  if (left <= 20 && left > 0) {
-    t.replaceChildren(icon('warn'), el('div', {}, el('div', { style: 'font-weight:700' }, meNow ? 'Hurry, your time runs out' : `${cur.name}'s time runs out`),
-      el('div', { class: 'big' }, `${left} seconds`)));
-    t.className = 'on';
-  } else t.className = '';
+  const nm = $('newsmsg'), warn = `${meNow ? 'Hurry, your time runs out' : `${cur.name}'s time runs out`}: ${left} seconds`;
+  if (left > 20 || left === 0) clearNews('clock');
+  else if (nm.className === 'clock') nm.querySelector('.txt').textContent = warn;      // counts down in place, no new fade each second
+  else if (!nm.className) news(warn, { lead: icon('warn'), kind: 'clock' });          // never over another message
   if (left === 0 && tickSent !== S.deadline) {          // any page may ask; the server checks the time itself
     tickSent = S.deadline;
     if (meNow) timeUp();
@@ -2636,24 +2561,26 @@ function flyToSeat(i, key) {
 // playback of what the others did ------------------------------------------------------------------------------------
 const sleep = ms => skip ? Promise.resolve() : new Promise(r => { const id = setTimeout(r, ms); wake.push(() => { clearTimeout(id); r(); }); });
 function skipNow() { skip = true; wake.splice(0).forEach(f => f()); document.querySelectorAll('.blink').forEach(b => b.remove()); }
-function reveal(caption, cards, towns = []) {
-  const r = $('reveal'), xs = towns.map(k => S.towns[k]?.x).filter(x => x != null);
-  r.className = '';
-  r.style.setProperty('--rx', !xs.length ? '50%' : xs.reduce((a, b) => a + b) / xs.length < MAP_MID_X ? '74%' : '26%');   // the other half of the map
-  r.replaceChildren(el('div', { class: 'cap' }, caption), el('div', { class: 'cards' }, ...cards));
-  void r.offsetWidth;
-  r.className = 'on';
-  if (MOTION) cards.forEach((c, i) => { gsap.set(c, { transformPerspective: 700 }); gsap.from(c, { rotationY: -90, y: 16, opacity: 0, duration: .4, ease: 'power2.out', delay: .08 + i * .08, clearProps: 'transform,opacity' }); });
+// the news line under the header (Bart 12-09: "not overlaying the board ... in the top on 1 line"): one message at a time, the
+// newest wins; cards show as their small picture. ms: clears itself after that long; kind: err, clock, big for its colour.
+let newsTimer = null;
+function news(text, { colour = null, cards = [], lead = null, kind = '', ms = 0 } = {}) {
+  const box = $('newsmsg');
+  clearTimeout(newsTimer);
+  box.className = kind || 'info';          // empty only when nothing shows (the clock's warning waits for that)
+  box.replaceChildren(...(colour ? [el('span', { class: 'dot', style: `background:${colour}` })] : []), ...(lead ? [el('span', { class: 'lead' }, lead)] : []),
+    el('span', { class: 'txt' }, text), ...(cards.length ? [el('span', { class: 'cards' }, ...cards)] : []));
+  if (MOTION) gsap.from(box, { y: -10, opacity: 0, duration: .25, ease: 'power2.out', clearProps: 'transform,opacity' });
+  if (ms) newsTimer = setTimeout(() => clearNews(), ms);
 }
-const MAP_MID_X = 188 + 772 / 2;          // the middle of the map's viewBox
-function hideReveal() { $('reveal').className = ''; }
-function banner(text, colour) {
-  const b = $('banner');
-  b.className = '';
-  b.replaceChildren(...(colour ? [el('span', { class: 'dot', style: `background:${colour}` })] : []), text);
-  void b.offsetWidth;
-  b.className = 'on';
+function clearNews(kind) {
+  const box = $('newsmsg');
+  if (kind && box.className !== kind) return;
+  clearTimeout(newsTimer); box.className = ''; box.replaceChildren();
 }
+function reveal(caption, cards) { news(caption, { cards }); }
+function hideReveal() { clearNews(); }
+function banner(text, colour) { news(text, { colour }); }
 function blinkTowns(keys, filled) {
   const g = sv('g', { 'pointer-events': 'none' });
   for (const k of keys) {
@@ -2696,7 +2623,7 @@ function peek(steps) {           // your own moves: no replay, but a stack draw 
     banner('You reached your objective', S.teams[S.you].colour);
     reveal(`You deliver ${goodsText(done.cargo)} to ${town(done.town)}: +${done.pay} points`, [cityCardMc(done.town, 'mid')]);
     blinkTowns([done.town]);
-    peekTimer = setTimeout(() => { celebrating = false; hideReveal(); $('banner').className = ''; render(S); }, HOLD + 600);
+    peekTimer = setTimeout(() => { celebrating = false; hideReveal(); render(S); }, HOLD + 600);
     return;
   }
   const swap = steps.find(x => x.kind === 'swap');
@@ -2796,7 +2723,7 @@ async function showStep(st) {
         const got = group.filter(g => g.reward).map(g => g.card);
         if (!got.length) return;
         rewardShow(got);
-        return hold(2600).then(() => { if ($('modal').dataset.kind === 'reward') closeModal(); });
+        return hold(2600);
       }
       const what = g => g.kind === 'buycard' ? `buys a ${g.card} card` : g.reward ? `gets ${CARD[g.card][0]} as reward` : `buys ${CARD[g.card][0]}`;
       reveal(`${t.name} ${group.map(what).join(', ')}`, group.map(g => mc(g.card, { cls: 'mid' })));
@@ -2853,7 +2780,7 @@ async function showStep(st) {
       activeSeat = null; banner(`End of round ${st.round}: the robber comes`);
       applyStep(st);
       blinkTowns(st.hits.filter(h => !h.hid).map(h => h.town), true);
-      return robberNews(st, who);       // Bart 12-07: "the robber comes. and I didn't see!": a window, not a caption
+      return robberNews(st, who);       // Bart 12-07: "the robber comes. and I didn't see!": gold, 5 s, never skipped
     }
     default:
       applyStep(st);
@@ -2871,43 +2798,17 @@ function castle(c) {             // the board's city piece, big, with a flag on 
   s.lastChild.setAttribute('transform', 'translate(0 0) scale(1)');
   return s;
 }
-function cityNews(st, me) {      // Bart 12-07: a notification when a city changes hands, with its flags in the player's colour
-  const box = $('citynews'), c = S.teams[st.who].colour, name = town(st.town);
-  const was = st.prev !== null && st.prev !== undefined ? `Taken from ${st.prev === S.you ? 'you' : S.teams[st.prev].name}.` : '';
-  box.style.setProperty('--c', c);
-  box.replaceChildren(castle(c), el('div', {}, el('h3', {}, 'City taken!'),
-    el('p', {}, me ? `${name} is now under your control.` : `${name} is now under the control of ${S.teams[st.who].name}.`),
-    was ? el('p', { class: 'was' }, was) : ''));
-  box.className = 'on';
-  const tl = MOTION ? gsap.timeline() : null;
-  if (tl) {
-    tl.from(box, { y: -24, opacity: 0, scale: .92, duration: .35, ease: 'back.out(1.6)' })
-      .from(box.querySelector('svg > g:last-child'), { scale: 0, transformOrigin: '50% 100%', duration: .4, ease: 'back.out(2)' }, '-=.15')
-      .from(box.querySelectorAll('.flag line'), { scaleY: 0, transformOrigin: '50% 100%', duration: .3, ease: 'power2.out', stagger: .08 }, '-=.1')
-      .from(box.querySelectorAll('.flag .cloth'), { scaleX: 0, transformOrigin: '0% 50%', duration: .35, ease: 'back.out(2)', stagger: .08 }, '-=.15')
-      .from(box.querySelectorAll('h3, p'), { y: 8, opacity: 0, duration: .25, stagger: .07 }, '<')
-      .to(box.querySelectorAll('.flag .cloth'), { skewY: 8, scaleX: .86, transformOrigin: '0% 50%', duration: .45, ease: 'sine.inOut', yoyo: true, repeat: 5, stagger: .12 });
-  }
-  return new Promise(r => setTimeout(r, skip ? 1400 : me ? 2600 : 2200)).then(() => {     // not sleep(): Skip does not jump it
-    const done = () => { tl?.kill(); box.className = ''; box.removeAttribute('style'); box.replaceChildren(); };
-    if (!MOTION) return done();
-    return new Promise(r => gsap.to(box, { y: -16, opacity: 0, duration: .25, ease: 'power2.in', onComplete: () => { done(); r(); } }));
-  });
+function cityNews(st, me) {      // Bart 12-07: a notification when a city changes hands, the castle in the player's colour
+  const c = S.teams[st.who].colour, name = town(st.town);
+  const was = st.prev !== null && st.prev !== undefined ? ` Taken from ${st.prev === S.you ? 'you' : S.teams[st.prev].name}.` : '';
+  news(`City taken! ${name} is now ${me ? 'yours' : `under the control of ${S.teams[st.who].name}`}.${was}`, { lead: castle(c), kind: 'big' });
+  return new Promise(r => setTimeout(r, skip ? 1400 : me ? 2600 : 2200)).then(() => clearNews('big'));     // not sleep(): Skip does not jump it
 }
-function robberNews(st, who) {      // waits for Go on (or 9 s, so a turn clock is not eaten); Skip does not jump it
-  return new Promise(done => {
-    let id = null;
-    const close = () => { clearTimeout(id); if ($('modal').dataset.kind === 'robber') closeModal(); done(); };
-    const rows = st.hits.map(h => el('div', { class: h.hid ? 'safe' : h.lost ? 'hit' : '' }, el('span', { class: 'dot', style: `background:${S.teams[h.who].colour}` }), who(h.who),
-      el('span', { class: 'tag' }, h.hid ? `safe in ${town(h.hid)}` + (h.tax ? `, ${h.tax} coins tax` : '') : h.lost ? `loses ${plural(h.lost, 'coin')} in ${town(h.town)}` : `nothing to take in ${town(h.town)}`)));
-    modal(el('h2', {}, 'The robber comes!'),
-      el('div', { class: 'robnews' }, mc('bandits', { cls: 'mid', rule: false }), el('div', { class: 'seatlist' }, ...rows)),
-      el('div', { class: 'note' }, `He comes every ${S.robber.every} rounds. Outside a capital somebody owns, he takes half your coins (a knight halves the loss).`),
-      el('div', { class: 'row' }, el('button', { class: 'main', onclick: close }, 'Go on')));
-    $('modal').dataset.kind = 'robber';
-    if (MOTION) gsap.from('#modalbox .robnews .mc', { rotation: -8, scale: .6, opacity: 0, duration: .45, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
-    id = setTimeout(close, 9000);
-  });
+function robberNews(st, who) {      // the news line for 5 s; Skip does not jump it
+  const say = h => { const you = h.who === S.you;
+    return `${who(h.who)} ${h.hid ? `${you ? 'are' : 'is'} safe in ${town(h.hid)}` + (h.tax ? ` (${h.tax} coins tax)` : '') : h.lost ? `${you ? 'lose' : 'loses'} ${plural(h.lost, 'coin')}` : `${you ? 'have' : 'has'} nothing to take`}`; };
+  news(`The robber comes! ${st.hits.map(say).join(', ')}.`, { cards: [mc('bandits')], kind: 'big' });
+  return new Promise(r => setTimeout(r, 5000)).then(() => clearNews('big'));
 }
 async function play() {
   playing = true; skip = false; clearTimeout(peekTimer);
@@ -2919,7 +2820,7 @@ async function play() {
     await showStep(st);
     if (!['turn', 'round'].includes(st.kind)) hideReveal();
   }
-  hideReveal(); $('banner').className = '';
+  hideReveal();
   playing = false; view = null; activeSeat = null; skip = false;
   document.body.classList.remove('playing'); $('skipbtn').hidden = true;
   render(S);
