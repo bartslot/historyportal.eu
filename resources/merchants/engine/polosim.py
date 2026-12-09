@@ -2,8 +2,8 @@
 numbers before PHP; not the game engine. Run from this folder:
   python3 polosim.py [--games N] [--seed S] [--bots han,traveller,eco,warlord,balanced] [--rounds 15] [--coins 12]
                      [--hand 7] [--row 4] [--draw 3] [--buy arrive|deal] [--own capitals|all]
-                     [--market region|town|none] [--cappts 2] [--townpts 0] [--knight 4] [--tax 2] [--cap 0]
-                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--sell] [--log]
+                     [--cappts 2] [--townpts 0] [--knight 4] [--tax 2] [--cap 0]
+                     [--reward 123|1] [--robber 6] [--rob 50] [--robk 25] [--hide 1] [--log]
 
 Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are Bart's calls of 2026-12-06:
 - Board: the towns, roads, sea lanes and Tigris ferry of places.py. A road is paid whole: 1 card of its land (horse,
@@ -15,7 +15,7 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
   goods are bought on arrival and the team stops there (--buy deal: buying is a DEAL).
   DEAL (in your town, all in one turn): buy goods, buy special cards (cities only), take the town with knights,
   fortify one of your towns, buy a missing transport card for STUCK coins (taken from the stack, never made).
-- Goods: glass, silk, spices, jade, each its own price (VALUE) and pay at the goal (PAY). Only the producer restocks
+- Goods: glass, silk, spices, jade, bought with GOOD_COST transport cards of their colour (GOOD_CARD), paid at the goal (PAY). Only the producer restocks
   (PRODUCERS); a delivered good stays in the city and can be bought there, but does not restock. You may not buy your
   cargo in its own goal city.
 - Objective: a cargo of 2 or 3 goods to a city, paid half of PAY a good (12-09 later: "make payouts much less"; was 2/3) (Bart, 2026-12-09: "the payout per trip should
@@ -27,14 +27,12 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
   2nd and 3rd delivery (--reward 1: always 1).
 - Owning: --own capitals (only the 8 region capitals) or all towns. 1 knight takes an unclaimed one, 2 one another team
   owns, 3 if it is fortified (a takeover breaks the fort). --cap N: at most N a team (0 = no limit).
-- Market: --market region: a team buying goods anywhere in a region pays the region capital's owner instead of the
-  bank; town: only in the producing town itself, when owned; none: always the bank.
 - Robber (Bart, 2026-12-07: knowing where the bandits strike let you stop one town short): every --robber rounds,
   at the end of the round, the robber robs every team that is not in a town someone owns: --rob % of its coins, --robk %
   with a knight (the knight stays). Hiding in a rival's town costs its tax, unless paid on entry that round. Bots hide
   (--hide 1). Tax 2 rather than 3: owners gain without sinking the traveller (600 games, 2026-12-07).
-- --sell: a city buys spare transport cards for 1 coin (Bart's v3 rule), so a broke team gets going again.
-- Score: coins after the last round, plus --cappts for every capital you own and --townpts for any other town.
+- Score (Bart 12-09: "when you make a delivery you earn points, points can't be taken away from you"): the points of
+  your deliveries, plus --cappts for every capital you own and --townpts for any other town. Coins only buy things.
 
 Personas (Bart: "the Han bot, the traveller, the eco oriented one"):
 - traveller: delivers, shortest routes, picks the shortest objective, buys nothing but goods.
@@ -68,7 +66,10 @@ STACK = {'horse': 18, 'camel': 14, 'donkey': 30, 'boat': 18}   # Bart 12-06: "to
 # Bart 2026-12-07: free passages "very strong", fewer of them; the Thief takes 1 card blind from a rival's hand
 SPECIALS = Counter({'knight': 15, 'fortify': 6, 'pass_mountains': 2, 'pass_steppe': 2, 'pass_desert': 2, 'thief': 3,
                     'saboteur': 3})   # Bart 2026-12-07: the Saboteur blocks a road with the one tile until a knight clears it
-VALUE = {'glass': 2, 'silk': 3, 'spices': 3, 'jade': 4}                # buying price, by rarity (Bart 12-09: all up; was 1/2/2/3)
+# Bart 12-09: "You should buy goods with transport cards ... 2 horses for 1 jade", "Camels, they equal silk": a good costs
+# 2 cards of its colour, so coins only come in by delivering (and taxes). It was coins: 2/3/3/4.
+GOOD_CARD = {'glass': 'boat', 'silk': 'camel', 'spices': 'donkey', 'jade': 'horse'}
+GOOD_COST = 2
 PAY = {'glass': 3, 'silk': 5, 'spices': 6, 'jade': 8}                  # draft, paid a good on delivery
 PRODUCERS = {'venice': ('glass', 3, 1), 'damascus': ('glass', 3, 1),        # Bart 12-07: no glass in Aleppo
              'yazd': ('silk', 3, 1), 'isfahan': ('silk', 3, 1), 'hormuz': ('spices', 4, 2),
@@ -80,15 +81,8 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
-SROW, STUCK = 3, 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
-SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
-PREF = {'han': ['knight', 'fortify', 'saboteur', 'thief', 'pass_mountains', 'pass_steppe', 'pass_desert'],
-        'warlord': ['knight', 'saboteur', 'thief', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
-        'balanced': ['knight', 'pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'saboteur', 'fortify'],
-        'eco': ['pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'knight', 'saboteur', 'fortify'],
-        'traveller': ['pass_mountains', 'pass_steppe', 'pass_desert', 'thief', 'knight', 'saboteur', 'fortify']}
+STUCK = 5   # Bart 12-09: transport cards "more expensive in the cities" (was 2, then 4)
 assert set(REGION_OF) == set(TOWNS), set(TOWNS) ^ set(REGION_OF)
-
 
 def baked() -> dict:
     import json
@@ -156,16 +150,31 @@ def traffic() -> dict:
 WORTH = traffic()
 
 
-def make_objectives(rng: random.Random, n: int = 40) -> deque:
-    out = deque()
-    while len(out) < n:
+# Bart 12-09: "Make 3 piles of delivery cards. easy, mid & hard. First an easy card, then a hard to accomplish card", and
+# "you can't pick a new delivery which is too close". Piles by reach (cards from the goods to the city).
+MIN_REACH, EASY, HARD = 3, 4, 7     # reach under MIN_REACH is never dealt; up to EASY easy, from HARD hard, mid between
+NEAR = 3                            # a goal city is never dealt fewer cards than this from where you stand
+
+
+def level(obj: tuple) -> int:
+    """0 easy, 1 mid, 2 hard."""
+    r = reach(obj)
+    return 0 if r <= EASY else 2 if r >= HARD else 1
+
+
+def make_objectives(rng: random.Random, n: int = 15) -> list:
+    """The three piles of objective cards, n each."""
+    piles = [deque(), deque(), deque()]
+    while min(map(len, piles)) < n:
         dest = rng.choice(CITIES)
-        kinds = rng.sample(list(VALUE), rng.choice((1, 2)))
+        kinds = rng.sample(list(GOOD_CARD), rng.choice((1, 2)))
         cargo = Counter(kinds[i % len(kinds)] for i in range(rng.choice((2, 3))))
-        if PRODUCERS.get(dest, (None,))[0] in cargo:
+        if PRODUCERS.get(dest, (None,))[0] in cargo or reach((dest, cargo)) < MIN_REACH:
             continue
-        out.append((dest, cargo))
-    return out
+        pile = piles[level((dest, cargo))]
+        if len(pile) < n:
+            pile.append((dest, cargo))
+    return piles
 
 
 def reach(obj: tuple) -> int:
@@ -175,7 +184,7 @@ def reach(obj: tuple) -> int:
 
 
 def obj_pay(obj: tuple, far: int) -> int:
-    """Goods pay plus far coins for every card of reach: a long trip pays more (Bart, 2026-12-06: Venice was never
+    """The points of a delivery: goods pay plus far for every card of reach: a long trip pays more (Bart, 2026-12-06: Venice was never
     worth the trip)."""
     return round((sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)) / 2)   # Bart 12-09: "much less" (was 2/3)
 
@@ -193,7 +202,7 @@ def path(prev: dict, src: str, dst: str) -> list:
 class Team:
     def __init__(self, i: int, persona: str):
         self.i, self.persona = i, persona
-        self.town, self.coins, self.deliveries = None, 0, 0
+        self.town, self.coins, self.deliveries, self.pts = None, 0, 0, 0
         self.objs = []              # one objective, dealt (Bart 12-09); a list, as games from before held 2
         self.hand, self.spec, self.carry, self.st = Counter(), Counter(), Counter(), Counter()
         self.taxed_at = None
@@ -229,7 +238,7 @@ class Game:
             self.stock[t][g] = mx
         self.owner, self.fort = {}, set()
         self.block = None           # the road (frozenset of its two towns) the one saboteur tile closes
-        self.objs = make_objectives(rng)
+        self.piles = make_objectives(rng)
         self.bank_in = self.bank_out = 0
         for t in self.teams:
             t.coins = opt.coins
@@ -264,13 +273,13 @@ class Game:
     def refill(self):
         while len(self.row) < self.opt.row and (c := self.draw()):
             self.row.append(c)
-        while len(self.srow) < SROW and (c := self.sdraw()):
-            self.srow.append(c)
 
-    def take_special(self, t: Team, card: str):
-        self.srow.remove(card)
-        t.spec[card] += 1
-        self.refill()
+    def take_special(self, t: Team):
+        """The top card of the special deck, blind (Bart 12-09: knights cost more "and you shouldn't be able to choose")."""
+        card = self.sdraw()
+        if card:
+            t.spec[card] += 1
+        return card
 
     def spend_special(self, t: Team, card: str, n: int = 1):
         t.spec[card] -= n
@@ -345,30 +354,17 @@ class Game:
     def missing(self, t: Team) -> Counter:
         return t.obj[1] - t.carry
 
-    def goods_due(self, t: Team) -> int:
-        return sum(VALUE[g] * n for g, n in self.missing(t).items())
-
     def objective_goal(self, t: Team) -> str:
         need = self.missing(t)
         if not need:
             return t.obj[0]
-        can = [g for g in need if VALUE[g] <= t.coins]
-        if not can:
-            return t.town                                              # broke: DEAL gives the objective up
-        stocked = [x for x in TOWNS if x != t.obj[0] and any(self.stock[x][g] for g in can)]
+        stocked = [x for x in TOWNS if x != t.obj[0] and any(self.stock[x][g] for g in need)]
         if stocked:
             return min(stocked, key=lambda x: DIST[t.town][x])
-        return min((s for s, v in PRODUCERS.items() if v[0] in can), key=lambda s: DIST[t.town][s])
+        return min((s for s, v in PRODUCERS.items() if v[0] in need), key=lambda s: DIST[t.town][s])
 
     def ownable(self, town: str) -> bool:
         return self.opt.own == 'all' or town in REGIONS
-
-    def market_owner(self, town: str):
-        if self.opt.market == 'region':
-            return self.owner.get(REGION_OF[town])
-        if self.opt.market == 'town' and town in PRODUCERS:
-            return self.owner.get(town)
-        return None
 
     def may_claim(self, t: Team) -> bool:
         return not self.opt.cap or sum(1 for o in self.owner.values() if o == t.i) < self.opt.cap
@@ -380,9 +376,7 @@ class Game:
         return max(self.teams, key=lambda x: x.coins).i
 
     def worth(self, town: str) -> float:
-        if self.opt.market == 'region':
-            return WORTH[town] + sum(1.0 for x in REGIONS.get(town, []) if x in PRODUCERS)
-        return WORTH[town] + (1.0 if self.opt.market == 'town' and town in PRODUCERS else 0.0)
+        return WORTH[town]
 
     def nearest_city(self, t: Team, within: int):
         c = min(CITIES, key=lambda x: DIST[t.town][x])
@@ -395,7 +389,7 @@ class Game:
             near = [x for x in free if DIST[t.town][x] <= 4]
             if k and near:
                 return max(near, key=lambda x: self.worth(x) / (DIST[t.town][x] + 1))
-            if not k and 'knight' in self.srow and t.coins >= self.opt.knight + self.goods_due(t):
+            if not k and t.coins >= self.opt.knight:
                 return self.nearest_city(t, 3)
         if p == 'warlord':
             lead = self.leader()
@@ -405,7 +399,7 @@ class Game:
             near = [x for x in free if DIST[t.town][x] <= 3]
             if k and near:
                 return min(near, key=lambda x: DIST[t.town][x])
-            if k < 2 and 'knight' in self.srow and t.coins >= 2 * self.opt.knight + self.goods_due(t):
+            if k < 2 and t.coins >= 2 * self.opt.knight:
                 return self.nearest_city(t, 3)
         return None
 
@@ -417,13 +411,16 @@ class Game:
         return self.objective_goal(t)
 
     def draw_objs(self, t: Team, k: int) -> list:
-        """k objectives off the deck, never one for the city the team stands in (Bart, 2026-12-06: an objective was
-        dealt in Trebizond for Trebizond); those go back under the deck."""
-        out, skipped = [], []
-        while len(out) < k and self.objs:
-            o = self.objs.popleft()
-            (skipped if o[0] == t.town else out).append(o)
-        self.objs.extend(skipped)
+        """k objectives: the easy pile for a team's first, the mid pile for its second, then hard. Never one whose city is
+        fewer than NEAR cards from where the team stands (Bart 12-06: one was dealt in Trebizond for Trebizond); those go
+        back under their pile. An empty pile deals from the nearest other one."""
+        want, out = min(t.deliveries, 2), []
+        for i in sorted(range(3), key=lambda i: (abs(i - want), -i)):
+            pile, skipped = self.piles[i], []
+            while len(out) < k and pile:
+                o = pile.popleft()
+                (skipped if DIST[t.town][o[0]] < NEAR else out).append(o)
+            pile.extend(skipped)
         return out
 
     def deal_obj(self, t: Team) -> list:
@@ -433,13 +430,13 @@ class Game:
         return new
 
     def swap_obj(self, t: Team, old: tuple):
-        """Delivered or given up: under the deck, and the next one dealt in its place."""
+        """Delivered: under its pile, and the next one dealt in its place."""
         t.objs.remove(old)
-        self.objs.append(old)
+        self.piles[level(old)].append(old)
         self.deal_obj(t)
 
     # actions ---------------------------------------------------------------------------------------------------------
-    # Bart 12-09 (test): opt.actions a turn. Buying (a good, a special card, a transport card), selling, a trade, taking a
+    # Bart 12-09 (test): opt.actions a turn. Buying (a good, a special card, a transport card), a trade, taking a
     # town and playing a special card use one each; travel is free, free passages too (they are transport).
     def act_left(self) -> int:
         n = getattr(self.opt, 'actions', 0)
@@ -491,16 +488,9 @@ class Game:
         for _ in range(self.opt.draw - 1):    # then the ones you pick (2, Bart 12-07)
             self.pick_one(t)
 
-    def spare(self, t: Team) -> Counter:
-        """Cards the route to the goal does not need."""
-        want = Counter()
-        for _, land, n in self.route(t, self.goal(t)):
-            want[ANIMAL[land]] += n
-        return t.hand - want
-
     def pick_one(self, t: Team):
         legs = self.route(t, self.goal(t))
-        want = Counter()
+        want = Counter({GOOD_CARD[g]: n * GOOD_COST for g, n in self.missing(t).items()})    # the cargo's cards too
         for _, land, n in legs:
             want[ANIMAL[land]] += n
         want -= t.hand
@@ -556,8 +546,7 @@ class Game:
             return False
         dest, cargo = o
         pay = obj_pay(o, self.opt.far)
-        t.coins += pay
-        self.bank_out += pay
+        t.pts += pay
         t.carry -= cargo
         self.stock[dest] += cargo
         t.deliveries += 1
@@ -567,64 +556,39 @@ class Game:
         return True
 
     def reward(self, t: Team, n: int):
-        """n special cards from the face-up row for a delivery."""
+        """n special cards for a delivery, blind from the deck."""
         for _ in range(n):
-            pick = next((c for c in PREF[t.persona] if c in self.srow), None)
-            if pick:
-                self.take_special(t, pick)
-
-    def pay_market(self, t: Team, amount: int):
-        """Goods are paid to the region capital's owner (market rule), else to the bank."""
-        t.coins -= amount
-        o = self.market_owner(t.town)
-        if o is not None and o != t.i:
-            self.teams[o].coins += amount
-            self.teams[o].st['market_got'] += amount
-        else:
-            self.bank_in += amount
+            self.take_special(t)
 
     def buy_goods(self, t: Team) -> int:
         bought = 0
         if t.town == t.obj[0]:
             return 0
         for g, n in self.missing(t).items():
-            k = min(n, self.stock[t.town][g], t.coins // VALUE[g], self.act_left())
+            card = GOOD_CARD[g]
+            k = min(n, self.stock[t.town][g], t.hand[card] // GOOD_COST, self.act_left())
             if k:
                 self.use_act(k)
                 self.stock[t.town][g] -= k
                 t.carry[g] += k
-                self.pay_market(t, k * VALUE[g])
+                t.hand[card] -= k * GOOD_COST
+                self.discard += [card] * (k * GOOD_COST)
                 bought += k
         return bought
 
     def shop(self, t: Team):
         if TOWNS[t.town][3] != 'city':
             return
-        price, p = self.opt.knight, t.persona
-        goods_due = self.goods_due(t)
-        cargo_worth = obj_pay(t.obj, self.opt.far)
-
-        def want(card: str) -> bool:
-            if card == 'knight':
-                spare = t.coins >= price + goods_due                   # bots keep the money for their cargo
-                return {'han': t.spec['knight'] < 3 and spare, 'warlord': t.spec['knight'] < 4 and spare,
-                        'balanced': not t.spec['knight'] and t.coins >= price + goods_due,
-                        'eco': not t.spec['knight'] and cargo_worth >= 8 and t.coins >= price + goods_due}.get(p, False)
-            if card == 'fortify':
-                return p in ('han', 'warlord') and any(o == t.i and x in REGIONS and x not in self.fort
-                                                        for x, o in self.owner.items())
-            if card not in PASS.values():              # thief, saboteur
-                return p == 'warlord' and not t.spec[card] and t.coins >= price + goods_due
-            if p == 'eco' and t.coins >= price + goods_due + 2:
-                land = next(l for l, c in PASS.items() if c == card)
-                return any(l == land and n == 2 for _, l, n in self.route(t, self.objective_goal(t)))
-            return False
-        if t.coins >= price and self.act_left() and (c := next((c for c in self.srow if want(c)), None)):   # one a turn (Bart 12-09)
+        price, p, k = self.opt.knight, t.persona, t.spec['knight']
+        spare = t.coins >= price
+        want = spare and {'han': k < 3, 'warlord': k < 4, 'balanced': not k,      # a blind card is most often a knight
+                          'eco': not k and obj_pay(t.obj, self.opt.far) >= 8}.get(p, False)
+        if want and self.act_left() and (self.sdeck or self.sdiscard):   # one a turn (Bart 12-09)
             self.use_act()
             t.coins -= price
             self.bank_in += price
+            c = self.take_special(t)
             t.st['knights_bought' if c == 'knight' else 'specials_bought'] += 1
-            self.take_special(t, c)
 
     def conquer(self, t: Team):
         town, p, o = t.town, t.persona, self.owner.get(t.town)
@@ -662,24 +626,7 @@ class Game:
             self.use_act()
             t.st['forts'] += 1
 
-    def sell(self, t: Team, card: str):
-        """A city buys a spare transport card for SELL coins."""
-        t.hand[card] -= 1
-        self.discard.append(card)
-        self.use_act()
-        t.coins += SELL
-        self.bank_out += SELL
-        t.st['cards_sold'] += 1
-
     def deal(self, t: Team, stuck=None):
-        cheapest = min((VALUE[g] for g in self.missing(t)), default=0)
-        if self.opt.sell and t.coins < cheapest and TOWNS[t.town][3] == 'city':
-            spare = self.spare(t)
-            for c in list(spare.elements())[:min(cheapest - t.coins, self.act_left())]:
-                self.sell(t, c)
-        if t.coins < cheapest:
-            self.swap_obj(t, t.obj)
-            t.st['dropped'] += 1
         self.buy_goods(t)
         self.shop(t)
         self.conquer(t)
@@ -711,7 +658,7 @@ class Game:
             t.st['hide_moves'] += bool(hide)
             return
         goal = self.goal(t)
-        if goal == t.town or t.coins < min((VALUE[g] for g in self.missing(t)), default=0):
+        if goal == t.town:
             self.deal(t)
             return
         legs = self.route(t, goal)
@@ -799,7 +746,7 @@ class Game:
 
     def score(self, t: Team) -> tuple:
         pts = sum(self.opt.cappts if x in REGIONS else self.opt.townpts for x, o in self.owner.items() if o == t.i)
-        return t.coins + pts, t.deliveries
+        return t.pts + pts, t.deliveries
 
     def winners(self) -> list:
         """Most points; a tie goes to more deliveries."""
@@ -836,18 +783,16 @@ def options(argv=None) -> argparse.Namespace:
     ap.add_argument('--hand', type=int, default=7)
     ap.add_argument('--cap', type=int, default=0)     # Bart 12-07: "you should be able to control all of the cities"
     ap.add_argument('--reward', default='1')     # Bart 12-07: an objective pays coins and 1 special card
-    ap.add_argument('--knight', type=int, default=4)    # special card price (Bart 12-09: "special cards should cost 4 coins")
+    ap.add_argument('--knight', type=int, default=6)    # special card price, a blind card (Bart 12-09: "knights should be more expensive"; was 4)
     ap.add_argument('--log', action='store_true')
     ap.add_argument('--row', type=int, default=3)    # Bart 2026-12-07: 3 face-up cards flip open beside the stack
     ap.add_argument('--draw', type=int, default=3)      # Bart 12-07: 1 blind, then pick 2 (was 1)
     ap.add_argument('--buy', default='arrive')
     ap.add_argument('--own', default='capitals')
-    ap.add_argument('--market', default='region')
     ap.add_argument('--cappts', type=int, default=2)
     ap.add_argument('--tax', type=int, default=2)
     ap.add_argument('--townpts', type=int, default=0)
-    ap.add_argument('--actions', type=int, default=0)   # Bart 12-09 test: actions a turn (buy, sell, take a town, play a card); 0 no limit
-    ap.add_argument('--sell', type=int, default=1)    # 1: cities buy spare cards (Bart 12-06); 0: off
+    ap.add_argument('--actions', type=int, default=0)   # Bart 12-09 test: actions a turn (buy, trade, take a town, play a card); 0 no limit
     ap.add_argument('--far', type=int, default=1)       # coins per card of reach on delivery (Bart, 2026-12-06)
     ap.add_argument('--robber', type=int, default=6)    # every N rounds the robber robs all outside an owned town; 0: off
     ap.add_argument('--rob', type=int, default=50)      # % of coins taken without a knight
@@ -872,17 +817,17 @@ def main():
             mid[0] += 1
             mid[1] += (res['lead_mid'] in res['winners']) / len(res['winners'])
         for t in g.teams:
-            stats[t.persona].append({'coins': t.coins, 'deliveries': t.deliveries, **t.st})
+            stats[t.persona].append({'points': t.pts, 'coins': t.coins, 'deliveries': t.deliveries, **t.st})
         if opt.log:
             print('\n'.join(g.log))
             break
-    keys = ['coins', 'deliveries', 'towns', 'claims', 'takeovers', 'towns_lost', 'tax_got', 'market_got', 'tax_paid',
+    keys = ['points', 'coins', 'deliveries', 'towns', 'claims', 'takeovers', 'towns_lost', 'tax_got', 'tax_paid',
             'knights_bought', 'robbed', 'hid', 'passages', 'thefts', 'sabotage', 'cleared', 'cards_bought', 'dropped']
     seats_of = Counter(bots)
     print(f"{opt.games} games, {len(bots)} teams, {opt.rounds} rounds, cap {opt.cap or '-'}, reward {opt.reward}, "
           f"robber {opt.robber or 'off'}, special card {opt.knight} coins, draw {opt.draw}, buy {opt.buy}, tax {opt.tax}, "
-          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, sell {opt.sell}, far {opt.far}, "
-          f"market {opt.market}, row {opt.row}")
+          f"own {opt.own}, capital points {opt.cappts}, town points {opt.townpts}, far {opt.far}, "
+          f"row {opt.row}")
     print(f"{'persona':10s} {'win%':>5s} " + ' '.join(f'{k[:9]:>9s}' for k in keys))
     for p in seats_of:
         rows = stats[p]
