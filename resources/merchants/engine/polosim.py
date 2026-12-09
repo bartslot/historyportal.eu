@@ -18,9 +18,10 @@ Draft rules (spec 2026-12-04-caravan-v4-playtest-rules-design.md); defaults are 
 - Goods: glass, silk, spices, jade, each its own price (VALUE) and pay at the goal (PAY). Only the producer restocks
   (PRODUCERS); a delivered good stays in the city and can be bought there, but does not restock. You may not buy your
   cargo in its own goal city.
-- Objective: a cargo of 2 or 3 goods to a city, paid PAY a good. A team that cannot pay for its cargo may give the
-  objective up in a DEAL and pick a new one from the top 3 (it keeps the goods it carries). The first team picks from
-  the top 3, the rest draw blind; after a delivery a team picks its next from the top 3.
+- Objective: a cargo of 2 or 3 goods to a city, paid 2/3 of PAY a good (Bart, 2026-12-09: "the payout per trip should
+  be much less"; half left a delivering bot poorer than it started). One objective each, dealt, never picked (Bart
+  12-09: "more fun if you can't keep on picking the city next to you"); after a delivery the next one is dealt. A team
+  that cannot pay for its cargo may give the objective up in a DEAL and is dealt a new one (it keeps its goods).
 - Special cards, bought for --knight coins from 3 face up: knight (one card, also army), fortify, free passage over
   mountains, steppe or desert (pays one whole road of that land). Rewards: 1, 2, then 3 special cards for the 1st,
   2nd and 3rd delivery (--reward 1: always 1).
@@ -79,7 +80,7 @@ REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'isfahan': ['isfahan', 'yazd'], 'hormuz': ['hormuz', 'kerman', 'shiraz', 'kish']}
 REGION_OF = {t: cap for cap, ts in REGIONS.items() for t in ts}
 CITIES = [k for k, v in TOWNS.items() if v[3] == 'city']
-SROW, STUCK = 3, 2
+SROW, STUCK = 3, 4   # Bart 12-09: transport cards "more expensive in the cities" (was 2)
 SELL = 1          # coins any city pays for a spare transport card (Bart, 2026-12-06: the way out of going broke)
 PREF = {'han': ['knight', 'fortify', 'saboteur', 'thief', 'pass_mountains', 'pass_steppe', 'pass_desert'],
         'warlord': ['knight', 'saboteur', 'thief', 'fortify', 'pass_mountains', 'pass_steppe', 'pass_desert'],
@@ -176,7 +177,7 @@ def reach(obj: tuple) -> int:
 def obj_pay(obj: tuple, far: int) -> int:
     """Goods pay plus far coins for every card of reach: a long trip pays more (Bart, 2026-12-06: Venice was never
     worth the trip)."""
-    return sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)
+    return round((sum(PAY[g] * n for g, n in obj[1].items()) + far * reach(obj)) * 2 / 3)
 
 
 def path(prev: dict, src: str, dst: str) -> list:
@@ -189,19 +190,11 @@ def path(prev: dict, src: str, dst: str) -> list:
     return legs[::-1]
 
 
-def obj_len(start: str, obj: tuple) -> int:
-    pos, total = start, 0
-    for g in obj[1]:
-        p = min((s for s, v in PRODUCERS.items() if v[0] == g), key=lambda s: DIST[pos][s])
-        total, pos = total + DIST[pos][p], p
-    return total + DIST[pos][obj[0]]
-
-
 class Team:
     def __init__(self, i: int, persona: str):
         self.i, self.persona = i, persona
         self.town, self.coins, self.deliveries = None, 0, 0
-        self.objs = []              # Bart, 2026-12-07: everyone holds 2 objectives; bots work on the first, deliver either
+        self.objs = []              # one objective, dealt (Bart 12-09); a list, as games from before held 2
         self.hand, self.spec, self.carry, self.st = Counter(), Counter(), Counter(), Counter()
         self.taxed_at = None
         self.free = set()           # lands a pass card opened this turn: their roads cost nothing until the turn ends
@@ -248,38 +241,12 @@ class Game:
     def start_venice(self):
         """Bart, 2026-12-06: "We need All players to start in Venice". Nobody owns Venice. Bart, 2026-12-07: "the first
         player took all the glass. so that's super unfair. everyone starts with glass": one glass each in the bag, so
-        nobody races for Venice's stock. The objectives: start_draft."""
+        nobody races for Venice's stock. Then everyone is dealt one objective."""
         for t in self.teams:
             t.town = 'venice'
             t.carry['glass'] += 1
-        self.start_draft()
-
-    # Bart, 2026-12-07: "you get dealt 2 objective cards - first picks first and last card. like catan. so it's more
-    # equal". 2 per team lie open; the teams take one each in turn and back again (1 2 3 3 2 1), as Catan's settlements.
-    def start_draft(self):
-        n = len(self.teams)
-        self.pool = self.draw_objs(self.teams[0], 2 * n)
-        self.draft = list(range(n)) + list(range(n))[::-1]
-        self.run_draft()
-
-    def run_draft(self):
-        """Picks until a player has to choose (draft_pick gives None, play.py) or the row is empty."""
-        while self.draft and self.pool:
-            t = self.teams[self.draft[0]]
-            o = self.draft_pick(t)
-            if o is None:
-                return
-            self.drafted(t, o)
-        self.objs.extend(self.pool)
-        self.pool, self.draft = [], []
-
-    def draft_pick(self, t: Team):
-        return self.best_obj(t, self.pool)
-
-    def drafted(self, t: Team, o: tuple):
-        self.pool.remove(o)
-        t.objs.append(o)
-        self.draft.pop(0)
+        for t in self.teams:
+            self.deal_obj(t)
 
     # cards -----------------------------------------------------------------------------------------------------------
     def draw(self):
@@ -447,27 +414,17 @@ class Game:
         self.objs.extend(skipped)
         return out
 
-    def pick_obj(self, t: Team, k: int) -> tuple:
-        """One of k new objectives; the rest go under the deck (and so does the one it replaces: the caller's job)."""
-        cands = self.draw_objs(t, k)
-        best = self.best_obj(t, cands)
-        cands.remove(best)
-        self.objs.extend(cands)
-        return best
-
-    def best_obj(self, t: Team, cands: list) -> tuple:
-        def score(o):
-            length = obj_len(t.town, o)
-            return -length if t.persona == 'traveller' else (obj_pay(o, self.opt.far) - sum(VALUE[g] * n for g, n in o[1].items())) / (length + 2)
-        return max(cands, key=score)
+    def deal_obj(self, t: Team) -> list:
+        """The top objective of the deck (never one for the town t stands in), dealt to t."""
+        new = self.draw_objs(t, 1)
+        t.objs += new
+        return new
 
     def swap_obj(self, t: Team, old: tuple):
-        """Delivered or given up: under the deck, and a new one in its place (None from pick_obj: a player picks)."""
+        """Delivered or given up: under the deck, and the next one dealt in its place."""
         t.objs.remove(old)
         self.objs.append(old)
-        new = self.pick_obj(t, 3)
-        if new:
-            t.objs.append(new)
+        self.deal_obj(t)
 
     # actions ---------------------------------------------------------------------------------------------------------
     def can_pay(self, t: Team, land: str, n: int) -> bool:
@@ -640,7 +597,7 @@ class Game:
                 land = next(l for l, c in PASS.items() if c == card)
                 return any(l == land and n == 2 for _, l, n in self.route(t, self.objective_goal(t)))
             return False
-        while t.coins >= price and (c := next((c for c in self.srow if want(c)), None)):
+        if t.coins >= price and (c := next((c for c in self.srow if want(c)), None)):     # one a turn (Bart 12-09)
             t.coins -= price
             self.bank_in += price
             t.st['knights_bought' if c == 'knight' else 'specials_bought'] += 1

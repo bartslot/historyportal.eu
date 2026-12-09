@@ -34,7 +34,7 @@
   .screen { position: fixed; inset: 0; z-index: 20; overflow: auto; display: grid; place-items: center; padding: 24px; background: #12203f; }
   .screen::before { content: ''; position: fixed; inset: -3%; z-index: -1; pointer-events: none;
     background: linear-gradient(180deg, rgba(9, 20, 44, .8) 0%, rgba(9, 20, 44, .3) 24%, rgba(9, 20, 44, 0) 44%, rgba(9, 20, 44, .3) 100%),
-                url(ui/start-market.webp) center 40% / cover;
+                url(ui/start-market.webp?v=2) center 40% / cover;   /* ?v: the 30-day cache kept the old 6 KB picture (Bart 12-09) */
     animation: drift 70s ease-in-out infinite alternate; }
   @keyframes drift { to { transform: scale(1.06) translateX(-1.5%); } }
   .start { align-content: start; justify-items: center; gap: 16px; padding-top: clamp(14px, 4vh, 44px); }
@@ -240,8 +240,8 @@
   body.watch footer, body.watch #townbox, body.watch #steps { display: none; }   /* the admin watches (Bart 12-07) */
   .playtoo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; }
   .playtoo input { width: 18px; height: 18px; margin: 0; }
-  footer { display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px; overflow-x: auto;
-           background: var(--panel); border-top: 1px solid var(--line); }
+  footer { position: relative; z-index: 7; display: flex; align-items: stretch; padding: 10px 16px 12px; min-height: 152px;
+           background: var(--panel); border-top: 1px solid var(--line); }   /* z 7: your objective card stands over the board's edge */
   footer .group { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 20px; }
   footer .group:first-child { padding-left: 0; }
   footer .group + .group { border-left: 1px solid var(--line); }
@@ -401,11 +401,13 @@
   .ware:disabled { opacity: 1; } .ware:disabled > :not(.why) { opacity: .5; }
   .forsale { display: flex; gap: 10px; padding: 4px 0 12px; }
   .forsale .mc { --w: 92px; }
-  .objrow { display: flex; gap: 16px; align-items: flex-start; }
-  .objcol { display: flex; gap: 8px; align-items: flex-start; }
-  .objcol .mc { --w: 100px; }       /* Bart 12-07: "Destination card should be a bit bigger" than the hand cards (82) */
-  .objrow ul { margin: 2px 0 0; padding-left: 14px; font-size: 13px; line-height: 1.45; width: 118px; }
-  .objrow li.ok { color: #86efac; }
+  /* Bart 12-09: your objective is a card like the others, bigger, standing over the board's edge; hover it and its goods
+     show on the cities that sell them (show, don't tell) */
+  #objective { height: 128px; min-height: 0; padding-top: 0; }
+  #objective .pile .mc { --w: 136px; cursor: help; }
+  #objective .pile + .pile { margin-left: -64px; }
+  #nm .hint { transform-box: fill-box; transform-origin: 50% 100%; animation: hintpop .28s cubic-bezier(.2, .9, .3, 1.3) both; }
+  @keyframes hintpop { from { opacity: 0; transform: translateY(4px) scale(.4); } }
   table.stock { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.stock th, table.stock td { padding: 3px 4px; text-align: center; }
   table.stock th:first-child, table.stock td:first-child { text-align: left; }
@@ -428,7 +430,18 @@
   @media (prefers-reduced-motion: reduce) { #map .reach.go { animation: none; } }
   #map .roadhit { stroke: transparent; stroke-width: 9; fill: none; cursor: pointer; }
   #map .roadhit:hover { stroke: rgba(242, 179, 61, .55); }
-  body.sabotage #map .roadhit { stroke: rgba(242, 179, 61, .22); }
+  /* Bart 12-09 "it feels I can't use it": while you sabotage, every road you can block shows, the one under the pointer
+     turns red, and a line over the board says what to do */
+  body.sabotage #map .roadhit { stroke: rgba(242, 179, 61, .5); stroke-dasharray: 6 4; }
+  body.sabotage #map .roadhit:hover { stroke: rgba(196, 32, 42, .9); stroke-width: 11; stroke-dasharray: none; }
+  body.sabotage #towns, body.sabotage #ov { pointer-events: none; opacity: .55; }
+  #sabhint { position: absolute; top: calc(var(--my) + 14px); left: 50%; transform: translateX(-50%); z-index: 6; display: none;
+             align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 999px; pointer-events: auto;
+             background: rgba(15, 23, 42, .94); box-shadow: 0 0 0 2px #c4202a, 0 8px 20px rgba(0, 0, 0, .45);
+             font: 700 15px system-ui, sans-serif; color: #f2e6c8; white-space: nowrap; }
+  body.sabotage #sabhint { display: flex; }
+  #sabhint button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #334155; color: #fff; cursor: pointer;
+                    display: grid; place-items: center; }
   #map .roadhits { display: none; } body.sabotage #map .roadhits { display: inline; }
   .guide { stroke-dasharray: 1; animation: guide 2.6s cubic-bezier(.2, 0, 0, 1) both; }
   @keyframes guide { 0% { stroke-dashoffset: 1; opacity: 1; } 25% { stroke-dashoffset: 0; } 75% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
@@ -531,10 +544,6 @@
   #reveal.on { display: flex; animation: rvin .3s cubic-bezier(.2,0,0,1); }
   #reveal .cap { font-weight: 700; font-size: 15px; text-align: center; }
   #reveal .cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-  #dock { position: absolute; left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 12px); z-index: 6; padding: 12px 14px; border-radius: 12px;
-          background: rgba(15, 23, 42, .95); border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--amber), 0 10px 26px rgba(0, 0, 0, .45); }
-  #dock .cap { font: 700 16px Georgia, serif; color: #f2e6c8; margin: 0 0 8px; }
-  #dock .cards { display: flex; gap: 10px; flex-wrap: wrap; max-width: 600px; }
   #coinfx, .taxfx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
   .taxfx img { position: absolute; display: block; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
   .taxfx .taxword { position: absolute; font: 800 26px Georgia, serif; color: #f2e6c8; white-space: nowrap; text-shadow: 0 2px 0 #1d140a, 0 0 10px rgba(0, 0, 0, .7); }
@@ -554,8 +563,6 @@
   #inplay { left: calc(var(--mx) + 12px); bottom: calc(var(--my) + 96px); }   /* just above the small open cards */
   #inplay .mc { --w: 64px; }
   #inplay .mc .rule, #inplay .mc .dia { display: none; }
-  #dock.idle { box-shadow: 0 10px 26px rgba(0, 0, 0, .45); }
-  #dock.idle .cap { font: 600 14px system-ui, sans-serif; color: #cbd5e1; }
   @keyframes rvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes drop { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
   #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 30; display: none; align-items: center; gap: 12px;
@@ -569,7 +576,7 @@
   #modal .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
   /* Bart 12-07: a delivery is an achievement, not a transaction. A ribbon over a gold-framed panel that hugs its cards,
      the choice under it, the cards dealt in one by one; a pick glows and flies to your special cards, and the panel closes */
-  #modal:is([data-kind="reward"], [data-kind="objective"]) .box { position: relative; width: auto; overflow: visible; margin-top: 34px; padding: 50px 36px 30px; text-align: center;
+  #modal[data-kind="reward"] .box { position: relative; width: auto; overflow: visible; margin-top: 34px; padding: 50px 36px 30px; text-align: center;
      background: #13203a; border: 2px solid #c9a253; border-radius: 16px;
      box-shadow: inset 0 0 0 5px #13203a, inset 0 0 0 6px rgba(201, 162, 83, .5), 0 24px 60px rgba(0, 0, 0, .55); }
   .ribbon { position: absolute; left: 50%; top: 0; z-index: 1; transform: translate(-50%, -58%); display: flex; align-items: flex-end; white-space: nowrap; }
@@ -585,13 +592,6 @@
   .rhead::after { transform: scaleX(-1); }
   .rsub { margin: 4px 0 18px; font-size: 14px; color: var(--mute); }
   #modal[data-kind="reward"] .cards { justify-content: center; gap: 22px; margin: 0; flex-wrap: nowrap; }
-  /* Bart 12-07: a choice you must make sits in that same centred panel, over everything; the board stays visible enough
-     to see the way a card's hover draws */
-  #modal[data-kind="objective"] { background: rgba(5, 10, 20, .45); }
-  #modal[data-kind="objective"] .box { margin-top: 0; padding-top: 26px; }
-  #modal[data-kind="objective"] .cards { justify-content: center; gap: 22px; margin: 0 auto; }
-  #modal[data-kind="objective"] .mc { --w: var(--cw, 164px); }
-  #modal[data-kind="objective"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); }
   #modal[data-kind="reward"] .mc { --w: 164px; transition: transform .15s ease-out, box-shadow .15s; }
   #modal[data-kind="reward"] .mc.pick:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(242, 193, 78, .55), 0 12px 22px rgba(0, 0, 0, .45); }
   .mc .rule.withicon { display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left; font-size: calc(var(--w) * .096); }
@@ -672,7 +672,7 @@
   body.step-draw #drawpanel { z-index: 6; }
   body.step-draw #names text { pointer-events: none; }   /* the dimmed board takes no clicks, its names neither */   /* the card panel you work in sits over the city names, like a popup */
   @media (prefers-reduced-motion: reduce) {
-    #banner.on, #reveal.on, #toast.on, #offer.on, .delta, .guide { animation: none; }
+    #banner.on, #reveal.on, #toast.on, #offer.on, .delta, .guide, #nm .hint { animation: none; }
     .blink { animation: none; opacity: .6; }
     .fan > .pile, .seat { transition: none; }
   }
@@ -818,9 +818,9 @@
         <div id="rounds" hidden></div>
         <div id="inplay" hidden></div>
         <div id="drawpanel"></div>
-        <div id="dock" hidden></div>
         <div id="names" aria-hidden="true"><div><svg id="nm" viewBox="188 92 772 436" preserveAspectRatio="xMidYMid meet"></svg></div></div>
         <div id="banner"></div>
+        <div id="sabhint">Click a road to block it<button type="button" id="sabstop" aria-label="Stop" title="Stop"></button></div>
         <div id="citynews"></div>
         <div id="reveal"></div>
         <div id="travel" hidden></div>
@@ -842,7 +842,7 @@
   </main>
   <footer>
     <div class="group" id="mygrp"><div id="youseat"></div></div>   <!-- your coins, capitals and goods (it was "Your bag" too) -->
-    <div class="group" id="objgrp"><h3 id="objhead">Your objectives</h3><div id="objective"></div></div>
+    <div class="group" id="objgrp"><div class="fan" id="objective"></div></div>
     <div class="group" id="handgrp"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
     <div class="group"><h3>Your special cards <span class="note" id="specnote"></span></h3><div class="fan" id="myspec"></div></div>
   </footer>
@@ -1272,7 +1272,7 @@ function bootLobby() {
 
 // game ---------------------------------------------------------------------------------------------------------------
 let S = null, lastStep = null, queue = [], playing = false, view = null, activeSeat = null, skip = false, wake = [];
-let errTimer = null, sabotaging = false, turnSeen = null, objSeen = null, preview = null, celebrating = false, peekTimer = null;
+let errTimer = null, sabotaging = false, turnSeen = null, celebrating = false, peekTimer = null;
 const shown = {};          // per seat, what its scoreboard showed last
 
 async function act(a) {
@@ -1307,16 +1307,15 @@ function prompt() {
   renderSteps();
   if ($('prompt').className === 'err') return;
   if (playing) { $('prompt').textContent = 'Watch what the others do. Skip jumps to the end.'; return; }
-  if (sabotaging) { $('prompt').textContent = 'Click the road you want to block. Click your Saboteur again to stop.'; return; }
+  if (sabotaging) { $('prompt').textContent = 'Click the road you want to block.'; return; }
   const cur = S.teams[S.cur];
   const text = {
     draw: `Pick ${plural(S.draws_left, 'card')}: open or the stack.`,
-    act: S.cleared ? 'Road cleared. Trade here, or end your turn.'
+    act: S.rested ? 'Delivered! Your caravan rests: buy here, or end your turn.' : S.cleared ? 'Road cleared. Trade here, or end your turn.'
        : S.moved ? 'Travel on, trade here, or end your turn.' : 'Click a ringed town or a card to travel, or trade here.',
     reward: S.rewards > 1 ? `Delivery successful! Choose ${S.rewards} rewards.` : 'Delivery successful! Choose your reward.',
-    objective: S.draft ? 'Pick an objective. Everyone gets 2, in turns.' : 'Pick your next objective.',
     over: 'Game over.',
-    wait: !cur ? 'Waiting.' : S.draft ? `${cur.name} is picking an objective.` : `${cur.name} is playing.`,
+    wait: !cur ? 'Waiting.' : `${cur.name} is playing.`,
   }[S.phase];
   $('prompt').textContent = text || '';
 }
@@ -1350,7 +1349,7 @@ function render(s) {
   document.body.classList.toggle('watch', !!s.watch);     // the admin: the board and every seat, no hand, no town of their own
   if (!s.watch) { renderHere(); renderCards(); }
   renderDraw();                                          // yours to see during a replay too; clicks wait (body.playing)
-  if (!replay && !celebrating) renderChoice(); else hideDock();
+  if (!replay && !celebrating) renderChoice();
   $('endbtn').disabled = s.phase !== 'act' || replay;
   $('tradebtn').disabled = s.phase !== 'act' || replay;
   if (s.phase === 'over' && !replay) gameOver();
@@ -1577,18 +1576,9 @@ function renderBoard() {
   const off = { fill: 'none', 'pointer-events': 'none' };
   if (robberWait() === 0)
     for (const k of Object.keys(owner)) { const t = S.towns[k]; ov.append(sv('circle', { cx: t.x, cy: t.y, r: 17, fill: 'rgba(22,163,74,.22)', stroke: '#16a34a', 'stroke-width': 2.2, 'pointer-events': 'none' })); }
-  const show = preview ? [preview] : S.objs, sources = preview ? preview.sources : S.sources;
-  if (show.length) {
-    for (const o of show) {
-      const g = S.towns[o.dest];
-      ov.append(sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#000', 'stroke-width': 5 }), sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#f2b33d', 'stroke-width': 3 }));
-    }
-    for (const [good, towns] of Object.entries(sources || {}))
-      for (const s of towns) {
-        const t = S.towns[s.town];
-        ov.append(sv('circle', { cx: t.x, cy: t.y, r: 11, ...off, stroke: '#fff', 'stroke-width': 4 }),
-                  sv('circle', { cx: t.x, cy: t.y, r: 11, ...off, stroke: GOODS[good], 'stroke-width': 2.4, 'stroke-dasharray': '4 2.5' }));
-      }
+  for (const o of S.objs) {       // your goal city; where its goods are shows when you hover the card (drawHint)
+    const g = S.towns[o.dest];
+    ov.append(sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#000', 'stroke-width': 5 }), sv('circle', { cx: g.x, cy: g.y, r: 13, ...off, stroke: '#f2b33d', 'stroke-width': 3 }));
   }
   if (!playing && mine() && S.route && S.route.line.length) {
     const key = `${S.round}:${S.cur}`;
@@ -1771,9 +1761,9 @@ function renderHere() {
   // Market: everything you buy or sell
   const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
-    const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal;
-    const why = g.goal ? 'not in your goal city' : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
-      : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : g.need ? `you need ${g.need}` : 'a spare';
+    const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal && g.need > 0;   // Bart 12-09: no stuffed baskets
+    const why = g.goal ? 'not in your goal city' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? 'you have enough' : 'not on your card') : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
+      : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : `you need ${g.need}`;
     return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }), title: `Buy 1 ${g.good} for ${g.price}` },
       el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
   })));
@@ -1784,11 +1774,11 @@ function renderHere() {
   if (trade.children.length) box.push(trade);
   $('here').replaceChildren(...box);
 
-  const buy = S.here.city && S.here.can_trade && me.coins >= S.price;
+  const buy = S.here.city && S.here.can_trade && me.coins >= S.price && !S.shopped;     // one a turn (Bart 12-09)
   $('forsale').replaceChildren(...S.srow.map((k, i) => mc(k, { price: S.price, cls: buy ? '' : 'off', pick: buy ? e => deal(e.currentTarget, { type: 'special', i }) : null })));
   $('salenote').textContent = `${S.price} coins each`;
   $('salehint').textContent = buy ? 'Click a card to buy it.'
-    : !S.here.city ? 'Sold in cities only (the square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
+    : S.shopped ? 'One a turn: more next turn.' : !S.here.city ? 'Sold in cities only (the square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
     : S.phase === 'draw' ? 'Take your cards first.' : '';
   showTab(townTab);
 }
@@ -1798,15 +1788,35 @@ function renderStock() {
     el('tr', {}, el('th', {}, 'City'), ...Object.keys(GOODS).map(g => el('th', { title: g }, el('img', { src: `ui/good-${g}.webp?v=2`, alt: g })))),
     ...cities.map(([k, t]) => el('tr', {}, el('td', {}, t.name), ...Object.keys(GOODS).map(g => el('td', { class: t.stock[g] ? '' : 'z' }, String(t.stock[g] || 0)))))));
 }
+let hinted = null;                // the objective card under the pointer: its hint survives a re-render
 function renderObjective() {
-  const objs = S.objs, carry = S.teams[S.you].carry;
-  $('objhead').textContent = objs.length > 1 ? 'Your objectives' : 'Your objective';
-  if (!objs.length) { $('objective').replaceChildren(el('div', { class: 'note' }, 'Choosing.')); return; }
-  $('objective').replaceChildren(el('div', { class: 'objrow' }, ...objs.map(o => el('div', { class: 'objcol' }, objectiveCard(o, { mine: true, cls: 'mid' }),
-    el('ul', {}, ...Object.entries(o.cargo).map(([g, n]) => {
-      const have = Math.min(carry[g] || 0, n), where = (S.sources[g] || [])[0];
-      return el('li', { class: have >= n ? 'ok' : '' }, `${cap(g)} ${have}/${n}` + (have >= n ? '' : where ? `: ${where.name}` : ': none for sale'));
-    }))))));
+  const box = $('objective'), key = JSON.stringify([S.objs, S.teams[S.you].carry]);
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren(...fanOut(S.objs.map(o => {
+      const c = objectiveCard(o, { mine: true });
+      c.addEventListener('pointerenter', () => { hinted = o.dest; drawHint(o); });
+      c.addEventListener('pointerleave', () => { hinted = null; drawHint(null); });
+      return el('div', { class: 'pile', 'data-key': o.dest }, c);
+    })));
+  }
+  drawHint(S.objs.find(o => o.dest === hinted) || null);
+}
+function drawHint(o) {            // Bart 12-09: the goods your card still needs, as icons over the cities that sell them
+  let g = $('hint');
+  if (!g) { g = sv('g', { id: 'hint', 'pointer-events': 'none' }); $('nm').append(g); }
+  g.replaceChildren();
+  if (!o) return;
+  const u = 772 / ($('map').getBoundingClientRect().width || 772), r = 18 * u, at = {};   // a 36 px badge at any map size
+  for (const [good, towns] of Object.entries(o.sources || {})) for (const s of towns) (at[s.town] ||= []).push(good);
+  Object.entries(at).forEach(([k, goods], i) => goods.forEach((good, j) => {
+    const t = S.towns[k], x = t.x + (j - (goods.length - 1) / 2) * 2.3 * r, y = t.y - 8 - r;
+    const b = sv('g', { class: 'hint', style: `animation-delay:${i * 40}ms` });
+    b.append(sv('circle', { cx: x, cy: y + 2 * u, r: r + u, fill: 'rgba(20, 12, 4, .45)' }),
+             sv('circle', { cx: x, cy: y, r, fill: '#f6ecd2', stroke: GOODS[good], 'stroke-width': .18 * r }),
+             sv('image', { href: `ui/good-${good}.webp?v=2`, x: x - .72 * r, y: y - .72 * r, width: 1.44 * r, height: 1.44 * r }));
+    g.append(b);
+  }));
 }
 
 // footer: your cards -------------------------------------------------------------------------------------------------
@@ -1900,7 +1910,7 @@ function stopSabotage() { sabotaging = false; document.body.classList.remove('sa
 function renderDraw() {
   const p = $('drawpanel'), draw = S.phase === 'draw' && !playing && !queue.length, key = `${S.round}:${S.cur}`;   // not before a replay: the map stays lit for it
   p.classList.toggle('mine', draw);
-  document.body.classList.toggle('step-draw', draw && $('dock').hidden);
+  document.body.classList.toggle('step-draw', draw);
   const size = draw ? 'mid' : 'sm';          // big only in step 1: the rest of the turn the map needs the room
   const cards = S.row.map((a, i) => mc(a, { cls: size, pick: draw ? e => deal(e.currentTarget, { type: 'draw', i }) : null }));
   const deck = mc('back', { cls: `${size} deck`, count: S.stack, pick: draw && S.stack ? e => deal(e.currentTarget, { type: 'draw', i: null }) : null, title: `The stack: ${S.stack} cards` });
@@ -1914,13 +1924,11 @@ function renderDraw() {
   if (draw) turnSeen = key;
 }
 
-// objective and reward choices: the centred panel over everything (Bart 12-07: "whenever there is no other choice")
+// the reward choice: the centred panel over everything (Bart 12-07: "whenever there is no other choice")
 function renderChoice() {
-  const want = S.phase === 'objective' && S.offer ? 'objective' : S.phase === 'reward' ? 'reward' : null, open = $('modal').dataset.kind;
-  if (open !== want && (open === 'reward' || open === 'objective')) closeModal();
-  if (S.draft && S.phase === 'wait') return dockDraft();
-  hideDock();
-  if (want === 'objective') objectivePick(); else if (want === 'reward') rewardPick();
+  const want = S.phase === 'reward', open = $('modal').dataset.kind;
+  if (!want && open === 'reward') closeModal();
+  if (want) rewardPick();
 }
 const WORDS = ['no', 'one', 'two', 'three', 'four'];
 function rewardPick() {           // Bart 12-07: "Delivery successful!", then the choice; fast, it comes back every delivery
@@ -1969,36 +1977,6 @@ function route() {                // two pins and the dashed way between them
   for (const [x, y] of [[7, 17], [24, 7]]) s.append(...icoSvg('0 0 1 1', [[`M${x} ${y + 7}s-5.5-5-5.5-9a5.5 5.5 0 0 1 11 0c0 4-5.5 9-5.5 9Z`, '#e2ad3a'], [`M${x} ${y - 4.2}a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z`, '#6b4a10', 'none']]).children);
   return s;
 }
-function objectivePick() {
-  const key = `${S.round}:` + S.offer.map(o => o.dest).join('|'), n = S.offer.length;
-  const per = n > 4 ? Math.ceil(n / 2) : n, cw = n > 4 ? 140 : 164;       // the first draft deals 6: two even rows
-  if (objSeen === key && $('modal').dataset.kind === 'objective') return;
-  objSeen = key;
-  const cards = S.offer.map((o, i) => {
-    const c = objectiveCard(o, { pick: () => { preview = null; closeModal(); act({ type: 'objective', i }); } });
-    c.addEventListener('mouseenter', () => { preview = o; renderBoard(); });
-    c.addEventListener('mouseleave', () => { if (preview === o) { preview = null; renderBoard(); } });
-    return c;
-  });
-  modal(el('h2', { class: 'rhead' }, S.draft ? 'Pick an objective' : 'Pick your next objective'),
-    el('p', { class: 'rsub' }, S.draft ? 'Everyone gets 2, in turns.' : `Select one of the ${WORDS[n] || n} cards.`),
-    el('div', { class: 'cards', style: `--cw:${cw}px; max-width:${per * (cw + 22) - 22}px` }, ...cards));
-  $('modal').dataset.kind = 'objective';
-  if (!MOTION) return;            // Bart, 2026-12-07: no click to turn them over; they flip and slide open by themselves
-  gsap.from('#modalbox', { opacity: 0, scale: .96, duration: .2, ease: 'power2.out', clearProps: 'transform,opacity' });
-  const first = cards[0].getBoundingClientRect();
-  cards.forEach((c, i) => flipIn(c, first.left - c.getBoundingClientRect().left, .15 + i * .14));
-}
-function dockDraft() {            // Bart 12-07, "like catan": everyone sees the open row while the others pick
-  const d = $('dock'), key = `draft:${S.cur}:` + S.draft.map(o => o.dest).join('|');
-  d.hidden = false; d.classList.add('idle'); $('drawpanel').hidden = true;
-  if (objSeen === key) return;
-  objSeen = key;
-  d.replaceChildren(el('div', { class: 'cap' }, `${S.teams[S.cur].name} is picking. Everyone gets 2 objectives.`),
-    el('div', { class: 'cards' }, ...S.draft.map(o => objectiveCard(o, { cls: S.draft.length > 5 ? '' : 'mid' }))));
-}
-function hideDock() { const d = $('dock'); if (!d.hidden) { d.hidden = true; objSeen = null; if (preview) { preview = null; renderBoard(); } } $('drawpanel').hidden = false; }
-
 function modal(...kids) { tradeWait = null; $('modalbox').replaceChildren(...kids); $('modal').className = 'on'; $('modal').dataset.kind = 'x'; }
 function closeModal() { $('modal').className = ''; delete $('modal').dataset.kind; tradeWait = null; }
 function timeUp() {          // Bart 12-07: "modals stay open if the player time is up. close the modal." (the server picks for you)
@@ -2434,12 +2412,12 @@ async function showStep(st) {
       reveal(`${t.name} ${group.map(what).join(', ')}`, group.map(g => mc(g.card, { cls: 'mid' })));
       return hold(HOLD);
     }
-    case 'pick':
+    case 'dealt':                 // Bart 12-09: objectives are dealt, not picked; only yours shows
       applyStep(st);
-      if (me) return;
-      reveal(`${t.name} picks ${town(st.town)}`, [objectiveCard({ dest: st.town, name: town(st.town), cargo: st.cargo, pay: st.pay ?? 0 }, { cls: 'mid' })], [st.town]);
+      if (!me || !st.town) return;
+      reveal('Your new objective', [objectiveCard({ dest: st.town, name: town(st.town), cargo: st.cargo, pay: st.pay ?? 0 }, { cls: 'mid' })], [st.town]);
       blinkTowns([st.town]);
-      return hold(1100);
+      return hold(1400);
     case 'pass':
       applyStep(st);
       if (me) return;
@@ -2576,7 +2554,7 @@ async function startTour(from) {
     return from === 'game' ? flash(msg) : ($(from === 'lobby' ? 'lobbyerr' : 'joinerr').textContent = msg);
   }
   tour = { data, i: -1, from, pending: null, timer: null, moves: [], audio: new Audio(), t0: 0, read: 0,
-           back: { S, view, turnSeen, objSeen, lobby: !$('lobby').hidden, scroll: document.querySelector('aside').scrollTop } };
+           back: { S, view, turnSeen, lobby: !$('lobby').hidden, scroll: document.querySelector('aside').scrollTop } };
   tour.audio.addEventListener('ended', () => tour && tourNext(1500));
   document.body.classList.add('touring'); closeModal(); closeTown(); closeCardMenu();
   $('start').hidden = true; $('lobby').hidden = true; $('game').hidden = false;
@@ -2596,7 +2574,7 @@ function tourClock() {          // tester 12-07: watching on your own timed turn
 }
 function tourPage(p) {          // a page from tour.json on the real screen, as if the server sent it
   S = p; view = null;
-  prompt(); renderSeats(); renderBoard(); renderLog(); renderStock(); renderClock(); renderOffer(); renderHere(); renderCards(); renderDraw(); hideDock();
+  prompt(); renderSeats(); renderBoard(); renderLog(); renderStock(); renderClock(); renderOffer(); renderHere(); renderCards(); renderDraw();
   document.body.classList.remove('step-draw');            // the lit spot does that job here
   $('endbtn').disabled = $('tradebtn').disabled = p.phase !== 'act';
 }
@@ -2693,7 +2671,7 @@ function endTour() {
   clearTimeout(t.timer); t.moves.forEach(clearTimeout); t.audio.pause(); t.audio.removeAttribute('src');
   document.querySelectorAll('body > .mc').forEach(g => g.remove());
   document.body.classList.remove('touring'); $('tour').hidden = true;
-  S = t.back.S; view = t.back.view; turnSeen = t.back.turnSeen; objSeen = t.back.objSeen;
+  S = t.back.S; view = t.back.view; turnSeen = t.back.turnSeen;
   if (t.pending) take(t.pending);
   else if (S) render(S);
   else { $('game').hidden = true; $(t.back.lobby ? 'lobby' : 'start').hidden = false; }
@@ -2705,8 +2683,9 @@ function rules() {
     ...['Your turn: a card from the stack comes by itself, then you pick 2 more, open or from the stack. Everyone starts with 12 coins. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
-      'Buy the goods on your objective card, then bring them to its city: it pays coins and gives you 1 special card. Coins buy goods, transport cards and special cards.',
-      'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 3. Every offer adds 20 seconds to your clock.',
+      'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: it pays coins, gives you 1 special card and deals you a new objective. After a delivery your caravan rests until your next turn.',
+      'Coins buy goods, transport cards (4 coins, in cities) and special cards (1 a turn).',
+      'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',
       'Thief: take 1 transport card blind from another player. Saboteur: block a road with the one saboteur tile. A knight clears it, but then you cannot travel that turn. Another Saboteur moves the tile.',
       'Knights take capitals (1 for a free one, 2 for a rival\'s, 3 if fortified). You earn from goods bought in your region and tax from rivals who enter.',
@@ -2735,10 +2714,11 @@ async function boot() {
   $('tsound').onclick = $('soundbtn').onclick = () => setSound(!soundOn);
   setSound(soundOn);
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
+  $('sabstop').append(icon('x')); $('sabstop').onclick = stopSabotage;
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
-  $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'objective', 'over'].includes($('modal').dataset.kind)) closeModal(); });
+  $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
   $('board').addEventListener('click', e => { if (!e.target.closest('.tcard') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'objective', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
 boot();

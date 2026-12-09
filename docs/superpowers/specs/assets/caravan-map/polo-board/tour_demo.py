@@ -42,8 +42,8 @@ TOUR = [
      'This is you, and this number is your points. Every coin is a point. Every capital city you own is worth two more, '
      'and gives you a transport card every turn.'),
     ('objective', '#objective', 'draw', None,
-     'These are your two objectives. At the start, everyone takes turns to pick two. Each card shows a city and the goods it '
-     'wants. Buy those goods, carry them there, and you get paid in coins and a special card.'),
+     'This is your objective card. It shows a city and the goods it wants. Point at the card, and the map shows where '
+     'those goods are sold. Buy them, carry them there, and you get paid in coins and a special card. Then you get a new card.'),
     ('steps', '#steps', 'draw', None,
      'Every turn has three steps, and you can always see them up here. Take cards, then travel and trade, then end your turn.'),
     ('draw', '#drawpanel', 'draw', 'draw',
@@ -55,10 +55,10 @@ TOUR = [
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
-     'Trade here too. Buy goods, sell a spare card, or take the city with your knights. '
-     'Travel and trade in any order, as much as you like, until the clock runs out.'),
+     'Trade here too. Buy the goods on your card, sell a spare card, or take the city with your knights. '
+     'Travel and trade in any order until the clock runs out. After a delivery, your caravan rests until your next turn.'),
     ('special', '#forsale', 'act', None,
-     'Special cards cost three coins each. A knight helps you take a capital. A free passage lets you cross one kind of land '
+     'Special cards cost three coins each, and you can buy one a turn. A knight helps you take a capital. A free passage lets you cross one kind of land '
      'for free that turn. The thief steals a card, and the saboteur blocks a road.'),
     ('swap', '#tradebtn', 'act', None,
      'On your turn you can also swap cards with the other players. Press Trade and make them an offer.'),
@@ -83,8 +83,6 @@ def page(t: Table, i: int) -> dict:
 def build(seed: int) -> dict | None:
     t = Table(SEATS, seed)
     me = next(i for i, x in enumerate(t.meta) if x['kind'] == 'human')
-    while t.state(me)['phase'] == 'objective':          # the opening pick: everyone takes 2, in turns
-        t.act({'type': 'objective', 'i': 0})
     draw = page(t, me)
     if draw['phase'] != 'draw' or draw['cur'] != me:
         return None

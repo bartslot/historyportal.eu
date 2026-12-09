@@ -70,7 +70,7 @@ def cards_text(cards: dict) -> str:
     return ' and '.join(f'{n} {a}' + ('s' if n > 1 else '') for a, n in sorted(cards.items()))
 
 
-BANK = 3          # cards the bank takes for 1 card of your choice
+BANK = 4          # cards the bank takes for 1 card of your choice (Bart 12-09: going far costs more; was 3)
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
 TRADE_SECS, TRADE_BONUSES = 20, 3   # an offer adds 20 s to the clock, at most 3 times a turn (Bart 12-07)
 FOLDED = {'kashan': 'isfahan', 'saveh': 'hamadan', 'sivas': 'kayseri', 'erzurum': 'trebizond',
@@ -111,7 +111,7 @@ class Table(Game):
         self.board = BOARD
         self.turn_secs, self.deadline, self.last_human = secs, None, 0
         self.deal_offer, self.deal_n = None, 0
-        self.offer, self.rewards, self.events, self.trail = None, 0, [], []
+        self.rewards, self.events, self.trail = 0, [], []
         self.turn_on = self.moved = self.auto_end = self.gave_up = False
         self.fortified = self.rewarding = False
         self.draws_left, self.rnd, self.cur, self.over, self.seat_i = 0, 0, 0, False, 0
@@ -160,24 +160,11 @@ class Table(Game):
         self.say(f'New game: {len(self.teams)} teams, {self.opt.rounds} rounds. Everyone starts in Venice.')
         super().start_venice()
 
-    def pick_obj(self, t: Team, k: int) -> tuple:
-        if t.persona != 'you' or k == 1:
-            return super().pick_obj(t, k)
-        self.offer = self.draw_objs(t, k)
-        return None
-
-    # the opening pick (polosim.start_draft): a player chooses from the open row on their go, a bot at once ------------
-    def draft_pick(self, t: Team):
-        if t.i not in self.humans or len(self.pool) == 1:     # the last card is no choice: it is taken for you
-            return super().draft_pick(t)
-        self.cur = self.seat_i = t.i
-        self.offer = list(self.pool)
-        return None
-
-    def drafted(self, t: Team, o: tuple):
-        super().drafted(t, o)
-        self.say(f'{self.label(t)} picks {name(o[0])} ({cargo_text(o[1])}).')
-        self.step('pick', t, town=o[0], card=o[0], cargo=dict(o[1]), pay=polosim.obj_pay(o, self.opt.far), left=len(self.draft))
+    def deal_obj(self, t: Team) -> list:
+        new = super().deal_obj(t)
+        for o in new:                 # the card shows to its owner only (seen())
+            self.step('dealt', t, town=o[0], card=o[0], cargo=dict(o[1]), pay=polosim.obj_pay(o, self.opt.far))
+        return new
 
     def reward(self, t: Team, n: int):
         if t.persona == 'you':
@@ -324,7 +311,7 @@ class Table(Game):
     def pending(self) -> bool:
         if self.rewards and not self.srow:
             self.rewards = 0
-        return bool(self.offer or self.rewards)
+        return bool(self.rewards)
 
     def run(self):
         """Play bots until a player's turn, a choice waits for a player, or the game ends."""
@@ -353,7 +340,7 @@ class Table(Game):
             self.deadline = time.time() + self.turn_secs + watch
 
     def timeout(self):
-        """Time is up: the turn finishes the quickest way (cards from the stack, the best objective for them, turn ended)."""
+        """Time is up: the turn finishes the quickest way (cards from the stack, reward cards taken, turn ended)."""
         t = self.teams[self.cur]
         if self.over or t.i not in self.humans or not self.deadline or time.time() < self.deadline:
             raise Nope('There is still time.')
@@ -368,15 +355,11 @@ class Table(Game):
         self.run()
 
     def finish_choices(self, i: int):
-        """Seat i's open choices made for it: the best objective, the first reward cards; its trade offer ends."""
+        """Seat i's open choices made for it: the first reward cards; its trade offer ends."""
         self.deal_offer = None
-        if self.offer and not self.rewards:
-            self.choose_objective(self.smart_pick())
         while self.rewards and self.srow:
             self.choose_reward(0)
         self.rewards = 0
-        if self.offer and self.cur == i:        # not the next player's opening pick
-            self.choose_objective(self.smart_pick())
 
     def to_bot(self, i: int):
         """A player left: a bot plays the seat from now on (the host decides)."""
@@ -486,10 +469,12 @@ class Table(Game):
 
     def start_turn(self):
         self.turn_on, self.moved, self.auto_end, self.gave_up = True, False, False, False
-        self.fortified = self.cleared = False
+        self.fortified = self.cleared = self.rested = self.shopped = False
         self.trade_bonus = 0
         self.you.free = set()
         self.step('turn', self.you)
+        if not self.you.objs:         # a game from before 12-09 could leave a team waiting on a pick that no longer exists
+            self.deal_obj(self.you)
         if self.deliver(self.you):
             self.say(f'{self.label(self.you)} delivers in {name(self.you.town)}.')
         for town, a in self.income(self.you):
@@ -559,10 +544,8 @@ class Table(Game):
         kind = a.get('type')
         if kind == 'reward':
             self.choose_reward(int(a['i']))
-        elif kind == 'objective':
-            self.choose_objective(int(a['i']))
         elif self.pending():
-            raise Nope('Choose your reward card first.' if self.phase() == 'reward' else 'Choose your objective first.')
+            raise Nope('Choose your reward card first.')
         elif not self.turn_on:
             raise Nope('It is not your turn.')
         elif kind == 'draw':
@@ -661,9 +644,9 @@ class Table(Game):
 
     def seen(self, st: dict) -> dict:
         """A step as this seat may see it: a card drawn from the stack or stolen shows only to the players it concerns."""
-        hidden = (st['kind'] == 'draw' and not st.get('row') and not st.get('gift')) or st['kind'] == 'thief'
+        hidden = (st['kind'] == 'draw' and not st.get('row') and not st.get('gift')) or st['kind'] in ('thief', 'dealt')
         if hidden and self.seat_i not in (st['who'], st.get('victim')):
-            return {**st, 'card': None}
+            return {**st, 'card': None, 'town': None, 'cargo': None, 'pay': None}
         return st
 
     def choose_reward(self, i: int):
@@ -675,25 +658,6 @@ class Table(Game):
         self.rewarding = False
         self.rewards -= 1
         self.say(f'{self.label(self.you)} takes a {SPECIAL_NAME[card]} card as reward.')
-
-    def smart_pick(self) -> int:
-        """Time ran out on a choice: the card a bot would take for this player, never simply the first (Bart 2026-12-07)."""
-        return self.offer.index(self.best_obj(self.you, self.offer))
-
-    def choose_objective(self, i: int):
-        if not self.offer or self.rewards or not 0 <= i < len(self.offer):
-            raise Nope('No objective to choose.')
-        if getattr(self, 'draft', None):          # the opening pick: the row stays for the others
-            o, self.offer = self.offer[i], None
-            self.drafted(self.you, o)
-            self.run_draft()
-            if not self.draft:
-                self.cur = self.seat_i = 0            # everyone has 2: the first player starts round 1
-            return
-        self.you.objs.append(self.offer.pop(i))
-        self.objs.extend(self.offer)
-        self.offer = None
-        self.say(f'{self.label(self.you)} picks a new objective.')
 
     def draw_card(self, i):
         if not (self.row or self.stack or self.discard):
@@ -722,6 +686,8 @@ class Table(Game):
             raise Nope('Pay a road with transport cards or a free passage card.')
         if getattr(self, 'cleared', False):
             raise Nope('You cleared the saboteur this turn: travel on next turn.')
+        if getattr(self, 'rested', False):
+            raise Nope('Your caravan rests after a delivery: buy here or end your turn.')
         roads = sorted((e for e in EDGES[t.town] if e[0] == to and land in (None, e[1])), key=lambda e: (e[2], e[1] == 'water'))
         if not roads:
             raise Nope(f'No road from {name(t.town)} to {name(to)}.')
@@ -742,13 +708,16 @@ class Table(Game):
         owner = self.owner.get(to)
         self.say(f'{self.label(t)} travels to {name(to)}' + (f' and pays {tax} tax to {self.label(self.teams[owner])}' if tax else '') + '.')
         coins = t.coins
-        if self.deliver(t):         # the turn goes on: travel, trade and buy until End turn or the clock (Bart 2026-12-07)
+        if self.deliver(t):         # Bart 12-09: one delivery a turn; buying here and ending the turn still go
+            self.rested = True
             self.say(f'{self.label(t)} delivers the cargo in {name(to)} for {t.coins - coins} coins.')
 
     def buy_good(self, good: str):
-        """Any good in stock, also more than your objective needs (Bart, 2026-12-06: "I should be able to buy more goods
-        ... stack up"): spares ride along, count toward your next objectives, and bandits can take them."""
+        """Only goods your objective still needs (Bart 12-09: "I was able to stuff my baskets full of spices and glass"; a
+        fixed basket of 3 could fill with goods a newly dealt card does not want, and then nothing would fit)."""
         t = self.you
+        if not self.need_all(t)[good]:
+            raise Nope(f'Your objective needs no more {good}.')
         wants = [o for o in t.objs if good in o[1]]
         if wants and all(o[0] == t.town for o in wants):
             raise Nope('Your cargo must come from another town than its goal.')
@@ -820,8 +789,11 @@ class Table(Game):
             raise Nope('Special cards are sold in cities only.')
         if not 0 <= i < len(self.srow):
             raise Nope('That card is gone.')
+        if getattr(self, 'shopped', False):
+            raise Nope('One special card a turn.')
         if t.coins < self.opt.knight:
             raise Nope(f'A special card costs {self.opt.knight} coins; you have {t.coins}.')
+        self.shopped = True
         t.coins -= self.opt.knight
         self.bank_in += self.opt.knight
         card = self.srow[i]
@@ -868,7 +840,7 @@ class Table(Game):
         return sum((o[1] for o in t.objs), Counter()) - t.carry
 
     def where_to_buy(self, o=None) -> dict:
-        """For each good your objectives (or one on offer) still need: the towns that have it now, nearest first; never
+        """For each good your objectives (or the one given) still need: the towns that have it now, nearest first; never
         the city that wants it."""
         t = self.you
         objs = [o] if o else t.objs
@@ -906,8 +878,6 @@ class Table(Game):
             return 'wait'
         if self.rewards and self.srow:
             return 'reward'
-        if self.offer:
-            return 'objective'
         if not self.turn_on:
             return 'wait'
         return 'draw' if self.draws_left else 'act'
@@ -929,15 +899,15 @@ class Table(Game):
         player waiting for their turn, so the page shows the turns go by."""
         p = self.state(self.cur)
         return {**p, 'you': None, 'watch': True, 'phase': 'over' if self.over else 'wait', 'hand': {}, 'objs': [],
-                'offer': None, 'rewards': 0, 'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
-                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'deal': None}
+                'rewards': 0, 'reach': [], 'giveup': [], 'buycards': [], 'sell': 0, 'fortify': [],
+                'can_clear': False, 'route': None, 'draws_left': 0, 'moved': False, 'cleared': False, 'rested': False, 'shopped': False, 'deal': None}
 
     def page(self) -> dict:
         t = self.you
         ph = self.phase()
         mine = ph not in ('wait', 'over')
         reach = []
-        if ph in ('draw', 'act') and not getattr(self, 'cleared', False):     # shown while drawing too, to plan
+        if ph in ('draw', 'act') and not getattr(self, 'cleared', False) and not getattr(self, 'rested', False):   # also while drawing, to plan
             for to, land, n in EDGES[t.town]:
                 ways, blocked = self.ways(t, land, n), self.block == frozenset((t.town, to))
                 reach.append({'to': to, 'land': land, 'animal': ANIMAL[land], 'n': n, 'ways': ways, 'pass': PASS.get(land),
@@ -952,13 +922,12 @@ class Table(Game):
         return {
             'phase': ph, 'round': self.rnd + 1, 'rounds': self.opt.rounds, 'draws_left': self.draws_left if mine else 0,
             'moved': mine and self.moved, 'cleared': mine and getattr(self, 'cleared', False),
+            'rested': mine and getattr(self, 'rested', False), 'shopped': mine and getattr(self, 'shopped', False),
             'row': self.row, 'stack': len(self.stack) + len(self.discard), 'srow': self.srow, 'price': self.opt.knight, 'stuck': STUCK,
             'you': t.i, 'cur': self.cur, 'cappts': self.opt.cappts,
             'teams': [{'i': x.i, 'name': self.label(x), 'colour': self.colours[x.i], 'ava': self.avas[x.i],
                        'human': x.i in self.humans, **self.seat(x)} for x in self.teams],
-            'hand': dict(+t.hand), 'objs': [self.objective(o) for o in t.objs],
-            'offer': [{**self.objective(o), 'sources': self.where_to_buy(o)} for o in self.offer] if self.offer and mine else None,
-            'draft': [self.objective(o) for o in self.pool] if getattr(self, 'draft', None) else None,   # the open row, for all
+            'hand': dict(+t.hand), 'objs': [{**self.objective(o), 'sources': self.where_to_buy(o)} for o in t.objs],   # hover: where
             'rewards': self.rewards if mine else 0,
             'here': {'town': here, 'name': name(here), 'city': TOWNS[here][3] == 'city', 'goods': goods,
                      'goal': any(here == o[0] for o in t.objs), 'capital': here in REGIONS, 'income': INCOME.get(here),
