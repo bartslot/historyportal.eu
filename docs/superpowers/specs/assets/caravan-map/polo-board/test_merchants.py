@@ -138,6 +138,7 @@ def cards_check():
     from polosim import EDGES
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 7)
+    tb.opt.actions = 0
     while tb.phase() in ('objective', 'reward'):
         tb.act({'type': tb.phase(), 'i': 0})
     while tb.phase() == 'draw':
@@ -168,6 +169,7 @@ def cards_check():
     except Nope:
         pass
     g = Table(seats, 8)                                    # a pass card opens its land for the rest of the turn
+    g.opt.actions = 0
     t = g.teams[0]
     t.spec['pass_mountains'], t.hand = 1, type(t.hand)()
     assert g.pay(t, 'mountains', 2) and g.pay(t, 'mountains', 1) and not t.spec['pass_mountains']
@@ -182,6 +184,7 @@ def rules_check():
     from polosim import EDGES, INCOME
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 11)
+    tb.opt.actions = 0
     while tb.phase() in ('objective', 'reward'):
         tb.act({'type': tb.phase(), 'i': 0})
     me = tb.you
@@ -385,6 +388,7 @@ def economy_check():
 
     seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
     tb = Table(seats, 21)
+    tb.opt.actions = 0
     assert all(len(t.objs) == 1 for t in tb.teams) and not getattr(tb, 'draft', None)
     while tb.phase() == 'draw':
         tb.act({'type': 'draw', 'i': None})
@@ -415,6 +419,51 @@ def economy_check():
     print('economy ok')
 
 
+def actions_check():
+    """Bart 12-09 (test): 2 actions a turn. Buying, selling, a trade, taking a town and playing a special card use one;
+    travel and free passages are free; bots keep to it too."""
+    from collections import Counter
+    from play import ACTIONS, Nope, Table
+    from polosim import ANIMAL, EDGES
+
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 31)
+    assert tb.opt.actions == ACTIONS == 2
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    me = tb.you
+    me.coins, me.spec = 40, Counter(thief=1, pass_mountains=1)
+    assert tb.page()['acts'] == [2, 2]
+    to = next(x for x, land, n in EDGES[me.town] if land != 'water')
+    me.objs = [(to, Counter(glass=3))]
+    tb.stock[me.town]['glass'] = 5
+    tb.act({'type': 'goods', 'good': 'glass'})
+    assert tb.page()['acts'] == [1, 2]
+    tb.act({'type': 'thief', 'target': 1 - me.i})
+    assert tb.page()['acts'] == [0, 2]
+    try:
+        tb.act({'type': 'goods', 'good': 'glass'})
+        raise AssertionError('a third action went through')
+    except Nope:
+        pass
+    _, land, n = next(e for e in EDGES[me.town] if e[0] == to and e[1] != 'water')
+    me.hand[ANIMAL[land]] += n
+    tb.act({'type': 'move', 'to': to, 'land': land})            # travel is free
+    assert me.town == to and tb.page()['acts'] == [0, 2]
+    tb.act({'type': 'end'})
+    bots = Table([{'kind': 'human', 'name': 'A', 'token': 'A' * 20}] + [{'kind': 'bot', 'persona': p} for p in ('han', 'warlord')], 32)
+    for t in bots.teams:                                         # a bot turn: never more than 2 actions
+        if t.i not in bots.humans:
+            t.coins, t.spec = 40, Counter(thief=1, saboteur=1, knight=3)
+            bots.turn(t)
+            assert bots.acts <= 2, bots.acts
+    bot = next(t for t in bots.teams if t.i not in bots.humans)    # a knight with no action left: no crash, road stays shut
+    road = frozenset((bot.town, EDGES[bot.town][0][0]))
+    bots.acts, bots.block, bot.spec = 2, road, Counter(knight=1)
+    assert bots.clear(bot) is None and bots.block == road and bot.spec['knight'] == 1
+    print('actions ok')
+
+
 if __name__ == '__main__':
     t0 = time.time()
     avatars_check()
@@ -424,6 +473,7 @@ if __name__ == '__main__':
     cards_check()
     rules_check()
     economy_check()
+    actions_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],

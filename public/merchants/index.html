@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Merchants">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ui/icon-180.png">
 <title>Merchants &amp; Bandits</title>
 <style>
   :root { --bg: #0f172a; --panel: #172033; --panel2: #1d2842; --line: #2c3a55; --ink: #e8edf6; --mute: #a3b3cf; --amber: #f2b33d;
@@ -12,9 +18,9 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
   button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
            font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-  button:hover:not(:disabled) { border-color: var(--amber); }
-  button:active:not(:disabled) { transform: translateY(1px); }
-  button:disabled { opacity: .45; cursor: default; }
+  button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--amber); }
+  button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+  button:is(:disabled, [aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
   button.main { height: 44px; padding: 0 22px; background: var(--amber); color: #1d140a; border: 0; font-weight: 800; }
   button.big { height: 44px; padding: 0 18px; }
   button.icon { width: 32px; padding: 0; }
@@ -68,7 +74,7 @@
   button.gold { height: 56px; width: min(390px, 100%); margin-top: 22px; border-radius: 14px; border: 1px solid #8a5a12; gap: 10px; color: #2a1a08;
     background: linear-gradient(180deg, #ffe08a 0%, #f6c24d 55%, #e0a22e 100%); font: 600 24px Fraunces, Georgia, serif;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -3px 0 rgba(150, 90, 10, .35), 0 6px 16px rgba(0, 0, 0, .4); }
-  button.gold:hover:not(:disabled) { border-color: #8a5a12; filter: brightness(1.06); }
+  button.gold:hover:not(:disabled):not([aria-disabled="true"]) { border-color: #8a5a12; filter: brightness(1.06); }
   .panel button.main, .screen .box button.main { border: 1px solid #8a5a12; color: #2a1a08; background: linear-gradient(180deg, #ffe08a 0%, #f6c24d 55%, #e0a22e 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 4px 10px rgba(0, 0, 0, .35); }
   .panel button:not(.main):not(.gold):not(.game):not(.avas button), .screen .box button:not(.main):not(.avas button) { background: #0b1631; border-color: #4f6fae; }
@@ -119,10 +125,10 @@
   .avas button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: 0 0 0 2px var(--c);
                  transition: transform .15s ease-out, box-shadow .15s ease-out; }
   .avas button img { width: 100%; height: 100%; border-radius: 50%; display: block; }
-  .avas button:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); }
+  .avas button:hover:not(:disabled):not([aria-disabled="true"]) { transform: translateY(-2px) scale(1.06); }
   .avas button.on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--c); transform: scale(1.06); }
-  .avas button:disabled { opacity: 1; cursor: not-allowed; box-shadow: 0 0 0 2px var(--line); }
-  .avas button:disabled img { filter: grayscale(1) brightness(.4); }
+  .avas button:is(:disabled, [aria-disabled="true"]) { opacity: 1; cursor: not-allowed; box-shadow: 0 0 0 2px var(--line); }
+  .avas button:is(:disabled, [aria-disabled="true"]) img { filter: grayscale(1) brightness(.4); }
   @media (prefers-reduced-motion: reduce) { .avas button { transition: none; } }
   .robnews { display: flex; gap: 16px; align-items: center; margin: 8px 0 4px; }
   .robnews .seatlist { flex: 1; margin: 0; }
@@ -183,10 +189,10 @@
      resolve against #board wherever they are used. */
   #board { position: relative; min-height: 0; overflow: hidden; container-type: size;
            background: radial-gradient(ellipse at 50% 40%, #1c2742 0%, #121a2e 55%, #0b1222 100%);   /* navy under the parchment */
-           --gut: 64px; --top: 0px; --aw: calc(100cqw - var(--gut)); --ah: calc(100cqh - var(--top));
+           --gut: 64px; --rgt: 0px; --top: 0px; --aw: calc(100cqw - var(--gut) - var(--rgt)); --ah: calc(100cqh - var(--top));
            --mw: min(calc(var(--aw) * .97), calc(var(--ah) * .95 * 1.7706)); --mh: calc(var(--mw) / 1.7706);
            --mx: calc(var(--gut) + (var(--aw) - var(--mw)) / 2); --my: calc(var(--top) + (var(--ah) - var(--mh)) / 2); }
-  #table, #names { position: absolute; inset: var(--top) 0 0 var(--gut); display: grid; place-items: center; perspective: 2000px; }
+  #table, #names { position: absolute; inset: var(--top) var(--rgt) 0 var(--gut); display: grid; place-items: center; perspective: 2000px; }
   /* Bart, 2026-12-07: "as if it's on parchment paper printed": the board lies on the table, a little tilted */
   #sheet, #names > div { width: var(--mw); aspect-ratio: 772 / 436; position: relative; transform: rotateX(9deg); transform-origin: 50% 60%; }
   #sheet { background: var(--paper); padding: 0; border-radius: 4px;
@@ -231,7 +237,7 @@
   button.claim svg.castle { grid-row: span 2; width: 26px; height: 34px; overflow: visible; }
   button.claim b { font: 700 16px Georgia, serif; color: #f2e6c8; }
   button.claim small { grid-column: 2; font-size: 12px; color: var(--mute); }
-  button.claim:disabled { opacity: 1; } button.claim:disabled > :not(small) { opacity: .5; }    /* the reason stays readable */
+  button.claim:is(:disabled, [aria-disabled="true"]) { opacity: .5; filter: grayscale(.8); }
   button.claim .kn { grid-area: 1 / 3 / 3; display: flex; align-items: center; gap: 4px; font: 700 18px Georgia, serif; color: #f2e6c8; }
   button.claim .kn img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; }
   .tovisit { width: 100%; height: 44px; margin-top: 12px; gap: 8px; background: var(--amber); color: #1d140a; border-color: var(--amber); font-weight: 700; }
@@ -396,9 +402,8 @@
   .ware img.c { width: 24px; }
   .ware .p { font: 800 18px Georgia, serif; }
   .ware .good { width: 40px; height: 40px; padding: 4px; justify-self: end; }
-  .ware .why { grid-column: 1 / -1; font-size: 12px; color: #6b4f2e; text-align: center; font-weight: 500; }
   .ware.need { box-shadow: 0 0 0 3px var(--amber); }
-  .ware:disabled { opacity: 1; } .ware:disabled > :not(.why) { opacity: .5; }
+  .ware:is(:disabled, [aria-disabled="true"]) { opacity: .5; filter: grayscale(1); box-shadow: none; }
   .forsale { display: flex; gap: 10px; padding: 4px 0 12px; }
   .forsale .mc { --w: 92px; }
   /* Bart 12-09: your objective is a card like the others, bigger, standing over the board's edge; hover it and its goods
@@ -540,7 +545,7 @@
   .tgo:hover { background: #3c6828; }
   .tgo.alt { background: transparent; color: #cdeec0; box-shadow: inset 0 0 0 2px #47782f; }
   .tgo.alt:hover { background: rgba(71, 120, 47, .25); }
-  .tgo:disabled { background: #3a4150; color: #cbd5e1; cursor: not-allowed; }
+  .tgo:is(:disabled, [aria-disabled="true"]) { background: #3a4150; color: #cbd5e1; cursor: not-allowed; }
   .tgo:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .mc.paylit { box-shadow: 0 0 0 3px #22c55e, 0 0 18px rgba(34, 197, 94, .65), 0 10px 18px rgba(0, 0, 0, .4); transform: translateY(-8px); }
   .tline { font: max(12px, calc(20 * var(--u))) Georgia, serif; letter-spacing: -.04em; }
@@ -704,6 +709,146 @@
   @media (max-width: 1180px) { main { grid-template-columns: 1fr 290px; } header .logo { display: none; }
     #reveal .mc.mid { --w: 88px; } .forsale { gap: 6px; } .forsale .mc { --w: 82px; } }   /* the turn steps need the room */
   @media (max-width: 760px) { .screen .wrap { grid-template-columns: 1fr; } .bigcode { font-size: 60px; } .avas.big { --av: 56px; gap: 10px; } }
+
+  /* iPhone held sideways (Bart 12-09, docs/superpowers/plans/2026-12-09-merchants-iphone-landscape.md). body.phone comes
+     from (orientation: landscape) and (max-height: 500px) and (pointer: coarse); ?phone forces it on a desktop. The map
+     gets the height: a 40 px header, a 60 px bar for your cards (tap it: they open as a sheet), the other players in a
+     column on the right, the city panel a drawer. Desktop is untouched: every rule here starts with body.phone. */
+  #drawertab, #drawerx, #sheetx, #turnphone { display: none; }
+  .hometip { margin: 10px auto 0; max-width: 440px; font-size: 13px; line-height: 1.4; color: #f2e6c8; }
+  body.phone { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+  body.phone #game { grid-template-rows: 40px 1fr 60px; padding: 0 var(--sr) 0 var(--sl);
+                     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  body.phone header { gap: 6px; padding: 0 6px; }
+  body.phone header .logo, body.phone #steps .sep, body.phone #steps li:not(.now):not(#st3), body.phone #fullbtn { display: none; }
+  body.phone #steps li.now { height: 34px; padding: 0 4px 0 8px; }
+  body.phone #steps li > b, body.phone #endbtn b { width: 22px; height: 22px; }
+  body.phone #steps strong, body.phone #steps #prompt, body.phone #prompt { font-size: 12px; }
+  body.phone #endbtn { padding: 0 12px 0 6px; }
+  body.phone #drawertab { display: inline-flex; align-items: center; gap: 4px; max-width: 120px; padding: 0 10px; border-radius: 16px; font-weight: 700;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.phone #drawertab.here { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); color: #f6ecd2; }
+  body.phone.drawer #drawertab { background: var(--amber); color: #1d140a; }
+  body.phone main { grid-template-columns: 1fr; }
+  body.phone #board { --gut: 40px; --rgt: 128px; }
+  body.phone #rounds .next .rob { width: 30px; height: 30px; border-width: 2px; }
+  body.phone #rounds li:not(.now) { font-size: 0; }        /* 15 numbers do not fit in 250 px: dots, the round you are in keeps its number */
+  body.phone #drawpanel .mc.mid { --w: 92px; }
+  body.phone #others { top: 6px; bottom: 6px; left: auto; right: 6px; width: calc(var(--rgt) - 12px); padding: 0;
+                       flex-direction: column; justify-content: flex-start; gap: 6px; overflow-y: auto; }
+  body.phone #others .seat { flex: none; max-width: none; border-radius: 10px; }
+  body.phone #others .seat .sid { padding: 2px 6px 2px 2px; border-radius: 8px 8px 0 0; }
+  body.phone #others .seat .sava { width: 22px; height: 22px; }
+  body.phone #others .seat .sname { font-size: 12px; }
+  body.phone #others .seat .sstats { padding: 3px 6px 4px; }
+  body.phone #others .seat .goods, body.phone #others .seat .bot { display: none; }
+  body.phone #drawpanel:not(.mine) { display: none; }      /* the small open cards would cover half the little map */
+  body.phone #drawpanel.mine { left: calc(var(--mx) + var(--mw) / 2); top: calc(var(--my) + var(--mh) / 2); bottom: auto; transform: translate(-50%, -50%); }
+  body.phone #map .roadhit { stroke-width: 26px; vector-effect: non-scaling-stroke; }   /* finger-sized, whatever the map's size */
+  body.phone.sabotage #map .roadhit:hover { stroke-width: 26px; }
+  body.phone #map .town .hit { stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
+  body.phone #sabhint { font-size: 12px; }
+  body.phone #offer { right: calc(8px + var(--sr)); bottom: 68px; width: min(360px, 60vw); }
+  /* the city panel: a drawer from the right, opened from the header or by itself when you arrive in a city on your turn */
+  body.phone aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 13; width: min(340px, 50vw); padding-right: var(--sr);
+                     transform: translateX(100%); transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+  body.phone.drawer aside { transform: none; box-shadow: -14px 0 30px rgba(0, 0, 0, .5); }
+  body.phone #drawerx { display: grid; place-items: center; position: absolute; top: 8px; right: calc(8px + var(--sr)); z-index: 2;
+                        width: 44px; height: 44px; border-radius: 22px; background: rgba(15, 23, 42, .85); }
+  body.phone #townpic { height: 96px; }
+  /* your cards: a bar of small cards (picture and count); tap it and they open full size as a sheet over the map */
+  body.phone footer { min-height: 0; height: 60px; padding: 6px 8px; overflow: hidden; align-items: center; }
+  body.phone footer .group { padding: 0 10px; flex-direction: row; align-items: center; gap: 6px; }
+  body.phone footer h3 { display: none; }
+  body.phone:not(.sheet) footer .mc { --w: 44px; aspect-ratio: 4 / 3; box-shadow: none; }
+  body.phone:not(.sheet) footer .mc .plate, body.phone:not(.sheet) footer .mc .price { display: none; }
+  body.phone:not(.sheet) footer .mc .art { height: 100%; aspect-ratio: auto; border-bottom: 0; }
+  body.phone:not(.sheet) footer .mc .count { top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 4px; font-size: 12px; }
+  body.phone:not(.sheet) footer .fan { min-height: 0; height: auto; padding: 0; align-items: center; }
+  body.phone:not(.sheet) footer .fan > .pile { transform: none; margin-left: 6px; }
+  body.phone:not(.sheet) footer .fan > .pile:first-child { margin-left: 0; }
+  body.phone:not(.sheet) footer .pile.deep .mc, body.phone:not(.sheet) footer .pile.two .mc { box-shadow: 2px 2px 0 #d8c69c; }
+  body.phone:not(.sheet) #objective { height: auto; } body.phone:not(.sheet) #objective .pile .mc { --w: 44px; }
+  body.phone:not(.sheet) #objective .pile + .pile { margin-left: 6px; }
+  body.phone:not(.sheet) .specpile { padding: 0 4px 0 0; } body.phone:not(.sheet) .specpile:hover { transform: none; }
+  body.phone:not(.sheet) .specpile .specn { top: -5px; right: -4px; min-width: 20px; height: 20px; font-size: 12px; }
+  body.phone:not(.sheet) #inplay > div:last-child, body.phone:not(.sheet) footer .slot { display: none; }
+  body.phone:not(.sheet) .seat.you { flex-direction: row; align-items: center; border-radius: 10px; }
+  body.phone:not(.sheet) .seat.you .sid { padding: 2px; border-radius: 8px 0 0 8px; }
+  body.phone:not(.sheet) .seat.you .sname, body.phone:not(.sheet) .seat.you .goods { display: none; }
+  body.phone:not(.sheet) .seat.you .sava { width: 30px; height: 30px; }
+  body.phone:not(.sheet) .seat.you .sstats { padding: 2px 8px; }
+  body.phone:not(.sheet) .seat.you .coin img { width: 24px; } body.phone:not(.sheet) .seat.you .coin b { font-size: 18px; }
+  body.phone:not(.sheet) .seat.you .caps { font-size: 16px; } body.phone:not(.sheet) .seat.you .caps svg { width: 14px; height: 19px; }
+  body.phone.sheet footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; height: auto; overflow: auto visible;
+                            padding: 12px calc(12px + var(--sr)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(12px + var(--sl));
+                            align-items: flex-start; box-shadow: 0 -14px 30px rgba(0, 0, 0, .5); }
+  body.phone.sheet footer .group { flex-direction: column; align-items: flex-start; }
+  body.phone.sheet footer h3 { display: flex; font-size: 13px; }
+  body.phone.sheet footer .pile .mc, body.phone.sheet .specpile .mc { --w: 74px; }
+  body.phone.sheet #objective { height: auto; } body.phone.sheet #objective .pile .mc { --w: 96px; }
+  body.phone.sheet #sheetx { display: grid; place-items: center; position: absolute; top: 6px; right: calc(8px + var(--sr)); width: 44px; height: 44px; border-radius: 22px; }
+  /* windows sized by the screen's height, so they fit in 375 px */
+  body.phone #modal { padding: 6px calc(8px + var(--sr)) 6px calc(8px + var(--sl)); }
+  body.phone #modal .box { max-height: calc(100dvh - 12px); padding: 12px 16px; }
+  body.phone #modal[data-kind="reward"] .box { margin-top: 18px; padding: 30px 20px 14px; }
+  body.phone #modal[data-kind="reward"] .mc { --w: 100px; }
+  body.phone #modal[data-kind="reward"] .cards { gap: 14px; }
+  body.phone .rhead { font-size: 20px; } body.phone .rsub { margin: 2px 0 10px; }
+  body.phone #modal[data-kind="specials"] .mc { --w: 76px; }
+  body.phone .specplay { margin-top: 8px; padding: 10px 12px; }
+  @media (orientation: portrait) and (pointer: coarse) and (max-width: 500px) {
+    #game:not([hidden]) ~ #turnphone { display: grid; }
+  }
+  #turnphone { position: fixed; inset: 0; z-index: 60; place-items: center; align-content: center; gap: 16px; padding: 24px; text-align: center;
+               background: var(--bg); color: #f2e6c8; font: 700 20px Georgia, serif; }
+  #turnphone svg { width: 64px; height: 64px; stroke-width: 1.3; animation: turnme 2.4s ease-in-out infinite; }
+  @keyframes turnme { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (prefers-reduced-motion: reduce) { #turnphone svg { animation: none; transform: rotate(-90deg); } }
+
+  /* the travel card on a phone: the board is too short for it, so it takes the screen */
+  body.phone #travel { position: fixed; z-index: 15; --u: min(calc(96vw / 791), calc(96vh / 752), 1px); }
+  body.phone .tcard { width: auto; min-width: calc(791 * var(--u)); padding-inline: 16px; }
+  /* Bart 12-09: what you cannot do is grey, and pointing at it (or tapping it) says why; no reason lines under things */
+  [aria-disabled="true"] { cursor: not-allowed; }
+  .mc[aria-disabled="true"] { filter: grayscale(1) brightness(.7); }
+  .mc[aria-disabled="true"]:hover { transform: none; box-shadow: none; }
+  #why { position: fixed; z-index: 50; max-width: 260px; padding: 7px 11px; border-radius: 9px; pointer-events: none; opacity: 0;
+         background: #1d140a; color: #f6ecd2; font: 600 13px/1.35 system-ui, sans-serif; box-shadow: 0 0 0 1px var(--amber), 0 8px 20px rgba(0, 0, 0, .5);
+         transition: opacity .12s; }
+  #why.on { opacity: 1; }
+  /* Bart 12-09 (test): 2 actions a turn, as tokens beside End turn; a spent one is an empty ring */
+  #steps li > #acts { display: inline-flex; flex: none; align-items: center; gap: 5px; margin-right: 10px; cursor: help; vertical-align: middle; }
+  #acts i { flex: none; display: block; }
+  #steps li > #acts[hidden] { display: none; }
+  #acts i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--amber); background: transparent; transition: background .2s, box-shadow .2s; }
+  #acts i.on { background: radial-gradient(circle at 35% 30%, #ffe2a0, var(--amber) 60%, #b07a12); box-shadow: 0 0 8px rgba(242, 179, 61, .55); }
+  /* buy and sell transport cards: the card's picture and the coins, no sentence */
+  .chip { height: 44px; padding: 0 10px 0 4px; display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; font: 800 16px Georgia, serif; }
+  .chip img.pic { width: 46px; height: 34px; object-fit: cover; border-radius: 6px; }
+  .chip img.c { width: 22px; }
+  .chip.sell { border-color: #4d7c4f; }
+  /* a town on the map: its name and what its market holds, when you point at it (a tap on a phone, with Travel) */
+  #cityinfo { position: fixed; z-index: 12; display: grid; justify-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; pointer-events: none;
+              background: rgba(15, 23, 42, .94); border: 1px solid #c9a253; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); transform: translate(-50%, calc(-100% - 14px)); }
+  #cityinfo[hidden] { display: none; }
+  #cityinfo.below { transform: translate(-50%, 14px); }
+  #cityinfo.pin { pointer-events: auto; }
+  #cityinfo b { font: 700 16px Georgia, serif; color: #f6ecd2; white-space: nowrap; }
+  #cityinfo .cgoods { display: flex; gap: 10px; }
+  #cityinfo .cg { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--paper); border: 2px solid var(--g); }
+  #cityinfo .cg img { width: 26px; height: 26px; object-fit: contain; }
+  #cityinfo .cg span { position: absolute; right: -8px; bottom: -8px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; display: grid; place-items: center;
+                       background: #1d140a; color: #f6ecd2; font: 800 12px system-ui, sans-serif; }
+  #cityinfo .tgo { height: 40px; padding: 0 16px; margin-top: 2px; border-radius: 20px; background: var(--amber); color: #1d140a; border: 0; font-weight: 800; }
+  /* the final scores: point at a place and see how its points were made */
+  .gwhy { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 6px;
+          padding: 8px 12px; border-radius: 12px; white-space: nowrap; background: #1d140a; color: #f6ecd2; font: 800 17px Georgia, serif;
+          box-shadow: 0 0 0 1px #c9a253, 0 10px 22px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .gwhy img { width: 24px; } .gwhy svg { width: 20px; height: 26px; filter: drop-shadow(0 0 1.5px #f6ecd2); } .gwhy i { font-style: normal; color: #c9a253; }
+  .gwhost { position: relative; outline: none; }
+  .gwhost:hover > .gwhy, .gwhost:focus > .gwhy { opacity: 1; }
+  .gstat .tie { box-shadow: 0 0 0 2px var(--amber); border-radius: 6px; padding: 0 4px; }
 </style>
 </head>
 <body>
@@ -712,6 +857,7 @@
   <div class="hero">
     <h1 class="title">Merchants &amp; Bandits</h1>
     <p class="sub">Trade your way from Venice to Hormuz.</p>
+    <p class="hometip" id="hometip" hidden>Full screen on iPhone: tap Share, then Add to Home Screen, and play from the icon.</p>
   </div>
   <form class="panel" id="whoform">
     <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
@@ -801,11 +947,12 @@
       <li id="st2"><b>2</b><span><strong>Travel, trade, special cards</strong></span>
         <button class="big" id="tradebtn"><svg class="i" viewBox="0 0 24 24"><path d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>Trade</button></li>
       <li class="sep" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></li>
-      <li id="st3"><button class="main" id="endbtn"><b>3</b>End turn</button></li>
+      <li id="st3"><span id="acts" hidden></span><button class="main" id="endbtn"><b>3</b>End turn</button></li>
     </ol>
     <span id="prompt"></span>
     <span class="pill" id="clock" hidden></span>
     <button id="skipbtn" hidden>Skip</button>
+    <button id="drawertab" type="button" aria-label="Open the city panel"></button>
     <button class="icon" id="rulesbtn" title="How to play" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg></button>
     <button class="icon" id="soundbtn" type="button"></button>
     <!-- Bart 12-07: "I want to sign out and start a new game, but I can't." -->
@@ -851,6 +998,7 @@
       </div>
     </div>
     <aside>
+      <button class="icon" id="drawerx" type="button" aria-label="Close" title="Close"></button>
       <section class="act" id="townbox">
         <img id="townpic" alt="" hidden>
         <div class="thead"><h2 id="herehead">Here</h2><span id="townstate"></span></div>
@@ -865,6 +1013,7 @@
     </aside>
   </main>
   <footer>
+    <button class="icon" id="sheetx" type="button" aria-label="Close your cards" title="Close"></button>
     <div class="group" id="mygrp"><div id="youseat"></div></div>   <!-- your coins, capitals and goods (it was "Your bag" too) -->
     <div class="group" id="objgrp"><div class="fan" id="objective"></div></div>
     <div class="group" id="handgrp"><h3>Your cards <span class="note" id="handnote"></span></h3><div class="fan" id="hand"></div></div>
@@ -873,8 +1022,11 @@
 </div>
 <div id="offer" class="box"></div>
 <div id="toast"></div>
+<div id="cityinfo" hidden></div>
+<div id="why" role="tooltip"></div>
 <div id="timebar" hidden><i></i></div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
+<div id="turnphone" aria-live="polite"><svg class="i" viewBox="0 0 24 24"><path d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>Turn your phone sideways</div>
 <!-- the walkthrough: a lit spot on the screen, a line under it, the narrator saying it -->
 <div id="tour" hidden>
   <div class="hole"></div>
@@ -992,6 +1144,19 @@ const $ = id => document.getElementById(id);
 // Bart 12-07 bug: the host sends static files with max-age 30 days, so a browser kept the board from before Durazzo was
 // folded into Ragusa (sea lanes ending at nothing). Files that change in place carry the deploy time: index.html's own date.
 const BUILD = Date.parse(document.lastModified) / 1000 | 0;
+if (new URLSearchParams(location.search).has('mute')) localStorage.setItem('mb-sound', '0');   // silent test runs
+// iPhone held sideways (Bart 12-09): body.phone switches the layout; ?phone forces it for a check on a desktop
+const PHONE_Q = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+if (new URLSearchParams(location.search).has('phone')) sessionStorage.setItem('mb-phone', '1');   // the page drops the query later
+const PHONE_FORCE = sessionStorage.getItem('mb-phone') === '1';
+let PHONE = false;
+function setPhone() {
+  PHONE = PHONE_FORCE || PHONE_Q.matches;
+  document.body.classList.toggle('phone', PHONE);
+  if (!PHONE) document.body.classList.remove('drawer', 'sheet');
+}
+PHONE_Q.addEventListener('change', setPhone);
+setPhone();
 // Bart 12-07: "use elevenlabs to create short game sounds ... Especially rewards, and short and subtle tick sounds when you
 // select something". Made with ElevenLabs sound effects, trimmed and levelled (sfx/*.mp3); the sound button mutes them.
 const SFX_NAMES = ['tick', 'card', 'coins', 'reward', 'turn', 'win'];
@@ -1013,7 +1178,7 @@ document.addEventListener('pointerdown', () => {
 }, true);
 document.addEventListener('click', e => {      // a soft tick on anything you choose; drawing a card has its own sound
   if (e.target.closest('#drawpanel .mc.pick')) return;
-  if (e.target.closest('button:not(:disabled), .mc.pick, .reach, [role="tab"]')) sfx('tick');
+  if (e.target.closest('button:not(:disabled):not([aria-disabled="true"]), .mc.pick:not([aria-disabled="true"]), .reach, [role="tab"]')) sfx('tick');
 }, true);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOTION = !REDUCED && !!window.gsap && !!window.Flip;
@@ -1028,11 +1193,43 @@ function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (k === 'disabled' && (tag === 'button' || tag === 'div')) { if (v) e.setAttribute('aria-disabled', 'true'); }   // greys, keeps its reason
+    else if (k === 'why') { if (v) e.dataset.why = v; }
     else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  if (e.getAttribute('aria-disabled') === 'true') {             // the reason shows in our bubble, not twice
+    if (!e.dataset.why && attrs.title) e.dataset.why = attrs.title;
+    e.removeAttribute('title');
   }
   for (const k of kids) if (k != null && k !== false) e.append(k);
   return e;
 }
+// Bart 12-09: "Greyed out should show if an action is impossible ... with a hover notification what the reason is". Anything
+// with data-why says it on hover; a grey (aria-disabled) control takes no click and says it on a tap.
+let whyT = 0;
+function showWhy(t) {
+  const w = t?.dataset?.why, tip = $('why');
+  if (!w || !tip) return hideWhy();
+  tip.textContent = w;
+  tip.classList.add('on');
+  const r = t.getBoundingClientRect(), up = r.top - tip.offsetHeight - 8;
+  tip.style.left = `${Math.min(innerWidth - tip.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2))}px`;
+  tip.style.top = `${up < 8 ? r.bottom + 8 : up}px`;
+}
+function hideWhy() { $('why')?.classList.remove('on'); }
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') showWhy(e.target.closest?.('[data-why]')); });
+document.addEventListener('click', e => {
+  const off = e.target.closest?.('[aria-disabled="true"]');
+  if (!off) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  showWhy(off); clearTimeout(whyT); whyT = setTimeout(hideWhy, 2600);
+}, true);
+function setOff(b, why) {          // the same for the header's own buttons
+  b.disabled = false;
+  if (why) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else { b.removeAttribute('aria-disabled'); delete b.dataset.why; }
+}
+const NOACT = 'No actions left this turn. Travel on, or end your turn.';
+const noAct = () => !!(S && S.acts && !S.acts[0]);
 // Bart 2026-12-07: the merchants to pick from (ava/<i>.webp); you play in the colour of their clothes. Same list as
 // AVATARS in play.py (test_merchants checks).
 const AVA = ['#c43c39', '#e8dcc2', '#269e9b', '#386b43', '#e9bc35', '#d58ca8', '#df792d', '#79459c', '#89593d', '#8ebedc', '#3056a6', '#303034'];   // AVATARS in play.py
@@ -1060,7 +1257,7 @@ const goodsText = g => Object.entries(g).map(([k, n]) => `${n} ${k}`).join(' and
 const cardsText = g => Object.entries(g).map(([k, n]) => plural(n, k)).join(' and ');
 
 // a card in Bart's layout
-function mc(key, { price = null, count = null, pick = null, cls = '', rule = true, title = null } = {}) {
+function mc(key, { price = null, count = null, pick = null, cls = '', rule = true, title = null, why = null } = {}) {
   const [name, line, frame] = CARD[key] || [cap(key), '', '#8a6a3a'];
   if (key === 'back') {
     const b = el('div', { class: `mc back ${cls} ${pick ? 'pick' : ''}`, title: title || 'The stack', 'data-key': 'back' });
@@ -1073,7 +1270,8 @@ function mc(key, { price = null, count = null, pick = null, cls = '', rule = tru
     el('div', { class: 'plate' }, el('div', { class: 'nm' }, name), ...(rule && line ? [el('div', { class: 'dia' }), el('div', { class: 'rule' }, line)] : [])));
   if (price !== null) c.append(el('div', { class: 'price' }, el('img', { src: 'ui/coins.webp?v=2', alt: '' }), String(price)));
   if (count !== null) c.append(el('span', { class: 'count' }, String(count)));
-  if (pick) c.addEventListener('click', pick);
+  if (why) { c.setAttribute('aria-disabled', 'true'); c.dataset.why = why; c.removeAttribute('title'); }
+  else if (pick) c.addEventListener('click', pick);
   return c;
 }
 function cityCardMc(k, cls = '') {
@@ -1373,9 +1571,13 @@ function render(s) {
   document.body.classList.toggle('watch', !!s.watch);     // the admin: the board and every seat, no hand, no town of their own
   if (!s.watch) { renderHere(); renderCards(); }
   renderDraw();                                          // yours to see during a replay too; clicks wait (body.playing)
+  const ci = $('cityinfo');                              // a pinned town card follows the new state; a hover one waits for the pointer
+  if (!ci.hidden) ci.classList.contains('pin') ? cityInfo(ci.dataset.k, true) : cityInfo(false);
   if (!replay && !celebrating) renderChoice();
-  $('endbtn').disabled = s.phase !== 'act' || replay;
-  $('tradebtn').disabled = s.phase !== 'act' || replay;
+  const wait = replay ? 'Wait for the moves to finish.' : s.phase === 'draw' ? 'Take your transport cards first.' : s.phase !== 'act' ? 'It is not your turn.' : null;
+  setOff($('endbtn'), wait);
+  setOff($('tradebtn'), wait || (noAct() ? NOACT : null));
+  renderActs();
   if (s.phase === 'over' && !replay) gameOver();
   if (queue.length && !playing) play();
 }
@@ -1431,8 +1633,8 @@ function sizeNames() {           // city names at least 13 px on screen, whateve
 // the others' row sets how much room the map has; the map's size sets the names and the track's ring
 new ResizeObserver(() => requestAnimationFrame(() => {
   const o = $('others');
-  o.classList.toggle('wide', (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
-  $('board').style.setProperty('--top', `${o.offsetHeight}px`);
+  o.classList.toggle('wide', !PHONE && (o.clientWidth - 24) / Math.max(1, o.childElementCount) >= 170);
+  $('board').style.setProperty('--top', `${PHONE ? 0 : o.offsetHeight}px`);
 })).observe($('others'));
 const refit = new ResizeObserver(() => { if (S) { sizeNames(); placeToken(); } });
 refit.observe($('sheet')); refit.observe($('rounds'));
@@ -1537,7 +1739,7 @@ function drawTowns() {           // once per game: villages are plain circles, c
   g.dataset.done = '1';
   for (const [k, t] of Object.entries(S.towns)) {
     const grp = sv('g', { class: 'town', 'data-key': k });
-    grp.append(Object.assign(sv('title'), { textContent: t.name }));
+    grp.append(sv('circle', { cx: t.x, cy: t.y, r: 5, class: 'hit', fill: 'transparent' }));
     if (t.kind === 'city') {
       grp.append(sv('rect', { x: t.x - 5.2, y: t.y - 5.2, width: 10.4, height: 10.4, rx: 1.2, fill: '#f6ecd2', stroke: '#2b1d10', 'stroke-width': 1.3 }),
                  sv('rect', { x: t.x - 3.3, y: t.y - 3.3, width: 6.6, height: 6.6, rx: .6, fill: 'none', stroke: '#b5893a', 'stroke-width': .9 }),
@@ -1545,7 +1747,8 @@ function drawTowns() {           // once per game: villages are plain circles, c
       const [anchor, dx] = NAME_AT[k] || ['middle', 0];
       const lb = sv('text', { x: t.x + dx, y: t.y + 7, 'text-anchor': anchor, 'dominant-baseline': 'hanging' });
       lb.textContent = t.name;
-      lb.addEventListener('click', e => { e.stopPropagation(); openTown(k); });
+      lb.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
+      hoverTown(lb, k);
       $('nm').append(lb);
       if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 4.5, y: t.y - 12, width: 8, height: 8 }));
     } else {
@@ -1553,7 +1756,8 @@ function drawTowns() {           // once per game: villages are plain circles, c
       if (t.makes) grp.append(sv('image', { href: `ui/good-${t.makes}.webp?v=2`, x: t.x + 2.5, y: t.y - 9.5, width: 7, height: 7 }));
     }
     grp.append(sv('circle', { cx: t.x, cy: t.y, r: 9, fill: 'transparent' }));         // a bigger target for small fingers
-    grp.addEventListener('click', e => { e.stopPropagation(); openTown(k); });
+    grp.addEventListener('click', e => { e.stopPropagation(); townTap(k); });
+    hoverTown(grp, k);
     g.append(grp);
   }
   sizeNames();
@@ -1634,9 +1838,10 @@ function renderBoard() {
       stroke: r.blocked ? '#b91c1c' : on ? GO : 'rgba(29,20,10,.4)', 'stroke-width': on ? 2.8 : 1.3,
       'stroke-dasharray': h === 'pass' ? '3.2 2' : 'none', 'pointer-events': 'none' });
     const hit = sv('circle', { cx: t.x, cy: t.y, r: 17, class: 'reach', fill: 'rgba(0,0,0,0)' });     // a child's trackpad: about 32 px at 1024
-    hit.append(Object.assign(sv('title'), { textContent: `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn'
-      : h === 'pass' ? 'your free passage card' : h === 'cards' ? plural(r.n, `${r.animal} card`) : `you need ${plural(r.n, `${r.animal} card`)}` }` }));
-    hit.addEventListener('click', () => openTown(r.to));
+    hit.setAttribute('aria-label', `${t.name}: ${r.blocked ? 'blocked by the saboteur' : r.free ? 'free this turn'
+      : h === 'pass' ? 'your free passage card' : h === 'cards' ? plural(r.n, `${r.animal} card`) : `you need ${plural(r.n, `${r.animal} card`)}` }`);
+    hit.addEventListener('click', () => townTap(r.to));
+    hoverTown(hit, r.to);
     if (on) { hit.addEventListener('pointerenter', () => litCards(payKey(r, r.ways[0]))); hit.addEventListener('pointerleave', () => litCards(null)); }
     ov.append(ring, hit);
     if (h === 'pass') ov.append(sv('path', { d: starPath(t.x + 8.5, t.y - 8.5, 4.6), fill: '#f2c14e', stroke: '#1d140a', 'stroke-width': .8,
@@ -1728,10 +1933,36 @@ function openTown(k) {
     el('div', { class: 'troads' }, opt(roads[0]), arrow, ...roads.slice(1).map(opt)),
     el('p', { class: 'tfrom' }, S.here.name)));
   t.hidden = false;
-  (t.querySelector('.tgo:not(:disabled)') || t.querySelector('.tx')).focus();
+  (t.querySelector('.tgo:not([aria-disabled="true"])') || t.querySelector('.tx')).focus();
   if (MOTION) gsap.from(t.firstChild, { opacity: 0, scale: .96, y: 10, duration: .2, ease: 'power2.out', clearProps: 'opacity,transform' });
 }
 function closeTown() { $('travel').hidden = true; litCards(null); }
+// Bart 12-09: "A city should be holding a small menu ... its name, what spices are there, and how many ... visible when
+// hovering, when you click on mobile (if close should also show if you want to move there)"
+function cityInfo(k, pin = false) {
+  const box = $('cityinfo'), t = k && S && S.towns[k];
+  if (!t) { if (k === false || !box.classList.contains('pin')) { box.hidden = true; box.classList.remove('pin'); } return; }
+  const goods = Object.entries(t.stock || {}).filter(([, n]) => n > 0);
+  const near = pin && !sabotaging && !playing && mine() && S.phase === 'act' && S.reach.some(r => r.to === k);
+  box.replaceChildren(el('b', {}, t.name),
+    goods.length ? el('div', { class: 'cgoods' }, ...goods.map(([g, n]) => el('span', { class: 'cg', style: `--g:${GOODS[g]}` },
+      el('img', { src: `ui/good-${g}.webp?v=2`, alt: g }), el('span', {}, String(n))))) : '',
+    near ? el('button', { class: 'tgo', type: 'button', onclick: () => { cityInfo(false); openTown(k); } }, 'Travel here') : '');
+  box.classList.toggle('pin', pin);
+  box.dataset.k = k;
+  box.hidden = false;
+  const r = document.querySelector(`#map .town[data-key="${k}"]`)?.getBoundingClientRect();
+  if (!r) return;
+  const half = box.offsetWidth / 2, below = r.top - box.offsetHeight - 20 < 8;
+  box.classList.toggle('below', below);
+  box.style.left = `${Math.min(innerWidth - half - 8, Math.max(half + 8, r.left + r.width / 2))}px`;
+  box.style.top = `${below ? r.bottom : r.top}px`;
+}
+function hoverTown(node, k) {
+  node.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') cityInfo(k); });
+  node.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') cityInfo(null); });
+}
+function townTap(k) { if (PHONE) cityInfo(k, true); else { cityInfo(false); openTown(k); } }
 
 // the right-hand panels ----------------------------------------------------------------------------------------------
 let townTab = 'market', townAt = null;      // arriving in a town opens its Market (Bart 12-07)
@@ -1744,10 +1975,37 @@ function showTab(tab) {
 }
 $('tabcity').onclick = () => showTab('city');
 $('tabmarket').onclick = () => showTab('market');
+// on a phone the city panel is a drawer: the header button carries the town's name, lit when you can trade there, and the
+// drawer opens by itself when you arrive in a city on your turn
+let hereSeen = null;
+let actsSeen = null;
+function renderActs() {            // Bart 12-09 (test): 2 actions a turn; a token per action, an empty ring when spent
+  const a = mine() && S.acts, box = $('acts');
+  box.hidden = !a;
+  if (!a) { actsSeen = null; delete box.dataset.key; return; }
+  const [left, max] = a, key = `${S.round}:${S.cur}:${left}`;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.dataset.why = `${plural(left, 'action')} left this turn. Buying, selling, a trade, taking a city or playing a special card uses one. Travel is free.`;
+  box.replaceChildren(...Array.from({ length: max }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
+  if (MOTION && actsSeen !== null && left < actsSeen && box.children[left]) gsap.from(box.children[left], { scale: 1.7, duration: .45, ease: 'back.out(2)', clearProps: 'transform' });
+  actsSeen = left;
+}
+function phoneHere(h) {
+  const tab = $('drawertab'), act = mine() && S.phase === 'act';
+  tab.textContent = h.name;
+  tab.classList.toggle('here', act);
+  const key = `${S.round}:${S.cur}:${h.town}`;
+  if (PHONE && hereSeen !== null && key !== hereSeen && act && h.city) setDrawer(true);
+  hereSeen = key;
+}
+function setDrawer(on) { document.body.classList.toggle('drawer', on); if (on) document.body.classList.remove('sheet'); }
+function setSheet(on) { document.body.classList.toggle('sheet', on); if (on) document.body.classList.remove('drawer'); }
 function renderHere() {
   const h = S.here, me = S.teams[S.you], trading = S.phase === 'act', mineCap = h.owner === S.you;
   if (h.town !== townAt) { townAt = h.town; townTab = 'market'; }
   $('herehead').textContent = h.name;
+  phoneHere(h);
   const pic = $('townpic');          // cities have a picture (the square towns), small towns none
   pic.hidden = !h.city;
   if (h.city) pic.src = `pic/${h.town}.webp?v=${BUILD}`;
@@ -1764,9 +2022,9 @@ function renderHere() {
   if (h.capital && !mineCap) {
     const n = h.knights, short = (me.spec.knight || 0) < n, cs = castle(me.colour);
     cs.classList.add('castle');
-    const sub = h.claim ? `Requires ${plural(n, 'knight')}` : short ? `Requires ${plural(n, 'knight')}, you have ${me.spec.knight || 0}` : h.why;
-    city.push(el('button', { class: 'claim', disabled: !(mine() && h.claim), onclick: () => specialsModal('knight'), title: 'Play your knights from your special cards' },
-      cs, el('b', {}, `Claim ${h.name}`), el('small', {}, sub),
+    const why = !mine() ? 'It is not your turn.' : h.claim ? null : short ? `It takes ${plural(n, 'knight')}; you have ${me.spec.knight || 0}.` : h.why;
+    city.push(el('button', { class: 'claim', disabled: !!why, why, onclick: () => specialsModal('knight'), title: why ? null : `Take ${h.name} with ${plural(n, 'knight')}` },
+      cs, el('b', {}, `Claim ${h.name}`),
       el('span', { class: 'kn' }, el('img', { src: `pic/knight.webp?v=${BUILD}`, alt: 'knights' }), String(n))));
   }
   const acts = el('div', { class: 'row', style: 'margin-top:10px' });
@@ -1783,25 +2041,30 @@ function renderHere() {
   // Market: everything you buy or sell
   const box = !tabs && h.goal ? [el('p', { class: 'tline goal' }, icon('flag'), 'Your goal city')] : [];
   if (h.goods.length) box.push(el('div', { class: 'wares' }, ...h.goods.map(g => {
-    const can = trading && g.stock > 0 && me.coins >= g.price && !g.goal && g.need > 0;   // Bart 12-09: no stuffed baskets
-    const why = g.goal ? 'not in your goal city' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? 'you have enough' : 'not on your card') : !g.stock ? 'sold out' : me.coins < g.price ? 'too few coins'
-      : S.phase === 'draw' ? 'take your cards first' : !trading ? '' : `you need ${g.need}`;
-    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !can, onclick: () => act({ type: 'goods', good: g.good }), title: `Buy 1 ${g.good} for ${g.price}` },
-      el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock), el('span', { class: 'why' }, why));
+    const why = g.goal ? 'Not in your goal city: bring it from another town.' : !g.need ? (S.objs.some(o => o.cargo[g.good]) ? `You have all the ${g.good} your card needs.` : `Your card needs no ${g.good}.`)
+      : !g.stock ? 'Sold out.' : me.coins < g.price ? `Too few coins: ${g.good} costs ${g.price}.` : S.phase === 'draw' ? 'Take your transport cards first.'
+      : !trading ? 'It is not your turn.' : noAct() ? NOACT : null;   // Bart 12-09: no stuffed baskets
+    return el('button', { class: `ware${g.need ? ' need' : ''}`, disabled: !!why, why, onclick: () => act({ type: 'goods', good: g.good }), title: why ? null : `Buy 1 ${g.good} for ${g.price}` },
+      el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), el('span', { class: 'p' }, String(g.price)), goodTile(g.good, g.stock));
   })));
   else box.push(el('div', { class: 'note' }, 'No goods for sale here.'));
   const trade = el('div', { class: 'row', style: 'margin-top:6px' });
-  if (h.can_trade && S.buycards.length) for (const a of S.buycards) trade.append(el('button', { disabled: me.coins < S.stuck, onclick: () => act({ type: 'buycard', animal: a }) }, `Buy a ${a} (${S.stuck})`));
-  if (S.sell) for (const [a, n] of Object.entries(S.hand).filter(([, n]) => n > 0)) trade.append(el('button', { onclick: () => act({ type: 'sell', animal: a }) }, `Sell a ${a} (+${S.sell})`));
+  const coin = () => el('img', { class: 'c', src: 'ui/coins.webp?v=2', alt: 'coins' }), cardPic = a => el('img', { class: 'pic', src: `pic/${a}.webp?v=${BUILD}`, alt: a });
+  if (h.can_trade && S.buycards.length) for (const a of S.buycards) {
+    const why = me.coins < S.stuck ? `Too few coins: a ${a} card costs ${S.stuck}.` : noAct() ? NOACT : null;
+    trade.append(el('button', { class: 'chip', disabled: !!why, why, title: why ? null : `Buy a ${a} card for ${S.stuck} coins`, onclick: () => act({ type: 'buycard', animal: a }) }, cardPic(a), coin(), String(S.stuck)));
+  }
+  if (S.sell) for (const [a] of Object.entries(S.hand).filter(([, n]) => n > 0))
+    trade.append(el('button', { class: 'chip sell', disabled: noAct(), why: noAct() ? NOACT : null, title: noAct() ? null : `Sell a ${a} card for ${S.sell} coin`, onclick: () => act({ type: 'sell', animal: a }) }, cardPic(a), `+${S.sell}`, coin()));
   if (trade.children.length) box.push(trade);
   $('here').replaceChildren(...box);
 
-  const buy = S.here.city && S.here.can_trade && me.coins >= S.price && !S.shopped;     // one a turn (Bart 12-09)
-  $('forsale').replaceChildren(...S.srow.map((k, i) => mc(k, { price: S.price, cls: buy ? '' : 'off', pick: buy ? e => deal(e.currentTarget, { type: 'special', i }) : null })));
-  $('salenote').textContent = `${S.price} coins each`;
-  $('salehint').textContent = buy ? 'Click a card to buy it.'
-    : S.shopped ? 'One a turn: more next turn.' : !S.here.city ? 'Sold in cities only (the square towns).' : me.coins < S.price ? `You need ${S.price} coins.`
-    : S.phase === 'draw' ? 'Take your cards first.' : '';
+  const off = S.shopped ? 'You bought one this turn: one a turn.' : !S.here.city ? 'Sold in cities only (the square towns).'      // one a turn (Bart 12-09)
+    : me.coins < S.price ? `Too few coins: a special card costs ${S.price}.` : S.phase === 'draw' ? 'Take your transport cards first.'
+    : !S.here.can_trade ? 'It is not your turn.' : noAct() ? NOACT : null;
+  $('forsale').replaceChildren(...S.srow.map((k, i) => mc(k, { price: S.price, why: off, pick: e => deal(e.currentTarget, { type: 'special', i }) })));
+  $('salenote').textContent = '';
+  $('salehint').textContent = '';
   showTab(townTab);
 }
 function renderStock() {
@@ -1817,8 +2080,11 @@ function renderObjective() {
     box.dataset.key = key;
     box.replaceChildren(...fanOut(S.objs.map(o => {
       const c = objectiveCard(o, { mine: true });
-      c.addEventListener('pointerenter', () => { hinted = o.dest; drawHint(o); });
-      c.addEventListener('pointerleave', () => { hinted = null; drawHint(null); });
+      let pt = 'mouse';
+      c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hinted = o.dest; drawHint(o); } });
+      c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hinted = null; drawHint(null); } });
+      c.addEventListener('pointerdown', e => { pt = e.pointerType; });
+      c.addEventListener('click', () => { if (pt !== 'mouse') { hinted = hinted === o.dest ? null : o.dest; drawHint(hinted ? o : null); } });   // a finger has no hover
       return el('div', { class: 'pile', 'data-key': o.dest }, c);
     })));
   }
@@ -1888,11 +2154,11 @@ function specialsModal(pick) {
     el('div', { class: 'yesno' }, el('button', { class: 'no', onclick: closeModal }, icon('x'), 'Close')));
   $('modal').dataset.kind = 'specials';
 }
-function specWhy() {               // why nothing plays right now, or null
-  return !mine() || playing ? 'You can play it on your turn.' : null;
+function specWhy(k) {              // why nothing plays right now, or null; a free passage is transport: no action
+  return !mine() || playing ? 'You can play it on your turn.' : !PASSES.includes(k) && noAct() ? NOACT : null;
 }
 function specMoves(k) {            // what this card can do here and now: [label, do, why it is off]
-  const h = S.here, why = specWhy(), go = f => () => { closeModal(); f(); };
+  const h = S.here, why = specWhy(k), go = f => () => { closeModal(); f(); };
   if (k === 'knight') {
     const out = [];
     if (h.capital && h.owner !== S.you) out.push([`Take ${h.name} (${plural(h.knights, 'knight')})`, go(() => act({ type: 'claim' })), why || (h.claim ? null : h.why)]);
@@ -1910,7 +2176,7 @@ function specMoves(k) {            // what this card can do here and now: [label
   return [];                       // the thief picks a player instead (specPlay)
 }
 function specPlay(k) {
-  const why = specWhy(), moves = specMoves(k), box = el('div', { class: 'specplay' }, el('h3', {}, `${CARD[k][0]}: ${CARD[k][1].toLowerCase()}`));
+  const why = specWhy(k), moves = specMoves(k), box = el('div', { class: 'specplay' }, el('h3', {}, `${CARD[k][0]}: ${CARD[k][1].toLowerCase()}`));
   if (k === 'thief') {
     box.append(el('p', {}, why || 'Who do you rob? You take 1 transport card from their hand, without looking.'),
       el('div', { class: 'circles' }, ...S.teams.filter(t => t.i !== S.you).map(t => el('div', { class: 'circle', style: `--c:${t.colour}` },
@@ -1922,7 +2188,7 @@ function specPlay(k) {
     : k === 'fortify' ? (Object.values(S.towns).some(t => t.owner === S.you) ? 'You fortified a capital this turn already.' : 'Take a capital first, then fortify it.')
     : PASSES.includes(k) ? `On the board: ${CARD[k][0].toLowerCase()} roads are free for you this turn.` : '')) : off;
   if (note) box.append(el('p', {}, note));
-  if (moves.length) box.append(el('div', { class: 'row' }, ...moves.map(([label, f, w]) => el('button', { disabled: !!w, title: w || '', onclick: f }, label))));
+  if (moves.length) box.append(el('div', { class: 'row' }, ...moves.map(([label, f, w]) => el('button', { disabled: !!w, why: w, onclick: f }, label))));
   return box;
 }
 const PASSES = ['pass_mountains', 'pass_steppe', 'pass_desert'];
@@ -1947,12 +2213,12 @@ function handMenu(src, a) {         // Bart 12-07: "click your own card ... sele
     ...roads.map(r => [r.free ? `Travel to ${town(r.to)}: free this turn` : `Travel to ${town(r.to)}: ${plural(r.n, a)}`,
       () => act({ type: 'move', to: r.to, land: r.land, ...(r.free ? {} : { use: 'cards' }) }),
       r.blocked ? 'Blocked by the saboteur' : by(r) ? null : `You hold ${n}`, () => blinkTowns([r.to])]),
-    ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a })]] : []),
+    ...(S.sell ? [[`City: sell 1 to ${S.here.name} (+${S.sell} coin)`, () => act({ type: 'sell', animal: a }), noAct() ? NOACT : null]] : []),
     // Bart 12-07 "trading ... takes too much time.. too many steps": pick the card you want, that is the whole trade
-    quickRow(`Swap 1 ${a} with a player for`, a, b => quickOffer({ [a]: 1 }, { [b]: 1 }), S.phase !== 'act' ? 'Take your cards first' : null),
+    quickRow(`Swap 1 ${a} with a player for`, a, b => quickOffer({ [a]: 1 }, { [b]: 1 }), S.phase !== 'act' ? 'Take your cards first' : noAct() ? NOACT : null),
     quickRow(`Bank: ${S.bank} ${a}s for 1`, a, b => act({ type: 'bank', give: a, get: b }),
-      S.phase !== 'act' ? 'Take your cards first' : n < S.bank ? `You need ${S.bank} ${a} cards` : null),
-    ['More trades', () => openTrade('player', a), S.phase !== 'act' ? 'Take your cards first' : null],
+      S.phase !== 'act' ? 'Take your cards first' : n < S.bank ? `You need ${S.bank} ${a} cards` : noAct() ? NOACT : null),
+    ['More trades', () => openTrade('player', a), S.phase !== 'act' ? 'Take your cards first' : noAct() ? NOACT : null],
   ]);
 }
 function quickRow(label, a, fn, off) {     // a line of the other three cards: click the one you want
@@ -2061,28 +2327,32 @@ function gameOver() {
   const nm = t => t.i === S.you ? 'You' : t.name;
   const deliv = t => plural(t.deliveries, 'delivery').replace('deliverys', 'deliveries');
   const coins = () => el('img', { src: 'ui/coins.webp?v=2', alt: '' }), bag = () => el('img', { src: 'ui/bag.webp', alt: '' });
+  const tied = t => ranked.some(x => x !== t && x.score === t.score);      // then deliveries decide
+  const why = t => {                 // Bart 12-09: no rules line; the points as pictures: coins + capitals = points
+    const caps = (t.owns || []).filter(k => k in S.regions).length, per = caps ? (t.score - t.coins) / caps : 0;
+    return el('div', { class: 'gwhy' }, coins(), String(t.coins), ...(caps ? [el('i', {}, '+'), castle(t.colour), `${caps} x ${per}`] : []),
+      el('i', {}, '='), String(t.score), ...(tied(t) ? [el('i', {}, '|'), bag(), String(t.deliveries)] : []));
+  };
   const step = t => {
     const place = ranked.indexOf(t) + 1;
-    return el('div', { class: `gstep p${place}`, style: `--c:${t.colour}` },
+    return el('div', { class: `gstep gwhost p${place}`, style: `--c:${t.colour}`, tabindex: '0' }, why(t),
       el('div', { class: 'gava' }, t.ava != null ? avaImg(t.ava) : castle(t.colour)),
       el('div', { class: 'gcard' }, el('b', {}, nm(t)),
-        el('div', { class: 'gstat' }, el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t)))),
+        el('div', { class: 'gstat' }, el('span', {}, coins(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t)))),
       el('div', { class: 'gblock' }, el('div', { class: 'gflag' }, String(place))));
   };
   const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
   modal(el('div', { class: 'gover' },
     el('h2', { class: 'ghead' }, won.length > 1 ? `A tie: ${won.map(nm).join(' and ')}` : `${won[0].i === S.you ? 'You win' : won[0].name + ' wins'}!`),
-    el('div', { class: 'note' }, 'Most points wins: coins, plus 2 for every capital you own. A tie goes to more deliveries.'),
     el('div', { class: 'gstage' }, ...order.map(step)),
-    ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { style: `--c:${t.colour}` },
-      el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', {}, bag(), deliv(t))))) : null,
+    ranked.length > 3 ? el('div', { class: 'grows' }, ...ranked.slice(3).map((t, j) => el('div', { class: 'gwhost', style: `--c:${t.colour}`, tabindex: '0' },
+      why(t), el('i', {}, String(j + 4)), t.ava != null ? avaImg(t.ava, 'gpic') : el('span', { class: 'dot' }), el('b', {}, nm(t)), el('span', {}, coins(), `${t.score} points`), el('span', { class: tied(t) ? 'tie' : null }, bag(), deliv(t))))) : null,
     el('button', { class: 'gnew', onclick: leaveGame }, 'New game')));
   $('modal').dataset.kind = 'over';
   if (!MOTION) return;
   const g = $('modalbox');
   gsap.timeline()
     .from(g.querySelector('.ghead'), { y: -30, opacity: 0, duration: .5, ease: 'back.out(1.7)' })
-    .from(g.querySelector('.note'), { opacity: 0, duration: .3 }, '-=.2')
     .from([...g.querySelectorAll('.gblock')].reverse(), { scaleY: 0, transformOrigin: '50% 100%', duration: .45, ease: 'power3.out', stagger: .18 }, '-=.1')
     .from([...g.querySelectorAll('.gava, .gcard')].reverse(), { y: 24, opacity: 0, duration: .4, ease: 'back.out(1.6)', stagger: .09 }, '-=.35')
     .from(g.querySelector('.p1 .gava'), { scale: .4, duration: .6, ease: 'elastic.out(1, .5)' }, '-=.2')
@@ -2749,6 +3019,7 @@ function endTour() {
 function rules() {
   modal(el('h2', {}, 'How to play'), el('details', { class: 'rules', open: '' }, el('summary', {}, 'In short'), el('ul', {},
     ...['Your turn: a card from the stack comes by itself, then you pick 2 more, open or from the stack. Everyone starts with 12 coins. Then travel, trade, buy goods and special cards in any order until you end your turn or the clock runs out.',
+      'You have 2 actions a turn (the gold tokens beside End turn). Buying, selling, a trade, taking a city and playing a special card use one each. Travel is free, free passages too.',
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: it pays coins, gives you 1 special card and deals you a new objective. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
@@ -2784,6 +3055,16 @@ async function boot() {
   document.addEventListener('keydown', e => { if (tour && e.key === 'ArrowRight') $('tnext').click(); if (tour && e.key === 'ArrowLeft') $('tback').click(); });
   $('sabstop').append(icon('x')); $('sabstop').onclick = stopSabotage;
   $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!document.documentElement.requestFullscreen) $('fullbtn').style.display = 'none';     // iPhone Safari: Add to Home Screen instead
+  $('hometip').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone);
+  $('drawerx').append(icon('x')); $('sheetx').append(icon('x'));
+  $('drawertab').onclick = () => setDrawer(!document.body.classList.contains('drawer'));
+  $('drawerx').onclick = () => setDrawer(false);
+  $('sheetx').onclick = e => { e.stopPropagation(); setSheet(false); };
+  document.querySelector('footer').addEventListener('click', e => {      // on a phone the bar opens as a sheet first
+    if (PHONE && !document.body.classList.contains('sheet')) { e.stopPropagation(); e.preventDefault(); setSheet(true); }
+  }, true);
+  $('board').addEventListener('pointerdown', () => { if (PHONE) { setDrawer(false); setSheet(false); cityInfo(false); } });
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && !['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); });
   $('board').addEventListener('click', e => { if (!e.target.closest('.tcard') && !e.target.closest('.town') && !e.target.closest('.reach')) closeTown(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); closeTown(); if (sabotaging) stopSabotage(); if (!['reward', 'over'].includes($('modal').dataset.kind)) closeModal(); } });
