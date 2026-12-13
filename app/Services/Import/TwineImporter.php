@@ -314,13 +314,29 @@ final class TwineImporter
         return $this->made[$name];
     }
 
-    /** man, woman, girl or boy, from the words of a cast line ("Marco's Father", "17 years old"). Ponytail: a word list, not a model. */
+    /** Words for a grown woman, a girl and a boy or child, in the languages a cast list comes in (en, nl, de, it, fr, es; ascii, lower case). */
+    private const WOMAN_WORDS = 'woman|women|mother|wife|queen|lady|empress|grandmother|aunt|widow|nun|vrouw|vrouwen|moeder|echtgenote|koningin|keizerin|grootmoeder|oma|tante|weduwe|frau|frauen|mutter|ehefrau|konigin|kaiserin|grossmutter|witwe|nonne|donna|donne|madre|moglie|regina|imperatrice|nonna|zia|vedova|suora|femme|femmes|epouse|reine|veuve|religieuse|mujer|mujeres|esposa|reina|emperatriz|abuela|tia|viuda|monja';
+
+    private const GIRL_WORDS = 'girl|meisje|madchen|ragazza|bambina|fanciulla|fillette|nina|chica';
+
+    private const OTHER_FEMALE_WORDS = 'daughter|sister|princess|she|her|dochter|zus|zuster|prinses|dame|tochter|schwester|prinzessin|figlia|sorella|signora|principessa|fille|soeur|princesse|hija|hermana|senora|princesa';
+
+    private const CHILD_WORDS = 'boy|child|kid|jongen|knabe|ragazzo|bambino|fanciullo|garcon|enfant|nino|chico';
+
+    /**
+     * man, woman, girl or boy, from the words of a cast line ("Marco's Father", "17 years old", "de vrouw ... als meisje").
+     * A grown-woman word wins over a girl word when no age says otherwise: a person drawn as both (Beatrice) starts as
+     * the woman. German "junge" is left out: it is also "young" (eine junge Frau). Ponytail: a word list, not a model.
+     */
     public static function body(string $words): string
     {
         $w = TwineParser::key($words);
-        $female = preg_match('/\b(woman|women|girl|mother|wife|queen|daughter|sister|lady|empress|princess|grandmother|aunt|widow|nun|she|her)\b/', $w) === 1;
-        $age = preg_match('/\b(\d{1,2})\s*(?:years?|yrs?)(?:\s*old)?\b/', $w, $m) === 1 ? (int) $m[1] : null;
-        $child = preg_match('/\b(boy|girl|child|kid)\b/', $w) === 1 || ($age !== null && $age < 18);
+        $has = fn (string $list) => preg_match('/\b('.$list.')\b/', $w) === 1;
+        $age = preg_match('/\b(\d{1,2})\s*(?:years?|yrs?|jaar|jahre?|anni|ans|anos)(?:\s*old)?\b/', $w, $m) === 1 ? (int) $m[1] : null;
+        $woman = $has(self::WOMAN_WORDS);
+        $girl = $has(self::GIRL_WORDS);
+        $female = $woman || $girl || $has(self::OTHER_FEMALE_WORDS);
+        $child = $age !== null ? $age < 18 : ! $woman && ($girl || $has(self::CHILD_WORDS));
 
         return match (true) {
             $female && $child => 'girl',
