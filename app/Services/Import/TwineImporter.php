@@ -321,12 +321,12 @@ final class TwineImporter
 
     private const OTHER_FEMALE_WORDS = 'daughter|sister|princess|she|her|dochter|zus|zuster|prinses|dame|tochter|schwester|prinzessin|figlia|sorella|signora|principessa|fille|soeur|princesse|hija|hermana|senora|princesa';
 
-    private const CHILD_WORDS = 'boy|child|kid|jongen|junge|knabe|ragazzo|bambino|fanciullo|garcon|enfant|nino|chico';
+    private const CHILD_WORDS = 'boy|child|kid|jongen|knabe|ragazzo|bambino|fanciullo|garcon|enfant|nino|chico';
 
     /**
      * man, woman, girl or boy, from the words of a cast line ("Marco's Father", "17 years old", "de vrouw ... als meisje").
      * A grown-woman word wins over a girl word when no age says otherwise: a person drawn as both (Beatrice) starts as
-     * the woman. Ponytail: a word list, not a model.
+     * the woman. German "junge" is left out: it is also "young" (eine junge Frau). Ponytail: a word list, not a model.
      */
     public static function body(string $words): string
     {
@@ -336,7 +336,7 @@ final class TwineImporter
         $woman = $has(self::WOMAN_WORDS);
         $girl = $has(self::GIRL_WORDS);
         $female = $woman || $girl || $has(self::OTHER_FEMALE_WORDS);
-        $child = $age !== null ? $age < 18 : ($girl && ! $woman) || $has(self::CHILD_WORDS);
+        $child = $age !== null ? $age < 18 : ! $woman && ($girl || $has(self::CHILD_WORDS));
 
         return match (true) {
             $female && $child => 'girl',

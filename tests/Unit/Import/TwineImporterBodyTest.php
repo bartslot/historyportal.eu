@@ -22,6 +22,8 @@ class TwineImporterBodyTest extends TestCase
             'english boy by age' => ['Marco Polo (17 years old): curious', 'boy'],
             'english kind is not a child' => ['a kind old merchant', 'man'],
             'english father' => ["Niccolò, Marco's father", 'man'],
+            'german young woman is not a girl' => ['Anna, eine junge Frau', 'woman'],
+            'german young mother' => ['Die junge Mutter', 'woman'],
         ];
     }
 
