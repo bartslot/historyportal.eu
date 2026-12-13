@@ -201,6 +201,31 @@ class SeoPagesTest extends TestCase
         $this->assertStringContainsString('<loc>'.Seo::url('lesson', ['slug' => $slug], 'en').'</loc>', $xml);
     }
 
+    public function test_the_sitemap_gives_a_lesson_its_picture_and_the_home_page_a_date(): void
+    {
+        $lesson = $this->publishedLesson(['language' => 'en', 'poster_image' => 'lessons/1/poster.webp']);
+
+        $xml = $this->get(route('sitemap'))->assertOk()->getContent();
+        $doc = simplexml_load_string($xml);
+        $this->assertInstanceOf(\SimpleXMLElement::class, $doc);
+
+        // Google Images finds the painting through the lesson's own entry, as an absolute URL.
+        $this->assertStringContainsString(
+            '<image:loc>'.url(\Illuminate\Support\Facades\Storage::disk('public')->url('lessons/1/poster.webp')).'</image:loc>',
+            $xml,
+        );
+
+        // The home page changes when a lesson does, so it carries the newest lesson's date.
+        $home = null;
+        foreach ($doc->url as $url) {
+            if (rtrim((string) $url->loc, '/') === rtrim(Seo::url('home', [], 'en'), '/')) {
+                $home = $url;
+            }
+        }
+        $this->assertNotNull($home, 'the English home page is in the sitemap');
+        $this->assertSame($lesson->updated_at->toAtomString(), (string) $home->lastmod);
+    }
+
     public function test_a_sitemap_rendered_on_another_host_is_never_served_to_the_real_one(): void
     {
         // 2026-10-12: a console render (tinker) cached URLs on http://localhost under the shared key,
