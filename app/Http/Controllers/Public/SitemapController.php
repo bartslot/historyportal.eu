@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\Lesson;
 use App\Support\Locales;
 use App\Support\Seo;
 use Illuminate\Http\Response;
@@ -30,12 +31,17 @@ class SitemapController extends Controller
 
         $xml = Cache::remember($key, now()->addMinutes(self::CACHE_MINUTES), function (): string {
             $entries = [];
+            $lessons = Seo::publicLessons()->with('firstScene')->latest()->get();
+
+            // Google ignores priority and changefreq but reads lastmod, as long as it is honest: the
+            // home page and the catalogue change when a lesson does, so they carry the newest lesson's date.
+            $newest = $lessons->max('updated_at')?->toAtomString();
 
             foreach (['home' => '1.0', 'lessons' => '0.9', 'about' => '0.6'] as $page => $priority) {
-                $entries[] = $this->entry($page, [], $priority, 'weekly');
+                $entries[] = $this->entry($page, [], $priority, 'weekly', $page === 'about' ? null : $newest);
             }
 
-            foreach (Seo::publicLessons()->latest()->get() as $lesson) {
+            foreach ($lessons as $lesson) {
                 $entries[] = $this->entry(
                     'lesson',
                     ['slug' => Seo::lessonSlug($lesson)],
@@ -43,6 +49,7 @@ class SitemapController extends Controller
                     'monthly',
                     $lesson->updated_at?->toAtomString(),
                     Seo::lessonLocale($lesson),
+                    $this->lessonImage($lesson),
                 );
             }
 
@@ -75,7 +82,8 @@ class SitemapController extends Controller
 
             return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
                 .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-                .'xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n"
+                .'xmlns:xhtml="http://www.w3.org/1999/xhtml" '
+                .'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'."\n"
                 .implode('', $entries)
                 .'</urlset>'."\n";
         });
@@ -87,10 +95,12 @@ class SitemapController extends Controller
      * @param  array<string,mixed>  $params
      * @param  string|null  $only  a page that exists in one language (a lesson): one <url>, no alternates
      */
-    private function entry(string $page, array $params, string $priority, string $changefreq, ?string $lastmod = null, ?string $only = null): string
+    private function entry(string $page, array $params, string $priority, string $changefreq, ?string $lastmod = null, ?string $only = null, ?string $image = null): string
     {
         if ($only !== null) {
-            return $this->url(Seo::url($page, $params, $only), $priority, $changefreq, $lastmod, '');
+            $extra = $image ? '    <image:image><image:loc>'.e($image).'</image:loc></image:image>'."\n" : '';
+
+            return $this->url(Seo::url($page, $params, $only), $priority, $changefreq, $lastmod, $extra);
         }
 
         $alternates = '';
@@ -111,6 +121,18 @@ class SitemapController extends Controller
         }
 
         return $xml;
+    }
+
+    /** The lesson's picture as an absolute URL, so Google Images can find the paintings. */
+    private function lessonImage(Lesson $lesson): ?string
+    {
+        $url = Seo::lessonImage($lesson);
+
+        if ($url === null) {
+            return null;
+        }
+
+        return str_starts_with($url, '//') ? 'https:'.$url : url($url);
     }
 
     private function url(string $loc, string $priority, string $changefreq, ?string $lastmod, string $alternates): string

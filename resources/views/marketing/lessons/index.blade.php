@@ -43,9 +43,7 @@
             @forelse ($lessons as $lesson)
                 @php
                     $slug = Seo::lessonSlug($lesson);
-                    $poster = $lesson->poster_image
-                        ? \App\Support\MediaUrl::of($lesson->poster_image)
-                        : \App\Support\MediaUrl::of($lesson->firstScene?->image_path);
+                    $poster = \App\Support\Seo::lessonImage($lesson);
                 @endphp
                 <article class="group overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/40 transition hover:border-primary/40">
                     <a href="{{ Seo::url('lesson', ['slug' => $slug]) }}" class="block">

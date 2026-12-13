@@ -298,6 +298,12 @@ final class Seo
         ];
     }
 
+    /** The lesson's picture as its public pages show it: the poster, else the first scene. Null when it has none. */
+    public static function lessonImage(Lesson $lesson): ?string
+    {
+        return MediaUrl::of($lesson->poster_image ?: $lesson->firstScene?->image_path);
+    }
+
     /**
      * The lessons a visitor may see: published or previewable, with a code and something to play.
      *
