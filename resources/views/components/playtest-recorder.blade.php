@@ -142,7 +142,27 @@
 
     const toggle = () => (active ? stop() : start())
     btn.addEventListener('click', toggle)
-    addEventListener('keydown', (e) => { if (e.altKey && e.shiftKey && e.code === 'KeyP') { e.preventDefault(); toggle() } })
+
+    // The recording booth (resources/js/booth) reads a narration to the same recogniser, and a
+    // narration is not feedback: nothing is taken down while it records. The button leaves the
+    // reading screen and comes back, listening again if it was, when the recording ends.
+    let away = false
+    let resume = false
+    addEventListener('recording-booth:open', () => {
+        if (away) return
+        away = true
+        resume = active
+        if (active) stop()
+        btn.style.display = 'none'
+    })
+    addEventListener('recording-booth:close', () => {
+        if (!away) return
+        away = false
+        btn.style.display = ''
+        if (resume) start()
+        resume = false
+    })
+    addEventListener('keydown', (e) => { if (e.altKey && e.shiftKey && e.code === 'KeyP' && !away) { e.preventDefault(); toggle() } })
 })()
 </script>
 @endif

@@ -504,6 +504,15 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ]);
     })->name('dashboard');
 
+    // The recording booth (try-out): read a narration from the screen and save one sound file per
+    // line. All of it runs in the browser (resources/js/booth); nothing is uploaded.
+    Route::get('/booth', function () {
+        return view('admin.booth', [
+            'languages' => array_map(static fn (array $language): string => $language['name'], \App\Support\Locales::SUPPORTED),
+            'language' => app()->getLocale(),
+        ]);
+    })->name('booth');
+
     // Narrator list
     Route::get('/narrators', function () {
         $narrators = Narrator::withCount('lessons')->orderBy('sort_order')->get();
