@@ -25,7 +25,7 @@
  * matcher was told with each recording (in its log, booth-….json), so a reading that lost its place
  * can be heard again here, with other numbers: replay().
  */
-import { heardWords, sentenceEnd } from './script.js'
+import { heardWords, sentenceAt, sentenceEnd } from './script.js'
 
 export const MATCH = {
   extra: 0.7,           // a heard word that is not in the script
@@ -335,6 +335,13 @@ export function createMatcher (script, { start = 0, tune = MATCH } = {}) {
     state.flow = done ? visit : null
   }
 
+  /** A visit of `sentence` begins. It follows the one before when that ended just now, read through. */
+  const open = (state, sentence, fields) => {
+    const follows = state.flow && state.flow.sentence === sentence - 1 && !state.jumped ? state.flow.id : null
+    state.open = { id: state.nextId++, sentence, tDone: null, done: false, heard: 0, said: 0, tail: 0, follows, jump: state.jumped, ...fields }
+    state.jumped = false
+  }
+
   /** The position moved to `pos`; if that passes the end of the open sentence, the visit ends. */
   const moveTo = (state, pos, t) => {
     state.pos = pos
@@ -372,14 +379,7 @@ export function createMatcher (script, { start = 0, tune = MATCH } = {}) {
         const t = times[step.heard] ?? null
         const sentence = words[step.word].sentence
         if (state.open && state.open.sentence !== sentence) close(state, false)
-        if (!state.open) {
-          const flow = state.flow && state.flow.sentence === sentence - 1 && !state.jumped ? state.flow.id : null
-          state.open = {
-            id: state.nextId++, sentence, tFirst: t, tLast: t, tDone: null, done: false,
-            heard: 0, said: 0, lastWord: step.word, tail: 0, follows: flow, jump: state.jumped, startBy: 'voice', endBy: 'voice',
-          }
-          state.jumped = false
-        }
+        if (!state.open) open(state, sentence, { tFirst: t, tLast: t, lastWord: step.word, startBy: 'voice', endBy: 'voice' })
         state.open.tLast = t
         state.open.lastWord = step.word
         if (step.uses) state.open.said += step.uses
@@ -422,7 +422,7 @@ export function createMatcher (script, { start = 0, tune = MATCH } = {}) {
 
   const snapshot = () => ({
     pos: tentative.pos,
-    sentence: tentative.open ? tentative.open.sentence : words.length ? words[Math.min(tentative.pos, words.length - 1)].sentence : -1,
+    sentence: tentative.open ? tentative.open.sentence : sentenceAt(script, tentative.pos),
     finished: tentative.pos >= words.length,
     heard: lastHeard,
     visits: tentative.open ? [...tentative.closed, tentative.open] : tentative.closed,
@@ -506,14 +506,7 @@ export function createMatcher (script, { start = 0, tune = MATCH } = {}) {
       }
       const sentence = words[settled.pos].sentence
       if (settled.open && settled.open.sentence !== sentence) close(settled, false)
-      if (!settled.open) {
-        const flow = settled.flow && settled.flow.sentence === sentence - 1 && !settled.jumped ? settled.flow.id : null
-        settled.open = {
-          id: settled.nextId++, sentence, tFirst: lastMark ?? 0, tLast: t, tDone: null, done: false,
-          heard: 0, said: 0, lastWord: sentenceEnd(sentences[sentence]) - 1, tail: 0, follows: flow, jump: settled.jumped, startBy: 'key', endBy: 'key',
-        }
-        settled.jumped = false
-      }
+      if (!settled.open) open(settled, sentence, { tFirst: lastMark ?? 0, tLast: t, lastWord: sentenceEnd(sentences[sentence]) - 1, startBy: 'key', endBy: 'key' })
       settled.open.tLast = t
       settled.open.tDone = t
       settled.open.endBy = 'key'
