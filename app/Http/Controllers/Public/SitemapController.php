@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Lesson;
 use App\Support\Locales;
-use App\Support\MediaUrl;
 use App\Support\Seo;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -124,13 +123,10 @@ class SitemapController extends Controller
         return $xml;
     }
 
-    /**
-     * The lesson's picture as an absolute URL, the same one its page shows (poster, else the first
-     * scene), so Google Images can find the paintings. Null when the lesson has none.
-     */
+    /** The lesson's picture as an absolute URL, so Google Images can find the paintings. */
     private function lessonImage(Lesson $lesson): ?string
     {
-        $url = MediaUrl::of($lesson->poster_image ?: $lesson->firstScene?->image_path);
+        $url = Seo::lessonImage($lesson);
 
         if ($url === null) {
             return null;
