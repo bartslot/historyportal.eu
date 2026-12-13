@@ -48,7 +48,7 @@
                             <span x-show="playing === line.index" x-cloak><x-icons.pause class="h-4 w-4" /></span>
                         </button>
                         <button type="button" class="btn btn-ghost btn-sm btn-square" data-booth-again
-                                x-on:click="again(line.index)" :disabled="busy"
+                                x-on:click="again(line.index)" :disabled="busy || saving"
                                 aria-label="{{ __('Read again') }}" data-tooltip="{{ __('Read again') }}">
                             <x-icons.arrow-path class="h-4 w-4" />
                         </button>
@@ -121,13 +121,13 @@
                 </p>
                 <div class="flex items-center gap-4 text-xs" x-show="!confirming">
                     <button type="button" class="link link-hover text-panel-value" data-booth-read-on
-                            x-show="nextUnread !== null" x-on:click="readOn()" :disabled="busy">{{ __('Read on') }}</button>
+                            x-show="nextUnread !== null" x-on:click="readOn()" :disabled="busy || saving">{{ __('Read on') }}</button>
                     <button type="button" class="link link-hover text-panel-value" data-booth-fresh
-                            x-on:click="fresh()">{{ __('New script') }}</button>
+                            x-on:click="fresh()" :disabled="saving">{{ __('New script') }}</button>
                 </div>
                 <div class="flex items-center gap-4 text-xs" x-show="confirming" x-cloak>
                     <span class="text-panel-hint">{{ __('Discard the takes?') }}</span>
-                    <button type="button" class="link link-hover text-panel-value" data-booth-discard x-on:click="fresh()">{{ __('Discard') }}</button>
+                    <button type="button" class="link link-hover text-panel-value" data-booth-discard x-on:click="fresh()" :disabled="saving">{{ __('Discard') }}</button>
                     <button type="button" class="link link-hover text-panel-value" x-on:click="confirming = false">{{ __('Keep') }}</button>
                 </div>
             </div>

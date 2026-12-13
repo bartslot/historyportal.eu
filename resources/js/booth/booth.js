@@ -54,10 +54,13 @@ function remembered (storage) {
 
 const two = (n) => String(n).padStart(2, '0')
 
-/** 2026-12-13-1532: a moment as a file name, in the reader's own time. */
+/**
+ * 2026-12-13-153210: a moment as a file name, in the reader's own time. To the second, so two short
+ * readings of the same minute, saved in one folder, keep their own files.
+ */
 export function stamp (when) {
   const at = new Date(when)
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}`
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}`
 }
 
 /** m:ss */
@@ -296,7 +299,7 @@ export function narrationBooth (config = {}, deps = {}) {
      *        line after which the recording stops by itself (null: the end of the script)
      */
     async start ({ from = null, until = null } = {}) {
-      if (this.busy || this.view === 'reading') return
+      if (this.busy || this.saving || this.view === 'reading') return   // a save writes the takes as they are
       const script = booth.runs.length ? booth.script : buildScript(this.text)
       if (!script?.words.length) return
       this.busy = true
@@ -677,8 +680,9 @@ export function narrationBooth (config = {}, deps = {}) {
     /** Read on from the first line that is not done. */
     readOn () { return this.start({ from: this.nextUnread ?? 0 }) },
 
-    /** A new script: the takes go. Asked once when they are not on disk yet. */
+    /** A new script: the takes go. Asked once when they are not on disk yet; never while they are being written. */
     fresh () {
+      if (this.saving) return
       if (this.dirty && !this.confirming) { this.confirming = true; return }
       this.hush()
       for (const url of booth.urls.values()) URL.revokeObjectURL(url)

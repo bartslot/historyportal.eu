@@ -437,8 +437,8 @@ describe('the takes', () => {
       '01-in-1271-marco-polo-left.wav',
       '02-the-journey-to-the-court.wav',
       '03-at-the-palace-the-great.wav',
-      'recordings/2026-12-13-1532-01.wav',
-      'booth-2026-12-13-1532.json',
+      'recordings/2026-12-13-153211-01.wav',
+      'booth-2026-12-13-153211.json',
     ])
     expect(booth.savedCount).toBe(3)
     expect(booth.dirty).toBe(false)
@@ -449,11 +449,11 @@ describe('the takes', () => {
     expect(first.type).toBe('audio/wav')
     expect((first.size - 44) / 2 / RATE).toBeCloseTo(booth.lines[0].seconds, 2)
 
-    const log = JSON.parse(await world.disk.files.get('booth-2026-12-13-1532.json').text())
+    const log = JSON.parse(await world.disk.files.get('booth-2026-12-13-153211.json').text())
     expect(log.script).toBe(script.lines.map(line => line.text).join('\n'))
     expect(log.lines.map(line => line.file)).toEqual([...world.disk.files.keys()].slice(0, 3))
     expect(log.recordings).toHaveLength(1)
-    expect(log.recordings[0]).toMatchObject({ file: 'recordings/2026-12-13-1532-01.wav', voice: 'device' })
+    expect(log.recordings[0]).toMatchObject({ file: 'recordings/2026-12-13-153211-01.wav', voice: 'device' })
   })
 
   it('keep the whole recordings and the log of an earlier reading in the same folder', async () => {
@@ -471,13 +471,56 @@ describe('the takes', () => {
       '01-in-1271-marco-polo-left.wav',                   // the lines are the newest takes
       '02-the-journey-to-the-court.wav',
       '03-at-the-palace-the-great.wav',
-      'booth-2026-12-13-1532.json',
-      'booth-2026-12-14-0905.json',
-      'recordings/2026-12-13-1532-01.wav',
-      'recordings/2026-12-14-0905-01.wav',
-      'recordings/2026-12-14-0905-02.wav',
+      'booth-2026-12-13-153211.json',
+      'booth-2026-12-14-090501.json',
+      'recordings/2026-12-13-153211-01.wav',
+      'recordings/2026-12-14-090501-01.wav',
+      'recordings/2026-12-14-090501-02.wav',
     ])
-    expect(stamp(new Date(2026, 0, 2, 3, 4))).toBe('2026-01-02-0304')
+    expect(stamp(new Date(2026, 0, 2, 3, 4, 5))).toBe('2026-01-02-030405')
+  })
+
+  it('keep those of another reading in the same minute too', async () => {
+    const first = await read3()
+    await first.booth.save()
+
+    vi.setSystemTime(new Date(2026, 11, 13, 15, 32, 50))  // forty seconds on: a short try, and another
+    const second = await read3({ deps: { pickFolder: async () => first.world.disk } })
+    await second.booth.save()
+
+    const saved = [...first.world.disk.files.keys()]
+    expect(saved.filter(name => name.startsWith('recordings/'))).toHaveLength(2)
+    expect(saved.filter(name => name.startsWith('booth-'))).toHaveLength(2)
+  })
+
+  it('cannot be read again or thrown away while they are being written', async () => {
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    const disk = folder()
+    const slow = { ...disk, getFileHandle: async (name) => { await held; return disk.getFileHandle(name) } }
+    const { booth, world } = await read3({ deps: { pickFolder: async () => slow } })
+
+    const saving = booth.save()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(booth.saving).toBe(true)
+
+    await booth.again(0)                                  // Read again: not now
+    await booth.readOn()
+    expect(booth.view).toBe('takes')
+    expect(world.opened).toHaveLength(1)
+    booth.fresh()                                         // New script, and Discard: not now
+    booth.fresh()
+    expect(booth.confirming).toBe(false)
+    expect(booth.lines).toHaveLength(3)
+
+    release()
+    await saving
+    expect(booth.error).toBeNull()
+    expect(booth.dirty).toBe(false)
+    expect([...disk.files.keys()]).toHaveLength(5)
+
+    await booth.again(0)                                  // and again once they are on disk
+    expect(booth.view).toBe('reading')
   })
 
   it('are handed over as downloads where the browser cannot pick a folder', async () => {
@@ -487,7 +530,7 @@ describe('the takes', () => {
     await booth.save()
     click.mockRestore()
 
-    expect(clicked).toEqual(['01-in-1271-marco-polo-left.wav', '02-the-journey-to-the-court.wav', '03-at-the-palace-the-great.wav', 'booth-2026-12-13-1532.json'])
+    expect(clicked).toEqual(['01-in-1271-marco-polo-left.wav', '02-the-journey-to-the-court.wav', '03-at-the-palace-the-great.wav', 'booth-2026-12-13-153211.json'])
     expect(booth.savedCount).toBe(3)
     expect(booth.dirty).toBe(false)
   })
