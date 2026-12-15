@@ -4,7 +4,7 @@
 
     $links = array_filter([
         [Seo::url('lessons'), __('Lessons')],
-        [Seo::url('articles'), __('Articles')],
+        [Seo::url('articles'), __('Blog')],
         app()->getLocale() === 'nl' ? [route('public.curriculum'), 'Kerndoelen en tijdvakken'] : null,
         [Seo::url('about'), __('About')],
         [route('privacy'), __('Privacy')],

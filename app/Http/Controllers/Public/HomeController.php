@@ -83,6 +83,7 @@ class HomeController extends Controller
     private function publicPlayable(): Builder
     {
         return Lesson::query()
+            ->listed()
             ->whereIn('status', [LessonStatus::Published->value, LessonStatus::Previewable->value])
             ->whereNotNull('lesson_code')
             // Excludes empty stubs that would open the player to a perpetual "audio generating" screen.

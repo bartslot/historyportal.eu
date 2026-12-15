@@ -325,6 +325,7 @@ final class DemoLesson
     private static function listed()
     {
         return Lesson::query()
+            ->listed()
             ->whereDoesntHave('teacher', fn ($owner) => $owner->where('is_guest_demo', true))
             ->whereNotNull('lesson_code');
     }

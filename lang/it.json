@@ -2681,7 +2681,7 @@
     "ChatGPT could not change this picture. Is the ChatGPT app open?": "ChatGPT non ha potuto modificare questa immagine. L'app ChatGPT è aperta?",
     "This picture changed while ChatGPT worked, so its result was not used.": "Questa immagine è cambiata mentre ChatGPT lavorava, quindi il risultato non è stato usato.",
     "Try it yourself": "Prova tu stesso",
-    "A scene from the lesson about Abel Tasman": "Una scena della lezione su Abel Tasman",
+    "A scene from the lesson about Marco Polo": "Una scena della lezione su Marco Polo",
     "Bones": "Ossa",
     "Show scene": "Mostra la scena",
     "Hide scene": "Nascondi la scena",
@@ -3404,5 +3404,13 @@
     "Every new city gives a seal.": "Ogni nuova città dà un sigillo.",
     "Lay an animal on any road. Roads from your city help you most.": "Metti un animale su una strada qualsiasi. Le strade che partono dalla tua città ti aiutano di più.",
     "In Travel, go along a road with an animal: pay 1 card of that animal.": "Nel Viaggio, percorri una strada con un animale: paga 1 carta di quell'animale.",
-    "Same seals: the team that got there first is ahead.": "Stessi sigilli: la squadra arrivata per prima sta davanti."
+    "Same seals: the team that got there first is ahead.": "Stessi sigilli: la squadra arrivata per prima sta davanti.",
+    "Blog": "Blog",
+    "Public": "Pubblica",
+    "Unlisted": "Non in elenco",
+    "Private": "Privata",
+    "Who can find it": "Chi può trovarla",
+    "In the lesson lists, for everyone.": "Negli elenchi delle lezioni, per tutti.",
+    "In no list. Opens with the code or the link.": "In nessun elenco. Si apre con il codice o il link.",
+    "Only you and your editors can open it.": "Solo tu e i tuoi coeditori potete aprirla."
 }

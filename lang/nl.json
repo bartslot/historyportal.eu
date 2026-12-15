@@ -2723,7 +2723,7 @@
     "ChatGPT could not change this picture. Is the ChatGPT app open?": "ChatGPT kon deze afbeelding niet aanpassen. Is de ChatGPT-app open?",
     "This picture changed while ChatGPT worked, so its result was not used.": "Deze afbeelding is veranderd terwijl ChatGPT bezig was, dus het resultaat is niet gebruikt.",
     "Try it yourself": "Probeer het zelf",
-    "A scene from the lesson about Abel Tasman": "Een scène uit de les over Abel Tasman",
+    "A scene from the lesson about Marco Polo": "Een scène uit de les over Marco Polo",
     "Bones": "Botten",
     "Show scene": "Toon scène",
     "Hide scene": "Verberg scène",
@@ -3446,5 +3446,13 @@
     "Every new city gives a seal.": "Elke nieuwe stad geeft een zegel.",
     "Lay an animal on any road. Roads from your city help you most.": "Leg een dier op een weg naar keuze. Wegen vanuit jouw stad helpen je het meest.",
     "In Travel, go along a road with an animal: pay 1 card of that animal.": "Bij Reizen ga je over een weg met een dier: betaal 1 kaart van dat dier.",
-    "Same seals: the team that got there first is ahead.": "Evenveel zegels: het team dat er het eerst was, staat hoger."
+    "Same seals: the team that got there first is ahead.": "Evenveel zegels: het team dat er het eerst was, staat hoger.",
+    "Blog": "Blog",
+    "Public": "Openbaar",
+    "Unlisted": "Verborgen",
+    "Private": "Privé",
+    "Who can find it": "Wie kan de les vinden",
+    "In the lesson lists, for everyone.": "In de lessenlijsten, voor iedereen.",
+    "In no list. Opens with the code or the link.": "In geen enkele lijst. Opent met de code of de link.",
+    "Only you and your editors can open it.": "Alleen jij en je medebewerkers kunnen de les openen."
 }

@@ -277,6 +277,7 @@ final class Seo
     public static function publicLessons()
     {
         return Lesson::query()
+            ->listed()
             ->whereIn('status', [
                 \App\Enums\LessonStatus::Published->value,
                 \App\Enums\LessonStatus::Previewable->value,

@@ -140,6 +140,8 @@ $HUD = [
 $spec = [
     'key' => 'caravan-walkthrough',
     'title' => 'How to play the caravan game',
+    // A part of the caravan lesson, opened from it by code: never in the lesson lists.
+    'visibility' => 'unlisted',
     'details' => 'Two teams play the road from Tana to Almaliq in 1341, so your class knows the rules before its own first round.',
     'subject' => 'history',
     'language' => 'en',

@@ -41,6 +41,9 @@ class Lesson extends Model
     /** The title column is a string(255). */
     public const TITLE_MAX_CHARS = 255;
 
+    /** A lesson built in memory is public before it is saved, as the column's default makes it after. */
+    protected $attributes = ['visibility' => 'public'];
+
     protected $fillable = [
         'teacher_id',
         'avatar_id',
@@ -92,6 +95,7 @@ class Lesson extends Model
         'script',
         'status',
         'is_public',
+        'visibility',
         'scheduled_publish_at',
         'error_message',
         'generation_attempts',
@@ -184,6 +188,7 @@ class Lesson extends Model
         return [
             'status' => LessonStatus::class,
             'is_public' => 'boolean',
+            'visibility' => \App\Enums\LessonVisibility::class,
             'scheduled_publish_at' => 'datetime',
             'narrative_framework' => NarrativeFramework::class,
             'generation_attempts' => 'integer',
@@ -454,6 +459,18 @@ class Lesson extends Model
     public function scopePublished($query)
     {
         return $query->where('status', LessonStatus::Published);
+    }
+
+    /** In the lists a visitor or another teacher browses: not unlisted, not private (LessonVisibility). */
+    public function scopeListed($query)
+    {
+        return $query->where($query->getModel()->qualifyColumn('visibility'), \App\Enums\LessonVisibility::Public->value);
+    }
+
+    /** Opens for anyone who has the code: public or unlisted. A private one is the owner's alone. */
+    public function scopeOpenByCode($query)
+    {
+        return $query->where($query->getModel()->qualifyColumn('visibility'), '!=', \App\Enums\LessonVisibility::Private->value);
     }
 
     public function scopeReady($query)

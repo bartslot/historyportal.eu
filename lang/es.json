@@ -88,7 +88,7 @@
     "A quiz question to check whether the class is following.": "Una pregunta de cuestionario para ver si la clase sigue el hilo.",
     "A readable backing panel behind the scene text.": "Un panel de fondo para que el texto de la escena se lea bien.",
     "A report must say which territory it is about.": "Un aviso debe indicar de qué territorio se trata.",
-    "A scene from the lesson about Abel Tasman": "Una escena de la lección sobre Abel Tasman",
+    "A scene from the lesson about Marco Polo": "Una escena de la lección sobre Marco Polo",
     "A short lesson with minimal scenes and quiz questions woven in as you go.": "Una lección corta con pocas escenas y preguntas de cuestionario intercaladas.",
     "A short, landscape or portrait video where the narrator introduces themselves. MP4, WebM or MOV · up to :limit.": "Un vídeo corto, horizontal o vertical, en el que el narrador se presenta. MP4, WebM o MOV · hasta :limit.",
     "A story can hold at most :n decision points.": "Una historia puede tener como máximo :n momentos de decisión.",
@@ -3446,5 +3446,13 @@
     "Every new city gives a seal.": "Cada ciudad nueva da un sello.",
     "Lay an animal on any road. Roads from your city help you most.": "Pon un animal en cualquier camino. Los caminos que salen de tu ciudad te ayudan más.",
     "In Travel, go along a road with an animal: pay 1 card of that animal.": "Al Viajar, ve por un camino con un animal: paga 1 carta de ese animal.",
-    "Same seals: the team that got there first is ahead.": "Mismos sellos: el equipo que llegó primero va delante."
+    "Same seals: the team that got there first is ahead.": "Mismos sellos: el equipo que llegó primero va delante.",
+    "Blog": "Blog",
+    "Public": "Pública",
+    "Unlisted": "Oculta",
+    "Private": "Privada",
+    "Who can find it": "Quién puede encontrarla",
+    "In the lesson lists, for everyone.": "En las listas de lecciones, para todos.",
+    "In no list. Opens with the code or the link.": "En ninguna lista. Se abre con el código o el enlace.",
+    "Only you and your editors can open it.": "Solo tú y tus coeditores podéis abrirla."
 }
