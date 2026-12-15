@@ -65,6 +65,8 @@ Route::get('/history-lessons/{slug}', [\App\Http\Controllers\Public\LessonCatalo
 Route::get('/blog', [\App\Http\Controllers\Public\ArticleController::class, 'index'])
     ->name('public.articles');
 Route::permanentRedirect('/articles', '/blog');
+// The first lesson-making post was about choices only; it was rewritten on the day it went up.
+Route::permanentRedirect('/blog/a-story-where-your-class-decides', '/blog/from-a-topic-to-a-lesson-that-moves');
 Route::get('/articles/{slug}', fn (string $slug) => redirect()->route('public.article', ['slug' => $slug], 301));
 Route::get('/blog/{slug}', [\App\Http\Controllers\Public\ArticleController::class, 'show'])
     ->name('public.article');

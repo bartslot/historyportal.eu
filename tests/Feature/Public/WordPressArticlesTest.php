@@ -231,7 +231,7 @@ class WordPressArticlesTest extends TestCase
         $this->fakeWordPress([]);
 
         $this->get('/blog/marco-polo-is-online')->assertOk()->assertSee('Play Marco Polo');
-        $this->get('/blog/a-story-where-your-class-decides')->assertOk()->assertSee('Add choice');
+        $this->get('/blog/from-a-topic-to-a-lesson-that-moves')->assertOk()->assertSee('Start from a source')->assertSee('data-article-video', false);
         // The tijdvakken page is a page of its own, not a post under /blog.
         $this->get('/blog/nieuwe-tijdvakken')->assertNotFound();
     }
