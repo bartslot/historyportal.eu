@@ -37,7 +37,7 @@ final class SyncFields
     /** Lesson columns a job, the server, the owner's own decisions or another table owns. */
     private const LESSON_KEPT = [
         'teacher_id', 'lesson_code', 'translation_group',
-        'status', 'is_public', 'scheduled_publish_at', 'error_message', 'generation_attempts', 'wizard_step',
+        'status', 'is_public', 'visibility', 'scheduled_publish_at', 'error_message', 'generation_attempts', 'wizard_step',
         'game_pack_path', 'import_report',
         'audio_path', 'intel_drop_audio_path', 'portrait_path', 'visemes_path', 'audio_3d_path', 'blendshapes_path', 'duration_seconds',
         'avatar_id', 'strategy_game_id', 'story_id',
@@ -49,7 +49,7 @@ final class SyncFields
     public const LESSON_FOREIGN = ['avatar_id' => 'avatars', 'strategy_game_id' => 'strategy_games', 'story_id' => 'stories'];
 
     /** Columns a pull leaves alone on the laptop's copy. */
-    public const LESSON_LOCAL = ['teacher_id', 'lesson_code', 'translation_group', 'is_public', 'scheduled_publish_at'];
+    public const LESSON_LOCAL = ['teacher_id', 'lesson_code', 'translation_group', 'is_public', 'visibility', 'scheduled_publish_at'];
 
     /** @return list<string> */
     public static function scenePushed(): array

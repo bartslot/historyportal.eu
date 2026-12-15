@@ -55,7 +55,9 @@ class SitemapController extends Controller
 
             // Articles come from WordPress. The index only earns a place once something is published
             // there, so an empty feed keeps it out of the sitemap entirely.
-            $articles = app(\App\Services\WordPressContent::class)->posts(50);
+            $articles = app(\App\Services\WordPressContent::class)->posts(50)
+                // And the posts written in this app, which are read on the same /blog/{slug}.
+                ->concat(\App\Support\OwnArticles::all()->filter(fn (array $article) => isset($article['html'])));
 
             if ($articles->isNotEmpty()) {
                 $entries[] = $this->entry('articles', [], '0.7', 'weekly');

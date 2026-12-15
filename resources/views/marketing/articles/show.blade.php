@@ -5,7 +5,7 @@
     use App\Support\Seo;
 @endphp
 
-<x-layouts.landing :title="$article['title']">
+<x-layouts.landing :title="$article['title']" theme="light">
     <x-slot:head>
         <x-seo
             page="article"
@@ -24,7 +24,7 @@
     <x-landing.header />
 
     <main class="mx-auto max-w-2xl px-4 pb-24 pt-32 sm:px-6">
-        <a href="{{ Seo::url('articles') }}" class="link link-hover text-sm text-base-content/80">{{ __('Articles') }}</a>
+        <a href="{{ Seo::url('articles') }}" class="link link-hover text-sm text-base-content/80">{{ __('Blog') }}</a>
 
         <article class="mt-6">
             <h1 class="font-history text-4xl font-light leading-tight tracking-tight break-words hyphens-auto text-white sm:text-5xl">{{ $article['title'] }}</h1>

@@ -159,7 +159,7 @@ class WordPressArticlesTest extends TestCase
         $this->fakeWordPress([$this->inLanguage('nl', ['slug' => 'van-tien-naar-zes-tijdvakken'])]);
         $dutch = Seo::url('article', ['slug' => 'van-tien-naar-zes-tijdvakken'], 'nl');
 
-        foreach (['/articles/', '/de/articles/', '/nl/articles/'] as $prefix) {
+        foreach (['/blog/', '/de/blog/', '/nl/blog/'] as $prefix) {
             $this->get($prefix.'van-tien-naar-zes-tijdvakken')
                 ->assertOk()
                 ->assertSee('<link rel="canonical" href="'.$dutch.'">', escape: false)
@@ -171,7 +171,7 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->inLanguage('filter-1')]);
 
-        $this->get('/nl/articles/why-stories-beat-timelines')
+        $this->get('/nl/blog/why-stories-beat-timelines')
             ->assertOk()
             ->assertSee('<link rel="canonical" href="'.Seo::url('article', ['slug' => 'why-stories-beat-timelines'], 'en').'">', escape: false);
     }
@@ -196,7 +196,7 @@ class WordPressArticlesTest extends TestCase
             ],
         ])]);
 
-        $html = $this->get('/nl/articles/van-tien-naar-zes-tijdvakken')->assertOk()->getContent();
+        $html = $this->get('/nl/blog/van-tien-naar-zes-tijdvakken')->assertOk()->getContent();
 
         $graph = $this->graphNode($html, 'BlogPosting');
 
@@ -219,11 +219,28 @@ class WordPressArticlesTest extends TestCase
             && str_contains(urldecode($request->url()), '_embedded'));
     }
 
-    public function test_an_empty_feed_keeps_articles_out_of_the_sitemap(): void
+    public function test_an_empty_feed_still_puts_our_own_posts_in_the_sitemap(): void
     {
         $this->fakeWordPress([]);
 
-        $this->assertStringNotContainsString('/articles', $this->get(route('sitemap'))->getContent());
+        $this->assertStringContainsString('/blog/marco-polo-is-online', $this->get(route('sitemap'))->getContent());
+    }
+
+    public function test_a_post_written_in_this_app_is_read_on_the_blog(): void
+    {
+        $this->fakeWordPress([]);
+
+        $this->get('/blog/marco-polo-is-online')->assertOk()->assertSee('Play Marco Polo');
+        $this->get('/blog/a-story-where-your-class-decides')->assertOk()->assertSee('Add choice');
+        // The tijdvakken page is a page of its own, not a post under /blog.
+        $this->get('/blog/nieuwe-tijdvakken')->assertNotFound();
+    }
+
+    public function test_the_old_articles_address_moves_to_the_blog_for_good(): void
+    {
+        $this->get('/articles')->assertRedirect('/blog')->assertStatus(301);
+        $this->get('/articles/some-post')->assertStatus(301)->assertRedirect(route('public.article', ['slug' => 'some-post']));
+        $this->get('/nl/articles/some-post')->assertStatus(301)->assertRedirect(route('public.article.localized', ['locale' => 'nl', 'slug' => 'some-post']));
     }
 
     public function test_reading_time_rounds_up_at_two_hundred_words_a_minute(): void
@@ -271,7 +288,7 @@ class WordPressArticlesTest extends TestCase
         $this->get(route('public.article', ['slug' => 'post-1']))->assertOk()->assertSee('1 min read');
     }
 
-    public function test_the_three_newest_are_featured_and_the_rest_are_a_list(): void
+    public function test_the_newest_leads_three_follow_and_the_rest_are_a_list(): void
     {
         $this->fakeWordPress(collect(range(1, 5))->map(fn (int $n) => $this->wpPost([
             'slug' => "post-{$n}",
@@ -280,8 +297,8 @@ class WordPressArticlesTest extends TestCase
 
         $html = $this->get(route('public.articles'))->assertOk()->getContent();
 
-        $this->assertSame(3, substr_count($html, 'data-article-featured'));
-        $this->assertSame(3, substr_count($html, 'data-article-row'));   // the other posts and our own article
+        $this->assertSame(4, substr_count($html, 'data-article-featured'));   // the lead and the row of three
+        $this->assertSame(4, substr_count($html, 'data-article-row'));        // the other post and our own three
     }
 
     public function test_wordpress_is_asked_only_for_published_posts(): void
@@ -322,7 +339,7 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->wpPost(['content' => ['rendered' => $this->body()]])]);
 
-        $html = $this->get('/articles/why-stories-beat-timelines')->assertOk()->getContent();
+        $html = $this->get('/blog/why-stories-beat-timelines')->assertOk()->getContent();
 
         $html = preg_replace('#<script\b.*?</script>#s', '', $html);
         $this->assertStringContainsString('<h2 id="wat-je-klas-ziet">Wat je klas ziet</h2>', $html);
@@ -349,7 +366,7 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->wpPost()]);
 
-        $this->get('/articles/why-stories-beat-timelines')->assertOk()->assertDontSee('data-article-contents', false);
+        $this->get('/blog/why-stories-beat-timelines')->assertOk()->assertDontSee('data-article-contents', false);
     }
 
     public function test_tags_are_shown_and_become_schema_keywords_but_categories_do_not(): void
@@ -359,7 +376,7 @@ class WordPressArticlesTest extends TestCase
             [['taxonomy' => 'post_tag', 'slug' => 'tijdvakken', 'name' => 'tijdvakken'], ['taxonomy' => 'post_tag', 'slug' => 'bronnenkritiek', 'name' => 'bronnenkritiek']],
         ]]])]);
 
-        $html = $this->get('/nl/articles/why-stories-beat-timelines')->assertOk()->getContent();
+        $html = $this->get('/nl/blog/why-stories-beat-timelines')->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($html, 'data-article-tag'));
         $this->assertStringNotContainsString('Geschiedenis in de klas</', $html);
@@ -370,7 +387,7 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->wpPost()]);
 
-        $html = $this->get('/articles/why-stories-beat-timelines')->assertOk()->getContent();
+        $html = $this->get('/blog/why-stories-beat-timelines')->assertOk()->getContent();
         $items = $this->graphNode($html, 'BreadcrumbList')['itemListElement'] ?? [];
 
         $this->assertSame([Seo::url('home', [], 'en'), Seo::url('articles', [], 'en'), Seo::url('article', ['slug' => 'why-stories-beat-timelines'], 'en')], array_column($items, 'item'));
@@ -382,7 +399,7 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->wpPost(['content' => ['rendered' => $this->body()]])]);
 
-        $faq = $this->graphNode($this->get('/articles/why-stories-beat-timelines')->getContent(), 'FAQPage');
+        $faq = $this->graphNode($this->get('/blog/why-stories-beat-timelines')->getContent(), 'FAQPage');
 
         $this->assertSame(['Hoe lang duurt de werkvorm?', 'Werkt het in groep 5?'], array_column($faq['mainEntity'], 'name'));
         $this->assertSame('Ja, met één schilderij.', $faq['mainEntity'][1]['acceptedAnswer']['text']);
@@ -392,6 +409,6 @@ class WordPressArticlesTest extends TestCase
     {
         $this->fakeWordPress([$this->wpPost()]);
 
-        $this->assertNull($this->graphNode($this->get('/articles/why-stories-beat-timelines')->getContent(), 'FAQPage'));
+        $this->assertNull($this->graphNode($this->get('/blog/why-stories-beat-timelines')->getContent(), 'FAQPage'));
     }
 }

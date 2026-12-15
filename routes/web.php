@@ -61,9 +61,12 @@ Route::get('/history-lessons', [\App\Http\Controllers\Public\LessonCatalogueCont
     ->name('public.lessons');
 Route::get('/history-lessons/{slug}', [\App\Http\Controllers\Public\LessonCatalogueController::class, 'show'])
     ->name('public.lesson');
-Route::get('/articles', [\App\Http\Controllers\Public\ArticleController::class, 'index'])
+// /blog since 2026-12-15 (Bart); /articles keeps answering with a permanent redirect.
+Route::get('/blog', [\App\Http\Controllers\Public\ArticleController::class, 'index'])
     ->name('public.articles');
-Route::get('/articles/{slug}', [\App\Http\Controllers\Public\ArticleController::class, 'show'])
+Route::permanentRedirect('/articles', '/blog');
+Route::get('/articles/{slug}', fn (string $slug) => redirect()->route('public.article', ['slug' => $slug], 301));
+Route::get('/blog/{slug}', [\App\Http\Controllers\Public\ArticleController::class, 'show'])
     ->name('public.article');
 
 // The Dutch curriculum: kerndoelen, tijdvakken, kenmerkende aspecten and Canon windows, a page
@@ -95,9 +98,11 @@ Route::prefix('{locale}')
             ->name('public.lessons.localized');
         Route::get('/history-lessons/{slug}', [\App\Http\Controllers\Public\LessonCatalogueController::class, 'show'])
             ->name('public.lesson.localized');
-        Route::get('/articles', [\App\Http\Controllers\Public\ArticleController::class, 'index'])
+        Route::get('/blog', [\App\Http\Controllers\Public\ArticleController::class, 'index'])
             ->name('public.articles.localized');
-        Route::get('/articles/{slug}', [\App\Http\Controllers\Public\ArticleController::class, 'show'])
+        Route::get('/articles', fn (string $locale) => redirect()->route('public.articles.localized', ['locale' => $locale], 301));
+        Route::get('/articles/{slug}', fn (string $locale, string $slug) => redirect()->route('public.article.localized', ['locale' => $locale, 'slug' => $slug], 301));
+        Route::get('/blog/{slug}', [\App\Http\Controllers\Public\ArticleController::class, 'show'])
             ->name('public.article.localized');
     });
 
