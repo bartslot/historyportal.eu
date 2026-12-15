@@ -252,6 +252,21 @@ Thumbnail images inside cards get: `object-fit: cover` + vignette overlay + `.lp
 
 ---
 
+## Reading pages (Blog, About)
+
+Bart, 2026-12-15: "too many elements. We need better frontend design direction." The lesson pages stay
+dark; pages you read are light (`<x-layouts.landing theme="light">`), and they hold type and pictures only.
+
+- One column to read (about 40rem). On an article the index sits to its left and nothing sits to its right.
+- An article opens on the date, the title and one big video or picture. No kicker above the title, no
+  line under it, no reading time, no tags, no closing line.
+- Per screen: one heading, one short paragraph, at most one picture. A post has two pictures at most
+  below its video. The picture tells it; the text names what you see.
+- Not on these pages: kickers with a rule, badges, icon tiles, bordered cards, numbered circles,
+  connector arrows, coloured bands. A hairline (`border-base-300`) is the only divider.
+- Ink on white, grey for the second voice. Amber only on the one action in the header.
+- Pictures are frames from a real lesson or a real screen of the editor, the full width of the column.
+
 ## Iconography
 
 - **Style:** Lucide Icons (outlined, 1.5px stroke) — matches Inter's clean geometry

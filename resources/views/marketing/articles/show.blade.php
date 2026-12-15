@@ -28,12 +28,13 @@
     <x-landing.header />
 
     {{-- Date, title, one big video or picture; then the index on the left and a narrow column to
-         read. The picture does the telling, the text stays short. --}}
+         read. Nothing else: no tags, no reading time, no closing line (brand-guidelines, "Reading pages"). --}}
     <main class="mx-auto max-w-6xl px-4 pb-24 pt-32 sm:px-6">
         <header class="mx-auto max-w-3xl text-center">
-            <x-articles.meta :article="$article" />
+            @if ($article['published_at'])
+                <time datetime="{{ $article['published_at']->toDateString() }}" class="text-sm text-base-content/70">{{ $article['published_at']->isoFormat('LL') }}</time>
+            @endif
             <h1 class="mt-4 font-history text-4xl font-light leading-tight tracking-tight break-words hyphens-auto text-white sm:text-6xl">{{ $article['title'] }}</h1>
-            <p class="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-base-content/80">{{ $article['excerpt'] }}</p>
         </header>
 
         @if (! empty($article['video']))
@@ -63,19 +64,6 @@
                 <div class="article-body">
                     {!! $article['html'] !!}
                 </div>
-
-                @if (! empty($article['tags']))
-                    <ul class="mt-10 flex flex-wrap gap-2" aria-label="{{ __('Tags') }}">
-                        @foreach ($article['tags'] as $tag)
-                            <li data-article-tag class="badge badge-outline badge-sm">{{ $tag }}</li>
-                        @endforeach
-                    </ul>
-                @endif
-
-                <p class="mt-10 border-t border-white/10 pt-6 leading-relaxed text-base-content/70">
-                    {{ __('Every lesson in the library is narrated and free to play in the browser.') }}
-                    <a href="{{ Seo::url('lessons') }}" class="link text-base-content">{{ __('Browse the lesson library') }}</a>
-                </p>
             </article>
         </div>
     </main>

@@ -21,7 +21,6 @@
 
     <main class="mx-auto max-w-6xl px-4 pb-24 pt-32 sm:px-6 lg:px-8">
         <h1 class="max-w-3xl font-history text-4xl font-light leading-tight tracking-tight break-words hyphens-auto text-white sm:text-5xl">{{ $title }}</h1>
-        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-base-content/70">{{ $description }}</p>
 
         @if ($lead)
             <article data-article-featured class="mt-12 grid items-center gap-8 border-t border-white/10 pt-10 lg:grid-cols-12 lg:gap-12">
@@ -37,7 +36,6 @@
                         <a href="{{ $href($lead) }}" class="hover:underline">{{ $lead['title'] }}</a>
                     </h2>
                     <p class="mt-4 text-lg leading-relaxed text-base-content/70">{{ $lead['excerpt'] }}</p>
-                    <a href="{{ $href($lead) }}" class="btn btn-primary mt-6" aria-label="{{ __('Read more') }}: {{ $lead['title'] }}">{{ __('Read more') }}</a>
                 </div>
             </article>
         @endif
@@ -55,7 +53,6 @@
                         <h2 class="mt-2 font-history text-2xl leading-snug text-white">
                             <a href="{{ $href($article) }}" class="hover:underline">{{ $article['title'] }}</a>
                         </h2>
-                        <p class="mt-3 line-clamp-3 leading-relaxed text-base-content/70">{{ $article['excerpt'] }}</p>
                     </article>
                 @endforeach
             </div>

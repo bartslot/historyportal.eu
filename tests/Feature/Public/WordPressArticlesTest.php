@@ -53,7 +53,8 @@ class WordPressArticlesTest extends TestCase
         $this->get(route('public.articles'))
             ->assertOk()
             ->assertSee('Why stories beat timelines')
-            ->assertSee('A class remembers a person');
+            // only the newest post shows its first lines; the rest are a picture, a date and a title
+            ->assertDontSee('A class remembers a person');
 
         $this->get(route('public.article', ['slug' => 'why-stories-beat-timelines']))
             ->assertOk()
@@ -231,7 +232,7 @@ class WordPressArticlesTest extends TestCase
         $this->fakeWordPress([]);
 
         $this->get('/blog/marco-polo-is-online')->assertOk()->assertSee('Play Marco Polo');
-        $this->get('/blog/from-a-topic-to-a-lesson-that-moves')->assertOk()->assertSee('Start from a source')->assertSee('data-article-video', false);
+        $this->get('/blog/from-a-topic-to-a-lesson-that-moves')->assertOk()->assertSee('Watch before you edit')->assertSee('data-article-video', false);
         // The tijdvakken page is a page of its own, not a post under /blog.
         $this->get('/blog/nieuwe-tijdvakken')->assertNotFound();
     }
@@ -285,7 +286,8 @@ class WordPressArticlesTest extends TestCase
             $index->assertSee("{$minutes} min read");
         }
 
-        $this->get(route('public.article', ['slug' => 'post-1']))->assertOk()->assertSee('1 min read');
+        // The article itself opens on the date and the title, nothing else (brand-guidelines, Reading pages).
+        $this->get(route('public.article', ['slug' => 'post-1']))->assertOk()->assertDontSee('min read');
     }
 
     public function test_the_newest_leads_three_follow_and_the_rest_are_a_list(): void
@@ -298,7 +300,7 @@ class WordPressArticlesTest extends TestCase
         $html = $this->get(route('public.articles'))->assertOk()->getContent();
 
         $this->assertSame(4, substr_count($html, 'data-article-featured'));   // the lead and the row of three
-        $this->assertSame(4, substr_count($html, 'data-article-row'));        // the other post and our own three
+        $this->assertSame(6, substr_count($html, 'data-article-row'));        // the other post and our own five
     }
 
     public function test_wordpress_is_asked_only_for_published_posts(): void
@@ -369,7 +371,7 @@ class WordPressArticlesTest extends TestCase
         $this->get('/blog/why-stories-beat-timelines')->assertOk()->assertDontSee('data-article-contents', false);
     }
 
-    public function test_tags_are_shown_and_become_schema_keywords_but_categories_do_not(): void
+    public function test_tags_become_schema_keywords_and_stay_off_the_page(): void
     {
         $this->fakeWordPress([$this->wpPost(['_embedded' => ['wp:term' => [
             [['taxonomy' => 'category', 'slug' => 'nl', 'name' => 'Nederlands'], ['taxonomy' => 'category', 'slug' => 'geschiedenis-in-de-klas', 'name' => 'Geschiedenis in de klas']],
@@ -378,7 +380,7 @@ class WordPressArticlesTest extends TestCase
 
         $html = $this->get('/nl/blog/why-stories-beat-timelines')->assertOk()->getContent();
 
-        $this->assertSame(2, substr_count($html, 'data-article-tag'));
+        $this->assertSame(0, substr_count($html, 'data-article-tag'));   // tags are for search engines, not for the page
         $this->assertStringNotContainsString('Geschiedenis in de klas</', $html);
         $this->assertSame('tijdvakken, bronnenkritiek', $this->graphNode($html, 'BlogPosting')['keywords']);
     }
