@@ -237,6 +237,30 @@ class WordPressArticlesTest extends TestCase
         $this->get('/blog/nieuwe-tijdvakken')->assertNotFound();
     }
 
+    public function test_our_own_posts_answer_at_length_and_lead_on_to_the_next_one(): void
+    {
+        $this->fakeWordPress([]);
+
+        foreach (\App\Support\OwnArticles::all()->filter(fn (array $post) => isset($post['html'])) as $post) {
+            $this->assertGreaterThan(700, str_word_count(\App\Support\ArticleHtml::plain($post['html'])), $post['slug']);
+            $this->assertGreaterThanOrEqual(4, count($post['faq']), $post['slug'].' closes on its questions');
+            $this->assertGreaterThanOrEqual(2, substr_count($post['html'], '/blog/'), $post['slug'].' links to other posts');
+            $this->assertStringNotContainsString('—', $post['html']);
+        }
+
+        $html = $this->get('/blog/marco-polo-is-online')->assertOk()
+            ->assertSee('<title>Marco Polo and the Silk Road: a lesson for your class', false)
+            ->assertSee('"@type":"FAQPage"', false)
+            ->assertSee('data-article-more', false)
+            ->assertSee('Draw a journey on the map')
+            ->getContent();
+
+        // Keep reading never offers the post you are on, and the video is a picture: no player controls.
+        $more = substr($html, strpos($html, 'data-article-more'));
+        $this->assertStringNotContainsString('>Marco Polo is online<', $more);
+        $this->assertDoesNotMatchRegularExpression('/<video[^>]*\scontrols\b/', $html);
+    }
+
     public function test_the_old_articles_address_moves_to_the_blog_for_good(): void
     {
         $this->get('/articles')->assertRedirect('/blog')->assertStatus(301);

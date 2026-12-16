@@ -42,6 +42,10 @@ class ArticleController extends Controller
 
         abort_if($article === null, 404);
 
-        return view('marketing.articles.show', ['article' => $article]);
+        return view('marketing.articles.show', [
+            'article' => $article,
+            // Keep reading: our own posts, newest first, without the one on screen.
+            'more' => OwnArticles::all()->reject(fn (array $other) => $other['slug'] === $article['slug'])->take(3)->values(),
+        ]);
     }
 }
