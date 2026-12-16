@@ -191,7 +191,7 @@ final class Seo
      */
     public static function articleGraph(array $article): array
     {
-        return array_filter([
+        $posting = array_filter([
             '@context' => 'https://schema.org',
             '@type' => 'BlogPosting',
             'headline' => $article['title'],
@@ -210,6 +210,25 @@ final class Seo
             ],
             'publisher' => $organisation,
         ], fn ($value) => $value !== null);
+
+        if (($article['faq'] ?? []) === []) {
+            return $posting;
+        }
+
+        // The post's own questions, word for word as the page shows them (ArticleHtml::faq).
+        unset($posting['@context']);
+
+        return [
+            '@context' => 'https://schema.org',
+            '@graph' => [$posting, [
+                '@type' => 'FAQPage',
+                'mainEntity' => array_map(fn (array $pair) => [
+                    '@type' => 'Question',
+                    'name' => $pair['question'],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $pair['answer']],
+                ], $article['faq']),
+            ]],
+        ];
     }
 
     /**

@@ -16,6 +16,7 @@
     "tour-generate",
     "tour-editor",
     "tour-title",
-    "tour-scene"
+    "tour-scene",
+    "tour-quiz"
   ]
 }

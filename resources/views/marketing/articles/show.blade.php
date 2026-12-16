@@ -5,12 +5,12 @@
     use App\Support\Seo;
 @endphp
 
-<x-layouts.landing :title="$article['title']" theme="light">
+<x-layouts.landing :title="$article['meta_title'] ?? $article['title']" theme="light">
     <x-slot:head>
         <x-seo
             page="article"
             :params="['slug' => $article['slug']]"
-            :title="$article['title']"
+            :title="$article['meta_title'] ?? $article['title']"
             :description="$article['excerpt']"
             :image="$article['image']"
             :locale="$article['language']"
@@ -38,10 +38,10 @@
         </header>
 
         @if (! empty($article['video']))
-            {{-- Silent by itself: the clips carry no sound track. --}}
+            {{-- A moving picture, not a player: no controls, nothing appears on hover. The clips carry no sound track. --}}
             <video data-article-video src="{{ $article['video'] }}" poster="{{ $article['image'] }}"
-                   autoplay muted loop playsinline controls preload="metadata"
-                   class="mt-12 aspect-video w-full rounded-2xl bg-base-200 object-cover"></video>
+                   autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="metadata" aria-hidden="true" tabindex="-1"
+                   class="pointer-events-none mt-12 aspect-video w-full rounded-2xl bg-base-200 object-cover"></video>
         @elseif ($article['image'])
             <img src="{{ $article['image'] }}" alt="" decoding="async" class="mt-12 aspect-video w-full rounded-2xl object-cover">
         @endif
@@ -66,6 +66,28 @@
                 </div>
             </article>
         </div>
+
+        {{-- Keep reading: the same picture-and-title row as the blog index, nothing boxed. --}}
+        @if (($more ?? collect())->isNotEmpty())
+            <nav data-article-more aria-labelledby="article-more" class="mt-24 border-t border-white/10 pt-10">
+                <h2 id="article-more" class="font-history text-3xl font-light text-white">{{ __('Keep reading') }}</h2>
+                <div class="mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($more as $other)
+                        @php($href = $other['url'] ?? Seo::url('article', ['slug' => $other['slug']], $other['language']))
+                        <a href="{{ $href }}" class="group block">
+                            @if ($other['image'])
+                                <span class="mb-5 block overflow-hidden rounded-xl">
+                                    <img src="{{ $other['image'] }}" alt="" loading="lazy" decoding="async"
+                                         class="aspect-[3/2] w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none">
+                                </span>
+                            @endif
+                            <span class="block font-history text-2xl leading-snug text-white group-hover:underline">{{ $other['title'] }}</span>
+                            <span class="mt-2 block text-sm leading-relaxed text-base-content/70">{{ $other['excerpt'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </nav>
+        @endif
     </main>
 
     <x-landing.footer />
