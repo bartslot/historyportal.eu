@@ -73,6 +73,7 @@ def cards_text(cards: dict) -> str:
 ACTIONS = 2                      # Bart 12-09 (test): actions a turn in a new game; see Game.act_left
 ACTS = ('goods', 'buycard', 'special', 'bank', 'offer', 'claim', 'fortify', 'thief', 'sabotage', 'clear')
 PLAY_ANY_TIME = ('thief', 'pass', 'sabotage', 'clear', 'claim', 'fortify')   # special cards, also before the draws are done
+SELL = 1          # coins the bank pays for one transport card, any town, no action (Bart 12-17: broke after the robber)
 BANK = 4          # cards the bank takes for 1 card of your choice (Bart 12-09: going far costs more; was 3)
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
 TRADE_SECS, TRADE_BONUSES = 20, 3   # an offer adds 20 s to the clock, at most 3 times a turn (Bart 12-07)
@@ -463,6 +464,18 @@ class Table(Game):
         self.say(f'{self.label(t)} gives the bank {BANK} {give} cards for a {get}.')
         self.step('bank', t, give={give: BANK}, card=get)
 
+    def sell_card(self, animal: str):
+        """The way out of going broke: the bank buys any transport card for SELL coin, wherever you stand."""
+        t = self.you
+        if animal not in STACK or not t.hand[animal]:
+            raise Nope(f'You have no {animal} card to sell.')
+        t.hand[animal] -= 1
+        self.discard.append(animal)
+        t.coins += SELL
+        self.bank_out += SELL
+        self.say(f'{self.label(t)} sells a {animal} card to the bank for {SELL} coin.')
+        self.step('sell', t, card=animal, coins=SELL)
+
     @staticmethod
     def cards_of(d) -> dict:
         if not isinstance(d, dict):
@@ -567,6 +580,8 @@ class Table(Game):
             self.deal_offer = None
         elif kind == 'bank':
             self.bank_swap(a.get('give'), a.get('get'))
+        elif kind == 'sell':
+            self.sell_card(a.get('animal'))
         elif kind == 'move':
             self.go(a['to'], a.get('land'), a.get('use'))
         elif kind == 'end':
@@ -932,7 +947,7 @@ class Table(Game):
             'sources': self.where_to_buy(), 'route': self.guide(), 'danger': self.danger(), 'evn': getattr(self, 'evn', 0),
             'steps': [self.seen(x) for x in self.steps_()[-100:]], 'stepn': getattr(self, 'stepn', 0),
             'won': [x.i for x in self.winners()] if self.over else [],
-            'bank': BANK,
+            'bank': BANK, 'sell': SELL,
             'block': sorted(self.block) if getattr(self, 'block', None) else None,
             'inplay': sorted(PASS[l] for l in self.teams[self.cur].free if l in PASS) if self.turn_on else [],   # passes on the board
             'can_clear': can_play and bool(self.act_left()) and bool(getattr(self, 'block', None)) and here in self.block and t.spec['knight'] > 0,

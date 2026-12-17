@@ -513,6 +513,35 @@ def economy_check():
     print('economy ok')
 
 
+def sell_check():
+    """Bart 12-17, game C85N stuck broke after the robber in Kayseri: any transport card sells to the bank for 1 coin,
+    in any town, without using an action (3 sales buy one spice)."""
+    from collections import Counter
+    from play import SELL, Nope, Table
+
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 21)
+    try:
+        tb.act({'type': 'sell', 'animal': 'boat'})
+        raise AssertionError('sold before the draws')
+    except Nope:
+        pass
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    me = tb.you
+    me.coins, me.hand, acts, stack = 0, Counter(boat=3), tb.act_left(), len(tb.stack) + len(tb.discard)
+    for _ in range(3):
+        tb.act({'type': 'sell', 'animal': 'boat'})
+    assert SELL == 1 and me.coins == 3 and not me.hand['boat'] and tb.act_left() == acts
+    assert len(tb.stack) + len(tb.discard) == stack + 3 and tb.page()['sell'] == SELL
+    try:
+        tb.act({'type': 'sell', 'animal': 'boat'})
+        raise AssertionError('sold a card it does not hold')
+    except Nope:
+        pass
+    print('sell ok')
+
+
 def actions_check():
     """Bart 12-09 (test): 2 actions a turn. Buying, a trade, taking a town and playing a special card use one;
     travel and free passages are free; bots keep to it too."""
@@ -570,6 +599,7 @@ if __name__ == '__main__':
     rules_check()
     economy_check()
     actions_check()
+    sell_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
