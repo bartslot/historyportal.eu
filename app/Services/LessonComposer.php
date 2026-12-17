@@ -856,6 +856,7 @@ class LessonComposer
                 'scene_id' => $scene->id,     // scene-scoped, so the two quizzes never share a pool
                 'order' => $i,
                 'type' => $open ? \App\Models\QuizQuestion::TYPE_OPEN : \App\Models\QuizQuestion::TYPE_CHOICE,
+                'context' => $q['ctx'] ?? null,
                 'question' => (string) ($q['q'] ?? ''),
                 'options' => $open ? [] : $options,
                 'correct_index' => (int) ($q['c'] ?? 0),

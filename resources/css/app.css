@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 /* The information-card design language, synced from Figma. See .claude/skills/history-portal-ui. */
 @import './brand-kit.css';
+@import './quiz-paper.css';
 @plugin "daisyui";
 
 [x-cloak] { display: none !important; }
@@ -2209,6 +2210,22 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     .qz-question, .qz-ghost-out {
         animation: none;
     }
+}
+
+/* The quiz on a short stage: a phone in landscape is about 375 px high and the card was 520, so
+   the question and the score were cut off with no way to scroll (Bart 12-16). The card never
+   outgrows the stage, the four answers sit two by two, and every answer keeps a 44 px touch row. */
+@media (max-height: 480px) {
+    .qz-card {
+        max-height: calc(var(--lp-stage-h, 100vh) - 0.5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0.75rem 1.5rem;
+    }
+    .qz-card .qz-question { margin-bottom: 0.75rem; font-size: 1.5rem; }
+    .qz-card [data-answers]:has(> [data-opt]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .qz-card [data-opt] { min-height: 2.75rem; gap: 0.625rem; padding: 0.375rem 0.75rem; font-size: 1.125rem; line-height: 1.25; }
+    .qz-card [data-open-input] { height: 4.5rem; font-size: 1rem; }
 }
 
 /* ── Shape ────────────────────────────────────────────────────────────────────────────────────

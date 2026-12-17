@@ -3421,5 +3421,10 @@
     "In the lesson lists, for everyone.": "In den Lektionslisten, für alle.",
     "In no list. Opens with the code or the link.": "In keiner Liste. Öffnet sich mit dem Code oder dem Link.",
     "Only you and your editors can open it.": "Nur du und deine Mitbearbeiter können sie öffnen.",
-    "Keep reading": "Weiterlesen"
+    "Keep reading": "Weiterlesen",
+    "Question :n of :total": "Frage :n von :total",
+    ":count points": ":count Punkte",
+    ":count in a row": ":count in Folge",
+    "Context (optional, shown above the question)": "Kontext (optional, steht über der Frage)",
+    "What your class needs to know first": "Was deine Klasse zuerst wissen muss"
 }

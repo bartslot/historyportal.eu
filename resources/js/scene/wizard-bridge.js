@@ -6,6 +6,7 @@ import { loopVideo } from './picture-loop.js'
 import { isClipartLayer, backdropLayers, flatStageLayers } from './layer-filters.js'
 import { fitToPlate, plateAspect } from './plate-box.js'
 import { t } from '../i18n.js'
+import { quizArtwork } from './game-flow.js'
 import { gradientCanvas, gradientCss } from './background-gradient.js'
 import { cameraSpec } from './camera.js'
 import { applyPaperEdge, paperLook } from './paper-edge.js'
@@ -244,7 +245,10 @@ export async function mountWizardScene({ canvasEl, overlayEl, timerEl, scenes, c
         // quizQuestions). Any other selection clears both.
         quizOverlay?.hide()
         if (payload.kind === 'game' && payload.gameType === 'quiz' && payload.quizQuestions?.length) {
-            quizEditor?.show({ questions: payload.quizQuestions, sceneId: payload.sceneId })
+            // The picture the class will see behind the question, as the player picks it (quizArtwork).
+            const at = (scenes || []).findIndex(s => s.id === payload.sceneId)
+            const artwork = payload.imageUrl ? { url: payload.imageUrl } : (at < 0 ? null : quizArtwork(scenes, at))
+            quizEditor?.show({ questions: payload.quizQuestions, sceneId: payload.sceneId, artwork })
         } else {
             quizEditor?.hide()
         }

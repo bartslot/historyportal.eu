@@ -38,7 +38,7 @@ import { setYouTubePaused, YT_STATE } from './scene/youtube-control.js'
 import { fitToPlate, plateAspect } from './scene/plate-box.js'
 import { outgoingStages, hideFlatLayers } from './scene/stage-handoff.js'
 import { sceneMode } from './scene/split-layout.js'
-import { gameFlowFor, playsPredict } from './scene/game-flow.js'
+import { gameFlowFor, quizArtwork, playsPredict } from './scene/game-flow.js'
 import { hasChoices, hasMeters, hasVoyage } from './scene/lesson-content.js'
 import { isEnding, routeAfter, showLinkChoices } from './scene/scene-links.js'
 import { singleSource, cropBox, cropPlates } from './scene/background-crop.js'
@@ -3078,9 +3078,10 @@ Alpine.data('lessonGame', (lesson) => ({
       this._quizOverlay = this._quizOverlay || new QuizOverlay(host)
       // Back on a quiz they finished: show their answers, never a second go (the teacher may retry).
       const quizIndex = this._sceneIndex
+      const artwork = quizArtwork(_sceneQueue, quizIndex, lesson.cover_image_url || null)
       const finished = this._quizRuns.get(quizIndex)
       if (finished && !lesson.can_skip_quiz) {
-        this._quizOverlay.review(finished, { onComplete: () => this._resumeAfterQuiz() })
+        this._quizOverlay.review(finished, { artwork, onComplete: () => this._resumeAfterQuiz() })
         return
       }
       this._quizOverlay.show({
@@ -3090,6 +3091,7 @@ Alpine.data('lessonGame', (lesson) => ({
         hasClassroom: Boolean(lesson.has_classroom),
         shuffleMode,
         quizSceneId,
+        artwork,
         // One running score for the whole lesson: start from what the earlier quizzes earned
         // (a retried quiz replaces its own run, so it is left out of its own starting total).
         ...this._lessonQuizTotals(quizIndex),

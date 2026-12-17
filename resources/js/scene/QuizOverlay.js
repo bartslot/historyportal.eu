@@ -19,10 +19,10 @@
  * The explanation stays: it is what the question TEACHES, not a verdict on the answer, and it is
  * the only place a class is told why the right answer is right.
  *
- * Styling is Tailwind + daisyUI theme tokens (the hp-modals gradient on a base-100 scrim, primary
- * amber, success/error for right and wrong) — no hard-coded hexes, so the quiz follows the
- * `learningportal` theme like everything else. Only the keyframes live in CSS (app.css);
- * all animation is transform/opacity only.
+ * A question is a sheet of paper on the lesson's own picture (History Lines, Bart 2026-12-17): its
+ * markup is quiz-paper.js, its look quiz-paper.css. The score screen and the leaderboard are still
+ * Tailwind + daisyUI theme tokens on the dark card. The keyframes live in app.css; all animation is
+ * transform/opacity only.
  *
  * An open question (type 'open') has no answers to pick: the class types one. It has no read-gate
  * (there is nothing to read ahead), earns no points, never counts as right or wrong, and does not
@@ -34,6 +34,7 @@
  */
 import { Sfx } from './sfx.js'
 import { t } from '../i18n.js'
+import { LETTERS, answerChip, verdictMark, artworkNode, paperHeader } from './quiz-paper.js'
 import { mountBigCountdown, BIG_COUNTDOWN_LEAVE_MS } from '../big-countdown.js'
 
 /** The teacher's picture between the question and its answers, as Kahoot places it (editor slide and player card alike);
@@ -45,34 +46,24 @@ export const quizImage = (q) => {
                class="mx-auto mb-4 max-h-40 w-auto max-w-full rounded-xl object-contain" />`
 }
 
-export const LETTERS = ['A', 'B', 'C', 'D']
-// The four answers in Kahoot's colours and shapes, which a class already knows (Bart 2026-11-03): red triangle,
-// blue diamond, yellow circle, green square. The colours are app.css .quiz-answer-N; the letter stays for screen readers.
-export const LETTER_CHIP = 'inline-flex h-[30px] w-9 shrink-0 items-center justify-center rounded-lg'
-export const LETTER_CLASSES = ['quiz-answer-0', 'quiz-answer-1', 'quiz-answer-2', 'quiz-answer-3']
-export const ANSWER_SHAPES = [
-  '<path d="M12 3 22 20H2z"/>',
-  '<path d="M12 2 22 12 12 22 2 12z"/>',
-  '<circle cx="12" cy="12" r="9.5"/>',
-  '<rect x="3" y="3" width="18" height="18" rx="1"/>',
-]
-/** The chip in front of answer i: its shape in white on its colour. */
-export const answerChip = (i) =>
-  `<span class="${LETTER_CLASSES[i]} ${LETTER_CHIP}" role="img" aria-label="${LETTERS[i]}"><svg viewBox="0 0 24 24" fill="currentColor" class="h-[18px] w-[18px]" aria-hidden="true">${ANSWER_SHAPES[i]}</svg></span>`
 /** The longest typed answer (QuizLeaderboardController takes up to 1000). */
 export const OPEN_ANSWER_MAX = 500
 const isOpen = (q) => q?.type === 'open'
+
+/** From this many characters on, question, context and answers together, the card tightens its spacing (never its type). */
+const LONG_CARD_CHARS = 220
+const cardText = (q) => [q.context, q.question, ...(q.options || [])].join('')
+/** What a class should know before the question, when the question brings it separately. */
+export const quizContext = (q) => String(q?.context ?? '').trim()
 
 const POINTS_CORRECT = 10
 const STREAK_BONUS = 5
 const STREAK_FROM = 3
 
-// Shared chrome. `qz-card` carries the entrance animation (app.css). No border: the Figma card is
-// the gradient and a shadow, and an outline drawn around it is chrome the design does not have.
-// CARD_STILL is the same card without the entrance, for the editor's static slides.
-export const SCRIM = 'absolute inset-0 flex items-center justify-center bg-base-100/90 backdrop-blur-md'
-export const CARD_STILL = 'card hp-modals rounded-box shadow-2xl text-base-content'
-const CARD = `qz-card ${CARD_STILL}`
+// The end screens' chrome. `qz-card` carries the entrance animation (app.css). No border: the Figma
+// card is the gradient and a shadow, and an outline drawn around it is chrome the design does not have.
+const SCRIM = 'absolute inset-0 flex items-center justify-center bg-base-100/90 backdrop-blur-md'
+const CARD = 'qz-card card hp-modals rounded-box shadow-2xl text-base-content'
 
 // ── The read-gate, as the Figma tells it ───────────────────────────────────────────────────────
 // Blank bars stand where the answers are, a number counts down in the middle of them, and then the
@@ -184,7 +175,7 @@ export class QuizOverlay {
    * from them, never the other way round.
    */
   static _readGateMs(q) {
-    const text = String(q.question || '') + (q.options || []).join('')
+    const text = cardText(q)
     const read = Math.min(7000, 2000 + Math.round(text.length * 55 / 10))
     if (prefersReducedMotion()) return read
 
@@ -208,7 +199,8 @@ export class QuizOverlay {
 
   get isVisible() { return this._questions.length > 0 }
 
-  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [], joinedAs = null }) {
+  show({ questions, onComplete = null, submitUrl = null, leaderboardUrl = null, hasClassroom = false, shuffleMode = 'per_player', quizSceneId = null, scoreBefore = 0, streakBefore = 0, unsent = [], joinedAs = null, artwork = null }) {
+    this._art = artworkNode(artwork)
     this._questions = Array.isArray(questions) ? questions.filter(q => q?.question) : []
     this._index = 0
     this._answered = new Map()
@@ -262,8 +254,9 @@ export class QuizOverlay {
    *
    * @param {{questions:object[], display:number[][], answered:Map<number,number>, score:number}} run from _finish
    */
-  review(run, { onComplete = null } = {}) {
+  review(run, { onComplete = null, artwork = null } = {}) {
     this.hide()
+    this._art = artworkNode(artwork)
     this._questions = run.questions
     this._display = run.display
     this._answered = new Map(run.answered)
@@ -398,33 +391,31 @@ export class QuizOverlay {
 
     const optionsHtml = options.map((opt, i) => {
       const isCorrect = mapping[i] === Number(q.correct_index)
-      // One full class string per state — Tailwind only ships classes it can see written out.
-      let tone = 'bg-base-300/50 border-base-300 hover:border-primary/60 hover:bg-base-300'
+      let tone = answered ? 'is-dim' : ''
       let anim = ''
+      let mark = answerChip(i)
       if (answered && isCorrect) {
-        tone = 'bg-success/25 border-success'
+        tone = 'is-right'
+        mark = verdictMark('correct')
         // The chosen right answer pops; on a wrong answer the same pop reveals the right one.
         anim = effects?.kind ? 'qz-correct' : ''
       } else if (answered && i === chosen && !isCorrect) {
-        tone = 'bg-error/20 border-error'
+        tone = 'is-wrong'
+        mark = verdictMark('wrong')
         if (effects?.kind === 'wrong') anim = 'qz-wrong'
       }
-      // Nothing says "wait" while the gate is shut: the bar over the answer is the whole message.
-      const cursor = answered ? 'cursor-default' : (gated ? 'cursor-default' : 'cursor-pointer active:scale-[0.985]')
       // The bar that hides this answer while the gate is shut. It lives INSIDE the row rather than
       // in a stack of its own, so it covers exactly this row however many lines the answer wraps to
       // — a separate overlay of equal-height bars let the tall ones show their text between bars.
-      // `-inset-px` swallows the row's own border, which would otherwise ring the bar in a
-      // different colour. Opaque on purpose: it hides the answer, it does not dim it.
+      // It swallows the row's own border too. Opaque on purpose: it hides the answer, it does not
+      // dim it.
       const ghost = gated
-        ? `<span data-ghost="${i}" class="qz-ghost pointer-events-none absolute -inset-px rounded-xl border"></span>`
+        ? `<span data-ghost="${i}" class="qz-ghost pointer-events-none absolute border"></span>`
         : ''
       return `
-        <button data-opt="${i}" ${answered || gated ? 'disabled' : ''}
-                class="${anim} ${tone} ${cursor} relative flex w-full items-center gap-4 rounded-xl border px-4 py-3
-                       text-left text-xl font-medium transition-[background-color,border-color,transform,opacity] duration-150">
-          ${answerChip(i)}
-          <span>${this._escape(opt)}</span>
+        <button data-opt="${i}" ${answered || gated ? 'disabled' : ''} class="qz-opt ${tone} ${anim}">
+          ${mark}
+          <span class="qz-word">${this._escape(opt)}</span>
           ${ghost}
         </button>`
     }).join('')
@@ -433,47 +424,30 @@ export class QuizOverlay {
     // answer was right is already said by the pop, the wobble and the colour of the row. This line
     // is the only thing on the card that a class could not work out from the animation.
     const explanation = answered && q.explanation && !open
-      ? `<div class="qz-rise mt-3.5 text-sm leading-relaxed text-base-content/60">${this._escape(q.explanation)}</div>`
+      ? `<div class="qz-rise qz-reason">${this._escape(q.explanation)}</div>`
       : ''
 
-    const streakBadge = this._streak >= STREAK_FROM
-      ? `<span class="qz-streak mr-2.5 text-sm font-extrabold text-secondary" title="${this._streak} in a row">▲ ${this._streak} streak</span>`
-      : ''
+    const context = quizContext(q)
+    const long = context || cardText(q).length > LONG_CARD_CHARS
+    // The answer redraws the same card: it does not come in again, and it stays scrolled where it was.
+    const scrolled = effects ? this._scrollers().map(el => el.scrollTop) : []
 
     this.host.innerHTML = `
-      <div class="${SCRIM}">
-        <div class="${CARD} relative mx-4 w-full max-w-3xl p-8 sm:px-12 sm:py-10">
-          <div class="qz-question ${q.image_path ? 'mb-4' : 'mb-8'} text-center text-2xl leading-snug font-medium drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] sm:text-4xl">${this._escape(q.question)}</div>
-          ${quizImage(q)}
-          ${open ? this._openHtml(q, answered) : `<div data-answers class="relative ${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${optionsHtml}</div>`}
-          ${explanation}
-          ${this._reviewing ? this._reviewNavHtml() : ''}
-          <div class="mt-6 flex items-center justify-center gap-1.5 ${total > 1 ? '' : 'hidden'}">
-            ${this._questions.map((_, i) => {
-              const done = this._answered.has(i)
-              // _answered holds a DISPLAY index — map it through _display[i] before comparing
-              // to the (unshuffled) correct_index, mirroring _correctCount. Without the mapping
-              // a correct answer in a shuffled position colours its dot wrong.
-              const map = this._display[i] || []
-              const ok = done && map[this._answered.get(i)] === Number(this._questions[i].correct_index)
-              // An open answer is neither right nor wrong: its dot says "answered" in the info colour.
-              const doneTone = isOpen(this._questions[i]) ? 'bg-info' : (ok ? 'bg-success' : 'bg-base-content/40')
-              const tone = i === this._index ? 'bg-primary' : (done ? doneTone : 'bg-base-content/15')
-              return `<span class="${tone} h-2 w-2 rounded-full transition-colors"></span>`
-            }).join('')}
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="flex items-center text-[13px] text-base-content/60">
-              ${streakBadge}
-              <span data-score class="mr-3.5 inline-flex items-center gap-1.5 text-[15px] font-extrabold text-primary">
-                <svg viewBox="0 0 24 24" fill="currentColor" class="h-[15px] w-[15px]"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>
-                <span data-score-value>${this._lessonScore}</span>
-              </span>
-              ${total > 1 ? `<span data-pager>${this._index + 1} / ${total}</span>` : ''}
-            </span>
+      <div class="qz-stage">
+        <div class="qz-card qz-paper ${long ? 'qz-long' : ''} ${effects ? 'qz-still' : ''}">
+          ${paperHeader({ index: this._index, total, score: this._lessonScore, streak: this._streak >= STREAK_FROM ? this._streak : 0 })}
+          <div class="qz-body">
+            ${context ? `<p data-quiz-context class="qz-context">${this._escape(context)}</p>` : ''}
+            <div class="qz-question" role="heading" aria-level="2">${this._escape(q.question)}</div>
+            ${quizImage(q)}
+            ${open ? this._openHtml(q, answered) : `<div data-answers class="qz-answers ${q.image_path ? 'qz-answers-pair' : ''}">${optionsHtml}</div>`}
+            ${explanation}
+            ${this._reviewing ? this._reviewNavHtml() : ''}
           </div>
         </div>
       </div>`
+    this.host.firstElementChild.prepend(this._art)
+    this._scrollers().forEach((el, i) => { el.scrollTop = scrolled[i] ?? 0 })
 
     this.host.querySelectorAll('[data-opt]').forEach(btn => {
       btn.addEventListener('click', () => this._answer(Number(btn.dataset.opt), btn))
@@ -484,6 +458,11 @@ export class QuizOverlay {
     if (gated) this._startGateCountdown(gateLeft)
 
     if (effects?.kind === 'correct') this._playCorrectEffects(effects)
+  }
+
+  /** What scrolls when a question is taller than the stage: the sheet's body, or on a short stage the whole sheet. */
+  _scrollers() {
+    return [...this.host.querySelectorAll('.qz-card, .qz-body')]
   }
 
   /**
@@ -518,7 +497,7 @@ export class QuizOverlay {
                   class="textarea textarea-bordered w-full bg-base-300/50 text-lg sm:text-xl"></textarea>
         <div class="flex items-center justify-between gap-3">
           <span data-open-count class="text-sm tabular-nums text-base-content/60">0/${OPEN_ANSWER_MAX}</span>
-          <span class="flex gap-2">
+          <span class="flex items-center gap-2">
             <button data-open-skip class="btn btn-ghost">${t('Skip')}</button>
             <button data-open-send class="btn btn-primary btn-lg" disabled>${t('Send my answer')}</button>
           </span>
@@ -571,7 +550,7 @@ export class QuizOverlay {
         asks_ahead: Boolean(q.asks_ahead),
       },
     })
-    this._render()
+    this._render({ kind: 'sent' })
     // With a model answer the card waits for Next; without one it moves on like any answered card.
     if (!q.explanation) this._scheduleAdvance(q)
   }
@@ -592,7 +571,7 @@ export class QuizOverlay {
     const untilCascade = Math.max(0, this._cascadeStartsAt(this._index) - performance.now())
     this._bigCountdown = mountBigCountdown(stack, {
       text: String(Math.ceil((untilCascade || gateLeft) / 1000)),
-      digitClass: 'text-6xl text-base-content',
+      digitClass: 'qz-digit',
     })
     this._bigCountdown.el.dataset.gateNote = '1'
     this._bigCountdown.digit.dataset.gateSecs = '1'
@@ -662,8 +641,6 @@ export class QuizOverlay {
     this.host.querySelectorAll('[data-ghost]').forEach(g => g.remove())
     this.host.querySelectorAll('[data-opt]').forEach(btn => {
       btn.disabled = false
-      btn.classList.remove('cursor-wait', 'opacity-45')
-      btn.classList.add('cursor-pointer', 'active:scale-[0.985]')
     })
   }
 

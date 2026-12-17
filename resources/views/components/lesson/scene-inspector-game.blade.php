@@ -89,7 +89,7 @@
                         <option value="off" @selected($quizShuffle === 'off')>{{ __('Off') }}</option>
                     </select>
                 </div>
-                @php $quizHasText = collect($quizDraft)->contains(fn ($q) => trim((string) ($q['question'] ?? '')) !== '' || collect($q['options'] ?? [])->contains(fn ($o) => trim((string) $o) !== '')); @endphp
+                @php $quizHasText = collect($quizDraft)->contains(fn ($q) => trim(($q['question'] ?? '').($q['context'] ?? '')) !== '' || collect($q['options'] ?? [])->contains(fn ($o) => trim((string) $o) !== '')); @endphp
                 <button type="button" wire:click="regenerateAllQuizQuestions"
                         @if ($quizHasText) wire:confirm="{{ __('This replaces the questions and answers you have now.') }}" @endif
                         wire:loading.attr="disabled" wire:target="regenerateAllQuizQuestions"
@@ -137,6 +137,14 @@
                     <x-ui.segmented panel name="quiz-type-{{ $scene->id }}-{{ $i }}" :value="$isOpen ? 'open' : 'choice'"
                                     :options="[['choice', __('Multiple choice')], ['open', __('Open question')]]"
                                     on-change="$wire.call('setQuizQuestionType', {{ $i }}, $event.target.value)" />
+
+                    {{-- A line or two your class reads above the question (optional). --}}
+                    <label class="flex flex-col gap-1">
+                        <span class="text-2xs text-panel-hint">{{ __('Context (optional, shown above the question)') }}</span>
+                        <textarea wire:model.live.debounce.800ms="quizDraft.{{ $i }}.context" rows="2" maxlength="300"
+                                  placeholder="{{ __('What your class needs to know first') }}"
+                                  class="textarea textarea-sm textarea-bordered bg-slate-900 w-full"></textarea>
+                    </label>
 
                     {{-- Question + AI-generate: drafts the question WITH its linked correct answer
                          and three plausible distractors as one unit. --}}
