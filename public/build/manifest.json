@@ -1,8 +1,8 @@
 {
-  "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js": {
+  "../../../node_modules/three/build/three.module.js": {
     "file": "assets/three.module-CpB-wl7P.js",
     "name": "three.module",
-    "src": "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js",
+    "src": "../../../node_modules/three/build/three.module.js",
     "isDynamicEntry": true
   },
   "_BalloonLayer-C-gpfOdZ.js": {
@@ -19,7 +19,7 @@
     "file": "assets/GLTFLoader-Et3HGvr1.js",
     "name": "GLTFLoader",
     "imports": [
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js"
+      "../../../node_modules/three/build/three.module.js"
     ]
   },
   "_PowerMeter-Dow5Rkr6.js": {
@@ -40,6 +40,15 @@
       "resources/js/scene/meter-inputs/mic.js"
     ]
   },
+  "_QuizOverlay-B0ioXaR6.js": {
+    "file": "assets/QuizOverlay-B0ioXaR6.js",
+    "name": "QuizOverlay",
+    "isDynamicEntry": true,
+    "imports": [
+      "_big-countdown-DAKigfDp.js",
+      "_i18n-DoByrmTl.js"
+    ]
+  },
   "_ScrollTrigger-B2uKOqL4.js": {
     "file": "assets/ScrollTrigger-B2uKOqL4.js",
     "name": "ScrollTrigger"
@@ -56,8 +65,8 @@
       "_team-colours-JOtUsqOj.js"
     ]
   },
-  "_TextOverlayLayer-C22irBAi.js": {
-    "file": "assets/TextOverlayLayer-C22irBAi.js",
+  "_TextOverlayLayer-udNnF7yG.js": {
+    "file": "assets/TextOverlayLayer-udNnF7yG.js",
     "name": "TextOverlayLayer",
     "isDynamicEntry": true,
     "imports": [
@@ -65,7 +74,7 @@
       "_comic-america-DKlp7hw_.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
-      "_big-countdown-DnW4b8RG.js"
+      "_big-countdown-DAKigfDp.js"
     ]
   },
   "_alpha-mask-C1RIm4VB.js": {
@@ -84,8 +93,8 @@
       "_vite-helpers-DqutJMZx.js"
     ]
   },
-  "_big-countdown-DnW4b8RG.js": {
-    "file": "assets/big-countdown-DnW4b8RG.js",
+  "_big-countdown-DAKigfDp.js": {
+    "file": "assets/big-countdown-DAKigfDp.js",
     "name": "big-countdown",
     "imports": [
       "_vite-helpers-DqutJMZx.js",
@@ -287,7 +296,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-B4jT75yw.css",
+    "file": "assets/app-OlGYIQ6A.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -296,7 +305,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-xsQSJaaR.js",
+    "file": "assets/app-Befl-sDi.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -327,7 +336,7 @@
       "_quick-mask-Dp4H61tD.js",
       "resources/js/lesson-map.js",
       "resources/js/scene/index.js",
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js"
+      "../../../node_modules/three/build/three.module.js"
     ],
     "css": [
       "assets/app-AEfMPvIN.css"
@@ -349,7 +358,7 @@
     "src": "resources/js/avatar-3d.js",
     "isDynamicEntry": true,
     "imports": [
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js",
+      "../../../node_modules/three/build/three.module.js",
       "_GLTFLoader-Et3HGvr1.js"
     ]
   },
@@ -367,7 +376,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-DyNBXTQR.js",
+    "file": "assets/index-CH7n8Nrp.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -386,7 +395,7 @@
       "_sail-clip-CFVcg56q.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DnW4b8RG.js",
+      "_big-countdown-DAKigfDp.js",
       "_ambient-CnaWjG1w.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
@@ -417,7 +426,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-CvJw2qVn.js",
+    "file": "assets/cutout-dialog-L1JhR6YD.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -482,7 +491,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-xsp7_i1X.js",
+    "file": "assets/lesson-player-DvdquhF6.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -495,7 +504,7 @@
       "_sail-clip-CFVcg56q.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DnW4b8RG.js",
+      "_big-countdown-DAKigfDp.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
       "_progress-store-fwFt4ANk.js",
@@ -517,11 +526,11 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
-      "_TextOverlayLayer-C22irBAi.js",
+      "_TextOverlayLayer-udNnF7yG.js",
       "resources/js/scene/TeamHud.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
-      "resources/js/scene/QuizOverlay.js",
+      "_QuizOverlay-B0ioXaR6.js",
       "_TeamGame-vmhviVB1.js",
       "resources/js/caravan/board/index.js",
       "_PowerMeter-Dow5Rkr6.js",
@@ -555,13 +564,13 @@
     ]
   },
   "resources/js/scene/ArtworkOverlay.js": {
-    "file": "assets/ArtworkOverlay-O_d6yEpn.js",
+    "file": "assets/ArtworkOverlay-BrhDs_qR.js",
     "name": "ArtworkOverlay",
     "src": "resources/js/scene/ArtworkOverlay.js",
     "isDynamicEntry": true,
     "imports": [
       "_scene-links-BX8uJZ6_.js",
-      "_big-countdown-DnW4b8RG.js",
+      "_big-countdown-DAKigfDp.js",
       "_i18n-DoByrmTl.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
@@ -574,12 +583,12 @@
     ]
   },
   "resources/js/scene/ParallaxScene.js": {
-    "file": "assets/ParallaxScene-CmkgKR0j.js",
+    "file": "assets/ParallaxScene-QW0wZ8xn.js",
     "name": "ParallaxScene",
     "src": "resources/js/scene/ParallaxScene.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DnW4b8RG.js",
+      "_big-countdown-DAKigfDp.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -591,22 +600,8 @@
       "_i18n-DoByrmTl.js"
     ]
   },
-  "resources/js/scene/QuizOverlay.js": {
-    "file": "assets/QuizOverlay-DHHRgHWM.js",
-    "name": "QuizOverlay",
-    "src": "resources/js/scene/QuizOverlay.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_big-countdown-DnW4b8RG.js",
-      "_i18n-DoByrmTl.js",
-      "_vite-helpers-DqutJMZx.js",
-      "_ambient-CnaWjG1w.js",
-      "_scene-animation-C_juPhwG.js",
-      "_easing-HS2C6-zA.js"
-    ]
-  },
   "resources/js/scene/SplitStage.js": {
-    "file": "assets/SplitStage-CD0kdoam.js",
+    "file": "assets/SplitStage-DueEHGdj.js",
     "name": "SplitStage",
     "src": "resources/js/scene/SplitStage.js",
     "isDynamicEntry": true,
@@ -615,7 +610,7 @@
       "_i18n-DoByrmTl.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_BalloonLayer-C-gpfOdZ.js",
-      "_big-countdown-DnW4b8RG.js",
+      "_big-countdown-DAKigfDp.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -667,15 +662,15 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-C2IU5wLf.js",
+    "file": "assets/index-CwQQD2a2.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DnW4b8RG.js",
-      "resources/js/scene/QuizOverlay.js",
+      "_big-countdown-DAKigfDp.js",
+      "_QuizOverlay-B0ioXaR6.js",
       "_i18n-DoByrmTl.js",
-      "_TextOverlayLayer-C22irBAi.js",
+      "_TextOverlayLayer-udNnF7yG.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/avatar-3d.js",
@@ -685,7 +680,7 @@
       "_stage-handle-DHNcM7Em.js",
       "_ambient-CnaWjG1w.js",
       "resources/js/app.js",
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js",
+      "../../../node_modules/three/build/three.module.js",
       "_scene-animation-C_juPhwG.js",
       "_easing-HS2C6-zA.js",
       "_comic-america-DKlp7hw_.js",
@@ -800,7 +795,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-7LC2Ho2G.js",
+    "file": "assets/recorder-DJxXjrb0.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -846,7 +841,7 @@
     "src": "resources/js/timemap/voyage-ships.js",
     "isDynamicEntry": true,
     "imports": [
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js",
+      "../../../node_modules/three/build/three.module.js",
       "_GLTFLoader-Et3HGvr1.js",
       "_border-sweep-CXcOeeNb.js",
       "_map-chart-BuwiH5SB.js",
@@ -873,7 +868,7 @@
       "_sail-clip-CFVcg56q.js",
       "_map-chart-BuwiH5SB.js",
       "_scene-animation-C_juPhwG.js",
-      "../../../Users/bartslot/BartsAutomation/BartsDev/apps/historyportal.eu/node_modules/three/build/three.module.js",
+      "../../../node_modules/three/build/three.module.js",
       "_GLTFLoader-Et3HGvr1.js"
     ]
   }

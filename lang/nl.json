@@ -3457,5 +3457,10 @@
     "Only you and your editors can open it.": "Alleen jij en je medebewerkers kunnen de les openen.",
     "In this article": "In dit artikel",
     "Tags": "Tags",
-    "Keep reading": "Verder lezen"
+    "Keep reading": "Verder lezen",
+    "Question :n of :total": "Vraag :n van :total",
+    ":count points": ":count punten",
+    ":count in a row": ":count op rij",
+    "Context (optional, shown above the question)": "Context (optioneel, staat boven de vraag)",
+    "What your class needs to know first": "Wat je klas eerst moet weten"
 }

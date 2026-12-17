@@ -24,7 +24,7 @@ class StudentLessonController extends Controller
             ->whereHas('classrooms', function ($q) use ($student) {
                 $q->whereHas('students', fn($q2) => $q2->where('users.id', $student->id));
             })
-            ->with(['quizQuestions:id,lesson_id,order,type,question,image_path,options,points'])
+            ->with(['quizQuestions:id,lesson_id,order,type,context,question,image_path,options,points'])
             ->featuredFirst()
             ->latest()
             ->get()
@@ -69,6 +69,7 @@ class StudentLessonController extends Controller
                     'order'    => $q->order,
                     // 'open': the student types an answer (a string); nothing marks it right or wrong.
                     'type'     => $q->type ?? 'choice',
+                    'context'  => $q->context,
                     'question' => $q->question,
                     'image_url' => $q->image_path ? url($q->image_path) : null,
                     'options'  => $q->options,

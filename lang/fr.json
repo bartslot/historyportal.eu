@@ -3415,5 +3415,10 @@
     "Only you and your editors can open it.": "Seuls vous et vos coéditeurs pouvez l'ouvrir.",
     "In this article": "Dans cet article",
     "Tags": "Mots-clés",
-    "Keep reading": "Continuer la lecture"
+    "Keep reading": "Continuer la lecture",
+    "Question :n of :total": "Question :n sur :total",
+    ":count points": ":count points",
+    ":count in a row": ":count d'affilée",
+    "Context (optional, shown above the question)": "Contexte (facultatif, affiché au-dessus de la question)",
+    "What your class needs to know first": "Ce que votre classe doit savoir avant"
 }

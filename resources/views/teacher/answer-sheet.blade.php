@@ -30,6 +30,7 @@
         </div>
         @foreach ($questions as $i => $question)
             <div class="q">
+                @if ($question->context)<div>{{ $question->context }}</div>@endif
                 <div><strong>{{ $i + 1 }}.</strong> {{ $question->question }}</div>
                 <div class="bubbles">Ⓐ Ⓑ Ⓒ Ⓓ</div>
             </div>
