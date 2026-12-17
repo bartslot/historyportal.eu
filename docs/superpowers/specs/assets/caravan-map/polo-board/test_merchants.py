@@ -542,6 +542,18 @@ def sell_check():
     print('sell ok')
 
 
+def jade_check():
+    """Bart 12-17: jade was 4 coins from one market and a card could ask 3: every good costs 1 coin now, 1 jade a card at most."""
+    from play import Table
+    from polosim import PRODUCERS, VALUE
+
+    tb = Table([{'kind': 'human', 'name': 'A', 'token': 'A' * 20}], 5)
+    assert set(VALUE.values()) == {1} and PRODUCERS['tabriz'][1] == 3
+    objs = [o for pile in tb.piles for o in pile] + [o for t in tb.teams for o in t.objs]
+    assert objs and all(o[1]['jade'] <= 1 for o in objs)
+    print('jade ok')
+
+
 def actions_check():
     """Bart 12-09 (test): 2 actions a turn. Buying, a trade, taking a town and playing a special card use one;
     travel and free passages are free; bots keep to it too."""
@@ -600,6 +612,7 @@ if __name__ == '__main__':
     economy_check()
     actions_check()
     sell_check()
+    jade_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
