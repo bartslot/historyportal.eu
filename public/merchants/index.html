@@ -2299,6 +2299,8 @@ function handMenu(src, a) {         // Bart 12-07: "click your own card ... sele
     quickRow(`Bank: ${S.bank} ${a}s for 1`, a, b => act({ type: 'bank', give: a, get: b }),
       S.phase !== 'act' ? 'Take your cards first' : n < S.bank ? `You need ${S.bank} ${a} cards` : noAct() ? NOACT : null),
     ['More trades', () => openTrade('player', a), S.phase !== 'act' ? 'Take your cards first' : noAct() ? NOACT : null],
+    // Bart 12-17: broke after the robber, nothing to buy with: any card sells for a coin, anywhere, no action
+    ...(S.sell ? [[`Sell to the bank: ${plural(S.sell, 'coin')}`, () => act({ type: 'sell', animal: a }), S.phase !== 'act' ? 'Take your cards first' : null]] : []),
   ]);
 }
 function quickRow(label, a, fn, off) {     // a line of the other three cards: click the one you want
@@ -3008,9 +3010,9 @@ function rules() {
       'Every capital you own gives you its transport card each turn: Venice and Hormuz a boat, Konya and Isfahan a donkey, Damascus and Baghdad a camel, Constantinople and Tabriz a horse.',
       'A road costs cards of its land: horse for steppe, donkey for mountains, camel for desert, boat for sea and river. Long roads cost 2.',
       'You get 1 objective card. Hover it to see where its goods are sold. Buy only those goods, then bring them to its city: you earn its points (nobody can take them), 5 coins, 1 special card and a new objective: first an easy one, then a medium one, then hard ones that earn more. One delivery a turn: bring the next cargo in and it is delivered at the start of your next turn.',
-      'Goods cost coins: glass 2, silk 3, spices 3, jade 4. Every delivery pays 5 coins.',
+      'Every good costs 1 coin. Every delivery pays 5 coins.',
       'Coins buy transport cards (5 coins, in cities) and special cards (6 coins, a random one, 1 a turn).',
-      'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4. Every offer adds 20 seconds to your clock.',
+      'Trade: click a card in your hand and pick the card you want. A player swaps 1 for 1 (the first who says yes), the bank gives 1 for 4, or buys any card for 1 coin. Every offer adds 20 seconds to your clock.',
       'Free passage (Mountains, Steppe, Desert): one card lets you travel that land for free for the rest of your turn.',
       'Thief: take 1 transport card blind from another player. Saboteur: block a road with the one saboteur tile. A knight clears it, but then you cannot travel that turn. Another Saboteur moves the tile.',
       'Knights take capitals (1 for a free one, 2 for a rival\'s, 3 if fortified). Rivals who enter pay you tax.',

@@ -513,6 +513,64 @@ def economy_check():
     print('economy ok')
 
 
+def sell_check():
+    """Bart 12-17, game C85N stuck broke after the robber in Kayseri: any transport card sells to the bank for 1 coin,
+    in any town, without using an action (3 sales buy one spice)."""
+    from collections import Counter
+    from play import SELL, Nope, Table
+
+    seats = [{'kind': 'human', 'name': n, 'token': n * 20} for n in 'AB']
+    tb = Table(seats, 21)
+    try:
+        tb.act({'type': 'sell', 'animal': 'boat'})
+        raise AssertionError('sold before the draws')
+    except Nope:
+        pass
+    while tb.phase() == 'draw':
+        tb.act({'type': 'draw', 'i': None})
+    me = tb.you
+    me.coins, me.hand, acts, stack = 0, Counter(boat=3), tb.act_left(), len(tb.stack) + len(tb.discard)
+    for _ in range(3):
+        tb.act({'type': 'sell', 'animal': 'boat'})
+    assert SELL == 1 and me.coins == 3 and not me.hand['boat'] and tb.act_left() == acts
+    assert len(tb.stack) + len(tb.discard) == stack + 3 and tb.page()['sell'] == SELL
+    try:
+        tb.act({'type': 'sell', 'animal': 'boat'})
+        raise AssertionError('sold a card it does not hold')
+    except Nope:
+        pass
+    print('sell ok')
+
+
+def bot_sell_check():
+    """Bart 12-17 "make the bots sell cards too": a broke bot sells its most-held kind (keeping 2) to buy its goods."""
+    from collections import Counter
+    from play import Table
+    from polosim import KEEP
+
+    tb = Table([{'kind': 'human', 'name': 'A', 'token': 'A' * 20}], 5)
+    tb.opt.actions = 0
+    t = tb.teams[0]
+    t.town, t.objs, t.carry = 'tabriz', [('venice', Counter(jade=1))], Counter()
+    tb.stock['tabriz']['jade'], t.coins, t.hand = 3, 0, Counter(boat=5, horse=1)
+    assert tb.buy_goods(t) == 1 and t.carry['jade'] == 1 and t.coins == 0 and t.hand == Counter(boat=4, horse=1)
+    t.carry, t.coins, t.hand = Counter(), 0, Counter(boat=KEEP, horse=1)
+    assert tb.buy_goods(t) == 0 and t.hand == Counter(boat=KEEP, horse=1)      # nothing spare: keeps its cards
+    print('bot sell ok')
+
+
+def jade_check():
+    """Bart 12-17: jade was 4 coins from one market and a card could ask 3: every good costs 1 coin now, 1 jade a card at most."""
+    from play import Table
+    from polosim import PRODUCERS, VALUE
+
+    tb = Table([{'kind': 'human', 'name': 'A', 'token': 'A' * 20}], 5)
+    assert set(VALUE.values()) == {1} and PRODUCERS['tabriz'][1] == 3
+    objs = [o for pile in tb.piles for o in pile] + [o for t in tb.teams for o in t.objs]
+    assert objs and all(o[1]['jade'] <= 1 for o in objs)
+    print('jade ok')
+
+
 def actions_check():
     """Bart 12-09 (test): 2 actions a turn. Buying, a trade, taking a town and playing a special card use one;
     travel and free passages are free; bots keep to it too."""
@@ -570,6 +628,9 @@ if __name__ == '__main__':
     rules_check()
     economy_check()
     actions_check()
+    sell_check()
+    jade_check()
+    bot_sell_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
