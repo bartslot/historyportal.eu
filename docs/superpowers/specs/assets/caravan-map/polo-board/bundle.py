@@ -133,6 +133,12 @@ def main() -> None:
         im = Image.open(tpl / f'{part}.png').convert('RGBA')
         im = im.crop(im.getchannel('A').getbbox())
         im.resize((160, round(im.height * 160 / im.width)), Image.LANCZOS).save(OUT / 'ui' / f'{name}.webp', 'WEBP', quality=86)
+    # Bart 12-17: silk red and spices orange sat too close: silk = a purple roll, jade = a dark green cut gem (ChatGPT on
+    # #00FF00, keyed from the border only, since a per-pixel key eats a green gem); card pictures recoloured to match.
+    for good in ('silk', 'jade'):
+        im = Image.open(MEDIA / f'goods-v2/{"jade-gem" if good == "jade" else good}-cut.png').convert('RGBA')
+        im.resize((160, round(im.height * 160 / im.width)), Image.LANCZOS).save(OUT / 'ui' / f'good-{good}.webp', 'WEBP', quality=90)
+        webp(MEDIA / f'goods-v2/card-{"jade-gem" if good == "jade" else good}.png', OUT / 'pic' / f'{good}.webp', 480)
     # Bart 2026-12-07: delivery coins fly into an open bag by your seat. ChatGPT drew the bag on #00FF00 (keyed here, never its
     # own alpha); the flying coin is the single coin of his card template.
     green_key(MEDIA / 'ui/bag-open-green-silver.png', OUT / 'ui/bag.webp', 220)
