@@ -56,7 +56,8 @@ TOUR = [
     ('travel', '#sheet', 'act', 'walk',
      'Step two. A town with a ring around it is one you can reach. Click it, and your caravan sets off.'),
     ('trade', '#here', 'act', None,
-     'Trade here too. Buy the goods on your card with coins, or take the city with your knights. '
+     'Trade here too. Every good costs one coin: buy the goods on your card, or take the city with your knights. '
+     'Short of coins? Click a card in your hand and sell it to the bank for one coin. '
      'Travel and trade in any order until the clock runs out. You can deliver once a turn.'),
     ('special', '#forsale', 'act', None,
      'A special card costs six coins, and you can buy one a turn. It comes face down, so you never know which one you get. '
@@ -100,7 +101,8 @@ def build(seed: int) -> dict | None:
 def check(p: dict) -> None:
     """The script says numbers out loud: stop when the rules change under it."""
     said = {'rounds': (p['rounds'], 15), 'robber': (p['robber']['every'], 6), 'price': (p['price'], 6), 'capital': (p['cappts'], 2),
-            'robbed': (p['robber']['rob'], 50), 'picks': (p['draws_left'], 2)}
+            'robbed': (p['robber']['rob'], 50), 'picks': (p['draws_left'], 2), 'sell': (p['sell'], 1),
+            'goods': (max(g['price'] for g in p['here']['goods']), 1)}
     wrong = {k: v for k, v in said.items() if v[0] != v[1]}
     if wrong:
         raise SystemExit(f'the script no longer matches the rules (game, script): {wrong}')
