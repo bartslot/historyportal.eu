@@ -163,6 +163,8 @@ def level(obj: tuple) -> int:
 
 
 MAX_JADE = 1
+SELL = 1          # coins the bank pays for one transport card, any town, no action (Bart 12-17: broke after the robber)
+KEEP = 2          # a broke bot sells its most-held kind, never below this many of it (ponytail: no route check)
 
 
 def make_objectives(rng: random.Random, n: int = 15) -> list:
@@ -566,10 +568,28 @@ class Game:
         for _ in range(n):
             self.take_special(t)
 
+    def sell(self, t: Team, animal: str):
+        """The bank buys a transport card for SELL coin (players any time, bots when broke: Bart 12-17)."""
+        t.hand[animal] -= 1
+        self.discard.append(animal)
+        t.coins += SELL
+        self.bank_out += SELL
+
+    def sell_for(self, t: Team, coins: int):
+        """A bot short of coins for the goods here sells spare cards: its most-held kind, never below KEEP of it."""
+        while t.coins < coins:
+            animal, n = max(t.hand.items(), key=lambda x: x[1], default=(None, 0))
+            if n <= KEEP:
+                return
+            self.sell(t, animal)
+
     def buy_goods(self, t: Team) -> int:
         bought = 0
         if t.town == t.obj[0]:
             return 0
+        need = sum(VALUE[g] * min(n, self.stock[t.town][g]) for g, n in self.missing(t).items())
+        if need and self.act_left():
+            self.sell_for(t, need)
         for g, n in self.missing(t).items():
             k = min(n, self.stock[t.town][g], t.coins // VALUE[g], self.act_left())
             if k:

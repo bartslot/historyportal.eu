@@ -20,7 +20,7 @@ try:
 except ImportError:
     build = None
 import polosim
-from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, STACK, STUCK, VALUE, Game, Team
+from polosim import ANIMAL, EDGES, INCOME, PASS, PRODUCERS, REGIONS, SELL, STACK, STUCK, VALUE, Game, Team
 from places import RIVER, ROADS, SEA, TOWNS
 
 # Card picture numbers from specs/2026-12-06-caravan-v4-card-art.md
@@ -73,7 +73,6 @@ def cards_text(cards: dict) -> str:
 ACTIONS = 2                      # Bart 12-09 (test): actions a turn in a new game; see Game.act_left
 ACTS = ('goods', 'buycard', 'special', 'bank', 'offer', 'claim', 'fortify', 'thief', 'sabotage', 'clear')
 PLAY_ANY_TIME = ('thief', 'pass', 'sabotage', 'clear', 'claim', 'fortify')   # special cards, also before the draws are done
-SELL = 1          # coins the bank pays for one transport card, any town, no action (Bart 12-17: broke after the robber)
 BANK = 4          # cards the bank takes for 1 card of your choice (Bart 12-09: going far costs more; was 3)
 BOARD = 3         # 2: Kashan folded into Isfahan; 3: every close pair folded (Bart, 2026-12-07)
 TRADE_SECS, TRADE_BONUSES = 20, 3   # an offer adds 20 s to the clock, at most 3 times a turn (Bart 12-07)
@@ -469,10 +468,10 @@ class Table(Game):
         t = self.you
         if animal not in STACK or not t.hand[animal]:
             raise Nope(f'You have no {animal} card to sell.')
-        t.hand[animal] -= 1
-        self.discard.append(animal)
-        t.coins += SELL
-        self.bank_out += SELL
+        self.sell(t, animal)
+
+    def sell(self, t: Team, animal: str):
+        super().sell(t, animal)
         self.say(f'{self.label(t)} sells a {animal} card to the bank for {SELL} coin.')
         self.step('sell', t, card=animal, coins=SELL)
 

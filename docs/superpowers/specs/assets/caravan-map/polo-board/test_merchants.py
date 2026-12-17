@@ -542,6 +542,23 @@ def sell_check():
     print('sell ok')
 
 
+def bot_sell_check():
+    """Bart 12-17 "make the bots sell cards too": a broke bot sells its most-held kind (keeping 2) to buy its goods."""
+    from collections import Counter
+    from play import Table
+    from polosim import KEEP
+
+    tb = Table([{'kind': 'human', 'name': 'A', 'token': 'A' * 20}], 5)
+    tb.opt.actions = 0
+    t = tb.teams[0]
+    t.town, t.objs, t.carry = 'tabriz', [('venice', Counter(jade=1))], Counter()
+    tb.stock['tabriz']['jade'], t.coins, t.hand = 3, 0, Counter(boat=5, horse=1)
+    assert tb.buy_goods(t) == 1 and t.carry['jade'] == 1 and t.coins == 0 and t.hand == Counter(boat=4, horse=1)
+    t.carry, t.coins, t.hand = Counter(), 0, Counter(boat=KEEP, horse=1)
+    assert tb.buy_goods(t) == 0 and t.hand == Counter(boat=KEEP, horse=1)      # nothing spare: keeps its cards
+    print('bot sell ok')
+
+
 def jade_check():
     """Bart 12-17: jade was 4 coins from one market and a card could ask 3: every good costs 1 coin now, 1 jade a card at most."""
     from play import Table
@@ -613,6 +630,7 @@ if __name__ == '__main__':
     actions_check()
     sell_check()
     jade_check()
+    bot_sell_check()
     for seed in range(6):
         f = game(seed)
         print('game', seed, 'over in round', f['round'], 'scores', [t['score'] for t in f['teams']],
