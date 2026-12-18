@@ -426,6 +426,8 @@ class Lesson extends Model
             ->where('id', '!=', $this->id)
             ->whereIn('status', [LessonStatus::Published, LessonStatus::Previewable])
             ->whereNotNull('lesson_code')
+            // The player's language switch must not offer a version its own code check turns away.
+            ->openByCode()
             ->has('scenes')
             ->orderBy('language')
             ->get();

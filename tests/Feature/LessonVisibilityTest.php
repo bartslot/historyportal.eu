@@ -67,4 +67,32 @@ class LessonVisibilityTest extends TestCase
 
         $this->actingAs($teacher)->get(route('lesson.play', 'PRIVAT'))->assertOk();
     }
+
+    public function test_a_private_lesson_cannot_be_copied_by_another_teacher_even_if_it_was_shared(): void
+    {
+        $owner = User::factory()->create();
+        $lesson = $this->lesson($owner, LessonVisibility::Private, 'PRIVAT');
+        $lesson->update(['is_public' => true]);
+        $sharing = app(\App\Services\LessonSharing::class);
+
+        $this->assertFalse($sharing->mayCopy($lesson->fresh(), User::factory()->create()));
+        $this->assertTrue($sharing->mayCopy($lesson->fresh(), $owner));
+
+        $lesson->update(['visibility' => LessonVisibility::Public]);
+        $this->assertTrue($sharing->mayCopy($lesson->fresh(), User::factory()->create()));
+    }
+
+    public function test_the_language_switch_leaves_out_a_private_translation(): void
+    {
+        $teacher = User::factory()->create();
+        $english = $this->lesson($teacher, LessonVisibility::Public, 'ENGLSH');
+        $dutch = $this->lesson($teacher, LessonVisibility::Private, 'DUTCHH');
+        $english->update(['translation_group' => 'g1', 'language' => 'en']);
+        $dutch->update(['translation_group' => 'g1', 'language' => 'nl']);
+
+        $this->assertSame([], $english->fresh()->translations()->pluck('lesson_code')->all());
+
+        $dutch->update(['visibility' => LessonVisibility::Unlisted]);
+        $this->assertSame(['DUTCHH'], $english->fresh()->translations()->pluck('lesson_code')->all());
+    }
 }

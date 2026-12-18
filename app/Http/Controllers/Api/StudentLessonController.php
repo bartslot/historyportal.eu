@@ -21,6 +21,8 @@ class StudentLessonController extends Controller
         $student = $request->user();
 
         $lessons = Lesson::published()
+            // Private is the owner's and the editors' alone (LessonVisibility), even when assigned to a class.
+            ->openByCode()
             ->whereHas('classrooms', function ($q) use ($student) {
                 $q->whereHas('students', fn($q2) => $q2->where('users.id', $student->id));
             })
@@ -45,7 +47,7 @@ class StudentLessonController extends Controller
             ->whereHas('students', fn($q) => $q->where('users.id', $student->id))
             ->exists();
 
-        if (! $hasAccess || $lesson->status->value !== 'published') {
+        if (! $hasAccess || $lesson->status->value !== 'published' || $lesson->visibility === \App\Enums\LessonVisibility::Private) {
             return response()->json(['message' => 'Lesson not found'], 404);
         }
 
