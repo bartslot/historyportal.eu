@@ -37,7 +37,8 @@ class ArticleController extends Controller
 
     public function show(Request $request): View
     {
-        $article = $this->wordpress->post((string) $request->route('slug'));
+        $slug = (string) $request->route('slug');
+        $article = OwnArticles::find($slug) ?? $this->wordpress->post($slug);
 
         abort_if($article === null, 404);
 

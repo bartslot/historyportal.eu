@@ -219,11 +219,15 @@ class WordPressArticlesTest extends TestCase
             && str_contains(urldecode($request->url()), '_embedded'));
     }
 
-    public function test_an_empty_feed_keeps_articles_out_of_the_sitemap(): void
+    public function test_an_empty_feed_leaves_only_our_own_articles_in_the_sitemap(): void
     {
         $this->fakeWordPress([]);
 
-        $this->assertStringNotContainsString('/articles', $this->get(route('sitemap'))->getContent());
+        // The articles written in this repo (resources/articles) are all that is left to list.
+        $this->assertSame(
+            \App\Support\OwnArticles::written()->count(),
+            substr_count($this->get(route('sitemap'))->getContent(), '/articles/'),
+        );
     }
 
     public function test_reading_time_rounds_up_at_two_hundred_words_a_minute(): void
@@ -281,7 +285,8 @@ class WordPressArticlesTest extends TestCase
         $html = $this->get(route('public.articles'))->assertOk()->getContent();
 
         $this->assertSame(3, substr_count($html, 'data-article-featured'));
-        $this->assertSame(3, substr_count($html, 'data-article-row'));   // the other posts and our own article
+        // the two other posts and our own articles
+        $this->assertSame(2 + \App\Support\OwnArticles::all()->count(), substr_count($html, 'data-article-row'));
     }
 
     public function test_wordpress_is_asked_only_for_published_posts(): void

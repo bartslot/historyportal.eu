@@ -68,11 +68,11 @@ SPECIALS = Counter({'knight': 15, 'fortify': 6, 'pass_mountains': 2, 'pass_stepp
                     'saboteur': 3})   # Bart 2026-12-07: the Saboteur blocks a road with the one tile until a knight clears it
 # Bart 12-09: "You should buy goods with transport cards ... 2 horses for 1 jade", "Camels, they equal silk": a good costs
 # 2 cards of its colour, so coins only come in by delivering (and taxes). It was coins: 2/3/3/4.
-VALUE = {'glass': 2, 'silk': 3, 'spices': 3, 'jade': 4}     # coins (Bart 12-09 play test: "Coins"; 2 cards of the good's colour was not logical)
+VALUE = {'glass': 1, 'silk': 1, 'spices': 1, 'jade': 1}     # Bart 12-17: "make jade cost 1, and the rest as well" (was 2/3/3/4); coins (Bart 12-09 play test: "Coins"; 2 cards of the good's colour was not logical)
 PAY = {'glass': 3, 'silk': 5, 'spices': 6, 'jade': 8}                  # draft, paid a good on delivery
 PRODUCERS = {'venice': ('glass', 3, 1), 'damascus': ('glass', 3, 1),        # Bart 12-07: no glass in Aleppo
              'yazd': ('silk', 3, 1), 'isfahan': ('silk', 3, 1), 'hormuz': ('spices', 4, 2),
-             'tabriz': ('jade', 2, 1)}                                 # good, stock, restock a round (draft)
+             'tabriz': ('jade', 3, 1)}   # Bart 12-17: one jade market, so 3 in stock (was 2)                                 # good, stock, restock a round (draft)
 REGIONS = {'venice': ['venice', 'ragusa', 'modon'],
            'constantinople': ['constantinople', 'thessalonica', 'negroponte', 'sinope'],
            'konya': ['konya', 'kayseri'], 'damascus': ['damascus', 'aleppo'],     # Bart 12-07: Aleppo a normal city
@@ -162,6 +162,11 @@ def level(obj: tuple) -> int:
     return 0 if r <= EASY else 2 if r >= HARD else 1
 
 
+MAX_JADE = 1
+SELL = 1          # coins the bank pays for one transport card, any town, no action (Bart 12-17: broke after the robber)
+KEEP = 2          # a broke bot sells its most-held kind, never below this many of it (ponytail: no route check)
+
+
 def make_objectives(rng: random.Random, n: int = 15) -> list:
     """The three piles of objective cards, n each."""
     piles = [deque(), deque(), deque()]
@@ -169,7 +174,8 @@ def make_objectives(rng: random.Random, n: int = 15) -> list:
         dest = rng.choice(CITIES)
         kinds = rng.sample(list(VALUE), rng.choice((1, 2)))
         cargo = Counter(kinds[i % len(kinds)] for i in range(rng.choice((2, 3))))
-        if PRODUCERS.get(dest, (None,))[0] in cargo or reach((dest, cargo)) < MIN_REACH:
+        # Bart 12-17 "we don't have a choice and get stuck if we need to buy jade": one market only, so 1 jade a card at most
+        if PRODUCERS.get(dest, (None,))[0] in cargo or reach((dest, cargo)) < MIN_REACH or cargo['jade'] > MAX_JADE:
             continue
         pile = piles[level((dest, cargo))]
         if len(pile) < n:
@@ -562,10 +568,28 @@ class Game:
         for _ in range(n):
             self.take_special(t)
 
+    def sell(self, t: Team, animal: str):
+        """The bank buys a transport card for SELL coin (players any time, bots when broke: Bart 12-17)."""
+        t.hand[animal] -= 1
+        self.discard.append(animal)
+        t.coins += SELL
+        self.bank_out += SELL
+
+    def sell_for(self, t: Team, coins: int):
+        """A bot short of coins for the goods here sells spare cards: its most-held kind, never below KEEP of it."""
+        while t.coins < coins:
+            animal, n = max(t.hand.items(), key=lambda x: x[1], default=(None, 0))
+            if n <= KEEP:
+                return
+            self.sell(t, animal)
+
     def buy_goods(self, t: Team) -> int:
         bought = 0
         if t.town == t.obj[0]:
             return 0
+        need = sum(VALUE[g] * min(n, self.stock[t.town][g]) for g, n in self.missing(t).items())
+        if need and self.act_left():
+            self.sell_for(t, need)
         for g, n in self.missing(t).items():
             k = min(n, self.stock[t.town][g], t.coins // VALUE[g], self.act_left())
             if k:

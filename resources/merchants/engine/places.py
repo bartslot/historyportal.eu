@@ -146,4 +146,4 @@ LAND_FIX = {
     ('thessalonica', 'constantinople'): ['steppe'] * 3, # the Via Egnatia across the Thracian plain
 }
 
-GOODS = {'glass': '#1f6f9a', 'silk': '#b02a6b', 'spices': '#b5401f', 'jade': '#2f7d5b'}
+GOODS = {'glass': '#1f6f9a', 'silk': '#6b3fa0', 'spices': '#b5401f', 'jade': '#1f6b3a'}   # Bart 12-17: silk purple, jade dark green
