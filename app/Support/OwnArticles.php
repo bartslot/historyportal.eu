@@ -32,16 +32,14 @@ final class OwnArticles
     }
 
     /**
-     * The articles in resources/articles, newest first.
+     * The articles in resources/articles; the articles page does the sorting.
      *
      * @return Collection<int,array<string,mixed>>
      */
     public static function written(): Collection
     {
         return collect(glob(resource_path('articles/*.php')) ?: [])
-            ->map(fn (string $file) => self::normalise(basename($file, '.php'), require $file))
-            ->sortByDesc('published_at')
-            ->values();
+            ->map(fn (string $file) => self::normalise(basename($file, '.php'), require $file));
     }
 
     /**
@@ -50,24 +48,22 @@ final class OwnArticles
      */
     private static function normalise(string $slug, array $spec): array
     {
-        $html = ArticleHtml::anchorHeadings(Str::markdown((string) $spec['markdown']));
-        $published = Carbon::parse((string) $spec['published_at']);
-        $image = $spec['image'] ?? null;
+        $html = ArticleHtml::anchorHeadings(Str::markdown($spec['markdown']));
+        $published = Carbon::parse($spec['published_at']);
 
         return [
             'slug' => $slug,
-            'title' => (string) $spec['title'],
-            'excerpt' => (string) $spec['excerpt'],
+            'title' => $spec['title'],
+            'excerpt' => $spec['excerpt'],
             'html' => $html,
             'contents' => ArticleHtml::contents($html),
             'faq' => ArticleHtml::faq($html),
-            'tags' => (array) ($spec['tags'] ?? []),
+            'tags' => $spec['tags'],
             'reading_minutes' => max(1, (int) ceil(str_word_count(strip_tags($html)) / 200)),
             'published_at' => $published,
-            'updated_at' => isset($spec['updated_at']) ? Carbon::parse((string) $spec['updated_at']) : $published,
-            'source_url' => '',
-            'language' => (string) ($spec['language'] ?? 'en'),
-            'image' => $image ? url((string) $image) : null,
+            'updated_at' => $published,
+            'language' => $spec['language'],
+            'image' => url($spec['image']),
         ];
     }
 

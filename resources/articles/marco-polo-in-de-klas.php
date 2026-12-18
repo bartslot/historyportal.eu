@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * An article written in this repo rather than in WordPress (see App\Support\OwnArticles::written).
  * Markdown body; pictures live in public/blog/<slug>/. Children in the class photos are seen from
- * behind or cropped out; ask the school again before adding a photo with faces.
+ * behind or cropped out; a photo with faces was left out. Ask the school before adding one.
  */
 
 return [
@@ -29,8 +29,6 @@ Je zag het meteen: vragen als "waar zijn we nu?" en "wat is er met China gebeurd
 ## Tweede keer: wat heb je geleerd?
 
 In de tweede ronde voegden we open vragen toe. Geen meerkeuze, maar een vraag als "Wat heb je geleerd over de reis van Marco Polo?" die elke leerling in eigen woorden typt. Er zijn geen punten te halen. Na afloop ziet de docent alle antwoorden bij elkaar, met een modelantwoord ernaast.
-
-<figure><img src="/blog/marco-polo-in-de-klas/marco-polo-klas-laptops.webp" alt="Leerlingen volgen de reis op hun eigen laptop" loading="lazy"><figcaption>Elke leerling volgt de reis op een eigen laptop.</figcaption></figure>
 
 De antwoorden lieten precies zien waar het verhaal bleef hangen en waar het te veel werd.
 
