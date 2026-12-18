@@ -44,10 +44,10 @@ class ArticleController extends Controller
 
         return view('marketing.articles.show', [
             'article' => $article,
-            // Keep reading: our own posts in the reader's language first, then newest first, without the one on screen.
+            // Keep reading: our own posts in this article's language first (all() is newest first), without the one on screen.
             'more' => OwnArticles::all()
                 ->reject(fn (array $other) => $other['slug'] === $article['slug'])
-                ->sortBy(fn (array $other) => [$other['language'] !== $article['language'], -$other['published_at']->getTimestamp()])
+                ->sortBy(fn (array $other) => $other['language'] !== $article['language'])
                 ->take(3)->values(),
         ]);
     }

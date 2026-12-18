@@ -67,17 +67,12 @@ final class OwnArticles
     public static function written(): Collection
     {
         return collect(glob(resource_path('articles/*.php')) ?: [])
-            ->map(fn (string $file) => self::markdown(basename($file, '.php'), require $file));
-    }
+            ->map(function (string $file) {
+                $spec = require $file;
 
-    /**
-     * @param  array<string,mixed>  $spec
-     * @return array<string,mixed>
-     */
-    private static function markdown(string $slug, array $spec): array
-    {
-        return self::fields($slug, $spec['title'], $spec['published_at'], $spec['excerpt'], url($spec['image']),
-            $spec['tags'], Str::markdown($spec['markdown']), $spec['language']);
+                return self::post(basename($file, '.php'), $spec['title'], $spec['published_at'], $spec['excerpt'],
+                    url($spec['image']), $spec['tags'], body: Str::markdown($spec['markdown']), language: $spec['language']);
+            });
     }
 
     /** The post to read on /blog/{slug}, or null when the slug is not one of ours. */
@@ -87,15 +82,9 @@ final class OwnArticles
     }
 
     /** @return array<string,mixed> */
-    private static function post(string $slug, string $title, string $date, string $excerpt, ?string $image, array $tags, ?string $video = null, ?string $metaTitle = null): array
+    private static function post(string $slug, string $title, string $date, string $excerpt, ?string $image, array $tags, ?string $video = null, ?string $metaTitle = null, ?string $body = null, string $language = 'en'): array
     {
-        return self::fields($slug, $title, $date, $excerpt, $image, $tags, self::body($slug), 'en', $video, $metaTitle);
-    }
-
-    /** @return array<string,mixed> */
-    private static function fields(string $slug, string $title, string $date, string $excerpt, ?string $image, array $tags, string $body, string $language, ?string $video = null, ?string $metaTitle = null): array
-    {
-        $html = ArticleHtml::anchorHeadings($body);
+        $html = ArticleHtml::anchorHeadings($body ?? self::body($slug));
 
         return [
             'id' => 0,

@@ -242,9 +242,7 @@ class WordPressArticlesTest extends TestCase
         $this->fakeWordPress([]);
 
         // The house rules hold for the Blade posts; a markdown article (a class report) is its own kind.
-        $markdown = \App\Support\OwnArticles::written()->pluck('slug')->all();
-
-        foreach (\App\Support\OwnArticles::all()->filter(fn (array $post) => isset($post['html']) && ! in_array($post['slug'], $markdown, true)) as $post) {
+        foreach (\App\Support\OwnArticles::all()->whereNotNull('html')->whereNotIn('slug', \App\Support\OwnArticles::written()->pluck('slug')) as $post) {
             $this->assertGreaterThan(700, str_word_count(\App\Support\ArticleHtml::plain($post['html'])), $post['slug']);
             $this->assertGreaterThanOrEqual(4, count($post['faq']), $post['slug'].' closes on its questions');
             $this->assertGreaterThanOrEqual(2, substr_count($post['html'], '/blog/'), $post['slug'].' links to other posts');
