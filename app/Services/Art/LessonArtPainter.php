@@ -88,7 +88,7 @@ class LessonArtPainter
             'width' => $w,
             'height' => $h,
         ]);
-        $lesson->update(['asset_shelf' => [...LessonAssets::shelf($lesson), ['key' => 'svg:'.$asset->id, 'type' => $row->type]]]);
+        LessonAssets::changeShelf($lesson, fn (array $shelf) => [...$shelf, ['key' => 'svg:'.$asset->id, 'type' => $row->type]]);
         $row->update(['status' => LessonArtRequest::READY, 'svg_asset_id' => $asset->id, 'error' => null]);
     }
 

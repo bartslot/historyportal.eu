@@ -7,8 +7,11 @@ namespace App\Services\Editor;
 use App\Models\Lesson;
 use App\Models\Scene;
 use App\Models\SvgAsset;
+use App\Services\SceneLayers;
 use App\Services\Stage25d\LibraryBundle;
+use App\Services\Support\SceneSplit;
 use App\Support\MediaUrl;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Every picture a lesson uses, once each, with the scenes it is in: the editor's Assets tab ("In this lesson",
@@ -56,6 +59,49 @@ final class LessonAssets
                 : null,
             (array) ($lesson->asset_shelf ?? []),
         )));
+    }
+
+    /**
+     * Change the shelf under a row lock, reading it fresh: an import, a pick from the library and a finished
+     * Generate art job can land at the same moment, and none may drop what another added.
+     *
+     * @param  callable(list<array{key:string,type:?string}>): list<array{key:string,type:?string}>  $change
+     * @return list<array{key:string,type:?string}>
+     */
+    public static function changeShelf(Lesson $lesson, callable $change): array
+    {
+        $shelf = DB::transaction(function () use ($lesson, $change): array {
+            $fresh = Lesson::query()->whereKey($lesson->getKey())->lockForUpdate()->firstOrFail();
+            $shelf = array_values($change(self::shelf($fresh)));
+            $fresh->update(['asset_shelf' => $shelf]);
+
+            return $shelf;
+        });
+        $lesson->asset_shelf = $shelf;
+        $lesson->syncOriginalAttribute('asset_shelf');
+
+        return $shelf;
+    }
+
+    /**
+     * The scene's shots once $path is its backdrop: every shot's old picture and cover go, the pictures placed on
+     * top stay. A split scene changes its first panel only (the scene's own picture). Null when nothing is placed
+     * on a standard scene: the flat picture is all it needs. Same rule as the editor's own picture swap.
+     */
+    public static function backdropShots(Scene $scene, string $path): ?array
+    {
+        $shots = array_values((array) ($scene->shots ?? []));
+        $figures = fn (array $shot): array => array_values(array_filter((array) ($shot['layers'] ?? []), fn ($l) => ($l['asset_id'] ?? null) !== null));
+        if (SceneSplit::of($scene->config)) {
+            $shot = (array) ($shots[0] ?? []);
+            unset($shot['image_path'], $shot['bg_path'], $shot['hero_path']);
+            $shots[0] = array_merge($shot, SceneLayers::shot($path, $figures($shot)), ['order' => 0]);
+
+            return $shots;
+        }
+        $placed = $figures((array) ($shots[0] ?? []));
+
+        return $placed === [] ? null : [SceneLayers::shot($path, $placed)];
     }
 
     /** @return array{items: list<array<string,mixed>>, scenes: list<array<string,mixed>>} */

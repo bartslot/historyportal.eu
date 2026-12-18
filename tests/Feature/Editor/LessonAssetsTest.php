@@ -142,6 +142,24 @@ class LessonAssetsTest extends TestCase
         $this->assertArrayNotHasKey('backdrop', $two->fresh()->config);
     }
 
+    public function test_set_backdrop_replaces_the_old_picture_in_the_shots_and_keeps_what_is_placed_on_it(): void
+    {
+        $this->scene(1, ['image_path' => 'lessons/1/deck.webp']);
+        $two = $this->scene(2, ['image_path' => 'lessons/1/other.webp', 'shots' => [[
+            'order' => 0, 'image_path' => 'lessons/1/other.webp',
+            'layers' => [['asset_id' => null, 'src' => 'lessons/1/other.webp', 'depth' => 0.1], ['asset_id' => 77, 'x' => 30.0]],
+        ]]]);
+
+        Livewire::actingAs($this->lesson->teacher)->test(LessonAssetsPanel::class, ['lessonId' => $this->lesson->id])
+            ->call('setBackdrop', $two->id, 'img:lessons/1/deck.webp');
+
+        $shot = $two->fresh()->shots[0];
+        $this->assertSame('lessons/1/deck.webp', $shot['image_path']);
+        $this->assertStringNotContainsString('other.webp', json_encode($shot), 'the old backdrop is gone from the shot');
+        $this->assertSame(77, $shot['layers'][1]['asset_id'], 'the placed picture stays on top');
+        $this->assertCount(2, $shot['layers']);
+    }
+
     public function test_another_teacher_cannot_open_the_lesson_assets(): void
     {
         Livewire::actingAs(User::factory()->create())->test(LessonAssetsPanel::class, ['lessonId' => $this->lesson->id])->assertForbidden();
@@ -184,6 +202,10 @@ class LessonAssetsTest extends TestCase
             protected function make(string $prompt, string $size, bool $transparent, array $images): string
             {
                 $this->calls[] = compact('prompt', 'transparent', 'images');
+                if (count($this->calls) === 2) {
+                    // The teacher adds a picture from the library while the colour pass runs.
+                    Lesson::query()->firstOrFail()->update(['asset_shelf' => [['key' => 'svg:424242', 'type' => null]]]);
+                }
                 $im = imagecreatetruecolor(40, 60);
                 imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
                 imagefilledrectangle($im, 0, 0, 39, 5, imagecolorallocate($im, 0, 0, 0));   // about 10% ink
@@ -211,5 +233,6 @@ class LessonAssetsTest extends TestCase
         $this->assertSame('prop', $item['type']);
         $this->assertSame([], $item['scenes']);
         $this->assertSame('History Lines', $item['style']);
+        $this->assertSame(['svg:424242', 'svg:'.$row->svg_asset_id], array_column(LessonAssets::shelf($this->lesson->fresh()), 'key'), 'what was added meanwhile stays');
     }
 }

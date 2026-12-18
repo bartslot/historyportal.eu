@@ -137,18 +137,19 @@ class LessonAssets extends Component
      */
     public function addToLesson(array $keys): int
     {
-        $lesson = $this->lesson();
-        $shelf = Assets::shelf($lesson);
-        $have = array_column($shelf, 'key');
+        $keys = array_values(array_filter(array_slice(array_values(array_filter($keys, 'is_string')), 0, self::PAGE), fn ($key) => $this->exists($key)));
         $added = 0;
-        foreach (array_slice(array_values(array_filter($keys, 'is_string')), 0, self::PAGE) as $key) {
-            if (! in_array($key, $have, true) && $this->exists($key)) {
-                $shelf[] = ['key' => $key, 'type' => null];
-                $have[] = $key;
-                $added++;
+        Assets::changeShelf($this->lesson(), function (array $shelf) use ($keys, &$added): array {
+            $have = array_column($shelf, 'key');
+            foreach (array_unique($keys) as $key) {
+                if (! in_array($key, $have, true)) {
+                    $shelf[] = ['key' => $key, 'type' => null];
+                    $added++;
+                }
             }
-        }
-        $lesson->update(['asset_shelf' => $shelf]);
+
+            return $shelf;
+        });
 
         return $added;
     }
@@ -156,8 +157,7 @@ class LessonAssets extends Component
     /** Take a picture off the shelf. One a scene shows stays in the lesson: it is listed for that scene. */
     public function removeFromLesson(string $key): void
     {
-        $lesson = $this->lesson();
-        $lesson->update(['asset_shelf' => array_values(array_filter(Assets::shelf($lesson), fn ($row) => $row['key'] !== $key))]);
+        Assets::changeShelf($this->lesson(), fn (array $shelf) => array_filter($shelf, fn ($row) => $row['key'] !== $key));
     }
 
     /** Import: the teacher's own picture, kept with this lesson, on its shelf with the type they chose. */
@@ -181,7 +181,8 @@ class LessonAssets extends Component
             'height' => $h,
         ]);
         $key = 'svg:'.$asset->id;
-        $lesson->update(['asset_shelf' => [...Assets::shelf($lesson), ['key' => $key, 'type' => $this->importType]]]);
+        $type = $this->importType;
+        Assets::changeShelf($lesson, fn (array $shelf) => [...$shelf, ['key' => $key, 'type' => $type]]);
         $this->reset('importFile');
 
         return $key;
@@ -209,11 +210,14 @@ class LessonAssets extends Component
             } else {
                 $scene->update(['image_path' => $asset->svg_path, 'config' => array_diff_key((array) ($scene->config ?? []), ['backdrop' => 1, 'backdrop_depth' => 1])]);
             }
+            $scene->refresh();
+            $scene->update(['shots' => Assets::backdropShots($scene, (string) $scene->image_path)]);
 
             return true;
         }
         if (str_starts_with($key, 'img:') && in_array($key, array_column(Assets::for($lesson)['items'], 'key'), true)) {
-            $scene->update(['image_path' => substr($key, 4), 'config' => array_diff_key((array) ($scene->config ?? []), ['backdrop' => 1, 'backdrop_depth' => 1])]);
+            $path = substr($key, 4);
+            $scene->update(['image_path' => $path, 'shots' => Assets::backdropShots($scene, $path), 'config' => array_diff_key((array) ($scene->config ?? []), ['backdrop' => 1, 'backdrop_depth' => 1])]);
 
             return true;
         }
