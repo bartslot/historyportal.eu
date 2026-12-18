@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 /* The information-card design language, synced from Figma. See .claude/skills/history-portal-ui. */
 @import './brand-kit.css';
+@import './quiz-paper.css';
 @plugin "daisyui";
 
 [x-cloak] { display: none !important; }
@@ -26,6 +27,66 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+
+/* ─── Light theme: the blog and the About page (Bart, 2026-12-15: white and light grey) ───
+   Everything else, the lessons and the player among it, stays on the dark theme below. A page
+   asks for this one with <x-layouts.landing theme="light">. Same amber; ink for text. */
+@plugin "daisyui/theme" {
+    name: "learningportal-light";
+    default: false;
+    prefersdark: false;
+    color-scheme: light;
+
+    --color-base-100:         #ffffff;
+    --color-base-200:         #f5f5f5;               /* light grey: cards, bands */
+    --color-base-300:         #e5e5e5;               /* hairlines, borders */
+    --color-base-content:     oklch(21% 0.034 264);  /* #0f172a slate-900: text */
+
+    --color-primary:          oklch(76.9% 0.188 70.08);  /* amber-500, the brand amber */
+    --color-primary-content:  oklch(9% 0.022 264);
+    --color-secondary:        oklch(76.9% 0.188 70.08);
+    --color-secondary-content: oklch(9% 0.022 264);
+    --color-accent:           oklch(50% 0.134 242);  /* sky-700: readable on white */
+    --color-accent-content:   #ffffff;
+    --color-neutral:          oklch(21% 0.034 264);
+    --color-neutral-content:  #ffffff;
+    --color-info:             oklch(50% 0.134 242);
+    --color-info-content:     #ffffff;
+    --color-success:          oklch(52% 0.14 150);
+    --color-success-content:  #ffffff;
+    --color-warning:          oklch(66% 0.17 60);
+    --color-warning-content:  oklch(9% 0.022 264);
+    --color-error:            oklch(55% 0.22 27);
+    --color-error-content:    #ffffff;
+    --color-link:             oklch(21% 0.034 264);  /* ink: amber text on white fails AA */
+
+    --radius-selector: 0.5rem;
+    --radius-field:    0.5rem;
+    --radius-box:      0.75rem;
+    --size-selector: 0.25rem;
+    --size-field:    0.25rem;
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+}
+
+/* The shared header, footer and article markup name white outright, because every page was dark
+   when they were written. On a light page those few classes mean "the text colour". */
+.landing-light { background: var(--color-base-100); color: var(--color-base-content); }
+/* A block that keeps the dark theme on a light page (the product tour's screenshots, the amber
+   band on About) says data-theme="learningportal" and is left alone. */
+.landing-light :is(h1, h2, h3, h4, .text-white):not([data-theme="learningportal"], [data-theme="learningportal"] *),
+.landing-light .hover\:text-white:hover { color: var(--color-base-content); }
+.landing-light .border-white\/10:not([data-theme="learningportal"], [data-theme="learningportal"] *) { border-color: var(--color-base-300); }
+/* Half-strength ink on white is 3.9:1; small labels need 4.5. */
+.landing-light .text-base-content\/50:not([data-theme="learningportal"] *) { color: color-mix(in oklab, var(--color-base-content) 64%, transparent); }
+.landing-light .site-header__logo img { filter: brightness(0); }
+.landing-light .site-nav__link { color: color-mix(in oklab, var(--color-base-content) 72%, transparent); }
+.landing-light .site-nav__link:hover,
+.landing-light .site-nav__link:focus-visible { color: var(--color-base-content); }
+.landing-light .site-nav__action { color: var(--color-base-content); border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent); }
+.landing-light .site-nav__action:hover { background-color: var(--color-base-200); border-color: var(--color-base-content); }
+.landing-light #contact { background: var(--color-base-200); }
 
 /* ─── Learning Portal Theme ──────────────────────────────────────────── */
 @plugin "daisyui/theme" {
@@ -702,6 +763,12 @@
     }
     .card:hover {
         border-color: rgba(255,255,255,0.16);
+    }
+    /* On a light page (blog, About) a card is light grey with a grey hairline. */
+    .landing-light .card,
+    .landing-light .card:hover {
+        background: var(--color-base-200);
+        border-color: var(--color-base-300);
     }
     /* A panel host keeps a .card's layout and none of its chrome: its look is the .lp-panel-surface
        child. A leftover gradient or hairline would paint the gap around the panel. background:none
@@ -2143,6 +2210,22 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     .qz-question, .qz-ghost-out {
         animation: none;
     }
+}
+
+/* The quiz on a short stage: a phone in landscape is about 375 px high and the card was 520, so
+   the question and the score were cut off with no way to scroll (Bart 12-16). The card never
+   outgrows the stage, the four answers sit two by two, and every answer keeps a 44 px touch row. */
+@media (max-height: 480px) {
+    .qz-card {
+        max-height: calc(var(--lp-stage-h, 100vh) - 0.5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0.75rem 1.5rem;
+    }
+    .qz-card .qz-question { margin-bottom: 0.75rem; font-size: 1.5rem; }
+    .qz-card [data-answers]:has(> [data-opt]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .qz-card [data-opt] { min-height: 2.75rem; gap: 0.625rem; padding: 0.375rem 0.75rem; font-size: 1.125rem; line-height: 1.25; }
+    .qz-card [data-open-input] { height: 4.5rem; font-size: 1rem; }
 }
 
 /* ── Shape ────────────────────────────────────────────────────────────────────────────────────

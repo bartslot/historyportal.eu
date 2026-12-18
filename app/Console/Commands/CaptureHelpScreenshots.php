@@ -35,7 +35,7 @@ class CaptureHelpScreenshots extends Command
     protected $signature = 'help:screenshots
         {--locale=* : Languages to capture (default: all shipped languages)}
         {--url= : Base URL of the running app (default: APP_URL)}
-        {--lesson= : Lesson id to use for the editor screenshots}
+        {--lesson= : Lesson id to use for the editor screenshots and, in every language, the product tour}
         {--only= : Capture just one set: "help" (help centre) or "tour" (About page product tour)}';
 
     protected $description = 'Capture the help-centre screenshots per language with Playwright';
@@ -217,7 +217,9 @@ class CaptureHelpScreenshots extends Command
         $scenes = $lesson->scenes()->get(['id', 'kind', 'config'])->values();
         // A quiz, not a team game: the tour's last step promises a quiz. A language whose lesson
         // has none gets no quiz picture, and the tour shows the English one.
-        $quizIndex = $scenes->search(fn ($scene) => $scene->kind === 'game' && ($scene->config['spec_id'] ?? null) === 'quiz');
+        // A quiz a teacher wrote in the editor has its questions in quiz_draft and no spec_id (Marco Polo).
+        $quizIndex = $scenes->search(fn ($scene) => $scene->kind === 'game'
+            && (($scene->config['spec_id'] ?? null) === 'quiz' || ! empty($scene->config['quiz_draft'])));
 
         $pages = [
             'create' => ['url' => $baseUrl.parse_url(route('teacher.lessons.create'), PHP_URL_PATH), 'settleMs' => 800],
@@ -260,6 +262,11 @@ class CaptureHelpScreenshots extends Command
      */
     private function tourLesson(User $teacher, string $locale): ?Lesson
     {
+        // --lesson names the one lesson to show in every language (Marco Polo, the only one published).
+        if ($this->option('lesson')) {
+            return Lesson::whereNotNull('lesson_code')->find($this->option('lesson'));
+        }
+
         return Lesson::where('teacher_id', $teacher->id)
             ->where('status', LessonStatus::Published->value)
             ->where('language', $locale)

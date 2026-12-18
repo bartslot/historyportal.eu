@@ -1,0 +1,260 @@
+/* The quiz question in the History Lines look (Bart 2026-12-17): an opaque sheet of paper on the lesson's
+   own picture. Markup: resources/js/scene/quiz-paper.js, QuizOverlay.js (player) and QuizEditorSlides.js
+   (editor preview). Everything is scoped to .qz-stage / .qz-paper; the score screen and the leaderboard
+   are not on paper. Sizes are in em, set once on the sheet, so it scales with the stage and never with
+   the length of the text: long text wraps and the sheet scrolls.
+   Imported before the rest of app.css on purpose: its short-stage rules for .qz-card win over these. */
+
+.qz-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    overflow: hidden;
+    background: #eee7d7;
+    container: qz / size;
+}
+
+/* ── The lesson picture behind the sheet ── */
+.qz-art { position: absolute; inset: 0; overflow: hidden; }
+.qz-art img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.qz-place {
+    position: absolute;
+    bottom: 6%;
+    left: 3.5%;
+    max-width: 36%;
+    padding: 0.46em 0.95em 0.52em;
+    border: 2px solid #302823;
+    border-radius: 1% 2% 2% 1% / 5% 3% 4% 5%;
+    background: #fff2cb;
+    color: #302823;
+    box-shadow: 2px 3px 0 #302823;
+    font: 700 clamp(16px, min(1.66cqw, 2.82cqh), 34px) / 1.2 'History', Georgia, serif;
+    overflow-wrap: anywhere;
+    transform: rotate(-1.3deg);
+}
+/* No picture: the sheet lies in the middle of plain paper. */
+.qz-art:empty ~ .qz-paper { margin-inline: auto; }
+
+/* ── The sheet ── */
+.qz-paper {
+    --qz-ink: #302823;
+    --qz-teal: #165954;
+    --qz-rule: #635345;
+    --qz-soft: #564a40;
+    /* The theme's own names on this surface, so every field, button and tone inside follows the paper. */
+    --color-base-100: #ffffff;
+    --color-base-200: #faf5ea;
+    --color-base-300: #e6dcc8;
+    --color-base-content: var(--qz-ink);
+    --color-primary: var(--qz-teal);
+    --color-primary-content: #ffffff;
+    --color-success: #1d6b52;
+    --color-success-content: #ffffff;
+    --color-secondary: #a3382a;
+    --btn-action: var(--qz-teal);
+    --btn-action-label: #ffffff;
+    --lp-modal-ghost: #f3ebdc;
+    --lp-modal-ghost-edge: #bfae96;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 52.5cqw;
+    max-width: 41em;
+    max-height: 92cqh;
+    margin-right: 5cqw;
+    padding: 1.55em 2.25em 2em;
+    border: 2px solid var(--qz-ink);
+    border-radius: 0.6% 0.4% 0.6% 0.4% / 0.4% 0.6% 0.5% 0.7%;
+    background: #fffcf6;
+    box-shadow: 5px 6px 0 -2px #e6d6bc, 6px 7px 0 -1px var(--qz-ink), 0 10px 24px #30180622;
+    color: var(--qz-ink);
+    font: 600 clamp(16px, min(1.48cqw, 2.52cqh), 31px) / 1.35 'Inter', Arial, sans-serif;
+}
+.qz-paper::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border: 1px solid #aa927062;
+    border-radius: inherit;
+    pointer-events: none;
+}
+/* Answering redraws the card in place: it must not come in a second time. The editor's slide never moves. */
+.qz-paper.qz-still, .qz-still .qz-question { animation: none; }
+
+/* The faint labels of the open question, dark enough to read on paper (AA). */
+.qz-paper :is(.text-base-content\/50, .text-base-content\/60) { color: var(--qz-soft); }
+
+/* ── Bookmark, progress, points ── */
+.qz-head { position: relative; display: flex; flex: none; align-items: center; gap: 0.87em; min-height: 2em; margin-bottom: 1.18em; }
+.qz-flag { position: relative; flex: none; align-self: stretch; width: 2.43em; margin-right: 0.05em; pointer-events: none; }
+.qz-flag svg { position: absolute; top: -1.6em; width: 100%; overflow: visible; }
+.qz-flag-cloth { fill: #b84032; stroke: #382921; stroke-width: 1.7; stroke-linejoin: round; }
+.qz-flag-stitch { fill: none; stroke: #ffd19d; stroke-dasharray: 3 2; opacity: 0.8; }
+.qz-flag-rose { fill: none; stroke: #fff1cd; stroke-width: 1.35; }
+.qz-flag-star { fill: #fff1cd; }
+.qz-flag-shade { fill: #b84032; stroke: none; }
+.qz-progress { color: var(--qz-teal); font-size: 0.77em; font-weight: 700; letter-spacing: 0.105em; text-transform: uppercase; }
+.qz-rule { position: relative; flex: 1; height: 1px; background: #b9a98e; }
+.qz-rule::before, .qz-rule::after { content: ''; position: absolute; top: -2px; left: 0; width: 5px; height: 5px; background: #a89275; transform: rotate(45deg); }
+.qz-rule::after { left: auto; right: 0; }
+.qz-streak-count { color: var(--color-secondary); font-size: 0.86em; font-weight: 700; white-space: nowrap; }
+.qz-points { display: flex; align-items: center; gap: 0.4em; font-size: 0.86em; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qz-points img { width: 1.68em; height: 1.75em; max-width: none; object-fit: contain; }
+
+/* ── Question and context ──
+   The body scrolls, the bookmark row stays. Its side padding gives the answers' shadow, wobble and focus
+   ring room inside the scroll box; the negative margin puts the text back on the sheet's own edge. */
+.qz-body { min-height: 0; margin-inline: -0.6em; padding: 0 0.6em 0.3em; overflow: hidden auto; overscroll-behavior: contain; }
+.qz-context { margin: 0 0 0.58em; color: var(--qz-soft); line-height: 1.43; overflow-wrap: anywhere; text-wrap: balance; }
+.qz-paper .qz-question {
+    margin-bottom: 0.76em;
+    font: 700 1.88em / 1.18 'History', Georgia, serif;
+    letter-spacing: -0.022em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    transform-origin: left center;
+}
+.qz-paper [data-quiz-image] { margin-inline: 0; border: 1.6px solid var(--qz-rule); border-radius: 0.3em; }
+
+/* ── Answers ── */
+.qz-answers { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: 0.63em; }
+.qz-answers-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qz-opt {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.94em;
+    width: 100%;
+    min-height: max(44px, 3.22em);
+    padding: 0.73em 1em 0.73em 0.91em;
+    border: 1.6px solid var(--qz-rule);
+    border-radius: 0.42em 0.34em 0.48em 0.36em / 0.34em 0.43em 0.33em 0.46em;
+    background: #fff;
+    box-shadow: 0 3px 0 -1px #d5c8b3, 0 3px 0 0 var(--qz-rule);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    touch-action: manipulation;
+    transition: transform 0.12s, background-color 0.12s, box-shadow 0.12s;
+}
+.qz-opt:enabled { cursor: pointer; }
+.qz-opt:disabled { cursor: default; }
+.qz-opt:focus-visible { outline: 3px solid #136a93; outline-offset: 2px; }
+@media (hover: hover) {
+    .qz-opt:hover:enabled { background: #e8f4f2; border-color: #155957; box-shadow: 0 4px 0 -1px #b3d3cc, 0 4px 0 #155957; transform: translateY(-2px); }
+}
+.qz-opt:active:enabled { box-shadow: none; transform: translateY(2px); }
+.qz-word { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+
+/* The answer's colour is the shape itself, with an ink line around it, not a chip behind it. */
+.qz-paper .qz-symbol { flex: none; width: 1.59em; background: none; }
+.qz-symbol svg { display: block; width: 100%; overflow: visible; stroke: #352a24; stroke-width: 2.1; stroke-linejoin: round; }
+.qz-symbol.quiz-answer-0 svg { fill: #ed7566; }
+.qz-symbol.quiz-answer-1 svg { fill: #79a6d7; }
+.qz-symbol.quiz-answer-2 svg { fill: #f3c14f; }
+.qz-symbol.quiz-answer-3 svg { fill: #70b591; }
+.qz-verdict svg { width: 86%; margin-inline: auto; fill: none; stroke: currentColor; stroke-width: 3.3; stroke-linecap: round; }
+
+.qz-opt.is-right { background: #daf1e3; border-color: #1d6b52; box-shadow: 0 3px 0 #1d6b52; color: #104631; }
+.qz-opt.is-wrong { background: #fce5de; border-color: #a24136; box-shadow: 0 3px 0 #a24136; color: #852d25; }
+.qz-opt.is-dim { background: #faf8f3; border-color: #b4a697; box-shadow: 0 2px 0 #c6bbaa; color: #665d56; }
+.qz-opt.is-dim .qz-symbol { opacity: 0.63; }
+.qz-reason { margin-top: 1.2em; font-size: 0.92em; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* An open question: the box to write in, then what was written and the model answer. */
+.qz-paper [data-open-input],
+.qz-paper [data-open-answered] > div:not(:has(button)) { border: 1.6px solid var(--qz-rule); border-radius: 0.42em 0.34em 0.48em 0.36em / 0.34em 0.43em 0.33em 0.46em; background: #fff; color: var(--qz-ink); }
+.qz-paper [data-open-input]::placeholder { color: var(--qz-soft); opacity: 1; }
+.qz-paper [data-open-input]:focus { border-color: var(--qz-teal); outline: 3px solid #136a93; outline-offset: 2px; }
+.qz-paper [data-open-answered] > [data-open-model] { border-color: #1d6b52; background: #daf1e3; }
+/* A button that can't be pressed yet keeps words you can read: DaisyUI fades them to near-white on paper. */
+.qz-paper .btn:disabled { border-color: var(--qz-rule); background: #ece6d8; color: var(--qz-soft); }
+
+/* The read-gate on paper: a blank slip over each answer, the number in ink. */
+.qz-paper .qz-ghost { inset: -2px -2px -4px; border-radius: inherit; }
+.qz-digit { font: 700 4em / 1 'History', Georgia, serif; color: var(--qz-ink); }
+.qz-paper [data-big-countdown] .qz-digit { filter: none; }
+
+/* A sheet with more below fades at the bottom edge instead of cutting a line in half, and the fade lifts on
+   the last line. Nothing to scroll: no timeline, so no fade. A browser without scroll timelines just cuts. */
+@property --qz-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes qz-more { 0%, 92% { --qz-fade: 48px; } 100% { --qz-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+    .qz-body {
+        mask-image: linear-gradient(#000 calc(100% - var(--qz-fade)), transparent);
+        animation: qz-more linear both;
+        animation-timeline: scroll(self);
+    }
+}
+
+/* Long text: closer spacing, the same type. */
+.qz-long .qz-head { margin-bottom: 0.82em; }
+.qz-long .qz-question { margin-bottom: 0.53em; }
+.qz-long .qz-opt { padding-block: 0.54em; }
+
+/* ── The editor's slide: one fixed 960 x 540 layout, scaled to the stage by QuizEditorSlides ── */
+.qz-stage-edit { container-type: normal; justify-content: center; }
+.qz-slide { position: relative; display: flex; flex: none; align-items: center; justify-content: flex-end; }
+.qz-slide .qz-paper { width: 504px; max-width: none; max-height: 508px; margin-right: 72px; font-size: 14.2px; }
+.qz-slide .qz-opt { min-height: 3.22em; }
+.qz-art:empty ~ .qz-slide .qz-paper { margin-inline: auto; }
+
+/* ── A small stage (a tablet in landscape) ── */
+@container qz (max-width: 950px) and (min-aspect-ratio: 4/3) {
+    .qz-paper { width: 56cqw; margin-right: 2.6cqw; padding: 1.15em 1.5em 1.4em; }
+    .qz-flag svg { top: -1.2em; }
+    .qz-paper .qz-question { font-size: 1.67em; }
+    .qz-opt { padding: 0.52em 0.7em; gap: 0.65em; }
+}
+
+/* ── Upright: the picture is a strip on top, the sheet is the rest of the screen ── */
+@container qz (max-aspect-ratio: 4/3) {
+    .qz-art { bottom: auto; height: clamp(145px, 30cqh, 46cqw); border-bottom: 2px solid #302823; }
+    .qz-art:has(~ .qz-long) { height: clamp(94px, 19cqh, 40cqw); }
+    .qz-art img { object-position: center 25%; }
+    .qz-art:empty { display: none; }
+    .qz-place { top: 1em; right: 1em; bottom: auto; left: auto; max-width: 60%; font-size: clamp(15px, 2.2cqw, 21px); }
+    .qz-paper {
+        position: absolute;
+        inset: clamp(145px, 30cqh, 46cqw) 0 0;
+        width: auto;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 1.05em max(5.3%, calc(50% - 18em)) 0.6em;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        font-size: clamp(16px, 2.4cqw, 23px);
+    }
+    .qz-paper.qz-long { top: clamp(94px, 19cqh, 40cqw); }
+    .qz-art:empty ~ .qz-paper { top: 0; margin: 0; }
+    .qz-paper::before { display: none; }
+    .qz-head { gap: 0.7em; margin-bottom: 0.9em; }
+    .qz-flag { width: 2.12em; }
+    .qz-flag svg { top: -1.08em; }
+    .qz-progress { font-size: 0.75em; letter-spacing: 0.08em; }
+    .qz-paper .qz-question { font-size: 1.68em; line-height: 1.19; }
+    .qz-answers { grid-template-columns: minmax(0, 1fr); gap: 0.73em; }
+    .qz-opt { min-height: 4.2em; padding: 0.7em 0.78em; gap: 0.75em; }
+    .qz-paper .qz-symbol { width: 1.45em; }
+    .qz-long .qz-head { margin-bottom: 0.65em; }
+    .qz-long .qz-answers { grid-auto-rows: auto; gap: 0.63em; }
+    .qz-long .qz-opt { min-height: 3.85em; padding-block: 0.55em; }
+}
+
+/* ── A short stage (a phone in landscape): the sheet takes the width, the answers sit two by two and the
+   whole sheet scrolls. The size, padding and answer rules are app.css's, from 12-16. ── */
+@media (max-height: 480px) {
+    .qz-paper [data-quiz-image] { max-height: 30vh; } /* a teacher's picture and all four answers on one phone screen */
+    .qz-card.qz-paper { width: min(48rem, calc(100cqw - 2rem)); max-width: none; margin-inline: auto; font-size: 16px; }
+    .qz-card.qz-paper::before { display: none; }
+    .qz-card .qz-head { min-height: 1.75em; margin-bottom: 0.6em; }
+    .qz-card .qz-flag { width: 1.6em; }
+    .qz-card .qz-flag svg { top: -0.75rem; }
+    .qz-card .qz-body { flex: none; margin: 0; padding: 0 0 0.3em; overflow: visible; mask-image: none; }
+    .qz-card .qz-context { margin-bottom: 0.4em; line-height: 1.3; }
+}
