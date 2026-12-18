@@ -68,15 +68,15 @@
         <button type="button" role="tab" x-on:click="$store.view.showTab('timeline')"
                 :aria-selected="$store.view.bottomTab === 'timeline'"
                 :class="$store.view.bottomTab === 'timeline' ? 'tab-active' : ''"
-                class="tab" data-tab="timeline">{{ __('Timeline') }}</button>
+                class="tab gap-2" data-tab="timeline"><x-ui.icon name="tab-timeline" />{{ __('Timeline') }}</button>
         <button type="button" role="tab" x-on:click="$store.view.showTab('icons')"
                 :aria-selected="$store.view.bottomTab === 'icons'"
                 :class="$store.view.bottomTab === 'icons' ? 'tab-active' : ''"
-                class="tab">{{ __('Assets') }}</button>
+                class="tab gap-2" data-tab="assets"><x-ui.icon name="tab-assets" />{{ __('Assets') }}</button>
         <button type="button" role="tab" x-on:click="$store.view.showTab('script')"
                 :aria-selected="$store.view.bottomTab === 'script'"
                 :class="$store.view.bottomTab === 'script' ? 'tab-active' : ''"
-                class="tab">{{ __('Script') }}</button>
+                class="tab gap-2" data-tab="script"><x-ui.icon name="tab-script" />{{ __('Script') }}</button>
     </div>
 
     {{-- ── Timeline tab ──────────────────────────────────────────────────────────
@@ -89,11 +89,25 @@
          Its own Livewire component: the dock owns the geometry, the panel owns the library. Lazy: rendered only once
          it is on screen, else a 3D scene (which never shows it) downloaded every icon picture (~5 MB). --}}
     <div x-show="$store.view.bottomTab === 'icons'" x-cloak class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div x-show="!$store.view.stage25d" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {{-- "In this lesson" (bart, 2026-12-18): every picture of the lesson, by type, with the scenes it is in. Nothing is
+             listed until the tab is on screen (lesson-assets.js). --}}
+        <div x-show="$store.view.assetsView !== 'library'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+            @if ($scene?->lesson_id)
+                <livewire:wizard.lesson-assets :lesson-id="$scene->lesson_id" :key="'lesson-assets-'.$scene->lesson_id" />
+            @endif
+        </div>
+        {{-- The picking library: where "Change picture" on a stage layer and the Sky/Terrain fills land, and what Browse
+             library's "Pick from the full library" opens. A tile is placed or dragged straight onto the scene. --}}
+        <div x-show="$store.view.assetsView === 'library'" x-cloak class="flex h-9 shrink-0 items-center px-3">
+            <button type="button" class="btn btn-ghost btn-sm text-panel-link" x-on:click="$store.view.assetsView = 'lesson'" data-back-to-lesson-assets>
+                <x-icons.chevron-left class="h-4 w-4" />{{ __('In this lesson') }}
+            </button>
+        </div>
+        <div x-show="$store.view.assetsView === 'library' && !$store.view.stage25d" class="flex min-h-0 flex-1 flex-col overflow-hidden">
             <livewire:wizard.icon-panel :lesson-id="$scene?->lesson_id" lazy />
         </div>
         {{-- A stage25d scene draws from its own painted library, not from the icon sets. --}}
-        <div x-show="$store.view.stage25d" x-cloak x-data="stage25dAssets()" data-stage25d-assets
+        <div x-show="$store.view.assetsView === 'library' && $store.view.stage25d" x-cloak x-data="stage25dAssets()" data-stage25d-assets
              x-on:stage25d-synced.window="sync()" x-on:scene-object-selected.window="fill = null; sync($event.detail?.id ?? null)" x-on:stage25d-replace.window="replace($event.detail?.kind, $event.detail?.fill)"
              class="flex min-h-0 flex-1 flex-col gap-2 px-3 pb-2 pt-1">
             <div class="flex flex-wrap items-center gap-1.5">

@@ -2833,3 +2833,15 @@ html[data-inspector-w] aside[data-resizable-drawer] {
         height: var(--lp-stage-h);
     }
 }
+
+/* The Assets tab's picture tiles (livewire/wizard/lesson-assets): a cut-out sits on a pale checker, so its
+   transparent edge reads as transparent; a backdrop fills its tile. Paper tones from the theme, no new colour. */
+.lp-asset-art {
+    position: relative;
+    width: 100%;
+    background-color: color-mix(in oklab, var(--color-base-content) 92%, var(--color-base-100));
+    background-image: conic-gradient(color-mix(in oklab, var(--color-base-content) 86%, var(--color-base-100)) 25%, transparent 0 50%,
+        color-mix(in oklab, var(--color-base-content) 86%, var(--color-base-100)) 0 75%, transparent 0);
+    background-size: 18px 18px;
+}
+.lp-asset-art--full { background: var(--color-base-300); }

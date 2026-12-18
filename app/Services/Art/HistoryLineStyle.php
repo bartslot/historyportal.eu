@@ -206,6 +206,27 @@ final class HistoryLineStyle
         return self::INK_PASS.(self::anchors(1) !== [] ? ' '.self::INK_REFERENCES : '').$eraLine.self::figureClause($figure).' '.self::SAFETY;
     }
 
+    /**
+     * Pass 1 of a NEW picture (the Assets tab's Generate art): the teacher's description drawn as ink, with the hatching
+     * rule and its ink share stated. A backdrop is an empty plate; anything else one isolated subject on plain paper,
+     * which pass 2 puts on #00FF00 to be keyed out. References: the approved ink anchors, then the lesson's own picture
+     * the teacher chose, for its shapes and period details only.
+     */
+    public static function drawInk(string $what, bool $backdrop, string $era = '', bool $figure = false): string
+    {
+        $eraLine = $era !== '' ? " Keep everything correct for {$era}; add nothing that does not belong to that time." : '';
+        $subject = $backdrop
+            ? 'A wide 16:9 backdrop for a historical educational comic: '.$what.' Keep the foreground empty for figures to be placed later, no main characters.'
+            : 'One isolated subject for a historical educational comic: '.$what.' Centred alone on plain white paper with a wide white margin, '
+                .'no ground, no floor, no cast shadow, no background scenery, closed continuous outer contour.'
+                .($figure ? ' Full body, feet visible, neutral expression, respectful non-caricatured features.' : '');
+
+        return $subject.' '.self::BASE.' Black ink only: no colour, no grey wash.'
+            .(self::anchors(1) !== [] ? ' The first reference images show the History Lines line quality and hatching only: take their drawing style, never their subjects and never their colour.' : '')
+            .' Follow the shapes and historical details of any further reference image, but not its composition.'
+            .$eraLine.' '.self::SAFETY;
+    }
+
     /** Pass 2: the pass-1 ink + colour refs + texture ref → watercolour edited from that ink. */
     public static function restyleColour(bool $figure = false): string
     {

@@ -1979,7 +1979,7 @@
                 if (!(window.__stage25d?.empty ?? []).includes(this.fill)) this.fill = null;   // that part has its picture now, or this is another scene
             },
             /** Change picture: this tab in Replace mode, showing the pictures of the selected one's own kind. */
-            replace(kind, fill = null) { this.fill = fill; this.sync(); this.query = ''; this.kind = this.kinds.includes(kind) ? kind : 'all'; },
+            replace(kind, fill = null) { Alpine.store('view').assetsView = 'library'; this.fill = fill; this.sync(); this.query = ''; this.kind = this.kinds.includes(kind) ? kind : 'all'; },
             // A ground band takes only strips of ground and the sky only skies (the stage refuses anything else): selected,
             // those are the one shelf. Everything else picks from every shelf.
             get kinds() {
@@ -2492,6 +2492,8 @@
             mapScene: false,
             // Which tab the bottom dock is showing: 'icons' | 'script'.
             bottomTab: 'script',
+            // The Assets tab shows 'lesson' (In this lesson) or 'library' (the picking library). Not persisted.
+            assetsView: 'lesson',
             objectsW: 208,   // object-list width (px); drag-resizable, ≤108px → icons-only
             init() {
                 try { Object.assign(this, JSON.parse(localStorage.getItem('wizard.view') || '{}')); } catch (_) {}
