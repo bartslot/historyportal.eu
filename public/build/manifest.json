@@ -287,7 +287,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-D9B4k8Bs.css",
+    "file": "assets/app-Co5Rhsfq.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -296,7 +296,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-Bj8h1Eue.js",
+    "file": "assets/app-BOBmePMM.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -417,7 +417,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-BlJrU4xg.js",
+    "file": "assets/cutout-dialog-CEXUvN-F.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -667,7 +667,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-DQCXItkW.js",
+    "file": "assets/index-DU8WjJmT.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -800,7 +800,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-B4vbpIKq.js",
+    "file": "assets/recorder-QJOkc7fX.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,

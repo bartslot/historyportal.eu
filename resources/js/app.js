@@ -10,6 +10,7 @@ import { easingPreview } from './easing-preview.js';
 import { animationTimeline } from './anim/timeline-panel.js';
 import { animationPresets } from './anim/presets-picker.js';
 import { stage25dWater } from './scene/stage25d/water-panel.js';
+import { lessonAssets } from './editor/lesson-assets.js';
 import { characterExpressions, timelineFace } from './character/face-keys.js';
 import { setupHeroLessonDemo } from './hero/lesson-demo.js';
 import { setupSiteHeader } from './site-header.js';
@@ -166,6 +167,8 @@ window.animationTimeline = animationTimeline;
 window.animationPresets = animationPresets;
 // A picture's Water rows and its Paint the water brush: x-data="stage25dWater(layerId)".
 window.stage25dWater = stage25dWater;
+// The dock's Assets tab, "In this lesson": x-data="lessonAssets()" (editor/lesson-assets.js).
+window.lessonAssets = lessonAssets;
 window.characterExpressions = characterExpressions;
 window.__timelineFace = timelineFace;
 
