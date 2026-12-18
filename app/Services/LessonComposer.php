@@ -137,6 +137,8 @@ class LessonComposer
             // Links this lesson to its siblings in other languages (Lesson::translations()). A
             // spec that does not say has none, same as before this key existed.
             'translation_group' => $spec['translation_group'] ?? null,
+            // Who can find it (LessonVisibility). A spec that does not say leaves the lesson's own setting alone.
+            ...(isset($spec['visibility']) ? ['visibility' => (string) $spec['visibility']] : []),
             // What the class should learn and how it fits the curriculum, shown on the lesson's
             // public page. Authored here so a rebuild keeps it.
             'teacher_guide' => $spec['teacher_guide'] ?? null,
@@ -854,6 +856,7 @@ class LessonComposer
                 'scene_id' => $scene->id,     // scene-scoped, so the two quizzes never share a pool
                 'order' => $i,
                 'type' => $open ? \App\Models\QuizQuestion::TYPE_OPEN : \App\Models\QuizQuestion::TYPE_CHOICE,
+                'context' => $q['ctx'] ?? null,
                 'question' => (string) ($q['q'] ?? ''),
                 'options' => $open ? [] : $options,
                 'correct_index' => (int) ($q['c'] ?? 0),

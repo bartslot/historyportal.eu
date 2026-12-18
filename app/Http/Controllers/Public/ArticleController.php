@@ -42,6 +42,13 @@ class ArticleController extends Controller
 
         abort_if($article === null, 404);
 
-        return view('marketing.articles.show', ['article' => $article]);
+        return view('marketing.articles.show', [
+            'article' => $article,
+            // Keep reading: our own posts in the reader's language first, then newest first, without the one on screen.
+            'more' => OwnArticles::all()
+                ->reject(fn (array $other) => $other['slug'] === $article['slug'])
+                ->sortBy(fn (array $other) => [$other['language'] !== $article['language'], -$other['published_at']->getTimestamp()])
+                ->take(3)->values(),
+        ]);
     }
 }

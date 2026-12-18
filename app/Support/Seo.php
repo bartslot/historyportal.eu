@@ -217,7 +217,7 @@ final class Seo
 
         $crumbs = [
             ['History Portal', self::url('home', [], $article['language'])],
-            [__('Articles'), self::url('articles', [], $article['language'])],
+            [__('Blog'), self::url('articles', [], $article['language'])],
             [$article['title'], $url],
         ];
 
@@ -312,6 +312,7 @@ final class Seo
     public static function publicLessons()
     {
         return Lesson::query()
+            ->listed()
             ->whereIn('status', [
                 \App\Enums\LessonStatus::Published->value,
                 \App\Enums\LessonStatus::Previewable->value,

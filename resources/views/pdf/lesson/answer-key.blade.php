@@ -8,6 +8,7 @@
 @foreach ($questions as $question)
     @php if (! $question->isOpen()) { $number++; } @endphp
     <div class="question">
+        @if ($question->context)<div class="explanation">{{ $question->context }}</div>@endif
         <div class="question-text">@if ($question->isOpen())&#9998; @else{{ $number }}. @endif{{ $question->question }}</div>
         <table class="options-table">
             @foreach ($question->options as $index => $option)

@@ -44,6 +44,8 @@ describe('the quiz card on the stage', () => {
   it('once anything is typed the button goes: a second click belongs to the panel, which asks first', () => {
     slides.show({ questions: [{ ...blank(), question: 'Mine' }], sceneId: 1 })
     expect(host.querySelector('[data-generate]')).toBeNull()
+    slides.show({ questions: [{ ...blank(), context: 'Mine' }], sceneId: 2 })
+    expect(host.querySelector('[data-generate]')).toBeNull()
   })
 
   it('typing into an empty answer hands over the slot it is in', () => {
@@ -73,5 +75,26 @@ describe('an open question on the stage', () => {
     expect(edits).toEqual([{ question: 0, option: -1, text: 'Because.' }])
     slides.hide()
     host.remove()
+  })
+})
+
+describe('a question with context on the stage', () => {
+  it('shows the context above the question, editable, sent as option -2; without one there is no empty field', () => {
+    document.body.innerHTML = '<div id="h"></div>'
+    const host = document.getElementById('h')
+    const onEdit = vi.fn()
+    const slides = new QuizEditorSlides(host, { onEdit })
+    slides.show({ questions: [{ ...filled(), context: 'In 1642.' }, filled()], sceneId: 1 })
+
+    const context = host.querySelector('[data-quiz-context]')
+    expect(context.textContent).toBe('In 1642.')
+    context.dispatchEvent(new Event('blur'))
+    expect(onEdit).not.toHaveBeenCalled()
+    context.textContent = 'In 1642, from Batavia.'
+    context.dispatchEvent(new Event('blur'))
+    expect(onEdit).toHaveBeenCalledWith({ question: 0, option: -2, text: 'In 1642, from Batavia.' })
+
+    slides.go(1)
+    expect(host.querySelector('[data-quiz-context]')).toBeNull()
   })
 })

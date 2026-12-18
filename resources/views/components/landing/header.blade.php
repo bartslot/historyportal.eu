@@ -26,7 +26,7 @@
         </a>
 
         <nav class="site-nav flex items-center gap-5 sm:gap-8">
-            <a href="{{ \App\Support\Seo::url('articles') }}" class="site-nav__link max-sm:hidden">{{ __('Articles') }}</a>
+            <a href="{{ \App\Support\Seo::url('articles') }}" class="site-nav__link max-sm:hidden">{{ __('Blog') }}</a>
             <a href="{{ \App\Support\Seo::url('about') }}" class="site-nav__link">{{ __('About') }}</a>
             <a href="{{ $actionUrl }}" class="site-nav__action">{{ $actionLabel }}</a>
         </nav>

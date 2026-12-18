@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * An article written in this repo rather than in WordPress (see App\Support\OwnArticles::written).
- * Markdown body; pictures live in public/blog/<slug>/. Children in the class photos are seen from
+ * Markdown body; pictures live in public/images/blog/<slug>/ (never public/blog: a folder there would shadow the /blog route). Children in the class photos are seen from
  * behind or cropped out; a photo with faces was left out. Ask the school before adding one.
  */
 
@@ -13,12 +13,12 @@ return [
     'excerpt' => 'Op 30 november speelden we de Marco Polo-les twee keer met een tweede klas van de International School Hilversum. De eerste keer misten de leerlingen een begin. De tweede keer vertelden ze zelf wat ze geleerd hadden.',
     'language' => 'nl',
     'published_at' => '2026-12-18',
-    'image' => '/blog/marco-polo-in-de-klas/international-school-hilversum.webp',
+    'image' => '/images/blog/marco-polo-in-de-klas/international-school-hilversum.webp',
     'tags' => ['Marco Polo', 'Zijderoute', 'In de klas'],
     'markdown' => <<<'MD'
 Een les maken op een laptop is iets anders dan een les spelen voor een volle klas. Daarom namen we op 30 november de Marco Polo-les mee naar een Engelstalige tweede klas van de International School Hilversum (Alberdingk Thijm). We speelden hem twee keer, en schaafden tussendoor bij.
 
-<figure><img src="/blog/marco-polo-in-de-klas/marco-polo-klas-digibord.webp" alt="De openingsplaat van Marco Polo op het digibord, met de kaart op de laptops van de leerlingen" loading="lazy"><figcaption>De openingsplaat van Marco Polo op het digibord, de kaart op elke laptop.</figcaption></figure>
+<figure><img src="/images/blog/marco-polo-in-de-klas/marco-polo-klas-digibord.webp" alt="De openingsplaat van Marco Polo op het digibord, met de kaart op de laptops van de leerlingen" loading="lazy"><figcaption>De openingsplaat van Marco Polo op het digibord, de kaart op elke laptop.</figcaption></figure>
 
 ## Eerste keer: een sprong van duizend jaar
 
@@ -36,7 +36,7 @@ De antwoorden lieten precies zien waar het verhaal bleef hangen en waar het te v
 
 De grootste les voor ons: er is een smalle grens tussen genoeg informatie om het verhaal te snappen, en zoveel dat een twaalfjarige afhaakt. Een les die alles vertelt, verliest de klas. Een les die te veel overslaat, ook. We knippen nu korter, laten vaker een plaat het werk doen, en geven de klas om de paar minuten iets te doen.
 
-<figure><img src="/blog/marco-polo-in-de-klas/marco-polo-klas-overzicht.webp" alt="De klas in Hilversum, halverwege de les" loading="lazy"><figcaption>De klas in Hilversum, halverwege de les.</figcaption></figure>
+<figure><img src="/images/blog/marco-polo-in-de-klas/marco-polo-klas-overzicht.webp" alt="De klas in Hilversum, halverwege de les" loading="lazy"><figcaption>De klas in Hilversum, halverwege de les.</figcaption></figure>
 
 ## Wat de docent het mooiste vond
 

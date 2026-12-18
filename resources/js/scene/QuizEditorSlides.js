@@ -16,9 +16,11 @@
  * card with its fields empty and ready to type on, and a button that generates them: only on that click, it costs money.
  *
  * An open question shows the box your class types in (not editable here) and the model answer, which is (option -1 in an edit).
+ * A question's context is editable when it has one (option -2); adding one is the inspector's job.
  */
 import { t } from '../i18n.js'
-import { LETTERS, SCRIM, CARD_STILL, quizImage, answerChip } from './QuizOverlay.js'
+import { quizImage, quizContext } from './QuizOverlay.js'
+import { LETTERS, answerChip, artworkNode, paperHeader } from './quiz-paper.js'
 
 // Heroicons outline chevrons, 24x24, stroke 1.5 (the icon standard).
 const CHEVRON_LEFT = 'M15.75 19.5 8.25 12l7.5-7.5'
@@ -65,8 +67,9 @@ export class QuizEditorSlides {
   get sceneId() { return this._sceneId }
 
   /** A new scene starts at its first question; the same scene keeps its place. */
-  show({ questions, sceneId = null }) {
+  show({ questions, sceneId = null, artwork = null }) {
     if (sceneId !== this._sceneId) this._index = 0
+    this._art = artworkNode(artwork)
     this._sceneId = sceneId
     this.update(questions)
   }
@@ -126,22 +129,22 @@ export class QuizEditorSlides {
     if (!q) return
     const total = this._questions.length
     const correct = Number(q.correct_index)
-    const empty = this._questions.every(row => !row.question && !(row.options || []).some(Boolean))
+    const empty = this._questions.every(row => !row.question && !row.context && !(row.options || []).some(Boolean))
 
     const open = q.type === 'open'
+    const context = quizContext(q)
     const rows = open ? '' : (q.options || []).slice(0, LETTERS.length).map((opt, i) => {
       const isCorrect = i === correct
-      const tone = isCorrect ? 'border-success ring-1 ring-success bg-success/10' : 'border-base-300 bg-base-300/50'
       // The label sits ON the row's top edge, not beside the text: beside it, a narrow stage
       // squeezed the answer to one letter per line.
       const badge = isCorrect
         ? `<span class="badge badge-success badge-sm absolute -top-2.5 right-3 font-semibold">${escapeHtml(t('Correct answer'))}</span>`
         : ''
       return `
-        <div data-row="${i}" class="${tone} relative flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-lg font-medium">
+        <div data-row="${i}" class="qz-opt ${isCorrect ? 'is-right' : ''}">
           ${answerChip(i)}
           <span data-edit="option" data-opt="${i}" ${isCorrect ? 'data-correct' : ''} contenteditable="plaintext-only" spellcheck="true"
-                data-placeholder="${escapeHtml(`${t('Answer')} ${LETTERS[i]}`)}" class="${EDITABLE} hp-quiz-empty min-w-0 flex-1 px-1">${escapeHtml(opt)}</span>
+                data-placeholder="${escapeHtml(`${t('Answer')} ${LETTERS[i]}`)}" class="${EDITABLE} hp-quiz-empty qz-word">${escapeHtml(opt)}</span>
           ${badge}
         </div>`
     }).join('')
@@ -151,12 +154,14 @@ export class QuizEditorSlides {
               class="${i === this._index ? 'bg-primary' : 'bg-base-content/25 hover:bg-base-content/50'} h-2 w-2 rounded-full"></button>`).join('')
 
     this.host.innerHTML = `
-      <div class="${SCRIM} overflow-hidden">
-        <div data-slide class="relative flex shrink-0 items-center justify-center"
-             style="width: ${SLIDE_W}px; height: ${SLIDE_H}px">
-          <div class="${CARD_STILL} relative max-h-[calc(100%-2rem)] w-[46rem] overflow-y-auto px-16 py-8">
+      <div class="qz-stage qz-stage-edit">
+        <div data-slide class="qz-slide" style="width: ${SLIDE_W}px; height: ${SLIDE_H}px">
+          <div class="qz-paper qz-still ${context ? 'qz-long' : ''}">
+            ${paperHeader({ index: this._index, total })}
+            <div class="qz-body">
+            ${context ? `<p data-quiz-context data-edit="option" data-opt="-2" contenteditable="plaintext-only" spellcheck="true" class="${EDITABLE} qz-context">${escapeHtml(context)}</p>` : ''}
             <div data-edit="question" contenteditable="plaintext-only" spellcheck="true" data-placeholder="${escapeHtml(t('Type the question'))}"
-                 class="${EDITABLE} hp-quiz-empty ${q.image_path ? 'mb-4' : 'mb-6'} text-center text-3xl leading-snug font-medium">${escapeHtml(q.question)}</div>
+                 class="${EDITABLE} hp-quiz-empty qz-question">${escapeHtml(q.question)}</div>
             ${quizImage(q)}
             ${open ? `
             <div data-open-box class="flex min-h-24 w-full items-start rounded-lg border border-base-300 bg-base-300/50 px-4 py-3 text-lg text-base-content/50">${escapeHtml(t('Your class types its answer here'))}</div>
@@ -164,23 +169,25 @@ export class QuizEditorSlides {
               <div class="text-sm font-semibold text-success">${escapeHtml(t('Model answer'))}</div>
               <div data-edit="option" data-opt="-1" contenteditable="plaintext-only" spellcheck="true"
                    data-placeholder="${escapeHtml(t('Optional, shown after answering'))}" class="${EDITABLE} hp-quiz-empty mt-1 px-1 text-lg">${escapeHtml(q.explanation)}</div>
-            </div>` : `<div class="${q.image_path ? 'grid grid-cols-2' : 'flex flex-col'} gap-2.5">${rows}</div>`}
+            </div>` : `<div class="qz-answers ${q.image_path ? 'qz-answers-pair' : ''}">${rows}</div>`}
             ${empty ? `<button type="button" data-generate class="btn btn-primary mt-5 w-full" ${this._generating ? 'disabled' : ''}>
               ${this._generating ? '<span class="loading loading-spinner loading-sm"></span>' : ''}${escapeHtml(t('Generate questions and answers'))}
             </button>` : ''}
-            ${total > 1 ? `<div class="mt-5 flex items-center justify-center gap-1.5">${dots}</div>
-            <div class="mt-1.5 text-center text-sm text-base-content/60">${this._index + 1} / ${total}</div>` : ''}
+            ${total > 1 ? `<div class="mt-4 flex items-center justify-center gap-1.5">${dots}</div>` : ''}
+            </div>
           </div>
           ${arrow(-1, CHEVRON_LEFT, t('Previous question'), this._index === 0)}
           ${arrow(1, CHEVRON_RIGHT, t('Next question'), this._index === total - 1)}
         </div>
       </div>`
+    if (this._art) this.host.firstElementChild.prepend(this._art)
     this.host.style.pointerEvents = 'auto'
     this._fit()
     this._wire(q)
   }
 
   _wire(q) {
+    const context = quizContext(q)
     this.host.querySelector('[data-generate]')?.addEventListener('click', () => {
       this._generating = true
       this._render()
@@ -194,7 +201,7 @@ export class QuizEditorSlides {
     this.host.querySelectorAll('[data-edit]').forEach(el => {
       const option = el.dataset.edit === 'option' ? Number(el.dataset.opt) : null
       const original = option === null ? String(q.question ?? '')
-        : option === -1 ? String(q.explanation ?? '') : String(q.options?.[option] ?? '')
+        : option === -1 ? String(q.explanation ?? '') : option === -2 ? context : String(q.options?.[option] ?? '')
 
       if (el.hasAttribute('data-correct')) {
         el.addEventListener('focus', () => this.onCorrectFocus?.())
