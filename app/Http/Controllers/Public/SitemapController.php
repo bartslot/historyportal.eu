@@ -60,9 +60,10 @@ class SitemapController extends Controller
                 $entries[] = $this->url(route('public.curriculum.goal', $slug), '0.5', 'monthly', null, '');
             }
 
-            // Articles come from WordPress. The index only earns a place once something is published
-            // there, so an empty feed keeps it out of the sitemap entirely.
-            $articles = app(\App\Services\WordPressContent::class)->posts(50);
+            // Articles come from WordPress and from resources/articles. The index only earns a place
+            // once something is published, so with none it stays out of the sitemap entirely.
+            $articles = app(\App\Services\WordPressContent::class)->posts(50)
+                ->concat(\App\Support\OwnArticles::written());
 
             if ($articles->isNotEmpty()) {
                 $entries[] = $this->entry('articles', [], '0.7', 'weekly');
