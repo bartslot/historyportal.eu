@@ -27,7 +27,7 @@ class LessonCatalogueController extends Controller
     public function index(Request $request): View
     {
         $lessons = Cache::remember(
-            'public.lessons.'.app()->getLocale(),
+            self::cacheKey(app()->getLocale()),
             now()->addMinutes(self::CACHE_MINUTES),
             fn () => Seo::publicLessons()
                 ->with('firstScene')
@@ -83,5 +83,18 @@ class LessonCatalogueController extends Controller
                 ->take(3)
                 ->get(),
         ]);
+    }
+
+    private static function cacheKey(string $locale): string
+    {
+        return 'public.lessons.'.$locale;
+    }
+
+    /** Drop every language's cached listing (Lesson::booted, on any lesson save). */
+    public static function forget(): void
+    {
+        foreach (\App\Support\Locales::codes() as $code) {
+            Cache::forget(self::cacheKey($code));
+        }
     }
 }

@@ -95,4 +95,14 @@ class LessonVisibilityTest extends TestCase
         $dutch->update(['visibility' => LessonVisibility::Unlisted]);
         $this->assertSame(['DUTCHH'], $english->fresh()->translations()->pluck('lesson_code')->all());
     }
+
+    public function test_a_lesson_made_private_leaves_the_cached_catalogue_at_once(): void
+    {
+        $lesson = $this->lesson(User::factory()->create(), LessonVisibility::Public, 'PUBLIC');
+        $this->get(Seo::url('lessons'))->assertOk()->assertSee('Lesson PUBLIC');
+
+        $lesson->update(['visibility' => LessonVisibility::Private]);
+
+        $this->get(Seo::url('lessons'))->assertOk()->assertDontSee('Lesson PUBLIC');
+    }
 }

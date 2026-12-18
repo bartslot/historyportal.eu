@@ -175,6 +175,7 @@ class Lesson extends Model
         // instead of up to 10–30 min later.
         $forgetCaches = static function (Lesson $lesson): void {
             \App\Http\Controllers\Public\HomeController::forget();
+            \App\Http\Controllers\Public\LessonCatalogueController::forget();
             \App\Support\DemoLesson::forget();
             if (! empty($lesson->lesson_code)) {
                 Cache::forget('lesson.player.'.strtoupper($lesson->lesson_code));
