@@ -528,7 +528,7 @@ export function renderLessonMap (el, opts = {}) {
         for (const { layer, before } of detailCoastLayers(chartCfg, { source: DETAIL_SOURCE, minzoom: DETAIL_ZOOM })) {
           map.addLayer(layer, map.getLayer(before) ? before : undefined)
         }
-        for (const id of COARSE_COAST_LAYERS) if (map.getLayer(id)) map.setLayerZoomRange(id, 0, DETAIL_ZOOM)
+        for (const id of COARSE_COAST_LAYERS) if (map.getLayer(id)) map.setLayerZoomRange(id, map.getLayer(id).minzoom ?? 0, DETAIL_ZOOM)   // keep the dash's own 3.5
         for (const [id, paint] of Object.entries(coarseHandover(chartCfg, DETAIL_ZOOM))) {
           if (map.getLayer(id)) for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k, v)
         }

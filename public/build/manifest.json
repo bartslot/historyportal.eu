@@ -296,7 +296,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DTgpWnDE.css",
+    "file": "assets/app-D8alUAWv.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -305,7 +305,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CKTl2b6L.js",
+    "file": "assets/app-jHhodKwS.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -376,7 +376,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-D8GnPK9c.js",
+    "file": "assets/index-CiB86uvx.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-DQorzeXT.js",
+    "file": "assets/cutout-dialog-CbMExtX6.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -477,7 +477,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-CcTZCh_b.js",
+    "file": "assets/lesson-map-sL_RxjXx.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -491,7 +491,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CNHw7kym.js",
+    "file": "assets/lesson-player-DTAtlYFw.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -662,7 +662,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BNDNGaOR.js",
+    "file": "assets/index-DW3lb6sJ.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -795,7 +795,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-DQUyZQfj.js",
+    "file": "assets/recorder-6_q1sAto.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -850,7 +850,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-DZv9WPEl.js",
+    "file": "assets/voyage-tour-DPonUX2Y.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
