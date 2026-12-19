@@ -10,7 +10,8 @@ quarter of a million tiles a world at zoom 10 would be.
 
 Steps (each writes into --work, and skips what is already there):
 
-  fetch   Overture's land polygons, one 30-degree band at a time (anonymous S3, ~1.5 GB of parquet in all)
+  fetch   Overture's land polygons, one 30-degree band at a time (anonymous S3, ~2.3 GB of parquet in all), and
+          its lakes, lagoons and wide rivers (WATER_SUBTYPES), cut out of the land: the Venetian lagoon
   cells   per 2-degree cell and per level: the land tidied (piers and docks narrower than 2 r closed and opened
           away), its coast as lines that run land-on-the-left (the chart's dashed line is offset to the right),
           and the water of every cell near land (drawn over the chart's land wash, which lies across straits)
@@ -37,6 +38,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERTURE = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=land/'
+OVERTURE_WATER = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=water/'
+# Inland water cut out of the land: OSM's coastline runs along the Lido, so without this the Venetian lagoon
+# was land. Lakes, lagoons and wide rivers only; ponds, pools and ditches would be specks at any lesson zoom.
+WATER_SUBTYPES = ['lake', 'river', 'canal', 'reservoir', 'water']
+WATER_MIN_KM2 = 0.2
 BANDS = list(range(-180, 180, 30))
 LAT_MIN, LAT_MAX = -60, 84          # Antarctica's ice shelves are not a lesson's coast
 CELL = 2.0
@@ -69,9 +75,42 @@ def fetch(work: Path) -> None:
         print(f'fetch {x0}: {table.num_rows} pieces, {time.time() - t:.0f} s', flush=True)
 
 
+def fetch_water(work: Path, jobs: int = 4) -> None:
+    """Per 2-degree strip straight from S3 (a band of Europe's ponds did not fit in memory), big ones only."""
+    (work / 'strips-water').mkdir(parents=True, exist_ok=True)
+    todo = [x for x in range(-180, 180, int(CELL)) if not (work / 'strips-water' / f'{x}.parquet').exists()]
+    with ProcessPoolExecutor(jobs) as pool:
+        for msg in pool.map(_fetch_water_strip, [(work, x) for x in todo]):
+            print(msg, flush=True)
+
+
+def _fetch_water_strip(args: tuple) -> str:
+    work, x = args
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.dataset as ds
+    import pyarrow.fs as pfs
+    import pyarrow.parquet as pq
+    import shapely
+    t = time.time()
+    data = ds.dataset(OVERTURE_WATER, filesystem=pfs.S3FileSystem(anonymous=True, region='us-west-2'), format='parquet')
+    # its box must hold WATER_MIN_KM2 before it is worth decoding (at the pole a degree of longitude is nothing; 0.2 of a degree is safe)
+    span = (pc.field('bbox', 'xmax') - pc.field('bbox', 'xmin')) * (pc.field('bbox', 'ymax') - pc.field('bbox', 'ymin'))
+    f = (pc.field('subtype').isin(WATER_SUBTYPES) & (pc.field('bbox', 'xmax') > x - 0.3) & (pc.field('bbox', 'xmin') < x + CELL + 0.3)
+         & (pc.field('bbox', 'ymax') > LAT_MIN) & (span > WATER_MIN_KM2 / 111.32 ** 2))
+    table = data.to_table(columns=['geometry', 'bbox'], filter=f)
+    g = shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False))
+    lat = np.radians(shapely.get_y(shapely.centroid(g))) if len(g) else np.array([])
+    keep = np.isin(shapely.get_type_id(g), [3, 6]) & (shapely.area(g) * 111.32 ** 2 * np.cos(lat) >= WATER_MIN_KM2)
+    table = table.filter(pa.array(keep, type=pa.bool_()))
+    pq.write_table(table, work / 'strips-water' / f'{x}.parquet')
+    return f'water {x}: {table.num_rows} lakes and rivers, {time.time() - t:.0f} s'
+
+
 def _cells(args: tuple) -> str:
     """One strip of cells (x0..x1, all latitudes) -> GeoJSONSeq. A strip, not a band: a band of Europe is 10 GB in memory."""
-    raw, coarse_path, x0, x1, out = args
+    raw, raw_water, coarse_path, x0, x1, out = args
     import numpy as np
     import pyarrow.compute as pc
     import shapely
@@ -82,6 +121,8 @@ def _cells(args: tuple) -> str:
     import pyarrow.parquet as pq
     table = pq.read_table(raw)   # the strip's own file (split_strips): a whole band of Canada is 4 GB in memory
     geoms = shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False))
+    lakes = shapely.from_wkb(pq.read_table(raw_water)['geometry'].to_numpy(zero_copy_only=False)) if raw_water.exists() else np.array([])
+    ltree = shapely.STRtree(lakes)
     del table   # and make_valid per cell, not here: a whole strip of Chile's fjords twice over was 5 GB
     tree = shapely.STRtree(geoms)
     coarse = np.array([g for g in (shapely.make_valid(shapely.geometry.shape(f['geometry']))
@@ -143,6 +184,9 @@ def _cells(args: tuple) -> str:
                 return
             k = math.cos(math.radians(cell.centroid.y))
             real = shapely.intersection(unary_union(shapely.make_valid(pieces)), big) if len(idx) else shapely.Polygon()
+            lidx = ltree.query(big, predicate='intersects') if len(lakes) and len(idx) else []
+            if len(lidx):
+                real = shapely.difference(real, unary_union(shapely.make_valid(shapely.clip_by_rect(lakes[lidx], *big.bounds))))
             edge = cell.exterior.buffer(1e-7)
             for zmin, zmax, r_m, simp in LEVELS:
                 land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
@@ -191,7 +235,7 @@ def cells(work: Path, jobs: int) -> None:
         for x in range(x0, x0 + 30, int(CELL)):
             out = work / 'cells' / f'{x}.geojsonl'
             if not out.exists():
-                todo.append((work / 'strips' / f'{x}.parquet', ROOT / 'public/map-chart/land.geojson', x, x + CELL, out))
+                todo.append((work / 'strips' / f'{x}.parquet', work / 'strips-water' / f'{x}.parquet', ROOT / 'public/map-chart/land.geojson', x, x + CELL, out))
     with ProcessPoolExecutor(jobs) as pool:
         for msg in pool.map(_cells, todo):
             print('cells', msg, flush=True)
@@ -249,6 +293,7 @@ def main() -> None:
     a = ap.parse_args()
     if a.step in ('fetch', 'all'):
         fetch(a.work)
+        fetch_water(a.work)
     if a.step in ('cells', 'all'):
         cells(a.work, a.jobs)
     if a.step in ('tiles', 'all'):
