@@ -14,7 +14,9 @@ import { resolve, join, relative } from 'node:path'
 
 const ROOT = resolve(__dirname, '../../..')
 const css = readFileSync(resolve(ROOT, 'resources/css/app.css'), 'utf8')
-const theme = css.slice(css.indexOf('@plugin "daisyui/theme"'), css.indexOf('}', css.indexOf('@plugin "daisyui/theme"')))
+// The block named learningportal: the light blog theme (learningportal-light) comes first in app.css.
+const themeStart = css.search(/@plugin "daisyui\/theme" \{\s*name: "learningportal";/)
+const theme = css.slice(themeStart, css.indexOf('}', themeStart))
 const token = (name) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim()
 
 const AMBER_500 = 'oklch(76.9% 0.188 70.08)'
