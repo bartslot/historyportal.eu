@@ -32,7 +32,13 @@
       "terrain": "/map-cities/rome/terrain.pmtiles",
       "terrain_maxzoom": 12,
       "water": "/map-cities/rome/water.geojson",
-      "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+      "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+      "fabric": "/map-cities/rome/fabric-look-test.json",
+      "fabric_origin": [
+        12.492346,
+        41.890267
+      ],
+      "fabric_preview": true
     }
   ]
 }

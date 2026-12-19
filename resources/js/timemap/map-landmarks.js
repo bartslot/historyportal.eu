@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
+import { buildFabric } from './city-fabric.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
 // blocks with little watercolour roofing"; first the Colosseum). Far out the building is the city's
@@ -24,7 +25,9 @@ export const CITIES = Array.isArray(catalogue?.cities) ? catalogue.cities : [];
 /** From this zoom a city's hills rise and its rivers show. */
 export const CITY_ZOOM = 10;
 const TERRAIN_EXAGGERATION = 2;     // Rome's hills are 40-60 m: a touch more than life, so they read
-const WATER = '#6babbc';            // CHART.detailWaterColor: the close-up coast's water
+const WATER = '#6babbc';
+/** A city's generated houses show from this zoom (a few streets across the screen). */
+export const FABRIC_ZOOM = 13.5;            // CHART.detailWaterColor: the close-up coast's water
 
 /** Far out, a landmark is drawn this long on screen; once its real size is bigger, the real size wins. */
 export const ICON_PX = 90;
@@ -267,6 +270,39 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   map.on('zoomend', updateTerrain);
   updateTerrain();
 
+  // ── The city's houses (city-fabric.js) ──────────────────────────────────────
+  // A pack may carry generated houses. One still marked `preview` (a look test on today's
+  // footprints, not the period) loads only with ?lookTest in the address.
+  const lookTest = typeof location !== 'undefined' && /[?&]lookTest\b/.test(location.search);
+  const fabrics = new Map();   // city id -> { boxes, group, grounded } | 'pending'
+  const fabricFor = (c) => {
+    if (!c.fabric || (c.fabric_preview && !lookTest)) return null;
+    const got = fabrics.get(c.id);
+    if (got) return got === 'pending' ? null : got;
+    fabrics.set(c.id, 'pending');
+    fetch(c.fabric).then((r) => r.json()).then((j) => {
+      fabrics.set(c.id, { boxes: j.boxes || [], group: null, grounded: false, origin: { lng: c.fabric_origin[0], lat: c.fabric_origin[1] } });
+      map.triggerRepaint();
+    }).catch(() => console.warn('[map-landmarks] houses failed to load', c.id));
+    return null;
+  };
+  const elevation = (lng, lat) => {
+    try { const h = map.queryTerrainElevation([lng, lat]); return Number.isFinite(h) ? Math.max(0, h) : null; } catch (_) { return null; }
+  };
+  // Build (or rebuild once the hills are in) the houses, each standing on its own street level.
+  const fabricGroup = (f) => {
+    const terrainReady = !!map.terrain && elevation(f.origin.lng, f.origin.lat) !== null;
+    if (f.group && (f.grounded || !terrainReady)) return f.group;
+    if (f.group) { scene.remove(f.group); f.group.traverse((n) => { n.geometry?.dispose?.(); n.material?.dispose?.(); }); }
+    f.group = buildFabric(f.boxes, f.origin, terrainReady ? (lng, lat) => elevation(lng, lat) ?? 0 : () => 0);
+    f.grounded = terrainReady;
+    f.group.visible = false;
+    scene.add(f.group);
+    return f.group;
+  };
+  // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
+  map.on('idle', () => { for (const f of fabrics.values()) if (f !== 'pending' && f.group && !f.grounded && map.terrain) map.triggerRepaint(); });
+
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
 
@@ -305,6 +341,27 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const globe = args?.shaderData?.variantName === 'globe';
       const mainMatrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
 
+      // The houses first, then the landmarks stand in front of them.
+      let fabricDrawn = false;
+      if (zoom >= FABRIC_ZOOM) {
+        const c = cityInView();
+        const f = c ? fabricFor(c) : null;
+        if (f) {
+          const group = fabricGroup(f);
+          scene.children.forEach((n) => { if (n.isGroup) n.visible = n === group; });
+          group.userData.ink.opacity = 0.25 + 0.3 * smoothstep(FABRIC_ZOOM, 16.5, zoom);
+          group.updateMatrixWorld(true);
+          const base = map.terrain ? (elevation(f.origin.lng, f.origin.lat) ?? 0) : 0;
+          camera.projectionMatrix = new THREE.Matrix4()
+            .fromArray(mainMatrix)
+            .multiply(new THREE.Matrix4().fromArray(modelMatrix([f.origin.lng, f.origin.lat], base, globe)));
+          renderer.resetState();
+          if (map.terrain) renderer.clearDepth();
+          renderer.render(scene, camera);
+          fabricDrawn = true;
+        }
+      }
+
       for (const lm of LANDMARKS) {
         if (!standsIn(lm, year)) continue;
         const mpp = metresPerPixel(lm.lat, zoom);
@@ -327,7 +384,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         renderer.resetState();
         // Drawn over the ground, never into it: that same bump in the elevation would push up through
         // the arena. The building still hides its own far side (depth is cleared, not switched off).
-        if (map.terrain) renderer.clearDepth();
+        // Not cleared after the houses: the building and the houses around it hide each other properly.
+        if (map.terrain && !fabricDrawn) renderer.clearDepth();
         renderer.render(scene, camera);
       }
       // Hand the GL context back clean (no vertex array or program of ours left bound): without this the

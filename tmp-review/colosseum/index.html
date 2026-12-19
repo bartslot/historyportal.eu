@@ -9,6 +9,7 @@ button{font:inherit;padding:4px 10px}</style></head>
 import { renderLessonMap } from '../../resources/js/lesson-map.js'
 const lm = renderLessonMap(document.getElementById('m'), { interactive: true, year: 100, camera: { center: [12.4923, 41.8903], zoom: 6 } })
 window.lm = lm
+// ?lookTest shows the generated houses (a look test on today's footprints)
 const map = lm.map
 const zEl = document.getElementById('z')
 map.on('move', () => { zEl.textContent = `zoom ${map.getZoom().toFixed(1)}` })
