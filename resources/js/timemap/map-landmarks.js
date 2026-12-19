@@ -18,6 +18,13 @@ import { modelMatrix } from '../map/maplibre-compat.js';
 // the first time the camera is close enough to see it.
 
 export const LANDMARKS = Array.isArray(catalogue?.landmarks) ? catalogue.landmarks : [];
+/** Close-up packs per city: its hills (elevation tiles) and its water (scripts/build-city-pack.py). */
+export const CITIES = Array.isArray(catalogue?.cities) ? catalogue.cities : [];
+
+/** From this zoom a city's hills rise and its rivers show. */
+export const CITY_ZOOM = 10;
+const TERRAIN_EXAGGERATION = 2;     // Rome's hills are 40-60 m: a touch more than life, so they read
+const WATER = '#6babbc';            // CHART.detailWaterColor: the close-up coast's water
 
 /** Far out, a landmark is drawn this long on screen; once its real size is bigger, the real size wins. */
 export const ICON_PX = 90;
@@ -189,6 +196,77 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     map.addLayer({ id: SOURCE, type: 'circle', source: SOURCE, minzoom: SHOW_FROM, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
   } catch (_) { /* a re-added style: the credit is already there */ }
 
+  // ── The city's ground: hills and water ────────────────────────────────────
+  // Water as the close-up coast paints it, under the landmark; hills as a watercolour hillshade and,
+  // in close-ups only, real relief (MapLibre's terrain, one source at a time: the city in view).
+  const cityIds = (c) => ({ dem: `city-dem-${c.id}`, water: `city-water-${c.id}` });
+  for (const c of CITIES) {
+    const { dem, water } = cityIds(c);
+    try {
+      if (c.terrain && !map.getSource(dem)) {
+        map.addSource(dem, {
+          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
+          tileSize: 256, maxzoom: c.terrain_maxzoom || 12, attribution: c.attribution || '',
+        });
+        // The shade reads its own copy: MapLibre draws a hillshade and the terrain best from separate sources.
+        map.addSource(`${dem}-shade`, {
+          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
+          tileSize: 256, maxzoom: c.terrain_maxzoom || 12,
+        });
+        map.addLayer({
+          id: `${dem}-shade`, type: 'hillshade', source: `${dem}-shade`, minzoom: CITY_ZOOM - 1,
+          paint: {
+            'hillshade-shadow-color': 'rgba(78, 58, 42, 0.55)',      // the chart's sepia ink, thinned
+            'hillshade-highlight-color': 'rgba(246, 241, 228, 0.45)', // paper
+            'hillshade-accent-color': 'rgba(78, 58, 42, 0.25)',
+            'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 0.5],
+            'hillshade-illumination-direction': 315,
+          },
+        }, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+      }
+      if (c.water && !map.getSource(water)) {
+        map.addSource(water, { type: 'geojson', data: `${location.origin}${c.water}` });
+        const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+        map.addLayer({
+          id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
+          paint: { 'fill-color': WATER, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
+        }, before);
+        map.addLayer({
+          id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': WATER,
+            // A river line where OSM has no bank polygon, about the Tiber's width (~100 m) close up.
+            'line-width': ['interpolate', ['exponential', 2], ['zoom'], CITY_ZOOM - 1, 1, 14, 8, 17, 60],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1],
+          },
+        }, before);
+        map.addLayer({
+          id: `${water}-ink`, type: 'line', source: water, minzoom: CITY_ZOOM, filter: ['==', ['get', 'kind'], 'area'],
+          paint: { 'line-color': INK, 'line-width': 0.8, 'line-opacity': 0.6 },
+        }, before);
+      }
+    } catch (e) { console.warn('[map-landmarks] city pack left out', c.id, e); }
+  }
+
+  // Relief only where a city's hills are loaded, and only close in: the chart itself stays flat.
+  let terrainOn = null;
+  const cityInView = () => {
+    if (map.getZoom() < CITY_ZOOM) return null;
+    const { lng, lat } = map.getCenter();
+    return CITIES.find((c) => c.terrain && lng >= c.bbox[0] && lng <= c.bbox[2] && lat >= c.bbox[1] && lat <= c.bbox[3]) || null;
+  };
+  const updateTerrain = () => {
+    const c = cityInView();
+    const want = c ? cityIds(c).dem : null;
+    if (want === terrainOn) return;
+    terrainOn = want;
+    try { map.setTerrain(want ? { source: want, exaggeration: TERRAIN_EXAGGERATION } : null); } catch (_) {}
+  };
+  map.on('moveend', updateTerrain);
+  map.on('zoomend', updateTerrain);
+  updateTerrain();
+
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
 
@@ -208,6 +286,22 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const canvas = map.getCanvas();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
+      // Stand on the hills when the city's relief is up. The elevation tiles are a SURFACE model, so the
+      // building itself is in them as a 30 m bump: take the street around it (the lowest of a ring of
+      // points just outside the footprint), not the middle.
+      const groundAt = (lm) => {
+        if (!map.terrain) return 0;
+        const r = ((Number(lm.length_m) || 100) * 0.9) / 111_320;
+        let low = Infinity;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          try {
+            const h = map.queryTerrainElevation([lm.lng + (r * Math.cos(a)) / Math.cos((lm.lat * Math.PI) / 180), lm.lat + r * Math.sin(a)]);
+            if (Number.isFinite(h)) low = Math.min(low, h);
+          } catch (_) { /* tile not loaded */ }
+        }
+        return Number.isFinite(low) ? Math.max(0, low) : 0;
+      };
       const globe = args?.shaderData?.variantName === 'globe';
       const mainMatrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
 
@@ -229,13 +323,21 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
         camera.projectionMatrix = new THREE.Matrix4()
           .fromArray(mainMatrix)
-          .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], 0, globe)));
+          .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], groundAt(lm), globe)));
         renderer.resetState();
+        // Drawn over the ground, never into it: that same bump in the elevation would push up through
+        // the arena. The building still hides its own far side (depth is cleared, not switched off).
+        if (map.terrain) renderer.clearDepth();
         renderer.render(scene, camera);
       }
+      // Hand the GL context back clean (no vertex array or program of ours left bound): without this the
+      // city's hillshade, drawn off screen at the start of the next frame, came out flat.
+      renderer.resetState();
     },
   };
-  map.addLayer(layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+  // On top of the style: a custom 3D layer in the middle splits MapLibre's terrain drape, and the hills
+  // under it lost their shading. It has depth, so labels it stands in front of are the only cost.
+  map.addLayer(layer);
 
   // ── Click to fly there ──────────────────────────────────────────────────────
   // Only on a map the class can move: a timed scene's camera belongs to the timeline.
@@ -282,6 +384,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     destroy() {
       map.off('click', onClick);
       map.off('mousemove', onMove);
+      map.off('moveend', updateTerrain);
+      map.off('zoomend', updateTerrain);
+      try { if (terrainOn) map.setTerrain(null); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}
       scene.traverse((n) => { n.geometry?.dispose?.(); if (n.material !== inkMaterial) n.material?.dispose?.(); });
