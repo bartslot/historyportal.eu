@@ -16,13 +16,14 @@ describe('map landmarks', () => {
     expect(inkAt(ICON_PX)).toBeLessThan(inkAt(ICON_PX * 5))
   })
 
-  it('the Colosseum stands only in the years its intact model is right for', () => {
+  it('the Colosseum stands from 80 AD on, in every later year (Rome is always shown)', () => {
     const c = LANDMARKS.find((l) => l.id === 'colosseum')
     expect(c).toBeTruthy()
     expect(standsIn(c, 50)).toBe(false)     // before Vespasian and Titus built it
     expect(standsIn(c, 80)).toBe(true)
     expect(standsIn(c, 1271)).toBe(true)
-    expect(standsIn(c, 1600)).toBe(false)   // after the 1349 earthquake: needs a ruin model
+    expect(standsIn(c, 1600)).toBe(true)
+    expect(standsIn(c, 2026)).toBe(true)
   })
 
   it('every landmark has a model, a credit, a real place and a size', () => {

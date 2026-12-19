@@ -28,8 +28,8 @@ const WATER = '#6babbc';            // CHART.detailWaterColor: the close-up coas
 
 /** Far out, a landmark is drawn this long on screen; once its real size is bigger, the real size wins. */
 export const ICON_PX = 90;
-/** Below this zoom (a continent) the icons are left out. */
-const SHOW_FROM = 2;
+/** Icons show at every zoom, the whole world included (Bart 2026-12-19: "rome should be shown always"). */
+const SHOW_FROM = 0;
 /** Where a click on the icon flies to. */
 const FLY_ZOOM = 16.6;
 const FLY_PITCH = 55;

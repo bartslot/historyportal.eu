@@ -11,11 +11,11 @@
       "bearing": 115.7,
       "length_m": 188,
       "from": 80,
-      "to": 1349,
+      "to": null,
       "ground": [
         "colisand"
       ],
-      "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. The outer ring on the south side fell in the 1349 earthquake, so this intact model stops at 1349; a ruin model is needed for later years."
+      "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
     }
   ],
   "_note_cities": "Close-up packs per city: real elevation (terrain, Terrarium-encoded webp PMTiles from Mapzen Terrain Tiles on AWS) and the city's water (rivers as lines, river banks, lakes; OpenStreetMap via Overture 2026-12-16). Built by scripts/build-city-pack.py. Water is today's course: the Tiber's embankments date from 1876-1926.",
