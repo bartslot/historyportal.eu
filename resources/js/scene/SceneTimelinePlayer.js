@@ -1,4 +1,5 @@
 import { captionVisible } from './SceneOverlay.js'
+import { quizArtwork } from './game-flow.js'
 
 export class SceneTimelinePlayer {
   constructor({ scenes, skybox, overlay, timer, avatar, quiz = null }) {
@@ -101,7 +102,11 @@ export class SceneTimelinePlayer {
           })
         }
         await new Promise(resolve => {
-          this.quiz.show({ questions: scene.quiz_questions, onComplete: resolve })
+          this.quiz.show({
+            questions: scene.quiz_questions,
+            artwork: quizArtwork(this.scenes, this.scenes.indexOf(scene)),
+            onComplete: resolve,
+          })
         })
         return
       }

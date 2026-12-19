@@ -1,6 +1,6 @@
 {{-- The tour itself (picture, ring, card), shared by the dialog and the inline section of
      product-tour.blade.php. Needs $steps, $images and $inline from there. --}}
-    <div x-ref="panel" class="relative {{ $inline ? 'w-full' : 'w-[min(94vw,calc((100dvh-7.5rem)*1.6))]' }} overflow-hidden rounded-2xl border border-white/10 bg-base-200">
+    <div x-ref="panel" data-theme="learningportal" class="relative {{ $inline ? 'w-full' : 'w-[min(94vw,calc((100dvh-7.5rem)*1.6))]' }} overflow-hidden rounded-2xl border border-white/10 bg-base-200">
 
         {{-- The X gets its own strip: over the picture it would sit on the screenshot's own
              top-right controls, which is exactly where the Publish step points. Inline there is no

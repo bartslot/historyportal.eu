@@ -21,10 +21,12 @@ class StudentLessonController extends Controller
         $student = $request->user();
 
         $lessons = Lesson::published()
+            // Private is the owner's and the editors' alone (LessonVisibility), even when assigned to a class.
+            ->openByCode()
             ->whereHas('classrooms', function ($q) use ($student) {
                 $q->whereHas('students', fn($q2) => $q2->where('users.id', $student->id));
             })
-            ->with(['quizQuestions:id,lesson_id,order,type,question,image_path,options,points'])
+            ->with(['quizQuestions:id,lesson_id,order,type,context,question,image_path,options,points'])
             ->featuredFirst()
             ->latest()
             ->get()
@@ -45,7 +47,7 @@ class StudentLessonController extends Controller
             ->whereHas('students', fn($q) => $q->where('users.id', $student->id))
             ->exists();
 
-        if (! $hasAccess || $lesson->status->value !== 'published') {
+        if (! $hasAccess || $lesson->status->value !== 'published' || $lesson->visibility === \App\Enums\LessonVisibility::Private) {
             return response()->json(['message' => 'Lesson not found'], 404);
         }
 
@@ -69,6 +71,7 @@ class StudentLessonController extends Controller
                     'order'    => $q->order,
                     // 'open': the student types an answer (a string); nothing marks it right or wrong.
                     'type'     => $q->type ?? 'choice',
+                    'context'  => $q->context,
                     'question' => $q->question,
                     'image_url' => $q->image_path ? url($q->image_path) : null,
                     'options'  => $q->options,

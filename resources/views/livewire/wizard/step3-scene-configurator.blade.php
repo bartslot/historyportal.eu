@@ -2788,7 +2788,7 @@
              Publish decides whether a CLASS can play it, Share whether other TEACHERS can find
              and copy it. `shared` is local because the toolbar is wire:ignore and never
              re-renders; it takes the server's answer, since sharing can be refused. --}}
-        <div x-data="{ open: false, when: '', shared: @js((bool) $lesson->is_public) }" class="relative self-center" @click.outside="open = false" @keydown.escape.window="open = false">
+        <div x-data="{ open: false, when: '', shared: @js((bool) $lesson->is_public), visibility: @js($lesson->visibility->value) }" class="relative self-center" @click.outside="open = false" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open"
                     class="grid h-11 w-11 place-items-center rounded-xl text-primary transition hover:bg-base-200"
                     :class="open && 'bg-primary/15'"
@@ -2872,6 +2872,16 @@
                         {{ __(':min to :max letters or numbers. Links with the old code keep opening this lesson.', ['min' => \App\Support\LessonCode::MIN, 'max' => \App\Support\LessonCode::MAX]) }}
                     </p>
                 </div>
+                {{-- Who can find it once published, as on YouTube: listed, by code only, or the owner alone. --}}
+                <label class="mb-2 flex items-center justify-between gap-3 border-b border-slate-700/50 px-1 pb-2" data-lesson-visibility>
+                    <span class="text-sm text-slate-200">{{ __('Who can find it') }}</span>
+                    <select class="select select-sm w-32 shrink-0 bg-slate-900" x-model="visibility"
+                            @change="visibility = await $wire.setVisibility(visibility)">
+                        @foreach (\App\Enums\LessonVisibility::cases() as $option)
+                            <option value="{{ $option->value }}" title="{{ $option->hint() }}">{{ $option->label() }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 <label class="mb-2 flex cursor-pointer items-center justify-between gap-3 border-b border-slate-700/50 px-1 pb-2">
                     <span class="text-sm text-slate-200">{{ __('Share with every teacher') }}</span>
                     <input type="checkbox" class="toggle toggle-sm shrink-0" :checked="shared"

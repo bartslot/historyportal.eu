@@ -45,7 +45,7 @@
     ];
 @endphp
 
-<x-layouts.landing :title="$title">
+<x-layouts.landing :title="$title" theme="light">
     <x-slot:head>
         <x-seo :title="$title" :description="$description" />
         <style>
@@ -64,7 +64,7 @@
 
     <main class="mx-auto max-w-2xl px-4 pb-24 pt-32 text-base-content/80 sm:px-6">
         <nav class="flex gap-4 text-sm" aria-label="Kruimelpad" data-no-print>
-            <a href="{{ \App\Support\Seo::url('articles') }}" class="link link-hover">{{ __('Articles') }}</a>
+            <a href="{{ \App\Support\Seo::url('articles') }}" class="link link-hover">{{ __('Blog') }}</a>
             <a href="{{ route('public.curriculum') }}" class="link link-hover">Kerndoelen en tijdvakken</a>
         </nav>
 

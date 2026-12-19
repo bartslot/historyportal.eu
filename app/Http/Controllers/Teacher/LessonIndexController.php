@@ -37,6 +37,7 @@ final class LessonIndexController extends Controller
         $shared = Lesson::query()
             ->visibleToCurrentUser()
             ->where('is_public', true)
+            ->listed()
             ->whereKeyNot($lessons->modelKeys())
             ->with(['source', 'firstScene', 'teacher:id,name'])
             ->latest()

@@ -333,6 +333,11 @@ final class JsTranslations
         return [
             'Continue' => __('Continue'),
 
+            // The top of the question card (scene/quiz-paper.js).
+            'Question :n of :total' => __('Question :n of :total'),
+            ':count points' => __(':count points'),
+            ':count in a row' => __(':count in a row'),
+
             // Open questions: the class types its own answer.
             'Type your answer' => __('Type your answer'),
             'A good answer' => __('A good answer'),

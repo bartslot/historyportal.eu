@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gameFlowFor, playsPredict } from '../game-flow.js'
+import { gameFlowFor, playsPredict, quizArtwork } from '../game-flow.js'
 
 describe('gameFlowFor', () => {
   it('skips a quiz scene that has no questions instead of showing the lesson-level game', () => {
@@ -51,5 +51,30 @@ describe('gameFlowFor', () => {
     expect(gameFlowFor({ game_type: 'debate' }).flow).toBe('strategy')
     expect(gameFlowFor({ game_type: null }).flow).toBe('skip')
     expect(gameFlowFor({ game_type: null }, [], 'strategy').flow).toBe('strategy')
+  })
+})
+
+describe('quizArtwork', () => {
+  const shown = { image_url: '/a.webp', location: 'Venice', year: '1271', config: { show_caption: true } }
+
+  it('takes the quiz scene\'s own picture first', () => {
+    expect(quizArtwork([shown, { image_url: '/own.webp' }], 1)).toEqual({ url: '/own.webp', place: '' })
+  })
+
+  it('else the last picture the class saw, with its place when the teacher shows it', () => {
+    expect(quizArtwork([shown, { kind: 'map', location: 'Hormuz' }, { kind: 'game' }], 2)).toEqual({ url: '/a.webp', place: 'Venice, 1271' })
+    expect(quizArtwork([{ ...shown, config: {} }, { kind: 'game' }], 1).place).toBe('')
+  })
+
+  it('reads a shot\'s picture, and the editor\'s storage paths', () => {
+    expect(quizArtwork([{ shots: [{ image_url: '/1.webp' }, { image_url: '/2.webp' }] }, {}], 1).url).toBe('/2.webp')
+    expect(quizArtwork([{ image_path: 'lessons/1/a.webp' }, {}], 1).url).toBe('/storage/lessons/1/a.webp')
+  })
+
+  it('opens a lesson on the cover, else the first picture still to come, else nothing', () => {
+    expect(quizArtwork([{}, shown], 0, '/cover.webp').url).toBe('/cover.webp')
+    expect(quizArtwork([{}, shown], 0).url).toBe('/a.webp')
+    expect(quizArtwork([{}], 0, '/cover.webp')).toEqual({ url: '/cover.webp', place: '' })
+    expect(quizArtwork([{}], 0)).toBeNull()
   })
 })

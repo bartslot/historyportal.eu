@@ -23,6 +23,7 @@ class QuizQuestion extends Model
         'scene_id',
         'order',
         'type',
+        'context',
         'question',
         'image_path',
         'options',

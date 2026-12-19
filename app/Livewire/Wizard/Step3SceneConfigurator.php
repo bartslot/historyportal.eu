@@ -266,7 +266,7 @@ class Step3SceneConfigurator extends Component
             // Lesson-wide: a new scene, the order, the lesson's own settings, the teacher's own library.
             'addScene', 'insertVoyage', 'reorder', 'duplicateScene', 'undoSceneDelete',
             'setBackgroundMusic', 'setSubtitles', 'saveCharacter', 'removeCharacter', 'saveCutout', 'removeCutout',
-            'publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing',
+            'publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'setVisibility',
         ];
     }
 
@@ -281,7 +281,7 @@ class Step3SceneConfigurator extends Component
     /** Who may see the lesson stays the owner's decision. */
     protected function claimOwnerOnlyMethods(): array
     {
-        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'changeLessonCode'];
+        return ['publish', 'schedulePublish', 'cancelSchedule', 'toggleSharing', 'setVisibility', 'changeLessonCode'];
     }
 
     #[Computed]
@@ -6876,6 +6876,23 @@ class Step3SceneConfigurator extends Component
             : __('No longer shared. Only you can see this lesson.'));
 
         return (bool) $this->lesson->is_public;
+    }
+
+    /**
+     * Who can find the lesson once it is published: public, unlisted or private (LessonVisibility).
+     * Returns what the lesson has afterwards, which is what the Publish menu shows.
+     */
+    public function setVisibility(string $visibility): string
+    {
+        $wanted = \App\Enums\LessonVisibility::tryFrom($visibility);
+        if ($wanted !== null && $wanted !== $this->lesson->visibility) {
+            $this->lesson->update(['visibility' => $wanted]);
+            // The home carousel caches its list for a while; an unlisted lesson must leave it now.
+            \App\Http\Controllers\Public\HomeController::forget();
+            $this->dispatch('toast', message: $wanted->hint());
+        }
+
+        return $this->lesson->visibility->value;
     }
 
     /**
