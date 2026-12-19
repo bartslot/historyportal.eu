@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""
+build-detail-coast.py — the real coastline for close-ups on the lesson map (resources/js/map-detail-coast.js).
+
+Bart, 2026-12-19: "We can't zoom in too much. I need a bit more detail in for example Constantinople, where the
+chain was." The chart's coast is Natural Earth 1:50m smoothed to ~3 km (build-chart-data.py): no Golden Horn.
+This builds OpenStreetMap's coastline, as Overture Maps publishes it (base theme, type=land, subtype=land: the
+land polygons cut from OSM's coastline; ODbL), into ONE PMTiles file, so the server holds one file and not the
+quarter of a million tiles a world at zoom 10 would be.
+
+Steps (each writes into --work, and skips what is already there):
+
+  fetch   Overture's land polygons, one 30-degree band at a time (anonymous S3, ~1.5 GB of parquet in all)
+  cells   per 2-degree cell and per level: the land tidied (piers and docks narrower than 2 r closed and opened
+          away), its coast as lines that run land-on-the-left (the chart's dashed line is offset to the right),
+          and the water of every cell near land (drawn over the chart's land wash, which lies across straits)
+  tiles   tippecanoe -> public/map-detail/coast.pmtiles (zoom 6-10; MapLibre overzooms past 10)
+  wash    public/map-chart/wash-land-full/4: the chart's land wash with its colour carried a little out to sea
+          and no coastline in its alpha, for under the real coast (otherwise the old z4 coast shows as a seam)
+
+  python3 scripts/build-detail-coast.py --work /tmp/coast all
+  python3 scripts/build-detail-coast.py --work /tmp/coast wash
+
+Needs: pyarrow, shapely, numpy, scipy, pillow; tippecanoe (github.com/felt/tippecanoe) on PATH or --tippecanoe.
+The pmtiles is media, git-ignored: rsync it on its own (docs/detail-coast.md). wash-land-full is small and in git.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OVERTURE = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=land/'
+BANDS = list(range(-180, 180, 30))
+LAT_MIN, LAT_MAX = -60, 84          # Antarctica's ice shelves are not a lesson's coast
+CELL = 2.0
+MARGIN = 0.03                       # cells are tidied with this much around them, so no seam shows at their edge
+NEAR_LAND = 0.2                     # a cell this close to land gets its water as polygons (the land wash spills ~8 km)
+# (minzoom, maxzoom, opening/closing radius m, simplify m): far views keep a calmer line, z10 is what overzooms
+LEVELS = [(6, 9, 300, 80), (10, 10, 40, 0)]
+M = 1 / 111320.0                    # degrees per metre of latitude
+
+
+def fetch(work: Path) -> None:
+    import pyarrow.compute as pc
+    import pyarrow.dataset as ds
+    import pyarrow.fs as pfs
+    import pyarrow.parquet as pq
+    (work / 'raw').mkdir(parents=True, exist_ok=True)
+    fs = pfs.S3FileSystem(anonymous=True, region='us-west-2')
+    data = ds.dataset(OVERTURE, filesystem=fs, format='parquet')
+    for x0 in BANDS:
+        out = work / 'raw' / f'{x0}.parquet'
+        if out.exists():
+            continue
+        t = time.time()
+        f = ((pc.field('subtype') == 'land') & (pc.field('bbox', 'xmax') > x0) & (pc.field('bbox', 'xmin') < x0 + 30)
+             & (pc.field('bbox', 'ymax') > LAT_MIN))
+        table = data.to_table(columns=['geometry', 'bbox'], filter=f)
+        pq.write_table(table, out)
+        print(f'fetch {x0}: {table.num_rows} pieces, {time.time() - t:.0f} s', flush=True)
+
+
+def _cells(args: tuple) -> str:
+    """One strip of cells (x0..x1, all latitudes) -> GeoJSONSeq. A strip, not a band: a band of Europe is 10 GB in memory."""
+    raw, coarse_path, x0, x1, out = args
+    import numpy as np
+    import pyarrow.compute as pc
+    import shapely
+    from shapely import affinity
+    from shapely.geometry.polygon import orient
+    from shapely.ops import unary_union
+
+    import pyarrow.dataset as ds
+    table = ds.dataset(raw).to_table(filter=(pc.field('bbox', 'xmax') > x0 - 0.3) & (pc.field('bbox', 'xmin') < x1 + 0.3))
+    geoms = shapely.make_valid(shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False)))
+    tree = shapely.STRtree(geoms)
+    coarse = np.array([g for g in (shapely.make_valid(shapely.geometry.shape(f['geometry']))
+                                   for f in json.load(open(coarse_path))['features']) if not g.is_empty])
+    ctree = shapely.STRtree(coarse)
+
+    def polys(g):
+        return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and not p.is_empty]
+
+    def tidy(g, r_m, simp_m, k):
+        """Opening then closing, in a frame where a metre is a metre both ways: piers and docks narrower than 2 r go."""
+        g = affinity.scale(g, xfact=k, yfact=1, origin=(0, 0))
+        r = r_m * M
+        g = g.buffer(-r, quad_segs=4).buffer(2 * r, quad_segs=4).buffer(-r, quad_segs=4)
+        if simp_m:
+            g = g.simplify(simp_m * M)
+        return affinity.scale(g, xfact=1 / k, yfact=1, origin=(0, 0))
+
+    n = 0
+    part = out.with_suffix('.part')   # renamed when whole: a strip killed halfway is done again, not skipped
+    with open(part, 'w') as fo:
+        def emit(g, props, zmin, zmax):
+            nonlocal n
+            n += 1
+            fo.write(json.dumps({'type': 'Feature', 'tippecanoe': {'minzoom': zmin, 'maxzoom': zmax}, 'properties': props,
+                                 'geometry': shapely.geometry.mapping(g)}) + '\n')
+        for j in range(math.ceil((LAT_MAX - LAT_MIN) / CELL)):
+            cy0 = LAT_MIN + j * CELL
+            cell = shapely.box(x0, cy0, x1, min(LAT_MAX, cy0 + CELL))
+            around = cell.buffer(NEAR_LAND)
+            if not len(tree.query(around, predicate='intersects')) and not len(ctree.query(around, predicate='intersects')):
+                continue   # open ocean: the world-wide sea fill (detail-sea) covers it
+            idx = tree.query(cell.buffer(MARGIN, join_style='mitre'), predicate='intersects')
+            k = math.cos(math.radians(cell.centroid.y))
+            real = shapely.intersection(unary_union(geoms[idx]), cell.buffer(MARGIN, join_style='mitre')) if len(idx) else shapely.Polygon()
+            edge = cell.exterior.buffer(1e-7)
+            for zmin, zmax, r_m, simp in LEVELS:
+                land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
+                for p in polys(land):
+                    p = orient(p, 1.0)   # land on the left, as the chart's own coast rings
+                    a = round(abs(p.area) * 111.32 ** 2 * k, 2)
+                    emit(p, {'a': a}, zmin, zmax)
+                    line = shapely.difference(p.boundary, edge)   # the cell's own cut is not coast
+                    if line.geom_type == 'MultiLineString':
+                        line = shapely.line_merge(line)
+                    if not line.is_empty:
+                        emit(line, {'a': a, 'c': 1}, zmin, zmax)
+                for p in polys(shapely.make_valid(shapely.difference(cell, land))):
+                    if p.area * 111.32 ** 2 * k > 0.0005:
+                        emit(p, {'w': 1}, zmin, zmax)
+    part.rename(out)
+    return f'{out.name}: {n} features'
+
+
+def cells(work: Path, jobs: int) -> None:
+    (work / 'cells').mkdir(parents=True, exist_ok=True)
+    todo = []
+    for x0 in BANDS:
+        for x in range(x0, x0 + 30, int(CELL)):
+            out = work / 'cells' / f'{x}.geojsonl'
+            if not out.exists():
+                todo.append((work / 'raw' / f'{x0}.parquet', ROOT / 'public/map-chart/land.geojson', x, x + CELL, out))
+    with ProcessPoolExecutor(jobs) as pool:
+        for msg in pool.map(_cells, todo):
+            print('cells', msg, flush=True)
+
+
+def tiles(work: Path, tippecanoe: str) -> None:
+    out = ROOT / 'public/map-detail/coast.pmtiles'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    parts = sorted((work / 'cells').glob('*.geojsonl'))
+    subprocess.run([tippecanoe, '-q', '-f', '-o', str(out), '-l', 'coast', '-Z6', '-z10', '--no-feature-limit',
+                    '--no-tile-size-limit', '--simplification=2', '-P',
+                    '--attribution=© OpenStreetMap contributors (ODbL), via Overture Maps', *map(str, parts)], check=True)
+    print('tiles', out, f'{out.stat().st_size / 1e6:.1f} MB')
+
+
+def wash() -> None:
+    """The land wash's colour, carried out to sea by nearest pixel, alpha by distance to the old coast only."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    src, dst, z = ROOT / 'public/map-chart/wash-land', ROOT / 'public/map-chart/wash-land-full', 4
+    n = 2 ** z
+    mosaic = np.zeros((256 * n, 256 * n, 4), np.uint8)
+    for x in range(n):
+        for y in range(n):
+            mosaic[y * 256:(y + 1) * 256, x * 256:(x + 1) * 256] = np.asarray(Image.open(src / str(z) / str(x) / f'{y}.webp').convert('RGBA'))
+    land = mosaic[..., 3] > 0
+    # nearest land pixel's colour everywhere (wrapping at the date line)
+    pad = 64
+    wrapped = np.pad(land, ((0, 0), (pad, pad)), mode='wrap')
+    _, (iy, ix) = ndimage.distance_transform_edt(~wrapped, return_indices=True)
+    rgb = np.pad(mosaic[..., :3], ((0, 0), (pad, pad), (0, 0)), mode='wrap')[iy, ix][:, pad:-pad]
+    # opaque on the land and two pixels (~15 km) beyond, so the real coast never meets the wash's edge; then a
+    # pixel's feather. Open ocean stays clear: there the close-up's own sea fill shows.
+    dist = ndimage.distance_transform_edt(~wrapped)[:, pad:-pad]
+    alpha = np.clip(3 - dist, 0, 1) * 255
+    out = np.dstack([rgb, alpha]).astype(np.uint8)
+    count = 0
+    for x in range(n):
+        for y in range(n):
+            tile = out[y * 256:(y + 1) * 256, x * 256:(x + 1) * 256]
+            path = dst / str(z) / str(x) / f'{y}.webp'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(tile, 'RGBA').save(path, quality=88, alpha_quality=80, method=6)
+            count += 1
+    print('wash', count, 'tiles')
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('step', choices=['fetch', 'cells', 'tiles', 'wash', 'all'])
+    ap.add_argument('--work', type=Path, default=Path('/tmp/detail-coast'))
+    ap.add_argument('--jobs', type=int, default=2)   # a strip of Alaska or Norway can take 5 GB
+    ap.add_argument('--tippecanoe', default='tippecanoe')
+    a = ap.parse_args()
+    if a.step in ('fetch', 'all'):
+        fetch(a.work)
+    if a.step in ('cells', 'all'):
+        cells(a.work, a.jobs)
+    if a.step in ('tiles', 'all'):
+        tiles(a.work, a.tippecanoe)
+    if a.step in ('wash', 'all'):
+        wash()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
