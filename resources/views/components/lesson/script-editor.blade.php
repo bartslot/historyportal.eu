@@ -448,7 +448,7 @@
                         // that save answers with a scene:load of its own carrying the audio we are
                         // replacing. audioFresh is the server saying the recording matches the words
                         // on the scene, which only the finished job can make true.
-                        if (p.audioUrl && p.audioFresh) { this.reloadAudio(p.audioUrl, p.audioAlignment); return; }
+                        if (p.audioUrl && p.audioFresh) { this.reloadAudio(p.audioUrl, p.audioAlignment, p.audioScript); return; }
                         // The narrator could not record it (no TTS service, a bad voice, a refusal).
                         // Say so and give the button back — this used to spin for ever.
                         if (p.status === 'failed') this.narrationFailed(p.errorMessage);
@@ -902,7 +902,7 @@
                         if (!s || !this.regenerating) return;
                         if (Number.isFinite(s.etaSeconds)) this.etaLeft = s.etaSeconds;
                         if (s.status === 'generating') { sawGenerating = true; return; }
-                        if (s.audioUrl && s.audioFresh) { this.reloadAudio(s.audioUrl, s.audioAlignment); return; }
+                        if (s.audioUrl && s.audioFresh) { this.reloadAudio(s.audioUrl, s.audioAlignment, s.audioScript); return; }
                         if (s.status === 'failed') { this.narrationFailed(s.errorMessage); return; }
                         if (!sawGenerating && Date.now() - since < 8000) return;
                         // The job gave up and the scene kept its earlier recording: say why, and leave the edit
@@ -955,7 +955,7 @@
                     };
                     try { window.dispatchEvent(new CustomEvent('toast', { detail })); } catch (_) {}
                 },
-                reloadAudio(newUrl, alignment) {
+                reloadAudio(newUrl, alignment, script) {
                     clearTimeout(this._narrateTimer);
                     clearInterval(this._narrateWatch);
                     this.regenerating = false;
@@ -965,7 +965,7 @@
                     this.hasAudio = true;
                     // The new recording goes to the timeline's clip, which both tabs play. Its URL carries a version
                     // of the words and the voice, so the browser cannot hand back the old file.
-                    this.tl?.followRecording({ audioUrl: newUrl, audioFresh: true, audioAlignment: alignment ?? [] });
+                    this.tl?.followRecording({ audioUrl: newUrl, audioFresh: true, audioAlignment: alignment ?? [], audioScript: script });
                 },
 
                 reserveSpace() {
