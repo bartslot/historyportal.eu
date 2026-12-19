@@ -41,7 +41,7 @@ BANDS = list(range(-180, 180, 30))
 LAT_MIN, LAT_MAX = -60, 84          # Antarctica's ice shelves are not a lesson's coast
 CELL = 2.0
 MARGIN = 0.03                       # cells are tidied with this much around them, so no seam shows at their edge
-MAX_COORDS = 400_000             # a cell with more coast points than this is cut in four (memory)
+MAX_COORDS = 100_000             # a cell with more coast points than this is cut in four (memory)
 NEAR_LAND = 0.2                     # a cell this close to land gets its water as polygons (the land wash spills ~8 km)
 # (minzoom, maxzoom, opening/closing radius m, simplify m): far views keep a calmer line, z10 is what overzooms
 LEVELS = [(6, 9, 300, 80), (10, 10, 40, 0)]
@@ -79,9 +79,10 @@ def _cells(args: tuple) -> str:
     from shapely.geometry.polygon import orient
     from shapely.ops import unary_union
 
-    import pyarrow.dataset as ds
-    table = ds.dataset(raw).to_table(filter=(pc.field('bbox', 'xmax') > x0 - 0.3) & (pc.field('bbox', 'xmin') < x1 + 0.3))
-    geoms = shapely.make_valid(shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False)))
+    import pyarrow.parquet as pq
+    table = pq.read_table(raw)   # the strip's own file (split_strips): a whole band of Canada is 4 GB in memory
+    geoms = shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False))
+    del table   # and make_valid per cell, not here: a whole strip of Chile's fjords twice over was 5 GB
     tree = shapely.STRtree(geoms)
     coarse = np.array([g for g in (shapely.make_valid(shapely.geometry.shape(f['geometry']))
                                    for f in json.load(open(coarse_path))['features']) if not g.is_empty])
@@ -94,6 +95,8 @@ def _cells(args: tuple) -> str:
         """Opening then closing, in a frame where a metre is a metre both ways: piers and docks narrower than 2 r go."""
         g = affinity.scale(g, xfact=k, yfact=1, origin=(0, 0))
         r = r_m * M
+        # thinned first: OSM puts a point every few metres, and buffering them all was most of an hour (and 5 GB)
+        g = g.simplify(r / 5)
         g = g.buffer(-r, quad_segs=4).buffer(2 * r, quad_segs=4).buffer(-r, quad_segs=4)
         if simp_m:
             g = g.simplify(simp_m * M)
@@ -130,14 +133,16 @@ def _cells(args: tuple) -> str:
             idx = tree.query(cell.buffer(MARGIN, join_style='mitre'), predicate='intersects')
             # a fjord coast (Norway, Alaska, Chile) in one 2-degree cell took 5 GB to buffer: split it until it is small
             x0_, y0_, x1_, y1_ = cell.bounds
-            if len(idx) and x1_ - x0_ > 0.25 and shapely.get_num_coordinates(geoms[idx]).sum() > MAX_COORDS:
+            big = cell.buffer(MARGIN, join_style='mitre')
+            # cut first: one OSM piece can be all of Ellesmere Island (220 000 points) and meets dozens of cells
+            pieces = shapely.clip_by_rect(geoms[idx], *big.bounds) if len(idx) else geoms[idx]
+            if len(idx) and x1_ - x0_ > 0.125 and shapely.get_num_coordinates(pieces).sum() > MAX_COORDS:
                 xm, ym = (x0_ + x1_) / 2, (y0_ + y1_) / 2
                 for q in (shapely.box(x0_, y0_, xm, ym), shapely.box(xm, y0_, x1_, ym), shapely.box(x0_, ym, xm, y1_), shapely.box(xm, ym, x1_, y1_)):
                     do_cell(q)
                 return
             k = math.cos(math.radians(cell.centroid.y))
-            big = cell.buffer(MARGIN, join_style='mitre')
-            real = shapely.intersection(unary_union(shapely.clip_by_rect(geoms[idx], *big.bounds)), big) if len(idx) else shapely.Polygon()
+            real = shapely.intersection(unary_union(shapely.make_valid(pieces)), big) if len(idx) else shapely.Polygon()
             edge = cell.exterior.buffer(1e-7)
             for zmin, zmax, r_m, simp in LEVELS:
                 land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
@@ -161,14 +166,32 @@ def _cells(args: tuple) -> str:
     return f'{out.name}: {n} features'
 
 
+def split_strips(work: Path) -> None:
+    """Each band's pieces into one parquet per 2-degree strip (with what overlaps it), one band in memory at a time."""
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    (work / 'strips').mkdir(parents=True, exist_ok=True)
+    for x0 in BANDS:
+        xs = [x for x in range(x0, x0 + 30, int(CELL)) if not (work / 'strips' / f'{x}.parquet').exists()]
+        if not xs:
+            continue
+        table = pq.read_table(work / 'raw' / f'{x0}.parquet')
+        bb = table['bbox']
+        for x in xs:
+            keep = pc.and_(pc.greater(pc.struct_field(bb, 'xmax'), x - 0.3), pc.less(pc.struct_field(bb, 'xmin'), x + CELL + 0.3))
+            pq.write_table(table.filter(keep), work / 'strips' / f'{x}.parquet')
+        del table, bb
+
+
 def cells(work: Path, jobs: int) -> None:
+    split_strips(work)
     (work / 'cells').mkdir(parents=True, exist_ok=True)
     todo = []
     for x0 in BANDS:
         for x in range(x0, x0 + 30, int(CELL)):
             out = work / 'cells' / f'{x}.geojsonl'
             if not out.exists():
-                todo.append((work / 'raw' / f'{x0}.parquet', ROOT / 'public/map-chart/land.geojson', x, x + CELL, out))
+                todo.append((work / 'strips' / f'{x}.parquet', ROOT / 'public/map-chart/land.geojson', x, x + CELL, out))
     with ProcessPoolExecutor(jobs) as pool:
         for msg in pool.map(_cells, todo):
             print('cells', msg, flush=True)
