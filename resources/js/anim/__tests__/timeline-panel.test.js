@@ -760,6 +760,30 @@ describe('the narration plays with the timeline (Bart, 2026-11-23)', () => {
     p.pause()
   })
 
+  it('a clip without word timings (Azure) still shows its words, spread over the clip (Bart, 2026-12-19)', () => {
+    const p = voiced({ alignment: [], script: 'Marco left Venice. He reached Samarkand.', narrationStart: 1 })
+    p.wordsOfClip()
+    expect(p.spans).toEqual([])                      // no length yet, so nowhere to put them
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(8)
+    expect(p.wordsEstimated).toBe(true)
+    expect(p.spans.map((w) => w.word)).toEqual(['Marco', 'left', 'Venice', 'He', 'reached', 'Samarkand'])
+    expect(p.spans[0].start).toBe(1)                 // on the scene's clock, where the clip starts
+    expect(p.spans.at(-1).end).toBeCloseTo(9, 6)
+    p.time = 7
+    expect(p.spokenSentence.words.map((w) => w.word)).toEqual(['He', 'reached', 'Samarkand'])
+  })
+
+  it('a clip with its own timings keeps them', () => {
+    const alignment = Array.from('Hi there').map((character, i) => ({ character, start_time: 2 + i * 0.1, end_time: 2.1 + i * 0.1 }))
+    const p = voiced({ alignment, script: 'Hi there' })
+    p.wordsOfClip()
+    p.listenToNarration()
+    FakeAudio.made[0].loaded(8)
+    expect(p.wordsEstimated).toBe(false)
+    expect(p.spans[0]).toMatchObject({ word: 'Hi', start: 2 })
+  })
+
   it('moving the clip moves its words and is saved with the timeline', () => {
     const p = voiced()
     p.audioSpans = [{ word: 'Hi', start: 0.5, end: 0.8 }]

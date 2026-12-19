@@ -550,6 +550,8 @@ class Step3SceneConfigurator extends Component
             // The word timings that go with that recording: the timeline's narration lane takes a new
             // recording from here without being rebuilt.
             'audioAlignment' => $scene->audio_alignment ?? [],
+            // ...and its words, which the lane spreads over the clip when the recording came without timings (Azure).
+            'audioScript' => (string) $scene->script_segment,
             // The Script panel spins while narration is being made; without these it had no way to
             // learn the job had failed and kept spinning for good.
             'status' => (string) $scene->status,
@@ -6714,7 +6716,7 @@ class Step3SceneConfigurator extends Component
      * seconds could slip past it: Bart 11-24, one word changed, the audio was on the server two seconds later and
      * the panel kept spinning for minutes. No render, one row.
      *
-     * @return array{status: string, audioUrl?: ?string, audioFresh?: bool, audioAlignment?: array<int, mixed>, errorMessage?: ?string, etaSeconds?: ?int, etaTotal?: ?int}
+     * @return array{status: string, audioUrl?: ?string, audioFresh?: bool, audioAlignment?: array<int, mixed>, audioScript?: string, errorMessage?: ?string, etaSeconds?: ?int, etaTotal?: ?int}
      */
     #[Renderless]
     public function narrationState(int $sceneId): array
@@ -6732,6 +6734,8 @@ class Step3SceneConfigurator extends Component
             'audioFresh' => $scene->hasFreshAudio(),
             // The timings of that recording: the timeline's clip (which the Script tab plays too) takes it from here.
             'audioAlignment' => $scene->audio_alignment ?? [],
+            // ...and its words: a recording without timings (Azure) has them spread over the clip.
+            'audioScript' => (string) $scene->script_segment,
             'errorMessage' => $scene->error_message,
             // Seconds left on the countdown, from measured recordings; null when nobody is counting.
             'etaSeconds' => $eta['remaining'] ?? null,

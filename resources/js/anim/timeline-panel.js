@@ -12,7 +12,7 @@
 import { addKeyframe, sortedKeys, sameTime, segmentEasing, easingFn, keyStateAt, toggleKeyframe, baseOf, cameraValueMoves } from './keyframes.js'
 import { keyId, moveKeys, deleteKeys, rubberBand, snapToNearest } from './timeline-edit.js'
 import { propertiesFor, propertyFor, sampleFrame, kindOfTarget, INTERPOLATE, keyGroupTogether } from './properties.js'
-import { wordSpans, snapTime, wordAt, sentenceAt } from './narration-clock.js'
+import { wordSpans, estimatedAlignment, snapTime, wordAt, sentenceAt } from './narration-clock.js'
 import { storedNarrationStart } from './narration-start.js'
 import { loopRestarts, videoLengthLabel, probeVideoLength } from './video-clip.js'
 import { setLoopsPaused, seekLoops } from '../scene/picture-loop.js'
@@ -250,6 +250,8 @@ export const animationTimeline = (config = {}) => ({
   narrationStart: storedNarrationStart(config),
   /** The words on the clip's own clock, as the alignment gives them; `spans` is these moved to narrationStart. */
   audioSpans: [],
+  /** The clip came without word timings (Azure and the rest): the words are spread over its length (wordsOfClip). */
+  wordsEstimated: false,
   /** The narration lane's waveform, as an SVG path over `waveBuckets` columns; '' until decoded. */
   wavePath: '',
   waveBuckets: 0,
@@ -290,8 +292,7 @@ export const animationTimeline = (config = {}) => ({
     // The timeline is the scene's clock, the background video included: it rests with the playhead
     // and moves only while the scene plays (Bart, 2026-11-26: "the video needs to be paused too").
     setLoopsPaused(true)
-    this.audioSpans = wordSpans(config.alignment ?? [])
-    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
+    this.wordsOfClip()
     this.refreshObjects()
     if (this.videoLoop) probeVideoLength(this.videoLoop).then((s) => { this.videoLength = s })
     // A video dropped on (or removed from) this scene arrives with its next scene:load, while the
@@ -1019,7 +1020,10 @@ export const animationTimeline = (config = {}) => ({
     const fromAudio = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : 0
     const length = fromAudio || (this.audioSpans.length ? this.audioSpans[this.audioSpans.length - 1].end : 0)
     if (!(length > 0)) return
+    const lengthChanged = Math.abs(length - this.narrationLength) > 0.001
     this.narrationLength = length
+    // A clip without timings has its words spread over its length, known only now.
+    if (lengthChanged && config.script && !this.wordsTimed()) this.wordsOfClip()
     if (this.durationSet) return
     // Nor shorter than a voyage leg's crossing, or the ship's landing falls off the ruler.
     const crossing = this.isVoyageLeg ? this.sailSpan().end : 0
@@ -1041,14 +1045,31 @@ export const animationTimeline = (config = {}) => ({
     NARRATION.get(config.sceneId)?.pause()
     config.audioUrl = p.audioUrl
     config.alignment = p.audioAlignment ?? []
+    if (typeof p.audioScript === 'string') config.script = p.audioScript
     this.narrationUrl = p.audioUrl
     this.narrationStale = false
-    this.audioSpans = wordSpans(config.alignment)
-    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
     this.narrationLength = 0
+    this.wordsOfClip()
     this.wavePath = ''
     this.waveBuckets = 0
     this.listenToNarration()
+  },
+
+  /** Whether the clip came with word timings of its own (ElevenLabs does; Azure and the rest do not). */
+  wordsTimed () { return wordSpans(config.alignment ?? []).length > 0 },
+
+  /**
+   * The clip's words, for the sentence row above the tracks, the word marks and keyframe snapping.
+   * From the clip's own timings when it has them; else the script spread over the clip's real length
+   * (Bart 2026-12-19: "the text is gone from our timeline view", after narrations came from Azure,
+   * which returns audio only). Until that length is known there are no words to place.
+   */
+  wordsOfClip () {
+    const timed = wordSpans(config.alignment ?? [])
+    this.wordsEstimated = !timed.length && this.narrationLength > 0 && !!config.script
+    this.audioSpans = timed.length ? timed
+      : (this.wordsEstimated ? wordSpans(estimatedAlignment(config.script, this.narrationLength)) : [])
+    this.spans = shiftSpans(this.audioSpans, this.narrationStart)
   },
 
   /** The clip on the lane: config.audioUrl, kept here as well so Alpine sees it change. */
