@@ -41,7 +41,8 @@ OVERTURE = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=land/'
 OVERTURE_WATER = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=water/'
 # Inland water cut out of the land: OSM's coastline runs along the Lido, so without this the Venetian lagoon
 # was land. Lakes, lagoons and wide rivers only; ponds, pools and ditches would be specks at any lesson zoom.
-WATER_SUBTYPES = ['lake', 'river', 'canal', 'reservoir', 'water']
+# Not 'canal' or 'water': round Venice those are the fish farms' dykes, a scribble of ink at zoom 11.
+WATER_SUBTYPES = ['lake', 'river', 'reservoir']
 WATER_MIN_KM2 = 0.2                 # fetched; drawn from LAKE_KM2_NEAR (z10+) and LAKE_KM2_FAR (z6-9)
 LAKE_KM2_NEAR = 2.0
 LAKE_KM2_FAR = 20.0

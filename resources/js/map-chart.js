@@ -215,11 +215,12 @@ export function chartLayers (cfg = CHART) {
 }
 
 /**
- * The chart's layers that draw Natural Earth's smoothed coast as a line. From DETAIL_ZOOM on the real coast's
+ * The chart's layers that draw Natural Earth's smoothed coast as a line, and its lakes (blobs over Finland's
+ * real ones; the detailed source cuts lakes from 2 km2 out of the land itself). From DETAIL_ZOOM on the real coast's
  * lines take over (map-detail-coast.js). The coarse land and its washes stay: they carry the chart's colour, and
  * the detailed tiles correct their shape from above (land where the old line ran short, sea where it ran across).
  */
-export const COARSE_COAST_LAYERS = ['chart-land-edge', 'chart-coast-dash', 'coast-bold']
+export const COARSE_COAST_LAYERS = ['chart-lakes', 'chart-land-edge', 'chart-coast-dash', 'coast-bold']
 
 /**
  * The close-up coast. The chart's rasters are baked at z4, about 8 km a pixel: past zoom 7 its land wash lies

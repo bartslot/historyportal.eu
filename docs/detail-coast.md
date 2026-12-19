@@ -7,8 +7,10 @@ lesson map hands over to OpenStreetMap's real coastline, and a teacher can zoom 
 - Code: `resources/js/map-detail-coast.js` (file, zooms, the pmtiles:// protocol), `detailCoastLayers` and
   `coarseHandover` in `resources/js/map-chart.js`, wired in `resources/js/lesson-map.js`.
 - Data: `public/map-detail/coast.pmtiles`, one file (zoom 6-10, MapLibre overzooms past 10). OpenStreetMap
-  coastline land polygons as published by Overture Maps (base theme, `type=land`, `subtype=land`), ODbL: the map
-  shows the credit in a compact (i) whenever this source is in view.
+  coastline land polygons as published by Overture Maps (base theme, `type=land`, `subtype=land`), with lakes,
+  lagoons and wide rivers (`type=water`, from 2 km2 close up, 20 km2 far out) cut out of the land: OSM's coastline
+  runs along the Lido, so without them the Venetian lagoon is land. ODbL: the map shows the credit in a compact
+  (i) whenever this source is in view.
 - `public/map-chart/wash-land-full/4`: the chart's land wash with its colour carried a few km out to sea, so the
   old z4 coast does not show as a seam under the real one. Small, in git.
 
