@@ -191,7 +191,11 @@ export function renderLessonMap (el, opts = {}) {
   // 6 was as close as the chart's own coast holds up; with the real coast loaded (map-detail-coast.js) a
   // teacher can go down to a city's harbour (Bart 12-19: the chain across the Golden Horn).
   let detailCoast = false
-  const maxZoomFor = () => Math.max(detailCoast ? DETAIL_MAX_ZOOM : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
+  // The 3D landmarks layer (timemap/map-landmarks.js), added with the close-up coast.
+  let landmarks = null
+  // With them a teacher can come down to the building itself (the Colosseum is ~190 m: ~400 px here).
+  const LANDMARK_MAX_ZOOM = 17
+  const maxZoomFor = () => Math.max(landmarks ? LANDMARK_MAX_ZOOM : detailCoast ? DETAIL_MAX_ZOOM : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.
   const chartCfg = { ...CHART }
@@ -534,6 +538,12 @@ export function renderLessonMap (el, opts = {}) {
         }
         detailCoast = true
         map.setMaxZoom(maxZoomFor())
+        // Close-ups can come down on a city: its famous buildings rise out of the map there (map-landmarks.js).
+        import('./timemap/map-landmarks.js').then(({ addMapLandmarks }) => {
+          if (mapGone(map) || landmarks) return
+          landmarks = addMapLandmarks(map, { beforeId: 'city-dots', year })
+          map.setMaxZoom(maxZoomFor())
+        }).catch((e) => console.warn('[lesson-map] landmarks left out', e))
       } catch (e) { console.warn('[lesson-map] detailed coast left out', e) }
     })
   })
@@ -726,6 +736,7 @@ export function renderLessonMap (el, opts = {}) {
     const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     if (next !== year && look.morph !== false && !calm) ink?.morphFromHere?.()
     year = next
+    landmarks?.setYear(year)
     updateLabel()
     if (!map.getLayer('boundaries-line')) return
     map.setFilter('boundaries-line', polityFilter(year))
@@ -1068,6 +1079,7 @@ export function renderLessonMap (el, opts = {}) {
       try { anno?.destroy() } catch (_) {}
       try { untune?.() } catch (_) {}
       try { chartPaper.remove() } catch (_) {}
+      try { landmarks?.destroy() } catch (_) {}
       try { ink?.destroy() } catch (_) {}
       try { label?.destroy() } catch (_) {}
       try { map.remove() } catch (_) {}

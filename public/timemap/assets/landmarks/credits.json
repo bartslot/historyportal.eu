@@ -1,0 +1,9 @@
+{
+  "colosseum.glb": {
+    "title": "Colosseum",
+    "author": "Carlos.Maciel",
+    "source": "https://sketchfab.com/3d-models/colosseum-e749705838044be78ced42205f9f9dda",
+    "license": "CC-BY-4.0",
+    "changes": "Textures removed (the map paints it in History Lines colours), merged and quantized with gltf-transform."
+  }
+}

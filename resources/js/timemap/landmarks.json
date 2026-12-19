@@ -1,0 +1,19 @@
+{
+  "_note": "Famous buildings that rise out of the lesson map in close-ups (map-landmarks.js). Placement is the real footprint (OpenStreetMap via Overture buildings 2026-12-16): centre, the bearing of the long axis, and its length in metres. from/to are the years the MODEL is right for; outside them nothing is drawn. Credits for every model: public/timemap/assets/landmarks/credits.json.",
+  "landmarks": [
+    {
+      "id": "colosseum",
+      "name": "Colosseum",
+      "model": "/timemap/assets/landmarks/colosseum.glb",
+      "attribution": "Colosseum model: Carlos.Maciel (Sketchfab), CC BY 4.0",
+      "lng": 12.492346,
+      "lat": 41.890267,
+      "bearing": 115.7,
+      "length_m": 188,
+      "from": 80,
+      "to": 1349,
+      "ground": ["colisand"],
+      "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. The outer ring on the south side fell in the 1349 earthquake, so this intact model stops at 1349; a ruin model is needed for later years."
+    }
+  ]
+}
