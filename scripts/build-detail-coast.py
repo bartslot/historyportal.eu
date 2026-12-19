@@ -185,11 +185,20 @@ def _cells(args: tuple) -> str:
             k = math.cos(math.radians(cell.centroid.y))
             real = shapely.intersection(unary_union(shapely.make_valid(pieces)), big) if len(idx) else shapely.Polygon()
             lidx = ltree.query(big, predicate='intersects') if len(lakes) and len(idx) else []
-            if len(lidx):
-                real = shapely.difference(real, unary_union(shapely.make_valid(shapely.clip_by_rect(lakes[lidx], *big.bounds))))
+            # lakes are cut from the TIDIED land: buffering a Canadian cell with thousands of lake holes took minutes
+            wet_all = shapely.clip_by_rect(lakes[lidx], *big.bounds) if len(lidx) else None
             edge = cell.exterior.buffer(1e-7)
             for zmin, zmax, r_m, simp in LEVELS:
                 land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
+                if wet_all is not None and not land.is_empty:
+                    # a far view keeps only lakes wider than its tidy radius would leave anyway
+                    # each lake thinned on its own (one simplify over a union of thousands took minutes); a far view
+                    # keeps the lakes of a square kilometre and up
+                    wet = shapely.make_valid(shapely.simplify(wet_all, r_m * M / 5, preserve_topology=False))
+                    if r_m > 100:
+                        wet = wet[shapely.area(wet) * 111.32 ** 2 * k >= 1.0]
+                    if len(wet):
+                        land = shapely.make_valid(shapely.difference(land, unary_union(wet)))
                 for p in polys(land):
                     p = orient(p, 1.0)   # land on the left, as the chart's own coast rings
                     a = round(abs(p.area) * 111.32 ** 2 * k, 2)
