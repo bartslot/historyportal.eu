@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Support\LessonVersion;
 use App\Services\Editor\SceneHistory;
 use App\Services\Support\NarrationTiming;
+use App\Services\Support\VoiceTags;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -20,7 +21,7 @@ class Scene extends Model
     protected $fillable = [
         'lesson_id', 'order', 'kind', 'config',
         'game_type', 'quiz_question_count', 'quiz_timing', 'strategy_game_id', 'team_count',
-        'year', 'location', 'chapter_name', 'script_segment',
+        'year', 'location', 'chapter_name', 'script_segment', 'voice_script',
         'image_prompt', 'image_path', 'shots', 'skybox_image_path', 'skybox_candidates', 'image_style',
         'skybox_blur', 'skybox_opacity', 'background_color', 'kb_animated', 'kb_direction', 'scene_view',
         'animation_clip_id',
@@ -228,7 +229,52 @@ class Scene extends Model
     public function hasFreshAudio(): bool
     {
         return $this->audio_path !== null
-            && $this->audio_script_hash === sha1((string) $this->script_segment);
+            && $this->audio_script_hash === $this->narrationHash();
+    }
+
+    /**
+     * The words the narrator reads, WITH the ElevenLabs audio tags of every paragraph whose words still
+     * match (VoiceTags::merge). Exactly script_segment for a scene without tags.
+     */
+    public function voiceScript(): string
+    {
+        return VoiceTags::merge($this->voice_script, (string) $this->script_segment);
+    }
+
+    /** Does the narrator read this scene with audio tags? Then it needs a model that understands them. */
+    public function hasVoiceTags(): bool
+    {
+        return $this->voiceScript() !== (string) $this->script_segment;
+    }
+
+    /**
+     * What a recording is checked against: the words, plus the tags when there are any, so adding
+     * [softly] makes the old recording out of date just as changing a word does. For a scene without
+     * tags this is sha1(script_segment), as it always was.
+     */
+    public function narrationHash(): string
+    {
+        return sha1($this->voiceScript());
+    }
+
+    /**
+     * The tagged text of each paragraph scriptParagraphs() returns, in the same order (the plain words
+     * where a paragraph has no tags). Seeds the Script panel's Voice tags view.
+     *
+     * @return list<string>
+     */
+    public function voiceParagraphs(): array
+    {
+        $plain = array_map(static fn (array $p): string => $p['text'], $this->scriptParagraphs());
+        if (! $this->hasVoiceTags()) {
+            return $plain;
+        }
+        $tagged = array_values(array_filter(
+            array_map('trim', preg_split('/\n\s*\n/', trim($this->voiceScript())) ?: []),
+            static fn (string $p): bool => $p !== '',
+        ));
+
+        return count($tagged) === count($plain) ? $tagged : $plain;
     }
 
     /**

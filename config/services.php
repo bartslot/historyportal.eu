@@ -146,6 +146,12 @@ return [
         // Pictures and video for the story-to-video pipeline (App\Services\StoryVideo\ElevenLabsMedia).
         // Its own key when the voice key lacks the image and video permission; otherwise the voice key itself.
         'media_api_key' => env('ELEVENLABS_IMAGE_API_KEY') ?: env('ELEVENLABS_API_KEY'),
+        // Every lesson is narrated by Eleven v4 (bart 2026-12-19: Ron, multilingual, "use V4, we can always
+        // use tags"). A scene with tags ([softly], [pause]) needs a model that follows them: tag_model.
+        // If v4 refuses a recording, the words are read by fallback_model without their tags.
+        'model' => env('ELEVENLABS_MODEL', 'eleven_v4'),
+        'tag_model' => env('ELEVENLABS_TAG_MODEL', 'eleven_v4'),
+        'fallback_model' => env('ELEVENLABS_FALLBACK_MODEL', 'eleven_multilingual_v2'),
     ],
 
     'tts' => [

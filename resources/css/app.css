@@ -428,6 +428,22 @@
     overflow: hidden;
 }
 
+/* ─── Voice tags in the Script panel ([softly], [pause]) ──── */
+/**
+ * An ElevenLabs audio tag: a direction for the narrator, never read out. Sky, the AI colour, on a faint
+ * wash of itself so it reads as a mark between the words and not as words (bart 12-19, like ElevenLabs).
+ * Same font size as the words around it, so the caret moves through it as through text.
+ */
+.lp-voice-tag {
+    color: var(--color-accent);
+    background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+    border-radius: 0.25rem;
+    padding: 0 0.15em;
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
 /* ─── The resize handle: the gap between two panels ──── */
 /**
  * ONE handle for every gap in the editor (<x-ui.resize-handle>). Its hit area is the gap plus 6px
