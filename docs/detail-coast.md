@@ -33,6 +33,9 @@ release, change `OVERTURE` in the script. Tuning: `LEVELS` (how much harbour det
 
 ## Deploy
 
+The current build (2026-12-19, Overture 2026-12-16, 389 MB, sha256 `094d0910c5b71c704e7cb56c9d92eed7e099c021f36be62d3724349ddaf7c606`) is in the project's files as
+`map-closeups/coast.pmtiles`. Put it at `public/map-detail/coast.pmtiles` in the deploying checkout, then:
+
 The file is git-ignored and excluded from `scripts/deploy-prod.sh`'s rsync (so `--delete` never takes it).
 Copy it on its own, from bart's Mac:
 
