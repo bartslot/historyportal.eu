@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { LANDMARKS, RISE_FROM, RISE_TO, riseAt, standsIn, inkAt } from '../map-landmarks.js'
+import { LANDMARKS, ICON_PX, iconScale, metresPerPixel, standsIn, inkAt } from '../map-landmarks.js'
 
 describe('map landmarks', () => {
-  it('stand flat below the rise and full height past it', () => {
-    expect(riseAt(RISE_FROM - 1)).toBe(0)
-    expect(riseAt(RISE_FROM)).toBe(0)
-    expect(riseAt((RISE_FROM + RISE_TO) / 2)).toBeCloseTo(0.5)
-    expect(riseAt(RISE_TO)).toBe(1)
-    expect(riseAt(17)).toBe(1)
+  it('far out a landmark holds ICON_PX on screen; close up it is its real size', () => {
+    const lat = 41.89
+    for (const zoom of [3, 6, 10]) {
+      const mpp = metresPerPixel(lat, zoom)
+      expect((188 * iconScale(188, mpp)) / mpp).toBeCloseTo(ICON_PX)
+    }
+    expect(iconScale(188, metresPerPixel(lat, 16))).toBe(1)
+    expect(iconScale(188, metresPerPixel(lat, 17))).toBe(1)
   })
 
   it('ink firms up as the building grows on screen', () => {
-    expect(inkAt(13)).toBeLessThan(inkAt(17))
+    expect(inkAt(ICON_PX)).toBeLessThan(inkAt(ICON_PX * 5))
   })
 
   it('the Colosseum stands only in the years its intact model is right for', () => {
