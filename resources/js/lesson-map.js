@@ -14,7 +14,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { renderAnnotations, focusLabelLayout } from './map-annotations.js'
 import { stopLabelLayout, stopLabelPaint, ensureStopDot, STOP_LABEL } from './map-place-label.js'
 import { mapTextProjector } from './map-text-projector.js'
-import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer } from './map-chart.js'
+import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer, COARSE_COAST_LAYERS, detailCoastLayers, coarseHandover } from './map-chart.js'
+import { detailCoastAvailable, detailCoastSource, DETAIL_SOURCE, DETAIL_ZOOM, DETAIL_MAX_ZOOM } from './map-detail-coast.js'
 import { mapGone } from './map-alive.js'
 import { boxView, openingView, labelsView } from './map-view.js'
 import { openingCamera } from './anim/scene-animation.js'
@@ -187,7 +188,10 @@ export function renderLessonMap (el, opts = {}) {
   const opening = fixedCamera || labelsFit || openingView({ annotations, labels: placeLabels, route })
   // The zoom this scene opens at: a picture pinned to the map has its saved size there (map-text-projector).
   let sceneZoom = opening.zoom
-  const maxZoomFor = () => Math.max(6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
+  // 6 was as close as the chart's own coast holds up; with the real coast loaded (map-detail-coast.js) a
+  // teacher can go down to a city's harbour (Bart 12-19: the chain across the Golden Horn).
+  let detailCoast = false
+  const maxZoomFor = () => Math.max(detailCoast ? DETAIL_MAX_ZOOM : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.
   const chartCfg = { ...CHART }
@@ -508,6 +512,30 @@ export function renderLessonMap (el, opts = {}) {
   map.once('styledata', () => {
     paintLateLayers()
     addChartImages(map, { origin: location.origin, isGone: () => mapGone(map) })
+  })
+  // The real coastline for close-ups, once its file answers: from DETAIL_ZOOM the chart's smoothed land, ink and
+  // shore rasters stop and the detailed ones take over. Without the file the map stays exactly as it was.
+  map.once('styledata', () => {
+    detailCoastAvailable(maplibregl).then((ok) => {
+      if (!ok || mapGone(map) || map.getSource(DETAIL_SOURCE)) return
+      try {
+        map.addSource(DETAIL_SOURCE, detailCoastSource())
+        // OpenStreetMap's licence (ODbL) asks for its credit wherever its data is drawn. A compact (i) that
+        // MapLibre fills from the sources in view: nothing on the chart's own views, the credit on a close-up.
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
+        // MapLibre opens a compact credit until the first drag; a timed scene is never dragged, so keep it folded.
+        map.on('idle', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
+        for (const { layer, before } of detailCoastLayers(chartCfg, { source: DETAIL_SOURCE, minzoom: DETAIL_ZOOM })) {
+          map.addLayer(layer, map.getLayer(before) ? before : undefined)
+        }
+        for (const id of COARSE_COAST_LAYERS) if (map.getLayer(id)) map.setLayerZoomRange(id, map.getLayer(id).minzoom ?? 0, DETAIL_ZOOM)   // keep the dash's own 3.5
+        for (const [id, paint] of Object.entries(coarseHandover(chartCfg, DETAIL_ZOOM))) {
+          if (map.getLayer(id)) for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k, v)
+        }
+        detailCoast = true
+        map.setMaxZoom(maxZoomFor())
+      } catch (e) { console.warn('[lesson-map] detailed coast left out', e) }
+    })
   })
   const chartPaper = addChartPaper(el, chartCfg)
   const untune = window.__tune?.register('Chart', chartTunerControls(map, chartCfg, chartPaper), { tab: 'Map' })

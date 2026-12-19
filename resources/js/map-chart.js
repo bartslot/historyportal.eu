@@ -63,6 +63,7 @@ export const CHART = Object.freeze({
   riverColor: '#5f9fb3',       // Bart 11-11 "make the rivers more pronounced": a deeper watercolour blue (was #8cc3cc)
   riverOpacity: 0.85,          // was 0.55
   riverWidth: 1.6,             // px of a major river at z4 (was 1.4, minor ones 0.4); grows with zoom
+  detailWaterColor: '#6babbc', // close-ups: the sea where the chart's smoothed land had covered it (the shallows, sampled at z8-11)
 })
 
 // A glyph's half-width is ~45 css px at size 1. At z4 near 40°S that is 337 km; its tapered foothills
@@ -86,6 +87,8 @@ export function chartSources (origin = '') {
     'chart-wash-sea': raster('wash-sea'),
     'chart-bleed': raster('bleed'),
     'chart-wash-land': raster('wash-land'),
+    // close-ups only (detailCoastLayers): the land wash's colour with no coastline in it, z4 tiles only
+    'chart-wash-land-full': { ...raster('wash-land-full'), minzoom: 4 },
     'chart-glaze': raster('glaze'),
     'chart-peaks': tiles('peaks'),
     'chart-tufts': tiles('tufts'),
@@ -211,6 +214,65 @@ export function chartLayers (cfg = CHART) {
   return { under, over }
 }
 
+/**
+ * The chart's layers that draw Natural Earth's smoothed coast as a line, and its lakes (blobs over Finland's
+ * real ones; the detailed source cuts lakes from 2 km2 out of the land itself). From DETAIL_ZOOM on the real coast's
+ * lines take over (map-detail-coast.js). The coarse land and its washes stay: they carry the chart's colour, and
+ * the detailed tiles correct their shape from above (land where the old line ran short, sea where it ran across).
+ */
+export const COARSE_COAST_LAYERS = ['chart-lakes', 'chart-land-edge', 'chart-coast-dash', 'coast-bold']
+
+/**
+ * The close-up coast. The chart's rasters are baked at z4, about 8 km a pixel: past zoom 7 its land wash lies
+ * across the Bosporus and its sea's depth colours are one blur. So a close-up is its own plate, faded in over
+ * DETAIL_FADE zooms: one flat sea in the shallows' colour (with the sea's grain), the land wash kept for the
+ * land's colour, and the real coast cut out over it.
+ *   detail-sea         the sea everywhere, over the chart's sea rasters (source chart-world)
+ *   detail-land        land paper where the real land reaches past the chart's smoothed land (under the land wash)
+ *   detail-land-wash   the land wash's colour with no old coast in its alpha (build-detail-coast.py wash), handing
+ *                      over from chart-wash-land, whose z4 coast shows as a seam once the real coast is drawn
+ *   detail-water       every bit of water in a tile near land, OVER the land wash, so a strait stays water
+ *   detail-land-edge, detail-coast-dash, detail-coast-bold: the chart's warm edge, offshore dash and ink, from
+ *                      DETAIL_ZOOM, where the chart's own lines stop (COARSE_COAST_LAYERS)
+ *
+ * @returns {Array<{ layer: object, before: string }>}
+ */
+export function detailCoastLayers (cfg = CHART, { source = 'chart-detail', minzoom = 7 } = {}) {
+  const lines = ['==', ['get', 'c'], 1]
+  const water = ['==', ['get', 'w'], 1]
+  const land = ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['has', 'w']]]
+  const from = minzoom - DETAIL_FADE / 2
+  const fade = (to = 1) => ['interpolate', ['linear'], ['zoom'], from, 0, from + DETAIL_FADE, to]
+  const plate = (id) => ({ id, source, 'source-layer': 'coast', minzoom: from })
+  const ink = (id) => ({ id, source, 'source-layer': 'coast', minzoom })
+  const sea = (id) => ({ id, source: 'chart-world', minzoom: from })
+  return [
+    { before: 'land', layer: { ...sea('detail-sea'), type: 'fill', paint: { 'fill-color': cfg.detailWaterColor, 'fill-opacity': fade(), 'fill-antialias': false } } },
+    { before: 'land', layer: { ...sea('detail-sea-grain'), type: 'fill', paint: { 'fill-pattern': 'chart-sea-grain', 'fill-opacity': fade(cfg.seaGrain), 'fill-antialias': false } } },
+    { before: 'chart-wash-land', layer: { ...plate('detail-land'), type: 'fill', filter: land, paint: { 'fill-pattern': 'chart-land', 'fill-opacity': fade() } } },
+    // the land's colour, over the real land and a little past it; the water below covers the rest
+    { before: 'chart-lakes', layer: { id: 'detail-land-wash', type: 'raster', source: 'chart-wash-land-full', minzoom: from,
+      paint: { 'raster-opacity': fade(cfg.landWash), 'raster-resampling': 'linear', 'raster-fade-duration': 0 } } },
+    { before: 'chart-lakes', layer: { ...plate('detail-water'), type: 'fill', filter: water, paint: { 'fill-color': cfg.detailWaterColor, 'fill-opacity': fade(), 'fill-antialias': false } } },
+    { before: 'chart-lakes', layer: { ...plate('detail-water-grain'), type: 'fill', filter: water, paint: { 'fill-pattern': 'chart-sea-grain', 'fill-opacity': fade(cfg.seaGrain), 'fill-antialias': false } } },
+    { before: 'chart-tufts', layer: { ...ink('detail-land-edge'), type: 'line', filter: lines, layout: { 'line-join': 'round' },
+      paint: { 'line-color': cfg.landEdgeColor, 'line-opacity': cfg.landEdgeOpacity, 'line-width': 8, 'line-offset': -4 } } },
+    // Islets under a few hectares keep only their ink: a dashed ring on a rock reads as sparkles.
+    { before: 'coast-bold', layer: { ...ink('detail-coast-dash'), type: 'line', filter: ['all', lines, ['>=', ['get', 'a'], 2]], layout: { 'line-join': 'round' },
+      paint: { 'line-color': cfg.inkColor, 'line-opacity': cfg.dashOpacity, 'line-width': 1.3, 'line-dasharray': [3, 2.2], 'line-offset': cfg.dashOffset } } },
+    { before: 'chart-ridges', layer: { ...ink('detail-coast-bold'), type: 'line', filter: lines, layout: { 'line-cap': 'round', 'line-join': 'round' },
+      // the width the chart's own ink reaches at z7, held: the line is a pen stroke, not the ground
+      paint: { 'line-color': cfg.inkColor, 'line-width': cfg.coastWidth * 1.4 } } },
+  ]
+}
+/** Zooms over which the close-up plate fades in, centred on DETAIL_ZOOM. */
+export const DETAIL_FADE = 1
+
+/** The chart's own land wash, handing over to detail-land-wash across the same fade. Only while the detailed coast is on. */
+export const coarseHandover = (cfg = CHART, minzoom = 7) => ({
+  'chart-wash-land': { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], minzoom - DETAIL_FADE / 2, cfg.landWash, minzoom + DETAIL_FADE / 2, 0] },
+})
+
 /** Every image the chart draws, with the pixel ratio it was painted at. */
 export function chartImages () {
   const art = (file) => `${CHART_BASE}/art/${file}`
@@ -307,10 +369,15 @@ export function routeLayer (source, cfg = CHART) {
 /** Re-paint every chart property from the live config. The tuner's only way to touch the map. */
 export function applyChartPaint (map, cfg, paper = null) {
   const { under, over } = chartLayers(cfg)
-  for (const layer of [...under, ...over]) {
+  for (const layer of [...under, ...over, ...detailCoastLayers(cfg).map((d) => d.layer)]) {
     if (!map.getLayer(layer.id)) continue
     for (const [k, v] of Object.entries(layer.paint || {})) { try { map.setPaintProperty(layer.id, k, v) } catch (_) { /* not ready */ } }
     for (const [k, v] of Object.entries(layer.layout || {})) { try { map.setLayoutProperty(layer.id, k, v) } catch (_) { /* not ready */ } }
+  }
+  if (map.getSource?.('chart-detail')) {
+    for (const [id, paint] of Object.entries(coarseHandover(cfg))) {
+      if (map.getLayer(id)) for (const [k, v] of Object.entries(paint)) { try { map.setPaintProperty(id, k, v) } catch (_) { /* not ready */ } }
+    }
   }
   if (map.getLayer('rivers')) for (const [k, v] of Object.entries(riverPaint(cfg))) { try { map.setPaintProperty('rivers', k, v) } catch (_) { /* not ready */ } }
   if (paper) paper.style.opacity = String(cfg.paperOpacity)
@@ -329,6 +396,7 @@ export function chartTunerControls (map, cfg, paper = null) {
     range('glazeOpacity', 'Depth glaze', 0, 2, 0.05),
     range('landEdgeOpacity', 'Warm coast edge', 0, 1, 0.05),
     color('landEdgeColor', 'Coast edge colour'),
+    color('detailWaterColor', 'Close-up strait colour'),
     color('inkColor', 'Ink'),
     range('coastWidth', 'Coast line width', 0.5, 4, 0.1),
     range('dashOffset', 'Dash offset (px, plus = sea)', -16, 16, 1),
