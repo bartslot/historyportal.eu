@@ -46,6 +46,14 @@
            provenance: null,
            sourcesOpen: false,
            voyageReq: 0,
+           {{-- The explorer's year, kept here because window.__portal is not an Alpine dependency.
+                The People tab sorts on it: whoever led closest to this year first (people-by-year.js). --}}
+           year: Math.round(window.__portal?.year ?? 0),
+           people() {
+               const sort = window.__timemapPeopleByYear;
+               const all = this.polity?.figures || [];
+               return sort ? sort(all, this.year, { voyage: !!this.polity?.voyage }) : all;
+           },
            {{-- The voyage this card shows, and the one the camera is following (Play journey). --}}
            voyageId: null,
            playing: null,
@@ -99,7 +107,9 @@
             polity-selected with no id when you click away — the backdrop, for a panel that has none. --}}
        x-on:keydown.escape.window="close()"
        x-on:voyage-play-state.window="playing = $event.detail.id"
+       x-on:timemap-year.window="year = Math.round($event.detail.year)"
        x-on:polity-selected.window="
+            year = Math.round(window.__portal?.year ?? year);
             window.__timemapStopSpeak && window.__timemapStopSpeak();
             voyageId = $event.detail.voyageId || null;
             if (!$event.detail.id) { voyageReq++; polity = null; loading = false; reportContext = null; provenance = null; return; }
@@ -446,7 +456,7 @@
                         {{-- A voyage's people carry no Wikidata id, so they are keyed by `key`
                              (the QID when there is one) and add a role line, a sourced sentence
                              and the portrait's credit. No portrait means initials, never a guess. --}}
-                        <template x-for="f in (polity.figures || [])" :key="f.key || f.qid">
+                        <template x-for="f in people()" :key="f.key || f.qid">
                             <div class="flex flex-col gap-2 rounded-md border border-card-hairline p-2">
                                 {{-- A voyage role is a phrase ("Captain-major, commander of the fleet"), so
                                      there the button wraps under the name instead of squeezing it. --}}

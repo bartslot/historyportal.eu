@@ -112,4 +112,38 @@ class PolityEndpointTest extends TestCase
 
         $this->assertNotNull(DB::connection('pgsql_corpus')->table('public.polities')->where('osm_id', 'gaul')->first());
     }
+
+    /**
+     * The People tab orders by the explorer's year in the browser (people-by-year.js), so the
+     * endpoint has to send every ruler with numeric years. It used to send the twelve most famous
+     * people, and at 1813 the Netherlands opened on today's prime minister (bart, Dec 19).
+     */
+    public function test_sends_every_ruler_with_numeric_years_and_the_twelve_most_famous_others(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands',
+            'wikidata_id' => 'Q55', 'inception' => 1815, 'dissolution' => null]);
+        $corpus = DB::connection('pgsql_corpus');
+        for ($i = 0; $i < 20; $i++) {
+            $corpus->table('public.figures')->insert(['qid' => "QR{$i}", 'parent_qid' => 'Q55', 'name' => "Ruler {$i}",
+                'figure_kind' => 'ruler', 'era_start' => 1813 + $i * 10, 'era_end' => 1820 + $i * 10, 'sitelinks' => 100 - $i]);
+        }
+        for ($i = 0; $i < 15; $i++) {
+            $corpus->table('public.figures')->insert(['qid' => "QP{$i}", 'parent_qid' => 'Q55', 'name' => "Person {$i}",
+                'figure_kind' => 'person', 'era_start' => 1800, 'era_end' => null, 'sitelinks' => 50 - $i]);
+        }
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $figures = $this->actingAs($teacher)
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->json('figures');
+
+        $this->assertCount(20, array_filter($figures, fn ($f) => $f['kind'] === 'ruler'));
+        $this->assertCount(12, array_filter($figures, fn ($f) => $f['kind'] === 'person'));
+        $first = collect($figures)->firstWhere('qid', 'QR0');
+        $this->assertSame(1813, $first['from']);
+        $this->assertSame(1820, $first['to']);
+        $this->assertSame('1813–1820', $first['era']);
+        $this->assertNull(collect($figures)->firstWhere('qid', 'QP0')['to']);
+    }
 }

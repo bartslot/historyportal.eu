@@ -374,27 +374,33 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                 $p = $corpus->table('public.polities')->where('osm_id', $osmId)->first();
             }
 
-            // Rulers + notable people of this polity (corpus), for the People tab cards. Rulers first,
-            // then by fame (sitelinks). The QID comes from the click payload or the stored polity.
+            // Rulers + notable people of this polity (corpus), for the People tab cards. EVERY ruler
+            // is sent, not the twelve most famous: the card orders them by the explorer's year
+            // (people-by-year.js), and at 1813 the ruler of 1813 has to be in the list even when a
+            // modern prime minister has more Wikipedia pages. Other people: the twelve most famous.
+            // Within each, by fame (sitelinks), which the card keeps as its tie-break.
+            // The QID comes from the click payload or the stored polity.
             $qid = $request->filled('qid') ? $request->string('qid')->toString() : $p?->wikidata_id;
             $figures = [];
             if ($qid) {
-                $figures = $corpus->table('public.figures')
+                $columns = ['qid', 'name', 'figure_kind', 'image_url', 'era_start', 'era_end'];
+                $base = fn () => $corpus->table('public.figures')
                     ->where('parent_qid', $qid)
                     ->whereNotNull('name')
-                    ->orderByRaw("CASE WHEN figure_kind = 'ruler' THEN 0 ELSE 1 END")
-                    ->orderByDesc('sitelinks')
-                    ->limit(12)
-                    ->get(['qid', 'name', 'figure_kind', 'image_url', 'era_start', 'era_end'])
+                    ->orderByDesc('sitelinks');
+                $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get($columns)
+                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(12)->get($columns))
                     ->map(fn ($f) => [
                         'qid' => $f->qid,
                         'name' => $f->name,
                         'kind' => $f->figure_kind,
                         'image_url' => $f->image_url,
+                        'from' => $f->era_start !== null ? (int) $f->era_start : null,
+                        'to' => $f->era_end !== null ? (int) $f->era_end : null,
                         'era' => ($f->era_start !== null || $f->era_end !== null)
                             ? trim(($f->era_start ?? '?').'–'.($f->era_end ?? '?'), '–')
                             : null,
-                    ])->all();
+                    ])->values()->all();
             }
 
             return response()->json([

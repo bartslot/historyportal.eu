@@ -34,6 +34,7 @@ import { EASING } from '../easing.js';
 import { planetSpacePosition } from './planet-mesh.js';
 import { sunDirection, midsummerAt, utcHourWithSunOver, hourDelta } from './sun.js';
 import { registerCardControls } from './information-card.js';
+import { peopleByYear } from './people-by-year.js';
 import { COMIC_MAP_STYLE, addComicStyle, setComicVisible } from './comic-style.js';
 
 // Curated national fill colours (schoolbook hues: NL orange, France blue, Spain gold) keyed by the
@@ -2462,6 +2463,9 @@ window.initTimeMap = function initTimeMap(el, wire, initialYear) {
     wire.year = year;
     applyYear(year);
     sync();
+    // The card's People tab re-orders on this (closest to the year on top). __portal is not an
+    // Alpine dependency, so the card needs an event; this already runs throttled (~100 ms).
+    window.dispatchEvent(new CustomEvent('timemap-year', { detail: { year } }));
     // Debounced: _setYear fires on every frame of a slider drag, and the tiles for the new era
     // have to arrive before there is anything to re-resolve against.
     clearTimeout(successionTimer);
@@ -2473,6 +2477,7 @@ window.initTimeMap = function initTimeMap(el, wire, initialYear) {
   el._setFadeMode = (on) => { fadeMode = !!on; applyBoundaryOpacity(state.year); };
 
   el._tmMap = map;
+  window.__timemapPeopleByYear = peopleByYear;
   window.__tmMap = map; // for debugging + Playwright assertions
 
   /**
