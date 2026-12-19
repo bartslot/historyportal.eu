@@ -58,6 +58,26 @@ const FOCUS_DOT_RADIUS = ['interpolate', ['linear'], ['zoom'], 2, 3, 6, 5]
  */
 const NOTE_SEPARATOR = ' — '
 
+// A focus city on the timeline (Bart 2026-12-19: "The map block is missing the ability to animate the city"): one
+// row per city, keyed by where it is, so deleting another city never hands its keys to this one. Opacity fades the
+// name and its dot together; Ping sends one inked ring out from the dot, 0 to 1, for the moment the narrator names it.
+const FOCUS_PING_LAYER = 'focus-ping'
+const CITY_OPACITY = ['coalesce', ['feature-state', 'opacity'], 1]
+const CITY_RING = ['coalesce', ['feature-state', 'ring'], 0]
+/** How far the ping ring reaches past the dot, in px. */
+const PING_REACH = 26
+
+/** A focus city's timeline key: its place, to 3 decimals (about 100 m), e.g. '12.336_45.438'. */
+export const cityKey = (a) => {
+  const lng = Number(a?.lng); const lat = Number(a?.lat)
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+  const r = (v) => String(Math.round(v * 1000) / 1000 + 0)
+  return `${r(lng)}_${r(lat)}`
+}
+
+/** The values a city row stands at with no keys: fully there, no ring. */
+export const CITY_REST = Object.freeze({ opacity: 1, ring: 0 })
+
 const focusTextField = (font = FOCUS_FONT) => ['case',
   ['has', 'historical'],
   ['format',
@@ -128,7 +148,7 @@ function buildFocusData (annotations) {
   ;(Array.isArray(annotations) ? annotations : []).forEach((raw) => {
     const a = sanitizeFocus(raw)
     if (!a) return
-    const properties = { label: a.label, capital: a.capital }
+    const properties = { key: cityKey(a), label: a.label, capital: a.capital }
     // Only set `historical` when present so `['has','historical']` cleanly drives the dual-name path.
     if (a.historical) properties.historical = a.historical
     features.push({
@@ -149,7 +169,7 @@ function buildFocusData (annotations) {
  * @param {{ editable?: boolean, onChange?: ((annotations: Array<object>) => void) | null, onFocusNames?: ((names: string[]) => void) | null }} [options]
  * @returns {{ update: Function, beginAddFocus: Function, getFocusNames: Function, destroy: Function }}
  */
-export function renderAnnotations (map, annotations, { editable = false, onChange = null, onFocusNames = null } = {}) {
+export function renderAnnotations (map, annotations, { editable = false, onChange = null, onFocusNames = null, cityValues = {} } = {}) {
   // Working copy — never mutate the caller's array in place.
   let current = Array.isArray(annotations) ? annotations.slice() : []
   let focusNames = []
@@ -168,14 +188,33 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
   // (circle layers auto-centre on the point, which fixes the old DOM-dot misalignment).
   const ensureLayers = () => {
     if (!map.getSource(FOCUS_SRC)) {
-      map.addSource(FOCUS_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      // promoteId: a city's timeline values are feature state on its key, so they survive a rename or a re-render.
+      map.addSource(FOCUS_SRC, { type: 'geojson', promoteId: 'key', data: { type: 'FeatureCollection', features: [] } })
+    }
+
+    // The ping ring, under the name: drawn only while a city's Ping row is between 0 and 1.
+    if (!map.getLayer(FOCUS_PING_LAYER)) {
+      map.addLayer({
+        id: FOCUS_PING_LAYER, type: 'circle', source: FOCUS_SRC,
+        paint: {
+          'circle-radius': ['+', 6, ['*', PING_REACH, CITY_RING]],
+          'circle-opacity': 0,
+          'circle-stroke-color': '#1b1712',
+          'circle-stroke-width': ['-', 2.6, ['*', 1.4, CITY_RING]],
+          'circle-stroke-opacity': ['case', ['>', CITY_RING, 0.001], ['*', ['-', 1, CITY_RING], CITY_OPACITY], 0],
+        },
+      })
     }
 
     if (!map.getLayer(FOCUS_LABEL_LAYER)) {
       map.addLayer({
         id: FOCUS_LABEL_LAYER, type: 'symbol', source: FOCUS_SRC,
         layout: focusLabelLayout(),
-        paint: placeLabelPaint({ color: FOCUS_LABEL_COLOR, halo: FOCUS_HALO_COLOR }),
+        paint: {
+          ...placeLabelPaint({ color: FOCUS_LABEL_COLOR, halo: FOCUS_HALO_COLOR }),
+          'text-opacity': CITY_OPACITY,
+          'icon-opacity': CITY_OPACITY,
+        },
       })
     }
 
@@ -199,7 +238,14 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
     focusNames = names
     const src = map.getSource(FOCUS_SRC)
     if (src) src.setData(collection)
+    for (const key of Object.keys(cityValues)) paintCity(key)
     emitFocusNames()
+  }
+
+  // A city's timeline values onto its feature. `cityValues` is the host's, so values set before the map loaded land too.
+  const paintCity = (key) => {
+    if (!map.getSource(FOCUS_SRC)) return
+    try { map.setFeatureState({ source: FOCUS_SRC, id: key }, { ...CITY_REST, ...cityValues[key] }) } catch (_) {}
   }
 
   render()
@@ -234,6 +280,13 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
       })
     },
 
+    /** The timeline's values for the city at `key` ({ opacity, ring }), put on the map now. */
+    setCityValues (key, values = {}) {
+      if (!key) return
+      cityValues[key] = { ...cityValues[key], ...values }
+      paintCity(key)
+    },
+
     /** Current focus display names (each focus item's `label`), in render order. */
     getFocusNames () {
       return focusNames.slice()
@@ -246,7 +299,7 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
 
     /** Remove the focus layers + source (call before discarding the map). */
     destroy () {
-      [FOCUS_DOT_LAYER, FOCUS_LABEL_LAYER].forEach((id) => {
+      [FOCUS_DOT_LAYER, FOCUS_LABEL_LAYER, FOCUS_PING_LAYER].forEach((id) => {
         try { if (map.getLayer(id)) map.removeLayer(id) } catch (_) {}
       })
       try { if (map.getSource(FOCUS_SRC)) map.removeSource(FOCUS_SRC) } catch (_) {}

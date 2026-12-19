@@ -101,34 +101,65 @@ export const territoryParts = (features) => {
  */
 const BAND = [[30, 0.3], [18, 0.4], [8, 0.7]]
 
-/** A hatch tile: short pen strokes, each its own length, slant and weight. Drawn once per colour. */
-const hatchTile = (color, ratio) => {
-  const size = 64 * ratio
-  const c = document.createElement('canvas')
-  c.width = c.height = size
-  const ctx = c.getContext('2d')
-  ctx.strokeStyle = color
-  ctx.lineCap = 'round'
-  let seed = 11
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  const gap = 5.5 * ratio
-  for (let i = -size; i < size * 2; i += gap) {
-    // One diagonal line across the tile, broken into dashes as a hand breaks it.
-    let t = rnd() * 6 * ratio
-    while (t < size * 1.5) {
-      const len = (6 + rnd() * 14) * ratio
-      const x0 = i + t * 0.7; const y0 = size - t * 0.7
-      const wob = (rnd() - 0.5) * 1.2 * ratio
-      ctx.globalAlpha = 0.55 + rnd() * 0.45
-      ctx.lineWidth = (0.6 + rnd() * 0.7) * ratio
-      ctx.beginPath()
-      ctx.moveTo(x0, y0)
-      ctx.quadraticCurveTo(x0 + len * 0.35 + wob, y0 - len * 0.35 - wob, x0 + len * 0.7, y0 - len * 0.7)
-      ctx.stroke()
-      t += len + (2 + rnd() * 6) * ratio
-    }
+/**
+ * The hatching, as pen lines that belong to the ground (Bart 2026-12-19: the etched lines "while moving cause
+ * artifacts, moiré"). It used to be a repeating picture stamped in screen pixels: on a pan it stepped a whole pixel
+ * at a time while the coast glided, and on a zoom the ground grew under a pattern that stayed the same size, so its
+ * fine lines slid through the band and beat against each other.
+ *
+ * Now every line sits at a place on the ground and is drawn as a line, so it glides with the map at any fraction of a
+ * pixel. Its spacing grows with the zoom inside each zoom level; when a level is passed the spacing halves and every
+ * other line is a new one that fades in over that level, the way a map fades in its detail. So the density on screen
+ * stays about the same, no line jumps, and nothing beats.
+ *
+ * Pure geometry, so it can be tested: `hatchLines({ width, height, ox, oy, zoom, ratio })` gives
+ * `[{ x0, y0, x1, y1, alpha, width, dash, offset }]` in device pixels, where (ox, oy) is where the ground's anchor
+ * (lng 0, lat 0) is on screen.
+ */
+export const HATCH_GAP = 3.4   // css px between lines at the start of a zoom level (every other one still fading in)
+const HATCH_DIAGONAL = Math.SQRT1_2
+
+/** A steady number 0..1 per line of the ground: the same line keeps its weight at every zoom. */
+const lineNoise = (k, level, salt) => {
+  // The line's own name: k / 2^level reduced, so line 6 at level 3 and line 3 at level 2 are one line.
+  let m = k; let e = level
+  while (m !== 0 && m % 2 === 0) { m /= 2; e -= 1 }
+  let h = (Math.imul(m | 0, 0x27d4eb2d) ^ Math.imul(e | 0, 0x165667b1) ^ Math.imul(salt, 0x9e3779b1)) >>> 0
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+export function hatchLines ({ width, height, ox, oy, zoom, ratio = 1 }) {
+  const level = Math.floor(zoom)
+  const f = zoom - level
+  const gap = HATCH_GAP * ratio * 2 ** f
+  // A line is x + y = c (up and to the right, as a right hand hatches); line k at c = ox + oy + k * gap.
+  const c0 = ox + oy
+  const first = Math.ceil((0 - c0) / gap)
+  const last = Math.floor((width + height - c0) / gap)
+  const lines = []
+  for (let k = first; k <= last; k++) {
+    const odd = Math.abs(k % 2) === 1
+    const fade = odd ? f : 1
+    if (fade <= 0.01) continue
+    const c = c0 + k * gap
+    const x0 = Math.max(0, c - height); const x1 = Math.min(width, c)
+    if (x1 <= x0) continue
+    const a = lineNoise(k, level, 1); const b = lineNoise(k, level, 2); const d = lineNoise(k, level, 3)
+    // Broken as a hand breaks a line: a long stroke, a gap, a shorter one; fixed in px, anchored to the ground.
+    const dash = [(10 + a * 14) * ratio, (2 + b * 5) * ratio, (5 + d * 8) * ratio, (2 + a * 4) * ratio]
+    const period = dash.reduce((sum, v) => sum + v, 0)
+    const along = ((x0 - ox) - (c - x0 - oy)) * HATCH_DIAGONAL
+    lines.push({
+      x0, y0: c - x0, x1, y1: c - x1,
+      alpha: (0.55 + b * 0.45) * fade,
+      width: (0.9 + d * 0.6) * ratio,
+      dash,
+      offset: ((along % period) + period) % period,
+    })
   }
-  return c
+  return lines
 }
 
 /**
@@ -297,8 +328,7 @@ export function createTerritoryInk (map, source) {
   const canvas = document.createElement('canvas')   // drawn here, then laid into the map by the layer below
   const mask = document.createElement('canvas')
   const inkLayer = document.createElement('canvas')   // the border, drawn opaque, then laid down at its alpha
-  let hatch = null
-  let hatchKey = ''
+  const hatchLayer = document.createElement('canvas')   // the hatching, before it is cut to the band
   let drewSomething = false
   // The shape a year change starts from (territory-morph.js), and the parts drawn last.
   const MORPH_MS = 900
@@ -334,7 +364,7 @@ export function createTerritoryInk (map, source) {
   const size = () => {
     const ratio = (map.getPixelRatio ? map.getPixelRatio() : 0) || window.devicePixelRatio || 1
     const w = map.getCanvas().clientWidth; const h = map.getCanvas().clientHeight
-    for (const c of [canvas, mask, inkLayer]) {
+    for (const c of [canvas, mask, inkLayer, hatchLayer]) {
       if (c.width !== Math.round(w * ratio) || c.height !== Math.round(h * ratio)) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio) }
     }
     return { ratio, w, h }
@@ -436,17 +466,23 @@ export function createTerritoryInk (map, source) {
         mctx.stroke()
       }
       mctx.restore()
-      // Paint the hatching through the mask, anchored to the ground so it moves with the map.
-      const key = `${look.fill_color}/${ratio}`
-      if (hatchKey !== key) { hatch = hatchTile(look.fill_color, ratio); hatchKey = key }
-      const pattern = mctx.createPattern(hatch, 'repeat')
-      // Whole device pixels: a pattern laid at a fractional offset is resampled every frame and shimmers.
-      const origin = map.project([0, 0])
-      if (pattern?.setTransform) pattern.setTransform(new DOMMatrix().translate(Math.round(origin.x * ratio), Math.round(origin.y * ratio)))
+      // Paint the hatching through the mask: pen lines that sit on the ground and glide with it (hatchLines above).
+      const hctx = hatchLayer.getContext('2d')
+      hctx.setTransform(1, 0, 0, 1, 0, 0)
+      hctx.clearRect(0, 0, hatchLayer.width, hatchLayer.height)
+      hctx.strokeStyle = look.fill_color
+      hctx.lineCap = 'round'
+      const anchor = map.project([0, 0])
+      for (const l of hatchLines({ width: hatchLayer.width, height: hatchLayer.height, ox: anchor.x * ratio, oy: anchor.y * ratio, zoom, ratio })) {
+        hctx.globalAlpha = l.alpha
+        hctx.lineWidth = l.width
+        hctx.setLineDash(l.dash)
+        hctx.lineDashOffset = l.offset
+        hctx.beginPath(); hctx.moveTo(l.x0, l.y0); hctx.lineTo(l.x1, l.y1); hctx.stroke()
+      }
       mctx.globalAlpha = 1
       mctx.globalCompositeOperation = 'source-in'
-      mctx.fillStyle = pattern
-      mctx.fillRect(0, 0, mask.width, mask.height)
+      mctx.drawImage(hatchLayer, 0, 0)
       // While the border draws on, its etching comes up with it rather than waiting fully drawn ahead of the pen.
       ctx.globalAlpha = Math.min(1, look.fill_strength * 2.5) * anim.fill * (Number.isFinite(anim.draw) ? anim.draw : 1)
       ctx.drawImage(mask, 0, 0)

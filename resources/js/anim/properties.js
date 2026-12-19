@@ -182,6 +182,14 @@ const REGISTRY = {
     P('draw', 'Draw', 'linear', ''),
     P('year', 'Year', 'linear', ''),
   ],
+  /**
+   * A focus city on a map block (map-annotations.js, Bart 2026-12-19: "The map block is missing the ability to animate
+   * the city"). Opacity fades its name and dot together; Ping sends an inked ring out from the dot, 0 to 1.
+   */
+  city: [
+    P('opacity', 'Opacity', 'linear', ''),
+    P('ring', 'Ping', 'linear', ''),
+  ],
   /** A diorama item: its place on its floor, in cells. X runs left-right, Z away from the camera.
    *  No Y: nothing leaves the floor. The keys live in the diorama JSON, not in timeline tracks. */
   dio: [
