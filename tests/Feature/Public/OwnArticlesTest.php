@@ -33,7 +33,7 @@ class OwnArticlesTest extends TestCase
         $this->get(Seo::url('article', ['slug' => 'marco-polo-in-de-klas'], 'nl'))
             ->assertOk()
             ->assertSee($article['title'])
-            ->assertSee('/blog/marco-polo-in-de-klas/marco-polo-klas-digibord.webp', false)
+            ->assertSee('/images/blog/marco-polo-in-de-klas/marco-polo-klas-digibord.webp', false)
             ->assertSee('"@type":"BlogPosting"', false);
     }
 
@@ -48,8 +48,11 @@ class OwnArticlesTest extends TestCase
 
     public function test_every_picture_an_article_names_exists(): void
     {
+        // A public/blog folder would shadow the /blog route on Apache (its rewrite skips real directories).
+        $this->assertDirectoryDoesNotExist(public_path('blog'));
+
         foreach (OwnArticles::written() as $article) {
-            preg_match_all('#src="(/blog/[^"]+)"#', $article['html'], $m);
+            preg_match_all('#src="(/images/blog/[^"]+)"#', $article['html'], $m);
             foreach ([...$m[1], parse_url((string) $article['image'], PHP_URL_PATH)] as $path) {
                 $this->assertFileExists(public_path(ltrim((string) $path, '/')), $article['slug']);
             }

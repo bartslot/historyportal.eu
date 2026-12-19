@@ -32,7 +32,7 @@
         <h2 data-reveal="heading" class="font-history text-3xl tracking-tight text-white md:text-4xl">{{ __('What the hour actually looks like') }}</h2>
 
         @if ($scene)
-            <img src="{{ asset($scene['relative']) }}" alt="{{ __('A scene from the lesson about Abel Tasman') }}"
+            <img src="{{ asset($scene['relative']) }}" alt="{{ __('A scene from the lesson about Marco Polo') }}"
                  @if ($sceneSrcset)
                      srcset="{{ $sceneSrcset }}"
                      sizes="(min-width: 1280px) 76rem, 100vw"

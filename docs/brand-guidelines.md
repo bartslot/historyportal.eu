@@ -252,6 +252,47 @@ Thumbnail images inside cards get: `object-fit: cover` + vignette overlay + `.lp
 
 ---
 
+## Reading pages (Blog, About)
+
+Bart, 2026-12-15: "too many elements. We need better frontend design direction." The lesson pages stay
+dark; pages you read are light (`<x-layouts.landing theme="light">`), and they hold type and pictures only.
+
+- One column to read (about 40rem). On an article the index sits to its left and nothing sits to its right.
+- An article opens on the date, the title and one big video or picture. No kicker above the title, no
+  line under it, no reading time, no tags, no closing line.
+- Per screen: one heading, short paragraphs, at most one picture. The picture tells it; the text names
+  what you see. (The first posts held to two pictures and ~150 words; Bart, 2026-12-16: "we need much
+  longer blog posts". Length now comes from the rules under "Blog posts" below.)
+- An article's video is a moving picture, not a player: no controls, nothing appears on hover
+  (Bart, 2026-12-16: "it's part of the moving background").
+- An article ends on Keep reading: three other posts as picture, title and one line. No boxes.
+- Not on these pages: kickers with a rule, badges, icon tiles, bordered cards, numbered circles,
+  connector arrows, coloured bands. A hairline (`border-base-300`) is the only divider.
+- Ink on white, grey for the second voice. Amber only on the one action in the header.
+- Pictures are frames from a real lesson or a real screen of the editor, the full width of the column.
+
+### Blog posts: long enough to answer, built to be found
+
+Researched 2026-12-16. Google has no word-count target and says so; long posts rank when they answer
+more of what a teacher asks, never because they are long. AI answers (AI Overviews, ChatGPT) quote one
+passage, not a page, and most quoted passages sit in the first third. So:
+
+- One post, one question a teacher types. It goes in `meta_title` (browser tab and search result);
+  the title on the page stays in our own voice.
+- The first paragraph is the whole answer in two or three sentences. Someone who reads only that
+  paragraph leaves with something true and usable.
+- Every H2 is a question or a step, and the first sentence under it answers it. Then the detail.
+- 800 to 1,200 words when the subject carries it. A section that answers nothing a teacher would ask is cut.
+- Steps as a numbered list, a route or a set of mistakes as a bulleted one. They get quoted whole.
+- Facts carry their source: the lesson's own script, the help centre's wording, or a named outside
+  source with a link. Never a number we made up.
+- Close on "Frequently asked questions": H3 question, one paragraph answer. `ArticleHtml::faq` turns
+  exactly those into FAQ structured data, word for word what the page shows.
+- Every post links to at least two others inside its text, with the other post's subject as the link
+  text, and to the lesson or screen it talks about.
+- A post body is a Blade file in `resources/views/marketing/articles/posts/{slug}.blade.php`,
+  registered in `App\Support\OwnArticles`.
+
 ## Iconography
 
 - **Style:** Lucide Icons (outlined, 1.5px stroke) — matches Inter's clean geometry

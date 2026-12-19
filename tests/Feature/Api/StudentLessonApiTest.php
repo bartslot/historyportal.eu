@@ -252,4 +252,13 @@ class StudentLessonApiTest extends TestCase
         $progress = $lesson->studentProgress()->first();
         $this->assertEquals(200, $progress->watch_seconds);
     }
+
+    public function test_a_private_lesson_stays_with_its_owner_even_when_assigned(): void
+    {
+        ['student' => $student, 'lesson' => $lesson] = $this->studentWithLesson();
+        $lesson->update(['visibility' => \App\Enums\LessonVisibility::Private]);
+
+        $this->actingAsStudent($student)->getJson('/api/v1/student/lessons')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAsStudent($student)->getJson("/api/v1/student/lessons/{$lesson->id}")->assertNotFound();
+    }
 }

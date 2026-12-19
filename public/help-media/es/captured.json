@@ -1,0 +1,12 @@
+{
+  "locale": "es",
+  "keys": [
+    "tour-create",
+    "tour-story",
+    "tour-generate",
+    "tour-editor",
+    "tour-title",
+    "tour-scene",
+    "tour-quiz"
+  ]
+}

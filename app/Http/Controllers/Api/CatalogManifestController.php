@@ -72,6 +72,7 @@ class CatalogManifestController extends Controller
     private function lessons(?\Illuminate\Support\Carbon $since): Collection
     {
         return Lesson::query()
+            ->listed()
             ->where('status', LessonStatus::Published)
             ->whereNotNull('lesson_code')
             // A lesson with no scenes has nothing to play. The wizard checks that at the moment of
@@ -96,7 +97,9 @@ class CatalogManifestController extends Controller
         return Lesson::withTrashed()
             ->whereNotNull('lesson_code')
             ->where(fn ($q) => $q->where('updated_at', '>', $since)->orWhere('deleted_at', '>', $since))
-            ->where(fn ($q) => $q->whereNotNull('deleted_at')->orWhere('status', '!=', LessonStatus::Published))
+            ->where(fn ($q) => $q->whereNotNull('deleted_at')->orWhere('status', '!=', LessonStatus::Published)
+                // Unlisted or private since: out of the catalogue, same as unpublished.
+                ->orWhere('visibility', '!=', \App\Enums\LessonVisibility::Public->value))
             ->pluck('lesson_code')
             ->unique()
             ->values()

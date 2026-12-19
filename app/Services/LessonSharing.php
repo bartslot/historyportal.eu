@@ -84,7 +84,8 @@ class LessonSharing
 
         return $actor->isAdmin()
             || $lesson->teacher_id === $actor->id
-            || ($lesson->is_public && ! $lesson->teacher?->isGuestDemo());
+            // A private lesson keeps its old is_public flag, so the flag alone would still let anyone copy it.
+            || ($lesson->is_public && $lesson->visibility !== \App\Enums\LessonVisibility::Private && ! $lesson->teacher?->isGuestDemo());
     }
 
     /**

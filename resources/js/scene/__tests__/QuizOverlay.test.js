@@ -139,20 +139,20 @@ describe('the question card', () => {
   it('moves to the next question half a second after the answer (Bart 11-30)', () => {
     openQuiz()
     answer(1)
-    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')   // the feedback shows first
+    expect(host.querySelector('[data-pager]').textContent).toBe('Question 1 of 3')   // the feedback shows first
     expect(host.querySelector('.qz-correct')).not.toBeNull()
 
     vi.advanceTimersByTime(450)
-    expect(host.querySelector('[data-pager]').textContent).toBe('1 / 3')
+    expect(host.querySelector('[data-pager]').textContent).toBe('Question 1 of 3')
 
     vi.advanceTimersByTime(60)
-    expect(host.querySelector('[data-pager]').textContent).toBe('2 / 3')
+    expect(host.querySelector('[data-pager]').textContent).toBe('Question 2 of 3')
   })
 
-  it('a single question shows no pager and no dots (Bart 11-03)', () => {
+  it('a single question shows no progress (Bart 11-03)', () => {
     openQuiz([QUESTIONS[0]])
     expect(host.querySelector('[data-pager]')).toBeNull()
-    expect(text()).not.toContain('1 / 1')
+    expect(text()).not.toContain('1 of 1')
   })
 
   it('shows the teacher\'s picture over the question, a site path only', () => {
@@ -175,7 +175,7 @@ describe('the question card', () => {
     answer(1)
     expect(text()).toContain('Hannibal crossed in 218 BCE.')
     vi.advanceTimersByTime(510)
-    expect(host.querySelector('[data-pager]').textContent).toBe('2 / 2')
+    expect(host.querySelector('[data-pager]').textContent).toBe('Question 2 of 2')
   })
 
   it('carries the lesson score on from the earlier quizzes', () => {
@@ -201,6 +201,75 @@ describe('the question card', () => {
     expect(overlay._score).toBe(10)
     vi.advanceTimersByTime(1700)
     expect(host.querySelector('[data-score-value]')).not.toBeNull()
+  })
+})
+
+describe('the History Lines card', () => {
+  const ART = { url: '/storage/lessons/1/ship.webp', place: 'Venice, 1271' }
+  const showWith = (options) => {
+    overlay = new QuizOverlay(host)
+    overlay.show({ questions: QUESTIONS, shuffleMode: 'off', ...options })
+  }
+
+  it('stands on the lesson picture with its place, and keeps the same picture from card to card', () => {
+    showWith({ artwork: ART })
+    const art = host.querySelector('[data-quiz-art]')
+    expect(art.querySelector('img').getAttribute('src')).toBe(ART.url)
+    expect(art.textContent).toContain('Venice, 1271')
+    answer(1)
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('[data-quiz-art]'), 'a new node would blink').toBe(art)
+  })
+
+  it('falls back to plain paper without a picture, with one that fails, and with an unsafe address', () => {
+    showWith({})
+    expect(host.querySelector('[data-quiz-art] img')).toBeNull()
+    showWith({ artwork: { url: 'javascript:alert(1)', place: 'Venice' } })
+    expect(host.querySelector('[data-quiz-art] img')).toBeNull()
+    expect(text()).not.toContain('Venice')
+    showWith({ artwork: ART })
+    host.querySelector('[data-quiz-art] img').dispatchEvent(new Event('error'))
+    expect(host.querySelector('[data-quiz-art]').children).toHaveLength(0)
+  })
+
+  it('shows context apart from the question only when there is some, and escapes it', () => {
+    showWith({ questions: [{ ...QUESTIONS[0], context: 'In 1271 <b>Marco</b> left.' }, QUESTIONS[2]] })
+    expect(host.querySelector('[data-quiz-context]').textContent).toBe('In 1271 <b>Marco</b> left.')
+    expect(host.querySelector('.qz-question').textContent).toBe('Which city fought Rome?')
+    answer(1)
+    expect(overlay._result().answers[0].question_text, 'the teacher report keeps the question alone').toBe('Which city fought Rome?')
+    vi.advanceTimersByTime(600)
+    expect(host.querySelector('[data-quiz-context]')).toBeNull()
+  })
+
+  it('marks the right answer with a tick and a wrong pick with a cross, named for screen readers', () => {
+    showWith({})
+    answer(0)
+    const rows = [...host.querySelectorAll('[data-opt]')]
+    expect(rows.map((r) => r.querySelector('[data-verdict]')?.dataset.verdict)).toEqual(['wrong', 'correct', undefined, undefined])
+    expect(rows[0].querySelector('[data-verdict]').getAttribute('aria-label')).toBe('Your answer')
+    expect(rows[1].querySelector('[data-verdict]').getAttribute('aria-label')).toBe('Correct answer')
+    expect(rows[2].querySelector('[role="img"]').getAttribute('aria-label')).toBe('C')
+  })
+
+  it('translates the progress and the points', () => {
+    window.__lpLang = { 'Question :n of :total': 'Vraag :n van :total', ':count points': ':count punten' }
+    showWith({ scoreBefore: 40 })
+    expect(host.querySelector('[data-pager]').textContent).toBe('Vraag 1 van 3')
+    expect(host.querySelector('[data-score]').textContent.trim()).toBe('40 punten')
+    expect(host.querySelector('[data-score-value]').textContent).toBe('40')
+    delete window.__lpLang
+  })
+
+  it('reviews a finished quiz on the same picture', () => {
+    let run
+    showWith({ questions: [QUESTIONS[0]], artwork: ART, onComplete: (r) => { run = r } })
+    answer(0)
+    vi.advanceTimersByTime(600)
+    overlay._finish()
+    overlay.review(run, { artwork: ART })
+    expect(host.querySelector('[data-quiz-art] img')).not.toBeNull()
+    expect(host.querySelector('[data-verdict="correct"]')).not.toBeNull()
   })
 })
 
