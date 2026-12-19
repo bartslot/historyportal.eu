@@ -30,6 +30,11 @@
     // changed. Seeded from the server so a reload still says so; it used to come back looking fresh and
     // played the old voice (Bart 11-27).
     $audioStale = $audioUrl !== null && ! $scene->hasFreshAudio();
+    // The Voice tags view (bart 12-19): each paragraph WITH its ElevenLabs audio tags ([softly], [pause]).
+    $voiceParagraphs = $scene?->voiceParagraphs() ?? [];
+    // Only an ElevenLabs narrator hears tags; Azure and the rest read the words alone (TtsService).
+    $tagsHeard = $scene !== null
+        && ((string) config('services.tts.provider_override', '') ?: (string) ($scene->lesson?->narrator?->voice_provider ?? 'elevenlabs')) === 'elevenlabs';
 @endphp
 
 {{-- {{ $attributes }} carries the wire:key="script-{sceneId}" from the parent so a scene change
@@ -42,7 +47,7 @@
           made Alpine start a second panel on the same element while the buttons inside stayed bound to the
           first, whose watcher had just been stopped: the recording came back and Re-narrate spun on for ever
           (Bart 11-26, the Hormuz stop). An x-data that never changes is never restarted by a morph. --}}
-     data-script-init="{{ json_encode([$audioUrl, $paragraphs, $scene?->id, $narrating, $audioStale], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}"
+     data-script-init="{{ json_encode([$audioUrl, $paragraphs, $scene?->id, $narrating, $audioStale, $voiceParagraphs, $tagsHeard], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}"
      x-data="scriptEditor(...JSON.parse($el.dataset.scriptInit))"
      class="fixed bottom-0 z-30 flex flex-col overflow-hidden"
      :style="`left:var(--rail-w,11rem);right:calc(var(--work-right,16rem) - var(--editor-gap) / 2);height:${panelH}px`">
@@ -186,6 +191,43 @@
     </div>
 
     <div x-show="paras.length" x-cloak class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {{-- Text or Voice tags (bart 12-19, like ElevenLabs' v4 editor). In Voice tags the words carry their audio
+             tags, [softly] or [pause], shown as marks the narrator follows; Auto-tag adds them for you. The plain
+             Text view is what the class reads in the subtitles. --}}
+        <div class="flex h-10 shrink-0 items-center gap-2 border-b border-panel-hairline px-3" data-script-views>
+            <div class="join" role="group" aria-label="{{ __('Script view') }}">
+                <button type="button" class="btn btn-xs join-item" :class="tagMode ? 'btn-ghost' : 'btn-neutral'"
+                        :aria-pressed="!tagMode" x-on:click="setTagMode(false)" data-script-view="text">{{ __('Text') }}</button>
+                <button type="button" class="btn btn-xs join-item" :class="tagMode ? 'btn-neutral' : 'btn-ghost'"
+                        :aria-pressed="tagMode" x-on:click="setTagMode(true)" data-script-view="tags">{{ __('Voice tags') }}</button>
+            </div>
+            <span x-show="tagMode && !tagsHeard" x-cloak class="min-w-0 truncate text-xs text-panel-hint" data-tags-not-heard
+                  title="{{ __('Tags are followed by ElevenLabs voices. This lesson is read by another voice, which skips them.') }}">
+                {{ __('This narrator skips tags') }}
+            </span>
+            <div x-show="tagMode" x-cloak class="ml-auto flex items-center gap-1.5">
+                <button type="button" x-show="hasTags" x-on:click="removeTags()" :disabled="tagging !== null"
+                        class="btn btn-ghost btn-xs" data-remove-tags>{{ __('Remove tags') }}</button>
+                {{-- Auto-tag: the words stay exactly as written; only tags are added. Three amounts, as in ElevenLabs. --}}
+                <div class="relative" x-data="floatingMenu()" x-on:click.outside="open = false" x-on:keydown.escape.stop="open = false">
+                    <button type="button" x-on:click="toggle($el, 'end')" :disabled="tagging !== null"
+                            class="flex h-7 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-content transition hover:brightness-110 disabled:opacity-40"
+                            :aria-expanded="open" data-auto-tag>
+                        <x-icons.sparkles x-show="tagging === null" class="h-3.5 w-3.5" />
+                        <span x-show="tagging !== null" x-cloak class="loading loading-spinner loading-xs"></span>
+                        <span x-text="tagging !== null ? @js(__('Tagging…')) : (hasTags ? @js(__('Re-tag')) : @js(__('Auto-tag')))"></span>
+                    </button>
+                    <ul x-show="open" x-cloak :style="style" class="menu fixed z-50 w-64 rounded-box border border-panel-border bg-base-200 p-1 text-xs" data-auto-tag-menu>
+                        <li><button type="button" x-on:click="open = false; autoTag('light')" data-amount="light">
+                            <span class="font-semibold">{{ __('Light') }}</span><span class="text-panel-hint">{{ __('a few, where the mood turns') }}</span></button></li>
+                        <li><button type="button" x-on:click="open = false; autoTag('medium')" data-amount="medium">
+                            <span class="font-semibold">{{ __('Medium') }}</span><span class="text-panel-hint">{{ __('every sentence or two') }}</span></button></li>
+                        <li><button type="button" x-on:click="open = false; autoTag('rich')" data-amount="rich">
+                            <span class="font-semibold">{{ __('Rich') }}</span><span class="text-panel-hint">{{ __('nearly every sentence, with pauses') }}</span></button></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
         {{-- Per-paragraph editable boxes, Alpine-managed (paras[]). wire:ignore so the 3s wire:poll
              morph can't reset the contenteditable text mid-edit; Alpine still updates timecodes /
              active state, and a scene change re-renders the whole component via wire:key.
@@ -202,11 +244,12 @@
                              Enter). Double Enter splits into a new box; Backspace at start merges up.
                              x-init seeds the text once (Alpine won't clobber it on later renders). --}}
                         <p data-line contenteditable="true" spellcheck="false"
-                           x-init="$el.textContent = p.text"
-                           x-on:input="onInput(i)"
+                           x-init="_paint($el, p.text)"
+                           x-on:input="onInput(i, $event)"
                            x-on:keydown="onKeydown($event, i)"
                            x-on:paste="onPaste($event, i)"
                            x-on:focus="active = i; focusedPara = i"
+                           x-on:blur="_paint($event.target, paras[i]?.text ?? $event.target.textContent)"
                            x-on:keydown.escape.stop.prevent="$event.target.blur()"
                            :class="{
                                'text-amber-100': active === i,
@@ -229,6 +272,31 @@
              class="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-700/60 bg-base-200/40 px-3"
              x-on:mousedown="$event.target.closest('input, textarea, [contenteditable]') || $event.preventDefault()">
             <span class="text-2xs font-semibold uppercase tracking-widest text-panel-hint">{{ __('Paragraph') }}</span>
+            {{-- Add a tag where the caret is (Voice tags view). The caret is remembered on mousedown, while the
+                 paragraph still has focus; the own-tag field then takes it. --}}
+            <div x-show="tagMode" x-cloak class="relative" x-data="floatingMenu()" x-on:click.outside="open = false" x-on:keydown.escape.stop="open = false" data-add-tag>
+                <button type="button" x-on:mousedown="rememberCaret()" x-on:click="toggle($el, 'start')" :aria-expanded="open"
+                        class="flex items-center gap-1 rounded-md border border-slate-600/70 px-2 py-1 text-2xs text-slate-200 transition hover:border-primary hover:text-amber-200">
+                    <x-icons.plus class="h-3.5 w-3.5" />{{ __('Add tag') }}
+                </button>
+                <div x-show="open" x-cloak :style="style" class="fixed z-50 w-80 rounded-box border border-panel-border bg-base-200 p-2 text-xs" data-add-tag-menu>
+                    <template x-for="g in tagGroups" :key="g.label">
+                        <div class="mb-1.5">
+                            <p class="mb-1 text-2xs font-semibold uppercase tracking-widest text-panel-hint" x-text="g.label"></p>
+                            <div class="flex flex-wrap gap-1">
+                                <template x-for="t in g.tags" :key="t">
+                                    <button type="button" class="lp-voice-tag cursor-pointer" x-on:click="open = false; insertTag(t)" x-text="'[' + t + ']'" :data-tag="t"></button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <form class="mt-2 flex gap-1" x-on:submit.prevent="if (ownTag.trim()) { open = false; insertTag(ownTag); ownTag = '' }">
+                        <input type="text" x-model="ownTag" maxlength="40" placeholder="{{ __('Your own, e.g. with quiet pride') }}"
+                               aria-label="{{ __('Your own tag') }}" class="input input-xs min-w-0 flex-1" data-own-tag />
+                        <button type="submit" class="btn btn-xs btn-neutral">{{ __('Add') }}</button>
+                    </form>
+                </div>
+            </div>
             {{-- Regenerate with a prompt (inline expanding input). --}}
             <div class="flex items-center gap-1" x-show="!promptOpen">
                 <button type="button" x-on:click="openPrompt()"
@@ -349,8 +417,54 @@
             __('Testing the microphone…'),
         ]);
         const NARRATE_ALMOST = @js(__('Almost there…'));
-        window.scriptEditor = window.scriptEditor || function (url, paragraphs, sceneId, narrating, audioStale) {
+        // ElevenLabs audio tags, as App\\Services\\Support\\VoiceTags reads them: a short direction in square
+        // brackets with a letter in it, not a markdown link. Keep the two in step.
+        const VOICE_TAG = String.raw`\[(?=[^\]\n]*\p{L})[^\[\]\n]{1,60}\](?!\()`;
+        const voiceTagRe = () => new RegExp(VOICE_TAG, 'gu');
+        /** The words without their tags, spaced as if the tags were never typed (VoiceTags::strip). */
+        const stripVoiceTags = (text) => {
+            let m = String(text || '').replace(new RegExp('[ \\t\\u00a0]*' + VOICE_TAG + '[ \\t\\u00a0]*', 'gu'), '\x01').replace(/\x01+/g, '\x01');
+            m = m.replace(/(^|\n)\x01|\x01(?=\n|$)/g, '$1').replace(/\x01(?=[,.;:!?…)»”’])/g, '');
+            return m.replace(/\x01/g, ' ');
+        };
+        const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        // The tags a narrator most often wants, in the Add tag menu. Any other short direction can be typed.
+        const VOICE_TAG_GROUPS = [
+            { label: @js(__('Delivery')), tags: ['softly', 'quietly', 'whispers', 'warmly', 'gravely', 'with awe'] },
+            { label: @js(__('Mood')), tags: ['curious', 'excited', 'tense', 'sadly', 'thoughtful', 'hopeful', 'ominous'] },
+            { label: @js(__('Pace')), tags: ['slowly', 'rushed', 'pause', 'long pause'] },
+            { label: @js(__('Breath')), tags: ['sighs', 'inhales deeply', 'gasps'] },
+        ];
+        const TAG_VIEW_KEY = 'wizard.script.tags';
+        // A small menu that opens above or below its button in the viewport: the dock clips anything that
+        // leaves it, and a fixed box is not clipped by an ancestor's overflow.
+        window.floatingMenu = window.floatingMenu || function () {
             return {
+                open: false,
+                style: '',
+                toggle(btn, align) {
+                    if (this.open) { this.open = false; return; }
+                    const r = btn.getBoundingClientRect();
+                    const vh = window.innerHeight || 800;
+                    const up = r.top > vh - r.bottom;   // open toward the side with more room
+                    const x = align === 'end' ? `right:${Math.max(4, window.innerWidth - r.right)}px` : `left:${Math.max(4, r.left)}px`;
+                    const y = up ? `bottom:${vh - r.top + 4}px` : `top:${r.bottom + 4}px`;
+                    this.style = `${x};${y};max-height:${Math.max(160, (up ? r.top : vh - r.bottom) - 12)}px;overflow-y:auto`;
+                    this.open = true;
+                },
+            };
+        };
+        window.scriptEditor = window.scriptEditor || function (url, paragraphs, sceneId, narrating, audioStale, voiceParagraphs, tagsHeard) {
+            return {
+                // Voice tags view: the boxes hold the words WITH their audio tags; Text view: the words alone.
+                tagMode: (() => { try { return localStorage.getItem(TAG_VIEW_KEY) === '1'; } catch (_) { return false; } })(),
+                tagsHeard: tagsHeard !== false,
+                // The tagged text of each paragraph as last saved, so the Text view can hand them back.
+                _voiceParas: Array.isArray(voiceParagraphs) ? voiceParagraphs.slice() : [],
+                tagging: null,
+                tagGroups: VOICE_TAG_GROUPS,
+                ownTag: '',
+                _tagAt: null,
                 sceneId: sceneId ?? null,
                 // Where the voice is on its own clock, and how long the clip is: both read from the timeline.
                 t: 0,
@@ -415,7 +529,7 @@
                     // The status lines and the countdown run exactly as long as the wait does, however it ends.
                     this.$watch('regenerating', (on) => this._narrateTicker(on));
                     this._narrateTicker(this.regenerating);
-                    this.paras = this._seed.map((p) => ({ id: this._pid++, text: p.text || '', dirty: false }));
+                    this.paras = this._seed.map((p, i) => ({ id: this._pid++, text: (this.tagMode ? this._voiceParas[i] : null) || p.text || '', dirty: false }));
                     this.starts = this._seed.map((p) => p.start || 0);   // server timecodes until audio loads
                     this.$nextTick(() => { this.reserveSpace(); this._lastSaved = this._currentScriptText(); });
                     // An edit is saved a moment after the typing stops, not only when the box loses focus.
@@ -521,7 +635,9 @@
                     return this.paras
                         // Collapse any internal blank line to a single soft newline so a paragraph
                         // box never serialises as \n\n (which would reload as two paragraphs).
-                        .map((p) => (p.text || '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n').trim())
+                        // A space typed next to a tag mark (or at a box's end) comes out of the browser as a
+                        // no-break space: in a script it is an ordinary one.
+                        .map((p) => (p.text || '').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n').trim())
                         .filter(Boolean)
                         .join('\n\n');
                 },
@@ -549,7 +665,8 @@
                     // _lastSaved, or an autosave followed by an undo made the old voice look current.
                     if (this.hasAudio) this.audioStale = true;
                     // sceneId: the words land on THIS panel's scene, even after the editor moved to another one.
-                    try { window.Livewire.dispatch('scene:update-script', { text, sceneId: this.sceneId }); } catch (_) {}
+                    if (this.tagMode) this._voiceParas = text.split('\n\n');
+                    try { window.Livewire.dispatch('scene:update-script', { text, sceneId: this.sceneId, tagged: this.tagMode }); } catch (_) {}
                 },
 
                 /** Put the stored words back on screen and say why the edit did not land. */
@@ -570,7 +687,7 @@
                     // Fresh ids mean x-for builds new boxes and x-init seeds them, but write the
                     // text in as well: a reused node never re-runs x-init and would keep the old
                     // characters on screen.
-                    this.$nextTick(() => this._boxes().forEach((el, i) => { el.textContent = this.paras[i]?.text ?? ''; }));
+                    this.$nextTick(() => this._boxes().forEach((el, i) => { this._paint(el, this.paras[i]?.text ?? ''); }));
                 },
 
                 destroy() {
@@ -612,10 +729,108 @@
                         return s;
                     });
                 },
-                onInput(i) {
+                onInput(i, e) {
                     const el = this._boxes()[i];
                     if (el && this.paras[i]) this.paras[i].text = el.textContent;
+                    // A bracket typed or deleted makes or breaks a tag: paint it now, keeping the caret where it was.
+                    if (el && this.tagMode && !(e && e.isComposing) && el.innerHTML !== this._tagHtml(el.textContent)) {
+                        const at = this._caretOffset(el);
+                        this._paint(el, el.textContent);
+                        this._setCaret(el, at);
+                    }
                     this.markDirty(i);
+                },
+
+                // ── Voice tags ([softly], [pause]: how the narrator says it, never read out) ──
+                get hasTags() { return this.paras.some((p) => voiceTagRe().test(p.text || '')); },
+                _tagHtml(text) {
+                    const t = String(text ?? '');
+                    let html = '', at = 0;
+                    for (const m of t.matchAll(voiceTagRe())) {
+                        html += escHtml(t.slice(at, m.index)) + '<span class="lp-voice-tag">' + escHtml(m[0]) + '</span>';
+                        at = m.index + m[0].length;
+                    }
+                    return html + escHtml(t.slice(at));
+                },
+                /** Write a paragraph into its box: tags drawn as marks in the Voice tags view, plain text otherwise. */
+                _paint(el, text) {
+                    if (!el) return;
+                    if (this.tagMode && voiceTagRe().test(text || '')) el.innerHTML = this._tagHtml(text);
+                    else el.textContent = text ?? '';
+                },
+                /** Switch views. Whatever is waiting is saved first, in the view it was typed in. */
+                setTagMode(on) {
+                    on = !!on;
+                    if (on === this.tagMode) return;
+                    this._flushSave();
+                    const plain = this.paras.map((p) => (this.tagMode ? stripVoiceTags(p.text || '') : (p.text || '')).trim());
+                    this.tagMode = on;
+                    try { localStorage.setItem(TAG_VIEW_KEY, on ? '1' : '0'); } catch (_) {}
+                    const keepFresh = !this.dirty;
+                    this._reseed((on ? this._mergeVoice(plain) : plain).join('\n\n'));
+                    if (keepFresh) this.dirty = this.regenerating || this.audioStale;
+                },
+                /** Each plain paragraph with its saved tags, if its words have not changed since (VoiceTags::merge). */
+                _mergeVoice(plain) {
+                    const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+                    const keys = this._voiceParas.map((t) => norm(stripVoiceTags(t)));
+                    let j = 0;
+                    return plain.map((p) => {
+                        const k = keys.indexOf(norm(p), j);
+                        if (k === -1) return p;
+                        j = k + 1;
+                        return this._voiceParas[k];
+                    });
+                },
+                /** Put the whole script back with new tags (Auto-tag, Remove tags), and save it like an edit. */
+                _replaceTagged(text) {
+                    const before = this._lastSaved;
+                    this._reseed(text);
+                    this._lastSaved = before;
+                    this.paras.forEach((p) => { p.dirty = true; });
+                    this.dirty = true;
+                    this.saveScript();
+                },
+                async autoTag(amount) {
+                    if (this.tagging !== null || this.sceneId == null) return;
+                    this._flushSave();
+                    const text = this._currentScriptText();
+                    if (!text) return;
+                    this.tagging = amount;
+                    let res = null;
+                    try { res = await this.$wire.autoTagScript(this.sceneId, text, amount); } catch (_) {}
+                    this.tagging = null;
+                    if (res && res.text) { this._replaceTagged(res.text); return; }
+                    const message = (res && res.error) || @js(__('Auto-tag did not work this time. Please try again.'));
+                    try { window.dispatchEvent(new CustomEvent('toast', { detail: { type: 'warning', message } })); } catch (_) {}
+                },
+                removeTags() {
+                    this._flushSave();
+                    this._replaceTagged(this.paras.map((p) => stripVoiceTags(p.text || '').trim()).filter(Boolean).join('\n\n'));
+                },
+                /** Where Add tag will put the tag: read while the paragraph still has the caret. */
+                rememberCaret() {
+                    const i = this.focusedPara;
+                    const el = i !== null ? this._boxes()[i] : null;
+                    this._tagAt = el ? { i, offset: this._hasSelection() ? this._selectionRange(el).start : this._caretOffset(el) } : null;
+                },
+                insertTag(tag) {
+                    tag = String(tag || '').replace(/[\[\]\n]/g, '').trim().slice(0, 60);
+                    const at = this._tagAt ?? (this.focusedPara !== null ? { i: this.focusedPara, offset: 0 } : null);
+                    const el = at ? this._boxes()[at.i] : null;
+                    if (!tag || !el || !this.paras[at.i]) return;
+                    const text = el.textContent;
+                    const offset = Math.min(at.offset, text.length);
+                    const head = text.slice(0, offset);
+                    const tail = text.slice(offset);
+                    const mark = (head && !/\s$/.test(head) ? ' ' : '') + '[' + tag + ']' + (tail && !/^\s/.test(tail) ? ' ' : '');
+                    const next = head + mark + tail;
+                    this.paras[at.i].text = next;
+                    this._paint(el, next);
+                    this._tagAt = null;
+                    this.markDirty(at.i);
+                    this._queueSave();
+                    this.$nextTick(() => this._focusPara(at.i, (head + mark).length));
                 },
                 onKeydown(e, i) {
                     if (e.key === 'Enter') {
@@ -641,7 +856,7 @@
                     const after = text.slice(caret);
                     this.paras[i].text = before;
                     this.paras[i].dirty = true;
-                    el.textContent = before;                                    // x-init won't re-run, so sync the DOM
+                    this._paint(el, before);                                    // x-init won't re-run, so sync the DOM
                     this.paras.splice(i + 1, 0, { id: this._pid++, text: after, dirty: true });
                     this.dirty = true;
                     this.recomputeStarts();
@@ -658,7 +873,7 @@
                     this.recomputeStarts();
                     this.$nextTick(() => {
                         const prevEl = this._boxes()[i - 1];
-                        if (prevEl) { prevEl.textContent = prev.text; this._focusPara(i - 1, joinAt); }
+                        if (prevEl) { this._paint(prevEl, prev.text); this._focusPara(i - 1, joinAt); }
                     });
                 },
                 onPaste(e, i) {
@@ -716,7 +931,7 @@
                     const first = before + chunks[0];
                     const tail = chunks.slice(1);
                     tail[tail.length - 1] = tail[tail.length - 1] + after;
-                    this.paras[i].text = first; this.paras[i].dirty = true; el.textContent = first;
+                    this.paras[i].text = first; this.paras[i].dirty = true; this._paint(el, first);
                     const inserted = tail.map((t) => ({ id: this._pid++, text: t, dirty: true }));
                     this.paras.splice(i + 1, 0, ...inserted);
                     this.dirty = true;
@@ -832,7 +1047,7 @@
                     this.paras[i].dirty = true;
                     this.dirty = true;
                     const el = this._boxes()[i];
-                    if (el) el.textContent = newText;
+                    if (el) this._paint(el, newText);
                     this.recomputeStarts();
                     this.saveScript();
                 },

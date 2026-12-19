@@ -12,6 +12,7 @@ use App\Services\Support\NarrationTiming;
 use App\Services\Support\NarrationVoice;
 use App\Services\Support\PronunciationLexicon;
 use App\Services\Support\ScriptLanguage;
+use App\Services\Support\VoiceTags;
 use App\Services\TtsService;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -48,13 +49,17 @@ class GenerateSceneAudio implements ShouldQueue
 
         try {
             $narrator = $scene->lesson->narrator;
-            $script = (string) ($scene->script_segment ?? '');
+            // The words with their audio tags ([softly], [pause]) where the teacher added any; exactly
+            // script_segment otherwise. Who reads it decides whether the tags are heard (TtsService).
+            $script = $scene->voiceScript();
+            $voiceTags = $scene->hasVoiceTags();
             $text = $tts->prepareSpeechText($script);
             // Spoken-form fixes only ("limes" → "liemes" for Dutch voices) — the on-screen
             // script keeps the correct written form.
             $text = PronunciationLexicon::apply($text, $scene->lesson->teacher?->locale);
 
-            ['provider' => $provider, 'voice' => $voiceId, 'locale' => $locale] = self::narratorVoice($scene, $text);
+            $words = VoiceTags::strip($text);   // tags are English whatever the language of the words
+            ['provider' => $provider, 'voice' => $voiceId, 'locale' => $locale] = self::narratorVoice($scene, $words);
 
             $timing = null;
             $audio = $tts->generateAudioRaw(
@@ -64,6 +69,7 @@ class GenerateSceneAudio implements ShouldQueue
                 $provider,
                 $timing,
                 $locale,
+                $voiceTags,
             );
             if ($audio === null) {
                 throw new \RuntimeException('TTS service returned no audio.');
@@ -75,7 +81,7 @@ class GenerateSceneAudio implements ShouldQueue
             // old clip and shows the error instead of playing a blip.
             $timedSeconds = NarrationTiming::fromStored($timing['character_timings'] ?? [])->duration();
             $spokenSeconds = $timedSeconds > 0.0 ? $timedSeconds : AudioEncoder::seconds($audio, $tts->lastExtension());
-            if ($spokenSeconds !== null && self::tooShort($text, $spokenSeconds, (float) ($narrator?->voice_speed ?? 1.0))) {
+            if ($spokenSeconds !== null && self::tooShort($words, $spokenSeconds, (float) ($narrator?->voice_speed ?? 1.0))) {
                 throw new \RuntimeException(sprintf(
                     'The narration came back %.1f seconds long, far too short for this text, so it was not saved. Re-narrate to try again.',
                     $spokenSeconds,
@@ -103,9 +109,9 @@ class GenerateSceneAudio implements ShouldQueue
             $narrationTiming = NarrationTiming::fromStored($timing['character_timings'] ?? []);
             $duration = $narrationTiming->duration();
             if ($duration <= 0.0) {
-                $words = max(1, str_word_count(strip_tags($text)));
+                $wordCount = max(1, str_word_count(strip_tags($words)));
                 $speed = (float) ($narrator?->voice_speed ?? 1.0) ?: 1.0;
-                $duration = round($words / (2.6 * $speed), 1);
+                $duration = round($wordCount / (2.6 * $speed), 1);
             }
             $duration = max(3.0, $duration);
 
@@ -119,7 +125,7 @@ class GenerateSceneAudio implements ShouldQueue
                 'error_message' => null,
                 'audio_path' => $path,
                 'audio_alignment' => $narrationTiming->toArray(),
-                'audio_script_hash' => sha1($script),
+                'audio_script_hash' => sha1($script),   // = $scene->narrationHash() for these words
                 // The language this audio is actually IN, so nothing downstream has to infer it.
                 'audio_locale' => $locale,
                 // ...and WHO actually read it, so a silent downgrade to a robot voice is a fact on
