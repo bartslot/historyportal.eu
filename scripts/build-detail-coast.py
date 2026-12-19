@@ -41,10 +41,12 @@ BANDS = list(range(-180, 180, 30))
 LAT_MIN, LAT_MAX = -60, 84          # Antarctica's ice shelves are not a lesson's coast
 CELL = 2.0
 MARGIN = 0.03                       # cells are tidied with this much around them, so no seam shows at their edge
+MAX_COORDS = 400_000             # a cell with more coast points than this is cut in four (memory)
 NEAR_LAND = 0.2                     # a cell this close to land gets its water as polygons (the land wash spills ~8 km)
 # (minzoom, maxzoom, opening/closing radius m, simplify m): far views keep a calmer line, z10 is what overzooms
 LEVELS = [(6, 9, 300, 80), (10, 10, 40, 0)]
 M = 1 / 111320.0                    # degrees per metre of latitude
+SMOOTH_PASSES = 2
 
 
 def fetch(work: Path) -> None:
@@ -95,7 +97,23 @@ def _cells(args: tuple) -> str:
         g = g.buffer(-r, quad_segs=4).buffer(2 * r, quad_segs=4).buffer(-r, quad_segs=4)
         if simp_m:
             g = g.simplify(simp_m * M)
+        # corner cutting, as the chart's own coast (build-chart-data.py chaikin): the buffers leave chamfers and
+        # OSM's survey corners, which read as a ruler at zoom 12. Done before the cut to the cell, so cell edges stay straight.
+        g = shapely.make_valid(shapely.MultiPolygon([smooth(p) for p in polys(g)])).simplify(2 * M)
         return affinity.scale(g, xfact=1 / k, yfact=1, origin=(0, 0))
+
+    def chaikin(ring):
+        pts = np.asarray(ring.coords)[:-1]
+        for _ in range(SMOOTH_PASSES):
+            nxt = np.roll(pts, -1, axis=0)
+            pts = np.stack([0.75 * pts + 0.25 * nxt, 0.25 * pts + 0.75 * nxt], axis=1).reshape(-1, 2)
+        return pts
+
+    def smooth(p):
+        if len(p.exterior.coords) < 4:
+            return p
+        holes = [chaikin(h) for h in p.interiors if len(h.coords) >= 4]
+        return shapely.Polygon(chaikin(p.exterior), holes)
 
     n = 0
     part = out.with_suffix('.part')   # renamed when whole: a strip killed halfway is done again, not skipped
@@ -105,15 +123,21 @@ def _cells(args: tuple) -> str:
             n += 1
             fo.write(json.dumps({'type': 'Feature', 'tippecanoe': {'minzoom': zmin, 'maxzoom': zmax}, 'properties': props,
                                  'geometry': shapely.geometry.mapping(g)}) + '\n')
-        for j in range(math.ceil((LAT_MAX - LAT_MIN) / CELL)):
-            cy0 = LAT_MIN + j * CELL
-            cell = shapely.box(x0, cy0, x1, min(LAT_MAX, cy0 + CELL))
+        def do_cell(cell):
             around = cell.buffer(NEAR_LAND)
             if not len(tree.query(around, predicate='intersects')) and not len(ctree.query(around, predicate='intersects')):
-                continue   # open ocean: the world-wide sea fill (detail-sea) covers it
+                return   # open ocean: the world-wide sea fill (detail-sea) covers it
             idx = tree.query(cell.buffer(MARGIN, join_style='mitre'), predicate='intersects')
+            # a fjord coast (Norway, Alaska, Chile) in one 2-degree cell took 5 GB to buffer: split it until it is small
+            x0_, y0_, x1_, y1_ = cell.bounds
+            if len(idx) and x1_ - x0_ > 0.25 and shapely.get_num_coordinates(geoms[idx]).sum() > MAX_COORDS:
+                xm, ym = (x0_ + x1_) / 2, (y0_ + y1_) / 2
+                for q in (shapely.box(x0_, y0_, xm, ym), shapely.box(xm, y0_, x1_, ym), shapely.box(x0_, ym, xm, y1_), shapely.box(xm, ym, x1_, y1_)):
+                    do_cell(q)
+                return
             k = math.cos(math.radians(cell.centroid.y))
-            real = shapely.intersection(unary_union(geoms[idx]), cell.buffer(MARGIN, join_style='mitre')) if len(idx) else shapely.Polygon()
+            big = cell.buffer(MARGIN, join_style='mitre')
+            real = shapely.intersection(unary_union(shapely.clip_by_rect(geoms[idx], *big.bounds)), big) if len(idx) else shapely.Polygon()
             edge = cell.exterior.buffer(1e-7)
             for zmin, zmax, r_m, simp in LEVELS:
                 land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
@@ -129,6 +153,10 @@ def _cells(args: tuple) -> str:
                 for p in polys(shapely.make_valid(shapely.difference(cell, land))):
                     if p.area * 111.32 ** 2 * k > 0.0005:
                         emit(p, {'w': 1}, zmin, zmax)
+
+        for j in range(math.ceil((LAT_MAX - LAT_MIN) / CELL)):
+            cy0 = LAT_MIN + j * CELL
+            do_cell(shapely.box(x0, cy0, x1, min(LAT_MAX, cy0 + CELL)))
     part.rename(out)
     return f'{out.name}: {n} features'
 
@@ -151,7 +179,7 @@ def tiles(work: Path, tippecanoe: str) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     parts = sorted((work / 'cells').glob('*.geojsonl'))
     subprocess.run([tippecanoe, '-q', '-f', '-o', str(out), '-l', 'coast', '-Z6', '-z10', '--no-feature-limit',
-                    '--no-tile-size-limit', '--simplification=2', '-P',
+                    '--no-tile-size-limit', '--simplification=2', '--simplification-at-maximum-zoom=1', '-P',
                     '--attribution=© OpenStreetMap contributors (ODbL), via Overture Maps', *map(str, parts)], check=True)
     print('tiles', out, f'{out.stat().st_size / 1e6:.1f} MB')
 

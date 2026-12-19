@@ -523,6 +523,8 @@ export function renderLessonMap (el, opts = {}) {
         // OpenStreetMap's licence (ODbL) asks for its credit wherever its data is drawn. A compact (i) that
         // MapLibre fills from the sources in view: nothing on the chart's own views, the credit on a close-up.
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
+        // MapLibre opens a compact credit until the first drag; a timed scene is never dragged, so keep it folded.
+        map.on('idle', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
         for (const { layer, before } of detailCoastLayers(chartCfg, { source: DETAIL_SOURCE, minzoom: DETAIL_ZOOM })) {
           map.addLayer(layer, map.getLayer(before) ? before : undefined)
         }
