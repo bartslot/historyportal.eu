@@ -76,6 +76,17 @@ class VoiceTagsTest extends TestCase
         $this->assertEqualsWithDelta(0.9, $timing->toArray()[0]['start_time'], 0.0001);   // "H" keeps its own time
     }
 
+    public function test_a_tag_typed_between_two_words_does_not_cut_the_timings_short(): void
+    {
+        $spoken = 'Rome[pause]burned. All fled.';
+        $chars = preg_split('//u', $spoken, -1, PREG_SPLIT_NO_EMPTY);
+        $times = array_map(static fn (int $i): float => $i * 0.1, array_keys($chars));
+        $timing = NarrationTiming::fromCharacters($chars, $times, $times)->withoutTags();
+
+        $this->assertSame('Romeburned. All fled.', implode('', array_column($timing->toArray(), 'character')));
+        $this->assertEqualsWithDelta(2.7, $timing->duration(), 0.0001);
+    }
+
     public function test_timings_without_tags_are_left_alone(): void
     {
         $timing = NarrationTiming::fromCharacters(['[', '1', ']'], [0, 0.1, 0.2], [0.1, 0.2, 0.3]);

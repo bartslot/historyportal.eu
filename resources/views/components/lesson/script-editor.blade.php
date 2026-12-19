@@ -789,7 +789,9 @@
                     this._lastSaved = before;
                     this.paras.forEach((p) => { p.dirty = true; });
                     this.dirty = true;
-                    this.saveScript();
+                    // saveScript reads the boxes, and _reseed writes them on the next tick: save after that,
+                    // or the old words are read back and nothing changes.
+                    this.$nextTick(() => this.saveScript());
                 },
                 async autoTag(amount) {
                     if (this.tagging !== null || this.sceneId == null) return;

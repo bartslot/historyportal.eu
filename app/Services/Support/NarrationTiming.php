@@ -149,7 +149,15 @@ final class NarrationTiming
         $keep = [];
         $j = 0;
         foreach ($this->entries as $i => $entry) {
-            if (! isset($inTag[$i]) && $j < count($chars) && $entry['character'] === $chars[$j]) {
+            if (isset($inTag[$i]) || $j >= count($chars)) {
+                continue;
+            }
+            // "Rome[pause]burned": stripping puts a space between the words that the provider never
+            // timed. Step over it, or every character after it would wait for a space that never comes.
+            if ($entry['character'] !== $chars[$j] && $chars[$j] === ' ' && $entry['character'] === ($chars[$j + 1] ?? null)) {
+                $j++;
+            }
+            if ($entry['character'] === $chars[$j]) {
                 $keep[] = $entry;
                 $j++;
             }
