@@ -42,7 +42,9 @@ OVERTURE_WATER = 'overturemaps-us-west-2/release/2026-12-16.0/theme=base/type=wa
 # Inland water cut out of the land: OSM's coastline runs along the Lido, so without this the Venetian lagoon
 # was land. Lakes, lagoons and wide rivers only; ponds, pools and ditches would be specks at any lesson zoom.
 WATER_SUBTYPES = ['lake', 'river', 'canal', 'reservoir', 'water']
-WATER_MIN_KM2 = 0.2
+WATER_MIN_KM2 = 0.2                 # fetched; drawn from LAKE_KM2_NEAR (z10+) and LAKE_KM2_FAR (z6-9)
+LAKE_KM2_NEAR = 2.0
+LAKE_KM2_FAR = 20.0
 BANDS = list(range(-180, 180, 30))
 LAT_MIN, LAT_MAX = -60, 84          # Antarctica's ice shelves are not a lesson's coast
 CELL = 2.0
@@ -123,6 +125,7 @@ def _cells(args: tuple) -> str:
     geoms = shapely.from_wkb(table['geometry'].to_numpy(zero_copy_only=False))
     lakes = shapely.from_wkb(pq.read_table(raw_water)['geometry'].to_numpy(zero_copy_only=False)) if raw_water.exists() else np.array([])
     ltree = shapely.STRtree(lakes)
+    lake_km2 = shapely.area(lakes) * 111.32 ** 2 * np.cos(np.radians(shapely.get_y(shapely.centroid(lakes)))) if len(lakes) else np.array([])
     del table   # and make_valid per cell, not here: a whole strip of Chile's fjords twice over was 5 GB
     tree = shapely.STRtree(geoms)
     coarse = np.array([g for g in (shapely.make_valid(shapely.geometry.shape(f['geometry']))
@@ -187,6 +190,7 @@ def _cells(args: tuple) -> str:
             lidx = ltree.query(big, predicate='intersects') if len(lakes) and len(idx) else []
             # lakes are cut from the TIDIED land: buffering a Canadian cell with thousands of lake holes took minutes
             wet_all = shapely.clip_by_rect(lakes[lidx], *big.bounds) if len(lidx) else None
+            wet_km2 = lake_km2[lidx] if len(lidx) else None   # the whole lake's, so one cut by a cell edge stays whole
             edge = cell.exterior.buffer(1e-7)
             for zmin, zmax, r_m, simp in LEVELS:
                 land = shapely.make_valid(shapely.intersection(tidy(real, r_m, simp, k), cell)) if not real.is_empty else shapely.Polygon()
@@ -195,8 +199,9 @@ def _cells(args: tuple) -> str:
                     # each lake thinned on its own (one simplify over a union of thousands took minutes); a far view
                     # keeps the lakes of a square kilometre and up
                     wet = shapely.make_valid(shapely.simplify(wet_all, r_m * M / 5, preserve_topology=False))
-                    if r_m > 100:
-                        wet = wet[shapely.area(wet) * 111.32 ** 2 * k >= 1.0]
+                    # the lakes a view can show: the first world build with every lake over 0.2 km2 was 500 MB,
+                    # nearly all of it Canada's and Finland's ponds
+                    wet = wet[wet_km2 >= (LAKE_KM2_FAR if r_m > 100 else LAKE_KM2_NEAR)]
                     if len(wet):
                         land = shapely.make_valid(shapely.difference(land, unary_union(wet)))
                 for p in polys(land):
