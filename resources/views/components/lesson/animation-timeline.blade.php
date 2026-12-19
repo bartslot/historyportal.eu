@@ -50,6 +50,8 @@
         // The scene's narration: play plays it, and the Length follows it (Bart, 2026-11-23).
         'audioUrl'  => $scene?->audioUrl(),
         'alignment' => $alignment,
+        // The words it says: a clip without timings (Azure) has them spread over its length (timeline-panel.js wordsOfClip).
+        'script'    => $scene?->audio_path ? (string) $scene->script_segment : '',
         // The clip no longer says the scene's words (edited since it was recorded): the lane says so.
         'audioStale' => $scene?->audio_path !== null && ! $scene?->hasFreshAudio(),
         'targets'   => $timeline['targets'] ?? [],

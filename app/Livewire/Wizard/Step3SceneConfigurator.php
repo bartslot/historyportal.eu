@@ -550,6 +550,8 @@ class Step3SceneConfigurator extends Component
             // The word timings that go with that recording: the timeline's narration lane takes a new
             // recording from here without being rebuilt.
             'audioAlignment' => $scene->audio_alignment ?? [],
+            // ...and its words, which the lane spreads over the clip when the recording came without timings (Azure).
+            'audioScript' => (string) $scene->script_segment,
             // The Script panel spins while narration is being made; without these it had no way to
             // learn the job had failed and kept spinning for good.
             'status' => (string) $scene->status,

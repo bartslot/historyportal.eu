@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wordSpans, nearestWordStart, snapTime, wordAt, sentenceAt } from '../narration-clock.js'
+import { wordSpans, estimatedAlignment, nearestWordStart, snapTime, wordAt, sentenceAt } from '../narration-clock.js'
 import alignment from './fixtures/alignment-scene-192.json'
 
 /**
@@ -150,5 +150,24 @@ describe('sentenceAt', () => {
   it('shows the first sentence before anything is said, and nothing without narration', () => {
     expect(sentenceAt(spans, -1).words[0].word).toBe('The')
     expect(sentenceAt([], 3)).toEqual({ words: [], current: -1 })
+  })
+})
+
+describe('estimatedAlignment: a clip that came without word timings (Azure)', () => {
+  it('spreads the spoken script over the clip, so the timeline has its words again', () => {
+    const words = wordSpans(estimatedAlignment('Marco left Venice. [game] He reached Samarkand.', 10))
+    expect(words.map((w) => w.word)).toEqual(['Marco', 'left', 'Venice', 'He', 'reached', 'Samarkand'])
+    expect(words[0].start).toBe(0)
+    expect(words.at(-1).end).toBeCloseTo(10, 6)
+    // In order, and a sentence still ends where the script ends one.
+    words.slice(1).forEach((w, i) => expect(w.start).toBeGreaterThan(words[i].start))
+    expect(words[2].sentenceEnd).toBe(true)
+    expect(sentenceAt(words, 6).words.map((w) => w.word)).toEqual(['He', 'reached', 'Samarkand'])
+  })
+
+  it('gives nothing without a script or a length', () => {
+    expect(estimatedAlignment('', 10)).toEqual([])
+    expect(estimatedAlignment('Words.', 0)).toEqual([])
+    expect(estimatedAlignment(null, NaN)).toEqual([])
   })
 })
