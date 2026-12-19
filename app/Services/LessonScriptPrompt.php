@@ -14,9 +14,9 @@ use Illuminate\Support\Collection;
  * Whole-lesson narration prompt: ONE LLM call writes every scene's script so the story
  * stays causally connected (but/therefore) instead of N isolated diorama descriptions.
  *
- * Replaces the per-scene SceneScriptPrompt path. No bracket tags of any kind — the TTS
- * model (eleven_multilingual_v2) does not support audio tags, and clean prose keeps the
- * character-timing alignment usable for shot syncing.
+ * Replaces the per-scene SceneScriptPrompt path. No bracket tags of any kind: the script is
+ * the plain words every reader shows. Audio tags for the voice (Eleven v4) live apart, in
+ * scenes.voice_script, added in the Script panel or by its Auto-tag (VoiceTags).
  */
 final class LessonScriptPrompt
 {

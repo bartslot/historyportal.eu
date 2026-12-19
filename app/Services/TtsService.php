@@ -354,14 +354,19 @@ SSML;
         /** @var \App\Services\ElevenLabsService $service */
         $service = app(\App\Services\ElevenLabsService::class);
 
-        $model = $voiceTags ? (string) config('services.elevenlabs.tag_model', 'eleven_v4') : null;
+        $model = $voiceTags
+            ? (string) config('services.elevenlabs.tag_model', 'eleven_v4')
+            : (string) config('services.elevenlabs.model', 'eleven_v4');
         $result = $service->generateWithTimestamps($text, $voiceId, modelId: $model);
 
-        if ($result === null && $voiceTags) {
-            // The tag model refused (a voice it cannot read, an account without it): the words still
-            // get read, by the usual model, without the tags. Logged by the service with its reason.
-            Log::warning('[TTS] ElevenLabs tag model failed; reading the words without their audio tags.');
-            $result = $service->generateWithTimestamps(VoiceTags::strip($text), $voiceId);
+        $fallback = (string) config('services.elevenlabs.fallback_model', 'eleven_multilingual_v2');
+        if ($result === null && $fallback !== '' && $fallback !== $model) {
+            // The model refused (a voice it cannot read, an account without it): the words still get read
+            // by the older model, without any tags. Logged by the service with its reason.
+            Log::warning("[TTS] ElevenLabs {$model} failed; reading the words with {$fallback}, without audio tags.");
+            $text = VoiceTags::strip($text);
+            $voiceTags = false;
+            $result = $service->generateWithTimestamps($text, $voiceId, modelId: $fallback);
         }
 
         if ($result === null) {

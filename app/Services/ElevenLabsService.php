@@ -117,7 +117,7 @@ class ElevenLabsService
         float $similarity = 0.75,
         ?string $modelId = null,
     ): ?array {
-        $modelId ??= (string) config('services.elevenlabs.model', 'eleven_multilingual_v2');
+        $modelId ??= (string) config('services.elevenlabs.model', 'eleven_v4');
         try {
             $response = Http::withHeaders([
                 'xi-api-key'   => $this->apiKey,

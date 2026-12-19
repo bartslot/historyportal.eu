@@ -138,7 +138,7 @@ class VoiceTagsScriptTest extends TestCase
         $this->assertTrue($scene->hasFreshAudio());
     }
 
-    public function test_a_scene_without_tags_keeps_its_usual_model(): void
+    public function test_a_scene_without_tags_is_read_by_v4_too(): void
     {
         Storage::fake('public');
         config(['services.tts.provider_override' => '', 'services.elevenlabs.api_key' => 'test']);
@@ -153,6 +153,28 @@ class VoiceTagsScriptTest extends TestCase
 
         (new GenerateSceneAudio($scene->id))->handle(app(TtsService::class));
 
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/with-timestamps') && $r['model_id'] === 'eleven_multilingual_v2');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/with-timestamps') && $r['model_id'] === 'eleven_v4');
+    }
+
+    public function test_when_v4_refuses_the_words_are_read_by_the_older_model_without_tags(): void
+    {
+        Storage::fake('public');
+        config(['services.tts.provider_override' => '', 'services.elevenlabs.api_key' => 'test']);
+        [, , $scene] = $this->scene('Marco left Venice, a city of merchants and ships and bridges.');
+        $scene->update(['voice_script' => '[softly] Marco left Venice, a city of merchants and ships and bridges.', 'status' => 'generating']);
+        $spoken = 'Marco left Venice, a city of merchants and ships and bridges.';
+        $chars = preg_split('//u', $spoken, -1, PREG_SPLIT_NO_EMPTY);
+        $times = array_map(static fn (int $i): float => $i * 0.06, array_keys($chars));
+        Http::fake(function (Request $r) use ($chars, $times) {
+            return $r['model_id'] === 'eleven_v4'
+                ? Http::response(['detail' => 'model not available'], 400)
+                : Http::response(['audio_base64' => base64_encode('ID3fake-mp3'), 'alignment' => [
+                    'characters' => $chars, 'character_start_times_seconds' => $times, 'character_end_times_seconds' => $times]]);
+        });
+
+        (new GenerateSceneAudio($scene->id))->handle(app(TtsService::class));
+
+        Http::assertSent(fn (Request $r) => $r['model_id'] === 'eleven_multilingual_v2' && $r['text'] === $spoken);
+        $this->assertSame($spoken, implode('', array_column($scene->refresh()->audio_alignment, 'character')));
     }
 }
