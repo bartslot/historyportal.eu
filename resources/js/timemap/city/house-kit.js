@@ -797,7 +797,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const [p, q] = [c[i], c[(i + 1) % 4]];
       const out = sub(P(u + (p[0] + q[0]) / 2, v + (p[1] + q[1]) / 2, 0), P(u, v, 0));
       quad(P(u + p[0], v + p[1], yb), P(u + q[0], v + q[1], yb), P(u + q[0], v + q[1], yt), P(u + p[0], v + p[1], yt), out, colour, 0.25);
-      if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt), 'fine');   // near: each column drawn with the pen
+      if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
     }
   };
   // A garden bush or small tree: a round, lumpy crown (two pads of seven sides), lit on top and deep olive
@@ -886,7 +886,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const last = porch[sides[j]] ? gaps - 1 : gaps;
         for (let c = 0; c <= last; c++) {
           const t = c / gaps;
-          column(ch[i][0] + (ch[j][0] - ch[i][0]) * t, ch[i][1] + (ch[j][1] - ch[i][1]) * t, groundY, yE + 0.12, o.colSize, stone);
+          column(ch[i][0] + (ch[j][0] - ch[i][0]) * t, ch[i][1] + (ch[j][1] - ch[i][1]) * t, groundY, yE - 0.04, o.colSize, stone);   // stops under the tiles: its top showed through them as a pale speck
         }
       }
     }
