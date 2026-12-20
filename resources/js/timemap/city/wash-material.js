@@ -28,7 +28,7 @@ export const FIELD_COURSE = 0.52;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 
 /** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
 export const HAZE_M = [650, 3600];   // step 6: the far town keeps its colour longer, as the target's does
@@ -248,9 +248,44 @@ void main() {
     col = mix(col, pen, see * 0.7 * max(inner, bars));
   }
 
+  if (abs(vMat - 11.0) < 0.5) {
+    // a peristyle garden (house-kit.js): ruv in metres from the bed's middle. Gravel paths cross at a round basin; the
+    // four beds between are a wash of mixed greens with darker clumps, edged with low clipped box; the pen along
+    // every path edge and round the basin. Lines sized with screen derivatives.
+    vec2 m = vRuv;
+    float pathW = 0.55;
+    float onPath = max(1.0 - step(pathW, abs(m.x)), 1.0 - step(pathW, abs(m.y)));
+    float r = length(m);
+    float basin = 1.0 - step(0.85, r), rim = step(0.85, r) * (1.0 - step(1.15, r));
+    vec3 gravel = vec3(0.86, 0.79, 0.64);
+    vec3 water = vec3(0.55, 0.66, 0.70);
+    float clump = vnoise(m * 0.55) * 0.65 + vnoise(m * 1.9 + 4.0) * 0.35;
+    vec3 bed = col * mix(0.9, 1.07, clump);
+    bed = mix(bed, col * vec3(0.74, 0.84, 0.64), 0.7 * smoothstep(0.7, 0.82, vnoise(m * 1.4 + 9.0)));   // a few darker plants in the bed
+    float edgeD = min(abs(abs(m.x) - pathW), abs(abs(m.y) - pathW));
+    float hedge = (1.0 - onPath) * (1.0 - smoothstep(0.0, 0.3, min(abs(m.x) - pathW, abs(m.y) - pathW)));
+    bed = mix(bed, col * vec3(0.58, 0.70, 0.47), 0.8 * hedge);
+    vec3 g = mix(bed, gravel, max(onPath, rim));
+    g = mix(g, water, basin);
+    float fwm = max(length(fwidth(m)), 1e-4);
+    float pen = (1.0 - smoothstep(0.4, 1.2, edgeD / fwm)) * (1.0 - step(1.15, r) * 0.0) * (1.0 - basin);
+    pen = max(pen, 1.0 - smoothstep(0.4, 1.2, min(abs(r - 0.85), abs(r - 1.15)) / fwm));
+    col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(60.0, 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
+  }
+
+  if (vMat > 8.5 && vMat < 10.5) {
+    // the far town's blocks (far-roofs.js): the pen round each face, a hair wide, fading as a face gets small
+    vec3 b = abs(vMat - 9.0) < 0.5 ? vec3(min(vRuv.x, 1.0 - vRuv.x), min(vRuv.y, 1.0 - vRuv.y), 1e3) : vec3(vRuv, 1.0 - vRuv.x - vRuv.y);
+    vec3 fwb = max(fwidth(b), vec3(1e-5));
+    vec3 dpx = b / fwb;
+    float pe = 1.0 - smoothstep(0.3, 1.0, min(dpx.x, min(dpx.y, dpx.z)));
+    float big = smoothstep(2.5, 7.0, 1.0 / max(fwb.x, fwb.y));
+    col = mix(col, col * vec3(0.42, 0.33, 0.27), 0.75 * pe * big);
+  }
+
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
   bool band = abs(vMat - 6.0) < 0.5;
-  bool wall = (vMat < 0.5 || band) && abs(fn.y) < 0.5;
+  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
@@ -306,7 +341,8 @@ void main() {
       float n = vnoise(cq) * 0.65 + vnoise(cq * 2.7 + 5.3) * 0.35;
       float cw = max(fwidth(n), 1e-5);
       float crack = 1.0 - smoothstep(0.3, 0.9, abs(n - 0.5) / cw);
-      col = mix(col, col * vec3(0.55, 0.45, 0.36), crackSee * place * crack * 0.7);
+      // step 7: rarer, lighter, and not on walls in shade (there the hatching is the texture, and cracks over it read as dirt)
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), crackSee * place * crack * 0.55 * step(0.8, hash(floor(vec2(along, vWorld.y) / 7.0) + 2.3)) * (1.0 - smoothstep(0.25, 0.5, sh)));
     }
   }
 

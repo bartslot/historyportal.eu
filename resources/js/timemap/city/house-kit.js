@@ -947,7 +947,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // floor: the walk, then the garden or the basin in the opening
     quad(P(Wl.ua, Wl.va, groundY + 0.04), P(Wl.ub, Wl.va, groundY + 0.04), P(Wl.ub, Wl.vb, groundY + 0.04), P(Wl.ua, Wl.vb, groundY + 0.04), UP, o.floor, 0.35);
     const g = o.inset;
-    if (o.fill) quad(P(hole.ua + g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.vb - g, groundY + 0.1), P(hole.ua + g, hole.vb - g, groundY + 0.1), UP, o.fill, 0.15);
+    if (o.fill && o.garden) {
+      // step 7: a garden, not a lawn: the wash paints gravel paths crossing at a basin, beds of mixed greens edged in
+      // low box (MAT.garden, ruv in metres from the bed's middle)
+      const mu = (hole.ua + hole.ub) / 2, mv = (hole.va + hole.vb) / 2;
+      const c = [[hole.ua + g, hole.va + g], [hole.ub - g, hole.va + g], [hole.ub - g, hole.vb - g], [hole.ua + g, hole.vb - g]];
+      const pts = c.map(([u, v]) => P(u, v, groundY + 0.1)), uv = c.map(([u, v]) => [u - mu, v - mv]);
+      tri(pts[0], pts[1], pts[2], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[1], uv[2]]);
+      tri(pts[0], pts[2], pts[3], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[2], uv[3]]);
+    } else if (o.fill) quad(P(hole.ua + g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.vb - g, groundY + 0.1), P(hole.ua + g, hole.vb - g, groundY + 0.1), UP, o.fill, 0.15);
     if (o.shrubs) {
       const green = new THREE.Color(TREE_CROWN[Math.floor(rand() * TREE_CROWN.length)]).multiplyScalar(1.25);
       const hw = hole.ub - hole.ua, hd = hole.vb - hole.va;
@@ -983,7 +991,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const pd = clamp(r - 1.3, 1.0, big ? 2.3 : 1.9);
     const holeArea = Math.max(0, (R.ub - R.ua - 2 * r) * (R.vb - R.va - 2 * r));
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
-      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35,
+      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), garden: true, inset: 0.35,
         shrubs: big ? clamp(Math.round(3 + holeArea / 22), 4, 10) : 4, spacing: big ? 2.4 : 2.6, maxGaps: big ? 9 : 4, colSize: big ? 0.48 : 0.42 });
     features.push('peristyle');
   };

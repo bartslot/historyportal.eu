@@ -5,7 +5,8 @@ import { MAT } from './wash-material.js';
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
 // district would otherwise end in bare ground. Not a plan and not history: plain low blocks under hipped
 // roofs, sown by a hash on a loose grid round the district, thinner the further out, each standing on the
-// real ground. They are cheap (14 triangles a block, no ink, no windows) and lie in the haze.
+// real ground. They are cheap (14 triangles a block, no ink lines, no windows) and lie in the haze; the wash pens
+// their outlines from per-face coordinates (MAT.outline), so they read drawn as the target's far town, at no cost.
 
 /** Blocks are sown this far beyond the district's hull, in metres. */
 export const FAR_REACH = 1200;
@@ -74,34 +75,37 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
       const wall = plaster[Math.floor(hash(gx, gz, 9) * plaster.length)];
       const roof = roofs[Math.floor(hash(gx, gz, 10) * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * hash(gx, gz, 11));
       const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];
-      const pos = [], nor = [], col = [], hgt = [], mts = [];
-      const tri = (p, q, r, c, mat) => {
+      const pos = [], nor = [], col = [], hgt = [], mts = [], uvs = [];
+      // uv: per corner, for the wash's pen (step 7): MAT.outline faces are 0..1 squares inked round their four sides,
+      // MAT.outlineTri faces carry two barycentrics and are inked round their three
+      const tri = (p, q, r, c, mat, uv = [[0, 0], [0, 0], [0, 0]]) => {
         const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
         let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
         // outward: away from the block's axis, or up
         const mx = (p[0] + q[0] + r[0]) / 3 - cx, mz = (p[2] + q[2] + r[2]) / 3 - cz;
-        if (n[0] * mx + n[2] * mz + n[1] * 4 < 0) { [q, r] = [r, q]; n = n.map((v) => -v); }
+        if (n[0] * mx + n[2] * mz + n[1] * 4 < 0) { [q, r] = [r, q]; uv = [uv[0], uv[2], uv[1]]; n = n.map((v) => -v); }
         const l = Math.hypot(...n) || 1;
-        for (const t of [p, q, r]) { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1] - g)); mts.push(mat); }
+        [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
       };
       const hw = w / 2, hd = dp / 2, e = 0.4;
       const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
       for (let i = 0; i < 4; i++) {
         const [p, q] = [c4[i], c4[(i + 1) % 4]];
-        tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.plaster);
-        tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.plaster);
+        tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
+        tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
       }
       const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
       const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
       const dim = roof.clone().multiplyScalar(0.95);
-      tri(E[0], E[1], r1, roof, MAT.plaster); tri(E[0], r1, r0, roof, MAT.plaster);
-      tri(E[2], E[3], r0, dim, MAT.plaster); tri(E[2], r0, r1, dim, MAT.plaster);
-      tri(E[1], E[2], r1, dim, MAT.plaster);
-      tri(E[3], E[0], r0, roof, MAT.plaster);
+      const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]], T = [[1, 0], [0, 1], [0, 0]];
+      tri(E[0], E[1], r1, roof, MAT.outline, Q); tri(E[0], r1, r0, roof, MAT.outline, Q2);
+      tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
+      tri(E[1], E[2], r1, dim, MAT.outlineTri, T);
+      tri(E[3], E[0], r0, roof, MAT.outlineTri, T);
       const n = pos.length / 3;
       out.push({
         positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
-        shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(n * 2), triangles: n / 3, cx, cz,
+        shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
       });
     }
   }
