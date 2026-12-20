@@ -212,6 +212,9 @@ export function renderLessonMap (el, opts = {}) {
     // Kept at the v5 behaviour so the upgrade changes nothing on screen.
     zoomLevelsToOverscale: undefined,
     attributionControl: false,
+    // Antialiased: the town's ink lines and roof edges stair-step and break up without it (the Mac GPU review,
+    // step 3: cured at about 120 fps).
+    canvasContextAttributes: { antialias: true },
     // Flat, always: a chart is read from above, and there is no relief left to lean over.
     pitch: 0,
     style: {
