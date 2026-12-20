@@ -19,7 +19,7 @@ const street = /[?&]lookTest=street\b/.test(location.search) ? await fetch('/map
 // the hero camera among the roofs (plan.json views.hero); ?view=lesson flies to the older, higher view instead
 const hero = street && !/[?&]view=lesson\b/.test(location.search) ? street.views?.hero : null
 document.getElementById('near').onclick = () => street
-  ? map.flyTo({ ...(hero || street.view), duration: 7000 })
+  ? (map.setVerticalFieldOfView((hero || street.view).fov ?? 36.87), map.flyTo({ ...(hero || street.view), duration: 7000 }))
   : map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
 document.getElementById('far').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 6, pitch: 0, bearing: 0, duration: 4000 })
 </script></body></html>

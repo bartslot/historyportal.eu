@@ -15,11 +15,13 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
   Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
-                                        (court: 'peristyle' gives a domus there a garden court with columns)
+                                        (court: 'peristyle' gives a domus there a garden court with columns;
+                                        merge: true makes the lots inside ONE domus round a court that fills the block)
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
-  Point       view      name + the same       further named cameras, written to `views` (e.g. `hero`: among the roofs)
+  Point       view      name + the same [+ fov]  further named cameras, written to `views` (e.g. `hero`: among the roofs);
+                                        fov: vertical field of view in degrees (MapLibre default 36.87)
 """
 import argparse
 import json
@@ -119,6 +121,7 @@ def build(fc, proj, seed):
     mains = [ln for k, _, ln in lines if k == 'main']
     near_main_geom = unary_union(mains) if mains else street
     lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
+    cg.merge_courts(lots, blocks, land, street)
     cg.clean_rings(lots)
     cg.resolve_overlaps(lots)
     # snap the lots to the grid plan.json stores them on (1e-7 degree, about a centimetre), so the roof checks below see the lots the map builds
@@ -193,6 +196,8 @@ def build(fc, proj, seed):
             lx, ly = proj.to_m(npr['look_at']) if npr.get('look_at') else (target.x, target.y)
             nb = math.degrees(math.atan2(lx - ng.x, ly - ng.y)) % 360
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
+        if npr.get('fov'):
+            views[npr['name']]['fov'] = float(npr['fov'])
     return dict(street=street, sidewalk=sidewalk, carriage=carriage.intersection(street).simplify(0.05), squares=sq, gardens=gd, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)

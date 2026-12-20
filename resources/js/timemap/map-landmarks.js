@@ -527,6 +527,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const centre = map.getCenter();
       const mppNow = metresPerPixel(centre.lat, zoom);
       const centreW = map.transform?.cameraToCenterDistance || 1.5 * h;     // clip w of the centre, in pixels
+      const tanHalf = (0.5 * h) / centreW;                                    // tan of half the vertical field of view
       const centreM = centreW * mppNow;
       const bearing = (map.getBearing() * Math.PI) / 180, pitch = (map.getPitch() * Math.PI) / 180;
       const forward = [Math.sin(bearing), -Math.cos(bearing)];   // on the ground: x east, z south
@@ -612,7 +613,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;
-          hu.uTanHalf.value.set((1 / 3) * (w / h), 1 / 3);    // MapLibre's field of view is 36.87 degrees high
+          hu.uTanHalf.value.set(tanHalf * (w / h), tanHalf);    // the map's vertical field of view (36.87 degrees unless a view narrows it)
           hu.uShow.value = smoothstep(16, 17.5, zoom);
         }
         horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 16;
@@ -671,7 +672,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // A building built by code carries its own ink: full when a bay is about 18 px wide, nearly gone when its arches are under 4 px.
         const ownInk = group.getObjectByName('amphitheatre-ink');
         if (ownInk) {
-          const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * (2 / 3));
+          const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
           ownInk.material.uniforms.uOpacity.value = 0.12 + 0.68 * smoothstep(4, 18, bayPx);
         }
         drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
@@ -715,6 +716,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     map.once('moveend', unlock);
     const view = streetTest ? streetView() : null;
     if (view) {
+      // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
+      if (view.fov) map.setVerticalFieldOfView(view.fov);
       map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
       return;
     }

@@ -274,9 +274,13 @@ area('keep_out', poly([(2420, 1000), (2780, 1000), (2770, 1330), (2640, 1370), (
 
 # ───────────────────────────── house rules by place (all invented, as every house is) ─────────────────────────────
 # Round the hero camera the houses are set in the camera's own frame: metres ahead of the eye and to its right.
-# The camera (HERO below) stands over the right-hand footway of the Via Tusculana, 75 m east of its bend, and looks
-# through the bend down the straight run to the Colosseum (eye 544 m east and 221 m south of its centre, looking 297).
-EYE = (543.9, -221.0, 297.0)
+# The camera (HERO below) stands over the Via Tusculana at its bend, 22 m up, and looks down the straight run
+# to the Colosseum, about 500 m off (eye 477 m east and 166 m south of its centre, looking 284), with a longer
+# lens than the map's (30 degrees high), so the street reads long and the Colosseum stands large, as in the look
+# target. Step 4 stood 75 m further east on the run before the bend (EYE_4): the Colosseum came out small and
+# the street ran out of the frame to the left.
+EYE = (476.7, -166.1, 284.0)
+EYE_4 = (543.9, -221.0, 297.0)
 
 
 def cam_m(ahead, right, eye=EYE):
@@ -295,15 +299,19 @@ def cam_box(a0, a1, r0, r1, eye=EYE):
     return Polygon([PROJ.to_m(cam_ll(a, r, eye)) for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
 
 
-# Garden courts beside the street, as the look target has them: one behind the left-hand row near the camera,
-# one behind the right-hand row past the bend. Their street rows stay tall, so the courts show between roofs.
-area('block', cam_box(30, 62, -40, -16), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
-area('block', cam_box(95, 130, 16, 44), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
-# A small garden court behind the left-hand row, near the camera, as the look target has one (conjectural, as every
-# house here is): it opens the roofs to some green.
-area('garden', cam_box(44, 58, -33, -21), 'Garden court (conjectural)')
-# Both sides of the street, from behind the camera to past the bend: three and four floors, a shop in nearly every bay.
-area('block', cam_box(-40, 170, -16, 16), floors_min=3, floors_max=4, shops=0.97)
+# Two houses round garden courts, as the look target has them: one behind the left-hand row in the foreground,
+# one behind the right-hand row further on. The traced lots there are too small to carry a court, so each block
+# MERGES the lots inside it into one domus (conjectural, as every house here is: a plausible Roman type, the
+# peristyle house, not a find). They are of one floor, behind a row of one-floor shops on the street (as Pompeii's
+# big houses stand behind their tabernae), so from the hero camera the garden and its columns show over the roofs.
+area('block', cam_box(55, 85, -40, -17), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
+area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
+area('block', cam_box(25, 95, -60, -3), floors_min=1, floors_max=2, shops=1.0)
+area('block', cam_box(50, 96, 3, 17), floors_min=1, floors_max=1, shops=1.0)
+area('block', cam_box(45, 96, 17, 60), floors_min=1, floors_max=2, shops=1.0)
+# Both sides of the street, from behind the camera to the Colosseum's square: three and four floors, a shop in nearly every bay.
+area('block', cam_box(-30, 260, -16, 16), floors_min=3, floors_max=4, shops=0.97)
+area('block', cam_box(-40, 170, -16, 16, EYE_4), floors_min=3, floors_max=4, shops=0.97)
 # Towards the Colosseum the view passes over single-floor rows of shops by its square, so the ground-floor arcade
 # shows from the hero street, then over two-floor houses (an earlier camera's frame: 447 m east, 153 m south, 279).
 OLD = (447.0, -153.0, 279.0)
@@ -325,18 +333,16 @@ def tree(ahead, right, species, height, eye=EYE):
                      'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right, eye)}})
 
 
-tree(75, -30, 'pine', 19.0)
-tree(64, -27, 'cypress', 15.5)
-tree(67, -30, 'cypress', 14.0)
-tree(62, 24, 'pine', 18.5)
-tree(55, 27, 'cypress', 15.5)
-tree(58, 30, 'cypress', 14.0)
-tree(33, -27, 'cypress', 12.0)
-tree(112, 30, 'pine', 17.0)
-tree(28, 24, 'cypress', 13.0)
-tree(78, -24, 'pine', 17.0, OLD)
-tree(150, -38, 'pine', 17.0, OLD)
-tree(165, 30, 'cypress', 15.0, OLD)
+tree(62, -44, 'pine', 19.0)
+tree(50, -45, 'cypress', 15.5)
+tree(80, -44, 'cypress', 14.0)
+tree(110, 46, 'pine', 18.5)
+tree(92, 44, 'cypress', 15.5)
+tree(134, 44, 'cypress', 14.0)
+tree(30, -30, 'cypress', 12.0)
+tree(165, 30, 'pine', 17.0)
+tree(150, -36, 'pine', 17.0)
+tree(200, 28, 'cypress', 15.0)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),
@@ -351,16 +357,16 @@ FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'look_at': li
 # its bend, looking through the bend to the Colosseum. Given as the EYE (metres east and north of the Colosseum's
 # centre), where it looks, zoom and pitch; the point written out is the map centre that camera looks at, for a
 # viewport 941 px high (the look target's size). Chosen by eye over headless frames.
-def hero_view(east, north, bearing, zoom, pitch, viewport_h=941):
+def hero_view(east, north, bearing, zoom, pitch, fov=36.87, viewport_h=941):
     lat = 41.889
     kx, ky = 111320 * math.cos(math.radians(lat)), 110574
-    d = 1.5 * viewport_h * (40075000 * math.cos(math.radians(lat))) / (512 * 2 ** zoom) * math.sin(math.radians(pitch))
+    d = 0.5 * viewport_h / math.tan(math.radians(fov / 2)) * (40075000 * math.cos(math.radians(lat))) / (512 * 2 ** zoom) * math.sin(math.radians(pitch))
     b = math.radians(bearing)
     return [round(COLOSSEUM[0] + (east + math.sin(b) * d) / kx, 7), round(COLOSSEUM[1] + (north + math.cos(b) * d) / ky, 7)]
 
 
-HERO = dict(east=EYE[0], north=EYE[1], bearing=EYE[2], zoom=20.17, pitch=75)
-FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch']},
+HERO = dict(east=EYE[0], north=EYE[1], bearing=282.0, zoom=19.93, pitch=78.2, fov=30.0)
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch'], 'fov': HERO['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 
 SOURCE = {
