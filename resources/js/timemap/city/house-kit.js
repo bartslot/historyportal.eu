@@ -891,7 +891,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         // the first is a small tree that shows over the roofs, the rest are bushes
         const r = Math.min(0.9 + rand() * 0.6, Math.min(hw, hd) * 0.4);
         const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) : r * (2 + rand());
-        const su = hole.ua + hw * (0.3 + 0.4 * rand()), sv = hole.va + hd * (0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
+        // a few down the middle; a garden of many is set out over the whole bed
+        const wide = o.shrubs > 4;
+        const su = hole.ua + hw * (wide ? 0.12 + 0.76 * rand() : 0.3 + 0.4 * rand());
+        const sv = hole.va + hd * (wide ? 0.12 + 0.76 * rand() : 0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
         if (detail || c < 2) shrub(su, sv, r, h, green);        // far, the tree and one bush
       }
     }
@@ -909,10 +912,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const peristyle = (R, ex) => {
     // a court set by the plan is as open as its lot allows, so its columns show from the roofs
-    const r = lot.court === 'peristyle' ? clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.22, 2.2, 3.2) : clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.28, 2.4, 4.2);
-    const pd = clamp(r - 1.3, 1.0, 1.9);
+    // (a big lot merged by the plan for its court gets deeper wings, a column every 2.4 m all round and a garden)
+    const small = Math.min(R.ub - R.ua, R.vb - R.va);
+    const big = lot.court === 'peristyle' && small >= 16;
+    const r = big ? clamp(small * 0.16, 3.0, 3.8) : lot.court === 'peristyle' ? clamp(small * 0.22, 2.2, 3.2) : clamp(small * 0.28, 2.4, 4.2);
+    const pd = clamp(r - 1.3, 1.0, big ? 2.3 : 1.9);
+    const holeArea = Math.max(0, (R.ub - R.ua - 2 * r) * (R.vb - R.va - 2 * r));
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
-      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35, shrubs: 4, spacing: 2.6, maxGaps: 4, colSize: 0.42 });
+      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35,
+        shrubs: big ? clamp(Math.round(3 + holeArea / 22), 4, 10) : 4, spacing: big ? 2.4 : 2.6, maxGaps: big ? 9 : 4, colSize: big ? 0.48 : 0.42 });
     features.push('peristyle');
   };
 
