@@ -10,7 +10,7 @@ import zlib
 
 import numpy as np
 from shapely import affinity
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, mapping
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
@@ -35,8 +35,8 @@ class Proj:
     def to_m(self, p):
         return (p[0] * self.kx, p[1] * self.ky)
 
-    def ll(self, p):
-        return [round(p[0] / self.kx, 6), round(p[1] / self.ky, 6)]
+    def ll(self, p, places=6):
+        return [round(p[0] / self.kx, places), round(p[1] / self.ky, places)]
 
     def geom_ll(self, g):
         if g.is_empty:
@@ -273,23 +273,171 @@ def house_type(lot_id, ring, frontage, floors, shops, fixed=False):
 
 
 def find_shared(lots):
-    """Shared edges, found by geometry: an edge lying along another lot's boundary has no wall."""
+    """Shared edges, found by geometry: an edge that lies along other lots for most of its length has no wall of its
+    own to show (a neighbour stands against it)."""
     polys_ = [Polygon(l['ring']) for l in lots]
-    bds_ = [p_.boundary for p_ in polys_]
     stree_ = STRtree(polys_)
     for li, lot in enumerate(lots):
         ring = lot['ring']
         lot['shared'] = []
-        nb = [k for k in stree_.query(polys_[li].buffer(0.05)) if k != li]
+        nb = [k for k in stree_.query(polys_[li].buffer(0.5)) if k != li]
+        if not nb:
+            continue
+        others = unary_union([polys_[k] for k in nb]).buffer(0.45)     # 0.45: the narrow gap (ambitus) the infill leaves counts as none
         for j in range(len(ring)):
             a, b = ring[j], ring[(j + 1) % len(ring)]
-            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            for k in nb:
-                bd = bds_[k]
-                if bd.distance(Point(a)) < 0.01 and bd.distance(Point(b)) < 0.01 and bd.distance(Point(mid)) < 0.01 \
-                        and Point(a).distance(Point(b)) > 0.5:
-                    lot['shared'].append(j)
+            ln = math.dist(a, b)
+            if ln < 0.05:
+                continue
+            if LineString([a, b]).intersection(others).length >= 0.6 * ln:
+                lot['shared'].append(j)
+
+
+def clean_rings(lots):
+    """A lot with a spike (a corner sharper than 25 degrees) loses it: nothing can be built in a spike, and a roof over one
+    pokes into the neighbours."""
+    for lot in lots:
+        r = lot['ring']
+        n = len(r)
+        sharp = False
+        for i in range(n):
+            a, b, c = r[i - 1], r[i], r[(i + 1) % n]
+            v1, v2 = (a[0] - b[0], a[1] - b[1]), (c[0] - b[0], c[1] - b[1])
+            l = math.hypot(*v1) * math.hypot(*v2)
+            if l < 1e-9 or math.degrees(math.acos(max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / l)))) < 25:
+                sharp = True
+                break
+        if not sharp:
+            continue
+        g0 = Polygon(r).buffer(0)
+        g = g0.buffer(-0.6, join_style=2).buffer(0.6, join_style=2).intersection(g0).simplify(0.05)
+        parts = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if not q.is_empty and q.geom_type == 'Polygon']
+        if not parts:
+            continue
+        g = orient(max(parts, key=lambda q: q.area), 1.0)
+        if g.area > 20:
+            lot['ring'] = [(round(x, 3), round(y, 3)) for x, y in list(g.exterior.coords)[:-1]]
+
+
+def resolve_overlaps(lots):
+    """Lots never overlap: where two do (the block filler leaves a few slivers), the later one gives way."""
+    polys_ = [Polygon(l['ring']).buffer(0) for l in lots]
+    stree_ = STRtree(polys_)
+    for li in range(len(lots)):
+        g = polys_[li]
+        cut = False
+        for k in stree_.query(g):
+            if k >= li or polys_[k].is_empty:
+                continue
+            if g.intersection(polys_[k]).area > 1e-4:
+                g = g.difference(polys_[k])
+                cut = True
+        if not cut:
+            continue
+        parts = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and not q.is_empty]
+        if not parts:
+            continue
+        q = max(parts, key=lambda q: q.area).simplify(0.02)
+        for k in stree_.query(q):             # simplifying may step back over a neighbour by a hair: take that off again
+            if k < li and not polys_[k].is_empty and q.intersection(polys_[k]).area > 0:
+                q = q.difference(polys_[k])
+                if q.geom_type != 'Polygon':
+                    q = max([r for r in getattr(q, 'geoms', [q]) if r.geom_type == 'Polygon'], key=lambda r: r.area)
+        q = orient(q, 1.0)
+        polys_[li] = q
+        lots[li]['ring'] = [(round(x, 3), round(y, 3)) for x, y in list(q.exterior.coords)[:-1]]
+
+
+def _roof_outline(ring, over, pins):
+    """The outline of a roof over `ring` as resources/js/timemap/city/roof-plan.js roofFaces finds it: every corner pushed
+    out by the overhangs of its two edges (the mitre, cut short at a sharp corner), a pinned corner kept on the lot."""
+    n = len(ring)
+    out, lens = [], []
+    for j in range(n):
+        a, b = ring[j], ring[(j + 1) % n]
+        ln = math.dist(a, b) or 1.0
+        lens.append(ln)
+        out.append(((b[1] - a[1]) / ln, -(b[0] - a[0]) / ln))            # outward normal of a counter-clockwise ring
+    o = [0.0 if lens[j] < 1.0 else over[j] for j in range(n)]
+    pts = []
+    for j in range(n):
+        i = (j - 1) % n
+        v = ring[j]
+        if j in pins or (o[i] == 0 and o[j] == 0):
+            pts.append(v)
+            continue
+        det = out[i][0] * out[j][1] - out[i][1] * out[j][0]
+        if abs(det) < 0.2:
+            m = (out[i][0] + out[j][0], out[i][1] + out[j][1])
+            ml = math.hypot(*m) or 1.0
+            q = (m[0] / ml * min(o[i], o[j]), m[1] / ml * min(o[i], o[j]))
+        else:
+            q = ((o[i] * out[j][1] - o[j] * out[i][1]) / det, (o[j] * out[i][0] - o[i] * out[j][0]) / det)
+            far, cap = math.hypot(*q), 1.5 * max(o[i], o[j], 0.01)
+            if far > cap:
+                q = (q[0] * cap / far, q[1] * cap / far)
+        pts.append((v[0] + q[0], v[1] + q[1]))
+    return pts
+
+
+def find_tight(lots, reach=0.5, overhang=0.45, depth=0.02):
+    """Where a roof may not stand out over its wall, because another lot is closer than the overhang.
+    `tight`: edges that are not shared whose overhang would reach a neighbour.
+    `pins`: corners whose pushed-out roof corner would land on a neighbour.
+    The roof's footprint (the lot and the band its outline adds round it) is checked against the neighbours, and the
+    edge or corner nearest each overlap deeper than `depth` gives up its overhang, until none is left."""
+    polys_ = [Polygon(l['ring']) for l in lots]
+    stree_ = STRtree(polys_)
+    for li, lot in enumerate(lots):
+        ring = lot['ring']
+        n = len(ring)
+        lot['tight'], lot['pins'] = [], []
+        nb = [k for k in stree_.query(polys_[li].buffer(reach * 3)) if k != li]
+        if not nb:
+            continue
+        others = unary_union([polys_[k] for k in nb])
+        own = polys_[li].buffer(0)
+        shared = set(lot['shared'])
+        tight, pins = set(), set()
+        for _ in range(4 * n):
+            over = [0.0 if (j in shared or j in tight) else overhang for j in range(n)]
+            ol = _roof_outline(ring, over, pins)
+            band = [Polygon([ring[j], ring[(j + 1) % n], ol[(j + 1) % n], ol[j]]).buffer(0) for j in range(n)]
+            foot = unary_union([own] + [b for b in band if not b.is_empty])
+            bad = foot.difference(own).intersection(others).buffer(-depth)
+            if bad.is_empty:
+                break
+            pt = bad.representative_point()
+            pt = (pt.x, pt.y)
+            # the nearest piece of the lot's outline: a corner (pin it) or the inside of an edge (no overhang there)
+            best = None
+            for j in range(n):
+                a, b = ring[j], ring[(j + 1) % n]
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                L2 = dx * dx + dy * dy or 1.0
+                t = ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / L2
+                tc = min(1.0, max(0.0, t))
+                d = math.hypot(pt[0] - a[0] - dx * tc, pt[1] - a[1] - dy * tc)
+                if best is None or d < best[0]:
+                    best = (d, j, t)
+            _, j, t = best
+            ln = math.dist(ring[j], ring[(j + 1) % n])
+            end = 0.6 / max(ln, 0.6)
+            corner = j if t < end else (j + 1) % n if t > 1 - end else None
+            if corner is not None and corner not in pins:
+                pins.add(corner)
+            elif j not in tight and j not in shared:
+                tight.add(j)
+            else:
+                # everything near is already given up: take the overhang off both edges at that corner
+                c = corner if corner is not None else j
+                if c not in pins:
+                    pins.add(c)
+                elif (c - 1) % n not in tight and (c - 1) % n not in shared:
+                    tight.add((c - 1) % n)
+                else:
                     break
+        lot['tight'], lot['pins'] = sorted(tight), sorted(pins)
 
 
 def _tree(rng, x, y, species=None):

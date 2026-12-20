@@ -7,6 +7,7 @@ import { MAT } from './wash-material.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
+import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -15,8 +16,9 @@ import { place } from './pieces/geometry.js';
 //   shop      a small one- or two-floor house with one or two tabernae.
 //   domus     low blank walls, one door, the roof a ring round an atrium opening and/or a peristyle garden.
 //   warehouse blank walls, slit windows, a wide door, a long plain roof.
-// Walls follow the lot polygon; roofs sit on its bounding rectangle in the street's frame (u along the
-// street, v into the lot), low pitched with an eave overhang. Pure: same lot + seed, same house. No scene
+// Walls follow the lot polygon, and so do the roofs (roof-plan.js): low pitched slopes rising from the
+// eaves, an overhang only where no neighbour stands; courts and terraces are laid out in the lot's own
+// frame (u along the street, v into the lot), on lots of four corners. Pure: same lot + seed, same house. No scene
 // graph; returns plain typed arrays that street-scene.js merges into one mesh, plus classed ink edges.
 //
 // Every vertex carries `mat` (wash-material.js MAT) and roofs carry `ruv`, roof-local metres from the
@@ -32,6 +34,7 @@ import { place } from './pieces/geometry.js';
 
 export const FLOOR_H = 3.2;
 export const OVERHANG = 0.45;
+export const VERGE = 0.2;         // how far a roof stands out over an exposed gable end
 export const PITCH_MIN = Math.tan((15 * Math.PI) / 180);   // roof rise per metre of run
 export const PITCH_MAX = Math.tan((22 * Math.PI) / 180);
 export const SKIRT = 1.5;        // walls reach this far below the ground point, so a slope never shows a gap
@@ -505,76 +508,153 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const u = p[0] * eu[0] + p[1] * eu[1], v = p[0] * ev[0] + p[1] * ev[1];
     ua = Math.min(ua, u); ub = Math.max(ub, u); va = Math.min(va, v); vb = Math.max(vb, v);
   }
-  const P = (u, v, y) => [u * eu[0] + v * ev[0], y, u * eu[1] + v * ev[1]];
-  const W = ub - ua, D = vb - va;
+  let P = (u, v, y) => [u * eu[0] + v * ev[0], y, u * eu[1] + v * ev[1]];
+  let W = ub - ua, D = vb - va;
 
-  // Is a side of the rectangle flush against a party wall? Then no overhang and no ink there.
-  const flush = (axis, at) => {
-    const along = axis === 'u' ? ev : eu, across = axis === 'u' ? eu : ev;
-    for (const i of shared) {
-      const a = poly[i], b = poly[(i + 1) % n];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const par = Math.abs(((b[0] - a[0]) * along[0] + (b[1] - a[1]) * along[1]) / l);
-      const mid = ((a[0] + b[0]) / 2) * across[0] + ((a[1] + b[1]) / 2) * across[1];
-      if (par > 0.8 && Math.abs(mid - at) < 1.2) return true;
-    }
-    return false;
+  // What every edge of the lot is to the roof: the street edge, an edge along the street's direction (the
+  // back), or a side. `exp`: false on a party wall, else the ink class of a roof edge over it.
+  const tight = new Set(lot.tight ?? []);            // an edge with a neighbour closer than the overhang
+  const pins = new Set(lot.pins ?? []), NONE = new Set();   // a corner where the roof may not stand out: a neighbour is there
+  const info = poly.map((a, i) => {
+    const b = poly[(i + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const par = Math.abs(((b[0] - a[0]) * eu[0] + (b[1] - a[1]) * eu[1]) / l);
+    return { exp: shared.has(i) ? false : i === street ? 'eave' : 'side', kind: i === street ? 'street' : par > 0.7 ? 'back' : 'side', tight: tight.has(i) };
+  });
+  // A lot of four corners carries the frame exactly: (u, v) is stretched over it corner to corner, so a roof
+  // built in the frame (a ring round a court, a terrace) ends on the lot's own walls and not on its rectangle.
+  const turn = (i) => {
+    const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n];
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
   };
-  // exposure of the four sides: false (party wall, or joined to another part), 'eave' (street) or 'side'
-  const EX = { ua: flush('u', ua) ? false : 'side', ub: flush('u', ub) ? false : 'side', va: shared.has(street) ? false : 'eave', vb: flush('v', vb) ? false : 'side' };
+  const square4 = (i) => {      // a corner within 12 degrees of a right angle
+    const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+    return Math.abs(((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / l) < 0.21;
+  };
+  const quadLot = n === 4 && !tight.size && !pins.size && [0, 1, 2, 3].every((i) => turn(i) * turn(0) > 1e-6 && square4(i));
+  let EX = { ua: false, ub: false, va: info[street].exp, vb: false };
+  if (quadLot) {
+    const c = [0, 1, 2, 3].map((k) => poly[(street + k) % 4]);
+    const len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    W = (len(c[0], c[1]) + len(c[3], c[2])) / 2; D = (len(c[0], c[3]) + len(c[1], c[2])) / 2;
+    ua = 0; ub = W; va = 0; vb = D;
+    P = (u, v, y) => {
+      const s = u / W, t = v / D;
+      return [(1 - s) * (1 - t) * c[0][0] + s * (1 - t) * c[1][0] + s * t * c[2][0] + (1 - s) * t * c[3][0], y,
+        (1 - s) * (1 - t) * c[0][1] + s * (1 - t) * c[1][1] + s * t * c[2][1] + (1 - s) * t * c[3][1]];
+    };
+    const e = (k) => info[(street + k) % 4].exp;
+    EX = { va: e(0), ub: e(1), vb: e(2), ua: e(3) };
+  }
   const ov = (e) => (e ? OVERHANG : 0);
   const hintOf = { ua: [-eu[0], 0, -eu[1]], ub: [eu[0], 0, eu[1]], va: [-ev[0], 0, -ev[1]], vb: [ev[0], 0, ev[1]] };
 
-  // A gable or hip over rectangle R. axis: the ridge runs along 'u' or 'v'. hip: hipped at the exposed ends.
-  const pitched = (R, ex, axis, y, hip) => {
-    const U = axis === 'u';
-    const Q = U ? P : (a, b, yy) => P(b, a, yy);
-    const [a0, a1, b0, b1] = U ? [R.ua, R.ub, R.va, R.vb] : [R.va, R.vb, R.ua, R.ub];
-    const [ea0, ea1, eb0, eb1] = U ? [ex.ua, ex.ub, ex.va, ex.vb] : [ex.va, ex.vb, ex.ua, ex.ub];
-    const [ha0, ha1] = U ? [hintOf.ua, hintOf.ub] : [hintOf.va, hintOf.vb];
-    const half = (b1 - b0) / 2, bm = (b0 + b1) / 2;
-    const k = Math.min(pitch, MAX_RISE / Math.max(half, 0.1));
-    const ridgeY = y + k * half;
-    const h0 = hip && !!ea0, h1 = hip && !!ea1;
-    let r0 = h0 ? a0 + half : a0 - ov(ea0), r1 = h1 ? a1 - half : a1 + ov(ea1);
-    if (r1 - r0 < 0.3) r0 = r1 = (r0 + r1) / 2;
-    const A = Q(a0 - ov(ea0), b0 - ov(eb0), y - k * ov(eb0)), B = Q(a1 + ov(ea1), b0 - ov(eb0), y - k * ov(eb0));
-    const C = Q(a1 + ov(ea1), b1 + ov(eb1), y - k * ov(eb1)), Dd = Q(a0 - ov(ea0), b1 + ov(eb1), y - k * ov(eb1));
-    const R0 = Q(r0, bm, ridgeY), R1 = Q(r1, bm, ridgeY);
-    slope(A, B, R1, R0, tileA);
-    slope(C, Dd, R0, R1, tileB);
-    if (h0) slope(Dd, A, R0, null, tileB); else tri(Q(a0, b0, y), Q(a0, b1, y), Q(a0, bm, ridgeY), ha0, wallCol, 0);
-    if (h1) slope(B, C, R1, null, tileA); else tri(Q(a1, b0, y), Q(a1, b1, y), Q(a1, bm, ridgeY), ha1, wallCol, 0);
-    // near, the ridge line rides on top of its cover tiles
-    const lift = detail ? [0, RIDGE_R * 0.8, 0] : [0, 0, 0];
-    if (r1 - r0 > 0.3) { ink(R0.map((v, j) => v + lift[j]), R1.map((v, j) => v + lift[j]), 'ridge'); covers(R0, R1, RIDGE_R); }
-    ink(A, B, eb0); ink(C, Dd, eb1);
-    eaveUnits(A, B, R0, eb0, tileA); eaveUnits(C, Dd, R0, eb1, tileB);
-    if (ea0) { if (h0) { ink(Dd, A, ea0); eaveUnits(Dd, A, R0, ea0, tileB); } else { ink(A, R0, ea0); ink(R0, Dd, ea0); } }
-    if (ea1) { if (h1) { ink(B, C, ea1); eaveUnits(B, C, R1, ea1, tileA); } else { ink(B, R1, ea1); ink(R1, C, ea1); } }
-    // cover tiles down the hips, or up the verges of an exposed gable
-    if (h0 || ea0) { covers(A, R0); covers(Dd, R0); }
-    if (h1 || ea1) { covers(B, R1); covers(C, R1); }
-    return ridgeY;
-  };
-
-  // A lean-to: low at the street, high at the back.
-  const lean = (R, ex, y) => {
-    const d = R.vb - R.va;
-    const k = Math.min(pitch * 0.85, 2.4 / Math.max(d, 0.1));
-    const yv = (v) => y + k * (v - R.va);
-    const A = P(R.ua - ov(ex.ua), R.va - ov(ex.va), yv(R.va - ov(ex.va))), B = P(R.ub + ov(ex.ub), R.va - ov(ex.va), yv(R.va - ov(ex.va)));
-    const C = P(R.ub + ov(ex.ub), R.vb + ov(ex.vb), yv(R.vb + ov(ex.vb))), Dd = P(R.ua - ov(ex.ua), R.vb + ov(ex.vb), yv(R.vb + ov(ex.vb)));
-    slope(A, B, C, Dd, tileA);
-    const high = yv(R.vb);
-    tri(P(R.ua, R.va, y), P(R.ua, R.vb, y), P(R.ua, R.vb, high), hintOf.ua, wallCol, 0);
-    tri(P(R.ub, R.va, y), P(R.ub, R.vb, y), P(R.ub, R.vb, high), hintOf.ub, wallCol, 0);
-    quad(P(R.ua, R.vb, y), P(R.ub, R.vb, y), P(R.ub, R.vb, high), P(R.ua, R.vb, high), hintOf.vb, wallCol, 0);
-    ink(A, B, ex.va); ink(C, Dd, ex.vb || 'ridge'); ink(A, Dd, ex.ua); ink(B, C, ex.ub);
-    eaveUnits(A, B, C, ex.va);
-    covers(Dd, C, RIDGE_R);
-    if (ex.ua) covers(A, Dd);
-    if (ex.ub) covers(B, C);
+  /**
+   * A pitched roof that fits `ring` (roof-plan.js): slopes rise from the eaves the mode picks, the walls under
+   * the other edges rise to meet them. Modes: gable (eaves on the street and the back), hip (and on the
+   * exposed sides), lean (the street only), cross (the sides: a gable end to the street).
+   * @param {number[][]} ring [x, z] @param {Array<{exp, kind, tight}>} inf per edge of the ring @param {number} y eaves
+   */
+  const roofOn = (ring, inf, y, mode) => {
+    const has = (kind) => inf.some((e) => e.kind === kind);
+    if (mode === 'cross' && inf.filter((e) => e.kind === 'side').length < 2) mode = 'gable';
+    if (mode === 'gable' && !has('back')) mode = inf.some((e) => e.kind === 'side' && e.exp) ? 'hip' : 'lean';
+    const isEave = (e) => (mode === 'cross' ? e.kind === 'side'
+      : e.kind === 'street' || (mode !== 'lean' && e.kind === 'back') || (mode === 'hip' && e.kind === 'side' && !!e.exp));
+    const pinned = ring === poly ? pins : NONE;
+    // corners of the ring, and the party walls (edges without an overhang) that meet at each convex one
+    const rn = ring.length;
+    const sgn = Math.sign(ring.reduce((s, p, i) => s + p[0] * ring[(i + 1) % rn][1] - ring[(i + 1) % rn][0] * p[1], 0)) || 1;
+    const flat = (i) => {
+      const a = ring[i], b = ring[(i + 1) % rn], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return l >= 0.05 && (!inf[i].exp || inf[i].tight) ? { a, n: [-(b[1] - a[1]) / l * sgn, (b[0] - a[0]) / l * sgn] } : null;
+    };
+    const convexAt = (j) => {
+      const a = ring[(j + rn - 1) % rn], b = ring[j], c = ring[(j + 1) % rn];
+      return ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) * sgn > -1e-9;
+    };
+    const cornerAt = (p) => ring.findIndex((q) => Math.abs(q[0] - p[0]) < 1e-3 && Math.abs(q[1] - p[1]) < 1e-3);
+    for (const part of splitConvex(ring)) {
+      const pe = part.src.map((k) => (k < 0 ? { eave: false, over: 0, exp: false, cut: true }
+        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? 0 : isEave(inf[k]) ? OVERHANG : VERGE, exp: inf[k].exp }));
+      if (!pe.some((e) => e.eave)) {
+        // a part with no eave of its own (the inner arm of an L): its longest edge that is not a cut carries one
+        let best = -1, bl = 0;
+        part.pts.forEach((a, i) => {
+          const b = part.pts[(i + 1) % part.pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (!pe[i].cut && l > bl) { bl = l; best = i; }
+        });
+        if (best < 0) best = 0;
+        pe[best].eave = true;
+        pe[best].over = pe[best].exp && !(part.src[best] >= 0 && inf[part.src[best]].tight) ? OVERHANG : 0;
+      }
+      // a corner of the part that is a corner of the lot: pinned as the lot's, and bounded by the lot's party walls there
+      // even where the part has no edge along them (the cut of an L that ends on a corner)
+      const pinSet = new Set(), walls = [];
+      part.pts.forEach((p, i) => {
+        const j = cornerAt(p);
+        if (j < 0) return;
+        if (pinned.has(j)) pinSet.add(i);
+        if (!convexAt(j)) return;
+        for (const e of [(j + rn - 1) % rn, j]) {
+          const w = flat(e);
+          if (w && !part.src.includes(e)) walls.push({ ...w, edge: part.pts.length });   // labelled as a cut: no line, no tiles
+        }
+      });
+      pe.push({ eave: false, over: 0, exp: false, cut: true });
+      const plan = roofFaces(part.pts, pe, pinSet.size ? pinSet : null, walls);
+      const lone = plan.eaves.length === 1;
+      const k = lone ? Math.min(pitch * 0.85, 2.4 / Math.max(plan.maxD, 0.1)) : Math.min(pitch, MAX_RISE / Math.max(plan.maxD, 0.1));
+      const up = (p) => [p.x, y + k * p.d, p.z];
+      plan.faces.forEach((f, fi) => {
+        const t = fi % 2 ? tileB : tileA;
+        const m = f.ring.length;
+        const top = f.ring.reduce((b, p) => (p.d > b.d ? p : b), f.ring[0]);
+        const inner = up(top);
+        const mine = (lab) => lab[0] === 'P' && f.group.includes(+lab.slice(1));
+        // the tile rows are laid from the middle of the slope's longest piece of eave
+        let base = null, bl = 0;
+        for (let i = 0; i < m; i++) {
+          const p = f.ring[i], q = f.ring[(i + 1) % m], l = Math.hypot(q.x - p.x, q.z - p.z);
+          if (mine(p.label) && l > bl) { bl = l; base = [up(p), up(q)]; }
+        }
+        if (!base) { const a = part.pts[f.edge], b = part.pts[(f.edge + 1) % part.pts.length]; base = [[a[0], y, a[1]], [b[0], y, b[1]]]; }
+        const fr = slopeFrame(base[0], base[1], inner);
+        const span = Math.max(top.d, 0.1);
+        const colourAt = (p) => t.eave.clone().lerp(t.ridge, clamp(p.d / span, 0, 1));
+        const v3 = f.ring.map(up), cs = f.ring.map(colourAt), uvs = v3.map((p) => fr.uv(p));
+        for (let i = 1; i < m - 1; i++) tri(v3[0], v3[i], v3[i + 1], UP, [cs[0], cs[i], cs[i + 1]], 0, MAT.roof, [uvs[0], uvs[i], uvs[i + 1]]);
+        for (let i = 0; i < m; i++) {
+          const p = f.ring[i], q = f.ring[(i + 1) % m], a = v3[i], b = v3[(i + 1) % m];
+          if (Math.hypot(q.x - p.x, q.z - p.z) < 0.02) continue;
+          if (p.label[0] === 'P') {
+            const e = pe[+p.label.slice(1)];
+            if (!e.exp) continue;                                  // along a party wall or a cut: no line, no tile ends
+            if (mine(p.label)) { ink(a, b, e.exp); eaveUnits(a, b, inner, e.exp, t); }
+            else if (!e.eave) { ink(a, b, 'side'); covers(a, b); }   // the verge of a gable end
+          } else if (+p.label.slice(1) > f.edge) {
+            const level = Math.abs(a[1] - b[1]) < 0.05;            // a ridge; else a hip
+            const lift = detail && level ? RIDGE_R * 0.8 : 0;
+            ink([a[0], a[1] + lift, a[2]], [b[0], b[1] + lift, b[2]], 'ridge');
+            covers(a, b, level ? RIDGE_R : COVER_R);
+          }
+        }
+      });
+      // the walls under the edges that are not eaves rise to the roof
+      part.pts.forEach((a, i) => {
+        if (pe[i].eave) return;
+        const b = part.pts[(i + 1) % part.pts.length];
+        const prof = wallProfile(part.pts, i, plan);
+        const out = [(b[1] - a[1]), 0, -(b[0] - a[0])];          // outward of a counter-clockwise ring
+        for (let j = 0; j < prof.length - 1; j++) {
+          const p = prof[j], q = prof[j + 1];
+          const pa = [a[0] + (b[0] - a[0]) * p.t, y, a[1] + (b[1] - a[1]) * p.t], pb = [a[0] + (b[0] - a[0]) * q.t, y, a[1] + (b[1] - a[1]) * q.t];
+          if (p.d > 1e-4) tri(pa, pb, [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+          if (q.d > 1e-4) tri(pb, [pb[0], y + k * q.d, pb[2]], [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+        }
+      });
+    }
   };
 
   const column = (u, v, yb, yt, s, colour) => {
@@ -689,16 +769,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
 
   const whole = { ua, ub, va, vb };
-  const corner = !!(EX.ua || EX.ub);
-  // A court is cut out of the roof's rectangle; on a lot that does not fill it, the lot's own walls would
-  // cross the opening. Such a lot gets a plain roof.
-  const square = m.area >= 0.88 * W * D;
+  const corner = info.some((e) => e.kind === 'side' && e.exp);
+  // A court (and a terrace) is laid out in the lot's own frame, which only a lot of four corners carries.
+  // Any other lot gets a plain roof that fits it.
+  const square = quadLot && m.area >= 0.8 * W * D;
 
   if (type === 'domus') {
     const small = Math.min(W, D);
     if (lot.court === 'peristyle' && square && small >= 8) peristyle(whole, EX);   // set by the plan
     else if (small < 7.5 || !square) {
-      if (lot.roof === 'lean' && D <= 10) lean(whole, EX, eaveY); else pitched(whole, EX, 'u', eaveY, corner && lot.roof === 'hip');
+      roofOn(poly, info, eaveY, lot.roof === 'lean' && D <= 10 ? 'lean' : corner && lot.roof === 'hip' ? 'hip' : 'gable');
     } else if (D >= 17 && W >= 8) {
       // the atrium towards the street, the garden behind it
       const cut = va + clamp(W, 7.5, D * 0.45);
@@ -713,9 +793,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       { wall: inner, floor: paving, fill: null, inset: 0, shrubs: 0, spacing: 3, maxGaps: 4, colSize: 0.6 });
     features.push('court');
   } else {
-    let R = whole, ex = EX;
+    let roofRing = poly, roofInfo = info, w = W;
     // now and then one end of an insula is a flat terrace behind its parapet
-    if (type === 'insula' && W >= 9.5 && rand() < 0.14) {
+    if (type === 'insula' && W >= 9.5 && rand() < 0.14 && square) {
       const left = rand() < 0.5, tw = W * (0.3 + rand() * 0.12), yT = eaveY - 0.85;
       const cut = left ? ua + tw : ub - tw;
       const T = left ? { ua, ub: cut, va, vb } : { ua: cut, ub, va, vb };
@@ -727,16 +807,20 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const [p, q] = s === 'va' ? [P(T.ua, va, eaveY), P(T.ub, va, eaveY)] : s === 'vb' ? [P(T.ua, vb, eaveY), P(T.ub, vb, eaveY)] : [P(T[s], va, eaveY), P(T[s], vb, eaveY)];
         ink(p, q, EX[s]);
       }
-      R = left ? { ua: cut, ub, va, vb } : { ua, ub: cut, va, vb };
-      ex = left ? { ...EX, ua: 'side' } : { ...EX, ub: 'side' };
+      const R = left ? { ua: cut, ub, va, vb } : { ua, ub: cut, va, vb };
+      const ex = left ? { ...EX, ua: 'side' } : { ...EX, ub: 'side' };
+      const xz = (u, v) => { const p = P(u, v, 0); return [p[0], p[2]]; };
+      roofRing = [xz(R.ua, R.va), xz(R.ub, R.va), xz(R.ub, R.vb), xz(R.ua, R.vb)];
+      roofInfo = [{ exp: ex.va, kind: 'street' }, { exp: ex.ub, kind: 'side' }, { exp: ex.vb, kind: 'back' }, { exp: ex.ua, kind: 'side' }];
+      w = R.ub - R.ua;
       features.push('terrace');
     }
-    const w = R.ub - R.ua;
-    if (lot.roof === 'lean' && D <= 10 && !features.includes('terrace')) lean(R, ex, eaveY);
-    else if (type === 'warehouse') pitched(R, ex, w >= D ? 'u' : 'v', eaveY, false);
-    else if (lot.roof === 'hip' && corner) pitched(R, ex, w >= D ? 'u' : 'v', eaveY, true);
-    else if (lot.roof === 'hip' && D > w * 1.3 && rand() < 0.5) pitched(R, ex, 'v', eaveY, false);   // gable end to the street
-    else pitched(R, ex, 'u', eaveY, false);
+    const mode = lot.roof === 'lean' && D <= 10 && !features.includes('terrace') ? 'lean'
+      : type === 'warehouse' ? (w >= D ? 'gable' : 'cross')
+        : lot.roof === 'hip' && corner ? 'hip'
+          : lot.roof === 'hip' && D > w * 1.3 && rand() < 0.5 ? 'cross'   // gable end to the street
+            : 'gable';
+    roofOn(roofRing, roofInfo, eaveY, mode);
   }
 
   // Ink on the block corners: where two exposed walls meet. Eaves and ridges came with the roofs.

@@ -119,7 +119,14 @@ def build(fc, proj, seed):
     mains = [ln for k, _, ln in lines if k == 'main']
     near_main_geom = unary_union(mains) if mains else street
     lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
+    cg.clean_rings(lots)
+    cg.resolve_overlaps(lots)
+    # snap the lots to the grid plan.json stores them on (1e-7 degree, about a centimetre), so the roof checks below see the lots the map builds
+    for l in lots:
+        r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+        l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
     cg.find_shared(lots)
+    cg.find_tight(lots)
     houses = unary_union([Polygon(l['ring']) for l in lots]) if lots else Polygon()
 
     line_geom = unary_union([ln for _, _, ln in lines])
@@ -263,8 +270,8 @@ def main():
         'carriageway': G(poly_only(b['carriage'], 0.3)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
-        'lots': [dict(id=l['id'], polygon=[proj.ll(p) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'court': l['court']} if l.get('court') else {})) for l in b['lots']],
+        'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {})) for l in b['lots']],
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],
