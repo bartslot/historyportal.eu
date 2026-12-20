@@ -185,7 +185,7 @@ describe('house kit', () => {
       const f = buildHouse(lot({ seed, floors: 4, polygon: [[0, 0], [11, 0], [11, 14], [0, 14]], front: [5.5, 0] }), 0, []).features;
       balconies += f.includes('balcony'); terraces += f.includes('terrace');
     }
-    expect(balconies).toBeGreaterThan(40); expect(balconies).toBeLessThan(100);
+    expect(balconies).toBeGreaterThan(100); expect(balconies).toBeLessThan(190);   // step 8: most shop-street insulae carry one
     expect(terraces).toBeGreaterThan(8); expect(terraces).toBeLessThan(60);
   });
 

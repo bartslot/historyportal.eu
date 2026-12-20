@@ -64,7 +64,7 @@ describe('kit pieces', () => {
       const out = [];
       const lines = placeShutter(out, wall, 5, 3, 0.36, 1, angle, colour);
       expect(out.length).toBe(RECORD);
-      expect(lines.length).toBe(2);
+      expect(lines.length).toBe(3);                                  // two battens and the board joint (step 8)
       expect(-out[14]).toBeCloseTo(0.03 + outwards, 5);              // centre: metres out of the wall
       expect(Math.hypot(out[4], out[5], out[6])).toBeCloseTo(SHUTTER.h, 6);
     }
@@ -164,7 +164,7 @@ describe('house detail levels', () => {
       expect(h.sills).toBeGreaterThan(0);
       expect(h.leaves).toBeLessThanOrEqual(h.shutters);
       expect(boxes).toBeGreaterThanOrEqual(h.sills + h.leaves + (balcony ? 18 : 0));
-      expect(boxes).toBeLessThanOrEqual(h.sills + h.leaves + (balcony ? 30 : 0));
+      expect(boxes).toBeLessThanOrEqual(h.sills + h.leaves + (balcony ? 60 : 0));   // step 8: a long shop front may carry two
       for (const v of h.positions) if (!Number.isFinite(v)) throw new Error('not finite');
       for (const v of h.pieces.box) if (!Number.isFinite(v)) throw new Error('not finite');
     }

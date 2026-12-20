@@ -175,6 +175,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [] };
   let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
   const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
+  const randW = seeded((((lot.seed ?? 1) >>> 0) ^ 0x3a7e5) >>> 0);    // step 8: the wares' glaze and the shop shelves (near only)
+  const randA = seeded((((lot.seed ?? 1) >>> 0) ^ 0xa3e1) >>> 0);     // step 8: which awnings are hung (both levels)
 
   // One triangle, wound so its normal agrees with `hint`; flat normal stored per vertex.
   // colour: one THREE.Color, or three (one per corner) for a wash that runs across the face.
@@ -330,7 +332,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     let done = 0;
     for (let f = from; f < floors; f++) {
       for (let k = 0; k < bays && done < cap; k++) {
-        if (skip && skip.f === f && skip.k === k) continue;
+        if (skip && [].concat(skip).some((q) => q.f === f && q.k === k)) continue;
         if (rand() < WINDOW_BLANK) continue;
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
         const yb = groundY + f * FLOOR_H + 0.8;   // step 6: a little lower, so the deeper eave band clears the top row
@@ -350,10 +352,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           holes.push({ s0: mid - HALF, s1: mid + HALF, y0: yb, y1: yb + WINDOW_H, depth: WINDOW_RECESS, back: window_, bare: !dressed, frame: dressed });
           if (!plainFar) { wallBox(pieces.box, w, mid, yb - 0.04, 0.05, WINDOW_W + 0.2, 0.08, 0.14, sillCol); sills++; }
           if (dressed && !leaves.length) {
-            // an open window shows its timber lattice: a mullion and a transom, drawn in the reveal
+            // an open window shows its grille: upright iron bars in the reveal (step 8: a cross of mullion and transom read as
+            // a modern sash, Astra 57; the target's open windows are barred)
             const d = -WINDOW_RECESS + 0.015;
-            ink(w.at(mid, yb, d), w.at(mid, yb + WINDOW_H, d), 'fine');
-            ink(w.at(mid - HALF, yb + WINDOW_H * 0.62, d), w.at(mid + HALF, yb + WINDOW_H * 0.62, d), 'fine');
+            for (const f of [-0.5, 0, 0.5]) ink(w.at(mid + f * HALF, yb, d), w.at(mid + f * HALF, yb + WINDOW_H, d), 'fine');
           }
           for (const [side, angle] of dressed ? leaves : []) {
             leafBoxes++;
@@ -377,9 +379,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const inside = shopDeep.clone().multiplyScalar(1.12), floorCol = shopDeep.clone().multiplyScalar(1.2);
   const WHITE = new THREE.Color(1, 1, 1);
   // A piece of the Roman kit standing on a point of wall space: upright, turned by the seed, scaled.
+  // Step 8: most wares are the target's pale cream pottery, not the kit's red clay: an instance tint over its colours
+  // (amphora clay 0.62, 0.28, 0.14 linear; a dolium and a bowl a shade deeper)
+  const CREAM = { amphora: new THREE.Color(1.12, 2.15, 3.3), dolium: new THREE.Color(1.36, 2.95, 4.3), bowl: new THREE.Color(1.39, 3.3, 5.0) };
   const pot = (kind, w, sAt, y, o, k) => {
     const a = randP() * Math.PI * 2, c = Math.cos(a) * k, sn = Math.sin(a) * k;
-    place(pieces[kind], w.at(sAt, y, o), [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+    place(pieces[kind], w.at(sAt, y, o), [c, 0, sn], [0, k, 0], [-sn, 0, c], randW() < 0.7 ? CREAM[kind] : WHITE);
   };
 
   // The street wall: openings cut as real recesses, the wall built round them.
@@ -456,6 +461,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
             for (let b = 0; b < nb; b++) pot('bowl', w, cs + (b - (nb - 1) / 2) * 0.55, groundY + 0.9, co, 1.25 + randP() * 0.3);
           }
         }
+        if (wantEaves && ow >= 1.8 && randW() < 0.75) {
+          // step 8: a shelf on the back wall of the mouth with a row of bowls and jugs, as the target's shops show their wares
+          const sy = groundY + 1.45, so = -SHOP_DEPTH + 0.2, sw = ow - 0.4;
+          wallBox(pieces.box, w, mid, sy, so, sw, 0.06, 0.34, timberDark);
+          fittings++;
+          ink(w.at(mid - sw / 2, sy + 0.03, so + 0.18), w.at(mid + sw / 2, sy + 0.03, so + 0.18), 'fine');
+          const nw = Math.max(2, Math.floor(sw / 0.5));
+          for (let b = 0; b < nw; b++) if (randW() < 0.75) pot(randW() < 0.5 ? 'bowl' : 'amphora', w, mid - sw / 2 + (b + 0.5) * (sw / nw), sy + 0.03, so, randW() < 0.5 ? 1.2 : 0.55);
+        }
         if (wantEaves) {
           const other = mid - side * (ow / 2 - 0.4);
           const n = 1 + Math.floor(randP() * 2.6);                   // 1 to 3 jars by the other jamb
@@ -473,8 +487,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       } else ink(w.at(op.s0, openTop, 0.02), w.at(op.s1, openTop, 0.02), 'corner');                 // the lintel
       openings.push({ center: w.at((op.s0 + op.s1) / 2, (groundY + openTop) / 2), normal: w.out, width: op.s1 - op.s0, kind: op.kind });
       // a faded linen awning over some shop mouths
-      if (op.kind === 'taberna' && rand() < (lot.shops ? 0.28 : 0.12)) {
-        const c = new THREE.Color(LINEN[Math.floor(rand() * LINEN.length)]);
+      // (step 8: only one in three of those drawn: from above they hid the mouths, and read as floating panels, Astra 64)
+      const linen = op.kind === 'taberna' && rand() < (lot.shops ? 0.28 : 0.12) ? LINEN[Math.floor(rand() * LINEN.length)] : null;
+      if (linen && randA() < 0.35) {
+        const c = new THREE.Color(linen);
         const ya = openTop + archRise + 0.3;
         // short and steep, so the shop mouth under it still shows from above
         quad(w.at(op.s0 - 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya - 0.6, 0.8), w.at(op.s0 - 0.1, ya - 0.6, 0.8), UP, c, 0, MAT.plaster);
@@ -506,12 +522,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // the plaster above the string course is emitted last: near, its windows and balcony door are cut out of it
       const holes = [];
       const yS = groundY + FLOOR_H + 0.05;
-      // a timber balcony on some insulae: slab, rail, two brackets, the door behind it
-      let skip = null;
-      if (type === 'insula' && w.len >= 4.5 && rand() < (lot.shops ? 0.5 : 0.34)) {
+      // a timber balcony on some insulae: slab, rail, two brackets, the door behind it. Step 8: on a shop street most
+      // insulae carry one, and a long front a second on another floor (the look target's front block has two); those
+      // extra draws come from their own stream, so every other choice of the house stays as it was.
+      const skip = [];
+      const balcony = (k, f, bw0) => {
         const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
-        const k = Math.floor(rand() * bays), f = floors >= 4 && rand() < 0.4 ? 2 : 1;
-        const bw = clamp(2.2 + rand() * 1.2, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
+        const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
         const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, D = 0.95, T = 0.14, RH = 0.95;
         holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
         if (detail) {
@@ -535,8 +552,25 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           ink(w.at(s0, yb, D), w.at(s0, yb + T + RH, D), 'corner');
           ink(w.at(s1, yb, D), w.at(s1, yb + T + RH, D), 'corner');
         }
-        skip = { f, k };
-        features.push('balcony');
+        skip.push({ f, k });
+        if (!features.includes('balcony')) features.push('balcony');
+      };
+      if (type === 'insula' && w.len >= 4.5) {
+        const randB = seeded((((lot.seed ?? 1) >>> 0) ^ 0xba1c0) >>> 0);
+        const first = rand() < (lot.shops ? 0.5 : 0.34);
+        const extra = lot.shops && randB() < 0.6;
+        const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
+        let k = 0, f = 1;
+        if (first || extra) {
+          const R = first ? rand : randB;
+          k = Math.floor(R() * bays); f = floors >= 4 && R() < 0.4 ? 2 : 1;
+          balcony(k, f, 2.2 + R() * 1.2);
+        }
+        // a second, on a long front of three floors or more, two bays off and a floor up or down
+        if ((first || extra) && lot.shops && floors >= 3 && bays >= 4 && randB() < 0.65) {
+          const k2 = (k + 2 + Math.floor(randB() * (bays - 3))) % bays, f2 = f === 1 ? 2 : 1;
+          if (Math.abs(k2 - k) >= 2) balcony(k2, f2, 2.0 + randB() * 0.8);
+        }
       }
       windows(w, 24, skip, holes);
       if (floors >= 2) holedRect(w, 0, w.len, yS, bandY, plaster, detail ? holes : []);

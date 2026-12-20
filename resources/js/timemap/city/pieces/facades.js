@@ -56,7 +56,7 @@ export const SHUTTER_ANGLES = [0, 20, 150, 168];
 
 /**
  * shutter.leaf on the jamb of a window. side: -1 the left jamb, +1 the right. Returns the two batten
- * lines as ink segments [a, b].
+ * lines and the board joint as ink segments [a, b].
  * @param {number} mid middle of the window along the wall @param {number} yb its sill height
  * @param {number} half half its width @param {number} angle degrees from shut
  */
@@ -78,6 +78,9 @@ export function placeShutter(out, w, mid, yb, half, side, angle, colour) {
     };
     lines.push([p(0.08), p(0.92)]);
   }
+  // step 8: the board joint down the leaf, as the target's plank shutters are drawn
+  const q = (y) => { const t = w.at(hinge[0] + ds * SHUTTER.w * 0.5, y, hinge[1] + dout * SHUTTER.w * 0.5); return [t[0] + z[0] * 0.03, t[1], t[2] + z[2] * 0.03]; };
+  lines.push([q(yb + 0.04), q(yb + SHUTTER.h - 0.04)]);
   return lines;
 }
 
