@@ -3,8 +3,8 @@ import {
   PLASTER, PLASTER_RARE, ROOF, WINDOW, OPENING_DEEP, SHOP_DEEP, TIMBER, TIMBER_DARK, BRICK, TERRACE, LINEN, IMPLUVIUM,
   GARDEN_DEEP, PAVING, STONE, TREE_CROWN, TREE_TRUNK,
 } from './palette.js';
-import { MAT, TILE_W } from './wash-material.js';
-import { slopeFrame, placeEaveUnits, placeImbrexRun, eaveUnitCount, RIDGE_R, COVER_R } from './pieces/roofs.js';
+import { MAT } from './wash-material.js';
+import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
@@ -215,16 +215,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const ink = (a, b, cls) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
   // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street, not a back house
-  // in a yard: lot.back, step 8);
+  // in a yard: lot.back, step 8; not a house round a garden court either, step 9: seen from above along its eaves round
+  // the court the row of plaques read as the teeth of a saw);
   // a ridge, hip or verge its run of cover tiles.
   const antefixCol = roofBase.clone().multiplyScalar(1.06);
   const eaveUnits = (a, b, inner, cls, t = tileA) => {
     if (!wantEaves || !cls) return;
-    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' && !lot.back ? pieces.antefix : null, antefixCol);
+    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' && !lot.back && !lot.court ? pieces.antefix : null, antefixCol);
   };
   // An eave's ink and its tile ends. Near, the line runs along the foot of the tile lips, in front of them (on the
-  // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line), and every cover end gets a
-  // small arc of the pen: the scalloped eave of the target.
+  // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line).
   const eaveEdge = (a, b, inner, cls, t = tileA) => {
     if (!cls) return;
     if (!wantEaves) { ink(a, b, cls); return; }
@@ -233,19 +233,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const z = fr.f.map((v) => -v), y = fr.n, x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
     const at = (p, dx, dy, dz) => [p[0] + x[0] * dx + y[0] * dy + z[0] * dz, p[1] + x[1] * dx + y[1] * dy + z[1] * dz, p[2] + x[2] * dx + y[2] * dy + z[2] * dz];
     ink(at(a, 0, -0.075, 0.05), at(b, 0, -0.075, 0.05), cls);
-    if (cls !== 'eave') return;                    // the scallops on the street eaves only: they are the ones seen close
-    const count = eaveUnitCount(fr.len);
-    for (let k = -(count - 1) / 2; k <= (count - 1) / 2; k++) {
-      const s = fr.len / 2 + k * TILE_W;
-      const o = [a[0] + fr.e[0] * s, a[1] + fr.e[1] * s, a[2] + fr.e[2] * s];
-      let prev = null;
-      for (let j = 0; j <= 2; j++) {                 // two strokes: a cap over the cover end
-        const ang = Math.PI * (1 - j / 2) * 0.8 + Math.PI * 0.1, r = COVER_R + 0.012;
-        const p = at(o, Math.cos(ang) * r, Math.sin(ang) * r, 0.085);
-        if (prev) ink(prev, p, 'scallop');
-        prev = p;
-      }
-    }
+    // step 9: no pen arc over each cover end any more: under a pixel wide at normal size they broke into dots and read as
+    // a saw blade along the eave (Mac review, step 7); the eave is the one plain line and the cover ends a soft row of
+    // rounded ends (pieces/roofs.js)
   };
   const coverCol = roofBase.clone().multiplyScalar(0.99);
   const covers = (a, b, r = COVER_R) => { if (detail) placeImbrexRun(pieces.imbrex, a, b, coverCol, r); };
@@ -886,7 +876,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
     }
   };
-  // A garden bush or small tree: a round, lumpy crown (two pads of seven sides), lit on top and deep olive
+  // A garden bush or small tree: a round, lumpy crown (two pads of eleven sides), lit on top and deep olive
   // underneath, on a short stem when it is a tree; near, the pen goes round its widest pad.
   const shrub = (u, v, r, h, colour) => {
     const low = colour.clone().multiplyScalar(0.74), top = colour.clone().multiplyScalar(1.12);
@@ -898,7 +888,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let i = 0; i < 3; i++) quad(st[i][0], st[(i + 1) % 3][0], st[(i + 1) % 3][1], st[i][1], sub(st[i][0], P(u, v, groundY)), trunkCol, 0.3, MAT.timber);
     }
     const hh = groundY + h - y0;
-    const K = 7, rr = Array.from({ length: K }, () => r * (0.85 + rand() * 0.3));
+    // step 9: eleven sides and a smooth lumpy outline (two low waves round it), not seven random corners: the facets
+    // of the court bushes read as polygons from the hero street
+    const K = 11, ph = rand() * 6.283, ph2 = rand() * 6.283;
+    const rr = Array.from({ length: K }, (_, k) => { const a = (k / K) * Math.PI * 2; return r * (1 + 0.09 * Math.sin(2 * a + ph) + 0.06 * Math.sin(3 * a + ph2)); });
     if (!detail) {
       // far: a pointed crown on a skirt, eight triangles
       const tp = P(u, v, y0 + hh), ft = P(u, v, y0);

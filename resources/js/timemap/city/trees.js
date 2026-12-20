@@ -231,11 +231,14 @@ export function drawnPine(lod = 0) {
   // The crown: clusters of rounded lobes, as a pen draws an umbrella pine (step 5: the flat pads read as
   // platforms). Each lobe a squashed ball: deep olive underneath, olive round the waist, light on top, and
   // near, the pen goes round its waist, so the crown reads as many tufts and not one disc.
-  const sides = lod ? 5 : 7;
+  // step 9: near, ten sides and a smooth wave round each lobe instead of seven random corners (the crowns read as
+  // polygons in the hero)
+  const sides = lod ? 5 : 10;
   const lobes = lod ? PINE_LOBES_FAR : PINE_LOBES;
   for (const [x, z, y, r] of lobes) {
     const sq = 0.62;                                    // lobes are wider than tall
-    const wob = Array.from({ length: sides }, () => 0.85 + rand() * 0.3);
+    const ph = rand() * 6.283;
+    const wob = Array.from({ length: sides }, (_, i) => lod ? 0.85 + rand() * 0.3 : 1 + 0.08 * Math.sin(2 * (i / sides) * Math.PI * 2 + ph));
     const ringAt = (f, dy) => Array.from({ length: sides }, (_, i) => {
       const an = (i / sides) * Math.PI * 2 + x * 7.0;
       return [x + Math.cos(an) * r * f * wob[i], y + dy * r * sq, z + Math.sin(an) * r * f * wob[i]];
@@ -279,11 +282,14 @@ export function drawnCypress(lod = 0) {
   const B = drawnBuilder();
   const rand = seeded(777 + lod);
   const darkC = new THREE.Color(TREE_CROWN_DARK_HEX).multiplyScalar(0.72), midC = new THREE.Color(TREE_CROWN_DARK_HEX).multiplyScalar(0.9);
-  const sides = lod ? 5 : 8;
-  const prof = lod ? [[0.0, 0.05], [0.25, 0.105], [0.55, 0.08], [0.84, 0.035]]
-    : [[0.0, 0.03], [0.04, 0.075], [0.2, 0.105], [0.38, 0.1], [0.56, 0.08], [0.74, 0.055], [0.88, 0.03]];
-  const rings = prof.map(([y, r]) => Array.from({ length: sides }, (_, i) => {
-    const an = (i / sides) * Math.PI * 2, rr = r * (0.85 + rand() * 0.3);
+  // step 9: slimmer (the look target's cypresses are tall narrow flames, about a seventh as wide as tall) and, near,
+  // ten sides with a smooth wobble, so the flame does not read as a faceted spindle
+  const sides = lod ? 5 : 10;
+  const prof = lod ? [[0.0, 0.042], [0.25, 0.088], [0.55, 0.067], [0.84, 0.03]]
+    : [[0.0, 0.025], [0.04, 0.062], [0.2, 0.086], [0.38, 0.083], [0.56, 0.067], [0.74, 0.046], [0.88, 0.025]];
+  const ph = rand() * 6.283;
+  const rings = prof.map(([y, r], q) => Array.from({ length: sides }, (_, i) => {
+    const an = (i / sides) * Math.PI * 2, rr = r * (lod ? 0.85 + rand() * 0.3 : 1 + 0.07 * Math.sin(2 * an + ph + q * 1.3));
     return [Math.cos(an) * rr, y, Math.sin(an) * rr];
   }));
   // shaded round about its axis, a little upward (step 7), so the flame is soft and the wash outlines its silhouette

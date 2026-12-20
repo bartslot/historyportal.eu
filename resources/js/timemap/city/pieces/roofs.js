@@ -29,8 +29,9 @@ export function eaveUnitGeometry() {
     const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0];
     s.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], out, 1.0);
   }
-  // the open end of the cover: a dark half disc, the scallop of the eave line
-  for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.7);
+  // the open end of the cover: a half disc a little darker than the tile (step 9: 0.86, was 0.7; dark, the row of ends read
+  // as the teeth of a saw at normal size)
+  for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.86);
   // the lip of the pan tiles either side of it, slanted back under the roof's edge: upright, it left a slit between
   // its top and the edge of the roof field, and the wall under the overhang showed through it as a pale dashed line
   const h = TILE_W / 2;
