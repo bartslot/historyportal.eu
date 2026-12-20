@@ -20,11 +20,11 @@ import { HAZE, SHADE_WARM, sunDir } from './palette.js';
 
 const WASH = 0.045;
 const POOL = 0.06;
-/** Roof tile module in metres: about 1.3 times a real tegula, as the target draws it (plan, change 19). */
-export const TILE_W = 0.6;
-export const TILE_COURSE = 0.5;
-/** The roof field's course: a tile shows this much of its length, longer than a real one, as the target draws them. */
-export const FIELD_COURSE = 0.8;
+/** Roof tile module in metres: the target's tile is about 0.45 m across (step 4 review); a touch more so it reads. */
+export const TILE_W = 0.48;
+export const TILE_COURSE = 0.42;
+/** The roof field's course: a tile shows this much of its length, a little longer than a real one, as the target draws them. */
+export const FIELD_COURSE = 0.62;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
@@ -172,10 +172,13 @@ void main() {
     float crown = cos(fx * 6.2832);                                         // light on the round of the tile
     float tint = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0))) - 0.5;       // tile to tile
     float see = min(seeU, seeV);
-    col *= 1.0 + seeU * 0.06 * crown + see * 0.08 * tint;
-    col *= 1.0 - see * 0.08 * under;
-    col = mix(col, col * vec3(0.60, 0.46, 0.40), see * 0.62 * stroke);
-    col = mix(col, col * vec3(0.62, 0.48, 0.42), seeU * 0.62 * joint);
+    // tile to tile the fired clay varies: some a deeper red, some paler and yellower (the target's roofs are mottled)
+    float tint2 = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0)) + 17.3) - 0.5;
+    col *= 1.0 + seeU * 0.10 * crown + see * 0.12 * tint;
+    col *= mix(vec3(1.0), vec3(1.0 + 0.05 * tint2, 1.0 - 0.07 * tint2, 1.0 - 0.10 * tint2), see);
+    col *= 1.0 - see * 0.2 * under;
+    col = mix(col, col * vec3(0.52, 0.36, 0.30), see * 0.72 * stroke);
+    col = mix(col, col * vec3(0.56, 0.40, 0.34), seeU * 0.66 * joint);
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};

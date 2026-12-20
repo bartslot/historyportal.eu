@@ -28,7 +28,7 @@ export const INK = '#463426';
 export const PLASTER = ['#fff7e8', '#fef3de', '#fbeed8', '#fff5e3', '#f9ead0', '#fef3de', '#fff7e8', '#fbeed8'];
 /** About one house in eight has an ochre or faded pink finish (pale, as everything in the target is). */
 export const PLASTER_RARE = ['#f1d3a4', '#eebf9f'];
-export const ROOF = ['#f6c19b', '#f3ba92', '#f5c4a0', '#f0b68e', '#f8c8a4'];   // a shade above Astra's: the tile strokes take it back down
+export const ROOF = ['#eeaa7f', '#e9a174', '#f0b086', '#e3976c', '#f2b48b'];   // warm terracotta (target lit tiles #d98a5f-#e8a275 once the tile strokes are in)
 export const STONE = '#faebd3';          // travertine
 export const SAND = '#e6c88e';           // arena floor
 export const PAVING = '#fbf5ec';         // near-white paving of the target

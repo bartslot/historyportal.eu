@@ -12,8 +12,8 @@ import { MAT, TILE_W, RUV_Q } from '../wash-material.js';
 // origin on the eave edge under the middle of a cover. Imbrex: z along the run (0..1, scaled to its
 // length), x and y scaled to its radius, flat side down. Antefix: x along the eave, y up, z outwards.
 
-export const COVER_R = 0.105;     // radius of a cover tile, a little fat so it reads (drawing convention)
-export const RIDGE_R = 0.13;
+export const COVER_R = 0.09;      // radius of a cover tile, a little fat so it reads (drawing convention)
+export const RIDGE_R = 0.12;
 
 const arc = (r, n) => Array.from({ length: n + 1 }, (_, i) => {
   const a = Math.PI * (1 - i / n);
@@ -31,9 +31,10 @@ export function eaveUnitGeometry() {
   }
   // the open end of the cover: a dark half disc, the scallop of the eave line
   for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.7);
-  // the lip of the pan tiles either side of it
+  // the lip of the pan tiles either side of it, slanted back under the roof's edge: upright, it left a slit between
+  // its top and the edge of the roof field, and the wall under the overhang showed through it as a pale dashed line
   const h = TILE_W / 2;
-  s.quad([-h, -0.07, 0.03], [h, -0.07, 0.03], [h, 0.012, 0.03], [-h, 0.012, 0.03], [0, 0, 1], 0.86);
+  s.quad([-h, -0.07, 0.03], [h, -0.07, 0.03], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 0.6, 1], 0.86);
   return s.finish();
 }
 

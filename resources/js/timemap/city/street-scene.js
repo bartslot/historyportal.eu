@@ -17,8 +17,8 @@ import { buildFarRoofs } from './far-roofs.js';
 
 /** Houses within this many metres of the ring's focus are built in detail. */
 export const NEAR_RADIUS = 100;
-/** Inside this the eaves get their units too. */
-export const EAVE_RADIUS = 62;
+/** Houses within this many metres of the EYE (and not behind it) get their eave units too. */
+export const EAVE_RADIUS = 72;
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
 /** The focus lies at most this far in front of the eye, on the ground. */
@@ -314,7 +314,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     lots.forEach((l, i) => {
       const d = Math.hypot(l.cx - f[0], l.cz - f[1]);
       if (d > NEAR_RADIUS) return;
-      const eaves = d <= EAVE_RADIUS;
+      const ex = l.cx - eye[0], ez = l.cz - eye[1];
+      const eaves = Math.hypot(ex, ez) <= EAVE_RADIUS && ex * forward[0] + ez * forward[1] > -15;
       const key = `${i}:${eaves ? 1 : 0}`;
       let h = cache.get(key);
       if (!h) {

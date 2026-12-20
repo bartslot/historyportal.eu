@@ -48,7 +48,7 @@ export const WINDOW_BLANK = 0.1;     // share of window places left blank
 export const SHOP_DEPTH = 1.3;       // near ring: how deep a taberna's mouth is open
 export const SHUTTER_SHARE = 0.45;   // of windows
 const LIFT = 0.04;               // painted quads (windows) stand this far in front of the wall
-const BAND = 0.45;               // the darker wash under the eaves
+const BAND = 0.6;                // the darker wash under the eaves (the shadow of the overhang)
 const MAX_RISE = 3.0;            // a very deep roof flattens rather than towering
 
 /** A small seeded random in [0,1), so the same city is always built the same way (as city-fabric.js). */
@@ -153,7 +153,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const brickBase = type === 'warehouse' ? rand() < 0.6 : type === 'insula' && rand() < 0.15;
   const wallCol = type === 'warehouse' && brickBase ? brick : plaster;
   const baseCol = brickBase ? brick : plaster;                 // the ground floor of the street wall
-  const bandCol = wallCol.clone().multiplyScalar(0.88);        // under the eaves
+  const bandCol = wallCol.clone().multiplyScalar(0.76), bandSoft = wallCol.clone().multiplyScalar(0.88);   // under the eaves: deep, then softer
   const reveal = baseCol.clone().multiplyScalar(0.88);
   const soffit = baseCol.clone().multiplyScalar(0.74);
   const course = plaster.clone().multiplyScalar(1.05);
@@ -249,6 +249,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh) =>
     quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade);
+  // the shadow of the overhang on the wall under it: near, deep under the eave and softer below; far, one band
+  // The band stops a few centimetres under the roof: its top edge would lie in the roof plane, 0.45 m up the slope
+  // from the eave, and show through the tiles as a broken pale line.
+  const eaveBand = (w) => {
+    const top = eaveY - 0.05;
+    if (!detail) { rect(w, 0, w.len, eaveY - BAND, top, bandCol); return; }
+    rect(w, 0, w.len, eaveY - BAND, eaveY - BAND * 0.55, bandSoft);
+    rect(w, 0, w.len, eaveY - BAND * 0.55, top, bandCol);
+  };
   // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
   // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.
   const holedRect = (w, s0, s1, yb, yt, colour, holes) => {
@@ -468,7 +477,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     } else {
       rect(w, 0, w.len, upperFrom, bandY, wallCol === baseCol ? baseCol : wallCol);
     }
-    rect(w, 0, w.len, bandY, eaveY, bandCol);
+    eaveBand(w);
 
     if (tall) {
       // the plaster above the string course is emitted last: near, its windows and balcony door are cut out of it
@@ -523,7 +532,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // Party walls are built too: a neighbour may be lower, or a yard. They carry no ink and no detail.
     if (shared.has(i)) { rect(w, 0, w.len, y0, eaveY, wallCol, 0, 0); continue; }
     if (i === street && w.len > 2.2) { streetWall(w); continue; }
-    rect(w, 0, w.len, eaveY - BAND, eaveY, bandCol);
+    eaveBand(w);
     const holes = [];
     // No blank walls towards the eye: every exposed wall of a house people live in has its windows, the
     // side and back walls from the ground floor up where the house is tall enough for a lit ground floor.
@@ -742,9 +751,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const out = [(b[1] - a[1]), 0, -(b[0] - a[0])];          // outward of a counter-clockwise ring
         for (let j = 0; j < prof.length - 1; j++) {
           const p = prof[j], q = prof[j + 1];
-          const pa = [a[0] + (b[0] - a[0]) * p.t, y, a[1] + (b[1] - a[1]) * p.t], pb = [a[0] + (b[0] - a[0]) * q.t, y, a[1] + (b[1] - a[1]) * q.t];
-          if (p.d > 1e-4) tri(pa, pb, [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
-          if (q.d > 1e-4) tri(pb, [pb[0], y + k * q.d, pb[2]], [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+          // from a little under the eave line: the band under it stops short of the roof (eaveBand)
+          const pa = [a[0] + (b[0] - a[0]) * p.t, y - 0.06, a[1] + (b[1] - a[1]) * p.t], pb = [a[0] + (b[0] - a[0]) * q.t, y - 0.06, a[1] + (b[1] - a[1]) * q.t];
+          if (p.d > 1e-4 || q.d > 1e-4) {
+            tri(pa, pb, [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+            tri(pb, [pb[0], y + k * q.d, pb[2]], [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+          }
         }
       });
     }
