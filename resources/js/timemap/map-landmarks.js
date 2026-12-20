@@ -374,6 +374,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const showReference = streetTest && /[?&]ref=1\b/.test(location.search);
   const REAL_HILLS_ZOOM = 13.3;
   const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
+  const RING_FAR_UNDER = 17;   // step 8: under this zoom (the mid and far views) the roofs beyond the plan show too
   const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
   const CLEAR_UNDER = 16.2;                 // under this zoom the town is drawn over the terrain, not into it
   const exaggerationAt = (z) => {
@@ -607,7 +608,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.userData.updateNear({ eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM });
         for (const name of ['ink', 'ink-near', 'ink-back']) {
           const ink = group.getObjectByName(name);
-          if (ink) ink.material.uniforms.uOpacity.value = 0.4 + 0.5 * near;
+          if (ink) ink.material.uniforms.uOpacity.value = 0.25 + 0.65 * near;   // step 8: lighter from high up, so the plan's houses do not stand out of the town round them as a dark plate
         }
         // Distant hills under the sky: where the ground plane ends, seen from this camera.
         const far = new THREE.Vector4(cx + forward[0] * 60000, 0, cz + forward[1] * 60000, 1).applyMatrix4(camera.projectionMatrix);
@@ -628,7 +629,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.scale.set(1, 1, 1);
         group.updateMatrixWorld(true);
         // The roofs beyond the plan belong to views along the ground (the horizon in the picture): from above they are loose boxes on the map.
-        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17);
+        // and from high up (the far view) they show too: the town thins out into the country round its plan
+        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17, zoom < RING_FAR_UNDER, zoom >= RISE_FROM + 1.2);
         renderer.resetState();
         // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
         // clear close in: the hills hide what stands behind them. From afar the houses are still low (rise)

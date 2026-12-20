@@ -197,6 +197,17 @@ def build(fc, proj, seed):
             cg.find_shared(lots)
             cg.find_tight(lots)
             houses = unary_union([Polygon(l['ring']) for l in lots])
+    edge_bands = []
+    if not extent.is_empty:
+        cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
+        rings_ = [extent.difference(cuts[0]), cuts[0].difference(cuts[1]), cuts[1].difference(cuts[2])]
+        for key, g in (('yards', yards), ('yard_gardens', yard_gardens)):
+            if g.is_empty:
+                continue
+            for f, band in zip((0.3, 0.55, 0.8), rings_):
+                edge_bands.append((key, f, g.intersection(band).buffer(0).simplify(1.0)))
+        yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
+        yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
@@ -255,7 +266,7 @@ def build(fc, proj, seed):
             views[npr['name']]['fov'] = float(npr['fov'])
     return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
-                views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
+                edge_bands=edge_bands, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
 
@@ -334,9 +345,13 @@ def main():
         'gardens': G(poly_only(b['gardens'])),
         'yards': G(poly_only(b['yards'], 0.3)),
         'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
+        # step 8: the yards and kitchen gardens near the extent's edge in bands that the map paints paler outward, so from
+        # high up the plan's ground fades into the country instead of ending in a straight edge
+        'edge_fade': [dict(key=k, fade=f, geometry=G(poly_only(g, 0.5))) for k, f, g in b['edge_bands'] if not g.is_empty],
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
                       seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {})) for l in b['lots']],
-        'shadows': G(b['shadow']),
+        'shadows': G(cg.split_cells(b['shadow'])),
+        'shadow_edge': G(_lines_of(b['shadow'].boundary, 0.2)),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],
                        variant=t['variant'], **({'set': True} if t.get('set') else {})) for t in b['trees']],

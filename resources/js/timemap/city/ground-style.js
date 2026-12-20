@@ -1,6 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
-import { PAPER, GARDEN, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
+import { FAR_GROUND, GARDEN, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -53,6 +53,51 @@ export function pavingPattern(size = 512, cells = 20) {   // step 8: 20 stones a
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
 
 /**
+ * Feathered rings round a town: its lots' hull pushed out from its middle by 0..700 m, its edge wobbling, as lng/lat
+ * rings. Stacked at a low opacity each, they paint a ground that is fullest over the town and fades out past it.
+ * @param {object} data plan.json (lots, origin) @param {number} [count] @param {number} [reach] metres
+ * @returns {number[][][]}
+ */
+export function townRings(data, count = 16, reach = 700) {
+  const [ox, oy] = data.origin;
+  const kx = 111320 * Math.cos((oy * Math.PI) / 180), ky = 110574;
+  const pts = (data.lots ?? []).map((l) => [(l.polygon[0][0] - ox) * kx, (l.polygon[0][1] - oy) * ky]);
+  if (pts.length < 3) pts.push([-250, -250], [250, -250], [0, 250]);
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+  const c = hull.reduce((a, q) => [a[0] + q[0] / hull.length, a[1] + q[1] / hull.length], [0, 0]);
+  // the hull's radius by angle, so a ring can be drawn round it at any offset
+  const radius = (a) => {
+    let best = 0;
+    for (let i = 0; i < hull.length; i++) {
+      const A = hull[i], B = hull[(i + 1) % hull.length];
+      const dx = Math.cos(a), dy = Math.sin(a), ex = B[0] - A[0], ey = B[1] - A[1];
+      const den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((A[0] - c[0]) * ey - (A[1] - c[1]) * ex) / den, u = ((A[0] - c[0]) * dy - (A[1] - c[1]) * dx) / den;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, t);
+    }
+    return best;
+  };
+  const rings = [];
+  for (let k = 0; k < count; k++) {
+    const d = -60 + ((reach + 60) * k) / (count - 1);
+    const ring = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = ((i % 96) / 96) * Math.PI * 2;
+      const r = Math.max(30, radius(a) + d * (1 + 0.18 * Math.sin(a * 3 + 1.3 + k * 0.4) + 0.1 * Math.sin(a * 7 + k)));
+      ring.push([ox + (c[0] + r * Math.cos(a)) / kx, oy + (c[1] + r * Math.sin(a)) / ky]);
+    }
+    rings.push(ring);
+  }
+  return rings;
+}
+
+/**
  * @param {import('maplibre-gl').Map} map
  * @param {object} data m0-street.json
  * @param {string} [beforeId]
@@ -77,28 +122,35 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   const fadeIn = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, o];
   // Warm paper under the town (the chart's green wash is for the countryside), feathered out in
   // stacked rings so it has no hard edge. Below the hillshade, so the hills still read.
-  const [ox, oy] = data.origin;
-  const [cx, cy] = data.landmarks?.[0]?.center ?? data.colosseum?.center ?? data.origin;
-  const mid = [(ox + cx) / 2, (oy + cy) / 2];
-  const ring = (r) => {
-    const pts = [];
-    for (let i = 0; i <= 64; i++) {
-      const a = (i / 64) * Math.PI * 2;
-      const wob = 1 + 0.08 * Math.sin(a * 3 + 1.3) + 0.05 * Math.sin(a * 7);
-      pts.push([mid[0] + (r * wob * Math.cos(a)) / (111320 * Math.cos((mid[1] * Math.PI) / 180)), mid[1] + (r * wob * Math.sin(a)) / 110574]);
-    }
-    return pts;
-  };
-  const rings = Array.from({ length: 16 }, (_, i) => ring(230 + i * 16));
+  // Step 8: the rings follow the town's own outline (the hull of its lots) and reach 700 m past it, so from high up the
+  // town's ground runs out softly into the country (with the roofs beyond the plan, street-scene.js) instead of ending
+  // at the straight edges of the plan's extent.
+  const rings = townRings(data);
   data = { ...data, paper: { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) } };
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
   if (!map.getSource('m0-paper')) map.addSource('m0-paper', { type: 'geojson', data: feature(data.paper) });
   map.addLayer({ id: 'm0-paper-fill', source: 'm0-paper', type: 'fill', minzoom: 12.5,
-    paint: { 'fill-color': PAPER, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.07] } }, shade || before);
+    paint: { 'fill-color': FAR_GROUND, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.085, 16, 0.085, 17.5, 0.05] } }, shade || before);
   ids.push('m0-paper-fill');
+  // and over it, round the plan, the warm tone of the roofs beyond it (street-scene.js sows them there), fading out by
+  // 400 m: from high up the scattered far roofs then read as a town that thins out, not as loose dots on a field
+  if (!map.getSource('m0-roofwash')) map.addSource('m0-roofwash', { type: 'geojson', data: feature({ type: 'MultiPolygon', coordinates: townRings(data, 10, 400).map((r) => [r]) }) });
+  map.addLayer({ id: 'm0-roofwash-fill', source: 'm0-roofwash', type: 'fill', minzoom: 12.5,
+    paint: { 'fill-color': ROOF[0], 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 0.06, 15.5, 0.06, 16.8, 0] } }, shade || before);
+  ids.push('m0-roofwash-fill');
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
   add('yards', { type: 'fill', paint: { 'fill-color': YARD, 'fill-opacity': fadeIn(0.85), 'fill-antialias': false } });
   add('yard_gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.6), 'fill-antialias': false } });
+  // step 8: near the plan's edge they come in bands that pale outward (plan.json edge_fade: {key, fade, geometry})
+  if (data.edge_fade?.length && !map.getSource('m0-edge-fade')) {
+    map.addSource('m0-edge-fade', { type: 'geojson', data: { type: 'FeatureCollection', features: data.edge_fade.map((e) => ({ type: 'Feature', properties: { key: e.key, fade: e.fade }, geometry: e.geometry })) } });
+    for (const [key, colour, o] of [['yards', YARD, 0.85], ['yard_gardens', GARDEN, 0.6]]) {
+      const id = `m0-edge-fade-${key}`;
+      map.addLayer({ id, source: 'm0-edge-fade', type: 'fill', minzoom: 12.8, filter: ['==', ['get', 'key'], key],
+        paint: { 'fill-color': colour, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, ['*', o, ['get', 'fade']]] } }, before);
+      ids.push(id);
+    }
+  }
   add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } });
   add('gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.7) } });
   add('squares', [
@@ -137,10 +189,13 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
       'line-width': metres(0.95), ...(kerbSrc === 'm0-kerb' ? {} : { 'line-offset': metres(-0.5) }), 'line-dasharray': [0.12, 1.6] } }, before);
     ids.push('m0-kerb-joints');
   }
+  // the shadows' fill comes cut in squares (plan.json since step 8), their soft edge from the whole outline (shadow_edge)
+  const shadowEdge = { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };
   add('shadows', [
     { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.38), 'fill-antialias': false } },
-    { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } },
+    ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
+  add('shadow_edge', shadowEdge);
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.
@@ -176,6 +231,6 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['lots', 'paper', 'street', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['lots', 'paper', 'roofwash', 'edge-fade', 'street', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }

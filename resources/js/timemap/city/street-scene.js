@@ -165,9 +165,13 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
    * Hide the far tiles that lie wholly outside the view. Only the four side planes are tested: the
    * map's near and far planes are not three's.
    * @param {THREE.Matrix4} projection the matrix the group is drawn with (clip from local metres)
-   * @param {boolean} [showRing] false hides the roofs beyond the plan (they are for views along the ground, towards the horizon)
+   * @param {boolean} [showRing] a view along the ground: the roofs beyond the plan show (towards the horizon), the back
+   *   houses in the yards do not (they stand behind the fronts). false: the roofs beyond the plan go, unless ringFar
+   * @param {boolean} [ringFar] a view from high up (step 8): the roofs beyond the plan show too, so the town's edge thins
+   *   out into the country instead of ending at the plan's straight edges
+   * @param {boolean} [showBack] false leaves the back houses out from high up too (the town still lies nearly flat there)
    */
-  const cull = (projection, showRing = true) => {
+  const cull = (projection, showRing = true, ringFar = false, showBack = true) => {
     clip.multiplyMatrices(projection, group.matrixWorld);
     frustum.setFromProjectionMatrix(clip);
     for (const t of [...tiles, ...backTiles, ...ringTiles]) {
@@ -175,11 +179,11 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
-    if (!showRing) for (const t of ringTiles) t.visible = false;
+    if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
     // fronts, and the near ring draws the ones close to the eye
-    if (showRing) for (const t of backTiles) t.visible = false;
-    if (backInk) backInk.visible = !showRing;
+    if (showRing || !showBack) for (const t of backTiles) t.visible = false;
+    if (backInk) backInk.visible = !showRing && showBack;
   };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);

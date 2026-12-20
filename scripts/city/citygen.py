@@ -41,6 +41,12 @@ class Proj:
     def geom_ll(self, g):
         if g.is_empty:
             return {'type': 'Polygon', 'coordinates': []}
+        # step 8: shells counter-clockwise, holes clockwise. The map tells a hole from a new polygon by its winding, and a
+        # hole wound as its shell was filled: whole yards went grey under the shadows once the back houses closed them in
+        if g.geom_type == 'Polygon':
+            g = orient(g, 1.0)
+        elif g.geom_type == 'MultiPolygon':
+            g = MultiPolygon([orient(p, 1.0) for p in g.geoms])
         m = mapping(g)
 
         def conv(c):
@@ -630,6 +636,23 @@ def make_shadows(lots, trees, landmarks, street, houses):
     if shadow.geom_type == 'Polygon':
         shadow = MultiPolygon([shadow])
     return MultiPolygon([g for g in shadow.geoms if g.area > 0.5])
+
+
+def split_cells(g, cell=80.0):
+    """Step 8: a polygon cut into squares of `cell` metres. With the back houses the shadows of a block close into big
+    rings round its yard, with many holes, and the map's tiler fills such a polygon wrongly from high up (whole yards
+    went grey): the fill is drawn from the pieces, the soft edge from the whole outline."""
+    if g.is_empty:
+        return MultiPolygon()
+    x0, y0, x1, y1 = g.bounds
+    out = []
+    for gx in range(int(math.floor(x0 / cell)), int(math.ceil(x1 / cell))):
+        for gy in range(int(math.floor(y0 / cell)), int(math.ceil(y1 / cell))):
+            sq = Polygon([(gx * cell, gy * cell), ((gx + 1) * cell, gy * cell), ((gx + 1) * cell, (gy + 1) * cell), (gx * cell, (gy + 1) * cell)])
+            if not g.intersects(sq):
+                continue
+            out += [q for q in _polys(g.intersection(sq).buffer(0)) if q.area > 0.3]
+    return MultiPolygon(out)
 
 
 def wall_shade(lots, shadow):
