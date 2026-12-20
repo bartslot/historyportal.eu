@@ -132,7 +132,9 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const m = lotMetrics({ ...lot, polygon });
     return {
       lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined },
-      groundY: (lot.hall ? Math.min(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
+      // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed)
+      groundY: (lot.hall ? Math.min(...lot.polygon.map((p) => groundAt(...p))) : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
     };

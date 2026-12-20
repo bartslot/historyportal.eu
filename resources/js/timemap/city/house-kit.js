@@ -962,7 +962,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let c = 0; c < o.shrubs; c++) {
         // the first is a small tree that shows over the roofs, the rest are bushes
         const r = Math.min(0.9 + rand() * 0.6, Math.min(hw, hd) * 0.4);
-        const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) : r * (2 + rand());
+        // (a plan court's tree and the bigger bushes stand over its near roof, so the garden reads from the street views)
+        const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) * (o.tall ? 1.7 : 1) : r * (2 + rand()) * (o.tall ? 1.3 : 1);
         // a few down the middle; a garden of many is set out over the whole bed
         const wide = o.shrubs > 4;
         const su = hole.ua + hw * (wide ? 0.12 + 0.76 * rand() : 0.3 + 0.4 * rand());
@@ -987,12 +988,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // (a big lot merged by the plan for its court gets deeper wings, a column every 2.4 m all round and a garden)
     const small = Math.min(R.ub - R.ua, R.vb - R.va);
     const big = lot.court === 'peristyle' && small >= 16;
-    const r = big ? clamp(small * 0.16, 3.0, 3.8) : lot.court === 'peristyle' ? clamp(small * 0.22, 2.2, 3.2) : clamp(small * 0.28, 2.4, 4.2);
+    const r = big ? clamp(small * 0.16, 3.0, 3.8) : lot.court === 'peristyle' ? clamp(small * 0.3, 2.2, 4.2) : clamp(small * 0.28, 2.4, 4.2);   // step 8: deeper wings on a narrow plan court, so its near roof is broad and the garden shows past it
     const pd = clamp(r - 1.3, 1.0, big ? 2.3 : 1.9);
     const holeArea = Math.max(0, (R.ub - R.ua - 2 * r) * (R.vb - R.va - 2 * r));
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
       { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), garden: true, inset: 0.35,
-        shrubs: big ? clamp(Math.round(3 + holeArea / 22), 4, 10) : 4, spacing: big ? 2.4 : 2.6, maxGaps: big ? 9 : 4, colSize: big ? 0.48 : 0.42 });
+        shrubs: big ? clamp(Math.round(3 + holeArea / 22), 4, 10) : lot.court === 'peristyle' ? clamp(Math.round(2 + holeArea / 22), 4, 7) : 4, spacing: big ? 2.4 : 2.6,
+        maxGaps: big ? 9 : lot.court === 'peristyle' ? 12 : 4, colSize: big ? 0.48 : 0.42, tall: lot.court === 'peristyle' });   // step 8: a plan court keeps its colonnade dense on a long side
     features.push('peristyle');
   };
 

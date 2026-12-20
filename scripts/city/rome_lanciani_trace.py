@@ -308,6 +308,11 @@ def cam_box(a0, a1, r0, r1, eye=EYE):
 # big houses stand behind their tabernae), so from the hero camera the garden and its columns show over the roofs.
 area('block', cam_box(55, 85, -40, -17), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
 area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
+# Step 8: a third, in the right foreground of the step-7 hero camera (H7, 20 m on and 6 m right of HERO_FRAME, looking 276),
+# where the look target has a big near roof over a court with columns and greenery: the lots there (a two-floor and a
+# one-floor shop house) were a bare hipped roof in front of the street. One floor, its tabernae on the street.
+H7 = (417.2, -132.3, 276.0)
+area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True)
 # Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
 # balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
 area('block', cam_box(20, 110, -17, -3), floors_min=3, floors_max=4, shops=1.0)
@@ -361,6 +366,7 @@ tree(30, -30, 'cypress', 12.0)
 tree(165, 44, 'pine', 17.0)   # step 6: further right, clear of the Colosseum's arcades from the hero eye
 tree(150, -36, 'pine', 17.0)
 tree(200, 28, 'cypress', 15.0)
+tree(29, 9, 'cypress', 10.5, H7, court=True)   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),

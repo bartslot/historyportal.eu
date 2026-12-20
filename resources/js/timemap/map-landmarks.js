@@ -637,6 +637,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // stands behind a hill.
         if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
         renderer.render(scene, camera);
+        if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
         horizon.visible = false;
         fabricDrawn = true;
         cityStats = group.userData.stats();

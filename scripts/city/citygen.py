@@ -262,7 +262,9 @@ def merge_courts(lots, blocks, land, street):
     """A block drawn with merge: true becomes ONE house round a court: every lot whose middle falls inside it makes
     way, and a domus fills the drawn rectangle (clipped to the land), placed first so its neighbours give way to it
     (resolve_overlaps). For a court the traced lots are too small to carry. The block's `court` (default
-    peristyle), floors_min (default 2) and its name are kept; the house fronts the street nearest to it."""
+    peristyle), floors_min (default 2) and its name are kept; the house fronts the street nearest to it. A block that only
+    tags (no floors_min/max or shops, so it takes no draws from the shared stream and moves no other lot) gives the
+    house's floors as court_floors and its tabernae on the street as court_shops."""
     out = list(lots)
     added = []
     for k, (pp, props) in enumerate(blocks):
@@ -279,9 +281,9 @@ def merge_courts(lots, blocks, land, street):
         co = list(ring.exterior.coords)[:-1]
         edges = [(co[i], co[(i + 1) % len(co)]) for i in range(len(co))]
         a_, b_ = min(edges, key=lambda e: street.distance(LineString(e)))
-        floors = int(props.get('floors_min', 2))
+        floors = int(props.get('floors_min', props.get('court_floors', 2)))
         added.append(dict(id=f'C{k + 1:02d}', ring=[(round(x, 3), round(y, 3)) for x, y in co], type='domus', floors=floors,
-                          roof='hip', shops=False, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), shared=[],
+                          roof='hip', shops=bool(props.get('court_shops', False)), front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), shared=[],
                           h=floors * 3.2 + ROOF_H['hip'], court=props.get('court', 'peristyle')))
     lots[:] = added + out
 
