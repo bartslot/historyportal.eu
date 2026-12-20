@@ -36,6 +36,7 @@ export const PAVING = '#fbf5ec';         // near-white paving of the target
 export const PAVING_WORN = '#fff8ef';
 export const DIRT = '#ecdcbc';
 export const GARDEN = '#d9e3bd';         // pale green wash for gardens and parks
+export const YARD = '#eadcbd';           // step 6: the trodden earth of the yards inside the blocks
 export const SHADOW_TINT = '#7c7690';    // cool lavender-grey the painted ground shadows are mixed with (target #c9c4c8-#d1cecf on paving; step 5: 38 %, so the band across the street reads)
 /** Shaded plaster stays warm and light in the target (#f9e0bb against #fcf1df lit). This is the filter full shade lays over a colour. */
 export const SHADE_WARM = '#fdf5e8';

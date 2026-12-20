@@ -154,7 +154,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const tileA = tiles(roofBase), tileB = tiles(roofBase.clone().multiplyScalar(0.94 + rand() * 0.1));
   const pitch = PITCH_MIN + rand() * (PITCH_MAX - PITCH_MIN);
   const brick = new THREE.Color(BRICK).multiplyScalar(0.95 + rand() * 0.1);
-  const brickBase = type === 'warehouse' ? rand() < 0.6 : type === 'insula' && rand() < 0.15;
+  const brickBase = (type === 'warehouse' ? rand() < 0.6 : type === 'insula' && rand() < 0.15) && !lot.monument;
+  // a public building (a bath, a temple hall: lot.monument) is faced in travertine and stucco, a shade paler than a house
+  if (lot.monument) plaster.set(STONE).lerp(new THREE.Color(PLASTER[0]), 0.4);
   const wallCol = type === 'warehouse' && brickBase ? brick : plaster;
   const baseCol = brickBase ? brick : plaster;                 // the ground floor of the street wall
   const bandCol = wallCol.clone().multiplyScalar(0.76), bandSoft = wallCol.clone().multiplyScalar(0.88);   // under the eaves: deep, then softer
@@ -550,7 +552,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'side');     // where the neighbour's roof meets it
       continue;
     }
-    if (i === street && w.len > 2.2) { streetWall(w); continue; }
+    if (i === street && w.len > 2.2 && !lot.monument) { streetWall(w); continue; }
     eaveBand(w);
     const holes = [];
     const windowsBefore = windowCount;
@@ -562,7 +564,19 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if (detail && holes.length) { rect(w, 0, w.len, y0, groundY + FLOOR_H, wallCol); holedRect(w, 0, w.len, groundY + FLOOR_H, eaveY - BAND, wallCol, holes); }
     else rect(w, 0, w.len, y0, eaveY - BAND, wallCol);
     if (type === 'insula') { /* windows done */ }
-    else if (type === 'warehouse' && w.len >= 5) {
+    else if (lot.monument && w.len >= 6) {
+      // a public building: tall arched windows in one or two rows, a pier between each, the arch inked near
+      const k = clamp(Math.floor(w.len / 5.5), 1, 60), rows = eaveY - groundY > 13 ? [0.32, 0.68] : [0.5];
+      for (const r of rows) {
+        const yb = groundY + (eaveY - BAND - groundY) * r - 1.8, yt = yb + 3.4;
+        for (let j = 0; j < k; j++) {
+          const mid = (w.len / k) * (j + 0.5);
+          rect(w, mid - 0.9, mid + 0.9, yb, yt, dark, LIFT);
+          if (detail) for (const [p, q] of [[[mid - 0.9, yb], [mid - 0.9, yt]], [[mid + 0.9, yb], [mid + 0.9, yt]], [[mid - 0.9, yt], [mid, yt + 0.5]], [[mid, yt + 0.5], [mid + 0.9, yt]]]) ink(w.at(p[0], p[1], LIFT + 0.01), w.at(q[0], q[1], LIFT + 0.01), 'frame');
+          else tri(w.at(mid - 0.9, yt, LIFT), w.at(mid + 0.9, yt, LIFT), w.at(mid, yt + 0.6, LIFT), w.out, dark, 1);
+        }
+      }
+    } else if (type === 'warehouse' && w.len >= 5) {
       const k = clamp(Math.floor(w.len / 3.2), 1, 4);
       for (let j = 0; j < k; j++) rect(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_, LIFT);
     } else if (windowCount === windowsBefore && w.len >= 3) {

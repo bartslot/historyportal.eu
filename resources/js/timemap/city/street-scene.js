@@ -120,13 +120,19 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const local = ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky];
   const base = groundAt(lng0, lat0);
 
+  // The plan's public buildings drawn with build: 'hall' (baths, temple halls) are raised as lots of their own: stone
+  // walls with arched windows under a tiled roof, standing on the lowest ground of their corners.
+  const halls = (data.landmarks ?? []).filter((l) => l.build === 'hall' && l.polygon?.length >= 4).map((l, k) => ({
+    id: `M${k + 1}`, polygon: l.polygon, type: 'warehouse', monument: true, roof: 'hip', shops: false, shared: [],
+    floors: Math.max(2, Math.round((l.height_m * 0.72) / 3.2)), seed: 7919 * (k + 1), hall: true,
+  }));
   // Every lot in local metres, with its ground height and its middle (what the near ring measures to).
-  const lots = (data.lots ?? []).map((lot) => {
+  const lots = [...(data.lots ?? []), ...halls].map((lot) => {
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
     return {
       lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined },
-      groundY: groundAt(...(lot.front ?? lot.polygon[0])) - base,
+      groundY: (lot.hall ? Math.min(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
     };

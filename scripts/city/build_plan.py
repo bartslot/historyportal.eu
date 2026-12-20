@@ -45,6 +45,14 @@ LANDMARK_H = 20.0
 DEFAULT_CREDITS = 'Plan drawn by hand over a reference picture; houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).'
 
 
+def _polys_of(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == 'Polygon':
+        return [g]
+    return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon']
+
+
 def walk(c, out):
     if isinstance(c[0], (int, float)):
         out.append(c)
@@ -69,7 +77,7 @@ def build(fc, proj, seed):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
-    named, set_trees = [], []
+    named, set_trees, look_gardens = [], [], []
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
@@ -88,6 +96,8 @@ def build(fc, proj, seed):
                 part = part.buffer(0)
                 if kind == 'square':
                     squares.append(part)
+                    if pr.get('look') == 'garden':
+                        look_gardens.append(part)
                 elif kind == 'garden':
                     gardens.append(part)
                 elif kind == 'keep_out':
@@ -154,6 +164,22 @@ def build(fc, proj, seed):
                 at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
             trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
                               height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
+    # A square drawn with look: garden is open ground like any square (the lots front on it as before), but it is
+    # painted as a garden and planted, from its own random stream, so nothing else of the plan moves.
+    if look_gardens:
+        cg.garden_trees(np.random.default_rng(seed + 101), look_gardens, trees, houses.buffer(1.5), blocked_geom, spacing=24.0)
+    lg = unary_union(look_gardens) if look_gardens else Polygon()
+    # Step 6: the land inside the extent that no house, street, square or monument took is the town's yards and
+    # kitchen gardens (the interiors of the blocks): painted as such, the bigger ones green with a few trees (own random
+    # stream again), so from the mid view the district no longer stands in bare ground.
+    left = extent.difference(houses.buffer(0.4)).difference(street.buffer(0.2)).difference(sq).difference(gd).difference(kp).difference(lm.buffer(1.0))
+    yard_parts = [p for p in _polys_of(left) if p.area >= 60]
+    big = [p for p in yard_parts if p.area >= 1500 and p.buffer(-4).area > 400]
+    if big:
+        cg.garden_trees(np.random.default_rng(seed + 303), big, trees, houses.buffer(2.0), blocked_geom, spacing=34.0)
+    # painted UNDER the houses, so they may run under the walls: grown a little and drawn coarse, the file stays small
+    yards = unary_union([p.buffer(0.6) for p in yard_parts]).simplify(1.2) if yard_parts else Polygon()
+    yard_gardens = unary_union([p.buffer(-3.0) for p in big]).buffer(0).simplify(1.5) if big else Polygon()
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
@@ -204,7 +230,8 @@ def build(fc, proj, seed):
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
         if npr.get('fov'):
             views[npr['name']]['fov'] = float(npr['fov'])
-    return dict(street=street, sidewalk=sidewalk, carriage=carriage.intersection(street).simplify(0.05), squares=sq, gardens=gd, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
+    return dict(street=street, sidewalk=sidewalk, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
+                gardens=unary_union([gd, lg]) if look_gardens else gd, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
@@ -281,6 +308,8 @@ def main():
         'carriageway': G(poly_only(b['carriage'], 0.3)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
+        'yards': G(poly_only(b['yards'], 0.3)),
+        'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
                       seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {})) for l in b['lots']],
         'shadows': G(b['shadow']),
@@ -291,7 +320,8 @@ def main():
         'views': b['views'],
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
-                           polygon=[proj.ll(c) for c in p.exterior.coords]) for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
+                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}))
+                      for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         'sun': dict(azimuth=315, altitude=50),
         'source': fc.get('source', {}),
         'credits': fc.get('credits', DEFAULT_CREDITS),

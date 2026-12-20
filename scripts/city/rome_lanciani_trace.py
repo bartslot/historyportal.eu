@@ -205,7 +205,7 @@ area('landmark', colosseum, 'Colosseum', height_m=48.0, standing=True)
 vr_platform = poly([(928, 1205), (1238, 1322), (1152, 1520), (851, 1395)])
 vr_temple = poly([(949, 1257), (1176, 1349), (1130, 1468), (895, 1376)])
 area('landmark', vr_platform.difference(vr_temple.buffer(1.5)).buffer(0), 'Temple of Venus and Roma, platform with its colonnades', height_m=7.0)
-area('landmark', vr_temple, 'Temple of Venus and Roma', height_m=31.0)
+area('landmark', vr_temple, 'Temple of Venus and Roma', height_m=31.0, build='hall')
 
 area('landmark', strip([(843, 1402), (839, 1430)], 4.8), 'Arch of Titus', height_m=15.4, standing=True)
 area('landmark', disc((1215, 1553), 3.6), 'Meta Sudans', height_m=17.0)
@@ -217,27 +217,29 @@ terrace = poly(T)
 area('landmark', terrace.difference(terrace.buffer(-9)).difference(Point(m((1900, 2330))).buffer(0)).buffer(0).difference(
     LineString([m((1712, 2321)), m((1750, 2420))]).buffer(0.3)), 'Temple of Claudius, terrace walls', height_m=14.0)
 area('garden', terrace.buffer(-9.5), 'Temple of Claudius, terrace garden')
-area('landmark', poly([(1582, 2032), (1676, 2010), (1745, 2180), (1652, 2202)]), 'Temple of Claudius', height_m=26.0)
+area('landmark', poly([(1582, 2032), (1676, 2010), (1745, 2180), (1652, 2202)]), 'Temple of Claudius', height_m=26.0, build='hall')
 area('landmark', poly([(1500, 1862), (1572, 1812), (1612, 1880), (1540, 1925)]), 'Temple of Claudius, north front (stairs and fountains)', height_m=9.0)
 
 # Baths of Trajan (109): precinct as an open court, the bath block and the exedrae as buildings.
+# build='hall': the city builder raises the footprint as a public building (stone-faced walls with arched windows under
+# a tiled roof; step 6), so from the mid and far views it reads as a building, not as an empty white plot.
 precinct = poly([(1985, 700), (2010, 625), (2075, 598), (2135, 640), (2118, 708), (2440, 862), (2500, 862), (2524, 930), (2517, 948),
                  (2352, 1250), (2350, 1320), (2290, 1350), (2112, 1246), (2070, 1268), (2000, 1272), (1940, 1235), (1917, 1118), (1737, 1010),
                  (1750, 940), (1800, 925)])
-area('square', precinct.buffer(-6), 'Baths of Trajan, precinct court')
+area('square', precinct.buffer(-6), 'Baths of Trajan, precinct court', look='garden')   # step 6: its open ground painted and planted as the gardens it held (a bare white court read as an unfinished blob)
 area('landmark', precinct.difference(precinct.buffer(-6)).difference(LineString([m((1860, 860)), m((1700, 760))]).buffer(0.3)).buffer(0),
      'Baths of Trajan, precinct wall', height_m=10.0)
-area('landmark', poly([(2103, 703), (2403, 893), (2250, 1140), (1950, 940)]), 'Baths of Trajan', height_m=22.0)
+area('landmark', poly([(2103, 703), (2403, 893), (2250, 1140), (1950, 940)]), 'Baths of Trajan', height_m=22.0, build='hall')
 area('landmark', poly([(1917, 1118), (1940, 1235), (2000, 1272), (2070, 1268), (2112, 1246), (2060, 1200), (1985, 1170)]),
-     'Baths of Trajan, south-west exedra', height_m=16.0)
-area('landmark', poly([(2440, 862), (2500, 862), (2524, 930), (2490, 925), (2462, 895)]), 'Baths of Trajan, east exedra', height_m=14.0)
-area('landmark', poly([(2010, 625), (2075, 598), (2135, 640), (2118, 700), (2085, 660), (2040, 650), (2000, 690)]), 'Baths of Trajan, north exedra', height_m=14.0)
-area('landmark', poly([(1750, 940), (1800, 925), (1830, 975), (1790, 1010), (1745, 1000)]), 'Baths of Trajan, west exedra', height_m=14.0)
+     'Baths of Trajan, south-west exedra', height_m=16.0, build='hall')
+area('landmark', poly([(2440, 862), (2500, 862), (2524, 930), (2490, 925), (2462, 895)]), 'Baths of Trajan, east exedra', height_m=14.0, build='hall')
+area('landmark', poly([(2010, 625), (2075, 598), (2135, 640), (2118, 700), (2085, 660), (2040, 650), (2000, 690)]), 'Baths of Trajan, north exedra', height_m=14.0, build='hall')
+area('landmark', poly([(1750, 940), (1800, 925), (1830, 975), (1790, 1010), (1745, 1000)]), 'Baths of Trajan, west exedra', height_m=14.0, build='hall')
 area('landmark', poly([(2700, 852), (2800, 852), (2822, 900), (2822, 945), (2800, 985), (2700, 985)]),
      'Sette Sale (cistern of the Baths of Trajan)', height_m=9.0, standing=True)
 
 area('landmark', poly([(1625, 1080), (1890, 1075), (1892, 1325), (1800, 1326), (1800, 1398), (1700, 1398), (1700, 1327), (1630, 1328)]),
-     'Baths of Titus', height_m=17.0)
+     'Baths of Titus', height_m=17.0, build='hall')
 area('landmark', poly([(2150, 500), (2295, 480), (2385, 635), (2227, 722), (2150, 612)]), 'Porticus of Livia', height_m=10.0)
 
 # Ludus Magnus: NOT on Lanciani's plan (found in 1937). Placed from today's remains between Via Labicana and
