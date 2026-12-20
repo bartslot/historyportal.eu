@@ -8956,6 +8956,66 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4960243,
+     41.8887399
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 16.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4959932,
+     41.8887704
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 22.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4965036,
+     41.889376
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 20.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4964605,
+     41.8894077
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
     "kind": "extent"
    },
    "geometry": {
@@ -9118,16 +9178,16 @@
    "properties": {
     "kind": "view",
     "name": "hero",
-    "bearing": 276.0,
-    "zoom": 19.97,
-    "pitch": 74.7,
+    "bearing": 277.65,
+    "zoom": 19.98,
+    "pitch": 74.4,
     "fov": 40.0
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4964941,
-     41.8890568
+     12.4964908,
+     41.8889758
     ]
    }
   }
