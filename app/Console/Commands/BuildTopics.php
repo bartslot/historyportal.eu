@@ -245,6 +245,10 @@ class BuildTopics extends Command
             if (! ($f['qid'] ?? null) || ! ($f['wikipedia_url'] ?? null) || ! $name || $name === $f['qid']) {
                 continue;
             }
+            // Years that run backwards are a data error; no years beats wrong years on the card.
+            if (($f['era_start'] ?? null) !== null && ($f['era_end'] ?? null) !== null && $f['era_end'] < $f['era_start']) {
+                $f['era_start'] = $f['era_end'] = null;
+            }
             $corpus->table('public.figures')->updateOrInsert(
                 ['qid' => $f['qid'], 'parent_qid' => $parentQid],
                 [

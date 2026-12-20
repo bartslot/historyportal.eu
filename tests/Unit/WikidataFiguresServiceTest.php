@@ -179,4 +179,23 @@ class WikidataFiguresServiceTest extends TestCase
         $this->expectException(\Throwable::class);
         (new WikidataFiguresService)->peopleFor('Q55', 8);
     }
+
+    public function test_an_office_holder_whose_years_run_backwards_is_dropped(): void
+    {
+        Http::fake([
+            'query.wikidata.org/sparql*' => Http::response([
+                'results' => ['bindings' => [
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q2'],
+                        'personLabel' => ['value' => 'Sabinus Iulianus'],
+                        'from' => ['value' => '0300-01-01T00:00:00Z'],
+                        'to' => ['value' => '0285-01-01T00:00:00Z'],
+                        'sitelinks' => ['value' => '9'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->assertSame([], (new WikidataFiguresService)->rulersByOffice('Q2277'));
+    }
 }

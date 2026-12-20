@@ -183,10 +183,10 @@ class WikidataFiguresService
                   VALUES ?k { wd:Q48352 wd:Q2285706 wd:Q116 wd:Q39018 wd:Q12097 wd:Q14817 wd:Q1097498 wd:Q30461 } }
           ?person p:P39 ?st . ?st ps:P39 ?office .
           ?person wdt:P31 wd:Q5 ; wikibase:sitelinks ?sl .
-          OPTIONAL { ?st pq:P580 ?start . FILTER(isLiteral(?start)) }
-          OPTIONAL { ?st pq:P582 ?end . FILTER(isLiteral(?end)) }
-          OPTIONAL { ?person wdt:P569 ?birth . FILTER(isLiteral(?birth)) }
-          OPTIONAL { ?person wdt:P570 ?death . FILTER(isLiteral(?death)) }
+          OPTIONAL { ?st pqv:P580 [ wikibase:timeValue ?start ; wikibase:timePrecision ?sp ] . FILTER(?sp >= 9) }
+          OPTIONAL { ?st pqv:P582 [ wikibase:timeValue ?end ; wikibase:timePrecision ?ep ] . FILTER(?ep >= 9) }
+          OPTIONAL { ?person p:P569/psv:P569 [ wikibase:timeValue ?birth ; wikibase:timePrecision ?bp ] . FILTER(?bp >= 9) }
+          OPTIONAL { ?person p:P570/psv:P570 [ wikibase:timeValue ?death ; wikibase:timePrecision ?dp ] . FILTER(?dp >= 9) }
           OPTIONAL { ?person wdt:P18 ?img . }
           OPTIONAL { ?article schema:about ?person ; schema:isPartOf <https://en.wikipedia.org/> . }
           SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
@@ -194,7 +194,10 @@ class WikidataFiguresService
         SPARQL;
 
         $out = [];
-        foreach ($this->runPeopleQuery($sparql) as $r) {
+        // Dates only at year precision or finer (9+): a century-precision "4th century" reads as
+        // a round 300 and gave Roman usurpers reigns that end before they begin. 60 s: the
+        // Kingdom of France took longer than 25.
+        foreach ($this->runPeopleQuery($sparql, 60) as $r) {
             $qid = $this->qidFromUri($r['person']['value'] ?? '');
             if (! $qid) {
                 continue;
@@ -205,6 +208,9 @@ class WikidataFiguresService
             if ($from === null && $to === null) {
                 $from = $year('born');
                 $to = $year('died');
+            }
+            if ($from !== null && $to !== null && $to < $from) {
+                continue;   // ends before it begins: a data error, not a reign
             }
             $image = $r['image']['value'] ?? null;
             $out[] = [
