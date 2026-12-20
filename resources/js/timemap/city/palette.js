@@ -78,6 +78,7 @@ export const INK_WEIGHTS = {
   side: 1.25,      // other exposed top edges
   ridge: 0.9,
   fine: 0.8,       // near-ring detail: window frames, lattices, shutter battens, balcony rails
+  scallop: 0.65,   // the arc over each cover end along a near eave
 };
 
 /** A hex colour as a THREE.Color in linear working space. */

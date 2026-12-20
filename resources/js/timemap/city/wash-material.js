@@ -187,6 +187,15 @@ void main() {
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
+  if (vMat < 0.5 && abs(fn.y) < 0.5) {
+    // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
+    col *= 1.0 - 0.13 * (1.0 - smoothstep(0.05, 0.75, vHeight));
+    float near = uMPerW > 0.0 ? 1.0 - smoothstep(60.0, 140.0, vW * uMPerW) : 0.0;
+    vec3 q = vWorld * 0.9;
+    float m = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 1.1) * 1.6) * sin(q.z * 1.9 + q.y * 1.3 + sin(q.x * 0.7) * 2.0)
+            + 0.5 * sin((q.x - q.z) * 4.1 + q.y * 3.3);
+    col *= 1.0 + near * 0.035 * m;
+  }
   // warm shade: the unlit side and the painted shadows lean to ochre and lose a little light
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
   col *= mix(vec3(1.0), uShadeMul, sh);
