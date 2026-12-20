@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class SocialRender extends Model
 {
-    protected $fillable = ['lesson_id', 'user_id', 'format', 'status', 'script', 'title', 'caption', 'path', 'seconds', 'error'];
+    protected $fillable = ['lesson_id', 'user_id', 'format', 'status', 'script', 'title', 'caption', 'path', 'seconds', 'progress', 'error'];
 
     protected function casts(): array
     {
@@ -30,6 +30,7 @@ class SocialRender extends Model
             'status' => SocialRenderStatus::class,
             'script' => 'array',
             'seconds' => 'float',
+            'progress' => 'integer',
         ];
     }
 

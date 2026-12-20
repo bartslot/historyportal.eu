@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One render sent to one platform. `external_id` is the platform's own id (video id, publish id, container id). */
 class SocialPost extends Model
 {
-    protected $fillable = ['social_render_id', 'user_id', 'platform', 'status', 'title', 'caption', 'privacy', 'external_id', 'external_url', 'error', 'published_at'];
+    protected $fillable = ['social_render_id', 'user_id', 'platform', 'status', 'title', 'caption', 'privacy', 'options', 'external_id', 'external_url', 'error', 'published_at'];
 
     protected function casts(): array
     {
@@ -20,6 +20,7 @@ class SocialPost extends Model
             'platform' => SocialPlatform::class,
             'status' => SocialPostStatus::class,
             'published_at' => 'datetime',
+            'options' => 'array',
         ];
     }
 

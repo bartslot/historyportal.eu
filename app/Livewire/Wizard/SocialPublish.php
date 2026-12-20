@@ -25,17 +25,16 @@ use Livewire\Component;
 use Throwable;
 
 /**
- * Publish > Share to social media (bart, 2026-12-20: "like CapCut does: it publishes to TikTok, Instagram, YouTube
- * but we also want others like Vimeo, Skool and Spotify"). One dialog, three steps the teacher sees at once:
+ * Publish > Share to social media, built to behave like CapCut's export (bart, 2026-12-20: "make that flow behave
+ * like capcut"). Two steps in one window, the video always on the left:
  *
- *  1. Where:  pick the platforms; each shows the account it posts as, or a Connect link.
- *  2. Files:  the files those platforms need. A short gets its own script first, which the teacher reads and
- *             can change before the narrator reads it (App\Services\Social\ShortScript). The whole lesson and
- *             the audio are made straight from the lesson.
- *  3. Post:   a title and text per platform, who may see it, then one button posts everywhere. A post waits for
- *             its file if the file is still being made.
+ *  1. Export:   pick what to make (a short, the whole lesson, the audio), see its size, press Export and watch the
+ *               bar fill. A short first gets its own script, which the teacher reads and can change
+ *               (App\Services\Social\ShortScript); CapCut has no script, we need one because we write the words.
+ *  2. Share to: a row of the platforms' own logos. Pick one and its post panel opens: who it posts as, the text,
+ *               who can see it, the platform's own switches. Share sends it; then pick the next platform.
  *
- * Accounts are set up in Settings > Social accounts (App\Livewire\SocialAccounts).
+ * Accounts are connected in Settings > Social accounts (App\Livewire\SocialAccounts), or from the panel itself.
  */
 class SocialPublish extends Component
 {
@@ -43,17 +42,23 @@ class SocialPublish extends Component
 
     public bool $open = false;
 
-    /** @var list<string> platform values */
-    public array $selected = [];
+    /** export | share */
+    public string $step = 'export';
 
-    /** @var array<string, string> platform → format */
-    public array $formats = [];
+    /** The file being made or shared: a SocialFormat value. */
+    public string $format = 'short';
 
-    /** @var array<string, array{title: string, caption: string, privacy: string}> platform → post fields */
+    /** The platform whose post panel is open in Share to. */
+    public string $platform = '';
+
+    /** @var array<string, array{title: string, caption: string, privacy: string, comment?: bool, duet?: bool, stitch?: bool}> */
     public array $fields = [];
 
     /** @var list<array{text: string, scene_id: int}> the short's script while the teacher edits it */
     public array $script = [];
+
+    /** The render this window is exporting; Share to opens by itself once it is ready, as in CapCut. */
+    public ?int $exporting = null;
 
     /** @var array<string, mixed> TikTok's own posting options for this creator (nickname, privacy levels) */
     public array $tiktok = [];
@@ -71,10 +76,15 @@ class SocialPublish extends Component
         $this->authorizeLesson($lesson);
         $this->lesson = $lesson;
         $this->backUrl = '/'.ltrim(request()->path(), '/');
-        // Came back from connecting an account: open again where the teacher was.
+        // Came back from connecting an account: open again where the teacher was, on Share to.
         if (session()->has('social_connected') || session()->has('social_error')) {
             $this->open = true;
             $this->notice = (string) (session('social_connected') ?? session('social_error'));
+            $last = SocialRender::where('lesson_id', $lesson->id)->where('status', SocialRenderStatus::Ready->value)->latest('id')->first();
+            if ($last !== null) {
+                $this->format = $last->format->value;
+                $this->step = 'share';
+            }
         }
         $this->loadScript();
     }
@@ -84,6 +94,8 @@ class SocialPublish extends Component
     {
         $this->authorizeLesson($this->lesson);
         $this->open = true;
+        $this->step = 'export';
+        $this->notice = '';
         $this->loadScript();
     }
 
@@ -93,33 +105,13 @@ class SocialPublish extends Component
         $this->notice = '';
     }
 
-    public function toggle(string $platform): void
+    public function chooseFormat(string $format): void
     {
-        $platform = SocialPlatform::from($platform);
-        if (in_array($platform->value, $this->selected, true)) {
-            $this->selected = array_values(array_diff($this->selected, [$platform->value]));
-
-            return;
-        }
-        $this->selected[] = $platform->value;
-        $this->formats[$platform->value] ??= $platform->defaultFormat()->value;
-        $this->fields[$platform->value] ??= $this->defaultFields($platform);
-        if ($platform === SocialPlatform::TikTok) {
-            $this->loadTikTok();
-        }
+        $this->format = SocialFormat::from($format)->value;
+        $this->notice = '';
     }
 
-    public function setFormat(string $platform, string $format): void
-    {
-        $platform = SocialPlatform::from($platform);
-        $format = SocialFormat::from($format);
-        if (in_array($format, $platform->formats(), true)) {
-            $this->formats[$platform->value] = $format->value;
-            $this->fields[$platform->value] = $this->defaultFields($platform);
-        }
-    }
-
-    /** Step 2, a short: write its script. */
+    /** Export: a short's script first. */
     public function writeScript(): void
     {
         $this->authorizeLesson($this->lesson);
@@ -140,11 +132,12 @@ class SocialPublish extends Component
         $this->script = array_values($this->script);
     }
 
-    /** Step 2: make a file. A short is made from the script as the teacher left it. */
-    public function make(string $format): void
+    /** Export: make the file. A short is made from the script as the teacher left it. */
+    public function export(): void
     {
         $this->authorizeLesson($this->lesson);
-        $format = SocialFormat::from($format);
+        $this->notice = '';
+        $format = SocialFormat::from($this->format);
         if ($format === SocialFormat::Short) {
             $render = $this->latest(SocialFormat::Short);
             $lines = array_values(array_filter(array_map(fn (array $l): array => [
@@ -156,75 +149,91 @@ class SocialPublish extends Component
 
                 return;
             }
-            $fields = ['script' => array_slice($lines, 0, 20), 'status' => SocialRenderStatus::Rendering, 'error' => null];
+            $fields = ['script' => array_slice($lines, 0, 20), 'status' => SocialRenderStatus::Rendering, 'progress' => 0, 'error' => null];
             if ($render->posts()->exists()) {
                 // Posts already point at this short: they keep their file, the new short is a render of its own.
+                $old = $render;
                 $render = $this->newRender(SocialFormat::Short, SocialRenderStatus::Rendering);
-                $old = $this->latestWithPosts(SocialFormat::Short);
-                $fields += ['title' => $old?->title, 'caption' => $old?->caption];
+                $fields += ['title' => $old->title, 'caption' => $old->caption];
             }
             $render->update($fields);
         } else {
             $render = $this->newRender($format, SocialRenderStatus::Rendering);
         }
+        $this->exporting = $render->id;
         RenderSocialCut::dispatch($render->id);
     }
 
-    /** Step 3: post to every selected platform. */
-    public function post(): void
+    public function toShare(): void
+    {
+        if ($this->latest(SocialFormat::from($this->format))?->status === SocialRenderStatus::Ready) {
+            $this->step = 'share';
+            $this->notice = '';
+        }
+    }
+
+    public function toExport(): void
+    {
+        $this->step = 'export';
+        $this->notice = '';
+    }
+
+    /** Share to: open one platform's post panel. */
+    public function pick(string $platform): void
+    {
+        $platform = SocialPlatform::from($platform);
+        if (! in_array(SocialFormat::from($this->format), $platform->formats(), true)) {
+            return;
+        }
+        $this->platform = $platform->value;
+        $this->notice = '';
+        $this->fields[$platform->value] ??= $this->defaultFields($platform);
+        if ($platform === SocialPlatform::TikTok && $this->tiktok === []) {
+            $this->loadTikTok();
+        }
+    }
+
+    /** Share to: post the exported file to the open platform. */
+    public function share(): void
     {
         $this->authorizeLesson($this->lesson);
         $this->notice = '';
-        if ($this->selected === []) {
-            $this->notice = __('Pick at least one place to post.');
+        $platform = SocialPlatform::tryFrom($this->platform);
+        $render = $this->latest(SocialFormat::from($this->format));
+        $account = $platform !== null ? $this->accounts()->get($platform->value) : null;
+        if ($platform === null || $render?->status !== SocialRenderStatus::Ready || $account === null || ! $account->isReady()) {
+            $this->notice = __('Export the file and connect the account first.');
 
             return;
         }
-        if (in_array(SocialPlatform::TikTok->value, $this->selected, true)) {
+        $f = $this->fields[$platform->value] ?? $this->defaultFields($platform);
+        if ($platform === SocialPlatform::TikTok) {
+            if (! in_array($f['privacy'] ?? '', (array) ($this->tiktok['privacy'] ?? []), true)) {
+                $this->notice = __('Choose who can see it on TikTok.');
+
+                return;
+            }
             if (! $this->tiktokConsent) {
                 $this->notice = __('Agree to TikTok\'s music terms first.');
 
                 return;
             }
-            // TikTok's rule: the poster picks who can see it, from the levels TikTok offers this account.
-            if (! in_array($this->fields['tiktok']['privacy'] ?? '', (array) ($this->tiktok['privacy'] ?? []), true)) {
-                $this->notice = __('Choose who can see it on TikTok.');
-
-                return;
-            }
         }
-        $accounts = $this->accounts();
-        $made = 0;
-        foreach ($this->selected as $value) {
-            $platform = SocialPlatform::from($value);
-            $format = SocialFormat::tryFrom($this->formats[$value] ?? '') ?? $platform->defaultFormat();
-            $render = $this->latest($format);
-            $account = $accounts->get($value);
-            if ($account === null || ! $account->isReady() || $render === null || ! in_array($render->status, [SocialRenderStatus::Ready, SocialRenderStatus::Rendering], true)) {
-                continue;
-            }
-            $f = $this->fields[$value] ?? $this->defaultFields($platform);
-            $post = SocialPost::create([
-                'social_render_id' => $render->id,
-                'user_id' => auth()->id(),
-                'platform' => $value,
-                'status' => SocialPostStatus::Queued,
-                'title' => mb_substr(trim((string) ($f['title'] ?? '')), 0, 150) ?: $this->lesson->title,
-                'caption' => mb_substr(trim((string) ($f['caption'] ?? '')), 0, $platform->captionLimit()),
-                'privacy' => (string) ($f['privacy'] ?? '') ?: null,
-            ]);
-            if ($render->status === SocialRenderStatus::Ready) {
-                PublishSocialPost::dispatch($post->id);
-            }
-            $made++;
-        }
-        $this->notice = $made > 0
-            ? trans_choice('{1} Sent to one place.|[2,*] Sent to :count places.', $made, ['count' => $made])
-            : __('Nothing could be sent yet: connect the accounts and make the files first.');
-        if ($made > 0) {
-            $this->selected = [];
-            $this->tiktokConsent = false;
-        }
+        $post = SocialPost::create([
+            'social_render_id' => $render->id,
+            'user_id' => auth()->id(),
+            'platform' => $platform->value,
+            'status' => SocialPostStatus::Queued,
+            'title' => mb_substr(trim((string) ($f['title'] ?? '')), 0, 150) ?: $this->lesson->title,
+            'caption' => mb_substr(trim((string) ($f['caption'] ?? '')), 0, $platform->captionLimit()),
+            'privacy' => (string) ($f['privacy'] ?? '') ?: null,
+            'options' => $platform === SocialPlatform::TikTok
+                ? ['comment' => (bool) ($f['comment'] ?? true), 'duet' => (bool) ($f['duet'] ?? false), 'stitch' => (bool) ($f['stitch'] ?? false)]
+                : null,
+        ]);
+        PublishSocialPost::dispatch($post->id);
+        $this->tiktokConsent = false;
+        $this->notice = __('Sent to :platform.', ['platform' => $platform->label()]);
     }
 
     /** Skool: the teacher posted it by hand. */
@@ -244,7 +253,7 @@ class SocialPublish extends Component
         $render = $post->socialRender;
         if ($render->status === SocialRenderStatus::Failed) {
             // Its file was never made: make it again; RenderSocialCut sends the waiting posts when it is done.
-            $render->update(['status' => SocialRenderStatus::Rendering, 'error' => null]);
+            $render->update(['status' => SocialRenderStatus::Rendering, 'progress' => 0, 'error' => null]);
             RenderSocialCut::dispatch($render->id);
         } elseif ($render->status === SocialRenderStatus::Ready) {
             PublishSocialPost::dispatch($post->id);
@@ -266,11 +275,6 @@ class SocialPublish extends Component
             'status' => $status,
             'title' => $this->lesson->title,
         ]);
-    }
-
-    private function latestWithPosts(SocialFormat $format): ?SocialRender
-    {
-        return SocialRender::where('lesson_id', $this->lesson->id)->where('format', $format->value)->has('posts')->latest('id')->first();
     }
 
     private function latest(SocialFormat $format): ?SocialRender
@@ -306,21 +310,23 @@ class SocialPublish extends Component
         }
     }
 
-    /** @return array{title: string, caption: string, privacy: string} */
+    /** @return array{title: string, caption: string, privacy: string, comment: bool, duet: bool, stitch: bool} */
     private function defaultFields(SocialPlatform $platform): array
     {
-        $format = SocialFormat::tryFrom($this->formats[$platform->value] ?? '') ?? $platform->defaultFormat();
+        $format = SocialFormat::from($this->format);
         $render = $this->latest($format);
-        $link = url('/'.$this->lesson->lesson_code);
         $caption = $format === SocialFormat::Short && filled($render?->caption)
             ? (string) $render->caption
-            : trim((string) $this->lesson->title."\n\n".__('Play the whole story with your class:').' '.$link);
+            : trim((string) $this->lesson->title."\n\n".__('Play the whole story with your class:').' '.url('/'.$this->lesson->lesson_code));
 
         return [
             'title' => (string) ($format === SocialFormat::Short && filled($render?->title) ? $render->title : $this->lesson->title),
             'caption' => $caption,
-            // TikTok: no privacy is picked for the teacher (TikTok's rule); the others start public.
+            // TikTok: no audience is picked for the teacher (TikTok's rule); the others start public.
             'privacy' => $platform === SocialPlatform::TikTok ? '' : 'public',
+            'comment' => true,
+            'duet' => false,
+            'stitch' => false,
         ];
     }
 
@@ -337,38 +343,32 @@ class SocialPublish extends Component
 
     public function render(): View
     {
-        $needed = [];
-        foreach ($this->selected as $value) {
-            $format = SocialFormat::tryFrom($this->formats[$value] ?? '') ?? SocialPlatform::from($value)->defaultFormat();
-            $needed[$format->value] = $format;
-        }
-        $renders = [];
-        foreach (SocialFormat::cases() as $format) {
-            $renders[$format->value] = $this->latest($format);
-        }
-        // The short's script came back while the dialog was open: show it.
-        $short = $renders['short'];
+        $format = SocialFormat::from($this->format);
+        $render = $this->latest($format);
+        // The short's script came back while the window was open: show it.
+        $short = $format === SocialFormat::Short ? $render : $this->latest(SocialFormat::Short);
         if ($short?->status === SocialRenderStatus::Script && $this->script === [] && is_array($short->script)) {
             $this->script = $short->script;
-            foreach ($this->selected as $value) {
-                if (($this->formats[$value] ?? null) === 'short') {
-                    $this->fields[$value] = $this->defaultFields(SocialPlatform::from($value));
-                }
-            }
+        }
+        // The export finished: on to Share to, as CapCut does.
+        if ($this->exporting !== null && $render?->id === $this->exporting && $render->status === SocialRenderStatus::Ready) {
+            $this->exporting = null;
+            $this->step = 'share';
+            $this->fields = [];
         }
         $posts = SocialPost::with('socialRender')->where('user_id', auth()->id())
             ->whereHas('socialRender', fn ($q) => $q->where('lesson_id', $this->lesson->id))
             ->latest('id')->limit(12)->get();
-        $busy = collect($renders)->filter()->contains(fn (SocialRender $r): bool => $r->status->isBusy())
-            || $posts->contains(fn (SocialPost $p): bool => $p->status->isBusy());
+        $busy = ($render?->status->isBusy() ?? false) || $posts->contains(fn (SocialPost $p): bool => $p->status->isBusy());
 
         return view('livewire.wizard.social-publish', [
             'platforms' => SocialPlatform::cases(),
             'accounts' => $this->accounts(),
-            'needed' => array_values($needed),
-            'renders' => $renders,
+            'current' => $format,
+            'render' => $render,
             'posts' => $posts,
             'busy' => $busy,
+            'poster' => $this->lesson->posterUrl(),
             'scenes' => ShortScript::narratedScenes($this->lesson)->map(fn ($s): array => [
                 'id' => (int) $s->id,
                 'label' => trim(($s->order + 1).'. '.($s->chapter_name ?: mb_substr((string) $s->script_segment, 0, 40))),

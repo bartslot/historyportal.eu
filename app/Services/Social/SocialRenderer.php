@@ -46,13 +46,13 @@ final class SocialRenderer
             $out = $work.'/out.'.$render->format->extension();
             $seconds = match ($render->format) {
                 SocialFormat::Short => $this->short($render, $lesson, $cut, $pictures, $work, $out),
-                SocialFormat::Full => $this->full($lesson, $cut, $pictures, $work, $out),
+                SocialFormat::Full => $this->full($render, $lesson, $cut, $pictures, $work, $out),
                 SocialFormat::Audio => $this->audio($lesson, $cut, $work, $out),
             };
             $path = "lessons/{$lesson->id}/social/{$render->format->value}-{$render->id}-".now()->format('YmdHis').'.'.$render->format->extension();
             Storage::disk('public')->put($path, (string) file_get_contents($out));
             $old = $render->path;
-            $render->update(['status' => SocialRenderStatus::Ready, 'path' => $path, 'seconds' => $seconds, 'error' => null]);
+            $render->update(['status' => SocialRenderStatus::Ready, 'progress' => 100, 'path' => $path, 'seconds' => $seconds, 'error' => null]);
             if ($old !== null && $old !== $path) {
                 Storage::disk('public')->delete($old);
             }
@@ -98,10 +98,12 @@ final class SocialRenderer
         }
         [$w, $h] = SocialFormat::Short->size();
 
-        return $cut->video($beats, $work.'/narration.wav', $w, $h, 30, $this->endCard($lesson, $pictures), $out);
+        $render->update(['progress' => 20]);
+
+        return $cut->video($beats, $work.'/narration.wav', $w, $h, 30, $this->endCard($lesson, $pictures), $out, $this->progress($render, 20));
     }
 
-    private function full(Lesson $lesson, SocialCut $cut, ScenePictures $pictures, string $work, string $out): float
+    private function full(SocialRender $render, Lesson $lesson, SocialCut $cut, ScenePictures $pictures, string $work, string $out): float
     {
         $scenes = $this->recordedScenes($lesson);
         $timing = $cut->joinAudio(array_map(fn (array $s): string => $s['audio'], $scenes), 0.6, $work.'/narration.wav');
@@ -121,7 +123,9 @@ final class SocialRenderer
         }
         [$w, $h] = SocialFormat::Full->size();
 
-        return $cut->video($beats, $work.'/narration.wav', $w, $h, 25, $this->endCard($lesson, $pictures), $out);
+        $render->update(['progress' => 5]);
+
+        return $cut->video($beats, $work.'/narration.wav', $w, $h, 25, $this->endCard($lesson, $pictures), $out, $this->progress($render, 5));
     }
 
     private function audio(Lesson $lesson, SocialCut $cut, string $work, string $out): float
@@ -130,6 +134,20 @@ final class SocialRenderer
         $cut->joinAudio(array_map(fn (array $s): string => $s['audio'], $scenes), 0.6, $work.'/narration.wav');
 
         return $cut->mp3($work.'/narration.wav', $out);
+    }
+
+    /** The export bar: from `$from` percent to 95 as the pictures are encoded, written at most every 5 points. */
+    private function progress(SocialRender $render, int $from): \Closure
+    {
+        $last = $from;
+
+        return function (float $done) use ($render, $from, &$last): void {
+            $pct = (int) floor($from + (95 - $from) * $done);
+            if ($pct >= $last + 5) {
+                $last = $pct;
+                $render->update(['progress' => $pct]);
+            }
+        };
     }
 
     /**

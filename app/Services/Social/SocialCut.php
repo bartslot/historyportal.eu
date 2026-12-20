@@ -87,8 +87,9 @@ final class SocialCut
      *
      * @param  list<array{image: string, seconds: float, move?: string, caption?: string|null}>  $beats
      * @param  array{image: ?string, title: string, link: string, seconds: float}|null  $endCard
+     * @param  \Closure(float): void|null  $progress  told after each beat how far the pictures are (0 to 1)
      */
-    public function video(array $beats, ?string $audio, int $width, int $height, int $fps, ?array $endCard, string $out): float
+    public function video(array $beats, ?string $audio, int $width, int $height, int $fps, ?array $endCard, string $out, ?\Closure $progress = null): float
     {
         if ($beats === []) {
             throw new RuntimeException('No pictures to make a video from.');
@@ -98,6 +99,9 @@ final class SocialCut
             $part = $this->workDir.sprintf('/beat-%04d.mp4', $i);
             $this->beat($beat, $width, $height, $fps, $part);
             $parts[] = $part;
+            if ($progress !== null) {
+                $progress(($i + 1) / count($beats));
+            }
         }
         if ($endCard !== null) {
             $part = $this->workDir.'/beat-end.mp4';

@@ -34,6 +34,30 @@ enum SocialPlatform: string
         };
     }
 
+    /**
+     * The platform's own logo, from Simple Icons (CC0), in resources/brand-logos. Skool has none there: its
+     * mark is the lettered wordmark, drawn in the component.
+     */
+    public function logo(): ?string
+    {
+        $file = resource_path("brand-logos/{$this->value}.svg");
+
+        return is_file($file) ? (string) file_get_contents($file) : null;
+    }
+
+    /** The tile behind the white logo, in the platform's brand colour (Instagram: its gradient). */
+    public function brandBackground(): string
+    {
+        return match ($this) {
+            self::TikTok => '#000000',
+            self::Instagram => 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)',
+            self::YouTube => '#FF0000',
+            self::Vimeo => '#1AB7EA',
+            self::Spotify => '#1ED760',
+            self::Skool => '#ffffff',
+        };
+    }
+
     /** oauth | feed | manual, see the class note. */
     public function connection(): string
     {

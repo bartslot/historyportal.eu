@@ -44,6 +44,7 @@ return new class extends Migration
             $table->text('caption')->nullable();
             $table->string('path')->nullable();
             $table->float('seconds')->nullable();
+            $table->unsignedTinyInteger('progress')->default(0);
             $table->text('error')->nullable();
             $table->timestamps();
             $table->index(['lesson_id', 'format']);
@@ -58,6 +59,7 @@ return new class extends Migration
             $table->string('title')->nullable();
             $table->text('caption')->nullable();
             $table->string('privacy', 32)->nullable();
+            $table->json('options')->nullable();
             $table->string('external_id')->nullable();
             $table->string('external_url')->nullable();
             $table->text('error')->nullable();

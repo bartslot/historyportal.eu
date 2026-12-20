@@ -49,9 +49,10 @@ final class TikTokPublisher implements Publisher
             'post_info' => [
                 'title' => mb_substr((string) $post->caption, 0, 2200),
                 'privacy_level' => $privacy,
-                'disable_comment' => false,
-                'disable_duet' => false,
-                'disable_stitch' => false,
+                // What the teacher allowed in the Share panel (TikTok asks for these to be the poster's choice).
+                'disable_comment' => ! ($post->options['comment'] ?? true),
+                'disable_duet' => ! ($post->options['duet'] ?? false),
+                'disable_stitch' => ! ($post->options['stitch'] ?? false),
                 'is_aigc' => true,
                 'brand_content_toggle' => false,
                 'brand_organic_toggle' => false,

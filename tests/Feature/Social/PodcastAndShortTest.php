@@ -97,16 +97,17 @@ class PodcastAndShortTest extends TestCase
         $this->get(route('settings.index'))->assertOk()->assertSee('Social accounts')->assertSee(route('social.podcast', $spotify->meta('feed_token')));
     }
 
-    public function test_the_dialog_writes_a_script_makes_the_short_and_posts_it(): void
+    public function test_export_then_share_like_capcut(): void
     {
         Queue::fake();
         $this->actingAs($this->teacher);
         SocialAccount::create(['user_id' => $this->teacher->id, 'platform' => 'skool', 'name' => 'h', 'meta' => ['community_url' => 'https://www.skool.com/h']]);
 
         $c = Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])
-            ->dispatch('social:open')->assertSet('open', true)
-            ->call('toggle', 'skool')->call('setFormat', 'skool', 'short')
+            ->dispatch('social:open')->assertSet('open', true)->assertSet('step', 'export')
+            ->call('chooseFormat', 'short')
             ->assertSee('Write the script')
+            ->call('export')->assertSet('notice', 'Write the script first.')
             ->call('writeScript');
         Queue::assertPushed(WriteShortScript::class);
 
@@ -115,20 +116,28 @@ class PodcastAndShortTest extends TestCase
         $render->update(['status' => SocialRenderStatus::Script, 'title' => 'The boy', 'caption' => 'Go? historyportal.eu/MARCO1',
             'script' => [['text' => 'Venice, 1271.', 'scene_id' => $this->scene->id], ['text' => 'Will he go?', 'scene_id' => $this->scene->id]]]);
         $c->call('$refresh')->assertSet('script.1.text', 'Will he go?')
-            ->assertSet('fields.skool.caption', 'Go? historyportal.eu/MARCO1')
             ->set('script.1.text', 'Will Marco go?')
-            ->call('make', 'short');
+            ->call('export')->assertSet('exporting', $render->id);
         Queue::assertPushed(RenderSocialCut::class, fn ($job) => $job->renderId === $render->id);
         $this->assertSame('Will Marco go?', $render->fresh()->script[1]['text']);
+        $c->assertSee('Exporting');
 
-        // Posting while the file is still being made: the post waits for it.
-        $c->call('post')->assertSet('selected', []);
+        // The export finishes: Share to opens by itself.
+        Storage::disk('public')->put('lessons/x/short.mp4', 'v');
+        $render->update(['status' => SocialRenderStatus::Ready, 'path' => 'lessons/x/short.mp4', 'progress' => 100]);
+        $c->call('$refresh')->assertSet('step', 'share')->assertSet('exporting', null);
+
+        // Spotify does not take a video; Skool does.
+        $c->call('pick', 'spotify')->assertSet('platform', '')
+            ->call('pick', 'skool')->assertSet('platform', 'skool')
+            ->assertSet('fields.skool.caption', 'Go? historyportal.eu/MARCO1')
+            ->call('share')->assertSet('notice', 'Sent to Skool.');
         $post = SocialPost::firstOrFail();
-        $this->assertSame(SocialPostStatus::Queued, $post->status);
-        Queue::assertNotPushed(PublishSocialPost::class);
+        $this->assertSame($render->id, $post->social_render_id);
+        Queue::assertPushed(PublishSocialPost::class, fn ($job) => $job->postId === $post->id);
 
-        // Making the short again leaves the posted one alone: a new render.
-        $c->call('make', 'short');
+        // Exporting the short again leaves the posted one alone: a new render.
+        $c->call('toExport')->call('export');
         $this->assertSame(2, SocialRender::where('format', 'short')->count());
         $this->assertSame($render->id, $post->fresh()->social_render_id);
 
@@ -141,15 +150,23 @@ class PodcastAndShortTest extends TestCase
         Queue::assertPushed(RenderSocialCut::class, 3);
     }
 
-    public function test_tiktok_needs_the_music_terms_and_other_teachers_cannot_open_the_dialog(): void
+    public function test_tiktok_needs_an_audience_and_the_music_terms_and_other_teachers_cannot_open_it(): void
     {
+        Queue::fake();
         $this->actingAs($this->teacher);
         SocialAccount::create(['user_id' => $this->teacher->id, 'platform' => 'tiktok', 'name' => 'hp', 'access_token' => 't', 'expires_at' => now()->addDay()]);
+        Storage::disk('public')->put('lessons/x/short.mp4', 'v');
+        SocialRender::create(['lesson_id' => $this->lesson->id, 'user_id' => $this->teacher->id, 'format' => 'short', 'status' => 'ready', 'path' => 'lessons/x/short.mp4']);
         \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['data' => ['creator_nickname' => 'hp', 'privacy_level_options' => ['SELF_ONLY']], 'error' => ['code' => 'ok']])]);
         Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])
-            ->call('toggle', 'tiktok')->assertSet('tiktok.nickname', 'hp')
-            ->call('post')->assertSet('notice', "Agree to TikTok's music terms first.")
-            ->set('tiktokConsent', true)->call('post')->assertSet('notice', 'Choose who can see it on TikTok.');
+            ->dispatch('social:open')->call('toShare')->assertSet('step', 'share')
+            ->call('pick', 'tiktok')->assertSet('tiktok.nickname', 'hp')->assertSee('Posting as')
+            ->call('share')->assertSet('notice', 'Choose who can see it on TikTok.')
+            ->set('fields.tiktok.privacy', 'SELF_ONLY')
+            ->call('share')->assertSet('notice', "Agree to TikTok's music terms first.")
+            ->set('tiktokConsent', true)->set('fields.tiktok.duet', true)
+            ->call('share')->assertSet('notice', 'Sent to TikTok.');
+        $this->assertSame(['comment' => true, 'duet' => true, 'stitch' => false], SocialPost::firstOrFail()->options);
 
         $this->actingAs(User::factory()->create());
         Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])->assertForbidden();
