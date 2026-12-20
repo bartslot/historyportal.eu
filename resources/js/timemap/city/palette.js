@@ -25,9 +25,10 @@ export const INK = '#3a2a1e';   // a shade darker than Astra's sepia: the target
 // Astra's starting palette, sampled off the look target (plan 1.3): bright cream plaster, pale terracotta.
 // They are material colours; the wash shader's light, drift and pooling bring the drawn pixels to the
 // target samples (lit plaster #fcf1df, roof #edbc95-#f7c29b, paving #f8efe6, street shadow #d1cecf).
-export const PLASTER = ['#fff7e8', '#fef3de', '#fbeed8', '#fff5e3', '#f9ead0', '#fef3de', '#fff7e8', '#fbeed8'];
+// Step 5: a step warmer, towards the target's cream and pale ochre plaster (lit #f6e6c3, ochre #f1d9ab).
+export const PLASTER = ['#fbf0d9', '#f8e9cb', '#f6e3bf', '#fcf3e0', '#f3ddb3', '#f9ecd2', '#fbf1dc', '#f5e1bb'];
 /** About one house in eight has an ochre or faded pink finish (pale, as everything in the target is). */
-export const PLASTER_RARE = ['#f1d3a4', '#eebf9f'];
+export const PLASTER_RARE = ['#efcf9c', '#ecc3a0'];
 export const ROOF = ['#eeaa7f', '#e9a174', '#f0b086', '#e3976c', '#f2b48b'];   // warm terracotta (target lit tiles #d98a5f-#e8a275 once the tile strokes are in)
 export const STONE = '#faebd3';          // travertine
 export const SAND = '#e6c88e';           // arena floor

@@ -190,20 +190,43 @@ void main() {
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  if (vMat < 0.5 && abs(fn.y) < 0.5) {
+  bool wall = vMat < 0.5 && abs(fn.y) < 0.5;
+  float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
+  if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
     col *= 1.0 - 0.13 * (1.0 - smoothstep(0.05, 0.75, vHeight));
-    float near = uMPerW > 0.0 ? 1.0 - smoothstep(60.0, 140.0, vW * uMPerW) : 0.0;
+    float near = 1.0 - smoothstep(60.0, 140.0, dist);
     vec3 q = vWorld * 0.9;
     float m = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 1.1) * 1.6) * sin(q.z * 1.9 + q.y * 1.3 + sin(q.x * 0.7) * 2.0)
             + 0.5 * sin((q.x - q.z) * 4.1 + q.y * 3.3);
     col *= 1.0 + near * 0.035 * m;
+    // the watercolour wash of the target's plaster: broad blooms of ochre that pool and fade, a few metres across,
+    // a little stronger towards the foot of the wall, never the same on two houses (world-anchored, so it holds still)
+    float mid = 1.0 - smoothstep(180.0, 420.0, dist);
+    vec3 r = vWorld * 0.31;
+    float bloom = sin(r.x * 1.3 + sin(r.y * 1.9 + r.z * 0.8) * 1.7 + 0.4) * sin(r.z * 1.1 + r.y * 1.7 + sin(r.x * 0.9) * 1.9 + 1.1);
+    bloom = smoothstep(-0.15, 0.75, bloom + 0.25 * (1.0 - smoothstep(0.0, 5.0, vHeight)));
+    col = mix(col, col * vec3(0.95, 0.89, 0.76), mid * 0.55 * bloom);
   }
-  // warm shade: the unlit side and the painted shadows lean to ochre and lose a little light
-  // a wall turned from the sun stays nearly paper-white, as the target's facades do: only a breath of the warm shade
-  float wallUnlit = (vMat < 0.5 && abs(fn.y) < 0.5) ? unlit * 0.45 : unlit;
-  float sh = clamp(max(wallUnlit, vShade * 0.9), 0.0, 1.0);
-  col *= mix(vec3(1.0), uShadeMul, sh);
+  // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
+  // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
+  float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
+  col *= mix(vec3(1.0), wall ? vec3(0.90, 0.83, 0.71) : uShadeMul, wall ? sh * 0.75 : sh);
+  if (wall) {
+    // pen hatching on a wall in shade: fine diagonal strokes, world-anchored along the wall, only while a stroke
+    // is a few pixels from the next (it fades out before it would turn to a grey mush)
+    vec2 tg = normalize(vec2(-fn.z, fn.x) + 1e-5);
+    float hcoord = (dot(vWorld.xz, tg) + vWorld.y) / 0.42;
+    float hw = max(fwidth(hcoord), 1e-5);
+    float hsee = smoothstep(3.5, 7.0, 1.0 / hw);
+    float stroke = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(hcoord) - 0.5)) / hw);
+    float broken = step(0.18, hash(floor(vec2(hcoord, vWorld.y * 0.3))));    // strokes break off now and then, as a pen's do
+    // in patches, as a hand hatches: where the wash pools, and towards a wall's ends, not as an even screen
+    vec3 z = vWorld * 0.22;
+    float zone = smoothstep(0.05, 0.55, sin(z.x * 1.7 + z.y * 0.9 + sin(z.z * 1.3) * 2.0) * sin(z.z * 1.5 - z.y * 0.7 + 0.8));
+    float hatch = hsee * stroke * broken * zone * smoothstep(0.35, 0.8, sh);
+    col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.5 * hatch);
+  }
 
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   col = mix(col, uHazeCol, haze * 0.92);
