@@ -51,7 +51,7 @@ export const WINDOW_BLANK = 0.1;     // share of window places left blank
 export const SHOP_DEPTH = 1.3;       // near ring: how deep a taberna's mouth is open
 export const SHUTTER_SHARE = 0.45;   // of windows
 const LIFT = 0.04;               // painted quads (windows) stand this far in front of the wall
-const BAND = 0.6;                // the darker wash under the eaves (the shadow of the overhang)
+const BAND = 1.0;                // the darker wash under the eaves (the shadow of the overhang; step 6: deeper, so it shows below the overhang from above, hatched near)
 const MAX_RISE = 3.0;            // a very deep roof flattens rather than towering
 
 /** A small seeded random in [0,1), so the same city is always built the same way (as city-fabric.js). */
@@ -251,16 +251,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // s metres along the edge, y up, o metres out of the wall (negative: into the house)
     return { len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
   };
-  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh) =>
-    quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade);
+  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) =>
+    quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade, mat);
   // the shadow of the overhang on the wall under it: near, deep under the eave and softer below; far, one band
   // The band stops a few centimetres under the roof: its top edge would lie in the roof plane, 0.45 m up the slope
   // from the eave, and show through the tiles as a broken pale line.
   const eaveBand = (w) => {
     const top = eaveY - 0.05;
-    if (!detail) { rect(w, 0, w.len, eaveY - BAND, top, bandCol); return; }
-    rect(w, 0, w.len, eaveY - BAND, eaveY - BAND * 0.55, bandSoft);
-    rect(w, 0, w.len, eaveY - BAND * 0.55, top, bandCol);
+    if (!detail) { rect(w, 0, w.len, eaveY - BAND, top, bandCol, 0, w.sh, MAT.band); return; }
+    rect(w, 0, w.len, eaveY - BAND, eaveY - BAND * 0.55, bandSoft, 0, w.sh, MAT.band);
+    rect(w, 0, w.len, eaveY - BAND * 0.55, top, bandCol, 0, w.sh, MAT.band);
   };
   // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
   // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.
@@ -316,7 +316,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         if (skip && skip.f === f && skip.k === k) continue;
         if (rand() < WINDOW_BLANK) continue;
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
-        const yb = groundY + f * FLOOR_H + 0.95;
+        const yb = groundY + f * FLOOR_H + 0.8;   // step 6: a little lower, so the deeper eave band clears the top row
         // shutters: 45% of windows, a pair or a single leaf, each on one of four hinge angles
         const has = randS() < SHUTTER_SHARE, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
         const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
@@ -553,17 +553,39 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if (i === street && w.len > 2.2) { streetWall(w); continue; }
     eaveBand(w);
     const holes = [];
+    const windowsBefore = windowCount;
     // No blank walls towards the eye: every exposed wall of a house people live in has its windows, the
     // side and back walls from the ground floor up where the house is tall enough for a lit ground floor.
     if (type === 'insula' && w.len >= 3) windows(w, 10, null, holes, 1, true);
     else if (type === 'shop' && w.len >= 3 && floors >= 2) windows(w, 4, null, holes, 1, true);
-    else if (type === 'domus' && w.len >= 5 && floors >= 2 && w.len < 40) windows(w, 2, null, holes, 1, true);
+    else if (type === 'domus' && w.len >= 5 && floors >= 2 && w.len < 40) windows(w, clamp(Math.floor(w.len / 4), 2, 5), null, holes, 1, true);
     if (detail && holes.length) { rect(w, 0, w.len, y0, groundY + FLOOR_H, wallCol); holedRect(w, 0, w.len, groundY + FLOOR_H, eaveY - BAND, wallCol, holes); }
     else rect(w, 0, w.len, y0, eaveY - BAND, wallCol);
     if (type === 'insula') { /* windows done */ }
     else if (type === 'warehouse' && w.len >= 5) {
       const k = clamp(Math.floor(w.len / 3.2), 1, 4);
       for (let j = 0; j < k; j++) rect(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_, LIFT);
+    } else if (windowCount === windowsBefore && w.len >= 3) {
+      // No blank cream planes (step 6): a wall that got no windows (a low house, a court house's outer wall) has small
+      // high windows, one every few metres, and a long one a door with its pen frame.
+      const k = clamp(Math.floor(w.len / 3.6), 1, 8);
+      const top = eaveY - BAND - 0.25;
+      for (let j = 0; j < k; j++) {
+        const mid = (w.len / k) * (j + 0.5);
+        if (w.len >= 7 && Math.abs(mid - w.len / 2) < 1.2) continue;
+        rect(w, mid - 0.26, mid + 0.26, top - 0.62, top, window_, LIFT);
+        if (detail) for (const [p, q] of [[[mid - 0.26, top - 0.62], [mid + 0.26, top - 0.62]], [[mid - 0.26, top], [mid + 0.26, top]]]) ink(w.at(p[0], p[1], LIFT + 0.01), w.at(q[0], q[1], LIFT + 0.01), 'fine');
+      }
+      if (w.len >= 7) {
+        const dh = Math.min(2.1, top - 0.8 - groundY);
+        if (dh > 1.6) {
+          rect(w, w.len / 2 - 0.55, w.len / 2 + 0.55, groundY, groundY + dh, dark, LIFT);
+          if (detail) {
+            const c = [w.at(w.len / 2 - 0.55, groundY, LIFT + 0.01), w.at(w.len / 2 - 0.55, groundY + dh, LIFT + 0.01), w.at(w.len / 2 + 0.55, groundY + dh, LIFT + 0.01), w.at(w.len / 2 + 0.55, groundY, LIFT + 0.01)];
+            for (let q = 0; q < 3; q++) ink(c[q], c[q + 1], 'frame');
+          }
+        }
+      }
     }
   }
 

@@ -23,15 +23,15 @@ const POOL = 0.06;
 /** Roof tile module in metres: the target's tile is about 0.45 m across (step 4 review); a touch more so it reads. */
 export const TILE_W = 0.48;
 export const TILE_COURSE = 0.42;
-/** The roof field's course: a tile shows this much of its length, a little longer than a real one, as the target draws them. */
-export const FIELD_COURSE = 0.62;
+/** The roof field's course: a tile shows this much of its length (step 6: shorter, so a near roof reads as the target's fine rows). */
+export const FIELD_COURSE = 0.52;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5 };
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6 };   // band: the shadow under an eave (hatched near)
 
 /** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
-export const HAZE_M = [550, 2800];
+export const HAZE_M = [650, 3600];   // step 6: the far town keeps its colour longer, as the target's does
 export const INK_FADE_M = [500, 1300];
 
 /**
@@ -140,6 +140,11 @@ float drift(vec3 q) {
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
 
@@ -154,31 +159,39 @@ void main() {
   vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
 
   if (abs(vMat - 1.0) < 0.5) {
-    // The roof field: rounded tiles, one per cell, their lower ends a scalloped line across the slope.
+    // The roof field, drawn as the target's pen draws a near roof: every curved tile a little barrel, lit on its round
+    // and darker into the joints, its lower end a scalloped arc, and a fine pen line along that arc and up every joint
+    // (the course lines the target inks one by one). Tile to tile the clay varies. Everything fades with the size of
+    // a course on screen, so a far roof is a calm wash.
     vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
     vec2 fw = max(fwidth(t), vec2(1e-5));
     float seeU = smoothstep(3.0, 8.0, 1.0 / fw.x);       // a tile's width, in pixels
     float seeV = smoothstep(3.0, 8.0, 1.0 / fw.y);       // a course, in pixels
+    float inkSee = smoothstep(6.0, 12.0, min(1.0 / fw.x, 1.0 / fw.y));   // the pen only where a tile is a dozen pixels
     float fx = fract(t.x + 0.5) - 0.5;                    // 0 on the crown of a tile, +-0.5 between two
     float fy = fract(t.y);
-    // Rows of curved tiles: a firm line up the slope between two columns, and across each column the
-    // tile's rounded lower end, a shallow arc from joint to joint.
-    float lip = 0.08 + 0.17 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
+    float lip = 0.08 + 0.2 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
     float dv = (fy - lip) / fw.y;                         // pixels above the lip line
     float dvUp = (fy + 1.0 - lip) / fw.y;                 // the same line of the course below, seen from the top of a cell
-    float stroke = 1.0 - smoothstep(0.45, 1.35, min(abs(dv), abs(dvUp)));
-    float under = smoothstep(-0.22, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
-    float joint = 1.0 - smoothstep(0.5, 1.5, (0.5 - abs(fx)) / fw.x);       // between two columns
-    float crown = cos(fx * 6.2832);                                         // light on the round of the tile
-    float tint = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0))) - 0.5;       // tile to tile
+    float stroke = 1.0 - smoothstep(0.35, 1.15, min(abs(dv), abs(dvUp)));
+    float under = smoothstep(-0.25, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
+    float joint = 1.0 - smoothstep(0.35, 1.2, (0.5 - abs(fx)) / fw.x);      // between two columns
+    float barrel = sqrt(max(0.0, 1.0 - 4.0 * fx * fx));                     // 1 on the crown, 0 in the joint
+    float rise = smoothstep(0.0, 0.55, fy - lip) * (1.0 - smoothstep(0.55, 1.0, fy));   // the tile body between two lips
+    vec2 cell = floor(vec2(t.x + 0.5, t.y - lip + 1.0));
+    float tint = hash(cell) - 0.5;
+    float tint2 = hash(cell + 17.3) - 0.5;
     float see = min(seeU, seeV);
-    // tile to tile the fired clay varies: some a deeper red, some paler and yellower (the target's roofs are mottled)
-    float tint2 = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0)) + 17.3) - 0.5;
-    col *= 1.0 + seeU * 0.10 * crown + see * 0.12 * tint;
-    col *= mix(vec3(1.0), vec3(1.0 + 0.05 * tint2, 1.0 - 0.07 * tint2, 1.0 - 0.10 * tint2), see);
-    col *= 1.0 - see * 0.2 * under;
-    col = mix(col, col * vec3(0.52, 0.36, 0.30), see * 0.72 * stroke);
-    col = mix(col, col * vec3(0.56, 0.40, 0.34), seeU * 0.66 * joint);
+    col *= 1.0 + seeU * (0.16 * barrel - 0.07) + see * 0.16 * tint;
+    col *= 1.0 + see * 0.06 * rise * barrel;                                      // a glint on the round
+    // the fired clay: some tiles a deeper red, some paler and yellower
+    col *= mix(vec3(1.0), vec3(1.0 + 0.07 * tint2, 1.0 - 0.09 * tint2, 1.0 - 0.13 * tint2), see);
+    col *= 1.0 - see * 0.24 * under;
+    // the pen: dark sepia, a hair under a pixel and a half
+    vec3 pen = col * vec3(0.30, 0.20, 0.15);
+    col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
+    col = mix(col, pen, inkSee * 0.78 * stroke);
+    col = mix(col, pen, inkSee * 0.62 * joint);
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
@@ -190,7 +203,8 @@ void main() {
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  bool wall = vMat < 0.5 && abs(fn.y) < 0.5;
+  bool band = abs(vMat - 6.0) < 0.5;
+  bool wall = (vMat < 0.5 || band) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
@@ -213,23 +227,43 @@ void main() {
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
   col *= mix(vec3(1.0), wall ? vec3(0.90, 0.83, 0.71) : uShadeMul, wall ? sh * 0.75 : sh);
   if (wall) {
-    // pen hatching on a wall in shade: fine diagonal strokes, world-anchored along the wall, only while a stroke
-    // is a few pixels from the next (it fades out before it would turn to a grey mush)
+    // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
+    // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
+    // overhang, as the target's pen lays it), and on walls in shade, in patches, as a hand hatches.
     vec2 tg = normalize(vec2(-fn.z, fn.x) + 1e-5);
-    float hcoord = (dot(vWorld.xz, tg) + vWorld.y) / 0.42;
-    float hw = max(fwidth(hcoord), 1e-5);
-    float hsee = smoothstep(3.5, 7.0, 1.0 / hw);
-    float stroke = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(hcoord) - 0.5)) / hw);
-    float broken = step(0.18, hash(floor(vec2(hcoord, vWorld.y * 0.3))));    // strokes break off now and then, as a pen's do
-    // in patches, as a hand hatches: where the wash pools, and towards a wall's ends, not as an even screen
+    float along = dot(vWorld.xz, tg);
+    // the strokes keep a pen's spacing on screen: two octaves of spacing in metres, blended by distance, so a
+    // near wall and one 150 m off are hatched alike (a few pixels apart), and it all goes past 260 m
+    float lvl = log2(max(dist, 8.0) / 16.0);
+    float l0 = floor(lvl), lf = fract(lvl);
+    float hatchAt[2];
+    for (int k = 0; k < 2; k++) {
+      float sp = 0.055 * exp2(l0 + float(k));
+      float hc = (along + vWorld.y) / sp;
+      float hw = max(fwidth(hc), 1e-5);
+      float st = 1.0 - smoothstep(0.3, 1.05, (0.5 - abs(fract(hc) - 0.5)) / hw);
+      float br = step(0.16, hash(floor(vec2(hc, vWorld.y * 0.6 / sp * 0.17))));   // strokes break off now and then, as a pen's do
+      hatchAt[k] = st * br * smoothstep(2.0, 3.5, 1.0 / hw);
+    }
+    float strokes = mix(hatchAt[0], hatchAt[1], smoothstep(0.0, 1.0, lf)) * (1.0 - smoothstep(180.0, 260.0, dist));
     vec3 z = vWorld * 0.22;
-    float zone = smoothstep(0.05, 0.55, sin(z.x * 1.7 + z.y * 0.9 + sin(z.z * 1.3) * 2.0) * sin(z.z * 1.5 - z.y * 0.7 + 0.8));
-    float hatch = hsee * stroke * broken * zone * smoothstep(0.35, 0.8, sh);
-    col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.5 * hatch);
+    float zone = mix(0.6, 1.0, smoothstep(0.0, 0.5, sin(z.x * 1.7 + z.y * 0.9 + sin(z.z * 1.3) * 2.0) * sin(z.z * 1.5 - z.y * 0.7 + 0.8)));
+    float hatch = strokes * max(band ? 1.0 : 0.0, zone * smoothstep(0.2, 0.6, sh));
+    col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
+    // near: the odd crack in old plaster, a fine wandering pen line in a few places of a wall
+    float crackSee = 1.0 - smoothstep(35.0, 70.0, dist);
+    if (crackSee > 0.0 && !band) {
+      vec2 cq = vec2(along * 1.5, vWorld.y * 0.7);
+      float place = smoothstep(0.8, 0.86, vnoise(vec2(along, vWorld.y) * 0.17 + 3.1)) * step(0.6, hash(floor(vec2(along, vWorld.y) / 7.0)));
+      float n = vnoise(cq) * 0.65 + vnoise(cq * 2.7 + 5.3) * 0.35;
+      float cw = max(fwidth(n), 1e-5);
+      float crack = 1.0 - smoothstep(0.3, 0.9, abs(n - 0.5) / cw);
+      col = mix(col, col * vec3(0.55, 0.45, 0.36), crackSee * place * crack * 0.7);
+    }
   }
 
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
-  col = mix(col, uHazeCol, haze * 0.92);
+  col = mix(col, uHazeCol, haze * 0.85);
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
