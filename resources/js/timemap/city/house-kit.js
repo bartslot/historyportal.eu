@@ -179,6 +179,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // One triangle, wound so its normal agrees with `hint`; flat normal stored per vertex.
   // colour: one THREE.Color, or three (one per corner) for a wash that runs across the face.
   // mat: what the surface is (MAT); uv: roof-local metres per corner, for roofs.
+  let roundAbout = null;   // [x, y, z, k]: foliage made while set gets ball normals about this point (y stretched by k)
   const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
     let [ca, cb, cc] = Array.isArray(colour) ? colour : [colour, colour, colour];
     let [ua, ub, uc] = uv ?? [null, null, null];
@@ -189,7 +190,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     nrm = nrm.map((v) => v / len);
     for (const [p, colour, t] of [[a, ca, ua], [b, cb, ub], [c, cc, uc]]) {
       pos.push(p[0], p[1], p[2]);
-      nor.push(nrm[0], nrm[1], nrm[2]);
+      if (roundAbout && mat === MAT.foliage) {
+        // a bush shaded as a ball about its middle (step 7): the wash then draws its outline, not facets
+        const d = [p[0] - roundAbout[0], (p[1] - roundAbout[1]) * roundAbout[3], p[2] - roundAbout[2]], l = Math.hypot(...d) || 1;
+        nor.push(d[0] / l, d[1] / l, d[2] / l);
+      } else nor.push(nrm[0], nrm[1], nrm[2]);
       col.push(colour.r, colour.g, colour.b);
       hgt.push(Math.max(0, p[1] - groundY));
       shd.push(shade);
@@ -255,6 +260,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) =>
     quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade, mat);
+  // A painted opening (far houses): ruv runs 0..1 across and up it, so the wash paints a stone frame, a pen line round
+  // it and the glazing bars by its size on screen (wash-material.js MAT.window), and the wall's hatching stays off it.
+  const pane = (w, s0, s1, yb, yt, colour, o = LIFT, mat = MAT.window) => {
+    const a = w.at(s0, yb, o), b = w.at(s1, yb, o), c = w.at(s1, yt, o), d = w.at(s0, yt, o);
+    tri(a, b, c, w.out, colour, w.sh, mat, [[0, 0], [1, 0], [1, 1]]);
+    tri(a, c, d, w.out, colour, w.sh, mat, [[0, 0], [1, 1], [0, 1]]);
+  };
   // the shadow of the overhang on the wall under it: near, deep under the eave and softer below; far, one band
   // The band stops a few centimetres under the roof: its top edge would lie in the roof plane, 0.45 m up the slope
   // from the eave, and show through the tiles as a broken pale line.
@@ -287,13 +299,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const along = w.dir, back = [-along[0], 0, -along[2]];
     for (const h of holes) {
       const d = -h.depth;
-      rect(w, h.s0, h.s1, h.y0, h.y1, h.back, d, 1);
+      // the back of the recess: a bare one (a side or back wall past the eave ring) is painted as a window, frame and
+      // bars by the wash (MAT.window), and gets its pen line round the mouth, so it never reads as a brown patch
+      if (h.bare) pane(w, h.s0, h.s1, h.y0, h.y1, h.back, d);
+      else rect(w, h.s0, h.s1, h.y0, h.y1, h.back, d, 1, MAT.opening);
       quad(w.at(h.s0, h.y0), w.at(h.s0, h.y0, d), w.at(h.s0, h.y1, d), w.at(h.s0, h.y1), along, side, w.sh);
       quad(w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s1, h.y1, d), w.at(h.s1, h.y1), back, side, w.sh);
       quad(w.at(h.s0, h.y1), w.at(h.s1, h.y1), w.at(h.s1, h.y1, d), w.at(h.s0, h.y1, d), [0, -1, 0], under, 1);
       quad(w.at(h.s0, h.y0), w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s0, h.y0, d), UP, sill, w.sh);
       const c = [w.at(h.s0, h.y0, 0.02), w.at(h.s1, h.y0, 0.02), w.at(h.s1, h.y1, 0.02), w.at(h.s0, h.y1, 0.02)];
-      if (!h.bare) for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'frame');
+      for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], h.bare ? 'fine' : 'frame');
       if (h.frame) {
         // a pale stone surround, painted a hair proud of the wall: two jambs and a lintel a little wider
         const fw = 0.12, o = 0.012;
@@ -345,10 +360,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
             for (const [p, q] of placeShutter(pieces.box, w, mid, yb, HALF, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
           }
         } else {
-          rect(w, mid - HALF, mid + HALF, yb, yb + WINDOW_H, window_, LIFT);
+          pane(w, mid - HALF, mid + HALF, yb, yb + WINDOW_H, window_);
           for (const [side, angle] of plainFar ? [] : leaves) {      // far side walls: the window alone
-            if (angle >= 90) rect(w, mid + side * (HALF + 0.04) + Math.min(0, side) * 0.32, mid + side * (HALF + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + WINDOW_H + 0.03, timber, LIFT);
-            else rect(w, mid + Math.min(0, side) * HALF, mid + Math.max(0, side) * HALF, yb, yb + WINDOW_H, timber, LIFT * 1.5);
+            if (angle >= 90) rect(w, mid + side * (HALF + 0.04) + Math.min(0, side) * 0.32, mid + side * (HALF + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + WINDOW_H + 0.03, timber, LIFT, w.sh, MAT.timber);
+            else rect(w, mid + Math.min(0, side) * HALF, mid + Math.max(0, side) * HALF, yb, yb + WINDOW_H, timber, LIFT * 1.5, w.sh, MAT.timber);
           }
         }
       }
@@ -410,9 +425,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // near, a taberna is open a good step deep, with its floor, a stone frame round the mouth, and its wares
       const shop = detail === 1 && op.kind === 'taberna';
       const deep = shop ? SHOP_DEPTH : RECESS;
-      rect(w, op.s0, op.s1, groundY, openTop, shop ? shopDeep : dark, -deep, 1);                    // the dark inside
-      quad(w.at(op.s0, groundY), w.at(op.s0, groundY, -deep), w.at(op.s0, openTop, -deep), w.at(op.s0, openTop), w.at(1, 0, 0).map((v, j) => v - w.at(0, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh);
-      quad(w.at(op.s1, groundY), w.at(op.s1, groundY, -deep), w.at(op.s1, openTop, -deep), w.at(op.s1, openTop), w.at(0, 0, 0).map((v, j) => v - w.at(1, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh);
+      rect(w, op.s0, op.s1, groundY, openTop, shop ? shopDeep : dark, -deep, 1, MAT.opening);                    // the dark inside
+      quad(w.at(op.s0, groundY), w.at(op.s0, groundY, -deep), w.at(op.s0, openTop, -deep), w.at(op.s0, openTop), w.at(1, 0, 0).map((v, j) => v - w.at(0, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh, shop ? MAT.opening : MAT.plaster);
+      quad(w.at(op.s1, groundY), w.at(op.s1, groundY, -deep), w.at(op.s1, openTop, -deep), w.at(op.s1, openTop), w.at(0, 0, 0).map((v, j) => v - w.at(1, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh, shop ? MAT.opening : MAT.plaster);
       quad(w.at(op.s0, openTop), w.at(op.s1, openTop), w.at(op.s1, openTop, -deep), w.at(op.s0, openTop, -deep), [0, -1, 0], soffit, 1);
       if (shop) {
         quad(w.at(op.s0, groundY + 0.03), w.at(op.s1, groundY + 0.03), w.at(op.s1, groundY + 0.03, -deep), w.at(op.s0, groundY + 0.03, -deep), UP, floorCol, 0.5);
@@ -505,7 +520,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           ink(w.at(s0, yb + T + RH + 0.04, D), w.at(s1, yb + T + RH + 0.04, D), 'side');
           ink(w.at(s0, yb - 0.02, D + 0.02), w.at(s1, yb - 0.02, D + 0.02), 'side');
         } else {
-          rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1);
+          rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1, MAT.opening);
           quad(w.at(s0, yb + T, 0), w.at(s1, yb + T, 0), w.at(s1, yb + T, D), w.at(s0, yb + T, D), UP, timber, 0, MAT.timber);          // deck
           quad(w.at(s0, yb, 0), w.at(s1, yb, 0), w.at(s1, yb, D), w.at(s0, yb, D), [0, -1, 0], timberDark, 1, MAT.timber);
           rect(w, s0, s1, yb, yb + T + RH, timber, D);                                                                     // front rail
@@ -527,10 +542,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (floors >= 2) holedRect(w, 0, w.len, yS, bandY, plaster, detail ? holes : []);
     } else if (type === 'domus') {
       // one or two small high windows; the wall stays blank
-      if (floors >= 2) for (const f of w.len > 8 ? [0.25, 0.75] : [0.3]) rect(w, w.len * f - 0.28, w.len * f + 0.28, eaveY - 2.0, eaveY - 1.35, window_, LIFT);
+      if (floors >= 2) for (const f of w.len > 8 ? [0.25, 0.75] : [0.3]) pane(w, w.len * f - 0.28, w.len * f + 0.28, eaveY - 2.0, eaveY - 1.35, window_);
     } else if (floors >= 2) {
       const k = clamp(Math.floor(w.len / 2.6), 1, 6);
-      for (let j = 0; j < k; j++) rect(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_, LIFT);
+      for (let j = 0; j < k; j++) pane(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_);
     }
   };
 
@@ -571,14 +586,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const yb = groundY + (eaveY - BAND - groundY) * r - 1.8, yt = yb + 3.4;
         for (let j = 0; j < k; j++) {
           const mid = (w.len / k) * (j + 0.5);
-          rect(w, mid - 0.9, mid + 0.9, yb, yt, dark, LIFT);
+          rect(w, mid - 0.9, mid + 0.9, yb, yt, dark, LIFT, w.sh, MAT.opening);
           if (detail) for (const [p, q] of [[[mid - 0.9, yb], [mid - 0.9, yt]], [[mid + 0.9, yb], [mid + 0.9, yt]], [[mid - 0.9, yt], [mid, yt + 0.5]], [[mid, yt + 0.5], [mid + 0.9, yt]]]) ink(w.at(p[0], p[1], LIFT + 0.01), w.at(q[0], q[1], LIFT + 0.01), 'frame');
-          else tri(w.at(mid - 0.9, yt, LIFT), w.at(mid + 0.9, yt, LIFT), w.at(mid, yt + 0.6, LIFT), w.out, dark, 1);
+          else tri(w.at(mid - 0.9, yt, LIFT), w.at(mid + 0.9, yt, LIFT), w.at(mid, yt + 0.6, LIFT), w.out, dark, 1, MAT.opening);
         }
       }
     } else if (type === 'warehouse' && w.len >= 5) {
       const k = clamp(Math.floor(w.len / 3.2), 1, 4);
-      for (let j = 0; j < k; j++) rect(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_, LIFT);
+      for (let j = 0; j < k; j++) pane(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_);
     } else if (windowCount === windowsBefore && w.len >= 3) {
       // No blank cream planes (step 6): a wall that got no windows (a low house, a court house's outer wall) has small
       // high windows, one every few metres, and a long one a door with its pen frame.
@@ -587,13 +602,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let j = 0; j < k; j++) {
         const mid = (w.len / k) * (j + 0.5);
         if (w.len >= 7 && Math.abs(mid - w.len / 2) < 1.2) continue;
-        rect(w, mid - 0.26, mid + 0.26, top - 0.62, top, window_, LIFT);
+        pane(w, mid - 0.26, mid + 0.26, top - 0.62, top, window_);
         if (detail) for (const [p, q] of [[[mid - 0.26, top - 0.62], [mid + 0.26, top - 0.62]], [[mid - 0.26, top], [mid + 0.26, top]]]) ink(w.at(p[0], p[1], LIFT + 0.01), w.at(q[0], q[1], LIFT + 0.01), 'fine');
       }
       if (w.len >= 7) {
         const dh = Math.min(2.1, top - 0.8 - groundY);
         if (dh > 1.6) {
-          rect(w, w.len / 2 - 0.55, w.len / 2 + 0.55, groundY, groundY + dh, dark, LIFT);
+          rect(w, w.len / 2 - 0.55, w.len / 2 + 0.55, groundY, groundY + dh, dark, LIFT, w.sh, MAT.opening);
           if (detail) {
             const c = [w.at(w.len / 2 - 0.55, groundY, LIFT + 0.01), w.at(w.len / 2 - 0.55, groundY + dh, LIFT + 0.01), w.at(w.len / 2 + 0.55, groundY + dh, LIFT + 0.01), w.at(w.len / 2 + 0.55, groundY, LIFT + 0.01)];
             for (let q = 0; q < 3; q++) ink(c[q], c[q + 1], 'frame');
@@ -864,14 +879,17 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const levels = [[0.55, y0 + hh * 0.05, low], [1.0, y0 + hh * 0.38, colour], [0.85, y0 + hh * 0.68, colour], [0.45, y0 + hh * 0.92, top]];
     const rings = levels.map(([f, y]) => Array.from({ length: K }, (_, k) => at(k, f, y)));
     const foot = P(u, v, y0), apex = P(u, v, y0 + hh);
+    const centre = P(u, v, y0 + hh * 0.45);
+    roundAbout = [centre[0], centre[1], centre[2], r / Math.max(0.3, hh * 0.5)];
     for (let k = 0; k < K; k++) {
       const j = (k + 1) % K;
       const out = sub(rings[1][k], foot);
       tri(rings[0][k], rings[0][j], foot, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
       for (let q = 0; q < 3; q++) quad(rings[q][k], rings[q][j], rings[q + 1][j], rings[q + 1][k], [out[0], q - 0.5, out[2]], levels[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
       tri(rings[3][k], rings[3][j], apex, [0, 1, 0], top, 0, MAT.foliage);
-      if (detail) ink(rings[1][k], rings[1][j], 'fine');
+      // step 7: no pen strokes round its waist (they read as loose strokes across the leaves): the wash outlines it
     }
+    roundAbout = null;
   };
 
   // A roof that is a ring round an open court: slopes out to the eaves and in to the opening.

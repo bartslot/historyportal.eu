@@ -37,9 +37,11 @@ void main() {
   vec3 s0 = aStart, s1 = aEnd;
   #ifdef HIDE_NEAR
     // the house rises from its ground as its wash does (wash-material.js, uRise)
-    float g0 = texelFetch(uGroundY, ivec2(int(aHid + 0.5), 0), 0).r;
-    s0.y = g0 + (s0.y - g0) * uRise;
-    s1.y = g0 + (s1.y - g0) * uRise;
+    if (uRise < 0.9999) {
+      float g0 = texelFetch(uGroundY, ivec2(int(aHid + 0.5), 0), 0).r;
+      s0.y = g0 + (s0.y - g0) * uRise;
+      s1.y = g0 + (s1.y - g0) * uRise;
+    }
   #endif
   vec4 a = projectionMatrix * modelViewMatrix * vec4(s0, 1.0);
   vec4 b = projectionMatrix * modelViewMatrix * vec4(s1, 1.0);

@@ -122,7 +122,7 @@ describe('house detail levels', () => {
     }
   });
 
-  it('marks roofs for the tile field, in metres from the eave, and nothing else', () => {
+  it('marks roofs for the tile field, in metres from the eave, and painted windows 0..1, nothing else', () => {
     const h = buildHouse(lot({ shared: [] }), 0, []);
     let roofs = 0;
     for (let i = 0; i < h.mats.length; i++) {
@@ -133,6 +133,9 @@ describe('house detail levels', () => {
         expect(v).toBeLessThan(12);
         expect(Math.abs(u)).toBeLessThan(12);
         expect(h.normals[i * 3 + 1]).toBeGreaterThan(0.9);       // a roof slope
+      } else if (h.mats[i] === MAT.window) {
+        // step 7: a painted window carries 0..1 across and up it (the wash paints its frame from that)
+        expect(u >= 0 && u <= 1 && v >= 0 && v <= 1).toBe(true);
       } else expect(u === 0 && v === 0).toBe(true);
     }
     expect(roofs).toBeGreaterThanOrEqual(12);

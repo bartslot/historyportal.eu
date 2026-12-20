@@ -28,7 +28,7 @@ export const FIELD_COURSE = 0.52;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6 };   // band: the shadow under an eave (hatched near)
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 
 /** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
 export const HAZE_M = [650, 3600];   // step 6: the far town keeps its colour longer, as the target's does
@@ -58,7 +58,8 @@ export const createCityUniforms = () => ({
   uShadeMul: { value: shadeMultiplier() },
   uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
-  uRise: { value: 1 },                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
+  uRise: { value: 1 },
+  uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
 /** What full shade multiplies a colour by: SHADE_WARM, read as a filter (white paper in shade). */
@@ -108,7 +109,7 @@ void main() {
   #else
     float g0 = p.y - height;
   #endif
-  p.y = g0 + (p.y - g0) * uRise;
+  if (uRise < 0.9999) p.y = g0 + (p.y - g0) * uRise;   // risen, the sum is left alone: its rounding put coplanar quads at odds
   vec4 wp = modelMatrix * vec4(p, 1.0);
   vWorld = wp.xyz;
   vHint = mat3(modelMatrix) * n;
@@ -133,6 +134,7 @@ uniform float uFade;
 uniform vec3 uSunDir;
 uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
+uniform vec3 uEye;
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
@@ -160,11 +162,15 @@ void main() {
 
   vec3 fn = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (dot(fn, vHint) < 0.0) fn = -fn;
+  bool leaf = abs(vMat - 4.0) < 0.5;
+  // foliage is shaded round, from its stored (smooth, ball-shaped) normals, not by facet: a drawn crown, not a gem
+  if (leaf) fn = normalize(vHint);
 
   float d = dot(fn, normalize(uSunDir));
   float s1 = smoothstep(-0.3, 0.1, d);       // the sun stands at 50 degrees: a wall that looks north or west is lit
   float s2 = smoothstep(0.15, 0.42, d);
   float unlit = 1.0 - mix(mix(0.0, 0.55, s1), 1.0, s2);
+  if (leaf) unlit = 1.0 - smoothstep(-0.35, 0.55, d);       // one soft fall of light over each lobe
 
   vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
 
@@ -174,7 +180,8 @@ void main() {
     // (the course lines the target inks one by one). Tile to tile the clay varies. Everything fades with the size of
     // a course on screen, so a far roof is a calm wash.
     vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
-    vec2 fw = max(fwidth(t), vec2(1e-5));
+    // the true size of a tile on screen (gradient length, not |dx|+|dy|, which halves it on a slope seen at an angle)
+    vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(1e-5));
     float seeU = smoothstep(3.0, 8.0, 1.0 / fw.x);       // a tile's width, in pixels
     float seeV = smoothstep(3.0, 8.0, 1.0 / fw.y);       // a course, in pixels
     float inkSee = smoothstep(6.0, 12.0, min(1.0 / fw.x, 1.0 / fw.y));   // the pen only where a tile is a dozen pixels
@@ -201,7 +208,11 @@ void main() {
     vec3 pen = col * vec3(0.30, 0.20, 0.15);
     col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
     col = mix(col, pen, inkSee * 0.78 * stroke);
-    col = mix(col, pen, inkSee * 0.62 * joint);
+    // a slope seen at a sharp angle squeezes its courses under a pixel long before its columns: the joints up the
+    // slope and the barrels then still show, by their own width on screen, and the squeezed courses leave their tone
+    float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
+    col = mix(col, pen, max(inkSee, seeJ * (1.0 - seeV)) * 0.62 * joint);
+    col *= 1.0 - 0.07 * seeU * (1.0 - seeV);
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
@@ -210,6 +221,31 @@ void main() {
     float f = fract(t);
     float joint = 1.0 - smoothstep(0.5, 1.5, min(f, 1.0 - f) / fw);
     col = mix(col, col * vec3(0.62, 0.50, 0.46), see * 0.7 * joint);
+  }
+
+  if (abs(vMat - 7.0) < 0.5) {
+    // A painted window (far houses): ruv is 0..1 across and up it. A stone frame round a dark opening that is
+    // deepest under its head, a pen line round the frame and round the glass, and, once the window is a dozen pixels
+    // tall, a mullion and a transom. Every line drawn with screen derivatives, so it holds at any size.
+    vec2 q = vRuv;
+    vec2 fwq = max(fwidth(q), vec2(1e-5));
+    float wpx = 1.0 / fwq.y;                                 // the window's height on screen, in pixels
+    vec2 e = min(q, 1.0 - q);                                // distance to the window's edge, 0..0.5
+    vec2 fr = vec2(0.13, 0.09);                              // the frame's width, as a share of the window
+    float inFrame = 1.0 - (1.0 - step(e.x, fr.x)) * (1.0 - step(e.y, fr.y));
+    float see = smoothstep(4.0, 9.0, wpx);
+    vec3 frameCol = vec3(0.80, 0.70, 0.54);
+    vec3 glass = col * mix(0.62, 1.05, smoothstep(0.1, 0.85, 1.0 - q.y));   // dark under the head, lighter at the sill
+    col = mix(col, mix(glass, frameCol, inFrame), see);
+    // pen: round the outside, and round the glass
+    vec2 dOut = e / fwq;                                     // pixels to the outer edge
+    vec2 dIn = abs(e - fr) / fwq;                            // pixels to the frame's inner edge
+    float penOut = 1.0 - smoothstep(0.4, 1.3, min(dOut.x, dOut.y));
+    float inner = (1.0 - smoothstep(0.4, 1.1, min(mix(1e3, dIn.x, step(fr.y, e.y)), mix(1e3, dIn.y, step(fr.x, e.x)))));
+    float bars = smoothstep(10.0, 18.0, wpx) * (1.0 - inFrame) * (1.0 - smoothstep(0.35, 1.0, min(abs(q.x - 0.5) / fwq.x, abs(q.y - 0.62) / fwq.y)));
+    vec3 pen = vec3(0.16, 0.10, 0.07);
+    col = mix(col, pen, smoothstep(2.5, 5.0, wpx) * 0.85 * penOut);
+    col = mix(col, pen, see * 0.7 * max(inner, bars));
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
@@ -251,9 +287,11 @@ void main() {
       float sp = 0.055 * exp2(l0 + float(k));
       float hc = (along + vWorld.y) / sp;
       float hw = max(fwidth(hc), 1e-5);
-      float st = 1.0 - smoothstep(0.3, 1.05, (0.5 - abs(fract(hc) - 0.5)) / hw);
-      float br = step(0.16, hash(floor(vec2(hc, vWorld.y * 0.6 / sp * 0.17))));   // strokes break off now and then, as a pen's do
-      hatchAt[k] = st * br * smoothstep(2.0, 3.5, 1.0 / hw);
+      // step 7: whole strokes, no random breaks (they read as loose dots of dirt), and where the strokes crowd under
+      // 3.5 px apart they give way to their own average tone instead of breaking up into a speckle
+      float st = 1.0 - smoothstep(0.35, 1.1, (0.5 - abs(fract(hc) - 0.5)) / hw);
+      float tone = clamp(0.5 * hw, 0.0, 0.14);
+      hatchAt[k] = mix(tone, st, smoothstep(2.5, 4.0, 1.0 / hw)) * smoothstep(1.0, 2.0, 1.0 / hw);
     }
     float strokes = mix(hatchAt[0], hatchAt[1], smoothstep(0.0, 1.0, lf)) * (1.0 - smoothstep(180.0, 260.0, dist));
     vec3 z = vWorld * 0.22;
@@ -270,6 +308,15 @@ void main() {
       float crack = 1.0 - smoothstep(0.3, 0.9, abs(n - 0.5) / cw);
       col = mix(col, col * vec3(0.55, 0.45, 0.36), crackSee * place * crack * 0.7);
     }
+  }
+
+  if (leaf) {
+    // the pen goes round the crown where it turns away from the eye: an outline on the silhouette (and where one lobe
+    // stands in front of another), never strokes across the leaves. Near only; far a crown is a wash.
+    float facing = abs(dot(fn, normalize(uEye - vWorld)));
+    float rim = 1.0 - smoothstep(0.16, 0.34, facing);
+    float rimSee = 1.0 - smoothstep(120.0, 260.0, dist);
+    col = mix(col, vec3(0.13, 0.11, 0.06), 0.8 * rim * rimSee);
   }
 
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
