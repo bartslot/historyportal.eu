@@ -1,0 +1,370 @@
+"""
+Shared town-fill code for the city plan tools (m0_street.py, build_plan.py). Pure geometry in metres.
+
+Rules kept from the Rome look test: lots are filled frontage-first (a row of lots standing against each street, then
+a back-to-back infill pass), houses 2-5 floors with a gable, hip or lean roof, one sun (azimuth 315, altitude 50)
+that throws painted shadows to the south-east, and trees placed in yards, gaps and gardens.
+"""
+import math
+import zlib
+
+import numpy as np
+from shapely import affinity
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+from shapely.prepared import prep
+from shapely.strtree import STRtree
+
+KERB = 0.5              # gap between the roadway and the house fronts
+SHADOW_DIR = (math.sin(math.radians(135)), math.cos(math.radians(135)))   # towards the south-east (x east, y north)
+SHADOW_K = 0.84         # 1 / tan(50 deg)
+TO_LIGHT = (-SHADOW_DIR[0], -SHADOW_DIR[1])
+ROOF_H = {'gable': 2.6, 'hip': 2.2, 'lean': 1.3}
+ROOFS = ['gable', 'hip', 'lean']
+
+
+class Proj:
+    """Metres per degree at one latitude (the same flat projection the look test used)."""
+
+    def __init__(self, lat0):
+        self.lat0 = lat0
+        self.kx = 111320 * math.cos(math.radians(lat0))
+        self.ky = 110574
+
+    def to_m(self, p):
+        return (p[0] * self.kx, p[1] * self.ky)
+
+    def ll(self, p):
+        return [round(p[0] / self.kx, 6), round(p[1] / self.ky, 6)]
+
+    def geom_ll(self, g):
+        if g.is_empty:
+            return {'type': 'Polygon', 'coordinates': []}
+        m = mapping(g)
+
+        def conv(c):
+            if isinstance(c[0], (int, float)):
+                return self.ll(c)
+            return [conv(x) for x in c]
+        return {'type': m['type'], 'coordinates': conv(m['coordinates'])}
+
+
+def poly_only(g, min_area=0.3):
+    polys = [g] if g.geom_type == 'Polygon' else [x for x in getattr(g, 'geoms', []) if x.geom_type == 'Polygon']
+    polys = [p for p in polys if p.area > min_area]
+    return polys[0] if len(polys) == 1 else MultiPolygon(polys)
+
+
+def ellipse(cx, cy, long_m, short_m, bearing, n=72):
+    t = math.radians(bearing)
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        u, v = long_m / 2 * math.cos(a), short_m / 2 * math.sin(a)       # along the long axis, across it
+        pts.append((cx + u * math.sin(t) + v * math.cos(t), cy + u * math.cos(t) - v * math.sin(t)))
+    return Polygon(pts)
+
+
+def sweep(poly, h):
+    """Shadow of a prism of height h standing on poly: poly swept by h*0.84 to the south-east."""
+    dx, dy = SHADOW_DIR[0] * h * SHADOW_K, SHADOW_DIR[1] * h * SHADOW_K
+    parts = [poly, affinity.translate(poly, dx, dy)]
+    pts = list(poly.exterior.coords)
+    for a, b in zip(pts, pts[1:]):
+        parts.append(Polygon([a, b, (b[0] + dx, b[1] + dy), (a[0] + dx, a[1] + dy)]).buffer(0))
+    return unary_union(parts)
+
+
+def seed_of(lot_id):
+    return zlib.crc32(lot_id.encode()) & 0x7fffffff
+
+
+def tangent_normal(line, s):
+    L = line.length
+    a, b = line.interpolate(max(0, s - 1.5)), line.interpolate(min(L, s + 1.5))
+    tx, ty = b.x - a.x, b.y - a.y
+    t = math.hypot(tx, ty) or 1
+    return (tx / t, ty / t), (-ty / t, tx / t)        # normal = left of travel
+
+
+def _polys(g, min_area=0.0):
+    return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > min_area]
+
+
+def runs_of(co, fr):
+    """Runs of consecutive frontage edges around a ring: edge i runs from co[i] to co[i+1]."""
+    n = len(co)
+    if not any(fr):
+        return []
+    if all(fr):
+        return [co + [co[0]]]
+    i = next(k for k in range(n) if fr[k] and not fr[k - 1])
+    out, cnt = [], 0
+    while cnt < n:
+        if fr[i % n]:
+            run = [co[i % n]]
+            while cnt < n and fr[i % n]:
+                run.append(co[(i + 1) % n])
+                i += 1
+                cnt += 1
+            out.append(run)
+        else:
+            i += 1
+            cnt += 1
+    return out
+
+
+def fill_blocks(land, street, rng, placed):
+    """Fill the land frontage-first. `placed` holds polygons already standing (modified in place).
+    Returns (lots, yards): lots are dicts {ring, pts, d, pass_no}, yards are open spots for trees."""
+    land_polys = [g for g in _polys(land, 60)]
+    near_street = prep(street.buffer(KERB + 0.35))
+    ptree = STRtree(placed)
+    blk_yards, bl = [], []
+    for pass_no in (1, 2):
+        if pass_no == 1:
+            near_pass, yard_p, dr, wr = near_street, 1 / 7, (11, 22), (6, 14)
+        else:      # infill: back-to-back lots against the first-pass lots so the blocks read as dense
+            rest = land.difference(unary_union(placed[len(placed) - len(bl):] if bl else []).buffer(0.3)) if bl else land
+            land_polys = _polys(rest, 60)
+            near_pass = prep(unary_union(placed).buffer(0.35).difference(street.buffer(KERB + 0.35)))
+            yard_p, dr, wr = 1 / 12, (8, 16), (6, 12)
+        for blk in land_polys:
+            blk = orient(blk.simplify(0.3), 1.0)
+            if blk.is_empty or blk.geom_type != 'Polygon':
+                continue
+            blk_in = blk.buffer(0.15)
+            for rg in [blk.exterior] + list(blk.interiors):
+                co = list(rg.coords)[:-1]
+                n_ = len(co)
+                fr = [near_pass.contains(Point((co[i][0] + co[(i + 1) % n_][0]) / 2, (co[i][1] + co[(i + 1) % n_][1]) / 2)) for i in range(n_)]
+                for run in runs_of(co, fr):
+                    rl = LineString(run)
+                    if rl.length < 8:
+                        continue
+                    Lr, s = rl.length, float(rng.uniform(1, 4))
+                    prev, chain = None, []
+                    while s < Lr - 3:
+                        w = float(rng.uniform(*wr))
+                        if s + w > Lr:
+                            break
+                        if rng.random() < yard_p:
+                            (_, _), (nx, ny) = tangent_normal(rl, s + w / 2)
+                            q = rl.interpolate(s + w / 2)
+                            blk_yards.append((q.x + nx * 8, q.y + ny * 8))
+                            s += w
+                            prev = None
+                            continue
+                        d0 = float(rng.uniform(*dr))
+                        got = None
+                        for d in (d0, d0 * 0.85, d0 * 0.7, d0 * 0.55, d0 * 0.4):
+                            if d < 7:
+                                break
+                            pts = {}
+                            for tag, ss in (('0', s), ('1', s + w)):
+                                (_, _), (nx, ny) = tangent_normal(rl, ss)
+                                q = rl.interpolate(ss)
+                                pts['F' + tag] = (q.x, q.y)
+                                pts['B' + tag] = (q.x + nx * d, q.y + ny * d)
+                                pts['N' + tag] = (nx, ny)
+                            poly = Polygon([pts['F0'], pts['F1'], pts['B1'], pts['B0']])
+                            if not poly.is_valid or poly.area < 40 or not blk_in.contains(poly):
+                                continue
+                            if any(placed[i].intersection(poly).area > 0.05 for i in ptree.query(poly)):
+                                continue
+                            got = (pts, poly, d)
+                            break
+                        if got is None:
+                            s += 2.0
+                            prev = None
+                            continue
+                        pts, poly, d = got
+                        lot = dict(pts=pts, d=d, prev=prev, pass_no=pass_no)
+                        if prev is not None:
+                            prev['next'] = lot
+                        chain.append(lot)
+                        placed.append(poly)
+                        ptree = STRtree(placed)
+                        prev = lot
+                        s += w
+                    for lot in chain:
+                        p_ = lot['pts']
+                        ring = [p_['F0'], p_['F1']]
+                        nxt, prv = lot.get('next'), lot['prev']
+                        if nxt is not None and nxt['d'] < lot['d']:
+                            ring.append((p_['F1'][0] + p_['N1'][0] * nxt['d'], p_['F1'][1] + p_['N1'][1] * nxt['d']))
+                        ring += [p_['B1'], p_['B0']]
+                        if prv is not None and prv['d'] < lot['d']:
+                            ring.append((p_['F0'][0] + p_['N0'][0] * prv['d'], p_['F0'][1] + p_['N0'][1] * prv['d']))
+                        if not Polygon(ring).exterior.is_ccw:
+                            ring = ring[::-1]
+                        lot['ring'] = ring
+                        bl.append(lot)
+    return bl, blk_yards
+
+
+def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
+    """Floors, roof, shops and ids for filled lots. near_main(point) is the distance to the main street (near it the
+    houses are taller). blocks: [(prepared polygon, props)] with floors_min, floors_max, shops overriding the rule."""
+    lots = []
+    for i, lot in enumerate(bl):
+        nm = near_main(Point(lot['pts']['F0']))
+        fl = [0.15, 0.35, 0.3, 0.2] if nm < 60 else [0.4, 0.4, 0.15, 0.05]
+        floors = int(rng.choice([2, 3, 4, 5], p=fl))
+        roof = str(rng.choice(ROOFS, p=[0.45, 0.35, 0.2]))
+        a_, b_ = lot['pts']['F0'], lot['pts']['F1']
+        shops = bool(lot['pass_no'] == 1 and rng.random() < 0.30)
+        if blocks:
+            c = Polygon(lot['ring']).representative_point()
+            for pp, props in blocks:
+                if pp.contains(c):
+                    lo = int(props.get('floors_min', floors))
+                    hi = int(props.get('floors_max', max(lo, floors)))
+                    floors = int(rng.integers(lo, max(lo, hi) + 1))
+                    if 'shops' in props:
+                        sh = props['shops']
+                        shops = bool(rng.random() < sh) if isinstance(sh, (int, float)) and not isinstance(sh, bool) else bool(sh)
+                    break
+        lots.append(dict(id=f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}', ring=lot['ring'],
+                         floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
+                         shared=[], h=floors * 3.2 + ROOF_H[roof]))
+    return lots
+
+
+def find_shared(lots):
+    """Shared edges, found by geometry: an edge lying along another lot's boundary has no wall."""
+    polys_ = [Polygon(l['ring']) for l in lots]
+    bds_ = [p_.boundary for p_ in polys_]
+    stree_ = STRtree(polys_)
+    for li, lot in enumerate(lots):
+        ring = lot['ring']
+        lot['shared'] = []
+        nb = [k for k in stree_.query(polys_[li].buffer(0.05)) if k != li]
+        for j in range(len(ring)):
+            a, b = ring[j], ring[(j + 1) % len(ring)]
+            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            for k in nb:
+                bd = bds_[k]
+                if bd.distance(Point(a)) < 0.01 and bd.distance(Point(b)) < 0.01 and bd.distance(Point(mid)) < 0.01 \
+                        and Point(a).distance(Point(b)) > 0.5:
+                    lot['shared'].append(j)
+                    break
+
+
+def _tree(rng, x, y, species=None):
+    sp = species or ('pine' if rng.random() < 0.55 else 'cypress')
+    h = float(rng.uniform(11, 16)) if sp == 'pine' else float(rng.uniform(9, 15))
+    return dict(x=x, y=y, species=sp, height_m=round(h, 1), variant=int(rng.integers(0, 3)))
+
+
+def place_trees(rng, yards, blocked_geom, houses, near, free_zone, center, spread=400, want=(10, 13), extra=(25, 41)):
+    """Trees in the yards first, then in the gaps near the street; not on the street, in a lot, on a square.
+    near: geometry the first group stays within 55 m of. free_zone: where the extra groups may stand."""
+    houses_b = houses.buffer(1.5)
+    blocked_b = blocked_geom.buffer(0)
+    trees = []
+
+    def free(x, y):
+        p = Point(x, y)
+        return (not blocked_b.intersects(p.buffer(2.0)) and not houses_b.intersects(p)
+                and all(math.hypot(x - t['x'], y - t['y']) > 6 for t in trees) and near.distance(p) < 55)
+    cand = list(yards)
+    b = near.bounds
+    for _ in range(400):
+        cand.append((float(rng.uniform(b[0] - 40, b[2] + 40)), float(rng.uniform(b[1] - 40, b[3] + 40))))
+    n_want = int(rng.integers(*want))
+    for x, y in cand:
+        if len(trees) >= n_want:
+            break
+        if free(x, y):
+            trees.append(_tree(rng, x, y))
+    # extra trees in open ground between the background houses, mostly in small groups
+    n_extra, target = 0, int(rng.integers(*extra))
+    bx0, by0 = center
+    for _ in range(4000):
+        if n_extra >= target:
+            break
+        gx, gy = float(rng.uniform(bx0 - spread, bx0 + spread)), float(rng.uniform(by0 - spread, by0 + spread))
+        if not free_zone.contains(Point(gx, gy)):
+            continue
+        size = int(rng.choice([1, 2, 3, 4], p=[0.2, 0.3, 0.3, 0.2]))
+        for _k in range(size * 4):
+            if size <= 0 or n_extra >= target:
+                break
+            x, y = gx + float(rng.uniform(-9, 9)), gy + float(rng.uniform(-9, 9))
+            p = Point(x, y)
+            if not free_zone.contains(p) or houses_b.intersects(p.buffer(1.5)) or blocked_geom.intersects(p.buffer(2.5)) \
+                    or any(math.hypot(x - t['x'], y - t['y']) < 5 for t in trees):
+                continue
+            trees.append(_tree(rng, x, y))
+            n_extra += 1
+            size -= 1
+    return trees
+
+
+def garden_trees(rng, gardens, trees, houses_b, blocked_geom, spacing=7.0):
+    """Gardens get trees: roughly one per spacing x spacing, jittered, a little in from the edge."""
+    for g in gardens:
+        inner = g.buffer(-2.0)
+        if inner.is_empty:
+            continue
+        x0, y0, x1, y1 = inner.bounds
+        n = int(max(1, inner.area / (spacing * spacing)))
+        for _ in range(n * 6):
+            if n <= 0:
+                break
+            x, y = float(rng.uniform(x0, x1)), float(rng.uniform(y0, y1))
+            p = Point(x, y)
+            if not inner.contains(p) or any(math.hypot(x - t['x'], y - t['y']) < 5 for t in trees):
+                continue
+            trees.append(_tree(rng, x, y))
+            n -= 1
+    return trees
+
+
+def make_shadows(lots, trees, landmarks, street, houses):
+    """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out."""
+    parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
+    for poly, h in landmarks:
+        parts.append(sweep(poly, h))
+    for t in trees:
+        o = t['height_m'] * SHADOW_K
+        if t['species'] == 'pine':          # umbrella crown high up, radius about a third of the height
+            rad = t['height_m'] * 0.32
+            parts.append(Point(t['x'] + SHADOW_DIR[0] * o * 0.9, t['y'] + SHADOW_DIR[1] * o * 0.9).buffer(rad, 12))
+            parts.append(LineString([(t['x'], t['y']), (t['x'] + SHADOW_DIR[0] * o * 0.9, t['y'] + SHADOW_DIR[1] * o * 0.9)]).buffer(0.3))
+        else:                               # a thin ellipse along the ground
+            parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
+    cut = unary_union([Polygon(l['ring']) for l in lots] + [p for p, _ in landmarks])
+    shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
+    shadow = shadow.simplify(0.2)
+    if shadow.geom_type == 'Polygon':
+        shadow = MultiPolygon([shadow])
+    return MultiPolygon([g for g in shadow.geoms if g.area > 0.5])
+
+
+def wall_shade(lots, shadow):
+    """Three points along each wall, 0.3 m outside, tested against the shadows: {lot id: [0..1 per edge]}."""
+    sp = prep(shadow)
+    out_ = {}
+    for lot in lots:
+        ring, vals = lot['ring'], []
+        for j in range(len(ring)):
+            a, b = ring[j], ring[(j + 1) % len(ring)]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(ex, ey) or 1
+            out = (ey / ln, -ex / ln)                       # outward normal for a counter-clockwise ring
+            if j in lot['shared']:
+                vals.append(0.0)
+                continue
+            if out[0] * TO_LIGHT[0] + out[1] * TO_LIGHT[1] <= 0.02:
+                vals.append(1.0)                            # faces away from the sun
+                continue
+            hit = 0
+            for f in (1 / 6, 1 / 2, 5 / 6):
+                q = (a[0] + ex * f + out[0] * 0.3, a[1] + ey * f + out[1] * 0.3)
+                hit += sp.contains(Point(q))
+            vals.append(round(hit / 3, 2))
+        out_[lot['id']] = vals
+    return out_

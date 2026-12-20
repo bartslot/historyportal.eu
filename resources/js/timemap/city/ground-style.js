@@ -1,6 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
-import { PAPER, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
+import { PAPER, GARDEN, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
@@ -9,9 +9,12 @@ const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
  * @param {import('maplibre-gl').Map} map
  * @param {object} data m0-street.json
  * @param {string} [beforeId]
+ * @param {{referenceUrl?: string, show?: boolean}} [opts] referenceUrl: reference.json of the city (an old plan laid
+ *   on the map at its real position); drawn at 0.6 opacity under the plan, only when show is true (?ref=1). The file
+ *   may be absent: a 404 is ignored quietly.
  * @returns {() => void} remove
  */
-export function addStreetGround(map, data, beforeId) {
+export function addStreetGround(map, data, beforeId, opts = {}) {
   const ids = [];
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
   const add = (key, layer) => {
@@ -28,7 +31,7 @@ export function addStreetGround(map, data, beforeId) {
   // Warm paper under the town (the chart's green wash is for the countryside), feathered out in
   // stacked rings so it has no hard edge. Below the hillshade, so the hills still read.
   const [ox, oy] = data.origin;
-  const [cx, cy] = data.colosseum?.center ?? data.origin;
+  const [cx, cy] = data.landmarks?.[0]?.center ?? data.colosseum?.center ?? data.origin;
   const mid = [(ox + cx) / 2, (oy + cy) / 2];
   const ring = (r) => {
     const pts = [];
@@ -47,6 +50,11 @@ export function addStreetGround(map, data, beforeId) {
     paint: { 'fill-color': PAPER, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.07] } }, shade || before);
   ids.push('m0-paper-fill');
   add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.9) } });
+  add('gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.7) } });
+  add('squares', [
+    { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.9) } },
+    { type: 'line', paint: { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] } },
+  ]);
   add('worn', { type: 'fill', paint: { 'fill-color': hex(PAVING_WORN), 'fill-opacity': fadeIn(0.55) } });
   add('dirt', { type: 'fill', paint: { 'fill-color': hex(DIRT), 'fill-opacity': fadeIn(0.45) } });
   add('shadows', [
@@ -73,8 +81,21 @@ export function addStreetGround(map, data, beforeId) {
     ids.push('m0-street-ink');
   }
 
+  // The reference picture (old plan, drawing) at its real position, under everything of the plan.
+  let gone = false;
+  if (opts.show && opts.referenceUrl) {
+    fetch(opts.referenceUrl).then((r) => (r.ok ? r.json() : null)).then((ref) => {
+      if (gone || !ref?.image || ref.corners?.length !== 4 || map.getSource('m0-reference')) return;
+      map.addSource('m0-reference', { type: 'image', url: ref.image, coordinates: ref.corners });
+      const first = ['m0-gardens-fill', 'm0-street-fill', 'm0-lots-fill'].find((id) => map.getLayer(id)) ?? before;
+      map.addLayer({ id: 'm0-reference-raster', source: 'm0-reference', type: 'raster', paint: { 'raster-opacity': 0.6, 'raster-fade-duration': 0 } }, first);
+      ids.push('m0-reference-raster');
+    }).catch(() => { /* no reference for this city: fine */ });
+  }
+
   return () => {
+    gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['lots', 'paper', 'street', 'worn', 'dirt', 'shadows']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['lots', 'paper', 'street', 'gardens', 'squares', 'worn', 'dirt', 'shadows', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }

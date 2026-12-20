@@ -39,7 +39,8 @@
         41.890267
       ],
       "fabric_preview": true,
-      "street_m0": "/map-cities/rome/m0-street.json"
+      "plan": "/map-cities/rome/plan.json",
+      "reference": "/map-cities/rome/reference.json"
     }
   ]
 }

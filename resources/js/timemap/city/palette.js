@@ -19,6 +19,7 @@ export const SAND = '#d8b26e';           // arena floor
 export const PAVING = '#cbc2b0';      // pale grey-brown basalt (Astra's look proposal)
 export const PAVING_WORN = '#e4d9c0';
 export const DIRT = '#d8c39a';
+export const GARDEN = '#cfdcb4';        // pale green wash for gardens and parks
 export const SHADOW_TINT = '#78859a';    // cool violet-grey the painted shadows are mixed with
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */

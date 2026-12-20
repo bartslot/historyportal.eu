@@ -43,48 +43,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m0_profile as prof  # noqa: E402
 
 KX, KY, COL = prof.KX, prof.KY, prof.COLOSSEUM
+import citygen as cg  # noqa: E402
+from citygen import (KERB, SHADOW_DIR, SHADOW_K, TO_LIGHT, ROOF_H, ROOFS, ellipse, sweep, seed_of, tangent_normal, poly_only)  # noqa: E402
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 OUT = os.path.join(ROOT, 'public', 'map-cities', 'rome', 'm0-street.json')
+PROJ = cg.Proj(prof.LAT0)
 
 STREET_W = 7.0          # roadway width
-KERB = 0.5              # gap between the roadway and the house fronts
-SHADOW_DIR = (math.sin(math.radians(135)), math.cos(math.radians(135)))   # towards the south-east (x east, y north)
-SHADOW_K = 0.84         # 1 / tan(50 deg)
-TO_LIGHT = (-SHADOW_DIR[0], -SHADOW_DIR[1])
-ROOF_H = {'gable': 2.6, 'hip': 2.2, 'lean': 1.3}
 COL_H = 48.0
-
-
-def ellipse(cx, cy, long_m, short_m, bearing, n=72):
-    t = math.radians(bearing)
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        u, v = long_m / 2 * math.cos(a), short_m / 2 * math.sin(a)       # along the long axis, across it
-        pts.append((cx + u * math.sin(t) + v * math.cos(t), cy + u * math.cos(t) - v * math.sin(t)))
-    return Polygon(pts)
-
-
-def sweep(poly, h):
-    """Shadow of a prism of height h standing on poly: poly swept by h*0.84 to the south-east."""
-    dx, dy = SHADOW_DIR[0] * h * SHADOW_K, SHADOW_DIR[1] * h * SHADOW_K
-    parts = [poly, affinity.translate(poly, dx, dy)]
-    pts = list(poly.exterior.coords)
-    for a, b in zip(pts, pts[1:]):
-        parts.append(Polygon([a, b, (b[0] + dx, b[1] + dy), (a[0] + dx, a[1] + dy)]).buffer(0))
-    return unary_union(parts)
-
-
-def seed_of(lot_id):
-    return zlib.crc32(lot_id.encode()) & 0x7fffffff
-
-
-def tangent_normal(line, s):
-    L = line.length
-    a, b = line.interpolate(max(0, s - 1.5)), line.interpolate(min(L, s + 1.5))
-    tx, ty = b.x - a.x, b.y - a.y
-    t = math.hypot(tx, ty) or 1
-    return (tx / t, ty / t), (-ty / t, tx / t)        # normal = left of travel
 
 
 def build(street_key, seed):
@@ -144,7 +111,7 @@ def build(street_key, seed):
         q = ext.interpolate(sc)
         return (q.x + nx_ * v_, q.y + ny_ * v_)
 
-    net, vfun = [], {}
+    net, vfun, src_lines = [], {}, []
     for sg in (1, -1):
         v1b = float(rng.uniform(42, 52))
         v2b = v1b + float(rng.uniform(40, 55))
@@ -154,6 +121,7 @@ def build(street_key, seed):
             wpar = float(rng.uniform(4.0, 5.5))
             pts_ = [P(s_, sg * (vb + fn(s_))) for s_ in list(np.arange(0, EL, 8.0)) + [EL]]
             net.append(LineString(pts_).buffer(wpar / 2, cap_style=2, join_style=1, resolution=2))
+            src_lines.append(('street', wpar, LineString(pts_)))
         s_ = float(rng.uniform(5, 40))
         while s_ < EL - 30:
             alley_ = rng.random() < 0.25
@@ -165,7 +133,9 @@ def build(street_key, seed):
                 v_ = vfun[sg](st) * t
                 pts_.append(P(st + lean * abs(v_), v_))
             net.append(LineString(pts_).buffer(wc / 2, cap_style=2, join_style=1, resolution=2))
+            src_lines.append(('alley' if alley_ else 'street', wc, LineString(pts_)))
             s_ += float(rng.uniform(50, 75))
+    net_keep = disc.difference(colo30).difference(band)
     net = unary_union(net).intersection(disc).difference(colo30).difference(band)
     net = unary_union([g for g in (net.geoms if net.geom_type == 'MultiPolygon' else [net]) if g.area > 25]).simplify(0.3)
     street = unary_union([road, alley, apron, net]).simplify(0.1)
@@ -247,226 +217,21 @@ def build(street_key, seed):
     n_street_lots = len(lots)
     main_union = unary_union([Polygon(l['ring']) for l in lots])
     land = disc.difference(street.buffer(KERB)).difference(colo30).difference(band).difference(main_union.buffer(0.3))
-    land_polys = [g for g in (land.geoms if land.geom_type == 'MultiPolygon' else [land]) if g.area > 60]
-    near_street = prep(street.buffer(KERB + 0.35))
     placed = [Polygon(l['ring']) for l in lots]
-    ptree = STRtree(placed)
-    blk_yards, bl = [], []
-
-    def runs_of(co, fr):
-        n = len(co)
-        if not any(fr):
-            return []
-        if all(fr):
-            return [co + [co[0]]]
-        i = next(k for k in range(n) if fr[k] and not fr[k - 1])
-        out, cnt = [], 0
-        while cnt < n:
-            if fr[i % n]:
-                run = [co[i % n]]
-                while cnt < n and fr[i % n]:
-                    run.append(co[(i + 1) % n])
-                    i += 1
-                    cnt += 1
-                out.append(run)
-            else:
-                i += 1
-                cnt += 1
-        return out
-
-    for pass_no in (1, 2):
-        if pass_no == 1:
-            near_pass, yard_p, dr, wr = near_street, 1 / 7, (11, 22), (6, 14)
-        else:      # infill: back-to-back lots against the first-pass lots so the blocks read as dense
-            rest = land.difference(unary_union(placed[len(placed) - len(bl):] if bl else []).buffer(0.3)) if bl else land
-            land_polys = [g for g in (rest.geoms if rest.geom_type == 'MultiPolygon' else [rest]) if g.area > 60]
-            near_pass = prep(unary_union(placed).buffer(0.35).difference(street.buffer(KERB + 0.35)))
-            yard_p, dr, wr = 1 / 12, (8, 16), (6, 12)
-        for blk in land_polys:
-            blk = orient(blk.simplify(0.3), 1.0)
-            if blk.is_empty or blk.geom_type != 'Polygon':
-                continue
-            blk_in = blk.buffer(0.15)
-            for rg in [blk.exterior] + list(blk.interiors):
-                co = list(rg.coords)[:-1]
-                n_ = len(co)
-                fr = [near_pass.contains(Point((co[i][0] + co[(i + 1) % n_][0]) / 2, (co[i][1] + co[(i + 1) % n_][1]) / 2)) for i in range(n_)]
-                for run in runs_of(co, fr):
-                    rl = LineString(run)
-                    if rl.length < 8:
-                        continue
-                    Lr, s = rl.length, float(rng.uniform(1, 4))
-                    prev, chain = None, []
-                    while s < Lr - 3:
-                        w = float(rng.uniform(*wr))
-                        if s + w > Lr:
-                            break
-                        if rng.random() < yard_p:
-                            (_, _), (nx, ny) = tangent_normal(rl, s + w / 2)
-                            q = rl.interpolate(s + w / 2)
-                            blk_yards.append((q.x + nx * 8, q.y + ny * 8))
-                            s += w
-                            prev = None
-                            continue
-                        d0 = float(rng.uniform(*dr))
-                        got = None
-                        for d in (d0, d0 * 0.85, d0 * 0.7, d0 * 0.55, d0 * 0.4):
-                            if d < 7:
-                                break
-                            pts = {}
-                            for tag, ss in (('0', s), ('1', s + w)):
-                                (_, _), (nx, ny) = tangent_normal(rl, ss)
-                                q = rl.interpolate(ss)
-                                pts['F' + tag] = (q.x, q.y)
-                                pts['B' + tag] = (q.x + nx * d, q.y + ny * d)
-                                pts['N' + tag] = (nx, ny)
-                            poly = Polygon([pts['F0'], pts['F1'], pts['B1'], pts['B0']])
-                            if not poly.is_valid or poly.area < 40 or not blk_in.contains(poly):
-                                continue
-                            if any(placed[i].intersection(poly).area > 0.05 for i in ptree.query(poly)):
-                                continue
-                            got = (pts, poly, d)
-                            break
-                        if got is None:
-                            s += 2.0
-                            prev = None
-                            continue
-                        pts, poly, d = got
-                        lot = dict(pts=pts, d=d, prev=prev, pass_no=pass_no)
-                        if prev is not None:
-                            prev['next'] = lot
-                        chain.append(lot)
-                        placed.append(poly)
-                        ptree = STRtree(placed)
-                        prev = lot
-                        s += w
-                    for lot in chain:
-                        p_ = lot['pts']
-                        ring = [p_['F0'], p_['F1']]
-                        nxt, prv = lot.get('next'), lot['prev']
-                        if nxt is not None and nxt['d'] < lot['d']:
-                            ring.append((p_['F1'][0] + p_['N1'][0] * nxt['d'], p_['F1'][1] + p_['N1'][1] * nxt['d']))
-                        ring += [p_['B1'], p_['B0']]
-                        if prv is not None and prv['d'] < lot['d']:
-                            ring.append((p_['F0'][0] + p_['N0'][0] * prv['d'], p_['F0'][1] + p_['N0'][1] * prv['d']))
-                        if not Polygon(ring).exterior.is_ccw:
-                            ring = ring[::-1]
-                        lot['ring'] = ring
-                        bl.append(lot)
-    for i, lot in enumerate(bl):
-        near_main = full.distance(Point(lot['pts']['F0']))
-        fl = [0.15, 0.35, 0.3, 0.2] if near_main < 60 else [0.4, 0.4, 0.15, 0.05]
-        floors = int(rng.choice([2, 3, 4, 5], p=fl))
-        roof = str(rng.choice(roofs, p=[0.45, 0.35, 0.2]))
-        a_, b_ = lot['pts']['F0'], lot['pts']['F1']
-        lots.append(dict(id=f'B{i + 1:03d}', ring=lot['ring'], floors=floors, roof=roof, shops=bool(lot['pass_no'] == 1 and rng.random() < 0.30),
-                         front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), shared=[], h=floors * 3.2 + ROOF_H[roof]))
+    bl_raw, blk_yards = cg.fill_blocks(land, street, rng, placed)
+    lots = lots + cg.finish_lots(bl_raw, rng, lambda p: full.distance(p))
+    bl = bl_raw
     n_bg = len(bl)
     yards = yards + blk_yards
+    cg.find_shared(lots)
 
-    # shared edges, found by geometry: an edge lying along another lot's boundary
-    polys_ = [Polygon(l['ring']) for l in lots]
-    bds_ = [p_.boundary for p_ in polys_]
-    stree_ = STRtree(polys_)
-    for li, lot in enumerate(lots):
-        ring = lot['ring']
-        lot['shared'] = []
-        nb = [k for k in stree_.query(polys_[li].buffer(0.05)) if k != li]
-        for j in range(len(ring)):
-            a, b = ring[j], ring[(j + 1) % len(ring)]
-            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            for k in nb:
-                bd = bds_[k]
-                if bd.distance(Point(a)) < 0.01 and bd.distance(Point(b)) < 0.01 and bd.distance(Point(mid)) < 0.01 \
-                        and Point(a).distance(Point(b)) > 0.5:
-                    lot['shared'].append(j)
-                    break
-
-    # trees: in the yards first, then in the gaps near the street; not on the street, in a lot, on the apron
     houses = unary_union([Polygon(l['ring']) for l in lots])
-    houses_b = houses.buffer(1.5)
     free_zone = disc.intersection(street.buffer(45)).difference(colo.buffer(25))
-    trees = []
+    trees = cg.place_trees(rng, yards, blocked_geom, houses, snapped, free_zone, (bx0, by0))
 
-    def free(x, y):
-        p = Point(x, y)
-        return (not blocked_geom.buffer(0).intersects(p.buffer(2.0)) and not houses_b.intersects(p)
-                and all(math.hypot(x - t['x'], y - t['y']) > 6 for t in trees) and snapped.distance(p) < 55)
-    cand = list(yards)
-    for _ in range(400):
-        cand.append((float(rng.uniform(snapped.bounds[0] - 40, snapped.bounds[2] + 40)), float(rng.uniform(snapped.bounds[1] - 40, snapped.bounds[3] + 40))))
-    want = int(rng.integers(10, 13))
-    for x, y in cand:
-        if len(trees) >= want:
-            break
-        if free(x, y):
-            sp = 'pine' if rng.random() < 0.55 else 'cypress'
-            h = float(rng.uniform(11, 16)) if sp == 'pine' else float(rng.uniform(9, 15))
-            trees.append(dict(x=x, y=y, species=sp, height_m=round(h, 1), variant=int(rng.integers(0, 3))))
+    shadow = cg.make_shadows(lots, trees, [(colo, COL_H)], street, houses)
+    wall_shade = cg.wall_shade(lots, shadow)
 
-    # extra trees in open ground between the background houses, mostly in small groups
-    n_extra, target = 0, int(rng.integers(25, 41))
-    for _ in range(4000):
-        if n_extra >= target:
-            break
-        gx, gy = float(rng.uniform(bx0 - 400, bx0 + 400)), float(rng.uniform(by0 - 400, by0 + 400))
-        if not free_zone.contains(Point(gx, gy)):
-            continue
-        size = int(rng.choice([1, 2, 3, 4], p=[0.2, 0.3, 0.3, 0.2]))
-        for _k in range(size * 4):
-            if size <= 0 or n_extra >= target:
-                break
-            x, y = gx + float(rng.uniform(-9, 9)), gy + float(rng.uniform(-9, 9))
-            p = Point(x, y)
-            if not free_zone.contains(p) or houses_b.intersects(p.buffer(1.5)) or blocked_geom.intersects(p.buffer(2.5)) \
-                    or any(math.hypot(x - t['x'], y - t['y']) < 5 for t in trees):
-                continue
-            sp_ = 'pine' if rng.random() < 0.55 else 'cypress'
-            h = float(rng.uniform(11, 16)) if sp_ == 'pine' else float(rng.uniform(9, 15))
-            trees.append(dict(x=x, y=y, species=sp_, height_m=round(h, 1), variant=int(rng.integers(0, 3))))
-            n_extra += 1
-            size -= 1
-
-    # shadows
-    parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
-    parts.append(sweep(colo, COL_H))
-    for t in trees:
-        o = t['height_m'] * SHADOW_K
-        if t['species'] == 'pine':          # umbrella crown high up, radius about a third of the height
-            rad = t['height_m'] * 0.32
-            parts.append(Point(t['x'] + SHADOW_DIR[0] * o * 0.9, t['y'] + SHADOW_DIR[1] * o * 0.9).buffer(rad, 12))
-            parts.append(LineString([(t['x'], t['y']), (t['x'] + SHADOW_DIR[0] * o * 0.9, t['y'] + SHADOW_DIR[1] * o * 0.9)]).buffer(0.3))
-        else:                               # a thin ellipse along the ground
-            parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
-    cut = unary_union([Polygon(l['ring']) for l in lots] + [colo])
-    shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
-    shadow = shadow.simplify(0.2)
-    if shadow.geom_type == 'Polygon':
-        shadow = MultiPolygon([shadow])
-    shadow = MultiPolygon([g for g in shadow.geoms if g.area > 0.5])
-
-    # wall shade: three points along each wall, 0.3 m outside, tested against the shadows
-    sp = prep(shadow)
-    wall_shade = {}
-    for lot in lots:
-        ring, vals = lot['ring'], []
-        for j in range(len(ring)):
-            a, b = ring[j], ring[(j + 1) % len(ring)]
-            ex, ey = b[0] - a[0], b[1] - a[1]
-            ln = math.hypot(ex, ey) or 1
-            out = (ey / ln, -ex / ln)                       # outward normal for a counter-clockwise ring
-            if j in lot['shared']:
-                vals.append(0.0)
-                continue
-            if out[0] * TO_LIGHT[0] + out[1] * TO_LIGHT[1] <= 0.02:
-                vals.append(1.0)                            # faces away from the sun
-                continue
-            hit = 0
-            for f in (1 / 6, 1 / 2, 5 / 6):
-                q = (a[0] + ex * f + out[0] * 0.3, a[1] + ey * f + out[1] * 0.3)
-                hit += sp.contains(Point(q))
-            vals.append(round(hit / 3, 2))
-        wall_shade[lot['id']] = vals
 
     # view: halfway along the snapped street, looking at the Colosseum
     c = snapped.interpolate(snapped.length * 0.5)
@@ -474,30 +239,45 @@ def build(street_key, seed):
     mid = full.interpolate(full.length / 2)
     return dict(key=key, res=res, line=full, snapped=snapped, ids=ids, ways=ways, street=street, apron=apron, colo=colo,
                 lots=lots, trees=trees, shadow=shadow, wall_shade=wall_shade, c=c, bearing=bearing, mid=mid, yards=yards,
-                n_street_lots=n_street_lots, n_bg=n_bg, worn=full.buffer(1.0, cap_style=2).intersection(road),
+                n_street_lots=n_street_lots, n_bg=n_bg, src_lines=src_lines, net_keep=net_keep, alley=(p0, side, nx, ny), road=road, worn=full.buffer(1.0, cap_style=2).intersection(road),
                 dirt=street.difference(street.buffer(-0.5)).intersection(road.buffer(0.01)).difference(apron_outer))
 
 
-def ll(p):
-    return [round(p[0] / KX, 6), round(p[1] / KY, 6)]
+ll, geom_ll = PROJ.ll, PROJ.geom_ll
 
 
-def geom_ll(g):
-    if g.is_empty:
-        return {'type': 'Polygon', 'coordinates': []}
-    m = mapping(g)
+def export_src(b, path):
+    """Write the street network this run invented as the hand-editable input of build_plan.py."""
+    feats = []
 
-    def conv(c):
-        if isinstance(c[0], (int, float)):
-            return ll(c)
-        return [conv(x) for x in c]
-    return {'type': m['type'], 'coordinates': conv(m['coordinates'])}
-
-
-def poly_only(g, min_area=0.3):
-    polys = [g] if g.geom_type == 'Polygon' else [x for x in getattr(g, 'geoms', []) if x.geom_type == 'Polygon']
-    polys = [p for p in polys if p.area > min_area]
-    return polys[0] if len(polys) == 1 else MultiPolygon(polys)
+    def ls(kind, width, line, name=None):
+        pr = {'kind': kind, 'width_m': round(width, 1)}
+        if name:
+            pr['name'] = name
+        feats.append({'type': 'Feature', 'properties': pr, 'geometry': {'type': 'LineString', 'coordinates': [PROJ.ll(c) for c in line.simplify(0.2).coords]}})
+    r = b['res'][b['key']]
+    ls('main', STREET_W, b['line'], r['name'])
+    p0, side, nx, ny = b['alley']
+    ls('alley', 3.5, LineString([(p0.x, p0.y), (p0.x + side * nx * 48, p0.y + side * ny * 48)]))
+    for kind, w, line in b['src_lines']:
+        part = line.intersection(b['net_keep'])
+        for g in (part.geoms if hasattr(part, 'geoms') else [part]):
+            if g.geom_type == 'LineString' and g.length > 8:
+                ls(kind, w, g)
+    colo = b['colo']
+    feats.append({'type': 'Feature', 'properties': {'kind': 'landmark', 'name': 'Colosseum', 'height_m': COL_H},
+                  'geometry': {'type': 'Polygon', 'coordinates': [[PROJ.ll(c) for c in colo.exterior.coords]]}})
+    feats.append({'type': 'Feature', 'properties': {'kind': 'square', 'name': 'Colosseum apron'},
+                  'geometry': PROJ.geom_ll(colo.buffer(30).difference(colo))})
+    c = b['c']
+    feats.append({'type': 'Feature', 'properties': {'kind': 'view', 'bearing': round(b['bearing'], 1), 'zoom': 18, 'pitch': 62},
+                  'geometry': {'type': 'Point', 'coordinates': PROJ.ll((c.x, c.y))}})
+    fc = {'type': 'FeatureCollection', 'name': 'rome', 'lat0': prof.LAT0, 'seed': 7,
+          'credits': 'Look test, not history. Street line: OpenStreetMap contributors (ODbL 1.0) via Overture Maps Foundation, release 2026-12-16.0. '
+                     'Elevation: Mapzen Terrain Tiles (SRTM and others). Side streets, houses, lots and trees are invented by rule.',
+          'features': feats}
+    with open(path, 'w') as fh:
+        json.dump(fc, fh, indent=1)
 
 
 def plot(b, path):
@@ -545,6 +325,7 @@ def main():
     ap.add_argument('--seed', type=int, default=7)
     ap.add_argument('--plot', default='/tmp/m0-plan.png')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--export-src', help='also write the street network as a plan-src.geojson (for build_plan.py)')
     a = ap.parse_args()
     b = build(a.street, a.seed)
     r = b['res'][b['key']]
@@ -572,6 +353,8 @@ def main():
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w') as fh:
         fh.write(text)
+    if a.export_src:
+        export_src(b, a.export_src)
     print(f"street {b['key']} {r['name']}; {b['n_street_lots']} street lots, {b['n_bg']} town lots, {len(b['trees'])} trees, shadow polys {len(b['shadow'].geoms)}, "
           f"{len(text) / 1024:.1f} KB; view bearing {b['bearing']:.0f}; ways {b['ways']}")
     plot(b, a.plot)

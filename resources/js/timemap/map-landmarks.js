@@ -265,6 +265,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // ?lookTest=street (plan v2, M0): one street on a real slope by the Colosseum. Hills come down
   // from 2x to their real height by zoom 13.3, before any house stands on them.
   const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
+  const showReference = streetTest && /[?&]ref=1\b/.test(location.search);
   const REAL_HILLS_ZOOM = 13.3;
   const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
   const exaggerationAt = (z) => {
@@ -320,13 +321,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
   const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
   const streetFor = (c) => {
-    if (!streetTest || !c.street_m0) return null;
+    const planUrl = c.plan || c.street_m0;
+    if (!streetTest || !planUrl) return null;
     const got = streets.get(c.id);
     if (got) return got === 'pending' ? null : got;
     streets.set(c.id, 'pending');
-    fetch(c.street_m0).then((r) => r.json()).then((data) => {
+    fetch(planUrl).then((r) => r.json()).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId) };
+      const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId, c.reference ? { referenceUrl: c.reference, show: showReference } : undefined) };
       streets.set(c.id, st);
       map.triggerRepaint();
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
