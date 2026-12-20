@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildHouse, seeded, OVERHANG } from '../house-kit.js';
+import { buildHouse, seeded, OVERHANG, PARTY_OVER } from '../house-kit.js';
 import { MAT } from '../wash-material.js';
 import { splitConvex, roofFaces, wallProfile } from '../roof-plan.js';
 
 // Roofs fit their lots: nothing of a roof stands further out than its overhang, and nothing of it lies over
-// a neighbour's lot. Checked on every lot of the Rome plan, in both levels of detail.
+// a neighbour's lot further than PARTY_OVER (the reach over a party wall). Checked on every lot of the Rome plan, in both levels of detail.
 
 const plan = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../public/map-cities/rome/plan.json'), 'utf8'));
 const [lng0, lat0] = plan.origin;
@@ -64,7 +64,9 @@ describe('roofs fit their lots', () => {
         for (const o of near) if (inside(o.polygon, x, z)) over = Math.max(over, edgeDist(o.polygon, x, z));
       }
       if (far > OVERHANG * 1.7) tooFar.push(`${lot.id} ${far.toFixed(2)}`);        // a sharp corner's mitre reaches a little past the overhang
-      if (over > 0.06) overNeighbour.push(`${lot.id} ${over.toFixed(2)}`);
+      // along a party wall a roof reaches PARTY_OVER, over the narrow gap between two houses (and so over a neighbour that
+      // stands right against it), a little more at the mitre of a corner: no further
+      if (over > PARTY_OVER * 1.5 + 0.03) overNeighbour.push(`${lot.id} ${over.toFixed(2)}`);
     });
     expect(roofs).toBe(lots.length);
     expect(tooFar).toEqual([]);
