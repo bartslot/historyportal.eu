@@ -161,4 +161,22 @@ class WikidataFiguresServiceTest extends TestCase
 
         $this->assertSame([], (new WikidataFiguresService)->peopleFor('Q55', 8));
     }
+
+    public function test_an_obscure_name_never_takes_a_top_slot(): void
+    {
+        $people = [
+            ['qid' => 'O1', 'era_start' => 1800, 'sitelinks' => 12],   // an unsorted answer's "best"
+            ['qid' => 'F1', 'era_start' => 1853, 'sitelinks' => 268],
+        ];
+
+        $this->assertSame(['F1'], array_column(WikidataFiguresService::spreadOverCenturies($people, 30, 5), 'qid'));
+    }
+
+    public function test_a_failed_people_query_throws_instead_of_answering_nobody(): void
+    {
+        Http::fake(['query.wikidata.org/sparql*' => Http::response('timeout', 400)]);
+
+        $this->expectException(\Throwable::class);
+        (new WikidataFiguresService)->peopleFor('Q55', 8);
+    }
 }

@@ -57,15 +57,25 @@ class WikidataFiguresService
     /**
      * Notable people of a polity: reverse citizenship (P27) query, ranked by sitelinks.
      *
+     * Two traps from the Dec 21 run on the Netherlands. Sorting EVERY citizen by sitelinks made
+     * WDQS give up and hand back a partial, unsorted answer with no error (its "best" had 12
+     * Wikipedias), so the sitelinks floor is filtered before the sort. And famous Dutch people
+     * are citizens of the Kingdom of the Netherlands (Q29999), not of the constituent country
+     * Q55 that the map uses, so citizens of the whole the polity is a listed part of count too.
+     *
      * @return list<array{qid:string,name:string,kind:string,era_start:?int,era_end:?int,
      *                     wikipedia_url:?string,summary:?string,sitelinks:int,
      *                     region_lat:?float,region_lng:?float,region_label:?string}>
      */
-    public function peopleFor(string $polityQid, int $limit = 8): array
+    public function peopleFor(string $polityQid, int $limit = 8, int $minSitelinks = self::CENTURY_MIN_SITELINKS): array
     {
         $sparql = <<<SPARQL
         SELECT ?person ?personLabel ?birth ?death ?article ?sitelinks ?image WHERE {
-          ?person wdt:P27 wd:{$polityQid} ; wdt:P31 wd:Q5 ; wikibase:sitelinks ?sitelinks .
+          { ?person wdt:P27 wd:{$polityQid} . }
+          UNION { wd:{$polityQid} wdt:P361 ?whole . ?whole wdt:P527|wdt:P150 wd:{$polityQid} . ?person wdt:P27 ?whole . }
+          ?person wikibase:sitelinks ?sitelinks .
+          FILTER(?sitelinks >= {$minSitelinks})
+          ?person wdt:P31 wd:Q5 .
           OPTIONAL { ?person wdt:P569 ?birth. }
           OPTIONAL { ?person wdt:P570 ?death. }
           OPTIONAL { ?person wdt:P18 ?image. }
@@ -74,7 +84,8 @@ class WikidataFiguresService
         } ORDER BY DESC(?sitelinks) LIMIT {$limit}
         SPARQL;
 
-        return $this->mapPeopleRows($this->runPeopleQuery($sparql), 'person');
+        // A big country (the US) takes about 35 s even with the floor.
+        return $this->mapPeopleRows($this->runPeopleQuery($sparql, 60), 'person');
     }
 
     /**
@@ -130,14 +141,17 @@ class WikidataFiguresService
     {
         $keep = [];
         $perBucket = [];
-        foreach (array_values($people) as $i => $p) {
+        $rank = 0;
+        foreach ($people as $p) {
+            // The floor holds for the top slots too: if Wikidata ever sends an unsorted answer,
+            // an obscure name must still not reach the card.
+            if (($p['sitelinks'] ?? 0) < self::CENTURY_MIN_SITELINKS) {
+                continue;
+            }
             $year = $p['era_start'] ?? $p['era_end'] ?? null;
             $bucket = $year === null ? 'none' : (string) intdiv((int) $year - ($year < 0 ? 99 : 0), 100);
-            $known = ($p['sitelinks'] ?? 0) >= self::CENTURY_MIN_SITELINKS;
-            if ($known) {
-                $perBucket[$bucket] = ($perBucket[$bucket] ?? 0) + 1;
-            }
-            if ($i < $top || ($bucket !== 'none' && $known && $perBucket[$bucket] <= $perCentury)) {
+            $perBucket[$bucket] = ($perBucket[$bucket] ?? 0) + 1;
+            if ($rank++ < $top || ($bucket !== 'none' && $perBucket[$bucket] <= $perCentury)) {
                 $keep[] = $p;
             }
         }
@@ -213,17 +227,23 @@ class WikidataFiguresService
     }
 
     /** Run a people/ruler SPARQL with a short timeout (these scans time out on big polities). */
-    private function runPeopleQuery(string $sparql): array
+    private function runPeopleQuery(string $sparql, int $timeout = 25): array
     {
         // Shorter timeout than the default: these sitelinks-sorted scans time out for
-        // high-population polities. Fail fast (25s) so the caller keeps what it already has.
+        // high-population polities. Fail fast so the caller keeps what it already has.
         // Retried only when the service says slow down (429) or hiccups (5xx): a full build sends
-        // thousands of these, and one throttled answer used to cost the polity its figures.
-        return $this->client(25)
+        // thousands of these. A failure THROWS rather than reading as "nobody": the build hides
+        // stored people a run no longer returns, so a silent empty answer would hide them all.
+        $bindings = $this->client($timeout)
             ->retry(3, 5000, fn ($e) => $e instanceof \Illuminate\Http\Client\RequestException
-                && in_array($e->response->status(), [429, 500, 502, 503, 504], true), throw: false)
+                && in_array($e->response->status(), [429, 500, 502, 503, 504], true))
             ->get(self::SPARQL_ENDPOINT, ['query' => $sparql, 'format' => 'json'])
-            ->json('results.bindings', []);
+            ->json('results.bindings');
+        if (! is_array($bindings)) {
+            throw new \RuntimeException('Wikidata query answered without results (cut off?)');
+        }
+
+        return $bindings;
     }
 
     /**

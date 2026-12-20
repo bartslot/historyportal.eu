@@ -120,10 +120,12 @@ class BuildTopics extends Command
                 // costs us the rulers + region we already resolved — rulers are the priority
                 // for the hero picker anyway.
                 $people = [];
+                $peopleAnswered = false;
                 try {
                     // The most famous plus the most famous of every century, so the Explorer's
                     // year has someone to show at 1813, not only today's celebrities.
                     $people = $figures->peopleAcrossCenturies($sourceQid, max($peopleLimit, 30));
+                    $peopleAnswered = true;
                 } catch (\Throwable $e) {
                     $this->newLine();
                     $this->warn("polity {$qid}: people fetch failed ({$e->getMessage()}) — keeping rulers only");
@@ -201,6 +203,17 @@ class BuildTopics extends Command
                         ->where('parent_qid', $qid)
                         ->where('figure_kind', 'ruler')
                         ->whereNotIn('qid', $confirmed)
+                        ->update(['is_publishable' => false, 'updated_at' => now()]);
+                }
+
+                // The same for people: rows an earlier, weaker query wrote (obscure names, a
+                // foreigner, died-before-born) are hidden once the people query has answered.
+                // Only on an answer with someone in it: a failed fetch proves nothing.
+                if ($peopleAnswered && $people !== []) {
+                    $corpus->table('public.figures')
+                        ->where('parent_qid', $qid)
+                        ->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))
+                        ->whereNotIn('qid', array_column($people, 'qid'))
                         ->update(['is_publishable' => false, 'updated_at' => now()]);
                 }
             } catch (\Throwable $e) {
