@@ -126,8 +126,8 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
     ids.push('m0-kerb-joints');
   }
   add('shadows', [
-    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.24), 'fill-antialias': false } },
-    { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.18), 'line-width': 2, 'line-blur': 2 } },
+    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.38), 'fill-antialias': false } },
+    { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } },
   ]);
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades

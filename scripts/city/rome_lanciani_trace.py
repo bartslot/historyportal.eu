@@ -307,7 +307,7 @@ def cam_box(a0, a1, r0, r1, eye=EYE):
 area('block', cam_box(55, 85, -40, -17), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
 area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
 area('block', cam_box(25, 95, -60, -3), floors_min=1, floors_max=2, shops=1.0)
-area('block', cam_box(50, 96, 3, 17), floors_min=1, floors_max=1, shops=1.0)
+area('block', cam_box(50, 96, 3, 17), floors_min=2, floors_max=2, shops=1.0)
 area('block', cam_box(45, 96, 17, 60), floors_min=1, floors_max=2, shops=1.0)
 # Both sides of the street, from behind the camera to the Colosseum's square: three and four floors, a shop in nearly every bay.
 area('block', cam_box(-30, 260, -16, 16), floors_min=3, floors_max=4, shops=0.97)

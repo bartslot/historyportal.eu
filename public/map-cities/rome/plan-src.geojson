@@ -5906,8 +5906,8 @@
    "type": "Feature",
    "properties": {
     "kind": "block",
-    "floors_min": 1,
-    "floors_max": 1,
+    "floors_min": 2,
+    "floors_max": 2,
     "shops": 1.0
    },
    "geometry": {
