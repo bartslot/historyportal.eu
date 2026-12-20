@@ -48,7 +48,7 @@ void main() {
   float t = position.x;                      // 0 at start, 1 at end
   vec4 p = mix(a, b, t);
   float w = p.w;
-  float width = aWeight * uPx * clamp(uCenterW / w, 0.4, 1.0);
+  float width = aWeight * uPx * clamp(uCenterW / w, 0.5, 1.0);
   vec2 off = nrm * position.y * width * 0.5 + dir * (t * 2.0 - 1.0) * width * 0.5;
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing

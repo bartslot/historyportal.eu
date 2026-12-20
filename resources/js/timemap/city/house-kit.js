@@ -6,6 +6,7 @@ import {
 import { MAT } from './wash-material.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
+import { place } from './pieces/geometry.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -38,7 +39,10 @@ export const RECESS = 0.5;       // depth of a taberna or door reveal
 export const COURT_AREA = 350;   // an insula lot larger than this gets an inner court
 export const TYPES = ['insula', 'domus', 'shop', 'warehouse'];
 export const WINDOW_RECESS = 0.12;   // depth of a window reveal in the near ring
-export const WINDOW_W = 0.72, WINDOW_H = 1.15;
+export const WINDOW_W = 0.9, WINDOW_H = 1.4;
+export const WINDOW_BAY = 2.7;       // one window bay per this many metres of wall
+export const WINDOW_BLANK = 0.1;     // share of window places left blank
+export const SHOP_DEPTH = 1.3;       // near ring: how deep a taberna's mouth is open
 export const SHUTTER_SHARE = 0.45;   // of windows
 const LIFT = 0.04;               // painted quads (windows) stand this far in front of the wall
 const BAND = 0.45;               // the darker wash under the eaves
@@ -106,7 +110,7 @@ export function inferType(lot, m) {
 }
 
 /**
- * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number,
+ * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number, court?:'peristyle',
  *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse'}} lot
  *          polygon and front in local metres [x, z]
  * @param {number} groundY y of the ground at the door, metres
@@ -157,8 +161,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
 
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
   const edges = [], openings = [], features = [];
-  const pieces = { eave: [], imbrex: [], antefix: [], box: [] };
-  let tris = 0, windowCount = 0, shutterCount = 0;
+  const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [] };
+  let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
+  const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
 
   // One triangle, wound so its normal agrees with `hint`; flat normal stored per vertex.
   // colour: one THREE.Color, or three (one per corner) for a wash that runs across the face.
@@ -243,7 +248,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       quad(w.at(h.s0, h.y1), w.at(h.s1, h.y1), w.at(h.s1, h.y1, d), w.at(h.s0, h.y1, d), [0, -1, 0], under, 1);
       quad(w.at(h.s0, h.y0), w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s0, h.y0, d), UP, sill, w.sh);
       const c = [w.at(h.s0, h.y0, 0.02), w.at(h.s1, h.y0, 0.02), w.at(h.s1, h.y1, 0.02), w.at(h.s0, h.y1, 0.02)];
-      for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'fine');
+      if (!h.bare) for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'fine');
     }
   };
 
@@ -251,16 +256,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // Far: a painted quad, and a painted leaf beside it where a shutter stands open. Near: the window is
   // pushed onto `holes` (the caller cuts them out of its wall), with a stone sill and shutter leaves.
   const HALF = WINDOW_W / 2;
-  const windows = (w, cap, skip, holes = []) => {
-    const bays = clamp(Math.floor(w.len / 3.3), 1, 4);
+  const windows = (w, cap, skip, holes = [], from = 1, plainFar = false) => {
+    const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
     const bayW = w.len / bays;
     let done = 0;
-    for (let f = 1; f < floors; f++) {
+    for (let f = from; f < floors; f++) {
       for (let k = 0; k < bays && done < cap; k++) {
         if (skip && skip.f === f && skip.k === k) continue;
-        if (rand() < 0.3) continue;
+        if (rand() < WINDOW_BLANK) continue;
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
-        const yb = groundY + f * FLOOR_H + 1.0;
+        const yb = groundY + f * FLOOR_H + 0.95;
         // shutters: 45% of windows, a pair or a single leaf, each on one of four hinge angles
         const has = randS() < SHUTTER_SHARE, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
         const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
@@ -272,14 +277,23 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         windowCount++;
         shutterCount += leaves.length;
         if (detail) {
-          holes.push({ s0: mid - HALF, s1: mid + HALF, y0: yb, y1: yb + WINDOW_H, depth: WINDOW_RECESS, back: window_ });
-          wallBox(pieces.box, w, mid, yb - 0.04, 0.05, WINDOW_W + 0.2, 0.08, 0.14, sillCol);
-          for (const [side, angle] of leaves) {
+          // a side or back wall beyond the eave ring keeps the bare recess: no sill, lattice or shutter to see from there
+          const dressed = !plainFar || wantEaves;
+          holes.push({ s0: mid - HALF, s1: mid + HALF, y0: yb, y1: yb + WINDOW_H, depth: WINDOW_RECESS, back: window_, bare: !dressed });
+          if (!plainFar) { wallBox(pieces.box, w, mid, yb - 0.04, 0.05, WINDOW_W + 0.2, 0.08, 0.14, sillCol); sills++; }
+          if (dressed && !leaves.length) {
+            // an open window shows its timber lattice: a mullion and a transom, drawn in the reveal
+            const d = -WINDOW_RECESS + 0.015;
+            ink(w.at(mid, yb, d), w.at(mid, yb + WINDOW_H, d), 'fine');
+            ink(w.at(mid - HALF, yb + WINDOW_H * 0.62, d), w.at(mid + HALF, yb + WINDOW_H * 0.62, d), 'fine');
+          }
+          for (const [side, angle] of dressed ? leaves : []) {
+            leafBoxes++;
             for (const [p, q] of placeShutter(pieces.box, w, mid, yb, HALF, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
           }
         } else {
           rect(w, mid - HALF, mid + HALF, yb, yb + WINDOW_H, window_, LIFT);
-          for (const [side, angle] of leaves) {
+          for (const [side, angle] of plainFar ? [] : leaves) {      // far side walls: the window alone
             if (angle >= 90) rect(w, mid + side * (HALF + 0.04) + Math.min(0, side) * 0.32, mid + side * (HALF + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + WINDOW_H + 0.03, timber, LIFT);
             else rect(w, mid + Math.min(0, side) * HALF, mid + Math.max(0, side) * HALF, yb, yb + WINDOW_H, timber, LIFT * 1.5);
           }
@@ -289,6 +303,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     return bays;
   };
   const sillCol = plaster.clone().multiplyScalar(1.03);
+  const frameCol = stone.clone().multiplyScalar(1.02);
+  const inside = new THREE.Color(OPENING_DEEP).multiplyScalar(1.25), floorCol = new THREE.Color(OPENING_DEEP).multiplyScalar(1.4);
+  const WHITE = new THREE.Color(1, 1, 1);
+  // A piece of the Roman kit standing on a point of wall space: upright, turned by the seed, scaled.
+  const pot = (kind, w, sAt, y, o, k) => {
+    const a = randP() * Math.PI * 2, c = Math.cos(a) * k, sn = Math.sin(a) * k;
+    place(pieces[kind], w.at(sAt, y, o), [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+  };
 
   // The street wall: openings cut as real recesses, the wall built round them.
   const streetWall = (w) => {
@@ -330,10 +352,47 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     for (const op of ops) {
       if (op.s0 > cursor + 0.01) rect(w, cursor, op.s0, groundY, openTop, baseCol);
       cursor = op.s1;
-      rect(w, op.s0, op.s1, groundY, openTop, dark, -RECESS, 1);                                    // the dark inside
-      quad(w.at(op.s0, groundY), w.at(op.s0, groundY, -RECESS), w.at(op.s0, openTop, -RECESS), w.at(op.s0, openTop), w.at(1, 0, 0).map((v, j) => v - w.at(0, 0, 0)[j]), reveal, w.sh);
-      quad(w.at(op.s1, groundY), w.at(op.s1, groundY, -RECESS), w.at(op.s1, openTop, -RECESS), w.at(op.s1, openTop), w.at(0, 0, 0).map((v, j) => v - w.at(1, 0, 0)[j]), reveal, w.sh);
-      quad(w.at(op.s0, openTop), w.at(op.s1, openTop), w.at(op.s1, openTop, -RECESS), w.at(op.s0, openTop, -RECESS), [0, -1, 0], soffit, 1);
+      // near, a taberna is open a good step deep, with its floor, a stone frame round the mouth, and its wares
+      const shop = detail === 1 && op.kind === 'taberna';
+      const deep = shop ? SHOP_DEPTH : RECESS;
+      rect(w, op.s0, op.s1, groundY, openTop, dark, -deep, 1);                                      // the dark inside
+      quad(w.at(op.s0, groundY), w.at(op.s0, groundY, -deep), w.at(op.s0, openTop, -deep), w.at(op.s0, openTop), w.at(1, 0, 0).map((v, j) => v - w.at(0, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh);
+      quad(w.at(op.s1, groundY), w.at(op.s1, groundY, -deep), w.at(op.s1, openTop, -deep), w.at(op.s1, openTop), w.at(0, 0, 0).map((v, j) => v - w.at(1, 0, 0)[j]), shop ? inside : reveal, shop ? 0.7 : w.sh);
+      quad(w.at(op.s0, openTop), w.at(op.s1, openTop), w.at(op.s1, openTop, -deep), w.at(op.s0, openTop, -deep), [0, -1, 0], soffit, 1);
+      if (shop) {
+        quad(w.at(op.s0, groundY + 0.03), w.at(op.s1, groundY + 0.03), w.at(op.s1, groundY + 0.03, -deep), w.at(op.s0, groundY + 0.03, -deep), UP, floorCol, 0.5);
+        const mid = (op.s0 + op.s1) / 2, ow = op.s1 - op.s0;
+        if (!archRise) {
+          // the frame: two jamb stones and a lintel, a finger proud of the wall
+          for (const sj of [op.s0 - 0.11, op.s1 + 0.11]) wallBox(pieces.box, w, sj, (groundY + openTop) / 2, 0.03, 0.22, openTop - groundY, 0.1, frameCol);
+          wallBox(pieces.box, w, mid, openTop + 0.13, 0.03, ow + 0.44, 0.26, 0.12, frameCol);
+          fittings += 3;
+          for (const sj of [op.s0 - 0.22, op.s1 + 0.22]) ink(w.at(sj, groundY, 0.09), w.at(sj, openTop + 0.26, 0.09), 'fine');
+          ink(w.at(op.s0 - 0.22, openTop + 0.26, 0.1), w.at(op.s1 + 0.22, openTop + 0.26, 0.1), 'fine');
+        }
+        // a counter on trestles in the mouth, and the wares: bowls on it, amphorae and a storage jar beside it
+        const side = randP() < 0.5 ? -1 : 1;
+        const has = randP() < (lot.shops ? 0.75 : 0.5);
+        const cw = Math.min(1.7, ow * 0.55), cs = mid + side * (ow / 2 - cw / 2 - 0.25), co = -0.45;
+        if (has && ow >= 1.8) {
+          wallBox(pieces.box, w, cs, groundY + 0.86, co, cw, 0.07, 0.62, timber);
+          for (const e of [-1, 1]) wallBox(pieces.box, w, cs + e * (cw / 2 - 0.12), groundY + 0.43, co, 0.08, 0.8, 0.5, timberDark);
+          fittings += 3;
+          ink(w.at(cs - cw / 2, groundY + 0.9, co + 0.32), w.at(cs + cw / 2, groundY + 0.9, co + 0.32), 'fine');
+          if (wantEaves) {
+            const nb = 1 + Math.floor(randP() * 2);
+            for (let b = 0; b < nb; b++) pot('bowl', w, cs + (b - (nb - 1) / 2) * 0.55, groundY + 0.9, co, 1.25 + randP() * 0.3);
+          }
+        }
+        if (wantEaves) {
+          const other = mid - side * (ow / 2 - 0.4);
+          const n = Math.floor(randP() * 3.4);                       // 0 to 3 jars by the other jamb
+          for (let j = 0; j < n; j++) {
+            const big = j === 0 && randP() < 0.35;
+            pot(big ? 'dolium' : 'amphora', w, other + side * j * (big ? 0.7 : 0.42), groundY + 0.03, -0.2 - 0.3 * randP(), big ? 0.85 : 1.1 + randP() * 0.15);
+          }
+        }
+      }
       if (archRise && op.kind !== 'door') {
         const q = (op.s1 - op.s0) * 0.24;
         const arch = [w.at(op.s0, openTop, LIFT), w.at(op.s0 + q, openTop + archRise, LIFT), w.at(op.s1 - q, openTop + archRise, LIFT), w.at(op.s1, openTop, LIFT)];
@@ -372,7 +431,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // a timber balcony on some insulae: slab, rail, two brackets, the door behind it
       let skip = null;
       if (type === 'insula' && w.len >= 4.5 && rand() < 0.34) {
-        const bays = clamp(Math.floor(w.len / 3.3), 1, 4);
+        const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
         const k = Math.floor(rand() * bays), f = floors >= 4 && rand() < 0.4 ? 2 : 1;
         const bw = clamp(2.2 + rand() * 1.2, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
         const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, D = 0.95, T = 0.14, RH = 0.95;
@@ -401,7 +460,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         skip = { f, k };
         features.push('balcony');
       }
-      windows(w, 10, skip, holes);
+      windows(w, 24, skip, holes);
       if (floors >= 2) holedRect(w, 0, w.len, yS, bandY, plaster, detail ? holes : []);
     } else if (type === 'domus') {
       // one or two small high windows; the wall stays blank
@@ -420,7 +479,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if (i === street && w.len > 2.2) { streetWall(w); continue; }
     rect(w, 0, w.len, eaveY - BAND, eaveY, bandCol);
     const holes = [];
-    if (type === 'insula' && w.len >= 4) windows(w, 3, null, holes);
+    // No blank walls towards the eye: every exposed wall of a house people live in has its windows, the
+    // side and back walls from the ground floor up where the house is tall enough for a lit ground floor.
+    if (type === 'insula' && w.len >= 3) windows(w, 10, null, holes, 1, true);
+    else if (type === 'shop' && w.len >= 3 && floors >= 2) windows(w, 4, null, holes, 1, true);
+    else if (type === 'domus' && w.len >= 5 && floors >= 2 && w.len < 40) windows(w, 2, null, holes, 1, true);
     if (detail && holes.length) { rect(w, 0, w.len, y0, groundY + FLOOR_H, wallCol); holedRect(w, 0, w.len, groundY + FLOOR_H, eaveY - BAND, wallCol, holes); }
     else rect(w, 0, w.len, y0, eaveY - BAND, wallCol);
     if (type === 'insula') { /* windows done */ }
@@ -521,6 +584,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const [p, q] = [c[i], c[(i + 1) % 4]];
       const out = sub(P(u + (p[0] + q[0]) / 2, v + (p[1] + q[1]) / 2, 0), P(u, v, 0));
       quad(P(u + p[0], v + p[1], yb), P(u + q[0], v + q[1], yb), P(u + q[0], v + q[1], yt), P(u + p[0], v + p[1], yt), out, colour, 0.25);
+      if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt), 'fine');   // near: each column drawn with the pen
     }
   };
   // A garden bush or small tree: a pointed crown on a skirt, eight triangles, tall enough to show over the roof ring.
@@ -576,7 +640,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const top = ridgeY - (ridgeY - yE) * clamp(dm / de, 0, 1);
       const wa = P(cw[i][0], cw[i][1], y0), wb = P(cw[j][0], cw[j][1], y0);
       const hint = sub(centre, P((cw[i][0] + cw[j][0]) / 2, (cw[i][1] + cw[j][1]) / 2, 0));
-      quad(wa, wb, P(cw[j][0], cw[j][1], top), P(cw[i][0], cw[i][1], top), hint, o.wall, porch[s] ? 0.9 : 0.5);
+      quad(wa, wb, P(cw[j][0], cw[j][1], top), P(cw[i][0], cw[i][1], top), hint, porch[s] ? o.walk ?? o.wall : o.wall, porch[s] ? 0.9 : 0.5);
       // columns along a porch side, on the edge of the opening
       if (porch[s]) {
         const len = Math.hypot(ch[j][0] - ch[i][0], ch[j][1] - ch[i][1]);
@@ -616,19 +680,24 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     features.push('atrium');
   };
   const peristyle = (R, ex) => {
-    const r = clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.28, 2.4, 4.2);
+    // a court set by the plan is as open as its lot allows, so its columns show from the roofs
+    const r = lot.court === 'peristyle' ? clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.22, 2.2, 3.2) : clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.28, 2.4, 4.2);
     const pd = clamp(r - 1.3, 1.0, 1.9);
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
-      { wall: inner, floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35, shrubs: 2, spacing: 2.8, maxGaps: 2, colSize: 0.42 });
+      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35, shrubs: 2, spacing: 2.6, maxGaps: 4, colSize: 0.42 });
     features.push('peristyle');
   };
 
   const whole = { ua, ub, va, vb };
   const corner = !!(EX.ua || EX.ub);
+  // A court is cut out of the roof's rectangle; on a lot that does not fill it, the lot's own walls would
+  // cross the opening. Such a lot gets a plain roof.
+  const square = m.area >= 0.88 * W * D;
 
   if (type === 'domus') {
     const small = Math.min(W, D);
-    if (small < 7.5) {
+    if (lot.court === 'peristyle' && square && small >= 8) peristyle(whole, EX);   // set by the plan
+    else if (small < 7.5 || !square) {
       if (lot.roof === 'lean' && D <= 10) lean(whole, EX, eaveY); else pitched(whole, EX, 'u', eaveY, corner && lot.roof === 'hip');
     } else if (D >= 17 && W >= 8) {
       // the atrium towards the street, the garden behind it
@@ -637,7 +706,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       peristyle({ ua, ub, va: cut, vb }, { ...EX, va: false });
     } else if (D >= 11 && small >= 8.5) peristyle(whole, EX);
     else atrium(whole, EX);
-  } else if (type === 'insula' && m.area > COURT_AREA && Math.min(W, D) >= 11) {
+  } else if (type === 'insula' && square && m.area > COURT_AREA && Math.min(W, D) >= 11) {
     // a big block round its own court, an arcade of piers on the far side
     const r = clamp(Math.min(W, D) * 0.27, 3, 5);
     ring(whole, EX, { ua: ua + r, ub: ub - r, va: va + r, vb: vb - r }, { vb: true }, Math.min(1.6, r - 1.4),
@@ -690,6 +759,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       pieces,
       windows: windowCount,
       shutters: shutterCount,
+      fittings,
+      sills,
+      leaves: leafBoxes,
       edges,
       triangles: tris,
       type,

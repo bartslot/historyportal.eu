@@ -152,11 +152,14 @@ describe('house detail levels', () => {
       for (let i = 0; i < h.positions.length; i += 3) if (Math.abs(h.positions[i + 2] - WINDOW_RECESS) < 1e-5 && h.positions[i + 1] > 4) deep++;
       const onStreet = h.edges.filter((e) => e[6] === 'fine' && Math.abs(e[2] + 0.02) < 1e-6 && Math.abs(e[5] + 0.02) < 1e-6).length / 4;
       expect(deep).toBeGreaterThanOrEqual(onStreet * 6);
-      const boxes = h.pieces.box.length / RECORD;
+      const boxes = h.pieces.box.length / RECORD - h.fittings;   // shop frames and counters are counted apart
       const balcony = h.features.includes('balcony');
       balconies += balcony ? 1 : 0;
-      expect(boxes).toBeGreaterThanOrEqual(h.windows + h.shutters + (balcony ? 18 : 0));
-      expect(boxes).toBeLessThanOrEqual(h.windows + h.shutters + (balcony ? 30 : 0));
+      // a sill under every street window, a box per shutter leaf that is hung (side walls beyond the eave ring stay bare)
+      expect(h.sills).toBeGreaterThan(0);
+      expect(h.leaves).toBeLessThanOrEqual(h.shutters);
+      expect(boxes).toBeGreaterThanOrEqual(h.sills + h.leaves + (balcony ? 18 : 0));
+      expect(boxes).toBeLessThanOrEqual(h.sills + h.leaves + (balcony ? 30 : 0));
       for (const v of h.positions) if (!Number.isFinite(v)) throw new Error('not finite');
       for (const v of h.pieces.box) if (!Number.isFinite(v)) throw new Error('not finite');
     }

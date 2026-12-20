@@ -14,9 +14,11 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
-  Polygon     block     [floors_min, floors_max, shops, type]   overrides the houses whose centre falls inside
+  Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
+                                        (court: 'peristyle' gives a domus there a garden court with columns)
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
+  Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
   Point       view      name + the same       further named cameras, written to `views` (e.g. `hero`: among the roofs)
 """
 import argparse
@@ -65,13 +67,15 @@ def build(fc, proj, seed):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
-    named = []
+    named, set_trees = [], []
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
         if kind in WIDTH and g.geom_type in ('LineString', 'MultiLineString'):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
+        elif kind == 'tree' and g.geom_type == 'Point':
+            set_trees.append((g, pr))
         elif kind == 'view' and g.geom_type == 'Point':
             if pr.get('name'):
                 named.append((g, pr))
@@ -127,6 +131,13 @@ def build(fc, proj, seed):
                            spread=max(x1 - x0, y1 - y0) / 2, want=(10, 12 + n // 40), extra=(n // 16 + 5, n // 10 + 10))
     if gardens:
         cg.garden_trees(rng, gardens, trees, houses.buffer(1.5), blocked_geom)
+    if set_trees:
+        from shapely.ops import nearest_points
+        open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
+        for i, (pt, pr) in enumerate(set_trees):
+            at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
+            trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
+                              height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0))
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
@@ -253,7 +264,7 @@ def main():
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
         'lots': [dict(id=l['id'], polygon=[proj.ll(p) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared']) for l in b['lots']],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'court': l['court']} if l.get('court') else {})) for l in b['lots']],
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],

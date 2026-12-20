@@ -25,7 +25,7 @@ describe('house kit', () => {
   });
 
   // Triangle caps per type, over many seeds, lot sizes, roofs and party-wall layouts.
-  const CAPS = { insula: 230, shop: 150, domus: 260, warehouse: 110 };
+  const CAPS = { insula: 340, shop: 190, domus: 290, warehouse: 110 };   // far houses, windows painted on every exposed wall
   const sizes = [[6, 9], [8, 16], [10, 12], [14, 22], [12, 30], [20, 22]];
   it.each(TYPES)('%s stays under its triangle cap and keeps its arrays in step', (type) => {
     let max = 0;

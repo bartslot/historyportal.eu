@@ -7,8 +7,9 @@ import { buildStreetScene } from './city/street-scene.js';
 import { addStreetGround } from './city/ground-style.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges } from './city/wash-material.js';
-import { createHorizonHills } from './city/horizon.js';
+import { createHorizonHills, createClouds } from './city/horizon.js';
 import { buildAmphitheatre } from './city/amphitheatre.js';
+import { loadKit, creditLine } from './city/kit.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -230,6 +231,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const horizon = streetTest ? new THREE.Group() : null;
   if (horizon) {
     horizon.name = 'horizon';
+    horizon.add(createClouds());
     horizon.add(createHorizonHills());
     horizon.visible = false;
     scene.add(horizon);
@@ -423,6 +425,21 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     scene.add(f.group);
     return f.group;
   };
+  // The Roman kit (free models, low poly): fetched once in the city look. Its makers are named where the
+  // pieces show, the same way as the landmarks' makers: a source that carries the credit.
+  const KIT_URL = '/timemap/assets/kit/kit-roman.glb', KIT_USED = ['amphora', 'dolium', 'bowl', 'pine', 'cypress'];
+  const cityKit = streetTest ? loadKit(KIT_URL, () => map.triggerRepaint()) : null;
+  if (streetTest) {
+    fetch('/timemap/assets/kit/credits.json').then((r) => (r.ok ? r.json() : null)).then((credits) => {
+      const line = creditLine(credits, KIT_USED);
+      const at = CITIES.find((c) => c.plan || c.street_m0);
+      if (!line || !at || map.getSource('city-kit-credit')) return;
+      const [x0, y0, x1, y1] = at.bbox;
+      map.addSource('city-kit-credit', { type: 'geojson', attribution: line,
+        data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [(x0 + x1) / 2, (y0 + y1) / 2] } } });
+      map.addLayer({ id: 'city-kit-credit', type: 'circle', source: 'city-kit-credit', minzoom: NEAR_RING_ZOOM - 1.5, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
+    }).catch(() => { /* no credits file: nothing to show */ });
+  }
   // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
   const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
   const streetFor = (c) => {
@@ -439,7 +456,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
       const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin]);
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
-      loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.002, Math.min(...lats) - 0.002, Math.max(...lngs) + 0.002, Math.max(...lats) + 0.002], c.terrain_maxzoom || 12)
+      loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12)
         .then((dem) => { st.dem = dem; st.grounded = false; st.retry = true; map.triggerRepaint(); })
         .catch((e) => console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e));
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
@@ -462,7 +479,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || h <= 0.5) { missing++; return base; }
       return h;
     };
-    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms });
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null });
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
     st.group.visible = false;
@@ -528,7 +545,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uInkFade.value.set(fade.ink[0], fade.ink[1]);
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14).
-        u.uPx.value = 1.5 * (window.devicePixelRatio || 1) * (0.4 + 0.6 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.3 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs
+        u.uPx.value = 1.5 * (window.devicePixelRatio || 1) * (0.4 + 0.6 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.35 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs
       }
       // Stand on the hills when the city's relief is up. The elevation tiles are a SURFACE model, so the
       // building itself is in them as a 30 m bump: take the street around it (the lowest of a ring of
@@ -588,17 +605,21 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }
         // Distant hills under the sky: where the ground plane ends, seen from this camera.
         const far = new THREE.Vector4(cx + forward[0] * 60000, 0, cz + forward[1] * 60000, 1).applyMatrix4(camera.projectionMatrix);
-        const hu = horizon.children[0].userData.uniforms;
-        hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
-        hu.uBearing.value = bearing;
-        hu.uTanHalf.value.set((1 / 3) * (w / h), 1 / 3);      // MapLibre's field of view is 36.87 degrees high
-        hu.uShow.value = smoothstep(16, 17.5, zoom);
+        let hu = null;
+        for (const part of horizon.children) {
+          hu = part.userData.uniforms;
+          hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
+          hu.uBearing.value = bearing;
+          hu.uTanHalf.value.set((1 / 3) * (w / h), 1 / 3);    // MapLibre's field of view is 36.87 degrees high
+          hu.uShow.value = smoothstep(16, 17.5, zoom);
+        }
         horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 16;
         // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
         const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
         group.scale.set(1, rise, 1);
         group.updateMatrixWorld(true);
-        group.userData.cull(camera.projectionMatrix);
+        // The roofs beyond the plan belong to views along the ground (the horizon in the picture): from above they are loose boxes on the map.
+        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17);
         renderer.resetState();
         // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
         // clear here: the hills hide what stands behind them.
@@ -641,6 +662,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.updateMatrixWorld(true);
         // In the city look a building seen across the roofs carries lighter ink: at 500 m every arch edge at full strength is a blot.
         inkMaterial.opacity = inkAt(px) * (streetTest ? 0.55 + 0.45 * (1 - smoothstep(150, 450, eyeDistance(lm.lng, lm.lat))) : 1);
+        // A building built by code carries its own ink: full when a bay is about 18 px wide, nearly gone when its arches are under 4 px.
+        const ownInk = group.getObjectByName('amphitheatre-ink');
+        if (ownInk) {
+          const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * (2 / 3));
+          ownInk.material.uniforms.uOpacity.value = 0.12 + 0.68 * smoothstep(4, 18, bayPx);
+        }
         drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
         camera.projectionMatrix = new THREE.Matrix4()
           .fromArray(mainMatrix)

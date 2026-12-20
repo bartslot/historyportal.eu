@@ -15,8 +15,10 @@ export const FAR_GROUND = '#efe2cf';
 export const SKY = '#cbe4f8';
 export const SKY_HORIZON = '#f4f1e6';
 /** Distant hills under the sky: two soft washes, the far one bluer. */
-export const HILL_NEAR = '#cdd4b0';
-export const HILL_FAR = '#d5dfd2';
+export const HILL_NEAR = '#bfd0a2';
+export const HILL_FAR = '#cbdccb';
+/** The foot of a cloud: white with a breath of the sky in it. */
+export const CLOUD_SHADE = '#dfeaf2';
 /** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
 export const INK = '#463426';
 
@@ -71,11 +73,11 @@ export const sunDir = (sun = SUN) => {
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 1.4,       // street-side roof line (about 2 px close up, as the look target)
-  corner: 1.1,     // block corner
-  side: 1.0,       // other exposed top edges
-  ridge: 0.7,
-  fine: 0.6,       // near-ring detail: window reveals, shutter battens, balcony rails
+  eave: 1.7,       // street-side roof line (about 2 px across the street, as the look target's pen)
+  corner: 1.3,     // block corner
+  side: 1.25,      // other exposed top edges
+  ridge: 0.9,
+  fine: 0.8,       // near-ring detail: window frames, lattices, shutter battens, balcony rails
 };
 
 /** A hex colour as a THREE.Color in linear working space. */

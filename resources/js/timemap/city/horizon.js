@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HILL_NEAR, HILL_FAR, SKY_HORIZON } from './palette.js';
+import { HILL_NEAR, HILL_FAR, SKY_HORIZON, INK, CLOUD_SHADE } from './palette.js';
 
 // A hint of distant hills along the horizon of the hero view, as in the look target: two soft washes
 // under the pale sky. Not terrain: one strip drawn in clip space at the far end of the depth range, so
@@ -18,6 +18,7 @@ uniform vec2 uTanHalf;
 varying float vTop;
 varying float vLayer;
 varying float vRise;
+varying float vAz;
 float outline(float az, float layer) {
   // degrees of elevation: low rolling ground, the far range a little higher and smoother
   float a = az + layer * 1.7;
@@ -30,6 +31,7 @@ void main() {
   float deg = aTop * outline(az, aLayer) - (1.0 - aTop) * 1.2;           // the foot dips under the horizon
   float y = tan(axis + radians(deg)) / uTanHalf.y;
   vTop = aTop;
+  vAz = az;
   vLayer = aLayer;
   vRise = aTop * outline(az, aLayer);
   gl_Position = vec4(position.x, y, 0.99995, 1.0);
@@ -42,10 +44,24 @@ uniform vec3 uFoot;
 uniform float uShow;
 varying float vTop;
 varying float vLayer;
+uniform vec3 uInk;
 varying float vRise;
+varying float vAz;
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   vec3 top = mix(uFar, uNear, vLayer);
-  vec3 col = mix(uFoot, top, smoothstep(0.0, 0.85, vTop));              // the wash thins towards the foot: haze
+  // a soft painted hill: the wash thins towards the foot (haze), pools in loose dabs, woods as darker patches
+  float dab = vnoise(vec2(vAz * 60.0 + vLayer * 7.0, vTop * 3.0)) * 0.6 + vnoise(vec2(vAz * 150.0, vTop * 7.0 + vLayer * 3.0)) * 0.4;
+  vec3 col = mix(uFoot, top * (0.93 + 0.14 * dab), smoothstep(0.0, 0.8, vTop));
+  // a thin pen line along the skyline, lighter on the far range
+  float px = (1.0 - vTop) / max(fwidth(vTop), 1e-5);
+  float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.22, 0.4, vLayer);
+  col = mix(col, uInk, line);
   gl_FragColor = vec4(mix(uFoot, col, uShow), 1.0);
   #include <colorspace_fragment>
 }`;
@@ -79,11 +95,72 @@ export function createHorizonHills(columns = 96) {
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
+    uInk: { value: new THREE.Color(INK) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
+  mesh.userData.uniforms = uniforms;
+  return mesh;
+}
+
+// A few clouds low in the sky, as the look target has them: white heaps with a flat, faintly blue foot.
+// One quad over the whole sky, drawn at the far end of the depth range like the hills; the heaps are a
+// function of compass direction and height above the horizon, so they stay put when the camera turns.
+const CLOUD_VERT = /* glsl */`
+varying vec2 vNdc;
+void main() {
+  vNdc = position.xy;
+  gl_Position = vec4(position.xy, 0.99997, 1.0);
+}`;
+
+const CLOUD_FRAG = /* glsl */`
+uniform float uHorizon;
+uniform float uBearing;
+uniform vec2 uTanHalf;
+uniform float uShow;
+uniform vec3 uShade;
+varying vec2 vNdc;
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) { return 0.55 * vnoise(p) + 0.28 * vnoise(p * 2.1 + 3.7) + 0.17 * vnoise(p * 4.3 + 9.1); }
+void main() {
+  float az = uBearing + atan(vNdc.x * uTanHalf.x);
+  float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));   // degrees above the horizon
+  if (el < 1.2 || el > 16.0) discard;
+  // heaps: wide in compass direction, low; each stands on a flat foot at the height its cell gives it
+  vec2 p = vec2(az * 7.0, el * 0.42);
+  float foot = 2.0 + 2.2 * vnoise(vec2(az * 3.5, 4.0));        // changes smoothly from heap to heap: no seam
+  float body = fbm(p) + 0.22 * fbm(p * 3.1) - 0.56;
+  float rise = smoothstep(foot, foot + 0.5, el) * (1.0 - smoothstep(foot + 1.6, foot + 3.6, el));
+  float a = smoothstep(0.0, 0.07, body * rise);
+  if (a < 0.01) discard;
+  vec3 col = mix(uShade, vec3(1.0), smoothstep(foot, foot + 1.3, el));
+  gl_FragColor = vec4(col, a * 0.92 * uShow);
+  #include <colorspace_fragment>
+}`;
+
+/** @returns {THREE.Mesh} userData.uniforms: uHorizon, uBearing, uTanHalf, uShow as the hills; one draw call, two triangles */
+export function createClouds() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const uniforms = {
+    uHorizon: { value: 0 },
+    uBearing: { value: 0 },
+    uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
+    uShow: { value: 1 },
+    uShade: { value: new THREE.Color(CLOUD_SHADE) },
+  };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthTest: true, depthWrite: false }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -11;
+  mesh.name = 'clouds';
   mesh.userData.uniforms = uniforms;
   return mesh;
 }

@@ -4,9 +4,10 @@ import { createCityUniforms, createWashMaterial, RUV_Q } from './wash-material.j
 import { createInkMesh } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
 import { INK_WEIGHTS } from './palette.js';
-import { createPiecePool } from './pieces/geometry.js';
+import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
+import { buildFarRoofs } from './far-roofs.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -17,7 +18,7 @@ import { boxGeometry } from './pieces/facades.js';
 /** Houses within this many metres of the ring's focus are built in detail. */
 export const NEAR_RADIUS = 120;
 /** Inside this the eaves get their units too. */
-export const EAVE_RADIUS = 80;
+export const EAVE_RADIUS = 62;
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
 /** The focus lies at most this far in front of the eye, on the ground. */
@@ -25,6 +26,10 @@ export const NEAR_AHEAD = 70;
 const CACHE_MAX = 600;
 /** The far houses are cut into square tiles this wide; a tile outside the view is not submitted. */
 export const TILE_M = 300;
+/** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
+export const FAR_TILE_M = 600;
+/** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
+export const TREE_NEAR = 95;
 
 /** Bytes per vertex of the packed house mesh. */
 export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
@@ -97,7 +102,9 @@ const inkOf = (houses) => {
  *
  * @param {{origin:[number,number], lots:Array, wall_shade?:Object, trees?:Array}} data
  * @param {(lng:number, lat:number) => number} groundAt metres of elevation
- * @param {{uniforms?: ReturnType<typeof createCityUniforms>}} [opts] uniforms to share with other things drawn in the same look
+ * @param {{uniforms?: ReturnType<typeof createCityUniforms>, kit?: ReturnType<typeof import('./kit.js').loadKit>}} [opts] uniforms to share with
+ *   other things drawn in the same look; groundFar(lng, lat): ground height or null beyond the plan, for the roofs that carry on
+ *   to the horizon (none without it); kit: the Roman kit (kit.js). Until it is in, shops stand empty and the trees are the built ones
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), local(), dispose()}
  */
 export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
@@ -140,15 +147,17 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
    * Hide the far tiles that lie wholly outside the view. Only the four side planes are tested: the
    * map's near and far planes are not three's.
    * @param {THREE.Matrix4} projection the matrix the group is drawn with (clip from local metres)
+   * @param {boolean} [showRing] false hides the roofs beyond the plan (they are for views along the ground, towards the horizon)
    */
-  const cull = (projection) => {
+  const cull = (projection, showRing = true) => {
     clip.multiplyMatrices(projection, group.matrixWorld);
     frustum.setFromProjectionMatrix(clip);
-    for (const t of tiles) {
+    for (const t of [...tiles, ...ringTiles]) {
       sphere.copy(t.geometry.boundingSphere);
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
+    if (!showRing) for (const t of ringTiles) t.visible = false;
   };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);
@@ -182,6 +191,33 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     group.add(lines);
   }
 
+  // ---- beyond the plan: roofs to the horizon (far-roofs.js), where the ground is known -----------------------
+  let ringTriangles = 0;
+  const ringTiles = [];
+  if (lots.length && opts.groundFar) {
+    const kxl = kx, kyl = ky;
+    const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
+      const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
+      return h === null || !(h > 0.5) ? null : h - base;
+    });
+    const byTile = new Map();
+    for (const b of blocks) {
+      const key = `${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      if (!byTile.has(key)) byTile.set(key, []);
+      byTile.get(key).push(b);
+    }
+    for (const [key, list] of byTile) {
+      const g = packHouses(list);
+      g.computeBoundingSphere();
+      ringTriangles += g.userData.triangles;
+      const mesh = new THREE.Mesh(g, nearMaterial);
+      mesh.frustumCulled = false;
+      mesh.name = `far-roofs-${key}`;
+      group.add(mesh);
+      ringTiles.push(mesh);
+    }
+  }
+
   // ---- near ring -----------------------------------------------------------------------------------------
   const pools = {
     eave: createPiecePool(eaveUnitGeometry(), nearMaterial, 'roof.eave.unit', 2048),
@@ -190,6 +226,46 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     box: createPiecePool(boxGeometry(), nearMaterial, 'box', 2048),
   };
   for (const p of Object.values(pools)) group.add(p.object);
+  // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
+  const kit = opts.kit ?? null;
+  const KIT_POTS = ['amphora', 'dolium', 'bowl'];
+  const treePools = {};
+  let kitIn = false;
+  const WHITE = { r: 1, g: 1, b: 1 };
+  const fillTrees = (focus) => {
+    if (!kitIn) return;
+    const lists = { pine0: [], pine2: [], cypress0: [], cypress2: [] };
+    placed.forEach((t, i) => {
+      const sp = t.species === 'cypress' ? 'cypress' : 'pine';
+      const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
+      const pool = treePools[`${sp}${nearTree ? 0 : 2}`];
+      const k = Math.max(1, t.height_m || 10) / (pool.height || 12);
+      const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
+      place(lists[`${sp}${nearTree ? 0 : 2}`], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+    });
+    for (const key of Object.keys(lists)) treePools[key].pool.fill([lists[key]]);
+  };
+  const applyKit = () => {
+    if (kitIn || !kit?.ready) return false;
+    for (const name of KIT_POTS) {
+      const g = kit.get(name, 1);
+      if (!g) continue;
+      pools[name] = createPiecePool(g, nearMaterial, `kit.${name}`, 128);
+      group.add(pools[name].object);
+    }
+    for (const sp of ['pine', 'cypress']) for (const lod of [0, 2]) {
+      const g = kit.get(sp, lod);
+      if (!g) return false;
+      const pool = createPiecePool(g, nearMaterial, `kit.${sp}.${lod}`, 256);
+      treePools[`${sp}${lod}`] = { pool, height: g.userData.height };
+      group.add(pool.object);
+    }
+    for (const m of meshes) { group.remove(m); m.geometry.dispose(); }   // the built trees make way
+    meshes.length = 0;
+    kitIn = true;
+    fillTrees(null);
+    return true;
+  };
   const cache = new Map();   // "index:eaves" -> built house
   const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0 };
   const clearNear = () => {
@@ -208,10 +284,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
    * @returns {boolean} whether the ring was refilled
    */
   const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true }) => {
+    const joined = applyKit();
     if (!enabled || !lots.length) {
-      if (near.focus) clearNear();
+      if (near.focus) { clearNear(); fillTrees(null); }
       return false;
     }
+    if (joined) near.focus = null;
     const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
     if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) return false;
     clearNear();
@@ -236,6 +314,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     });
     flagTex.needsUpdate = true;
     near.houses = houses.length;
+    fillTrees(f);
     if (!houses.length) return true;
     const g = packHouses(houses);
     near.triangles = g.userData.triangles;
@@ -248,7 +327,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     near.ink = createInkMesh(segs, uniforms);
     near.ink.name = 'ink-near';
     group.add(near.ink);
-    for (const k of Object.keys(pools)) pools[k].fill(houses.map((h) => h.pieces[k]));
+    for (const k of Object.keys(pools)) pools[k].fill(houses.map((h) => h.pieces[k] ?? []));
     return true;
   };
 
@@ -256,22 +335,27 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const [x, z] = local([t.lng, t.lat]);
     return { x, z, y: groundAt(t.lng, t.lat) - base, species: t.species, height_m: t.height_m, variant: t.variant };
   });
-  const { meshes, triangles: treeTris } = createTreeMeshes(placed, uniforms);
+  const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
+  const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.pool.triangles(), 0) : builtTreeTris);
 
   const farShown = () => tiles.reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const ringShown = () => ringTiles.reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
     const pieceTriangles = Object.values(pools).reduce((s, p) => s + p.triangles(), 0);
     const pieceCalls = Object.values(pools).filter((p) => p.count > 0).length;
+    const treeTris = treeTriangles();
+    const treeCalls = kitIn ? Object.values(treePools).filter((t) => t.pool.count > 0).length : meshes.length;
     return {
       houses: lots.length,
       nearHouses: near.houses,
-      triangles: farShown() + near.triangles + pieceTriangles + treeTris + (farEdges + near.edges) * 2,
+      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + near.edges) * 2,
+      ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringTiles.filter((t) => t.visible).length,
       farTriangles, farShown: farShown(), tiles: tiles.length, tilesShown: tiles.filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, inkEdges: farEdges + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: tiles.filter((t) => t.visible).length + (lots.length ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + meshes.length,
+      drawCalls: tiles.filter((t) => t.visible).length + ringTiles.filter((t) => t.visible).length + (lots.length ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };
@@ -287,6 +371,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     dispose() {
       clearNear();
       for (const p of Object.values(pools)) p.dispose();
+      for (const t of Object.values(treePools)) t.pool.dispose();
       flagTex.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     },

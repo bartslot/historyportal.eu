@@ -277,12 +277,38 @@ area('keep_out', poly([(2420, 1000), (2780, 1000), (2770, 1330), (2640, 1370), (
 area('block', colosseum.buffer(27.0 + 110.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=2, shops=0.8)
 area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=3, shops=0.8)
 # Two houses round a garden court beside the hero camera, as the look target has them.
-area('block', disc((2462, 1838), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
+area('block', disc((2385, 1822), 12.0), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
 area('block', disc((2395, 1882), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
+# The two houses between the hero camera and that court are low, so the court shows over them.
+area('block', disc((2427, 1831), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
+area('block', disc((2451, 1853), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
 # The hero street: a shop street, three and four floors, a taberna in nearly every bay.
 HERO_STREET = [(1700, 1655), (1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886),
                (2600, 1960), (2700, 2037)]
 area('block', strip(HERO_STREET, 44.0), floors_min=3, floors_max=4, shops=0.95)
+
+# Trees set by hand round the hero camera (the look target has umbrella pines and cypresses over the roofs).
+# Given in the camera's own frame: metres ahead of the eye and to its right. build_plan moves a tree that
+# lands on a house to the nearest open ground.
+def tree(ahead, right, species, height):
+    b = math.radians(279)
+    east = 447 + ahead * math.sin(b) + right * math.cos(b)
+    north = -153 + ahead * math.cos(b) - right * math.sin(b)
+    lat = 41.889
+    FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height},
+                     'geometry': {'type': 'Point', 'coordinates': [round(COLOSSEUM[0] + east / (111320 * math.cos(math.radians(lat))), 7),
+                                                                   round(COLOSSEUM[1] + north / 110574, 7)]}})
+
+
+tree(78, -24, 'pine', 19.0)
+tree(70, -31, 'cypress', 16.0)
+tree(74, -34, 'cypress', 14.5)
+tree(96, 36, 'pine', 18.0)
+tree(104, 44, 'cypress', 15.5)
+tree(108, 47, 'cypress', 14.0)
+tree(150, -38, 'pine', 17.0)
+tree(165, 30, 'cypress', 15.0)
+tree(55, 30, 'cypress', 13.0)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),

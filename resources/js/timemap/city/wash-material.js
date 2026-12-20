@@ -23,14 +23,16 @@ const POOL = 0.06;
 /** Roof tile module in metres: about 1.3 times a real tegula, as the target draws it (plan, change 19). */
 export const TILE_W = 0.6;
 export const TILE_COURSE = 0.5;
+/** The roof field's course: a tile shows this much of its length, longer than a real one, as the target draws them. */
+export const FIELD_COURSE = 0.8;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
 export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5 };
 
 /** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
-export const HAZE_M = [400, 1800];
-export const INK_FADE_M = [300, 700];
+export const HAZE_M = [550, 2800];
+export const INK_FADE_M = [500, 1300];
 
 /**
  * Fade distances for a camera whose centre point is `centreM` metres from the eye. Close in they are the
@@ -153,25 +155,27 @@ void main() {
 
   if (abs(vMat - 1.0) < 0.5) {
     // The roof field: rounded tiles, one per cell, their lower ends a scalloped line across the slope.
-    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${TILE_COURSE.toFixed(2)});
+    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
     vec2 fw = max(fwidth(t), vec2(1e-5));
-    float seeU = smoothstep(2.5, 6.0, 1.0 / fw.x);       // a tile's width, in pixels
-    float seeV = smoothstep(2.5, 6.0, 1.0 / fw.y);       // a course, in pixels
+    float seeU = smoothstep(3.0, 8.0, 1.0 / fw.x);       // a tile's width, in pixels
+    float seeV = smoothstep(3.0, 8.0, 1.0 / fw.y);       // a course, in pixels
     float fx = fract(t.x + 0.5) - 0.5;                    // 0 on the crown of a tile, +-0.5 between two
     float fy = fract(t.y);
-    float lip = 0.10 + 0.30 * (4.0 * fx * fx);           // the tile's rounded lower end
+    // Rows of curved tiles: a firm line up the slope between two columns, and across each column the
+    // tile's rounded lower end, a shallow arc from joint to joint.
+    float lip = 0.08 + 0.17 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
     float dv = (fy - lip) / fw.y;                         // pixels above the lip line
     float dvUp = (fy + 1.0 - lip) / fw.y;                 // the same line of the course below, seen from the top of a cell
-    float stroke = 1.0 - smoothstep(0.5, 1.5, min(abs(dv), abs(dvUp)));
-    float under = smoothstep(-0.34, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
-    float joint = 1.0 - smoothstep(0.4, 1.3, (0.5 - abs(fx)) / fw.x);       // between two tiles
+    float stroke = 1.0 - smoothstep(0.45, 1.35, min(abs(dv), abs(dvUp)));
+    float under = smoothstep(-0.22, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
+    float joint = 1.0 - smoothstep(0.5, 1.5, (0.5 - abs(fx)) / fw.x);       // between two columns
     float crown = cos(fx * 6.2832);                                         // light on the round of the tile
     float tint = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0))) - 0.5;       // tile to tile
     float see = min(seeU, seeV);
-    col *= 1.0 + see * (0.045 * crown + 0.07 * tint);
-    col *= 1.0 - see * 0.07 * under;
-    col = mix(col, col * vec3(0.66, 0.52, 0.46), see * 0.6 * stroke);
-    col = mix(col, col * vec3(0.74, 0.62, 0.56), seeU * seeV * 0.35 * joint);
+    col *= 1.0 + seeU * 0.06 * crown + see * 0.08 * tint;
+    col *= 1.0 - see * 0.08 * under;
+    col = mix(col, col * vec3(0.60, 0.46, 0.40), see * 0.62 * stroke);
+    col = mix(col, col * vec3(0.62, 0.48, 0.42), seeU * 0.62 * joint);
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};

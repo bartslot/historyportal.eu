@@ -218,6 +218,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         shops = bool(lot['pass_no'] == 1 and rng.random() < 0.30)
         fixed = False                      # a drawn block that sets the floors keeps them
         forced = None
+        court = None
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             for pp, props in blocks:
@@ -230,14 +231,21 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                         sh = props['shops']
                         shops = bool(rng.random() < sh) if isinstance(sh, (int, float)) and not isinstance(sh, bool) else bool(sh)
                     forced = props.get('type')
+                    court = props.get('court')
                     break
         lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
         kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
+        if forced == 'domus':
+            # a house round a court needs a lot that is roomy and fills its rectangle; any other lot keeps the rule's kind
+            pg = Polygon(lot['ring'])
+            box = pg.minimum_rotated_rectangle
+            if pg.area < 110 or pg.area < 0.9 * box.area:
+                forced = None
         if forced in ('insula', 'domus', 'shop', 'warehouse'):
             kind, floors = forced, (min(floors, 2) if forced == 'domus' else max(floors, 3) if forced == 'insula' else floors)
         lots.append(dict(id=lot_id, ring=lot['ring'], type=kind,
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
-                         shared=[], h=floors * 3.2 + ROOF_H[roof]))
+                         shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None))
     return lots
 
 
