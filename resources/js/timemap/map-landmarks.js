@@ -545,7 +545,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uInkFade.value.set(fade.ink[0], fade.ink[1]);
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14).
-        u.uPx.value = 1.5 * (window.devicePixelRatio || 1) * (0.4 + 0.6 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.35 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs
+        u.uPx.value = 1.5 * (window.devicePixelRatio || 1) * (0.33 + 0.67 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.35 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs
       }
       // Stand on the hills when the city's relief is up. The elevation tiles are a SURFACE model, so the
       // building itself is in them as a 30 m bump: take the street around it (the lowest of a ring of

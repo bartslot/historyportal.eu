@@ -225,8 +225,8 @@ export function drawnPine(lod = 0) {
     const at = (i, f, yy) => { const an = (i / sides) * Math.PI * 2 + 0.3; return [x + Math.cos(an) * rr[i] * f, yy, z + Math.sin(an) * rr[i] * f]; };
     const under = Array.from({ length: sides }, (_, i) => at(i, 0.8, y - th * 0.45));
     const rim = Array.from({ length: sides }, (_, i) => at(i, 1.0, y - th * 0.05));
-    const top = Array.from({ length: sides }, (_, i) => at(i, 0.62, y + th * 0.55));
-    const apex = [x, y + th * 0.8, z], low = [x, y - th * 0.55, z];
+    const top = Array.from({ length: sides }, (_, i) => at(i, 0.66, y + th * 0.85));
+    const apex = [x, y + th * 1.25, z], low = [x, y - th * 0.55, z];
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
       const out = [rim[i][0] - x, 0, rim[i][2] - z];

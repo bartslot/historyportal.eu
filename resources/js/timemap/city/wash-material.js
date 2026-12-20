@@ -197,7 +197,9 @@ void main() {
     col *= 1.0 + near * 0.035 * m;
   }
   // warm shade: the unlit side and the painted shadows lean to ochre and lose a little light
-  float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
+  // a wall turned from the sun stays nearly paper-white, as the target's facades do: only a breath of the warm shade
+  float wallUnlit = (vMat < 0.5 && abs(fn.y) < 0.5) ? unlit * 0.45 : unlit;
+  float sh = clamp(max(wallUnlit, vShade * 0.9), 0.0, 1.0);
   col *= mix(vec3(1.0), uShadeMul, sh);
 
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
