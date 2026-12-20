@@ -121,11 +121,11 @@ street('street', 5.0, 'Vicus Capitis Africae (towards the Arch of Dolabella)', '
 street('main', 8.0, 'Via Labicana', 'paving',
        [(1690, 1432), (1800, 1432), (1900, 1447), (2000, 1478), (2100, 1515), (2200, 1545), (2300, 1572), (2400, 1600), (2500, 1628),
         (2600, 1652), (2700, 1683), (2800, 1705), (2930, 1740)])
-street('main', 7.5, 'Via Tusculana (Lanciani: "Tabernola?", under Via di S. Giovanni in Laterano)', 'paving',
+street('main', 9.0, 'Via Tusculana (Lanciani: "Tabernola?", under Via di S. Giovanni in Laterano)', 'paving',
        [(1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886), (2600, 1960),
         (2700, 2037), (2800, 2098), (2930, 2165)],
        'The name Via Tusculana for this line is a modern convention; Lanciani writes Tabernola with a question mark. '
-       'Its width (7.5 m with footways) is a drawing convention of the look target, not a measurement.')
+       'Its width (9 m with footways) is a drawing convention of the look target, not a measurement.')
 street('street', 4.5, None, 'paving', [(2545, 1640), (2535, 1750), (2512, 1886)], 'North-south street west of S. Clemente.')
 street('street', 4.5, None, 'paving', [(2045, 2172), (2100, 2148), (2200, 2110), (2300, 2070), (2400, 2030), (2478, 1998)],
        'Lanciani: paving towards SS. Quattro Coronati ("S. Agathae in Capite Africae").')
@@ -273,31 +273,50 @@ area('keep_out', poly([(2010, 1380), (2800, 1400), (2790, 1470), (2400, 1560), (
 area('keep_out', poly([(2420, 1000), (2780, 1000), (2770, 1330), (2640, 1370), (2380, 1340), (2370, 1260)]))                # Oppian top east of the baths: unknown (horti?)
 
 # ───────────────────────────── house rules by place (all invented, as every house is) ─────────────────────────────
-# Round the Colosseum square the houses stay low, so the building's arcades show over the roofs from the hero street.
-area('block', colosseum.buffer(27.0 + 110.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=2, shops=0.8)
-area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=3, shops=0.8)
 # Two houses round a garden court beside the hero camera, as the look target has them.
 area('block', disc((2385, 1822), 12.0), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
 area('block', disc((2395, 1882), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
 # The two houses between the hero camera and that court are low, so the court shows over them.
 area('block', disc((2427, 1831), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
 area('block', disc((2451, 1853), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
+# Round the hero camera the houses are set in the camera's own frame: metres ahead of the eye and to its right
+# (eye 447 m east and 153 m south of the Colosseum's centre, looking 279 degrees).
+def cam_m(ahead, right):
+    b = math.radians(279)
+    return (447 + ahead * math.sin(b) + right * math.cos(b), -153 + ahead * math.cos(b) - right * math.sin(b))
+
+
+def cam_ll(ahead, right):
+    east, north = cam_m(ahead, right)
+    lat = 41.889
+    return [round(COLOSSEUM[0] + east / (111320 * math.cos(math.radians(lat))), 7), round(COLOSSEUM[1] + north / 110574, 7)]
+
+
+def cam_box(a0, a1, r0, r1):
+    return Polygon([PROJ.to_m(cam_ll(a, r)) for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
+
+
+# Towards the Colosseum the view passes over single-floor rows of shops by its square, so the ground-floor arcade
+# shows from the hero street; then over two-floor houses; the right-hand side of the street by the camera is two
+# floors, the left-hand side three (as the look target has them).
+area('block', cam_box(235, 400, 5, 170), floors_min=1, floors_max=1, shops=0.8)
+area('block', cam_box(120, 235, 3, 150), floors_min=2, floors_max=2, shops=0.8)
+area('block', cam_box(-30, 120, 2, 60), floors_min=2, floors_max=2, shops=0.9)
+area('block', cam_box(-30, 130, -45, -2), floors_min=3, floors_max=3, shops=0.95)
 # The hero street: a shop street, three and four floors, a taberna in nearly every bay.
 HERO_STREET = [(1700, 1655), (1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886),
                (2600, 1960), (2700, 2037)]
 area('block', strip(HERO_STREET, 44.0), floors_min=3, floors_max=4, shops=0.95)
 
+# Round the Colosseum square the houses stay low, so the building's arcades show over the roofs from the hero street.
+area('block', colosseum.buffer(27.0 + 110.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=2, shops=0.8)
+area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=3, shops=0.8)
 # Trees set by hand round the hero camera (the look target has umbrella pines and cypresses over the roofs).
 # Given in the camera's own frame: metres ahead of the eye and to its right. build_plan moves a tree that
 # lands on a house to the nearest open ground.
 def tree(ahead, right, species, height):
-    b = math.radians(279)
-    east = 447 + ahead * math.sin(b) + right * math.cos(b)
-    north = -153 + ahead * math.cos(b) - right * math.sin(b)
-    lat = 41.889
     FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height},
-                     'geometry': {'type': 'Point', 'coordinates': [round(COLOSSEUM[0] + east / (111320 * math.cos(math.radians(lat))), 7),
-                                                                   round(COLOSSEUM[1] + north / 110574, 7)]}})
+                     'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right)}})
 
 
 tree(78, -24, 'pine', 19.0)
@@ -331,7 +350,7 @@ def hero_view(east, north, bearing, zoom, pitch, viewport_h=941):
     return [round(COLOSSEUM[0] + (east + math.sin(b) * d) / kx, 7), round(COLOSSEUM[1] + (north + math.cos(b) * d) / ky, 7)]
 
 
-HERO = dict(east=447, north=-153, bearing=279, zoom=19.9, pitch=77)
+HERO = dict(east=452, north=-160, bearing=281, zoom=20.3, pitch=77)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 
