@@ -57,7 +57,10 @@ void main() {
   vec3 top = mix(uFar, uNear, vLayer);
   // a soft painted hill: the wash thins towards the foot (haze), pools in loose dabs, woods as darker patches
   float dab = vnoise(vec2(vAz * 60.0 + vLayer * 7.0, vTop * 3.0)) * 0.6 + vnoise(vec2(vAz * 150.0, vTop * 7.0 + vLayer * 3.0)) * 0.4;
-  vec3 col = mix(uFoot, top * (0.93 + 0.14 * dab), smoothstep(0.0, 0.8, vTop));
+  // step 6: woods as small darker dabs, and a foot that stays a warm green-grey instead of thinning to a white band
+  float wood = smoothstep(0.62, 0.78, vnoise(vec2(vAz * 420.0 + vLayer * 11.0, vTop * 9.0)));
+  vec3 body = top * (0.88 + 0.24 * dab) * (1.0 - 0.14 * wood * smoothstep(0.1, 0.5, vTop));
+  vec3 col = mix(mix(uFoot, top, 0.55), body, smoothstep(0.0, 0.45, vTop));
   // a thin pen line along the skyline, lighter on the far range
   float px = (1.0 - vTop) / max(fwidth(vTop), 1e-5);
   float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.22, 0.4, vLayer);

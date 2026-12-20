@@ -8623,7 +8623,7 @@
    "properties": {
     "kind": "tree",
     "species": "pine",
-    "height_m": 19.0
+    "height_m": 23.0
    },
    "geometry": {
     "type": "Point",
@@ -8638,7 +8638,7 @@
    "properties": {
     "kind": "tree",
     "species": "cypress",
-    "height_m": 15.5
+    "height_m": 19.0
    },
    "geometry": {
     "type": "Point",
@@ -8653,13 +8653,134 @@
    "properties": {
     "kind": "tree",
     "species": "cypress",
-    "height_m": 14.0
+    "height_m": 18.0
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
      12.4969972,
      41.8884768
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "pine",
+    "height_m": 20.0,
+    "court": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.497161,
+     41.8885953
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4965639,
+     41.888595
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 17.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.496441,
+     41.8885993
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "pine",
+    "height_m": 22.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4959123,
+     41.8886663
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4961251,
+     41.888725
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 16.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4960488,
+     41.8886937
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "pine",
+    "height_m": 21.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4958351,
+     41.889561
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 17.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.49593,
+     41.8893369
     ]
    }
   },
@@ -8733,8 +8854,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.496218,
-     41.8893121
+     12.4962589,
+     41.8894349
     ]
    }
   },

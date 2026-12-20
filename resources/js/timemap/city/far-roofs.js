@@ -62,7 +62,7 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
       const cx = (gx + 0.2 + 0.6 * hash(gx, gz, 1)) * CELL, cz = (gz + 0.2 + 0.6 * hash(gx, gz, 2)) * CELL;
       const d = hullDistance(hull, cx, cz);
       if (d < 14 || d > reach) continue;
-      if (hash(gx, gz, 3) > 0.56 - 0.28 * (d / reach)) continue;          // thinner further out
+      if (hash(gx, gz, 3) > 0.86 - 0.5 * (d / reach)) continue;           // thinner further out (step 6: a close carpet near the town)
       if (opts.keepOut?.(cx, cz)) continue;
       const g = groundY(cx, cz);
       if (g === null || !Number.isFinite(g)) continue;
@@ -70,7 +70,7 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
       const a = hash(Math.floor(cx / 180), Math.floor(cz / 180), 4) * Math.PI;
       const ux = Math.cos(a), uz = Math.sin(a);
       const w = 11 + 13 * hash(gx, gz, 5), dp = 9 + 8 * hash(gx, gz, 6);
-      const h = 3.2 * (2 + Math.floor(hash(gx, gz, 7) * 2.6)), rise = 1.6 + hash(gx, gz, 8);
+      const h = 3.2 * (1 + Math.floor(hash(gx, gz, 7) * 2.4)), rise = 2.4 + 1.2 * hash(gx, gz, 8);   // step 6: lower walls, more roof
       const wall = plaster[Math.floor(hash(gx, gz, 9) * plaster.length)];
       const roof = roofs[Math.floor(hash(gx, gz, 10) * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * hash(gx, gz, 11));
       const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];

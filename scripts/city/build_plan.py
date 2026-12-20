@@ -144,10 +144,16 @@ def build(fc, proj, seed):
     if set_trees:
         from shapely.ops import nearest_points
         open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
+        courts = [Polygon(l['ring']) for l in lots if l.get('court')]
         for i, (pt, pr) in enumerate(set_trees):
-            at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
+            # court: true stands the tree in the garden of the court house it falls in (the middle of its court)
+            host = next((c for c in courts if c.contains(pt)), None) if pr.get('court') else None
+            if host is not None:
+                at = host.centroid
+            else:
+                at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
             trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
-                              height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0))
+                              height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
@@ -280,7 +286,7 @@ def main():
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],
-                       variant=t['variant']) for t in b['trees']],
+                       variant=t['variant'], **({'set': True} if t.get('set') else {})) for t in b['trees']],
         'view': b['view'],
         'views': b['views'],
         'origin': b['origin'],

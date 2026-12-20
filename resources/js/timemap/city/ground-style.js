@@ -11,7 +11,7 @@ const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
  * @param {number} [size] pixels each way @param {number} [cells] stones each way
  * @returns {{width:number, height:number, data:Uint8Array}} RGBA, opaque
  */
-export function pavingPattern(size = 512, cells = 20) {
+export function pavingPattern(size = 512, cells = 28) {   // step 6: 28 stones a tile (was 20): near stones about a metre, as the target's
   let s = 20261220;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
   const step = size / cells;
@@ -20,7 +20,7 @@ export function pavingPattern(size = 512, cells = 20) {
     const k = j * cells + i;
     px[k] = (i + 0.5 + (rand() - 0.5) * 0.72) * step;
     py[k] = (j + 0.5 + (rand() - 0.5) * 0.72) * step;
-    tone[k] = 0.95 + rand() * 0.05;
+    tone[k] = 0.93 + rand() * 0.07;
     warm[k] = rand();
   }
   const stone = rgb(PAVING), ink = rgb(INK);

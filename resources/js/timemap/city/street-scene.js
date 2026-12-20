@@ -34,6 +34,8 @@ export const TREE_NEAR = 95;
 export const TREE_BEHIND = 40;
 /** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
 export const TREE_FAR = 510;
+/** ... and past this many metres only one tree in three (but every tree set by hand). */
+export const TREE_THIN = 260;
 
 /** Bytes per vertex of the packed house mesh. */
 export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
@@ -244,6 +246,9 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     placed.forEach((t, i) => {
       if (view && ((t.x - view.eye[0]) * view.forward[0] + (t.z - view.eye[1]) * view.forward[1] < -TREE_BEHIND
         || Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_FAR)) return;
+      // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
+      // not a wall of wood (and a third of the triangles); the trees set by hand always stand
+      if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
       const sp = t.species === 'cypress' ? 'cypress' : 'pine';
       const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
       const pool = treePools[`${sp}${nearTree ? 0 : 2}`];
@@ -353,7 +358,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
 
   const placed = (data.trees ?? []).map((t) => {
     const [x, z] = local([t.lng, t.lat]);
-    return { x, z, y: groundAt(t.lng, t.lat) - base, species: t.species, height_m: t.height_m, variant: t.variant };
+    return { x, z, y: groundAt(t.lng, t.lat) - base, species: t.species, height_m: t.height_m, variant: t.variant, set: !!t.set };
   });
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);

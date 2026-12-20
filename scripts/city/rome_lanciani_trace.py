@@ -331,19 +331,32 @@ area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)),
 # Trees set by hand round the hero camera (the look target has umbrella pines and cypresses framing the street).
 # Given in the camera's own frame: metres ahead of the eye and to its right. build_plan moves a tree that
 # lands on a house to the nearest open ground.
-def tree(ahead, right, species, height, eye=EYE):
-    FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height},
+def tree(ahead, right, species, height, eye=EYE, court=False):
+    FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height, **({'court': True} if court else {})},
                      'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right, eye)}})
 
 
-tree(62, -44, 'pine', 19.0)
-tree(50, -45, 'cypress', 15.5)
-tree(80, -44, 'cypress', 14.0)
+# Step 6: the left-hand street wall is four floors now, so the trees behind it stand taller (umbrella pines reach
+# 20-25 m), and each peristyle court gets a pine in its garden: the target's framing pines over the roofs.
+tree(62, -44, 'pine', 23.0)
+tree(50, -45, 'cypress', 19.0)
+tree(80, -44, 'cypress', 18.0)
+tree(70, -28, 'pine', 20.0, court=True)
+tree(118, -40, 'cypress', 18.0)
+tree(128, -42, 'cypress', 17.0)
+# framing trees for the step-6 hero camera, given in its own frame (HERO_EYE, looking 275): a pine and two cypresses
+# over the left-hand roofs in the middle distance, a pine and a cypress over the right-hand ones
+HERO_FRAME = (436.5, -140.4, 275.0)
+tree(135, -40, 'pine', 22.0, HERO_FRAME)
+tree(118, -32, 'cypress', 18.0, HERO_FRAME)
+tree(124, -36, 'cypress', 16.5, HERO_FRAME)
+tree(150, 58, 'pine', 21.0, HERO_FRAME)
+tree(140, 34, 'cypress', 17.0, HERO_FRAME)
 tree(110, 46, 'pine', 18.5)
 tree(92, 44, 'cypress', 15.5)
 tree(134, 44, 'cypress', 14.0)
 tree(30, -30, 'cypress', 12.0)
-tree(165, 30, 'pine', 17.0)
+tree(165, 44, 'pine', 17.0)   # step 6: further right, clear of the Colosseum's arcades from the hero eye
 tree(150, -36, 'pine', 17.0)
 tree(200, 28, 'cypress', 15.0)
 

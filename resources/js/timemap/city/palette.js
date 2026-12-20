@@ -8,15 +8,15 @@ import * as THREE from 'three';
 /** Paper: the lesson map's land wash. */
 export const PAPER = '#f3e8cf';
 /** Far houses dissolve into this: a pale blue-grey, the air between the eye and the hills (plan 5.3). */
-export const HAZE = '#ece5d6';
+export const HAZE = '#eee0c6';   // step 6: warmer, the air over a terracotta town (was a pale grey that read as a white band)
 /** The ground beyond the district, lost in the distance: the pale warm tone of far roofs (MapLibre fog). */
-export const FAR_GROUND = '#efe2cf';
+export const FAR_GROUND = '#ead6b8';
 /** The sky of the hero view: a pale wash at the top, running to paper at the horizon (target sample #dceef9). */
 export const SKY = '#cbe4f8';
 export const SKY_HORIZON = '#f4f1e6';
 /** Distant hills under the sky: two soft washes, the far one bluer. */
-export const HILL_NEAR = '#bfd0a2';
-export const HILL_FAR = '#cbdccb';
+export const HILL_NEAR = '#b4c296';
+export const HILL_FAR = '#c6d1bd';
 /** The foot of a cloud: white with a breath of the sky in it. */
 export const CLOUD_SHADE = '#dfeaf2';
 /** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
@@ -46,7 +46,7 @@ export const WINDOW = '#8f7862';
 /** Real recesses (house-kit.js): the warm inside of a taberna or a doorway (target #9e8773; plan 1.3). */
 export const OPENING_DEEP = '#8f7862';
 /** The inside of an open shop (taberna) seen near: a deep warm shadow, as the target's shop mouths (#5d4b3e-#6f5b4a). */
-export const SHOP_DEEP = '#5a4638';
+export const SHOP_DEEP = '#6b5747';   // step 6: a step lighter, so the hatching and the wares read in the mouth
 export const TIMBER = '#b98a5c';          // balconies (maeniana), shutters (target #c49a6e)
 export const TIMBER_DARK = '#9a6f47';
 export const BRICK = '#e2ab85';           // brick-faced ground floors and warehouses

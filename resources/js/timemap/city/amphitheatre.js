@@ -17,8 +17,8 @@ import { STONE, SAND, INK_WEIGHTS } from './palette.js';
 export const STOREYS = [0, 10.5, 22.3, 33.9, 48];
 const ARCH_SEGMENTS = 6;
 const RECESS = 1.5;          // depth of the arch passages
-const DARK = 0.6;            // the passages, as a share of the stone colour
-const REVEAL = 0.84;
+const DARK = 0.17;           // the passages, as a share of the stone colour in LINEAR light (step 6: about 45 % in sRGB, the target's dark mouths)
+const REVEAL = 0.55;
 
 /** `n` points at equal steps of arc length round an ellipse with half axes `a` (along z) and `b` (along x). */
 export function ellipsePoints(a, b, n) {
