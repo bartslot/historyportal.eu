@@ -316,13 +316,13 @@ void main() {
     // its pigment pools in a darker rim where the patch dried
     float bloom = smoothstep(0.12, 0.34, bloom0);
     float rim = bloom * (1.0 - smoothstep(0.34, 0.5, bloom0));
-    col = mix(col, col * vec3(0.95, 0.87, 0.71), mid * 0.62 * bloom);
+    col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.5 * bloom);
     col *= 1.0 - mid * 0.05 * rim;
   }
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
-  col *= mix(vec3(1.0), wall ? vec3(0.93, 0.87, 0.77) : uShadeMul, wall ? sh * 0.75 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
+  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.75 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
   if (wall) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
