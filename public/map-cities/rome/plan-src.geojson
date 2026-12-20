@@ -5865,6 +5865,40 @@
   {
    "type": "Feature",
    "properties": {
+    "kind": "garden",
+    "name": "Garden court (conjectural)"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.498219,
+       41.888106
+      ],
+      [
+       12.498069,
+       41.888164
+      ],
+      [
+       12.498135,
+       41.88826
+      ],
+      [
+       12.498285,
+       41.888203
+      ],
+      [
+       12.498219,
+       41.888106
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
     "kind": "block",
     "floors_min": 3,
     "floors_max": 4,
@@ -8489,8 +8523,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4978334,
-     41.8888929
+     12.4983381,
+     41.8886393
     ]
    }
   },
@@ -8504,8 +8538,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4979522,
-     41.8889084
+     12.4984298,
+     41.8886347
     ]
    }
   },
@@ -8519,8 +8553,38 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4979257,
-     41.888949
+     12.498414,
+     41.8886712
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "cypress",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4983705,
+     41.8881093
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "pine",
+    "height_m": 17.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4978334,
+     41.8888929
     ]
    }
   },

@@ -299,6 +299,9 @@ def cam_box(a0, a1, r0, r1, eye=EYE):
 # one behind the right-hand row past the bend. Their street rows stay tall, so the courts show between roofs.
 area('block', cam_box(30, 62, -40, -16), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
 area('block', cam_box(95, 130, 16, 44), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
+# A small garden court behind the left-hand row, near the camera, as the look target has one (conjectural, as every
+# house here is): it opens the roofs to some green.
+area('garden', cam_box(44, 58, -33, -21), 'Garden court (conjectural)')
 # Both sides of the street, from behind the camera to past the bend: three and four floors, a shop in nearly every bay.
 area('block', cam_box(-40, 170, -16, 16), floors_min=3, floors_max=4, shops=0.97)
 # Towards the Colosseum the view passes over single-floor rows of shops by its square, so the ground-floor arcade
@@ -325,9 +328,11 @@ def tree(ahead, right, species, height, eye=EYE):
 tree(75, -30, 'pine', 19.0)
 tree(64, -27, 'cypress', 15.5)
 tree(67, -30, 'cypress', 14.0)
-tree(112, 30, 'pine', 18.5)
-tree(104, 36, 'cypress', 15.5)
-tree(108, 39, 'cypress', 14.0)
+tree(62, 24, 'pine', 18.5)
+tree(55, 27, 'cypress', 15.5)
+tree(58, 30, 'cypress', 14.0)
+tree(33, -27, 'cypress', 12.0)
+tree(112, 30, 'pine', 17.0)
 tree(28, 24, 'cypress', 13.0)
 tree(78, -24, 'pine', 17.0, OLD)
 tree(150, -38, 'pine', 17.0, OLD)
