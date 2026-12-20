@@ -212,7 +212,7 @@ describe('haze, trees, horizon', () => {
   });
   it('draws the hills as one strip', () => {
     const h = createHorizonHills(32);
-    expect(h.geometry.index.count).toBe(2 * 32 * 6);
+    expect(h.geometry.index.count).toBe(3 * 32 * 6);   // step 7: three ranges (was two)
     expect(h.material.depthWrite).toBe(false);
     expect(h.renderOrder).toBeLessThan(0);
   });

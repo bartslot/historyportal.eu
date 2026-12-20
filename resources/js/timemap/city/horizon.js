@@ -20,10 +20,11 @@ varying float vLayer;
 varying float vRise;
 varying float vAz;
 float outline(float az, float layer) {
-  // degrees of elevation: low rolling ground, the far range a little higher and smoother
-  float a = az + layer * 1.7;
-  float h = 0.5 + 0.34 * sin(a * 5.0 + 0.4) + 0.24 * sin(a * 11.0 + 1.9) + 0.14 * sin(a * 23.0 + 0.7) + 0.06 * sin(a * 53.0);
-  return mix(1.9 * (0.55 + 0.6 * h), 1.25 * (0.25 + 0.75 * h), layer);
+  // degrees of elevation: broad rolling hills (step 7: fewer, rounder humps, as the target's), each range its own,
+  // the far one higher and smoother, the nearer ones lower and fuller
+  float a = az + layer * 2.3;
+  float h = 0.5 + 0.4 * sin(a * 8.0 + 0.4) + 0.2 * sin(a * 15.0 + 1.9 + layer) + 0.07 * sin(a * 31.0 + 0.7);
+  return mix(2.3 * (0.45 + 0.7 * h), 1.25 * (0.1 + 0.9 * h), layer);
 }
 void main() {
   float az = uBearing + atan(position.x * uTanHalf.x);
@@ -53,26 +54,34 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+float outline(float az, float layer) {
+  float a = az + layer * 2.3;
+  float h = 0.5 + 0.4 * sin(a * 8.0 + 0.4) + 0.2 * sin(a * 15.0 + 1.9 + layer) + 0.07 * sin(a * 31.0 + 0.7);
+  return mix(2.3 * (0.45 + 0.7 * h), 1.25 * (0.1 + 0.9 * h), layer);
+}
 void main() {
   vec3 top = mix(uFar, uNear, vLayer);
-  // a soft painted hill: the wash thins towards the foot (haze), pools in loose dabs, woods as darker patches
-  float dab = vnoise(vec2(vAz * 60.0 + vLayer * 7.0, vTop * 3.0)) * 0.6 + vnoise(vec2(vAz * 150.0, vTop * 7.0 + vLayer * 3.0)) * 0.4;
-  // step 6: woods as small darker dabs, and a foot that stays a warm green-grey instead of thinning to a white band
-  float wood = smoothstep(0.62, 0.78, vnoise(vec2(vAz * 420.0 + vLayer * 11.0, vTop * 9.0)));
-  vec3 body = top * (0.88 + 0.24 * dab) * (1.0 - 0.14 * wood * smoothstep(0.1, 0.5, vTop));
-  vec3 col = mix(mix(uFoot, top, 0.55), body, smoothstep(0.0, 0.45, vTop));
-  // a thin pen line along the skyline, lighter on the far range
+  // step 7: painted in layers, as the target's hills: each range one soft wash, lit on the slopes that face the
+  // afternoon sun (left), a shade side a step darker, the pigment pooling a little along its upper edge, and paling
+  // into the haze at its foot; the ranges behind lighter and cooler. No dabs of wood: they read as camouflage.
+  float slope = (outline(vAz + 0.01, vLayer) - outline(vAz - 0.01, vLayer)) / 0.02;
+  float lit = smoothstep(-6.0, 6.0, -slope);
+  float wash = vnoise(vec2(vAz * 18.0 + vLayer * 5.0, vTop * 1.5)) * 0.6 + vnoise(vec2(vAz * 55.0, vTop * 3.0 + vLayer)) * 0.4;
+  vec3 body = top * mix(0.9, 1.05, lit) * (0.95 + 0.1 * wash);
   float px = (1.0 - vTop) / max(fwidth(vTop), 1e-5);
-  float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.22, 0.4, vLayer);
+  body *= 1.0 - 0.1 * (1.0 - smoothstep(1.0, 7.0, px));                 // the wash's edge, where the pigment dries darker
+  vec3 col = mix(mix(uFoot, top, 0.45), body, smoothstep(0.0, 0.6, vTop));
+  // a thin pen line along the skyline, lighter on the far range
+  float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.16, 0.34, vLayer);
   col = mix(col, uInk, line);
   gl_FragColor = vec4(mix(uFoot, col, uShow), 1.0);
   #include <colorspace_fragment>
 }`;
 
-/** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, 2 x 2 x `columns` triangles */
+/** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, 3 x 2 x `columns` triangles */
 export function createHorizonHills(columns = 96) {
   const pos = [], top = [], layer = [], index = [];
-  for (const l of [0, 1]) {
+  for (const l of [0, 0.5, 1]) {   // three ranges, far to near (step 7: a middle one, for the target's layering)
     const start = pos.length / 3;
     for (let i = 0; i <= columns; i++) {
       const x = -1 + (2 * i) / columns;
