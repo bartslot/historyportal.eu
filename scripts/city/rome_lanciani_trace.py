@@ -306,6 +306,9 @@ def cam_box(a0, a1, r0, r1, eye=EYE):
 # big houses stand behind their tabernae), so from the hero camera the garden and its columns show over the roofs.
 area('block', cam_box(55, 85, -40, -17), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
 area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, floors_min=1, floors_max=1, shops=False)
+# Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
+# balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
+area('block', cam_box(20, 110, -17, -3), floors_min=3, floors_max=4, shops=1.0)
 area('block', cam_box(25, 95, -60, -3), floors_min=1, floors_max=2, shops=1.0)
 area('block', cam_box(50, 96, 3, 17), floors_min=2, floors_max=2, shops=1.0)
 area('block', cam_box(45, 96, 17, 60), floors_min=1, floors_max=2, shops=1.0)
@@ -365,7 +368,12 @@ def hero_view(east, north, bearing, zoom, pitch, fov=36.87, viewport_h=941):
     return [round(COLOSSEUM[0] + (east + math.sin(b) * d) / kx, 7), round(COLOSSEUM[1] + (north + math.cos(b) * d) / ky, 7)]
 
 
-HERO = dict(east=EYE[0], north=EYE[1], bearing=282.0, zoom=19.93, pitch=78.2, fov=30.0)
+# Step 6: the eye moves 45 m on along the straight run and 16 m to the right, over the right-hand roofs, 24 m up, and
+# looks a little left down the street (275) with a wider lens (42 degrees high): the left-hand street wall faces the
+# camera at an angle, its shops, balconies and shutters read, and the Colosseum still stands large at the end, as in
+# the look target. Chosen over six-camera contact sheets (cam_m(45, 16) in the EYE frame, bearing 283 for the street).
+HERO_EYE = (436.5, -140.4)
+HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=275.0, zoom=19.89, pitch=74.0, fov=42.0)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch'], 'fov': HERO['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 

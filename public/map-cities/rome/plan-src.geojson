@@ -5870,6 +5870,42 @@
    "type": "Feature",
    "properties": {
     "kind": "block",
+    "floors_min": 3,
+    "floors_max": 4,
+    "shops": 1.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497779,
+       41.888582
+      ],
+      [
+       12.496725,
+       41.888779
+      ],
+      [
+       12.496766,
+       41.888902
+      ],
+      [
+       12.497819,
+       41.888705
+      ],
+      [
+       12.497779,
+       41.888582
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
     "floors_min": 1,
     "floors_max": 2,
     "shops": 1.0
@@ -8897,16 +8933,16 @@
    "properties": {
     "kind": "view",
     "name": "hero",
-    "bearing": 282.0,
-    "zoom": 19.93,
-    "pitch": 78.2,
-    "fov": 30.0
+    "bearing": 275.0,
+    "zoom": 19.89,
+    "pitch": 74.0,
+    "fov": 42.0
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4968789,
-     41.8888764
+     12.4967278,
+     41.888976
     ]
    }
   }
