@@ -113,7 +113,7 @@ export function inferType(lot, m) {
 }
 
 /**
- * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number, court?:'peristyle',
+ * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number, court?:'peristyle', lower?:Object<string,number>,
  *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse'}} lot
  *          polygon and front in local metres [x, z]
  * @param {number} groundY y of the ground at the door, metres
@@ -532,7 +532,20 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const w = wallOf(i);
     if (w.len < 0.05) continue;
     // Party walls are built too: a neighbour may be lower, or a yard. They carry no ink and no detail.
-    if (shared.has(i)) { rect(w, 0, w.len, y0, eaveY, wallCol, 0, 0); continue; }
+    if (shared.has(i)) {
+      // near, over a lower neighbour (lot.lower: edge -> the neighbours' floors) the upper floors show: windows, eave shadow
+      const nf = lot.lower?.[i];
+      if (nf === undefined || !(nf < floors) || type === 'warehouse' || !detail) { rect(w, 0, w.len, y0, eaveY, wallCol, 0, 0); continue; }
+      const yN = groundY + nf * FLOOR_H;
+      rect(w, 0, w.len, y0, yN, wallCol, 0, 0);
+      eaveBand(w);
+      const holes = [];
+      if (w.len >= 3 && type !== 'domus') windows(w, 8, null, holes, Math.max(1, nf), true);
+      if (holes.length) holedRect(w, 0, w.len, yN, eaveY - BAND, wallCol, holes);
+      else rect(w, 0, w.len, yN, eaveY - BAND, wallCol);
+      ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'side');     // where the neighbour's roof meets it
+      continue;
+    }
     if (i === street && w.len > 2.2) { streetWall(w); continue; }
     eaveBand(w);
     const holes = [];
@@ -649,7 +662,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const wide = ring.some((p, i) => {
         const e = inf[i], q = ring[(i + 1) % ring.length];
         const end = mode === 'cross' ? e.kind !== 'side' : e.kind === 'side';
-        return end && Math.hypot(q[0] - p[0], q[1] - p[1]) > (mode === 'cross' ? 9 : 8);   // over a lower neighbour a party-wall gable shows too
+        return end && Math.hypot(q[0] - p[0], q[1] - p[1]) > (mode === 'cross' ? 7 : 5.5);   // over a lower neighbour a party-wall gable shows too
       });
       if (wide) mode = 'hip';
     }

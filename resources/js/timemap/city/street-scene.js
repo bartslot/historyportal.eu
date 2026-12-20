@@ -33,7 +33,7 @@ export const TREE_NEAR = 95;
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
 export const TREE_BEHIND = 40;
 /** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
-export const TREE_FAR = 550;
+export const TREE_FAR = 510;
 
 /** Bytes per vertex of the packed house mesh. */
 export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;

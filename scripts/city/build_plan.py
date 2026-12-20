@@ -271,7 +271,7 @@ def main():
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {})) for l in b['lots']],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {})) for l in b['lots']],
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],

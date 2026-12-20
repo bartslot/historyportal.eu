@@ -289,6 +289,7 @@ def find_shared(lots):
     for li, lot in enumerate(lots):
         ring = lot['ring']
         lot['shared'] = []
+        lot.pop('lower', None)
         nb = [k for k in stree_.query(polys_[li].buffer(0.5)) if k != li]
         if not nb:
             continue
@@ -300,6 +301,14 @@ def find_shared(lots):
                 continue
             if LineString([a, b]).intersection(others).length >= 0.6 * ln:
                 lot['shared'].append(j)
+                # a party wall that stands at least a floor above every neighbour along it shows its upper floors:
+                # record the neighbours' floors, so the house can give that part of the wall windows
+                edge = LineString([a, b]).buffer(0.5, cap_style=2)
+                along = [lots[k] for k in nb if polys_[k].intersects(edge)]
+                if along:
+                    top = max(int(o.get('floors', 2)) for o in along)
+                    if top < int(lot.get('floors', 2)):
+                        lot.setdefault('lower', {})[str(j)] = top
 
 
 def clean_rings(lots):
