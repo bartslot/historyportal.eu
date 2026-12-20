@@ -427,7 +427,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   // The Roman kit (free models, low poly): fetched once in the city look. Its makers are named where the
   // pieces show, the same way as the landmarks' makers: a source that carries the credit.
-  const KIT_URL = '/timemap/assets/kit/kit-roman.glb', KIT_USED = ['amphora', 'dolium', 'bowl', 'pine', 'cypress'];
+  const KIT_URL = '/timemap/assets/kit/kit-roman.glb', KIT_USED = ['amphora', 'dolium', 'bowl'];   // the trees are drawn by code now (city/trees.js)
   const cityKit = streetTest ? loadKit(KIT_URL, () => map.triggerRepaint()) : null;
   if (streetTest) {
     fetch('/timemap/assets/kit/credits.json').then((r) => (r.ok ? r.json() : null)).then((credits) => {

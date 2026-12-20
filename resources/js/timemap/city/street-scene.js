@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildHouse, seeded, lotMetrics } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q } from './wash-material.js';
 import { createInkMesh } from './ink-lines.js';
-import { createTreeMeshes } from './trees.js';
+import { createTreeMeshes, drawnPine, drawnCypress } from './trees.js';
 import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
@@ -233,8 +233,9 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   let kitIn = false;
   const WHITE = { r: 1, g: 1, b: 1 };
   const fillTrees = (focus) => {
-    if (!kitIn) return;
+    if (!kitIn) return [];
     const lists = { pine0: [], pine2: [], cypress0: [], cypress2: [] };
+    const ink = [];
     placed.forEach((t, i) => {
       const sp = t.species === 'cypress' ? 'cypress' : 'pine';
       const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
@@ -242,8 +243,16 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       const k = Math.max(1, t.height_m || 10) / (pool.height || 12);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
       place(lists[`${sp}${nearTree ? 0 : 2}`], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+      // near, the tree's pen lines (trees.js), turned and scaled as the tree is
+      if (nearTree) {
+        for (const e of pool.ink) {
+          ink.push(t.x + e[0] * c - e[2] * sn, t.y + e[1] * k, t.z + e[0] * sn + e[2] * c,
+            t.x + e[3] * c - e[5] * sn, t.y + e[4] * k, t.z + e[3] * sn + e[5] * c, e[6]);
+        }
+      }
     });
     for (const key of Object.keys(lists)) treePools[key].pool.fill([lists[key]]);
+    return ink;
   };
   const applyKit = () => {
     if (kitIn || !kit?.ready) return false;
@@ -253,11 +262,11 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       pools[name] = createPiecePool(g, nearMaterial, `kit.${name}`, 128);
       group.add(pools[name].object);
     }
+    // the trees are drawn ones (trees.js); they join with the kit so the town changes over once
     for (const sp of ['pine', 'cypress']) for (const lod of [0, 2]) {
-      const g = kit.get(sp, lod);
-      if (!g) return false;
-      const pool = createPiecePool(g, nearMaterial, `kit.${sp}.${lod}`, 256);
-      treePools[`${sp}${lod}`] = { pool, height: g.userData.height };
+      const g = sp === 'pine' ? drawnPine(lod) : drawnCypress(lod);
+      const pool = createPiecePool(g, nearMaterial, `tree.${sp}.${lod}`, 256);
+      treePools[`${sp}${lod}`] = { pool, height: g.userData.height, ink: g.userData.ink };
       group.add(pool.object);
     }
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }   // the built trees make way
@@ -314,7 +323,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     });
     flagTex.needsUpdate = true;
     near.houses = houses.length;
-    fillTrees(f);
+    const treeInk = fillTrees(f);
     if (!houses.length) return true;
     const g = packHouses(houses);
     near.triangles = g.userData.triangles;
@@ -322,7 +331,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     near.mesh.frustumCulled = false;
     near.mesh.name = 'houses-near';
     group.add(near.mesh);
-    const segs = inkOf(houses);
+    const houseSegs = inkOf(houses);
+    const segs = new Float32Array(houseSegs.length + treeInk.length);
+    segs.set(houseSegs);
+    segs.set(treeInk, houseSegs.length);
     near.edges = segs.length / 7;
     near.ink = createInkMesh(segs, uniforms);
     near.ink.name = 'ink-near';

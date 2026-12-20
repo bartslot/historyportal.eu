@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TREE_CROWN, TREE_TRUNK } from './palette.js';
+import { TREE_CROWN, TREE_TRUNK, TREE_CROWN_LIGHT as TREE_CROWN_LIGHT_HEX, TREE_CROWN_DARK as TREE_CROWN_DARK_HEX } from './palette.js';
 import { createCityUniforms, createWashMaterial } from './wash-material.js';
 import { seeded } from './house-kit.js';
 
@@ -133,4 +133,142 @@ export function createTreeMeshes(trees, uniforms = createCityUniforms()) {
     triangles += per * list.length;
   }
   return { meshes, triangles };
+}
+
+// ---- drawn trees for the near ring and the town (they replace the kit's pine and cypress, whose crowns read
+// as one angular lump: Astra's review of step 2). Built in metres for a tree of 1 m, scaled per instance.
+// Umbrella pine: a leaning, tapering trunk that forks twice under a flat crown of lumpy pads, lit tops
+// light olive, sides olive, undersides deep olive; the pen goes round every pad, up the trunk and along the
+// forks. Cypress: a dark flame, bulging low and drawn to a point, with a few tuft lines of the pen.
+
+const PINE_PADS = [
+  // x, z, y (pad middle), radius, thickness: one big middle pad, a ring of smaller ones, slightly stepped
+  [0.0, 0.0, 0.86, 0.24, 0.075], [0.22, 0.06, 0.82, 0.16, 0.06], [-0.2, 0.1, 0.83, 0.17, 0.065],
+  [0.05, -0.23, 0.81, 0.15, 0.06], [-0.1, 0.24, 0.8, 0.14, 0.055], [0.17, 0.22, 0.84, 0.13, 0.05], [-0.22, -0.15, 0.79, 0.13, 0.05],
+];
+
+function drawnBuilder() {
+  const pos = [], col = [], hgt = [], ink = [];
+  const tri = (a, b, c, colour, hint) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const nr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (nr[0] * hint[0] + nr[1] * hint[1] + nr[2] * hint[2] < 0) [b, c] = [c, b];
+    for (const p of [a, b, c]) { pos.push(...p); col.push(colour.r, colour.g, colour.b); hgt.push(p[1] * NOMINAL_M); }
+  };
+  const line = (a, b, w) => ink.push([...a, ...b, w]);
+  const finish = () => {
+    const g = new THREE.BufferGeometry();
+    const n = pos.length / 3;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    g.computeVertexNormals();
+    g.setAttribute('height', new THREE.BufferAttribute(new Float32Array(hgt), 1));
+    g.setAttribute('mat', new THREE.BufferAttribute(new Float32Array(n).fill(4), 1));
+    g.setAttribute('ruv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    g.computeBoundingBox();
+    g.userData.triangles = n / 3;
+    g.userData.height = g.boundingBox.max.y;
+    g.userData.ink = ink;
+    return g;
+  };
+  return { tri, line, finish };
+}
+
+// a tapering limb from a to b, k sides, radii r0 -> r1
+function limb(B, a, b, r0, r1, colour, k, inkW) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1;
+  const t = d.map((x) => x / l);
+  let s = Math.abs(t[1]) < 0.9 ? [t[2], 0, -t[0]] : [1, 0, 0];
+  const sl = Math.hypot(...s); s = s.map((x) => x / sl);
+  const w = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]];
+  const ringAt = (c, r) => Array.from({ length: k }, (_, i) => {
+    const an = (i / k) * Math.PI * 2;
+    return [c[0] + (s[0] * Math.cos(an) + w[0] * Math.sin(an)) * r, c[1] + (s[1] * Math.cos(an) + w[1] * Math.sin(an)) * r, c[2] + (s[2] * Math.cos(an) + w[2] * Math.sin(an)) * r];
+  });
+  const A = ringAt(a, r0), C = ringAt(b, r1);
+  for (let i = 0; i < k; i++) {
+    const j = (i + 1) % k, out = [A[i][0] + A[j][0] - 2 * a[0], A[i][1] + A[j][1] - 2 * a[1], A[i][2] + A[j][2] - 2 * a[2]];
+    B.tri(A[i], A[j], C[j], colour, out);
+    B.tri(A[i], C[j], C[i], colour, out);
+  }
+  if (inkW) { B.line(A[0], C[0], inkW); B.line(A[Math.floor(k / 2)], C[Math.floor(k / 2)], inkW); }
+}
+
+/**
+ * An umbrella pine, 1 m tall. lod 0: seven pads of nine sides with ink; lod 2: four pads of six sides.
+ * @returns {THREE.BufferGeometry} a wash geometry for a piece pool; userData.ink: segments [ax,ay,az,bx,by,bz,weight]
+ */
+export function drawnPine(lod = 0) {
+  const B = drawnBuilder();
+  const rand = seeded(4242 + lod);
+  const bark = new THREE.Color(TREE_TRUNK), barkDark = bark.clone().multiplyScalar(0.8);
+  const light = new THREE.Color(TREE_CROWN_LIGHT_HEX), mid = new THREE.Color(TREE_CROWN[0]), dark = new THREE.Color(TREE_CROWN_DARK_HEX);
+  const k = lod ? 4 : 5;
+  // trunk: a slight lean and a bend, then two forks, each forking once more under the pads
+  const base = [0, 0, 0], bend = [0.03, 0.32, 0.01], fork = [0.05, 0.6, 0.0];
+  if (lod) limb(B, base, fork, 0.03, 0.02, bark, 3, 0);
+  else {
+    limb(B, base, bend, 0.03, 0.025, bark, k, 0.8);
+    limb(B, bend, fork, 0.025, 0.02, bark, k, 0.8);
+  }
+  const arms = [[0.17, 0.76, 0.05], [-0.13, 0.77, 0.07], [0.02, 0.76, -0.16]];
+  for (const [i, a] of arms.entries()) {
+    if (lod && i === 2) continue;
+    limb(B, fork, a, 0.017, 0.011, barkDark, lod ? 3 : 4, lod ? 0 : 0.7);
+    if (!lod) for (const tip of [[a[0] * 1.4 + 0.04, 0.8, a[2] * 1.3 - 0.03], [a[0] * 0.8 - 0.04, 0.8, a[2] * 1.2 + 0.05]]) limb(B, a, tip, 0.01, 0.006, barkDark, 3, 0.55);
+  }
+  // the pads: a flat, lumpy disc each, domed on top, nearly flat underneath
+  const sides = lod ? 5 : 9;
+  const pads = lod ? [PINE_PADS[0], PINE_PADS[1], PINE_PADS[2]].map((p) => [p[0] * 1.15, p[1] * 1.15, p[2], p[3] * 1.35, p[4]]) : PINE_PADS;
+  for (const [x, z, y, r, th] of pads) {
+    const rr = Array.from({ length: sides }, () => r * (0.82 + rand() * 0.3));
+    const at = (i, f, yy) => { const an = (i / sides) * Math.PI * 2 + 0.3; return [x + Math.cos(an) * rr[i] * f, yy, z + Math.sin(an) * rr[i] * f]; };
+    const under = Array.from({ length: sides }, (_, i) => at(i, 0.8, y - th * 0.45));
+    const rim = Array.from({ length: sides }, (_, i) => at(i, 1.0, y - th * 0.05));
+    const top = Array.from({ length: sides }, (_, i) => at(i, 0.62, y + th * 0.55));
+    const apex = [x, y + th * 0.8, z], low = [x, y - th * 0.55, z];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      const out = [rim[i][0] - x, 0, rim[i][2] - z];
+      if (lod) B.tri(rim[i], rim[j], low, dark, [out[0], -1, out[2]]);
+      else {
+        B.tri(under[i], under[j], low, dark, [0, -1, 0]);
+        B.tri(under[i], under[j], rim[j], dark, [out[0], -0.6, out[2]]);
+        B.tri(under[i], rim[j], rim[i], dark, [out[0], -0.6, out[2]]);
+      }
+      B.tri(rim[i], rim[j], top[j], mid, [out[0], 0.5, out[2]]);
+      B.tri(rim[i], top[j], top[i], mid, [out[0], 0.5, out[2]]);
+      B.tri(top[i], top[j], apex, light, [0, 1, 0]);
+      if (!lod) B.line(rim[i], rim[j], 1.0);
+    }
+  }
+  return B.finish();
+}
+
+/** A cypress, 1 m tall: a dark flame. lod 0 with tuft lines of the pen. */
+export function drawnCypress(lod = 0) {
+  const B = drawnBuilder();
+  const rand = seeded(777 + lod);
+  const darkC = new THREE.Color(TREE_CROWN_DARK_HEX).multiplyScalar(0.72), midC = new THREE.Color(TREE_CROWN_DARK_HEX).multiplyScalar(0.9);
+  const sides = lod ? 5 : 8;
+  const prof = lod ? [[0.0, 0.05], [0.25, 0.105], [0.55, 0.08], [0.84, 0.035]]
+    : [[0.0, 0.03], [0.04, 0.075], [0.2, 0.105], [0.38, 0.1], [0.56, 0.08], [0.74, 0.055], [0.88, 0.03]];
+  const rings = prof.map(([y, r]) => Array.from({ length: sides }, (_, i) => {
+    const an = (i / sides) * Math.PI * 2, rr = r * (0.85 + rand() * 0.3);
+    return [Math.cos(an) * rr, y, Math.sin(an) * rr];
+  }));
+  for (let q = 0; q < rings.length - 1; q++) {
+    const A = rings[q], C = rings[q + 1];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides, out = [A[i][0] + A[j][0], 0, A[i][2] + A[j][2]];
+      const c = q % 2 ? midC : darkC;
+      B.tri(A[i], A[j], C[j], c, out);
+      B.tri(A[i], C[j], C[i], c, out);
+      if (!lod && q >= 1 && q % 2 === 0 && (i % 2 === 0)) B.line(A[i], A[j], 0.55);
+    }
+  }
+  const tip = [0.004, 1.0, 0.0], top = rings[rings.length - 1];
+  for (let i = 0; i < sides; i++) B.tri(top[i], top[(i + 1) % sides], tip, midC, [top[i][0], 0.3, top[i][2]]);
+  if (!lod) for (let i = 0; i < sides; i += 2) B.line(top[i], tip, 0.6);
+  return B.finish();
 }
