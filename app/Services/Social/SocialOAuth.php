@@ -39,7 +39,8 @@ final class SocialOAuth
             SocialPlatform::YouTube => [
                 'authorize' => 'https://accounts.google.com/o/oauth2/v2/auth',
                 'token' => 'https://oauth2.googleapis.com/token',
-                'scopes' => ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'],
+                // openid adds an id_token naming the Google account, so connecting YouTube also enables Sign in with Google.
+                'scopes' => ['openid', 'https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'],
                 'scope_separator' => ' ',
             ],
             SocialPlatform::Vimeo => [
@@ -80,6 +81,9 @@ final class SocialOAuth
     {
         $tokens = $this->exchange($platform, $code);
         $who = $this->whoAmI($platform, $tokens['access_token'], $tokens);
+        if ($platform === SocialPlatform::YouTube) {
+            $this->linkGoogleSignIn($user, $tokens);
+        }
 
         return SocialAccount::updateOrCreate(
             ['user_id' => $user->id, 'platform' => $platform->value],
@@ -121,6 +125,24 @@ final class SocialOAuth
         ]);
 
         return $account;
+    }
+
+    /**
+     * The Google account behind a YouTube connection becomes the teacher's Google sign-in, unless they
+     * already have one or another account uses it. The id_token came straight from Google's token
+     * endpoint over TLS, so its payload can be read without checking the signature (OpenID Connect 3.1.3.7).
+     *
+     * @param  array<string, mixed>  $tokens
+     */
+    private function linkGoogleSignIn(User $user, array $tokens): void
+    {
+        $parts = explode('.', (string) ($tokens['id_token'] ?? ''));
+        $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true) : null;
+        $sub = is_array($claims) ? (string) ($claims['sub'] ?? '') : '';
+        if ($sub === '' || filled($user->google_id) || User::withTrashed()->where('google_id', $sub)->exists()) {
+            return;
+        }
+        $user->forceFill(['google_id' => $sub])->save();
     }
 
     /** @return array<string, mixed> */

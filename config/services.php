@@ -37,6 +37,14 @@ return [
 
     // ── Local AI Services ─────────────────────────────────────────────────────
 
+    // Sign in with Google (Laravel Socialite). The same Google OAuth client as YouTube publishing, so one
+    // pair of keys in .env covers both; add /auth/google/callback to its redirect URIs.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID', env('YOUTUBE_CLIENT_ID')),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET', env('YOUTUBE_CLIENT_SECRET')),
+        'redirect' => '/auth/google/callback',
+    ],
+
     'ollama' => [
         'url' => env('OLLAMA_URL', 'http://localhost:11434'),
         'model' => env('OLLAMA_MODEL', 'llama3.1:8b'),

@@ -256,6 +256,13 @@ Route::post('/logout', [LoginController::class, 'logout'])
 // Named `settings.index` so the nav's existing "Account Settings" link activates automatically.
 Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])->get('/settings', \App\Livewire\Settings::class)->name('settings.index');
 
+// Sign in, or create an account, with Google. Outside the guest group: a guest trying the demo is signed in,
+// and signing in with Google turns that guest into a real account that keeps its lesson.
+Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleLoginController::class, 'redirect'])
+    ->middleware('throttle:20,1')->name('auth.google');
+Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleLoginController::class, 'callback'])
+    ->middleware('throttle:20,1')->name('auth.google.callback');
+
 // Share to social media (Publish menu): connect a teacher's TikTok, Instagram, YouTube or Vimeo account
 // (App\Services\Social\SocialOAuth), and the podcast feed a teacher hands to Spotify once.
 Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])->prefix('social')->name('social.')->group(function () {
