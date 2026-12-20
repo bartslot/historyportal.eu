@@ -40,6 +40,8 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
 ## Notes
 
 - Houses, lots, floors and trees are invented by rule; only what you draw is a claim. Put the truth of your streets in `credits`/`source`.
-- Rome's source was exported from the look-test generator: `python3 scripts/city/m0_street.py --export-src public/map-cities/rome/plan-src.geojson`
-  (needs `/tmp/m0/segs.pkl`). `m0_street.py` still writes the old `m0-street.json`; the shared house, shadow and tree code is in `scripts/city/citygen.py`.
+- Rome's source is traced over Lanciani's Forma Urbis Romae in pixels of `reference.webp`: `python3 scripts/city/rome_lanciani_trace.py --overlay /tmp/lanciani/overlay.png`
+  writes `plan-src.geojson` and a check picture (traced streets red, our own blue). Correct a street in that script, not in the GeoJSON.
+  Each street carries `trace` (`paving`, `line` or `conjectural`); the collection's `source` says what is traced and what is not.
+  `m0_street.py` still writes the old one-street `m0-street.json`; the shared house, shadow and tree code is in `scripts/city/citygen.py`.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.

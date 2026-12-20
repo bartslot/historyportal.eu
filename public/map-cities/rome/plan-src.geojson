@@ -1,219 +1,62 @@
 {
  "type": "FeatureCollection",
  "name": "rome",
- "lat0": 41.8895,
+ "lat0": 41.8902,
  "seed": 7,
- "credits": "Look test, not history. Street line: OpenStreetMap contributors (ODbL 1.0) via Overture Maps Foundation, release 2026-12-16.0. Elevation: Mapzen Terrain Tiles (SRTM and others). Side streets, houses, lots and trees are invented by rule.",
+ "credits": "Streets and monuments traced over Rodolfo Lanciani, Forma Urbis Romae (1893-1901, public domain; scans: David Rumsey Map Collection via Wikimedia Commons). Houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).",
+ "source": {
+  "reference": "Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in public/map-cities/rome/reference.webp and georeferenced in reference.json (affine on 11 standing buildings, about 3 m RMS).",
+  "method": "Streets and monuments were read by eye off gridded crops of that picture in pixels and turned into lng/lat through its four corners (scripts/city/rome_lanciani_trace.py holds every pixel). Expect 5-10 m of error per point.",
+  "colours_on_the_plan": "Black: ancient remains and Lanciani's reconstructions (thin outline = reconstructed). Red: medieval and later (vineyards, churches, excavation notes). Blue: streets and buildings of the 1890s, and water.",
+  "traced": "Streets with trace \"paving\" lie on ancient paving Lanciani draws; trace \"line\" are streets he draws or names without paving. Monuments traced from his plan: Temple of Venus and Roma, Arch of Titus, Meta Sudans, base of the Colossus, Temple of Claudius and its terrace, Baths of Trajan, Baths of Titus (his outline follows Palladio), Porticus of Livia, Sette Sale, the Neronian arches.",
+  "not_from_the_plan": "Ludus Magnus (found in 1937; Lanciani leaves its site empty and writes \"Ludus Matutinus\" further south) is placed from today's remains. The Colosseum is the 188 x 156 m ellipse at 12.49231, 41.89019.",
+  "conjectural": "Streets with conjectural: true are ours, added so blocks have access. All houses, lots and trees are invented by rule.",
+  "state_210": "Left out because they came later: Arch of Constantine (315), Basilica of Maxentius (308-312). The Domus Aurea lies buried under the Baths of Trajan and is not built. Lanciani's outlines of both are ignored."
+ },
  "features": [
   {
    "type": "Feature",
    "properties": {
     "kind": "main",
-    "width_m": 7.0,
-    "name": "Via Claudia"
+    "width_m": 6.0,
+    "trace": "paving",
+    "name": "Vicus Capitis Africae",
+    "note": "Paving from px y 1772 south; the last 90 m to the Colosseum square follow his thin line."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.495158,
-      41.886188
+      12.4934635,
+      41.8896461
      ],
      [
-      12.494751,
-      41.886987
+      12.4939719,
+      41.8894979
      ],
      [
-      12.494015,
-      41.888455
+      12.4945193,
+      41.8891521
      ],
      [
-      12.4937,
-      41.8891
+      12.4947327,
+      41.888719
      ],
      [
-      12.493209,
-      41.889523
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "alley",
-    "width_m": 3.5
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494597,
-      41.887293
+      12.4949575,
+      41.8882984
      ],
      [
-      12.495142,
-      41.887439
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 4.4
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494688,
-      41.885851
+      12.4951542,
+      41.8879199
      ],
      [
-      12.494543,
-      41.88607
+      12.4953228,
+      41.8876045
      ],
      [
-      12.494513,
-      41.886139
-     ],
-     [
-      12.49447,
-      41.886359
-     ],
-     [
-      12.494437,
-      41.886427
-     ],
-     [
-      12.494387,
-      41.88649
-     ],
-     [
-      12.494273,
-      41.886612
-     ],
-     [
-      12.494232,
-      41.886678
-     ],
-     [
-      12.494203,
-      41.886747
-     ],
-     [
-      12.494156,
-      41.886891
-     ],
-     [
-      12.494064,
-      41.887097
-     ],
-     [
-      12.494011,
-      41.887237
-     ],
-     [
-      12.493975,
-      41.887304
-     ],
-     [
-      12.493927,
-      41.887368
-     ],
-     [
-      12.493818,
-      41.887492
-     ],
-     [
-      12.493779,
-      41.887558
-     ],
-     [
-      12.493758,
-      41.887629
-     ],
-     [
-      12.493738,
-      41.887778
-     ],
-     [
-      12.493714,
-      41.887849
-     ],
-     [
-      12.493675,
-      41.887915
-     ],
-     [
-      12.493579,
-      41.888043
-     ],
-     [
-      12.493538,
-      41.888108
-     ],
-     [
-      12.493468,
-      41.888243
-     ],
-     [
-      12.49339,
-      41.888381
-     ],
-     [
-      12.493357,
-      41.888449
-     ],
-     [
-      12.493335,
-      41.88852
-     ],
-     [
-      12.493307,
-      41.888666
-     ],
-     [
-      12.493282,
-      41.888736
-     ],
-     [
-      12.493239,
-      41.888801
-     ],
-     [
-      12.493181,
-      41.888865
-     ],
-     [
-      12.493128,
-      41.888916
-     ],
-     [
-      12.493171,
-      41.888828
-     ],
-     [
-      12.49311,
-      41.888884
-     ],
-     [
-      12.49301,
-      41.88901
-     ],
-     [
-      12.492956,
-      41.889071
-     ],
-     [
-      12.492894,
-      41.889127
-     ],
-     [
-      12.492766,
-      41.889234
+      12.4954072,
+      41.8874698
      ]
     ]
    }
@@ -222,150 +65,32 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.7
+    "width_m": 5.0,
+    "trace": "paving",
+    "name": "Vicus Capitis Africae (towards the Arch of Dolabella)"
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.494154,
-      41.885844
+      12.4954072,
+      41.8874698
      ],
      [
-      12.494129,
-      41.885874
+      12.4954111,
+      41.8869322
      ],
      [
-      12.494086,
-      41.885939
+      12.4954317,
+      41.886302
      ],
      [
-      12.494021,
-      41.886075
+      12.4954525,
+      41.8857349
      ],
      [
-      12.49397,
-      41.886138
-     ],
-     [
-      12.493913,
-      41.886199
-     ],
-     [
-      12.493871,
-      41.886265
-     ],
-     [
-      12.493851,
-      41.886336
-     ],
-     [
-      12.493838,
-      41.88641
-     ],
-     [
-      12.493813,
-      41.88648
-     ],
-     [
-      12.493741,
-      41.886615
-     ],
-     [
-      12.493702,
-      41.886763
-     ],
-     [
-      12.493668,
-      41.886831
-     ],
-     [
-      12.493556,
-      41.886954
-     ],
-     [
-      12.493514,
-      41.88702
-     ],
-     [
-      12.493486,
-      41.887089
-     ],
-     [
-      12.493453,
-      41.887157
-     ],
-     [
-      12.493362,
-      41.887286
-     ],
-     [
-      12.493336,
-      41.887356
-     ],
-     [
-      12.493315,
-      41.887505
-     ],
-     [
-      12.493285,
-      41.887573
-     ],
-     [
-      12.493242,
-      41.887638
-     ],
-     [
-      12.493204,
-      41.887705
-     ],
-     [
-      12.49315,
-      41.887844
-     ],
-     [
-      12.493103,
-      41.887909
-     ],
-     [
-      12.493042,
-      41.887969
-     ],
-     [
-      12.49299,
-      41.888031
-     ],
-     [
-      12.492958,
-      41.8881
-     ],
-     [
-      12.492935,
-      41.888179
-     ],
-     [
-      12.492908,
-      41.888249
-     ],
-     [
-      12.492836,
-      41.888383
-     ],
-     [
-      12.492819,
-      41.888456
-     ],
-     [
-      12.492811,
-      41.88853
-     ],
-     [
-      12.49279,
-      41.888602
-     ],
-     [
-      12.492784,
-      41.888611
+      12.4953165,
+      41.885647
      ]
     ]
    }
@@ -373,35 +98,65 @@
   {
    "type": "Feature",
    "properties": {
-    "kind": "street",
-    "width_m": 4.7
+    "kind": "main",
+    "width_m": 8.0,
+    "trace": "paving",
+    "name": "Via Labicana"
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.492784,
-      41.888611
+      12.49341,
+      41.8905829
      ],
      [
-      12.492748,
-      41.888667
+      12.494032,
+      41.8905815
      ],
      [
-      12.492694,
-      41.888734
+      12.4945972,
+      41.8905171
      ],
      [
-      12.492661,
-      41.888781
+      12.4951621,
+      41.8903856
      ],
      [
-      12.492808,
-      41.888591
+      12.4957271,
+      41.8902289
      ],
      [
-      12.492784,
-      41.888611
+      12.4962921,
+      41.8901015
+     ],
+     [
+      12.4968571,
+      41.8899868
+     ],
+     [
+      12.4974221,
+      41.8898678
+     ],
+     [
+      12.4979871,
+      41.8897489
+     ],
+     [
+      12.4985522,
+      41.8896468
+     ],
+     [
+      12.4991172,
+      41.8895152
+     ],
+     [
+      12.4996823,
+      41.8894215
+     ],
+     [
+      12.5004169,
+      41.8892727
      ]
     ]
    }
@@ -409,627 +164,308 @@
   {
    "type": "Feature",
    "properties": {
-    "kind": "street",
-    "width_m": 4.7
+    "kind": "main",
+    "width_m": 6.5,
+    "trace": "paving",
+    "name": "Via Tusculana (Lanciani: \"Tabernola?\", under Via di S. Giovanni in Laterano)",
+    "note": "The name Via Tusculana for this line is a modern convention; Lanciani writes Tabernola with a question mark."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.492784,
-      41.888611
+      12.4939719,
+      41.8894979
      ],
      [
-      12.492744,
-      41.888645
+      12.4945371,
+      41.8894209
      ],
      [
-      12.492668,
-      41.888692
+      12.4951587,
+      41.8893061
      ],
      [
-      12.492587,
-      41.888735
+      12.4957237,
+      41.8891913
      ],
      [
-      12.49252,
-      41.888787
+      12.4962887,
+      41.8890724
      ],
      [
-      12.49247,
-      41.88885
+      12.4968537,
+      41.888945
      ],
      [
-      12.492424,
-      41.888916
+      12.4974187,
+      41.8888177
      ],
      [
-      12.492369,
-      41.888975
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 4.4
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.495153,
-      41.886199
-     ],
-     [
-      12.494752,
-      41.88605
-     ],
-     [
-      12.494526,
-      41.886019
-     ],
-     [
-      12.49433,
-      41.885937
-     ],
-     [
-      12.494123,
-      41.885873
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 3.5
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494902,
-      41.88669
-     ],
-     [
-      12.4947,
-      41.886607
-     ],
-     [
-      12.494477,
-      41.886577
-     ],
-     [
-      12.494273,
-      41.886497
-     ],
-     [
-      12.494067,
-      41.886421
-     ],
-     [
-      12.493858,
-      41.886358
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 4.4
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494595,
-      41.887297
-     ],
-     [
-      12.494377,
-      41.887246
-     ],
-     [
-      12.494154,
-      41.887204
-     ],
-     [
-      12.493933,
-      41.887158
-     ],
-     [
-      12.493733,
-      41.887075
-     ],
-     [
-      12.493506,
-      41.887037
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 4.7
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494382,
-      41.887721
-     ],
-     [
-      12.494174,
-      41.88766
-     ],
-     [
-      12.493984,
-      41.887549
-     ],
-     [
-      12.493772,
-      41.887501
-     ],
-     [
-      12.493568,
-      41.887433
-     ],
-     [
-      12.493368,
-      41.887344
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "alley",
-    "width_m": 2.1
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.494093,
-      41.888298
-     ],
-     [
-      12.493885,
-      41.888225
-     ],
-     [
-      12.493657,
-      41.888183
-     ],
-     [
-      12.493455,
-      41.888101
-     ],
-     [
-      12.49325,
-      41.888025
-     ],
-     [
-      12.493033,
-      41.887964
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 5.0
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.493456,
-      41.888851
-     ],
-     [
-      12.492969,
-      41.888701
-     ],
-     [
-      12.492763,
-      41.888649
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 5.5
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.495917,
-      41.886023
-     ],
-     [
-      12.495887,
-      41.886068
-     ],
-     [
-      12.495854,
-      41.886136
-     ],
-     [
-      12.495817,
-      41.88628
-     ],
-     [
-      12.495779,
-      41.886347
-     ],
-     [
-      12.495725,
-      41.886409
-     ],
-     [
-      12.495677,
-      41.886472
-     ],
-     [
-      12.495618,
-      41.88661
-     ],
-     [
-      12.495576,
-      41.886676
-     ],
-     [
-      12.495519,
-      41.886737
-     ],
-     [
-      12.495468,
-      41.8868
-     ],
-     [
-      12.495438,
-      41.886868
-     ],
-     [
-      12.495418,
-      41.88694
-     ],
-     [
-      12.495388,
-      41.887009
-     ],
-     [
-      12.495303,
-      41.887139
-     ],
-     [
-      12.495282,
-      41.887208
-     ],
-     [
-      12.495272,
-      41.887283
-     ],
-     [
-      12.495253,
-      41.887355
-     ],
-     [
-      12.495172,
-      41.887486
-     ],
-     [
-      12.495142,
-      41.887555
-     ],
-     [
-      12.495124,
-      41.887628
-     ],
-     [
-      12.495098,
-      41.887697
-     ],
-     [
-      12.49505,
-      41.887761
-     ],
-     [
-      12.494995,
-      41.887823
-     ],
-     [
-      12.494951,
-      41.887888
-     ],
-     [
-      12.494893,
-      41.888026
-     ],
-     [
-      12.494846,
-      41.88809
-     ],
-     [
-      12.494791,
-      41.888152
-     ],
-     [
-      12.49475,
-      41.888218
-     ],
-     [
-      12.49471,
-      41.888361
-     ],
-     [
-      12.494678,
-      41.888429
-     ],
-     [
-      12.494635,
-      41.888495
-     ],
-     [
-      12.494601,
-      41.888562
-     ],
-     [
-      12.494578,
-      41.888705
-     ],
-     [
-      12.494551,
-      41.888775
-     ],
-     [
-      12.494467,
-      41.888906
-     ],
-     [
-      12.494441,
-      41.888976
-     ],
-     [
-      12.494421,
-      41.889047
-     ],
-     [
-      12.494385,
-      41.889115
-     ],
-     [
-      12.494274,
-      41.889248
-     ],
-     [
-      12.494107,
-      41.889438
-     ],
-     [
-      12.49405,
-      41.889497
-     ],
-     [
-      12.493987,
-      41.889551
-     ],
-     [
-      12.493835,
-      41.889644
-     ],
-     [
-      12.493774,
-      41.8897
-     ],
-     [
-      12.493702,
-      41.889793
-     ]
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "street",
-    "width_m": 4.5
-   },
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      12.49632,
-      41.886166
-     ],
-     [
-      12.496309,
-      41.886189
-     ],
-     [
-      12.496272,
-      41.886333
-     ],
-     [
-      12.496244,
-      41.886402
-     ],
-     [
-      12.49617,
-      41.886536
-     ],
-     [
-      12.496142,
-      41.886606
-     ],
-     [
-      12.496105,
-      41.88675
-     ],
-     [
-      12.496072,
-      41.886818
-     ],
-     [
-      12.496025,
-      41.886882
-     ],
-     [
-      12.495971,
-      41.886944
-     ],
-     [
-      12.495924,
-      41.887008
-     ],
-     [
-      12.495888,
-      41.887075
-     ],
-     [
-      12.495857,
-      41.887144
-     ],
-     [
-      12.495823,
-      41.887211
-     ],
-     [
-      12.495731,
-      41.887335
-     ],
-     [
-      12.495689,
-      41.8874
-     ],
-     [
-      12.495663,
-      41.88747
-     ],
-     [
-      12.495634,
-      41.887616
-     ],
-     [
-      12.495608,
-      41.887686
-     ],
-     [
-      12.495532,
-      41.88782
-     ],
-     [
-      12.495501,
-      41.887888
-     ],
-     [
-      12.495456,
-      41.88803
-     ],
-     [
-      12.49542,
-      41.888097
-     ],
-     [
-      12.495369,
-      41.88816
-     ],
-     [
-      12.495314,
-      41.888222
-     ],
-     [
-      12.495265,
-      41.888286
+      12.4980515,
+      41.888665
      ],
      [
-      12.49523,
+      12.4985481,
       41.888353
      ],
      [
-      12.495173,
-      41.888491
+      12.4991124,
+      41.8880282
      ],
      [
-      12.495089,
-      41.888622
+      12.499677,
+      41.8877707
      ],
      [
-      12.495052,
-      41.888689
+      12.5004111,
+      41.8874875
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "paving",
+    "note": "North-south street west of S. Clemente."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4982414,
+      41.8896979
      ],
      [
-      12.495033,
-      41.888753
+      12.4981834,
+      41.889236
      ],
      [
-      12.495008,
-      41.8889
+      12.4980515,
+      41.888665
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "paving",
+    "note": "Lanciani: paving towards SS. Quattro Coronati (\"S. Agathae in Capite Africae\")."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4954072,
+      41.8874698
      ],
      [
-      12.494982,
-      41.88897
+      12.4957185,
+      41.8875699
      ],
      [
-      12.494901,
-      41.889102
+      12.4962844,
+      41.8877282
      ],
      [
-      12.494866,
-      41.889169
+      12.4968504,
+      41.8878949
      ],
      [
-      12.494815,
-      41.889305
+      12.4974163,
+      41.8880616
      ],
      [
-      12.494768,
-      41.889391
+      12.4978578,
+      41.888195
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "line",
+    "name": "Vicus Laci Pastorum",
+    "note": "Only a label on the plan, no paving: the line is ours."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4969588,
+      41.8899613
      ],
      [
-      12.494495,
-      41.889691
+      12.4969119,
+      41.889449
      ],
      [
-      12.494414,
-      41.889734
+      12.4968651,
+      41.888945
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "main",
+    "width_m": 7.0,
+    "trace": "paving",
+    "name": "Street between Palatine and Caelian (under Via di S. Gregorio)"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.490665,
+      41.8897157
      ],
      [
-      12.49434,
-      41.889781
+      12.4905511,
+      41.8894639
      ],
      [
-      12.494278,
-      41.889837
+      12.4904764,
+      41.889086
      ],
      [
-      12.494167,
-      41.889956
+      12.4903508,
+      41.8887083
      ],
      [
-      12.494103,
-      41.890011
+      12.4901799,
+      41.8883096
      ],
      [
-      12.494035,
-      41.890062
+      12.4900371,
+      41.8878689
+     ],
+     [
+      12.4898828,
+      41.8873652
+     ],
+     [
+      12.4897339,
+      41.8867564
+     ],
+     [
+      12.4895624,
+      41.8861898
+     ],
+     [
+      12.4894083,
+      41.8857281
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 5.0,
+    "trace": "paving",
+    "name": "Clivus Scauri",
+    "note": "East of SS. Giovanni e Paolo Lanciani calls it \"via quae pergit usque ad sedem Solis\"."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4897336,
+      41.886685
+     ],
+     [
+      12.4900613,
+      41.8865876
+     ],
+     [
+      12.4906264,
+      41.8864939
+     ],
+     [
+      12.4911915,
+      41.8864044
+     ],
+     [
+      12.4915587,
+      41.8863195
+     ],
+     [
+      12.4919826,
+      41.8862597
+     ],
+     [
+      12.4925479,
+      41.8862332
+     ],
+     [
+      12.4929719,
+      41.8862154
+     ],
+     [
+      12.4934522,
+      41.8861134
+     ],
+     [
+      12.4940172,
+      41.8859819
+     ],
+     [
+      12.4945821,
+      41.885821
+     ],
+     [
+      12.495147,
+      41.88566
+     ],
+     [
+      12.4953165,
+      41.885647
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "line",
+    "note": "Street with rooms on both sides along the west flank of the Temple of Claudius terrace."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4917175,
+      41.8882178
+     ],
+     [
+      12.4919871,
+      41.8876543
+     ],
+     [
+      12.4922398,
+      41.8871076
+     ],
+     [
+      12.492481,
+      41.8865358
+     ],
+     [
+      12.4925479,
+      41.8862332
      ]
     ]
    }
@@ -1038,26 +474,84 @@
    "type": "Feature",
    "properties": {
     "kind": "alley",
-    "width_m": 2.4
+    "width_m": 3.0,
+    "trace": "line",
+    "name": "Vicus (described, Lanciani dotted)",
+    "note": "Dotted on the plan: known from a description, not from paving."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.495643,
-      41.885955
+      12.4899214,
+      41.8870626
      ],
      [
-      12.495913,
-      41.886058
+      12.4906279,
+      41.8869602
      ],
      [
-      12.496117,
-      41.886111
+      12.491306,
+      41.8868578
      ],
      [
-      12.496299,
-      41.886201
+      12.4918429,
+      41.8867809
+     ],
+     [
+      12.4922103,
+      41.8867296
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "main",
+    "width_m": 7.0,
+    "trace": "paving",
+    "name": "Sacra Via",
+    "note": "Through the Arch of Titus (px 841, 1416), then along the south side of the Temple of Venus and Roma to the Meta Sudans."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4881536,
+      41.8911665
+     ],
+     [
+      12.4883797,
+      41.8911408
+     ],
+     [
+      12.4885943,
+      41.8910731
+     ],
+     [
+      12.4886729,
+      41.8908965
+     ],
+     [
+      12.4886382,
+      41.8906613
+     ],
+     [
+      12.4889433,
+      41.8905766
+     ],
+     [
+      12.4895082,
+      41.8904157
+     ],
+     [
+      12.490073,
+      41.8902379
+     ],
+     [
+      12.4904119,
+      41.8901321
      ]
     ]
    }
@@ -1066,34 +560,162 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.7
+    "width_m": 4.5,
+    "trace": "paving",
+    "note": "Paving along the east end of the later Basilica Nova."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.495056,
-      41.886389
+      12.4886737,
+      41.8911485
      ],
      [
-      12.495265,
-      41.886458
+      12.4888331,
+      41.8914842
      ],
      [
-      12.495483,
-      41.886513
+      12.4889754,
+      41.8917779
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "main",
+    "width_m": 6.5,
+    "trace": "paving",
+    "name": "Argiletum - Subura - Clivus Suburanus",
+    "note": "Paving drawn on the Clivus Suburanus (px x 1760-2150) and at the east end; the Argiletum part follows his lines."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4881626,
+      41.8939725
      ],
      [
-      12.495711,
-      41.886534
+      12.4892376,
+      41.8941926
      ],
      [
-      12.495929,
-      41.886581
+      12.4900862,
+      41.8943376
      ],
      [
-      12.49614,
-      41.886656
+      12.4912178,
+      41.8945786
+     ],
+     [
+      12.4923492,
+      41.894786
+     ],
+     [
+      12.4926888,
+      41.8948692
+     ],
+     [
+      12.4931409,
+      41.8948009
+     ],
+     [
+      12.4938189,
+      41.8946649
+     ],
+     [
+      12.4946105,
+      41.8946547
+     ],
+     [
+      12.4957414,
+      41.894694
+     ],
+     [
+      12.4963071,
+      41.8947851
+     ],
+     [
+      12.496958,
+      41.8949936
+     ],
+     [
+      12.4975807,
+      41.8952358
+     ],
+     [
+      12.4980051,
+      41.8953482
+     ],
+     [
+      12.4991374,
+      41.8957866
+     ],
+     [
+      12.4993356,
+      41.895887
+     ],
+     [
+      12.5004381,
+      41.8958886
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "main",
+    "width_m": 6.0,
+    "trace": "paving",
+    "name": "Vicus Patricius"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4926209,
+      41.894861
+     ],
+     [
+      12.4930012,
+      41.8953389
+     ],
+     [
+      12.4933699,
+      41.8956951
+     ],
+     [
+      12.4937669,
+      41.8960722
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "paving"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4942629,
+      41.895588
+     ],
+     [
+      12.494273,
+      41.8952099
+     ],
+     [
+      12.49426,
+      41.8946723
      ]
     ]
    }
@@ -1102,34 +724,44 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.9
+    "width_m": 5.0,
+    "trace": "paving",
+    "note": "Street from the Argiletum over the Carinae down to the Colosseum valley (\"ad Busta Gallica\")."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.494817,
-      41.886857
+      12.4892379,
+      41.8942976
      ],
      [
-      12.495028,
-      41.886909
+      12.4894062,
+      41.8938772
      ],
      [
-      12.495233,
-      41.886972
+      12.4895751,
+      41.8936667
      ],
      [
-      12.495455,
-      41.887002
+      12.4898282,
+      41.8932377
      ],
      [
-      12.495659,
-      41.887068
+      12.4900812,
+      41.8928044
      ],
      [
-      12.495866,
-      41.887127
+      12.490306,
+      41.8923629
+     ],
+     [
+      12.49101,
+      41.8915127
+     ],
+     [
+      12.4912069,
+      41.8912056
      ]
     ]
    }
@@ -1138,22 +770,73 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.1
+    "width_m": 5.0,
+    "trace": "paving",
+    "note": "Paving from the Temple of Peace up towards S. Pietro in Vincoli."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.494533,
-      41.88742
+      12.4880157,
+      41.8922338
      ],
      [
-      12.494754,
-      41.887462
+      12.4883836,
+      41.8923674
      ],
      [
-      12.495605,
-      41.887689
+      12.4889505,
+      41.8928281
+     ],
+     [
+      12.4894037,
+      41.8931001
+     ],
+     [
+      12.4898282,
+      41.8932377
+     ],
+     [
+      12.4903656,
+      41.8933078
+     ],
+     [
+      12.4909314,
+      41.8934535
+     ],
+     [
+      12.4917802,
+      41.8936616
+     ],
+     [
+      12.4923175,
+      41.8937023
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "paving"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4904539,
+      41.8944124
+     ],
+     [
+      12.4905942,
+      41.8940844
+     ],
+     [
+      12.4907349,
+      41.8938656
      ]
     ]
    }
@@ -1162,26 +845,24 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 3.9
+    "width_m": 4.5,
+    "trace": "paving",
+    "note": "Between the Baths of Titus and the Baths of Trajan."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.494241,
-      41.888003
+      12.495117,
+      41.8904193
      ],
      [
-      12.494463,
-      41.888026
+      12.4951363,
+      41.8911334
      ],
      [
-      12.495105,
-      41.888143
-     ],
-     [
-      12.495308,
-      41.888199
+      12.4951842,
+      41.8919734
      ]
     ]
    }
@@ -1190,30 +871,61 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.7
+    "width_m": 4.5,
+    "trace": "line",
+    "name": "Vicus Sabuci",
+    "note": "Lanciani names only the north-east end; the rest follows the lane north of the Baths of Trajan (Via delle Sette Sale / Via di S. Pietro in Vincoli), drawn in red, so of later date on his plan."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.494316,
-      41.888587
+      12.4998992,
+      41.8953228
      ],
      [
-      12.494402,
-      41.888623
+      12.4994173,
+      41.8949374
      ],
      [
-      12.494613,
-      41.888662
+      12.4989355,
+      41.8945479
      ],
      [
-      12.494812,
-      41.888738
+      12.4982271,
+      41.8940329
      ],
      [
-      12.495018,
-      41.88879
+      12.4974918,
+      41.8939506
+     ],
+     [
+      12.4970954,
+      41.8937541
+     ],
+     [
+      12.4963028,
+      41.8934493
+     ],
+     [
+      12.4951721,
+      41.893494
+     ],
+     [
+      12.4946071,
+      41.8936213
+     ],
+     [
+      12.4941277,
+      41.8939711
+     ],
+     [
+      12.4939019,
+      41.8940851
+     ],
+     [
+      12.4937039,
+      41.8940771
      ]
     ]
    }
@@ -1222,30 +934,625 @@
    "type": "Feature",
    "properties": {
     "kind": "street",
-    "width_m": 4.7
+    "width_m": 4.5,
+    "trace": "paving",
+    "note": "Paving at both ends (Vicolo delle Sette Sale); the middle follows his line."
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      12.49404,
-      41.889156
+      12.5002049,
+      41.8936838
      ],
      [
-      12.494137,
-      41.8892
+      12.5001733,
+      41.8926548
      ],
      [
-      12.494303,
-      41.889339
+      12.4999745,
+      41.8923822
      ],
      [
-      12.494562,
-      41.889325
+      12.499804,
+      41.8920886
      ],
      [
-      12.494665,
-      41.889553
+      12.4996885,
+      41.8913327
+     ],
+     [
+      12.4989805,
+      41.8909563
+     ],
+     [
+      12.4988378,
+      41.8905366
+     ],
+     [
+      12.4986953,
+      41.8901799
+     ],
+     [
+      12.4985805,
+      41.8896551
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "line",
+    "name": "Vicus Mercurii Sobrii (?)",
+    "note": "Lanciani gives the name with a question mark."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4976676,
+      41.8958741
+     ],
+     [
+      12.4976543,
+      41.8952524
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "main",
+    "width_m": 6.0,
+    "trace": "paving",
+    "name": "Via Caelimontana",
+    "note": "Paving drawn east of px x 2415, along the Neronian arches; the west end follows his lines by the Arch of Dolabella."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4953165,
+      41.885647
+     ],
+     [
+      12.4955701,
+      41.8853692
+     ],
+     [
+      12.4957954,
+      41.8850914
+     ],
+     [
+      12.4962761,
+      41.8851407
+     ],
+     [
+      12.496842,
+      41.885299
+     ],
+     [
+      12.4974929,
+      41.8854991
+     ],
+     [
+      12.4985408,
+      41.8860763
+     ],
+     [
+      12.4992485,
+      41.8863855
+     ],
+     [
+      12.5004085,
+      41.88666
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4958965,
+      41.8901865
+     ],
+     [
+      12.4957802,
+      41.8891786
+     ],
+     [
+      12.4956929,
+      41.8884017
+     ],
+     [
+      12.4956053,
+      41.8875282
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4991172,
+      41.8895152
+     ],
+     [
+      12.4990583,
+      41.8887719
+     ],
+     [
+      12.4989995,
+      41.8880789
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4965712,
+      41.8890087
+     ],
+     [
+      12.4965241,
+      41.8883997
+     ],
+     [
+      12.4964825,
+      41.8877866
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4974187,
+      41.8888177
+     ],
+     [
+      12.4973893,
+      41.8884397
+     ],
+     [
+      12.4973597,
+      41.8880449
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "conjectural",
+    "conjectural": true,
+    "note": "Along the east flank of the Temple of Claudius terrace (the line of Via Claudia)."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4938023,
+      41.8894983
+     ],
+     [
+      12.4938287,
+      41.8889101
+     ],
+     [
+      12.4941935,
+      41.8880692
+     ],
+     [
+      12.4945977,
+      41.8871651
+     ],
+     [
+      12.4948667,
+      41.8864294
+     ],
+     [
+      12.4950058,
+      41.8857149
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true,
+    "note": "Approach to the north front of the Temple of Claudius terrace."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.492643,
+      41.889438
+     ],
+     [
+      12.4926416,
+      41.8889885
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4904764,
+      41.889086
+     ],
+     [
+      12.4912001,
+      41.8890843
+     ],
+     [
+      12.4918792,
+      41.8892718
+     ],
+     [
+      12.4922189,
+      41.8894096
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4918846,
+      41.890952
+     ],
+     [
+      12.4920279,
+      41.8915607
+     ],
+     [
+      12.4921713,
+      41.8921905
+     ],
+     [
+      12.4923429,
+      41.8928201
+     ],
+     [
+      12.4923175,
+      41.8937023
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4906157,
+      41.8919841
+     ],
+     [
+      12.4912091,
+      41.8918987
+     ],
+     [
+      12.4920854,
+      41.8918546
+     ],
+     [
+      12.4930069,
+      41.8918104
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4907349,
+      41.8938656
+     ],
+     [
+      12.4908466,
+      41.8934327
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true,
+    "note": "A stair is likely here: the Oppian scarp."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.492519,
+      41.894815
+     ],
+     [
+      12.4924606,
+      41.8942481
+     ],
+     [
+      12.4923175,
+      41.8937023
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4935475,
+      41.8946572
+     ],
+     [
+      12.4935064,
+      41.8941826
+     ],
+     [
+      12.4937039,
+      41.8940771
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4981183,
+      41.8953689
+     ],
+     [
+      12.4981727,
+      41.8946967
+     ],
+     [
+      12.4982271,
+      41.8940329
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4889754,
+      41.8917779
+     ],
+     [
+      12.4888351,
+      41.8920933
+     ],
+     [
+      12.4883836,
+      41.8923674
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4888351,
+      41.8920933
+     ],
+     [
+      12.4895706,
+      41.8922386
+     ],
+     [
+      12.490306,
+      41.8923629
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "street",
+    "width_m": 4.5,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4968504,
+      41.8878949
+     ],
+     [
+      12.4968765,
+      41.8872228
+     ],
+     [
+      12.4968745,
+      41.8865927
+     ],
+     [
+      12.496842,
+      41.885299
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4954324,
+      41.8865121
+     ],
+     [
+      12.4968745,
+      41.8865927
+     ],
+     [
+      12.4983167,
+      41.8867363
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "alley",
+    "width_m": 3.0,
+    "trace": "conjectural",
+    "conjectural": true
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4985481,
+      41.888353
+     ],
+     [
+      12.4984042,
+      41.8875552
+     ],
+     [
+      12.4983167,
+      41.8867363
+     ],
+     [
+      12.4985408,
+      41.8860763
      ]
     ]
    }
@@ -1255,303 +1562,1144 @@
    "properties": {
     "kind": "landmark",
     "name": "Colosseum",
-    "height_m": 48.0
+    "height_m": 48.0,
+    "standing": true
    },
    "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
       [
-       12.493368,
-       41.889898
+       12.493332,
+       41.889821
       ],
       [
-       12.493329,
-       41.889844
+       12.493293,
+       41.889767
       ],
       [
-       12.493282,
-       41.889794
+       12.493246,
+       41.889717
       ],
       [
-       12.493228,
-       41.889746
+       12.493192,
+       41.889669
       ],
       [
-       12.493167,
-       41.889703
+       12.493131,
+       41.889626
       ],
       [
-       12.4931,
-       41.889664
+       12.493064,
+       41.889587
       ],
       [
-       12.493027,
-       41.88963
+       12.492991,
+       41.889553
       ],
       [
-       12.492949,
-       41.8896
+       12.492913,
+       41.889523
       ],
       [
-       12.492867,
-       41.889576
+       12.492831,
+       41.889499
       ],
       [
-       12.49278,
-       41.889557
+       12.492744,
+       41.88948
       ],
       [
-       12.49269,
-       41.889543
+       12.492654,
+       41.889466
       ],
       [
-       12.492598,
-       41.889535
+       12.492562,
+       41.889458
       ],
       [
-       12.492504,
-       41.889532
+       12.492468,
+       41.889455
       ],
       [
-       12.492408,
-       41.889535
+       12.492372,
+       41.889458
       ],
       [
-       12.492312,
-       41.889544
+       12.492276,
+       41.889467
       ],
       [
-       12.492216,
-       41.889558
+       12.49218,
+       41.889481
       ],
       [
-       12.492122,
-       41.889577
+       12.492086,
+       41.8895
       ],
       [
-       12.492028,
-       41.889602
+       12.491992,
+       41.889525
       ],
       [
-       12.491938,
-       41.889631
+       12.491902,
+       41.889554
       ],
       [
-       12.49185,
-       41.889666
+       12.491814,
+       41.889589
       ],
       [
-       12.491767,
-       41.889705
+       12.491731,
+       41.889628
       ],
       [
-       12.491687,
-       41.889748
+       12.491651,
+       41.889671
       ],
       [
-       12.491613,
-       41.889796
+       12.491577,
+       41.889719
       ],
       [
-       12.491544,
-       41.889847
+       12.491508,
+       41.88977
       ],
       [
-       12.491481,
-       41.889901
+       12.491445,
+       41.889824
       ],
       [
-       12.491425,
-       41.889958
+       12.491389,
+       41.889881
       ],
       [
-       12.491376,
-       41.890017
+       12.49134,
+       41.88994
       ],
       [
-       12.491335,
-       41.890078
+       12.491299,
+       41.890001
       ],
       [
-       12.491301,
-       41.890141
+       12.491265,
+       41.890064
       ],
       [
-       12.491275,
-       41.890204
+       12.491239,
+       41.890127
       ],
       [
-       12.491257,
-       41.890268
+       12.491221,
+       41.890191
       ],
       [
-       12.491247,
-       41.890332
+       12.491211,
+       41.890255
       ],
       [
-       12.491246,
-       41.890396
+       12.49121,
+       41.890319
       ],
       [
-       12.491253,
-       41.890459
+       12.491217,
+       41.890382
       ],
       [
-       12.491269,
-       41.89052
+       12.491233,
+       41.890443
       ],
       [
-       12.491292,
-       41.890579
+       12.491256,
+       41.890502
       ],
       [
-       12.491324,
-       41.890636
+       12.491288,
+       41.890559
       ],
       [
-       12.491363,
-       41.89069
+       12.491327,
+       41.890613
       ],
       [
-       12.49141,
-       41.89074
+       12.491374,
+       41.890663
       ],
       [
-       12.491464,
-       41.890788
+       12.491428,
+       41.890711
       ],
       [
-       12.491525,
+       12.491489,
+       41.890754
+      ],
+      [
+       12.491556,
+       41.890793
+      ],
+      [
+       12.491629,
+       41.890827
+      ],
+      [
+       12.491707,
+       41.890857
+      ],
+      [
+       12.491789,
+       41.890881
+      ],
+      [
+       12.491876,
+       41.8909
+      ],
+      [
+       12.491966,
+       41.890914
+      ],
+      [
+       12.492058,
+       41.890922
+      ],
+      [
+       12.492152,
+       41.890925
+      ],
+      [
+       12.492248,
+       41.890922
+      ],
+      [
+       12.492344,
+       41.890913
+      ],
+      [
+       12.49244,
+       41.890899
+      ],
+      [
+       12.492534,
+       41.89088
+      ],
+      [
+       12.492628,
+       41.890855
+      ],
+      [
+       12.492718,
+       41.890826
+      ],
+      [
+       12.492806,
+       41.890791
+      ],
+      [
+       12.492889,
+       41.890752
+      ],
+      [
+       12.492969,
+       41.890709
+      ],
+      [
+       12.493043,
+       41.890661
+      ],
+      [
+       12.493112,
+       41.89061
+      ],
+      [
+       12.493175,
+       41.890556
+      ],
+      [
+       12.493231,
+       41.890499
+      ],
+      [
+       12.49328,
+       41.89044
+      ],
+      [
+       12.493321,
+       41.890379
+      ],
+      [
+       12.493355,
+       41.890316
+      ],
+      [
+       12.493381,
+       41.890253
+      ],
+      [
+       12.493399,
+       41.890189
+      ],
+      [
+       12.493409,
+       41.890125
+      ],
+      [
+       12.49341,
+       41.890061
+      ],
+      [
+       12.493403,
+       41.889998
+      ],
+      [
+       12.493387,
+       41.889937
+      ],
+      [
+       12.493364,
+       41.889878
+      ],
+      [
+       12.493332,
+       41.889821
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Temple of Venus and Roma, platform with its colonnades",
+    "height_m": 7.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490856,
+       41.891051
+      ],
+      [
+       12.490367,
+       41.89022
+      ],
+      [
+       12.488667,
+       41.890749
+      ],
+      [
+       12.489105,
+       41.891547
+      ],
+      [
+       12.490856,
+       41.891051
+      ]
+     ],
+     [
+      [
+       12.488899,
+       41.890834
+      ],
+      [
+       12.488899,
+       41.890833
+      ],
+      [
+       12.488898,
+       41.890832
+      ],
+      [
+       12.488898,
        41.890831
       ],
       [
-       12.491592,
-       41.89087
-      ],
-      [
-       12.491665,
-       41.890904
-      ],
-      [
-       12.491743,
-       41.890934
-      ],
-      [
-       12.491825,
-       41.890958
-      ],
-      [
-       12.491912,
-       41.890977
-      ],
-      [
-       12.492002,
-       41.890991
-      ],
-      [
-       12.492094,
-       41.890999
-      ],
-      [
-       12.492188,
-       41.891002
-      ],
-      [
-       12.492284,
-       41.890999
-      ],
-      [
-       12.49238,
-       41.89099
-      ],
-      [
-       12.492476,
-       41.890976
-      ],
-      [
-       12.49257,
-       41.890957
-      ],
-      [
-       12.492664,
-       41.890932
-      ],
-      [
-       12.492754,
-       41.890903
-      ],
-      [
-       12.492842,
-       41.890868
-      ],
-      [
-       12.492925,
+       12.488898,
        41.890829
       ],
       [
-       12.493005,
-       41.890786
+       12.488898,
+       41.890828
       ],
       [
-       12.493079,
-       41.890738
+       12.488898,
+       41.890827
       ],
       [
-       12.493148,
-       41.890687
+       12.488898,
+       41.890825
       ],
       [
-       12.493211,
-       41.890633
+       12.488899,
+       41.890824
       ],
       [
-       12.493267,
-       41.890576
+       12.488899,
+       41.890823
       ],
       [
-       12.493316,
-       41.890517
+       12.4889,
+       41.890822
       ],
       [
-       12.493357,
-       41.890456
+       12.488901,
+       41.890821
       ],
       [
-       12.493391,
-       41.890393
+       12.488902,
+       41.89082
       ],
       [
-       12.493417,
-       41.89033
+       12.488903,
+       41.890819
       ],
       [
-       12.493435,
-       41.890266
+       12.488905,
+       41.890818
       ],
       [
-       12.493445,
-       41.890202
+       12.488906,
+       41.890817
       ],
       [
-       12.493446,
-       41.890138
+       12.488908,
+       41.890817
       ],
       [
-       12.493439,
-       41.890075
+       12.488909,
+       41.890816
       ],
       [
-       12.493423,
-       41.890014
+       12.490237,
+       41.890426
       ],
       [
-       12.4934,
-       41.889955
+       12.490238,
+       41.890426
       ],
       [
-       12.493368,
-       41.889898
+       12.49024,
+       41.890426
+      ],
+      [
+       12.490242,
+       41.890426
+      ],
+      [
+       12.490244,
+       41.890426
+      ],
+      [
+       12.490245,
+       41.890426
+      ],
+      [
+       12.490247,
+       41.890426
+      ],
+      [
+       12.490249,
+       41.890426
+      ],
+      [
+       12.490251,
+       41.890427
+      ],
+      [
+       12.490252,
+       41.890427
+      ],
+      [
+       12.490254,
+       41.890428
+      ],
+      [
+       12.490255,
+       41.890429
+      ],
+      [
+       12.490256,
+       41.89043
+      ],
+      [
+       12.490258,
+       41.890431
+      ],
+      [
+       12.490259,
+       41.890432
+      ],
+      [
+       12.490259,
+       41.890433
+      ],
+      [
+       12.49026,
+       41.890434
+      ],
+      [
+       12.490522,
+       41.890933
+      ],
+      [
+       12.490522,
+       41.890935
+      ],
+      [
+       12.490523,
+       41.890936
+      ],
+      [
+       12.490523,
+       41.890937
+      ],
+      [
+       12.490523,
+       41.890939
+      ],
+      [
+       12.490523,
+       41.89094
+      ],
+      [
+       12.490523,
+       41.890941
+      ],
+      [
+       12.490522,
+       41.890943
+      ],
+      [
+       12.490522,
+       41.890944
+      ],
+      [
+       12.490521,
+       41.890945
+      ],
+      [
+       12.49052,
+       41.890946
+      ],
+      [
+       12.490519,
+       41.890947
+      ],
+      [
+       12.490518,
+       41.890948
+      ],
+      [
+       12.490516,
+       41.890949
+      ],
+      [
+       12.490515,
+       41.89095
+      ],
+      [
+       12.490513,
+       41.89095
+      ],
+      [
+       12.490512,
+       41.890951
+      ],
+      [
+       12.489229,
+       41.89134
+      ],
+      [
+       12.489228,
+       41.891341
+      ],
+      [
+       12.489226,
+       41.891341
+      ],
+      [
+       12.489224,
+       41.891341
+      ],
+      [
+       12.489223,
+       41.891341
+      ],
+      [
+       12.489221,
+       41.891341
+      ],
+      [
+       12.489219,
+       41.891341
+      ],
+      [
+       12.489218,
+       41.891341
+      ],
+      [
+       12.489216,
+       41.891341
+      ],
+      [
+       12.489214,
+       41.89134
+      ],
+      [
+       12.489213,
+       41.891339
+      ],
+      [
+       12.489212,
+       41.891339
+      ],
+      [
+       12.48921,
+       41.891338
+      ],
+      [
+       12.489209,
+       41.891337
+      ],
+      [
+       12.489208,
+       41.891336
+      ],
+      [
+       12.489207,
+       41.891335
+      ],
+      [
+       12.489206,
+       41.891334
+      ],
+      [
+       12.488899,
+       41.890834
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Temple of Venus and Roma",
+    "height_m": 31.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.489223,
+       41.891328
+      ],
+      [
+       12.490505,
+       41.890938
+      ],
+      [
+       12.490243,
+       41.890439
+      ],
+      [
+       12.488916,
+       41.890829
+      ],
+      [
+       12.489223,
+       41.891328
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arch of Titus",
+    "height_m": 15.4,
+    "standing": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.488627,
+       41.890599
+      ],
+      [
+       12.48857,
+       41.890606
+      ],
+      [
+       12.488593,
+       41.890723
+      ],
+      [
+       12.48865,
+       41.890717
+      ],
+      [
+       12.488627,
+       41.890599
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Meta Sudans",
+    "height_m": 17.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490766,
+       41.890081
+      ],
+      [
+       12.490765,
+       41.890073
+      ],
+      [
+       12.49076,
+       41.890065
+      ],
+      [
+       12.490753,
+       41.890058
+      ],
+      [
+       12.490744,
+       41.890053
+      ],
+      [
+       12.490734,
+       41.89005
+      ],
+      [
+       12.490723,
+       41.890048
+      ],
+      [
+       12.490711,
+       41.89005
+      ],
+      [
+       12.490701,
+       41.890053
+      ],
+      [
+       12.490692,
+       41.890058
+      ],
+      [
+       12.490685,
+       41.890065
+      ],
+      [
+       12.490681,
+       41.890073
+      ],
+      [
+       12.490679,
+       41.890081
+      ],
+      [
+       12.490681,
+       41.890089
+      ],
+      [
+       12.490685,
+       41.890097
+      ],
+      [
+       12.490692,
+       41.890104
+      ],
+      [
+       12.490701,
+       41.890109
+      ],
+      [
+       12.490711,
+       41.890112
+      ],
+      [
+       12.490723,
+       41.890114
+      ],
+      [
+       12.490734,
+       41.890112
+      ],
+      [
+       12.490744,
+       41.890109
+      ],
+      [
+       12.490753,
+       41.890104
+      ],
+      [
+       12.49076,
+       41.890097
+      ],
+      [
+       12.490765,
+       41.890089
+      ],
+      [
+       12.490766,
+       41.890081
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Colossus of Sol (base)",
+    "height_m": 3.0,
+    "statue_height_m": 31.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490963,
+       41.890887
+      ],
+      [
+       12.491093,
+       41.890887
+      ],
+      [
+       12.491093,
+       41.89079
+      ],
+      [
+       12.490963,
+       41.89079
+      ],
+      [
+       12.490963,
+       41.890887
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Temple of Claudius, terrace walls",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.493526,
+       41.886849
+      ],
+      [
+       12.493526,
+       41.886849
+      ],
+      [
+       12.493526,
+       41.88685
+      ],
+      [
+       12.493525,
+       41.88685
+      ],
+      [
+       12.493525,
+       41.88685
+      ],
+      [
+       12.493525,
+       41.88685
+      ],
+      [
+       12.493525,
+       41.88685
+      ],
+      [
+       12.493524,
+       41.886851
+      ],
+      [
+       12.493524,
+       41.886851
+      ],
+      [
+       12.493524,
+       41.886851
+      ],
+      [
+       12.493524,
+       41.886851
+      ],
+      [
+       12.493523,
+       41.886851
+      ],
+      [
+       12.493523,
+       41.886851
+      ],
+      [
+       12.493522,
+       41.886851
+      ],
+      [
+       12.493522,
+       41.886851
+      ],
+      [
+       12.493522,
+       41.886851
+      ],
+      [
+       12.493521,
+       41.886851
+      ],
+      [
+       12.493521,
+       41.886851
+      ],
+      [
+       12.493521,
+       41.886851
+      ],
+      [
+       12.49352,
+       41.886851
+      ],
+      [
+       12.49352,
+       41.886851
+      ],
+      [
+       12.49352,
+       41.88685
+      ],
+      [
+       12.49352,
+       41.88685
+      ],
+      [
+       12.493519,
+       41.88685
+      ],
+      [
+       12.493519,
+       41.88685
+      ],
+      [
+       12.493519,
+       41.88685
+      ],
+      [
+       12.493519,
+       41.886849
+      ],
+      [
+       12.493519,
+       41.886849
+      ],
+      [
+       12.493519,
+       41.886849
+      ],
+      [
+       12.493519,
+       41.886848
+      ],
+      [
+       12.493519,
+       41.886848
+      ],
+      [
+       12.493519,
+       41.886848
+      ],
+      [
+       12.493519,
+       41.886848
+      ],
+      [
+       12.493519,
+       41.886847
+      ],
+      [
+       12.493519,
+       41.886847
+      ],
+      [
+       12.492577,
+       41.886552
+      ],
+      [
+       12.491819,
+       41.888243
+      ],
+      [
+       12.493715,
+       41.888839
+      ],
+      [
+       12.494473,
+       41.887144
+      ],
+      [
+       12.493526,
+       41.886849
+      ]
+     ],
+     [
+      [
+       12.49365,
+       41.88873
+      ],
+      [
+       12.491954,
+       41.888197
+      ],
+      [
+       12.492643,
+       41.886661
+      ],
+      [
+       12.494338,
+       41.88719
+      ],
+      [
+       12.49365,
+       41.88873
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "garden",
+    "name": "Temple of Claudius, terrace garden"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.491962,
+       41.888194
+      ],
+      [
+       12.493646,
+       41.888724
+      ],
+      [
+       12.494331,
+       41.887193
+      ],
+      [
+       12.492647,
+       41.886667
+      ],
+      [
+       12.491962,
+       41.888194
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Temple of Claudius",
+    "height_m": 26.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.492791,
+       41.888064
+      ],
+      [
+       12.493323,
+       41.888155
+      ],
+      [
+       12.493711,
+       41.88744
+      ],
+      [
+       12.493185,
+       41.887349
+      ],
+      [
+       12.492791,
+       41.888064
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Temple of Claudius, north front (stairs and fountains)",
+    "height_m": 9.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.49233,
+       41.888779
+      ],
+      [
+       12.492738,
+       41.888988
+      ],
+      [
+       12.492963,
+       41.888702
+      ],
+      [
+       12.492555,
+       41.888514
+      ],
+      [
+       12.49233,
+       41.888779
       ]
      ]
     ]
@@ -1561,885 +2709,3219 @@
    "type": "Feature",
    "properties": {
     "kind": "square",
-    "name": "Colosseum apron"
+    "name": "Baths of Trajan, precinct court"
    },
    "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
       [
-       12.493686,
-       41.889768
+       12.495143,
+       41.893619
       ],
       [
-       12.493646,
-       41.889714
+       12.495147,
+       41.893623
       ],
       [
-       12.493626,
-       41.88969
+       12.495151,
+       41.893627
       ],
       [
-       12.493579,
-       41.889639
+       12.495154,
+       41.893632
       ],
       [
-       12.493556,
-       41.889617
+       12.495156,
+       41.893636
       ],
       [
-       12.493502,
-       41.88957
+       12.495288,
+       41.893928
       ],
       [
-       12.493477,
-       41.88955
+       12.495589,
+       41.89402
       ],
       [
-       12.493416,
-       41.889506
+       12.495854,
+       41.893881
       ],
       [
-       12.493389,
-       41.889489
+       12.49577,
+       41.893632
       ],
       [
-       12.493322,
-       41.88945
+       12.495768,
+       41.893627
       ],
       [
-       12.493293,
-       41.889435
+       12.495767,
+       41.893621
       ],
       [
-       12.49322,
-       41.8894
+       12.495767,
+       41.893616
       ],
       [
-       12.49319,
-       41.889388
+       12.495768,
+       41.893611
       ],
       [
-       12.493112,
-       41.889358
+       12.495769,
+       41.893606
       ],
       [
-       12.493082,
-       41.889348
+       12.495771,
+       41.8936
       ],
       [
-       12.493,
-       41.889324
+       12.495774,
+       41.893596
       ],
       [
-       12.492969,
-       41.889316
+       12.495777,
+       41.893591
       ],
       [
-       12.492883,
-       41.889297
+       12.495781,
+       41.893586
       ],
       [
-       12.492853,
-       41.889291
+       12.495786,
+       41.893582
       ],
       [
-       12.492763,
-       41.889277
+       12.495791,
+       41.893578
       ],
       [
-       12.492733,
-       41.889274
+       12.495796,
+       41.893575
       ],
       [
-       12.492641,
-       41.889265
+       12.495802,
+       41.893572
       ],
       [
-       12.492612,
-       41.889264
+       12.495808,
+       41.89357
       ],
       [
-       12.492517,
-       41.889261
+       12.497627,
+       41.892918
       ],
       [
-       12.492489,
-       41.889261
+       12.497633,
+       41.892916
       ],
       [
-       12.492393,
-       41.889264
+       12.497639,
+       41.892915
       ],
       [
-       12.492366,
-       41.889266
+       12.497645,
+       41.892914
       ],
       [
-       12.49227,
-       41.889274
+       12.497652,
+       41.892913
       ],
       [
-       12.492243,
-       41.889277
+       12.497658,
+       41.892913
       ],
       [
-       12.492147,
-       41.889291
+       12.497946,
+       41.892912
       ],
       [
-       12.492121,
-       41.889296
+       12.498055,
+       41.892682
       ],
       [
-       12.492026,
-       41.889315
+       12.498027,
+       41.892628
       ],
       [
-       12.492001,
-       41.889321
+       12.497092,
+       41.891365
       ],
       [
-       12.491908,
-       41.889346
+       12.497089,
+       41.89136
       ],
       [
-       12.491883,
-       41.889353
+       12.497087,
+       41.891356
       ],
       [
-       12.491793,
-       41.889383
+       12.497085,
+       41.891351
       ],
       [
-       12.491769,
-       41.889391
+       12.497084,
+       41.891346
       ],
       [
-       12.491682,
-       41.889426
+       12.497083,
+       41.89134
       ],
       [
-       12.491659,
-       41.889436
+       12.497072,
+       41.891079
       ],
       [
-       12.491575,
-       41.889475
+       12.496806,
+       41.890981
       ],
       [
-       12.491553,
-       41.889486
+       12.495835,
+       41.891405
       ],
       [
-       12.491474,
-       41.889529
+       12.495829,
+       41.891408
       ],
       [
-       12.491453,
-       41.889542
+       12.495822,
+       41.89141
       ],
       [
-       12.491378,
-       41.889589
+       12.495815,
+       41.891411
       ],
       [
-       12.491358,
-       41.889603
+       12.495808,
+       41.891412
       ],
       [
-       12.49129,
-       41.889654
+       12.4958,
+       41.891413
       ],
       [
-       12.491271,
-       41.889669
+       12.495793,
+       41.891413
       ],
       [
-       12.491208,
-       41.889723
+       12.495786,
+       41.891412
       ],
       [
-       12.49119,
-       41.88974
+       12.495779,
+       41.891411
       ],
       [
-       12.491134,
-       41.889797
+       12.495772,
+       41.891409
       ],
       [
-       12.491118,
-       41.889815
+       12.495765,
+       41.891407
       ],
       [
-       12.491069,
-       41.889874
+       12.495541,
+       41.89132
       ],
       [
-       12.491054,
-       41.889894
+       12.495184,
+       41.891306
       ],
       [
-       12.491012,
-       41.889955
+       12.494891,
+       41.891441
       ],
       [
-       12.490999,
-       41.889976
+       12.494769,
+       41.891909
       ],
       [
-       12.490965,
-       41.890039
+       12.494767,
+       41.891914
       ],
       [
-       12.490955,
-       41.890061
+       12.494765,
+       41.891919
       ],
       [
-       12.490929,
-       41.890125
+       12.494762,
+       41.891924
       ],
       [
-       12.49092,
-       41.890149
+       12.494759,
+       41.891928
       ],
       [
-       12.490902,
-       41.890213
+       12.494755,
+       41.891932
       ],
       [
-       12.490897,
-       41.890238
+       12.494751,
+       41.891936
       ],
       [
-       12.490887,
-       41.890302
+       12.494746,
+       41.891939
       ],
       [
-       12.490885,
-       41.890329
+       12.494741,
+       41.891943
       ],
       [
-       12.490884,
-       41.890392
+       12.494735,
+       41.891945
       ],
       [
-       12.490885,
-       41.890419
+       12.493762,
+       41.892382
       ],
       [
-       12.490892,
-       41.890482
+       12.493819,
+       41.892606
       ],
       [
-       12.490897,
-       41.890509
+       12.494059,
+       41.892659
       ],
       [
-       12.490913,
-       41.89057
+       12.494066,
+       41.892661
       ],
       [
-       12.490922,
-       41.890598
+       12.494072,
+       41.892663
       ],
       [
-       12.490945,
-       41.890657
+       12.494079,
+       41.892666
       ],
       [
-       12.490958,
-       41.890684
+       12.494084,
+       41.892669
       ],
       [
-       12.49099,
-       41.89074
+       12.49409,
+       41.892673
       ],
       [
-       12.491006,
-       41.890766
+       12.494094,
+       41.892676
       ],
       [
-       12.491046,
-       41.89082
+       12.495143,
+       41.893619
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan, precinct wall",
+    "height_m": 10.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.495598,
+       41.894081
+      ],
+      [
+       12.495937,
+       41.893904
       ],
       [
-       12.491066,
-       41.890844
+       12.49584,
+       41.893619
       ],
       [
-       12.491113,
-       41.890895
+       12.497658,
+       41.892967
       ],
       [
-       12.491136,
-       41.890917
+       12.497998,
+       41.892966
       ],
       [
-       12.49119,
-       41.890964
+       12.498132,
+       41.892681
       ],
       [
-       12.491215,
-       41.890984
+       12.498092,
+       41.892605
       ],
       [
-       12.491276,
-       41.891028
+       12.497155,
+       41.891339
       ],
       [
-       12.491303,
+       12.497143,
        41.891045
       ],
       [
-       12.49137,
-       41.891084
+       12.496804,
+       41.890919
       ],
       [
-       12.491399,
-       41.891099
+       12.495798,
+       41.891359
       ],
       [
-       12.491472,
-       41.891134
+       12.495561,
+       41.891267
       ],
       [
-       12.491502,
-       41.891146
+       12.495165,
+       41.891251
       ],
       [
-       12.49158,
-       41.891176
+       12.494826,
+       41.891407
       ],
       [
-       12.49161,
-       41.891186
+       12.494698,
+       41.891899
       ],
       [
-       12.491692,
-       41.89121
+       12.493681,
+       41.892355
       ],
       [
-       12.491723,
-       41.891218
+       12.493756,
+       41.892649
       ],
       [
-       12.491809,
-       41.891237
+       12.494039,
+       41.892711
       ],
       [
-       12.491839,
-       41.891243
+       12.494352,
+       41.892993
       ],
       [
-       12.491929,
-       41.891257
+       12.494377,
+       41.892981
       ],
       [
-       12.491959,
-       41.89126
+       12.494377,
+       41.892981
       ],
       [
-       12.492051,
-       41.891269
+       12.494378,
+       41.892981
       ],
       [
-       12.49208,
-       41.89127
+       12.494378,
+       41.892981
       ],
       [
-       12.492175,
-       41.891273
+       12.494378,
+       41.892981
       ],
       [
-       12.492203,
-       41.891273
+       12.494379,
+       41.892981
       ],
       [
-       12.492299,
-       41.89127
+       12.494379,
+       41.892981
       ],
       [
-       12.492326,
-       41.891268
+       12.494379,
+       41.892981
       ],
       [
-       12.492422,
-       41.89126
+       12.49438,
+       41.892981
       ],
       [
-       12.492449,
-       41.891257
+       12.49438,
+       41.892981
       ],
       [
-       12.492545,
-       41.891243
+       12.49438,
+       41.892981
       ],
       [
-       12.492571,
-       41.891238
+       12.494381,
+       41.892981
       ],
       [
-       12.492666,
-       41.891219
+       12.494381,
+       41.892981
       ],
       [
-       12.492691,
-       41.891213
+       12.494381,
+       41.892981
       ],
       [
-       12.492784,
-       41.891188
+       12.494382,
+       41.892982
       ],
       [
-       12.492809,
-       41.891181
+       12.494382,
+       41.892982
       ],
       [
-       12.492899,
-       41.891151
+       12.494382,
+       41.892982
       ],
       [
-       12.492923,
-       41.891143
+       12.494382,
+       41.892982
       ],
       [
-       12.49301,
-       41.891108
+       12.494382,
+       41.892982
       ],
       [
-       12.493033,
-       41.891098
+       12.494382,
+       41.892983
       ],
       [
-       12.493117,
-       41.891059
+       12.494382,
+       41.892983
       ],
       [
-       12.493139,
-       41.891048
+       12.494383,
+       41.892983
       ],
       [
-       12.493218,
-       41.891005
+       12.494383,
+       41.892983
       ],
       [
-       12.493239,
-       41.890992
+       12.494382,
+       41.892984
       ],
       [
-       12.493314,
-       41.890945
+       12.494382,
+       41.892984
       ],
       [
-       12.493334,
-       41.890931
+       12.494382,
+       41.892984
       ],
       [
-       12.493402,
-       41.89088
+       12.494382,
+       41.892985
       ],
       [
-       12.493421,
-       41.890865
+       12.494382,
+       41.892985
       ],
       [
-       12.493484,
-       41.890811
+       12.494382,
+       41.892985
       ],
       [
-       12.493502,
-       41.890794
+       12.494382,
+       41.892985
       ],
       [
-       12.493558,
-       41.890737
+       12.494381,
+       41.892985
       ],
       [
-       12.493574,
-       41.890719
+       12.494381,
+       41.892986
       ],
       [
-       12.493623,
-       41.89066
+       12.494381,
+       41.892986
       ],
       [
-       12.493638,
-       41.89064
+       12.494357,
+       41.892997
       ],
       [
-       12.49368,
-       41.890579
+       12.495088,
+       41.893654
       ],
       [
-       12.493693,
-       41.890558
+       12.49523,
+       41.893968
       ],
       [
-       12.493727,
-       41.890495
-      ],
-      [
-       12.493737,
-       41.890473
-      ],
-      [
-       12.493763,
-       41.890409
-      ],
-      [
-       12.493772,
-       41.890385
-      ],
-      [
-       12.49379,
-       41.890321
-      ],
-      [
-       12.493795,
-       41.890296
-      ],
-      [
-       12.493805,
-       41.890232
-      ],
-      [
-       12.493807,
-       41.890205
-      ],
-      [
-       12.493808,
-       41.890142
-      ],
-      [
-       12.493807,
-       41.890115
-      ],
-      [
-       12.4938,
-       41.890052
-      ],
-      [
-       12.493795,
-       41.890025
-      ],
-      [
-       12.493779,
-       41.889964
-      ],
-      [
-       12.49377,
-       41.889936
-      ],
-      [
-       12.493747,
-       41.889877
-      ],
-      [
-       12.493734,
-       41.88985
-      ],
-      [
-       12.493702,
-       41.889794
-      ],
-      [
-       12.493686,
-       41.889768
+       12.495598,
+       41.894081
       ]
      ],
      [
       [
-       12.4934,
-       41.889955
+       12.49409,
+       41.892673
       ],
       [
-       12.493423,
-       41.890014
+       12.494084,
+       41.892669
       ],
       [
-       12.493439,
-       41.890075
+       12.494079,
+       41.892666
       ],
       [
-       12.493446,
-       41.890138
+       12.494072,
+       41.892663
       ],
       [
-       12.493445,
-       41.890202
+       12.494066,
+       41.892661
       ],
       [
-       12.493435,
-       41.890266
+       12.494059,
+       41.892659
       ],
       [
-       12.493417,
-       41.89033
+       12.493819,
+       41.892606
       ],
       [
-       12.493391,
-       41.890393
+       12.493762,
+       41.892382
       ],
       [
-       12.493357,
-       41.890456
+       12.494735,
+       41.891945
       ],
       [
-       12.493316,
-       41.890517
+       12.494741,
+       41.891943
       ],
       [
-       12.493267,
-       41.890576
+       12.494746,
+       41.891939
       ],
       [
-       12.493211,
-       41.890633
+       12.494751,
+       41.891936
       ],
       [
-       12.493148,
-       41.890687
+       12.494755,
+       41.891932
       ],
       [
-       12.493079,
-       41.890738
+       12.494759,
+       41.891928
       ],
       [
-       12.493005,
-       41.890786
+       12.494762,
+       41.891924
       ],
       [
-       12.492925,
-       41.890829
+       12.494765,
+       41.891919
       ],
       [
-       12.492842,
-       41.890868
+       12.494767,
+       41.891914
       ],
       [
-       12.492754,
-       41.890903
+       12.494769,
+       41.891909
       ],
       [
-       12.492664,
-       41.890932
+       12.494891,
+       41.891441
       ],
       [
-       12.49257,
-       41.890957
+       12.495184,
+       41.891306
       ],
       [
-       12.492476,
-       41.890976
+       12.495541,
+       41.89132
       ],
       [
-       12.49238,
-       41.89099
+       12.495765,
+       41.891407
       ],
       [
-       12.492284,
-       41.890999
+       12.495772,
+       41.891409
       ],
       [
-       12.492188,
-       41.891002
+       12.495779,
+       41.891411
       ],
       [
-       12.492094,
-       41.890999
+       12.495786,
+       41.891412
       ],
       [
-       12.492002,
-       41.890991
+       12.495793,
+       41.891413
       ],
       [
-       12.491912,
-       41.890977
+       12.4958,
+       41.891413
       ],
       [
-       12.491825,
-       41.890958
+       12.495808,
+       41.891412
       ],
       [
-       12.491743,
-       41.890934
+       12.495815,
+       41.891411
       ],
       [
-       12.491665,
-       41.890904
+       12.495822,
+       41.89141
       ],
       [
-       12.491592,
-       41.89087
+       12.495829,
+       41.891408
       ],
       [
-       12.491525,
-       41.890831
+       12.495835,
+       41.891405
       ],
       [
-       12.491464,
-       41.890788
+       12.496806,
+       41.890981
       ],
       [
-       12.49141,
-       41.89074
+       12.497072,
+       41.891079
       ],
       [
-       12.491363,
-       41.89069
+       12.497083,
+       41.89134
       ],
       [
-       12.491324,
-       41.890636
+       12.497084,
+       41.891346
       ],
       [
-       12.491292,
-       41.890579
+       12.497085,
+       41.891351
       ],
       [
-       12.491269,
-       41.89052
+       12.497087,
+       41.891356
       ],
       [
-       12.491253,
-       41.890459
+       12.497089,
+       41.89136
       ],
       [
-       12.491246,
-       41.890396
+       12.497092,
+       41.891365
       ],
       [
-       12.491247,
-       41.890332
+       12.498027,
+       41.892628
       ],
       [
-       12.491257,
-       41.890268
+       12.498055,
+       41.892682
       ],
       [
-       12.491275,
-       41.890204
+       12.497946,
+       41.892912
       ],
       [
-       12.491301,
-       41.890141
+       12.497658,
+       41.892913
       ],
       [
-       12.491335,
-       41.890078
+       12.497652,
+       41.892913
       ],
       [
-       12.491376,
-       41.890017
+       12.497645,
+       41.892914
       ],
       [
-       12.491425,
-       41.889958
+       12.497639,
+       41.892915
       ],
       [
-       12.491481,
-       41.889901
+       12.497633,
+       41.892916
       ],
       [
-       12.491544,
-       41.889847
+       12.497627,
+       41.892918
       ],
       [
-       12.491613,
-       41.889796
+       12.495808,
+       41.89357
       ],
       [
-       12.491687,
-       41.889748
+       12.495802,
+       41.893572
       ],
       [
-       12.491767,
-       41.889705
+       12.495796,
+       41.893575
       ],
       [
-       12.49185,
-       41.889666
+       12.495791,
+       41.893578
       ],
       [
-       12.491938,
-       41.889631
+       12.495786,
+       41.893582
       ],
       [
-       12.492028,
-       41.889602
+       12.495781,
+       41.893586
       ],
       [
-       12.492122,
-       41.889577
+       12.495777,
+       41.893591
       ],
       [
-       12.492216,
-       41.889558
+       12.495774,
+       41.893596
       ],
       [
-       12.492312,
-       41.889544
+       12.495771,
+       41.8936
       ],
       [
-       12.492408,
-       41.889535
+       12.495769,
+       41.893606
       ],
       [
-       12.492504,
-       41.889532
+       12.495768,
+       41.893611
       ],
       [
-       12.492598,
-       41.889535
+       12.495767,
+       41.893616
       ],
       [
-       12.49269,
-       41.889543
+       12.495767,
+       41.893621
       ],
       [
-       12.49278,
-       41.889557
+       12.495768,
+       41.893627
       ],
       [
-       12.492867,
-       41.889576
+       12.49577,
+       41.893632
       ],
       [
-       12.492949,
-       41.8896
+       12.495854,
+       41.893881
       ],
       [
-       12.493027,
-       41.88963
+       12.495589,
+       41.89402
       ],
       [
-       12.4931,
-       41.889664
+       12.495288,
+       41.893928
       ],
       [
-       12.493167,
-       41.889703
+       12.495156,
+       41.893636
       ],
       [
-       12.493228,
-       41.889746
+       12.495154,
+       41.893632
       ],
       [
-       12.493282,
-       41.889794
+       12.495151,
+       41.893627
       ],
       [
-       12.493329,
+       12.495147,
+       41.893623
+      ],
+      [
+       12.495143,
+       41.893619
+      ],
+      [
+       12.494094,
+       41.892676
+      ],
+      [
+       12.49409,
+       41.892673
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan",
+    "height_m": 22.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.495755,
+       41.89364
+      ],
+      [
+       12.497449,
+       41.892838
+      ],
+      [
+       12.49658,
+       41.891802
+      ],
+      [
+       12.494887,
+       41.892646
+      ],
+      [
+       12.495755,
+       41.89364
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan, south-west exedra",
+    "height_m": 16.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.494698,
+       41.891899
+      ],
+      [
+       12.495081,
+       41.89168
+      ],
+      [
+       12.495505,
+       41.891553
+      ],
+      [
+       12.495798,
+       41.891359
+      ],
+      [
+       12.495561,
+       41.891267
+      ],
+      [
+       12.495165,
+       41.891251
+      ],
+      [
+       12.494826,
+       41.891407
+      ],
+      [
+       12.494698,
+       41.891899
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan, east exedra",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497658,
+       41.892967
+      ],
+      [
+       12.497998,
+       41.892966
+      ],
+      [
+       12.498132,
+       41.892681
+      ],
+      [
+       12.49794,
+       41.892702
+      ],
+      [
+       12.497782,
+       41.892828
+      ],
+      [
+       12.497658,
+       41.892967
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan, north exedra",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.49523,
+       41.893968
+      ],
+      [
+       12.495598,
+       41.894081
+      ],
+      [
+       12.495937,
+       41.893904
+      ],
+      [
+       12.49584,
+       41.893652
+      ],
+      [
+       12.495654,
+       41.89382
+      ],
+      [
+       12.495399,
+       41.893863
+      ],
+      [
+       12.495173,
+       41.893696
+      ],
+      [
+       12.49523,
+       41.893968
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Trajan, west exedra",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.493756,
+       41.892649
+      ],
+      [
+       12.494039,
+       41.892711
+      ],
+      [
+       12.494208,
+       41.892501
+      ],
+      [
+       12.493981,
+       41.892354
+      ],
+      [
+       12.493727,
+       41.892397
+      ],
+      [
+       12.493756,
+       41.892649
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Sette Sale (cistern of the Baths of Trajan)",
+    "height_m": 9.0,
+    "standing": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.499128,
+       41.893006
+      ],
+      [
+       12.499694,
+       41.893005
+      ],
+      [
+       12.499818,
+       41.892803
+      ],
+      [
+       12.499817,
+       41.892614
+      ],
+      [
+       12.499692,
+       41.892446
+      ],
+      [
+       12.499127,
+       41.892447
+      ],
+      [
+       12.499128,
+       41.893006
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Baths of Titus",
+    "height_m": 17.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.493047,
+       41.892062
+      ],
+      [
+       12.494546,
+       41.89208
+      ],
+      [
+       12.494554,
+       41.89103
+      ],
+      [
+       12.494033,
+       41.891027
+      ],
+      [
+       12.494032,
+       41.890724
+      ],
+      [
+       12.493467,
+       41.890726
+      ],
+      [
+       12.493468,
+       41.891024
+      ],
+      [
+       12.493072,
+       41.891021
+      ],
+      [
+       12.493047,
+       41.892062
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Porticus of Livia",
+    "height_m": 10.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.496023,
+       41.894492
+      ],
+      [
+       12.496844,
+       41.894574
+      ],
+      [
+       12.49735,
+       41.893922
+      ],
+      [
+       12.496456,
+       41.893558
+      ],
+      [
+       12.496022,
+       41.894021
+      ],
+      [
+       12.496023,
+       41.894492
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Ludus Magnus",
+    "height_m": 12.0,
+    "not_on_reference": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.495373,
+       41.889497
+      ],
+      [
+       12.494794,
+       41.889614
+      ],
+      [
+       12.494835,
+       41.889727
+      ],
+      [
+       12.49489,
+       41.889718
+      ],
+      [
+       12.494891,
+       41.889718
+      ],
+      [
+       12.49495,
+       41.889714
+      ],
+      [
+       12.494951,
+       41.889714
+      ],
+      [
+       12.495008,
+       41.889714
+      ],
+      [
+       12.49501,
+       41.889714
+      ],
+      [
+       12.495064,
+       41.889719
+      ],
+      [
+       12.495066,
+       41.88972
+      ],
+      [
+       12.495116,
+       41.889729
+      ],
+      [
+       12.495118,
+       41.88973
+      ],
+      [
+       12.495163,
+       41.889744
+      ],
+      [
+       12.495164,
+       41.889745
+      ],
+      [
+       12.495165,
+       41.889745
+      ],
+      [
+       12.495204,
+       41.889763
+      ],
+      [
+       12.495205,
+       41.889764
+      ],
+      [
+       12.495206,
+       41.889764
+      ],
+      [
+       12.495237,
+       41.889787
+      ],
+      [
+       12.495238,
+       41.889787
+      ],
+      [
+       12.495239,
+       41.889788
+      ],
+      [
+       12.495262,
+       41.889813
+      ],
+      [
+       12.495263,
+       41.889814
+      ],
+      [
+       12.495264,
+       41.889815
+      ],
+      [
+       12.495278,
+       41.889843
+      ],
+      [
+       12.495279,
        41.889844
       ],
       [
-       12.493368,
+       12.495279,
+       41.889845
+      ],
+      [
+       12.495285,
+       41.889875
+      ],
+      [
+       12.495285,
+       41.889876
+      ],
+      [
+       12.495285,
+       41.889877
+      ],
+      [
+       12.495281,
+       41.889907
+      ],
+      [
+       12.495281,
+       41.889908
+      ],
+      [
+       12.495281,
+       41.889909
+      ],
+      [
+       12.495268,
+       41.88994
+      ],
+      [
+       12.495268,
+       41.889941
+      ],
+      [
+       12.495268,
+       41.889942
+      ],
+      [
+       12.495246,
+       41.889972
+      ],
+      [
+       12.495246,
+       41.889973
+      ],
+      [
+       12.495245,
+       41.889974
+      ],
+      [
+       12.495216,
+       41.890003
+      ],
+      [
+       12.495214,
+       41.890004
+      ],
+      [
+       12.495177,
+       41.890032
+      ],
+      [
+       12.495176,
+       41.890032
+      ],
+      [
+       12.495132,
+       41.890057
+      ],
+      [
+       12.495131,
+       41.890058
+      ],
+      [
+       12.495082,
+       41.890079
+      ],
+      [
+       12.495081,
+       41.89008
+      ],
+      [
+       12.495027,
+       41.890098
+      ],
+      [
+       12.495026,
+       41.890098
+      ],
+      [
+       12.494969,
+       41.890112
+      ],
+      [
+       12.494968,
+       41.890112
+      ],
+      [
+       12.49491,
+       41.890122
+      ],
+      [
+       12.494909,
+       41.890122
+      ],
+      [
+       12.49485,
+       41.890126
+      ],
+      [
+       12.494849,
+       41.890126
+      ],
+      [
+       12.494792,
+       41.890126
+      ],
+      [
+       12.49479,
+       41.890126
+      ],
+      [
+       12.494736,
+       41.890121
+      ],
+      [
+       12.494734,
+       41.89012
+      ],
+      [
+       12.494684,
+       41.890111
+      ],
+      [
+       12.494682,
+       41.89011
+      ],
+      [
+       12.494637,
+       41.890096
+      ],
+      [
+       12.494636,
+       41.890095
+      ],
+      [
+       12.494635,
+       41.890095
+      ],
+      [
+       12.494596,
+       41.890077
+      ],
+      [
+       12.494595,
+       41.890076
+      ],
+      [
+       12.494594,
+       41.890076
+      ],
+      [
+       12.494563,
+       41.890053
+      ],
+      [
+       12.494562,
+       41.890053
+      ],
+      [
+       12.494561,
+       41.890052
+      ],
+      [
+       12.494538,
+       41.890027
+      ],
+      [
+       12.494537,
+       41.890026
+      ],
+      [
+       12.494536,
+       41.890025
+      ],
+      [
+       12.494522,
+       41.889997
+      ],
+      [
+       12.494521,
+       41.889996
+      ],
+      [
+       12.494521,
+       41.889995
+      ],
+      [
+       12.494515,
+       41.889965
+      ],
+      [
+       12.494515,
+       41.889964
+      ],
+      [
+       12.494515,
+       41.889963
+      ],
+      [
+       12.494519,
+       41.889933
+      ],
+      [
+       12.494519,
+       41.889932
+      ],
+      [
+       12.494519,
+       41.889931
+      ],
+      [
+       12.494532,
+       41.8899
+      ],
+      [
+       12.494532,
+       41.889899
+      ],
+      [
+       12.494532,
        41.889898
       ],
       [
-       12.4934,
-       41.889955
+       12.494554,
+       41.889868
+      ],
+      [
+       12.494554,
+       41.889867
+      ],
+      [
+       12.494555,
+       41.889866
+      ],
+      [
+       12.494584,
+       41.889837
+      ],
+      [
+       12.494586,
+       41.889836
+      ],
+      [
+       12.494623,
+       41.889808
+      ],
+      [
+       12.494624,
+       41.889808
+      ],
+      [
+       12.494668,
+       41.889783
+      ],
+      [
+       12.494669,
+       41.889782
+      ],
+      [
+       12.494718,
+       41.889761
+      ],
+      [
+       12.494719,
+       41.88976
+      ],
+      [
+       12.494773,
+       41.889742
+      ],
+      [
+       12.494774,
+       41.889742
+      ],
+      [
+       12.494828,
+       41.889729
+      ],
+      [
+       12.494787,
+       41.889615
+      ],
+      [
+       12.494208,
+       41.889731
+      ],
+      [
+       12.494427,
+       41.890343
+      ],
+      [
+       12.495592,
+       41.890109
+      ],
+      [
+       12.495373,
+       41.889497
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "square",
+    "name": "Ludus Magnus, arena"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.495267,
+       41.889846
+      ],
+      [
+       12.495252,
+       41.889818
+      ],
+      [
+       12.495229,
+       41.889793
+      ],
+      [
+       12.495197,
+       41.889771
+      ],
+      [
+       12.495158,
+       41.889753
+      ],
+      [
+       12.495113,
+       41.889738
+      ],
+      [
+       12.495063,
+       41.889728
+      ],
+      [
+       12.495008,
+       41.889723
+      ],
+      [
+       12.494951,
+       41.889723
+      ],
+      [
+       12.494893,
+       41.889727
+      ],
+      [
+       12.494834,
+       41.889737
+      ],
+      [
+       12.494778,
+       41.88975
+      ],
+      [
+       12.494724,
+       41.889768
+      ],
+      [
+       12.494675,
+       41.88979
+      ],
+      [
+       12.494631,
+       41.889815
+      ],
+      [
+       12.494594,
+       41.889842
+      ],
+      [
+       12.494564,
+       41.889872
+      ],
+      [
+       12.494543,
+       41.889902
+      ],
+      [
+       12.494531,
+       41.889933
+      ],
+      [
+       12.494527,
+       41.889964
+      ],
+      [
+       12.494533,
+       41.889994
+      ],
+      [
+       12.494548,
+       41.890022
+      ],
+      [
+       12.494571,
+       41.890047
+      ],
+      [
+       12.494603,
+       41.890069
+      ],
+      [
+       12.494642,
+       41.890087
+      ],
+      [
+       12.494687,
+       41.890102
+      ],
+      [
+       12.494737,
+       41.890112
+      ],
+      [
+       12.494792,
+       41.890117
+      ],
+      [
+       12.494849,
+       41.890117
+      ],
+      [
+       12.494907,
+       41.890113
+      ],
+      [
+       12.494966,
+       41.890103
+      ],
+      [
+       12.495022,
+       41.89009
+      ],
+      [
+       12.495076,
+       41.890072
+      ],
+      [
+       12.495125,
+       41.89005
+      ],
+      [
+       12.495169,
+       41.890025
+      ],
+      [
+       12.495206,
+       41.889998
+      ],
+      [
+       12.495236,
+       41.889968
+      ],
+      [
+       12.495257,
+       41.889938
+      ],
+      [
+       12.495269,
+       41.889907
+      ],
+      [
+       12.495273,
+       41.889876
+      ],
+      [
+       12.495267,
+       41.889846
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.494903,
+       41.88598
+      ],
+      [
+       12.494884,
+       41.885954
+      ],
+      [
+       12.494009,
+       41.886309
+      ],
+      [
+       12.494027,
+       41.886335
+      ],
+      [
+       12.494903,
+       41.88598
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.49678,
+       41.885363
+      ],
+      [
+       12.496791,
+       41.885336
+      ],
+      [
+       12.495897,
+       41.885144
+      ],
+      [
+       12.495886,
+       41.885172
+      ],
+      [
+       12.49678,
+       41.885363
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497446,
+       41.885563
+      ],
+      [
+       12.497461,
+       41.885536
+      ],
+      [
+       12.496951,
+       41.885378
+      ],
+      [
+       12.496937,
+       41.885405
+      ],
+      [
+       12.497446,
+       41.885563
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.498473,
+       41.886122
+      ],
+      [
+       12.498496,
+       41.886098
+      ],
+      [
+       12.497646,
+       41.88563
+      ],
+      [
+       12.497623,
+       41.885653
+      ],
+      [
+       12.498473,
+       41.886122
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.499222,
+       41.886457
+      ],
+      [
+       12.499242,
+       41.886432
+      ],
+      [
+       12.498619,
+       41.886156
+      ],
+      [
+       12.498599,
+       41.886181
+      ],
+      [
+       12.499222,
+       41.886457
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Arcus Neroniani (Aqua Claudia)",
+    "height_m": 18.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.500375,
+       41.886741
+      ],
+      [
+       12.500386,
+       41.886714
+      ],
+      [
+       12.499339,
+       41.886464
+      ],
+      [
+       12.499328,
+       41.886491
+      ],
+      [
+       12.500375,
+       41.886741
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "name": "Aqua Claudia, arches towards the Palatine",
+    "height_m": 20.0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490717,
+       41.887008
+      ],
+      [
+       12.490709,
+       41.886979
+      ],
+      [
+       12.490059,
+       41.88709
+      ],
+      [
+       12.490067,
+       41.887118
+      ],
+      [
+       12.490717,
+       41.887008
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "square",
+    "name": "Colosseum square and Meta Sudans"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.493578,
+       41.88965
+      ],
+      [
+       12.49356,
+       41.889628
+      ],
+      [
+       12.493514,
+       41.889578
+      ],
+      [
+       12.493493,
+       41.889557
+      ],
+      [
+       12.493439,
+       41.88951
+      ],
+      [
+       12.493416,
+       41.889492
+      ],
+      [
+       12.493355,
+       41.889449
+      ],
+      [
+       12.49333,
+       41.889433
+      ],
+      [
+       12.493263,
+       41.889394
+      ],
+      [
+       12.493237,
+       41.889381
+      ],
+      [
+       12.493165,
+       41.889346
+      ],
+      [
+       12.493138,
+       41.889335
+      ],
+      [
+       12.49306,
+       41.889305
+      ],
+      [
+       12.493033,
+       41.889296
+      ],
+      [
+       12.49295,
+       41.889272
+      ],
+      [
+       12.492923,
+       41.889265
+      ],
+      [
+       12.492836,
+       41.889246
+      ],
+      [
+       12.492809,
+       41.889241
+      ],
+      [
+       12.49272,
+       41.889227
+      ],
+      [
+       12.492693,
+       41.889224
+      ],
+      [
+       12.4926,
+       41.889215
+      ],
+      [
+       12.492574,
+       41.889214
+      ],
+      [
+       12.49248,
+       41.889211
+      ],
+      [
+       12.492454,
+       41.889211
+      ],
+      [
+       12.492359,
+       41.889214
+      ],
+      [
+       12.492334,
+       41.889216
+      ],
+      [
+       12.492238,
+       41.889224
+      ],
+      [
+       12.492214,
+       41.889227
+      ],
+      [
+       12.492118,
+       41.889241
+      ],
+      [
+       12.492094,
+       41.889245
+      ],
+      [
+       12.492,
+       41.889264
+      ],
+      [
+       12.491977,
+       41.88927
+      ],
+      [
+       12.491884,
+       41.889294
+      ],
+      [
+       12.491862,
+       41.889301
+      ],
+      [
+       12.491771,
+       41.889331
+      ],
+      [
+       12.49175,
+       41.889338
+      ],
+      [
+       12.491662,
+       41.889373
+      ],
+      [
+       12.491642,
+       41.889382
+      ],
+      [
+       12.491558,
+       41.889421
+      ],
+      [
+       12.491538,
+       41.889431
+      ],
+      [
+       12.491459,
+       41.889474
+      ],
+      [
+       12.49144,
+       41.889485
+      ],
+      [
+       12.491366,
+       41.889533
+      ],
+      [
+       12.491348,
+       41.889545
+      ],
+      [
+       12.491279,
+       41.889596
+      ],
+      [
+       12.491262,
+       41.88961
+      ],
+      [
+       12.491199,
+       41.889664
+      ],
+      [
+       12.491183,
+       41.889679
+      ],
+      [
+       12.491135,
+       41.889728
+      ],
+      [
+       12.490976,
+       41.889652
+      ],
+      [
+       12.490552,
+       41.889682
+      ],
+      [
+       12.490356,
+       41.890199
+      ],
+      [
+       12.490415,
+       41.890997
+      ],
+      [
+       12.490856,
+       41.891051
+      ],
+      [
+       12.491207,
+       41.891206
+      ],
+      [
+       12.491444,
+       41.891028
+      ],
+      [
+       12.491455,
+       41.891034
+      ],
+      [
+       12.491482,
+       41.891045
+      ],
+      [
+       12.49156,
+       41.891075
+      ],
+      [
+       12.491587,
+       41.891084
+      ],
+      [
+       12.49167,
+       41.891108
+      ],
+      [
+       12.491697,
+       41.891115
+      ],
+      [
+       12.491784,
+       41.891134
+      ],
+      [
+       12.491811,
+       41.891139
+      ],
+      [
+       12.4919,
+       41.891153
+      ],
+      [
+       12.491927,
+       41.891156
+      ],
+      [
+       12.49202,
+       41.891165
+      ],
+      [
+       12.492046,
+       41.891166
+      ],
+      [
+       12.49214,
+       41.891169
+      ],
+      [
+       12.492166,
+       41.891169
+      ],
+      [
+       12.492261,
+       41.891166
+      ],
+      [
+       12.492286,
+       41.891164
+      ],
+      [
+       12.492382,
+       41.891156
+      ],
+      [
+       12.492406,
+       41.891153
+      ],
+      [
+       12.492502,
+       41.891139
+      ],
+      [
+       12.492526,
+       41.891135
+      ],
+      [
+       12.49262,
+       41.891116
+      ],
+      [
+       12.492643,
+       41.89111
+      ],
+      [
+       12.492736,
+       41.891086
+      ],
+      [
+       12.492758,
+       41.891079
+      ],
+      [
+       12.492849,
+       41.891049
+      ],
+      [
+       12.49287,
+       41.891042
+      ],
+      [
+       12.492958,
+       41.891007
+      ],
+      [
+       12.492978,
+       41.890998
+      ],
+      [
+       12.493062,
+       41.890959
+      ],
+      [
+       12.493082,
+       41.890949
+      ],
+      [
+       12.493161,
+       41.890906
+      ],
+      [
+       12.49318,
+       41.890895
+      ],
+      [
+       12.493254,
+       41.890847
+      ],
+      [
+       12.493272,
+       41.890835
+      ],
+      [
+       12.493341,
+       41.890784
+      ],
+      [
+       12.493358,
+       41.89077
+      ],
+      [
+       12.493421,
+       41.890716
+      ],
+      [
+       12.493437,
+       41.890701
+      ],
+      [
+       12.493493,
+       41.890644
+      ],
+      [
+       12.493507,
+       41.890628
+      ],
+      [
+       12.493557,
+       41.890569
+      ],
+      [
+       12.49357,
+       41.890551
+      ],
+      [
+       12.493612,
+       41.89049
+      ],
+      [
+       12.493623,
+       41.890471
+      ],
+      [
+       12.493657,
+       41.890408
+      ],
+      [
+       12.493667,
+       41.890388
+      ],
+      [
+       12.493693,
+       41.890324
+      ],
+      [
+       12.4937,
+       41.890303
+      ],
+      [
+       12.493718,
+       41.890239
+      ],
+      [
+       12.493723,
+       41.890216
+      ],
+      [
+       12.493733,
+       41.890152
+      ],
+      [
+       12.493735,
+       41.890128
+      ],
+      [
+       12.493736,
+       41.890064
+      ],
+      [
+       12.493735,
+       41.89004
+      ],
+      [
+       12.493728,
+       41.889978
+      ],
+      [
+       12.493723,
+       41.889953
+      ],
+      [
+       12.493708,
+       41.889892
+      ],
+      [
+       12.4937,
+       41.889867
+      ],
+      [
+       12.493676,
+       41.889808
+      ],
+      [
+       12.493664,
+       41.889784
+      ],
+      [
+       12.493633,
+       41.889727
+      ],
+      [
+       12.493618,
+       41.889704
+      ],
+      [
+       12.493578,
+       41.88965
+      ]
+     ],
+     [
+      [
+       12.493358,
+       41.88988
+      ],
+      [
+       12.493382,
+       41.889938
+      ],
+      [
+       12.493397,
+       41.889999
+      ],
+      [
+       12.493404,
+       41.890061
+      ],
+      [
+       12.493403,
+       41.890124
+      ],
+      [
+       12.493393,
+       41.890188
+      ],
+      [
+       12.493376,
+       41.890251
+      ],
+      [
+       12.49335,
+       41.890315
+      ],
+      [
+       12.493316,
+       41.890377
+      ],
+      [
+       12.493274,
+       41.890438
+      ],
+      [
+       12.493226,
+       41.890497
+      ],
+      [
+       12.49317,
+       41.890553
+      ],
+      [
+       12.493107,
+       41.890607
+      ],
+      [
+       12.493039,
+       41.890658
+      ],
+      [
+       12.492965,
+       41.890705
+      ],
+      [
+       12.492886,
+       41.890748
+      ],
+      [
+       12.492803,
+       41.890787
+      ],
+      [
+       12.492716,
+       41.890822
+      ],
+      [
+       12.492625,
+       41.890851
+      ],
+      [
+       12.492533,
+       41.890876
+      ],
+      [
+       12.492438,
+       41.890895
+      ],
+      [
+       12.492343,
+       41.890909
+      ],
+      [
+       12.492247,
+       41.890917
+      ],
+      [
+       12.492152,
+       41.89092
+      ],
+      [
+       12.492059,
+       41.890918
+      ],
+      [
+       12.491967,
+       41.890909
+      ],
+      [
+       12.491877,
+       41.890896
+      ],
+      [
+       12.491791,
+       41.890877
+      ],
+      [
+       12.491709,
+       41.890852
+      ],
+      [
+       12.491632,
+       41.890823
+      ],
+      [
+       12.49156,
+       41.890789
+      ],
+      [
+       12.491493,
+       41.89075
+      ],
+      [
+       12.491433,
+       41.890707
+      ],
+      [
+       12.491379,
+       41.890661
+      ],
+      [
+       12.491332,
+       41.89061
+      ],
+      [
+       12.491293,
+       41.890557
+      ],
+      [
+       12.491262,
+       41.8905
+      ],
+      [
+       12.491238,
+       41.890442
+      ],
+      [
+       12.491223,
+       41.890381
+      ],
+      [
+       12.491216,
+       41.890319
+      ],
+      [
+       12.491217,
+       41.890256
+      ],
+      [
+       12.491227,
+       41.890192
+      ],
+      [
+       12.491244,
+       41.890129
+      ],
+      [
+       12.49127,
+       41.890065
+      ],
+      [
+       12.491304,
+       41.890003
+      ],
+      [
+       12.491346,
+       41.889942
+      ],
+      [
+       12.491394,
+       41.889883
+      ],
+      [
+       12.49145,
+       41.889827
+      ],
+      [
+       12.491513,
+       41.889773
+      ],
+      [
+       12.491581,
+       41.889722
+      ],
+      [
+       12.491655,
+       41.889675
+      ],
+      [
+       12.491734,
+       41.889632
+      ],
+      [
+       12.491817,
+       41.889593
+      ],
+      [
+       12.491904,
+       41.889558
+      ],
+      [
+       12.491995,
+       41.889529
+      ],
+      [
+       12.492087,
+       41.889504
+      ],
+      [
+       12.492182,
+       41.889485
+      ],
+      [
+       12.492277,
+       41.889471
+      ],
+      [
+       12.492373,
+       41.889463
+      ],
+      [
+       12.492468,
+       41.88946
+      ],
+      [
+       12.492561,
+       41.889462
+      ],
+      [
+       12.492653,
+       41.889471
+      ],
+      [
+       12.492743,
+       41.889484
+      ],
+      [
+       12.492829,
+       41.889503
+      ],
+      [
+       12.492911,
+       41.889528
+      ],
+      [
+       12.492988,
+       41.889557
+      ],
+      [
+       12.49306,
+       41.889591
+      ],
+      [
+       12.493127,
+       41.88963
+      ],
+      [
+       12.493187,
+       41.889673
+      ],
+      [
+       12.493241,
+       41.889719
+      ],
+      [
+       12.493288,
+       41.88977
+      ],
+      [
+       12.493327,
+       41.889823
+      ],
+      [
+       12.493358,
+       41.88988
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490367,
+       41.893917
+      ],
+      [
+       12.490989,
+       41.893873
+      ],
+      [
+       12.491383,
+       41.893158
+      ],
+      [
+       12.491324,
+       41.89257
+      ],
+      [
+       12.490702,
+       41.892446
+      ],
+      [
+       12.490421,
+       41.892825
+      ],
+      [
+       12.490139,
+       41.893245
+      ],
+      [
+       12.490367,
+       41.893917
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.490916,
+       41.888644
+      ],
+      [
+       12.491764,
+       41.888705
+      ],
+      [
+       12.491718,
+       41.888218
+      ],
+      [
+       12.492481,
+       41.886536
+      ],
+      [
+       12.491871,
+       41.886814
+      ],
+      [
+       12.491364,
+       41.887362
+      ],
+      [
+       12.49097,
+       41.887993
+      ],
+      [
+       12.490916,
+       41.888644
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.49456,
+       41.887648
+      ],
+      [
+       12.495322,
+       41.887394
+      ],
+      [
+       12.495377,
+       41.886806
+      ],
+      [
+       12.494924,
+       41.886681
+      ],
+      [
+       12.494615,
+       41.887144
+      ],
+      [
+       12.49456,
+       41.887648
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.492688,
+       41.8945
+      ],
+      [
+       12.496193,
+       41.89447
+      ],
+      [
+       12.496023,
+       41.89424
+      ],
+      [
+       12.494609,
+       41.894159
+      ],
+      [
+       12.493591,
+       41.894182
+      ],
+      [
+       12.492687,
+       41.894311
+      ],
+      [
+       12.492688,
+       41.8945
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.49522,
+       41.890797
+      ],
+      [
+       12.499686,
+       41.890703
+      ],
+      [
+       12.499629,
+       41.890409
+      ],
+      [
+       12.497423,
+       41.890036
+      ],
+      [
+       12.495727,
+       41.890376
+      ],
+      [
+       12.495219,
+       41.890524
+      ],
+      [
+       12.49522,
+       41.890797
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "keep_out"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497543,
+       41.892388
+      ],
+      [
+       12.499579,
+       41.892383
+      ],
+      [
+       12.499518,
+       41.890997
+      ],
+      [
+       12.498782,
+       41.890831
+      ],
+      [
+       12.497312,
+       41.89096
+      ],
+      [
+       12.497257,
+       41.891296
+      ],
+      [
+       12.497543,
+       41.892388
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "extent"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.488157,
+       41.892242
+      ],
+      [
+       12.488021,
+       41.893922
+      ],
+      [
+       12.489238,
+       41.894424
+      ],
+      [
+       12.49235,
+       41.894941
+      ],
+      [
+       12.493597,
+       41.896136
+      ],
+      [
+       12.493993,
+       41.896135
+      ],
+      [
+       12.494444,
+       41.895651
+      ],
+      [
+       12.494498,
+       41.894936
+      ],
+      [
+       12.496308,
+       41.895037
+      ],
+      [
+       12.498006,
+       41.895516
+      ],
+      [
+       12.499251,
+       41.895996
+      ],
+      [
+       12.500184,
+       41.895994
+      ],
+      [
+       12.500154,
+       41.886522
+      ],
+      [
+       12.498653,
+       41.885958
+      ],
+      [
+       12.497521,
+       41.885373
+      ],
+      [
+       12.49588,
+       41.884957
+      ],
+      [
+       12.495484,
+       41.885
+      ],
+      [
+       12.49509,
+       41.885505
+      ],
+      [
+       12.492321,
+       41.886099
+      ],
+      [
+       12.489664,
+       41.886021
+      ],
+      [
+       12.489436,
+       41.885686
+      ],
+      [
+       12.489267,
+       41.885728
+      ],
+      [
+       12.489553,
+       41.886736
+      ],
+      [
+       12.489982,
+       41.888205
+      ],
+      [
+       12.490267,
+       41.889086
+      ],
+      [
+       12.490439,
+       41.889674
+      ],
+      [
+       12.490242,
+       41.890053
+      ],
+      [
+       12.489508,
+       41.890222
+      ],
+      [
+       12.488491,
+       41.89054
+      ],
+      [
+       12.488379,
+       41.891023
+      ],
+      [
+       12.488097,
+       41.891066
+      ],
+      [
+       12.488157,
+       41.892242
       ]
      ]
     ]
@@ -2449,15 +5931,18 @@
    "type": "Feature",
    "properties": {
     "kind": "view",
-    "bearing": 329.3,
-    "zoom": 18,
+    "look_at": [
+     12.49231,
+     41.89019
+    ],
+    "zoom": 17.6,
     "pitch": 62
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.494422,
-     41.887642
+     12.4944798,
+     41.8891816
     ]
    }
   }
