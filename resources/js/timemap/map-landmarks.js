@@ -375,6 +375,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const REAL_HILLS_ZOOM = 13.3;
   const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
   const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
+  const CLEAR_UNDER = 16.2;                 // under this zoom the town is drawn over the terrain, not into it
   const exaggerationAt = (z) => {
     if (!streetTest) return TERRAIN_EXAGGERATION;
     const t = Math.min(1, Math.max(0, (z - 12) / (REAL_HILLS_ZOOM - 12)));
@@ -623,7 +624,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17);
         renderer.resetState();
         // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
-        // clear here: the hills hide what stands behind them.
+        // clear close in: the hills hide what stands behind them. From afar the houses are still low (rise)
+        // and the terrain is drawn from coarse tiles that stand over them in places: whole districts then sank
+        // under the 2D plan (they read brown) and the park's trees went. Cleared there: from that high nothing
+        // stands behind a hill.
+        if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
         renderer.render(scene, camera);
         horizon.visible = false;
         fabricDrawn = true;

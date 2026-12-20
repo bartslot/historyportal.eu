@@ -179,9 +179,12 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
   const grey = (g) => stone.clone().multiplyScalar(g);
   // rings as (inset from the outer wall, height, colour of the band that ends there)
   const arenaIn = Math.min(a, b) * 0.69;       // the arena is about 83 x 48 m
+  // The sand stands a little over the ground (the floor was timber over the hypogeum): at 0 the terrain, flattened
+  // under the building but coarser from afar, came through it in specks.
+  const ARENA_Y = 1.5;
   const rings = [
     [0, H, null], [2.6, H, grey(1.03)], [2.6, H * 0.86, grey(0.92)], [13, H * 0.74, grey(0.97)],
-    [13, H * 0.66, grey(0.88)], [arenaIn * 0.55, H * 0.36, grey(0.99)], [arenaIn - 4, H * 0.09, grey(0.95)], [arenaIn, H * 0.09, grey(1.0)], [arenaIn, 0, grey(0.86)],
+    [13, H * 0.66, grey(0.88)], [arenaIn * 0.55, H * 0.36, grey(0.99)], [arenaIn - 4, H * 0.09, grey(0.95)], [arenaIn, H * 0.09, grey(1.0)], [arenaIn, ARENA_Y, grey(0.86)],
   ];
   const ringAt = (inset, y) => ellipsePoints(a - inset, b - inset, n).map((p) => [p[0], y, p[1]]);
   let prev = ringAt(rings[0][0], rings[0][1]);
@@ -198,7 +201,7 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
     if (r === 1) for (let i = 0; i < n; i++) { const j = (i + 1) % n; segs.push(...cur[i], ...cur[j], WEIGHT.band); }
     prev = cur;
   }
-  for (let i = 0; i < n; i++) push(prev[i], prev[(i + 1) % n], [0, 0, 0], sand, [0, 1, 0]);
+  for (let i = 0; i < n; i++) push(prev[i], prev[(i + 1) % n], [0, ARENA_Y, 0], sand, [0, 1, 0]);
   const dark = grey(0.5);
   for (let i = 0; i < n; i += 2) {
     const f = frames[i];
