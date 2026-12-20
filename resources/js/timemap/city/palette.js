@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+
+// The look of the generated city (M0 of the Rome plan): History Lines in 3D. Colours are the ones
+// the landmarks and the ordinary-houses fabric already use (map-landmarks.js, city-fabric.js), so a
+// street, the Colosseum and a far house all belong to one hand. Hex strings here; convert with
+// `linear()` for shaders and vertex colours (three's ColorManagement turns sRGB hex into linear).
+
+/** Paper: the lesson map's land wash. */
+export const PAPER = '#f3e8cf';
+/** Far houses dissolve into this: a pale blue-grey, the air between the eye and the hills (plan 5.3). */
+export const HAZE = '#eee0c6';   // step 6: warmer, the air over a terracotta town (was a pale grey that read as a white band)
+/** The ground beyond the district, lost in the distance: the pale warm tone of far roofs (MapLibre fog). */
+export const FAR_GROUND = '#ead6b8';
+/** The sky of the hero view: a pale wash at the top, running to paper at the horizon (target sample #dceef9). */
+export const SKY = '#cbe4f8';
+export const SKY_HORIZON = '#f4f1e6';
+/** Distant hills under the sky: two soft washes, the far one bluer. */
+export const HILL_NEAR = '#b4c296';
+export const HILL_FAR = '#c6d1bd';
+/** The foot of a cloud: white with a breath of the sky in it. */
+export const CLOUD_SHADE = '#dfeaf2';
+/** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
+export const INK = '#3a2a1e';   // a shade darker than Astra's sepia: the target's pen is near black-brown up close
+
+// Astra's starting palette, sampled off the look target (plan 1.3): bright cream plaster, pale terracotta.
+// They are material colours; the wash shader's light, drift and pooling bring the drawn pixels to the
+// target samples (lit plaster #fcf1df, roof #edbc95-#f7c29b, paving #f8efe6, street shadow #d1cecf).
+// Step 5: a step warmer, towards the target's cream and pale ochre plaster (lit #f6e6c3, ochre #f1d9ab).
+// Step 8: the yellowest a shade paler again (the target's walls sample #fdf0da-#f8eace; the ochre is in its washes, which
+// the wash shader lays in patches, and in the weathered feet of the walls).
+export const PLASTER = ['#fbf0d9', '#f8e9cb', '#f8e8c8', '#fcf3e0', '#f6e4c0', '#f9ecd2', '#fbf1dc', '#f7e6c5'];
+/** About one house in eight has an ochre or faded pink finish (pale, as everything in the target is). */
+export const PLASTER_RARE = ['#f2d7a8', '#efcaa8'];
+export const ROOF = ['#eeaa7f', '#e9a174', '#f0b086', '#e3976c', '#f2b48b'];   // warm terracotta (target lit tiles #d98a5f-#e8a275 once the tile strokes are in)
+export const STONE = '#faebd3';          // travertine
+export const SAND = '#e6c88e';           // arena floor
+export const PAVING = '#fbf3e6';         // near-white paving of the target (step 8: a touch warmer, the target's #f8ede4-#fbf2e8)
+export const PAVING_WORN = '#fff8ef';
+export const DIRT = '#ecdcbc';
+export const GARDEN = '#d9e3bd';         // pale green wash for gardens and parks
+export const YARD = '#eadcbd';           // step 6: the trodden earth of the yards inside the blocks
+export const SHADOW_TINT = '#7c7690';    // cool lavender-grey the painted ground shadows are mixed with (target #c9c4c8-#d1cecf on paving; step 5: 38 %, so the band across the street reads)
+/** Shaded plaster stays warm and light in the target (#f9e0bb against #fcf1df lit). This is the filter full shade lays over a colour. */
+export const SHADE_WARM = '#fdf5e8';
+
+/** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
+export const OPENING = '#8a6f58';
+export const WINDOW = '#8f7862';
+/** Real recesses (house-kit.js): the warm inside of a taberna or a doorway (target #9e8773; plan 1.3). */
+export const OPENING_DEEP = '#8f7862';
+/** The inside of an open shop (taberna) seen near: a deep warm shadow, as the target's shop mouths (#5d4b3e-#6f5b4a). */
+export const SHOP_DEEP = '#6b5747';   // step 6: a step lighter, so the hatching and the wares read in the mouth
+export const TIMBER = '#b98a5c';          // balconies (maeniana), shutters (target #c49a6e)
+export const TIMBER_DARK = '#9a6f47';
+export const BRICK = '#e2ab85';           // brick-faced ground floors and warehouses
+export const TERRACE = '#efe2c6';         // flat roof sections
+export const LINEN = ['#f6eeda', '#edd9b8', '#e6c4a2'];   // faded awnings
+export const IMPLUVIUM = '#b9cfd2';       // the basin under an atrium's roof opening
+export const GARDEN_DEEP = '#c3d2a0';     // a peristyle garden: a little stronger than the park wash
+
+export const TREE_CROWN = ['#999e50', '#8a9248', '#a3a657'];   // light olive (Astra's crown values; target lit pine #afa559)
+export const TREE_CROWN_LIGHT = '#c4c56f';
+export const TREE_CROWN_DARK = '#717a40';
+export const TREE_TRUNK = '#a07c58';                            // warm bark
+
+/** The sun the whole look is lit and shadowed with: azimuth clockwise from north, altitude above the horizon. */
+export const SUN = { azimuth: 315, altitude: 50 };
+
+/**
+ * Unit vector from the ground towards the sun in the model frame (x east, y up, z south), the frame
+ * modelMatrix() in map/maplibre-compat.js gives. Azimuth 315 puts the sun north-west, so shadows fall south-east.
+ */
+export const sunDir = (sun = SUN) => {
+  const az = (sun.azimuth * Math.PI) / 180;
+  const alt = (sun.altitude * Math.PI) / 180;
+  return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+};
+
+/** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
+export const INK_WEIGHTS = {
+  landmark: 1.6,   // the Colosseum: the eye finds it first
+  eave: 2.1,       // street-side roof line (2-2.5 px near, as the look target's pen)
+  corner: 1.8,     // block corner, shop lintels
+  side: 1.7,       // other exposed top edges
+  ridge: 1.1,
+  frame: 1.15,     // near: the mouth of a window or a shop, its stone surround
+  fine: 0.9,       // near-ring detail: lattices, shutter battens, balcony rails
+  scallop: 0.7,    // the arc over each cover end along a near eave
+};
+
+/** A hex colour as a THREE.Color in linear working space. */
+export const linear = (hex) => new THREE.Color(hex);

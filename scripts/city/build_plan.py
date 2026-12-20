@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""
+Build a city's plan.json (streets, paving, lots, shadows, trees) from a hand-edited plan-src.geojson.
+
+    python3 scripts/city/build_plan.py <city> [--seed N] [--plot /tmp/<city>-plan.png] [--out path]
+
+Reads  public/map-cities/<city>/plan-src.geojson  (see docs/city-plans.md), writes  public/map-cities/<city>/plan.json
+in the same schema the Rome look test (m0-street.json) uses, plus `squares`, `gardens` and `landmarks`.
+
+plan-src.geojson is a FeatureCollection in lng/lat. Optional collection-level members: lat0 (projection latitude),
+seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Features, by properties.kind:
+  LineString  main | street | alley     width_m (defaults 7 / 4.5 / 2.5)    streets; `main` also gets a worn band
+  Polygon     square                    paved open space (gets paving, no houses)
+  Polygon     garden                    pale green wash, no houses, trees
+  Polygon     keep_out                  nothing is built here (river, hill, ruins)
+  Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
+  Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
+                                        (court: 'peristyle' gives a domus there a garden court with columns;
+                                        merge: true makes the lots inside ONE domus round a court that fills the block)
+  Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
+  Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
+  Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
+  Point       view      name + the same [+ fov]  further named cameras, written to `views` (e.g. `hero`: among the roofs);
+                                        fov: vertical field of view in degrees (MapLibre default 36.87)
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import shapely
+import shapely.ops
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, shape
+from shapely.ops import unary_union
+from shapely.prepared import prep
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import citygen as cg  # noqa: E402
+from citygen import KERB, poly_only  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+WIDTH = {'main': 7.0, 'street': 4.5, 'alley': 2.5}
+LANDMARK_H = 20.0
+DEFAULT_CREDITS = 'Plan drawn by hand over a reference picture; houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).'
+
+
+# Bart 2026-12-21: the traced streets were ruler-straight. The paving of each street (carriageway, kerb, footways, worn band) now runs a little round and uneven: corners
+# rounded (a few metres), a slow sideways wander of up to WANDER_M (none near a crossing, so junctions stay where the
+# plan has them), and a width that swells and narrows by up to WIDTH_VAR. Seeded per street, so a build repeats.
+WANDER_M = {'main': 0.6, 'street': 0.45, 'alley': 0.3}
+WIDTH_VAR = 0.12
+STEP_M = 2.5
+
+
+def _phases(i, seed, n=4):
+    r = np.random.default_rng(seed * 1009 + i)
+    return r.uniform(0, 2 * math.pi, n)
+
+
+def wander(kind, i, ln, others, seed):
+    """The street line, densified, its corners rounded and wandering sideways; the ends and crossings stay put."""
+    ln = shapely.segmentize(ln, STEP_M)
+    c = np.asarray(ln.coords)
+    for _ in range(3):   # Chaikin, ends kept: corners rounded over a few metres (the line is already dense)
+        q = np.empty((2 * len(c) - 2, 2))
+        q[0::2], q[1::2] = 0.75 * c[:-1] + 0.25 * c[1:], 0.25 * c[:-1] + 0.75 * c[1:]
+        c = np.vstack([c[:1], q[1:-1], c[-1:]])
+    seg = np.diff(c, axis=0)
+    s = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+    tan = np.gradient(c, axis=0)
+    tan /= np.maximum(np.hypot(tan[:, 0], tan[:, 1]), 1e-9)[:, None]
+    nrm = np.stack([-tan[:, 1], tan[:, 0]], axis=1)
+    ph = _phases(i, seed)
+    off = WANDER_M[kind] * (0.65 * np.sin(2 * math.pi * s / 95 + ph[0]) + 0.35 * np.sin(2 * math.pi * s / 37 + ph[1]))
+    far = np.ones(len(c))
+    if not others.is_empty:
+        d = np.array([others.distance(Point(x, y)) for x, y in c])
+        far = np.clip((d - 4.0) / 12.0, 0, 1)
+    end = np.clip(np.minimum(s, s[-1] - s) / 12.0, 0, 1)
+    k = far * end
+    k = k * k * (3 - 2 * k)
+    return LineString(c + nrm * (off * k)[:, None]).simplify(0.03)
+
+
+def width_at(i, seed, s):
+    ph = _phases(i, seed)
+    return 1.0 + WIDTH_VAR * (0.6 * np.sin(2 * math.pi * s / 41 + ph[2]) + 0.4 * np.sin(2 * math.pi * s / 17 + ph[3]))
+
+
+def vbuf(item, half_of):
+    """A street's area at a width that swells and narrows along it; half_of(kind, w) gives the half width."""
+    kind, w, ln, i, seed = item
+    h = half_of(kind, w)
+    if h <= 0:
+        return Polygon()
+    n = max(1, int(math.ceil(ln.length / STEP_M)))
+    parts = []
+    for j in range(n):
+        a, b = ln.length * j / n, ln.length * (j + 1) / n
+        piece = shapely.ops.substring(ln, a, b)
+        parts.append(piece.buffer(h * float(width_at(i, seed, (a + b) / 2)), cap_style=1, resolution=4))
+    return unary_union(parts).simplify(0.06)
+
+
+def _polys_of(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == 'Polygon':
+        return [g]
+    return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon']
+
+
+def _lines_of(g, min_len=0.4):
+    """The line parts of a geometry, the short scraps left out, as one MultiLineString."""
+    parts = [g] if g.geom_type == 'LineString' else [x for x in getattr(g, 'geoms', []) if x.geom_type == 'LineString']
+    return MultiLineString([list(x.simplify(0.08).coords) for x in parts if x.length >= min_len])
+
+
+def walk(c, out):
+    if isinstance(c[0], (int, float)):
+        out.append(c)
+    else:
+        for x in c:
+            walk(x, out)
+    return out
+
+
+def load(path):
+    fc = json.load(open(path))
+    if fc.get('type') != 'FeatureCollection':
+        sys.exit(f'{path}: not a FeatureCollection')
+    pts = [p for f in fc['features'] for p in walk(f['geometry']['coordinates'], [])]
+    if not pts:
+        sys.exit(f'{path}: no features')
+    lat0 = fc.get('lat0') or sum(p[1] for p in pts) / len(pts)
+    return fc, cg.Proj(lat0)
+
+
+def build(fc, proj, seed):
+    rng = np.random.default_rng(seed)
+    to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
+    lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
+    named, set_trees, look_gardens = [], [], []
+    for f in fc['features']:
+        pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
+        g = to_m(shape(f['geometry']))
+        if kind in WIDTH and g.geom_type in ('LineString', 'MultiLineString'):
+            for part in (g.geoms if hasattr(g, 'geoms') else [g]):
+                lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
+        elif kind == 'tree' and g.geom_type == 'Point':
+            set_trees.append((g, pr))
+        elif kind == 'view' and g.geom_type == 'Point':
+            if pr.get('name'):
+                named.append((g, pr))
+            else:
+                view = (g, pr)
+        elif g.geom_type in ('Polygon', 'MultiPolygon'):
+            for part in (g.geoms if hasattr(g, 'geoms') else [g]):
+                part = part.buffer(0)
+                if kind == 'square':
+                    squares.append(part)
+                    if pr.get('look') == 'garden':
+                        look_gardens.append(part)
+                elif kind == 'garden':
+                    gardens.append(part)
+                elif kind == 'keep_out':
+                    keep.append(part)
+                elif kind == 'landmark':
+                    marks.append((part, pr))
+                elif kind == 'block':
+                    blocks.append((prep(part), pr))
+                elif kind == 'extent':
+                    extents.append(part)
+                else:
+                    print(f'ignored polygon with kind {kind!r}', file=sys.stderr)
+        else:
+            print(f'ignored feature with kind {kind!r}', file=sys.stderr)
+    if not lines:
+        sys.exit('plan-src has no streets (LineString with kind main|street|alley)')
+
+    road = unary_union([ln.buffer(w / 2, cap_style=2, join_style=1, resolution=4) for _, w, ln in lines])
+    # the paving inside the street wanders (Bart 12-21) while the street's outline, and so every lot, house and view, stays
+    raw = unary_union([ln for _, _, ln in lines])
+    items = [(k, w, wander(k, i, ln, raw.difference(ln.buffer(0.01)), seed), i, seed) for i, (k, w, ln) in enumerate(lines)]
+    street = road.simplify(0.1)
+    sq = unary_union(squares) if squares else Polygon()
+    gd = unary_union(gardens) if gardens else Polygon()
+    kp = unary_union(keep) if keep else Polygon()
+    lm = unary_union([p for p, _ in marks]) if marks else Polygon()
+    extent = unary_union(extents) if extents else street.buffer(60)
+    frontage = unary_union([street, sq])
+    blocked_geom = unary_union([street, sq.buffer(2), lm.buffer(2)])
+
+    land = extent.difference(street.buffer(KERB)).difference(sq.buffer(KERB)).difference(gd).difference(kp).difference(lm.buffer(1))
+    placed = []
+    bl, blk_yards = cg.fill_blocks(land, frontage, rng, placed)
+    mains = [ln for k, _, ln in lines if k == 'main']
+    near_main_geom = unary_union(mains) if mains else street
+    lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
+    cg.merge_courts(lots, blocks, land, street)
+    cg.clean_rings(lots)
+    cg.resolve_overlaps(lots)
+    # snap the lots to the grid plan.json stores them on (1e-7 degree, about a centimetre), so the roof checks below see the lots the map builds
+    for l in lots:
+        r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+        l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+    cg.find_shared(lots)
+    cg.find_tight(lots)
+    houses = unary_union([Polygon(l['ring']) for l in lots]) if lots else Polygon()
+
+    line_geom = unary_union([ln for _, _, ln in lines])
+    cx, cy = extent.centroid.x, extent.centroid.y
+    x0, y0, x1, y1 = extent.bounds
+    n = len(lots)
+    free_zone = extent.intersection(street.buffer(45)).difference(lm.buffer(25))
+    trees = cg.place_trees(rng, blk_yards, blocked_geom, houses, line_geom, free_zone, (cx, cy),
+                           spread=max(x1 - x0, y1 - y0) / 2, want=(10, 12 + n // 40), extra=(n // 16 + 5, n // 10 + 10))
+    if gardens:
+        cg.garden_trees(rng, gardens, trees, houses.buffer(1.5), blocked_geom)
+    if set_trees:
+        from shapely.ops import nearest_points
+        open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
+        courts = [Polygon(l['ring']) for l in lots if l.get('court')]
+        for i, (pt, pr) in enumerate(set_trees):
+            # court: true stands the tree in the garden of the court house it falls in (the middle of its court)
+            host = next((c for c in courts if c.contains(pt)), None) if pr.get('court') else None
+            if host is not None:
+                at = host.centroid
+            else:
+                at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
+            trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
+                              height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
+    # A square drawn with look: garden is open ground like any square (the lots front on it as before), but it is
+    # painted as a garden and planted, from its own random stream, so nothing else of the plan moves.
+    if look_gardens:
+        cg.garden_trees(np.random.default_rng(seed + 101), look_gardens, trees, houses.buffer(1.5), blocked_geom, spacing=24.0)
+    lg = unary_union(look_gardens) if look_gardens else Polygon()
+    # Step 6: the land inside the extent that no house, street, square or monument took is the town's yards and
+    # kitchen gardens (the interiors of the blocks): painted as such, the bigger ones green with a few trees (own random
+    # stream again), so from the mid view the district no longer stands in bare ground.
+    left = extent.difference(houses.buffer(0.4)).difference(street.buffer(0.2)).difference(sq).difference(gd).difference(kp).difference(lm.buffer(1.0))
+    yard_parts = [p for p in _polys_of(left) if p.area >= 60]
+    big = [p for p in yard_parts if p.area >= 1500 and p.buffer(-4).area > 400]
+    if big:
+        cg.garden_trees(np.random.default_rng(seed + 303), big, trees, houses.buffer(2.0), blocked_geom, spacing=34.0)
+    # painted UNDER the houses, so they may run under the walls: grown a little and drawn coarse, the file stays small
+    yards = unary_union([p.buffer(0.6) for p in yard_parts]).simplify(1.2) if yard_parts else Polygon()
+    yard_gardens = unary_union([p.buffer(-3.0) for p in big]).buffer(0).simplify(1.5) if big else Polygon()
+    # Step 8: back houses along the yards' edges (own random stream: nothing placed before moves), then the neighbours
+    # are found again, since a back wall may now have a lean-to against it
+    if yard_parts:
+        n_in = cg.infill_yards(yard_parts, lots, trees, np.random.default_rng(seed + 505), houses)
+        if n_in:
+            for l in lots[-n_in:]:
+                r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+                l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+            cg.find_shared(lots)
+            cg.find_tight(lots)
+            houses = unary_union([Polygon(l['ring']) for l in lots])
+    edge_bands = []
+    if not extent.is_empty:
+        cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
+        rings_ = [extent.difference(cuts[0]), cuts[0].difference(cuts[1]), cuts[1].difference(cuts[2])]
+        for key, g in (('yards', yards), ('yard_gardens', yard_gardens)):
+            if g.is_empty:
+                continue
+            for f, band in zip((0.3, 0.55, 0.8), rings_):
+                edge_bands.append((key, f, g.intersection(band).buffer(0).simplify(1.0)))
+        yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
+        yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
+    landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
+    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
+    wall = cg.wall_shade(lots, shadow)
+
+    mains_road = unary_union([vbuf(it, lambda k, w: w / 2) for it in items if it[0] == 'main']).intersection(street) if mains else Polygon()
+    worn = unary_union([it[2].buffer(1.0, cap_style=2) for it in items if it[0] == 'main']).intersection(mains_road).simplify(0.06) if mains else Polygon()
+    edge_src = mains_road if mains else street
+    dirt = unary_union([street, sq]).difference(unary_union([street, sq]).buffer(-0.5)).intersection(edge_src.buffer(0.01)).difference(sq)
+
+    # Footways: a strip of long stones along both sides of every street wide enough to have one, and the
+    # carriageway between them (its outline is the kerb).
+    SIDE = {'main': 1.0, 'street': 0.75}
+    walked = [(k, w, ln) for k, w, ln in lines if k in SIDE and w >= 4.5]
+    carriage = unary_union([vbuf(it, lambda k, w: w / 2 - SIDE[k]) for it in items if it[0] in SIDE and it[1] >= 4.5]) if walked else Polygon()
+    narrow = unary_union([vbuf(it, lambda k, w: w / 2 + 0.05) for it in items if not (it[0] in SIDE and it[1] >= 4.5)] or [Polygon()])
+    carriage = unary_union([carriage, narrow.intersection(street), sq.buffer(0.3).intersection(street)]).buffer(0)
+    # step 7: where a lane comes into a street the kerb turns the corner on a curve (a closing of the carriageway rounds
+    # its inner corners), not in a square notch that broke the footway's end
+    carriage = carriage.buffer(1.6, join_style=1, resolution=6).buffer(-1.6, join_style=1, resolution=6).intersection(street).buffer(0)
+    sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0).simplify(0.05)
+    # the kerb's long stones: a line down the middle of the kerb band (0.5 m out from the carriageway), kept only where it
+    # runs over a footway, so its joints never cross a lane mouth onto bare ground
+    kerb = carriage.buffer(0.5, join_style=1, resolution=6).boundary.intersection(sidewalk.buffer(0.02)) if not carriage.is_empty else LineString()
+
+    # origin and camera
+    first = mains[0] if mains else None
+    mid = first.interpolate(first.length / 2) if first else Point(cx, cy)
+    target = marks[0][0].centroid if marks else None
+    if view:
+        vg, vp = view
+        c = vg
+        if 'bearing' in vp:
+            bearing = float(vp['bearing'])
+        elif vp.get('look_at'):
+            lx, ly = proj.to_m(vp['look_at'])
+            bearing = math.degrees(math.atan2(lx - c.x, ly - c.y)) % 360
+        elif target is not None:
+            bearing = math.degrees(math.atan2(target.x - c.x, target.y - c.y)) % 360
+        else:
+            bearing = 0.0
+        vw = dict(center=proj.ll((c.x, c.y)), zoom=vp.get('zoom', 18), pitch=vp.get('pitch', 62), bearing=round(bearing, 1))
+    else:
+        c = mid
+        bearing = math.degrees(math.atan2(target.x - c.x, target.y - c.y)) % 360 if target is not None else 0.0
+        vw = dict(center=proj.ll((c.x, c.y)), zoom=18, pitch=62, bearing=round(bearing, 1))
+    # named cameras: centre, zoom and pitch as given, bearing given or towards look_at
+    views = {}
+    for ng, npr in named:
+        if 'bearing' in npr:
+            nb = float(npr['bearing'])
+        else:
+            lx, ly = proj.to_m(npr['look_at']) if npr.get('look_at') else (target.x, target.y)
+            nb = math.degrees(math.atan2(lx - ng.x, ly - ng.y)) % 360
+        views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
+        if npr.get('fov'):
+            views[npr['name']]['fov'] = float(npr['fov'])
+    return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
+                gardens=unary_union([gd, lg]) if look_gardens else gd, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
+                edge_bands=edge_bands, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
+                extent=extent, c=c, bearing=bearing)
+
+
+def plot(b, path):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import PathPatch, Polygon as MP
+    from matplotlib.path import Path
+    fig, ax = plt.subplots(figsize=(11, 11))
+
+    def draw(g, **kw):
+        for p in ([g] if g.geom_type == 'Polygon' else g.geoms):
+            if p.is_empty:
+                continue
+            rings = [p.exterior] + list(p.interiors)
+            verts = [pt for r in rings for pt in list(r.coords)]
+            codes = [c for r in rings for c in [Path.MOVETO] + [Path.LINETO] * (len(r.coords) - 2) + [Path.CLOSEPOLY]]
+            ax.add_patch(PathPatch(Path(verts, codes), **kw))
+    draw(b['gardens'], fc='#cfe0b8', ec='none')
+    draw(b['street'], fc='#d8c9a8', ec='none')
+    draw(b['squares'], fc='#d8c9a8', ec='#8a7a5a', lw=0.5)
+    draw(b['worn'], fc='#c9b890', ec='none')
+    draw(b['shadow'], fc='#6a5f8a', ec='none', alpha=0.45)
+    for p, _ in b['marks']:
+        draw(p, fc='#b0a090', ec='k', lw=1)
+    for l in b['lots']:
+        ax.add_patch(MP(l['ring'], fc={'gable': '#d9906a', 'hip': '#c9795a', 'lean': '#e0a97f'}[l['roof']], ec='k', lw=0.3))
+        for j in l['shared']:
+            a, c = l['ring'][j], l['ring'][(j + 1) % len(l['ring'])]
+            ax.plot([a[0], c[0]], [a[1], c[1]], color='#d9906a', lw=1.0)
+    for t in b['trees']:
+        ax.add_patch(plt.Circle((t['x'], t['y']), 3 if t['species'] == 'pine' else 1.5, fc='#4f7a3a', ec='k', lw=0.5))
+    for k, _, ln in b['lines']:
+        ax.plot(*zip(*ln.coords), color='b' if k == 'main' else '#668', lw=0.5, ls='--')
+    c = b['c']
+    ax.annotate('', xy=(c.x + 40 * math.sin(math.radians(b['bearing'])), c.y + 40 * math.cos(math.radians(b['bearing']))), xytext=(c.x, c.y),
+                arrowprops=dict(arrowstyle='->', color='m'))
+    x0, y0, x1, y1 = b['extent'].bounds
+    ax.set_xlim(x0 - 30, x1 + 30); ax.set_ylim(y0 - 30, y1 + 30)
+    ax.set_aspect('equal'); ax.set_title('plan: lots %d trees %d (north up, light from NW)' % (len(b['lots']), len(b['trees'])))
+    fig.savefig(path, dpi=90, bbox_inches='tight')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('city')
+    ap.add_argument('--seed', type=int)
+    ap.add_argument('--plot')
+    ap.add_argument('--out')
+    ap.add_argument('--src')
+    a = ap.parse_args()
+    d = os.path.join(ROOT, 'public', 'map-cities', a.city)
+    src = a.src or os.path.join(d, 'plan-src.geojson')
+    if not os.path.exists(src):
+        sys.exit(f'missing {src}')
+    fc, proj = load(src)
+    seed = a.seed if a.seed is not None else int(fc.get('seed', 7))
+    b = build(fc, proj, seed)
+    ref = os.path.join(d, 'reference.json')
+    if os.path.exists(ref):
+        r = json.load(open(ref))
+        if len(r.get('corners', [])) != 4:
+            sys.exit(f'{ref}: corners must be four [lng, lat] points: top-left, top-right, bottom-right, bottom-left')
+    G = proj.geom_ll
+    data = {
+        'city': a.city,
+        'generated_by': 'scripts/city/build_plan.py',
+        'street': G(poly_only(b['street'])),
+        'worn': G(poly_only(b['worn'])),
+        'dirt': G(poly_only(b['dirt'], 0.05)),
+        'sidewalk': G(poly_only(b['sidewalk'], 0.3)),
+        'carriageway': G(poly_only(b['carriage'], 0.3)),
+        'kerb': G(_lines_of(b['kerb'], 0.4)),
+        'squares': G(poly_only(b['squares'])),
+        'gardens': G(poly_only(b['gardens'])),
+        'yards': G(poly_only(b['yards'], 0.3)),
+        'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
+        # step 8: the yards and kitchen gardens near the extent's edge in bands that the map paints paler outward, so from
+        # high up the plan's ground fades into the country instead of ending in a straight edge
+        'edge_fade': [dict(key=k, fade=f, geometry=G(poly_only(g, 0.5))) for k, f, g in b['edge_bands'] if not g.is_empty],
+        'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {})) for l in b['lots']],
+        'shadows': G(cg.split_cells(b['shadow'])),
+        'shadow_edge': G(_lines_of(b['shadow'].boundary, 0.2)),
+        'wall_shade': b['wall'],
+        'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],
+                       variant=t['variant'], **({'set': True} if t.get('set') else {})) for t in b['trees']],
+        'view': b['view'],
+        'views': b['views'],
+        'origin': b['origin'],
+        'landmarks': [dict(name=pr.get('name', ''), center=proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
+                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}))
+                      for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
+        'sun': dict(azimuth=315, altitude=50),
+        'source': fc.get('source', {}),
+        'credits': fc.get('credits', DEFAULT_CREDITS),
+    }
+    text = json.dumps(data, separators=(',', ':'))
+    out = a.out or os.path.join(d, 'plan.json')
+    with open(out, 'w') as fh:
+        fh.write(text)
+    print(f"{a.city}: {len(b['lots'])} lots, {len(b['trees'])} trees, {len(b['lines'])} street lines ({b['n_main']} main), "
+          f"{len(b['shadow'].geoms)} shadow polys, {len(text) / 1024:.1f} KB -> {out}")
+    plot(b, a.plot or f'/tmp/{a.city}-plan.png')
+
+
+if __name__ == '__main__':
+    main()

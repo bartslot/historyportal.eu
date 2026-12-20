@@ -6,8 +6,8 @@
       "name": "Colosseum",
       "model": "/timemap/assets/landmarks/colosseum.glb",
       "attribution": "Colosseum model: Carlos.Maciel (Sketchfab), CC BY 4.0",
-      "lng": 12.492346,
-      "lat": 41.890267,
+      "lng": 12.49231,
+      "lat": 41.89019,
       "bearing": 115.7,
       "length_m": 188,
       "from": 80,
@@ -15,6 +15,7 @@
       "ground": [
         "colisand"
       ],
+      "city_look": { "kind": "amphitheatre", "width_m": 156, "height_m": 48, "bays": 80 },
       "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
     }
   ],
@@ -30,7 +31,7 @@
         42.05
       ],
       "terrain": "/map-cities/rome/terrain.pmtiles",
-      "terrain_maxzoom": 12,
+      "terrain_maxzoom": 14,
       "water": "/map-cities/rome/water.geojson",
       "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
       "fabric": "/map-cities/rome/fabric-look-test.json",
@@ -38,7 +39,9 @@
         12.492346,
         41.890267
       ],
-      "fabric_preview": true
+      "fabric_preview": true,
+      "plan": "/map-cities/rome/plan.json",
+      "reference": "/map-cities/rome/reference.json"
     }
   ]
 }
