@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLASTER, ROOF, OPENING, WINDOW } from './palette.js';
+import { PLASTER, PLASTER_RARE, ROOF, OPENING, WINDOW } from './palette.js';
 
 // One generated house: walls from the lot polygon (none on party walls), a tile roof over the lot's
 // bounding rectangle, shop mouths and windows painted as darker quads a hair in front of the street
@@ -45,7 +45,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const y0 = groundY - SKIRT;
   const eaveY = groundY + floors * FLOOR_H;
 
-  const plaster = new THREE.Color(PLASTER[Math.floor(rand() * PLASTER.length)]);
+  const plaster = new THREE.Color(rand() < 0.125 ? PLASTER_RARE[Math.floor(rand() * PLASTER_RARE.length)] : PLASTER[Math.floor(rand() * PLASTER.length)]);
   const roofBase = new THREE.Color(ROOF[Math.floor(rand() * ROOF.length)]);
   const roofAlt = roofBase.clone().multiplyScalar(0.94 + rand() * 0.1);
   const opening = new THREE.Color(OPENING);

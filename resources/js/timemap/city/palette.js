@@ -10,14 +10,16 @@ export const PAPER = '#f3e8cf';
 /** Sepia ink (CHART.inkColor in map-chart.js). */
 export const INK = '#4e3a2a';
 
-export const PLASTER = ['#ecdcb8', '#e6cfa4', '#efe2c6', '#dfc497', '#e9d6b0'];
+export const PLASTER = ['#ecdcb8', '#e6cfa4', '#efe2c6', '#dfc497', '#e9d6b0', '#efe2c6', '#e6cfa4', '#ecdcb8'];
+/** About one house in eight has an ochre or faded red finish. */
+export const PLASTER_RARE = ['#d4a36f', '#bd795d'];
 export const ROOF = ['#c8835f', '#bf7756', '#cf9068', '#b86f4f'];
 export const STONE = '#ecdcb8';          // travertine, as the landmarks
 export const SAND = '#d8b26e';           // arena floor
-export const PAVING = '#d9c8a2';
-export const PAVING_WORN = '#cdb98f';
-export const DIRT = '#c9a878';
-export const SHADOW_TINT = '#6f6a8a';    // cool violet-grey the painted shadows are mixed with
+export const PAVING = '#cbc2b0';      // pale grey-brown basalt (Astra's look proposal)
+export const PAVING_WORN = '#e4d9c0';
+export const DIRT = '#d8c39a';
+export const SHADOW_TINT = '#78859a';    // cool violet-grey the painted shadows are mixed with
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
 export const OPENING = '#6a4f3a';
@@ -42,10 +44,10 @@ export const sunDir = (sun = SUN) => {
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 1.0,       // street-side roof line
-  corner: 0.6,     // block corner
-  side: 0.5,       // other exposed top edges
-  ridge: 0.4,
+  eave: 1.25,      // street-side roof line (about 1.5-2 px close up, as the look target)
+  corner: 0.9,     // block corner
+  side: 0.8,       // other exposed top edges
+  ridge: 0.55,
 };
 
 /** A hex colour as a THREE.Color in linear working space. */

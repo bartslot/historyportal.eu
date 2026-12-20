@@ -39,18 +39,18 @@ export function addStreetGround(map, data, beforeId) {
     }
     return pts;
   };
-  const rings = Array.from({ length: 10 }, (_, i) => ring(420 + i * 50));
+  const rings = Array.from({ length: 16 }, (_, i) => ring(230 + i * 16));
   data = { ...data, paper: { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) } };
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
   if (!map.getSource('m0-paper')) map.addSource('m0-paper', { type: 'geojson', data: feature(data.paper) });
   map.addLayer({ id: 'm0-paper-fill', source: 'm0-paper', type: 'fill', minzoom: 12.5,
-    paint: { 'fill-color': PAPER, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.11] } }, shade || before);
+    paint: { 'fill-color': PAPER, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.07] } }, shade || before);
   ids.push('m0-paper-fill');
   add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.9) } });
   add('worn', { type: 'fill', paint: { 'fill-color': hex(PAVING_WORN), 'fill-opacity': fadeIn(0.55) } });
   add('dirt', { type: 'fill', paint: { 'fill-color': hex(DIRT), 'fill-opacity': fadeIn(0.45) } });
   add('shadows', [
-    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.28), 'fill-antialias': false } },
+    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.24), 'fill-antialias': false } },
     { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.18), 'line-width': 2, 'line-blur': 2 } },
   ]);
   return () => {

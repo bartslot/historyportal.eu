@@ -407,7 +407,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const v = new THREE.Vector4((ctr.lng - olng) * kx, cy, -(ctr.lat - olat) * 110574, 1).applyMatrix4(camera.projectionMatrix);
         const u = group.userData.uniforms;
         u.uCenterW.value = Math.max(1e-6, v.w);
-        u.uPx.value = 1.5 * (window.devicePixelRatio || 1);
+        // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14).
+        const near = smoothstep(14.5, 17.5, zoom);
+        u.uPx.value = 1.5 * (window.devicePixelRatio || 1) * (0.4 + 0.6 * near);
+        const ink = group.getObjectByName('ink');
+        if (ink) ink.material.uniforms.uOpacity.value = 0.4 + 0.45 * near;
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         u.uFade.value = st.grounded ? smoothstep(FABRIC_ZOOM, FABRIC_ZOOM + 0.8, zoom) : 0;
         renderer.resetState();

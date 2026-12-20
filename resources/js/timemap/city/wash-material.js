@@ -90,16 +90,21 @@ void main() {
   float d = dot(fn, normalize(uSunDir));
   float s1 = smoothstep(-0.05, 0.18, d);
   float s2 = smoothstep(0.38, 0.62, d);
-  float light = mix(mix(0.66, 0.86, s1), 1.0, s2);
+  float light = mix(mix(0.78, 0.9, s1), 1.0, s2);   // the target keeps shaded plaster warm and light
 
   vec3 col = vColor * (1.0 + ${WASH.toFixed(2)} * drift(vWorld));
+  // Tile courses on pitched roofs, close up only: a few fine strokes, as the look target suggests.
+  float pitched = step(0.35, fn.y) * step(fn.y, 0.985);
+  float near = 1.0 - smoothstep(0.5, 1.1, vW / max(uCenterW, 1e-6));
+  float course = 1.0 - smoothstep(0.0, 0.09, fract(vWorld.y / 0.42));
+  col *= 1.0 - 0.10 * pitched * near * course;
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
   col *= light;
   // cool the shade: the unlit side and the painted shadows lean towards violet-grey
   float cool = clamp((1.0 - s1) * 0.45 + (1.0 - s2) * 0.1 + vShade * 0.45, 0.0, 0.6);
   vec3 tint = uCool / max(max(uCool.r, uCool.g), uCool.b);   // hue of the tint, full brightness
   // half the tint's hue only: shade leans cool, it doesn't turn lilac
-  col = mix(col, col * mix(vec3(1.0), tint, 0.45) * 0.9, cool);
+  col = mix(col, col * mix(vec3(1.0), tint, 0.35) * 0.92, cool);
 
   float far = smoothstep(1.3, 3.0, vW / max(uCenterW, 1e-6));
   col = mix(col, uPaper, far);

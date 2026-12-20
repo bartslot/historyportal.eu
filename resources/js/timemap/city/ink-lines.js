@@ -91,7 +91,7 @@ export function createInkMesh(segments, uniforms = createCityUniforms(), opts = 
       ...uniforms,
       uInk: { value: new THREE.Color(INK) },
       uOpacity: { value: opts.opacity ?? 0.85 },
-      uDepthBias: { value: opts.depthBias ?? 2e-3 },
+      uDepthBias: { value: opts.depthBias ?? 7e-4 },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
