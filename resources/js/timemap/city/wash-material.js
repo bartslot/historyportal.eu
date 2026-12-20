@@ -199,11 +199,16 @@ void main() {
     float tint = hash(cell) - 0.5;
     float tint2 = hash(cell + 17.3) - 0.5;
     float see = min(seeU, seeV);
-    col *= 1.0 + seeU * (0.16 * barrel - 0.07) + see * 0.16 * tint;
+    // Bart 12-21: more depth and more difference in the tiles: a rounder barrel, a deeper shadow under each lip, and
+    // the clay varying tile to tile and in patches of a few metres (older, sun-bleached or newly laid tiles)
+    float tilePatch = vnoise(vRuv * 0.35 + 7.0) - 0.5;
+    col *= 1.0 + seeU * (0.26 * barrel - 0.12) + see * 0.24 * tint;
+    col *= 1.0 + 0.16 * tilePatch;
     col *= 1.0 + see * 0.06 * rise * barrel;                                      // a glint on the round
     // the fired clay: some tiles a deeper red, some paler and yellower
-    col *= mix(vec3(1.0), vec3(1.0 + 0.07 * tint2, 1.0 - 0.09 * tint2, 1.0 - 0.13 * tint2), see);
-    col *= 1.0 - see * 0.24 * under;
+    col *= mix(vec3(1.0), vec3(1.0 + 0.12 * tint2, 1.0 - 0.15 * tint2, 1.0 - 0.21 * tint2), see);
+    col *= mix(vec3(1.0), vec3(1.0 + 0.06 * tilePatch, 1.0 - 0.05 * tilePatch, 1.0 - 0.12 * tilePatch), 1.0);
+    col *= 1.0 - see * 0.4 * under;
     // the pen: dark sepia, a hair under a pixel and a half
     vec3 pen = col * vec3(0.30, 0.20, 0.15);
     col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
@@ -306,8 +311,6 @@ void main() {
     float m = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 1.1) * 1.6) * sin(q.z * 1.9 + q.y * 1.3 + sin(q.x * 0.7) * 2.0)
             + 0.5 * sin((q.x - q.z) * 4.1 + q.y * 3.3);
     col *= 1.0 + near * 0.035 * m;
-    // the watercolour wash of the target's plaster: broad blooms of ochre that pool and fade, a few metres across,
-    // a little stronger towards the foot of the wall, never the same on two houses (world-anchored, so it holds still)
     float mid = 1.0 - smoothstep(180.0, 420.0, dist);
     vec3 r = vWorld * 0.31;
     float bloom0 = sin(r.x * 1.3 + sin(r.y * 1.9 + r.z * 0.8) * 1.7 + 0.4) * sin(r.z * 1.1 + r.y * 1.7 + sin(r.x * 0.9) * 1.9 + 1.1);
@@ -318,6 +321,10 @@ void main() {
     float rim = bloom * (1.0 - smoothstep(0.34, 0.5, bloom0));
     col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.5 * bloom);
     col *= 1.0 - mid * 0.05 * rim;
+    // and close in, a fine trowel texture of the plaster itself
+    vec2 wq = vec2(alongW, vWorld.y);
+    float trowel = vnoise(wq * vec2(2.2, 3.1) + 11.0) * 0.6 + vnoise(wq * 7.5) * 0.4;
+    col *= 1.0 + (1.0 - smoothstep(40.0, 110.0, dist)) * 0.1 * (trowel - 0.5);
   }
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
@@ -335,14 +342,14 @@ void main() {
     float l0 = floor(lvl), lf = fract(lvl);
     float hatchAt[2];
     for (int k = 0; k < 2; k++) {
-      float sp = 0.055 * exp2(l0 + float(k));
+      float sp = 0.1 * exp2(l0 + float(k));   // 12-21: wider apart, a pen's strokes rather than a grain
       float hc = (along + vWorld.y) / sp;
       float hw = max(fwidth(hc), 1e-5);
       // step 7: whole strokes, no random breaks (they read as loose dots of dirt), and where the strokes crowd under
       // 3.5 px apart they give way to their own average tone instead of breaking up into a speckle
       float st = 1.0 - smoothstep(0.35, 1.1, (0.5 - abs(fract(hc) - 0.5)) / hw);
       float tone = clamp(0.5 * hw, 0.0, 0.14);
-      hatchAt[k] = mix(tone, st, smoothstep(2.5, 4.0, 1.0 / hw)) * smoothstep(1.0, 2.0, 1.0 / hw);
+      hatchAt[k] = mix(tone, st, smoothstep(4.0, 6.0, 1.0 / hw)) * smoothstep(2.0, 4.0, 1.0 / hw);   // 12-21: no strokes under 4 px apart: they broke into dots
     }
     float strokes = mix(hatchAt[0], hatchAt[1], smoothstep(0.0, 1.0, lf)) * (1.0 - smoothstep(180.0, 260.0, dist));
     vec3 z = vWorld * 0.22;
@@ -350,7 +357,9 @@ void main() {
     // only on plaster (a pale colour): tile covers and eave pieces stand upright too, and a pen pattern on terracotta
     // read as dirt (step 7)
     float plasterish = smoothstep(0.32, 0.42, vColor.b);   // plaster b >= 0.45 (linear), terracotta <= 0.26
-    float hatch = strokes * max(band ? 1.0 : 0.0, zone * smoothstep(0.2, 0.6, sh)) * plasterish;
+    // 12-21: the open shaded wall is left to the wash (strokes over it read as grain or rain); the pen hatches only under eaves
+    float hatch = strokes * (band ? 0.35 : 0.25 * zone * smoothstep(0.4, 0.8, sh)) * plasterish;
+    if (band) col *= mix(vec3(1.0), vec3(0.86, 0.79, 0.68), plasterish);   // 12-21: the eave's shadow mostly a soft wash; its dense stipple read as dirt
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster, a fine wandering pen line in a few places of a wall
     float crackSee = 1.0 - smoothstep(35.0, 70.0, dist);
