@@ -137,15 +137,18 @@ export function createTreeMeshes(trees, uniforms = createCityUniforms()) {
 
 // ---- drawn trees for the near ring and the town (they replace the kit's pine and cypress, whose crowns read
 // as one angular lump: Astra's review of step 2). Built in metres for a tree of 1 m, scaled per instance.
-// Umbrella pine: a leaning, tapering trunk that forks twice under a flat crown of lumpy pads, lit tops
-// light olive, sides olive, undersides deep olive; the pen goes round every pad, up the trunk and along the
-// forks. Cypress: a dark flame, bulging low and drawn to a point, with a few tuft lines of the pen.
+// Umbrella pine: a leaning, tapering trunk that forks twice under a crown of rounded lobes clustered into an
+// umbrella, lit tops light olive, sides olive, undersides deep olive; the pen goes round every lobe, up the
+// trunk and along the forks. Cypress: a dark flame, bulging low and drawn to a point, with a few tuft lines of the pen.
 
-const PINE_PADS = [
-  // x, z, y (pad middle), radius, thickness: one big middle pad, a ring of smaller ones, slightly stepped
-  [0.0, 0.0, 0.86, 0.24, 0.075], [0.22, 0.06, 0.82, 0.16, 0.06], [-0.2, 0.1, 0.83, 0.17, 0.065],
-  [0.05, -0.23, 0.81, 0.15, 0.06], [-0.1, 0.24, 0.8, 0.14, 0.055], [0.17, 0.22, 0.84, 0.13, 0.05], [-0.22, -0.15, 0.79, 0.13, 0.05],
+// x, z, y (middle), radius of each lobe of an umbrella pine's crown, for a tree 1 m tall: a domed middle, a ring
+// round it a little lower, and an outer ring of smaller tufts lower still, broken on one side
+const PINE_LOBES = [
+  [0.0, 0.0, 0.9, 0.13], [0.04, 0.09, 0.92, 0.1],
+  [0.17, 0.03, 0.86, 0.12], [-0.15, 0.1, 0.87, 0.12], [0.06, -0.17, 0.86, 0.11], [-0.07, 0.18, 0.85, 0.11], [0.13, 0.15, 0.87, 0.1], [-0.13, -0.11, 0.86, 0.11],
+  [0.3, -0.06, 0.81, 0.09], [-0.29, 0.02, 0.82, 0.09], [0.08, 0.29, 0.8, 0.085], [-0.04, -0.3, 0.81, 0.09], [0.24, 0.21, 0.8, 0.08], [-0.24, -0.2, 0.8, 0.08],
 ];
+const PINE_LOBES_FAR = [[0.0, 0.0, 0.89, 0.16], [0.2, 0.04, 0.84, 0.14], [-0.19, 0.08, 0.85, 0.14], [0.04, -0.2, 0.84, 0.13], [-0.03, 0.21, 0.83, 0.13]];
 
 function drawnBuilder() {
   const pos = [], col = [], hgt = [], ink = [];
@@ -195,7 +198,7 @@ function limb(B, a, b, r0, r1, colour, k, inkW) {
 }
 
 /**
- * An umbrella pine, 1 m tall. lod 0: seven pads of nine sides with ink; lod 2: four pads of six sides.
+ * An umbrella pine, 1 m tall. lod 0: fourteen lobes of seven sides, the pen round each; lod 2: five lobes of five sides.
  * @returns {THREE.BufferGeometry} a wash geometry for a piece pool; userData.ink: segments [ax,ay,az,bx,by,bz,weight]
  */
 export function drawnPine(lod = 0) {
@@ -203,6 +206,7 @@ export function drawnPine(lod = 0) {
   const rand = seeded(4242 + lod);
   const bark = new THREE.Color(TREE_TRUNK), barkDark = bark.clone().multiplyScalar(0.8);
   const light = new THREE.Color(TREE_CROWN_LIGHT_HEX), mid = new THREE.Color(TREE_CROWN[0]), dark = new THREE.Color(TREE_CROWN_DARK_HEX);
+  const lightMid = light.clone().lerp(mid, 0.45);
   const k = lod ? 4 : 5;
   // trunk: a slight lean and a bend, then two forks, each forking once more under the pads
   const base = [0, 0, 0], bend = [0.03, 0.32, 0.01], fork = [0.05, 0.6, 0.0];
@@ -217,29 +221,40 @@ export function drawnPine(lod = 0) {
     limb(B, fork, a, 0.017, 0.011, barkDark, lod ? 3 : 4, lod ? 0 : 0.7);
     if (!lod) for (const tip of [[a[0] * 1.4 + 0.04, 0.8, a[2] * 1.3 - 0.03], [a[0] * 0.8 - 0.04, 0.8, a[2] * 1.2 + 0.05]]) limb(B, a, tip, 0.01, 0.006, barkDark, 3, 0.55);
   }
-  // the pads: a flat, lumpy disc each, domed on top, nearly flat underneath
-  const sides = lod ? 5 : 9;
-  const pads = lod ? [PINE_PADS[0], PINE_PADS[1], PINE_PADS[2]].map((p) => [p[0] * 1.15, p[1] * 1.15, p[2], p[3] * 1.35, p[4]]) : PINE_PADS;
-  for (const [x, z, y, r, th] of pads) {
-    const rr = Array.from({ length: sides }, () => r * (0.82 + rand() * 0.3));
-    const at = (i, f, yy) => { const an = (i / sides) * Math.PI * 2 + 0.3; return [x + Math.cos(an) * rr[i] * f, yy, z + Math.sin(an) * rr[i] * f]; };
-    const under = Array.from({ length: sides }, (_, i) => at(i, 0.8, y - th * 0.45));
-    const rim = Array.from({ length: sides }, (_, i) => at(i, 1.0, y - th * 0.05));
-    const top = Array.from({ length: sides }, (_, i) => at(i, 0.66, y + th * 0.85));
-    const apex = [x, y + th * 1.25, z], low = [x, y - th * 0.55, z];
+  // The crown: clusters of rounded lobes, as a pen draws an umbrella pine (step 5: the flat pads read as
+  // platforms). Each lobe a squashed ball: deep olive underneath, olive round the waist, light on top, and
+  // near, the pen goes round its waist, so the crown reads as many tufts and not one disc.
+  const sides = lod ? 5 : 7;
+  const lobes = lod ? PINE_LOBES_FAR : PINE_LOBES;
+  for (const [x, z, y, r] of lobes) {
+    const sq = 0.62;                                    // lobes are wider than tall
+    const wob = Array.from({ length: sides }, () => 0.85 + rand() * 0.3);
+    const ringAt = (f, dy) => Array.from({ length: sides }, (_, i) => {
+      const an = (i / sides) * Math.PI * 2 + x * 7.0;
+      return [x + Math.cos(an) * r * f * wob[i], y + dy * r * sq, z + Math.sin(an) * r * f * wob[i]];
+    });
+    const low = [x, y - r * sq * 0.85, z], apex = [x, y + r * sq * 1.05, z];
+    const waist = ringAt(1.0, 0.05), upper = lod ? ringAt(0.7, 0.62) : ringAt(0.86, 0.5), crownTop = lod ? null : ringAt(0.5, 0.88);
+    const under = lod ? null : ringAt(0.72, -0.55);
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
-      const out = [rim[i][0] - x, 0, rim[i][2] - z];
-      if (lod) B.tri(rim[i], rim[j], low, dark, [out[0], -1, out[2]]);
+      const out = [waist[i][0] + waist[j][0] - 2 * x, 0, waist[i][2] + waist[j][2] - 2 * z];
+      if (lod) B.tri(waist[i], waist[j], low, dark, [out[0], -1, out[2]]);
       else {
         B.tri(under[i], under[j], low, dark, [0, -1, 0]);
-        B.tri(under[i], under[j], rim[j], dark, [out[0], -0.6, out[2]]);
-        B.tri(under[i], rim[j], rim[i], dark, [out[0], -0.6, out[2]]);
+        B.tri(under[i], under[j], waist[j], dark, [out[0], -0.5, out[2]]);
+        B.tri(under[i], waist[j], waist[i], dark, [out[0], -0.5, out[2]]);
       }
-      B.tri(rim[i], rim[j], top[j], mid, [out[0], 0.5, out[2]]);
-      B.tri(rim[i], top[j], top[i], mid, [out[0], 0.5, out[2]]);
-      B.tri(top[i], top[j], apex, light, [0, 1, 0]);
-      if (!lod) B.line(rim[i], rim[j], 1.0);
+      B.tri(waist[i], waist[j], upper[j], mid, [out[0], 0.6, out[2]]);
+      B.tri(waist[i], upper[j], upper[i], mid, [out[0], 0.6, out[2]]);
+      if (lod) B.tri(upper[i], upper[j], apex, light, [0, 1, 0]);
+      else {
+        // a rounder top in two steps: the shoulder between olive and light, then the lit cap
+        B.tri(upper[i], upper[j], crownTop[j], lightMid, [out[0], 1.4, out[2]]);
+        B.tri(upper[i], crownTop[j], crownTop[i], lightMid, [out[0], 1.4, out[2]]);
+        B.tri(crownTop[i], crownTop[j], apex, light, [0, 1, 0]);
+      }
+      if (!lod) B.line(waist[i], waist[j], 0.9);
     }
   }
   return B.finish();
