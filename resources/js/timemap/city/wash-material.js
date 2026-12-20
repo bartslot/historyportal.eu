@@ -331,11 +331,14 @@ void main() {
     float strokes = mix(hatchAt[0], hatchAt[1], smoothstep(0.0, 1.0, lf)) * (1.0 - smoothstep(180.0, 260.0, dist));
     vec3 z = vWorld * 0.22;
     float zone = mix(0.6, 1.0, smoothstep(0.0, 0.5, sin(z.x * 1.7 + z.y * 0.9 + sin(z.z * 1.3) * 2.0) * sin(z.z * 1.5 - z.y * 0.7 + 0.8)));
-    float hatch = strokes * max(band ? 1.0 : 0.0, zone * smoothstep(0.2, 0.6, sh));
+    // only on plaster (a pale colour): tile covers and eave pieces stand upright too, and a pen pattern on terracotta
+    // read as dirt (step 7)
+    float plasterish = smoothstep(0.32, 0.42, vColor.b);   // plaster b >= 0.45 (linear), terracotta <= 0.26
+    float hatch = strokes * max(band ? 1.0 : 0.0, zone * smoothstep(0.2, 0.6, sh)) * plasterish;
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster, a fine wandering pen line in a few places of a wall
     float crackSee = 1.0 - smoothstep(35.0, 70.0, dist);
-    if (crackSee > 0.0 && !band) {
+    if (crackSee > 0.0 && !band && plasterish > 0.5) {
       vec2 cq = vec2(along * 1.5, vWorld.y * 0.7);
       float place = smoothstep(0.8, 0.86, vnoise(vec2(along, vWorld.y) * 0.17 + 3.1)) * step(0.6, hash(floor(vec2(along, vWorld.y) / 7.0)));
       float n = vnoise(cq) * 0.65 + vnoise(cq * 2.7 + 5.3) * 0.35;
