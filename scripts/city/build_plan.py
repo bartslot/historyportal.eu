@@ -31,6 +31,7 @@ import sys
 
 import numpy as np
 import shapely
+import shapely.ops
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
@@ -43,6 +44,64 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 WIDTH = {'main': 7.0, 'street': 4.5, 'alley': 2.5}
 LANDMARK_H = 20.0
 DEFAULT_CREDITS = 'Plan drawn by hand over a reference picture; houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).'
+
+
+# Bart 2026-12-21: the traced streets were ruler-straight. The paving of each street (carriageway, kerb, footways, worn band) now runs a little round and uneven: corners
+# rounded (a few metres), a slow sideways wander of up to WANDER_M (none near a crossing, so junctions stay where the
+# plan has them), and a width that swells and narrows by up to WIDTH_VAR. Seeded per street, so a build repeats.
+WANDER_M = {'main': 0.6, 'street': 0.45, 'alley': 0.3}
+WIDTH_VAR = 0.12
+STEP_M = 2.5
+
+
+def _phases(i, seed, n=4):
+    r = np.random.default_rng(seed * 1009 + i)
+    return r.uniform(0, 2 * math.pi, n)
+
+
+def wander(kind, i, ln, others, seed):
+    """The street line, densified, its corners rounded and wandering sideways; the ends and crossings stay put."""
+    ln = shapely.segmentize(ln, STEP_M)
+    c = np.asarray(ln.coords)
+    for _ in range(3):   # Chaikin, ends kept: corners rounded over a few metres (the line is already dense)
+        q = np.empty((2 * len(c) - 2, 2))
+        q[0::2], q[1::2] = 0.75 * c[:-1] + 0.25 * c[1:], 0.25 * c[:-1] + 0.75 * c[1:]
+        c = np.vstack([c[:1], q[1:-1], c[-1:]])
+    seg = np.diff(c, axis=0)
+    s = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+    tan = np.gradient(c, axis=0)
+    tan /= np.maximum(np.hypot(tan[:, 0], tan[:, 1]), 1e-9)[:, None]
+    nrm = np.stack([-tan[:, 1], tan[:, 0]], axis=1)
+    ph = _phases(i, seed)
+    off = WANDER_M[kind] * (0.65 * np.sin(2 * math.pi * s / 95 + ph[0]) + 0.35 * np.sin(2 * math.pi * s / 37 + ph[1]))
+    far = np.ones(len(c))
+    if not others.is_empty:
+        d = np.array([others.distance(Point(x, y)) for x, y in c])
+        far = np.clip((d - 4.0) / 12.0, 0, 1)
+    end = np.clip(np.minimum(s, s[-1] - s) / 12.0, 0, 1)
+    k = far * end
+    k = k * k * (3 - 2 * k)
+    return LineString(c + nrm * (off * k)[:, None]).simplify(0.03)
+
+
+def width_at(i, seed, s):
+    ph = _phases(i, seed)
+    return 1.0 + WIDTH_VAR * (0.6 * np.sin(2 * math.pi * s / 41 + ph[2]) + 0.4 * np.sin(2 * math.pi * s / 17 + ph[3]))
+
+
+def vbuf(item, half_of):
+    """A street's area at a width that swells and narrows along it; half_of(kind, w) gives the half width."""
+    kind, w, ln, i, seed = item
+    h = half_of(kind, w)
+    if h <= 0:
+        return Polygon()
+    n = max(1, int(math.ceil(ln.length / STEP_M)))
+    parts = []
+    for j in range(n):
+        a, b = ln.length * j / n, ln.length * (j + 1) / n
+        piece = shapely.ops.substring(ln, a, b)
+        parts.append(piece.buffer(h * float(width_at(i, seed, (a + b) / 2)), cap_style=1, resolution=4))
+    return unary_union(parts).simplify(0.06)
 
 
 def _polys_of(g):
@@ -122,6 +181,9 @@ def build(fc, proj, seed):
         sys.exit('plan-src has no streets (LineString with kind main|street|alley)')
 
     road = unary_union([ln.buffer(w / 2, cap_style=2, join_style=1, resolution=4) for _, w, ln in lines])
+    # the paving inside the street wanders (Bart 12-21) while the street's outline, and so every lot, house and view, stays
+    raw = unary_union([ln for _, _, ln in lines])
+    items = [(k, w, wander(k, i, ln, raw.difference(ln.buffer(0.01)), seed), i, seed) for i, (k, w, ln) in enumerate(lines)]
     street = road.simplify(0.1)
     sq = unary_union(squares) if squares else Polygon()
     gd = unary_union(gardens) if gardens else Polygon()
@@ -212,8 +274,8 @@ def build(fc, proj, seed):
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
 
-    mains_road = unary_union([ln.buffer(w / 2, cap_style=2, join_style=1, resolution=4) for k, w, ln in lines if k == 'main']) if mains else Polygon()
-    worn = unary_union([ln.buffer(1.0, cap_style=2) for ln in mains]).intersection(mains_road) if mains else Polygon()
+    mains_road = unary_union([vbuf(it, lambda k, w: w / 2) for it in items if it[0] == 'main']).intersection(street) if mains else Polygon()
+    worn = unary_union([it[2].buffer(1.0, cap_style=2) for it in items if it[0] == 'main']).intersection(mains_road).simplify(0.06) if mains else Polygon()
     edge_src = mains_road if mains else street
     dirt = unary_union([street, sq]).difference(unary_union([street, sq]).buffer(-0.5)).intersection(edge_src.buffer(0.01)).difference(sq)
 
@@ -221,13 +283,13 @@ def build(fc, proj, seed):
     # carriageway between them (its outline is the kerb).
     SIDE = {'main': 1.0, 'street': 0.75}
     walked = [(k, w, ln) for k, w, ln in lines if k in SIDE and w >= 4.5]
-    carriage = unary_union([ln.buffer(w / 2 - SIDE[k], cap_style=2, join_style=1, resolution=4) for k, w, ln in walked]) if walked else Polygon()
-    narrow = unary_union([ln.buffer(w / 2 + 0.05, cap_style=2, join_style=1, resolution=4) for k, w, ln in lines if not (k in SIDE and w >= 4.5)] or [Polygon()])
+    carriage = unary_union([vbuf(it, lambda k, w: w / 2 - SIDE[k]) for it in items if it[0] in SIDE and it[1] >= 4.5]) if walked else Polygon()
+    narrow = unary_union([vbuf(it, lambda k, w: w / 2 + 0.05) for it in items if not (it[0] in SIDE and it[1] >= 4.5)] or [Polygon()])
     carriage = unary_union([carriage, narrow.intersection(street), sq.buffer(0.3).intersection(street)]).buffer(0)
     # step 7: where a lane comes into a street the kerb turns the corner on a curve (a closing of the carriageway rounds
     # its inner corners), not in a square notch that broke the footway's end
     carriage = carriage.buffer(1.6, join_style=1, resolution=6).buffer(-1.6, join_style=1, resolution=6).intersection(street).buffer(0)
-    sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0)
+    sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0).simplify(0.05)
     # the kerb's long stones: a line down the middle of the kerb band (0.5 m out from the carriageway), kept only where it
     # runs over a footway, so its joints never cross a lane mouth onto bare ground
     kerb = carriage.buffer(0.5, join_style=1, resolution=6).boundary.intersection(sidewalk.buffer(0.02)) if not carriage.is_empty else LineString()
