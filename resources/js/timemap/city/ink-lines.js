@@ -30,7 +30,15 @@ uniform vec2 uResolution;
 uniform float uDepthBias;
 varying float vFade;
 varying float vW;
+varying float vAcross;   // pixels from the line's middle, across it
+varying float vHalf;     // half the pen's width, pixels
+varying float vT;        // 0..1 along the edge
+varying float vLenW;     // the edge's length in metres (the pen's pressure and wobble are laid along it, so they hold still)
+varying float vLenPx;    // its length on screen
+varying float vSeed;
+varying float vWob;      // how far the line may wander, pixels (near only)
 void main() {
+  vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0;
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   #endif
@@ -60,7 +68,16 @@ void main() {
   vec4 p = mix(a, b, t);
   float w = p.w;
   float width = aWeight * uPx * clamp(pow(uCenterW / w, 0.6), 0.5, 1.5);   // a firmer pen in front of the focus, as the target's
-  vec2 off = nrm * position.y * width * 0.5 + dir * (t * 2.0 - 1.0) * width * 0.5;
+  // step 8: a drawn line, not a ruled one: the quad is a little wider than the pen, and the fragment lays the stroke in it
+  // with a pressure that swells and thins along the edge, thin ends, a slight wander and, near, a short overshoot at the
+  // corners, as a hand draws (all laid along the edge in metres, so a line holds still as the eye moves)
+  float nearK = 1.0 - smoothstep(60.0, 220.0, uMPerW > 0.0 ? w * uMPerW : 1e4);
+  float wob = 0.55 * nearK * clamp(width, 0.6, 2.2);
+  float halfQ = width * 0.5 + wob + 1.0;
+  float over = nearK * 1.6;
+  vec2 off = nrm * position.y * halfQ + dir * (t * 2.0 - 1.0) * (width * 0.5 + over);
+  vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + 2.0 * over; vWob = wob;
+  vSeed = fract(sin(dot(s0.xz + s1.zx * 0.37 + s0.y, vec2(12.9898, 78.233))) * 43758.5453);
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
   // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
@@ -80,10 +97,24 @@ uniform float uOpacity;
 uniform float uFade;
 varying float vFade;
 varying float vW;
+varying float vAcross;
+varying float vHalf;
+varying float vT;
+varying float vLenW;
+varying float vLenPx;
+varying float vSeed;
+varying float vWob;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
-  float a = uOpacity * vFade;
+  float ph = vT * vLenW;                                   // metres along the edge
+  float pr = 0.8 + 0.16 * sin(ph * 1.7 + vSeed * 6.283) + 0.1 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure
+  float endPx = min(vT, 1.0 - vT) * vLenPx;
+  float taper = mix(0.5, 1.0, smoothstep(0.0, 5.0, endPx));
+  float hw = max(0.4, vHalf * pr * taper);
+  float wander = vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
+  float cov = 1.0 - smoothstep(hw - 0.55, hw + 0.55, abs(vAcross - wander));
+  float a = uOpacity * vFade * cov * (0.86 + 0.14 * pr);
   if (a <= 0.003) discard;
   gl_FragColor = vec4(uInk, a);
   #include <colorspace_fragment>

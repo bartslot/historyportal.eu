@@ -287,9 +287,20 @@ void main() {
   bool band = abs(vMat - 6.0) < 0.5;
   bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
+  vec2 tgW = normalize(vec2(-fn.z, fn.x) + 1e-5);
+  float alongW = dot(vWorld.xz, tgW);
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
     col *= 1.0 - 0.13 * (1.0 - smoothstep(0.05, 0.75, vHeight));
+    // step 8: the damp of the street rises up the foot of the wall as a weathered band, its top edge ragged and its
+    // pigment pooled along that edge, and rain has left faint streaks down the plaster (world-anchored, fading by 220 m)
+    float wx = 1.0 - smoothstep(120.0, 220.0, dist);
+    float dampTop = 0.85 + 0.45 * vnoise(vec2(alongW * 0.55, 3.7)) + 0.2 * vnoise(vec2(alongW * 2.1, 9.1));
+    float damp = 1.0 - smoothstep(dampTop - 0.18, dampTop + 0.05, vHeight);
+    float dampEdge = smoothstep(dampTop - 0.22, dampTop - 0.04, vHeight) * damp;
+    col = mix(col, col * vec3(0.87, 0.80, 0.68), wx * (0.55 * damp + 0.35 * dampEdge));
+    float streak = smoothstep(0.66, 0.9, vnoise(vec2(alongW * 2.6, vWorld.y * 0.09 + 1.3))) * smoothstep(0.8, 2.5, vHeight);
+    col *= 1.0 - wx * 0.075 * streak * (0.6 + 0.4 * vnoise(vec2(alongW * 7.0, vWorld.y * 0.6)));
     float near = 1.0 - smoothstep(60.0, 140.0, dist);
     vec3 q = vWorld * 0.9;
     float m = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 1.1) * 1.6) * sin(q.z * 1.9 + q.y * 1.3 + sin(q.x * 0.7) * 2.0)
@@ -299,14 +310,19 @@ void main() {
     // a little stronger towards the foot of the wall, never the same on two houses (world-anchored, so it holds still)
     float mid = 1.0 - smoothstep(180.0, 420.0, dist);
     vec3 r = vWorld * 0.31;
-    float bloom = sin(r.x * 1.3 + sin(r.y * 1.9 + r.z * 0.8) * 1.7 + 0.4) * sin(r.z * 1.1 + r.y * 1.7 + sin(r.x * 0.9) * 1.9 + 1.1);
-    bloom = smoothstep(-0.15, 0.75, bloom + 0.25 * (1.0 - smoothstep(0.0, 5.0, vHeight)));
-    col = mix(col, col * vec3(0.95, 0.89, 0.76), mid * 0.55 * bloom);
+    float bloom0 = sin(r.x * 1.3 + sin(r.y * 1.9 + r.z * 0.8) * 1.7 + 0.4) * sin(r.z * 1.1 + r.y * 1.7 + sin(r.x * 0.9) * 1.9 + 1.1);
+    bloom0 += 0.25 * (1.0 - smoothstep(0.0, 5.0, vHeight)) + 0.22 * (vnoise(vec2(alongW, vWorld.y) * 0.9) - 0.5);
+    // step 8: a wash with an edge: the ochre lies in patches (the rest of the wall stays paper-pale, as the target's), and
+    // its pigment pools in a darker rim where the patch dried
+    float bloom = smoothstep(0.12, 0.34, bloom0);
+    float rim = bloom * (1.0 - smoothstep(0.34, 0.5, bloom0));
+    col = mix(col, col * vec3(0.95, 0.87, 0.71), mid * 0.62 * bloom);
+    col *= 1.0 - mid * 0.05 * rim;
   }
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
-  col *= mix(vec3(1.0), wall ? vec3(0.90, 0.83, 0.71) : uShadeMul, wall ? sh * 0.75 : sh);
+  col *= mix(vec3(1.0), wall ? vec3(0.93, 0.87, 0.77) : uShadeMul, wall ? sh * 0.75 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
   if (wall) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
@@ -358,8 +374,22 @@ void main() {
     col = mix(col, vec3(0.13, 0.11, 0.06), 0.8 * rim * rimSee);
   }
 
+  // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
+  // wash; world-anchored on the face's own plane, and only while a granule is a couple of pixels (far it is a calm tone)
+  if (!leaf) {
+    vec2 gq = abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y);
+    vec2 gc = gq * 22.0;
+    float gsee = smoothstep(1.2, 2.6, 1.0 / max(length(fwidth(gc)), 1e-5));
+    float gr = vnoise(gc) * 0.6 + vnoise(gc * 0.37 + 5.1) * 0.4;
+    float darkness = 1.0 - dot(col, vec3(0.3, 0.5, 0.2));
+    col *= 1.0 - gsee * smoothstep(0.52, 0.85, gr) * (0.035 + 0.11 * darkness);
+  }
+
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   col = mix(col, uHazeCol, haze * 0.85);
+  // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is
+  vec2 sp = gl_FragCoord.xy;
+  col *= 1.0 + 0.03 * (vnoise(sp * 0.55) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
