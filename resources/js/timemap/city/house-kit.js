@@ -214,12 +214,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if (d) tri(a, c, d, UP, [t.eave, t.ridge, t.ridge], 0, MAT.roof, [fr.uv(a), fr.uv(c), fr.uv(d)]);
   };
   const ink = (a, b, cls) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
-  // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street);
+  // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street, not a back house
+  // in a yard: lot.back, step 8);
   // a ridge, hip or verge its run of cover tiles.
   const antefixCol = roofBase.clone().multiplyScalar(1.06);
   const eaveUnits = (a, b, inner, cls, t = tileA) => {
     if (!wantEaves || !cls) return;
-    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' ? pieces.antefix : null, antefixCol);
+    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' && !lot.back ? pieces.antefix : null, antefixCol);
   };
   // An eave's ink and its tile ends. Near, the line runs along the foot of the tile lips, in front of them (on the
   // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line), and every cover end gets a

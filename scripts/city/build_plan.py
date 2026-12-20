@@ -186,6 +186,17 @@ def build(fc, proj, seed):
     # painted UNDER the houses, so they may run under the walls: grown a little and drawn coarse, the file stays small
     yards = unary_union([p.buffer(0.6) for p in yard_parts]).simplify(1.2) if yard_parts else Polygon()
     yard_gardens = unary_union([p.buffer(-3.0) for p in big]).buffer(0).simplify(1.5) if big else Polygon()
+    # Step 8: back houses along the yards' edges (own random stream: nothing placed before moves), then the neighbours
+    # are found again, since a back wall may now have a lean-to against it
+    if yard_parts:
+        n_in = cg.infill_yards(yard_parts, lots, trees, np.random.default_rng(seed + 505), houses)
+        if n_in:
+            for l in lots[-n_in:]:
+                r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+                l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+            cg.find_shared(lots)
+            cg.find_tight(lots)
+            houses = unary_union([Polygon(l['ring']) for l in lots])
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
     wall = cg.wall_shade(lots, shadow)
@@ -324,7 +335,7 @@ def main():
         'yards': G(poly_only(b['yards'], 0.3)),
         'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {})) for l in b['lots']],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {})) for l in b['lots']],
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],

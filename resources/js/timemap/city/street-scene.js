@@ -170,43 +170,64 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const cull = (projection, showRing = true) => {
     clip.multiplyMatrices(projection, group.matrixWorld);
     frustum.setFromProjectionMatrix(clip);
-    for (const t of [...tiles, ...ringTiles]) {
+    for (const t of [...tiles, ...backTiles, ...ringTiles]) {
       sphere.copy(t.geometry.boundingSphere);
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
     if (!showRing) for (const t of ringTiles) t.visible = false;
+    // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
+    // fronts, and the near ring draws the ones close to the eye
+    if (showRing) for (const t of backTiles) t.visible = false;
+    if (backInk) backInk.visible = !showRing;
   };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);
+  const backTiles = [];
+  let backInk = null, backEdges = 0;
   if (lots.length) {
     const houses = lots.map((_, i) => build(i, 0, false));
-    // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull())
-    const byTile = new Map();
+    // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull()); the back houses in
+    // the yards in tiles of their own, bigger, which street views leave out (cull)
+    const byTile = new Map(), byBack = new Map();
     lots.forEach((l, i) => {
-      const key = `${Math.floor(l.cx / TILE_M)},${Math.floor(l.cz / TILE_M)}`;
-      if (!byTile.has(key)) byTile.set(key, []);
-      byTile.get(key).push(i);
+      const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
+      const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key).push(i);
     });
-    for (const [key, ids] of byTile) {
-      const g = packHouses(ids.map((i) => houses[i]), ids);
-      g.computeBoundingSphere();
-      farTriangles += g.userData.triangles;
-      const mesh = new THREE.Mesh(g, farMaterial);
-      mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
-      mesh.name = tiles.length ? `houses-${key}` : 'houses';
-      group.add(mesh);
-      tiles.push(mesh);
+    for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
+      for (const [key, ids] of m) {
+        const g = packHouses(ids.map((i) => houses[i]), ids);
+        g.computeBoundingSphere();
+        farTriangles += g.userData.triangles;
+        const mesh = new THREE.Mesh(g, farMaterial);
+        mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
+        mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
+        group.add(mesh);
+        list.push(mesh);
+      }
     }
     vertexBytes = farTriangles * 3 * VERTEX_BYTES;
-    const segs = inkOf(houses);
-    farEdges = segs.length / 7;
-    const hids = new Uint16Array(farEdges);
-    let e = 0;
-    houses.forEach((h, i) => { for (let k = 0; k < h.edges.length; k++) hids[e++] = i; });
-    const lines = createInkMesh(segs, uniforms, { hids });
+    const inkFor = (ids) => {
+      const segs = inkOf(ids.map((i) => houses[i]));
+      const hids = new Uint16Array(segs.length / 7);
+      let e = 0;
+      for (const i of ids) for (let k = 0; k < houses[i].edges.length; k++) hids[e++] = i;
+      return { segs, hids };
+    };
+    const all = lots.map((_, i) => i);
+    const front = inkFor(all.filter((i) => !lots[i].lot.back)), backs = inkFor(all.filter((i) => lots[i].lot.back));
+    farEdges = front.segs.length / 7;
+    const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
     lines.name = 'ink';
     group.add(lines);
+    if (backs.segs.length) {
+      backEdges = backs.segs.length / 7;
+      backInk = createInkMesh(backs.segs, uniforms, { hids: backs.hids });
+      backInk.name = 'ink-back';
+      group.add(backInk);
+    }
   }
 
   // ---- beyond the plan: roofs to the horizon (far-roofs.js), where the ground is known -----------------------
@@ -376,7 +397,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   for (const m of meshes) group.add(m);
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.pool.triangles(), 0) : builtTreeTris);
 
-  const farShown = () => tiles.reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   const ringShown = () => ringTiles.reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
@@ -388,11 +409,11 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     return {
       houses: lots.length,
       nearHouses: near.houses,
-      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + near.edges) * 2,
+      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringTiles.filter((t) => t.visible).length,
-      farTriangles, farShown: farShown(), tiles: tiles.length, tilesShown: tiles.filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, inkEdges: farEdges + near.edges,
+      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, inkEdges: farEdges + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: tiles.filter((t) => t.visible).length + ringTiles.filter((t) => t.visible).length + (lots.length ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringTiles.filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };

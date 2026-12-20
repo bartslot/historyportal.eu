@@ -605,7 +605,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
         group.userData.updateNear({ eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM });
-        for (const name of ['ink', 'ink-near']) {
+        for (const name of ['ink', 'ink-near', 'ink-back']) {
           const ink = group.getObjectByName(name);
           if (ink) ink.material.uniforms.uOpacity.value = 0.4 + 0.5 * near;
         }

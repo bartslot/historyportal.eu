@@ -559,6 +559,58 @@ def garden_trees(rng, gardens, trees, houses_b, blocked_geom, spacing=7.0):
     return trees
 
 
+def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.28):
+    """Step 8: the back houses of the blocks. Along the edges of a yard that lie against the backs of the lots, small
+    houses and lean-tos of one or two floors (workshops, stores, the back rooms of a house), with gaps between, so a block
+    seen from above is built up to its middle with a yard or a garden left in it, not a ring of fronts round bare ground.
+    Invented by rule, as every house here. Clear of the trees already set (they keep their places). Appends lots Y001..
+    and returns how many."""
+    added = []
+    placed = []
+    tree_pts = [(t['x'], t['y'], 3.2 if t['species'] == 'pine' else 1.8) for t in trees]
+    hb = houses.buffer(1.3)
+    for p in sorted(yard_parts, key=lambda q: (round(q.centroid.x, 1), round(q.centroid.y, 1))):
+        if p.area < min_area or p.buffer(-2.5).is_empty:
+            continue
+        room = p.buffer(0.45)
+        budget = p.area * share
+        co = list(orient(p, 1.0).exterior.coords)
+        for a, b in zip(co[:-1], co[1:]):
+            L = math.dist(a, b)
+            if L < 5.0 or budget <= 0:
+                continue
+            ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            nx, ny = -uy, ux                                    # counter-clockwise ring: the inside is on the left
+            t = 0.4 + float(rng.uniform(0, 2.0))
+            while t < L - 4.0 and budget > 0:
+                w = float(rng.uniform(4.5, 8.0))
+                d = float(rng.uniform(3.5, 6.0))
+                gap = float(rng.uniform(1.5, 5.0))
+                keep = rng.random() < 0.72
+                w = min(w, L - 0.4 - t)
+                if w < 4.0:
+                    break
+                mx, my = a[0] + ux * (t + w / 2), a[1] + uy * (t + w / 2)
+                if keep and hb.contains(Point(mx, my)):
+                    o = -0.35                                   # against the back wall of the lot behind it
+                    r = [(a[0] + ux * t + nx * o, a[1] + uy * t + ny * o), (a[0] + ux * (t + w) + nx * o, a[1] + uy * (t + w) + ny * o),
+                         (a[0] + ux * (t + w) + nx * (o + d), a[1] + uy * (t + w) + ny * (o + d)), (a[0] + ux * t + nx * (o + d), a[1] + uy * t + ny * (o + d))]
+                    rp = Polygon(r)
+                    if (room.contains(rp) and not any(q.intersects(rp.buffer(0.6)) for q in placed)
+                            and not any(rp.buffer(r_).contains(Point(x, y)) for x, y, r_ in tree_pts)):
+                        placed.append(rp)
+                        budget -= rp.area
+                        floors = 2 if rng.random() < 0.3 else 1
+                        roof = 'lean' if rng.random() < 0.6 else 'gable'
+                        fr = ((r[2][0] + r[3][0]) / 2, (r[2][1] + r[3][1]) / 2)   # its door looks into the yard
+                        added.append(dict(id=f'Y{len(added) + 1:03d}', ring=[(round(x, 3), round(y, 3)) for x, y in orient(rp, 1.0).exterior.coords[:-1]],
+                                          type='domus', floors=floors, roof=roof, shops=False, front=fr, shared=[], back=True,
+                                          h=floors * 3.2 + ROOF_H[roof], court=None))
+                t += w + gap
+    lots.extend(added)
+    return len(added)
+
+
 def make_shadows(lots, trees, landmarks, street, houses):
     """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out."""
     parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
