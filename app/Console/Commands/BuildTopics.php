@@ -151,8 +151,16 @@ class BuildTopics extends Command
                 }
 
                 // 3. Hydrate ruler details (names, wiki, sitelinks, birth/death).
-                $rulerQids = array_column($rulers, 'qid');
-                $hydrated = $figures->hydrate($rulerQids);
+                // Only the ones the office query did not already describe, and isolated like the
+                // other steps: a slow hydrate costs those rulers their details, not the polity.
+                $rulerQids = array_diff(array_column($rulers, 'qid'), array_column($officeRulers, 'qid'));
+                $hydrated = [];
+                try {
+                    $hydrated = $figures->hydrate($rulerQids);
+                } catch (\Throwable $e) {
+                    $this->newLine();
+                    $this->warn("polity {$qid}: ruler details fetch failed ({$e->getMessage()})");
+                }
                 foreach ($rulers as &$r) {
                     $h = $hydrated[$r['qid']] ?? null;
                     if ($h) {

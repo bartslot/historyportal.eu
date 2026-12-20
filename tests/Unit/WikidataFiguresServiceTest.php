@@ -198,4 +198,31 @@ class WikidataFiguresServiceTest extends TestCase
 
         $this->assertSame([], (new WikidataFiguresService)->rulersByOffice('Q2277'));
     }
+
+    public function test_hydrate_reads_names_sitelinks_and_years_from_one_small_query(): void
+    {
+        Http::fake([
+            'query.wikidata.org/sparql*' => Http::response([
+                'results' => ['bindings' => [
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q91'],
+                        'personLabel' => ['value' => 'Abraham Lincoln'],
+                        'wiki' => ['value' => 'https://en.wikipedia.org/wiki/Abraham_Lincoln'],
+                        'sitelinks' => ['value' => '297'],
+                        'born' => ['value' => '1809-02-12T00:00:00Z'],
+                        'died' => ['value' => '1865-04-15T00:00:00Z'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $h = (new WikidataFiguresService)->hydrate(['Q91', 'not-a-qid']);
+
+        $this->assertSame(['Q91'], array_keys($h));
+        $this->assertSame('Abraham Lincoln', $h['Q91']['name']);
+        $this->assertSame(297, $h['Q91']['sitelinks']);
+        $this->assertSame(1809, $h['Q91']['birth']);
+        $this->assertSame(1865, $h['Q91']['death']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'wbgetentities'));
+    }
 }

@@ -291,8 +291,12 @@ class WikidataFiguresService
     }
 
     /**
-     * Hydrate summaries + sitelinks for a batch of figure QIDs (one wbgetentities call).
+     * Hydrate names, sitelinks and birth/death years for a batch of figure QIDs.
      * Used after collecting ruler QIDs from claims (people already carry sitelinks from SPARQL).
+     *
+     * One small SPARQL query per 50 QIDs. It used wbgetentities with every claim of every
+     * entity: for 50 US presidents that was megabytes that crawled in for nine minutes and then
+     * timed out, which cost the United States all its figures (Dec 21).
      *
      * @param  string[]  $qids
      * @return array<string,array{name:?string,wikipedia_url:?string,summary:?string,
@@ -300,35 +304,39 @@ class WikidataFiguresService
      */
     public function hydrate(array $qids): array
     {
-        $qids = array_values(array_unique(array_filter($qids)));
+        $qids = array_values(array_unique(array_filter($qids, fn ($q) => is_string($q) && preg_match('/^Q\d+$/', $q))));
         if ($qids === []) {
             return [];
         }
 
         $out = [];
-        // wbgetentities caps at 50 ids per call.
         foreach (array_chunk($qids, 50) as $chunk) {
-            $entities = $this->client()->get('https://www.wikidata.org/w/api.php', [
-                'action' => 'wbgetentities', 'ids' => implode('|', $chunk),
-                'props' => 'labels|claims|sitelinks', 'languages' => 'en', 'format' => 'json',
-            ])->json('entities', []);
+            $values = implode(' ', array_map(fn ($q) => "wd:{$q}", $chunk));
+            $sparql = <<<SPARQL
+            SELECT ?person ?personLabel (SAMPLE(?article) AS ?wiki) (SAMPLE(?sl) AS ?sitelinks)
+                   (SAMPLE(?birth) AS ?born) (SAMPLE(?death) AS ?died) WHERE {
+              VALUES ?person { {$values} }
+              ?person wikibase:sitelinks ?sl .
+              OPTIONAL { ?person p:P569/psv:P569 [ wikibase:timeValue ?birth ; wikibase:timePrecision ?bp ] . FILTER(?bp >= 9) }
+              OPTIONAL { ?person p:P570/psv:P570 [ wikibase:timeValue ?death ; wikibase:timePrecision ?dp ] . FILTER(?dp >= 9) }
+              OPTIONAL { ?article schema:about ?person ; schema:isPartOf <https://en.wikipedia.org/> . }
+              SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+            } GROUP BY ?person ?personLabel
+            SPARQL;
 
-            foreach ($chunk as $qid) {
-                $e = $entities[$qid] ?? null;
-                if (! $e) {
+            foreach ($this->runPeopleQuery($sparql, 30) as $r) {
+                $qid = $this->qidFromUri($r['person']['value'] ?? '');
+                if (! $qid) {
                     continue;
                 }
-                $claims = $e['claims'] ?? [];
-                $title = $e['sitelinks']['enwiki']['title'] ?? null;
+                $label = $r['personLabel']['value'] ?? null;
                 $out[$qid] = [
-                    'name' => $e['labels']['en']['value'] ?? null,
-                    'wikipedia_url' => $title
-                        ? 'https://en.wikipedia.org/wiki/'.str_replace(' ', '_', $title)
-                        : null,
+                    'name' => $label !== $qid ? $label : null,
+                    'wikipedia_url' => $r['wiki']['value'] ?? null,
                     'summary' => null,
-                    'sitelinks' => count($e['sitelinks'] ?? []),
-                    'birth' => $this->yearFromClaim($claims, 'P569'),
-                    'death' => $this->yearFromClaim($claims, 'P570'),
+                    'sitelinks' => (int) ($r['sitelinks']['value'] ?? 0),
+                    'birth' => isset($r['born']['value']) ? $this->yearFromIso($r['born']['value']) : null,
+                    'death' => isset($r['died']['value']) ? $this->yearFromIso($r['died']['value']) : null,
                 ];
             }
         }
@@ -388,13 +396,6 @@ class WikidataFiguresService
         }
 
         return $out;
-    }
-
-    private function yearFromClaim(array $claims, string $prop): ?int
-    {
-        $time = $claims[$prop][0]['mainsnak']['datavalue']['value']['time'] ?? null;
-
-        return $time ? $this->yearFromWikidataTime($time) : null;
     }
 
     private function yearFromQualifier(array $quals, string $prop): ?int
