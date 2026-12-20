@@ -5,6 +5,7 @@ import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene } from './city/street-scene.js';
 import { addStreetGround } from './city/ground-style.js';
+import { loadDemSampler } from './city/dem-sampler.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
 // blocks with little watercolour roofing"; first the Colosseum). Far out the building is the city's
@@ -265,6 +266,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // from 2x to their real height by zoom 13.3, before any house stands on them.
   const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
   const REAL_HILLS_ZOOM = 13.3;
+  const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
   const exaggerationAt = (z) => {
     if (!streetTest) return TERRAIN_EXAGGERATION;
     const t = Math.min(1, Math.max(0, (z - 12) / (REAL_HILLS_ZOOM - 12)));
@@ -323,8 +325,16 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (got) return got === 'pending' ? null : got;
     streets.set(c.id, 'pending');
     fetch(c.street_m0).then((r) => r.json()).then((data) => {
-      streets.set(c.id, { data, group: null, grounded: false, removeGround: addStreetGround(map, data, beforeId) });
+      // The 2D plan and the ground go up at once; the houses wait for ground heights.
+      const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId) };
+      streets.set(c.id, st);
       map.triggerRepaint();
+      // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
+      const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin]);
+      const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
+      loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.002, Math.min(...lats) - 0.002, Math.max(...lngs) + 0.002, Math.max(...lats) + 0.002], c.terrain_maxzoom || 12)
+        .then((dem) => { st.dem = dem; st.grounded = false; st.retry = true; map.triggerRepaint(); })
+        .catch((e) => console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e));
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
     return null;
   };
@@ -332,11 +342,22 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const streetGroup = (st) => {
     // House heights are baked at build time: only build on hills at their real height.
     // Straight after a jump the elevation tiles can still be missing, and the map then answers 0 m.
-    const terrainReady = !!map.terrain && terrainExag === 1 && (elevation(...st.data.origin) ?? 0) > 0.5;
-    if (st.group && (st.grounded || !terrainReady)) return st.group;
+    const terrainReady = !!map.terrain && terrainExag === 1 && (st.dem || (elevation(...st.data.origin) ?? 0) > 0.5);
+    if (st.group && (st.grounded || !terrainReady || !st.retry)) return st.group;
     if (st.group) { scene.remove(st.group); st.group.userData.dispose(); }
-    st.group = buildStreetScene(st.data, terrainReady ? (lng, lat) => elevation(lng, lat) ?? 0 : () => 0);
-    st.grounded = terrainReady;
+    // Every house checks the ground under it: hill tiles arrive one by one, and a missing one answers
+    // 0 m, which buried a whole row. Until all of them answer, rebuild when the map settles again.
+    let missing = 0;
+    const height = st.dem ? (lng, lat) => st.dem(lng, lat) : elevation;
+    const base = terrainReady ? (height(...st.data.origin) ?? 0) : 0;
+    const groundAt = (lng, lat) => {
+      const h = height(lng, lat);
+      if (h === null || h <= 0.5) { missing++; return base; }
+      return h;
+    };
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0);
+    st.grounded = terrainReady && missing === 0;
+    st.retry = false;
     st.group.visible = false;
     scene.add(st.group);
     return st.group;
@@ -347,7 +368,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
 
   // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
-  map.on('idle', () => { for (const f of [...fabrics.values(), ...streets.values()]) if (f !== 'pending' && f.group && !f.grounded && map.terrain) map.triggerRepaint(); });
+  map.on('idle', () => {
+    for (const f of [...fabrics.values(), ...streets.values()]) {
+      if (f === 'pending' || !f.group || f.grounded || !map.terrain) continue;
+      f.retry = true;
+      map.triggerRepaint();
+    }
+  });
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
@@ -391,7 +418,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       let fabricDrawn = false;
       const streetCity = streetTest ? cityInView() : null;
       const st = streetCity ? streetFor(streetCity) : null;
-      if (st && zoom >= FABRIC_ZOOM) {
+      if (st && zoom >= RISE_FROM) {
         const group = streetGroup(st);
         scene.children.forEach((n) => { if (n.isGroup) n.visible = n === group; });
         group.updateMatrixWorld(true);
@@ -413,7 +440,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const ink = group.getObjectByName('ink');
         if (ink) ink.material.uniforms.uOpacity.value = 0.4 + 0.45 * near;
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
-        u.uFade.value = st.grounded ? smoothstep(FABRIC_ZOOM, FABRIC_ZOOM + 0.8, zoom) : 0;
+        u.uFade.value = st.grounded ? 1 : 0;
+        // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
+        const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
+        group.scale.set(1, rise, 1);
+        group.updateMatrixWorld(true);
         renderer.resetState();
         // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
         // clear here: the hills hide what stands behind them.

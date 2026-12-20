@@ -1,6 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
-import { PAPER, PAVING, PAVING_WORN, DIRT, SHADOW_TINT } from './palette.js';
+import { PAPER, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
@@ -20,11 +20,11 @@ export function addStreetGround(map, data, beforeId) {
     if (!map.getSource(src)) map.addSource(src, { type: 'geojson', data: feature(data[key]) });
     for (const l of [].concat(layer)) {
       const id = `${src}-${l.type}`;
-      map.addLayer({ id, source: src, minzoom: 13.5, ...l }, before);
+      map.addLayer({ id, source: src, minzoom: 12.8, ...l }, before);
       ids.push(id);
     }
   };
-  const fadeIn = (o) => ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.3, o];
+  const fadeIn = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, o];
   // Warm paper under the town (the chart's green wash is for the countryside), feathered out in
   // stacked rings so it has no hard edge. Below the hillshade, so the hills still read.
   const [ox, oy] = data.origin;
@@ -53,8 +53,28 @@ export function addStreetGround(map, data, beforeId) {
     { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.24), 'fill-antialias': false } },
     { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.18), 'line-width': 2, 'line-blur': 2 } },
   ]);
+  // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
+  // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
+  // as they stand up.
+  if (!map.getSource('m0-lots')) {
+    map.addSource('m0-lots', { type: 'geojson', data: { type: 'FeatureCollection', features: (data.lots ?? []).map((l) => ({
+      type: 'Feature', properties: { id: l.id }, geometry: { type: 'Polygon', coordinates: [[...l.polygon, l.polygon[0]]] },
+    })) } });
+  }
+  const planFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, o, 15.2, o, 16.2, 0];
+  map.addLayer({ id: 'm0-lots-fill', source: 'm0-lots', type: 'fill', minzoom: 12.8, maxzoom: 16.5,
+    paint: { 'fill-color': ROOF[0], 'fill-opacity': planFade(0.55), 'fill-antialias': false } }, before);
+  map.addLayer({ id: 'm0-lots-ink', source: 'm0-lots', type: 'line', minzoom: 12.8, maxzoom: 16.5,
+    paint: { 'line-color': INK, 'line-opacity': planFade(0.7), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 15, 0.9] } }, before);
+  ids.push('m0-lots-fill', 'm0-lots-ink');
+  if (data.street) {
+    map.addLayer({ id: 'm0-street-ink', source: 'm0-street', type: 'line', minzoom: 12.8,
+      paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.6, 16, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 17, 1.2] } }, before);
+    ids.push('m0-street-ink');
+  }
+
   return () => {
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['paper', 'street', 'worn', 'dirt', 'shadows']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['lots', 'paper', 'street', 'worn', 'dirt', 'shadows']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }
