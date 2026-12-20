@@ -44,6 +44,8 @@ export const OPENING = '#8a6f58';
 export const WINDOW = '#8f7862';
 /** Real recesses (house-kit.js): the warm inside of a taberna or a doorway (target #9e8773; plan 1.3). */
 export const OPENING_DEEP = '#8f7862';
+/** The inside of an open shop (taberna) seen near: a deep warm shadow, as the target's shop mouths (#5d4b3e-#6f5b4a). */
+export const SHOP_DEEP = '#5a4638';
 export const TIMBER = '#b98a5c';          // balconies (maeniana), shutters (target #c49a6e)
 export const TIMBER_DARK = '#9a6f47';
 export const BRICK = '#e2ab85';           // brick-faced ground floors and warehouses

@@ -16,7 +16,7 @@ import { buildFarRoofs } from './far-roofs.js';
 // houses flagged in a one-row texture (uNearFlags), so there is no overlap and nothing to sort.
 
 /** Houses within this many metres of the ring's focus are built in detail. */
-export const NEAR_RADIUS = 120;
+export const NEAR_RADIUS = 100;
 /** Inside this the eaves get their units too. */
 export const EAVE_RADIUS = 62;
 /** The ring is refilled when its focus has moved this far. */
@@ -27,9 +27,13 @@ const CACHE_MAX = 600;
 /** The far houses are cut into square tiles this wide; a tile outside the view is not submitted. */
 export const TILE_M = 300;
 /** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
-export const FAR_TILE_M = 600;
+export const FAR_TILE_M = 800;
 /** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
 export const TREE_NEAR = 95;
+/** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
+export const TREE_BEHIND = 40;
+/** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
+export const TREE_FAR = 550;
 
 /** Bytes per vertex of the packed house mesh. */
 export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
@@ -232,11 +236,14 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const treePools = {};
   let kitIn = false;
   const WHITE = { r: 1, g: 1, b: 1 };
-  const fillTrees = (focus) => {
+  // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
+  const fillTrees = (focus, view = null) => {
     if (!kitIn) return [];
     const lists = { pine0: [], pine2: [], cypress0: [], cypress2: [] };
     const ink = [];
     placed.forEach((t, i) => {
+      if (view && ((t.x - view.eye[0]) * view.forward[0] + (t.z - view.eye[1]) * view.forward[1] < -TREE_BEHIND
+        || Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_FAR)) return;
       const sp = t.species === 'cypress' ? 'cypress' : 'pine';
       const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
       const pool = treePools[`${sp}${nearTree ? 0 : 2}`];
@@ -257,7 +264,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const applyKit = () => {
     if (kitIn || !kit?.ready) return false;
     for (const name of KIT_POTS) {
-      const g = kit.get(name, 1);
+      const g = kit.get(name, 2) ?? kit.get(name, 1);   // the far level: the wares are seen from 25 m and more
       if (!g) continue;
       pools[name] = createPiecePool(g, nearMaterial, `kit.${name}`, 128);
       group.add(pools[name].object);
@@ -323,7 +330,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     });
     flagTex.needsUpdate = true;
     near.houses = houses.length;
-    const treeInk = fillTrees(f);
+    const treeInk = fillTrees(f, { eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
     near.triangles = g.userData.triangles;
