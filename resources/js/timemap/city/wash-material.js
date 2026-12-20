@@ -213,6 +213,13 @@ void main() {
     float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
     col = mix(col, pen, max(inkSee, seeJ * (1.0 - seeV)) * 0.62 * joint);
     col *= 1.0 - 0.07 * seeU * (1.0 - seeV);
+    // step 9: past where a tile can show, a few strokes down the slope every third column, as the pen hatches a far
+    // roof (a far slope at the end of the street read as a flat smear of colour)
+    float t3 = t.x / 3.0;
+    float fw3 = fw.x / 3.0;
+    float see3 = smoothstep(2.5, 5.0, 1.0 / fw3) * (1.0 - seeU);
+    float j3 = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(t3 + 0.5) - 0.5)) / fw3);
+    col = mix(col, col * vec3(0.70, 0.58, 0.52), see3 * 0.45 * j3);
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
