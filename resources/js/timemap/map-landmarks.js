@@ -596,6 +596,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           .fromArray(mainMatrix)
           .multiply(new THREE.Matrix4().fromArray(modelMatrix([olng, olat], base, globe)));
         const u = group.userData.uniforms;
+        // the eye in the group's metres: the point the projection sends to w = 0 (the wash outlines foliage with it)
+        const eye4 = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(camera.projectionMatrix.clone().invert());
+        if (Math.abs(eye4.w) > 1e-12) u.uEye.value.set(eye4.x / eye4.w, eye4.y / eye4.w, eye4.z / eye4.w);
         const near = smoothstep(14.5, 17.5, zoom);
         u.uFade.value = st.grounded ? 1 : 0;
         // The eye on the ground, in the plan's metres (x east, z south), and where it looks.

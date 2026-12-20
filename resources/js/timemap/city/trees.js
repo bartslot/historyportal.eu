@@ -151,12 +151,19 @@ const PINE_LOBES = [
 const PINE_LOBES_FAR = [[0.0, 0.0, 0.89, 0.16], [0.2, 0.04, 0.84, 0.14], [-0.19, 0.08, 0.85, 0.14], [0.04, -0.2, 0.84, 0.13], [-0.03, 0.21, 0.83, 0.13]];
 
 function drawnBuilder() {
-  const pos = [], col = [], hgt = [], ink = [];
-  const tri = (a, b, c, colour, hint) => {
+  const pos = [], col = [], hgt = [], ink = [], nrm = [];
+  // colour: a THREE.Color, or a function of the vertex (a wash that runs over a lobe). round: a function giving the
+  // vertex's normal (a lobe shaded as a ball, step 7), else the face's own.
+  const tri = (a, b, c, colour, hint, round = null) => {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const nr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    if (nr[0] * hint[0] + nr[1] * hint[1] + nr[2] * hint[2] < 0) [b, c] = [c, b];
-    for (const p of [a, b, c]) { pos.push(...p); col.push(colour.r, colour.g, colour.b); hgt.push(p[1] * NOMINAL_M); }
+    let nr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (nr[0] * hint[0] + nr[1] * hint[1] + nr[2] * hint[2] < 0) { [b, c] = [c, b]; nr = nr.map((x) => -x); }
+    const l = Math.hypot(...nr) || 1;
+    for (const p of [a, b, c]) {
+      const cc = typeof colour === 'function' ? colour(p) : colour;
+      const n = round ? round(p) : [nr[0] / l, nr[1] / l, nr[2] / l];
+      pos.push(...p); col.push(cc.r, cc.g, cc.b); hgt.push(p[1] * NOMINAL_M); nrm.push(...n);
+    }
   };
   const line = (a, b, w) => ink.push([...a, ...b, w]);
   const finish = () => {
@@ -164,7 +171,7 @@ function drawnBuilder() {
     const n = pos.length / 3;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3));
     g.setAttribute('height', new THREE.BufferAttribute(new Float32Array(hgt), 1));
     g.setAttribute('mat', new THREE.BufferAttribute(new Float32Array(n).fill(4), 1));
     g.setAttribute('ruv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
@@ -234,27 +241,34 @@ export function drawnPine(lod = 0) {
       return [x + Math.cos(an) * r * f * wob[i], y + dy * r * sq, z + Math.sin(an) * r * f * wob[i]];
     });
     const low = [x, y - r * sq * 0.85, z], apex = [x, y + r * sq * 1.05, z];
+    // shaded as a ball (squashed as the lobe is), and washed deep olive under to light on the cap, vertex by vertex
+    const round = (p) => { const d = [(p[0] - x) * sq, (p[1] - y) / sq, (p[2] - z) * sq], l = Math.hypot(...d) || 1; return d.map((q) => q / l); };
+    const wash = (p) => {
+      const t = Math.min(1, Math.max(0, ((p[1] - y) / (r * sq) + 0.9) / 1.95));
+      return t < 0.45 ? dark.clone().lerp(mid, t / 0.45) : t < 0.8 ? mid.clone().lerp(lightMid, (t - 0.45) / 0.35) : lightMid.clone().lerp(light, (t - 0.8) / 0.2);
+    };
     const waist = ringAt(1.0, 0.05), upper = lod ? ringAt(0.7, 0.62) : ringAt(0.86, 0.5), crownTop = lod ? null : ringAt(0.5, 0.88);
     const under = lod ? null : ringAt(0.72, -0.55);
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
       const out = [waist[i][0] + waist[j][0] - 2 * x, 0, waist[i][2] + waist[j][2] - 2 * z];
-      if (lod) B.tri(waist[i], waist[j], low, dark, [out[0], -1, out[2]]);
+      if (lod) B.tri(waist[i], waist[j], low, wash, [out[0], -1, out[2]], round);
       else {
-        B.tri(under[i], under[j], low, dark, [0, -1, 0]);
-        B.tri(under[i], under[j], waist[j], dark, [out[0], -0.5, out[2]]);
-        B.tri(under[i], waist[j], waist[i], dark, [out[0], -0.5, out[2]]);
+        B.tri(under[i], under[j], low, wash, [0, -1, 0], round);
+        B.tri(under[i], under[j], waist[j], wash, [out[0], -0.5, out[2]], round);
+        B.tri(under[i], waist[j], waist[i], wash, [out[0], -0.5, out[2]], round);
       }
-      B.tri(waist[i], waist[j], upper[j], mid, [out[0], 0.6, out[2]]);
-      B.tri(waist[i], upper[j], upper[i], mid, [out[0], 0.6, out[2]]);
-      if (lod) B.tri(upper[i], upper[j], apex, light, [0, 1, 0]);
+      B.tri(waist[i], waist[j], upper[j], wash, [out[0], 0.6, out[2]], round);
+      B.tri(waist[i], upper[j], upper[i], wash, [out[0], 0.6, out[2]], round);
+      if (lod) B.tri(upper[i], upper[j], apex, wash, [0, 1, 0], round);
       else {
         // a rounder top in two steps: the shoulder between olive and light, then the lit cap
-        B.tri(upper[i], upper[j], crownTop[j], lightMid, [out[0], 1.4, out[2]]);
-        B.tri(upper[i], crownTop[j], crownTop[i], lightMid, [out[0], 1.4, out[2]]);
-        B.tri(crownTop[i], crownTop[j], apex, light, [0, 1, 0]);
+        B.tri(upper[i], upper[j], crownTop[j], wash, [out[0], 1.4, out[2]], round);
+        B.tri(upper[i], crownTop[j], crownTop[i], wash, [out[0], 1.4, out[2]], round);
+        B.tri(crownTop[i], crownTop[j], apex, wash, [0, 1, 0], round);
       }
-      if (!lod) B.line(waist[i], waist[j], 0.9);
+      // step 7: no pen round each lobe's waist (strokes across the leaves); the wash draws the outline where the crown
+      // turns from the eye (wash-material.js, foliage)
     }
   }
   return B.finish();
@@ -272,18 +286,20 @@ export function drawnCypress(lod = 0) {
     const an = (i / sides) * Math.PI * 2, rr = r * (0.85 + rand() * 0.3);
     return [Math.cos(an) * rr, y, Math.sin(an) * rr];
   }));
+  // shaded round about its axis, a little upward (step 7), so the flame is soft and the wash outlines its silhouette
+  const roundC = (p) => { const l = Math.hypot(p[0], 0.25 * 0.1, p[2]) || 1; const d = [p[0] / l, 0.25, p[2] / l], m = Math.hypot(...d); return d.map((q) => q / m); };
   for (let q = 0; q < rings.length - 1; q++) {
     const A = rings[q], C = rings[q + 1];
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides, out = [A[i][0] + A[j][0], 0, A[i][2] + A[j][2]];
       const c = q % 2 ? midC : darkC;
-      B.tri(A[i], A[j], C[j], c, out);
-      B.tri(A[i], C[j], C[i], c, out);
+      B.tri(A[i], A[j], C[j], c, out, roundC);
+      B.tri(A[i], C[j], C[i], c, out, roundC);
       if (!lod && q >= 1 && q % 2 === 0 && (i % 2 === 0)) B.line(A[i], A[j], 0.55);
     }
   }
   const tip = [0.004, 1.0, 0.0], top = rings[rings.length - 1];
-  for (let i = 0; i < sides; i++) B.tri(top[i], top[(i + 1) % sides], tip, midC, [top[i][0], 0.3, top[i][2]]);
+  for (let i = 0; i < sides; i++) B.tri(top[i], top[(i + 1) % sides], tip, midC, [top[i][0], 0.3, top[i][2]], roundC);
   if (!lod) for (let i = 0; i < sides; i += 2) B.line(top[i], tip, 0.6);
   return B.finish();
 }
