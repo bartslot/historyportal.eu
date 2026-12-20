@@ -28,6 +28,8 @@ const CACHE_MAX = 600;
 export const TILE_M = 300;
 /** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
 export const FAR_TILE_M = 800;
+/** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
+export const RING_MERGE = 16;
 /** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
 export const TREE_NEAR = 95;
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
@@ -48,6 +50,43 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
  * @param {Array} houses results of buildHouse
  * @param {number[]|null} ids house index for each entry of `houses`, or null for no `hid` attribute
  */
+/**
+ * The parts of a hall's footprint (lng/lat ring): the footprint itself when it is small, not convex or not four to
+ * eight corners; else one wing per side between it and the footprint shrunk to SHRINK about its middle, and that
+ * middle as the core. lift: floors the wings stand lower than the core, so its walls rise clear of their ridges.
+ * @returns {Array<{polygon:number[][], shared:number[], core?:boolean, lift?:number}>}
+ */
+export function hallParts(polygon, local, SHRINK = 0.56) {
+  let ring = polygon;
+  const f = ring[0], l = ring[ring.length - 1];
+  if (f[0] === l[0] && f[1] === l[1]) ring = ring.slice(0, -1);
+  const n = ring.length, m = ring.map(local);
+  const whole = [{ polygon, shared: [] }];
+  if (n < 4 || n > 8) return whole;
+  let sign = 0;
+  for (let i = 0; i < n; i++) {
+    const a = m[i], b = m[(i + 1) % n], c = m[(i + 2) % n];
+    const t = Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));
+    if (t && sign && t !== sign) return whole;
+    sign = sign || t;
+  }
+  const cm = m.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  // the depth across: the nearest side to the middle, twice
+  let near = Infinity, far = 0;
+  for (let i = 0; i < n; i++) {
+    const a = m[i], b = m[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const d = Math.abs((b[0] - a[0]) * (cm[1] - a[1]) - (b[1] - a[1]) * (cm[0] - a[0])) / L;
+    near = Math.min(near, d); far = Math.max(far, d);
+  }
+  if (near < 20) return whole;
+  const c = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  const inner = ring.map((p) => [c[0] + (p[0] - c[0]) * SHRINK, c[1] + (p[1] - c[1]) * SHRINK]);
+  const wings = ring.map((p, i) => ({ polygon: [p, ring[(i + 1) % n], inner[(i + 1) % n], inner[i]], shared: [1, 3] }));
+  // a wing at most (1 - SHRINK) x far deep; pitched both ways it rises up to PITCH_MAX x half that over its eaves
+  const rise = 0.41 * ((1 - SHRINK) * far) / 2;
+  return [{ polygon: inner, shared: [], core: true, lift: Math.max(1, Math.ceil(rise / 3.2)) }, ...wings].map((p) => ({ ...p, lift: p.lift ?? Math.max(1, Math.ceil(rise / 3.2)) }));
+}
+
 export function packHouses(houses, ids = null) {
   let n = 0;
   for (const h of houses) n += h.triangles * 3;
@@ -122,10 +161,16 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
 
   // The plan's public buildings drawn with build: 'hall' (baths, temple halls) are raised as lots of their own: stone
   // walls with arched windows under a tiled roof, standing on the lowest ground of their corners.
-  const halls = (data.landmarks ?? []).filter((l) => l.build === 'hall' && l.polygon?.length >= 4).map((l, k) => ({
-    id: `M${k + 1}`, polygon: l.polygon, type: 'warehouse', monument: true, roof: 'hip', shops: false, shared: [],
-    floors: Math.max(2, Math.round((l.height_m * 0.72) / 3.2)), seed: 7919 * (k + 1), hall: true,
-  }));
+  // Step 9: a big convex hall (every side 20 m or more across its middle) is split into a ring of wings round a taller
+  // middle hall, each wing pitched across its own depth and mitred into the next at the corners (the joins are party
+  // walls), the middle as tall as the whole hall stood before and the wings lower, under its eaves: one hipped roof
+  // 100 m across read as a plain box from the mid view.
+  const halls = (data.landmarks ?? []).filter((l) => l.build === 'hall' && l.polygon?.length >= 4).flatMap((l, k) => {
+    const floors = Math.max(2, Math.round((l.height_m * 0.72) / 3.2));
+    const one = { type: 'warehouse', monument: true, roof: 'hip', shops: false, seed: 7919 * (k + 1), hall: true };
+    return hallParts(l.polygon, local).map((p, j) => ({ ...one, id: j ? `M${k + 1}.${j}` : `M${k + 1}`, polygon: p.polygon, shared: p.shared,
+      floors: p.core ? floors : Math.max(2, floors - p.lift), seed: one.seed + j * 31, hallRing: l.polygon }));
+  });
   // Every lot in local metres, with its ground height and its middle (what the near ring measures to).
   const lots = [...(data.lots ?? []), ...halls].map((lot) => {
     const polygon = lot.polygon.map(local);
@@ -134,7 +179,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined },
       // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
       // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed)
-      groundY: (lot.hall ? Math.min(...lot.polygon.map((p) => groundAt(...p))) : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      groundY: (lot.hall ? Math.min(...(lot.hallRing ?? lot.polygon).map((p) => groundAt(...p))) : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
     };
@@ -180,6 +225,18 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
+    // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
+    // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
+    const ringOn = ringTiles.filter((t) => t.visible).length;
+    if (ringFar && !showRing && ringOn > RING_MERGE) {
+      if (!ringAll && ringBlocks.length) {
+        ringAll = new THREE.Mesh(packHouses(ringBlocks), nearMaterial);
+        ringAll.frustumCulled = false;
+        ringAll.name = 'far-roofs-all';
+        group.add(ringAll);
+      }
+      if (ringAll) { for (const t of ringTiles) t.visible = false; ringAll.visible = true; }
+    } else if (ringAll) ringAll.visible = false;
     // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
     // fronts, and the near ring draws the ones close to the eye
     if (showRing || !showBack) for (const t of backTiles) t.visible = false;
@@ -237,12 +294,14 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   // ---- beyond the plan: roofs to the horizon (far-roofs.js), where the ground is known -----------------------
   let ringTriangles = 0;
   const ringTiles = [];
+  let ringBlocks = [], ringAll = null;
   if (lots.length && opts.groundFar) {
     const kxl = kx, kyl = ky;
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
     });
+    ringBlocks = blocks;
     const byTile = new Map();
     for (const b of blocks) {
       const key = `${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
@@ -402,7 +461,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.pool.triangles(), 0) : builtTreeTris);
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
-  const ringShown = () => ringTiles.reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
+  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
@@ -414,10 +474,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       houses: lots.length,
       nearHouses: near.houses,
       triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
-      ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringTiles.filter((t) => t.visible).length,
+      ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
       farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, inkEdges: farEdges + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringTiles.filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };
