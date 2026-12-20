@@ -121,11 +121,15 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   ]);
   // The kerb's long stones: strokes across the footway, a dashed line as wide as the footway (1 m, in
   // metres at every zoom) laid along the outside of the carriageway.
-  if (map.getSource('m0-carriageway')) {
+  // A plan with a `kerb` line (step 7: the kerb's middle, only where a footway is) carries the joints on it; an older
+  // one lays them along the carriageway's outline, which also ran across lane mouths onto bare ground.
+  const kerbSrc = data.kerb?.coordinates?.length ? 'm0-kerb' : 'm0-carriageway';
+  if (kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
+  if (map.getSource(kerbSrc)) {
     const metres = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
-    map.addLayer({ id: 'm0-kerb-joints', source: 'm0-carriageway', type: 'line', minzoom: 17.5, paint: {
+    map.addLayer({ id: 'm0-kerb-joints', source: kerbSrc, type: 'line', minzoom: 17.5, layout: { 'line-cap': 'butt' }, paint: {
       'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 17.5, 0, 18.5, 0.6],
-      'line-width': metres(0.95), 'line-offset': metres(-0.5), 'line-dasharray': [0.12, 1.6] } }, before);
+      'line-width': metres(0.95), ...(kerbSrc === 'm0-kerb' ? {} : { 'line-offset': metres(-0.5) }), 'line-dasharray': [0.12, 1.6] } }, before);
     ids.push('m0-kerb-joints');
   }
   add('shadows', [
@@ -167,6 +171,6 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['lots', 'paper', 'street', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'shadows', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['lots', 'paper', 'street', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }

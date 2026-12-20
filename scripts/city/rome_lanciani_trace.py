@@ -387,8 +387,11 @@ def hero_view(east, north, bearing, zoom, pitch, fov=36.87, viewport_h=941):
 # looks a little left down the street (275) with a wider lens (42 degrees high): the left-hand street wall faces the
 # camera at an angle, its shops, balconies and shutters read, and the Colosseum still stands large at the end, as in
 # the look target. Chosen over six-camera contact sheets (cam_m(45, 16) in the EYE frame, bearing 283 for the street).
-HERO_EYE = (436.5, -140.4)
-HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=275.0, zoom=19.89, pitch=74.0, fov=42.0)
+# Step 7: 20 m further on and 6 m further right, a little higher (21 m), looking 276 with a 40-degree lens: the Colosseum
+# 315 px in a thousand wide as in the target (step 6: 290) and nearer the street's vanishing point; the street opens wider
+# at the foot of the frame. Chosen over a six-camera contact sheet (HEROS in /tmp/step2/shoot.mjs).
+HERO_EYE = (417.1, -132.7)
+HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=276.0, zoom=19.97, pitch=74.7, fov=40.0)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch'], 'fov': HERO['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 

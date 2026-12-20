@@ -31,7 +31,7 @@ import sys
 
 import numpy as np
 import shapely
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
@@ -51,6 +51,12 @@ def _polys_of(g):
     if g.geom_type == 'Polygon':
         return [g]
     return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon']
+
+
+def _lines_of(g, min_len=0.4):
+    """The line parts of a geometry, the short scraps left out, as one MultiLineString."""
+    parts = [g] if g.geom_type == 'LineString' else [x for x in getattr(g, 'geoms', []) if x.geom_type == 'LineString']
+    return MultiLineString([list(x.simplify(0.08).coords) for x in parts if x.length >= min_len])
 
 
 def walk(c, out):
@@ -196,7 +202,13 @@ def build(fc, proj, seed):
     carriage = unary_union([ln.buffer(w / 2 - SIDE[k], cap_style=2, join_style=1, resolution=4) for k, w, ln in walked]) if walked else Polygon()
     narrow = unary_union([ln.buffer(w / 2 + 0.05, cap_style=2, join_style=1, resolution=4) for k, w, ln in lines if not (k in SIDE and w >= 4.5)] or [Polygon()])
     carriage = unary_union([carriage, narrow.intersection(street), sq.buffer(0.3).intersection(street)]).buffer(0)
+    # step 7: where a lane comes into a street the kerb turns the corner on a curve (a closing of the carriageway rounds
+    # its inner corners), not in a square notch that broke the footway's end
+    carriage = carriage.buffer(1.6, join_style=1, resolution=6).buffer(-1.6, join_style=1, resolution=6).intersection(street).buffer(0)
     sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0)
+    # the kerb's long stones: a line down the middle of the kerb band (0.5 m out from the carriageway), kept only where it
+    # runs over a footway, so its joints never cross a lane mouth onto bare ground
+    kerb = carriage.buffer(0.5, join_style=1, resolution=6).boundary.intersection(sidewalk.buffer(0.02)) if not carriage.is_empty else LineString()
 
     # origin and camera
     first = mains[0] if mains else None
@@ -230,7 +242,7 @@ def build(fc, proj, seed):
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
         if npr.get('fov'):
             views[npr['name']]['fov'] = float(npr['fov'])
-    return dict(street=street, sidewalk=sidewalk, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
+    return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
@@ -306,6 +318,7 @@ def main():
         'dirt': G(poly_only(b['dirt'], 0.05)),
         'sidewalk': G(poly_only(b['sidewalk'], 0.3)),
         'carriageway': G(poly_only(b['carriage'], 0.3)),
+        'kerb': G(_lines_of(b['kerb'], 0.4)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
         'yards': G(poly_only(b['yards'], 0.3)),
