@@ -219,6 +219,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const z = fr.f.map((v) => -v), y = fr.n, x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
     const at = (p, dx, dy, dz) => [p[0] + x[0] * dx + y[0] * dy + z[0] * dz, p[1] + x[1] * dx + y[1] * dy + z[1] * dz, p[2] + x[2] * dx + y[2] * dy + z[2] * dz];
     ink(at(a, 0, -0.075, 0.05), at(b, 0, -0.075, 0.05), cls);
+    if (cls !== 'eave') return;                    // the scallops on the street eaves only: they are the ones seen close
     const count = eaveUnitCount(fr.len);
     for (let k = -(count - 1) / 2; k <= (count - 1) / 2; k++) {
       const s = fr.len / 2 + k * TILE_W;
@@ -558,7 +559,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const b = poly[(i + 1) % n];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const par = Math.abs(((b[0] - a[0]) * eu[0] + (b[1] - a[1]) * eu[1]) / l);
-    return { exp: shared.has(i) ? false : i === street ? 'eave' : 'side', kind: i === street ? 'street' : par > 0.7 ? 'back' : 'side', tight: tight.has(i) };
+    return { exp: shared.has(i) ? false : i === street ? 'eave' : 'side', kind: i === street ? 'street' : par > 0.7 ? 'back' : 'side', tight: tight.has(i), len: l };
   });
   // A lot of four corners carries the frame exactly: (u, v) is stretched over it corner to corner, so a roof
   // built in the frame (a ring round a court, a terrace) ends on the lot's own walls and not on its rectangle.
@@ -629,8 +630,17 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const has = (kind) => inf.some((e) => e.kind === kind);
     if (mode === 'cross' && inf.filter((e) => e.kind === 'side').length < 2) mode = 'gable';
     if (mode === 'gable' && !has('back')) mode = inf.some((e) => e.kind === 'side' && e.exp) ? 'hip' : 'lean';
+    // a wide gable end that shows (not against a neighbour) is a tall blank triangle of plaster from the roofs: hip it
+    if (mode === 'gable' || mode === 'cross') {
+      const wide = ring.some((p, i) => {
+        const e = inf[i], q = ring[(i + 1) % ring.length];
+        const end = mode === 'cross' ? e.kind !== 'side' : e.kind === 'side';
+        return end && Math.hypot(q[0] - p[0], q[1] - p[1]) > (mode === 'cross' ? 9 : 8);   // over a lower neighbour a party-wall gable shows too
+      });
+      if (wide) mode = 'hip';
+    }
     const isEave = (e) => (mode === 'cross' ? e.kind === 'side'
-      : e.kind === 'street' || (mode !== 'lean' && e.kind === 'back') || (mode === 'hip' && e.kind === 'side' && !!e.exp));
+      : e.kind === 'street' || (mode !== 'lean' && e.kind === 'back') || (mode === 'hip' && e.kind === 'side' && (!!e.exp || e.len > 8)));
     const pinned = ring === poly ? pins : NONE;
     // corners of the ring, and the party walls (edges without an overhang) that meet at each convex one
     const rn = ring.length;
