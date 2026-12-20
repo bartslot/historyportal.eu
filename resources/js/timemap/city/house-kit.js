@@ -35,6 +35,9 @@ import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
 export const FLOOR_H = 3.2;
 export const OVERHANG = 0.45;
 export const VERGE = 0.2;         // how far a roof stands out over an exposed gable end
+/** Over a party wall or a close neighbour the roof still reaches this far, so the narrow gap (ambitus) between two
+ *  houses is roofed over instead of showing as a pale slit of wall between their roofs. */
+export const PARTY_OVER = 0.25;
 export const PITCH_MIN = Math.tan((15 * Math.PI) / 180);   // roof rise per metre of run
 export const PITCH_MAX = Math.tan((22 * Math.PI) / 180);
 export const SKIRT = 1.5;        // walls reach this far below the ground point, so a slope never shows a gap
@@ -683,7 +686,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const cornerAt = (p) => ring.findIndex((q) => Math.abs(q[0] - p[0]) < 1e-3 && Math.abs(q[1] - p[1]) < 1e-3);
     for (const part of splitConvex(ring)) {
       const pe = part.src.map((k) => (k < 0 ? { eave: false, over: 0, exp: false, cut: true }
-        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? 0 : isEave(inf[k]) ? OVERHANG : VERGE, exp: inf[k].exp }));
+        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : isEave(inf[k]) ? OVERHANG : VERGE, exp: inf[k].exp }));
       if (!pe.some((e) => e.eave)) {
         // a part with no eave of its own (the inner arm of an L): its longest edge that is not a cut carries one
         let best = -1, bl = 0;
