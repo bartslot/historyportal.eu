@@ -132,6 +132,10 @@ class PolityEndpointTest extends TestCase
                 'figure_kind' => 'person', 'era_start' => 1800, 'era_end' => null, 'sitelinks' => 500 - $i]);
         }
 
+        // An honorary office made Bismarck a Dutch ruler; the build hides such rows.
+        $corpus->table('public.figures')->insert(['qid' => 'Q8442', 'parent_qid' => 'Q55', 'name' => 'Otto von Bismarck',
+            'figure_kind' => 'ruler', 'era_start' => 1815, 'era_end' => 1898, 'sitelinks' => 999, 'is_publishable' => false]);
+
         $teacher = User::factory()->create(['role' => 'teacher']);
         $figures = $this->actingAs($teacher)
             ->getJson('/teacher/timemap/polity/-55')
@@ -145,5 +149,6 @@ class PolityEndpointTest extends TestCase
         $this->assertSame(1820, $first['to']);
         $this->assertSame('1813–1820', $first['era']);
         $this->assertNull(collect($figures)->firstWhere('qid', 'QP0')['to']);
+        $this->assertNull(collect($figures)->firstWhere('qid', 'Q8442'));
     }
 }

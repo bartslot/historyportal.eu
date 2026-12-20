@@ -132,13 +132,10 @@ class BuildTopics extends Command
                 // 2b. People who held a ruler office of this polity (P39 → position P1001).
                 // Captures the historical monarchs the claims miss, each with a portrait. Isolated
                 // like the people query so a timeout never costs us the rest.
+                // Not used any more: any office scoped to the polity counted, honorary ones too, so
+                // Bismarck, Pagnol and I. M. Pei became Dutch rulers (Dec 21 test run). 2c covers
+                // the real offices, with term years instead of birth and death.
                 $positionRulers = [];
-                try {
-                    $positionRulers = $figures->rulersByPosition($sourceQid, $peopleLimit);
-                } catch (\Throwable $e) {
-                    $this->newLine();
-                    $this->warn("polity {$qid}: position-ruler fetch failed ({$e->getMessage()})");
-                }
 
                 // 2c. Every holder of the polity's top offices (king, prime minister, emperor...)
                 // with their TERM years, so the Explorer can show who led in any given year.
@@ -192,6 +189,20 @@ class BuildTopics extends Command
                 }
 
                 $figureCount += $this->upsertFigures($corpus, $qid, array_values($merged));
+
+                // Earlier builds tagged anyone with an office scoped to the polity as its ruler
+                // (honorary posts too: Bismarck as a Dutch ruler). Once the real offices answered,
+                // a stored ruler they do not name is hidden, not deleted, so it can come back.
+                if ($officeRulers !== []) {
+                    $confirmed = array_values(array_unique(array_merge(
+                        array_column($rulers, 'qid'), array_column($officeRulers, 'qid'),
+                    )));
+                    $corpus->table('public.figures')
+                        ->where('parent_qid', $qid)
+                        ->where('figure_kind', 'ruler')
+                        ->whereNotIn('qid', $confirmed)
+                        ->update(['is_publishable' => false, 'updated_at' => now()]);
+                }
             } catch (\Throwable $e) {
                 $this->newLine();
                 $this->warn("polity {$qid} failed: {$e->getMessage()}");

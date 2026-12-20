@@ -129,16 +129,36 @@ class WikidataFiguresServiceTest extends TestCase
     {
         $people = [];
         foreach (range(1, 10) as $i) {
-            $people[] = ['qid' => "M{$i}", 'era_start' => 1950];   // ten famous moderns
+            $people[] = ['qid' => "M{$i}", 'era_start' => 1950, 'sitelinks' => 100];   // ten famous moderns
         }
         foreach (range(1, 4) as $i) {
-            $people[] = ['qid' => "G{$i}", 'era_start' => 1620];   // golden age, less famous
+            $people[] = ['qid' => "G{$i}", 'era_start' => 1620, 'sitelinks' => 40];   // golden age, less famous
         }
-        $people[] = ['qid' => 'R1', 'era_start' => -60];             // 1st century BCE
+        $people[] = ['qid' => 'O1', 'era_start' => 1450, 'sitelinks' => 5];      // obscure: dropped
+        $people[] = ['qid' => 'R1', 'era_start' => -60, 'sitelinks' => 30];      // 1st century BCE
         $people[] = ['qid' => 'X1', 'era_start' => null, 'era_end' => null];
 
         $kept = array_column(WikidataFiguresService::spreadOverCenturies($people, 3, 2), 'qid');
 
         $this->assertSame(['M1', 'M2', 'M3', 'G1', 'G2', 'R1'], $kept);
+    }
+
+    public function test_people_who_died_before_they_were_born_are_skipped(): void
+    {
+        Http::fake([
+            'query.wikidata.org/sparql*' => Http::response([
+                'results' => ['bindings' => [
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q9'],
+                        'personLabel' => ['value' => 'Americus Backers'],
+                        'birth' => ['value' => '1800-01-01T00:00:00Z'],
+                        'death' => ['value' => '1778-01-01T00:00:00Z'],
+                        'sitelinks' => ['value' => '4'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->assertSame([], (new WikidataFiguresService)->peopleFor('Q55', 8));
     }
 }

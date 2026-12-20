@@ -65,7 +65,7 @@ class WikidataFiguresService
     {
         $sparql = <<<SPARQL
         SELECT ?person ?personLabel ?birth ?death ?article ?sitelinks ?image WHERE {
-          ?person wdt:P27 wd:{$polityQid} ; wikibase:sitelinks ?sitelinks .
+          ?person wdt:P27 wd:{$polityQid} ; wdt:P31 wd:Q5 ; wikibase:sitelinks ?sitelinks .
           OPTIONAL { ?person wdt:P569 ?birth. }
           OPTIONAL { ?person wdt:P570 ?death. }
           OPTIONAL { ?person wdt:P18 ?image. }
@@ -119,6 +119,9 @@ class WikidataFiguresService
         return self::spreadOverCenturies($this->peopleFor($polityQid, $scan), $top, $perCentury);
     }
 
+    /** A century's pick must still be someone: below this many Wikipedias it was an obscure name. */
+    public const CENTURY_MIN_SITELINKS = 20;
+
     /**
      * @param  list<array<string,mixed>>  $people  sorted most famous first
      * @return list<array<string,mixed>>
@@ -130,8 +133,11 @@ class WikidataFiguresService
         foreach (array_values($people) as $i => $p) {
             $year = $p['era_start'] ?? $p['era_end'] ?? null;
             $bucket = $year === null ? 'none' : (string) intdiv((int) $year - ($year < 0 ? 99 : 0), 100);
-            $perBucket[$bucket] = ($perBucket[$bucket] ?? 0) + 1;
-            if ($i < $top || ($bucket !== 'none' && $perBucket[$bucket] <= $perCentury)) {
+            $known = ($p['sitelinks'] ?? 0) >= self::CENTURY_MIN_SITELINKS;
+            if ($known) {
+                $perBucket[$bucket] = ($perBucket[$bucket] ?? 0) + 1;
+            }
+            if ($i < $top || ($bucket !== 'none' && $known && $perBucket[$bucket] <= $perCentury)) {
                 $keep[] = $p;
             }
         }
@@ -211,7 +217,11 @@ class WikidataFiguresService
     {
         // Shorter timeout than the default: these sitelinks-sorted scans time out for
         // high-population polities. Fail fast (25s) so the caller keeps what it already has.
+        // Retried only when the service says slow down (429) or hiccups (5xx): a full build sends
+        // thousands of these, and one throttled answer used to cost the polity its figures.
         return $this->client(25)
+            ->retry(3, 5000, fn ($e) => $e instanceof \Illuminate\Http\Client\RequestException
+                && in_array($e->response->status(), [429, 500, 502, 503, 504], true), throw: false)
             ->get(self::SPARQL_ENDPOINT, ['query' => $sparql, 'format' => 'json'])
             ->json('results.bindings', []);
     }
@@ -228,6 +238,11 @@ class WikidataFiguresService
             $qid = $this->qidFromUri($r['person']['value'] ?? '');
             if (! $qid) {
                 continue;
+            }
+            $born = isset($r['birth']) ? $this->yearFromIso($r['birth']['value']) : null;
+            $died = isset($r['death']) ? $this->yearFromIso($r['death']['value']) : null;
+            if ($born !== null && $died !== null && $died < $born) {
+                continue;   // a data error on Wikidata (died before born): not worth a card
             }
             $image = $r['image']['value'] ?? null;
             $out[] = [

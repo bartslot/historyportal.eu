@@ -388,6 +388,8 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                 $base = fn () => $corpus->table('public.figures')
                     ->where('parent_qid', $qid)
                     ->whereNotNull('name')
+                    // A row the build found wrong is hidden, not deleted (see BuildTopics).
+                    ->where(fn ($q) => $q->where('is_publishable', true)->orWhereNull('is_publishable'))
                     ->orderByDesc('sitelinks');
                 $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get($columns)
                     ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(80)->get($columns))
