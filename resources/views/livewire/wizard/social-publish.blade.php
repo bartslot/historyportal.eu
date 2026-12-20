@@ -309,7 +309,9 @@
                                 @php $pp = \App\Enums\SocialPlatform::tryFrom($platform); @endphp
                                 <button type="button" wire:click="share" class="{{ $primary }}" data-social-post
                                         @disabled($pp === null || ! ($accounts->get($platform)?->isReady() ?? false))>
-                                    <x-ui.icon name="share-social" class="h-4 w-4" />
+                                    @if ($pp)
+                                        <x-social.platform-mark :platform="$pp" class="h-5 w-5" />
+                                    @endif
                                     {{ $pp ? __('Share to :platform', ['platform' => $pp->label()]) : __('Share') }}
                                 </button>
                             @endif
