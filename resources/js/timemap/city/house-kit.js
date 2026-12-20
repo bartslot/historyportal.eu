@@ -225,8 +225,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const s = fr.len / 2 + k * TILE_W;
       const o = [a[0] + fr.e[0] * s, a[1] + fr.e[1] * s, a[2] + fr.e[2] * s];
       let prev = null;
-      for (let j = 0; j <= 3; j++) {
-        const ang = Math.PI * (1 - j / 3), r = COVER_R + 0.012;
+      for (let j = 0; j <= 2; j++) {                 // two strokes: a cap over the cover end
+        const ang = Math.PI * (1 - j / 2) * 0.8 + Math.PI * 0.1, r = COVER_R + 0.012;
         const p = at(o, Math.cos(ang) * r, Math.sin(ang) * r, 0.085);
         if (prev) ink(prev, p, 'scallop');
         prev = p;
@@ -287,14 +287,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       quad(w.at(h.s0, h.y1), w.at(h.s1, h.y1), w.at(h.s1, h.y1, d), w.at(h.s0, h.y1, d), [0, -1, 0], under, 1);
       quad(w.at(h.s0, h.y0), w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s0, h.y0, d), UP, sill, w.sh);
       const c = [w.at(h.s0, h.y0, 0.02), w.at(h.s1, h.y0, 0.02), w.at(h.s1, h.y1, 0.02), w.at(h.s0, h.y1, 0.02)];
-      if (!h.bare) for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'fine');
+      if (!h.bare) for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'frame');
       if (h.frame) {
         // a pale stone surround, painted a hair proud of the wall: two jambs and a lintel a little wider
         const fw = 0.12, o = 0.012;
         rect(w, h.s0 - fw, h.s0, h.y0, h.y1, surroundCol, o);
         rect(w, h.s1, h.s1 + fw, h.y0, h.y1, surroundCol, o);
         rect(w, h.s0 - fw - 0.05, h.s1 + fw + 0.05, h.y1, h.y1 + 0.16, surroundCol, o);
-        ink(w.at(h.s0 - fw - 0.05, h.y1 + 0.16, o + 0.01), w.at(h.s1 + fw + 0.05, h.y1 + 0.16, o + 0.01), 'fine');
+        ink(w.at(h.s0 - fw - 0.05, h.y1 + 0.16, o + 0.01), w.at(h.s1 + fw + 0.05, h.y1 + 0.16, o + 0.01), 'frame');
       }
     }
   };
@@ -416,8 +416,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           for (const sj of [op.s0 - 0.11, op.s1 + 0.11]) wallBox(pieces.box, w, sj, (groundY + openTop) / 2, 0.03, 0.22, openTop - groundY, 0.1, frameCol);
           wallBox(pieces.box, w, mid, openTop + 0.13, 0.03, ow + 0.44, 0.26, 0.12, frameCol);
           fittings += 3;
-          for (const sj of [op.s0 - 0.22, op.s1 + 0.22]) ink(w.at(sj, groundY, 0.09), w.at(sj, openTop + 0.26, 0.09), 'fine');
-          ink(w.at(op.s0 - 0.22, openTop + 0.26, 0.1), w.at(op.s1 + 0.22, openTop + 0.26, 0.1), 'fine');
+          for (const sj of [op.s0 - 0.22, op.s1 + 0.22]) ink(w.at(sj, groundY, 0.09), w.at(sj, openTop + 0.26, 0.09), 'frame');
+          ink(w.at(op.s0 - 0.22, openTop + 0.26, 0.1), w.at(op.s1 + 0.22, openTop + 0.26, 0.1), 'frame');
+          // the mouth itself, inked down both jambs
+          for (const sj of [op.s0, op.s1]) ink(w.at(sj, groundY, 0.02), w.at(sj, openTop, 0.02), 'frame');
         }
         // a counter on trestles in the mouth, and the wares: bowls on it, amphorae and a storage jar beside it
         const side = randP() < 0.5 ? -1 : 1;
@@ -954,10 +956,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   }
 
   // Ink on the block corners: where two exposed walls meet. Eaves and ridges came with the roofs.
+  // Where an exposed wall meets a party wall the pen still marks the joint: the target outlines every house of a row.
   for (let i = 0; i < n; i++) {
-    if (shared.has(i) || shared.has((i + n - 1) % n)) continue;
+    const sa = shared.has(i), sb = shared.has((i + n - 1) % n);
+    if ((sa && sb) || ((sa || sb) && !detail)) continue;          // far, only the block corners
     const a = poly[i];
-    edges.push([a[0], groundY, a[1], a[0], eaveY - BAND, a[1], 'corner']);   // stops under the eave, so it never pokes through the roof
+    edges.push([a[0], groundY, a[1], a[0], eaveY - BAND, a[1], sa || sb ? 'side' : 'corner']);   // stops under the eave, so it never pokes through the roof
   }
   return finish();
 

@@ -20,7 +20,7 @@ export const HILL_FAR = '#cbdccb';
 /** The foot of a cloud: white with a breath of the sky in it. */
 export const CLOUD_SHADE = '#dfeaf2';
 /** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
-export const INK = '#463426';
+export const INK = '#3a2a1e';   // a shade darker than Astra's sepia: the target's pen is near black-brown up close
 
 // Astra's starting palette, sampled off the look target (plan 1.3): bright cream plaster, pale terracotta.
 // They are material colours; the wash shader's light, drift and pooling bring the drawn pixels to the
@@ -75,12 +75,13 @@ export const sunDir = (sun = SUN) => {
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 2.0,       // street-side roof line (2-2.5 px near, as the look target's pen)
-  corner: 1.55,    // block corner
-  side: 1.5,       // other exposed top edges
-  ridge: 0.9,
-  fine: 0.8,       // near-ring detail: window frames, lattices, shutter battens, balcony rails
-  scallop: 0.65,   // the arc over each cover end along a near eave
+  eave: 2.1,       // street-side roof line (2-2.5 px near, as the look target's pen)
+  corner: 1.8,     // block corner, shop lintels
+  side: 1.7,       // other exposed top edges
+  ridge: 1.1,
+  frame: 1.15,     // near: the mouth of a window or a shop, its stone surround
+  fine: 0.9,       // near-ring detail: lattices, shutter battens, balcony rails
+  scallop: 0.7,    // the arc over each cover end along a near eave
 };
 
 /** A hex colour as a THREE.Color in linear working space. */
