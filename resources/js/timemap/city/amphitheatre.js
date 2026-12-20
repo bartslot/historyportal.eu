@@ -224,8 +224,9 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
   bowl.name = 'bowl';
   group.add(bowl);
 
-  // Its ink is read from far across the roofs: it keeps its strength to a kilometre.
-  const ink = createInkMesh(new Float32Array(segs), { ...uniforms, uInkFade: { value: new THREE.Vector2(1100, 3200) } }, { opacity: 0.8 });
+  // Its ink is read from far across the roofs: it keeps its strength to a kilometre, and from the far view over the
+  // whole town (3.5 km off) it still carries its outline as the houses round it do (map-landmarks.js thins it there).
+  const ink = createInkMesh(new Float32Array(segs), { ...uniforms, uInkFade: { value: new THREE.Vector2(2600, 7000) } }, { opacity: 0.8 });
   ink.name = 'amphitheatre-ink';
   group.add(ink);
   group.traverse((o) => { o.frustumCulled = false; });

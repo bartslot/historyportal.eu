@@ -227,7 +227,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
   const cityUniforms = streetTest ? createCityUniforms() : null;
   // The landmarks never wait for the houses' ground: their own fade stays at 1.
-  const landmarkLook = streetTest ? { uniforms: { ...cityUniforms, uFade: { value: 1 } } } : null;
+  const landmarkLook = streetTest ? { uniforms: { ...cityUniforms, uFade: { value: 1 }, uRise: { value: 1 } } } : null;
   const horizon = streetTest ? new THREE.Group() : null;
   if (horizon) {
     horizon.name = 'horizon';
@@ -619,7 +619,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 16;
         // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
         const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
-        group.scale.set(1, rise, 1);
+        // Each house grows from its own ground (uRise in the shaders): a scale on the whole group pressed the hills flat
+        // too, and at the town's edges the houses then stood metres under their own plots (they showed twice from afar).
+        u.uRise.value = rise;
+        group.scale.set(1, 1, 1);
         group.updateMatrixWorld(true);
         // The roofs beyond the plan belong to views along the ground (the horizon in the picture): from above they are loose boxes on the map.
         group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17);
@@ -656,7 +659,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       for (const lm of LANDMARKS) {
         if (!standsIn(lm, year)) continue;
         const mpp = metresPerPixel(lm.lat, zoom);
-        const k = iconScale(lm.length_m, mpp);
+        // Among the city's own houses a building is its true size: the icon's swelling (for the bare chart) made the
+        // Colosseum a fifth too big in the far view, over the plan it stands on.
+        const k = fabricDrawn && lm.city_look ? 1 : iconScale(lm.length_m, mpp);
         const px = ((Number(lm.length_m) || 100) * k) / mpp;   // its length on screen
         // Only a landmark in or near view is fetched and drawn.
         const at = map.project([lm.lng, lm.lat]);
@@ -673,7 +678,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const ownInk = group.getObjectByName('amphitheatre-ink');
         if (ownInk) {
           const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
-          ownInk.material.uniforms.uOpacity.value = 0.12 + 0.68 * smoothstep(4, 18, bayPx);
+          ownInk.material.uniforms.uOpacity.value = (fabricDrawn ? 0.3 : 0.12) + (fabricDrawn ? 0.5 : 0.68) * smoothstep(4, 18, bayPx);
         }
         drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
         camera.projectionMatrix = new THREE.Matrix4()

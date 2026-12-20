@@ -19,6 +19,8 @@ attribute float aWeight;
 #ifdef HIDE_NEAR
 attribute float aHid;      // index of the house an edge belongs to
 uniform sampler2D uNearFlags;
+uniform sampler2D uGroundY;
+uniform float uRise;
 #endif
 uniform float uMPerW;
 uniform vec2 uInkFade;
@@ -32,8 +34,15 @@ void main() {
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   #endif
-  vec4 a = projectionMatrix * modelViewMatrix * vec4(aStart, 1.0);
-  vec4 b = projectionMatrix * modelViewMatrix * vec4(aEnd, 1.0);
+  vec3 s0 = aStart, s1 = aEnd;
+  #ifdef HIDE_NEAR
+    // the house rises from its ground as its wash does (wash-material.js, uRise)
+    float g0 = texelFetch(uGroundY, ivec2(int(aHid + 0.5), 0), 0).r;
+    s0.y = g0 + (s0.y - g0) * uRise;
+    s1.y = g0 + (s1.y - g0) * uRise;
+  #endif
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(s0, 1.0);
+  vec4 b = projectionMatrix * modelViewMatrix * vec4(s1, 1.0);
   float eps = 1e-3;
   if (a.w < eps && b.w < eps) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   if (a.w < eps) a = mix(a, b, (eps - a.w) / (b.w - a.w));

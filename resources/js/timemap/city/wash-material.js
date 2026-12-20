@@ -57,6 +57,8 @@ export const createCityUniforms = () => ({
   uHazeCol: { value: new THREE.Color(HAZE) },
   uShadeMul: { value: shadeMultiplier() },
   uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
+  uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
+  uRise: { value: 1 },                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
 /** What full shade multiplies a colour by: SHADE_WARM, read as a filter (white paper in shade). */
@@ -86,6 +88,7 @@ varying float vShade;
 varying float vMat;
 varying vec2 vRuv;
 varying float vW;
+uniform float uRise;
 void main() {
   vec3 p = position;
   vec3 n = normal;
@@ -99,6 +102,13 @@ void main() {
   #ifdef USE_INSTANCING_COLOR
     vColor *= instanceColor.rgb;
   #endif
+  // rising out of the plan: each house (or tree) grows up from its own ground, which stays on the draped plan
+  #ifdef USE_INSTANCING
+    float g0 = instanceMatrix[3][1];
+  #else
+    float g0 = p.y - height;
+  #endif
+  p.y = g0 + (p.y - g0) * uRise;
   vec4 wp = modelMatrix * vec4(p, 1.0);
   vWorld = wp.xyz;
   vHint = mat3(modelMatrix) * n;

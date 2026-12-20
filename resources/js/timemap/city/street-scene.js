@@ -150,6 +150,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   flagTex.magFilter = flagTex.minFilter = THREE.NearestFilter;
   flagTex.needsUpdate = true;
   uniforms.uNearFlags.value = flagTex;
+  const groundTex = new THREE.DataTexture(Float32Array.from(lots.length ? lots.map((l) => l.groundY) : [0]), Math.max(1, lots.length), 1, THREE.RedFormat, THREE.FloatType);
+  groundTex.magFilter = groundTex.minFilter = THREE.NearestFilter;
+  groundTex.needsUpdate = true;
+  uniforms.uGroundY.value = groundTex;
 
   // ---- far: all houses, detail 0 ----------------------------------------------------------------------
   let farTriangles = 0, farEdges = 0, vertexBytes = 0;
@@ -404,6 +408,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       for (const p of Object.values(pools)) p.dispose();
       for (const t of Object.values(treePools)) t.pool.dispose();
       flagTex.dispose();
+      groundTex.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     },
   };
