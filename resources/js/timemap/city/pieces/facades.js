@@ -50,8 +50,9 @@ export function wallBeam(out, w, p, q, t, colour) {
 }
 
 export const SHUTTER = { w: 0.36, h: 1.15, t: 0.04 };
-/** Hinge angles a shutter leaf can stand at, degrees from shut. */
-export const SHUTTER_ANGLES = [0, 20, 90, 165];
+/** Hinge angles a shutter leaf can stand at, degrees from shut. Step 7: no leaf stands square out of the wall (90): seen
+ * along a street those were broad brown boards in a row over the eaves, with slivers of wall between (Mac review, bug 8). */
+export const SHUTTER_ANGLES = [0, 20, 150, 168];
 
 /**
  * shutter.leaf on the jamb of a window. side: -1 the left jamb, +1 the right. Returns the two batten
