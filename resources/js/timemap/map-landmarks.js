@@ -8,6 +8,7 @@ import { addStreetGround } from './city/ground-style.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges } from './city/wash-material.js';
 import { createHorizonHills } from './city/horizon.js';
+import { buildAmphitheatre } from './city/amphitheatre.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -241,7 +242,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         });
       } catch (_) { /* a style without sky support: the page background shows */ }
     };
-    if (map.isStyleLoaded?.()) sky(); else map.once('load', sky);
+    // Set now if the style takes it, and again when the map has loaded and settled: isStyleLoaded() can be
+    // false after 'load' has already fired (sources still arriving), and the sky was then never set.
+    if (map.isStyleLoaded?.()) sky();
+    map.once('load', sky);
+    map.once('idle', sky);
     // The chart's peak and forest symbols are map signs: seen from among the roofs they would stand on the
     // horizon as cut-outs. They go when the camera is down in the city and come back on the way up.
     // (The layers arrive late, so each is checked against what it shows now, not against a remembered state.)
@@ -261,6 +266,17 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const ensure = (lm) => {
     const got = loaded.get(lm.id);
     if (got) return typeof got === 'string' ? null : got;
+    // City look: a building the kit can build by code (landmarks.json `city_look`) is built, not fetched.
+    if (landmarkLook && lm.city_look?.kind === 'amphitheatre') {
+      const built = buildAmphitheatre({ length_m: lm.length_m, ...lm.city_look }, landmarkLook.uniforms);
+      built.rotation.y = -((Number(lm.bearing) || 0) * Math.PI) / 180;   // long axis to north, then to its bearing
+      const group = new THREE.Group();
+      group.add(built);
+      group.visible = false;
+      scene.add(group);
+      loaded.set(lm.id, group);
+      return group;
+    }
     loaded.set(lm.id, 'pending');
     new GLTFLoader().load(lm.model, (gltf) => {
       const group = prepare(gltf, lm, landmarkLook);
@@ -530,6 +546,18 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }
         return Number.isFinite(low) ? Math.max(0, low) : 0;
       };
+      // City look: the elevation is flattened under the building (build-city-pack --close-bbox), so the
+      // height at its middle is its floor. The ring above reaches into the valleys beyond the square and
+      // stood the building some metres into the ground.
+      const cityGround = (lm) => {
+        if (!streetTest || !map.terrain || !lm.city_look) return null;
+        for (const s of streets.values()) {
+          if (s === 'pending' || !s.dem) continue;
+          const h = s.dem(lm.lng, lm.lat);
+          if (Number.isFinite(h) && h > 0.5) return h * (terrainExag ?? 1);
+        }
+        return null;
+      };
       const globe = args?.shaderData?.variantName === 'globe';
       const mainMatrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
 
@@ -616,7 +644,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
         camera.projectionMatrix = new THREE.Matrix4()
           .fromArray(mainMatrix)
-          .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], groundAt(lm), globe)));
+          .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], cityGround(lm) ?? groundAt(lm), globe)));
         renderer.resetState();
         // Drawn over the ground, never into it: that same bump in the elevation would push up through
         // the arena. The building still hides its own far side (depth is cleared, not switched off).

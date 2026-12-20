@@ -14,7 +14,7 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
-  Polygon     block     [floors_min, floors_max, shops]   overrides the houses whose centre falls inside
+  Polygon     block     [floors_min, floors_max, shops, type]   overrides the houses whose centre falls inside
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       view      name + the same       further named cameras, written to `views` (e.g. `hero`: among the roofs)
@@ -136,6 +136,15 @@ def build(fc, proj, seed):
     edge_src = mains_road if mains else street
     dirt = unary_union([street, sq]).difference(unary_union([street, sq]).buffer(-0.5)).intersection(edge_src.buffer(0.01)).difference(sq)
 
+    # Footways: a strip of long stones along both sides of every street wide enough to have one, and the
+    # carriageway between them (its outline is the kerb).
+    SIDE = {'main': 1.0, 'street': 0.75}
+    walked = [(k, w, ln) for k, w, ln in lines if k in SIDE and w >= 4.5]
+    carriage = unary_union([ln.buffer(w / 2 - SIDE[k], cap_style=2, join_style=1, resolution=4) for k, w, ln in walked]) if walked else Polygon()
+    narrow = unary_union([ln.buffer(w / 2 + 0.05, cap_style=2, join_style=1, resolution=4) for k, w, ln in lines if not (k in SIDE and w >= 4.5)] or [Polygon()])
+    carriage = unary_union([carriage, narrow.intersection(street), sq.buffer(0.3).intersection(street)]).buffer(0)
+    sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0)
+
     # origin and camera
     first = mains[0] if mains else None
     mid = first.interpolate(first.length / 2) if first else Point(cx, cy)
@@ -166,7 +175,7 @@ def build(fc, proj, seed):
             lx, ly = proj.to_m(npr['look_at']) if npr.get('look_at') else (target.x, target.y)
             nb = math.degrees(math.atan2(lx - ng.x, ly - ng.y)) % 360
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
-    return dict(street=street, squares=sq, gardens=gd, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
+    return dict(street=street, sidewalk=sidewalk, carriage=carriage.intersection(street).simplify(0.05), squares=sq, gardens=gd, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
@@ -239,6 +248,8 @@ def main():
         'street': G(poly_only(b['street'])),
         'worn': G(poly_only(b['worn'])),
         'dirt': G(poly_only(b['dirt'], 0.05)),
+        'sidewalk': G(poly_only(b['sidewalk'], 0.3)),
+        'carriageway': G(poly_only(b['carriage'], 0.3)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
         'lots': [dict(id=l['id'], polygon=[proj.ll(p) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],

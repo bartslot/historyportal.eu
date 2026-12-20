@@ -23,7 +23,7 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
    | Polygon | `garden` | `name` | green wash, no houses, trees |
    | Polygon | `keep_out` | | nothing is built (river, hill, ruins) |
    | Polygon | `landmark` | `name`, `height_m` | a monument, no houses, throws a shadow |
-   | Polygon | `block` | `floors_min`, `floors_max`, `shops` | overrides the houses whose centre falls inside |
+   | Polygon | `block` | `floors_min`, `floors_max`, `shops`, `type` | overrides the houses whose centre falls inside (`type`: insula, domus, shop or warehouse) |
    | Polygon | `extent` | | optional: fill only inside it (default: 60 m around the streets) |
    | Point | `view` | `bearing`, `zoom`, `pitch`, `look_at` | the camera (default: middle of the first main street, towards the first landmark) |
 

@@ -206,7 +206,8 @@ def fill_blocks(land, street, rng, placed):
 
 def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
     """Floors, roof, shops and ids for filled lots. near_main(point) is the distance to the main street (near it the
-    houses are taller). blocks: [(prepared polygon, props)] with floors_min, floors_max, shops overriding the rule."""
+    houses are taller). blocks: [(prepared polygon, props)] with floors_min, floors_max, shops overriding the rule,
+    and `type` (insula | domus | shop | warehouse) setting the kind of house outright."""
     lots = []
     for i, lot in enumerate(bl):
         nm = near_main(Point(lot['pts']['F0']))
@@ -216,6 +217,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         a_, b_ = lot['pts']['F0'], lot['pts']['F1']
         shops = bool(lot['pass_no'] == 1 and rng.random() < 0.30)
         fixed = False                      # a drawn block that sets the floors keeps them
+        forced = None
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             for pp, props in blocks:
@@ -227,9 +229,12 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                     if 'shops' in props:
                         sh = props['shops']
                         shops = bool(rng.random() < sh) if isinstance(sh, (int, float)) and not isinstance(sh, bool) else bool(sh)
+                    forced = props.get('type')
                     break
         lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
         kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
+        if forced in ('insula', 'domus', 'shop', 'warehouse'):
+            kind, floors = forced, (min(floors, 2) if forced == 'domus' else max(floors, 3) if forced == 'insula' else floors)
         lots.append(dict(id=lot_id, ring=lot['ring'], type=kind,
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
                          shared=[], h=floors * 3.2 + ROOF_H[roof]))

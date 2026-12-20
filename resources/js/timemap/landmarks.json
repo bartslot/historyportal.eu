@@ -15,6 +15,7 @@
       "ground": [
         "colisand"
       ],
+      "city_look": { "kind": "amphitheatre", "width_m": 156, "height_m": 48, "bays": 80 },
       "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
     }
   ],

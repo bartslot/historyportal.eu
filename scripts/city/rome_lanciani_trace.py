@@ -121,10 +121,11 @@ street('street', 5.0, 'Vicus Capitis Africae (towards the Arch of Dolabella)', '
 street('main', 8.0, 'Via Labicana', 'paving',
        [(1690, 1432), (1800, 1432), (1900, 1447), (2000, 1478), (2100, 1515), (2200, 1545), (2300, 1572), (2400, 1600), (2500, 1628),
         (2600, 1652), (2700, 1683), (2800, 1705), (2930, 1740)])
-street('main', 6.5, 'Via Tusculana (Lanciani: "Tabernola?", under Via di S. Giovanni in Laterano)', 'paving',
+street('main', 7.5, 'Via Tusculana (Lanciani: "Tabernola?", under Via di S. Giovanni in Laterano)', 'paving',
        [(1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886), (2600, 1960),
         (2700, 2037), (2800, 2098), (2930, 2165)],
-       'The name Via Tusculana for this line is a modern convention; Lanciani writes Tabernola with a question mark.')
+       'The name Via Tusculana for this line is a modern convention; Lanciani writes Tabernola with a question mark. '
+       'Its width (7.5 m with footways) is a drawing convention of the look target, not a measurement.')
 street('street', 4.5, None, 'paving', [(2545, 1640), (2535, 1750), (2512, 1886)], 'North-south street west of S. Clemente.')
 street('street', 4.5, None, 'paving', [(2045, 2172), (2100, 2148), (2200, 2110), (2300, 2070), (2400, 2030), (2478, 1998)],
        'Lanciani: paving towards SS. Quattro Coronati ("S. Agathae in Capite Africae").')
@@ -271,6 +272,18 @@ area('keep_out', poly([(1560, 500), (2180, 505), (2150, 560), (1900, 580), (1720
 area('keep_out', poly([(2010, 1380), (2800, 1400), (2790, 1470), (2400, 1560), (2100, 1480), (2010, 1445)]))                # Oppian scarp above Via Labicana
 area('keep_out', poly([(2420, 1000), (2780, 1000), (2770, 1330), (2640, 1370), (2380, 1340), (2370, 1260)]))                # Oppian top east of the baths: unknown (horti?)
 
+# ───────────────────────────── house rules by place (all invented, as every house is) ─────────────────────────────
+# Round the Colosseum square the houses stay low, so the building's arcades show over the roofs from the hero street.
+area('block', colosseum.buffer(27.0 + 110.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=2, shops=0.8)
+area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=3, shops=0.8)
+# Two houses round a garden court beside the hero camera, as the look target has them.
+area('block', disc((2462, 1838), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
+area('block', disc((2395, 1882), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
+# The hero street: a shop street, three and four floors, a taberna in nearly every bay.
+HERO_STREET = [(1700, 1655), (1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886),
+               (2600, 1960), (2700, 2037)]
+area('block', strip(HERO_STREET, 44.0), floors_min=3, floors_max=4, shops=0.95)
+
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),
           (1030, 2520), (990, 2600), (960, 2590), (1010, 2350), (1085, 2000), (1135, 1790), (1165, 1650), (1130, 1560), (1000, 1520),
@@ -280,11 +293,21 @@ area('extent', poly(EXTENT))
 # The camera: on the Vicus Capitis Africae south-east of the Colosseum, looking down the street towards it.
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'look_at': list(COLOSSEUM), 'zoom': 17.6, 'pitch': 62},
                  'geometry': {'type': 'Point', 'coordinates': ll(1880, 1765)[:2]}})
-# The hero camera of the city builder (plan 1.2): among the roofs over the Via Tusculana, looking down its
-# straight run to the Colosseum. The eye stands 28 m up, about 485 m from the Colosseum's centre; the point
-# below is the map centre it looks at (115 m ahead of the eye). Chosen by eye over headless frames.
-FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': 280, 'zoom': 19.4, 'pitch': 76},
-                 'geometry': {'type': 'Point', 'coordinates': [12.49649, 41.8889151]}})
+# The hero camera of the city builder (plan 1.2): among the roofs over the Via Tusculana, just west of its bend,
+# looking down its straight run to the Colosseum. Given as the EYE (metres east and north of the Colosseum's
+# centre), where it looks, zoom and pitch; the point written out is the map centre that camera looks at, for a
+# viewport 941 px high (the look target's size). Chosen by eye over headless frames.
+def hero_view(east, north, bearing, zoom, pitch, viewport_h=941):
+    lat = 41.889
+    kx, ky = 111320 * math.cos(math.radians(lat)), 110574
+    d = 1.5 * viewport_h * (40075000 * math.cos(math.radians(lat))) / (512 * 2 ** zoom) * math.sin(math.radians(pitch))
+    b = math.radians(bearing)
+    return [round(COLOSSEUM[0] + (east + math.sin(b) * d) / kx, 7), round(COLOSSEUM[1] + (north + math.cos(b) * d) / ky, 7)]
+
+
+HERO = dict(east=447, north=-153, bearing=279, zoom=19.9, pitch=77)
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch']},
+                 'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 
 SOURCE = {
     'reference': 'Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in '
