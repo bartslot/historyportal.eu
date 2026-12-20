@@ -121,7 +121,9 @@ class BuildTopics extends Command
                 // for the hero picker anyway.
                 $people = [];
                 try {
-                    $people = $figures->peopleFor($sourceQid, $peopleLimit);
+                    // The most famous plus the most famous of every century, so the Explorer's
+                    // year has someone to show at 1813, not only today's celebrities.
+                    $people = $figures->peopleAcrossCenturies($sourceQid, max($peopleLimit, 30));
                 } catch (\Throwable $e) {
                     $this->newLine();
                     $this->warn("polity {$qid}: people fetch failed ({$e->getMessage()}) — keeping rulers only");
@@ -136,6 +138,17 @@ class BuildTopics extends Command
                 } catch (\Throwable $e) {
                     $this->newLine();
                     $this->warn("polity {$qid}: position-ruler fetch failed ({$e->getMessage()})");
+                }
+
+                // 2c. Every holder of the polity's top offices (king, prime minister, emperor...)
+                // with their TERM years, so the Explorer can show who led in any given year.
+                // Merged last, so term years win over the birth/death years of 2b.
+                $officeRulers = [];
+                try {
+                    $officeRulers = $figures->rulersByOffice($sourceQid);
+                } catch (\Throwable $e) {
+                    $this->newLine();
+                    $this->warn("polity {$qid}: office-holder fetch failed ({$e->getMessage()})");
                 }
 
                 // 3. Hydrate ruler details (names, wiki, sitelinks, birth/death).
@@ -157,7 +170,7 @@ class BuildTopics extends Command
                 // Merge claim-rulers + position-rulers + people, then collapse by qid: a person
                 // who is also a ruler is tagged 'ruler' and keeps whichever portrait we found.
                 $merged = [];
-                foreach (array_merge($people, $rulers, $positionRulers) as $f) {
+                foreach (array_merge($people, $positionRulers, $rulers, $officeRulers) as $f) {
                     $key = $f['qid'] ?? null;
                     if (! $key) {
                         continue;

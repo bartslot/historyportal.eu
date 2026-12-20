@@ -377,7 +377,8 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
             // Rulers + notable people of this polity (corpus), for the People tab cards. EVERY ruler
             // is sent, not the twelve most famous: the card orders them by the explorer's year
             // (people-by-year.js), and at 1813 the ruler of 1813 has to be in the list even when a
-            // modern prime minister has more Wikipedia pages. Other people: the twelve most famous.
+            // modern prime minister has more Wikipedia pages. Other people: the eighty most famous (the corpus keeps
+            // the famous of every century, see WikidataFiguresService::peopleAcrossCenturies).
             // Within each, by fame (sitelinks), which the card keeps as its tie-break.
             // The QID comes from the click payload or the stored polity.
             $qid = $request->filled('qid') ? $request->string('qid')->toString() : $p?->wikidata_id;
@@ -389,7 +390,7 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                     ->whereNotNull('name')
                     ->orderByDesc('sitelinks');
                 $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get($columns)
-                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(12)->get($columns))
+                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(80)->get($columns))
                     ->map(fn ($f) => [
                         'qid' => $f->qid,
                         'name' => $f->name,

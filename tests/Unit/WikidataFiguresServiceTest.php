@@ -86,4 +86,59 @@ class WikidataFiguresServiceTest extends TestCase
         $this->assertSame(250, $p['sitelinks']);
         $this->assertSame('https://en.wikipedia.org/wiki/Julius_Caesar', $p['wikipedia_url']);
     }
+
+    public function test_office_holders_carry_term_years_and_fall_back_to_birth_and_death(): void
+    {
+        Http::fake([
+            'query.wikidata.org/sparql*' => Http::response([
+                'results' => ['bindings' => [
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q17191'],
+                        'personLabel' => ['value' => 'William I of the Netherlands'],
+                        'from' => ['value' => '1815-03-16T00:00:00Z'],
+                        'to' => ['value' => '1840-10-07T00:00:00Z'],
+                        'born' => ['value' => '1772-08-24T00:00:00Z'],
+                        'wiki' => ['value' => 'https://en.wikipedia.org/wiki/William_I_of_the_Netherlands'],
+                        'sitelinks' => ['value' => '70'],
+                        'image' => ['value' => 'http://commons.wikimedia.org/wiki/Special:FilePath/W1.jpg'],
+                    ],
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q1'],
+                        'personLabel' => ['value' => 'Sabinus'],
+                        'born' => ['value' => '0200-01-01T00:00:00Z'],
+                        'died' => ['value' => '0240-01-01T00:00:00Z'],
+                        'sitelinks' => ['value' => '3'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $rulers = (new WikidataFiguresService)->rulersByOffice('Q55');
+
+        $this->assertSame(['Q17191', 'Q1'], array_column($rulers, 'qid'));
+        $this->assertSame('ruler', $rulers[0]['kind']);
+        $this->assertSame(1815, $rulers[0]['era_start']);   // the term, not the birth
+        $this->assertSame(1840, $rulers[0]['era_end']);
+        $this->assertSame('https://commons.wikimedia.org/wiki/Special:FilePath/W1.jpg', $rulers[0]['image_url']);
+        $this->assertSame(200, $rulers[1]['era_start']);    // no term dates: birth and death
+        $this->assertSame(240, $rulers[1]['era_end']);
+        $this->assertNull($rulers[1]['wikipedia_url']);
+    }
+
+    public function test_people_keep_the_most_famous_plus_the_most_famous_of_each_century(): void
+    {
+        $people = [];
+        foreach (range(1, 10) as $i) {
+            $people[] = ['qid' => "M{$i}", 'era_start' => 1950];   // ten famous moderns
+        }
+        foreach (range(1, 4) as $i) {
+            $people[] = ['qid' => "G{$i}", 'era_start' => 1620];   // golden age, less famous
+        }
+        $people[] = ['qid' => 'R1', 'era_start' => -60];             // 1st century BCE
+        $people[] = ['qid' => 'X1', 'era_start' => null, 'era_end' => null];
+
+        $kept = array_column(WikidataFiguresService::spreadOverCenturies($people, 3, 2), 'qid');
+
+        $this->assertSame(['M1', 'M2', 'M3', 'G1', 'G2', 'R1'], $kept);
+    }
 }

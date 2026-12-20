@@ -105,6 +105,107 @@ class WikidataFiguresService
         return $this->mapPeopleRows($this->runPeopleQuery($sparql), 'ruler');
     }
 
+    /**
+     * Notable people spread over the centuries, not only today's famous. The plain sitelinks
+     * ranking fills a modern country with living politicians and footballers, so the Explorer
+     * had nobody to show at 1813. This scans the `$scan` most famous citizens (one query, the
+     * same cost as peopleFor) and keeps the `$top` most famous plus the `$perCentury` most famous
+     * born in each century.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function peopleAcrossCenturies(string $polityQid, int $top = 30, int $perCentury = 5, int $scan = 500): array
+    {
+        return self::spreadOverCenturies($this->peopleFor($polityQid, $scan), $top, $perCentury);
+    }
+
+    /**
+     * @param  list<array<string,mixed>>  $people  sorted most famous first
+     * @return list<array<string,mixed>>
+     */
+    public static function spreadOverCenturies(array $people, int $top, int $perCentury): array
+    {
+        $keep = [];
+        $perBucket = [];
+        foreach (array_values($people) as $i => $p) {
+            $year = $p['era_start'] ?? $p['era_end'] ?? null;
+            $bucket = $year === null ? 'none' : (string) intdiv((int) $year - ($year < 0 ? 99 : 0), 100);
+            $perBucket[$bucket] = ($perBucket[$bucket] ?? 0) + 1;
+            if ($i < $top || ($bucket !== 'none' && $perBucket[$bucket] <= $perCentury)) {
+                $keep[] = $p;
+            }
+        }
+
+        return $keep;
+    }
+
+    /**
+     * Everyone who held the polity's top offices, each with the years they held it.
+     *
+     * The offices are the polity's own "office held by head of state / government" (P1906 / P1313:
+     * King of the Netherlands, Prime Minister of the Netherlands) plus any office scoped to it
+     * (P1001) that is a direct subclass of head of state, head of government, monarch, emperor,
+     * king, president, ruler or prime minister. The years are the term qualifiers (P580/P582) on
+     * the P39 statement; a holder with no term dates falls back to birth and death. Humans only
+     * (P31 Q5), so fictional prime ministers from TV series stay out. Before this, the corpus held
+     * only rulers named directly on the polity item, which for the Netherlands meant four people
+     * and no William I.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function rulersByOffice(string $polityQid, int $limit = 400): array
+    {
+        $sparql = <<<SPARQL
+        SELECT ?person ?personLabel (MIN(?start) AS ?from) (MAX(?end) AS ?to) (SAMPLE(?birth) AS ?born)
+               (SAMPLE(?death) AS ?died) (SAMPLE(?article) AS ?wiki) (SAMPLE(?sl) AS ?sitelinks) (SAMPLE(?img) AS ?image) WHERE {
+          { VALUES ?prop { wdt:P1906 wdt:P1313 } wd:{$polityQid} ?prop ?office . }
+          UNION { ?office wdt:P1001 wd:{$polityQid} ; wdt:P279 ?k .
+                  VALUES ?k { wd:Q48352 wd:Q2285706 wd:Q116 wd:Q39018 wd:Q12097 wd:Q14817 wd:Q1097498 wd:Q30461 } }
+          ?person p:P39 ?st . ?st ps:P39 ?office .
+          ?person wdt:P31 wd:Q5 ; wikibase:sitelinks ?sl .
+          OPTIONAL { ?st pq:P580 ?start . FILTER(isLiteral(?start)) }
+          OPTIONAL { ?st pq:P582 ?end . FILTER(isLiteral(?end)) }
+          OPTIONAL { ?person wdt:P569 ?birth . FILTER(isLiteral(?birth)) }
+          OPTIONAL { ?person wdt:P570 ?death . FILTER(isLiteral(?death)) }
+          OPTIONAL { ?person wdt:P18 ?img . }
+          OPTIONAL { ?article schema:about ?person ; schema:isPartOf <https://en.wikipedia.org/> . }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+        } GROUP BY ?person ?personLabel ORDER BY ?from LIMIT {$limit}
+        SPARQL;
+
+        $out = [];
+        foreach ($this->runPeopleQuery($sparql) as $r) {
+            $qid = $this->qidFromUri($r['person']['value'] ?? '');
+            if (! $qid) {
+                continue;
+            }
+            $year = fn (string $key) => isset($r[$key]['value']) ? $this->yearFromIso($r[$key]['value']) : null;
+            $from = $year('from');
+            $to = $year('to');
+            if ($from === null && $to === null) {
+                $from = $year('born');
+                $to = $year('died');
+            }
+            $image = $r['image']['value'] ?? null;
+            $out[] = [
+                'qid' => $qid,
+                'name' => $r['personLabel']['value'] ?? $qid,
+                'kind' => 'ruler',
+                'era_start' => $from,
+                'era_end' => $to,
+                'wikipedia_url' => $r['wiki']['value'] ?? null,
+                'summary' => null,
+                'sitelinks' => (int) ($r['sitelinks']['value'] ?? 0),
+                'image_url' => $image ? str_replace('http://', 'https://', $image) : null,
+                'region_lat' => null,
+                'region_lng' => null,
+                'region_label' => null,
+            ];
+        }
+
+        return $out;
+    }
+
     /** Run a people/ruler SPARQL with a short timeout (these scans time out on big polities). */
     private function runPeopleQuery(string $sparql): array
     {
