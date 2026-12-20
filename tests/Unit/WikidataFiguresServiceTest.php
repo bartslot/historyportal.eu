@@ -225,4 +225,28 @@ class WikidataFiguresServiceTest extends TestCase
         $this->assertSame(1865, $h['Q91']['death']);
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'wbgetentities'));
     }
+
+    public function test_a_living_holder_with_a_running_term_stays_open_ended(): void
+    {
+        Http::fake([
+            'query.wikidata.org/sparql*' => Http::response([
+                'results' => ['bindings' => [
+                    [
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q22686'],
+                        'personLabel' => ['value' => 'Donald Trump'],
+                        'from' => ['value' => '2017-01-20T00:00:00Z'],
+                        'to' => ['value' => '2021-01-20T00:00:00Z'],
+                        'open' => ['value' => '1'],
+                        'born' => ['value' => '1946-06-14T00:00:00Z'],
+                        'sitelinks' => ['value' => '340'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $r = (new WikidataFiguresService)->rulersByOffice('Q30')[0];
+
+        $this->assertSame(2017, $r['era_start']);
+        $this->assertNull($r['era_end']);
+    }
 }

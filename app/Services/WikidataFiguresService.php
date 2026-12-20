@@ -176,7 +176,8 @@ class WikidataFiguresService
     public function rulersByOffice(string $polityQid, int $limit = 400): array
     {
         $sparql = <<<SPARQL
-        SELECT ?person ?personLabel (MIN(?start) AS ?from) (MAX(?end) AS ?to) (SAMPLE(?birth) AS ?born)
+        SELECT ?person ?personLabel (MIN(?start) AS ?from) (MAX(?end) AS ?to)
+               (MAX(IF(BOUND(?start) && !BOUND(?end), 1, 0)) AS ?open) (SAMPLE(?birth) AS ?born)
                (SAMPLE(?death) AS ?died) (SAMPLE(?article) AS ?wiki) (SAMPLE(?sl) AS ?sitelinks) (SAMPLE(?img) AS ?image) WHERE {
           { VALUES ?prop { wdt:P1906 wdt:P1313 } wd:{$polityQid} ?prop ?office . }
           UNION { ?office wdt:P1001 wd:{$polityQid} ; wdt:P279 ?k .
@@ -204,7 +205,10 @@ class WikidataFiguresService
             }
             $year = fn (string $key) => isset($r[$key]['value']) ? $this->yearFromIso($r[$key]['value']) : null;
             $from = $year('from');
-            $to = $year('to');
+            // A term still running (start, no end) keeps the holder open-ended: MAX(end) alone
+            // closed Trump at 2021 although his second term began in 2025.
+            // Only for the living: a dead holder's start-only statement is missing data, not a term.
+            $to = ($r['open']['value'] ?? '0') === '1' && $year('died') === null ? null : $year('to');
             if ($from === null && $to === null) {
                 $from = $year('born');
                 $to = $year('died');
