@@ -51,6 +51,7 @@ class SocialPublishersTest extends TestCase
             return Http::response('', 200, ['Location' => 'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=U1']);
         });
         $post = $this->makePost('youtube');
+        $post->update(['options' => ['made_for_kids' => true]]);
 
         (new PublishSocialPost($post->id))->handle(app(\App\Services\Social\SocialOAuth::class));
 
@@ -62,6 +63,7 @@ class SocialPublishersTest extends TestCase
                 && $r['snippet']['title'] === 'Marco Polo leaves Venice #Shorts'
                 && $r['snippet']['categoryId'] === '27'
                 && $r['status']['containsSyntheticMedia'] === true
+                && $r['status']['selfDeclaredMadeForKids'] === true
                 && $r->header('X-Upload-Content-Length')[0] === '2048';
         });
         Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && strlen($r->body()) === 2048);

@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Enums\SocialPlatform;
 use App\Models\SocialAccount;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -50,7 +51,19 @@ class SocialAccounts extends Component
     public function disconnect(string $platform): void
     {
         $platform = SocialPlatform::from($platform);
-        SocialAccount::where('user_id', auth()->id())->where('platform', $platform->value)->delete();
+        $account = SocialAccount::where('user_id', auth()->id())->where('platform', $platform->value)->first();
+        if ($account === null) {
+            return;
+        }
+        if ($platform === SocialPlatform::YouTube && filled($account->refresh_token ?: $account->access_token)) {
+            // Also end the grant on Google's side, so our app leaves the teacher's Google permissions list.
+            try {
+                Http::asForm()->timeout(10)->post('https://oauth2.googleapis.com/revoke', ['token' => $account->refresh_token ?: $account->access_token]);
+            } catch (\Throwable) {
+                // Disconnecting here must work even when Google is unreachable; the key is deleted below either way.
+            }
+        }
+        $account->delete();
     }
 
     public function savePodcast(): void

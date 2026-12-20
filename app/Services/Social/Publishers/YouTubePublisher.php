@@ -41,7 +41,8 @@ final class YouTubePublisher implements Publisher
                 ],
                 'status' => [
                     'privacyStatus' => in_array($post->privacy, ['public', 'unlisted', 'private'], true) ? $post->privacy : 'public',
-                    'selfDeclaredMadeForKids' => false,
+                    // The teacher's own answer in the Share dialog (YouTube requires one for every upload, COPPA).
+                    'selfDeclaredMadeForKids' => (bool) (($post->options ?? [])['made_for_kids'] ?? false),
                     // The narration and pictures are made with AI: YouTube asks for that to be said.
                     'containsSyntheticMedia' => true,
                 ],

@@ -219,6 +219,12 @@ class SocialPublish extends Component
                 return;
             }
         }
+        if ($platform === SocialPlatform::YouTube && ! in_array($f['kids'] ?? '', ['yes', 'no'], true)) {
+            // YouTube makes every uploader say whether a video is made for kids (COPPA); never answer for the teacher.
+            $this->notice = __('Say whether this video is made for kids.');
+
+            return;
+        }
         $post = SocialPost::create([
             'social_render_id' => $render->id,
             'user_id' => auth()->id(),
@@ -227,9 +233,11 @@ class SocialPublish extends Component
             'title' => mb_substr(trim((string) ($f['title'] ?? '')), 0, 150) ?: $this->lesson->title,
             'caption' => mb_substr(trim((string) ($f['caption'] ?? '')), 0, $platform->captionLimit()),
             'privacy' => (string) ($f['privacy'] ?? '') ?: null,
-            'options' => $platform === SocialPlatform::TikTok
-                ? ['comment' => (bool) ($f['comment'] ?? true), 'duet' => (bool) ($f['duet'] ?? false), 'stitch' => (bool) ($f['stitch'] ?? false)]
-                : null,
+            'options' => match ($platform) {
+                SocialPlatform::TikTok => ['comment' => (bool) ($f['comment'] ?? true), 'duet' => (bool) ($f['duet'] ?? false), 'stitch' => (bool) ($f['stitch'] ?? false)],
+                SocialPlatform::YouTube => ['made_for_kids' => ($f['kids'] ?? '') === 'yes'],
+                default => null,
+            },
         ]);
         PublishSocialPost::dispatch($post->id);
         $this->tiktokConsent = false;
@@ -327,6 +335,8 @@ class SocialPublish extends Component
             'comment' => true,
             'duet' => false,
             'stitch' => false,
+            // YouTube: "made for kids" has no default, the teacher answers it.
+            'kids' => '',
         ];
     }
 

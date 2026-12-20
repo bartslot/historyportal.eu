@@ -206,6 +206,23 @@
                                                         <option value="private">{{ __('Private') }}</option>
                                                     </select>
                                                 </label>
+                                                @if ($platform === 'youtube')
+                                                    <fieldset class="mt-3" data-youtube-kids>
+                                                        <legend class="text-sm text-slate-200">{{ __('Is this video made for kids?') }}</legend>
+                                                        <div class="mt-1 flex gap-4 text-sm text-slate-200">
+                                                            <label class="flex items-center gap-2"><input type="radio" value="yes" wire:model="fields.youtube.kids" class="radio radio-xs" />{{ __('Yes, it is made for kids') }}</label>
+                                                            <label class="flex items-center gap-2"><input type="radio" value="no" wire:model="fields.youtube.kids" class="radio radio-xs" />{{ __('No') }}</label>
+                                                        </div>
+                                                        <p class="mt-1 text-xs text-panel-hint">{{ __('YouTube asks this by law. Made for kids turns off comments and personalised ads.') }}</p>
+                                                    </fieldset>
+                                                    <p class="mt-3 text-xs text-panel-hint">{{ __('Labelled as AI-generated content.') }}</p>
+                                                    <p class="mt-2 text-xs text-slate-300" data-youtube-terms>
+                                                        {!! __('By sharing, you agree to YouTube\'s :terms. See also the :privacy.', [
+                                                            'terms' => '<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" class="link">'.e(__('Terms of Service')).'</a>',
+                                                            'privacy' => '<a href="https://policies.google.com/privacy" target="_blank" rel="noopener" class="link">'.e(__('Google Privacy Policy')).'</a>',
+                                                        ]) !!}
+                                                    </p>
+                                                @endif
                                             @elseif ($platform === 'tiktok')
                                                 @if (! empty($tiktok['error']))
                                                     <p class="mt-2 text-xs text-error">{{ $tiktok['error'] }}</p>

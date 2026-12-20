@@ -40,6 +40,16 @@
                 </li>
             @endforeach
         </ul>
+        @if (\App\Enums\SocialPlatform::YouTube->isSetUp())
+            <p class="-mt-2 text-xs text-panel-hint" data-youtube-terms>
+                {!! __('YouTube: connecting means you agree to the :terms and the :privacy. Disconnect deletes our access key; you can also remove it on your :permissions.', [
+                    'terms' => '<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" class="link">'.e(__('YouTube Terms of Service')).'</a>',
+                    'privacy' => '<a href="https://policies.google.com/privacy" target="_blank" rel="noopener" class="link">'.e(__('Google Privacy Policy')).'</a>',
+                    'permissions' => '<a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener" class="link">'.e(__('Google account permissions page')).'</a>',
+                ]) !!}
+                <a href="{{ route('privacy') }}" class="link">{{ __('Our privacy policy') }}</a>
+            </p>
+        @endif
 
         {{-- Spotify: no upload API, so a podcast feed of this teacher's own that Spotify reads. --}}
         @php $spotify = $accounts->get('spotify'); @endphp

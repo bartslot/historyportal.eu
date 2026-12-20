@@ -171,4 +171,32 @@ class PodcastAndShortTest extends TestCase
         $this->actingAs(User::factory()->create());
         Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])->assertForbidden();
     }
+
+    public function test_youtube_asks_made_for_kids_and_shows_its_terms(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->teacher);
+        SocialAccount::create(['user_id' => $this->teacher->id, 'platform' => 'youtube', 'name' => 'History Portal', 'access_token' => 't', 'expires_at' => now()->addDay()]);
+        Storage::disk('public')->put('lessons/x/short.mp4', 'v');
+        SocialRender::create(['lesson_id' => $this->lesson->id, 'user_id' => $this->teacher->id, 'format' => 'short', 'status' => 'ready', 'path' => 'lessons/x/short.mp4']);
+        Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])
+            ->dispatch('social:open')->call('toShare')
+            ->call('pick', 'youtube')->assertSee('Is this video made for kids?')->assertSee('https://www.youtube.com/t/terms', false)
+            ->call('share')->assertSet('notice', 'Say whether this video is made for kids.')
+            ->set('fields.youtube.kids', 'yes')
+            ->call('share')->assertSet('notice', 'Sent to YouTube.');
+        $this->assertSame(['made_for_kids' => true], SocialPost::firstOrFail()->options);
+    }
+
+    public function test_disconnecting_youtube_deletes_the_key_and_revokes_it_at_google(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['oauth2.googleapis.com/revoke' => \Illuminate\Support\Facades\Http::response('', 200)]);
+        $this->actingAs($this->teacher);
+        SocialAccount::create(['user_id' => $this->teacher->id, 'platform' => 'youtube', 'name' => 'me', 'access_token' => 'a', 'refresh_token' => '1//r']);
+
+        Livewire::test(\App\Livewire\SocialAccounts::class)->call('disconnect', 'youtube');
+
+        $this->assertSame(0, SocialAccount::count());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->url() === 'https://oauth2.googleapis.com/revoke' && $r['token'] === '1//r');
+    }
 }
