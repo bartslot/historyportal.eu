@@ -1,76 +1,133 @@
 import * as THREE from 'three';
-import { PAPER, SHADOW_TINT, sunDir } from './palette.js';
+import { HAZE, SHADE_WARM, sunDir } from './palette.js';
 
-// The watercolour wash for everything generated: houses, roofs, trees. One ShaderMaterial, opaque,
-// depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
-// converts hex) and the shader adds, in linear space:
+// The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
+// opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
+// converts hex), times the instance colour on instanced pieces, and the shader adds, in linear space:
 //   - flat normals from screen derivatives of the world position (sign-checked against the stored
 //     normal, so it is outward whatever the projection does),
-//   - three soft light steps from SUN, the shade side mixed with a cool tint,
-//   - painted shadow from the per-vertex `shade` (0..1) attribute, same cool tint,
-//   - pooling of pigment at the foot of walls from the `height` attribute (metres above the ground),
+//   - three soft light steps from the sun; shade is WARM and only a little darker, as in the look target
+//     (shaded plaster #f9e0bb against #fcf1df lit); the cool grey belongs to cast shadows on the ground,
+//   - painted shadow from the per-vertex `shade` (0..1) attribute, the same warm shade,
+//   - a little pooling of pigment at the foot of walls from the `height` attribute (metres above the ground),
 //   - the neighbourhood drift of map-landmarks.js, from world x, y, z,
-//   - a fade to paper with distance: smoothstep(1.3, 3.0, w / uCenterW),
+//   - the ROOF FIELD on vertices marked `mat` = 1: rounded tile courses drawn in roof-local metres (`ruv`:
+//     x along the eave, y up the slope from the eave, in 1/64 m), every TILE_W across and TILE_COURSE up.
+//     It fades out by its size on screen (a course under about 2.5 px is gone), so far roofs stay calm,
+//   - haze by distance in METRES (uMPerW turns clip w into metres): full colour to uHaze.x, pale haze by uHaze.y,
 //   - a screen-hash dither fade-in driven by uFade (0 = nothing, 1 = fully there).
 // It ends with colorspace_fragment, so the canvas gets sRGB exactly as the landmarks' Lambert material does.
 
-const WASH = 0.07;     // same constants as map-landmarks.js
-const POOL = 0.12;
+const WASH = 0.045;
+const POOL = 0.06;
+/** Roof tile module in metres: about 1.3 times a real tegula, as the target draws it (plan, change 19). */
+export const TILE_W = 0.6;
+export const TILE_COURSE = 0.5;
+/** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
+export const RUV_Q = 64;
+/** Values of the `mat` attribute. */
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5 };
 
-/** Uniforms shared by wash and ink materials. Set uCenterW, uPx, uResolution, uFade every frame. */
+/** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
+export const HAZE_M = [400, 1800];
+export const INK_FADE_M = [300, 700];
+
+/**
+ * Fade distances for a camera whose centre point is `centreM` metres from the eye. Close in they are the
+ * fixed metres above; far out (a map view from kilometres up) they scale with the camera, so the whole
+ * town is never inside the haze.
+ */
+export const fadeRanges = (centreM) => ({
+  haze: [Math.max(HAZE_M[0], centreM * 1.3), Math.max(HAZE_M[1], centreM * 3.0)],
+  ink: [Math.max(INK_FADE_M[0], centreM * 1.2), Math.max(INK_FADE_M[1], centreM * 2.6)],
+});
+
+/** Uniforms shared by wash and ink materials. Set uCenterW, uMPerW, uHaze, uInkFade, uPx, uResolution, uFade every frame. */
 export const createCityUniforms = () => ({
-  uCenterW: { value: 1e9 },                          // clip-space w of the map centre on the ground; 1e9 = no fade
+  uCenterW: { value: 1e9 },                          // clip-space w of the map centre on the ground
+  uMPerW: { value: 0 },                              // metres per unit of clip w; 0 = no haze, no ink fade
+  uHaze: { value: new THREE.Vector2(...HAZE_M) },
+  uInkFade: { value: new THREE.Vector2(...INK_FADE_M) },
   uPx: { value: 1 },                                 // ink width scale in CSS-ish pixels
   uResolution: { value: new THREE.Vector2(1, 1) },   // drawing buffer size in pixels
   uFade: { value: 1 },                               // dither fade-in 0..1
   uSunDir: { value: sunDir() },
-  uPaper: { value: new THREE.Color(PAPER) },
-  uCool: { value: new THREE.Color(SHADOW_TINT) },
+  uHazeCol: { value: new THREE.Color(HAZE) },
+  uShadeMul: { value: shadeMultiplier() },
+  uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
 });
+
+/** What full shade multiplies a colour by: SHADE_WARM, read as a filter (white paper in shade). */
+export function shadeMultiplier(hex = SHADE_WARM) {
+  const c = new THREE.Color(hex);   // linear
+  return new THREE.Vector3(c.r, c.g, c.b);
+}
 
 const VERT = /* glsl */`
 attribute float height;
 attribute float shade;
+attribute float mat;
+attribute vec2 ruv;
 #ifdef VARIANTS
 attribute float vid;       // which crown variant a vertex belongs to
 attribute float iVariant;  // which variant an instance wears
+#endif
+#ifdef HIDE_NEAR
+attribute float hid;       // index of the house a vertex belongs to
+uniform sampler2D uNearFlags;
 #endif
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
 varying float vHeight;
 varying float vShade;
+varying float vMat;
+varying vec2 vRuv;
 varying float vW;
 void main() {
   vec3 p = position;
   vec3 n = normal;
+  vec2 uv2 = ruv / ${RUV_Q.toFixed(1)};
+  vColor = color;
   #ifdef USE_INSTANCING
     p = (instanceMatrix * vec4(p, 1.0)).xyz;
     n = mat3(instanceMatrix) * n;
+    uv2 *= vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));   // a stretched run keeps its joints in metres
   #endif
-  vWorld = p;
-  vHint = n;
-  vColor = color;
+  #ifdef USE_INSTANCING_COLOR
+    vColor *= instanceColor.rgb;
+  #endif
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorld = wp.xyz;
+  vHint = mat3(modelMatrix) * n;
   vHeight = height;
   vShade = shade;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vMat = mat;
+  vRuv = uv2;
+  gl_Position = projectionMatrix * viewMatrix * wp;
   #ifdef VARIANTS
     if (abs(vid - iVariant) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // not this instance's crown: off screen
+  #endif
+  #ifdef HIDE_NEAR
+    if (texelFetch(uNearFlags, ivec2(int(hid + 0.5), 0), 0).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #endif
   vW = gl_Position.w;
 }`;
 
 const FRAG = /* glsl */`
-uniform float uCenterW;
+uniform float uMPerW;
+uniform vec2 uHaze;
 uniform float uFade;
 uniform vec3 uSunDir;
-uniform vec3 uPaper;
-uniform vec3 uCool;
+uniform vec3 uHazeCol;
+uniform vec3 uShadeMul;
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
 varying float vHeight;
 varying float vShade;
+varying float vMat;
+varying vec2 vRuv;
 varying float vW;
 
 float drift(vec3 q) {
@@ -88,26 +145,50 @@ void main() {
   if (dot(fn, vHint) < 0.0) fn = -fn;
 
   float d = dot(fn, normalize(uSunDir));
-  float s1 = smoothstep(-0.05, 0.18, d);
-  float s2 = smoothstep(0.38, 0.62, d);
-  float light = mix(mix(0.78, 0.9, s1), 1.0, s2);   // the target keeps shaded plaster warm and light
+  float s1 = smoothstep(-0.3, 0.1, d);       // the sun stands at 50 degrees: a wall that looks north or west is lit
+  float s2 = smoothstep(0.15, 0.42, d);
+  float unlit = 1.0 - mix(mix(0.0, 0.55, s1), 1.0, s2);
 
-  vec3 col = vColor * (1.0 + ${WASH.toFixed(2)} * drift(vWorld));
-  // Tile courses on pitched roofs, close up only: a few fine strokes, as the look target suggests.
-  float pitched = step(0.35, fn.y) * step(fn.y, 0.985);
-  float near = 1.0 - smoothstep(0.5, 1.1, vW / max(uCenterW, 1e-6));
-  float course = 1.0 - smoothstep(0.0, 0.09, fract(vWorld.y / 0.42));
-  col *= 1.0 - 0.10 * pitched * near * course;
+  vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
+
+  if (abs(vMat - 1.0) < 0.5) {
+    // The roof field: rounded tiles, one per cell, their lower ends a scalloped line across the slope.
+    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${TILE_COURSE.toFixed(2)});
+    vec2 fw = max(fwidth(t), vec2(1e-5));
+    float seeU = smoothstep(2.5, 6.0, 1.0 / fw.x);       // a tile's width, in pixels
+    float seeV = smoothstep(2.5, 6.0, 1.0 / fw.y);       // a course, in pixels
+    float fx = fract(t.x + 0.5) - 0.5;                    // 0 on the crown of a tile, +-0.5 between two
+    float fy = fract(t.y);
+    float lip = 0.10 + 0.30 * (4.0 * fx * fx);           // the tile's rounded lower end
+    float dv = (fy - lip) / fw.y;                         // pixels above the lip line
+    float dvUp = (fy + 1.0 - lip) / fw.y;                 // the same line of the course below, seen from the top of a cell
+    float stroke = 1.0 - smoothstep(0.5, 1.5, min(abs(dv), abs(dvUp)));
+    float under = smoothstep(-0.34, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
+    float joint = 1.0 - smoothstep(0.4, 1.3, (0.5 - abs(fx)) / fw.x);       // between two tiles
+    float crown = cos(fx * 6.2832);                                         // light on the round of the tile
+    float tint = hash(floor(vec2(t.x + 0.5, t.y - lip + 1.0))) - 0.5;       // tile to tile
+    float see = min(seeU, seeV);
+    col *= 1.0 + see * (0.045 * crown + 0.07 * tint);
+    col *= 1.0 - see * 0.07 * under;
+    col = mix(col, col * vec3(0.66, 0.52, 0.46), see * 0.6 * stroke);
+    col = mix(col, col * vec3(0.74, 0.62, 0.56), seeU * seeV * 0.35 * joint);
+  } else if (abs(vMat - 5.0) < 0.5) {
+    // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
+    float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
+    float fw = max(fwidth(t), 1e-5);
+    float see = smoothstep(2.5, 6.0, 1.0 / fw);
+    float f = fract(t);
+    float joint = 1.0 - smoothstep(0.5, 1.5, min(f, 1.0 - f) / fw);
+    col = mix(col, col * vec3(0.62, 0.50, 0.46), see * 0.7 * joint);
+  }
+
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  col *= light;
-  // cool the shade: the unlit side and the painted shadows lean towards violet-grey
-  float cool = clamp((1.0 - s1) * 0.45 + (1.0 - s2) * 0.1 + vShade * 0.45, 0.0, 0.6);
-  vec3 tint = uCool / max(max(uCool.r, uCool.g), uCool.b);   // hue of the tint, full brightness
-  // half the tint's hue only: shade leans cool, it doesn't turn lilac
-  col = mix(col, col * mix(vec3(1.0), tint, 0.35) * 0.92, cool);
+  // warm shade: the unlit side and the painted shadows lean to ochre and lose a little light
+  float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
+  col *= mix(vec3(1.0), uShadeMul, sh);
 
-  float far = smoothstep(1.3, 3.0, vW / max(uCenterW, 1e-6));
-  col = mix(col, uPaper, far);
+  float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
+  col = mix(col, uHazeCol, haze * 0.92);
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -115,7 +196,9 @@ void main() {
 
 /**
  * @param {ReturnType<typeof createCityUniforms>} [uniforms] share these with the ink material
- * @param {{variants?: boolean}} [opts] variants: vertices carry `vid`, instances `iVariant` (trees.js)
+ * @param {{variants?: boolean, hideNear?: boolean}} [opts] variants: vertices carry `vid`, instances `iVariant`
+ *   (trees.js). hideNear: vertices carry `hid`, and a house whose texel in uNearFlags is set is not drawn
+ *   (the near ring draws it in detail instead).
  */
 export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
   const m = new THREE.ShaderMaterial({
@@ -128,6 +211,8 @@ export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
     depthWrite: true,
     depthTest: true,
   });
-  if (opts.variants) m.defines = { VARIANTS: '' };
+  m.defines = {};
+  if (opts.variants) m.defines.VARIANTS = '';
+  if (opts.hideNear) m.defines.HIDE_NEAR = '';
   return m;
 }

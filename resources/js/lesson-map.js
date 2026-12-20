@@ -194,8 +194,10 @@ export function renderLessonMap (el, opts = {}) {
   // The 3D landmarks layer (timemap/map-landmarks.js), added with the close-up coast.
   let landmarks = null
   // With them a teacher can come down to the building itself (the Colosseum is ~190 m: ~400 px here).
-  // ?lookTest=street (M0 street look test) needs 18.5: at 17 a 5 m street is about 11 px wide.
-  const LANDMARK_MAX_ZOOM = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search) ? 18.5 : 17
+  // ?lookTest=street (city builder look test) goes down among the roofs: zoom 20, and a pitch of up to 80
+  // so the sky shows over the city (the hero camera of the plan: zoom 19.2-19.6, pitch 74-77).
+  const STREET_LOOK = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search)
+  const LANDMARK_MAX_ZOOM = STREET_LOOK ? 20 : 17
   const maxZoomFor = () => Math.max(detailCoast ? (landmarks ? LANDMARK_MAX_ZOOM : DETAIL_MAX_ZOOM) : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.
@@ -320,6 +322,7 @@ export function renderLessonMap (el, opts = {}) {
     pitch: opening.pitch ?? 0,
     // A labels fit (or the writer's camera) may frame a region closer than the atlas default (see LABELS_MAX_ZOOM).
     maxZoom: maxZoomFor(),
+    ...(STREET_LOOK ? { maxPitch: 80 } : {}),
     // A voyage revisits the same water on the way out and the way home, and the default cache is
     // small enough that a long crossing evicts the tiles the return leg is about to want — which
     // shows up as the sea reloading in a place the class has already been.

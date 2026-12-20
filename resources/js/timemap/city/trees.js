@@ -5,8 +5,8 @@ import { seeded } from './house-kit.js';
 
 // Low-poly trees of the Roman street: the umbrella pine (flat wide crown on a tall bare trunk) and
 // the cypress (tall narrow spindle). Unit height 1 (y 0..1); an instance scales by height_m.
-// Three crown variants per species live in ONE geometry (vertex attribute `vid`) and each instance
-// picks one (`iVariant`), so there are two InstancedMeshes in all, no ink, wash colours.
+// Three crown variants per species, each its own geometry and its own InstancedMesh (up to six draw
+// calls), so only the crowns that show are submitted. No ink, wash colours.
 
 const NOMINAL_M = 14;   // heights fed to the wash for pooling assume a tree about this tall
 
@@ -89,31 +89,34 @@ function addVariant(b, species, variant) {
 }
 
 /**
- * Geometry for one species with its three crown variants in one buffer. `triangles` is per variant.
+ * Geometry for one species. With `variant` (0..2) only that crown; without, all three in one buffer
+ * (vertex attribute `vid` tells them apart). `triangles` is per variant either way.
  * @param {'pine'|'cypress'} species
+ * @param {number} [variant]
  */
-export function buildTreeGeometry(species) {
+export function buildTreeGeometry(species, variant) {
   const b = builder();
-  for (let v = 0; v < 3; v++) addVariant(b, species, v);
+  const list = Number.isInteger(variant) ? [variant] : [0, 1, 2];
+  for (const v of list) addVariant(b, species, v);
   const { geometry, triangles } = b.finish();
-  return { geometry, triangles: triangles / 3 };
+  if (list.length === 1) geometry.deleteAttribute('vid');
+  return { geometry, triangles: triangles / list.length };
 }
 
 /**
- * Two InstancedMeshes (pine, cypress) from tree records placed in local metres.
+ * One InstancedMesh per species and crown variant that occurs, from tree records placed in local metres.
  * @param {Array<{x:number, y:number, z:number, species:string, height_m:number, variant?:number, rot?:number}>} trees
  * @param {ReturnType<typeof createCityUniforms>} uniforms shared with houses and ink
  * @returns {{meshes: THREE.InstancedMesh[], triangles: number}}
  */
 export function createTreeMeshes(trees, uniforms = createCityUniforms()) {
-  const material = createWashMaterial(uniforms, { variants: true });
+  const material = createWashMaterial(uniforms);
   const meshes = [];
   let triangles = 0;
-  for (const species of ['pine', 'cypress']) {
-    const list = trees.filter((t) => (t.species === 'cypress' ? 'cypress' : 'pine') === species);
+  for (const [species, variant] of [['pine', 0], ['pine', 1], ['pine', 2], ['cypress', 0], ['cypress', 1], ['cypress', 2]]) {
+    const list = trees.filter((t) => (t.species === 'cypress' ? 'cypress' : 'pine') === species && (t.variant ?? 0) % 3 === variant);
     if (!list.length) continue;
-    const { geometry, triangles: per } = buildTreeGeometry(species);
-    geometry.setAttribute('iVariant', new THREE.InstancedBufferAttribute(Float32Array.from(list.map((t) => (t.variant ?? 0) % 3)), 1));
+    const { geometry, triangles: per } = buildTreeGeometry(species, variant);
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
@@ -125,7 +128,7 @@ export function createTreeMeshes(trees, uniforms = createCityUniforms()) {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.frustumCulled = false;
-    mesh.name = `trees-${species}`;
+    mesh.name = `trees-${species}-${variant}`;
     meshes.push(mesh);
     triangles += per * list.length;
   }

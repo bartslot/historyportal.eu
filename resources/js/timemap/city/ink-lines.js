@@ -3,6 +3,8 @@ import { INK } from './palette.js';
 import { createCityUniforms } from './wash-material.js';
 
 // Ink for the generated city: one instanced mesh, one instance per edge, a screen-space-width quad.
+// It fades out by distance in metres (uInkFade, with uMPerW turning clip w into metres), so fine lines
+// stop before they would shimmer, and never before the houses in front of the eye.
 // The vertex shader projects both ends, offsets the quad sideways in pixels (so a line stays thin
 // at any zoom), thins it with distance (weight x uPx x clamp(uCenterW / w, 0.35, 1)), nudges it
 // towards the camera so it sits on the wall rather than inside it, and passes a fade. The nudge is a
@@ -14,6 +16,12 @@ const VERT = /* glsl */`
 attribute vec3 aStart;
 attribute vec3 aEnd;
 attribute float aWeight;
+#ifdef HIDE_NEAR
+attribute float aHid;      // index of the house an edge belongs to
+uniform sampler2D uNearFlags;
+#endif
+uniform float uMPerW;
+uniform vec2 uInkFade;
 uniform float uPx;
 uniform float uCenterW;
 uniform vec2 uResolution;
@@ -21,6 +29,9 @@ uniform float uDepthBias;
 varying float vFade;
 varying float vW;
 void main() {
+  #ifdef HIDE_NEAR
+    if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
+  #endif
   vec4 a = projectionMatrix * modelViewMatrix * vec4(aStart, 1.0);
   vec4 b = projectionMatrix * modelViewMatrix * vec4(aEnd, 1.0);
   float eps = 1e-3;
@@ -37,7 +48,7 @@ void main() {
   float t = position.x;                      // 0 at start, 1 at end
   vec4 p = mix(a, b, t);
   float w = p.w;
-  float width = aWeight * uPx * clamp(uCenterW / w, 0.35, 1.0);
+  float width = aWeight * uPx * clamp(uCenterW / w, 0.4, 1.0);
   vec2 off = nrm * position.y * width * 0.5 + dir * (t * 2.0 - 1.0) * width * 0.5;
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
@@ -49,7 +60,7 @@ void main() {
   float z = p.z / p.w - abs(c) * uDepthBias / w;
   gl_Position = vec4(ndc * w, z * w, w);
   vW = w;
-  vFade = 1.0 - smoothstep(1.2, 2.6, w / max(uCenterW, 1e-6));
+  vFade = uMPerW > 0.0 ? 1.0 - smoothstep(uInkFade.x, uInkFade.y, w * uMPerW) : 1.0;
 }`;
 
 const FRAG = /* glsl */`
@@ -70,9 +81,10 @@ void main() {
 /**
  * @param {Array<[number,number,number,number,number,number,number]>|Float32Array} segments
  *        ax,ay,az,bx,by,bz,weight per edge (flat Float32Array of 7 per edge also accepted)
+ * @param {Float32Array|Uint16Array} [hids] one house index per edge, for a mesh that hides near houses
  * @returns {THREE.InstancedBufferGeometry}
  */
-export function buildInkGeometry(segments) {
+export function buildInkGeometry(segments, hids) {
   const flat = segments instanceof Float32Array ? segments : Float32Array.from(segments.flat());
   const count = Math.floor(flat.length / 7);
   const g = new THREE.InstancedBufferGeometry();
@@ -83,6 +95,7 @@ export function buildInkGeometry(segments) {
   g.setAttribute('aStart', new THREE.InterleavedBufferAttribute(buf, 3, 0));
   g.setAttribute('aEnd', new THREE.InterleavedBufferAttribute(buf, 3, 3));
   g.setAttribute('aWeight', new THREE.InterleavedBufferAttribute(buf, 1, 6));
+  if (hids) g.setAttribute('aHid', new THREE.InstancedBufferAttribute(hids, 1));
   g.instanceCount = count;
   return g;
 }
@@ -90,7 +103,8 @@ export function buildInkGeometry(segments) {
 /**
  * @param {Array|Float32Array} segments see buildInkGeometry
  * @param {ReturnType<typeof createCityUniforms>} [uniforms] shared with the wash material
- * @param {{opacity?: number, depthBias?: number}} [opts] depthBias: fraction of the distance the ink is pulled forward
+ * @param {{opacity?: number, depthBias?: number, hids?: Float32Array|Uint16Array}} [opts] depthBias: fraction of the
+ *   distance the ink is pulled forward. hids: house index per edge; edges of a house flagged in uNearFlags are not drawn
  * @returns {THREE.Mesh} one draw call
  */
 export function createInkMesh(segments, uniforms = createCityUniforms(), opts = {}) {
@@ -108,7 +122,8 @@ export function createInkMesh(segments, uniforms = createCityUniforms(), opts = 
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const mesh = new THREE.Mesh(buildInkGeometry(segments), material);
+  if (opts.hids) material.defines = { HIDE_NEAR: '' };
+  const mesh = new THREE.Mesh(buildInkGeometry(segments, opts.hids), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
   return mesh;

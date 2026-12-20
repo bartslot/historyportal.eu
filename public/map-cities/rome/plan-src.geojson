@@ -5945,6 +5945,23 @@
      41.8891816
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "view",
+    "name": "hero",
+    "bearing": 280,
+    "zoom": 19.4,
+    "pitch": 76
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.49649,
+     41.8889151
+    ]
+   }
   }
  ]
 }

@@ -3,6 +3,9 @@ import {
   PLASTER, PLASTER_RARE, ROOF, WINDOW, OPENING_DEEP, TIMBER, TIMBER_DARK, BRICK, TERRACE, LINEN, IMPLUVIUM,
   GARDEN_DEEP, PAVING, STONE, TREE_CROWN,
 } from './palette.js';
+import { MAT } from './wash-material.js';
+import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
+import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -15,6 +18,15 @@ import {
 // street, v into the lot), low pitched with an eave overhang. Pure: same lot + seed, same house. No scene
 // graph; returns plain typed arrays that street-scene.js merges into one mesh, plus classed ink edges.
 //
+// Every vertex carries `mat` (wash-material.js MAT) and roofs carry `ruv`, roof-local metres from the
+// middle of the eave (x along it, y up the slope): the wash draws the tile courses from them.
+//
+// Two levels of detail, the same house either way (every choice is drawn from the seed before anything is
+// emitted): detail 0 is the far house, windows and a plain balcony painted on the wall. Detail 1 is the
+// near ring: windows and the balcony door are real recesses cut in the wall, and the house hands back
+// `pieces`, placements of the instanced kit (pieces/*.js): eave units along every exposed eave, cover
+// tiles on ridges, hips and verges, antefixes on a domus, shutters, sills and a braced timber balcony.
+//
 // Frame: local metres, x east, y up, z south (see modelMatrix in map/maplibre-compat.js).
 
 export const FLOOR_H = 3.2;
@@ -25,6 +37,9 @@ export const SKIRT = 1.5;        // walls reach this far below the ground point,
 export const RECESS = 0.5;       // depth of a taberna or door reveal
 export const COURT_AREA = 350;   // an insula lot larger than this gets an inner court
 export const TYPES = ['insula', 'domus', 'shop', 'warehouse'];
+export const WINDOW_RECESS = 0.12;   // depth of a window reveal in the near ring
+export const WINDOW_W = 0.72, WINDOW_H = 1.15;
+export const SHUTTER_SHARE = 0.45;   // of windows
 const LIFT = 0.04;               // painted quads (windows) stand this far in front of the wall
 const BAND = 0.45;               // the darker wash under the eaves
 const MAX_RISE = 3.0;            // a very deep roof flattens rather than towering
@@ -97,12 +112,21 @@ export function inferType(lot, m) {
  * @param {number} groundY y of the ground at the door, metres
  * @param {number[]|undefined} wallShade 0..1 per polygon edge: how far into painted shadow that wall lies
  * @param {() => number} [rand]
+ * @param {{detail?: 0|1, eaves?: boolean}} [opts] detail 1: the near ring (see above). eaves: false leaves the
+ *          eave units and antefixes out (a near house too far off for them to read)
  * @returns {{positions:Float32Array, normals:Float32Array, colors:Float32Array, heights:Float32Array,
- *            shades:Float32Array, edges:Array<[number,number,number,number,number,number,string]>, triangles:number,
+ *            shades:Float32Array, mats:Float32Array, ruvs:Float32Array,
+ *            edges:Array<[number,number,number,number,number,number,string]>, triangles:number,
  *            type:string, openings:Array<{center:number[], normal:number[], width:number, kind:string}>,
- *            features:string[]}}
+ *            features:string[], windows:number, shutters:number,
+ *            pieces:{eave:number[], imbrex:number[], antefix:number[], box:number[]}}}
+ *            pieces: flat instance records (pieces/geometry.js), empty at detail 0
  */
-export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)) {
+export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1), opts = {}) {
+  const detail = opts.detail ? 1 : 0;
+  const wantEaves = detail === 1 && opts.eaves !== false;
+  // Shutters draw from their own stream, so adding them moved no other choice of the house.
+  const randS = seeded((((lot.seed ?? 1) >>> 0) ^ 0x9e3779b9) >>> 0);
   const m = lotMetrics(lot);
   const { poly, n, street, cx, cz } = m;
   const type = TYPES.includes(lot.type) ? lot.type : inferType(lot, m);
@@ -115,51 +139,67 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // Colours. A warehouse and one insula in seven show brick; one house in eight an ochre or red finish.
   const plaster = new THREE.Color(rand() < 0.125 ? PLASTER_RARE[Math.floor(rand() * PLASTER_RARE.length)] : PLASTER[Math.floor(rand() * PLASTER.length)]);
   const roofBase = new THREE.Color(ROOF[Math.floor(rand() * ROOF.length)]).multiplyScalar(0.93 + rand() * 0.12);   // age and warmth
-  const tiles = (c) => ({ eave: c.clone().multiplyScalar(1.05), ridge: c.clone().multiplyScalar(0.86) });
+  const tiles = (c) => ({ eave: c.clone().multiplyScalar(1.03), ridge: c.clone().multiplyScalar(0.94) });   // an even, pale wash
   const tileA = tiles(roofBase), tileB = tiles(roofBase.clone().multiplyScalar(0.94 + rand() * 0.1));
   const pitch = PITCH_MIN + rand() * (PITCH_MAX - PITCH_MIN);
   const brick = new THREE.Color(BRICK).multiplyScalar(0.95 + rand() * 0.1);
   const brickBase = type === 'warehouse' ? rand() < 0.6 : type === 'insula' && rand() < 0.15;
   const wallCol = type === 'warehouse' && brickBase ? brick : plaster;
   const baseCol = brickBase ? brick : plaster;                 // the ground floor of the street wall
-  const bandCol = wallCol.clone().multiplyScalar(0.8);         // under the eaves
-  const reveal = baseCol.clone().multiplyScalar(0.78);
-  const soffit = baseCol.clone().multiplyScalar(0.66);
+  const bandCol = wallCol.clone().multiplyScalar(0.88);        // under the eaves
+  const reveal = baseCol.clone().multiplyScalar(0.88);
+  const soffit = baseCol.clone().multiplyScalar(0.74);
   const course = plaster.clone().multiplyScalar(1.05);
   const dark = new THREE.Color(OPENING_DEEP);
   const window_ = new THREE.Color(WINDOW);
   const timber = new THREE.Color(TIMBER), timberDark = new THREE.Color(TIMBER_DARK);
   const stone = new THREE.Color(STONE);
 
-  const pos = [], nor = [], col = [], hgt = [], shd = [];
+  const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
   const edges = [], openings = [], features = [];
-  let tris = 0;
+  const pieces = { eave: [], imbrex: [], antefix: [], box: [] };
+  let tris = 0, windowCount = 0, shutterCount = 0;
 
   // One triangle, wound so its normal agrees with `hint`; flat normal stored per vertex.
   // colour: one THREE.Color, or three (one per corner) for a wash that runs across the face.
-  const tri = (a, b, c, hint, colour, shade = 0) => {
+  // mat: what the surface is (MAT); uv: roof-local metres per corner, for roofs.
+  const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
     let [ca, cb, cc] = Array.isArray(colour) ? colour : [colour, colour, colour];
+    let [ua, ub, uc] = uv ?? [null, null, null];
     let nrm = cross(sub(b, a), sub(c, a));
-    if (dot(nrm, hint) < 0) { [b, c] = [c, b]; [cb, cc] = [cc, cb]; nrm = [-nrm[0], -nrm[1], -nrm[2]]; }
+    if (dot(nrm, hint) < 0) { [b, c] = [c, b]; [cb, cc] = [cc, cb]; [ub, uc] = [uc, ub]; nrm = [-nrm[0], -nrm[1], -nrm[2]]; }
     const len = Math.hypot(...nrm);
     if (len < 1e-9) return;
     nrm = nrm.map((v) => v / len);
-    for (const [p, colour] of [[a, ca], [b, cb], [c, cc]]) {
+    for (const [p, colour, t] of [[a, ca, ua], [b, cb, ub], [c, cc, uc]]) {
       pos.push(p[0], p[1], p[2]);
       nor.push(nrm[0], nrm[1], nrm[2]);
       col.push(colour.r, colour.g, colour.b);
       hgt.push(Math.max(0, p[1] - groundY));
       shd.push(shade);
+      mts.push(mat);
+      ruv.push(t ? t[0] : 0, t ? t[1] : 0);
     }
     tris++;
   };
-  const quad = (a, b, c, d, hint, colour, shade) => { tri(a, b, c, hint, colour, shade); tri(a, c, d, hint, colour, shade); };
-  // A roof slope: a, b on the eave, c, d on the ridge; the tile wash deepens towards the ridge.
+  const quad = (a, b, c, d, hint, colour, shade, mat) => { tri(a, b, c, hint, colour, shade, mat); tri(a, c, d, hint, colour, shade, mat); };
+  // A roof slope: a, b on the eave, c, d on the ridge (d may be left out: a hip end). The tile field is
+  // laid from the eave; the wash deepens a little towards the ridge.
   const slope = (a, b, c, d, t) => {
-    tri(a, b, c, UP, [t.eave, t.eave, t.ridge], 0);
-    tri(a, c, d, UP, [t.eave, t.ridge, t.ridge], 0);
+    const fr = slopeFrame(a, b, c);
+    tri(a, b, c, UP, [t.eave, t.eave, t.ridge], 0, MAT.roof, [fr.uv(a), fr.uv(b), fr.uv(c)]);
+    if (d) tri(a, c, d, UP, [t.eave, t.ridge, t.ridge], 0, MAT.roof, [fr.uv(a), fr.uv(c), fr.uv(d)]);
   };
   const ink = (a, b, cls) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
+  // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street);
+  // a ridge, hip or verge its run of cover tiles.
+  const antefixCol = roofBase.clone().multiplyScalar(1.06);
+  const eaveUnits = (a, b, inner, cls, t = tileA) => {
+    if (!wantEaves || !cls) return;
+    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' ? pieces.antefix : null, antefixCol);
+  };
+  const coverCol = roofBase.clone().multiplyScalar(0.99);
+  const covers = (a, b, r = COVER_R) => { if (detail) placeImbrexRun(pieces.imbrex, a, b, coverCol, r); };
 
   // ---- walls ------------------------------------------------------------------------------------------
   const wallOf = (i) => {
@@ -170,13 +210,48 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if ((cx - (a[0] + b[0]) / 2) * nx + (cz - (a[1] + b[1]) / 2) * nz > 0) { nx = -nx; nz = -nz; }
     const out = [nx, 0, nz];
     // s metres along the edge, y up, o metres out of the wall (negative: into the house)
-    return { len, out, sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
+    return { len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
   };
   const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh) =>
     quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade);
+  // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
+  // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.
+  const holedRect = (w, s0, s1, yb, yt, colour, holes) => {
+    const ys = [...new Set([yb, yt, ...holes.flatMap((h) => [h.y0, h.y1])])].filter((y) => y >= yb && y <= yt).sort((p, q) => p - q);
+    let solidFrom = null;
+    for (let i = 0; i < ys.length - 1; i++) {
+      const ya = ys[i], yc = ys[i + 1];
+      if (yc - ya < 1e-6) continue;
+      const act = holes.filter((h) => h.y0 <= ya + 1e-6 && h.y1 >= yc - 1e-6).sort((p, q) => p.s0 - q.s0);
+      if (!act.length) { solidFrom ??= ya; continue; }
+      if (solidFrom !== null) { rect(w, s0, s1, solidFrom, ya, colour); solidFrom = null; }
+      let cur = s0;
+      for (const h of act) {
+        if (h.s0 > cur + 1e-4) rect(w, cur, h.s0, ya, yc, colour);
+        cur = Math.max(cur, h.s1);
+      }
+      if (cur < s1 - 1e-4) rect(w, cur, s1, ya, yc, colour);
+    }
+    if (solidFrom !== null) rect(w, s0, s1, solidFrom, yt, colour);
+    const side = colour.clone().multiplyScalar(0.9), under = colour.clone().multiplyScalar(0.78), sill = colour.clone().multiplyScalar(1.02);
+    const along = w.dir, back = [-along[0], 0, -along[2]];
+    for (const h of holes) {
+      const d = -h.depth;
+      rect(w, h.s0, h.s1, h.y0, h.y1, h.back, d, 1);
+      quad(w.at(h.s0, h.y0), w.at(h.s0, h.y0, d), w.at(h.s0, h.y1, d), w.at(h.s0, h.y1), along, side, w.sh);
+      quad(w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s1, h.y1, d), w.at(h.s1, h.y1), back, side, w.sh);
+      quad(w.at(h.s0, h.y1), w.at(h.s1, h.y1), w.at(h.s1, h.y1, d), w.at(h.s0, h.y1, d), [0, -1, 0], under, 1);
+      quad(w.at(h.s0, h.y0), w.at(h.s1, h.y0), w.at(h.s1, h.y0, d), w.at(h.s0, h.y0, d), UP, sill, w.sh);
+      const c = [w.at(h.s0, h.y0, 0.02), w.at(h.s1, h.y0, 0.02), w.at(h.s1, h.y1, 0.02), w.at(h.s0, h.y1, 0.02)];
+      for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], 'fine');
+    }
+  };
 
   // Rows of small windows on the upper floors; `skip` leaves one place free (for a balcony door).
-  const windows = (w, cap, skip) => {
+  // Far: a painted quad, and a painted leaf beside it where a shutter stands open. Near: the window is
+  // pushed onto `holes` (the caller cuts them out of its wall), with a stone sill and shutter leaves.
+  const HALF = WINDOW_W / 2;
+  const windows = (w, cap, skip, holes = []) => {
     const bays = clamp(Math.floor(w.len / 3.3), 1, 4);
     const bayW = w.len / bays;
     let done = 0;
@@ -184,15 +259,36 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let k = 0; k < bays && done < cap; k++) {
         if (skip && skip.f === f && skip.k === k) continue;
         if (rand() < 0.3) continue;
-        const mid = bayW * (k + 0.5) + (rand() - 0.5) * 0.3;
+        const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
         const yb = groundY + f * FLOOR_H + 1.0;
-        rect(w, mid - 0.36, mid + 0.36, yb, yb + 1.15, window_, LIFT);
-        if (rand() < 0.3) rect(w, mid + 0.4, mid + 0.72, yb - 0.03, yb + 1.18, timber, LIFT);   // an open shutter
+        // shutters: 45% of windows, a pair or a single leaf, each on one of four hinge angles
+        const has = randS() < SHUTTER_SHARE, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
+        const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
+        const leaves = has ? (pair ? [[-1, angles[0]], [1, angles[1]]] : [[firstSide, angles[0]]]) : [];
+        // not through a corner, the balcony door or another window
+        const fits = mid - HALF > 0.3 && mid + HALF < w.len - 0.3 && !holes.some((h) => h.s0 < mid + HALF + 0.1 && h.s1 > mid - HALF - 0.1 && h.y0 < yb + WINDOW_H && h.y1 > yb);
+        if (!fits) continue;
         done++;
+        windowCount++;
+        shutterCount += leaves.length;
+        if (detail) {
+          holes.push({ s0: mid - HALF, s1: mid + HALF, y0: yb, y1: yb + WINDOW_H, depth: WINDOW_RECESS, back: window_ });
+          wallBox(pieces.box, w, mid, yb - 0.04, 0.05, WINDOW_W + 0.2, 0.08, 0.14, sillCol);
+          for (const [side, angle] of leaves) {
+            for (const [p, q] of placeShutter(pieces.box, w, mid, yb, HALF, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
+          }
+        } else {
+          rect(w, mid - HALF, mid + HALF, yb, yb + WINDOW_H, window_, LIFT);
+          for (const [side, angle] of leaves) {
+            if (angle >= 90) rect(w, mid + side * (HALF + 0.04) + Math.min(0, side) * 0.32, mid + side * (HALF + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + WINDOW_H + 0.03, timber, LIFT);
+            else rect(w, mid + Math.min(0, side) * HALF, mid + Math.max(0, side) * HALF, yb, yb + WINDOW_H, timber, LIFT * 1.5);
+          }
+        }
       }
     }
     return bays;
   };
+  const sillCol = plaster.clone().multiplyScalar(1.03);
 
   // The street wall: openings cut as real recesses, the wall built round them.
   const streetWall = (w) => {
@@ -249,7 +345,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (op.kind === 'taberna' && rand() < (lot.shops ? 0.3 : 0.12)) {
         const c = new THREE.Color(LINEN[Math.floor(rand() * LINEN.length)]);
         const ya = openTop + archRise + 0.3;
-        quad(w.at(op.s0 - 0.15, ya, 0.02), w.at(op.s1 + 0.15, ya, 0.02), w.at(op.s1 + 0.15, ya - 0.55, 1.25), w.at(op.s0 - 0.15, ya - 0.55, 1.25), UP, c, 0);
+        quad(w.at(op.s0 - 0.15, ya, 0.02), w.at(op.s1 + 0.15, ya, 0.02), w.at(op.s1 + 0.15, ya - 0.55, 1.25), w.at(op.s0 - 0.15, ya - 0.55, 1.25), UP, c, 0, MAT.plaster);
         ink(w.at(op.s0 - 0.15, ya - 0.55, 1.25), w.at(op.s1 + 0.15, ya - 0.55, 1.25), 'ridge');
         if (!features.includes('awning')) features.push('awning');
       }
@@ -261,7 +357,6 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // the ground floor ends in a thin string course; plaster above it
       const yS = groundY + FLOOR_H + 0.05;
       rect(w, 0, w.len, upperFrom, yS, baseCol);
-      rect(w, 0, w.len, yS, bandY, plaster);
       rect(w, 0, w.len, yS, yS + 0.2, course, 0.1);
       quad(w.at(0, yS + 0.2), w.at(w.len, yS + 0.2), w.at(w.len, yS + 0.2, 0.1), w.at(0, yS + 0.2, 0.1), UP, course, 0);
       features.push('course');
@@ -271,6 +366,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     rect(w, 0, w.len, bandY, eaveY, bandCol);
 
     if (tall) {
+      // the plaster above the string course is emitted last: near, its windows and balcony door are cut out of it
+      const holes = [];
+      const yS = groundY + FLOOR_H + 0.05;
       // a timber balcony on some insulae: slab, rail, two brackets, the door behind it
       let skip = null;
       if (type === 'insula' && w.len >= 4.5 && rand() < 0.34) {
@@ -278,24 +376,33 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const k = Math.floor(rand() * bays), f = floors >= 4 && rand() < 0.4 ? 2 : 1;
         const bw = clamp(2.2 + rand() * 1.2, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
         const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, D = 0.95, T = 0.14, RH = 0.95;
-        rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1);
-        quad(w.at(s0, yb + T, 0), w.at(s1, yb + T, 0), w.at(s1, yb + T, D), w.at(s0, yb + T, D), UP, timber, 0);          // deck
-        quad(w.at(s0, yb, 0), w.at(s1, yb, 0), w.at(s1, yb, D), w.at(s0, yb, D), [0, -1, 0], timberDark, 1);
-        rect(w, s0, s1, yb, yb + T + RH, timber, D);                                                                     // front rail
-        for (const s of [s0, s1]) {
-          const side = s === s0 ? [-1, 1] : [1, -1];
-          const hint = sub(w.at(side[0], 0, 0), w.at(0, 0, 0));
-          quad(w.at(s, yb, 0), w.at(s, yb, D), w.at(s, yb + T + RH, D), w.at(s, yb + T + RH, 0), hint, timberDark, w.sh);  // end rail
-          tri(w.at(s + side[1] * 0.25, yb, 0), w.at(s + side[1] * 0.25, yb, D * 0.9), w.at(s + side[1] * 0.25, yb - 0.75, 0), hint, timberDark, 1);   // bracket
+        holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
+        if (detail) {
+          // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
+          for (const [p, q] of placeBalcony(pieces.box, w, s0, s1, yb, D, RH, timber, timberDark)) ink(p, q, 'fine');
+          ink(w.at(s0, yb + T + RH + 0.04, D), w.at(s1, yb + T + RH + 0.04, D), 'side');
+          ink(w.at(s0, yb - 0.02, D + 0.02), w.at(s1, yb - 0.02, D + 0.02), 'side');
+        } else {
+          rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1);
+          quad(w.at(s0, yb + T, 0), w.at(s1, yb + T, 0), w.at(s1, yb + T, D), w.at(s0, yb + T, D), UP, timber, 0, MAT.timber);          // deck
+          quad(w.at(s0, yb, 0), w.at(s1, yb, 0), w.at(s1, yb, D), w.at(s0, yb, D), [0, -1, 0], timberDark, 1, MAT.timber);
+          rect(w, s0, s1, yb, yb + T + RH, timber, D);                                                                     // front rail
+          for (const s of [s0, s1]) {
+            const side = s === s0 ? [-1, 1] : [1, -1];
+            const hint = sub(w.at(side[0], 0, 0), w.at(0, 0, 0));
+            quad(w.at(s, yb, 0), w.at(s, yb, D), w.at(s, yb + T + RH, D), w.at(s, yb + T + RH, 0), hint, timberDark, w.sh, MAT.timber);  // end rail
+            tri(w.at(s + side[1] * 0.25, yb, 0), w.at(s + side[1] * 0.25, yb, D * 0.9), w.at(s + side[1] * 0.25, yb - 0.75, 0), hint, timberDark, 1, MAT.timber);   // bracket
+          }
+          ink(w.at(s0, yb + T + RH, D), w.at(s1, yb + T + RH, D), 'corner');
+          ink(w.at(s0, yb, D), w.at(s1, yb, D), 'corner');
+          ink(w.at(s0, yb, D), w.at(s0, yb + T + RH, D), 'corner');
+          ink(w.at(s1, yb, D), w.at(s1, yb + T + RH, D), 'corner');
         }
-        ink(w.at(s0, yb + T + RH, D), w.at(s1, yb + T + RH, D), 'corner');
-        ink(w.at(s0, yb, D), w.at(s1, yb, D), 'corner');
-        ink(w.at(s0, yb, D), w.at(s0, yb + T + RH, D), 'corner');
-        ink(w.at(s1, yb, D), w.at(s1, yb + T + RH, D), 'corner');
         skip = { f, k };
         features.push('balcony');
       }
-      windows(w, 10, skip);
+      windows(w, 10, skip, holes);
+      if (floors >= 2) holedRect(w, 0, w.len, yS, bandY, plaster, detail ? holes : []);
     } else if (type === 'domus') {
       // one or two small high windows; the wall stays blank
       if (floors >= 2) for (const f of w.len > 8 ? [0.25, 0.75] : [0.3]) rect(w, w.len * f - 0.28, w.len * f + 0.28, eaveY - 2.0, eaveY - 1.35, window_, LIFT);
@@ -311,9 +418,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // Party walls are built too: a neighbour may be lower, or a yard. They carry no ink and no detail.
     if (shared.has(i)) { rect(w, 0, w.len, y0, eaveY, wallCol, 0, 0); continue; }
     if (i === street && w.len > 2.2) { streetWall(w); continue; }
-    rect(w, 0, w.len, y0, eaveY - BAND, wallCol);
     rect(w, 0, w.len, eaveY - BAND, eaveY, bandCol);
-    if (type === 'insula' && w.len >= 4) windows(w, 3);
+    const holes = [];
+    if (type === 'insula' && w.len >= 4) windows(w, 3, null, holes);
+    if (detail && holes.length) { rect(w, 0, w.len, y0, groundY + FLOOR_H, wallCol); holedRect(w, 0, w.len, groundY + FLOOR_H, eaveY - BAND, wallCol, holes); }
+    else rect(w, 0, w.len, y0, eaveY - BAND, wallCol);
+    if (type === 'insula') { /* windows done */ }
     else if (type === 'warehouse' && w.len >= 5) {
       const k = clamp(Math.floor(w.len / 3.2), 1, 4);
       for (let j = 0; j < k; j++) rect(w, (w.len / k) * (j + 0.5) - 0.14, (w.len / k) * (j + 0.5) + 0.14, eaveY - 1.75, eaveY - 0.9, window_, LIFT);
@@ -370,12 +480,18 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const R0 = Q(r0, bm, ridgeY), R1 = Q(r1, bm, ridgeY);
     slope(A, B, R1, R0, tileA);
     slope(C, Dd, R0, R1, tileB);
-    if (h0) tri(Dd, A, R0, UP, [tileB.eave, tileB.eave, tileB.ridge], 0); else tri(Q(a0, b0, y), Q(a0, b1, y), Q(a0, bm, ridgeY), ha0, wallCol, 0);
-    if (h1) tri(B, C, R1, UP, [tileA.eave, tileA.eave, tileA.ridge], 0); else tri(Q(a1, b0, y), Q(a1, b1, y), Q(a1, bm, ridgeY), ha1, wallCol, 0);
-    if (r1 - r0 > 0.3) ink(R0, R1, 'ridge');
+    if (h0) slope(Dd, A, R0, null, tileB); else tri(Q(a0, b0, y), Q(a0, b1, y), Q(a0, bm, ridgeY), ha0, wallCol, 0);
+    if (h1) slope(B, C, R1, null, tileA); else tri(Q(a1, b0, y), Q(a1, b1, y), Q(a1, bm, ridgeY), ha1, wallCol, 0);
+    // near, the ridge line rides on top of its cover tiles
+    const lift = detail ? [0, RIDGE_R * 0.8, 0] : [0, 0, 0];
+    if (r1 - r0 > 0.3) { ink(R0.map((v, j) => v + lift[j]), R1.map((v, j) => v + lift[j]), 'ridge'); covers(R0, R1, RIDGE_R); }
     ink(A, B, eb0); ink(C, Dd, eb1);
-    if (ea0) { if (h0) ink(Dd, A, ea0); else { ink(A, R0, ea0); ink(R0, Dd, ea0); } }
-    if (ea1) { if (h1) ink(B, C, ea1); else { ink(B, R1, ea1); ink(R1, C, ea1); } }
+    eaveUnits(A, B, R0, eb0, tileA); eaveUnits(C, Dd, R0, eb1, tileB);
+    if (ea0) { if (h0) { ink(Dd, A, ea0); eaveUnits(Dd, A, R0, ea0, tileB); } else { ink(A, R0, ea0); ink(R0, Dd, ea0); } }
+    if (ea1) { if (h1) { ink(B, C, ea1); eaveUnits(B, C, R1, ea1, tileA); } else { ink(B, R1, ea1); ink(R1, C, ea1); } }
+    // cover tiles down the hips, or up the verges of an exposed gable
+    if (h0 || ea0) { covers(A, R0); covers(Dd, R0); }
+    if (h1 || ea1) { covers(B, R1); covers(C, R1); }
     return ridgeY;
   };
 
@@ -392,6 +508,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     tri(P(R.ub, R.va, y), P(R.ub, R.vb, y), P(R.ub, R.vb, high), hintOf.ub, wallCol, 0);
     quad(P(R.ua, R.vb, y), P(R.ub, R.vb, y), P(R.ub, R.vb, high), P(R.ua, R.vb, high), hintOf.vb, wallCol, 0);
     ink(A, B, ex.va); ink(C, Dd, ex.vb || 'ridge'); ink(A, Dd, ex.ua); ink(B, C, ex.ub);
+    eaveUnits(A, B, C, ex.va);
+    covers(Dd, C, RIDGE_R);
+    if (ex.ua) covers(A, Dd);
+    if (ex.ub) covers(B, C);
   };
 
   const column = (u, v, yb, yt, s, colour) => {
@@ -410,8 +530,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const low = colour.clone().multiplyScalar(0.84);
     for (let i = 0; i < 4; i++) {
       const out = sub(belt[i], foot).map((x, j) => x + sub(belt[(i + 1) % 4], foot)[j]);
-      tri(belt[i], belt[(i + 1) % 4], top, [out[0], 2 * r, out[2]], colour, 0);
-      tri(belt[i], belt[(i + 1) % 4], foot, [out[0], -2 * r, out[2]], low, 0.3);
+      tri(belt[i], belt[(i + 1) % 4], top, [out[0], 2 * r, out[2]], colour, 0, MAT.foliage);
+      tri(belt[i], belt[(i + 1) % 4], foot, [out[0], -2 * r, out[2]], low, 0.3, MAT.foliage);
     }
   };
 
@@ -447,6 +567,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       ink(A, B, e);
       ink(cM[i], cM[j], 'ridge');
       ink(cE[i], cE[j], 'side');
+      eaveUnits(A, B, cM[i], e, i % 2 ? tileB : tileA);
+      eaveUnits(cE[j], cE[i], cM[i], 'side', i % 2 ? tileA : tileB);
+      covers(cM[i], cM[j], RIDGE_R);
+      covers(A, cM[i]);
       // the court wall under this side, as high as the roof above it
       const dm = Math.abs(s[0] === 'u' ? Wl[s] - M[s] : Wl[s] - M[s]), de = Math.abs(E[s] - M[s]) || 1;
       const top = ridgeY - (ridgeY - yE) * clamp(dm / de, 0, 1);
@@ -561,6 +685,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       colors: new Float32Array(col),
       heights: new Float32Array(hgt),
       shades: new Float32Array(shd),
+      mats: new Float32Array(mts),
+      ruvs: new Float32Array(ruv),
+      pieces,
+      windows: windowCount,
+      shutters: shutterCount,
       edges,
       triangles: tris,
       type,

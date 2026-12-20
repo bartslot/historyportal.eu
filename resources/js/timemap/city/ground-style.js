@@ -49,10 +49,10 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   map.addLayer({ id: 'm0-paper-fill', source: 'm0-paper', type: 'fill', minzoom: 12.5,
     paint: { 'fill-color': PAPER, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.07] } }, shade || before);
   ids.push('m0-paper-fill');
-  add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.9) } });
+  add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } });
   add('gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.7) } });
   add('squares', [
-    { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.9) } },
+    { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } },
     { type: 'line', paint: { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] } },
   ]);
   add('worn', { type: 'fill', paint: { 'fill-color': hex(PAVING_WORN), 'fill-opacity': fadeIn(0.55) } });

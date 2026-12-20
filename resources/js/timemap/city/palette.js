@@ -5,38 +5,55 @@ import * as THREE from 'three';
 // street, the Colosseum and a far house all belong to one hand. Hex strings here; convert with
 // `linear()` for shaders and vertex colours (three's ColorManagement turns sRGB hex into linear).
 
-/** Paper: the lesson map's land wash. Distance fades towards it. */
+/** Paper: the lesson map's land wash. */
 export const PAPER = '#f3e8cf';
-/** Sepia ink (CHART.inkColor in map-chart.js). */
-export const INK = '#4e3a2a';
+/** Far houses dissolve into this: a pale blue-grey, the air between the eye and the hills (plan 5.3). */
+export const HAZE = '#ece5d6';
+/** The ground beyond the district, lost in the distance: the pale warm tone of far roofs (MapLibre fog). */
+export const FAR_GROUND = '#efe2cf';
+/** The sky of the hero view: a pale wash at the top, running to paper at the horizon (target sample #dceef9). */
+export const SKY = '#cbe4f8';
+export const SKY_HORIZON = '#f4f1e6';
+/** Distant hills under the sky: two soft washes, the far one bluer. */
+export const HILL_NEAR = '#cdd4b0';
+export const HILL_FAR = '#d5dfd2';
+/** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
+export const INK = '#463426';
 
-export const PLASTER = ['#ecdcb8', '#e6cfa4', '#efe2c6', '#dfc497', '#e9d6b0', '#efe2c6', '#e6cfa4', '#ecdcb8'];
-/** About one house in eight has an ochre or faded red finish. */
-export const PLASTER_RARE = ['#d4a36f', '#bd795d'];
-export const ROOF = ['#c8835f', '#bf7756', '#cf9068', '#b86f4f'];
-export const STONE = '#ecdcb8';          // travertine, as the landmarks
-export const SAND = '#d8b26e';           // arena floor
-export const PAVING = '#cbc2b0';      // pale grey-brown basalt (Astra's look proposal)
-export const PAVING_WORN = '#e4d9c0';
-export const DIRT = '#d8c39a';
-export const GARDEN = '#cfdcb4';        // pale green wash for gardens and parks
-export const SHADOW_TINT = '#78859a';    // cool violet-grey the painted shadows are mixed with
+// Astra's starting palette, sampled off the look target (plan 1.3): bright cream plaster, pale terracotta.
+// They are material colours; the wash shader's light, drift and pooling bring the drawn pixels to the
+// target samples (lit plaster #fcf1df, roof #edbc95-#f7c29b, paving #f8efe6, street shadow #d1cecf).
+export const PLASTER = ['#fff7e8', '#fef3de', '#fbeed8', '#fff5e3', '#f9ead0', '#fef3de', '#fff7e8', '#fbeed8'];
+/** About one house in eight has an ochre or faded pink finish (pale, as everything in the target is). */
+export const PLASTER_RARE = ['#f1d3a4', '#eebf9f'];
+export const ROOF = ['#f6c19b', '#f3ba92', '#f5c4a0', '#f0b68e', '#f8c8a4'];   // a shade above Astra's: the tile strokes take it back down
+export const STONE = '#faebd3';          // travertine
+export const SAND = '#e6c88e';           // arena floor
+export const PAVING = '#fbf5ec';         // near-white paving of the target
+export const PAVING_WORN = '#fff8ef';
+export const DIRT = '#ecdcbc';
+export const GARDEN = '#d9e3bd';         // pale green wash for gardens and parks
+export const SHADOW_TINT = '#8a8794';    // cool grey the painted ground shadows are mixed with (target #d1cecf on paving)
+/** Shaded plaster stays warm and light in the target (#f9e0bb against #fcf1df lit). This is the filter full shade lays over a colour. */
+export const SHADE_WARM = '#fdf5e8';
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
-export const OPENING = '#6a4f3a';
-export const WINDOW = '#8d7357';
-/** Real recesses (house-kit.js): the dark warm inside of a taberna or a doorway (Astra's look proposal, section 5). */
-export const OPENING_DEEP = '#684c39';
-export const TIMBER = '#9c6f49';          // balconies (maeniana), shutters
-export const TIMBER_DARK = '#7d5638';
-export const BRICK = '#c9906b';           // brick-faced ground floors and warehouses
-export const TERRACE = '#dccba6';         // flat roof sections
-export const LINEN = ['#efe6d0', '#e3c9a4', '#d9b08c'];   // faded awnings
-export const IMPLUVIUM = '#a9c0c4';       // the basin under an atrium's roof opening
-export const GARDEN_DEEP = '#b4c693';     // a peristyle garden: a little stronger than the park wash
+export const OPENING = '#8a6f58';
+export const WINDOW = '#8f7862';
+/** Real recesses (house-kit.js): the warm inside of a taberna or a doorway (target #9e8773; plan 1.3). */
+export const OPENING_DEEP = '#8f7862';
+export const TIMBER = '#b98a5c';          // balconies (maeniana), shutters (target #c49a6e)
+export const TIMBER_DARK = '#9a6f47';
+export const BRICK = '#e2ab85';           // brick-faced ground floors and warehouses
+export const TERRACE = '#efe2c6';         // flat roof sections
+export const LINEN = ['#f6eeda', '#edd9b8', '#e6c4a2'];   // faded awnings
+export const IMPLUVIUM = '#b9cfd2';       // the basin under an atrium's roof opening
+export const GARDEN_DEEP = '#c3d2a0';     // a peristyle garden: a little stronger than the park wash
 
-export const TREE_CROWN = ['#5f7355', '#586c4f', '#66795b'];   // dark sage greens
-export const TREE_TRUNK = '#8a6a4c';                            // warm bark
+export const TREE_CROWN = ['#999e50', '#8a9248', '#a3a657'];   // light olive (Astra's crown values; target lit pine #afa559)
+export const TREE_CROWN_LIGHT = '#c4c56f';
+export const TREE_CROWN_DARK = '#717a40';
+export const TREE_TRUNK = '#a07c58';                            // warm bark
 
 /** The sun the whole look is lit and shadowed with: azimuth clockwise from north, altitude above the horizon. */
 export const SUN = { azimuth: 315, altitude: 50 };
@@ -54,10 +71,11 @@ export const sunDir = (sun = SUN) => {
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 1.25,      // street-side roof line (about 1.5-2 px close up, as the look target)
-  corner: 0.9,     // block corner
-  side: 0.8,       // other exposed top edges
-  ridge: 0.55,
+  eave: 1.4,       // street-side roof line (about 2 px close up, as the look target)
+  corner: 1.1,     // block corner
+  side: 1.0,       // other exposed top edges
+  ridge: 0.7,
+  fine: 0.6,       // near-ring detail: window reveals, shutter battens, balcony rails
 };
 
 /** A hex colour as a THREE.Color in linear working space. */

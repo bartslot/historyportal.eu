@@ -17,6 +17,7 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     block     [floors_min, floors_max, shops]   overrides the houses whose centre falls inside
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
+  Point       view      name + the same       further named cameras, written to `views` (e.g. `hero`: among the roofs)
 """
 import argparse
 import json
@@ -64,6 +65,7 @@ def build(fc, proj, seed):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
+    named = []
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
@@ -71,7 +73,10 @@ def build(fc, proj, seed):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
         elif kind == 'view' and g.geom_type == 'Point':
-            view = (g, pr)
+            if pr.get('name'):
+                named.append((g, pr))
+            else:
+                view = (g, pr)
         elif g.geom_type in ('Polygon', 'MultiPolygon'):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 part = part.buffer(0)
@@ -152,8 +157,17 @@ def build(fc, proj, seed):
         c = mid
         bearing = math.degrees(math.atan2(target.x - c.x, target.y - c.y)) % 360 if target is not None else 0.0
         vw = dict(center=proj.ll((c.x, c.y)), zoom=18, pitch=62, bearing=round(bearing, 1))
+    # named cameras: centre, zoom and pitch as given, bearing given or towards look_at
+    views = {}
+    for ng, npr in named:
+        if 'bearing' in npr:
+            nb = float(npr['bearing'])
+        else:
+            lx, ly = proj.to_m(npr['look_at']) if npr.get('look_at') else (target.x, target.y)
+            nb = math.degrees(math.atan2(lx - ng.x, ly - ng.y)) % 360
+        views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
     return dict(street=street, squares=sq, gardens=gd, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
-                view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
+                views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
 
@@ -234,6 +248,7 @@ def main():
         'trees': [dict(lng=proj.ll((t['x'], t['y']))[0], lat=proj.ll((t['x'], t['y']))[1], species=t['species'], height_m=t['height_m'],
                        variant=t['variant']) for t in b['trees']],
         'view': b['view'],
+        'views': b['views'],
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
                            polygon=[proj.ll(c) for c in p.exterior.coords]) for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],

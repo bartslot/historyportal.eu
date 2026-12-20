@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { buildHouse, seeded, inferType, lotMetrics, TYPES, RECESS, OVERHANG, PITCH_MIN, PITCH_MAX, COURT_AREA } from '../house-kit.js';
-import { buildStreetScene } from '../street-scene.js';
+import { buildStreetScene, VERTEX_BYTES, NEAR_STEP, NEAR_RADIUS } from '../street-scene.js';
 import { sunDir, SUN, INK_WEIGHTS } from '../palette.js';
 import { buildTreeGeometry } from '../trees.js';
 
@@ -232,23 +232,65 @@ describe('street scene', () => {
       { lng: 12.4939, lat: 41.8855, species: 'cypress', height_m: 9, variant: 0 },
     ],
   };
-  it('builds one house mesh, one ink mesh and two tree meshes', () => {
+  it('builds one far house mesh, its ink, the piece pools and a tree mesh per crown', () => {
     const g = buildStreetScene(data, (lng, lat) => 30 + (lat - 41.8857) * 1000);
     expect(g).toBeInstanceOf(THREE.Group);
-    expect(g.children.length).toBe(4);
-    expect(g.userData.stats.drawCalls).toBe(4);
-    expect(g.userData.stats.triangles).toBeGreaterThan(30);
-    for (const k of ['uCenterW', 'uPx', 'uResolution', 'uFade']) expect(g.userData.uniforms[k]).toBeDefined();
+    const st = g.userData.stats();
+    expect(st.drawCalls).toBe(2 + 3);                       // houses, ink, pine 1, cypress 0 and 2; empty pools draw nothing
+    expect(st.triangles).toBeGreaterThan(30);
+    expect(st.nearHouses).toBe(0);
+    for (const k of ['uCenterW', 'uMPerW', 'uHaze', 'uInkFade', 'uPx', 'uResolution', 'uFade', 'uNearFlags']) expect(g.userData.uniforms[k]).toBeDefined();
     const ink = g.getObjectByName('ink');
     expect(ink.geometry.instanceCount).toBeGreaterThan(5);
     // every child shares the same uniform objects
     expect(ink.material.uniforms.uPx).toBe(g.userData.uniforms.uPx);
     expect(g.getObjectByName('houses').material.uniforms.uFade).toBe(g.userData.uniforms.uFade);
     expect(g.userData.baseElevation).toBe(30);
+    // packed: 30 bytes a vertex, house index on every vertex and every edge
+    const geo = g.getObjectByName('houses').geometry;
+    expect(VERTEX_BYTES).toBe(30);
+    expect(geo.attributes.hid.count).toBe(geo.attributes.position.count);
+    expect(ink.geometry.attributes.aHid.count).toBe(ink.geometry.instanceCount);
+    g.userData.dispose();
+  });
+  it('rebuilds the houses round the eye in detail and hides them in the far mesh', () => {
+    const g = buildStreetScene(data, () => 0);
+    const far = g.userData.stats();
+    const flags = g.userData.uniforms.uNearFlags.value.image.data;
+    expect(Array.from(flags)).toEqual([0, 0, 0]);
+    expect(g.userData.updateNear({ eye: [10, 0], forward: [0, -1], ahead: 5 })).toBe(true);
+    const near = g.userData.stats();
+    expect(near.nearHouses).toBe(3);
+    expect(Array.from(flags)).toEqual([255, 255, 255]);
+    expect(near.pieces.eave).toBeGreaterThan(20);
+    expect(near.pieces.imbrex).toBeGreaterThan(3);
+    expect(near.pieces.box).toBeGreaterThan(0);
+    expect(near.triangles).toBeGreaterThan(far.triangles);
+    expect(g.getObjectByName('houses-near')).toBeTruthy();
+    expect(g.getObjectByName('roof.eave.unit').count).toBe(near.pieces.eave);
+    // a small move keeps the ring; a long one refills it; leaving switches it off
+    expect(g.userData.updateNear({ eye: [10 + NEAR_STEP / 2, 0], forward: [0, -1], ahead: 5 })).toBe(false);
+    expect(g.userData.updateNear({ eye: [10 + NEAR_RADIUS + 200, 0], forward: [0, -1], ahead: 5 })).toBe(true);
+    expect(g.userData.stats().nearHouses).toBe(0);
+    expect(Array.from(flags)).toEqual([0, 0, 0]);
+    // far tiles outside the view are not submitted: a camera looking straight down at the houses sees them, one far off does not
+    const look = (x, z) => new THREE.Matrix4().makePerspective(-1, 1, 1, -1, 1, 5000)
+      .multiply(new THREE.Matrix4().lookAt(new THREE.Vector3(x, 200, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(0, 0, -1)).setPosition(x, 200, z).invert());
+    g.userData.cull(look(12, -10));
+    expect(g.userData.stats().tilesShown).toBe(g.userData.stats().tiles);
+    g.userData.cull(look(5000, 5000));
+    expect(g.userData.stats().tilesShown).toBe(0);
+    expect(g.userData.stats().farShown).toBe(0);
+    g.userData.cull(look(12, -10));
+    g.userData.updateNear({ eye: [10, 0], forward: [0, -1], ahead: 5 });
+    g.userData.updateNear({ eye: [10, 0], forward: [0, -1], enabled: false });
+    expect(g.userData.stats().nearHouses).toBe(0);
+    expect(g.getObjectByName('houses-near')).toBeUndefined();
     g.userData.dispose();
   });
   it('is empty-safe', () => {
     const g = buildStreetScene({ origin: [0, 0], lots: [] });
-    expect(g.children.length).toBe(0);
+    expect(g.userData.stats().drawCalls).toBe(0);
+    expect(g.userData.updateNear({ eye: [0, 0], forward: [0, -1] })).toBe(false);
   });
 });

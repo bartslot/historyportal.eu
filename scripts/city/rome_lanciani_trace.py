@@ -280,6 +280,11 @@ area('extent', poly(EXTENT))
 # The camera: on the Vicus Capitis Africae south-east of the Colosseum, looking down the street towards it.
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'look_at': list(COLOSSEUM), 'zoom': 17.6, 'pitch': 62},
                  'geometry': {'type': 'Point', 'coordinates': ll(1880, 1765)[:2]}})
+# The hero camera of the city builder (plan 1.2): among the roofs over the Via Tusculana, looking down its
+# straight run to the Colosseum. The eye stands 28 m up, about 485 m from the Colosseum's centre; the point
+# below is the map centre it looks at (115 m ahead of the eye). Chosen by eye over headless frames.
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': 280, 'zoom': 19.4, 'pitch': 76},
+                 'geometry': {'type': 'Point', 'coordinates': [12.49649, 41.8889151]}})
 
 SOURCE = {
     'reference': 'Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in '
