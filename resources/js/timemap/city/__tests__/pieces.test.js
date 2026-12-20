@@ -28,18 +28,20 @@ describe('kit pieces', () => {
 
   it('centres eave units on the eave, one tile apart, under the roof field', () => {
     expect(eaveUnitCount(0.3)).toBe(0);
-    expect(eaveUnitCount(6)).toBe(9);
+    const N = 2 * Math.floor((3 - 0.16) / TILE_W) + 1;            // a 6 m eave: odd, centred, ends clear of the corners
+    expect(eaveUnitCount(6)).toBe(N);
+    expect(N * TILE_W).toBeLessThan(6);
     const out = [], ante = [];
     const a = [0, 10, 0], b = [6, 10, 0], ridge = [3, 11, 3];
-    expect(placeEaveUnits(out, a, b, ridge, colour, ante)).toBe(9);
-    expect(out.length).toBe(9 * RECORD);
-    expect(ante.length).toBe(9 * RECORD);
-    const xs = Array.from({ length: 9 }, (_, i) => out[i * RECORD + 12]);
-    expect(xs[4]).toBeCloseTo(3, 6);                               // the middle unit on the middle of the eave
+    expect(placeEaveUnits(out, a, b, ridge, colour, ante)).toBe(N);
+    expect(out.length).toBe(N * RECORD);
+    expect(ante.length).toBe(N * RECORD);
+    const xs = Array.from({ length: N }, (_, i) => out[i * RECORD + 12]);
+    expect(xs[(N - 1) / 2]).toBeCloseTo(3, 6);                     // the middle unit on the middle of the eave
     expect(xs[1] - xs[0]).toBeCloseTo(TILE_W, 6);
     // the field's tile crowns (uv.x a whole number of tiles) lie under the units
     const fr = slopeFrame(a, b, ridge);
-    for (const x of xs) expect(Math.abs((fr.uv([x, 10, 0])[0] / TILE_W) % 1)).toBeLessThan(1e-6);
+    for (const x of xs) { const k = fr.uv([x, 10, 0])[0] / TILE_W; expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6); }
     // the unit points down the slope and out: its z axis leaves the roof on the eave side
     expect(out[10]).toBeLessThan(0);
     expect(out[9]).toBeLessThan(0);
