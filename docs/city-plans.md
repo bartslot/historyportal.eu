@@ -19,11 +19,12 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
    | Geometry | kind | extra properties | Effect |
    |---|---|---|---|
    | LineString | `main`, `street`, `alley` | `width_m` (7 / 4.5 / 2.5) | street; `main` also gets a worn band and taller houses |
-   | Polygon | `square` | `name` | paved open space, no houses |
+   | Polygon | `square` | `name`, `look` | paved open space, no houses; `look: 'garden'` paints and plants it as a garden instead (the lots still front on it as on a square) |
    | Polygon | `garden` | `name` | green wash, no houses, trees |
    | Polygon | `keep_out` | | nothing is built (river, hill, ruins) |
-   | Polygon | `landmark` | `name`, `height_m` | a monument, no houses, throws a shadow |
-   | Polygon | `block` | `floors_min`, `floors_max`, `shops`, `type` | overrides the houses whose centre falls inside (`type`: insula, domus, shop or warehouse) |
+   | Polygon | `landmark` | `name`, `height_m`, `build` | a monument, no houses, throws a shadow; `build: 'hall'` raises the footprint as a public building (stone-faced walls with arched windows under a tiled roof, on the lowest ground of its corners) for baths, temple halls and the like |
+   | Polygon | `block` | `floors_min`, `floors_max`, `shops`, `type`, `court`, `merge` | overrides the houses whose centre falls inside (`type`: insula, domus, shop or warehouse; `court: 'peristyle'` gives a domus a garden court with columns; `merge: true` makes the lots inside one domus round a court) |
+   | Point | `tree` | `species` (`pine`, `cypress`), `height_m`, `court` | a tree set by hand (always stands); moved to open ground if it lands on a house; `court: true` stands it in the middle of the garden court of the court house it falls in |
    | Polygon | `extent` | | optional: fill only inside it (default: 60 m around the streets) |
    | Point | `view` | `bearing`, `zoom`, `pitch`, `look_at` | the camera (default: middle of the first main street, towards the first landmark) |
 
