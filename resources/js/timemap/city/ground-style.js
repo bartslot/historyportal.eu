@@ -139,15 +139,18 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
     paint: { 'fill-color': ROOF[0], 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 0.06, 15.5, 0.06, 16.8, 0] } }, shade || before);
   ids.push('m0-roofwash-fill');
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
-  add('yards', { type: 'fill', paint: { 'fill-color': YARD, 'fill-opacity': fadeIn(0.85), 'fill-antialias': false } });
-  add('yard_gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.6), 'fill-antialias': false } });
+  // step 9: from high up (the far view, zoom 14.5) they are only a breath of colour: at full strength they made a pale
+  // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
+  const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
+  add('yards', { type: 'fill', paint: { 'fill-color': YARD, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
+  add('yard_gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.6), 'fill-antialias': false } });
   // step 8: near the plan's edge they come in bands that pale outward (plan.json edge_fade: {key, fade, geometry})
   if (data.edge_fade?.length && !map.getSource('m0-edge-fade')) {
     map.addSource('m0-edge-fade', { type: 'geojson', data: { type: 'FeatureCollection', features: data.edge_fade.map((e) => ({ type: 'Feature', properties: { key: e.key, fade: e.fade }, geometry: e.geometry })) } });
     for (const [key, colour, o] of [['yards', YARD, 0.85], ['yard_gardens', GARDEN, 0.6]]) {
       const id = `m0-edge-fade-${key}`;
       map.addLayer({ id, source: 'm0-edge-fade', type: 'fill', minzoom: 12.8, filter: ['==', ['get', 'key'], key],
-        paint: { 'fill-color': colour, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, ['*', o, ['get', 'fade']]] } }, before);
+        paint: { 'fill-color': colour, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, ['*', o * 0.2, ['get', 'fade']], 15.8, ['*', o, ['get', 'fade']]] } }, before);
       ids.push(id);
     }
   }
