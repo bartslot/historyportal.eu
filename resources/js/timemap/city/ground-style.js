@@ -1,6 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
-import { FAR_GROUND, GARDEN, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
+import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -46,6 +46,38 @@ export function pavingPattern(size = 512, cells = 20) {   // step 8: 20 stones a
     const w = warm[best] < 0.45 ? [1.0, 0.975, 0.935] : warm[best] > 0.85 ? [0.965, 0.965, 0.96] : [0.995, 0.985, 0.965];   // warm, grey, between
     const o = (y * size + x) * 4;
     for (let c = 0; c < 3; c++) data[o + c] = Math.max(0, Math.min(255, Math.round(stone[c] * t * w[c] * (1 - joint) + ink[c] * joint)));
+    data[o + 3] = 255;
+  }
+  return { width: size, height: size, data };
+}
+/**
+ * Step 9: the kitchen gardens of the block interiors as a patchwork of beds: plots of rows, each plot its own green and
+ * its rows one way or the other, a pale path between plots, the furrows a fine darker line. Seen from the mid view the
+ * empty middles of the blocks then read as worked ground, not as blank wash. Opaque, wraps round.
+ * @param {number} [size] pixels each way @param {number} [plots] plots each way
+ * @returns {{width:number, height:number, data:Uint8Array}}
+ */
+export function gardenPattern(size = 256, plots = 4) {
+  let s = 9071;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const base = rgb(GARDEN), deep = rgb(GARDEN_DEEP), path = rgb(YARD), ink = rgb(INK);
+  const step = size / plots;
+  const plot = Array.from({ length: plots * plots }, () => ({ dir: rand() < 0.5, tone: rand(), pitch: 5 + Math.floor(rand() * 3) }));
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = Math.floor(x / step), j = Math.floor(y / step), p = plot[j * plots + i];
+    const lx = x - i * step, ly = y - j * step;
+    const edge = Math.min(lx, ly, step - 1 - lx, step - 1 - ly);
+    let c;
+    if (edge < 2) c = path;
+    else {
+      const u = (p.dir ? lx : ly) % p.pitch;
+      const furrow = u < 1 ? 0.35 : 0;
+      const g = base.map((v, k) => v + (deep[k] - v) * (0.25 + 0.6 * p.tone));
+      c = g.map((v, k) => v * (1 - furrow) + ink[k] * furrow * 0.25 + v * furrow * 0.75);
+    }
+    const o = (y * size + x) * 4;
+    for (let k = 0; k < 3; k++) data[o + k] = Math.max(0, Math.min(255, Math.round(c[k])));
     data[o + 3] = 255;
   }
   return { width: size, height: size, data };
@@ -144,6 +176,15 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
   add('yards', { type: 'fill', paint: { 'fill-color': YARD, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
   add('yard_gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.6), 'fill-antialias': false } });
+  // step 9: over them, from the mid view in, their beds (gardenPattern), fading out again close to the ground
+  try {
+    if (data.yard_gardens && !map.hasImage('m0-beds')) map.addImage('m0-beds', gardenPattern(), { pixelRatio: 2 });
+    if (map.getSource('m0-yard_gardens')) {
+      map.addLayer({ id: 'm0-yard_gardens-beds', source: 'm0-yard_gardens', type: 'fill', minzoom: 15.2, paint: { 'fill-pattern': 'm0-beds',
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.2, 0, 16.0, 0.75, 18.0, 0.75, 19.0, 0.4], 'fill-antialias': false } }, before);
+      ids.push('m0-yard_gardens-beds');
+    }
+  } catch (_) { /* no pattern: the plain wash stays */ }
   // step 8: near the plan's edge they come in bands that pale outward (plan.json edge_fade: {key, fade, geometry})
   if (data.edge_fade?.length && !map.getSource('m0-edge-fade')) {
     map.addSource('m0-edge-fade', { type: 'geojson', data: { type: 'FeatureCollection', features: data.edge_fade.map((e) => ({ type: 'Feature', properties: { key: e.key, fade: e.fade }, geometry: e.geometry })) } });
