@@ -156,7 +156,14 @@ class SocialPublish extends Component
 
                 return;
             }
-            $render->update(['script' => array_slice($lines, 0, 20), 'status' => SocialRenderStatus::Rendering, 'path' => $render->path, 'error' => null]);
+            $fields = ['script' => array_slice($lines, 0, 20), 'status' => SocialRenderStatus::Rendering, 'error' => null];
+            if ($render->posts()->exists()) {
+                // Posts already point at this short: they keep their file, the new short is a render of its own.
+                $render = $this->newRender(SocialFormat::Short, SocialRenderStatus::Rendering);
+                $old = $this->latestWithPosts(SocialFormat::Short);
+                $fields += ['title' => $old?->title, 'caption' => $old?->caption];
+            }
+            $render->update($fields);
         } else {
             $render = $this->newRender($format, SocialRenderStatus::Rendering);
         }
@@ -173,10 +180,18 @@ class SocialPublish extends Component
 
             return;
         }
-        if (in_array(SocialPlatform::TikTok->value, $this->selected, true) && ! $this->tiktokConsent) {
-            $this->notice = __('Agree to TikTok\'s music terms first.');
+        if (in_array(SocialPlatform::TikTok->value, $this->selected, true)) {
+            if (! $this->tiktokConsent) {
+                $this->notice = __('Agree to TikTok\'s music terms first.');
 
-            return;
+                return;
+            }
+            // TikTok's rule: the poster picks who can see it, from the levels TikTok offers this account.
+            if (! in_array($this->fields['tiktok']['privacy'] ?? '', (array) ($this->tiktok['privacy'] ?? []), true)) {
+                $this->notice = __('Choose who can see it on TikTok.');
+
+                return;
+            }
         }
         $accounts = $this->accounts();
         $made = 0;
@@ -222,8 +237,16 @@ class SocialPublish extends Component
     public function retry(int $postId): void
     {
         $post = $this->ownPost($postId);
-        if ($post !== null && $post->status === SocialPostStatus::Failed) {
-            $post->update(['status' => SocialPostStatus::Queued, 'error' => null, 'external_id' => null]);
+        if ($post === null || $post->status !== SocialPostStatus::Failed) {
+            return;
+        }
+        $post->update(['status' => SocialPostStatus::Queued, 'error' => null, 'external_id' => null]);
+        $render = $post->socialRender;
+        if ($render->status === SocialRenderStatus::Failed) {
+            // Its file was never made: make it again; RenderSocialCut sends the waiting posts when it is done.
+            $render->update(['status' => SocialRenderStatus::Rendering, 'error' => null]);
+            RenderSocialCut::dispatch($render->id);
+        } elseif ($render->status === SocialRenderStatus::Ready) {
             PublishSocialPost::dispatch($post->id);
         }
     }
@@ -243,6 +266,11 @@ class SocialPublish extends Component
             'status' => $status,
             'title' => $this->lesson->title,
         ]);
+    }
+
+    private function latestWithPosts(SocialFormat $format): ?SocialRender
+    {
+        return SocialRender::where('lesson_id', $this->lesson->id)->where('format', $format->value)->has('posts')->latest('id')->first();
     }
 
     private function latest(SocialFormat $format): ?SocialRender

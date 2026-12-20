@@ -89,8 +89,8 @@ class SocialPublishersTest extends TestCase
             'open.tiktokapis.com/v2/post/publish/video/init/' => Http::response(['data' => ['publish_id' => 'p1', 'upload_url' => 'https://open-upload.tiktokapis.com/video/?upload_id=1'], 'error' => ['code' => 'ok']]),
             'open-upload.tiktokapis.com/*' => Http::response('', 201),
         ]);
-        // The teacher asked for public, but this (unaudited) app is only offered SELF_ONLY.
         $post = $this->makePost('tiktok');
+        $post->update(['privacy' => 'SELF_ONLY']);
 
         (new PublishSocialPost($post->id))->handle(app(\App\Services\Social\SocialOAuth::class));
 
@@ -108,6 +108,16 @@ class SocialPublishersTest extends TestCase
         $this->assertSame(SocialPostStatus::Published, $post->fresh()->status);
     }
 
+    public function test_tiktok_never_picks_an_audience_the_teacher_did_not_choose(): void
+    {
+        Http::fake(['*/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['PUBLIC_TO_EVERYONE', 'FOLLOWER_OF_CREATOR']], 'error' => ['code' => 'ok']])]);
+        $post = $this->makePost('tiktok');
+        $post->update(['privacy' => 'SELF_ONLY']);
+        (new PublishSocialPost($post->id))->handle(app(\App\Services\Social\SocialOAuth::class));
+        $this->assertSame(SocialPostStatus::Failed, $post->fresh()->status);
+        Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), 'video/init/'));
+    }
+
     public function test_tiktok_says_plainly_when_the_app_is_not_audited(): void
     {
         Http::fake([
@@ -115,6 +125,7 @@ class SocialPublishersTest extends TestCase
             '*/video/init/' => Http::response(['error' => ['code' => 'unaudited_client_can_only_post_to_private_accounts', 'message' => 'x']]),
         ]);
         $post = $this->makePost('tiktok');
+        $post->update(['privacy' => 'PUBLIC_TO_EVERYONE']);
         (new PublishSocialPost($post->id))->handle(app(\App\Services\Social\SocialOAuth::class));
         $post->refresh();
         $this->assertSame(SocialPostStatus::Failed, $post->status);

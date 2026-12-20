@@ -126,6 +126,19 @@ class PodcastAndShortTest extends TestCase
         $post = SocialPost::firstOrFail();
         $this->assertSame(SocialPostStatus::Queued, $post->status);
         Queue::assertNotPushed(PublishSocialPost::class);
+
+        // Making the short again leaves the posted one alone: a new render.
+        $c->call('make', 'short');
+        $this->assertSame(2, SocialRender::where('format', 'short')->count());
+        $this->assertSame($render->id, $post->fresh()->social_render_id);
+
+        // The file failed: Try again makes the file again first.
+        $render->update(['status' => SocialRenderStatus::Failed]);
+        $post->update(['status' => SocialPostStatus::Failed]);
+        $c->call('retry', $post->id);
+        $this->assertSame(SocialRenderStatus::Rendering, $render->fresh()->status);
+        $this->assertSame(SocialPostStatus::Queued, $post->fresh()->status);
+        Queue::assertPushed(RenderSocialCut::class, 3);
     }
 
     public function test_tiktok_needs_the_music_terms_and_other_teachers_cannot_open_the_dialog(): void
@@ -135,7 +148,8 @@ class PodcastAndShortTest extends TestCase
         \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['data' => ['creator_nickname' => 'hp', 'privacy_level_options' => ['SELF_ONLY']], 'error' => ['code' => 'ok']])]);
         Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])
             ->call('toggle', 'tiktok')->assertSet('tiktok.nickname', 'hp')
-            ->call('post')->assertSet('notice', "Agree to TikTok's music terms first.");
+            ->call('post')->assertSet('notice', "Agree to TikTok's music terms first.")
+            ->set('tiktokConsent', true)->call('post')->assertSet('notice', 'Choose who can see it on TikTok.');
 
         $this->actingAs(User::factory()->create());
         Livewire::test(SocialPublish::class, ['lesson' => $this->lesson])->assertForbidden();

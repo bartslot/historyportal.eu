@@ -37,7 +37,12 @@ final class TikTokPublisher implements Publisher
         $size = (int) filesize($file);
         $info = $this->creatorInfo($account);
         $options = (array) ($info['privacy_level_options'] ?? ['SELF_ONLY']);
-        $privacy = in_array($post->privacy, $options, true) ? $post->privacy : (in_array('SELF_ONLY', $options, true) ? 'SELF_ONLY' : $options[0]);
+        // Never a level the teacher did not pick: TikTok asks the poster to choose, and a wider audience must not
+        // slip in because the account's options changed in the meantime.
+        if (! in_array($post->privacy, $options, true)) {
+            throw new RuntimeException(__('TikTok no longer offers the audience you chose. Choose again and post once more.'));
+        }
+        $privacy = (string) $post->privacy;
         $chunk = $size <= self::CHUNK ? $size : self::CHUNK;
         $count = $size <= self::CHUNK ? 1 : intdiv($size, self::CHUNK);
         $init = Http::withToken((string) $account->access_token)->asJson()->post(self::API.'video/init/', [
