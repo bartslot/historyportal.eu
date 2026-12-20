@@ -273,36 +273,39 @@ area('keep_out', poly([(2010, 1380), (2800, 1400), (2790, 1470), (2400, 1560), (
 area('keep_out', poly([(2420, 1000), (2780, 1000), (2770, 1330), (2640, 1370), (2380, 1340), (2370, 1260)]))                # Oppian top east of the baths: unknown (horti?)
 
 # ───────────────────────────── house rules by place (all invented, as every house is) ─────────────────────────────
-# Two houses round a garden court beside the hero camera, as the look target has them.
-area('block', disc((2385, 1822), 12.0), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
-area('block', disc((2395, 1882), 13.0), type='domus', floors_min=2, floors_max=2, shops=False)
-# The two houses between the hero camera and that court are low, so the court shows over them.
-area('block', disc((2427, 1831), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
-area('block', disc((2451, 1853), 6.0), type='shop', floors_min=2, floors_max=2, shops=True)
-# Round the hero camera the houses are set in the camera's own frame: metres ahead of the eye and to its right
-# (eye 447 m east and 153 m south of the Colosseum's centre, looking 279 degrees).
-def cam_m(ahead, right):
-    b = math.radians(279)
-    return (447 + ahead * math.sin(b) + right * math.cos(b), -153 + ahead * math.cos(b) - right * math.sin(b))
+# Round the hero camera the houses are set in the camera's own frame: metres ahead of the eye and to its right.
+# The camera (HERO below) stands over the right-hand footway of the Via Tusculana, 75 m east of its bend, and looks
+# through the bend down the straight run to the Colosseum (eye 544 m east and 221 m south of its centre, looking 297).
+EYE = (543.9, -221.0, 297.0)
 
 
-def cam_ll(ahead, right):
-    east, north = cam_m(ahead, right)
+def cam_m(ahead, right, eye=EYE):
+    ex, ey, bearing = eye
+    b = math.radians(bearing)
+    return (ex + ahead * math.sin(b) + right * math.cos(b), ey + ahead * math.cos(b) - right * math.sin(b))
+
+
+def cam_ll(ahead, right, eye=EYE):
+    east, north = cam_m(ahead, right, eye)
     lat = 41.889
     return [round(COLOSSEUM[0] + east / (111320 * math.cos(math.radians(lat))), 7), round(COLOSSEUM[1] + north / 110574, 7)]
 
 
-def cam_box(a0, a1, r0, r1):
-    return Polygon([PROJ.to_m(cam_ll(a, r)) for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
+def cam_box(a0, a1, r0, r1, eye=EYE):
+    return Polygon([PROJ.to_m(cam_ll(a, r, eye)) for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
 
 
+# Garden courts beside the street, as the look target has them: one behind the left-hand row near the camera,
+# one behind the right-hand row past the bend. Their street rows stay tall, so the courts show between roofs.
+area('block', cam_box(30, 62, -40, -16), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
+area('block', cam_box(95, 130, 16, 44), type='domus', court='peristyle', floors_min=2, floors_max=2, shops=False)
+# Both sides of the street, from behind the camera to past the bend: three and four floors, a shop in nearly every bay.
+area('block', cam_box(-40, 170, -16, 16), floors_min=3, floors_max=4, shops=0.97)
 # Towards the Colosseum the view passes over single-floor rows of shops by its square, so the ground-floor arcade
-# shows from the hero street; then over two-floor houses; the right-hand side of the street by the camera is two
-# floors, the left-hand side three (as the look target has them).
-area('block', cam_box(235, 400, 5, 170), floors_min=1, floors_max=1, shops=0.8)
-area('block', cam_box(120, 235, 3, 150), floors_min=2, floors_max=2, shops=0.8)
-area('block', cam_box(-30, 120, 2, 60), floors_min=2, floors_max=2, shops=0.9)
-area('block', cam_box(-30, 130, -45, -2), floors_min=3, floors_max=3, shops=0.95)
+# shows from the hero street, then over two-floor houses (an earlier camera's frame: 447 m east, 153 m south, 279).
+OLD = (447.0, -153.0, 279.0)
+area('block', cam_box(235, 400, 5, 170, OLD), floors_min=1, floors_max=1, shops=0.8)
+area('block', cam_box(120, 235, 3, 150, OLD), floors_min=2, floors_max=2, shops=0.8)
 # The hero street: a shop street, three and four floors, a taberna in nearly every bay.
 HERO_STREET = [(1700, 1655), (1790, 1690), (1890, 1708), (2000, 1735), (2100, 1762), (2200, 1790), (2300, 1820), (2400, 1850), (2512, 1886),
                (2600, 1960), (2700, 2037)]
@@ -311,23 +314,24 @@ area('block', strip(HERO_STREET, 44.0), floors_min=3, floors_max=4, shops=0.95)
 # Round the Colosseum square the houses stay low, so the building's arcades show over the roofs from the hero street.
 area('block', colosseum.buffer(27.0 + 110.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=2, shops=0.8)
 area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)), floors_min=2, floors_max=3, shops=0.8)
-# Trees set by hand round the hero camera (the look target has umbrella pines and cypresses over the roofs).
+# Trees set by hand round the hero camera (the look target has umbrella pines and cypresses framing the street).
 # Given in the camera's own frame: metres ahead of the eye and to its right. build_plan moves a tree that
 # lands on a house to the nearest open ground.
-def tree(ahead, right, species, height):
+def tree(ahead, right, species, height, eye=EYE):
     FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height},
-                     'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right)}})
+                     'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right, eye)}})
 
 
-tree(78, -24, 'pine', 19.0)
-tree(70, -31, 'cypress', 16.0)
-tree(74, -34, 'cypress', 14.5)
-tree(96, 36, 'pine', 18.0)
-tree(104, 44, 'cypress', 15.5)
-tree(108, 47, 'cypress', 14.0)
-tree(150, -38, 'pine', 17.0)
-tree(165, 30, 'cypress', 15.0)
-tree(55, 30, 'cypress', 13.0)
+tree(75, -30, 'pine', 19.0)
+tree(64, -27, 'cypress', 15.5)
+tree(67, -30, 'cypress', 14.0)
+tree(112, 30, 'pine', 18.5)
+tree(104, 36, 'cypress', 15.5)
+tree(108, 39, 'cypress', 14.0)
+tree(28, 24, 'cypress', 13.0)
+tree(78, -24, 'pine', 17.0, OLD)
+tree(150, -38, 'pine', 17.0, OLD)
+tree(165, 30, 'cypress', 15.0, OLD)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),
@@ -338,8 +342,8 @@ area('extent', poly(EXTENT))
 # The camera: on the Vicus Capitis Africae south-east of the Colosseum, looking down the street towards it.
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'look_at': list(COLOSSEUM), 'zoom': 17.6, 'pitch': 62},
                  'geometry': {'type': 'Point', 'coordinates': ll(1880, 1765)[:2]}})
-# The hero camera of the city builder (plan 1.2): among the roofs over the Via Tusculana, just west of its bend,
-# looking down its straight run to the Colosseum. Given as the EYE (metres east and north of the Colosseum's
+# The hero camera of the city builder (plan 1.2): 18 m over the right-hand footway of the Via Tusculana, east of
+# its bend, looking through the bend to the Colosseum. Given as the EYE (metres east and north of the Colosseum's
 # centre), where it looks, zoom and pitch; the point written out is the map centre that camera looks at, for a
 # viewport 941 px high (the look target's size). Chosen by eye over headless frames.
 def hero_view(east, north, bearing, zoom, pitch, viewport_h=941):
@@ -350,7 +354,7 @@ def hero_view(east, north, bearing, zoom, pitch, viewport_h=941):
     return [round(COLOSSEUM[0] + (east + math.sin(b) * d) / kx, 7), round(COLOSSEUM[1] + (north + math.cos(b) * d) / ky, 7)]
 
 
-HERO = dict(east=452, north=-160, bearing=281, zoom=20.3, pitch=77)
+HERO = dict(east=EYE[0], north=EYE[1], bearing=EYE[2], zoom=20.17, pitch=75)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 
