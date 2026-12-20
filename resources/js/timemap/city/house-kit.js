@@ -150,6 +150,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const plaster = new THREE.Color(rand() < 0.125 ? PLASTER_RARE[Math.floor(rand() * PLASTER_RARE.length)] : PLASTER[Math.floor(rand() * PLASTER.length)]);
   const roofBase = new THREE.Color(ROOF[Math.floor(rand() * ROOF.length)]).multiplyScalar(0.93 + rand() * 0.12);   // age and warmth
   const tiles = (c) => ({ eave: c.clone().multiplyScalar(1.03), ridge: c.clone().multiplyScalar(0.94) });   // an even, pale wash
+  const stepCol = roofBase.clone().multiplyScalar(0.7);
   const tileA = tiles(roofBase), tileB = tiles(roofBase.clone().multiplyScalar(0.94 + rand() * 0.1));
   const pitch = PITCH_MIN + rand() * (PITCH_MAX - PITCH_MIN);
   const brick = new THREE.Color(BRICK).multiplyScalar(0.95 + rand() * 0.1);
@@ -739,7 +740,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           if (Math.hypot(q.x - p.x, q.z - p.z) < 0.02) continue;
           if (p.label[0] === 'P') {
             const e = pe[+p.label.slice(1)];
-            if (!e.exp) continue;                                  // along a party wall or a cut: no line, no tile ends
+            if (!e.exp) {
+              // along a party wall or a cut: no tile ends. Near, a gable over a party wall still gets its pen line:
+              // the neighbour hides it where it is taller, and where it is lower the gable no longer shows as a
+              // pale wedge with no edge between two roofs (step 5)
+              if (detail && !e.cut && !mine(p.label) && !e.eave && Math.abs(a[1] - b[1]) > 0.3) ink(a, b, 'ridge');
+              continue;
+            }
             if (mine(p.label)) eaveEdge(a, b, inner, e.exp, t);
             else if (!e.eave) {                                    // the verge of a gable end
               covers(a, b);
@@ -767,13 +774,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const b = part.pts[(i + 1) % part.pts.length];
         const prof = wallProfile(part.pts, i, plan);
         const out = [(b[1] - a[1]), 0, -(b[0] - a[0])];          // outward of a counter-clockwise ring
+        // a cut between two convex parts of one roof is no wall: where the part beside it is lower it is the step
+        // between two slopes, in the shade under the tiles, not a pale sliver of plaster on the roof (step 5)
+        const face = pe[i].cut ? stepCol : wallCol;
         for (let j = 0; j < prof.length - 1; j++) {
           const p = prof[j], q = prof[j + 1];
           // from a little under the eave line: the band under it stops short of the roof (eaveBand)
           const pa = [a[0] + (b[0] - a[0]) * p.t, y - 0.06, a[1] + (b[1] - a[1]) * p.t], pb = [a[0] + (b[0] - a[0]) * q.t, y - 0.06, a[1] + (b[1] - a[1]) * q.t];
           if (p.d > 1e-4 || q.d > 1e-4) {
-            tri(pa, pb, [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
-            tri(pb, [pb[0], y + k * q.d, pb[2]], [pa[0], y + k * p.d, pa[2]], out, wallCol, 0);
+            tri(pa, pb, [pa[0], y + k * p.d, pa[2]], out, face, 0);
+            tri(pb, [pb[0], y + k * q.d, pb[2]], [pa[0], y + k * p.d, pa[2]], out, face, 0);
           }
         }
       });
