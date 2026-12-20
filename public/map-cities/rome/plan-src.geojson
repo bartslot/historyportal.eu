@@ -5792,6 +5792,78 @@
     "kind": "block",
     "type": "domus",
     "court": "peristyle",
+    "note": "a peristyle court left of the hero street, in sight of the hero view (step 3)"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.4972284,
+       41.888748
+      ],
+      [
+       12.4972684,
+       41.888748
+      ],
+      [
+       12.4972684,
+       41.888788
+      ],
+      [
+       12.4972284,
+       41.888788
+      ],
+      [
+       12.4972284,
+       41.888748
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
+    "type": "domus",
+    "court": "peristyle",
+    "note": "second peristyle court in sight of the hero view (step 3)"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.4972815,
+       41.8885729
+      ],
+      [
+       12.4973215,
+       41.8885729
+      ],
+      [
+       12.4973215,
+       41.8886129
+      ],
+      [
+       12.4972815,
+       41.8886129
+      ],
+      [
+       12.4972815,
+       41.8885729
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
+    "type": "domus",
+    "court": "peristyle",
     "floors_min": 2,
     "floors_max": 2,
     "shops": false

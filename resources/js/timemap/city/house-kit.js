@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   PLASTER, PLASTER_RARE, ROOF, WINDOW, OPENING_DEEP, TIMBER, TIMBER_DARK, BRICK, TERRACE, LINEN, IMPLUVIUM,
-  GARDEN_DEEP, PAVING, STONE, TREE_CROWN,
+  GARDEN_DEEP, PAVING, STONE, TREE_CROWN, TREE_TRUNK,
 } from './palette.js';
 import { MAT, TILE_W } from './wash-material.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, eaveUnitCount, RIDGE_R, COVER_R } from './pieces/roofs.js';
@@ -162,6 +162,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const window_ = new THREE.Color(WINDOW);
   const timber = new THREE.Color(TIMBER), timberDark = new THREE.Color(TIMBER_DARK);
   const stone = new THREE.Color(STONE);
+  const trunkCol = new THREE.Color(TREE_TRUNK);
 
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
   const edges = [], openings = [], features = [];
@@ -561,19 +562,44 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   });
   // A lot of four corners carries the frame exactly: (u, v) is stretched over it corner to corner, so a roof
   // built in the frame (a ring round a court, a terrace) ends on the lot's own walls and not on its rectangle.
+  // A lot of five corners, one of whose edges is a stub (under 1.2 m), counts as four: the stub's far corner
+  // is dropped when that changes the lot least.
+  const elen = (i) => Math.hypot(poly[(i + 1) % n][0] - poly[i][0], poly[(i + 1) % n][1] - poly[i][1]);
+  let qv = n === 4 ? [0, 1, 2, 3] : null;          // the lot's corners that make the four
+  if (n === 5) {
+    const stubs = [0, 1, 2, 3, 4].filter((i) => elen(i) < 1.2);
+    if (stubs.length === 1) {
+      const sI = stubs[0];
+      const triArea = (j) => {       // the sliver lost by dropping corner j
+        const a = poly[(j + 4) % 5], b = poly[j], c = poly[(j + 1) % 5];
+        return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+      };
+      const drop = triArea(sI) <= triArea((sI + 1) % 5) ? sI : (sI + 1) % 5;
+      if (triArea(drop) < 0.6) qv = [0, 1, 2, 3, 4].filter((j) => j !== drop);
+    }
+  }
+  const Q = qv ? qv.map((j) => poly[j]) : null;
+  // the lot edge a side of the four stands for: the longest edge between its two corners
+  const qEdge = qv ? qv.map((j, k) => {
+    const to = qv[(k + 1) % 4];
+    let best = j, bl = -1;
+    for (let i = j; i !== to; i = (i + 1) % n) if (elen(i) > bl) { bl = elen(i); best = i; }
+    return best;
+  }) : null;
   const turn = (i) => {
-    const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n];
+    const a = Q[(i + 3) % 4], b = Q[i], c = Q[(i + 1) % 4];
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
   };
   const square4 = (i) => {      // a corner within 12 degrees of a right angle
-    const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n];
+    const a = Q[(i + 3) % 4], b = Q[i], c = Q[(i + 1) % 4];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
     return Math.abs(((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / l) < 0.21;
   };
-  const quadLot = n === 4 && !tight.size && !pins.size && [0, 1, 2, 3].every((i) => turn(i) * turn(0) > 1e-6 && square4(i));
+  const qStreet = qEdge ? qEdge.indexOf(street) : -1;
+  const quadLot = !!Q && qStreet >= 0 && [0, 1, 2, 3].every((i) => turn(i) * turn(0) > 1e-6 && square4(i));
   let EX = { ua: false, ub: false, va: info[street].exp, vb: false };
   if (quadLot) {
-    const c = [0, 1, 2, 3].map((k) => poly[(street + k) % 4]);
+    const c = [0, 1, 2, 3].map((k) => Q[(qStreet + k) % 4]);
     const len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
     W = (len(c[0], c[1]) + len(c[3], c[2])) / 2; D = (len(c[0], c[3]) + len(c[1], c[2])) / 2;
     ua = 0; ub = W; va = 0; vb = D;
@@ -582,7 +608,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       return [(1 - s) * (1 - t) * c[0][0] + s * (1 - t) * c[1][0] + s * t * c[2][0] + (1 - s) * t * c[3][0], y,
         (1 - s) * (1 - t) * c[0][1] + s * (1 - t) * c[1][1] + s * t * c[2][1] + (1 - s) * t * c[3][1]];
     };
-    const e = (k) => info[(street + k) % 4].exp;
+    // a side with a neighbour closer than the overhang, or with a pinned corner, carries no overhang (and so no eave)
+    const e = (k) => {
+      const q = (qStreet + k) % 4, i = qEdge[q];
+      if (info[i].tight || pins.has(qv[q]) || pins.has(qv[(q + 1) % 4])) return false;
+      return info[i].exp;
+    };
     EX = { va: e(0), ub: e(1), vb: e(2), ua: e(3) };
   }
   const ov = (e) => (e ? OVERHANG : 0);
@@ -716,15 +747,41 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt), 'fine');   // near: each column drawn with the pen
     }
   };
-  // A garden bush or small tree: a pointed crown on a skirt, eight triangles, tall enough to show over the roof ring.
+  // A garden bush or small tree: a round, lumpy crown (two pads of seven sides), lit on top and deep olive
+  // underneath, on a short stem when it is a tree; near, the pen goes round its widest pad.
   const shrub = (u, v, r, h, colour) => {
-    const top = P(u, v, groundY + h), foot = P(u, v, groundY);
-    const belt = [[-r, 0], [0, -r], [r, 0], [0, r]].map(([du, dv]) => P(u + du, v + dv, groundY + h * 0.38));
-    const low = colour.clone().multiplyScalar(0.84);
-    for (let i = 0; i < 4; i++) {
-      const out = sub(belt[i], foot).map((x, j) => x + sub(belt[(i + 1) % 4], foot)[j]);
-      tri(belt[i], belt[(i + 1) % 4], top, [out[0], 2 * r, out[2]], colour, 0, MAT.foliage);
-      tri(belt[i], belt[(i + 1) % 4], foot, [out[0], -2 * r, out[2]], low, 0.3, MAT.foliage);
+    const low = colour.clone().multiplyScalar(0.74), top = colour.clone().multiplyScalar(1.12);
+    const tree = h > r * 3.2;
+    const y0 = groundY + (tree ? h * 0.45 : 0);
+    if (tree && detail) {
+      const s = 0.09;
+      const st = [[-s, 0], [s, 0], [0, s]].map(([du, dv]) => [P(u + du, v + dv, groundY), P(u + du, v + dv, y0 + 0.2)]);
+      for (let i = 0; i < 3; i++) quad(st[i][0], st[(i + 1) % 3][0], st[(i + 1) % 3][1], st[i][1], sub(st[i][0], P(u, v, groundY)), trunkCol, 0.3, MAT.timber);
+    }
+    const hh = groundY + h - y0;
+    const K = 7, rr = Array.from({ length: K }, () => r * (0.85 + rand() * 0.3));
+    if (!detail) {
+      // far: a pointed crown on a skirt, eight triangles
+      const tp = P(u, v, y0 + hh), ft = P(u, v, y0);
+      const belt = [[-r, 0], [0, -r], [r, 0], [0, r]].map(([du, dv]) => P(u + du, v + dv, y0 + hh * 0.38));
+      for (let i = 0; i < 4; i++) {
+        const out = sub(belt[i], ft).map((x, j) => x + sub(belt[(i + 1) % 4], ft)[j]);
+        tri(belt[i], belt[(i + 1) % 4], tp, [out[0], 2 * r, out[2]], colour, 0, MAT.foliage);
+        tri(belt[i], belt[(i + 1) % 4], ft, [out[0], -2 * r, out[2]], low, 0.3, MAT.foliage);
+      }
+      return;
+    }
+    const at = (k, f, y) => { const a = (k / K) * Math.PI * 2; return P(u + Math.cos(a) * rr[k] * f, v + Math.sin(a) * rr[k] * f, y); };
+    const levels = [[0.55, y0 + hh * 0.05, low], [1.0, y0 + hh * 0.38, colour], [0.85, y0 + hh * 0.68, colour], [0.45, y0 + hh * 0.92, top]];
+    const rings = levels.map(([f, y]) => Array.from({ length: K }, (_, k) => at(k, f, y)));
+    const foot = P(u, v, y0), apex = P(u, v, y0 + hh);
+    for (let k = 0; k < K; k++) {
+      const j = (k + 1) % K;
+      const out = sub(rings[1][k], foot);
+      tri(rings[0][k], rings[0][j], foot, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
+      for (let q = 0; q < 3; q++) quad(rings[q][k], rings[q][j], rings[q + 1][j], rings[q + 1][k], [out[0], q - 0.5, out[2]], levels[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
+      tri(rings[3][k], rings[3][j], apex, [0, 1, 0], top, 0, MAT.foliage);
+      if (detail) ink(rings[1][k], rings[1][j], 'fine');
     }
   };
 
@@ -791,7 +848,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         // the first is a small tree that shows over the roofs, the rest are bushes
         const r = Math.min(0.9 + rand() * 0.6, Math.min(hw, hd) * 0.4);
         const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) : r * (2 + rand());
-        shrub(hole.ua + hw * (0.3 + 0.4 * rand()), hole.va + hd * (0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5)), r, h, green);
+        const su = hole.ua + hw * (0.3 + 0.4 * rand()), sv = hole.va + hd * (0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
+        if (detail || c < 2) shrub(su, sv, r, h, green);        // far, the tree and one bush
       }
     }
   };
@@ -811,7 +869,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const r = lot.court === 'peristyle' ? clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.22, 2.2, 3.2) : clamp(Math.min(R.ub - R.ua, R.vb - R.va) * 0.28, 2.4, 4.2);
     const pd = clamp(r - 1.3, 1.0, 1.9);
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
-      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35, shrubs: 2, spacing: 2.6, maxGaps: 4, colSize: 0.42 });
+      { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), inset: 0.35, shrubs: 4, spacing: 2.6, maxGaps: 4, colSize: 0.42 });
     features.push('peristyle');
   };
 

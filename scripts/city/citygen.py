@@ -221,8 +221,13 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         court = None
         if blocks:
             c = Polygon(lot['ring']).representative_point()
+            tag = None
             for pp, props in blocks:
                 if pp.contains(c):
+                    if not any(k in props for k in ('floors_min', 'floors_max', 'shops')):
+                        # a tag: it only sets a type or a court, and the block under it still has its say (and its draws)
+                        tag = tag or props
+                        continue
                     lo = int(props.get('floors_min', floors))
                     hi = int(props.get('floors_max', max(lo, floors)))
                     floors = int(rng.integers(lo, max(lo, hi) + 1))
@@ -233,13 +238,17 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                     forced = props.get('type')
                     court = props.get('court')
                     break
+            if tag:
+                forced = tag.get('type', forced)
+                court = tag.get('court', court)
         lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
         kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
         if forced == 'domus':
             # a house round a court needs a lot that is roomy and fills its rectangle; any other lot keeps the rule's kind
             pg = Polygon(lot['ring'])
             box = pg.minimum_rotated_rectangle
-            if pg.area < 110 or pg.area < 0.9 * box.area:
+            short = min(math.dist(*box.exterior.coords[0:2]), math.dist(*box.exterior.coords[1:3]))
+            if pg.area < 0.9 * box.area or (pg.area < 110 and not (court == 'peristyle' and short >= 8)):
                 forced = None
         if forced in ('insula', 'domus', 'shop', 'warehouse'):
             kind, floors = forced, (min(floors, 2) if forced == 'domus' else max(floors, 3) if forced == 'insula' else floors)

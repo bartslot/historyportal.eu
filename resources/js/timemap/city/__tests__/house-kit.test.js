@@ -4,6 +4,7 @@ import { buildHouse, seeded, inferType, lotMetrics, TYPES, RECESS, OVERHANG, PIT
 import { buildStreetScene, VERTEX_BYTES, NEAR_STEP, NEAR_RADIUS } from '../street-scene.js';
 import { sunDir, SUN, INK_WEIGHTS } from '../palette.js';
 import { buildTreeGeometry } from '../trees.js';
+import { MAT } from '../wash-material.js';
 
 const lot = (over = {}) => ({
   id: 'a', polygon: [[0, 0], [8, 0], [8, 16], [0, 16], [0, 0]], floors: 3, roof: 'gable', shops: true,
@@ -165,7 +166,7 @@ describe('house kit', () => {
     // the opening is real: no roof triangle covers the middle of the garden
     const covers = (h, x, z) => {
       for (let i = 0; i < h.positions.length; i += 9) {
-        if (h.normals[i + 1] < 0.3 || h.positions[i + 1] < 3) continue;
+        if (h.normals[i + 1] < 0.3 || h.positions[i + 1] < 3 || h.mats[i / 3] === MAT.foliage) continue;   // a tree in the garden is not a roof
         const [ax, az, bx, bz, cx, cz] = [h.positions[i], h.positions[i + 2], h.positions[i + 3], h.positions[i + 5], h.positions[i + 6], h.positions[i + 8]];
         const s1 = (bx - ax) * (z - az) - (bz - az) * (x - ax), s2 = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), s3 = (ax - cx) * (z - cz) - (az - cz) * (x - cx);
         if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) return true;
