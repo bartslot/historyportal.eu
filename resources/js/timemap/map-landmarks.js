@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
+import { buildStreetScene } from './city/street-scene.js';
+import { addStreetGround } from './city/ground-style.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
 // blocks with little watercolour roofing"; first the Colosseum). Far out the building is the city's
@@ -259,15 +261,28 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const { lng, lat } = map.getCenter();
     return CITIES.find((c) => c.terrain && lng >= c.bbox[0] && lng <= c.bbox[2] && lat >= c.bbox[1] && lat <= c.bbox[3]) || null;
   };
+  // ?lookTest=street (plan v2, M0): one street on a real slope by the Colosseum. Hills come down
+  // from 2x to their real height by zoom 13.3, before any house stands on them.
+  const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
+  const REAL_HILLS_ZOOM = 13.3;
+  const exaggerationAt = (z) => {
+    if (!streetTest) return TERRAIN_EXAGGERATION;
+    const t = Math.min(1, Math.max(0, (z - 12) / (REAL_HILLS_ZOOM - 12)));
+    return Math.round((TERRAIN_EXAGGERATION + (1 - TERRAIN_EXAGGERATION) * t) * 4) / 4;   // steps of 0.25
+  };
+  let terrainExag = null;
   const updateTerrain = () => {
     const c = cityInView();
     const want = c ? cityIds(c).dem : null;
-    if (want === terrainOn) return;
+    const exag = want ? exaggerationAt(map.getZoom()) : null;
+    if (want === terrainOn && exag === terrainExag) return;
     terrainOn = want;
-    try { map.setTerrain(want ? { source: want, exaggeration: TERRAIN_EXAGGERATION } : null); } catch (_) {}
+    terrainExag = exag;
+    try { map.setTerrain(want ? { source: want, exaggeration: exag } : null); } catch (_) {}
   };
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
+  if (streetTest) map.on('zoom', updateTerrain);
   updateTerrain();
 
   // ── The city's houses (city-fabric.js) ──────────────────────────────────────
@@ -300,8 +315,39 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     scene.add(f.group);
     return f.group;
   };
+  // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
+  const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
+  const streetFor = (c) => {
+    if (!streetTest || !c.street_m0) return null;
+    const got = streets.get(c.id);
+    if (got) return got === 'pending' ? null : got;
+    streets.set(c.id, 'pending');
+    fetch(c.street_m0).then((r) => r.json()).then((data) => {
+      streets.set(c.id, { data, group: null, grounded: false, removeGround: addStreetGround(map, data, beforeId) });
+      map.triggerRepaint();
+    }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
+    return null;
+  };
+  if (streetTest && typeof window !== 'undefined') window.__m0 = streets;   // look-test debugging
+  const streetGroup = (st) => {
+    // House heights are baked at build time: only build on hills at their real height.
+    // Straight after a jump the elevation tiles can still be missing, and the map then answers 0 m.
+    const terrainReady = !!map.terrain && terrainExag === 1 && (elevation(...st.data.origin) ?? 0) > 0.5;
+    if (st.group && (st.grounded || !terrainReady)) return st.group;
+    if (st.group) { scene.remove(st.group); st.group.userData.dispose(); }
+    st.group = buildStreetScene(st.data, terrainReady ? (lng, lat) => elevation(lng, lat) ?? 0 : () => 0);
+    st.grounded = terrainReady;
+    st.group.visible = false;
+    scene.add(st.group);
+    return st.group;
+  };
+  const streetView = () => {
+    for (const st of streets.values()) if (st !== 'pending' && st.data.view) return st.data.view;
+    return null;
+  };
+
   // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
-  map.on('idle', () => { for (const f of fabrics.values()) if (f !== 'pending' && f.group && !f.grounded && map.terrain) map.triggerRepaint(); });
+  map.on('idle', () => { for (const f of [...fabrics.values(), ...streets.values()]) if (f !== 'pending' && f.group && !f.grounded && map.terrain) map.triggerRepaint(); });
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
@@ -343,7 +389,33 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
       // The houses first, then the landmarks stand in front of them.
       let fabricDrawn = false;
-      if (zoom >= FABRIC_ZOOM) {
+      const streetCity = streetTest ? cityInView() : null;
+      const st = streetCity ? streetFor(streetCity) : null;
+      if (st && zoom >= FABRIC_ZOOM) {
+        const group = streetGroup(st);
+        scene.children.forEach((n) => { if (n.isGroup) n.visible = n === group; });
+        group.updateMatrixWorld(true);
+        const [olng, olat] = st.data.origin;
+        const base = group.userData.baseElevation;
+        camera.projectionMatrix = new THREE.Matrix4()
+          .fromArray(mainMatrix)
+          .multiply(new THREE.Matrix4().fromArray(modelMatrix([olng, olat], base, globe)));
+        // Fade towards paper by distance: w of the map centre on the ground, in this frame.
+        const ctr = map.getCenter();
+        const kx = 111320 * Math.cos((olat * Math.PI) / 180);
+        const cy = (map.terrain ? (elevation(ctr.lng, ctr.lat) ?? base) : base) - base;
+        const v = new THREE.Vector4((ctr.lng - olng) * kx, cy, -(ctr.lat - olat) * 110574, 1).applyMatrix4(camera.projectionMatrix);
+        const u = group.userData.uniforms;
+        u.uCenterW.value = Math.max(1e-6, v.w);
+        u.uPx.value = 1.5 * (window.devicePixelRatio || 1);
+        u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+        u.uFade.value = st.grounded ? smoothstep(FABRIC_ZOOM, FABRIC_ZOOM + 0.8, zoom) : 0;
+        renderer.resetState();
+        // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
+        // clear here: the hills hide what stands behind them.
+        renderer.render(scene, camera);
+        fabricDrawn = true;
+      } else if (zoom >= FABRIC_ZOOM && !streetTest) {
         const c = cityInView();
         const f = c ? fabricFor(c) : null;
         if (f) {
@@ -414,6 +486,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       locked.forEach((n) => map[n]?.enable?.());
     };
     map.once('moveend', unlock);
+    const view = streetTest ? streetView() : null;
+    if (view) {
+      map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
+      return;
+    }
     map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: FLY_MS, essential: true });
   };
 
@@ -444,6 +521,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('mousemove', onMove);
       map.off('moveend', updateTerrain);
       map.off('zoomend', updateTerrain);
+      map.off('zoom', updateTerrain);
+      for (const st of streets.values()) if (st !== 'pending') st.removeGround?.();
       try { if (terrainOn) map.setTerrain(null); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}

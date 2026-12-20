@@ -194,7 +194,8 @@ export function renderLessonMap (el, opts = {}) {
   // The 3D landmarks layer (timemap/map-landmarks.js), added with the close-up coast.
   let landmarks = null
   // With them a teacher can come down to the building itself (the Colosseum is ~190 m: ~400 px here).
-  const LANDMARK_MAX_ZOOM = 17
+  // ?lookTest=street (M0 street look test) needs 18.5: at 17 a 5 m street is about 11 px wide.
+  const LANDMARK_MAX_ZOOM = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search) ? 18.5 : 17
   const maxZoomFor = () => Math.max(detailCoast ? (landmarks ? LANDMARK_MAX_ZOOM : DETAIL_MAX_ZOOM) : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.

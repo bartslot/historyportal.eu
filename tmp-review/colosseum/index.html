@@ -14,6 +14,10 @@ const map = lm.map
 const zEl = document.getElementById('z')
 map.on('move', () => { zEl.textContent = `zoom ${map.getZoom().toFixed(1)}` })
 document.getElementById('y').addEventListener('change', (e) => lm.setYear(Number(e.target.value)))
-document.getElementById('near').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
+// ?lookTest=street: the button flies down the M0 street (its end camera comes with the street file)
+const street = /[?&]lookTest=street\b/.test(location.search) ? await fetch('/map-cities/rome/m0-street.json').then((r) => r.json()) : null
+document.getElementById('near').onclick = () => street
+  ? map.flyTo({ ...street.view, duration: 7000 })
+  : map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
 document.getElementById('far').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 6, pitch: 0, bearing: 0, duration: 4000 })
 </script></body></html>
