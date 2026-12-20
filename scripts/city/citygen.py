@@ -2,7 +2,7 @@
 Shared town-fill code for the city plan tools (m0_street.py, build_plan.py). Pure geometry in metres.
 
 Rules kept from the Rome look test: lots are filled frontage-first (a row of lots standing against each street, then
-a back-to-back infill pass), houses 2-5 floors with a gable, hip or lean roof, one sun (azimuth 315, altitude 50)
+a back-to-back infill pass), houses 2-5 floors with a type (insula, domus, shop, warehouse) and a gable, hip or lean roof, one sun (azimuth 315, altitude 50)
 that throws painted shadows to the south-east, and trees placed in yards, gaps and gardens.
 """
 import math
@@ -215,6 +215,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         roof = str(rng.choice(ROOFS, p=[0.45, 0.35, 0.2]))
         a_, b_ = lot['pts']['F0'], lot['pts']['F1']
         shops = bool(lot['pass_no'] == 1 and rng.random() < 0.30)
+        fixed = False                      # a drawn block that sets the floors keeps them
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             for pp, props in blocks:
@@ -222,14 +223,40 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                     lo = int(props.get('floors_min', floors))
                     hi = int(props.get('floors_max', max(lo, floors)))
                     floors = int(rng.integers(lo, max(lo, hi) + 1))
+                    fixed = 'floors_min' in props or 'floors_max' in props
                     if 'shops' in props:
                         sh = props['shops']
                         shops = bool(rng.random() < sh) if isinstance(sh, (int, float)) and not isinstance(sh, bool) else bool(sh)
                     break
-        lots.append(dict(id=f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}', ring=lot['ring'],
+        lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
+        kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
+        lots.append(dict(id=lot_id, ring=lot['ring'], type=kind,
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
                          shared=[], h=floors * 3.2 + ROOF_H[roof]))
     return lots
+
+
+def house_type(lot_id, ring, frontage, floors, shops, fixed=False):
+    """The kind of house on a lot (resources/js/timemap/city/house-kit.js builds each differently) and its floors.
+    Roughly two in three are insulae (3-5 floors, shops below), one in five a domus (low, round an atrium or a
+    garden), the rest small shop-houses and a few warehouses. Decided from the lot and a hash of its id, never from
+    the shared random stream, so adding types leaves the layout, the trees and the seeds as they were.
+    A domus is never taller than two floors: a three-floor lot that becomes one loses a floor."""
+    pick = (zlib.crc32(('type:' + lot_id).encode()) & 0xffff) / 65536
+    area = Polygon(ring).area
+    depth = area / (math.dist(*frontage) or 1)
+    roomy = area >= 95 and depth >= 9
+    if floors >= 4 or (floors == 3 and (fixed or shops or not roomy or pick >= 0.42)):
+        return 'insula', floors
+    if floors == 3:
+        return 'domus', 2
+    if shops:
+        return 'shop', floors
+    if area >= 150 and pick < 0.22:
+        return 'warehouse', floors
+    if roomy:
+        return 'domus', floors
+    return 'shop', floors
 
 
 def find_shared(lots):

@@ -227,7 +227,7 @@ def main():
         'dirt': G(poly_only(b['dirt'], 0.05)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
-        'lots': [dict(id=l['id'], polygon=[proj.ll(p) for p in l['ring']], floors=l['floors'], roof=l['roof'], shops=l['shops'],
+        'lots': [dict(id=l['id'], polygon=[proj.ll(p) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
                       seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared']) for l in b['lots']],
         'shadows': G(b['shadow']),
         'wall_shade': b['wall'],

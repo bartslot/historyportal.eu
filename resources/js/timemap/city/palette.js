@@ -25,6 +25,15 @@ export const SHADOW_TINT = '#78859a';    // cool violet-grey the painted shadows
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
 export const OPENING = '#6a4f3a';
 export const WINDOW = '#8d7357';
+/** Real recesses (house-kit.js): the dark warm inside of a taberna or a doorway (Astra's look proposal, section 5). */
+export const OPENING_DEEP = '#684c39';
+export const TIMBER = '#9c6f49';          // balconies (maeniana), shutters
+export const TIMBER_DARK = '#7d5638';
+export const BRICK = '#c9906b';           // brick-faced ground floors and warehouses
+export const TERRACE = '#dccba6';         // flat roof sections
+export const LINEN = ['#efe6d0', '#e3c9a4', '#d9b08c'];   // faded awnings
+export const IMPLUVIUM = '#a9c0c4';       // the basin under an atrium's roof opening
+export const GARDEN_DEEP = '#b4c693';     // a peristyle garden: a little stronger than the park wash
 
 export const TREE_CROWN = ['#5f7355', '#586c4f', '#66795b'];   // dark sage greens
 export const TREE_TRUNK = '#8a6a4c';                            // warm bark

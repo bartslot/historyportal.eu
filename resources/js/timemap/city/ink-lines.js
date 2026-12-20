@@ -5,7 +5,9 @@ import { createCityUniforms } from './wash-material.js';
 // Ink for the generated city: one instanced mesh, one instance per edge, a screen-space-width quad.
 // The vertex shader projects both ends, offsets the quad sideways in pixels (so a line stays thin
 // at any zoom), thins it with distance (weight x uPx x clamp(uCenterW / w, 0.35, 1)), nudges it
-// towards the camera in depth so it sits on the wall rather than inside it, and passes a fade.
+// towards the camera so it sits on the wall rather than inside it, and passes a fade. The nudge is a
+// fraction of the distance (uDepthBias), not a fixed step in depth: a fixed step is metres wide far from
+// the camera, and the corners of houses behind a roof then show through it as stray strokes.
 // Depth tested, not depth written. Edges behind the near plane are clipped.
 
 const VERT = /* glsl */`
@@ -38,7 +40,13 @@ void main() {
   float width = aWeight * uPx * clamp(uCenterW / w, 0.35, 1.0);
   vec2 off = nrm * position.y * width * 0.5 + dir * (t * 2.0 - 1.0) * width * 0.5;
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
-  float z = p.z / p.w - uDepthBias;
+  // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
+  // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
+  mat4 m = projectionMatrix * modelViewMatrix;
+  vec3 r3 = vec3(m[0][2], m[1][2], m[2][2]);
+  vec3 r4 = vec3(m[0][3], m[1][3], m[2][3]);
+  float c = m[3][2] - dot(r3, r4) / max(dot(r4, r4), 1e-20) * m[3][3];
+  float z = p.z / p.w - abs(c) * uDepthBias / w;
   gl_Position = vec4(ndc * w, z * w, w);
   vW = w;
   vFade = 1.0 - smoothstep(1.2, 2.6, w / max(uCenterW, 1e-6));
@@ -82,7 +90,7 @@ export function buildInkGeometry(segments) {
 /**
  * @param {Array|Float32Array} segments see buildInkGeometry
  * @param {ReturnType<typeof createCityUniforms>} [uniforms] shared with the wash material
- * @param {{opacity?: number, depthBias?: number}} [opts]
+ * @param {{opacity?: number, depthBias?: number}} [opts] depthBias: fraction of the distance the ink is pulled forward
  * @returns {THREE.Mesh} one draw call
  */
 export function createInkMesh(segments, uniforms = createCityUniforms(), opts = {}) {
@@ -91,7 +99,7 @@ export function createInkMesh(segments, uniforms = createCityUniforms(), opts = 
       ...uniforms,
       uInk: { value: new THREE.Color(INK) },
       uOpacity: { value: opts.opacity ?? 0.85 },
-      uDepthBias: { value: opts.depthBias ?? 7e-4 },
+      uDepthBias: { value: opts.depthBias ?? 3e-3 },   // 0.3% of the distance to the line
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
