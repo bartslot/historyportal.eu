@@ -93,6 +93,11 @@ class BuildTopics extends Command
         }
 
         $polities = $query->get(['osm_id', 'label', 'region_lat', 'wikidata_id']);
+        if ($this->option('osm-keyed')) {
+            // 843 OSM-keyed rows share 503 QIDs: fetch each QID once (the region backfill below
+            // still reaches every row of that QID).
+            $polities = $polities->unique('wikidata_id')->values();
+        }
         $limit = (int) $this->option('limit');
         if ($limit > 0) {
             $polities = $polities->take($limit);
@@ -128,11 +133,15 @@ class BuildTopics extends Command
                     $label = $resolver->labelsFor([$region['label']])[$region['label']] ?? null;
                 }
                 if ($region['lat'] !== null || $label !== null) {
-                    $corpus->table('public.polities')->where('osm_id', $osmId)->update(array_filter([
-                        'region_lat' => $region['lat'],
-                        'region_lng' => $region['lng'],
-                        'region_label' => $label,
-                    ], fn ($v) => $v !== null));
+                    $corpus->table('public.polities')
+                        ->when(str_starts_with((string) $osmId, 'Q'),
+                            fn ($q) => $q->where('osm_id', $osmId),
+                            fn ($q) => $q->where('wikidata_id', $qid)->where('osm_id', 'not like', 'Q%'))
+                        ->update(array_filter([
+                            'region_lat' => $region['lat'],
+                            'region_lng' => $region['lng'],
+                            'region_label' => $label,
+                        ], fn ($v) => $v !== null));
                 }
 
                 // 2. Collect rulers (from claims) + people (SPARQL).
