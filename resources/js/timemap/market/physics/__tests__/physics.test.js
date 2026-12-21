@@ -201,5 +201,5 @@ describe('cost', () => {
     console.log(`cost: ${ms.toFixed(3)} ms per 1/60 s step (awning ${aw.cloth.n} + cloak ${cl.n} vertices, 10 substeps, ${steps} steps)`);
     expect(cl.telemetry.steps).toBe(steps);
     expect(ms).toBeLessThan(16.7);
-  });
+  }, 30000);   // a cost measurement: the container's CPU is shared, the 16.7 ms per-step check is what counts
 });
