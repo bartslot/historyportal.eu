@@ -48,18 +48,6 @@ describe('roofs beyond the plan', () => {
     expect(buildFarRoofs(centres, () => null).length).toBe(0);
     expect(hullDistance(hull, 200, 150)).toBeLessThan(0);
   });
-  it('stands every corner on its own ground, on a slope too, with a shadow lying on the land', () => {
-    const land = (x, z) => 0.3 * x - 0.2 * z;
-    for (const h of buildFarRoofs(centres, land).slice(0, 300)) {
-      const low = new Map();
-      for (let i = 0; i < h.positions.length; i += 3) {
-        const [x, y, z] = h.positions.slice(i, i + 3), k = `${x},${z}`;
-        if (!low.has(k) || low.get(k)[1] > y) low.set(k, [x, y, z]);
-      }
-      expect([...low.values()].filter(([x, y, z]) => Math.abs(y - (land(x, z) - 0.25)) < 0.01).length).toBe(4);
-      for (let i = 0; i < h.shadow.length; i += 3) expect(h.shadow[i + 1] - land(h.shadow[i], h.shadow[i + 2])).toBeCloseTo(0.12, 3);
-    }
-  });
 });
 
 describe('street and shops', () => {

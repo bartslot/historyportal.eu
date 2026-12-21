@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLASTER, ROOF, SHADOW_TINT } from './palette.js';
+import { PLASTER, ROOF } from './palette.js';
 import { MAT } from './wash-material.js';
 
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
@@ -11,11 +11,6 @@ import { MAT } from './wash-material.js';
 /** Blocks are sown this far beyond the district's hull, in metres. */
 export const FAR_REACH = 1200;
 const CELL = 30;
-/** The walls go this far into the ground at each corner. Little: from high up the town is drawn over the land, and what is under it shows. */
-const FOOT = 0.25;
-/** The painted shadows' sun, as the plan's (plan.json sun): from the north-west, 50 degrees up. */
-const SHADOW_RUN = Math.SQRT1_2 / Math.tan((50 * Math.PI) / 180);
-const SHADOW_LIFT = 0.12;
 
 const hash = (x, y, k = 0) => {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k | 0, 2147483647)) | 0;
@@ -142,7 +137,7 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             const g = groundY(cx, cz);
             if (g === null || !Number.isFinite(g)) continue;
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, groundY);
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs);
             blk.d = d;
             out.push(blk);
           }
@@ -153,21 +148,8 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
   return out;
 }
 
-/** The blocks' shadows on the ground, one see-through mesh; a child of the blocks' mesh, so it shows only with them. */
-export function createFarShadows(blocks, uRise) {
-  const pos = blocks.flatMap((b) => b.shadow);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const material = new THREE.MeshBasicMaterial({ color: SHADOW_TINT, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const mesh = new THREE.Mesh(g, material);
-  mesh.name = 'far-shadows';
-  mesh.frustumCulled = false;
-  mesh.onBeforeRender = () => { material.opacity = 0.34 * uRise.value; };
-  return mesh;
-}
-
-/** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). Every corner stands on its own ground. */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, groundY) {
+/** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs) {
   const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = 2.4 + 1.2 * rr;   // step 6: lower walls, more roof
   const wall = plaster[Math.floor(rw * plaster.length)];
   const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs);
@@ -186,17 +168,10 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   };
   const hw = w / 2, hd = dp / 2, e = 0.4;
   const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
-  const land = (x, z) => groundY(x, z) ?? g;
-  const foot = c4.map(([u, v]) => land(cx + ux * u - uz * v, cz + uz * u + ux * v) - g - FOOT);
-  // the shadow: the footprint swept away from the sun by the height of the eaves
-  const run = (h + rise / 2) * SHADOW_RUN;
-  const cast = convexHull(c4.map(([u, v]) => { const t = P(u, v, 0); return [t[0], t[2]]; }).flatMap(([x, z]) => [[x, z], [x + run, z + run]]))
-    .map(([x, z]) => [x, land(x, z) + SHADOW_LIFT, z]);
-  const shadow = cast.slice(2).flatMap((p, i) => [...cast[0], ...cast[i + 1], ...p]);
   for (let i = 0; i < 4; i++) {
-    const [p, q] = [c4[i], c4[(i + 1) % 4]], [fp, fq] = [foot[i], foot[(i + 1) % 4]];
-    tri(P(p[0], p[1], fp), P(q[0], q[1], fq), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
-    tri(P(p[0], p[1], fp), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
+    const [p, q] = [c4[i], c4[(i + 1) % 4]];
+    tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
+    tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
   }
   const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
   const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
@@ -209,6 +184,6 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   const n = pos.length / 3;
   return {
     positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
-    shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz, shadow,
+    shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
   };
 }
