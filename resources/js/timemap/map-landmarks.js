@@ -484,7 +484,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || h <= 0.5) { missing++; return base; }
       return h;
     };
-    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, water: st.water ?? null });
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, lowAt: terrainReady && st.dem?.low ? st.dem.low : null, water: st.water ?? null });
     st.group.userData.groundAt = terrainReady ? groundAt : null;   // the market (?market) stands on the same heights
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
@@ -642,6 +642,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // under the 2D plan (they read brown) and the park's trees went. Cleared there: from that high nothing
         // stands behind a hill.
         if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
+        // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them
+        u.uDeep.value = zoom < CLEAR_UNDER && map.terrain ? 0 : 1;
         renderer.render(scene, camera);
         // Anything that lives in the street's metres (the Rome market) draws now, with the same projection and depth.
         for (const draw of streetOverlays) draw({ renderer, projection: camera.projectionMatrix, group, zoom });

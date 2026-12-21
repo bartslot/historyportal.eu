@@ -62,6 +62,7 @@ export const createCityUniforms = () => ({
   uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
   uRise: { value: 1 },
+  uDeep: { value: 1 },                               // 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -93,6 +94,7 @@ varying float vMat;
 varying vec2 vRuv;
 varying float vW;
 uniform float uRise;
+uniform float uDeep;
 void main() {
   vec3 p = position;
   vec3 n = normal;
@@ -110,13 +112,16 @@ void main() {
   #ifdef USE_INSTANCING
     float g0 = instanceMatrix[3][1];
   #else
-    float g0 = p.y - height;
+    float g0 = p.y - max(height, 0.0);
   #endif
   if (uRise < 0.9999) p.y = g0 + (p.y - g0) * uRise;   // risen, the sum is left alone: its rounding put coplanar quads at odds
+  // a wall's deep foot (negative height: how far under its plain foot, house-kit.js): down to the lowest ground the map may
+  // drape there, hidden by the terrain where it is finer; with the depth cleared under the town it stays at the plain foot
+  if (height < 0.0) p.y -= height * (1.0 - uDeep);
   vec4 wp = modelMatrix * vec4(p, 1.0);
   vWorld = wp.xyz;
   vHint = mat3(modelMatrix) * n;
-  vHeight = height;
+  vHeight = max(height, 0.0);
   vShade = shade;
   vMat = mat;
   vRuv = uv2;

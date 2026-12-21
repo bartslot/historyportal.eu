@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildHouse, seeded, lotMetrics } from './house-kit.js';
-import { createCityUniforms, createWashMaterial, RUV_Q } from './wash-material.js';
-import { createInkMesh } from './ink-lines.js';
+import { buildHouse, seeded, lotMetrics, SKIRT } from './house-kit.js';
+import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
+import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
 import { pineGeometry, cypressGeometry, bushGeometry } from './foliage.js';
 import { createLeafMaterial } from './leaf-material.js';
@@ -50,6 +50,13 @@ const TREE_CONE = 0.26;
 export const TREE_FAR = 510;
 /** ... and past this many metres only one tree in three (but every tree set by hand). */
 export const TREE_THIN = 260;
+
+/** Step 13: the near ring's fittings and its ink are sorted again for what faces the eye once it has moved this far (m). */
+export const FACE_STEP = 6;
+/** ... a wall's fittings are left out when the eye stands more than this behind the wall's plane (metres, plus FACE_STEP). */
+const FACE_MARGIN = 0.5;
+/** ... and the far houses (and their ink) further than this behind the eye at a refill are not submitted (metres). */
+export const HOUSE_BEHIND = 60;
 
 /** Bytes per vertex of the packed house mesh. */
 export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
@@ -206,6 +213,93 @@ export function waterKeepOut(water, local, box, bank = 22) {
   };
 }
 
+/** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
+const SIDE = 9;
+const SIDE_POOLS = ['box', 'amphora', 'dolium', 'bowl'];
+
+/**
+ * Step 13: the parts of a near house that face the eye standing at `eye` (local metres), give or take `slack` metres of
+ * walking: the fittings and ink of a wall the eye stands well behind are left out (the house hides them), and an eave
+ * unit whose slope faces away and whose open end points away too (it lies behind the ridge).
+ * @param {{pieces:Object, sides:number[]|null, edges:Array}} h a built house (detail 1)
+ * @param {number[]} eye [x, y, z]
+ * @returns {{pieces:Object, edges:Array}}
+ */
+export function facingParts(h, eye, slack = FACE_STEP) {
+  const S = h.sides;
+  const out = { ...h.pieces };
+  let edges = h.edges;
+  if (S && S.length) {
+    const keep = [];   // per mark: kept or not
+    for (let m = 0; m < S.length; m += SIDE) {
+      const ox = S[m + 5], oz = S[m + 6];
+      keep.push(!(ox || oz) || (eye[0] - S[m + 7]) * ox + (eye[2] - S[m + 8]) * oz > -(FACE_MARGIN + slack));
+    }
+    if (keep.some((k) => !k)) {
+      const cut = (list, j, len) => {
+        const res = [];
+        // before the first mark: kept
+        res.push(list.slice(0, S[j]));
+        for (let m = 0, k = 0; m < S.length; m += SIDE, k++) {
+          const a = S[m + j], b = m + SIDE < S.length ? S[m + SIDE + j] : len;
+          if (keep[k]) res.push(list.slice(a, b));
+        }
+        return res;
+      };
+            for (const [j, name] of SIDE_POOLS.entries()) {
+        const list = h.pieces[name];
+        if (!list?.length) continue;
+        const parts = cut(list, j, list.length);
+        const flat = new Array(parts.reduce((n, p) => n + p.length, 0));
+        let i = 0;
+        for (const p of parts) for (const v of p) flat[i++] = v;
+        out[name] = flat;
+      }
+      edges = cut(h.edges, 4, h.edges.length).flat();
+    }
+  }
+  const ev = h.pieces.eave;
+  if (ev?.length) {
+    const kept = [];
+    for (let k = 0; k < ev.length; k += 19) {
+      // record: x axis 0-2, y (out of the roof) 4-6, z (down the slope, out over the eave) 8-10, origin 12-14
+      const dx = eye[0] - ev[k + 12], dy = eye[1] - ev[k + 13], dz = eye[2] - ev[k + 14];
+      const nh = Math.hypot(ev[k + 4], ev[k + 6]), zh = Math.hypot(ev[k + 8], ev[k + 10]);
+      const above = dx * ev[k + 4] + dy * ev[k + 5] + dz * ev[k + 6] + slack * nh;
+      const front = dx * ev[k + 8] + dz * ev[k + 10] + slack * zh;
+      // the two end units of an eave always stay: they can show past the verge or the hip at its corner (the next unit along
+      // the same eave stands one tile further, its x axis the same)
+      const same = (q) => q >= 0 && q < ev.length && ev[q] === ev[k] && ev[q + 2] === ev[k + 2]
+        && Math.abs(Math.hypot(ev[q + 12] - ev[k + 12], ev[q + 13] - ev[k + 13], ev[q + 14] - ev[k + 14]) - TILE_W) < 0.02;
+      const end = !same(k - 19) || !same(k + 19);
+      if (above > -0.3 || front > -0.3 || end) for (let j = 0; j < 19; j++) kept.push(ev[k + j]);
+    }
+    out.eave = kept;
+  }
+  return { pieces: out, edges };
+}
+
+/** Metres between the points along a house's outline where its ground is read (feet in buildStreetScene). */
+const FOOT_STEP_M = 4;
+/**
+ * Points along a closed outline in lng/lat, its corners and enough between them that none is more than `step` metres
+ * from the next.
+ * @param {number[][]} poly [lng, lat] corners
+ * @param {number} kx metres per degree of longitude
+ * @param {number} ky metres per degree of latitude
+ * @param {number} step metres
+ * @returns {number[][]}
+ */
+export function outlinePoints(poly, kx, ky, step) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const k = Math.max(1, Math.ceil(Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) / step));
+    for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+  }
+  return out;
+}
+
 /**
  * Build the district from a city plan (public/map-cities/<city>/plan.json).
  *
@@ -218,6 +312,8 @@ export function waterKeepOut(water, local, box, bank = 22) {
  * @param {{uniforms?: ReturnType<typeof createCityUniforms>, kit?: ReturnType<typeof import('./kit.js').loadKit>}} [opts] uniforms to share with
  *   other things drawn in the same look; groundFar(lng, lat): ground height or null beyond the plan, for the roofs that carry on
  *   to the horizon (none without it); kit: the Roman kit (kit.js). Until it is in, shops stand empty and the trees are the built ones
+ *   lowAt(lng, lat): the lowest the map may drape the ground there from coarser tiles (dem-sampler.js low), or null;
+ *   with it the walls reach on down to it where the terrain is drawn in depth (lot.deep)
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), local(), dispose()}
  */
 export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
@@ -251,18 +347,33 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const y = Math.max(lo, hi - 0.33 * lot.floors * 3.2);
     return { y, podium: y - lo };
   };
+  // Step 14 (Bart 12-21, "some houses in mid air"): every house's walls reach down to the lowest ground along its
+  // outline (a 1.5 m skirt under its door left a gap under the downhill side of 54 houses on the hills, and under the
+  // court houses, which stand on their highest corner), and, as lot.deep, on to the lowest the map may drape there from
+  // coarser tiles further off (dem-sampler.js low; opts.lowAt).
+  const lowAt = opts.lowAt ?? null;
+  const feet = (lot, groundY) => {
+    const ring = outlinePoints(lot.polygon, kx, ky, FOOT_STEP_M);
+    const lo = Math.min(groundY, ...ring.map((p) => groundAt(...p) - base));
+    const lows = lowAt ? ring.map((p) => lowAt(...p)).filter((h) => Number.isFinite(h)) : [];
+    return { podium: groundY - lo, deep: lows.length ? Math.max(0, lo - (Math.min(...lows) - base)) : 0 };
+  };
   const lots = [...(data.lots ?? []), ...halls].map((lot) => {
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
     const hg = lot.hall ? hallGround(lot) : null;
+    // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
+    // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
+    // (a hall: each part on its own ground, hallGround above, step 12)
+    const groundY = (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base;
+    const ft = feet(lot, groundY);
+    const podium = Math.max(hg?.podium ?? 0, ft.podium);
     return {
-      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, ...(hg && hg.podium > 0 ? { podium: hg.podium } : {}) },
-      // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
-      // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
-      // (a hall: each part on its own ground, hallGround above, step 12)
-      groundY: (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(ft.deep > 0 ? { deep: ft.deep } : {}) },
+      groundY,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
+      r: Math.max(...polygon.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
     };
   });
   const build = (i, detail, eaves) => {
@@ -305,6 +416,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
+    for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
@@ -324,6 +436,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     if (showRing || !showBack) for (const t of backTiles) t.visible = false;
     if (backInk) backInk.visible = !showRing && showBack;
   };
+  const farInk = { mesh: null, all: null, hids: null, total: 0 };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);
   const backTiles = [];
@@ -345,6 +458,11 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       for (const [key, ids] of m) {
         const g = packHouses(ids.map((i) => houses[i]), ids);
         g.computeBoundingSphere();
+        // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
+        const starts = new Uint32Array(ids.length + 1);
+        ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
+        g.userData.ids = ids;
+        g.userData.starts = starts;
         farTriangles += g.userData.triangles;
         const mesh = new THREE.Mesh(g, farMaterial);
         mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
@@ -364,7 +482,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const all = lots.map((_, i) => i);
     const front = inkFor(all.filter((i) => !lots[i].lot.back)), backs = inkFor(all.filter((i) => lots[i].lot.back));
     farEdges = front.segs.length / 7;
+    // step 13: the front ink is compacted to the houses the far tiles draw (houseCull); a copy of all of it is kept
+    farInk.all = front.segs.slice();
+    farInk.hids = front.hids.slice();
+    farInk.total = farEdges;
     const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
+    farInk.mesh = lines;
     lines.name = 'ink';
     group.add(lines);
     if (backs.segs.length) {
@@ -392,7 +515,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut, field: data.origin ? planField(data) : null });
+    }, { keepOut, field: data.origin ? planField(data) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
@@ -415,6 +538,64 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       ringTiles.push(mesh);
     }
   }
+
+  // ---- step 13: what the far tiles and their ink submit ----------------------------------------------------
+  // Each tile draws through an index of the houses it shows: none of the near ring's (their wash and ink were thrown away
+  // in the vertex shader, but still sent: about a fifth of the hero's triangles), and in a view along the ground none well
+  // behind the eye or far off to the side. Refreshed when the ring refills, or the eye has moved HOUSE_STEP or turned.
+  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((20 * Math.PI) / 180), HOUSE_CONE = 0.42;
+  const houseView = { eye: null, forward: null, on: false };
+  const shows = (i, view) => {
+    if (flags[i]) return false;
+    if (!view) return true;
+    const l = lots[i], x = l.cx - view.eye[0], z = l.cz - view.eye[1];
+    const ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
+    if (ahead + l.r < -HOUSE_STEP) return false;
+    return !(d > 80 && ahead + l.r + HOUSE_STEP < (d - l.r - HOUSE_STEP) * HOUSE_CONE);
+  };
+  const houseCull = (view) => {
+    houseView.eye = view?.eye ?? null;
+    houseView.forward = view?.forward ?? null;
+    houseView.on = true;
+    for (const t of [...tiles, ...backTiles]) {
+      const g = t.geometry, { ids, starts } = g.userData;
+      if (!ids) continue;
+      let idx = g.index;
+      if (!idx) {
+        idx = new THREE.BufferAttribute(new Uint32Array(starts[ids.length]), 1);
+        g.setIndex(idx);
+      }
+      const a = idx.array;
+      let n = 0;
+      for (let k = 0; k < ids.length; k++) {
+        if (!shows(ids[k], view)) continue;
+        for (let v = starts[k]; v < starts[k + 1]; v++) a[n++] = v;
+      }
+      g.setDrawRange(0, n);
+      g.userData.shown = n / 3;
+      idx.needsUpdate = true;
+    }
+    if (farInk.mesh) {
+      const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids;
+      const buf = g.getAttribute('aStart').data, dst = buf.array, hdst = g.getAttribute('aHid').array;
+      let n = 0;
+      for (let e = 0; e < farInk.total; e++) {
+        if (!shows(hid[e], view)) continue;
+        for (let j = 0; j < 7; j++) dst[n * 7 + j] = src[e * 7 + j];
+        hdst[n++] = hid[e];
+      }
+      g.instanceCount = n;
+      buf.needsUpdate = true;
+      g.getAttribute('aHid').needsUpdate = true;
+      farInk.shown = n;
+    }
+  };
+  /** Refresh houseCull when the view has moved enough. view null: everything but the ring. */
+  const houseCullFor = (view) => {
+    if (!view) { if (!houseView.on || houseView.eye) houseCull(null); return; }
+    const e = houseView.eye, f = houseView.forward;
+    if (!e || Math.hypot(view.eye[0] - e[0], view.eye[1] - e[1]) >= HOUSE_STEP || view.forward[0] * f[0] + view.forward[1] * f[1] < HOUSE_TURN) houseCull(view);
+  };
 
   // ---- near ring -----------------------------------------------------------------------------------------
   const pools = {
@@ -492,14 +673,14 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     return true;
   };
   const cache = new Map();   // "index:eaves" -> built house
-  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0 };
+  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null };
   const clearNear = () => {
     if (near.mesh) { group.remove(near.mesh); near.mesh.geometry.dispose(); near.mesh = null; }
     if (near.ink) { group.remove(near.ink); near.ink.geometry.dispose(); near.ink.material.dispose(); near.ink = null; }
     for (const p of Object.values(pools)) p.fill([]);
     flags.fill(0);
     flagTex.needsUpdate = true;
-    Object.assign(near, { focus: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0 });
+    Object.assign(near, { focus: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null });
   };
   /**
    * Keep the near ring round the eye. Cheap when nothing moved; a refill rebuilds the ring's houses
@@ -512,11 +693,17 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const joined = applyKit();
     if (!enabled || !lots.length) {
       if (near.focus) { clearNear(); fillTrees(); fillFarShrubs(); }
+      houseCullFor(null);
       return false;
     }
     if (joined) near.focus = null;
     const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
-    if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) return false;
+    if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) {
+      houseCullFor({ eye, forward });
+      const e = uniforms.uEye.value;
+      if (near.faceEye && Math.hypot(e.x - near.faceEye[0], e.y - near.faceEye[1], e.z - near.faceEye[2]) >= FACE_STEP) fillFacing();
+      return false;
+    }
     clearNear();
     near.focus = f;
     const houses = [];
@@ -539,6 +726,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       near.balconies += h.features.includes('balcony') ? 1 : 0;
     });
     flagTex.needsUpdate = true;
+    houseCull({ eye, forward });
     near.houses = houses.length;
     fillTrees({ eye, forward });
     fillFarShrubs({ eye, forward });
@@ -549,14 +737,23 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     near.mesh.frustumCulled = false;
     near.mesh.name = 'houses-near';
     group.add(near.mesh);
-    const segs = inkOf(houses);
-    near.edges = segs.length / 7;
-    near.ink = createInkMesh(segs, uniforms);
+    near.list = houses;
+    near.ink = createInkMesh([], uniforms);
     near.ink.name = 'ink-near';
     group.add(near.ink);
-    for (const k of Object.keys(pools)) pools[k].fill(houses.map((h) => h.pieces[k] ?? []));
+    fillFacing();
     return true;
   };
+  // step 13: the ring's fittings, eave units and ink that face the eye (facingParts), again each time it moves FACE_STEP
+  function fillFacing() {
+    const e = uniforms.uEye.value, eye = [e.x, e.y, e.z];
+    near.faceEye = eye;
+    const parts = near.list.map((h) => facingParts(h, eye));
+    const segs = inkOf(parts);
+    near.edges = segs.length / 7;
+    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }
+    for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []));
+  }
 
   // step 10: no tree whose crown would stand in a roof (a lot or a hall's wing): from the mid view they grew through the
   // roofs of the halls (Mac step 9). The trees set by hand to frame a view always stand.
@@ -597,7 +794,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   for (const m of meshes) group.add(m);
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
-  const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
   const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
   const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
@@ -610,9 +807,9 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     return {
       houses: lots.length,
       nearHouses: near.houses,
-      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
+      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
-      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: farEdges + (backInk?.visible ? backEdges : 0) + near.edges,
+      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
       drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
@@ -627,6 +824,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     local,
     updateNear,
     cull,
+    /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
+    grounds: () => ({
+      lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
+      trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y })),
+      far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
+    }),
     dispose() {
       clearNear();
       for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();

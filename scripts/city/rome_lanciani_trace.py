@@ -317,7 +317,10 @@ H7 = (417.2, -132.3, 276.0)
 # across into three (late_split, metres from the hero street, split_from): a two-floor shop house on the street and two one-floor
 # houses behind it, ids C03a-c, all invented.
 area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True,
-     late_split=[8.5], split_floors=[1, 1], split_court_last=True, split_from=cam_ll(30, 0, (416.0, -143.6, 277.65)))
+     late_split=[8.5], split_floors=[1, 1], split_court_last=False, split_from=cam_ll(30, 0, (416.0, -143.6, 277.65)))
+# (step 13: split_court_last False: the house behind the street one is a plain house under a gable roof, not a court: the
+# hero's bottom right is the near roofs of street houses, as the look target has them, and the court with columns is the
+# one further on, higher in the frame, C07)
 H9_10 = (416.0, -143.6, 277.65)   # the step-9 hero eye (H9 below)
 # Step 10: the look target's front block on the left carries one big timber balcony on its upper floor, and the block
 # beyond it a second (the principal balcony at about (550, 505) of the frame, the secondary at (770, 435)): the two street
@@ -333,8 +336,17 @@ area('block', cam_box(51, 56, -16, -3, H9_10), 'Front block with a big balcony',
 # (on the left a back house; on the right B1888 and B1240) and the neighbours are cut back to it (the left street houses to
 # 12-14 m deep, so their roofs shrink and the court shows beside them; the four-floor corner house B1239 on the right to
 # 9 m wide, so the slab facing the camera narrows). Tags (court_floors): no draws. Conjectural, as every house here.
+# Step 13: the front block of the left row (B1230, marked for the big balcony in step 10) shows the camera a broad end wall
+# over the left court, plain but for its windows, where the look target's front block faces the camera with its big timber
+# balcony: that wall gets the big balcony too (a late tag, late_balcony_at: the wall nearest the point; no lot moves). The
+# right court reaches 2 m further left (17 -> 15 m right) and 2 m nearer (from 41 m ahead), so the four-floor corner house before it (B1239) is cut to 7 m wide
+# and only its narrow end faces the camera, and the court shows beside it, higher in the frame (Astra steps 10-12: "broad
+# frontal apartment dominates right"). Conjectural, as every house here.
 area('block', cam_box(14, 36, -30, -4, H9_10), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, late=True, court_floors=1, court_shops=True)
-area('block', cam_box(43, 67, 17, 38, H9_10), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, late=True, court_floors=1, court_shops=True)
+area('block', cam_box(41, 67, 15, 38, H9_10), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, late=True, court_floors=1, court_shops=True)
+area('block', cam_box(36.5, 42, -20, -6, H9_10), 'Front block, balcony towards the court', late=True, late_balcony_at=cam_ll(35, -14, H9_10))
+# Step 13: that corner house three floors, not four (a late tag: late_floors, after the courts; no lot moves)
+area('block', cam_box(40, 56, 7, 15, H9_10), 'Corner house, three floors', late=True, late_floors=3)
 
 # Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
 # balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
@@ -392,7 +404,7 @@ tree(30, -30, 'cypress', 12.0)
 tree(165, 44, 'pine', 17.0)   # step 6: further right, clear of the Colosseum's arcades from the hero eye
 tree(150, -36, 'pine', 17.0)
 tree(200, 28, 'cypress', 15.0)
-tree(29, 9, 'cypress', 10.5, H7, court=True, late_at=(29.5, 28, H9_10))   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves); step 12: moved late into the middle of what is left of that court (C03b)
+tree(29, 9, 'cypress', 10.5, H7, court=True, late_at=(55, 26, H9_10))   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves); step 12: moved late into the middle of what is left of that court (C03b); step 13: into the right court C07 (C03b has no court now)
 # Step 9: the framing trees of the look target for the step-9 hero camera (H9, its own frame): a pair of cypresses over
 # the left-hand roofs beyond the umbrella pines already there, and a pair in a yard over the right-hand roofs beyond the court
 # (the look target's tall pair at the right edge); appended, so no other tree's variant moves

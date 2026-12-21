@@ -50,3 +50,7 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
   time `resources/js/timemap/city/plan-field.js` gives the distance from the plan (not its hull): the town beyond the
   plan (`far-roofs.js`) and the ground washes (`ground-style.js`, one image each) follow it.
+- Step 14 (houses in mid air): every house's walls reach the lowest ground along its outline (`lot.podium`), and, where
+  the terrain is drawn in depth with the houses (zoom 16.2 and over), on to the lowest ground the map may drape there from
+  coarser tiles (`lot.deep`; `dem-sampler.js` `low()` reads zooms 6-14, MapLibre drapes the far ground of a view along the
+  street from tiles as coarse as zoom 6). The roofs beyond the plan the same (`far-roofs.js`). Check: `city/__tests__/grounding.test.js`.

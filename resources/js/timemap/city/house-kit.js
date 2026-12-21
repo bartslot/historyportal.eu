@@ -117,8 +117,9 @@ export function inferType(lot, m) {
 
 /**
  * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number, court?:'peristyle', lower?:Object<string,number>,
- *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse'}} lot
- *          polygon and front in local metres [x, z]
+ *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse', podium?:number, deep?:number}} lot
+ *          polygon and front in local metres [x, z]; podium: the walls reach this much further down (to the lowest
+ *          ground round the house); deep: and this much more where the terrain is drawn in depth (see y0 below)
  * @param {number} groundY y of the ground at the door, metres
  * @param {number[]|undefined} wallShade 0..1 per polygon edge: how far into painted shadow that wall lies
  * @param {() => number} [rand]
@@ -142,7 +143,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const type = TYPES.includes(lot.type) ? lot.type : inferType(lot, m);
   const shared = new Set(lot.shared ?? []);
   const floors = Math.max(1, lot.floors | 0 || 2);
-  const y0 = groundY - SKIRT - (lot.podium ?? 0);   // step 12: a hall on a slope stands on a podium down to its lowest corner
+  // step 12: a hall on a slope stands on a podium down to its lowest corner (step 14: every house, lot.podium, see
+  // street-scene.js). lot.deep: further down to the lowest the map may drape there from coarser tiles; that part of the
+  // wall carries a negative height, by how far it reaches under the plain foot, and the wash lifts it back up unless
+  // the terrain is drawn in depth with the houses (uDeep in wash-material.js)
+  const yFoot = groundY - SKIRT - (lot.podium ?? 0), deep = Math.max(0, lot.deep ?? 0);
+  const y0 = yFoot - deep;
   const eaveY = groundY + floors * FLOOR_H;
   const front = lot.front ?? [cx, cz];
 
@@ -193,7 +199,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       pos.push(p[0], p[1], p[2]);
       nor.push(nrm[0], nrm[1], nrm[2]);
       col.push(colour.r, colour.g, colour.b);
-      hgt.push(Math.max(0, p[1] - groundY));
+      hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - groundY));
       shd.push(shade);
       mts.push(mat);
       ruv.push(t ? t[0] : 0, t ? t[1] : 0);
@@ -306,6 +312,38 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         ink(w.at(h.s0 - fw - 0.05, h.y1 + 0.16, o + 0.01), w.at(h.s1 + fw + 0.05, h.y1 + 0.16, o + 0.01), 'frame');
       }
     }
+  };
+
+  // A timber balcony on a wall (w): slab, rail, two brackets, the door behind it (pushed onto `holes`, its bay onto `skip`).
+  // Far: painted on the wall. Near: built of the kit's box (deck, posts, rails, X braces, brackets).
+  const balconyOn = (w, holes, skip, k, f, bw0, D = 0.95) => {
+    const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
+    const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
+    const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, T = 0.14, RH = 0.95;
+    holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
+    if (detail) {
+      // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
+      for (const [p, q] of placeBalcony(pieces.box, w, s0, s1, yb, D, RH, timber, timberDark)) ink(p, q, 'fine');
+      ink(w.at(s0, yb + T + RH + 0.04, D), w.at(s1, yb + T + RH + 0.04, D), 'side');
+      ink(w.at(s0, yb - 0.02, D + 0.02), w.at(s1, yb - 0.02, D + 0.02), 'side');
+    } else {
+      rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1, MAT.opening);
+      quad(w.at(s0, yb + T, 0), w.at(s1, yb + T, 0), w.at(s1, yb + T, D), w.at(s0, yb + T, D), UP, timber, 0, MAT.timber);          // deck
+      quad(w.at(s0, yb, 0), w.at(s1, yb, 0), w.at(s1, yb, D), w.at(s0, yb, D), [0, -1, 0], timberDark, 1, MAT.timber);
+      rect(w, s0, s1, yb, yb + T + RH, timber, D);                                                                     // front rail
+      for (const s of [s0, s1]) {
+        const side = s === s0 ? [-1, 1] : [1, -1];
+        const hint = sub(w.at(side[0], 0, 0), w.at(0, 0, 0));
+        quad(w.at(s, yb, 0), w.at(s, yb, D), w.at(s, yb + T + RH, D), w.at(s, yb + T + RH, 0), hint, timberDark, w.sh, MAT.timber);  // end rail
+        tri(w.at(s + side[1] * 0.25, yb, 0), w.at(s + side[1] * 0.25, yb, D * 0.9), w.at(s + side[1] * 0.25, yb - 0.75, 0), hint, timberDark, 1, MAT.timber);   // bracket
+      }
+      ink(w.at(s0, yb + T + RH, D), w.at(s1, yb + T + RH, D), 'corner');
+      ink(w.at(s0, yb, D), w.at(s1, yb, D), 'corner');
+      ink(w.at(s0, yb, D), w.at(s0, yb + T + RH, D), 'corner');
+      ink(w.at(s1, yb, D), w.at(s1, yb + T + RH, D), 'corner');
+    }
+    skip.push({ f, k });
+    if (!features.includes('balcony')) features.push('balcony');
   };
 
   // Rows of small windows on the upper floors; `skip` leaves one place free (for a balcony door).
@@ -512,35 +550,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // insulae carry one, and a long front a second on another floor (the look target's front block has two); those
       // extra draws come from their own stream, so every other choice of the house stays as it was.
       const skip = [];
-      const balcony = (k, f, bw0, D = 0.95) => {
-        const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
-        const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
-        const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, T = 0.14, RH = 0.95;
-        holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
-        if (detail) {
-          // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
-          for (const [p, q] of placeBalcony(pieces.box, w, s0, s1, yb, D, RH, timber, timberDark)) ink(p, q, 'fine');
-          ink(w.at(s0, yb + T + RH + 0.04, D), w.at(s1, yb + T + RH + 0.04, D), 'side');
-          ink(w.at(s0, yb - 0.02, D + 0.02), w.at(s1, yb - 0.02, D + 0.02), 'side');
-        } else {
-          rect(w, mid - 0.5, mid + 0.5, yb + T, yb + T + 2.0, dark, LIFT, 1, MAT.opening);
-          quad(w.at(s0, yb + T, 0), w.at(s1, yb + T, 0), w.at(s1, yb + T, D), w.at(s0, yb + T, D), UP, timber, 0, MAT.timber);          // deck
-          quad(w.at(s0, yb, 0), w.at(s1, yb, 0), w.at(s1, yb, D), w.at(s0, yb, D), [0, -1, 0], timberDark, 1, MAT.timber);
-          rect(w, s0, s1, yb, yb + T + RH, timber, D);                                                                     // front rail
-          for (const s of [s0, s1]) {
-            const side = s === s0 ? [-1, 1] : [1, -1];
-            const hint = sub(w.at(side[0], 0, 0), w.at(0, 0, 0));
-            quad(w.at(s, yb, 0), w.at(s, yb, D), w.at(s, yb + T + RH, D), w.at(s, yb + T + RH, 0), hint, timberDark, w.sh, MAT.timber);  // end rail
-            tri(w.at(s + side[1] * 0.25, yb, 0), w.at(s + side[1] * 0.25, yb, D * 0.9), w.at(s + side[1] * 0.25, yb - 0.75, 0), hint, timberDark, 1, MAT.timber);   // bracket
-          }
-          ink(w.at(s0, yb + T + RH, D), w.at(s1, yb + T + RH, D), 'corner');
-          ink(w.at(s0, yb, D), w.at(s1, yb, D), 'corner');
-          ink(w.at(s0, yb, D), w.at(s0, yb + T + RH, D), 'corner');
-          ink(w.at(s1, yb, D), w.at(s1, yb + T + RH, D), 'corner');
-        }
-        skip.push({ f, k });
-        if (!features.includes('balcony')) features.push('balcony');
-      };
+      const balcony = (k, f, bw0, D = 0.95) => balconyOn(w, holes, skip, k, f, bw0, D);
       if (type === 'insula' && w.len >= 4.5) {
         const randB = seeded((((lot.seed ?? 1) >>> 0) ^ 0xba1c0) >>> 0);
         const first = rand() < (lot.shops ? 0.5 : 0.34);
@@ -576,8 +586,44 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     }
   };
 
+  // Step 13: near, where each wall's fittings begin in the piece lists and the ink (SIDE marks, street-scene.js): the ring
+  // leaves out those of a wall that faces away from the eye (the house itself hides them). A wall whose outward normal
+  // disagrees with the ring's winding (a concave lot) is marked 0, kept from every side.
+  let wind = 0;
+  for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; wind += a[0] * b[1] - b[0] * a[1]; }
+  const sides = detail ? [] : null;
+  const mark = (w, a, b) => {
+    if (!sides) return;
+    let ox = w ? w.out[0] : 0, oz = w ? w.out[2] : 0;
+    if (w) {
+      const ex = (b[1] - a[1]) * Math.sign(wind), ez = -(b[0] - a[0]) * Math.sign(wind);   // outward by the winding (+z south, x east)
+      if (ex * ox + ez * oz <= 0) { ox = 0; oz = 0; }
+    }
+    sides.push(pieces.box.length, pieces.amphora.length, pieces.dolium.length, pieces.bowl.length, edges.length, ox, oz, a ? a[0] : 0, a ? a[1] : 0);
+  };
+  // Step 13: a house marked for the big balcony (lot.balcony 'big') whose plan names another wall for it as well
+  // (lot.balcony_at, a point: the wall nearest it, not the street wall) carries it there too, on the floor over a lower
+  // neighbour, and that wall's windows dressed as a front's: the hero's left front block shows the camera its broad end
+  // wall over the court, where the look target's front block has its big balcony.
+  let sideBig = -1;
+  if (lot.balcony === 'big' && lot.balcony_at && type === 'insula') {
+    let best = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (i === street) continue;
+      const a = poly[i], b = poly[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 5) continue;
+      const d = Math.hypot((a[0] + b[0]) / 2 - lot.balcony_at[0], (a[1] + b[1]) / 2 - lot.balcony_at[1]);
+      if (d < best) { best = d; sideBig = i; }
+    }
+  }
+  const sideBalcony = (w, holes, skip, below) => {
+    const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
+    const f = Math.min(floors - 1, Math.max(below + 1, floors >= 4 ? 2 : 1));
+    if (f >= 1 && f > below) balconyOn(w, holes, skip, Math.floor((bays - 1) / 2), f, Math.min(5.0, w.len - 1.2), 1.3);
+  };
   for (let i = 0; i < n; i++) {
     const w = wallOf(i);
+    mark(w.len < 0.05 ? null : w, poly[i], poly[(i + 1) % n]);
     if (w.len < 0.05) continue;
     // Party walls are built too: a neighbour may be lower, or a yard. They carry no ink and no detail.
     if (shared.has(i)) {
@@ -587,8 +633,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const yN = groundY + nf * FLOOR_H;
       rect(w, 0, w.len, y0, yN, wallCol, 0, 0);
       eaveBand(w);
-      const holes = [];
-      if (w.len >= 3 && type !== 'domus') windows(w, 8, null, holes, Math.max(1, nf), true);
+      const holes = [], skip = [];
+      if (i === sideBig) sideBalcony(w, holes, skip, nf);
+      if (w.len >= 3 && type !== 'domus') windows(w, 8, skip, holes, Math.max(1, nf), i !== sideBig);
       if (holes.length) holedRect(w, 0, w.len, yN, eaveY - BAND, wallCol, holes);
       else rect(w, 0, w.len, yN, eaveY - BAND, wallCol);
       ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'side');     // where the neighbour's roof meets it
@@ -600,7 +647,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const windowsBefore = windowCount;
     // No blank walls towards the eye: every exposed wall of a house people live in has its windows, the
     // side and back walls from the ground floor up where the house is tall enough for a lit ground floor.
-    if (type === 'insula' && w.len >= 3) windows(w, 10, null, holes, 1, true);
+    const skipS = [];
+    if (i === sideBig) sideBalcony(w, holes, skipS, 0);
+    if (type === 'insula' && w.len >= 3) windows(w, 10, skipS, holes, 1, i !== sideBig);
     else if (type === 'shop' && w.len >= 3 && floors >= 2) windows(w, 4, null, holes, 1, true);
     else if (type === 'domus' && w.len >= 5 && floors >= 2 && w.len < 40) windows(w, clamp(Math.floor(w.len / 4), 2, 5), null, holes, 1, true);
     if (detail && holes.length) { rect(w, 0, w.len, y0, groundY + FLOOR_H, wallCol); holedRect(w, 0, w.len, groundY + FLOOR_H, eaveY - BAND, wallCol, holes); }
@@ -644,6 +693,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       }
     }
   }
+
+  mark(null, null, null);
 
   // ---- roof frame: u along the street edge, v into the lot --------------------------------------------
   const sa = poly[street], sb = poly[(street + 1) % n];
@@ -1069,6 +1120,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       mats: new Float32Array(mts),
       ruvs: new Float32Array(ruv),
       pieces,
+      sides,
       windows: windowCount,
       shutters: shutterCount,
       fittings,
