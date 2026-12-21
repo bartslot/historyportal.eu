@@ -16,7 +16,8 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
   Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
                                         (court: 'peristyle' gives a domus there a garden court with columns;
-                                        merge: true makes the lots inside ONE domus round a court that fills the block)
+                                        merge: true makes the lots inside ONE domus round a court that fills the block;
+                                        balcony: 'big' gives an insula one big timber balcony, step 10)
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
