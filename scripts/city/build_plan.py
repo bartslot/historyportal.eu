@@ -197,6 +197,7 @@ def build(fc, proj, seed):
     land = extent.difference(street.buffer(KERB)).difference(sq.buffer(KERB)).difference(gd).difference(kp).difference(lm.buffer(1))
     placed = []
     bl, blk_yards = cg.fill_blocks(land, frontage, rng, placed)
+    cg.jog_fronts(bl, seed)
     mains = [ln for k, _, ln in lines if k == 'main']
     near_main_geom = unary_union(mains) if mains else street
     lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
@@ -260,6 +261,15 @@ def build(fc, proj, seed):
             cg.find_shared(lots)
             cg.find_tight(lots)
             houses = unary_union([Polygon(l['ring']) for l in lots])
+    # step 11: the street fronts step and bow a little (cg.jog_fronts recorded the moves); made now, after the yards, the
+    # back houses and the trees were laid out on the lots as they were, so none of those moves
+    if cg.apply_jogs(lots):
+        for l in lots:
+            r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+            l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+        cg.find_shared(lots)
+        cg.find_tight(lots)
+        houses = unary_union([Polygon(l['ring']) for l in lots])
     edge_bands = []
     if not extent.is_empty:
         cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
