@@ -368,7 +368,15 @@ def late_courts(lots, blocks, land, street):
             g = g.difference(ring)
             parts = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and q.area > 1.0]
             if parts:
-                q = orient(max(parts, key=lambda q: q.area).simplify(0.02), 1.0)
+                q = max(parts, key=lambda q: q.area)
+                # step 13: a strip under 2 m thick left along the court's edge goes (a four-floor slab 0.4 m deep stood in the
+                # hero's right front where the street cuts the court's corner); mitred, so the corners stay square
+                op = q.buffer(-1.0, join_style=2).buffer(1.0, join_style=2).intersection(q)
+                if not op.is_empty and op.area < q.area - 0.5:
+                    ops = [r for r in (op.geoms if hasattr(op, 'geoms') else [op]) if r.geom_type == 'Polygon' and r.area > 1.0]
+                    if ops:
+                        q = max(ops, key=lambda r: r.area)
+                q = orient(q.simplify(0.02), 1.0)
                 l['ring'] = [(round(x, 3), round(y, 3)) for x, y in list(q.exterior.coords)[:-1]]
                 l['h'] = l['floors'] * 3.2 + ROOF_H[l['roof']]
                 l.pop('jog', None)
@@ -381,13 +389,18 @@ def late_courts(lots, blocks, land, street):
                             h=floors * 3.2 + ROOF_H['hip'], court=props.get('court', 'peristyle')))
         rings.append(ring)
     lots[:] = [l for l in lots if len(l['ring']) >= 3]
-    # a late block with late_floors only sets the floors of the lots whose middle falls in it (after the courts above)
+    # a late block with late_floors only sets the floors of the lots whose middle falls in it (after the courts above);
+    # step 13: late_balcony_at (a point, metres) gives the big balcony of a lot marked balcony 'big' to its wall nearest that
+    # point as well (house-kit.js), when that is not its street wall
     for pp, props in blocks:
-        if props.get('late') and 'late_floors' in props and not props.get('merge'):
+        if props.get('late') and not props.get('merge') and ('late_floors' in props or 'late_balcony_at' in props):
             for l in lots:
                 if pp.contains(Polygon(l['ring']).representative_point()):
-                    l['floors'] = int(props['late_floors'])
-                    l['h'] = l['floors'] * 3.2 + ROOF_H[l['roof']]
+                    if 'late_floors' in props:
+                        l['floors'] = int(props['late_floors'])
+                        l['h'] = l['floors'] * 3.2 + ROOF_H[l['roof']]
+                    if 'late_balcony_at' in props:
+                        l['balcony_at'] = tuple(props['late_balcony_at'])
     return rings
 
 

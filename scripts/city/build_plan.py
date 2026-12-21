@@ -252,6 +252,8 @@ def build(fc, proj, seed):
                 elif kind == 'block':
                     if pr.get('split_from'):
                         pr = dict(pr, split_from=proj.to_m(pr['split_from']))
+                    if pr.get('late_balcony_at'):
+                        pr = dict(pr, late_balcony_at=proj.to_m(pr['late_balcony_at']))
                     blocks.append((prep(part), pr))
                 elif kind == 'extent':
                     extents.append(part)
@@ -559,7 +561,7 @@ def main():
         # high up the plan's ground fades into the country instead of ending in a straight edge
         'edge_fade': [dict(key=k, fade=f, geometry=G(poly_only(g, 0.5))) for k, f, g in b['edge_bands'] if not g.is_empty],
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], **({'shops': True} if l['shops'] else {}),
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {}), **({'balcony': l['balcony']} if l.get('balcony') else {})) for l in b['lots']],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {}), **({'balcony': l['balcony']} if l.get('balcony') else {}), **({'balcony_at': proj.ll(l['balcony_at'])} if l.get('balcony_at') else {})) for l in b['lots']],
         'shadows': G(cg.split_cells(b['shadow'])),
         'shadow_edge': G(_lines_of(b['shadow'].boundary, 0.2)),
         'wall_shade': b['wall'],
