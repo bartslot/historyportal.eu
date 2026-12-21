@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLASTER, ROOF } from './palette.js';
 import { MAT } from './wash-material.js';
+import { SKIRT } from './house-kit.js';
 
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
 // district would otherwise end in bare ground. Not a plan and not history: plain low blocks under hipped
@@ -63,7 +64,8 @@ const DISTRICT = 160;
  * @param {number[][]} centres the plan's houses, local metres [x, z]
  * @param {(x: number, z: number) => number|null} groundY height of the ground at a local point relative to the
  *   scene's base, or null where it is not known (no block is sown there)
- * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>}} [opts]
+ * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>, lowY?: (x: number, z: number) => number|null}} [opts]
+ *   lowY: the lowest the drawn ground may be at a local point (coarser tiles), relative to the scene's base
  *   field: the plan's distance field (plan-field.js); without it the distance to the hull of `centres`
  * @returns {Array<{positions:Float32Array, normals:Float32Array, colors:Float32Array, heights:Float32Array,
  *   shades:Float32Array, mats:Float32Array, ruvs:Float32Array, triangles:number, cx:number, cz:number, d:number}>} one per block
@@ -137,7 +139,14 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             const g = groundY(cx, cz);
             if (g === null || !Number.isFinite(g)) continue;
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs);
+            // step 14: the walls down to the lowest ground round the block (they stood on its middle, 1.5 m under it), and
+            // as `deep` on to the lowest the map may drape there from coarser tiles (opts.lowY): a kilometre off a view
+            // along the street, rows of these stood over the drawn hills in the haze (Bart 12-21: "houses in mid air")
+            const ring = corners.flatMap((c, i) => { const n = corners[(i + 1) % 4]; return [c, [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2]]; });
+            const lo = Math.min(g, ...ring.map(([px, pz]) => groundY(px, pz)).filter(Number.isFinite));
+            const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
+            const deep = lows.length ? Math.max(0, lo - Math.min(...lows)) : 0;
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, g - lo, deep);
             blk.d = d;
             out.push(blk);
           }
@@ -149,7 +158,8 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
 }
 
 /** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs) {
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0) {
+  const foot = -SKIRT - podium;   // the plain foot under the block's middle; `deep` further down (negative heights, as in house-kit.js)
   const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = 2.4 + 1.2 * rr;   // step 6: lower walls, more roof
   const wall = plaster[Math.floor(rw * plaster.length)];
   const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs);
@@ -164,14 +174,14 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs) 
     const mx = (p[0] + q[0] + r[0]) / 3 - cx, mz = (p[2] + q[2] + r[2]) / 3 - cz;
     if (n[0] * mx + n[2] * mz + n[1] * 4 < 0) { [q, r] = [r, q]; uv = [uv[0], uv[2], uv[1]]; n = n.map((v) => -v); }
     const l = Math.hypot(...n) || 1;
-    [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
+    [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(deep > 0 && t[1] < g + foot - 1e-4 ? t[1] - g - foot : Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
   };
   const hw = w / 2, hd = dp / 2, e = 0.4;
   const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
   for (let i = 0; i < 4; i++) {
     const [p, q] = [c4[i], c4[(i + 1) % 4]];
-    tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
-    tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
+    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], foot - deep), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
+    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
   }
   const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
   const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
@@ -185,5 +195,6 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs) 
   return {
     positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
     shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
+    g, foot: g + foot, deep, corners: c4.map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[2]]; }),
   };
 }

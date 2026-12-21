@@ -117,8 +117,9 @@ export function inferType(lot, m) {
 
 /**
  * @param {{polygon:number[][], floors:number, roof:'gable'|'hip'|'lean', shops?:boolean, seed?:number, court?:'peristyle', lower?:Object<string,number>,
- *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse'}} lot
- *          polygon and front in local metres [x, z]
+ *          front?:number[], shared?:number[], type?:'insula'|'domus'|'shop'|'warehouse', podium?:number, deep?:number}} lot
+ *          polygon and front in local metres [x, z]; podium: the walls reach this much further down (to the lowest
+ *          ground round the house); deep: and this much more where the terrain is drawn in depth (see y0 below)
  * @param {number} groundY y of the ground at the door, metres
  * @param {number[]|undefined} wallShade 0..1 per polygon edge: how far into painted shadow that wall lies
  * @param {() => number} [rand]
@@ -142,7 +143,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const type = TYPES.includes(lot.type) ? lot.type : inferType(lot, m);
   const shared = new Set(lot.shared ?? []);
   const floors = Math.max(1, lot.floors | 0 || 2);
-  const y0 = groundY - SKIRT - (lot.podium ?? 0);   // step 12: a hall on a slope stands on a podium down to its lowest corner
+  // step 12: a hall on a slope stands on a podium down to its lowest corner (step 14: every house, lot.podium, see
+  // street-scene.js). lot.deep: further down to the lowest the map may drape there from coarser tiles; that part of the
+  // wall carries a negative height, by how far it reaches under the plain foot, and the wash lifts it back up unless
+  // the terrain is drawn in depth with the houses (uDeep in wash-material.js)
+  const yFoot = groundY - SKIRT - (lot.podium ?? 0), deep = Math.max(0, lot.deep ?? 0);
+  const y0 = yFoot - deep;
   const eaveY = groundY + floors * FLOOR_H;
   const front = lot.front ?? [cx, cz];
 
@@ -193,7 +199,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       pos.push(p[0], p[1], p[2]);
       nor.push(nrm[0], nrm[1], nrm[2]);
       col.push(colour.r, colour.g, colour.b);
-      hgt.push(Math.max(0, p[1] - groundY));
+      hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - groundY));
       shd.push(shade);
       mts.push(mat);
       ruv.push(t ? t[0] : 0, t ? t[1] : 0);

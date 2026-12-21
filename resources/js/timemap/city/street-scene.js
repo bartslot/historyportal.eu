@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHouse, seeded, lotMetrics } from './house-kit.js';
+import { buildHouse, seeded, lotMetrics, SKIRT } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
@@ -279,6 +279,27 @@ export function facingParts(h, eye, slack = FACE_STEP) {
   return { pieces: out, edges };
 }
 
+/** Metres between the points along a house's outline where its ground is read (feet in buildStreetScene). */
+const FOOT_STEP_M = 4;
+/**
+ * Points along a closed outline in lng/lat, its corners and enough between them that none is more than `step` metres
+ * from the next.
+ * @param {number[][]} poly [lng, lat] corners
+ * @param {number} kx metres per degree of longitude
+ * @param {number} ky metres per degree of latitude
+ * @param {number} step metres
+ * @returns {number[][]}
+ */
+export function outlinePoints(poly, kx, ky, step) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const k = Math.max(1, Math.ceil(Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) / step));
+    for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+  }
+  return out;
+}
+
 /**
  * Build the district from a city plan (public/map-cities/<city>/plan.json).
  *
@@ -291,6 +312,8 @@ export function facingParts(h, eye, slack = FACE_STEP) {
  * @param {{uniforms?: ReturnType<typeof createCityUniforms>, kit?: ReturnType<typeof import('./kit.js').loadKit>}} [opts] uniforms to share with
  *   other things drawn in the same look; groundFar(lng, lat): ground height or null beyond the plan, for the roofs that carry on
  *   to the horizon (none without it); kit: the Roman kit (kit.js). Until it is in, shops stand empty and the trees are the built ones
+ *   lowAt(lng, lat): the lowest the map may drape the ground there from coarser tiles (dem-sampler.js low), or null;
+ *   with it the walls reach on down to it where the terrain is drawn in depth (lot.deep)
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), local(), dispose()}
  */
 export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
@@ -324,16 +347,30 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const y = Math.max(lo, hi - 0.33 * lot.floors * 3.2);
     return { y, podium: y - lo };
   };
+  // Step 14 (Bart 12-21, "some houses in mid air"): every house's walls reach down to the lowest ground along its
+  // outline (a 1.5 m skirt under its door left a gap under the downhill side of 54 houses on the hills, and under the
+  // court houses, which stand on their highest corner), and, as lot.deep, on to the lowest the map may drape there from
+  // coarser tiles further off (dem-sampler.js low; opts.lowAt).
+  const lowAt = opts.lowAt ?? null;
+  const feet = (lot, groundY) => {
+    const ring = outlinePoints(lot.polygon, kx, ky, FOOT_STEP_M);
+    const lo = Math.min(groundY, ...ring.map((p) => groundAt(...p) - base));
+    const lows = lowAt ? ring.map((p) => lowAt(...p)).filter((h) => Number.isFinite(h)) : [];
+    return { podium: groundY - lo, deep: lows.length ? Math.max(0, lo - (Math.min(...lows) - base)) : 0 };
+  };
   const lots = [...(data.lots ?? []), ...halls].map((lot) => {
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
     const hg = lot.hall ? hallGround(lot) : null;
+    // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
+    // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
+    // (a hall: each part on its own ground, hallGround above, step 12)
+    const groundY = (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base;
+    const ft = feet(lot, groundY);
+    const podium = Math.max(hg?.podium ?? 0, ft.podium);
     return {
-      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(hg && hg.podium > 0 ? { podium: hg.podium } : {}) },
-      // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
-      // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
-      // (a hall: each part on its own ground, hallGround above, step 12)
-      groundY: (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(ft.deep > 0 ? { deep: ft.deep } : {}) },
+      groundY,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
       r: Math.max(...polygon.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
@@ -478,7 +515,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut, field: data.origin ? planField(data) : null });
+    }, { keepOut, field: data.origin ? planField(data) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
@@ -787,6 +824,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     local,
     updateNear,
     cull,
+    /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
+    grounds: () => ({
+      lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
+      trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y })),
+      far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
+    }),
     dispose() {
       clearNear();
       for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();

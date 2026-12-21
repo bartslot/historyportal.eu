@@ -483,7 +483,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || h <= 0.5) { missing++; return base; }
       return h;
     };
-    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, water: st.water ?? null });
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, lowAt: terrainReady && st.dem?.low ? st.dem.low : null, water: st.water ?? null });
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
     st.group.visible = false;
@@ -640,6 +640,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // under the 2D plan (they read brown) and the park's trees went. Cleared there: from that high nothing
         // stands behind a hill.
         if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
+        // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them
+        u.uDeep.value = zoom < CLEAR_UNDER && map.terrain ? 0 : 1;
         renderer.render(scene, camera);
         if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
         horizon.visible = false;
