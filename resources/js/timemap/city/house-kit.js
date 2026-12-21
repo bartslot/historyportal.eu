@@ -517,10 +517,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // insulae carry one, and a long front a second on another floor (the look target's front block has two); those
       // extra draws come from their own stream, so every other choice of the house stays as it was.
       const skip = [];
-      const balcony = (k, f, bw0) => {
+      const balcony = (k, f, bw0, D = 0.95) => {
         const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
         const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
-        const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, D = 0.95, T = 0.14, RH = 0.95;
+        const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, T = 0.14, RH = 0.95;
         holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
         if (detail) {
           // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
@@ -552,15 +552,22 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const extra = lot.shops && randB() < 0.6;
         const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
         let k = 0, f = 1;
+        // step 10: a house the plan marks (lot.balcony 'big', the hero's left-hand street wall) carries one big timber
+        // balcony across its middle bays instead of the drawn ones, as the look target's front block does; the draws for
+        // the others are still taken, so nothing else of the house changes
+        const big = lot.balcony === 'big';
+        if (big) balcony(Math.floor((bays - 1) / 2), floors >= 4 ? 2 : 1, Math.min(5.0, w.len - 1.2), 1.3);
         if (first || extra) {
           const R = first ? rand : randB;
           k = Math.floor(R() * bays); f = floors >= 4 && R() < 0.4 ? 2 : 1;
-          balcony(k, f, 2.2 + R() * 1.2);
+          const bw = 2.2 + R() * 1.2;
+          if (!big) balcony(k, f, bw);
         }
         // a second, on a long front of three floors or more, two bays off and a floor up or down
         if ((first || extra) && lot.shops && floors >= 3 && bays >= 4 && randB() < 0.65) {
           const k2 = (k + 2 + Math.floor(randB() * (bays - 3))) % bays, f2 = f === 1 ? 2 : 1;
-          if (Math.abs(k2 - k) >= 2) balcony(k2, f2, 2.0 + randB() * 0.8);
+          const bw = 2.0 + randB() * 0.8;
+          if (!big && Math.abs(k2 - k) >= 2) balcony(k2, f2, bw);
         }
       }
       windows(w, 24, skip, holes);

@@ -313,6 +313,15 @@ area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='do
 # one-floor shop house) were a bare hipped roof in front of the street. One floor, its tabernae on the street.
 H7 = (417.2, -132.3, 276.0)
 area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True)
+H9_10 = (416.0, -143.6, 277.65)   # the step-9 hero eye (H9 below)
+# Step 10: the look target's front block on the left carries one big timber balcony on its upper floor, and the block
+# beyond it a second (the principal balcony at about (550, 505) of the frame, the secondary at (770, 435)): the two street
+# houses there (B1229, B1231 in the H9 frame) are marked for one big balcony each instead of the small drawn ones. A tag
+# (no floors or shops), so it takes no draws and moves no other lot; set before the blocks that set floors (the first of
+# those that holds a lot ends the search for tags).
+area('block', cam_box(24, 31, -24, -3, H9_10), 'Front block with a big balcony', balcony='big')
+area('block', cam_box(41, 47, -16, -3, H9_10), 'Front block with a big balcony', balcony='big')
+
 # Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
 # balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
 area('block', cam_box(20, 110, -17, -3), floors_min=3, floors_max=4, shops=1.0)

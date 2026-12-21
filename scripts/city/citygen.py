@@ -225,6 +225,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         fixed = False                      # a drawn block that sets the floors keeps them
         forced = None
         court = None
+        balcony = None
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             tag = None
@@ -247,6 +248,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
             if tag:
                 forced = tag.get('type', forced)
                 court = tag.get('court', court)
+                balcony = tag.get('balcony')
         lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
         kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
         if forced == 'domus':
@@ -260,7 +262,8 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
             kind, floors = forced, (min(floors, 2) if forced == 'domus' else max(floors, 3) if forced == 'insula' else floors)
         lots.append(dict(id=lot_id, ring=lot['ring'], type=kind,
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
-                         shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None))
+                         shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None,
+                         **({'balcony': balcony} if balcony and kind == 'insula' else {})))
     return lots
 
 

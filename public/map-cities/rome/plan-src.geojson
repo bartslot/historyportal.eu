@@ -5918,6 +5918,76 @@
    "type": "Feature",
    "properties": {
     "kind": "block",
+    "name": "Front block with a big balcony",
+    "balcony": "big"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497004,
+       41.888705
+      ],
+      [
+       12.49692,
+       41.888714
+      ],
+      [
+       12.496954,
+       41.888902
+      ],
+      [
+       12.497038,
+       41.888893
+      ],
+      [
+       12.497004,
+       41.888705
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
+    "name": "Front block with a big balcony",
+    "balcony": "big"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.496814,
+       41.888797
+      ],
+      [
+       12.496742,
+       41.888804
+      ],
+      [
+       12.496763,
+       41.888921
+      ],
+      [
+       12.496835,
+       41.888914
+      ],
+      [
+       12.496814,
+       41.888797
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
     "floors_min": 3,
     "floors_max": 4,
     "shops": 1.0
