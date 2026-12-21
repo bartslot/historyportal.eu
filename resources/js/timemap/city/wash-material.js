@@ -437,14 +437,15 @@ void main() {
     col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(60.0, 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
   }
 
+  float farPen = 0.0;
   if (vMat > 8.5 && vMat < 10.5) {
     // the far town's blocks (far-roofs.js): the pen round each face, a hair wide, fading as a face gets small
     vec3 b = abs(vMat - 9.0) < 0.5 ? vec3(min(vRuv.x, 1.0 - vRuv.x), min(vRuv.y, 1.0 - vRuv.y), 1e3) : vec3(vRuv, 1.0 - vRuv.x - vRuv.y);
     vec3 fwb = max(fwidth(b), vec3(1e-5));
     vec3 dpx = b / fwb;
-    float pe = 1.0 - smoothstep(0.3, 1.0, min(dpx.x, min(dpx.y, dpx.z)));
-    float big = smoothstep(1.5, 5.0, 1.0 / max(fwb.x, fwb.y));   // 12-21 (Astra round 3): the pen stays on the far blocks longer (2.5-7), no confetti town
-    col = mix(col, col * vec3(0.5, 0.4, 0.33), 0.62 * pe * big);   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
+    float pe = 1.0 - smoothstep(0.55, 1.35, min(dpx.x, min(dpx.y, dpx.z)));   // 12-21: a firmer hair (0.3-1.0 px), as the town inside the plan
+    float big = smoothstep(0.7, 3.5, 1.0 / max(fwb.x, fwb.y));   // 12-21 (Astra round 3, 6): the pen stays on the far blocks longer (2.5-7, then 1.5-5), so the town beyond the plan is drawn as the town inside it, fading out gradually
+    farPen = 0.85 * pe * big;   // laid on after the haze (below): under it the far town's pen faded to nothing   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
@@ -637,6 +638,9 @@ void main() {
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   col = mix(col, uHazeCol, haze * 0.85);
+  // 12-21 (Astra round 6): the far town's pen over the haze, only a little lighter in it, so the town beyond the plan stays
+  // drawn and fades out gradually instead of turning into pale boxes at the plan's edge
+  col = mix(col, col * vec3(0.5, 0.4, 0.33), farPen * (1.0 - 0.45 * haze));
   // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is
   vec2 sp = gl_FragCoord.xy;
   col *= 1.0 + 0.012 * (vnoise(sp * 0.4) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);   // step 10: a finer tooth (0.03 read as stipple)
