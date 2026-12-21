@@ -48,7 +48,7 @@ export const SHADE_WARM = '#fdf5e8';
 export const SHADOW_HATCH = 0.3;
 /** 12-21 (Astra round 3): the wash pools in patches of `size` m: thinner (lift, towards paper) or thicker (deep, x4 at the
  *  patch's heart: the hue deeper and richer). wash-material.js. */
-export const PIGMENT_POOL = { size: 5, lift: 0.1, deep: 0.1 };   // lift 0.12 bleached streaks into the near roofs; deep 0.05 was barely perceptible (Astra round 4)
+export const PIGMENT_POOL = { size: 5, lift: 0.1, deep: 0.1, toneWall: 0.08, toneRoof: 0.12 };   // lift 0.12 bleached streaks into the near roofs; deep 0.05 was barely perceptible (Astra round 4)
 export const PAPER_WASH = { lift: 0.3, sat: 1.05 };   // 0.42 turned the far roofs pink on the olive land
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
