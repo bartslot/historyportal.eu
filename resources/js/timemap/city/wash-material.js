@@ -177,6 +177,8 @@ float vnoise(vec2 p) {
 // ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
 const float POOL_M = ${PIGMENT_POOL.size.toFixed(2)};   // pigment pooling (palette.js)
 const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
+const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
+const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
 const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 const float ROUND = ${TILE_ROUND.toFixed(3)};
 const float LIP = ${TILE_LIP.toFixed(3)};
@@ -525,15 +527,20 @@ void main() {
     if (band) {
       // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
       // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
-      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), plasterish);
+      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), 0.4 * plasterish);   // Astra round 5: the soft band 60 % lighter, the strokes carry it
       float bsp = 0.5 * exp2(floor(log2(max(dist, 8.0) / 16.0)));
       float bc = (along * 0.8 + vWorld.y) / bsp;
       float bw = max(fwidth(bc), 1e-5);
       float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
       float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
-      float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
+      float sid = floor(bc + 0.5);
+      float keep = step(0.3, hash(vec2(sid, 5.7)));                    // most strokes (one in two was too sparse once short)
+      // 12-21 (Astra round 4, contact hatching): short strokes, each its own length (6-18 px near), set off along the band
+      // like a hand's, rather than one ruled line the whole width of the wall
+      float sAlong = (along - 0.8 * vWorld.y) / (bsp * 3.2) + hash(vec2(sid, 9.1)) * 7.0;
+      keep *= step(fract(sAlong), 0.45 + 0.4 * hash(vec2(sid, floor(sAlong) + 3.3)));
       float bsee = smoothstep(8.0, 13.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.36 * bline * keep * bsee * plasterish);   // 12-21 (Astra round 3): the hatching under the eaves from further off (14-20 px a stroke) and darker (0.22)
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.55 * bline * keep * bsee * plasterish);   // 12-21 (Astra round 3): the hatching under the eaves from further off (14-20 px a stroke) and darker (0.22)
     }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
@@ -611,6 +618,12 @@ void main() {
     vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
     float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
     float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;
+    // Astra round 4, "make watercolour visibly uneven": two finer layers over the 5 m patches (1.5 m and 0.3 m, each only
+    // while it is a few pixels), and the wash's tone itself varies with them, +-8 % on a wall, +-12 % on a roof
+    vec2 pq2 = pq * (POOL_M / 1.5), pq3 = pq * (POOL_M / 0.3);
+    float s2 = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq2)), 1e-5)), s3 = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq3)), 1e-5));
+    float tone = 0.55 * pn + 0.3 * s2 * (vnoise(pq2 + 41.0) - 0.5) + 0.15 * s3 * (vnoise(pq3 + 7.7) - 0.5);
+    col *= 1.0 + psee * (wall ? POOL_TONE_WALL : POOL_TONE_ROOF) * 2.4 * tone;
     col += (1.0 - col) * psee * POOL_LIFT * smoothstep(0.04, 0.3, pn);
     vec3 deeper = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), col, 1.25) * 0.8;
     col = mix(col, clamp(deeper, 0.0, 1.0), psee * POOL_DEEP * smoothstep(0.04, 0.3, -pn) * 4.0);
