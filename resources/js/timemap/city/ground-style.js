@@ -38,10 +38,10 @@ export function pavingPattern(size = 512, cells = 20) {   // step 8: 20 stones a
       if (d < d1) { d2 = d1; d1 = d; best = k; bx = sx; by = sy; } else if (d < d2) d2 = d;
     }
     const edge = (d2 - d1) * 0.5;                              // about the distance to the joint, in pixels
-    const joint = Math.max(0, 1 - edge / 0.95) * 0.55;         // the pen
+    const joint = Math.max(0, 1 - edge / 0.8) * 0.36;          // the pen (step 10: finer and paler: the joints read thick and dark, Astra)
     const rimK = Math.max(0, 1 - edge / 5.0);
     const toward = ((x + 0.5 - bx) * sx0 + (y + 0.5 - by) * sy0) / (d1 || 1);   // -1 on the lit rim, +1 on the shadow rim
-    const rim = rimK * (toward > 0 ? -0.1 * toward : -0.04 * toward);
+    const rim = rimK * (toward > 0 ? -0.06 * toward : -0.03 * toward);   // step 10: flatter stones (they read inflated)
     const t = tone[best] * (1 + rim);
     const w = warm[best] < 0.45 ? [1.0, 0.975, 0.935] : warm[best] > 0.85 ? [0.965, 0.965, 0.96] : [0.995, 0.985, 0.965];   // warm, grey, between
     const o = (y * size + x) * 4;
@@ -221,8 +221,9 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
     { type: 'fill', minzoom: 15, paint: { 'fill-color': hex(PAVING_WORN), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } },
   ]);
   add('carriageway', [
-    { type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.5, 19, 0.75],
-      'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.6, 20.5, 2.6] } },
+    // step 10: a lighter kerb line, in step with the lighter pen (it was 2.6 px and read as a black cable along the kerb)
+    { type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.45, 19, 0.6],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.2, 20.5, 1.7] } },
   ]);
   // The kerb's long stones: strokes across the footway, a dashed line as wide as the footway (1 m, in
   // metres at every zoom) laid along the outside of the carriageway.

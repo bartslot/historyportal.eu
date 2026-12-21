@@ -326,7 +326,7 @@ void main() {
     // its pigment pools in a darker rim where the patch dried
     float bloom = smoothstep(0.12, 0.34, bloom0);
     float rim = bloom * (1.0 - smoothstep(0.34, 0.5, bloom0));
-    col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.5 * bloom);
+    col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.36 * bloom);   // step 10: a lighter wash (0.5: the walls read golden, Astra)
     col *= 1.0 - mid * 0.05 * rim;
     // and close in, a fine trowel texture of the plaster itself
     vec2 wq = vec2(alongW, vWorld.y);
