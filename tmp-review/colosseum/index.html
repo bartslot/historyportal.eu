@@ -3,7 +3,7 @@
 #bar{position:absolute;left:12px;top:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;gap:8px;align-items:center}
 button{font:inherit;padding:4px 10px}</style></head>
 <body><div id="m"></div>
-<div id="bar"><b>Year</b><input id="y" type="number" value="100" style="width:70px"> <button id="far">Far</button><button id="near">Fly to the Colosseum</button><span id="z"></span></div>
+<div id="bar"><b>Year</b><input id="y" type="number" value="100" style="width:70px"> <button id="far">Far</button><button id="near">Fly to the Colosseum</button><button id="market" hidden>Fly to market</button><button id="leave" hidden>Leave market</button><span id="z"></span></div>
 <script type="module">
 // Preview only (not shipped): the real lesson map with the Colosseum layer. Drag with right mouse / ctrl to tilt.
 import { renderLessonMap } from '../../resources/js/lesson-map.js'
@@ -21,5 +21,15 @@ const hero = street && !/[?&]view=lesson\b/.test(location.search) ? street.views
 document.getElementById('near').onclick = () => street
   ? (map.setVerticalFieldOfView((hero || street.view).fov ?? 36.87), map.flyTo({ ...(hero || street.view), duration: 7000 }))
   : map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
+// ?lookTest=street&market: the Rome market, AD 210 (resources/js/timemap/market). Loaded only on request.
+if (street && /[?&]market\b/.test(location.search)) {
+  const mb = document.getElementById('market'), lb = document.getElementById('leave')
+  mb.hidden = false
+  let open = null
+  const load = () => import('../../resources/js/timemap/market/mode.js')
+  mb.addEventListener('focus', load, { once: true })
+  mb.onclick = async () => { if (open) return; mb.disabled = true; try { open = await (await load()).openMarket(lm); window.__market = open.market; lb.hidden = false; document.getElementById('y').value = lm.getYear() } catch (e) { console.warn('[market]', e) } mb.disabled = false }
+  lb.onclick = () => { open?.exit(); open = null; window.__market = null; lb.hidden = true; document.getElementById('y').value = lm.getYear() }
+}
 document.getElementById('far').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 6, pitch: 0, bearing: 0, duration: 4000 })
 </script></body></html>

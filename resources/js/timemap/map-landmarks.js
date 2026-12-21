@@ -467,6 +467,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     return null;
   };
   if (streetTest && typeof window !== 'undefined') window.__m0 = streets;   // look-test debugging
+  const streetOverlays = new Set();
   const streetGroup = (st) => {
     // House heights are baked at build time: only build on hills at their real height.
     // Straight after a jump the elevation tiles can still be missing, and the map then answers 0 m.
@@ -484,6 +485,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       return h;
     };
     st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, water: st.water ?? null });
+    st.group.userData.groundAt = terrainReady ? groundAt : null;   // the market (?market) stands on the same heights
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
     st.group.visible = false;
@@ -641,6 +643,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // stands behind a hill.
         if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
         renderer.render(scene, camera);
+        // Anything that lives in the street's metres (the Rome market) draws now, with the same projection and depth.
+        for (const draw of streetOverlays) draw({ renderer, projection: camera.projectionMatrix, group, zoom });
         if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
         horizon.visible = false;
         fabricDrawn = true;
@@ -754,6 +758,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       year = Number(y);
       map.triggerRepaint();
     },
+    /**
+     * Draw something in the street's own metres after the houses, before the landmarks (the Rome market).
+     * draw({renderer, projection, group, zoom}) runs once per presented frame while the street is shown.
+     * @returns {() => void} remove it again
+     */
+    addStreetOverlay(draw) { streetOverlays.add(draw); map.triggerRepaint(); return () => { streetOverlays.delete(draw); map.triggerRepaint(); }; },
     /** Fly down to a landmark by id, as a click on it does. */
     flyTo(id) {
       const lm = LANDMARKS.find((l) => l.id === id);

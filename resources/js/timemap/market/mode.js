@@ -1,0 +1,48 @@
+// Market mode on the lesson map (plan section 2, Flight): year 210, fly down past the Colosseum to the
+// market, and put everything back on exit (year, camera, field of view). Imported only when asked for.
+import { createMarket } from './index.js';
+import layout from './market-layout.json';
+
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * @param {{map: object, landmarks: object|null, setYear(y:number):void, getYear():number}} lm the renderLessonMap api
+ * @returns {Promise<{exit():void, market:object}>}
+ */
+export async function openMarket(lm) {
+  const { map } = lm;
+  if (!lm.landmarks?.addStreetOverlay) throw new Error('the landmarks layer is not on the map yet');
+  const before = { year: lm.getYear(), center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), fov: map.getVerticalFieldOfView?.() };
+  lm.setYear(layout.year);
+  const market = createMarket({ container: map.getContainer(), map });
+  let group = null, grounded = false;
+  const remove = lm.landmarks.addStreetOverlay((pass) => {
+    // the street group is rebuilt when better ground heights arrive: stand on the new one
+    // (flat at the street's base until its heights are in, then again on the real ground)
+    const heights = !!pass.group.userData.groundAt;
+    if (pass.group !== group || heights !== grounded) { group = pass.group; grounded = heights; market.attach(group.userData); }
+    if (group) market.frame(pass);
+  });
+
+  // Flight: district overview, then down over the western square, facing east with Arissa at the left third.
+  const [lng, lat] = layout.origin;
+  const quick = calm();
+  const cancelled = { v: false };
+  const cancel = () => { cancelled.v = true; };
+  map.once('dragstart', cancel); map.once('wheel', cancel);
+  const ease = (o) => new Promise((res) => { map.once('moveend', res); (quick ? map.jumpTo(o) : map.flyTo(o)); });
+  await ease({ center: [12.4915, 41.8902], zoom: 17.2, pitch: 50, bearing: 70, duration: 4000 });
+  if (!cancelled.v) await ease({ center: [lng + 2 / (111320 * Math.cos((lat * Math.PI) / 180)), lat], zoom: 21, pitch: 76, bearing: 90, duration: 3000 });
+
+  return {
+    market,
+    exit() {
+      map.off('dragstart', cancel); map.off('wheel', cancel);
+      remove();
+      market.dispose();
+      lm.setYear(before.year);
+      if (before.fov) map.setVerticalFieldOfView?.(before.fov);
+      map.jumpTo({ center: before.center, zoom: before.zoom, pitch: before.pitch, bearing: before.bearing });
+    },
+  };
+}
