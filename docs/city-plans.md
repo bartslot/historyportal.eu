@@ -46,3 +46,7 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   Each street carries `trace` (`paving`, `line` or `conjectural`); the collection's `source` says what is traced and what is not.
   `m0_street.py` still writes the old one-street `m0-street.json`; the shared house, shadow and tree code is in `scripts/city/citygen.py`.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
+- Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
+  from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
+  time `resources/js/timemap/city/plan-field.js` gives the distance from the plan (not its hull): the town beyond the
+  plan (`far-roofs.js`) and the ground washes (`ground-style.js`, one image each) follow it.
