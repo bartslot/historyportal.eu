@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHouse, seeded, lotMetrics } from './house-kit.js';
+import { buildHouse, seeded, lotMetrics, SKIRT } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q } from './wash-material.js';
 import { createInkMesh } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
@@ -9,7 +9,7 @@ import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
-import { buildFarRoofs, FAR_REACH } from './far-roofs.js';
+import { buildFarRoofs, createFarShadows, FAR_REACH } from './far-roofs.js';
 import { planField } from './plan-field.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
@@ -255,12 +255,16 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
     const hg = lot.hall ? hallGround(lot) : null;
+    const corners = lot.polygon.map((p) => groundAt(...p));
+    const groundY = lot.hall ? hg.y : lot.court ? Math.max(...corners) : groundAt(...(lot.front ?? lot.polygon[0]));
+    // every wall reaches its lowest corner: SKIRT alone left houses on a steep slope up to 0.7 m in the air
+    const podium = lot.hall ? hg.podium : Math.max(0, groundY - Math.min(...corners) + 0.25 - SKIRT);
     return {
-      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, ...(hg && hg.podium > 0 ? { podium: hg.podium } : {}) },
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, ...(podium > 0 ? { podium } : {}) },
       // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
       // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
       // (a hall: each part on its own ground, hallGround above, step 12)
-      groundY: (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      groundY: groundY - base,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
     };
@@ -315,6 +319,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
         ringAll = new THREE.Mesh(packHouses(ringBlocks), nearMaterial);
         ringAll.frustumCulled = false;
         ringAll.name = 'far-roofs-all';
+        ringAll.add(createFarShadows(ringBlocks, uniforms.uRise));
         group.add(ringAll);
       }
       if (ringAll) { for (const t of ringTiles) t.visible = false; ringAll.visible = true; }
@@ -410,6 +415,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       const mesh = new THREE.Mesh(g, nearMaterial);
       mesh.frustumCulled = false;
       mesh.name = `far-roofs-${key}`;
+      mesh.add(createFarShadows(list, uniforms.uRise));
       group.add(mesh);
       mesh.userData.edge = key.startsWith('edge-');
       ringTiles.push(mesh);
