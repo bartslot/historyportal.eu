@@ -329,7 +329,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DoBrSneS.js",
+    "file": "assets/app-DJrIJnUo.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -401,7 +401,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-Bppf82MA.js",
+    "file": "assets/index-BfiAcJSm.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -451,7 +451,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-C6ilU8xO.js",
+    "file": "assets/cutout-dialog-Cm7iG_k8.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -502,7 +502,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-urDfHD4C.js",
+    "file": "assets/lesson-map-6GBA7u6W.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -520,7 +520,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-BKPREJbU.js",
+    "file": "assets/lesson-player-bigP3vMR.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -691,7 +691,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-90gEq-7K.js",
+    "file": "assets/index-ByvBE3FO.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -825,7 +825,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-B4z7zW9p.js",
+    "file": "assets/recorder-BpBCwwQ7.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -876,7 +876,7 @@
     ]
   },
   "resources/js/timemap/map-landmarks.js": {
-    "file": "assets/map-landmarks-BQWvmDe0.js",
+    "file": "assets/map-landmarks-DSyxnlp5.js",
     "name": "map-landmarks",
     "src": "resources/js/timemap/map-landmarks.js",
     "isDynamicEntry": true,
@@ -914,7 +914,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-BK2uqkBY.js",
+    "file": "assets/voyage-tour-BTuIzPIW.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
