@@ -24,11 +24,6 @@ describe('yearsFrom', () => {
     expect(yearsFrom({ from: null, to: 1500 }, 1510)).toBe(10)
     expect(yearsFrom({ from: null, to: null }, 1500)).toBe(Infinity)
   })
-  it('reads the printed era of a card cached before from/to were sent', () => {
-    expect(yearsFrom({ era: '1840–1849' }, 1813)).toBe(27)
-    expect(yearsFrom({ era: '2026–?' }, 2000)).toBe(26)
-    expect(yearsFrom({ era: '-44–14' }, 0)).toBe(0)
-  })
 })
 
 describe('peopleByYear', () => {

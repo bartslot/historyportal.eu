@@ -21,11 +21,6 @@ const year = (v) => (v === null || v === undefined || v === '' || !Number.isFini
 export const yearsFrom = (person, at) => {
   let from = year(person.from)
   let to = year(person.to)
-  // A card cached before the endpoint sent from/to still has the printed era ('1840–1849', '2026').
-  if (person.from === undefined && person.to === undefined && typeof person.era === 'string') {
-    const m = person.era.match(/^(-?\d+|\?)(?:–(-?\d+|\?))?$/)
-    if (m) { from = year(m[1] === '?' ? null : m[1]); to = year(m[2] === undefined || m[2] === '?' ? null : m[2]) }
-  }
   if (from === null && to === null) return Infinity
   if (from === null) from = to
   if (to === null) to = from

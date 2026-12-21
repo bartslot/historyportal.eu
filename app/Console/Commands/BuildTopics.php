@@ -29,7 +29,7 @@ class BuildTopics extends Command
         {--resume : Skip polities that already have figures (continue an interrupted build)}
         {--skip-done-since= : Skip polities whose figures were written at or after this time (continue an interrupted REBUILD, which --resume cannot)}
         {--osm-keyed : Process the OSM-keyed polity rows that carry a Wikidata QID no Q-keyed row has (the United Kingdom); figures are keyed by that QID}
-        {--people=8 : Max notable people fetched per polity}
+        {--people=30 : Most famous people kept per polity, besides the most famous of each century}
         {--schema-only : Only (re)create the schema + topics view, then exit}';
 
     protected $description = 'Build the curated topics catalog: polity regions + ruler/person figures (A2)';
@@ -51,6 +51,8 @@ class BuildTopics extends Command
             // can yield any. The catalog also holds OSM-keyed duplicate rows (negative numeric
             // ids) for the same countries — those can never produce figures, so skip them.
             ->orderByDesc('sitelinks');
+        // The column that holds the QID figures are keyed by.
+        $qidColumn = $this->option('osm-keyed') ? 'wikidata_id' : 'osm_id';
         if ($this->option('osm-keyed')) {
             // The United Kingdom's only row is OSM-keyed (-2693292) with wikidata_id Q145, so the
             // Q-only build never reached it. The map click sends Q145, and the polity endpoint
@@ -70,26 +72,21 @@ class BuildTopics extends Command
             // polity — i.e. all the famous ones — and so never populated their figures.
             $haveFigures = $corpus->table('public.figures')->distinct()->pluck('parent_qid');
             if ($haveFigures->isNotEmpty()) {
-                $query->whereNotIn('osm_id', $haveFigures->all());
+                $query->whereNotIn($qidColumn, $haveFigures->all());
             }
-            $done = $haveFigures->flip();
-        } else {
-            $done = collect();
         }
 
         if ($this->option('skip-done-since')) {
-            $since = (string) $this->option('skip-done-since');
-            $fresh = $corpus->table('public.figures')->where('updated_at', '>=', $since)->distinct()->pluck('parent_qid')->all();
+            $fresh = $corpus->table('public.figures')->where('updated_at', '>=', $this->option('skip-done-since'))->distinct()->pluck('parent_qid')->all();
             if ($fresh !== []) {
-                $query->whereNotIn($this->option('osm-keyed') ? 'wikidata_id' : 'osm_id', $fresh);
+                $query->whereNotIn($qidColumn, $fresh);
             }
         }
 
         // Targeted (re)processing of specific polities, overriding fame order + resume skipping.
         $only = array_filter(array_map('trim', explode(',', (string) $this->option('only'))));
         if ($only !== []) {
-            $query->whereIn($this->option('osm-keyed') ? 'wikidata_id' : 'osm_id', $only);
-            $done = collect();  // never skip an explicitly-requested polity
+            $query->whereIn($qidColumn, $only);
         }
 
         $polities = $query->get(['osm_id', 'label', 'region_lat', 'wikidata_id']);
@@ -112,11 +109,6 @@ class BuildTopics extends Command
             // the wikidata_id for an OSM-keyed one (--osm-keyed). The row itself stays $osmId.
             $osmId = $p->osm_id;
             $qid = str_starts_with((string) $osmId, 'Q') ? $osmId : $p->wikidata_id;
-            if ($this->option('resume') && $done->has($qid)) {
-                $bar->advance();
-
-                continue;
-            }
 
             // Enrichment may resolve a mistagged tile QID to a corrected Wikidata item (see
             // CliopatriaQidOverrides) — query Wikidata against that item, keep figures keyed
@@ -156,24 +148,16 @@ class BuildTopics extends Command
                 try {
                     // The most famous plus the most famous of every century, so the Explorer's
                     // year has someone to show at 1813, not only today's celebrities.
-                    $people = $figures->peopleAcrossCenturies($sourceQid, max($peopleLimit, 30));
+                    $people = $figures->peopleAcrossCenturies($sourceQid, $peopleLimit);
                     $peopleAnswered = true;
                 } catch (\Throwable $e) {
                     $this->newLine();
                     $this->warn("polity {$qid}: people fetch failed ({$e->getMessage()}) — keeping rulers only");
                 }
 
-                // 2b. People who held a ruler office of this polity (P39 → position P1001).
-                // Captures the historical monarchs the claims miss, each with a portrait. Isolated
-                // like the people query so a timeout never costs us the rest.
-                // Not used any more: any office scoped to the polity counted, honorary ones too, so
-                // Bismarck, Pagnol and I. M. Pei became Dutch rulers (Dec 21 test run). 2c covers
-                // the real offices, with term years instead of birth and death.
-                $positionRulers = [];
-
-                // 2c. Every holder of the polity's top offices (king, prime minister, emperor...)
+                // 2b. Every holder of the polity's top offices (king, prime minister, emperor...)
                 // with their TERM years, so the Explorer can show who led in any given year.
-                // Merged last, so term years win over the birth/death years of 2b.
+                // Merged last, so term years win over birth and death.
                 $officeRulers = [];
                 try {
                     $officeRulers = $figures->rulersByOffice($sourceQid);
@@ -206,10 +190,10 @@ class BuildTopics extends Command
                 }
                 unset($r);
 
-                // Merge claim-rulers + position-rulers + people, then collapse by qid: a person
+                // Merge people + claim-rulers + office-holders, then collapse by qid: a person
                 // who is also a ruler is tagged 'ruler' and keeps whichever portrait we found.
                 $merged = [];
-                foreach (array_merge($people, $positionRulers, $rulers, $officeRulers) as $f) {
+                foreach (array_merge($people, $rulers, $officeRulers) as $f) {
                     $key = $f['qid'] ?? null;
                     if (! $key) {
                         continue;
