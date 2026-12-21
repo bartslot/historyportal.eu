@@ -27,6 +27,8 @@ class BuildTopics extends Command
         {--limit=0 : Cap the number of polities processed (0 = all)}
         {--only= : Comma-separated polity QIDs to (re)process directly, ignoring fame order + resume}
         {--resume : Skip polities that already have figures (continue an interrupted build)}
+        {--skip-done-since= : Skip polities whose figures were written at or after this time (continue an interrupted REBUILD, which --resume cannot)}
+        {--osm-keyed : Process the OSM-keyed polity rows that carry a Wikidata QID no Q-keyed row has (the United Kingdom); figures are keyed by that QID}
         {--people=8 : Max notable people fetched per polity}
         {--schema-only : Only (re)create the schema + topics view, then exit}';
 
@@ -48,8 +50,18 @@ class BuildTopics extends Command
             // Figures are fetched from Wikidata, so only polities keyed by a real Wikidata QID
             // can yield any. The catalog also holds OSM-keyed duplicate rows (negative numeric
             // ids) for the same countries — those can never produce figures, so skip them.
-            ->where('osm_id', 'like', 'Q%')
             ->orderByDesc('sitelinks');
+        if ($this->option('osm-keyed')) {
+            // The United Kingdom's only row is OSM-keyed (-2693292) with wikidata_id Q145, so the
+            // Q-only build never reached it. The map click sends Q145, and the polity endpoint
+            // reads figures by that QID, so they are keyed by the wikidata_id.
+            $qKeyed = $corpus->table('public.polities')->where('osm_id', 'like', 'Q%')->pluck('osm_id')->all();
+            $query->where('osm_id', 'not like', 'Q%')
+                ->where('wikidata_id', 'like', 'Q%')
+                ->whereNotIn('wikidata_id', $qKeyed);
+        } else {
+            $query->where('osm_id', 'like', 'Q%');
+        }
 
         if ($this->option('resume')) {
             // Resume = skip polities that already have figures, so re-runs continue from where an
@@ -65,10 +77,18 @@ class BuildTopics extends Command
             $done = collect();
         }
 
+        if ($this->option('skip-done-since')) {
+            $since = (string) $this->option('skip-done-since');
+            $fresh = $corpus->table('public.figures')->where('updated_at', '>=', $since)->distinct()->pluck('parent_qid')->all();
+            if ($fresh !== []) {
+                $query->whereNotIn($this->option('osm-keyed') ? 'wikidata_id' : 'osm_id', $fresh);
+            }
+        }
+
         // Targeted (re)processing of specific polities, overriding fame order + resume skipping.
         $only = array_filter(array_map('trim', explode(',', (string) $this->option('only'))));
         if ($only !== []) {
-            $query->whereIn('osm_id', $only);
+            $query->whereIn($this->option('osm-keyed') ? 'wikidata_id' : 'osm_id', $only);
             $done = collect();  // never skip an explicitly-requested polity
         }
 
@@ -83,7 +103,10 @@ class BuildTopics extends Command
         $figureCount = 0;
 
         foreach ($polities as $p) {
-            $qid = $p->osm_id;
+            // Figures are keyed by the QID the map click sends: the tile QID for a Q-keyed row,
+            // the wikidata_id for an OSM-keyed one (--osm-keyed). The row itself stays $osmId.
+            $osmId = $p->osm_id;
+            $qid = str_starts_with((string) $osmId, 'Q') ? $osmId : $p->wikidata_id;
             if ($this->option('resume') && $done->has($qid)) {
                 $bar->advance();
 
@@ -105,7 +128,7 @@ class BuildTopics extends Command
                     $label = $resolver->labelsFor([$region['label']])[$region['label']] ?? null;
                 }
                 if ($region['lat'] !== null || $label !== null) {
-                    $corpus->table('public.polities')->where('osm_id', $qid)->update(array_filter([
+                    $corpus->table('public.polities')->where('osm_id', $osmId)->update(array_filter([
                         'region_lat' => $region['lat'],
                         'region_lng' => $region['lng'],
                         'region_label' => $label,

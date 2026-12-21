@@ -107,6 +107,13 @@ class WikidataFiguresServiceTest extends TestCase
                         'personLabel' => ['value' => 'Sabinus'],
                         'born' => ['value' => '0200-01-01T00:00:00Z'],
                         'died' => ['value' => '0240-01-01T00:00:00Z'],
+                        'sitelinks' => ['value' => '30'],
+                    ],
+                    [
+                        // A minor office with no term dates, and nobody knows her: dropped.
+                        'person' => ['value' => 'http://www.wikidata.org/entity/Q52556885'],
+                        'personLabel' => ['value' => 'Andrea Klambauer'],
+                        'born' => ['value' => '1977-01-01T00:00:00Z'],
                         'sitelinks' => ['value' => '3'],
                     ],
                 ]],

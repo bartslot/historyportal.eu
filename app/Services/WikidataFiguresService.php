@@ -210,6 +210,12 @@ class WikidataFiguresService
             // Only for the living: a dead holder's start-only statement is missing data, not a term.
             $to = ($r['open']['value'] ?? '0') === '1' && $year('died') === null ? null : $year('to');
             if ($from === null && $to === null) {
+                // No term dates at all is how minor offices look (a German Landesbevollmächtigter
+                // counted as a head of government): only someone known keeps a place, on their
+                // birth and death years.
+                if ((int) ($r['sitelinks']['value'] ?? 0) < self::CENTURY_MIN_SITELINKS) {
+                    continue;
+                }
                 $from = $year('born');
                 $to = $year('died');
             }
