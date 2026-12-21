@@ -1,44 +1,208 @@
 {
-  "note": "Rome market, AD 210 (plan section 2). Metres from the origin, +X east, +Z south. A staging area inside the plan polygon 'Colosseum square and Meta Sudans', 117 m west of the Colosseum centre (bearing 97.1 deg); nothing says these stalls stood here. Proposed by the lead; place/light (worker A) adjusts after live ground checks.",
+  "note": "Rome market, AD 210 (plan section 2). Metres from the origin, +X east, +Z south. A staging area inside the plan polygon 'Colosseum square and Meta Sudans', 117 m west of the Colosseum centre (bearing 97.1 deg); nothing says these stalls stood here. Proposed by the lead; place/light (worker A) adjusts after live ground checks. Counters are 0.7 m deep so pickup and seller stand 1.4 m apart: two people can reach each other across it.",
   "year": 210,
   "seed": 210,
-  "origin": [12.49091, 41.89032],
-  "size": [34, 22],
-  "hero": { "id": "arissa", "start": [-4, 0], "facing": [1, 0] },
-  "throughRoute": { "z": 0, "halfWidth": 1.6 },
-  "entries": [[-13, -7], [13, 7]],
+  "origin": [
+    12.49091,
+    41.89032
+  ],
+  "size": [
+    34,
+    22
+  ],
+  "hero": {
+    "id": "arissa",
+    "start": [
+      -4,
+      0
+    ],
+    "facing": [
+      1,
+      0
+    ]
+  },
+  "throughRoute": {
+    "z": 0,
+    "halfWidth": 1.6
+  },
+  "entries": [
+    [
+      -13,
+      -7
+    ],
+    [
+      13,
+      7
+    ]
+  ],
   "stalls": [
     {
       "id": "fruit",
-      "footprint": [[2.4, -4.9], [3.6, -4.9], [3.6, -3.1], [2.4, -3.1]],
-      "counterFacing": [-1, 0],
-      "seller": [4.2, -4],
-      "pickup": [1.8, -4],
-      "queue": [[1.8, -4], [1.1, -4.8], [0.4, -5.6], [-0.3, -6.4]],
-      "stock": { "groceries": 6, "figs": 8 },
+      "footprint": [
+        [
+          2.5,
+          -4.9
+        ],
+        [
+          3.2,
+          -4.9
+        ],
+        [
+          3.2,
+          -3.1
+        ],
+        [
+          2.5,
+          -3.1
+        ]
+      ],
+      "counterFacing": [
+        -1,
+        0
+      ],
+      "seller": [
+        3.55,
+        -4
+      ],
+      "pickup": [
+        2.15,
+        -4
+      ],
+      "queue": [
+        [
+          2.15,
+          -4
+        ],
+        [
+          1.45,
+          -4.8
+        ],
+        [
+          0.75,
+          -5.6
+        ],
+        [
+          0.05,
+          -6.4
+        ]
+      ],
+      "stock": {
+        "groceries": 6,
+        "figs": 8
+      },
       "handoffHeightM": 1.0
     },
     {
       "id": "bread",
-      "footprint": [[5.4, 3.1], [6.6, 3.1], [6.6, 4.9], [5.4, 4.9]],
-      "counterFacing": [-1, 0],
-      "seller": [7.2, 4],
-      "pickup": [4.8, 4],
-      "queue": [[4.8, 4], [4.1, 4.8], [3.4, 5.6], [2.7, 6.4]],
-      "stock": { "bread": 10 },
+      "footprint": [
+        [
+          5.5,
+          3.1
+        ],
+        [
+          6.2,
+          3.1
+        ],
+        [
+          6.2,
+          4.9
+        ],
+        [
+          5.5,
+          4.9
+        ]
+      ],
+      "counterFacing": [
+        -1,
+        0
+      ],
+      "seller": [
+        6.55,
+        4
+      ],
+      "pickup": [
+        5.15,
+        4
+      ],
+      "queue": [
+        [
+          5.15,
+          4
+        ],
+        [
+          4.45,
+          4.8
+        ],
+        [
+          3.75,
+          5.6
+        ],
+        [
+          3.05,
+          6.4
+        ]
+      ],
+      "stock": {
+        "bread": 10
+      },
       "handoffHeightM": 1.0
     },
     {
       "id": "baskets",
-      "footprint": [[-1.6, 6.5], [-0.4, 6.5], [-0.4, 7.5], [-1.6, 7.5]],
-      "counterFacing": [0, -1],
-      "seller": [-1, 8.1],
-      "pickup": [-1, 5.9],
-      "queue": [[-1, 5.9], [-1.8, 5.3]],
+      "footprint": [
+        [
+          -1.6,
+          6.75
+        ],
+        [
+          -0.4,
+          6.75
+        ],
+        [
+          -0.4,
+          7.25
+        ],
+        [
+          -1.6,
+          7.25
+        ]
+      ],
+      "counterFacing": [
+        0,
+        -1
+      ],
+      "seller": [
+        -1,
+        7.7
+      ],
+      "pickup": [
+        -1,
+        6.3
+      ],
+      "queue": [
+        [
+          -1,
+          6.3
+        ],
+        [
+          -1.8,
+          5.7
+        ]
+      ],
       "stock": {},
       "handoffHeightM": 0.9,
       "cloth": "red"
     }
   ],
-  "porterReserve": { "at": [12, -8], "stock": { "groceries": 12, "figs": 12, "bread": 12 } }
+  "porterReserve": {
+    "at": [
+      12,
+      -8
+    ],
+    "stock": {
+      "groceries": 12,
+      "figs": 12,
+      "bread": 12
+    }
+  }
 }

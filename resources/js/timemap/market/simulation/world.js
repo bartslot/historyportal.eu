@@ -6,7 +6,7 @@ import { createHash, steer, separate } from './crowd.js';
 
 export const SIM = Object.freeze({
   radius: 0.28, walk: 1.3, loaded: 0.85, accel: 2.0, brake: 4.0, turn: 5.0,
-  arrive: 0.06, socketTol: 0.25, handoffReach: 2.6, serveS: 1.0, facingDot: 0.9,
+  arrive: 0.06, socketTol: 0.25, handoffReach: 1.5, serveS: 1.0, facingDot: 0.9,
   stuckS: 2, stuckTries: 3, routeBudget: 8, restockAt: 2, porterLoad: 4,
   queueWaitS: 45, heroQueueWaitS: 120,
 });

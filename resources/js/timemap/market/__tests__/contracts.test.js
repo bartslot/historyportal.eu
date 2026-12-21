@@ -10,6 +10,8 @@ describe('market contract', () => {
       for (const q of s.queue) expect(Math.abs(q[1] - layout.throughRoute.z)).toBeGreaterThan(layout.throughRoute.halfWidth);
     }
     expect(inside(layout.hero.start, layout.stalls[0].footprint)).toBe(false);
+    // two people reach each other across the counter (arms about 0.7 m each)
+    for (const s of layout.stalls) expect(Math.hypot(s.pickup[0] - s.seller[0], s.pickup[1] - s.seller[1])).toBeLessThanOrEqual(1.5);
   });
   it('refuses bad commands without guessing', () => {
     expect(commandError({ kind: 'walk', actor: 'arissa', delta: [3, 0] })).toBeNull();
