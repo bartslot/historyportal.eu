@@ -33,9 +33,10 @@ export function eaveUnitGeometry() {
     s.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], out, 1.0);
   }
   // step 13: the open end is a dark hollow under a light rim, as the target draws the mouths of the covers along an eave (it
-  // was a flat lid as light as the tile): a fan from the middle of its foot, dark there and light at the rim (4 triangles, was 3)
+  // was a flat lid as light as the tile): a fan from the middle of its foot, darkest there; the light rim is the crown above
+  // it (seen from over the roofs, the end is a strip a few pixels high: lighter at its rim, it read as tile) (4 triangles, was 3)
   const foot = [0, -drop + 0.012, z1];
-  for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.16, i === 0 ? 0.45 : 0.9, i === 3 ? 0.45 : 0.9]);
+  for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 3 ? 0.3 : 0.38]);
   // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
   s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.6);
