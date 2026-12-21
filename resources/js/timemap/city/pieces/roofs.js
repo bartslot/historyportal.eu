@@ -20,7 +20,7 @@ const arc = (r, n) => Array.from({ length: n + 1 }, (_, i) => {
   return [Math.cos(a) * r, Math.sin(a) * r];
 });
 
-/** roof.eave.unit: 12 triangles. */
+/** roof.eave.unit: 15 triangles. */
 export function eaveUnitGeometry() {
   const s = soup(MAT.plaster);
   const pts = arc(COVER_R, 3), z0 = -0.42, z1 = 0.07;
@@ -32,6 +32,14 @@ export function eaveUnitGeometry() {
   // the open end of the cover: a half disc a little darker than the tile (step 9: 0.86, was 0.7; dark, the row of ends read
   // as the teeth of a saw at normal size)
   for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.93);
+  // step 11: its upper end closed by a short ramp down into the roof plane: open, the half tube showed its dark inside to
+  // an eye up the slope, and along an eave seen end-on the row of hollows read as dark ticks (Mac step 10, the court's hips)
+  const zr = z0 - 0.16;
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = [pts[i], pts[i + 1]];
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    s.tri([a[0], a[1], z0], [b[0], b[1], z0], [0, 0, zr], [m[0], m[1], -0.5 * COVER_R], 0.97);
+  }
   // step 10: its underside closed, so from above and behind an eave no dark hollow shows between two covers (Mac: ticks)
   s.quad([-COVER_R, 0, z0], [COVER_R, 0, z0], [COVER_R, 0, z1], [-COVER_R, 0, z1], [0, -1, 0], 0.9);
   // the lip of the pan tiles either side of it, slanted back under the roof's edge: upright, it left a slit between
