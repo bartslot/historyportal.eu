@@ -142,7 +142,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const type = TYPES.includes(lot.type) ? lot.type : inferType(lot, m);
   const shared = new Set(lot.shared ?? []);
   const floors = Math.max(1, lot.floors | 0 || 2);
-  const y0 = groundY - SKIRT;
+  const y0 = groundY - SKIRT - (lot.podium ?? 0);   // step 12: a hall on a slope stands on a podium down to its lowest corner
   const eaveY = groundY + floors * FLOOR_H;
   const front = lot.front ?? [cx, cz];
 

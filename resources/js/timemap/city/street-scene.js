@@ -227,18 +227,31 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const halls = (data.landmarks ?? []).filter((l) => l.build === 'hall' && l.polygon?.length >= 4).flatMap((l, k) => {
     const floors = Math.max(2, Math.round((l.height_m * 0.72) / 3.2));
     const one = { type: 'warehouse', monument: true, roof: 'hip', shops: false, seed: 7919 * (k + 1), hall: true };
+    // (step 12: a hall left whole, not split, has no lift: its floors were NaN, so buildHouse drew it two floors high,
+    // under the hill on a slope; it is now as tall as its height says)
     return hallParts(l.polygon, local).map((p, j) => ({ ...one, id: j ? `M${k + 1}.${j}` : `M${k + 1}`, polygon: p.polygon, shared: p.shared,
-      floors: p.core ? floors : Math.max(2, floors - p.lift), seed: one.seed + j * 31, hallRing: l.polygon }));
+      floors: p.core || !p.lift ? floors : Math.max(2, floors - p.lift), seed: one.seed + j * 31, hallRing: l.polygon }));
   });
   // Every lot in local metres, with its ground height and its middle (what the near ring measures to).
+  // Step 12: a part of a hall on a slope stands on its own ground: no lower than its lowest corner, and high enough that
+  // the hill up its far side buries no more than a third of its walls; below that a plain podium runs down to the lowest
+  // corner. Grounded on the whole hall's lowest corner, the Baths of Titus (11 m from corner to corner) sank to the middle
+  // of its roof into the hill up its north-east side, the ground over its back while its ink floated (Mac step 10, mid view).
+  const hallGround = (lot) => {
+    const g = lot.polygon.map((p) => groundAt(...p)), lo = Math.min(...g), hi = Math.max(...g);
+    const y = Math.max(lo, hi - 0.33 * lot.floors * 3.2);
+    return { y, podium: y - lo };
+  };
   const lots = [...(data.lots ?? []), ...halls].map((lot) => {
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
+    const hg = lot.hall ? hallGround(lot) : null;
     return {
-      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined },
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, ...(hg && hg.podium > 0 ? { podium: hg.podium } : {}) },
       // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
-      // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed)
-      groundY: (lot.hall ? Math.min(...(lot.hallRing ?? lot.polygon).map((p) => groundAt(...p))) : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
+      // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
+      // (a hall: each part on its own ground, hallGround above, step 12)
+      groundY: (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,
     };
