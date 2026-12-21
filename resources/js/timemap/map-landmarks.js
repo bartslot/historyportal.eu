@@ -4,7 +4,7 @@ import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js';
-import { loadPlants } from './city/plants.js';
+import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { addStreetGround } from './city/ground-style.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -517,6 +517,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const got = streets.get(c.id);
     if (got) return got === 'pending' ? null : got;
     streets.set(c.id, 'pending');
+    // step 15: the buildings the kit builds by code among the houses (the Colosseum) are built now, while the class is far
+    // out, so their shaders are compiled ahead with the town's (precompile) instead of in the frame they first show
+    for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     fetch(planUrl).then((r) => r.json()).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
       const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId, c.reference ? { referenceUrl: c.reference, show: showReference } : undefined) };
@@ -527,11 +530,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
       // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
       const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
-      // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js)
-      const plants = loadPlants().catch(() => null);
-      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water, plants])
-        .then(([dem, w, p]) => { st.water = w; st.plants = p; st.dem = dem; st.grounded = false; st.retry = true; prebuild(st); map.triggerRepaint(); })
-        .catch((e) => console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e));
+      // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js); the town waits for the heights (the
+      // map's own answer, before they are in, built it twice), and only at its plants for those
+      st.demWait = true;
+      loadPlants().then(() => { st.plantsIn = true; }, () => { st.plantsIn = true; });
+      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water])
+        .then(([dem, w]) => { st.water = w; st.dem = dem; st.demWait = false; st.grounded = false; st.retry = true; prebuild(st); map.triggerRepaint(); })
+        .catch((e) => { st.demWait = false; map.triggerRepaint(); console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e); });
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
     return null;
   };
@@ -542,11 +547,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // the frames (street-scene.js buildStreetSceneSteps). It was built in one go in the frame the zoom passed RISE_FROM: a
   // freeze of 1 to 2 s, then the first refill grew the trees and the shaders were linked, half a second more.
   const SLICE_MS = 6;
+  const later = (fn, wait) => (typeof requestIdleCallback === 'function' && !wait ? requestIdleCallback(fn, { timeout: 100 }) : setTimeout(fn, wait));
   const sliceBuild = (st, ms) => {
     if (!st.steps) return true;
     const t0 = performance.now(), until = t0 + ms;
     let r;
-    do { r = st.steps.next(); } while (!r.done && performance.now() < until);
+    do { r = st.steps.next(); } while (!r.done && r.value !== 'wait' && performance.now() < until);
     if (typeof window !== 'undefined') (window.__citySlices ??= []).push(performance.now() - t0);   // look-test numbers
     if (!r.done) return false;
     st.steps = null;
@@ -565,13 +571,20 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const h = st.dem(lng, lat);
       return h === null || h <= 0.5 ? base : h;
     };
-    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: st.plants ?? null });
-    const run = () => { if (st.steps && !sliceBuild(st, SLICE_MS)) setTimeout(run, 0); };
-    setTimeout(run, 0);
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn });
+    // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
+    // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
+    // again a frame later
+    const run = (deadline) => {
+      if (!st.steps) return;
+      const ms = deadline && !deadline.didTimeout ? Math.min(12, Math.max(SLICE_MS, deadline.timeRemaining())) : SLICE_MS;
+      if (!sliceBuild(st, ms)) later(run, st.plantsIn ? 0 : 16);
+    };
+    later(run, 0);
   };
   // The town's shaders compiled and linked ahead, and their uniforms read (the stall of the first use), in a task of its own
   // before the houses rise: where the browser links in parallel (KHR_parallel_shader_compile) once it is done.
-  let inkProto = null;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
+  let inkProto = null, compiledFor = -1;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
   const precompile = (group) => {
     inkProto ??= createInkMesh([], cityUniforms);
     const materials = new Set([...renderer.compile(group, camera), ...renderer.compile(inkProto, camera, scene)]);
@@ -597,6 +610,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     setTimeout(run, 0);
   };
   const streetGroup = (st) => {
+    if (st.demWait) return null;   // the heights are on their way
     if (st.dem) {
       // the archive's heights: built ahead (prebuild), and finished here if the class came down faster than that
       prebuild(st);
@@ -727,11 +741,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const st = streetCity ? streetFor(streetCity) : null;
       // step 15: the town built ahead is compiled ahead too (the shaders' link cost a frame of 0.7 s as the houses rose),
       // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
-      if (st && st.group && !st.compiled) {
-        st.compiled = true;
+      // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
+      if (st && compiledFor !== scene.children.length) {
+        compiledFor = scene.children.length;
         try { precompile(scene); } catch (_) { /* compiled when first drawn */ }   // the town, the horizon, the landmarks
         renderer.resetState();
       }
+      // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
+      if (st && st.steps && zoom < RISE_FROM) sliceBuild(st, SLICE_MS);
       const group = st && zoom >= RISE_FROM ? streetGroup(st) : null;
       if (group) {
         scene.children.forEach((n) => { if (n.isGroup && n !== horizon) n.visible = n === group; });
@@ -758,6 +775,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
         }
         group.userData.updateNear(nearView);
+        if (group.userData.nearPending) map.triggerRepaint();   // the ring's houses are still being built: another frame
         for (const name of ['ink', 'ink-near', 'ink-back']) {
           const ink = group.getObjectByName(name);
           if (ink) ink.material.uniforms.uOpacity.value = 0.25 + 0.65 * near;   // step 8: lighter from high up, so the plan's houses do not stand out of the town round them as a dark plate

@@ -42,16 +42,18 @@ export function plantGeometry(d) {
 }
 
 let made = null;
+const out = new Map();
+/** The plants grown so far (loadPlants), key -> BufferGeometry: filled as they come in. */
+export const plantsGrown = () => out;
 /**
  * All the plants, grown once per page: in a worker where there is one, else here, one per task so no frame waits on more
- * than one. Resolves to a Map key -> BufferGeometry for buildStreetScene's opts.plants.
+ * than one. Resolves to a Map key -> BufferGeometry for buildStreetScene's opts.plants (plantsGrown, complete).
  * @returns {Promise<Map<string, THREE.BufferGeometry>>}
  */
 export function loadPlants() {
   if (made) return made;
   const list = plantList();
   made = new Promise((resolve) => {
-    const out = new Map();
     const here = (from) => {
       // one plant per task, between the frames
       let i = from;

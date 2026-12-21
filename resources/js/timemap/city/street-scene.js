@@ -313,7 +313,8 @@ export function outlinePoints(poly, kx, ky, step) {
  *   to the horizon (none without it); kit: the Roman kit (kit.js). Until it is in, shops stand empty and the trees are the built ones
  *   lowAt(lng, lat): the lowest the map may drape the ground there from coarser tiles (dem-sampler.js low), or null;
  *   with it the walls reach on down to it where the terrain is drawn in depth (lot.deep)
- *   plants: the drawn plants made ahead (plants.js loadPlants), so none is grown here
+ *   plants: the drawn plants made ahead (plants.js loadPlants), so none is grown here; plantsPending(): true while more of
+ *   them are still to come into opts.plants (the steps then yield 'wait' at the plants)
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), prepareNear(), local(), dispose()}
  */
 export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
@@ -325,7 +326,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
 
 /**
  * Step 15 (Bart 12-21: "theres a big lag when zooming in", "can you please make it smooth when zooming in?"): the same
- * build in small steps. It yields after each piece of work (a house, a tile, a district of the roofs beyond the plan),
+ * build in small steps. It yields after each piece of work (a house, a tile, a district of the roofs beyond the plan;
+ * 'wait' while it waits for opts.plants),
  * so a caller can spread it over many frames with a time budget, or before the houses rise at all; buildStreetScene
  * runs it through at once. The scene is the same either way.
  * @returns {Generator<undefined, THREE.Group>}
@@ -531,15 +533,18 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
     const box = [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH];
     const wet = opts.water ? waterKeepOut(opts.water, local, box) : null;
+    yield;
     // step 12: and none on the roads out of town (plan.json roads): a house 7 m or more from the road's middle
     const roads = data.roads?.coordinates?.length
       ? waterKeepOut({ features: [{ properties: { kind: 'river' }, geometry: data.roads }] }, local, box, 3) : null;
     const keepOut = wet && roads ? (x, z) => wet(x, z) || roads(x, z) : wet ?? roads;
     yield;
+    const field = data.origin ? planField(data) : null;
+    yield;
     const blocks = yield* buildFarRoofsSteps(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut, field: data.origin ? planField(data) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    }, { keepOut, field, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
@@ -643,6 +648,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // (plants.js loadPlants, opts.plants) or grown here, one per step
   const plants = new Map();
   for (const [key, maker, args] of plantList()) {
+    // opts.plantsPending(): the plants are still coming in (plants.js plantsGrown fills as the worker grows them): wait
+    while (!opts.plants?.has(key) && opts.plantsPending?.()) yield 'wait';
     if (opts.plants?.has(key)) { plants.set(key, opts.plants.get(key)); continue; }
     plants.set(key, makePlant(maker, args));
     yield;
@@ -790,10 +797,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const until = performance.now() + budget;
       for (const [i, eaves] of ring) {
         if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
-        if (performance.now() > until) { houseCullFor({ eye, forward }); return false; }
+        if (performance.now() > until) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
         nearHouse(i, eaves);
       }
     }
+    group.userData.nearPending = false;
     clearNear();
     near.focus = f;
     const houses = [];
@@ -906,6 +914,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     origin: data.origin,
     local,
     updateNear,
+    /** True while updateNear waits for its new ring's houses (its time budget ran out): ask for another frame. */
+    nearPending: false,
     prepareNear,
     cull,
     /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
