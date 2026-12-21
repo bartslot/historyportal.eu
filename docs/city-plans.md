@@ -54,3 +54,10 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   the terrain is drawn in depth with the houses (zoom 16.2 and over), on to the lowest ground the map may drape there from
   coarser tiles (`lot.deep`; `dem-sampler.js` `low()` reads zooms 6-14, MapLibre drapes the far ground of a view along the
   street from tiles as coarse as zoom 6). The roofs beyond the plan the same (`far-roofs.js`). Check: `city/__tests__/grounding.test.js`.
+- Step 15 (Brave towers, zoom lag): `dem-sampler.js` decodes the Terrarium webp tiles with libwebp in WebAssembly
+  (`terrarium-decode.js`, `@jsquash/webp`, in `dem-worker.js`), never through a canvas: Brave's fingerprint protection
+  nudged read-back pixels 256 m. `node scripts/city/check-dem-decode.mjs [--record]` proves the decode equals Chromium's
+  canvas tile by tile (fixture `city/__tests__/fixtures/rome-terrain-canvas.json`). Impossible spikes are dropped as missing,
+  walls never reach more than `PODIUM_MAX` / `DEEP_MAX` under a house (`house-kit.js clampFeet`), and the deep feet show only
+  with the terrain drawn at zoom 16.2 and over. The town is built ahead in steps (`buildStreetSceneSteps`) as soon as its
+  heights are in, its plants grown in `plant-worker.js`, its shaders linked before it rises: check with `build-steps.test.js`.

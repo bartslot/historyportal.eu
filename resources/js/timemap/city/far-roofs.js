@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLASTER, ROOF, SHADOW_TINT } from './palette.js';
 import { MAT } from './wash-material.js';
-import { SKIRT } from './house-kit.js';
+import { SKIRT, clampFeet } from './house-kit.js';
 
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
 // district would otherwise end in bare ground. Not a plan and not history: plain low blocks under hipped
@@ -76,6 +76,14 @@ const DISTRICT = 160;
  *   in the shape street-scene.js packs
  */
 export function buildFarRoofs(centres, groundY, opts = {}) {
+  const steps = buildFarRoofsSteps(centres, groundY, opts);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/** Step 15: buildFarRoofs in steps, one yield per district square (street-scene.js buildStreetSceneSteps). */
+export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   if (centres.length < 3) return [];
   const reach = opts.reach ?? FAR_REACH;
   const hull = convexHull(centres);
@@ -95,6 +103,7 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
       const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
       const dd = field ? distTo(dcx, dcz) - H * 1.42 : hullDistance(hull, dcx, dcz);
       if (dd < -H * 1.5 || dd > reach + H * 1.5) continue;
+      yield;
       // the district's streets: a direction, a lane spacing across it and a cross-lane spacing along it
       // step 11: by the plan the lanes run out from the town (its roads leaving it), further off any way
       // (a loose bias only: lanes all strictly radial put their cross lanes on rings round the town)
@@ -148,8 +157,9 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             const ring = corners.flatMap((c, i) => { const n = corners[(i + 1) % 4]; return [c, [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2]]; });
             const lo = Math.min(g, ...ring.map(([px, pz]) => groundY(px, pz)).filter(Number.isFinite));
             const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
-            const deep = lows.length ? Math.max(0, lo - Math.min(...lows)) : 0;
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, g - lo, deep);
+            // step 15: within PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet)
+            const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep);
             blk.d = d;
             // the painted shadow: the footprint swept away from the sun by the height of the eaves, on the ground
             const run = blk.eaves * SHADOW_RUN;

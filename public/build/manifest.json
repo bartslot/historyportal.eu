@@ -300,6 +300,19 @@
     "src": "engine-mvp/src/sound/player.ts",
     "isDynamicEntry": true
   },
+  "node_modules/@jsquash/webp/codec/dec/webp_dec.wasm": {
+    "file": "assets/webp_dec-C990n7mh.wasm",
+    "src": "node_modules/@jsquash/webp/codec/dec/webp_dec.wasm"
+  },
+  "node_modules/@jsquash/webp/codec/dec/webp_dec.wasm?url": {
+    "file": "assets/webp_dec-CsSnlxvL.js",
+    "name": "webp_dec",
+    "src": "node_modules/@jsquash/webp/codec/dec/webp_dec.wasm?url",
+    "isDynamicEntry": true,
+    "assets": [
+      "assets/webp_dec-C990n7mh.wasm"
+    ]
+  },
   "node_modules/three/build/three.module.js": {
     "file": "assets/three.module-CpB-wl7P.js",
     "name": "three.module",
@@ -316,7 +329,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-Cx7FYz8y.js",
+    "file": "assets/app-DkB2U-kh.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -388,7 +401,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-C7squJoW.js",
+    "file": "assets/index-yLswcAyl.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -438,7 +451,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-tbDb4jkB.js",
+    "file": "assets/cutout-dialog-CgqI7M_G.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -489,7 +502,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-DHZjOe5K.js",
+    "file": "assets/lesson-map-Q-IOgChF.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -507,7 +520,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-BuMuYamR.js",
+    "file": "assets/lesson-player-DSwJe-uN.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -678,7 +691,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-CAqI_BBY.js",
+    "file": "assets/index-9piRVO01.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -812,7 +825,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-C6BJZC5o.js",
+    "file": "assets/recorder-DOgX-eyk.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -835,6 +848,15 @@
       "resources/js/scene/TeamHud.js"
     ]
   },
+  "resources/js/timemap/city/terrarium-decode.js": {
+    "file": "assets/terrarium-decode-DWDIj_3B.js",
+    "name": "terrarium-decode",
+    "src": "resources/js/timemap/city/terrarium-decode.js",
+    "isDynamicEntry": true,
+    "assets": [
+      "assets/webp_dec-C990n7mh.wasm"
+    ]
+  },
   "resources/js/timemap/index.js": {
     "file": "assets/index-DN-pUEej.js",
     "name": "index",
@@ -854,7 +876,7 @@
     ]
   },
   "resources/js/timemap/map-landmarks.js": {
-    "file": "assets/map-landmarks-B4VIdCXa.js",
+    "file": "assets/map-landmarks-DV_jBlWD.js",
     "name": "map-landmarks",
     "src": "resources/js/timemap/map-landmarks.js",
     "isDynamicEntry": true,
@@ -862,13 +884,17 @@
       "node_modules/three/build/three.module.js",
       "_GLTFLoader-Cx-cYDhM.js",
       "_maplibre-compat-DILjYZnq.js",
-      "resources/js/lesson-map.js",
       "_vite-helpers-DqutJMZx.js",
+      "resources/js/lesson-map.js",
       "_map-chart-C0PXYa8d.js",
       "_i18n-DoByrmTl.js",
       "_map-prefetch-KJHYwTeZ.js",
       "_scene-animation-C_juPhwG.js",
       "_easing-HS2C6-zA.js"
+    ],
+    "dynamicImports": [
+      "resources/js/timemap/city/terrarium-decode.js",
+      "node_modules/@jsquash/webp/codec/dec/webp_dec.wasm?url"
     ]
   },
   "resources/js/timemap/voyage-ships.js": {
@@ -888,7 +914,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-BdGzr3oJ.js",
+    "file": "assets/voyage-tour-BbdoivEH.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,

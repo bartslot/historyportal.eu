@@ -41,6 +41,33 @@ export const PARTY_OVER = 0.25;
 export const PITCH_MIN = Math.tan((15 * Math.PI) / 180);   // roof rise per metre of run
 export const PITCH_MAX = Math.tan((22 * Math.PI) / 180);
 export const SKIRT = 1.5;        // walls reach this far below the ground point, so a slope never shows a gap
+/**
+ * Step 15 (Bart 12-21, "we still have the tower houses"): the most a wall may reach under its house's ground. Rome's
+ * own ground (node, the whole plan on its terrain.pmtiles) gives podiums up to 6.9 m (a hall on the Oppian's slope) and
+ * deep feet up to 41 m in the plan, 55 m beyond it (to the coarsest tiles' valleys a few kilometres off, hidden by the
+ * drawn hill); a misread pixel gave 226 m. Anything over these is a bad height, cut back (and logged once).
+ */
+export const PODIUM_MAX = 12;
+export const DEEP_MAX = 60;
+let feetClamped = 0;
+/**
+ * A wall's reach under its ground, within PODIUM_MAX and DEEP_MAX.
+ * @param {number} podium metres under the door to the lowest ground round the house
+ * @param {number} deep metres further down to the lowest ground the map may drape there
+ * @param {string} [what] for the log
+ * @returns {{podium: number, deep: number}}
+ */
+export function clampFeet(podium, deep, what = 'house') {
+  const p = Math.min(Number.isFinite(podium) ? Math.max(0, podium) : 0, PODIUM_MAX);
+  const d = Math.min(Number.isFinite(deep) ? Math.max(0, deep) : 0, DEEP_MAX);
+  if ((p !== podium && podium > 0) || (d !== deep && deep > 0)) {
+    if (!feetClamped && typeof console !== 'undefined') console.warn(`[city] ${what}: walls ${podium?.toFixed?.(1)} m + ${deep?.toFixed?.(1)} m under the ground cut to ${p.toFixed(1)} + ${d.toFixed(1)} (a bad ground height; more may follow unlogged)`);
+    feetClamped++;
+  }
+  return { podium: p, deep: d };
+}
+/** How many walls clampFeet has cut back so far. */
+export const feetClampedCount = () => feetClamped;
 export const RECESS = 0.5;       // depth of a taberna or door reveal
 export const COURT_AREA = 350;   // an insula lot larger than this gets an inner court
 export const TYPES = ['insula', 'domus', 'shop', 'warehouse'];
