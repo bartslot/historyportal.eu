@@ -1,15 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { LANDMARKS, ICON_PX, iconScale, metresPerPixel, standsIn, inkAt } from '../map-landmarks.js'
+import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE } from '../map-landmarks.js'
 
 describe('map landmarks', () => {
-  it('far out a landmark holds ICON_PX on screen; close up it is its real size', () => {
+  it('far out a landmark holds iconPx on screen; close up it is its real size', () => {
     const lat = 41.89
     for (const zoom of [3, 6, 10]) {
       const mpp = metresPerPixel(lat, zoom)
-      expect((188 * iconScale(188, mpp)) / mpp).toBeCloseTo(ICON_PX)
+      expect((188 * iconScale(188, mpp, iconPx(zoom))) / mpp).toBeCloseTo(iconPx(zoom))
     }
-    expect(iconScale(188, metresPerPixel(lat, 16))).toBe(1)
-    expect(iconScale(188, metresPerPixel(lat, 17))).toBe(1)
+    expect(iconScale(188, metresPerPixel(lat, 16), iconPx(16))).toBe(1)
+    expect(iconScale(188, metresPerPixel(lat, 17), iconPx(17))).toBe(1)
+  })
+
+  it('far out the sign is about as big as the chart\'s mountain signs (Bart 12-21: it covered the coast at 90 px)', () => {
+    expect(ICON_MIN_PX).toBeGreaterThanOrEqual(24)
+    expect(ICON_PX).toBeLessThanOrEqual(44)
+    const lat = 41.89
+    let last = 0
+    for (let zoom = 0; zoom <= 18; zoom += 0.25) {
+      const px = (188 * iconScale(188, metresPerPixel(lat, zoom), iconPx(zoom))) / metresPerPixel(lat, zoom)
+      expect(px).toBeGreaterThanOrEqual(last - 1e-9)   // it only ever grows as the map zooms in
+      if (zoom <= 13) expect(px).toBeLessThanOrEqual(ICON_PX + 1e-9)
+      last = px
+    }
+    expect(iconPx(6.5)).toBeGreaterThan(28)
+    expect(iconPx(6.5)).toBeLessThan(36)
+  })
+
+  it('the far icon hands over to the building after both are the same size, and is gone before the city rises', () => {
+    expect(farShare(FAR_FADE[0] - 0.01)).toBe(1)
+    expect(farShare(FAR_FADE[1])).toBe(0)
+    expect(FAR_FADE[1]).toBeLessThan(14.2)    // RISE_FROM: the houses grow out of the plan from there
+    // real size reaches the sign's size inside the crossing
+    const lat = 41.89
+    const real = (z) => 188 / metresPerPixel(lat, z)
+    expect(real(FAR_FADE[0])).toBeLessThan(iconPx(FAR_FADE[0]))
+    expect(real(FAR_FADE[1])).toBeGreaterThan(iconPx(FAR_FADE[1]))
   })
 
   it('ink firms up as the building grows on screen', () => {

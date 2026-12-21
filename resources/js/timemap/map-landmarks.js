@@ -6,16 +6,16 @@ import { buildFabric } from './city-fabric.js';
 import { buildStreetScene } from './city/street-scene.js';
 import { addStreetGround } from './city/ground-style.js';
 import { loadDemSampler } from './city/dem-sampler.js';
-import { createCityUniforms, createWashMaterial, fadeRanges } from './city/wash-material.js';
+import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
 import { createHorizonHills, createClouds } from './city/horizon.js';
-import { buildAmphitheatre } from './city/amphitheatre.js';
+import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { loadKit, creditLine } from './city/kit.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
 // blocks with little watercolour roofing"; first the Colosseum). Far out the building is the city's
-// icon, drawn "ridiculously big" so the class sees a city is there; zoomed in it is the real thing
-// at its real size. A click on it locks the map and flies down to it. Same machinery as the ships and horses (voyage-ships.js): a MapLibre custom
+// sign, a small pen-and-wash drawing the size of the chart's mountain signs (Bart 12-21: the old 90 px
+// icon covered the coast); zoomed in it is the real thing at its real size. A click on it locks the map and flies down to it. Same machinery as the ships and horses (voyage-ships.js): a MapLibre custom
 // layer drawn by three.js on the map's own GL context, each model stood on the ground with
 // modelMatrix(). The difference is scale: a ship is a marker, held to a readable size on screen,
 // while a building is the real thing at its real size and place, so it is placed by its footprint.
@@ -37,8 +37,26 @@ const WATER = '#6babbc';
 /** A city's generated houses show from this zoom (a few streets across the screen). */
 export const FABRIC_ZOOM = 13.5;            // CHART.detailWaterColor: the close-up coast's water
 
-/** Far out, a landmark is drawn this long on screen; once its real size is bigger, the real size wins. */
-export const ICON_PX = 90;
+/**
+ * Far out a landmark is the sign of its city, drawn about as big as the chart's mountain signs: ICON_MIN_PX long at
+ * country zoom, growing to ICON_PX by zoom 10; once its real size is bigger, the real size wins (Bart 12-21: at 90 px the
+ * Colosseum covered the coast by Rome and dwarfed Italy).
+ */
+export const ICON_MIN_PX = 28;
+export const ICON_PX = 40;
+/** The sign's length on screen at a zoom, before the real size takes over. */
+export const iconPx = (zoom) => ICON_MIN_PX + (ICON_PX - ICON_MIN_PX) * smoothstep(4, 10, zoom);
+/**
+ * A landmark with a far icon (city/amphitheatre.js buildAmphitheatreFar) is that drawing far out, seen from FAR_ELEV
+ * degrees above at the least (like the chart's peaks, which stand upright whatever the pitch). Between FAR_MORPH its
+ * view and height come down to the map's own, so it is the building's shape when the detailed model takes over, and
+ * between FAR_FADE the two cross by a dither (each pixel is one or the other, never both blended).
+ */
+export const FAR_ELEV = 32;
+export const FAR_MORPH = [11.5, 13.3];
+export const FAR_FADE = [13.2, 13.7];
+/** How much of the far icon (1) and of the detailed model (0) a zoom shows. */
+export const farShare = (zoom) => 1 - smoothstep(FAR_FADE[0], FAR_FADE[1], zoom);
 /** Icons show at every zoom, the whole world included (Bart 2026-12-19: "rome should be shown always"). */
 const SHOW_FROM = 0;
 /** Where a click on the icon flies to. */
@@ -47,11 +65,16 @@ const FLY_PITCH = 55;
 const FLY_MS = 6000;
 const EARTH_CIRCUMFERENCE = 40_075_000;
 
+function smoothstep(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 const STONE = '#ecdcb8';      // travertine on paper: a shade warmer than the chart's land, so it reads as built
 const SAND = '#d8b26e';       // the arena floor
 const INK = '#4e3a2a';        // CHART.inkColor (map-chart.js)
 const EDGE_ANGLE = 35;        // degrees between faces before an edge gets a line: the arches, not every facet
-// A building ICON_PX long is all edges, so the ink comes in as it grows: light as an icon, firmer up close.
+// A building ICON_PX long is all edges, so the ink comes in as it grows: light while small, firmer up close.
 const INK_FAR = 0.35;
 const INK_NEAR = 0.7;
 /** Ink opacity for a building drawn `px` long on screen. */
@@ -59,19 +82,15 @@ export const inkAt = (px) => INK_FAR + (INK_NEAR - INK_FAR) * smoothstep(ICON_PX
 const WASH = 0.07;            // how far the watercolour drift moves the colour, either way
 const POOL = 0.12;            // pigment pools at the foot of a wall: this much darker at the ground
 
-const smoothstep = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /** Ground metres per screen pixel at a latitude and zoom (MapLibre's 512 px tiles). */
 export const metresPerPixel = (lat, zoom) => (EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180)) / (512 * Math.pow(2, zoom));
 
 /**
- * How much bigger than life a landmark is drawn: 1 once its real length is at least ICON_PX on
- * screen, more as the camera pulls away, so it holds ICON_PX as the city's icon.
+ * How much bigger than life a landmark is drawn: 1 once its real length is at least `px` on screen,
+ * more as the camera pulls away, so it holds `px` (iconPx at the zoom) as the city's sign.
  */
-export const iconScale = (lengthM, mpp) => Math.max(1, (ICON_PX * mpp) / (Number(lengthM) || 100));
+export const iconScale = (lengthM, mpp, px = ICON_PX) => Math.max(1, (px * mpp) / (Number(lengthM) || 100));
 
 /** Whether a landmark belongs on a map of this year. */
 export const standsIn = (lm, year) =>
@@ -87,10 +106,26 @@ const drift = (x, y, z) =>
 const inkMaterial = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: INK_NEAR });
 
 /**
+ * Let a material fade in by a screen dither, as the wash does (uFade, and the wash's own hash, so the far icon's
+ * inverted dither leaves exactly these pixels): a pixel is drawn or not, never a see-through ghost of the building.
+ */
+const ditherFade = (material, fade) => {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFade = fade;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `uniform float uFade;
+float fadeHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  if (fadeHash(floor(gl_FragCoord.xy)) >= uFade) discard;`);
+  };
+  material.customProgramCacheKey = () => 'landmark-dither';
+};
+
+/**
  * Paint one mesh: a watercolour wash in vertex colours (drift, and pooling towards the ground), flat
  * shaded so the low-poly facets read as brush strokes, and the hard edges inked over it.
  */
-const paint = (mesh, base, height, look = null, recessAt = null) => {
+const paint = (mesh, base, height, look = null, recessAt = null, fade = null) => {
   const geom = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   geom.deleteAttribute('uv');
   const pos = geom.attributes.position;
@@ -116,7 +151,10 @@ const paint = (mesh, base, height, look = null, recessAt = null) => {
     // One hand for the houses and the building among them: the city's wash, lit by the same sun, in the same haze.
     geom.setAttribute('height', new THREE.BufferAttribute(heights, 1));
     mesh.material = createWashMaterial(look.uniforms);
-  } else mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  } else {
+    mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (fade) ditherFade(mesh.material, fade);
+  }
 
   const edges = new THREE.EdgesGeometry(geom, EDGE_ANGLE);
   if (look) {
@@ -162,6 +200,7 @@ const prepare = (gltf, lm, look = null) => {
 
   const height = size.y * scale;
   const ground = new Set(Array.isArray(lm.ground) ? lm.ground : []);
+  const fade = { value: 1 };
   const meshes = [];
   fit.traverse((n) => { if (n.isMesh) meshes.push(n); });
   // City look: how deep a point lies behind the outer face of a round or oval building (0 on the face,
@@ -194,13 +233,14 @@ const prepare = (gltf, lm, look = null) => {
   }
   for (const m of meshes) {
     const name = `${m.name} ${m.material?.name || ''}`;
-    paint(m, [...ground].some((g) => name.includes(g)) ? (look ? LOOK.SAND : SAND) : (look ? LOOK.STONE : STONE), height, look, recessAt);
+    paint(m, [...ground].some((g) => name.includes(g)) ? (look ? LOOK.SAND : SAND) : (look ? LOOK.STONE : STONE), height, look, recessAt, fade);
   }
   // MapLibre hands three.js a projection straight to clip space, so its frustum is not the view's.
   fit.traverse((n) => { n.frustumCulled = false; });
 
   const group = new THREE.Group();   // scaled up as the city's icon far out; the paint above stays put
   group.add(fit);
+  group.userData.fade = look ? look.uniforms.uFade : fade;
   return group;
 };
 
@@ -274,6 +314,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       built.rotation.y = -((Number(lm.bearing) || 0) * Math.PI) / 180;   // long axis to north, then to its bearing
       const group = new THREE.Group();
       group.add(built);
+      group.userData.fade = landmarkLook.uniforms.uFade;
       group.visible = false;
       scene.add(group);
       loaded.set(lm.id, group);
@@ -292,6 +333,30 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     });
     return null;
   };
+
+  // ── The far icon: the landmark as a sign of its city (city/amphitheatre.js buildAmphitheatreFar) ─────────
+  // Drawn in screen space: an orthographic camera puts it on its place on the map, ICON_MIN_PX..ICON_PX long, seen from
+  // FAR_ELEV degrees above at the least, lit from the upper left as the chart's drawings are, its shade side a warm ochre.
+  const farCamera = new THREE.Camera();
+  const farUniforms = createCityUniforms();
+  farUniforms.uMPerW.value = 0;       // no haze, no ink fade: one picture at one distance
+  farUniforms.uCenterW.value = 1;     // clip w is 1 everywhere, so the pen keeps its width
+  farUniforms.uSunDir.value = new THREE.Vector3(-0.8, 0.45, 0.4).normalize();   // in the icon's screen frame: x right, y up, z out of the screen
+  farUniforms.uShadeMul.value = shadeMultiplier('#d2b088');
+  const farIcons = new Map();   // id -> THREE.Group
+  const farFor = (lm) => {
+    if (lm.city_look?.kind !== 'amphitheatre') return null;
+    let g = farIcons.get(lm.id);
+    if (!g) {
+      g = buildAmphitheatreFar({ length_m: lm.length_m, width_m: lm.city_look.width_m, height_m: lm.city_look.height_m, bays: lm.city_look.far_bays ?? 16 }, farUniforms);
+      g.matrixAutoUpdate = false;
+      g.visible = false;
+      scene.add(g);
+      farIcons.set(lm.id, g);
+    }
+    return g;
+  };
+  const turnY = new THREE.Matrix4(), stretch = new THREE.Matrix4();
 
   // CC BY asks for the maker's name where the model shows: a footprint source carries it, so the
   // map's own (i) lists it on the close-ups that draw the building and nowhere else.
@@ -669,37 +734,78 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       for (const lm of LANDMARKS) {
         if (!standsIn(lm, year)) continue;
         const mpp = metresPerPixel(lm.lat, zoom);
+        const lengthM = Number(lm.length_m) || 100;
         // Among the city's own houses a building is its true size: the icon's swelling (for the bare chart) made the
         // Colosseum a fifth too big in the far view, over the plan it stands on.
-        const k = fabricDrawn && lm.city_look ? 1 : iconScale(lm.length_m, mpp);
-        const px = ((Number(lm.length_m) || 100) * k) / mpp;   // its length on screen
+        const k = fabricDrawn && lm.city_look ? 1 : iconScale(lengthM, mpp, iconPx(zoom));
+        const px = (lengthM * k) / mpp;   // its length on screen
         // Only a landmark in or near view is fetched and drawn.
         const at = map.project([lm.lng, lm.lat]);
         if (at.x < -px || at.x > w + px || at.y < -px || at.y > h + px) continue;
-        const group = ensure(lm);
-        if (!group) continue;
+        const far = fabricDrawn ? null : farFor(lm);
+        const share = far ? farShare(zoom) : 0;
+        drawn.push({ lm, x: at.x, y: at.y, r: Math.max(px * 0.55, 14) });
 
-        scene.children.forEach((c) => { if (c.isGroup) c.visible = c === group; });
-        group.scale.setScalar(k);
-        group.updateMatrixWorld(true);
-        // In the city look a building seen across the roofs carries lighter ink: at 500 m every arch edge at full strength is a blot.
-        inkMaterial.opacity = inkAt(px) * (streetTest ? 0.55 + 0.45 * (1 - smoothstep(150, 450, eyeDistance(lm.lng, lm.lat))) : 1);
-        // A building built by code carries its own ink: full when a bay is about 18 px wide, nearly gone when its arches are under 4 px.
-        const ownInk = group.getObjectByName('amphitheatre-ink');
-        if (ownInk) {
-          const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
-          ownInk.material.uniforms.uOpacity.value = (fabricDrawn ? 0.3 : 0.12) + (fabricDrawn ? 0.5 : 0.68) * smoothstep(4, 18, bayPx);
+        // The building itself: its real model, scaled up while it is smaller than the sign.
+        const group = share < 1 ? ensure(lm) : null;
+        if (group) {
+          scene.children.forEach((c) => { if (c.isGroup) c.visible = c === group; });
+          group.scale.setScalar(k);
+          group.updateMatrixWorld(true);
+          if (group.userData.fade) group.userData.fade.value = 1 - share;
+          // In the city look a building seen across the roofs carries lighter ink: at 500 m every arch edge at full strength is a blot.
+          inkMaterial.opacity = (1 - share) * inkAt(px) * (streetTest ? 0.55 + 0.45 * (1 - smoothstep(150, 450, eyeDistance(lm.lng, lm.lat))) : 1);
+          // A building built by code carries its own ink: full when a bay is about 18 px wide, lighter when its arches are under 4 px.
+          const ownInk = group.getObjectByName('amphitheatre-ink');
+          if (ownInk) {
+            const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
+            // its pen crosses with the far icon's by opacity: its own fade, apart from the wash's dither
+            if (!ownInk.userData.ownFade) { ownInk.material.uniforms.uFade = { value: 1 }; ownInk.userData.ownFade = true; }
+            ownInk.material.uniforms.uOpacity.value = (1 - share) * (0.3 + 0.5 * smoothstep(4, 18, bayPx));
+          }
+          camera.projectionMatrix = new THREE.Matrix4()
+            .fromArray(mainMatrix)
+            .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], cityGround(lm) ?? groundAt(lm), globe)));
+          renderer.resetState();
+          // Drawn over the ground, never into it: that same bump in the elevation would push up through
+          // the arena. The building still hides its own far side (depth is cleared, not switched off).
+          // Not cleared after the houses: the building and the houses around it hide each other properly.
+          if (map.terrain && !fabricDrawn) renderer.clearDepth();
+          renderer.render(scene, camera);
         }
-        drawn.push({ lm, x: at.x, y: at.y, r: px * 0.55 });
-        camera.projectionMatrix = new THREE.Matrix4()
-          .fromArray(mainMatrix)
-          .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], cityGround(lm) ?? groundAt(lm), globe)));
-        renderer.resetState();
-        // Drawn over the ground, never into it: that same bump in the elevation would push up through
-        // the arena. The building still hides its own far side (depth is cleared, not switched off).
-        // Not cleared after the houses: the building and the houses around it hide each other properly.
-        if (map.terrain && !fabricDrawn) renderer.clearDepth();
-        renderer.render(scene, camera);
+
+        // The sign: the far icon, on top (the layer is the map's last), through its own depth only.
+        if (share > 0) {
+          const t = smoothstep(FAR_MORPH[0], FAR_MORPH[1], zoom);
+          const own = 90 - map.getPitch();
+          const lifted = Math.min(own, FAR_ELEV);
+          const elev = ((lifted + (own - lifted) * t) * Math.PI) / 180;
+          const ys = 1 + (1 / far.userData.heightScale - 1) * t;   // drawn tall as a sign, its own height as the building
+          turnY.makeRotationY((((map.getBearing() - (Number(lm.bearing) || 0)) * Math.PI) / 180));
+          stretch.makeScale(1, ys, 1);
+          far.matrix.makeRotationX(elev).multiply(turnY).multiply(stretch);
+          far.matrixWorldNeedsUpdate = true;
+          far.updateMatrixWorld(true);
+          // pixels per metre, the place in clip space, and a depth that spans the building (nudged so the ink's bias works)
+          const f = px / lengthM;
+          farCamera.projectionMatrix.set(
+            (2 * f) / w, 0, 0, (2 * at.x) / w - 1,
+            0, (2 * f) / h, 0, 1 - (2 * at.y) / h,
+            0, 0, -1 / (2 * lengthM), 0.3,
+            0, 0, 0, 1);
+          const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+          farUniforms.uFade.value = share;
+          farUniforms.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+          farUniforms.uPx.value = dpr * (0.85 + 0.35 * smoothstep(30, 90, px));
+          const outline = far.getObjectByName('amphitheatre-far-outline').material.uniforms;
+          outline.uOutlinePx.value = dpr * 1.4;
+          outline.uOpacity.value = share;
+          far.getObjectByName('amphitheatre-far-ink').material.uniforms.uOpacity.value = 0.92 * share;
+          scene.children.forEach((c) => { if (c.isGroup) c.visible = c === far; });
+          renderer.resetState();
+          renderer.clearDepth();
+          renderer.render(scene, farCamera);
+        }
       }
       // Hand the GL context back clean (no vertex array or program of ours left bound): without this the
       // city's hillshade, drawn off screen at the start of the next frame, came out flat.
