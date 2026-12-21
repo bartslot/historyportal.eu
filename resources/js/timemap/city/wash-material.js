@@ -274,7 +274,7 @@ vec3 tileRelief(vec2 t0, vec2 dir, vec3 L, vec2 perM, vec2 fw, vec3 base) {
   float mPx = ${TILE_W.toFixed(2)} * fw.x;                                   // metres to a pixel
   float edge = 1.0 - smoothstep(0.6 * mPx, 1.9 * mPx, graze);        // just past the back of a round: its outline
   float penSee = smoothstep(5.0, 12.0, min(1.0 / fw.x, 1.4 / fw.y));
-  c3 = mix(c3, pen3, mix(0.7, 0.92, penSee) * max(cliff, 0.85 * edge));   // the arc of each lower end, in ink (12-21 flat look: the pen draws the tiles now the light does less, 0.55)
+  c3 = mix(c3, pen3, mix(0.82, 0.96, penSee) * max(cliff, 0.9 * edge));   // the arc of each lower end, in ink (12-21 flat look: the pen draws the tiles now the light does less, 0.55)
   float px = 1.0 / max(fw.x, fw.y);
   float cr = tileCrack(id, q);
   c3 = mix(c3, pen3, (0.45 + 0.3 * k.x) * smoothstep(16.0, 34.0, px) * (1.0 - smoothstep(0.25, 0.7 + 0.5 * k.y, cr * px)));
@@ -529,18 +529,18 @@ void main() {
       // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
       // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
       col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), 0.4 * plasterish);   // Astra round 5: the soft band 60 % lighter, the strokes carry it
-      float bsp = 0.5 * exp2(floor(log2(max(dist, 8.0) / 16.0)));
+      float bsp = 0.36 * exp2(floor(log2(max(dist, 8.0) / 16.0)));   // 12-21 (Astra round 7): denser (0.5)
       float bc = (along * 0.8 + vWorld.y) / bsp;
       float bw = max(fwidth(bc), 1e-5);
       float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
       float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
       float sid = floor(bc + 0.5);
-      float keep = step(0.3, hash(vec2(sid, 5.7)));                    // most strokes (one in two was too sparse once short)
+      float keep = step(0.18, hash(vec2(sid, 5.7)));                    // most strokes (one in two was too sparse once short)
       // 12-21 (Astra round 4, contact hatching): short strokes, each its own length (6-18 px near), set off along the band
       // like a hand's, rather than one ruled line the whole width of the wall
       float sAlong = (along - 0.8 * vWorld.y) / (bsp * 3.2) + hash(vec2(sid, 9.1)) * 7.0;
       keep *= step(fract(sAlong), 0.45 + 0.4 * hash(vec2(sid, floor(sAlong) + 3.3)));
-      float bsee = smoothstep(8.0, 13.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
+      float bsee = smoothstep(6.0, 10.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
       col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.55 * bline * keep * bsee * plasterish);   // 12-21 (Astra round 3): the hatching under the eaves from further off (14-20 px a stroke) and darker (0.22)
     }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
