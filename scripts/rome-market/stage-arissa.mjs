@@ -9,11 +9,11 @@ import { join, resolve } from 'node:path';
 
 const media = resolve(process.argv[2] || join(homedir(), 'BartsMedia/3d-pipeline/Rome200AD'));
 const out = resolve('tmp-review/colosseum/rome-market-local');
-const look = [join(media, 'Animations'), join(homedir(), 'Downloads'), join(homedir(), 'Downloads/MixamoAnimations')];
+const look = [join(media, 'Animations'), join(homedir(), 'BartsAutomation/BartsDev/workflows/3D pipeline/mixamo_characters/animations'), join(homedir(), 'Downloads'), join(homedir(), 'Downloads/MixamoAnimations')];
 // role -> file names to try, first found wins (Mixamo's own download names)
 const WANT = {
   idle: ['Happy Idle.fbx', 'Idle(1).fbx', 'Breathing Idle.fbx'],
-  walk: ['Female Walk.fbx', 'Walking.fbx'],
+  walk: ['Female Walk.fbx', 'Walking_feminine.fbx', 'Walking.fbx'],
   start: ['Start Walking.fbx'],
   stop: ['Stop Walking.fbx'],
   turnLeft: ['Left Turn.fbx'],

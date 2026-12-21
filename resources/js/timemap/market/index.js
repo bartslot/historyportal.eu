@@ -154,7 +154,7 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
 
   // ── One clock ──
   const clock = createClock();
-  let t = 0, lastWind = 'calm', live = true;
+  let t = 0, lastWind = 'calm', live = true, lastAlpha = 0;
   const onVisible = () => { if (!document.hidden) clock.resume(performance.now() / 1000); };
   document.addEventListener('visibilitychange', onVisible);
   const heelPhase = new Map();
@@ -182,13 +182,15 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
       m.getObjectByName('carry').visible = !!a.carrying;
       if (a.id === layout.hero.id && arissa) {
         if (!arissa.object.parent) { m.children[0].visible = false; m.add(arissa.object); }
-        arissa.update(steps * CLOCK.physicsDt, Math.hypot(a.vel[0], a.vel[1]));
+        // the clip runs on the same part-step that places her body, or a planted foot trembles at 120 Hz
+        arissa.update((steps + alpha - lastAlpha) * CLOCK.physicsDt, Math.hypot(a.vel[0], a.vel[1]));
       }
       // a puff of dust at each stride (every ~0.7 m walked)
       const speed = Math.hypot(a.vel[0], a.vel[1]);
       const ph = (heelPhase.get(a.id) ?? 0) + speed * CLOCK.physicsDt * steps;
       if (ph > 0.7) { dust.heelStrike(x, z, Math.min(1, speed / 1.3) * 0.5, 2); heelPhase.set(a.id, ph - 0.7); } else heelPhase.set(a.id, ph);
     }
+    lastAlpha = alpha;
     for (const [id, m] of bodies) if (!seen.has(id)) { root.remove(m); bodies.delete(id); }
     const camera = new THREE.Camera();
     camera.projectionMatrix.copy(projection);
@@ -201,7 +203,7 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
   return {
     root, world, director, layout, attach, frame,
     /** false stops asking for frames (stills and tests); the map then draws only when it moves */
-    setLive(on) { live = !!on; if (live) { clock.resume(performance.now() / 1000); map.triggerRepaint(); } },
+    setLive(on) { live = !!on; if (live) { clock.resume(performance.now() / 1000); lastAlpha = 0; map.triggerRepaint(); } },
     dispose() {
       disposed = true;
       arissa?.dispose();
