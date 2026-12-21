@@ -3,7 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
-import { buildStreetScene } from './city/street-scene.js';
+import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js';
+import { loadPlants } from './city/plants.js';
+import { createInkMesh } from './city/ink-lines.js';
 import { addStreetGround } from './city/ground-style.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
@@ -525,14 +527,82 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
       // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
       const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
-      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water])
-        .then(([dem, w]) => { st.water = w; st.dem = dem; st.grounded = false; st.retry = true; map.triggerRepaint(); })
+      // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js)
+      const plants = loadPlants().catch(() => null);
+      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water, plants])
+        .then(([dem, w, p]) => { st.water = w; st.plants = p; st.dem = dem; st.grounded = false; st.retry = true; prebuild(st); map.triggerRepaint(); })
         .catch((e) => console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e));
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
     return null;
   };
   if (streetTest && typeof window !== 'undefined') window.__m0 = streets;   // look-test debugging
+  // Step 15 (Bart 12-21: "theres a big lag when zooming in", "can you please make it smooth when zooming in?"): with the
+  // ground heights of the archive itself (st.dem) the town no longer waits for the map's terrain, so it is built as soon as
+  // they are in, while the class is still far out (the city in view from zoom 10), in steps of a few milliseconds between
+  // the frames (street-scene.js buildStreetSceneSteps). It was built in one go in the frame the zoom passed RISE_FROM: a
+  // freeze of 1 to 2 s, then the first refill grew the trees and the shaders were linked, half a second more.
+  const SLICE_MS = 6;
+  const sliceBuild = (st, ms) => {
+    if (!st.steps) return true;
+    const t0 = performance.now(), until = t0 + ms;
+    let r;
+    do { r = st.steps.next(); } while (!r.done && performance.now() < until);
+    if (typeof window !== 'undefined') (window.__citySlices ??= []).push(performance.now() - t0);   // look-test numbers
+    if (!r.done) return false;
+    st.steps = null;
+    st.group = r.value;
+    st.grounded = true;     // the archive's heights do not change: no rebuild when the map settles
+    st.retry = false;
+    st.group.visible = false;
+    scene.add(st.group);
+    map.triggerRepaint();
+    return true;
+  };
+  const prebuild = (st) => {
+    if (st.group || st.steps || !st.dem) return;
+    const base = st.dem(...st.data.origin) ?? 0;
+    const groundAt = (lng, lat) => {
+      const h = st.dem(lng, lat);
+      return h === null || h <= 0.5 ? base : h;
+    };
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: st.plants ?? null });
+    const run = () => { if (st.steps && !sliceBuild(st, SLICE_MS)) setTimeout(run, 0); };
+    setTimeout(run, 0);
+  };
+  // The town's shaders compiled and linked ahead, and their uniforms read (the stall of the first use), in a task of its own
+  // before the houses rise: where the browser links in parallel (KHR_parallel_shader_compile) once it is done.
+  let inkProto = null;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
+  const precompile = (group) => {
+    inkProto ??= createInkMesh([], cityUniforms);
+    const materials = new Set([...renderer.compile(group, camera), ...renderer.compile(inkProto, camera, scene)]);
+    const programs = () => [...materials].map((m) => renderer.properties.get(m)?.currentProgram).filter(Boolean);
+    const warm = () => { for (const p of programs()) p.getUniforms?.(); };
+    if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
+    let tries = 0;
+    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 200) warm(); else setTimeout(poll, 10); };
+    setTimeout(poll, 10);
+  };
+  // Step 15: the near ring's first houses built ahead while the class comes down to it, between the frames
+  let nearAhead = null;
+  const prepareNearAhead = (group, view) => {
+    const pending = !nearAhead;
+    nearAhead = { group, view };
+    if (!pending) return;
+    const run = () => {
+      const a = nearAhead;
+      if (!a) return;
+      if (a.group.userData.prepareNear(a.view, performance.now() + SLICE_MS)) { nearAhead = null; return; }
+      setTimeout(run, 0);
+    };
+    setTimeout(run, 0);
+  };
   const streetGroup = (st) => {
+    if (st.dem) {
+      // the archive's heights: built ahead (prebuild), and finished here if the class came down faster than that
+      prebuild(st);
+      if (!sliceBuild(st, 3 * SLICE_MS)) { map.triggerRepaint(); return null; }
+      return st.group;
+    }
     // House heights are baked at build time: only build on hills at their real height.
     // Straight after a jump the elevation tiles can still be missing, and the map then answers 0 m.
     const terrainReady = !!map.terrain && terrainExag === 1 && (st.dem || (elevation(...st.data.origin) ?? 0) > 0.5);
@@ -581,6 +651,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       renderer = new THREE.WebGLRenderer({ canvas: mapInstance.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
       renderer.info.autoReset = false;   // one count for the whole layer: houses, pieces and landmarks
+      if (streetTest && typeof window !== 'undefined') window.__cityRenderer = renderer;   // look-test debugging
     },
     render(gl, args) {
       if (!renderer) return;
@@ -654,8 +725,15 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       let cityStats = null;
       const streetCity = streetTest ? cityInView() : null;
       const st = streetCity ? streetFor(streetCity) : null;
-      if (st && zoom >= RISE_FROM) {
-        const group = streetGroup(st);
+      // step 15: the town built ahead is compiled ahead too (the shaders' link cost a frame of 0.7 s as the houses rose),
+      // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
+      if (st && st.group && !st.compiled) {
+        st.compiled = true;
+        try { precompile(scene); } catch (_) { /* compiled when first drawn */ }   // the town, the horizon, the landmarks
+        renderer.resetState();
+      }
+      const group = st && zoom >= RISE_FROM ? streetGroup(st) : null;
+      if (group) {
         scene.children.forEach((n) => { if (n.isGroup && n !== horizon) n.visible = n === group; });
         group.updateMatrixWorld(true);
         const [olng, olat] = st.data.origin;
@@ -672,7 +750,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // The eye on the ground, in the plan's metres (x east, z south), and where it looks.
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
-        group.userData.updateNear({ eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM });
+        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8 };
+        // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
+        // back from it by a length that halves with each zoom step)
+        if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {
+          const k = Math.pow(2, zoom - NEAR_RING_ZOOM), b = back * k;
+          prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
+        }
+        group.userData.updateNear(nearView);
         for (const name of ['ink', 'ink-near', 'ink-back']) {
           const ink = group.getObjectByName(name);
           if (ink) ink.material.uniforms.uOpacity.value = 0.25 + 0.65 * near;   // step 8: lighter from high up, so the plan's houses do not stand out of the town round them as a dark plate
