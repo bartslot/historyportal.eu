@@ -275,6 +275,8 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
             c = Polygon(lot['ring']).representative_point()
             tag = None
             for pp, props in blocks:
+                if props.get('late'):
+                    continue                   # step 12: laid out after everything else (late_courts)
                 if pp.contains(c):
                     if not any(k in props for k in ('floors_min', 'floors_max', 'shops')):
                         # a tag: it only sets a type or a court, and the block under it still has its say (and its draws)
@@ -323,7 +325,7 @@ def merge_courts(lots, blocks, land, street):
     out = list(lots)
     added = []
     for k, (pp, props) in enumerate(blocks):
-        if not props.get('merge'):
+        if not props.get('merge') or props.get('late'):
             continue
         box = pp.context
         ring = box.intersection(land).buffer(0)
@@ -341,6 +343,104 @@ def merge_courts(lots, blocks, land, street):
                           roof='hip', shops=bool(props.get('court_shops', False)), front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), shared=[],
                           h=floors * 3.2 + ROOF_H['hip'], court=props.get('court', 'peristyle')))
     lots[:] = added + out
+
+
+def late_courts(lots, blocks, land, street):
+    """Step 12: the courts drawn with late: true, laid out after everything else (lots, yards, back houses, trees, jogs),
+    so that no other lot id, draw or tree moves. As merge_courts: every lot whose middle falls in the rectangle makes way
+    and a domus fills it (clipped to the land); the neighbours that reach into it are cut back to it (their largest part
+    kept). Returns the new courts' rings (shapely), for the trees."""
+    rings = []
+    for k, (pp, props) in enumerate(blocks):
+        if not (props.get('merge') and props.get('late')):
+            continue
+        ring = pp.context.intersection(land).buffer(0)
+        if ring.is_empty:
+            continue
+        if ring.geom_type != 'Polygon':
+            ring = max(ring.geoms, key=lambda q: q.area)
+        ring = orient(ring.simplify(0.05), 1.0)
+        lots[:] = [l for l in lots if not ring.contains(Polygon(l['ring']).representative_point())]
+        for l in lots:
+            g = Polygon(l['ring']).buffer(0)
+            if g.intersection(ring).area <= 1e-4:
+                continue
+            g = g.difference(ring)
+            parts = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and q.area > 1.0]
+            if parts:
+                q = orient(max(parts, key=lambda q: q.area).simplify(0.02), 1.0)
+                l['ring'] = [(round(x, 3), round(y, 3)) for x, y in list(q.exterior.coords)[:-1]]
+                l['h'] = l['floors'] * 3.2 + ROOF_H[l['roof']]
+                l.pop('jog', None)
+        co = list(ring.exterior.coords)[:-1]
+        edges = [(co[i], co[(i + 1) % len(co)]) for i in range(len(co))]
+        a_, b_ = min(edges, key=lambda e: street.distance(LineString(e)))
+        floors = int(props.get('court_floors', 1))
+        lots.insert(0, dict(id=f'C{k + 1:02d}', ring=[(round(x, 3), round(y, 3)) for x, y in co], type='domus', floors=floors,
+                            roof='hip', shops=bool(props.get('court_shops', False)), front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), shared=[],
+                            h=floors * 3.2 + ROOF_H['hip'], court=props.get('court', 'peristyle')))
+        rings.append(ring)
+    lots[:] = [l for l in lots if len(l['ring']) >= 3]
+    # a late block with late_floors only sets the floors of the lots whose middle falls in it (after the courts above)
+    for pp, props in blocks:
+        if props.get('late') and 'late_floors' in props and not props.get('merge'):
+            for l in lots:
+                if pp.contains(Polygon(l['ring']).representative_point()):
+                    l['floors'] = int(props['late_floors'])
+                    l['h'] = l['floors'] * 3.2 + ROOF_H[l['roof']]
+    return rings
+
+
+def late_splits(lots, blocks, street):
+    """Step 12: a merged court drawn with late_split: [d1, d2, ...] is cut, after the layout, across its depth from the
+    street into houses: the first on the street (split_floors[0] floors, its shops if the court had them), the others
+    behind it without shops (split_court_last: the last keeps the court); ids C03a, C03b, ... (the court's id and a
+    letter). Nothing else moves."""
+    for k, (pp, props) in enumerate(blocks):
+        if not props.get('late_split') or props.get('late'):
+            continue
+        cid = f'C{k + 1:02d}'
+        i = next((j for j, l in enumerate(lots) if l['id'] == cid), None)
+        if i is None:
+            continue
+        c = lots[i]
+        g = Polygon(c['ring'])
+        fx, fy = c['front']
+        if props.get('split_from'):            # the side to cut from (the street the first house fronts), as a point near it
+            sx, sy = props['split_from']
+            co = list(g.exterior.coords)[:-1]
+            e = min(((co[j], co[(j + 1) % len(co)]) for j in range(len(co))), key=lambda e: LineString(e).distance(Point(sx, sy)))
+            fx, fy = (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2
+        # the street side: the unit normal from the front's middle into the lot
+        cx, cy = g.centroid.x, g.centroid.y
+        co = list(g.exterior.coords)[:-1]
+        edges = [(co[j], co[(j + 1) % len(co)]) for j in range(len(co))]
+        a_, b_ = min(edges, key=lambda e: math.dist(((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2), (fx, fy)))
+        ux, uy = b_[0] - a_[0], b_[1] - a_[1]
+        L = math.hypot(ux, uy) or 1.0
+        nx, ny = -uy / L, ux / L
+        if (cx - fx) * nx + (cy - fy) * ny < 0:
+            nx, ny = -nx, -ny
+        cuts = [0.0] + [float(d) for d in props['late_split']] + [1e4]
+        fls = props.get('split_floors', [2] + [1] * (len(cuts) - 2))
+        new = []
+        for j in range(len(cuts) - 1):
+            d0, d1 = cuts[j], cuts[j + 1]
+            band = Polygon([(fx - ux * 50 + nx * d0, fy - uy * 50 + ny * d0), (fx + ux * 50 + nx * d0, fy + uy * 50 + ny * d0),
+                            (fx + ux * 50 + nx * d1, fy + uy * 50 + ny * d1), (fx - ux * 50 + nx * d1, fy - uy * 50 + ny * d1)])
+            q = g.intersection(band).buffer(0)
+            if q.is_empty or q.geom_type != 'Polygon' or q.area < 4:
+                continue
+            q = orient(q.simplify(0.02), 1.0)
+            fl = int(fls[min(j, len(fls) - 1)])
+            last = j == len(cuts) - 2
+            keep_court = last and props.get('split_court_last')     # the last part stays a house round its court
+            roof = 'hip' if j == 0 or keep_court else 'gable'
+            fr = (fx + nx * d0, fy + ny * d0) if j else (fx, fy)
+            new.append(dict(id=f'{cid}{chr(97 + j)}', ring=[(round(x, 3), round(y, 3)) for x, y in list(q.exterior.coords)[:-1]],
+                            type='shop' if j == 0 and c['shops'] else 'domus', floors=fl, roof=roof, shops=bool(c['shops'] and j == 0),
+                            front=fr, shared=[], h=fl * 3.2 + ROOF_H[roof], court=c['court'] if keep_court else None))
+        lots[i:i + 1] = new
 
 
 def house_type(lot_id, ring, frontage, floors, shops, fixed=False):
@@ -681,7 +781,7 @@ def make_shadows(lots, trees, landmarks, street, houses):
             parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
     cut = unary_union([Polygon(l['ring']) for l in lots] + [p for p, _ in landmarks])
     shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
-    shadow = shadow.simplify(0.26)   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners
+    shadow = shadow.simplify(0.29)   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners; step 12: 0.29, for the footways cut in squares
     if shadow.geom_type == 'Polygon':
         shadow = MultiPolygon([shadow])
     return MultiPolygon([g for g in shadow.geoms if g.area > 0.5])

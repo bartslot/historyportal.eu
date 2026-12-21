@@ -119,6 +119,35 @@ def _lines_of(g, min_len=0.4):
     return MultiLineString([list(x.simplify(0.08).coords) for x in parts if x.length >= min_len])
 
 
+def wobble(g, amp=3.2, step=7.0):
+    """Step 12: a painted patch's outline made to wander: every corner of a densified outline moved along its normal by
+    a smooth noise of where it lies (three waves of 18-60 m, no random stream), up to amp metres in or out, so a kitchen
+    garden laid on a block's straight back lines reads as a field's edge, not as the plan's polygon (Mac step 10, mid view)."""
+    def n(x, y):
+        return (math.sin(x / 23.0 + y / 41.0) * 0.5 + math.sin(y / 17.5 - x / 37.0 + 1.3) * 0.3 + math.sin((x + y) / 61.0 + 2.1) * 0.2)
+
+    def ring(r, sign):
+        pts = list(shapely.segmentize(LineString(r.coords), step).coords)[:-1]
+        k = len(pts)
+        out = []
+        for i, (x, y) in enumerate(pts):
+            ax, ay = pts[i - 1]
+            bx, by = pts[(i + 1) % k]
+            tx, ty = bx - ax, by - ay
+            L = math.hypot(tx, ty) or 1.0
+            d = amp * n(x, y) * sign
+            out.append((x + ty / L * d, y - tx / L * d))
+        return out
+
+    parts = []
+    for p in _polys_of(g):
+        q = Polygon(ring(p.exterior, 1.0)).buffer(0)
+        for h in p.interiors:
+            q = q.difference(Polygon(ring(h, 1.0)).buffer(0))
+        parts.append(q)
+    return unary_union(parts).buffer(0) if parts else g
+
+
 def walk(c, out):
     if isinstance(c[0], (int, float)):
         out.append(c)
@@ -171,6 +200,8 @@ def build(fc, proj, seed):
                 elif kind == 'landmark':
                     marks.append((part, pr))
                 elif kind == 'block':
+                    if pr.get('split_from'):
+                        pr = dict(pr, split_from=proj.to_m(pr['split_from']))
                     blocks.append((prep(part), pr))
                 elif kind == 'extent':
                     extents.append(part)
@@ -226,6 +257,8 @@ def build(fc, proj, seed):
         open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
         courts = [Polygon(l['ring']) for l in lots if l.get('court')]
         for i, (pt, pr) in enumerate(set_trees):
+            if pr.get('late'):
+                continue
             # court: true stands the tree in the garden of the court house it falls in (the middle of its court)
             host = next((c for c in courts if c.contains(pt)), None) if pr.get('court') else None
             if host is not None:
@@ -249,7 +282,7 @@ def build(fc, proj, seed):
         cg.garden_trees(np.random.default_rng(seed + 303), big, trees, houses.buffer(2.0), blocked_geom, spacing=34.0)
     # painted UNDER the houses, so they may run under the walls: grown a little and drawn coarse, the file stays small
     yards = unary_union([p.buffer(0.6) for p in yard_parts]).simplify(1.2) if yard_parts else Polygon()
-    yard_gardens = unary_union([p.buffer(-3.0) for p in big]).buffer(0).simplify(1.5) if big else Polygon()
+    yard_gardens = wobble(unary_union([p.buffer(-3.0) for p in big]).buffer(0)).simplify(1.6) if big else Polygon()
     # Step 8: back houses along the yards' edges (own random stream: nothing placed before moves), then the neighbours
     # are found again, since a back wall may now have a lean-to against it
     if yard_parts:
@@ -270,6 +303,42 @@ def build(fc, proj, seed):
         cg.find_shared(lots)
         cg.find_tight(lots)
         houses = unary_union([Polygon(l['ring']) for l in lots])
+    # step 12: the courts drawn late (cg.late_courts) and the court cut into houses (cg.late_splits), laid out now, after
+    # everything above, so no other lot id, draw or tree moves; the trees that stood where a late court now stands go,
+    # a tree drawn with late_at moves there (into the court it falls in), a tree drawn late is set now
+    late_rings = cg.late_courts(lots, blocks, land, street)
+    n_split = len(lots)
+    cg.late_splits(lots, blocks, street)
+    if late_rings or len(lots) != n_split:
+        for l in lots:
+            r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+            l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+        cg.find_shared(lots)
+        cg.find_tight(lots)
+        houses = unary_union([Polygon(l['ring']) for l in lots])
+    if late_rings:
+        lr = unary_union(late_rings)
+        late_set = [(pt, pr) for pt, pr in set_trees if pr.get('late_at') or pr.get('late')]
+        trees[:] = [t for t in trees if t.get('set') or not lr.buffer(1.0).contains(Point(t['x'], t['y']))]
+        set_list = [t for t in trees if t.get('set')]
+        for (pt, pr), t in zip([sp for sp in set_trees if not sp[1].get('late')], set_list):
+            if pr.get('late_at'):
+                to = Point(*proj.to_m(pr['late_at']))
+                host = next((c for c in late_rings if c.contains(to)), None)
+                at = host.centroid if host is not None and pr.get('court') else to
+                t['x'], t['y'] = at.x, at.y
+        for i, (pt, pr) in enumerate(set_trees):
+            if not pr.get('late'):
+                continue
+            host = next((c for c in late_rings if c.contains(pt)), None)
+            at = host.centroid if host is not None and pr.get('court') else pt
+            trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
+                              height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
+        del late_set
+    # step 12: the scarps and unknown ground the plan keeps free (keep_out) were left bare, the pale paper showing through
+    # as a white patch among the yards (Mac step 10, mid view, the Carinae scarp north of the Colosseum): painted with the
+    # gardens' wash, as a grown-over slope, its outline wandering as the kitchen gardens' do
+    kp_paint = wobble(kp.intersection(extent).difference(houses.buffer(1.0)).difference(street.buffer(0.5)).difference(lm.buffer(1.0)).buffer(-1.5)).simplify(1.6) if not kp.is_empty else Polygon()
     edge_bands = []
     if not extent.is_empty:
         cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
@@ -338,7 +407,7 @@ def build(fc, proj, seed):
         if npr.get('fov'):
             views[npr['name']]['fov'] = float(npr['fov'])
     return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
-                gardens=unary_union([gd, lg]) if look_gardens else gd, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
+                gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
@@ -412,12 +481,16 @@ def main():
         'worn': G(poly_only(b['worn'])),
         # step 9: the earth band along the wall feet only for a plan without footways (the map paints it only then)
         **({} if not b['sidewalk'].is_empty else {'dirt': G(poly_only(b['dirt'], 0.05))}),
-        'sidewalk': G(poly_only(b['sidewalk'], 0.3)),
+        # step 12: the footways made valid and cut in squares of 300 m: simplified, their outline crossed itself and the map's
+        # tiler filled a stray triangle of a block's middle in the footway's pale stone (the white triangle north of the
+        # Colosseum, Mac step 10, mid view)
+        'sidewalk': G(poly_only(cg.split_cells(shapely.make_valid(b['sidewalk']).buffer(0), 300.0), 0.3)),
         'carriageway': G(poly_only(b['carriage'], 0.3)),
         'kerb': G(_lines_of(b['kerb'], 0.4)),
         'squares': G(poly_only(b['squares'])),
         'gardens': G(poly_only(b['gardens'])),
         'yards': G(poly_only(b['yards'], 0.3)),
+        **({} if b['rough'].is_empty else {'rough': G(poly_only(b['rough'], 0.5))}),   # step 12: the keep_out ground, grown over
         'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
         # step 8: the yards and kitchen gardens near the extent's edge in bands that the map paints paler outward, so from
         # high up the plan's ground fades into the country instead of ending in a straight edge

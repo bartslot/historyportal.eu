@@ -258,6 +258,18 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   }
   add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } });
   add('gardens', [{ type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.32, 16.5, 0.4, 18, 0.7] } }, feather(0.3)]);
+  // step 12: a drawn garden is a walled one: its straight edges read as the plan's polygon (Mac step 10, mid view), so a
+  // pale wall top with a fine pen line along it explains them, from the mid view in
+  if (map.getSource('m0-gardens')) {
+    for (const [id, paint] of [
+      ['m0-gardens-wall', { 'line-color': hex(PLASTER[0]), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.9], 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 1, 17, 2.6, 19, 7] }],
+      ['m0-gardens-wall-ink', { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.45], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 17, 0.8, 19, 1.1],
+        'line-offset': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.5, 17, 1.3, 19, 3.5] }],
+    ]) { map.addLayer({ id, source: 'm0-gardens', type: 'line', minzoom: 14.5, paint }, before); ids.push(id); }
+  }
+  // step 12: the ground the plan keeps free (scarps, unknown ground: plan.json rough) grown over, in the gardens' wash and
+  // as softly edged; bare, the pale paper showed through as a white patch among the yards (Mac step 10, mid view)
+  add('rough', [{ type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, feather(0.3)]);
   add('squares', [
     { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } },
     { type: 'line', paint: { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] } },
@@ -337,6 +349,6 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['lots', 'paper', 'roofwash', 'edge-fade', 'street', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }

@@ -5884,7 +5884,19 @@
     "court": "peristyle",
     "merge": true,
     "court_floors": 1,
-    "court_shops": true
+    "court_shops": true,
+    "late_split": [
+     8.5
+    ],
+    "split_floors": [
+     1,
+     1
+    ],
+    "split_court_last": true,
+    "split_from": [
+     12.4969711,
+     41.8889274
+    ]
    },
    "geometry": {
     "type": "Polygon",
@@ -5926,24 +5938,24 @@
     "coordinates": [
      [
       [
-       12.497004,
-       41.888705
+       12.496891,
+       41.888753
       ],
       [
-       12.49692,
-       41.888714
+       12.496819,
+       41.88876
       ],
       [
-       12.496954,
-       41.888902
+       12.496847,
+       41.888913
       ],
       [
-       12.497038,
-       41.888893
+       12.496918,
+       41.888905
       ],
       [
-       12.497004,
-       41.888705
+       12.496891,
+       41.888753
       ]
      ]
     ]
@@ -5961,24 +5973,104 @@
     "coordinates": [
      [
       [
-       12.496814,
-       41.888797
+       12.496694,
+       41.888809
       ],
       [
-       12.496742,
-       41.888804
+       12.496634,
+       41.888815
       ],
       [
-       12.496763,
-       41.888921
+       12.496655,
+       41.888932
       ],
       [
-       12.496835,
-       41.888914
+       12.496715,
+       41.888926
       ],
       [
-       12.496814,
-       41.888797
+       12.496694,
+       41.888809
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
+    "name": "Peristyle house (conjectural)",
+    "type": "domus",
+    "court": "peristyle",
+    "merge": true,
+    "late": true,
+    "court_floors": 1,
+    "court_shops": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.497114,
+       41.888639
+      ],
+      [
+       12.496851,
+       41.888666
+      ],
+      [
+       12.496893,
+       41.888899
+      ],
+      [
+       12.497156,
+       41.888872
+      ],
+      [
+       12.497114,
+       41.888639
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "block",
+    "name": "Peristyle house (conjectural)",
+    "type": "domus",
+    "court": "peristyle",
+    "merge": true,
+    "late": true,
+    "court_floors": 1,
+    "court_shops": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.496843,
+       41.889096
+      ],
+      [
+       12.496556,
+       41.889124
+      ],
+      [
+       12.49659,
+       41.889313
+      ],
+      [
+       12.496877,
+       41.889284
+      ],
+      [
+       12.496843,
+       41.889096
       ]
      ]
     ]
@@ -9013,7 +9105,11 @@
     "kind": "tree",
     "species": "cypress",
     "height_m": 10.5,
-    "court": true
+    "court": true,
+    "late_at": [
+     12.497022,
+     41.8891778
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -9080,6 +9176,22 @@
     "coordinates": [
      12.4964605,
      41.8894077
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "species": "pine",
+    "height_m": 8.5,
+    "late": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4969605,
+     41.8888008
     ]
    }
   },

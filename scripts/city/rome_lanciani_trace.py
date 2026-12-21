@@ -312,15 +312,29 @@ area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='do
 # where the look target has a big near roof over a court with columns and greenery: the lots there (a two-floor and a
 # one-floor shop house) were a bare hipped roof in front of the street. One floor, its tabernae on the street.
 H7 = (417.2, -132.3, 276.0)
-area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True)
+# Step 12: that court filled the bottom right of the step-9 frame as a big flat ring of roof, low in the frame, where the look
+# target has the near roofs of street houses. After the layout (so no other lot, yard, back house or tree moves) it is cut
+# across into three (late_split, metres from the hero street, split_from): a two-floor shop house on the street and two one-floor
+# houses behind it, ids C03a-c, all invented.
+area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True,
+     late_split=[8.5], split_floors=[1, 1], split_court_last=True, split_from=cam_ll(30, 0, (416.0, -143.6, 277.65)))
 H9_10 = (416.0, -143.6, 277.65)   # the step-9 hero eye (H9 below)
 # Step 10: the look target's front block on the left carries one big timber balcony on its upper floor, and the block
 # beyond it a second (the principal balcony at about (550, 505) of the frame, the secondary at (770, 435)): the two street
 # houses there (B1229, B1231 in the H9 frame) are marked for one big balcony each instead of the small drawn ones. A tag
 # (no floors or shops), so it takes no draws and moves no other lot; set before the blocks that set floors (the first of
 # those that holds a lot ends the search for tags).
-area('block', cam_box(24, 31, -24, -3, H9_10), 'Front block with a big balcony', balcony='big')
-area('block', cam_box(41, 47, -16, -3, H9_10), 'Front block with a big balcony', balcony='big')
+area('block', cam_box(34, 40, -20, -3, H9_10), 'Front block with a big balcony', balcony='big')
+area('block', cam_box(51, 56, -16, -3, H9_10), 'Front block with a big balcony', balcony='big')
+# Step 12: the look target's two courts with columns, as the hero frame (H9) shows them: one in the bottom left corner beside
+# and below the front apartment block, one higher on the right behind the near roofs (the step-11 courts stood out of the
+# frame on the left and big and low in the bottom right). Both laid out LATE (late: true): after the lots, yards, back houses,
+# trees and street-front jogs, so no other lot id, draw or tree moves; the lots whose middle falls in the rectangle make way
+# (on the left a back house; on the right B1888 and B1240) and the neighbours are cut back to it (the left street houses to
+# 12-14 m deep, so their roofs shrink and the court shows beside them; the four-floor corner house B1239 on the right to
+# 9 m wide, so the slab facing the camera narrows). Tags (court_floors): no draws. Conjectural, as every house here.
+area('block', cam_box(14, 36, -30, -4, H9_10), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, late=True, court_floors=1, court_shops=True)
+area('block', cam_box(43, 67, 17, 38, H9_10), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, late=True, court_floors=1, court_shops=True)
 
 # Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
 # balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
@@ -347,8 +361,11 @@ area('block', colosseum.buffer(27.0 + 230.0).difference(colosseum.buffer(20.0)),
 # Trees set by hand round the hero camera (the look target has umbrella pines and cypresses framing the street).
 # Given in the camera's own frame: metres ahead of the eye and to its right. build_plan moves a tree that
 # lands on a house to the nearest open ground.
-def tree(ahead, right, species, height, eye=EYE, court=False):
-    FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height, **({'court': True} if court else {})},
+def tree(ahead, right, species, height, eye=EYE, court=False, late_at=None, late=False):
+    # late_at (ahead, right, eye): where the tree goes after the late courts are laid out (build_plan), its first place
+    # kept for the layout before them; late: placed only then (nothing laid out before sees it)
+    FEATURES.append({'type': 'Feature', 'properties': {'kind': 'tree', 'species': species, 'height_m': height, **({'court': True} if court else {}),
+                                                       **({'late_at': cam_ll(*late_at)} if late_at else {}), **({'late': True} if late else {})},
                      'geometry': {'type': 'Point', 'coordinates': cam_ll(ahead, right, eye)}})
 
 
@@ -375,15 +392,16 @@ tree(30, -30, 'cypress', 12.0)
 tree(165, 44, 'pine', 17.0)   # step 6: further right, clear of the Colosseum's arcades from the hero eye
 tree(150, -36, 'pine', 17.0)
 tree(200, 28, 'cypress', 15.0)
-tree(29, 9, 'cypress', 10.5, H7, court=True)   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves)
+tree(29, 9, 'cypress', 10.5, H7, court=True, late_at=(29.5, 28, H9_10))   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves); step 12: moved late into the middle of what is left of that court (C03b)
 # Step 9: the framing trees of the look target for the step-9 hero camera (H9, its own frame): a pair of cypresses over
 # the left-hand roofs beyond the umbrella pines already there, and a pair in a yard over the right-hand roofs beyond the court
 # (the look target's tall pair at the right edge); appended, so no other tree's variant moves
-H9 = (416.0, -143.6, 277.65)
+H9 = H9_10
 tree(105, -31, 'cypress', 18.0, H9)
 tree(108, -28, 'cypress', 16.5, H9)
 tree(75, 44, 'cypress', 22.0, H9)
 tree(79, 47, 'cypress', 20.0, H9)
+tree(29, -14, 'pine', 8.5, H9, late=True)   # step 12: the left court's tree, in its garden where the hero sees it (the look target's small tree there)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),
