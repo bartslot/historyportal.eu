@@ -26,7 +26,7 @@ const ROLE_COLOUR = { hero: 0x2f5d8a, seller: 0x9a7b4f, porter: 0x6d5a45, shoppe
  * @param {{triggerRepaint():void, getBearing():number, on:Function, off:Function}} o.map
  * @param {object} [o.layout] market-layout.json
  */
-export function createMarket({ container, map, layout = layoutJson, arissa: arissaUrls = null }) {
+export function createMarket({ container, map, layout = layoutJson, arissa: arissaUrls = null, neural = false }) {
   validateLayout(layout);
   const [lng0, lat0] = layout.origin;
   const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
@@ -65,8 +65,23 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
   }
   // the front starts just west of the square and runs at 5 m/s: the awning lifts about 2 s after a typed gust
   const wind = createWind({ seed: layout.seed, startX: -8, frontSpeed: 5 });
-  const awning = createAwning({ layout, stallId: 'fruit' });
+  let awning = createAwning({ layout, stallId: 'fruit' });
   root.add(awning.mesh);
+  // The neural trial (plan 6): the pretrained NeDO optimizer moves a finer awning (5 cm cells, as it was trained
+  // on) where WebGPU exists. Loaded only on request; anything missing keeps the XPBD awning and says why.
+  let neuralNote = neural ? 'NeDO loading' : null;
+  if (neural) (async () => {
+    if (!globalThis.navigator?.gpu) throw new Error('no WebGPU');
+    const fine = { layout, stallId: 'fruit', nx: 49, ny: 33 };
+    const { createNedoBackend } = await import('./physics/nedo-backend.js');
+    const backend = await createNedoBackend({ cloth: createAwning(fine).cloth });
+    if (disposed) { backend.dispose(); return; }
+    const next = createAwning({ ...fine, mode: 'neural', backend });
+    root.remove(awning.mesh); awning.dispose?.();
+    awning = next; awning.backend = backend;
+    root.add(awning.mesh);
+    neuralNote = null;
+  })().catch((e) => { neuralNote = `Physics · XPBD (${e?.message ?? e})`; console.warn('[market] NeDO left out', e); });
   for (const [x, z] of awningPoles(awning)) {
     const pole = box(0.08, 1, 0.08, timber);
     pole.userData.pole = [x, z];
@@ -196,7 +211,7 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
     camera.projectionMatrix.copy(projection);
     renderer.resetState();
     renderer.render(scene, camera);
-    readout.update({ people: snap.actors.length - 1, physics: awning.telemetry().label ?? 'Physics · XPBD' });
+    readout.update({ people: snap.actors.length - 1, physics: neuralNote ?? awning.solver.describe() });
     if (live) map.triggerRepaint();   // keep the market alive while it is shown
   };
 
@@ -212,7 +227,7 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
       band.dispose();
       readout.dispose();
       world.dispose();
-      awning.dispose?.();
+      awning.backend?.dispose(); awning.dispose?.();
       dust.points.geometry.dispose(); dust.points.material.dispose?.();
       for (const o of owned) o.dispose();
       scene.clear();

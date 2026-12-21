@@ -39,6 +39,7 @@
         "gsap": "^3.14.2",
         "laravel-echo": "^2.6.3",
         "maplibre-gl": "^6.14.0",
+        "nedo-web-sim": "0.6.1",
         "pmtiles": "^4.5.0",
         "pusher-js": "^8.6.0",
         "qrcode": "^1.5.4",
