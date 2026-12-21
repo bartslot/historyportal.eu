@@ -458,8 +458,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
       const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin]);
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
-      loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12)
-        .then((dem) => { st.dem = dem; st.grounded = false; st.retry = true; map.triggerRepaint(); })
+      // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
+      const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water])
+        .then(([dem, w]) => { st.water = w; st.dem = dem; st.grounded = false; st.retry = true; map.triggerRepaint(); })
         .catch((e) => console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e));
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
     return null;
@@ -481,7 +483,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || h <= 0.5) { missing++; return base; }
       return h;
     };
-    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null });
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, water: st.water ?? null });
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
     st.group.visible = false;
@@ -549,7 +551,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14); the far factor
         // a little under a third, so the heavier street pen (palette INK_WEIGHTS) does not darken the town from afar.
-        u.uPx.value = (1.5 + 0.5 * smoothstep(17.5, 19, zoom)) * (window.devicePixelRatio || 1) * (0.27 + 0.73 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.35 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs
+        u.uPx.value = (1.5 + 0.5 * smoothstep(17.5, 19, zoom)) * (window.devicePixelRatio || 1) * (0.27 + 0.73 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.12 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs (step 10: 1.12, was 1.35: with the step-8 swell it read as felt-tip)
       }
       // Stand on the hills when the city's relief is up. The elevation tiles are a SURFACE model, so the
       // building itself is in them as a 30 m bump: take the street around it (the lowest of a ring of

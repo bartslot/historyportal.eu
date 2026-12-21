@@ -41,7 +41,25 @@ export function hullDistance(hull, x, z) {
   return inside ? -best : best;
 }
 
+/** Smooth value noise over the plane, 0..1, for the neighbourhoods. */
+const vnoise = (x, z, k) => {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  let fx = x - ix, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+  const a = hash(ix, iz, k), b = hash(ix + 1, iz, k), c = hash(ix, iz + 1, k), d = hash(ix + 1, iz + 1, k);
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+};
+
+/** Districts of the town beyond the plan are squares this many metres across, each with its own street grid. */
+const DISTRICT = 160;
+
 /**
+ * Step 10: the houses beyond the plan stand in rows along streets, in neighbourhoods. Each district square has its
+ * own street direction and a grid of lanes (a lane every 30-40 m one way, a cross lane every 50-80 m the other); the
+ * houses stand shoulder to shoulder along both sides of every lane, back to back between two lanes. Whole stretches
+ * of the grid are left to the country by a slow noise, the more the further out, so the town breaks up into quarters
+ * and hamlets along its roads instead of a confetti of loose boxes (Mac step 9). Nothing is sown where opts.keepOut
+ * answers true at any corner of a house or its middle (the river and its banks).
  * @param {number[][]} centres the plan's houses, local metres [x, z]
  * @param {(x: number, z: number) => number|null} groundY height of the ground at a local point relative to the
  *   scene's base, or null where it is not known (no block is sown there)
@@ -58,56 +76,93 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
   for (const [x, z] of hull) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const plaster = PLASTER.map((c) => new THREE.Color(c)), roofs = ROOF.map((c) => new THREE.Color(c));
   const out = [];
-  for (let gx = Math.floor((x0 - reach) / CELL); gx <= Math.ceil((x1 + reach) / CELL); gx++) {
-    for (let gz = Math.floor((z0 - reach) / CELL); gz <= Math.ceil((z1 + reach) / CELL); gz++) {
-      const cx = (gx + 0.2 + 0.6 * hash(gx, gz, 1)) * CELL, cz = (gz + 0.2 + 0.6 * hash(gx, gz, 2)) * CELL;
-      const d = hullDistance(hull, cx, cz);
-      if (d < 14 || d > reach) continue;
-      if (hash(gx, gz, 3) > 0.86 - 0.5 * (d / reach)) continue;           // thinner further out (step 6: a close carpet near the town)
-      if (opts.keepOut?.(cx, cz)) continue;
-      const g = groundY(cx, cz);
-      if (g === null || !Number.isFinite(g)) continue;
-      // one street direction per 180 m, so neighbours line up as blocks of a town do
-      const a = hash(Math.floor(cx / 180), Math.floor(cz / 180), 4) * Math.PI;
+  const H = DISTRICT / 2;
+  for (let gx = Math.floor((x0 - reach) / DISTRICT); gx <= Math.ceil((x1 + reach) / DISTRICT); gx++) {
+    for (let gz = Math.floor((z0 - reach) / DISTRICT); gz <= Math.ceil((z1 + reach) / DISTRICT); gz++) {
+      const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
+      const dd = hullDistance(hull, dcx, dcz);
+      if (dd < -H * 1.5 || dd > reach + H * 1.5) continue;
+      // the district's streets: a direction, a lane spacing across it and a cross-lane spacing along it
+      const a = hash(gx, gz, 4) * Math.PI;
       const ux = Math.cos(a), uz = Math.sin(a);
-      const w = 11 + 13 * hash(gx, gz, 5), dp = 9 + 8 * hash(gx, gz, 6);
-      const h = 3.2 * (1 + Math.floor(hash(gx, gz, 7) * 2.4)), rise = 2.4 + 1.2 * hash(gx, gz, 8);   // step 6: lower walls, more roof
-      const wall = plaster[Math.floor(hash(gx, gz, 9) * plaster.length)];
-      const roof = roofs[Math.floor(hash(gx, gz, 10) * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * hash(gx, gz, 11));
-      const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];
-      const pos = [], nor = [], col = [], hgt = [], mts = [], uvs = [];
-      // uv: per corner, for the wash's pen (step 7): MAT.outline faces are 0..1 squares inked round their four sides,
-      // MAT.outlineTri faces carry two barycentrics and are inked round their three
-      const tri = (p, q, r, c, mat, uv = [[0, 0], [0, 0], [0, 0]]) => {
-        const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-        let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-        // outward: away from the block's axis, or up
-        const mx = (p[0] + q[0] + r[0]) / 3 - cx, mz = (p[2] + q[2] + r[2]) / 3 - cz;
-        if (n[0] * mx + n[2] * mz + n[1] * 4 < 0) { [q, r] = [r, q]; uv = [uv[0], uv[2], uv[1]]; n = n.map((v) => -v); }
-        const l = Math.hypot(...n) || 1;
-        [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
-      };
-      const hw = w / 2, hd = dp / 2, e = 0.4;
-      const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
-      for (let i = 0; i < 4; i++) {
-        const [p, q] = [c4[i], c4[(i + 1) % 4]];
-        tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
-        tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
+      const spV = 30 + 10 * hash(gx, gz, 12), spU = 50 + 30 * hash(gx, gz, 13);
+      const offV = hash(gx, gz, 14) * spV, offU = hash(gx, gz, 15) * spU;
+      const R = H * 1.42;
+      for (let lane = Math.floor((-R - offV) / spV); lane * spV + offV <= R; lane++) {
+        const vLane = lane * spV + offV;
+        for (const side of [-1, 1]) {
+          let u = -R;
+          let k = 0;
+          while (u < R) {
+            k++;
+            const seed = gx * 7919 + gz * 104729 + lane * 31 + side * 17;
+            const w = 8 + 6 * hash(seed, k, 5), dp = 9 + 4 * hash(seed, k, 6);
+            const uc = u + w / 2;
+            u += w + (hash(seed, k, 16) < 0.25 ? 0.8 + 2.5 * hash(seed, k, 17) : 0.15);
+            // a cross lane: leave it open
+            const cu = ((uc - offU) % spU + spU) % spU;
+            if (cu < 3.5 + w / 2 || cu > spU - 3.5 - w / 2) continue;
+            const vc = vLane + side * (2.6 + dp / 2);
+            const cx = dcx + ux * uc - uz * vc, cz = dcz + uz * uc + ux * vc;
+            // the footprint inside the district square (the seams between two districts read as their streets)
+            const hw0 = w / 2, hd0 = dp / 2;
+            const corners = [[-hw0, -hd0], [hw0, -hd0], [hw0, hd0], [-hw0, hd0]].map(([p, q]) => [cx + ux * p - uz * q, cz + uz * p + ux * q]);
+            if (corners.some(([px, pz]) => Math.abs(px - dcx) > H - 2 || Math.abs(pz - dcz) > H - 2)) continue;
+            const d = hullDistance(hull, cx, cz);
+            if (d < 14 || d > reach) continue;
+            // the neighbourhoods: a slow noise, cut higher the further out (a close town by the plan, hamlets far off)
+            const f = d / reach;
+            const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
+            if (nb < 0.38 + 0.42 * f) continue;
+            if (hash(seed, k, 3) < 0.06 + 0.25 * f) continue;           // the odd gap in a row
+            if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
+            const g = groundY(cx, cz);
+            if (g === null || !Number.isFinite(g)) continue;
+            out.push(farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs));
+          }
+        }
       }
-      const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
-      const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
-      const dim = roof.clone().multiplyScalar(0.95);
-      const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]], T = [[1, 0], [0, 1], [0, 0]];
-      tri(E[0], E[1], r1, roof, MAT.outline, Q); tri(E[0], r1, r0, roof, MAT.outline, Q2);
-      tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
-      tri(E[1], E[2], r1, dim, MAT.outlineTri, T);
-      tri(E[3], E[0], r0, roof, MAT.outlineTri, T);
-      const n = pos.length / 3;
-      out.push({
-        positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
-        shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
-      });
     }
   }
   return out;
+}
+
+/** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs) {
+  const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = 2.4 + 1.2 * rr;   // step 6: lower walls, more roof
+  const wall = plaster[Math.floor(rw * plaster.length)];
+  const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs);
+  const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];
+  const pos = [], nor = [], col = [], hgt = [], mts = [], uvs = [];
+  // uv: per corner, for the wash's pen (step 7): MAT.outline faces are 0..1 squares inked round their four sides,
+  // MAT.outlineTri faces carry two barycentrics and are inked round their three
+  const tri = (p, q, r, c, mat, uv = [[0, 0], [0, 0], [0, 0]]) => {
+    const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    // outward: away from the block's axis, or up
+    const mx = (p[0] + q[0] + r[0]) / 3 - cx, mz = (p[2] + q[2] + r[2]) / 3 - cz;
+    if (n[0] * mx + n[2] * mz + n[1] * 4 < 0) { [q, r] = [r, q]; uv = [uv[0], uv[2], uv[1]]; n = n.map((v) => -v); }
+    const l = Math.hypot(...n) || 1;
+    [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
+  };
+  const hw = w / 2, hd = dp / 2, e = 0.4;
+  const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+  for (let i = 0; i < 4; i++) {
+    const [p, q] = [c4[i], c4[(i + 1) % 4]];
+    tri(P(p[0], p[1], -1.5), P(q[0], q[1], -1.5), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
+    tri(P(p[0], p[1], -1.5), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
+  }
+  const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
+  const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
+  const dim = roof.clone().multiplyScalar(0.95);
+  const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]], T = [[1, 0], [0, 1], [0, 0]];
+  tri(E[0], E[1], r1, roof, MAT.outline, Q); tri(E[0], r1, r0, roof, MAT.outline, Q2);
+  tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
+  tri(E[1], E[2], r1, dim, MAT.outlineTri, T);
+  tri(E[3], E[0], r0, roof, MAT.outlineTri, T);
+  const n = pos.length / 3;
+  return {
+    positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
+    shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
+  };
 }

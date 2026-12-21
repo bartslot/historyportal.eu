@@ -7,7 +7,7 @@ import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
-import { buildFarRoofs } from './far-roofs.js';
+import { buildFarRoofs, FAR_REACH } from './far-roofs.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -137,6 +137,62 @@ const inkOf = (houses) => {
   }
   return out;
 };
+
+/**
+ * Step 10: where nothing may be sown: within `bank` metres of the water (a river's area polygons, and its lines for a
+ * stream too narrow to have one). A grid of 100 m cells keeps each question to the few edges near the point.
+ * @param {{features: Array}} water GeoJSON (kind 'area' polygons, kind 'river' lines)
+ * @param {(p: number[]) => number[]} local lng/lat -> local metres [x, z]
+ * @param {number[]} box [x0, z0, x1, z1] local metres: only water in here is looked at
+ * @returns {((x: number, z: number) => boolean)|null}
+ */
+export function waterKeepOut(water, local, box, bank = 22) {
+  const CELL = 100;
+  const rings = [], segs = [];
+  const inBox = (p) => p[0] > box[0] - 500 && p[0] < box[2] + 500 && p[1] > box[1] - 500 && p[1] < box[3] + 500;
+  for (const f of water?.features ?? []) {
+    const g = f.geometry;
+    if (!g) continue;
+    const kind = f.properties?.kind;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    if (kind === 'area') for (const poly of polys) for (const r of poly) { const lr = r.map(local); if (lr.some(inBox)) rings.push(lr); }
+    for (const line of kind === 'river' ? lines : []) { const ll = line.map(local); if (ll.some(inBox)) for (let i = 1; i < ll.length; i++) segs.push([ll[i - 1], ll[i], bank + 8]); }
+  }
+  for (const r of rings) for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length], bank]);
+  if (!segs.length) return null;
+  const grid = new Map();
+  for (const sg of segs) {
+    const [a, b, w] = sg;
+    for (let gx = Math.floor((Math.min(a[0], b[0]) - w) / CELL); gx <= Math.floor((Math.max(a[0], b[0]) + w) / CELL); gx++) {
+      for (let gz = Math.floor((Math.min(a[1], b[1]) - w) / CELL); gz <= Math.floor((Math.max(a[1], b[1]) + w) / CELL); gz++) {
+        const k = `${gx},${gz}`;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(sg);
+      }
+    }
+  }
+  const boxes = rings.map((r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))]);
+  const inside = (x, z) => {
+    let c = false;
+    for (let k = 0; k < rings.length; k++) {
+      const r = rings[k], bb = boxes[k];
+      if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+      }
+    }
+    return c;
+  };
+  return (x, z) => {
+    for (const [a, b, w] of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w) return true;
+    }
+    return rings.length > 0 && inside(x, z);
+  };
+}
 
 /**
  * Build the district from a city plan (public/map-cities/<city>/plan.json).
@@ -297,10 +353,13 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   let ringBlocks = [], ringAll = null;
   if (lots.length && opts.groundFar) {
     const kxl = kx, kyl = ky;
+    let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
+    for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
+    const keepOut = opts.water ? waterKeepOut(opts.water, local, [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH]) : null;
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    });
+    }, { keepOut });
     ringBlocks = blocks;
     const byTile = new Map();
     for (const b of blocks) {
@@ -452,10 +511,41 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     return true;
   };
 
+  // step 10: no tree whose crown would stand in a roof (a lot or a hall's wing): from the mid view they grew through the
+  // roofs of the halls (Mac step 9). The trees set by hand to frame a view always stand.
+  const lotGrid = new Map();
+  const LG = 40;
+  lots.forEach((l, i) => {
+    const xs = l.lot.polygon.map((p) => p[0]), zs = l.lot.polygon.map((p) => p[1]);
+    for (let gx = Math.floor(Math.min(...xs) / LG); gx <= Math.floor(Math.max(...xs) / LG); gx++) {
+      for (let gz = Math.floor(Math.min(...zs) / LG); gz <= Math.floor(Math.max(...zs) / LG); gz++) {
+        const k = `${gx},${gz}`;
+        if (!lotGrid.has(k)) lotGrid.set(k, []);
+        lotGrid.get(k).push(i);
+      }
+    }
+  });
+  const underRoof = (x, z, r) => {
+    for (const gx of [Math.floor((x - r) / LG), Math.floor((x + r) / LG)]) for (const gz of [Math.floor((z - r) / LG), Math.floor((z + r) / LG)]) {
+      for (const i of lotGrid.get(`${gx},${gz}`) ?? []) {
+        const poly = lots[i].lot.polygon;
+        let c = false, d = Infinity;
+        for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+          const [ax, az] = poly[a], [bx, bz] = poly[b];
+          if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c;
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+          d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+        }
+        if (c || d < r) return true;
+      }
+    }
+    return false;
+  };
   const placed = (data.trees ?? []).map((t) => {
     const [x, z] = local([t.lng, t.lat]);
     return { x, z, y: groundAt(t.lng, t.lat) - base, species: t.species, height_m: t.height_m, variant: t.variant, set: !!t.set };
-  });
+  }).filter((t) => t.set || !underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)));
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.pool.triangles(), 0) : builtTreeTris);
