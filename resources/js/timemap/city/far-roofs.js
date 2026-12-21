@@ -73,6 +73,14 @@ const DISTRICT = 160;
  *   in the shape street-scene.js packs
  */
 export function buildFarRoofs(centres, groundY, opts = {}) {
+  const steps = buildFarRoofsSteps(centres, groundY, opts);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/** Step 15: buildFarRoofs in steps, one yield per district square (street-scene.js buildStreetSceneSteps). */
+export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   if (centres.length < 3) return [];
   const reach = opts.reach ?? FAR_REACH;
   const hull = convexHull(centres);
@@ -92,6 +100,7 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
       const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
       const dd = field ? distTo(dcx, dcz) - H * 1.42 : hullDistance(hull, dcx, dcz);
       if (dd < -H * 1.5 || dd > reach + H * 1.5) continue;
+      yield;
       // the district's streets: a direction, a lane spacing across it and a cross-lane spacing along it
       // step 11: by the plan the lanes run out from the town (its roads leaving it), further off any way
       // (a loose bias only: lanes all strictly radial put their cross lanes on rings round the town)
