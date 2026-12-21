@@ -16,7 +16,7 @@ export function createReadout(container, map, { now = () => performance.now() / 
   const el = document.createElement('div');
   el.className = 'badge badge-neutral';
   el.setAttribute('role', 'status');
-  el.style.cssText = 'position:absolute;top:12px;right:12px;z-index:6;font:12px/1.4 system-ui;height:auto;padding:4px 8px';
+  el.style.cssText = 'position:absolute;top:12px;right:56px;z-index:6;font:12px/1.4 system-ui;height:auto;padding:4px 8px';
   container.appendChild(el);
   const times = [];
   const all = [];      // every render time since the market opened, for the expanded numbers

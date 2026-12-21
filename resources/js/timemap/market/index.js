@@ -62,7 +62,8 @@ export function createMarket({ container, map, layout = layoutJson }) {
     root.add(g);
     stallGroups.set(s.id, g);
   }
-  const wind = createWind({ seed: layout.seed });
+  // the front starts just west of the square and runs at 5 m/s: the awning lifts about 2 s after a typed gust
+  const wind = createWind({ seed: layout.seed, startX: -8, frontSpeed: 5 });
   const awning = createAwning({ layout, stallId: 'fruit' });
   root.add(awning.mesh);
   for (const [x, z] of awningPoles(awning)) {
@@ -83,13 +84,40 @@ export function createMarket({ container, map, layout = layoutJson }) {
   const bodyFor = (a) => {
     let m = bodies.get(a.id);
     if (!m) {
-      m = new THREE.Mesh(capsule, a.id === layout.hero.id ? roleMats.hero : roleMats[a.role] ?? roleMats.passer);
+      m = new THREE.Group();
+      m.add(new THREE.Mesh(capsule, a.id === layout.hero.id ? roleMats.hero : roleMats[a.role] ?? roleMats.passer));
+      const sh = shadow(0.9, 0.9); sh.position.set(0.12, 0.01, 0.06); m.add(sh);
+      const basket = new THREE.Mesh(basketGeo, basketMat); basket.position.set(0.32, 0.95, 0.1); basket.visible = false; basket.name = 'carry'; m.add(basket);
       m.name = `actor:${a.id}`;
       root.add(m);
       bodies.set(a.id, m);
     }
     return m;
   };
+
+  // Soft contact shadows (plain dark discs on the paving) so people and stalls stand on the square, not over it.
+  const shadowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    r.addColorStop(0, 'rgba(60,45,30,0.55)'); r.addColorStop(1, 'rgba(60,45,30,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  owned.push(shadowTex, shadowMat, disc);
+  const shadow = (w, d) => { const m = new THREE.Mesh(disc, shadowMat); m.scale.set(w, 1, d); m.renderOrder = -1; return m; };
+  for (const [id, g] of stallGroups) {
+    const s = layout.stalls.find((t) => t.id === id);
+    const xs = s.footprint.map((p) => p[0]), zs = s.footprint.map((p) => p[1]);
+    const sh = shadow(Math.max(...xs) - Math.min(...xs) + 0.9, Math.max(...zs) - Math.min(...zs) + 0.9);
+    sh.position.set((Math.min(...xs) + Math.max(...xs)) / 2 + 0.25, 0.01, (Math.min(...zs) + Math.max(...zs)) / 2 + 0.15);   // a little to the east: afternoon sun
+    g.add(sh);
+  }
+  // What someone carries: a basket at the hip (a bundle of groceries, bread or figs).
+  const basketGeo = new THREE.CylinderGeometry(0.2, 0.15, 0.22, 10);
+  owned.push(basketGeo);
+  const basketMat = mat(0xb8925a);
 
   // ── Ground: market metres to the street group's metres, on the city's own heights ──
   let ground = null;   // (x, z) -> y in the root's frame
@@ -141,6 +169,7 @@ export function createMarket({ container, map, layout = layoutJson }) {
       const x = a.prev[0] + (a.pos[0] - a.prev[0]) * alpha, z = a.prev[1] + (a.pos[1] - a.prev[1]) * alpha;
       m.position.set(x, ground(x, z), z);
       m.rotation.y = Math.atan2(a.facing[0], a.facing[1]);
+      m.getObjectByName('carry').visible = !!a.carrying;
       // a puff of dust at each stride (every ~0.7 m walked)
       const speed = Math.hypot(a.vel[0], a.vel[1]);
       const ph = (heelPhase.get(a.id) ?? 0) + speed * CLOCK.physicsDt * steps;

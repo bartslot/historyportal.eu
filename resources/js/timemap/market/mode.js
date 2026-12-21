@@ -16,8 +16,12 @@ export async function openMarket(lm) {
   lm.setYear(layout.year);
   // MapLibre 6.14 loops for ever (getVisibleUnwrappedCoordinates) when the top of the picture looks exactly level:
   // pitch + fov/2 = 90 (seen on the Mac with fov 40 at pitch 70). The market keeps the default fov and lands
-  // at pitch 76 (94.4 at the top edge), clear of it.
+  // at pitch 74 (92.4 at the top edge), clear of it.
   map.setVerticalFieldOfView?.(36.87);
+  // A market-only closer camera (plan 2.4): street mode stops at zoom 21, where Arissa was 70 px of 768.
+  // The same scene transforms, only the map lets the camera come nearer; put back on exit.
+  const maxZoomBefore = map.getMaxZoom();
+  map.setMaxZoom(Math.max(maxZoomBefore, 22.6));
   const market = createMarket({ container: map.getContainer(), map });
   let group = null, grounded = false;
   const remove = lm.landmarks.addStreetOverlay((pass) => {
@@ -36,7 +40,9 @@ export async function openMarket(lm) {
   map.once('dragstart', cancel); map.once('wheel', cancel);
   const ease = (o) => new Promise((res) => { map.once('moveend', res); (quick ? map.jumpTo(o) : map.flyTo(o)); });
   await ease({ center: [12.4915, 41.8902], zoom: 17.2, pitch: 50, bearing: 70, duration: 4000 });
-  if (!cancelled.v) await ease({ center: [lng + 2 / (111320 * Math.cos((lat * Math.PI) / 180)), lat], zoom: 21, pitch: 76, bearing: 90, duration: 3000 });
+  // Facing east with Arissa (start [-4, 0]) at the left third: the centre sits 2 m east and 2.2 m south of her.
+  const at = (x, z) => [lng + x / (111320 * Math.cos((lat * Math.PI) / 180)), lat - z / 110574];
+  if (!cancelled.v) await ease({ center: at(-2, 2.2), zoom: 22.4, pitch: 74, bearing: 90, duration: 3000 });
 
   return {
     market,
@@ -44,6 +50,7 @@ export async function openMarket(lm) {
       map.off('dragstart', cancel); map.off('wheel', cancel);
       remove();
       market.dispose();
+      map.setMaxZoom(maxZoomBefore);
       lm.setYear(before.year);
       if (before.fov) map.setVerticalFieldOfView?.(before.fov);
       map.jumpTo({ center: before.center, zoom: before.zoom, pitch: before.pitch, bearing: before.bearing });
