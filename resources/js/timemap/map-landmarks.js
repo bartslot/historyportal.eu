@@ -4,6 +4,7 @@ import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js';
+import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { addStreetGround } from './city/ground-style.js';
@@ -461,7 +462,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
-  if (streetTest) map.on('zoom', updateTerrain);
+  if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended
   updateTerrain();
 
   // ── The city's houses (city-fabric.js) ──────────────────────────────────────
@@ -739,6 +740,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       let cityStats = null;
       const streetCity = streetTest ? cityInView() : null;
       const st = streetCity ? streetFor(streetCity) : null;
+      // the drawn hills are checked again on every arrival: away (another city, zoomed out, no terrain) they are let go of
+      for (const s of streets.values()) if (s !== 'pending' && (s !== st || zoom < CLEAR_UNDER || !map.terrain)) s.drawn = false;
       // step 15: the town built ahead is compiled ahead too (the shaders' link cost a frame of 0.7 s as the houses rose),
       // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
       // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
@@ -811,7 +814,18 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them:
         // drawn in depth with the houses (zoom CLEAR_UNDER and over), at its real height, and the houses set on it. Step 15
         // (Bart 12-21, "we still have the tower houses"): with the terrain off or not yet in, nothing hid them (it was 1 then)
-        u.uDeep.value = zoom >= CLEAR_UNDER && map.terrain && terrainExag === 1 && st.grounded ? 1 : 0;
+        // and only once the hills are really drawn round the view: straight after a jump their tiles are still on the way, the map
+        // draws the flat ground or a coarse parent, and the deep feet stood over it as towers (Mac step 15, "jump in")
+        if (zoom >= CLEAR_UNDER && map.terrain && !st.drawn) {
+          // its tiles for this view all in (a coarse parent answered close enough at the middle, and the deep feet stood over
+          // the rest), and the heights at the middle and round it those of the archive
+          const dem = cityIds(streetCity).dem;
+          let loaded = false;
+          try { loaded = map.isSourceLoaded(dem); } catch (_) { /* not added yet */ }
+          st.drawn = loaded && groundDrawn(centre, Math.min(400, 0.3 * h * mppNow), st.dem, elevation);
+        }
+        if (!st.drawn && zoom >= CLEAR_UNDER) map.triggerRepaint();
+        u.uDeep.value = zoom >= CLEAR_UNDER && map.terrain && terrainExag === 1 && st.grounded && st.drawn ? 1 : 0;
         renderer.render(scene, camera);
         if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
         horizon.visible = false;
@@ -978,6 +992,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('moveend', updateTerrain);
       map.off('zoomend', updateTerrain);
       map.off('zoom', updateTerrain);
+      map.off('move', updateTerrain);
       for (const st of streets.values()) if (st !== 'pending') st.removeGround?.();
       try { if (terrainOn) map.setTerrain(null); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
