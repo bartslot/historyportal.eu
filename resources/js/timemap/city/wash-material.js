@@ -365,19 +365,46 @@ void main() {
     // read as dirt (step 7)
     float plasterish = smoothstep(0.32, 0.42, vColor.b);   // plaster b >= 0.45 (linear), terracotta <= 0.26
     // 12-21: the open shaded wall is left to the wash (strokes over it read as grain or rain); the pen hatches only under eaves
-    float hatch = strokes * (band ? 0.35 : 0.25 * zone * smoothstep(0.4, 0.8, sh)) * plasterish;
-    if (band) col *= mix(vec3(1.0), vec3(0.86, 0.79, 0.68), plasterish);   // 12-21: the eave's shadow mostly a soft wash; its dense stipple read as dirt
+    float hatch = band ? 0.0 : strokes * 0.25 * zone * smoothstep(0.4, 0.8, sh) * plasterish;
+    if (band) {
+      // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
+      // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
+      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), plasterish);
+      float bsp = 0.5 * exp2(floor(log2(max(dist, 8.0) / 16.0)));
+      float bc = (along * 0.8 + vWorld.y) / bsp;
+      float bw = max(fwidth(bc), 1e-5);
+      float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
+      float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
+      float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
+      float bsee = smoothstep(14.0, 20.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.3 * bline * keep * bsee * plasterish);
+    }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
-    // near: the odd crack in old plaster, a fine wandering pen line in a few places of a wall
+    // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
+    // one in a few cells of 3.5 m, drawn by its distance on screen, so it is a continuous line and never a loop of dots
+    // (contour lines of noise broke up into dotted loops, Mac step 9)
     float crackSee = 1.0 - smoothstep(35.0, 70.0, dist);
     if (crackSee > 0.0 && !band && plasterish > 0.5) {
-      vec2 cq = vec2(along * 1.5, vWorld.y * 0.7);
-      float place = smoothstep(0.8, 0.86, vnoise(vec2(along, vWorld.y) * 0.17 + 3.1)) * step(0.6, hash(floor(vec2(along, vWorld.y) / 7.0)));
-      float n = vnoise(cq) * 0.65 + vnoise(cq * 2.7 + 5.3) * 0.35;
-      float cw = max(fwidth(n), 1e-5);
-      float crack = 1.0 - smoothstep(0.3, 0.9, abs(n - 0.5) / cw);
-      // step 7: rarer, lighter, and not on walls in shade (there the hatching is the texture, and cracks over it read as dirt)
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), crackSee * place * crack * 0.55 * step(0.8, hash(floor(vec2(along, vWorld.y) / 7.0) + 2.3)) * (1.0 - smoothstep(0.25, 0.5, sh)));
+      vec2 wp2 = vec2(along, vWorld.y);
+      vec2 cell = floor(wp2 / 3.5);
+      float hc = hash(cell + 41.7);
+      if (hc < 0.16) {
+        vec2 p0 = (cell + vec2(0.3, 0.45) + 0.4 * vec2(hash(cell + 3.1), hash(cell + 8.2))) * 3.5;
+        float dmin = 1e3;
+        float ang = -1.35 + 0.9 * (hash(cell + 1.9) - 0.5);
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k);
+          float a = ang + 1.1 * (hash(cell + fk * 7.3 + 2.0) - 0.5);
+          vec2 p1 = p0 + vec2(cos(a), sin(a)) * (0.25 + 0.2 * hash(cell + fk * 5.1 + 9.0));
+          vec2 pa = wp2 - p0, ba = p1 - p0;
+          float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+          dmin = min(dmin, length(pa - ba * h));
+          p0 = p1;
+        }
+        float px = dmin / max(length(fwidth(wp2)) * 0.7071, 1e-5);
+        float crack = 1.0 - smoothstep(0.35, 0.95, px);
+        col = mix(col, col * vec3(0.6, 0.5, 0.4), crackSee * crack * 0.6 * (1.0 - smoothstep(0.25, 0.5, sh)));
+      }
     }
   }
 
@@ -392,7 +419,7 @@ void main() {
 
   // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
   // wash; world-anchored on the face's own plane, and only while a granule is a couple of pixels (far it is a calm tone)
-  if (!leaf) {
+  if (!leaf && !wall) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9)
     vec2 gq = abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y);
     vec2 gc = gq * 22.0;
     float gsee = smoothstep(1.2, 2.6, 1.0 / max(length(fwidth(gc)), 1e-5));
@@ -405,7 +432,7 @@ void main() {
   col = mix(col, uHazeCol, haze * 0.85);
   // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is
   vec2 sp = gl_FragCoord.xy;
-  col *= 1.0 + 0.03 * (vnoise(sp * 0.55) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);
+  col *= 1.0 + 0.012 * (vnoise(sp * 0.4) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);   // step 10: a finer tooth (0.03 read as stipple)
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
