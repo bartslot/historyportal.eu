@@ -35,12 +35,17 @@ export const FAR_TILE_M = 800;
 export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
 export const RING_MERGE = 12;
-/** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
-export const TREE_NEAR = 95;
-/** How many different plants of a species stand in a town, so no two neighbours are alike. */
-const PLANT_SEEDS = { pine: 3, cypress: 2 };
+/** A tree of 15 m closer to the eye than this (metres) is drawn in full, within TREE_MID with fewer, bigger clumps, beyond as
+ *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
+export const TREE_NEAR = 65;
+export const TREE_MID = 120;
+/** How many different plants of a species stand in a town at each level, so no two neighbours are alike (each is a draw call). */
+const PLANT_SEEDS = { pine: [3, 3, 1], cypress: [1, 1, 1] };
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
 export const TREE_BEHIND = 40;
+/** ... and, past TREE_NEAR, those further to the side than this (the cosine: 75 degrees). The ring refills on a turn of about
+ *  33 degrees, so a view up to 80 degrees wide never sees one missing. */
+const TREE_CONE = 0.26;
 /** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
 export const TREE_FAR = 510;
 /** ... and past this many metres only one tree in three (but every tree set by hand). */
@@ -445,18 +450,21 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   let kitIn = false;
   const WHITE = { r: 1, g: 1, b: 1 };
   // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
-  const fillTrees = (focus, view = null) => {
+  const fillTrees = (view = null) => {
     if (!kitIn) return;
     const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
     placed.forEach((t, i) => {
-      if (view && ((t.x - view.eye[0]) * view.forward[0] + (t.z - view.eye[1]) * view.forward[1] < -TREE_BEHIND
-        || Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_FAR)) return;
+      if (view) {
+        const x = t.x - view.eye[0], z = t.z - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
+        if (ahead < -TREE_BEHIND || d > TREE_FAR || (d > TREE_NEAR && ahead < d * TREE_CONE)) return;
+      }
       // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
       // not a wall of wood (and a third of the triangles); the trees set by hand always stand
       if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
       const sp = t.species === 'cypress' ? 'cypress' : 'pine';
-      const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
-      const key = `${sp}-${i % PLANT_SEEDS[sp]}${nearTree ? '' : '-far'}`;
+      const d = view ? Math.hypot(t.x - view.eye[0], t.z - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
+      const level = d < TREE_NEAR ? 0 : d < TREE_MID || (view && t.set && d < TREE_THIN) ? 1 : 2;
+      const key = `${sp}-${i % PLANT_SEEDS[sp][level]}-${level}`;
       const k = Math.max(1, t.height_m || 10);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
       place(lists[key], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
@@ -472,15 +480,15 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       group.add(pools[name].object);
     }
     // the trees are drawn ones (foliage.js); they join with the kit so the town changes over once
-    for (const [sp, make] of [['pine', pineGeometry], ['cypress', cypressGeometry]]) for (let seed = 0; seed < PLANT_SEEDS[sp]; seed++) for (const far of [false, true]) {
-      const key = `${sp}-${seed}${far ? '-far' : ''}`;
-      treePools[key] = plantPool(make(seed, far), key);
+    for (const [sp, make] of [['pine', pineGeometry], ['cypress', cypressGeometry]]) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
+      const key = `${sp}-${seed}-${level}`;
+      treePools[key] = plantPool(make(seed, level), key);
       group.add(treePools[key].object);
     }
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }   // the built trees make way
     meshes.length = 0;
     kitIn = true;
-    fillTrees(null);
+    fillTrees();
     return true;
   };
   const cache = new Map();   // "index:eaves" -> built house
@@ -503,7 +511,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true }) => {
     const joined = applyKit();
     if (!enabled || !lots.length) {
-      if (near.focus) { clearNear(); fillTrees(null); fillFarShrubs(); }
+      if (near.focus) { clearNear(); fillTrees(); fillFarShrubs(); }
       return false;
     }
     if (joined) near.focus = null;
@@ -532,7 +540,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     });
     flagTex.needsUpdate = true;
     near.houses = houses.length;
-    fillTrees(f, { eye, forward });
+    fillTrees({ eye, forward });
     fillFarShrubs({ eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
@@ -604,7 +612,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       nearHouses: near.houses,
       triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + (farEdges + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
-      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, inkEdges: farEdges + (backInk?.visible ? backEdges : 0) + near.edges,
+      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: farEdges + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
       drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,

@@ -158,8 +158,12 @@ function crooked(a, b, r0, r1, n, kink, rnd) {
 /** The same limb with its elbows cut round. */
 const rounded = (pts) => [pts[0], ...pts.slice(1).flatMap((b, i) => [0.25, 0.75].map((t) => ({ p: mix(pts[i].p, b.p, t), r: pts[i].r + (b.r - pts[i].r) * t }))), pts[pts.length - 1]];
 
-/** An umbrella pine. seed: its own crown, fork and lean. far: fewer, bigger clumps and no marks, the same limbs. */
-export function pineGeometry(seed = 0, far = false) {
+/**
+ * An umbrella pine. seed: its own crown, fork and lean. level: 0 close by; 1 fewer, bigger clumps and no marks, the same
+ * limbs; 2 a sketch for a tree a hundred pixels tall at most: some eighty clumps on the stem and its boughs.
+ */
+export function pineGeometry(seed = 0, level = 0) {
+  const far = level > 0, sketch = level > 1;
   const rand = seeded(4242 + seed * 101);
   const B = plantBuilder();
   const R = 0.44 + 0.04 * rand(), cy = 0.80, lean = 0.03 * (rand() - 0.5);
@@ -185,14 +189,14 @@ export function pineGeometry(seed = 0, far = false) {
     const h = Math.max(0, (p[1] - foot(p[0], p[2]) + 0.02) / (cy + 0.15 - foot(p[0], p[2])));
     return Math.max(0.05, Math.min(1, 0.30 + 0.52 * Math.pow(h, 0.8) + 0.08 * nr[1] + 0.17 * patch(p)));
   };
-  dressCrown(B, { field, centre, reach: 0.6, size: far ? 0.044 : 0.031, sink: far ? 0.012 : 0, gap: far ? 1.05 : 0.95, net: far ? [6, 10] : [10, 20], tone, species: SPECIES.pine, tries: far ? 1500 : 5000, flat: 3,
+  dressCrown(B, { field, centre, reach: 0.6, size: sketch ? 0.095 : far ? 0.044 : 0.031, sink: sketch ? 0.03 : far ? 0.012 : 0, gap: sketch ? 1.2 : far ? 1.05 : 0.95, net: sketch ? [4, 8] : far ? [6, 10] : [10, 20], tone, species: SPECIES.pine, tries: sketch ? 500 : far ? 1500 : 5000, flat: 3,
     marks: far ? null : (t) => 0.3 - 0.2 * t }, rand);
 
   // Trunk and limbs, three forks deep: a stem (or two) into 2 or 3 thick crooked limbs, each into three boughs, each into
   // a spray of twigs that runs up into the crown. The same near and far.
   const wood = seeded(9001 + seed * 37), ta = wood() * 6.283, two = seed % 2 === 1;
   const at = (a, d, y) => [lean + Math.cos(a) * d, y, Math.sin(a) * d];
-  const limb = (pts, tone) => B.limb(far ? pts : rounded(pts), tone, wood());
+  const limb = (pts, tone) => B.limb(sketch ? pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1) : far ? pts : rounded(pts), tone, wood());
   const limbs = [];                                                  // {from, a, r, stem}: where a thick limb starts, which way it goes, and the stem that runs on into it
   if (two) for (const s of [0, Math.PI]) {
     const top = at(ta + s, 0.085 + 0.02 * wood(), 0.47 + 0.05 * wood());
@@ -209,12 +213,14 @@ export function pineGeometry(seed = 0, far = false) {
   for (const { from, a, r, stem } of limbs) {
     const knee = at(a, R * (0.35 + 0.15 * wood()), 0.56 + 0.07 * wood());
     const main = crooked(from, knee, r, r * 0.72, 5, 0.06, wood);
+    if (sketch && !stem && limbs.length > 3) continue;
     limb(stem ? [...stem, ...main.slice(1)] : main, 0.58);
-    for (const [k, w] of [[5, -0.62], [5, 0.12], [3, 0.7]]) {        // the last leaves the limb lower down
+    for (const [k, w] of sketch ? [[5, -0.5], [5, 0.5]] : [[5, -0.62], [5, 0.12], [3, 0.7]]) {        // the last leaves the limb lower down
       const b = a + w * wide * (0.85 + 0.3 * wood()), d = R * (0.46 + 0.26 * wood()), q = at(b, d, 0);
       q[1] = foot(q[0], q[2]) - 0.012 - 0.035 * wood();
       const bough = crooked(main[k].p, q, main[k].r * 0.72, 0.0038, 5, 0.07, wood);
       limb(bough, 0.52);
+      if (sketch) continue;
       for (const [m, v, out] of [[5, -0.36, 0.22], [5, -0.08, 0.34], [5, 0.2, 0.28], [5, 0.44, 0.16], [4, -0.46, 0.14], [4, 0.42, 0.12]]) {
         const c = b + v * (0.8 + 0.4 * wood()), o = bough[m];
         const e = inside(at(c, Math.min(R * 0.9, Math.hypot(o.p[0] - lean, o.p[2]) + R * out * (0.7 + 0.6 * wood())), cy + 0.05 * wood()));
@@ -226,7 +232,8 @@ export function pineGeometry(seed = 0, far = false) {
 }
 
 /** A cypress: a slim flame of tufts, drawn to a point. */
-export function cypressGeometry(seed = 0, far = false) {
+export function cypressGeometry(seed = 0, level = 0) {
+  const far = level > 0, sketch = level > 1;
   const rand = seeded(777 + seed * 53);
   const B = plantBuilder();
   const W = 0.056 + 0.01 * rand(), balls = [];
@@ -237,7 +244,7 @@ export function cypressGeometry(seed = 0, far = false) {
   const field = crownField(balls, 0.008);
   const tone = (p, n) => Math.max(0, Math.min(1, 0.3 + 0.3 * p[1] + 0.2 * (n[1] + 0.2) + 0.12 * Math.sin(p[1] * 37 + Math.atan2(p[2], p[0]) * 3)));
   // seated from the axis, not from one middle: each clump walks out level from its own height
-  dressCrown(B, { field, centre: [0, 0.5, 0], axis: [0.05, 0.96], reach: 0.55, size: far ? 0.05 : 0.033, taper: (p) => 1 - 0.62 * Math.max(0, (p[1] - 0.55) / 0.45), gap: far ? 0.74 : 0.72, net: far ? [7, 6] : [14, 9], inset: far ? 0.05 : 0.35, tone, species: SPECIES.cypress, tries: far ? 500 : 3000, marks: () => (far ? 0 : 0.12) }, rand);
+  dressCrown(B, { field, centre: [0, 0.5, 0], axis: [0.05, 0.96], reach: 0.55, size: sketch ? 0.075 : far ? 0.05 : 0.033, taper: (p) => 1 - 0.62 * Math.max(0, (p[1] - 0.55) / 0.45), gap: sketch ? 0.95 : far ? 0.74 : 0.72, net: sketch ? [5, 5] : far ? [7, 6] : [14, 9], inset: far ? 0.05 : 0.35, tone, species: SPECIES.cypress, tries: far ? 500 : 3000, marks: () => (far ? 0 : 0.12) }, rand);
   B.limb([{ p: [0, -0.03, 0], r: 0.014 }, { p: [0, 0.09, 0], r: 0.012 }], 0.4, rand());
   return B.finish();
 }
