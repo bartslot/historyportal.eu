@@ -910,19 +910,35 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       }
       return;
     }
-    const at = (k, f, y) => { const a = (k / K) * Math.PI * 2; return P(u + Math.cos(a) * rr[k] * f, v + Math.sin(a) * rr[k] * f, y); };
-    const levels = [[0.55, y0 + hh * 0.05, low], [1.0, y0 + hh * 0.38, colour], [0.85, y0 + hh * 0.68, colour], [0.45, y0 + hh * 0.92, top]];
-    const rings = levels.map(([f, y]) => Array.from({ length: K }, (_, k) => at(k, f, y)));
-    const foot = P(u, v, y0), apex = P(u, v, y0 + hh);
+    // step 11: an irregular bush of three or four clumps (a big one and smaller ones leaning out from it at their own
+    // heights), not one egg (Mac step 10); all shaded as one ball about the bush's middle, so the light runs over the
+    // whole bush and the wash's pen goes round its silhouette only, the clumps show in its outline and in the colour
     const centre = P(u, v, y0 + hh * 0.45);
     roundAbout = [centre[0], centre[1], centre[2], r / Math.max(0.3, hh * 0.5)];
-    for (let k = 0; k < K; k++) {
-      const j = (k + 1) % K;
-      const out = sub(rings[1][k], foot);
-      tri(rings[0][k], rings[0][j], foot, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
-      for (let q = 0; q < 3; q++) quad(rings[q][k], rings[q][j], rings[q + 1][j], rings[q + 1][k], [out[0], q - 0.5, out[2]], levels[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
-      tri(rings[3][k], rings[3][j], apex, [0, 1, 0], top, 0, MAT.foliage);
-      // step 7: no pen strokes round its waist (they read as loose strokes across the leaves): the wash outlines it
+    // its own stream (from where it stands), so the house's draws after it stay as they were, near and far alike
+    const rb = seeded(Math.floor(Math.abs(u) * 977 + Math.abs(v) * 131 + r * 7919) + 17);
+    const n = 4 + (rb() < 0.5 ? 1 : 0);
+    const a0 = rb() * 6.283;
+    const clumps = [[0, 0, 0.66, 0.88 + 0.12 * rb()]];
+    for (let q = 1; q < n; q++) {
+      const a = a0 + (q / (n - 1)) * 5.2 + rb() * 0.7, d = r * (0.42 + 0.3 * rb());
+      clumps.push([Math.cos(a) * d, Math.sin(a) * d, 0.42 + 0.2 * rb(), 0.45 + 0.45 * rb()]);
+    }
+    const Kc = 8;
+    for (const [du, dv, cr, ch] of clumps) {
+      const rc = r * cr, hc = hh * ch, ph3 = rb() * 6.283;
+      const rk = Array.from({ length: Kc }, (_, k) => { const a = (k / Kc) * Math.PI * 2; return rc * (1 + 0.16 * Math.sin(2 * a + ph3) + 0.1 * Math.sin(3 * a + ph)); });
+      const at2 = (k, f, y) => { const a = (k / Kc) * Math.PI * 2 + ph3; return P(u + du + Math.cos(a) * rk[k] * f, v + dv + Math.sin(a) * rk[k] * f, y); };
+      const lv = [[0.6, y0 + hc * 0.04, low], [1.0, y0 + hc * 0.42, colour], [0.62, y0 + hc * 0.86, top]];
+      const rg = lv.map(([f, y]) => Array.from({ length: Kc }, (_, k) => at2(k, f, y)));
+      const ft = P(u + du, v + dv, y0), ap = P(u + du, v + dv, y0 + hc);
+      for (let k = 0; k < Kc; k++) {
+        const j = (k + 1) % Kc;
+        const out = sub(rg[1][k], ft);
+        tri(rg[0][k], rg[0][j], ft, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
+        for (let q = 0; q < 2; q++) quad(rg[q][k], rg[q][j], rg[q + 1][j], rg[q + 1][k], [out[0], q - 0.5, out[2]], lv[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
+        tri(rg[2][k], rg[2][j], ap, [0, 1, 0], top, 0, MAT.foliage);
+      }
     }
     roundAbout = null;
   };

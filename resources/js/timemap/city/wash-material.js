@@ -422,6 +422,14 @@ void main() {
   }
 
   if (leaf) {
+    // step 11: near, the leaves in small clumps: a two-scale noise anchored in the world, lighter on a clump's crown and
+    // deeper in the hollows between, fading out by 90 m (a far crown is a wash)
+    float lsee = 1.0 - smoothstep(45.0, 90.0, dist);
+    if (lsee > 0.0) {
+      vec2 lq = vWorld.xz * 3.2 + vWorld.y * vec2(2.4, -1.9);
+      float cl = vnoise(lq) * 0.6 + vnoise(lq * 2.3 + 3.1) * 0.4;
+      col *= 1.0 + lsee * (0.2 * (cl - 0.5) - 0.14 * smoothstep(0.62, 0.85, 1.0 - cl));
+    }
     // the pen goes round the crown where it turns away from the eye: an outline on the silhouette (and where one lobe
     // stands in front of another), never strokes across the leaves. Near only; far a crown is a wash.
     float facing = abs(dot(fn, normalize(uEye - vWorld)));
