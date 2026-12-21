@@ -175,13 +175,17 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
   const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
   add('yards', { type: 'fill', paint: { 'fill-color': YARD, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
-  add('yard_gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.6), 'fill-antialias': false } });
+  // step 10: the gardens' straight edges were the plan's polygon edges, hard against the yards and the country (Mac step 9,
+  // "exposed parcel masks"); a wide blurred stroke of the same wash along each outline feathers the edge half in, half out
+  const feather = (o) => ({ type: 'line', paint: { 'line-color': GARDEN, 'line-opacity': yardFade(o),
+    'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 3, 16.5, 16, 18, 40], 'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 14, 3, 16.5, 16, 18, 40] } });
+  add('yard_gardens', [{ type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.5), 'fill-antialias': false } }, feather(0.3)]);
   // step 9: over them, from the mid view in, their beds (gardenPattern), fading out again close to the ground
   try {
     if (data.yard_gardens && !map.hasImage('m0-beds')) map.addImage('m0-beds', gardenPattern(), { pixelRatio: 2 });
     if (map.getSource('m0-yard_gardens')) {
-      map.addLayer({ id: 'm0-yard_gardens-beds', source: 'm0-yard_gardens', type: 'fill', minzoom: 15.2, paint: { 'fill-pattern': 'm0-beds',
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.2, 0, 16.0, 0.75, 18.0, 0.75, 19.0, 0.4], 'fill-antialias': false } }, before);
+      map.addLayer({ id: 'm0-yard_gardens-beds', source: 'm0-yard_gardens', type: 'fill', minzoom: 16.6, paint: { 'fill-pattern': 'm0-beds',
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.6, 0, 17.4, 0.6, 18.0, 0.6, 19.0, 0.35], 'fill-antialias': false } }, before);   // step 10: from 16.6 (the stripes read as a grid in the mid view)
       ids.push('m0-yard_gardens-beds');
     }
   } catch (_) { /* no pattern: the plain wash stays */ }
@@ -196,7 +200,7 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
     }
   }
   add('street', { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } });
-  add('gardens', { type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': fadeIn(0.7) } });
+  add('gardens', [{ type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.32, 16.5, 0.4, 18, 0.7] } }, feather(0.3)]);
   add('squares', [
     { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } },
     { type: 'line', paint: { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] } },
