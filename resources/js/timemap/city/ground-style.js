@@ -270,6 +270,20 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   // step 12: the ground the plan keeps free (scarps, unknown ground: plan.json rough) grown over, in the gardens' wash and
   // as softly edged; bare, the pale paper showed through as a white patch among the yards (Mac step 10, mid view)
   add('rough', [{ type: 'fill', paint: { 'fill-color': GARDEN, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, feather(0.3)]);
+  // step 12: the roads out of town, the plan's streets carried on past its edge to the farms and hamlets round it
+  // (plan.json roads); without them the outer houses stood in the fields cut off from the city (Mac step 10). A dusty
+  // track about 6 m wide with a faint pen line along each side, under the far roofs
+  if (data.roads) {
+    const W = (m) => ['interpolate', ['exponential', 2], ['zoom'], 12.8, m * 0.122, 19, m * 9];
+    add('roads', [
+      { type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': INK, 'line-opacity': fadeIn(0.22), 'line-width': W(7.2), 'line-blur': 0.4 } },
+    ]);
+    if (map.getSource('m0-roads')) {
+      map.addLayer({ id: 'm0-roads-dust', source: 'm0-roads', type: 'line', minzoom: 12.8, layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': hex(DIRT), 'line-opacity': fadeIn(0.9), 'line-width': W(6), 'line-blur': 0.3 } }, before);
+      ids.push('m0-roads-dust');
+    }
+  }
   add('squares', [
     { type: 'fill', paint: { 'fill-color': hex(PAVING), 'fill-opacity': fadeIn(0.96) } },
     { type: 'line', paint: { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] } },
@@ -349,6 +363,6 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
   };
 }

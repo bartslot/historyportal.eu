@@ -372,7 +372,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const kxl = kx, kyl = ky;
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
     for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
-    const keepOut = opts.water ? waterKeepOut(opts.water, local, [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH]) : null;
+    const box = [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH];
+    const wet = opts.water ? waterKeepOut(opts.water, local, box) : null;
+    // step 12: and none on the roads out of town (plan.json roads): a house 7 m or more from the road's middle
+    const roads = data.roads?.coordinates?.length
+      ? waterKeepOut({ features: [{ properties: { kind: 'river' }, geometry: data.roads }] }, local, box, 3) : null;
+    const keepOut = wet && roads ? (x, z) => wet(x, z) || roads(x, z) : wet ?? roads;
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;

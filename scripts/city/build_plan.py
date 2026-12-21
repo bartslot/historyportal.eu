@@ -148,6 +148,56 @@ def wobble(g, amp=3.2, step=7.0):
     return unary_union(parts).buffer(0) if parts else g
 
 
+SRC_PATH = []   # the source being built (its folder holds the city's water.geojson)
+
+
+def outer_roads(lines, extent, houses, water=None, length=1100.0, step=20.0, min_gap=70.0):
+    """Step 12: roads from the plan out into the town round it. Every main street and street whose end lies near the
+    plan's edge, heading out of it, runs on as a country road: on from its end along its last heading, turning slowly by
+    a smooth noise of where it is (no random stream: the same plan gives the same roads), for up to `length` metres; it
+    stops at water, where it would come back into the plan, or within min_gap of a road already laid (the next joins
+    the town by its own way). Not traced: the roads out of the city are on no plan here; they carry the plan's own
+    streets on so the town beyond (resources/js/timemap/city/far-roofs.js, which lines them) hangs together with it
+    (Astra step 10: \"settlement patches round an isolated centre, continuous roads weak\"). Returns [LineString]."""
+    edge = extent.boundary
+    roads, ends = [], []
+    for kind, w, ln in lines:
+        if kind not in ('main', 'street') or ln.length < 40:
+            continue
+        co = list(ln.coords)
+        for a, b in ((co[-2], co[-1]), (co[1], co[0])):
+            p = Point(b)
+            if edge.distance(p) > 60:
+                continue
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(dx, dy) or 1.0
+            ends.append((b, math.atan2(dy, dx), kind))
+    # mains first, then longer reach out of the plan first
+    ends.sort(key=lambda e: (e[2] != 'main', -edge.distance(Point(e[0]))))
+    for (x, y), h, kind in ends:
+        ahead = Point(x + math.cos(h) * 50, y + math.sin(h) * 50)
+        if extent.buffer(-5).contains(ahead):
+            continue                                      # an end that turns back into the plan
+        pts = [(x, y)]
+        travelled = 0.0
+        while travelled < length:
+            n = math.sin(x / 190.0 + y / 260.0) * 0.6 + math.sin(y / 120.0 - x / 330.0 + 1.7) * 0.4
+            h += n * 0.09
+            x, y = x + math.cos(h) * step, y + math.sin(h) * step
+            q = Point(x, y)
+            if travelled > 60 and extent.contains(q):
+                break
+            if water is not None and water.contains(q):
+                break
+            if any(r.distance(q) < min_gap for r in roads) and travelled > 40:
+                break
+            pts.append((x, y))
+            travelled += step
+        if travelled >= 200:
+            roads.append(LineString(pts).simplify(1.0))
+    return roads
+
+
 def walk(c, out):
     if isinstance(c[0], (int, float)):
         out.append(c)
@@ -339,6 +389,17 @@ def build(fc, proj, seed):
     # as a white patch among the yards (Mac step 10, mid view, the Carinae scarp north of the Colosseum): painted with the
     # gardens' wash, as a grown-over slope, its outline wandering as the kitchen gardens' do
     kp_paint = wobble(kp.intersection(extent).difference(houses.buffer(1.0)).difference(street.buffer(0.5)).difference(lm.buffer(1.0)).buffer(-1.5)).simplify(1.6) if not kp.is_empty else Polygon()
+    # step 12: country roads carrying the plan's streets out into the town round it (outer_roads); the city's water from
+    # water.geojson next to the source (its areas and its river lines, 15 m wide)
+    water_g = None
+    wpath = os.path.join(os.path.dirname(SRC_PATH[0]), 'water.geojson') if SRC_PATH else None
+    if wpath and os.path.exists(wpath):
+        wparts = []
+        for f in json.load(open(wpath)).get('features', []):
+            g = to_m(shape(f['geometry']))
+            wparts.append(g if g.geom_type in ('Polygon', 'MultiPolygon') else g.buffer(15.0))
+        water_g = unary_union(wparts).buffer(0) if wparts else None
+    roads = outer_roads(lines, extent, houses, water_g) if not extent.is_empty else []
     edge_bands = []
     if not extent.is_empty:
         cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
@@ -408,7 +469,7 @@ def build(fc, proj, seed):
             views[npr['name']]['fov'] = float(npr['fov'])
     return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
-                edge_bands=edge_bands, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
+                edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing)
 
 
@@ -466,6 +527,7 @@ def main():
     if not os.path.exists(src):
         sys.exit(f'missing {src}')
     fc, proj = load(src)
+    SRC_PATH[:] = [src]
     seed = a.seed if a.seed is not None else int(fc.get('seed', 7))
     b = build(fc, proj, seed)
     ref = os.path.join(d, 'reference.json')
@@ -488,6 +550,7 @@ def main():
         'carriageway': G(poly_only(b['carriage'], 0.3)),
         'kerb': G(_lines_of(b['kerb'], 0.4)),
         'squares': G(poly_only(b['squares'])),
+        **({'roads': G(MultiLineString([list(r.coords) for r in b['roads']]))} if b['roads'] else {}),   # step 12: country roads out of the plan
         'gardens': G(poly_only(b['gardens'])),
         'yards': G(poly_only(b['yards'], 0.3)),
         **({} if b['rough'].is_empty else {'rough': G(poly_only(b['rough'], 0.5))}),   # step 12: the keep_out ground, grown over
