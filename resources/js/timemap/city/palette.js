@@ -79,9 +79,9 @@ export const sunDir = (sun = SUN) => {
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 2.1,       // street-side roof line (2-2.5 px near, as the look target's pen)
-  corner: 1.6,     // block corner, shop lintels
-  side: 1.7,       // other exposed top edges
+  eave: 1.65,      // street-side roof line (step 12: 2.1 read 3-4 px on the near eaves, Astra asked 20-30 % less)
+  corner: 1.3,     // block corner, shop lintels (step 12: 1.6 read 3 px on the near corners, 15-25 % less)
+  side: 1.4,       // other exposed top edges (step 12: with the eaves, 1.7)
   ridge: 1.1,
   frame: 0.85,     // near: the mouth of a window or a shop, its stone surround
   fine: 0.7,       // near-ring detail: lattices, shutter battens, balcony rails
