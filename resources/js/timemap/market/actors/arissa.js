@@ -11,6 +11,9 @@ const HIPS = 'mixamorigHips';
 /** Mixamo exports name bones mixamorig:, mixamorig1:, mixamorig2: ... (colon dropped on load). Arissa's are mixamorig. */
 export const canonicalBone = (name) => name.replace(/^mixamorig\d*:?/, 'mixamorig');
 
+/** The outermost hips bone under a root. */
+export const hipsOf = (root) => { let h = null; root.traverse((o) => { if (!h && o.isBone && canonicalBone(o.name) === HIPS) h = o; }); return h; };
+
 /**
  * A clip ready for Arissa: bone prefixes made hers, the hips' ground travel taken out (the simulation moves
  * her), and its stride length kept in userData.strideSpeed (m/s at her size) so the walk can match the feet.
@@ -73,7 +76,6 @@ export async function loadArissa(urls, loader = new FBXLoader()) {
   // One pose: her four skeletons are nested in the file (body > cloak > weapons > skirt), so the skirt's and
   // cloak's bones already follow the body's; copying the pose onto them as well stretched the skirt 6 m high.
   // the mixer's root is the body's own hips, so a bone name finds that skeleton and not one of the other three
-  const hipsOf = (root) => { let h = null; root.traverse((o) => { if (!h && o.isBone && canonicalBone(o.name) === HIPS) h = o; }); return h; };
   const herHipY = hipsOf(raw)?.position.y ?? 0;
   const mixer = new THREE.AnimationMixer(body.skeleton.bones.find((b) => canonicalBone(b.name) === HIPS) ?? body.skeleton.bones[0]);
   const actions = new Map();

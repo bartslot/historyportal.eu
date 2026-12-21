@@ -14,6 +14,7 @@ import { createAwning } from './physics/awning.js';
 import { createDust } from './physics/dust.js';
 import { createReadout } from './metrics.js';
 import { loadArissa } from './actors/arissa.js';
+import { loadPeasants } from './actors/peasants.js';
 
 // Timber, linen and the paper the city is washed on: placeholders until the History Lines wash is applied.
 const TIMBER = 0x8a6a48, LINEN = 0xe9dfc8, RED_CLOTH = 0xa8382c;
@@ -144,6 +145,14 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
     if (g) { g.children[0].visible = false; g.add(a.object); }
   }).catch((e) => console.warn('[market] Arissa left as a stand-in', e));
 
+  // The others get bodies too when their files are staged (arissa.json `peasants`); without them they stay capsules.
+  let peasants = null;
+  const people = new Map();   // actor id -> its peasant
+  if (arissaUrls?.peasants?.length) loadPeasants(arissaUrls.peasants, arissaUrls.clips ?? {}, layout.seed).then((p) => {
+    if (disposed) { p.dispose(); return; }
+    peasants = p;
+  }).catch((e) => console.warn('[market] the others left as stand-ins', e));
+
   // ── Ground: market metres to the street group's metres, on the city's own heights ──
   let ground = null;   // (x, z) -> y in the root's frame
   const attach = ({ local, baseElevation, groundAt }) => {
@@ -200,13 +209,18 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
         // the clip runs on the same part-step that places her body, or a planted foot trembles at 120 Hz
         arissa.update((steps + alpha - lastAlpha) * CLOCK.physicsDt, Math.hypot(a.vel[0], a.vel[1]));
       }
+      if (a.id !== layout.hero.id && peasants) {
+        let p = people.get(a.id);
+        if (!p) { p = peasants.spawn(); people.set(a.id, p); m.children[0].visible = false; m.add(p.object); }
+        p.update((steps + alpha - lastAlpha) * CLOCK.physicsDt, Math.hypot(a.vel[0], a.vel[1]));
+      }
       // a puff of dust at each stride (every ~0.7 m walked)
       const speed = Math.hypot(a.vel[0], a.vel[1]);
       const ph = (heelPhase.get(a.id) ?? 0) + speed * CLOCK.physicsDt * steps;
       if (ph > 0.7) { dust.heelStrike(x, z, Math.min(1, speed / 1.3) * 0.5, 2); heelPhase.set(a.id, ph - 0.7); } else heelPhase.set(a.id, ph);
     }
     lastAlpha = alpha;
-    for (const [id, m] of bodies) if (!seen.has(id)) { root.remove(m); bodies.delete(id); }
+    for (const [id, m] of bodies) if (!seen.has(id)) { root.remove(m); bodies.delete(id); people.get(id)?.dispose(); people.delete(id); }
     const camera = new THREE.Camera();
     camera.projectionMatrix.copy(projection);
     renderer.resetState();
@@ -222,6 +236,8 @@ export function createMarket({ container, map, layout = layoutJson, arissa: aris
     dispose() {
       disposed = true;
       arissa?.dispose();
+      for (const p of people.values()) p.dispose();
+      peasants?.dispose();
       document.removeEventListener('visibilitychange', onVisible);
       unsubscribe?.();
       band.dispose();
