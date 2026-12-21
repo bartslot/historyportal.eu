@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { buildHouse, seeded, lotMetrics } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q } from './wash-material.js';
 import { createInkMesh } from './ink-lines.js';
-import { createTreeMeshes, drawnPine, drawnCypress } from './trees.js';
+import { createTreeMeshes } from './trees.js';
+import { pineGeometry, cypressGeometry, bushGeometry } from './foliage.js';
+import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
@@ -35,6 +37,8 @@ export const RING_EDGE_M = 170;
 export const RING_MERGE = 12;
 /** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
 export const TREE_NEAR = 95;
+/** How many different plants of a species stand in a town, so no two neighbours are alike. */
+const PLANT_SEEDS = { pine: 3, cypress: 2 };
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
 export const TREE_BEHIND = 40;
 /** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
@@ -319,8 +323,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const nearMaterial = createWashMaterial(uniforms);
   const backTiles = [];
   let backInk = null, backEdges = 0;
+  let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
   if (lots.length) {
     const houses = lots.map((_, i) => build(i, 0, false));
+    farShrubs = houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
     // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull()); the back houses in
     // the yards in tiles of their own, bigger, which street views leave out (cull)
     const byTile = new Map(), byBack = new Map();
@@ -412,7 +418,26 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     antefix: createPiecePool(antefixGeometry(), nearMaterial, 'roof.antefix', 256),
     box: createPiecePool(boxGeometry(), nearMaterial, 'box', 2048),
   };
+  // drawn plants (foliage.js): the bushes of the courts here, the trees below, in one material of their own
+  const leafMaterial = createLeafMaterial(uniforms);
+  const plantPool = (g, name) => { const p = createPiecePool(g, leafMaterial, name, 64); p.object.renderOrder = 1; return p; };
+  pools.bushA = plantPool(bushGeometry(0), 'bush-a');
+  pools.bushB = plantPool(bushGeometry(1), 'bush-b');
+  pools.smallTree = plantPool(bushGeometry(2, true), 'small-tree');
   for (const p of Object.values(pools)) group.add(p.object);
+  // the courts beyond the near ring: the same plants in a dozen clumps
+  const farPools = { bush: plantPool(bushGeometry(0, false, true), 'bush-far'), smallTree: plantPool(bushGeometry(2, true, true), 'small-tree-far') };
+  for (const p of Object.values(farPools)) group.add(p.object);
+  // view: as in fillTrees; a view along the ground sees no court far behind it or past the thinning of the trees
+  const fillFarShrubs = (view = null) => {
+    const shown = farShrubs.filter((_, i) => {
+      if (flags[i]) return false;
+      const x = lots[i].cx - (view?.eye[0] ?? 0), z = lots[i].cz - (view?.eye[1] ?? 0);
+      return !view || (x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND && Math.hypot(x, z) < TREE_THIN);
+    });
+    for (const k of Object.keys(farPools)) farPools[k].fill(shown.map((s) => s[k]));
+  };
+  fillFarShrubs();
   // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
   const kit = opts.kit ?? null;
   const KIT_POTS = ['amphora', 'dolium', 'bowl'];
@@ -421,9 +446,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const WHITE = { r: 1, g: 1, b: 1 };
   // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
   const fillTrees = (focus, view = null) => {
-    if (!kitIn) return [];
-    const lists = { pine0: [], pine2: [], cypress0: [], cypress2: [] };
-    const ink = [];
+    if (!kitIn) return;
+    const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
     placed.forEach((t, i) => {
       if (view && ((t.x - view.eye[0]) * view.forward[0] + (t.z - view.eye[1]) * view.forward[1] < -TREE_BEHIND
         || Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_FAR)) return;
@@ -432,20 +456,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
       const sp = t.species === 'cypress' ? 'cypress' : 'pine';
       const nearTree = focus && Math.hypot(t.x - focus[0], t.z - focus[1]) < TREE_NEAR;
-      const pool = treePools[`${sp}${nearTree ? 0 : 2}`];
-      const k = Math.max(1, t.height_m || 10) / (pool.height || 12);
+      const key = `${sp}-${i % PLANT_SEEDS[sp]}${nearTree ? '' : '-far'}`;
+      const k = Math.max(1, t.height_m || 10);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
-      place(lists[`${sp}${nearTree ? 0 : 2}`], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
-      // near, the tree's pen lines (trees.js), turned and scaled as the tree is
-      if (nearTree) {
-        for (const e of pool.ink) {
-          ink.push(t.x + e[0] * c - e[2] * sn, t.y + e[1] * k, t.z + e[0] * sn + e[2] * c,
-            t.x + e[3] * c - e[5] * sn, t.y + e[4] * k, t.z + e[3] * sn + e[5] * c, e[6]);
-        }
-      }
+      place(lists[key], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
     });
-    for (const key of Object.keys(lists)) treePools[key].pool.fill([lists[key]]);
-    return ink;
+    for (const key of Object.keys(lists)) treePools[key].fill([lists[key]]);
   };
   const applyKit = () => {
     if (kitIn || !kit?.ready) return false;
@@ -455,12 +471,11 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       pools[name] = createPiecePool(g, nearMaterial, `kit.${name}`, 128);
       group.add(pools[name].object);
     }
-    // the trees are drawn ones (trees.js); they join with the kit so the town changes over once
-    for (const sp of ['pine', 'cypress']) for (const lod of [0, 2]) {
-      const g = sp === 'pine' ? drawnPine(lod) : drawnCypress(lod);
-      const pool = createPiecePool(g, nearMaterial, `tree.${sp}.${lod}`, 256);
-      treePools[`${sp}${lod}`] = { pool, height: g.userData.height, ink: g.userData.ink };
-      group.add(pool.object);
+    // the trees are drawn ones (foliage.js); they join with the kit so the town changes over once
+    for (const [sp, make] of [['pine', pineGeometry], ['cypress', cypressGeometry]]) for (let seed = 0; seed < PLANT_SEEDS[sp]; seed++) for (const far of [false, true]) {
+      const key = `${sp}-${seed}${far ? '-far' : ''}`;
+      treePools[key] = plantPool(make(seed, far), key);
+      group.add(treePools[key].object);
     }
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }   // the built trees make way
     meshes.length = 0;
@@ -488,7 +503,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true }) => {
     const joined = applyKit();
     if (!enabled || !lots.length) {
-      if (near.focus) { clearNear(); fillTrees(null); }
+      if (near.focus) { clearNear(); fillTrees(null); fillFarShrubs(); }
       return false;
     }
     if (joined) near.focus = null;
@@ -517,7 +532,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     });
     flagTex.needsUpdate = true;
     near.houses = houses.length;
-    const treeInk = fillTrees(f, { eye, forward });
+    fillTrees(f, { eye, forward });
+    fillFarShrubs({ eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
     near.triangles = g.userData.triangles;
@@ -525,10 +541,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     near.mesh.frustumCulled = false;
     near.mesh.name = 'houses-near';
     group.add(near.mesh);
-    const houseSegs = inkOf(houses);
-    const segs = new Float32Array(houseSegs.length + treeInk.length);
-    segs.set(houseSegs);
-    segs.set(treeInk, houseSegs.length);
+    const segs = inkOf(houses);
     near.edges = segs.length / 7;
     near.ink = createInkMesh(segs, uniforms);
     near.ink.name = 'ink-near';
@@ -574,7 +587,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   }).filter((t) => t.set || !underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)));
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
-  const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.pool.triangles(), 0) : builtTreeTris);
+  const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
   const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
@@ -582,10 +595,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
-    const pieceTriangles = Object.values(pools).reduce((s, p) => s + p.triangles(), 0);
-    const pieceCalls = Object.values(pools).filter((p) => p.count > 0).length;
+    const pieceTriangles = [...Object.values(pools), ...Object.values(farPools)].reduce((s, p) => s + p.triangles(), 0);
+    const pieceCalls = [...Object.values(pools), ...Object.values(farPools)].filter((p) => p.count > 0).length;
     const treeTris = treeTriangles();
-    const treeCalls = kitIn ? Object.values(treePools).filter((t) => t.pool.count > 0).length : meshes.length;
+    const treeCalls = kitIn ? Object.values(treePools).filter((t) => t.count > 0).length : meshes.length;
     return {
       houses: lots.length,
       nearHouses: near.houses,
@@ -608,8 +621,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     cull,
     dispose() {
       clearNear();
-      for (const p of Object.values(pools)) p.dispose();
-      for (const t of Object.values(treePools)) t.pool.dispose();
+      for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();
+      for (const t of Object.values(treePools)) t.dispose();
       flagTex.dispose();
       groundTex.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });

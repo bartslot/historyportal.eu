@@ -90,3 +90,16 @@ export const INK_WEIGHTS = {
 
 /** A hex colour as a THREE.Color in linear working space. */
 export const linear = (hex) => new THREE.Color(hex);
+/** The wash of drawn foliage, deep shade to full light, a row per species (leaf-material.js SPECIES): read off the look target. */
+export const LEAF_RAMPS = [
+  ['#7d7434', '#a39c4d', '#c3ba60', '#dfd27c'],   // umbrella pine
+  ['#454a26', '#636a35', '#828648', '#a5a561'],   // cypress
+  ['#6d6c36', '#a19c58', '#cbc070', '#e2d98c'],   // bush
+  ['#6b4a38', '#9a7150', '#bd8f63', '#d6b084'],   // bark
+];
+/** The pen of drawn foliage: nearly black, as the target's trees are inked. */
+export const LEAF_INK = '#2a1c11';
+/** The sky's wash where it pooled, the paper of a cloud, and the thin line where the wash dried against it. */
+export const SKY_BLUE = '#a9d6f5';
+export const CLOUD_WHITE = '#fdfbf6';
+export const CLOUD_LINE = '#9fbfd6';
