@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { soup, place, createPiecePool } from './pieces/geometry.js';
 import { MAT, createWashMaterial, createCityUniforms } from './wash-material.js';
 import { createInkMesh } from './ink-lines.js';
-import { STONE, SAND, INK_WEIGHTS } from './palette.js';
+import { STONE, SAND, INK, INK_WEIGHTS } from './palette.js';
 
 // An amphitheatre built by code for the city look: the Colosseum as the look target draws it. The facade
 // is ONE piece, a bay (pier, arch ring with its dark passage, engaged half-column and entablature band,
@@ -238,3 +238,217 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
   };
   return group;
 }
+
+// ── The far icon ────────────────────────────────────────────────────────────────────────────────────────────
+// Far out on the lesson map the Colosseum is a SIGN of Rome, drawn the way the chart draws its mountains: a small
+// pen-and-wash picture seen from a little above, a bold dark outline round it. Bart 12-21: the true building held at
+// 90 px read as a pale ring from straight above, no ink, covering the coast. This is the same building in few strokes:
+// the oval drum with its three arcades (`bays` arches a tier, dark mouths) and the attic, the bowl and the arena seen
+// over the rim. It is drawn in screen space by map-landmarks.js (an orthographic camera tilted to a fixed view from
+// above), so its outline and arches keep their weight in pixels at any zoom.
+//
+// Frame as buildAmphitheatre's: metres, y up, the long axis along z, centre at the origin, ground at y = 0. The walls
+// are drawn `heightScale` times their real height (a drawn sign stands taller than life, as the chart's peaks do);
+// map-landmarks.js scales y back towards 1 as the icon becomes the building near its real size.
+
+/**
+ * The far icon's wash fades out on the pixels the building's wash fades in on: both drop a pixel by the same screen hash
+ * and uFade, so with the icon's uFade at s and the building's at 1 - s each pixel of the crossing is one or the other.
+ * (The pens keep the same pixels as the wash and also cross by their opacity.)
+ */
+const invertFade = (material) => {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;', 'if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;');
+  };
+  material.customProgramCacheKey = () => 'far-icon-fade';
+  return material;
+};
+
+const FAR_DARK = '#a68a6c';     // a step lighter than palette OPENING: at a few pixels a mouth darker than this reads as a hole in the map
+
+/**
+ * @param {{length_m?: number, width_m?: number, height_m?: number, bays?: number, heightScale?: number}} [size]
+ * @param {ReturnType<typeof createCityUniforms>} [uniforms] the icon's own (an orthographic camera: uMPerW 0, uCenterW 1)
+ * @returns {THREE.Group} userData: {triangles, edges, heightScale, dispose()}; children 'amphitheatre-far-wash', '-outline', '-ink' (their opacity: uOpacity)
+ */
+export function buildAmphitheatreFar(size = {}, uniforms = createCityUniforms()) {
+  const a = (size.length_m ?? 188) / 2, b = (size.width_m ?? 156) / 2;
+  const heightScale = size.heightScale ?? 2.1;
+  const H = (size.height_m ?? 48) * heightScale, n = size.bays ?? 16;
+  const levels = STOREYS.map((y) => (y * H) / 48);
+  const pts = ellipsePoints(a, b, n);
+  const stone = new THREE.Color(STONE), sand = new THREE.Color(SAND), dark = new THREE.Color(FAR_DARK);
+  const pos = [], nor = [], col = [], hgt = [], segs = [];
+  let tris = 0;
+  const push = (p, q, r, c, hint) => {
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (m[0] * hint[0] + m[1] * hint[1] + m[2] * hint[2] < 0) { [q, r] = [r, q]; m = m.map((x) => -x); }
+    const l = Math.hypot(...m) || 1;
+    for (const t of [p, q, r]) { pos.push(...t); nor.push(m[0] / l, m[1] / l, m[2] / l); col.push(c.r, c.g, c.b); hgt.push(Math.max(0, t[1])); }
+    tris++;
+  };
+  const quad = (p, q, r, s, c, hint) => { push(p, q, r, c, hint); push(p, r, s, c, hint); };
+  const line = (p, q, w) => segs.push(p[0], p[1], p[2], q[0], q[1], q[2], w);
+  const grey = (g) => stone.clone().multiplyScalar(g);
+
+  // the drum: one flat face a bay, the arches laid on it a little proud, so each mouth is a clean dark shape
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    let out = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
+    if (out[0] * mid[0] + out[1] * mid[1] < 0) out = [-out[0], -out[1]];
+    const hint = [out[0], 0, out[1]];
+    // a point on this bay's face: u 0..1 from p to q, y up, d metres out of the face
+    const at = (u, y, d = 0) => [p[0] + (q[0] - p[0]) * u + out[0] * d, y, p[1] + (q[1] - p[1]) * u + out[1] * d];
+    quad(at(0, 0), at(1, 0), at(1, H), at(0, H), stone, hint);
+    const INK_OUT = 0.6;
+    for (let k = 0; k < 3; k++) {
+      const y0 = levels[k], y1 = levels[k + 1], th = y1 - y0;
+      const foot = y0 + (k === 0 ? 0 : 0.12 * th), apex = y1 - 0.14 * th;
+      const hw = 0.27, r = hw * len, spring = Math.max(foot + 0.2 * th, apex - r);
+      const outline = [];
+      const lift = 0.35;
+      // the mouth: a rectangle to the springing line, then the round head (as a fan from its centre)
+      quad(at(0.5 - hw, foot, lift), at(0.5 + hw, foot, lift), at(0.5 + hw, spring, lift), at(0.5 - hw, spring, lift), dark, hint);
+      const SEG = 5;
+      for (let s = 0; s <= SEG; s++) {
+        const t = Math.PI - (s / SEG) * Math.PI;
+        outline.push([0.5 + Math.cos(t) * hw, spring + Math.sin(t) * (apex - spring)]);
+      }
+      for (let s = 0; s < SEG; s++) push(at(0.5, spring, lift), at(outline[s][0], outline[s][1], lift), at(outline[s + 1][0], outline[s + 1][1], lift), dark, hint);
+      // ink: up the left jamb, round the head, down the right; the course at the tier's top and the parapet the upper arches stand on
+      const ring = [[0.5 - hw, foot], ...outline, [0.5 + hw, foot]];
+      for (let s = 0; s + 1 < ring.length; s++) line(at(ring[s][0], ring[s][1], INK_OUT), at(ring[s + 1][0], ring[s + 1][1], INK_OUT), WEIGHT_FAR.arch);
+      if (k > 0) line(at(0, foot, INK_OUT), at(1, foot, INK_OUT), WEIGHT_FAR.sill);
+      line(at(0, y1, INK_OUT), at(1, y1, INK_OUT), WEIGHT_FAR.course);
+    }
+    // the attic: a small dark window in every other bay, and the cornice
+    if (i % 2 === 0) {
+      const y = levels[3] + (H - levels[3]) * 0.38, h2 = (H - levels[3]) * 0.24;
+      quad(at(0.42, y, 0.35), at(0.58, y, 0.35), at(0.58, y + h2, 0.35), at(0.42, y + h2, 0.35), dark, hint);
+    }
+    line(at(0, H, INK_OUT), at(1, H, INK_OUT), WEIGHT_FAR.rim);
+    line(at(0, 0, INK_OUT), at(1, 0, INK_OUT), WEIGHT_FAR.rim);
+  }
+
+  // the bowl over the rim: the walk on the wall's top, the inner wall in shade, the seats falling to the arena
+  const m = n * 2;
+  // the bowl is drawn shallow (the arena half way up the wall), so the sand shows over the rim from a sign's low view
+  const arenaIn = Math.min(a, b) * 0.69;
+  const rings = [
+    [0, H, null], [3, H, grey(1.03)], [4.5, H * 0.92, grey(0.78)], [16, H * 0.84, grey(0.95)],
+    [arenaIn * 0.6, H * 0.68, grey(0.9)], [arenaIn - 3, H * 0.6, grey(0.86)], [arenaIn, H * 0.56, grey(0.74)],
+  ];
+  const ringAt = (inset, y) => ellipsePoints(a - inset, b - inset, m).map((p) => [p[0], y, p[1]]);
+  let prev = ringAt(rings[0][0], rings[0][1]);
+  for (let r = 1; r < rings.length; r++) {
+    const cur = ringAt(rings[r][0], rings[r][1]);
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m;
+      const flat = Math.abs(rings[r][1] - rings[r - 1][1]) < 1e-6;
+      const hint = flat ? [0, 1, 0] : [-prev[i][0], Math.hypot(prev[i][0], prev[i][2]) * 0.3, -prev[i][2]];
+      quad(prev[i], prev[j], cur[j], cur[i], rings[r][2], hint);
+    }
+    if (r === 1 || r === 3 || r === rings.length - 1) for (let i = 0; i < m; i++) line(cur[i], cur[(i + 1) % m], r === 1 ? WEIGHT_FAR.course : WEIGHT_FAR.seat);
+    prev = cur;
+  }
+  for (let i = 0; i < m; i++) push(prev[i], prev[(i + 1) % m], [0, H * 0.56, 0], sand, [0, 1, 0]);
+
+  const g = new THREE.BufferGeometry();
+  const count = pos.length / 3;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setAttribute('height', new THREE.BufferAttribute(new Float32Array(hgt), 1));
+  g.setAttribute('mat', new THREE.BufferAttribute(new Float32Array(count).fill(MAT.stone), 1));
+  g.setAttribute('ruv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  const material = invertFade(createWashMaterial(uniforms));
+  const wash = new THREE.Mesh(g, material);
+  wash.name = 'amphitheatre-far-wash';
+
+  // the bold outline: the drum's hull, its back faces pushed out a few pixels on screen (the classic inverted hull), so the
+  // whole silhouette carries one firm line whichever way the map is turned
+  const hull = ellipsePoints(a, b, m);
+  const hp = [], hn = [], hi = [];
+  for (const [x, z] of hull) {
+    const r = Math.hypot(x / (b * b), z / (a * a)) || 1;   // the ellipse's normal
+    const nx = x / (b * b) / r, nz = z / (a * a) / r;
+    hp.push(x, 0, z, x, H, z);
+    hn.push(nx * 0.7, -0.7, nz * 0.7, nx * 0.7, 0.7, nz * 0.7);
+  }
+  const top = hp.length / 3, bottom = top + 1;
+  hp.push(0, H, 0, 0, 0, 0);
+  hn.push(0, 1, 0, 0, -1, 0);
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m;
+    const [b0, t0, b1, t1] = [2 * i, 2 * i + 1, 2 * j, 2 * j + 1];
+    hi.push(b0, b1, t1, b0, t1, t0, t0, t1, top, b1, b0, bottom);
+  }
+  const hg = new THREE.BufferGeometry();
+  hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hp), 3));
+  hg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(hn), 3));
+  hg.setIndex(hi);
+  // the winding above has to face out for BackSide to keep the far faces: check one wall face and flip if needed
+  {
+    const v = (k) => new THREE.Vector3(hp[3 * k], hp[3 * k + 1], hp[3 * k + 2]);
+    const [A, B, C] = [v(hi[0]), v(hi[1]), v(hi[2])];
+    const fn = B.clone().sub(A).cross(C.clone().sub(A));
+    const mid = A.clone().add(B).add(C);
+    if (fn.x * mid.x + fn.z * mid.z < 0) { for (let k = 0; k < hi.length; k += 3) [hi[k + 1], hi[k + 2]] = [hi[k + 2], hi[k + 1]]; hg.setIndex(hi); }
+  }
+  const outlineMat = new THREE.ShaderMaterial({
+    uniforms: { uResolution: uniforms.uResolution, uFade: uniforms.uFade, uOpacity: { value: 1 }, uOutlinePx: { value: 2.2 }, uInk: { value: new THREE.Color(INK) } },
+    vertexShader: /* glsl */`
+      uniform vec2 uResolution;
+      uniform float uOutlinePx;
+      void main() {
+        vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 d = projectionMatrix * vec4(mat3(modelViewMatrix) * normal, 0.0);
+        vec2 px = d.xy * uResolution;
+        if (dot(px, px) > 1e-12) c.xy += normalize(px) * uOutlinePx * 2.0 / uResolution * c.w;
+        gl_Position = c;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uInk;
+      uniform float uOpacity;
+      uniform float uFade;
+      // the wash's hash: where the wash leaves a pixel to the building, the hull's far faces behind it must not show
+      float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      void main() {
+        if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;
+        gl_FragColor = vec4(uInk, uOpacity);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  const outline = new THREE.Mesh(hg, outlineMat);
+  outline.name = 'amphitheatre-far-outline';
+
+  const ink = createInkMesh(new Float32Array(segs), uniforms, { opacity: 0.92, depthBias: 0.02 });
+  // the pen keeps the wash's pixels (so no hidden line shows through a pixel the wash left), and fades by its opacity too
+  ink.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;',
+      'vec3 p3 = fract(floor(gl_FragCoord.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); if (fract((p3.x + p3.y) * p3.z) < 1.0 - uFade) discard;');
+  };
+  ink.material.customProgramCacheKey = () => 'far-icon-ink';
+  ink.name = 'amphitheatre-far-ink';
+
+  const group = new THREE.Group();
+  group.name = 'amphitheatre-far';
+  group.add(wash, outline, ink);
+  group.traverse((o) => { o.frustumCulled = false; });
+  group.userData = {
+    triangles: tris + hi.length / 3 + (segs.length / 7) * 2,
+    edges: segs.length / 7,
+    heightScale,
+    dispose() { g.dispose(); material.dispose(); hg.dispose(); outlineMat.dispose(); ink.geometry.dispose(); ink.material.dispose(); },
+  };
+  return group;
+}
+
+/** Ink weights of the far icon, in CSS pixels times its pen (map-landmarks.js sets uPx). */
+const WEIGHT_FAR = { rim: 1.5, course: 0.75, sill: 0.5, arch: 0.55, seat: 0.7 };

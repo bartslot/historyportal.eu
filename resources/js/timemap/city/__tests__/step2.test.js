@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
-import { ellipsePoints, bayGeometry, buildAmphitheatre, STOREYS } from '../amphitheatre.js';
+import { ellipsePoints, bayGeometry, buildAmphitheatre, buildAmphitheatreFar, STOREYS } from '../amphitheatre.js';
 import { buildFarRoofs, convexHull, hullDistance, FAR_REACH } from '../far-roofs.js';
 import { pavingPattern } from '../ground-style.js';
 import { creditLine } from '../kit.js';
@@ -26,6 +27,19 @@ describe('amphitheatre', () => {
     expect(meshes.length).toBe(3);
     expect(meshes.find((m) => m.name === 'arcade.bay').count).toBe(80);
     expect(g.userData.triangles).toBeLessThan(32000);
+  });
+  it('the far icon: few arches a tier, a hull for the outline, its own ink, three draw calls and little geometry', () => {
+    const g = buildAmphitheatreFar({ length_m: 188, width_m: 156, height_m: 48, bays: 16 });
+    const names = [];
+    g.traverse((o) => { if (o.isMesh) names.push(o.name); });
+    expect(names.sort()).toEqual(['amphitheatre-far-ink', 'amphitheatre-far-outline', 'amphitheatre-far-wash']);
+    // per bay: 3 arch outlines of 7 strokes, 2 sills, 3 courses, the rim and the foot
+    expect(g.userData.edges).toBe(16 * (3 * 7 + 2 + 3 + 2) + 3 * 32);
+    expect(g.userData.triangles).toBeLessThan(3000);
+    // drawn taller than life, and 188 m long
+    const box = new THREE.Box3().setFromObject(g.getObjectByName('amphitheatre-far-wash'));
+    expect(box.max.y).toBeCloseTo(48 * g.userData.heightScale, 3);
+    expect(box.max.z - box.min.z).toBeCloseTo(188, 0);
   });
 });
 
