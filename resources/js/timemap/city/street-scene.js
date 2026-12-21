@@ -310,8 +310,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const nearMaterial = createWashMaterial(uniforms);
   const backTiles = [];
   let backInk = null, backEdges = 0;
+  let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
   if (lots.length) {
     const houses = lots.map((_, i) => build(i, 0, false));
+    farShrubs = houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
     // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull()); the back houses in
     // the yards in tiles of their own, bigger, which street views leave out (cull)
     const byTile = new Map(), byBack = new Map();
@@ -405,6 +407,19 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   pools.bushB = plantPool(bushGeometry(1), 'bush-b');
   pools.smallTree = plantPool(bushGeometry(2, true), 'small-tree');
   for (const p of Object.values(pools)) group.add(p.object);
+  // the courts beyond the near ring: the same plants in a dozen clumps
+  const farPools = { bush: plantPool(bushGeometry(0, false, true), 'bush-far'), smallTree: plantPool(bushGeometry(2, true, true), 'small-tree-far') };
+  for (const p of Object.values(farPools)) group.add(p.object);
+  // view: as in fillTrees; a view along the ground sees no court far behind it or past the thinning of the trees
+  const fillFarShrubs = (view = null) => {
+    const shown = farShrubs.filter((_, i) => {
+      if (flags[i]) return false;
+      const x = lots[i].cx - (view?.eye[0] ?? 0), z = lots[i].cz - (view?.eye[1] ?? 0);
+      return !view || (x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND && Math.hypot(x, z) < TREE_THIN);
+    });
+    for (const k of Object.keys(farPools)) farPools[k].fill(shown.map((s) => s[k]));
+  };
+  fillFarShrubs();
   // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
   const kit = opts.kit ?? null;
   const KIT_POTS = ['amphora', 'dolium', 'bowl'];
@@ -470,7 +485,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true }) => {
     const joined = applyKit();
     if (!enabled || !lots.length) {
-      if (near.focus) { clearNear(); fillTrees(null); }
+      if (near.focus) { clearNear(); fillTrees(null); fillFarShrubs(); }
       return false;
     }
     if (joined) near.focus = null;
@@ -500,6 +515,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     flagTex.needsUpdate = true;
     near.houses = houses.length;
     fillTrees(f, { eye, forward });
+    fillFarShrubs({ eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
     near.triangles = g.userData.triangles;
@@ -561,8 +577,8 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
-    const pieceTriangles = Object.values(pools).reduce((s, p) => s + p.triangles(), 0);
-    const pieceCalls = Object.values(pools).filter((p) => p.count > 0).length;
+    const pieceTriangles = [...Object.values(pools), ...Object.values(farPools)].reduce((s, p) => s + p.triangles(), 0);
+    const pieceCalls = [...Object.values(pools), ...Object.values(farPools)].filter((p) => p.count > 0).length;
     const treeTris = treeTriangles();
     const treeCalls = kitIn ? Object.values(treePools).filter((t) => t.count > 0).length : meshes.length;
     return {
@@ -587,7 +603,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     cull,
     dispose() {
       clearNear();
-      for (const p of Object.values(pools)) p.dispose();
+      for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();
       for (const t of Object.values(treePools)) t.dispose();
       flagTex.dispose();
       groundTex.dispose();

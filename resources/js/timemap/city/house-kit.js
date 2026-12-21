@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   PLASTER, PLASTER_RARE, ROOF, WINDOW, OPENING_DEEP, SHOP_DEEP, TIMBER, TIMBER_DARK, BRICK, TERRACE, LINEN, IMPLUVIUM,
-  GARDEN_DEEP, PAVING, STONE, TREE_CROWN, TREE_TRUNK,
+  GARDEN_DEEP, PAVING, STONE, TREE_TRUNK,
 } from './palette.js';
 import { MAT } from './wash-material.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
@@ -878,25 +878,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
     }
   };
-  // A garden bush or small tree: far, a few faces of wash; near, a placement of a drawn plant (foliage.js).
-  const shrub = (u, v, r, h, colour) => {
-    const low = colour.clone().multiplyScalar(0.74), top = colour.clone().multiplyScalar(1.12);
+  // A garden bush or small tree: a placement of a drawn plant (foliage.js), near or far.
+  const shrub = (u, v, r, h) => {
     const tree = h > r * 3.2;
-    const y0 = groundY + (tree ? h * 0.45 : 0);
-    const hh = groundY + h - y0;
     rand(); rand();   // two draws the old outline took: the house's later choices stay as they were
-    if (!detail) {
-      // far: a pointed crown on a skirt, eight triangles
-      const tp = P(u, v, y0 + hh), ft = P(u, v, y0);
-      const belt = [[-r, 0], [0, -r], [r, 0], [0, r]].map(([du, dv]) => P(u + du, v + dv, y0 + hh * 0.38));
-      for (let i = 0; i < 4; i++) {
-        const out = sub(belt[i], ft).map((x, j) => x + sub(belt[(i + 1) % 4], ft)[j]);
-        tri(belt[i], belt[(i + 1) % 4], tp, [out[0], 2 * r, out[2]], colour, 0, MAT.foliage);
-        tri(belt[i], belt[(i + 1) % 4], ft, [out[0], -2 * r, out[2]], low, 0.3, MAT.foliage);
-      }
-      return;
-    }
-    // near: a drawn bush or small tree (foliage.js), one of a few, turned its own way
+    // one of a few, turned its own way
     const rb = seeded(Math.floor(Math.abs(u) * 977 + Math.abs(v) * 131 + r * 7919) + 17);
     const a = rb() * 6.283, w = tree ? h : 2 * r, o = P(u, v, groundY - 0.05);
     place(pieces[tree ? 'smallTree' : rb() < 0.5 ? 'bushA' : 'bushB'], o, [Math.cos(a) * w, 0, Math.sin(a) * w], [0, h, 0], [-Math.sin(a) * w, 0, Math.cos(a) * w], { r: 1, g: 1, b: 1 });
@@ -967,7 +953,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       tri(pts[0], pts[2], pts[3], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[2], uv[3]]);
     } else if (o.fill) quad(P(hole.ua + g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.vb - g, groundY + 0.1), P(hole.ua + g, hole.vb - g, groundY + 0.1), UP, o.fill, 0.15);
     if (o.shrubs) {
-      const green = new THREE.Color(TREE_CROWN[Math.floor(rand() * TREE_CROWN.length)]).multiplyScalar(1.25);
+      rand();   // the draw their colour took
       const hw = hole.ub - hole.ua, hd = hole.vb - hole.va;
       for (let c = 0; c < o.shrubs; c++) {
         // the first is a small tree that shows over the roofs, the rest are bushes
@@ -978,7 +964,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const wide = o.shrubs > 4;
         const su = hole.ua + hw * (wide ? 0.12 + 0.76 * rand() : 0.3 + 0.4 * rand());
         const sv = hole.va + hd * (wide ? 0.12 + 0.76 * rand() : 0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
-        if (detail || c < 2) shrub(su, sv, r, h, green);        // far, the tree and one bush
+        if (detail || c < 2) shrub(su, sv, r, h);        // far, the tree and one bush
       }
     }
   };

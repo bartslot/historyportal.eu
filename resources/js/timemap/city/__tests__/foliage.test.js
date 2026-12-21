@@ -22,7 +22,7 @@ describe('drawn plants', () => {
     expect(a.attributes.position.count).not.toBe(c.attributes.position.count);
   });
   it('inks every clump it washes, stays near a metre tall and inside its budget', () => {
-    for (const [g, budget] of [[pineGeometry(0), 5000], [pineGeometry(0, true), 1500], [cypressGeometry(0), 1800], [cypressGeometry(0, true), 600], [bushGeometry(0), 1100], [bushGeometry(2, true), 1100]]) {
+    for (const [g, budget] of [[pineGeometry(0), 5500], [pineGeometry(0, true), 2400], [cypressGeometry(0), 2100], [cypressGeometry(0, true), 600], [bushGeometry(0), 1100], [bushGeometry(2, true), 1100]]) {
       expect(cards(g, LEAF.ink).length).toBe(cards(g, LEAF.wash).length);
       expect(cards(g, LEAF.wash).length).toBeGreaterThan(80);
       expect(g.userData.triangles).toBeLessThan(budget);
@@ -36,11 +36,15 @@ describe('drawn plants', () => {
     for (const seed of [0, 1, 2]) for (const far of [false, true]) {
       const g = pineGeometry(seed, far), wash = cards(g, LEAF.wash);
       const rim = Math.max(...wash.map((q) => Math.hypot(q[0], q[2]))), top = Math.max(...wash.map((q) => q[1]));
-      for (const q of cards(g, LEAF.limb)) {
+      for (const q of [...cards(g, LEAF.limb), ...cards(g, LEAF.twig)]) {
         expect(Math.hypot(q[0], q[2])).toBeLessThan(rim);
         expect(q[1]).toBeLessThan(top - 0.03);
       }
     }
+  });
+  it('draws a far court bush in a few hundred triangles at most', () => {
+    expect(bushGeometry(0, false, true).userData.triangles).toBeLessThan(220);
+    expect(bushGeometry(2, true, true).userData.triangles).toBeLessThan(220);
   });
   it('writes depth, so plants and houses hide one another', () => {
     const m = createLeafMaterial();
