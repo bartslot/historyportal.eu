@@ -23,7 +23,9 @@ const WANT = {
   carryWalk: ['Carry Walk.fbx', 'Walking With Box.fbx'],
 };
 
-const model = join(media, 'Characters/Arissa.fbx');
+// ARISSA_MODEL / ARISSA_HEIGHT_M / ARISSA_BODY pick another body for her (Dec 21: the CC0 robed stand-in, 1.64 m,
+// built in ~/BartsMedia/historyportal/topics/rome-market/v1/blender)
+const model = process.env.ARISSA_MODEL || join(media, 'Characters/Arissa.fbx');
 if (!existsSync(model)) { console.error(`no ${model}`); process.exit(1); }
 mkdirSync(out, { recursive: true });
 copyFileSync(model, join(out, 'arissa.fbx'));
@@ -35,5 +37,5 @@ for (const [role, names] of Object.entries(WANT)) {
   clips[role] = `/rome-market-local/${role}.fbx`;
   console.log(`${role.padEnd(10)} <- ${src}`);
 }
-writeFileSync(join(out, 'arissa.json'), JSON.stringify({ model: '/rome-market-local/arissa.fbx', clips }, null, 2));
+writeFileSync(join(out, 'arissa.json'), JSON.stringify({ model: '/rome-market-local/arissa.fbx', clips, ...(process.env.ARISSA_HEIGHT_M ? { heightM: Number(process.env.ARISSA_HEIGHT_M) } : {}), ...(process.env.ARISSA_BODY ? { body: process.env.ARISSA_BODY } : {}) }, null, 2));
 console.log(`staged in ${out}${missing.length ? `; still missing: ${missing.join(', ')}` : ''}`);

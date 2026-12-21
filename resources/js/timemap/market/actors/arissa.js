@@ -46,7 +46,8 @@ export function inPlace(clip, unitsToMetres = 1, hipScale = 1) {
 }
 
 /**
- * @param {{model:string, clips:Record<string,string>}} urls the FBX and named clip files (idle, walk, ...)
+ * @param {{model:string, clips:Record<string,string>, heightM?:number, body?:string}} urls the FBX and named clip files (idle, walk, ...),
+ *   her height in metres (default 1.77) and the name of her body mesh when it is not the one called *body*
  * @returns {Promise<{object:THREE.Group, play(name:string, fade?:number):void, update(dt:number, speed?:number):void, has(name:string):boolean, dispose():void}>}
  */
 export async function loadArissa(urls, loader = new FBXLoader()) {
@@ -58,12 +59,12 @@ export async function loadArissa(urls, loader = new FBXLoader()) {
     o.frustumCulled = false;
     skinned.push(o);
   });
-  const body = skinned.find((m) => /body/i.test(m.name)) ?? skinned[0];
+  const body = skinned.find((m) => (urls.body ? m.name === urls.body : /body/i.test(m.name))) ?? skinned[0];
   if (!body) throw new Error('Arissa: no skinned body in the file');
   // her bind height in raw units: 176.58 in the preflight (centimetres)
   body.geometry.computeBoundingBox();
   const units = body.geometry.boundingBox.max.y - body.geometry.boundingBox.min.y;
-  const scale = ARISSA_HEIGHT_M / units;
+  const scale = (urls.heightM ?? ARISSA_HEIGHT_M) / units;
   const object = new THREE.Group();
   object.name = 'arissa';
   raw.scale.setScalar(scale);
