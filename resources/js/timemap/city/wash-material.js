@@ -433,9 +433,21 @@ void main() {
     // the pen goes round the crown where it turns away from the eye: an outline on the silhouette (and where one lobe
     // stands in front of another), never strokes across the leaves. Near only; far a crown is a wash.
     float facing = abs(dot(fn, normalize(uEye - vWorld)));
-    float rim = 1.0 - smoothstep(0.16, 0.34, facing);
     float rimSee = 1.0 - smoothstep(120.0, 260.0, dist);
-    col = mix(col, vec3(0.13, 0.11, 0.06), 0.8 * rim * rimSee);
+    // step 12: a leafy edge, as the target's pen draws a crown: where the crown turns away from the eye a world-anchored
+    // noise of two scales decides where it ends (the fragments beyond are gone), so the silhouette is a run of small
+    // tufts and notches instead of a smooth dome (Astra: trees 3.8, "polygonal vegetation"), and the pen follows that
+    // ragged edge just inside it. Fades out with the outline, so a far crown keeps its plain shape.
+    vec3 lw = vWorld * 1.25;
+    float tuft = vnoise(lw.xz + lw.y * vec2(1.7, -1.3)) * 0.62 + vnoise(lw.xz * 2.7 + lw.y * vec2(-2.1, 1.9) + 5.3) * 0.38;
+    float edge = (0.04 + 0.26 * smoothstep(0.3, 0.8, tuft)) * rimSee;
+    if (facing < edge) discard;
+    // the pen: a line about 1.5 px wide along that edge (by the facing's change per pixel), a softer shade inside it
+    float fwf = max(fwidth(facing), 1e-3);
+    float pen = 1.0 - smoothstep(edge + 1.0 * fwf, edge + 2.4 * fwf, facing);
+    float rim = 1.0 - smoothstep(edge + 0.04, edge + 0.2, facing);
+    col = mix(col, col * 0.82, 0.6 * rim * rimSee);
+    col = mix(col, vec3(0.13, 0.11, 0.06), 0.85 * pen * rimSee);
   }
 
   // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
