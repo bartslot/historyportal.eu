@@ -9,7 +9,7 @@ import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
-import { buildFarRoofs, FAR_REACH } from './far-roofs.js';
+import { buildFarRoofs, createFarShadows, FAR_REACH } from './far-roofs.js';
 import { planField } from './plan-field.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
@@ -427,6 +427,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
         ringAll = new THREE.Mesh(packHouses(ringBlocks), nearMaterial);
         ringAll.frustumCulled = false;
         ringAll.name = 'far-roofs-all';
+        ringAll.add(createFarShadows(ringBlocks, uniforms.uRise));
         group.add(ringAll);
       }
       if (ringAll) { for (const t of ringTiles) t.visible = false; ringAll.visible = true; }
@@ -533,6 +534,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       const mesh = new THREE.Mesh(g, nearMaterial);
       mesh.frustumCulled = false;
       mesh.name = `far-roofs-${key}`;
+      mesh.add(createFarShadows(list, uniforms.uRise));
       group.add(mesh);
       mesh.userData.edge = key.startsWith('edge-');
       ringTiles.push(mesh);

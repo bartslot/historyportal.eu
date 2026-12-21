@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLASTER, ROOF } from './palette.js';
+import { PLASTER, ROOF, SHADOW_TINT } from './palette.js';
 import { MAT } from './wash-material.js';
 import { SKIRT } from './house-kit.js';
 
@@ -12,6 +12,9 @@ import { SKIRT } from './house-kit.js';
 /** Blocks are sown this far beyond the district's hull, in metres. */
 export const FAR_REACH = 1200;
 const CELL = 30;
+/** The painted shadows' sun, as the plan's (plan.json sun): from the north-west, 50 degrees up. */
+const SHADOW_RUN = Math.SQRT1_2 / Math.tan((50 * Math.PI) / 180);
+const SHADOW_LIFT = 0.12;
 
 const hash = (x, y, k = 0) => {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k | 0, 2147483647)) | 0;
@@ -148,6 +151,11 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             const deep = lows.length ? Math.max(0, lo - Math.min(...lows)) : 0;
             const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, g - lo, deep);
             blk.d = d;
+            // the painted shadow: the footprint swept away from the sun by the height of the eaves, on the ground
+            const run = blk.eaves * SHADOW_RUN;
+            const cast = convexHull(blk.corners.flatMap(([x, z]) => [[x, z], [x + run, z + run]]))
+              .map(([x, z]) => { const y = groundY(x, z); return [x, (Number.isFinite(y) ? y : g) + SHADOW_LIFT, z]; });
+            blk.shadow = cast.slice(2).flatMap((p, i) => [...cast[0], ...cast[i + 1], ...p]);
             out.push(blk);
           }
         }
@@ -155,6 +163,19 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
     }
   }
   return out;
+}
+
+/** The blocks' shadows on the ground, one see-through mesh; a child of the blocks' mesh, so it shows only with them. */
+export function createFarShadows(blocks, uRise) {
+  const pos = blocks.flatMap((b) => b.shadow ?? []);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const material = new THREE.MeshBasicMaterial({ color: SHADOW_TINT, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mesh = new THREE.Mesh(g, material);
+  mesh.name = 'far-shadows';
+  mesh.frustumCulled = false;
+  mesh.onBeforeRender = () => { material.opacity = 0.34 * uRise.value; };
+  return mesh;
 }
 
 /** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
@@ -195,6 +216,6 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   return {
     positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
     shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
-    g, foot: g + foot, deep, corners: c4.map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[2]]; }),
+    g, foot: g + foot, deep, eaves: h + rise / 2, corners: c4.map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[2]]; }),
   };
 }
