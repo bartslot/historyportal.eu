@@ -62,7 +62,7 @@ export const createCityUniforms = () => ({
   uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
   uRise: { value: 1 },
-  uDeep: { value: 1 },                               // 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
+  uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 

@@ -705,8 +705,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // under the 2D plan (they read brown) and the park's trees went. Cleared there: from that high nothing
         // stands behind a hill.
         if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
-        // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them
-        u.uDeep.value = zoom < CLEAR_UNDER && map.terrain ? 0 : 1;
+        // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them:
+        // drawn in depth with the houses (zoom CLEAR_UNDER and over), at its real height, and the houses set on it. Step 15
+        // (Bart 12-21, "we still have the tower houses"): with the terrain off or not yet in, nothing hid them (it was 1 then)
+        u.uDeep.value = zoom >= CLEAR_UNDER && map.terrain && terrainExag === 1 && st.grounded ? 1 : 0;
         renderer.render(scene, camera);
         if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
         horizon.visible = false;

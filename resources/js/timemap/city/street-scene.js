@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHouse, seeded, lotMetrics, SKIRT } from './house-kit.js';
+import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
@@ -367,9 +367,10 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     // (a hall: each part on its own ground, hallGround above, step 12)
     const groundY = (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base;
     const ft = feet(lot, groundY);
-    const podium = Math.max(hg?.podium ?? 0, ft.podium);
+    // step 15: never more than PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet): a bad height made towers of 226 m
+    const { podium, deep } = clampFeet(Math.max(hg?.podium ?? 0, ft.podium), ft.deep, `lot ${lot.id}`);
     return {
-      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(ft.deep > 0 ? { deep: ft.deep } : {}) },
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(deep > 0 ? { deep } : {}) },
       groundY,
       shade: data.wall_shade?.[lot.id],
       cx: m.cx, cz: m.cz,

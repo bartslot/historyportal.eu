@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLASTER, ROOF } from './palette.js';
 import { MAT } from './wash-material.js';
-import { SKIRT } from './house-kit.js';
+import { SKIRT, clampFeet } from './house-kit.js';
 
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
 // district would otherwise end in bare ground. Not a plan and not history: plain low blocks under hipped
@@ -145,8 +145,9 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             const ring = corners.flatMap((c, i) => { const n = corners[(i + 1) % 4]; return [c, [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2]]; });
             const lo = Math.min(g, ...ring.map(([px, pz]) => groundY(px, pz)).filter(Number.isFinite));
             const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
-            const deep = lows.length ? Math.max(0, lo - Math.min(...lows)) : 0;
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, g - lo, deep);
+            // step 15: within PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet)
+            const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep);
             blk.d = d;
             out.push(blk);
           }
