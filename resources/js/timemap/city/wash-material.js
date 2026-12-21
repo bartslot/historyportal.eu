@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HAZE, PAPER_WASH, SHADE_WARM, sunDir } from './palette.js';
+import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -175,6 +175,9 @@ float vnoise(vec2 p) {
 // ---- the relief of a near roof ----------------------------------------------------------------------------
 // Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
 // ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
+const float POOL_M = ${PIGMENT_POOL.size.toFixed(2)};   // pigment pooling (palette.js)
+const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
+const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 const float ROUND = ${TILE_ROUND.toFixed(3)};
 const float LIP = ${TILE_LIP.toFixed(3)};
 // which tile lies at t (its column and course), and where in it: q.x -0.5..0.5 across, q.y 0 at its lower end
@@ -599,6 +602,18 @@ void main() {
     float gr = vnoise(gc) * 0.6 + vnoise(gc * 0.37 + 5.1) * 0.4;
     float darkness = 1.0 - dot(col, vec3(0.3, 0.5, 0.2));
     col *= 1.0 - gsee * smoothstep(0.52, 0.85, gr) * (0.035 + 0.11 * darkness);
+  }
+
+  // 12-21 (Astra round 3, look-shaders.js stains + dark pigment, ported per material): the wash is not even. In patches of a
+  // few metres it ran thinner (paper shows through) or went on thicker (the same hue deeper and a little richer), anchored on
+  // the face's own plane so it stays put as the camera moves; gone where a patch would be under a few pixels (far: calm tone)
+  if (!leaf) {
+    vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
+    float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
+    float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;
+    col += (1.0 - col) * psee * POOL_LIFT * smoothstep(0.04, 0.3, pn);
+    vec3 deeper = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), col, 1.25) * 0.8;
+    col = mix(col, clamp(deeper, 0.0, 1.0), psee * POOL_DEEP * smoothstep(0.04, 0.3, -pn) * 4.0);
   }
 
   // Bart 12-21, "the preferred flat look": a transparent wash on white paper. The colour loses a little of its strength and
