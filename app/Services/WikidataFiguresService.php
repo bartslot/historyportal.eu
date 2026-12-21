@@ -67,8 +67,9 @@ class WikidataFiguresService
      *                     wikipedia_url:?string,summary:?string,sitelinks:int,
      *                     region_lat:?float,region_lng:?float,region_label:?string}>
      */
-    public function peopleFor(string $polityQid, int $limit = 8, int $minSitelinks = self::CENTURY_MIN_SITELINKS): array
+    public function peopleFor(string $polityQid, int $limit = 8): array
     {
+        $minSitelinks = self::CENTURY_MIN_SITELINKS;
         $sparql = <<<SPARQL
         SELECT ?person ?personLabel ?birth ?death ?article ?sitelinks ?image WHERE {
           { ?person wdt:P27 wd:{$polityQid} . }
@@ -86,34 +87,6 @@ class WikidataFiguresService
 
         // A big country (the US) takes about 35 s even with the floor.
         return $this->mapPeopleRows($this->runPeopleQuery($sparql, 60), 'person');
-    }
-
-    /**
-     * Historical + modern rulers: people who held a position (P39) whose jurisdiction (P1001)
-     * is this polity — the canonical way Wikidata models emperors, sultans, kings and presidents.
-     * Catches the rulers that rulersFromClaims misses (ancient monarchs aren't claimed by the
-     * polity entity), and carries a P18 portrait. Misses only where the position's jurisdiction
-     * is a sibling entity (e.g. Roman emperor's office is scoped to "Ancient Rome", not the
-     * catalog's "Roman Empire" QID) — those keep the citizenship + free-text fallback.
-     *
-     * @return list<array<string,mixed>>
-     */
-    public function rulersByPosition(string $polityQid, int $limit = 12): array
-    {
-        $sparql = <<<SPARQL
-        SELECT DISTINCT ?person ?personLabel ?birth ?death ?article ?sitelinks ?image WHERE {
-          ?person p:P39/ps:P39 ?position .
-          ?position wdt:P1001 wd:{$polityQid} .
-          ?person wikibase:sitelinks ?sitelinks .
-          OPTIONAL { ?person wdt:P569 ?birth. }
-          OPTIONAL { ?person wdt:P570 ?death. }
-          OPTIONAL { ?person wdt:P18 ?image. }
-          OPTIONAL { ?article schema:about ?person ; schema:isPartOf <https://en.wikipedia.org/> . }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-        } ORDER BY DESC(?sitelinks) LIMIT {$limit}
-        SPARQL;
-
-        return $this->mapPeopleRows($this->runPeopleQuery($sparql), 'ruler');
     }
 
     /**
