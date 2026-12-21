@@ -66,12 +66,12 @@ void main() {
   if (kind > 3.5) {                                   // a limb: a ribbon along its axis, turned to the eye
     vec3 side = normalize(cross(n, V) + 1e-5);
     float grow = kind < 4.5 ? 1.0 + (pen + 1.0) * mpp / r : 1.0 + mpp / r;
-    if (kind > 5.5) grow = 1.0 + (pen + 1.0) * mpp / r;
+    if (kind > 5.5) grow = 1.0 + 0.6 * pen * mpp / r;       // a twig is one thin stroke, also far off
     p += side * q.x * r * grow;
     q.x *= grow;
     if (kind < 4.5) push = 0.03 * s;
     // a twig is drawn over the near side of the crown it runs into, as a pen would; not when the eye looks down on it
-    if (kind > 5.5) push = -0.18 * s * (1.0 - smoothstep(0.1, 0.26, V.y));
+    if (kind > 5.5) push = -0.18 * s * (1.0 - smoothstep(0.02, 0.08, V.y));
   } else if (kind > 0.5 && kind < 1.5) {
     p = c;
   } else {

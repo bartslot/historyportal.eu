@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { crownField, surfaceAt, pineGeometry, cypressGeometry, bushGeometry } from '../foliage.js';
+import { crownField, surfaceAt, pineWood, boughPoints, pineGeometry, cypressGeometry, bushGeometry } from '../foliage.js';
+import { seeded } from '../house-kit.js';
 import { LEAF, createLeafMaterial } from '../leaf-material.js';
 
 const cards = (g, kind) => {
@@ -39,6 +40,26 @@ describe('drawn plants', () => {
       for (const q of [...cards(g, LEAF.limb), ...cards(g, LEAF.twig)]) {
         expect(Math.hypot(q[0], q[2])).toBeLessThan(rim);
         expect(q[1]).toBeLessThan(top - 0.03);
+      }
+    }
+  });
+  it('grows a pine one branch at a time, side after side, without a sharp bend', () => {
+    const deg = 180 / Math.PI, sub = (a, b) => a.map((x, i) => x - b[i]);
+    const angle = (a, b) => Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0) / Math.hypot(...a) / Math.hypot(...b))) * deg;
+    for (let seed = 0; seed < 12; seed++) {
+      const wood = pineWood({ R: 0.45, lean: 0, foot: (x, z) => 0.79 - 0.3 * (x * x + z * z), inside: (p) => p, seed, rnd: seeded(9001 + seed * 37) });
+      for (const b of wood) {
+        const p = boughPoints(b.wood, 4).map((q) => q.p);
+        for (let i = 2; i < p.length; i++) expect(angle(sub(p[i], p[i - 1]), sub(p[i - 1], p[i - 2]))).toBeLessThan(30);
+        if (b.from) expect(angle(b.wood.along(0), b.from.wood.along(b.t))).toBeLessThan(80);
+      }
+      for (const stem of wood.filter((b) => b.order === 0)) {
+        const limbs = wood.filter((b) => b.order === 1 && b.from === stem).sort((a, b) => a.t - b.t);
+        for (let i = 1; i < limbs.length; i++) {
+          expect(limbs[i].t - limbs[i - 1].t).toBeGreaterThan(0.03);         // never two from one place
+          const [a, b] = [limbs[i - 1], limbs[i]].map(({ wood: w }) => { const d = sub(w.at(1), w.at(0)); return [d[0], 0, d[2]]; });
+          expect(angle(a, b)).toBeGreaterThan(75);                          // and the next one on another side
+        }
       }
     }
   });

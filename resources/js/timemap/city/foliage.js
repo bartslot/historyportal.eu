@@ -143,20 +143,87 @@ const curve = (a, c, b, r0, r1, n) => Array.from({ length: n + 1 }, (_, i) => {
   return { p: [0, 1, 2].map((k) => (1 - t) * (1 - t) * a[k] + 2 * (1 - t) * t * c[k] + t * t * b[k]), r: r0 + (r1 - r0) * t };
 });
 
-/**
- * A crooked limb from a to b: it leaves low, turns up at its own point, and has elbows and swellings.
- * n: pieces; kink: how far the elbows stand out, as a share of its length
- */
-function crooked(a, b, r0, r1, n, kink, rnd) {
-  const len = Math.hypot(...add(b, a, -1)), m = mix(a, b, 0.45 + 0.15 * rnd());
-  a = add(a, unit(add(b, a, -1)), -0.9 * r0);                       // it starts inside the limb it leaves, so no joint shows
-  const pts = curve(a, [m[0], a[1] + (b[1] - a[1]) * (0.2 + 0.5 * rnd()), m[2]], b, r0, r1, n);
-  return pts.map(({ p, r }, i) => (i === 0 || i === n ? { p, r: i ? r : r * 1.15 }
-    : { p: add(p, [rnd() - 0.5, 0.7 * (rnd() - 0.5), rnd() - 0.5], 2 * kink * len), r: r * (0.82 + 0.36 * rnd()) }));
-}
+const turn = (v, k, a) => {                                          // v turned by a about the unit axis k
+  const c = Math.cos(a), s = Math.sin(a), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - c);
+  return [v[0] * c + (k[1] * v[2] - k[2] * v[1]) * s + k[0] * d, v[1] * c + (k[2] * v[0] - k[0] * v[2]) * s + k[1] * d, v[2] * c + (k[0] * v[1] - k[1] * v[0]) * s + k[2] * d];
+};
+const heading = (azimuth, rise) => [Math.cos(azimuth) * Math.cos(rise), Math.sin(rise), Math.sin(azimuth) * Math.cos(rise)];
 
-/** The same limb with its elbows cut round. */
-const rounded = (pts) => [pts[0], ...pts.slice(1).flatMap((b, i) => [0.25, 0.75].map((t) => ({ p: mix(pts[i].p, b.p, t), r: pts[i].r + (b.r - pts[i].r) * t }))), pts[pts.length - 1]];
+/**
+ * A bough: from a, leaving along da, to b, arriving along db. One smooth curve, so its turn is spread over all of its length;
+ * sway: how far it wanders off that curve, one way and then the other, as a vector.
+ */
+function bough(a, da, b, db, r0, r1, sway = [0, 0, 0]) {
+  const h = 0.36 * Math.hypot(...add(b, a, -1)), p1 = add(a, da, h), p2 = add(b, db, -h);
+  return {
+    r0, r1,
+    at: (t) => { const u = 1 - t; const w = Math.sin(t * 6.283) * (1 - 0.4 * t); return [0, 1, 2].map((i) => u * u * u * a[i] + 3 * u * u * t * p1[i] + 3 * u * t * t * p2[i] + t * t * t * b[i] + w * sway[i]); },
+    along: (t) => { const u = 1 - t; return unit([0, 1, 2].map((i) => u * u * (p1[i] - a[i]) + 2 * u * t * (p2[i] - p1[i]) + t * t * (b[i] - p2[i]))); },
+    r: (t) => r0 + (r1 - r0) * t,
+  };
+}
+/** Its points, n pieces. */
+export const boughPoints = (w, n) => Array.from({ length: n + 1 }, (_, i) => ({ p: w.at(i / n), r: w.r(i / n) }));
+
+/**
+ * The wood of an umbrella pine, grown by the rule of our Blender trees (tools/artkit/blender/trees.py, Weber and Penn's
+ * model): a stem gives off its branches one at a time, each higher up than the last and turned some 140 degrees round
+ * the stem from it, so they come on one side and then the other and never two from one place; a branch leaves at an angle
+ * and spreads its bend over its whole length. Three orders: limbs on the stem, boughs on a limb, twigs on a bough.
+ * o: R, lean, foot(x, z) the crown's underside, inside(p) a point drawn into the crown, rnd
+ * @returns {Array<{order:number, from:object|null, t:number, wood:object}>} from: the branch it grows on, t: where along it
+ */
+export function pineWood({ R, lean, foot, inside, seed, rnd }) {
+  const out = [], v = (x) => 1 + x * (2 * rnd() - 1);
+  const sway = (l) => { const a = rnd() * 6.283; return [Math.cos(a) * l, 0.6 * (rnd() - 0.5) * l, Math.sin(a) * l]; };
+  const grow = (order, from, t, wood) => { const b = { order, from, t, wood }; out.push(b); return b; };
+  const a0 = rnd() * 6.283, two = seed % 2 === 1;
+  const stems = two ? [a0, a0 + Math.PI] : [a0];
+  for (const [k, sa] of stems.entries()) {
+    // the stem leans a little, then runs on up into the crown as its leader
+    const top = [lean + Math.cos(sa) * R * (two ? 0.36 : 0.16), 0.775, Math.sin(sa) * R * (two ? 0.36 : 0.16)];
+    const base = two ? [Math.cos(sa) * 0.045, -0.03, Math.sin(sa) * 0.045] : [0, -0.03, 0];
+    const stem = grow(0, null, 0, bough(base, heading(sa + 2.2, 1.45), top, heading(sa, 1.0), two ? 0.0225 : 0.028, 0.0075, sway(0.022)));
+    const n = two ? 4 : 6;
+    // the first limb of a pair of stems leaves outwards; every next one some 140 degrees on round the stem
+    let a = sa + (two ? 0.5 * (rnd() - 0.5) : rnd() * 6.283);
+    for (let i = 0; i < n; i++) {
+      const h = i / (n - 1), t = 0.64 + 0.025 * k + (two ? 0.23 : 0.24) * h + 0.014 * rnd();
+      const p = stem.wood.at(t), low = Math.sqrt(1 - h);
+      // low limbs are long and spread wide under the rim, high ones short and steeper
+      const d = R * (0.42 + 0.36 * low) * v(0.08), e = [lean + Math.cos(a) * d + (two ? p[0] - lean : 0) * 0.55, 0, Math.sin(a) * d + (two ? p[2] : 0) * 0.55];
+      const reach = Math.hypot(e[0] - lean, e[2]), cap = Math.min(1, (R * 0.8) / reach); e[0] = lean + (e[0] - lean) * cap; e[2] *= cap;
+      e[1] = foot(e[0], e[2]) - 0.004;
+      const az = Math.atan2(e[2] - p[2], e[0] - p[0]), r = stem.wood.r(t);
+      const limb = grow(1, stem, t, bough(p, heading(az + 0.5 * (rnd() - 0.5), 0.72 + 0.25 * h), e, heading(az + 0.5 * (rnd() - 0.5), 0.15 + 0.35 * h), r * (0.86 - 0.12 * h), 0.0042, sway(0.02 * Math.hypot(...add(e, p, -1)))));
+      sprout(limb, i < 2 ? 5 : 4);
+      a += 2.44 * v(0.12);
+    }
+    sprout(stem, 3, 0.9);
+  }
+  // boughs along a limb, now left, now right, each with its twigs in the same way
+  function sprout(limb, n, first = 0.4) {
+    let side = rnd() < 0.5 ? -1 : 1;
+    for (let i = 0; i < n; i++, side = -side) {
+      const t = first + (0.97 - first) * (i + 0.25 * rnd()) / (n - 0.4), p = limb.wood.at(t), d = limb.wood.along(t);
+      const out2 = unit(turn([d[0], 0, d[2]], [0, 1, 0], side * 0.72 * v(0.2))), len = R * (0.34 - 0.14 * t) * v(0.18);
+      const e = add(p, out2, len);
+      e[1] = foot(e[0], e[2]) + 0.012;
+      const dir = unit([out2[0], 0.55, out2[2]]), end = inside(e);
+      const b = grow(2, limb, t, bough(p, unit(mix(d, dir, 0.55)), end, unit(add(unit(add(end, p, -1)), [0, 0.35, 0])), Math.min(limb.wood.r(t) * 0.72, 0.0075), 0.0020));
+      twigs(b, 4);
+    }
+  }
+  function twigs(w, n, first = 0.38) {
+    let side = rnd() < 0.5 ? -1 : 1;
+    for (let i = 0; i < n; i++, side = -side) {
+      const t = first + (1 - first) * i / (n - 0.6), p = w.wood.at(t), d = w.wood.along(t);
+      const o = unit(turn([d[0], 0, d[2]], [0, 1, 0], side * 0.6 * v(0.3))), e = inside(add(p, [o[0], 1.0 * v(0.3), o[2]], 0.062 * v(0.3)));
+      grow(3, w, t, bough(p, unit(mix(d, unit(add(e, p, -1)), 0.6)), e, unit(add(unit(add(e, p, -1)), [0, 0.3, 0])), Math.min(w.wood.r(t) * 0.7, 0.0018), 0.0006));
+    }
+  }
+  return out;
+}
 
 /**
  * An umbrella pine. seed: its own crown, fork and lean. level: 0 close by; 1 fewer, bigger clumps and no marks, the same
@@ -192,41 +259,27 @@ export function pineGeometry(seed = 0, level = 0) {
   dressCrown(B, { field, centre, reach: 0.6, size: sketch ? 0.095 : far ? 0.044 : 0.031, sink: sketch ? 0.03 : far ? 0.012 : 0, gap: sketch ? 1.2 : far ? 1.05 : 0.95, net: sketch ? [4, 8] : far ? [6, 10] : [10, 20], tone, species: SPECIES.pine, tries: sketch ? 500 : far ? 1500 : 5000, flat: 3,
     marks: far ? null : (t) => 0.3 - 0.2 * t }, rand);
 
-  // Trunk and limbs, three forks deep: a stem (or two) into 2 or 3 thick crooked limbs, each into three boughs, each into
-  // a spray of twigs that runs up into the crown. The same near and far.
-  const wood = seeded(9001 + seed * 37), ta = wood() * 6.283, two = seed % 2 === 1;
-  const at = (a, d, y) => [lean + Math.cos(a) * d, y, Math.sin(a) * d];
-  const limb = (pts, tone) => B.limb(sketch ? pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1) : far ? pts : rounded(pts), tone, wood());
-  const limbs = [];                                                  // {from, a, r, stem}: where a thick limb starts, which way it goes, and the stem that runs on into it
-  if (two) for (const s of [0, Math.PI]) {
-    const top = at(ta + s, 0.085 + 0.02 * wood(), 0.47 + 0.05 * wood());
-    const stem = crooked(at(ta + s, 0.04, -0.03), top, 0.0225, 0.0140, 6, 0.02, wood);
-    limbs.push({ from: top, a: ta + s - 0.75, r: 0.0130, stem }, { from: top, a: ta + s + 0.8, r: 0.0105 });
-  } else {
-    const top = [0.02, 0.42 + 0.04 * wood(), 0.01];
-    const stem = crooked([0, -0.03, 0], top, 0.0255, 0.0170, 6, 0.02, wood);
-    for (let i = 0; i < 3; i++) limbs.push({ from: top, a: ta + i * 2.09 + 0.5 * (wood() - 0.5), r: 0.0145 - 0.0018 * i, stem: i ? null : stem });
-  }
-  const wide = Math.PI / limbs.length;
   // an end in the leaves: pulled in until it is well inside the crown
-  const inside = (p) => { let q = p; for (let k = 0; k < 12 && field(q) > -0.012; k++) q = mix(q, [lean, cy + 0.01, 0], 0.08); return q; };
-  for (const { from, a, r, stem } of limbs) {
-    const knee = at(a, R * (0.35 + 0.15 * wood()), 0.56 + 0.07 * wood());
-    const main = crooked(from, knee, r, r * 0.72, 5, 0.06, wood);
-    if (sketch && !stem && limbs.length > 3) continue;
-    limb(stem ? [...stem, ...main.slice(1)] : main, 0.58);
-    for (const [k, w] of sketch ? [[5, -0.5], [5, 0.5]] : [[5, -0.62], [5, 0.12], [3, 0.7]]) {        // the last leaves the limb lower down
-      const b = a + w * wide * (0.85 + 0.3 * wood()), d = R * (0.46 + 0.26 * wood()), q = at(b, d, 0);
-      q[1] = foot(q[0], q[2]) - 0.012 - 0.035 * wood();
-      const bough = crooked(main[k].p, q, main[k].r * 0.72, 0.0038, 5, 0.07, wood);
-      limb(bough, 0.52);
-      if (sketch) continue;
-      for (const [m, v, out] of [[5, -0.36, 0.22], [5, -0.08, 0.34], [5, 0.2, 0.28], [5, 0.44, 0.16], [4, -0.46, 0.14], [4, 0.42, 0.12]]) {
-        const c = b + v * (0.8 + 0.4 * wood()), o = bough[m];
-        const e = inside(at(c, Math.min(R * 0.9, Math.hypot(o.p[0] - lean, o.p[2]) + R * out * (0.7 + 0.6 * wood())), cy + 0.05 * wood()));
-        B.twig(crooked(o.p, e, Math.min(o.r * 0.7, 0.0025), 0.0007, far ? 2 : 4, 0.06, wood), wood());
-      }
+  const inside = (p) => { let q = [p[0], Math.min(p[1], cy + 0.055), p[2]]; for (let k = 0; k < 14 && field(q) > -0.01; k++) q = mix(q, [lean, cy + 0.01, 0], 0.07); return q; };
+  // the same wood at every level, so a tree keeps its shape; further off in fewer pieces and without twigs (they broke up into loose strokes on the leaves), and as a sketch without its boughs
+  const wood = seeded(9001 + seed * 37), pieces = [[9, 7, 4, 3], [6, 5, 3, 0], [3, 2, 0, 0]][level];
+  const grown = pineWood({ R, lean, foot, inside, seed, rnd: wood });
+  // where a bough goes up into the leaves (1: nowhere)
+  const dips = new Map(grown.filter((b) => b.order === 2).map((b) => {
+    let t = 0;
+    while (t < 1 && b.wood.at(t)[1] < foot(b.wood.at(t)[0], b.wood.at(t)[2]) - 0.004) t += 0.05;
+    return [b, Math.min(1, t)];
+  }));
+  for (const branch of grown) {
+    const { order, wood: w, from } = branch, n = pieces[order], seedOf = (w.r0 * 977) % 1;
+    if (!n) continue;
+    if (order < 3) B.limb(boughPoints(w, n), order ? 0.54 : 0.58, seedOf);
+    // the pen follows a bough on through the shaded leaves, and the twigs that leave it there: never a twig on its own
+    if (!far && order === 2 && dips.get(branch) < 0.95) {
+      const d = dips.get(branch);
+      B.twig(boughPoints({ at: (u) => w.at(d + (1 - d) * u), r: (u) => 0.0024 - 0.0017 * u }, n), seedOf);
     }
+    if (order === 3 && from.order === 2) B.twig(boughPoints(w, n), seedOf);
   }
   return B.finish();
 }
