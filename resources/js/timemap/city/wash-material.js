@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HAZE, SHADE_WARM, sunDir } from './palette.js';
+import { HAZE, PAPER_WASH, SHADE_WARM, sunDir } from './palette.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -63,6 +63,7 @@ export const createCityUniforms = () => ({
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
+  uFlat: { value: new THREE.Vector2(PAPER_WASH.lift, PAPER_WASH.sat) },   // the flat look: light let through the pigment, and how much colour it keeps
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -143,6 +144,7 @@ uniform vec3 uSunDir;
 uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
 uniform vec3 uEye;
+uniform vec2 uFlat;
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
@@ -257,15 +259,17 @@ vec3 tileRelief(vec2 t0, vec2 dir, vec3 L, vec2 perM, vec2 fw, vec3 base) {
   clay *= 1.0 + 0.22 * mott;
   clay *= 1.0 - 0.16 * smoothstep(0.55, 1.0, q.y);                    // dirt washed down against the tile above
 
-  float dark = 0.38 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.32 * shadow;
+  // 12-21 flat look (Astra: "each tile catches light like a little plastic cylinder"): about half the light and shade on the
+  // rounds it had, so the pen's arcs and the clay's firing carry the tiles, not the light (Bart 12-21 still wants each tile to read)
+  float dark = 0.2 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.24 * shadow;
   vec3 c3 = clay * mix(vec3(1.0), vec3(0.58, 0.42, 0.36), clamp(dark * 1.7, 0.0, 1.0));
-  c3 *= 1.0 + 0.16 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
-  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.85 * smoothstep(0.62, 0.95, depth));   // the channel
+  c3 *= 1.0 + 0.04 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
+  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.6 * smoothstep(0.62, 0.95, depth));   // the channel
   vec3 pen3 = vec3(0.075, 0.042, 0.028);
   float mPx = ${TILE_W.toFixed(2)} * fw.x;                                   // metres to a pixel
   float edge = 1.0 - smoothstep(0.6 * mPx, 1.9 * mPx, graze);        // just past the back of a round: its outline
   float penSee = smoothstep(5.0, 12.0, min(1.0 / fw.x, 1.4 / fw.y));
-  c3 = mix(c3, pen3, mix(0.55, 0.88, penSee) * max(cliff, 0.85 * edge));   // the arc of each lower end, in ink
+  c3 = mix(c3, pen3, mix(0.7, 0.92, penSee) * max(cliff, 0.85 * edge));   // the arc of each lower end, in ink (12-21 flat look: the pen draws the tiles now the light does less, 0.55)
   float px = 1.0 / max(fw.x, fw.y);
   float cr = tileCrack(id, q);
   c3 = mix(c3, pen3, (0.45 + 0.3 * k.x) * smoothstep(16.0, 34.0, px) * (1.0 - smoothstep(0.25, 0.7 + 0.5 * k.y, cr * px)));
@@ -316,9 +320,9 @@ void main() {
     // Bart 12-21: more depth and more difference in the tiles: a rounder barrel, a deeper shadow under each lip, and
     // the clay varying tile to tile and in patches of a few metres (older, sun-bleached or newly laid tiles)
     float tilePatch = vnoise(vRuv * 0.35 + 7.0) - 0.5;
-    col *= 1.0 + seeU * (0.26 * barrel - 0.12) + see * 0.24 * tint;
+    col *= 1.0 + seeU * (0.12 * barrel - 0.06) + see * 0.24 * tint;   // 12-21 flat look: a flatter barrel (0.26)
     col *= 1.0 + 0.16 * tilePatch;
-    col *= 1.0 + see * 0.06 * rise * barrel;                                      // a glint on the round
+    col *= 1.0 + see * 0.02 * rise * barrel;                                      // a glint on the round
     // the fired clay: some tiles a deeper red, some paler and yellower
     col *= mix(vec3(1.0), vec3(1.0 + 0.12 * tint2, 1.0 - 0.15 * tint2, 1.0 - 0.21 * tint2), see);
     col *= mix(vec3(1.0), vec3(1.0 + 0.06 * tilePatch, 1.0 - 0.05 * tilePatch, 1.0 - 0.12 * tilePatch), 1.0);
@@ -435,7 +439,7 @@ void main() {
     vec3 dpx = b / fwb;
     float pe = 1.0 - smoothstep(0.3, 1.0, min(dpx.x, min(dpx.y, dpx.z)));
     float big = smoothstep(2.5, 7.0, 1.0 / max(fwb.x, fwb.y));
-    col = mix(col, col * vec3(0.42, 0.33, 0.27), 0.75 * pe * big);
+    col = mix(col, col * vec3(0.5, 0.4, 0.33), 0.5 * pe * big);   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
@@ -482,7 +486,8 @@ void main() {
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
-  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.75 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
+  // 12-21 flat look: a wall in shade is a light step under the lit one (Astra: 91-94 %), as the target leaves its walls paper
+  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.5 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
   if (wall) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
@@ -596,6 +601,12 @@ void main() {
     col *= 1.0 - gsee * smoothstep(0.52, 0.85, gr) * (0.035 + 0.11 * darkness);
   }
 
+  // Bart 12-21, "the preferred flat look": a transparent wash on white paper. The colour loses a little of its strength and
+  // the paper shows through the lights (not the pen and the deep shade: a dark stays a dark), so the town reads as the
+  // target's pale cream and peach instead of a rendered beige and brick.
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, uFlat.y);
+  col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   col = mix(col, uHazeCol, haze * 0.85);
   // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is

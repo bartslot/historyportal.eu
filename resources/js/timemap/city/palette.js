@@ -42,6 +42,9 @@ export const YARD = '#eadcbd';           // step 6: the trodden earth of the yar
 export const SHADOW_TINT = '#7c7690';    // cool lavender-grey the painted ground shadows are mixed with (target #c9c4c8-#d1cecf on paving; step 5: 38 %, so the band across the street reads)
 /** Shaded plaster stays warm and light in the target (#f9e0bb against #fcf1df lit). This is the filter full shade lays over a colour. */
 export const SHADE_WARM = '#fdf5e8';
+/** Bart 12-21, the flat look: every wash lets this share of the paper's white through its lights, and keeps this share of
+ *  its colour (wash-material.js, uFlat). Tuned on the look target's tones (lit wall L 90, roof L 71 C 33). */
+export const PAPER_WASH = { lift: 0.3, sat: 1.05 };   // 0.42 turned the far roofs pink on the olive land
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */
 export const OPENING = '#8a6f58';
@@ -77,12 +80,13 @@ export const sunDir = (sun = SUN) => {
 };
 
 /** Ink line weight in CSS pixels at the focus distance, per edge class (see house-kit.js). */
+// 12-21 flat look: inner lines thinner, the eave kept strong (Astra round 2: without it the roof floated over the wall)
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
-  eave: 1.65,      // street-side roof line (step 12: 2.1 read 3-4 px on the near eaves, Astra asked 20-30 % less)
-  corner: 1.3,     // block corner, shop lintels (step 12: 1.6 read 3 px on the near corners, 15-25 % less)
-  side: 1.4,       // other exposed top edges (step 12: with the eaves, 1.7)
-  ridge: 1.1,
+  eave: 1.55,      // street-side roof line (step 12: 2.1 read 3-4 px on the near eaves, Astra asked 20-30 % less)
+  corner: 1.05,    // block corner, shop lintels (step 12: 1.6 read 3 px on the near corners, 15-25 % less)
+  side: 1.15,      // other exposed top edges (step 12: with the eaves, 1.7)
+  ridge: 0.95,
   frame: 0.85,     // near: the mouth of a window or a shop, its stone surround
   fine: 0.7,       // near-ring detail: lattices, shutter battens, balcony rails
   scallop: 0.7,    // the arc over each cover end along a near eave
