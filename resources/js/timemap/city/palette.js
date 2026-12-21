@@ -44,6 +44,8 @@ export const SHADOW_TINT = '#7c7690';    // cool lavender-grey the painted groun
 export const SHADE_WARM = '#fdf5e8';
 /** Bart 12-21, the flat look: every wash lets this share of the paper's white through its lights, and keeps this share of
  *  its colour (wash-material.js, uFlat). Tuned on the look target's tones (lit wall L 90, roof L 71 C 33). */
+/** 12-21 (Astra round 3): how strongly the pen hatches the painted shadows on the ground (ground-style.js). */
+export const SHADOW_HATCH = 0.3;
 export const PAPER_WASH = { lift: 0.3, sat: 1.05 };   // 0.42 turned the far roofs pink on the olive land
 
 /** Painted openings on a street wall: shop mouths, doors, windows (darker plaster, no geometry cut). */

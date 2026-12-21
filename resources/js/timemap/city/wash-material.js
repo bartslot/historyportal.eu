@@ -438,8 +438,8 @@ void main() {
     vec3 fwb = max(fwidth(b), vec3(1e-5));
     vec3 dpx = b / fwb;
     float pe = 1.0 - smoothstep(0.3, 1.0, min(dpx.x, min(dpx.y, dpx.z)));
-    float big = smoothstep(2.5, 7.0, 1.0 / max(fwb.x, fwb.y));
-    col = mix(col, col * vec3(0.5, 0.4, 0.33), 0.5 * pe * big);   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
+    float big = smoothstep(1.5, 5.0, 1.0 / max(fwb.x, fwb.y));   // 12-21 (Astra round 3): the pen stays on the far blocks longer (2.5-7), no confetti town
+    col = mix(col, col * vec3(0.5, 0.4, 0.33), 0.62 * pe * big);   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
@@ -529,8 +529,8 @@ void main() {
       float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
       float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
       float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
-      float bsee = smoothstep(14.0, 20.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.22 * bline * keep * bsee * plasterish);
+      float bsee = smoothstep(8.0, 13.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.36 * bline * keep * bsee * plasterish);   // 12-21 (Astra round 3): the hatching under the eaves from further off (14-20 px a stroke) and darker (0.22)
     }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
