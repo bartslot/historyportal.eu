@@ -237,7 +237,10 @@ void main() {
     float see = smoothstep(2.5, 6.0, 1.0 / fw);
     float f = fract(t);
     float joint = 1.0 - smoothstep(0.5, 1.5, min(f, 1.0 - f) / fw);
-    col = mix(col, col * vec3(0.62, 0.50, 0.46), see * 0.7 * joint);
+    // step 11: softer: a thin line and a little shade just below each overlap, not a dark band across the cap (along a hip
+    // the bands read as a row of dark ticks on the Mac)
+    float lap = 1.0 - smoothstep(0.0, 0.22, f);
+    col = mix(col, col * vec3(0.80, 0.70, 0.64), see * (0.3 * lap + 0.4 * joint));
   }
 
   if (abs(vMat - 7.0) < 0.5) {
