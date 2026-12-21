@@ -1,10 +1,10 @@
 import { soup, place } from './geometry.js';
-import { MAT, TILE_W, RUV_Q } from '../wash-material.js';
+import { MAT, TILE_W, TILE_ROUND, RUV_Q } from '../wash-material.js';
 
 // Roof pieces of the Roman kit (plan 2.1). Rome's roof is tegula and imbrex: flat pans with half-round
 // covers over the joints. The pans and the courses are drawn by the wash's roof field; these are the
 // parts that stand out of the roof plane and give it its outline:
-//   roof.eave.unit  one tile lip and one cover end, TILE_W wide, repeated along every exposed eave
+//   roof.eave.unit  the lower end of one column of tiles, TILE_W wide, repeated along every exposed eave
 //   roof.imbrex     a half-round run of covers along a ridge, a hip or a gable verge (stretched; the wash
 //                   draws the joint between one cover and the next every half metre)
 //   roof.antefix    a palmette plaque standing on a cover end (domus eaves over the street)
@@ -12,40 +12,30 @@ import { MAT, TILE_W, RUV_Q } from '../wash-material.js';
 // origin on the eave edge under the middle of a cover. Imbrex: z along the run (0..1, scaled to its
 // length), x and y scaled to its radius, flat side down. Antefix: x along the eave, y up, z outwards.
 
-export const COVER_R = 0.09;      // radius of a cover tile, a little fat so it reads (drawing convention)
-export const RIDGE_R = 0.12;
+export const COVER_R = 0.15;      // radius of the covers along a hip or a verge (12-21: near a roof tile's own width, as the target's; 0.09 read as a strip)
+export const RIDGE_R = 0.17;
 
 const arc = (r, n) => Array.from({ length: n + 1 }, (_, i) => {
   const a = Math.PI * (1 - i / n);
   return [Math.cos(a) * r, Math.sin(a) * r];
 });
 
-/** roof.eave.unit: 15 triangles. */
+/** roof.eave.unit: the open lower end of a column of the relief's barrel tiles (wash-material.js), 11 triangles. */
 export function eaveUnitGeometry() {
   const s = soup(MAT.plaster);
-  const pts = arc(COVER_R, 3), z0 = -0.42, z1 = 0.07;
-  for (let i = 0; i < 3; i++) {
+  // 12-21: as wide and as round as the tiles of the field above it, its crown a hair under the roof plane, so the last
+  // course runs on over the eave and its edge is a row of arches (it was a thin cover end lying on top of the field)
+  const drop = TILE_ROUND + 0.004, z0 = -0.1, z1 = 0.08;
+  const pts = arc(1, 4).map(([x, y]) => [x * TILE_W * 0.47, y * TILE_ROUND - drop]);
+  for (let i = 0; i < 4; i++) {
     const [a, b] = [pts[i], pts[i + 1]];
-    const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0];
+    const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + drop, 0];
     s.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], out, 1.0);
   }
-  // the open end of the cover: a half disc a little darker than the tile (step 9: 0.86, was 0.7; dark, the row of ends read
-  // as the teeth of a saw at normal size)
-  for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.93);
-  // step 11: its upper end closed by a short ramp down into the roof plane: open, the half tube showed its dark inside to
-  // an eye up the slope, and along an eave seen end-on the row of hollows read as dark ticks (Mac step 10, the court's hips)
-  const zr = z0 - 0.16;
-  for (let i = 0; i < 3; i++) {
-    const [a, b] = [pts[i], pts[i + 1]];
-    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    s.tri([a[0], a[1], z0], [b[0], b[1], z0], [0, 0, zr], [m[0], m[1], -0.5 * COVER_R], 0.97);
-  }
-  // step 10: its underside closed, so from above and behind an eave no dark hollow shows between two covers (Mac: ticks)
-  s.quad([-COVER_R, 0, z0], [COVER_R, 0, z0], [COVER_R, 0, z1], [-COVER_R, 0, z1], [0, -1, 0], 0.9);
-  // the lip of the pan tiles either side of it, slanted back under the roof's edge: upright, it left a slit between
-  // its top and the edge of the roof field, and the wall under the overhang showed through it as a pale dashed line
+  for (let i = 1; i < 4; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.82);
+  // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
-  s.quad([-h, -0.07, 0.03], [h, -0.07, 0.03], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 0.6, 1], 0.92);
+  s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.6);
   return s.finish();
 }
 

@@ -232,7 +232,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const fr = slopeFrame(a, b, inner);
     const z = fr.f.map((v) => -v), y = fr.n, x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
     const at = (p, dx, dy, dz) => [p[0] + x[0] * dx + y[0] * dy + z[0] * dz, p[1] + x[1] * dx + y[1] * dy + z[1] * dz, p[2] + x[2] * dx + y[2] * dy + z[2] * dz];
-    ink(at(a, 0, -0.075, 0.05), at(b, 0, -0.075, 0.05), cls);
+    ink(at(a, 0, -0.155, 0.085), at(b, 0, -0.155, 0.085), cls);   // 12-21: along the foot of the arches, outside them: inside, it showed between them as a row of ticks
     // step 9: no pen arc over each cover end any more: under a pixel wide at normal size they broke into dots and read as
     // a saw blade along the eave (Mac review, step 7); the eave is the one plain line and the cover ends a soft row of
     // rounded ends (pieces/roofs.js)
