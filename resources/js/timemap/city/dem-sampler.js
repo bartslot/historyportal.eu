@@ -2,24 +2,78 @@
 // MapLibre's queryTerrainElevation only knows tiles it has drawn (or their loaded parents): after a
 // jump to zoom 18 a house a few hundred metres off screen got 0 m and was buried. This reads the same
 // Terrarium tiles MapLibre drapes at that zoom, so the houses stand where the drawn ground is.
+// Step 15 (Bart 12-21, "we still have the tower houses"): the tiles are decoded by a webp decoder of our own
+// (terrarium-decode.js), in a worker where there is one, never through a canvas: Brave's fingerprint protection nudged
+// pixels read back from a canvas, and one red value off by one put a spot 256 m off.
 import { PMTiles } from 'pmtiles';
 
 const lon2x = (lng, n) => ((lng + 180) / 360) * n;
 const lat2y = (lat, n) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
 
-async function decode(bytes) {
-  const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
-  const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bmp, 0, 0);
-  const { data, width, height } = ctx.getImageData(0, 0, bmp.width, bmp.height);
-  const h = new Float32Array(width * height);
-  for (let i = 0; i < h.length; i++) h[i] = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768;
-  return { h, size: width };
+// One worker decodes every tile; without workers (tests, an old browser) the page decodes them itself.
+let worker = null, workerFailed = false, nextId = 1;
+const waiting = new Map();
+const decodeInWorker = (bytes, at) => {
+  if (!worker && !workerFailed) {
+    try {
+      worker = new Worker(new URL('./dem-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const w = waiting.get(data.id);
+        if (!w) return;
+        waiting.delete(data.id);
+        if (data.error) w.reject(new Error(data.error)); else w.resolve({ h: data.h, size: data.size, dropped: data.dropped });
+      };
+      worker.onerror = (e) => {
+        // the worker itself would not start: the page decodes from now on, and the tiles asked of it are asked again
+        workerFailed = true;
+        worker = null;
+        for (const w of waiting.values()) w.reject(e instanceof Error ? e : new Error('dem worker failed'));
+        waiting.clear();
+      };
+    } catch (_) {
+      workerFailed = true;
+      worker = null;
+    }
+  }
+  if (!worker) return null;
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    worker.postMessage({ id, bytes, ...at }, [bytes]);
+  });
+};
+
+/** A Terrarium webp tile as heights, never through a canvas. */
+async function decode(bytes, at = {}) {
+  if (typeof Worker !== 'undefined') {
+    const copy = bytes.slice(0);   // the worker takes its own copy; the original stays for a retry here
+    const inWorker = decodeInWorker(copy, at);
+    if (inWorker) {
+      try { return await inWorker; } catch (_) { /* decoded here below */ }
+    }
+  }
+  const { decodeTerrarium } = await import('./terrarium-decode.js');
+  return decodeTerrarium(bytes, at);
 }
 
+// Decoded tiles by archive, zoom and place: the same tiles are not decoded twice (a city reopened, a second sampler).
+const tileCache = new Map();
+const CACHE_TILES = 256;
+const tileOf = (archive, key, z, x, y, decodeFn) => {
+  const k = `${key}|${z}/${x}/${y}`;
+  let t = tileCache.get(k);
+  if (!t) {
+    // a tile that will not decode is tried once more, then left out (null there), not the whole sampler
+    const one = () => archive.getZxy(z, x, y).then((r) => (r?.data ? decodeFn(r.data, { z, y }) : null));
+    t = one().catch(one).catch(() => null);
+    tileCache.set(k, t);
+    if (tileCache.size > CACHE_TILES) tileCache.delete(tileCache.keys().next().value);
+  }
+  return t;
+};
+
 /** One zoom's tiles over the bbox, as a bilinear sampler (null outside them). */
-async function zoomSampler(archive, bbox, zoom) {
+async function zoomSampler(archive, bbox, zoom, key, decodeFn, report) {
   const n = 2 ** zoom;
   const [x0, x1] = [Math.floor(lon2x(bbox[0], n)), Math.floor(lon2x(bbox[2], n))];
   const [y0, y1] = [Math.floor(lat2y(bbox[3], n)), Math.floor(lat2y(bbox[1], n))];
@@ -27,9 +81,11 @@ async function zoomSampler(archive, bbox, zoom) {
   const jobs = [];
   for (let x = x0; x <= x1; x++) {
     for (let y = y0; y <= y1; y++) {
-      // a tile that will not decode is tried once more, then left out (null there), not the whole sampler
-      const one = () => archive.getZxy(zoom, x, y).then((r) => (r?.data ? decode(r.data) : null));
-      jobs.push(one().catch(one).catch(() => null).then((t) => { if (t) tiles.set(`${x}/${y}`, t); }));
+      jobs.push(tileOf(archive, key, zoom, x, y, decodeFn).then((t) => {
+        if (!t) return;
+        tiles.set(`${x}/${y}`, t);
+        if (t.dropped) report(zoom, x, y, t.dropped);
+      }));
     }
   }
   await Promise.all(jobs);
@@ -39,7 +95,8 @@ async function zoomSampler(archive, bbox, zoom) {
     if (!t) return null;
     const ix = Math.min(t.size - 1, Math.max(0, Math.floor((px - tx) * t.size)));
     const iy = Math.min(t.size - 1, Math.max(0, Math.floor((py - ty) * t.size)));
-    return t.h[iy * t.size + ix];
+    const v = t.h[iy * t.size + ix];
+    return Number.isNaN(v) ? null : v;   // a pixel dropped as a spike (terrarium-decode.js dropSpikes) is missing
   };
   const s = tiles.values().next().value?.size || 256;
   /** The lowest pixel of the 4 x 4 round the point: MapLibre drapes a tile as a mesh two pixels to a cell, so the ground
@@ -50,8 +107,8 @@ async function zoomSampler(archive, bbox, zoom) {
     const t = tiles.get(`${tx}/${ty}`);
     if (t && t.size === s && ix >= 1 && iy >= 1 && ix <= s - 3 && iy <= s - 3) {   // the usual case: all in one tile
       let lo = Infinity;
-      for (let y = iy - 1; y <= iy + 2; y++) for (let x = ix - 1, r = y * s; x <= ix + 2; x++) lo = Math.min(lo, t.h[r + x]);
-      return lo;
+      for (let y = iy - 1; y <= iy + 2; y++) for (let x = ix - 1, r = y * s; x <= ix + 2; x++) { const v = t.h[r + x]; if (v < lo) lo = v; }   // NaN (a dropped spike) is never < lo
+      return lo === Infinity ? null : lo;
     }
     let lo = null;
     for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) {
@@ -85,11 +142,17 @@ async function zoomSampler(archive, bbox, zoom) {
  *   them on a hill top or a ridge: a house stood on these heights a kilometre off then floated over the drawn hill, up
  *   to 25 m (Bart 12-21: "some houses in mid air").
  */
-export async function loadDemSampler(url, bbox, zoom = 14, coarser = 8) {
-  const archive = new PMTiles(url);
+export async function loadDemSampler(url, bbox, zoom = 14, coarser = 8, { source = null, decode: decodeFn = decode } = {}) {
+  const archive = new PMTiles(source ?? url);
   const zooms = [];
   for (let z = zoom; z >= Math.max(0, zoom - coarser); z--) zooms.push(z);
-  const samplers = await Promise.all(zooms.map((z) => zoomSampler(archive, bbox, z)));
+  let dropped = 0;
+  const report = (z, x, y, n) => {
+    if (!dropped) console.warn(`[dem-sampler] ${n} impossible heights dropped in tile ${z}/${x}/${y} (and any more below)`);
+    dropped += n;
+  };
+  const key = typeof url === 'string' ? url : source?.getKey?.() ?? 'dem';
+  const samplers = await Promise.all(zooms.map((z) => zoomSampler(archive, bbox, z, key, decodeFn, report)));
   const fine = samplers[0];
   const sample = (lng, lat) => fine(lng, lat);
   sample.low = (lng, lat) => {
@@ -97,5 +160,7 @@ export async function loadDemSampler(url, bbox, zoom = 14, coarser = 8) {
     for (const f of samplers) { const h = f.lowest(lng, lat); if (h !== null && (lo === null || h < lo)) lo = h; }
     return lo;
   };
+  /** How many pixels were dropped as impossible (terrarium-decode.js dropSpikes): 0 on a clean decode. */
+  sample.dropped = () => dropped;
   return sample;
 }
