@@ -62,15 +62,27 @@ export function pavingPattern(size = 512, cells = 20) {   // step 8: 20 stones a
  * 12-21 (Astra, "draw the shadows"): pen hatching for the painted shadows, so a shadow reads drawn rather than a flat grey
  * shape: fine diagonal strokes on transparency, each a little uneven in weight. 45 degrees so the tile repeats seamlessly.
  */
-export function hatchPattern(size = 64, pitch = 8) {
+export function hatchPattern(size = 128, pitch = 8) {
+  // Astra round 4: "perfectly parallel, evenly spaced hatch lines look mechanically printed": each stroke now wanders a
+  // little sideways, swells and thins, and some break off, as a hand's strokes do (seeded, so the tile is the same each load)
+  let s = 4211;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const n = (2 * size) / pitch, strokes = Array.from({ length: n }, () => ({
+    shift: (rand() - 0.5) * 2.4, wave: 0.6 + rand() * 0.9, ph: rand() * 6.283, w: 0.6 + rand() * 0.55,
+    gap: rand() < 0.45 ? rand() * size : -1, gapLen: 6 + rand() * 14,
+  }));
   const ink = rgb(INK), data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const u = (x + y) % pitch, k = Math.floor((x + y) / pitch);
-    const weight = 0.75 + 0.25 * Math.sin(k * 2.3 + y * 0.09);   // a pen's pressure along and between the strokes
-    const a = Math.max(0, 1 - Math.abs(u - 1) / 1.1) * weight;
+    const d = (x + y) % (2 * size), k = Math.floor(d / pitch) % n, st = strokes[k];
+    const along = (x - y + size) % size;   // position along the stroke, periodic in the tile
+    const off = st.shift + 0.9 * Math.sin((along / size) * 6.283 * 2 + st.ph) * st.wave;
+    const u = (d % pitch) - 1 - off;
+    const broken = st.gap >= 0 && ((along - st.gap + size) % size) < st.gapLen;
+    const weight = st.w * (0.75 + 0.25 * Math.sin((along / size) * 6.283 * 3 + st.ph * 2));
+    const a = broken ? 0 : Math.max(0, 1 - Math.abs(u) / 1.1) * weight;
     const o = (y * size + x) * 4;
     for (let c = 0; c < 3; c++) data[o + c] = ink[c];
-    data[o + 3] = Math.round(255 * a);
+    data[o + 3] = Math.round(255 * Math.min(1, a));
   }
   return { width: size, height: size, data };
 }

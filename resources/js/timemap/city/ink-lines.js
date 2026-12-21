@@ -110,7 +110,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
   float ph = vT * vLenW;                                   // metres along the edge
-  float pr = 0.85 + 0.08 * sin(ph * 1.7 + vSeed * 6.283) + 0.05 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure (step 10: half the swell)
+  float pr = 0.85 + 0.13 * sin(ph * 1.7 + vSeed * 6.283) + 0.05 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure (step 10: half the swell; 12-21 Astra round 3: 0.08 -> 0.13, a pen's hand)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
   float taper = mix(0.5, 1.0, smoothstep(0.0, 5.0, endPx));
   float hw = max(0.4, vHalf * pr * taper);
