@@ -336,6 +336,14 @@ void main() {
     vec3 pen = col * vec3(0.30, 0.20, 0.15);
     col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
     col = mix(col, pen, inkSee * 0.78 * stroke);
+    // 12-21 (Bart: tiles on every roof slope): where a tile is too small for its arc (under 6-12 px), the pen still draws
+    // the courses as fine lines along the slope while a course is 2.5 px or more, and the joints while a tile is 3 px or
+    // more, as the target draws a roof across the street: a grid of rows, never a flat peach panel. Each by its own size on
+    // screen, with a hair-wide smoothstep, so it fades out before it could shimmer.
+    float courseSee = smoothstep(2.5, 5.0, 1.0 / fw.y) * (1.0 - inkSee);
+    float jointSee = smoothstep(3.0, 7.0, 1.0 / fw.x) * (1.0 - inkSee);
+    col = mix(col, col * vec3(0.5, 0.36, 0.3), courseSee * 0.5 * stroke);
+    col = mix(col, col * vec3(0.55, 0.4, 0.33), jointSee * 0.35 * joint);
     // a slope seen at a sharp angle squeezes its courses under a pixel long before its columns: the joints up the
     // slope and the barrels then still show, by their own width on screen, and the squeezed courses leave their tone
     float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
