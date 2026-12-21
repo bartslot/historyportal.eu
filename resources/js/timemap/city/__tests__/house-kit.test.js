@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { buildHouse, seeded, inferType, lotMetrics, TYPES, RECESS, OVERHANG, PITCH_MIN, PITCH_MAX, COURT_AREA } from '../house-kit.js';
-import { buildStreetScene, VERTEX_BYTES, NEAR_STEP, NEAR_RADIUS } from '../street-scene.js';
+import { buildStreetScene, VERTEX_BYTES, NEAR_STEP, NEAR_RADIUS, facingParts } from '../street-scene.js';
 import { sunDir, SUN, INK_WEIGHTS } from '../palette.js';
 import { buildTreeGeometry } from '../trees.js';
 import { MAT } from '../wash-material.js';
@@ -189,6 +189,26 @@ describe('house kit', () => {
     expect(terraces).toBeGreaterThan(8); expect(terraces).toBeLessThan(60);
   });
 
+  it('step 13: hands the ring only the fittings, eave units and ink that face the eye', () => {
+    const h = buildHouse(lot({ type: 'insula', floors: 4, shared: [] }), 0, [], seeded(7), { detail: 1, eaves: true });
+    expect(h.sides.length % 9).toBe(0);
+    // from high over the street (in front of the street wall, z < 0) nearly all is kept; from far behind the back wall the
+    // street wall's shutters, sills and ink go, and the eave units of the slope over the street
+    const front = facingParts(h, [4, 60, -40]), back = facingParts(h, [4, 8, 200]);
+    expect(front.pieces.box.length).toBeGreaterThan(back.pieces.box.length);
+    expect(front.edges.length).toBeGreaterThan(back.edges.length);
+    expect(back.pieces.eave.length).toBeLessThan(h.pieces.eave.length);
+    expect(front.pieces.box.length % 19).toBe(0);
+    expect(back.pieces.eave.length % 19).toBe(0);
+  });
+
+  it('step 13: a marked house carries its big balcony on the wall the plan names as well', () => {
+    const base = lot({ type: 'insula', floors: 4, shared: [], balcony: 'big' });
+    const one = buildHouse(base, 0, [], seeded(3), { detail: 1, eaves: true });
+    const two = buildHouse({ ...base, balcony_at: [8.5, 8] }, 0, [], seeded(3), { detail: 1, eaves: true });
+    expect(two.pieces.box.length).toBeGreaterThan(one.pieces.box.length);
+  });
+
   it('survives a skewed open ring', () => {
     for (const type of [undefined, ...TYPES]) {
       const h = buildHouse({ polygon: [[0, 0], [7, 1], [6, 15], [-1, 14]], floors: 2, roof: 'hip', seed: 1, front: [3, 0.5], type }, 0, undefined);
@@ -277,6 +297,10 @@ describe('street scene', () => {
     // far tiles outside the view are not submitted: a camera looking straight down at the houses sees them, one far off does not
     const look = (x, z) => new THREE.Matrix4().makePerspective(-1, 1, 1, -1, 1, 5000)
       .multiply(new THREE.Matrix4().lookAt(new THREE.Vector3(x, 200, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(0, 0, -1)).setPosition(x, 200, z).invert());
+    // step 13: with the eye 300 m off to the side along the ground, the houses are not submitted at all (houseCull)
+    expect(g.userData.stats().farShown).toBe(0);
+    g.userData.updateNear({ eye: [10, 0], forward: [0, -1], enabled: false });
+    expect(g.userData.stats().farShown).toBe(far.farShown);
     g.userData.cull(look(12, -10));
     expect(g.userData.stats().tilesShown).toBe(g.userData.stats().tiles);
     g.userData.cull(look(5000, 5000));
