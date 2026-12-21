@@ -149,8 +149,13 @@ float drift(vec3 q) {
        + sin(q.z * 0.052 + q.y * 0.04 + 1.7) * 0.35
        + sin((q.x + q.z) * 0.11 + 0.6) * 0.15;
 }
+// step 10: a hash without sin: fract(sin(x) * 43758) of a large x (world metres times a few per metre run into the
+// thousands) has no float precision left and turns into noise from pixel to pixel; the near plaster's trowel and
+// mottling then broke up into dotted streaks (Mac step 9: "stippling"). This one stays exact at any coordinate here.
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -299,7 +304,10 @@ void main() {
   bool band = abs(vMat - 6.0) < 0.5;
   bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
-  vec2 tgW = normalize(vec2(-fn.z, fn.x) + 1e-5);
+  // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
+  // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
+  // wall by up to a metre, and every pattern laid along it (trowel, damp, streaks, cracks, hatching) broke into specks
+  vec2 tgW = normalize(vec2(-vHint.z, vHint.x) + 1e-5);
   float alongW = dot(vWorld.xz, tgW);
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
@@ -341,7 +349,7 @@ void main() {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
     // overhang, as the target's pen lays it), and on walls in shade, in patches, as a hand hatches.
-    vec2 tg = normalize(vec2(-fn.z, fn.x) + 1e-5);
+    vec2 tg = tgW;
     float along = dot(vWorld.xz, tg);
     // the strokes keep a pen's spacing on screen: two octaves of spacing in metres, blended by distance, so a
     // near wall and one 150 m off are hatched alike (a few pixels apart), and it all goes past 260 m
@@ -365,7 +373,9 @@ void main() {
     // read as dirt (step 7)
     float plasterish = smoothstep(0.32, 0.42, vColor.b);   // plaster b >= 0.45 (linear), terracotta <= 0.26
     // 12-21: the open shaded wall is left to the wash (strokes over it read as grain or rain); the pen hatches only under eaves
-    float hatch = band ? 0.0 : strokes * 0.25 * zone * smoothstep(0.4, 0.8, sh) * plasterish;
+    // step 10: on an open wall in shade only in a few patches (zone), lighter: once the wall's direction stopped jittering
+    // (tgW) the strokes came out whole, and over a whole wall they read ruled
+    float hatch = band ? 0.0 : strokes * 0.2 * smoothstep(0.86, 0.98, zone) * smoothstep(0.4, 0.8, sh) * plasterish;
     if (band) {
       // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
       // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
@@ -377,7 +387,7 @@ void main() {
       float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
       float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
       float bsee = smoothstep(14.0, 20.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.3 * bline * keep * bsee * plasterish);
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.22 * bline * keep * bsee * plasterish);
     }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
