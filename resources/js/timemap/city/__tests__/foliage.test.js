@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import { crownField, surfaceAt, pineGeometry, cypressGeometry, bushGeometry } from '../foliage.js';
+import { LEAF, createLeafMaterial } from '../leaf-material.js';
+
+const cards = (g, kind) => {
+  const c = g.attributes.aCard, p = g.attributes.position, out = [];
+  for (let i = 0; i < c.count; i++) if (c.getW(i) === kind) out.push([p.getX(i), p.getY(i), p.getZ(i), c.getZ(i)]);
+  return out;
+};
+
+describe('drawn plants', () => {
+  it('finds the skin of a crown, also of two balls that melt together', () => {
+    const one = crownField([{ c: [0, 0, 0], r: [2, 1, 2] }], 0.05);
+    expect(surfaceAt(one, [0, 0, 0], [0, 1, 0], 5)[1]).toBeCloseTo(1, 2);
+    expect(surfaceAt(one, [0, 0, 0], [1, 0, 0], 5)[0]).toBeCloseTo(2, 2);
+    const two = crownField([{ c: [-1, 0, 0], r: [1, 1, 1] }, { c: [1, 0, 0], r: [1, 1, 1] }], 0.1);
+    expect(two([0, 0.2, 0])).toBeLessThan(0);        // the neck between them is filled
+  });
+  it('is the same for a seed and different for another', () => {
+    const a = pineGeometry(1), b = pineGeometry(1), c = pineGeometry(2);
+    expect(a.attributes.position.array).toEqual(b.attributes.position.array);
+    expect(a.attributes.position.count).not.toBe(c.attributes.position.count);
+  });
+  it('inks every clump it washes, stays near a metre tall and inside its budget', () => {
+    for (const [g, budget] of [[pineGeometry(0), 5000], [pineGeometry(0, true), 1500], [cypressGeometry(0), 1800], [cypressGeometry(0, true), 600], [bushGeometry(0), 1100], [bushGeometry(2, true), 1100]]) {
+      expect(cards(g, LEAF.ink).length).toBe(cards(g, LEAF.wash).length);
+      expect(cards(g, LEAF.wash).length).toBeGreaterThan(80);
+      expect(g.userData.triangles).toBeLessThan(budget);
+      for (const v of g.attributes.position.array) expect(Number.isFinite(v)).toBe(true);
+      const top = Math.max(...cards(g, LEAF.wash).map((q) => q[1]));
+      expect(top).toBeGreaterThan(0.85);
+      expect(top).toBeLessThan(1.05);
+    }
+  });
+  it('lets no bough of a pine come out of the top or the rim of its crown', () => {
+    for (const seed of [0, 1, 2]) for (const far of [false, true]) {
+      const g = pineGeometry(seed, far), wash = cards(g, LEAF.wash);
+      const rim = Math.max(...wash.map((q) => Math.hypot(q[0], q[2]))), top = Math.max(...wash.map((q) => q[1]));
+      for (const q of cards(g, LEAF.limb)) {
+        expect(Math.hypot(q[0], q[2])).toBeLessThan(rim);
+        expect(q[1]).toBeLessThan(top - 0.03);
+      }
+    }
+  });
+  it('writes depth, so plants and houses hide one another', () => {
+    const m = createLeafMaterial();
+    expect(m.depthWrite && m.depthTest).toBe(true);
+  });
+});

@@ -172,7 +172,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
 
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
   const edges = [], openings = [], features = [];
-  const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [] };
+  const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [], bushA: [], bushB: [], smallTree: [] };
   let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
   const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
   const randW = seeded((((lot.seed ?? 1) >>> 0) ^ 0x3a7e5) >>> 0);    // step 8: the wares' glaze and the shop shelves (near only)
@@ -181,7 +181,6 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // One triangle, wound so its normal agrees with `hint`; flat normal stored per vertex.
   // colour: one THREE.Color, or three (one per corner) for a wash that runs across the face.
   // mat: what the surface is (MAT); uv: roof-local metres per corner, for roofs.
-  let roundAbout = null;   // [x, y, z, k]: foliage made while set gets ball normals about this point (y stretched by k)
   const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
     let [ca, cb, cc] = Array.isArray(colour) ? colour : [colour, colour, colour];
     let [ua, ub, uc] = uv ?? [null, null, null];
@@ -192,11 +191,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     nrm = nrm.map((v) => v / len);
     for (const [p, colour, t] of [[a, ca, ua], [b, cb, ub], [c, cc, uc]]) {
       pos.push(p[0], p[1], p[2]);
-      if (roundAbout && mat === MAT.foliage) {
-        // a bush shaded as a ball about its middle (step 7): the wash then draws its outline, not facets
-        const d = [p[0] - roundAbout[0], (p[1] - roundAbout[1]) * roundAbout[3], p[2] - roundAbout[2]], l = Math.hypot(...d) || 1;
-        nor.push(d[0] / l, d[1] / l, d[2] / l);
-      } else nor.push(nrm[0], nrm[1], nrm[2]);
+      nor.push(nrm[0], nrm[1], nrm[2]);
       col.push(colour.r, colour.g, colour.b);
       hgt.push(Math.max(0, p[1] - groundY));
       shd.push(shade);
@@ -883,22 +878,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
     }
   };
-  // A garden bush or small tree: a round, lumpy crown (two pads of eleven sides), lit on top and deep olive
-  // underneath, on a short stem when it is a tree; near, the pen goes round its widest pad.
+  // A garden bush or small tree: far, a few faces of wash; near, a placement of a drawn plant (foliage.js).
   const shrub = (u, v, r, h, colour) => {
     const low = colour.clone().multiplyScalar(0.74), top = colour.clone().multiplyScalar(1.12);
     const tree = h > r * 3.2;
     const y0 = groundY + (tree ? h * 0.45 : 0);
-    if (tree && detail) {
-      const s = 0.09;
-      const st = [[-s, 0], [s, 0], [0, s]].map(([du, dv]) => [P(u + du, v + dv, groundY), P(u + du, v + dv, y0 + 0.2)]);
-      for (let i = 0; i < 3; i++) quad(st[i][0], st[(i + 1) % 3][0], st[(i + 1) % 3][1], st[i][1], sub(st[i][0], P(u, v, groundY)), trunkCol, 0.3, MAT.timber);
-    }
     const hh = groundY + h - y0;
-    // step 9: eleven sides and a smooth lumpy outline (two low waves round it), not seven random corners: the facets
-    // of the court bushes read as polygons from the hero street
-    const K = 11, ph = rand() * 6.283, ph2 = rand() * 6.283;
-    const rr = Array.from({ length: K }, (_, k) => { const a = (k / K) * Math.PI * 2; return r * (1 + 0.09 * Math.sin(2 * a + ph) + 0.06 * Math.sin(3 * a + ph2)); });
+    rand(); rand();   // two draws the old outline took: the house's later choices stay as they were
     if (!detail) {
       // far: a pointed crown on a skirt, eight triangles
       const tp = P(u, v, y0 + hh), ft = P(u, v, y0);
@@ -910,37 +896,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       }
       return;
     }
-    // step 11: an irregular bush of three or four clumps (a big one and smaller ones leaning out from it at their own
-    // heights), not one egg (Mac step 10); all shaded as one ball about the bush's middle, so the light runs over the
-    // whole bush and the wash's pen goes round its silhouette only, the clumps show in its outline and in the colour
-    const centre = P(u, v, y0 + hh * 0.45);
-    roundAbout = [centre[0], centre[1], centre[2], r / Math.max(0.3, hh * 0.5)];
-    // its own stream (from where it stands), so the house's draws after it stay as they were, near and far alike
+    // near: a drawn bush or small tree (foliage.js), one of a few, turned its own way
     const rb = seeded(Math.floor(Math.abs(u) * 977 + Math.abs(v) * 131 + r * 7919) + 17);
-    const n = 4 + (rb() < 0.5 ? 1 : 0);
-    const a0 = rb() * 6.283;
-    const clumps = [[0, 0, 0.66, 0.88 + 0.12 * rb()]];
-    for (let q = 1; q < n; q++) {
-      const a = a0 + (q / (n - 1)) * 5.2 + rb() * 0.7, d = r * (0.42 + 0.3 * rb());
-      clumps.push([Math.cos(a) * d, Math.sin(a) * d, 0.42 + 0.2 * rb(), 0.45 + 0.45 * rb()]);
-    }
-    const Kc = 8;
-    for (const [du, dv, cr, ch] of clumps) {
-      const rc = r * cr, hc = hh * ch, ph3 = rb() * 6.283;
-      const rk = Array.from({ length: Kc }, (_, k) => { const a = (k / Kc) * Math.PI * 2; return rc * (1 + 0.16 * Math.sin(2 * a + ph3) + 0.1 * Math.sin(3 * a + ph)); });
-      const at2 = (k, f, y) => { const a = (k / Kc) * Math.PI * 2 + ph3; return P(u + du + Math.cos(a) * rk[k] * f, v + dv + Math.sin(a) * rk[k] * f, y); };
-      const lv = [[0.6, y0 + hc * 0.04, low], [1.0, y0 + hc * 0.42, colour], [0.62, y0 + hc * 0.86, top]];
-      const rg = lv.map(([f, y]) => Array.from({ length: Kc }, (_, k) => at2(k, f, y)));
-      const ft = P(u + du, v + dv, y0), ap = P(u + du, v + dv, y0 + hc);
-      for (let k = 0; k < Kc; k++) {
-        const j = (k + 1) % Kc;
-        const out = sub(rg[1][k], ft);
-        tri(rg[0][k], rg[0][j], ft, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
-        for (let q = 0; q < 2; q++) quad(rg[q][k], rg[q][j], rg[q + 1][j], rg[q + 1][k], [out[0], q - 0.5, out[2]], lv[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
-        tri(rg[2][k], rg[2][j], ap, [0, 1, 0], top, 0, MAT.foliage);
-      }
-    }
-    roundAbout = null;
+    const a = rb() * 6.283, w = tree ? h : 2 * r, o = P(u, v, groundY - 0.05);
+    place(pieces[tree ? 'smallTree' : rb() < 0.5 ? 'bushA' : 'bushB'], o, [Math.cos(a) * w, 0, Math.sin(a) * w], [0, h, 0], [-Math.sin(a) * w, 0, Math.cos(a) * w], { r: 1, g: 1, b: 1 });
   };
 
   // A roof that is a ring round an open court: slopes out to the eaves and in to the opening.

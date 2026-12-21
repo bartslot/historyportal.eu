@@ -1,0 +1,259 @@
+import * as THREE from 'three';
+import { LEAF_RAMPS, LEAF_INK, SKY_HORIZON } from './palette.js';
+import { createCityUniforms } from './wash-material.js';
+
+// Drawn foliage: a hybrid of 3D volume and 2D drawing. A plant (foliage.js) is a smooth-union (metaball) crown that
+// gives the volume and the light, dressed with small leaf clumps that always face the eye, each a scalloped blob.
+// Every clump is there twice: once in ink, a pen's width bigger and pushed away from the eye, and once in wash in
+// front of it. So the wash covers all the ink except round the outside of the whole crown: that is the etched, scalloped
+// outline, and it follows the silhouette from any side without a second pass over the picture. Trunk and branches are
+// ribbons drawn the same way. Pen marks (curls and hatching) lie on the crown as clumps of their own.
+// No textures: the wash, its granulation, the pooled edges and the pen are all made here.
+
+/** What a vertex belongs to (aCard.w). They are drawn in this order: ink first, then the wash that covers it, then the marks. */
+export const LEAF = { ink: 0, body: 1, wash: 2, mark: 3, limbInk: 4, limb: 5 };
+/** Which row of LEAF_RAMPS colours it (aTone.z). */
+export const SPECIES = { pine: 0, cypress: 1, bush: 2, bark: 3 };
+
+const VERT = /* glsl */`
+attribute vec4 aCard;   // corner x, corner y, radius (or half width), kind (LEAF)
+attribute vec3 aTone;   // 0 deep shade .. 1 full light, seed, species
+uniform vec3 uEye;
+uniform vec3 uSunDir;
+uniform vec2 uResolution;
+uniform float uPx;
+uniform float uRise;
+varying vec2 vQ;
+varying vec3 vCard;     // radius in metres, kind, metres in a pixel
+varying vec3 vTone;
+varying float vPen;     // the pen's width here, pixels
+varying float vW;
+varying vec2 vFrom;      // metres from the plant's foot, across the view and up: the paper the crown is painted and hatched on
+varying float vPlant;    // its own part of that paper
+void main() {
+  mat4 M = modelMatrix;
+  #ifdef USE_INSTANCING
+    M = modelMatrix * instanceMatrix;
+  #endif
+  float kind = aCard.w;
+  float s = length(M[1].xyz);
+  vec3 c = (M * vec4(position, 1.0)).xyz;
+  if (uRise < 0.9999) c.y = M[3][1] + (c.y - M[3][1]) * uRise;
+  vec3 n = normalize(mat3(M) * normal);
+  vec3 toEye = uEye - c;
+  float dist = length(toEye);
+  vec3 V = toEye / dist;
+  mat4 PV = projectionMatrix * viewMatrix;
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), V) + vec3(1e-5, 0.0, 0.0));
+  vec3 up = cross(V, right);
+  // metres in a pixel at the plant: from one metre to the right on screen
+  vec4 a = PV * vec4(c, 1.0), b = PV * vec4(c + right, 1.0);
+  float mpp = 1.0 / max(length((b.xy / b.w - a.xy / a.w) * 0.5 * uResolution), 1e-3);
+  float r = aCard.z * s;
+  // the pen: firm close by, finer on a small far tree
+  float pen = uPx * mix(0.75, 1.7, smoothstep(4.0, 16.0, s / mpp / uPx * 0.08));
+  if (aTone.z > 1.5 && kind < 3.5) pen *= 0.8;        // a finer line round the leaves of a bush
+  // Only the clumps on the outline carry ink: one that looks at the eye would draw its own contour inside the crown. It
+  // thins away as a clump turns to the eye, so nothing pops. A bush keeps some, as its leaves are drawn one by one.
+  if (kind < 0.5) {
+    float facing = dot(n, V);
+    pen *= aTone.z > 1.5 ? 1.0 : 1.0 - smoothstep(0.30, 0.62, facing);
+    if (pen < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  }
+  float push = 0.0;
+  vec3 p = c;
+  vec2 q = aCard.xy;
+  if (kind > 3.5) {                                   // a limb: a ribbon along its axis, turned to the eye
+    vec3 side = normalize(cross(n, V) + 1e-5);
+    float grow = kind < 4.5 ? 1.0 + (pen + 1.0) * mpp / r : 1.0 + mpp / r;
+    p += side * q.x * r * grow;
+    q.x *= grow;
+    if (kind < 4.5) push = 0.03 * s;
+  } else if (kind > 0.5 && kind < 1.5) {
+    p = c;
+  } else {
+    float grow = kind < 0.5 ? 1.0 + (2.0 * pen + 1.0) * mpp / r : 1.0 + mpp / r;
+    p += (right * q.x + up * q.y) * r * grow;
+    q *= grow;
+    if (kind < 0.5) push = (aTone.z > 1.5 ? 0.10 : aTone.z > 0.5 ? 0.03 : PUSH) * s;
+    else if (kind > 2.5) push = -0.02 * s;            // the marks lie on the clumps
+  }
+  p -= normalize(uEye - p) * push;              // away along the eye's own ray: it stays where it is on screen
+  vQ = q;
+  vFrom = vec2(dot(p - M[3].xyz, right), dot(p - M[3].xyz, up));     // by the eye's own up, or a crown seen from above gets stripes
+  vPlant = fract(dot(M[3].xz, vec2(0.137, 0.271))) * 60.0;
+  vCard = vec3(r, kind, mpp);
+  float sun = kind > 3.5 ? 0.3 : dot(n, uSunDir);
+  vTone = vec3(aTone.x + 0.16 * (sun - 0.3), aTone.y, aTone.z);
+  vPen = pen;
+  gl_Position = PV * vec4(p, 1.0);
+  vW = gl_Position.w;
+}`;
+
+const FRAG = /* glsl */`
+uniform vec3 uRamp[16];
+uniform vec3 uInk;
+uniform vec3 uPaper;
+uniform float uFade;
+uniform float uMPerW;
+uniform vec2 uHaze;
+uniform vec3 uHazeCol;
+varying vec2 vQ;
+varying vec3 vCard;
+varying vec3 vTone;
+varying float vPen;
+varying float vW;
+varying vec2 vFrom;
+varying float vPlant;
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// the edge of a clump: a few rounded leaves between cusps, no two alike. Returns its radius (1 = the card's own) at q
+float scallop(vec2 q, float seed, float species) {
+  if (abs(species - 1.0) < 0.5) {                        // a cypress: a tuft drawn up to a point, leaning a little
+    float up = clamp((q.y + q.x * (seed - 0.5) * 0.9) / max(length(q), 1e-3), 0.0, 1.0);
+    return 0.42 + 0.46 * pow(up, 7.0) + 0.05 * sin(atan(q.y, q.x) * 5.0 + seed * 40.0);
+  }
+  if (species > 1.5) {                                   // a bush: broad leaves, deeply cut
+    float a = atan(q.y, q.x) + seed * 23.0;
+    float m = 5.0 + floor(seed * 2.99), v = a / 6.28319 * m, j = mod(floor(v), m), g = fract(v);
+    float z = hash(vec2(j, seed * 91.0));
+    return 0.40 + (0.34 + 0.25 * z) * pow(max(sin(g * 3.14159), 0.0), 0.75);
+  }
+  float n = 7.0 + floor(seed * 3.99);
+  float an = atan(q.y, q.x) / 6.28319;
+  float u = (an + 0.05 * sin(6.28319 * (2.0 * an + seed * 9.0)) + seed * 7.3) * n;
+  float k = mod(floor(u), n), f = fract(u);
+  float size = hash(vec2(k, seed * 91.0));
+  return 0.60 + 0.12 * size + 0.28 * pow(max(sin(pow(f, 0.7 + 0.7 * size) * 3.14159), 0.0), 0.7) * (0.4 + 0.6 * size);
+}
+vec3 ramp(float t, float species) {
+  int o = int(species + 0.5) * 4;
+  t = clamp(t, 0.0, 1.0) * 3.0;
+  return t < 1.0 ? mix(uRamp[o], uRamp[o + 1], t) : t < 2.0 ? mix(uRamp[o + 1], uRamp[o + 2], t - 1.0) : mix(uRamp[o + 2], uRamp[o + 3], t - 2.0);
+}
+// Hatching in the shade: long loose strokes that rise out of the dark foot of the crown, each as far as its own hand
+// took it. Laid across the plant as seen from where the eye stands (not by the way it looks), so turning the head moves
+// nothing and walking round the tree shifts them slowly. 0..1
+float hatching(float tone, float mpp, float pen, float species) {
+  // the hand hatches in patches, each its own way and a little curved
+  vec2 pq = vFrom * vec2(0.62, 0.8) + 0.9 * (vec2(vnoise(vFrom * 0.9 + vPlant), vnoise(vFrom * 0.9 + 31.0 + vPlant)) - 0.5);
+  float patchId = hash(floor(pq) + vPlant);
+  vec2 in_ = fract(pq) - 0.5;
+  float lean = (patchId - 0.35) * (abs(species - 1.0) < 0.5 ? 0.5 : 1.5);   // up the flame of a cypress
+  // some patches are left to the wash, in others the strokes climb well up into the light
+  float zone = patchId < 0.25 ? -0.14 : patchId > 0.72 ? 0.22 : 0.04;
+  if (abs(species - 1.0) < 0.5) zone += 0.15;
+  zone -= 0.30 * smoothstep(0.24, 0.5, max(abs(in_.x), abs(in_.y)));     // a patch frays at its edges
+  float u = vFrom.x - vFrom.y * lean + 0.9 * (patchId - 0.5) * in_.y * in_.y * 4.0 + 0.16 * (vnoise(vFrom * 2.3 + vPlant) - 0.5);
+  float d = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float gap = (i == 0 ? 0.17 : 0.29) * (species < 0.5 ? 0.68 : 1.0);     // a pine is scratched the densest
+    float g = u / gap + (i == 0 ? 0.0 : vFrom.y * 1.5);                // the second set crosses the first
+    float k = floor(g + 0.5), kr = hash(vec2(k, 5.0 + float(i) + 50.0 * patchId));
+    float reach = (i == 0 ? 0.36 : 0.26) + 0.26 * kr * kr + zone;     // up to which tone this stroke climbs
+    float px = abs(g - k - 0.3 * (kr - 0.5)) / max(fwidth(g), 1e-4);
+    float on = 1.0 - smoothstep(reach - 0.03, reach, tone);
+    float brk = smoothstep(0.30, 0.42, vnoise(vec2(k * 7.0 + vPlant, vFrom.y * 1.9)));
+    d = max(d, on * brk * clamp(0.5 - (px - pen), 0.0, 1.0));
+  }
+  return d * (1.0 - smoothstep(0.05, 0.085, mpp));
+}
+// a pen stroke along an arc round m: its distance in card units; it runs from angle a0 over span
+float arc(vec2 q, vec2 m, float r, float a0, float span) {
+  vec2 d = q - m;
+  float a = mod(atan(d.y, d.x) - a0, 6.28319);
+  if (a < span) return abs(length(d) - r);
+  vec2 e0 = m + r * vec2(cos(a0), sin(a0)), e1 = m + r * vec2(cos(a0 + span), sin(a0 + span));
+  return min(length(q - e0), length(q - e1));
+}
+void main() {
+  if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
+  float R = vCard.x, kind = vCard.y, mpp = vCard.z;
+  float seed = vTone.y;
+  vec2 wp = vFrom + vPlant;
+  vec3 col = uInk;
+  float a = 1.0;
+  // the hand: the pen presses and lifts along the edge
+  float hand = vnoise(wp * 1.9 + 7.0) * 0.6 + vnoise(wp * 5.3) * 0.4;
+  if (kind < 0.5) {
+    float w = vPen * (0.15 + 1.6 * hand) * smoothstep(0.17, 0.28, hand);
+    float sd = (length(vQ) - scallop(vQ, seed, vTone.z)) * R / mpp - w;
+    a = clamp(0.5 - sd, 0.0, 1.0) * step(-w - 1.3, sd);          // a ring, not a disc: no dark through the seams of the wash
+  } else if (kind > 3.5 && kind < 4.5) {
+    float w = vPen * (0.45 + 0.7 * hand) * mix(0.6, 1.0, smoothstep(1.0, 5.0, R / mpp));
+    a = clamp(0.5 - ((abs(vQ.x) - 1.0) * R / mpp - w), 0.0, 1.0);
+  } else if (kind > 2.5 && kind < 3.5) {
+    // the leaf marks
+    float px = R / mpp, d = 9.0;
+    float t = fract(seed * 13.7);
+    {
+      // a comma, a curl of two leaves, or a small v: the leaf marks of a pen that hardly leaves the paper
+      float a0 = t * 3.4 - 0.9;
+      if (seed < 0.7) {
+        d = arc(vQ, vec2(0.0), 0.5, a0, 1.3 + 1.5 * fract(seed * 5.1));
+        if (seed > 0.4) d = min(d, arc(vQ, vec2(0.6 * cos(a0 - 0.5), 0.6 * sin(a0 - 0.5)), 0.24, a0 - 0.9, 2.2));
+      } else {
+        d = min(arc(vQ, vec2(-0.55, -0.5), 0.75, 0.2 + 0.5 * t, 0.9), arc(vQ, vec2(0.62, -0.3), 0.6, 2.2 + 0.4 * t, 0.8));
+      }
+    }
+    float w = 0.5 * vPen * (0.3 + 0.45 * hand);
+    a = clamp(0.5 - (d * px - w), 0.0, 1.0) * 0.85 * smoothstep(3.0, 6.5, px);
+  } else {
+    float tone = vTone.x;
+    float blot = vnoise(wp * 0.6 + 3.0) * 0.45 + vnoise(wp * 1.6 + 11.0) * 0.33 + vnoise(wp * 4.1) * 0.22 - 0.5;       // where the wash ran and dried
+    if (kind < 1.5) {
+      col = ramp(tone + 0.5 * blot, vTone.z);
+    } else if (kind < 2.5) {
+      float sd = (length(vQ) - scallop(vQ, seed, vTone.z)) * R / mpp;
+      if (sd > 0.0) discard;                              // a clean cut: a soft edge here would let the ink behind through as dots
+      // each clump is its own small dab: lighter on its crown, the pigment pooled in its lower edge
+      float pool = smoothstep(0.35, 0.85, length(vQ)) * smoothstep(0.3, -0.6, vQ.y);
+      tone += 0.10 * vQ.y - 0.16 * pool * (1.3 - tone) + 0.10 * (hash(vec2(seed * 57.0, 3.0)) - 0.5) + 0.62 * blot;
+      col = ramp(tone, vTone.z);
+      // where the brush ran thin the paper shines through
+      col = mix(col, mix(ramp(1.0, vTone.z), uPaper, 0.35), (abs(vTone.z - 1.0) < 0.5 ? 0.15 : 0.45) * smoothstep(0.08, 0.20, blot) * smoothstep(0.4, 0.9, tone));
+      col = mix(col, uInk, (vTone.z > 1.5 ? 0.4 : 0.72) * hatching(tone - 0.25 * blot, mpp, 0.2 * vPen, vTone.z));
+    } else {
+      a = clamp(0.5 - (abs(vQ.x) - 1.0) * R / mpp, 0.0, 1.0);
+      float streak = vnoise(vec2(vQ.x * 2.5 + seed * 40.0, vQ.y * 1.4));
+      col = ramp(tone - 0.34 * smoothstep(-0.1, 1.0, vQ.x) + 0.35 * (streak - 0.5), vTone.z);
+      // a few strokes of bark
+      float bk = vnoise(vec2(vQ.x * 3.0 + seed * 17.0, vQ.y * 0.9 + 5.0));
+      col = mix(col, uInk, 0.55 * smoothstep(0.70, 0.76, bk) * smoothstep(3.0, 7.0, R / mpp));
+    }
+    // the paper's grain, where a pixel is fine enough to show it
+    float g = vnoise(wp * 9.0) * 0.5 + vnoise(wp * 23.0) * 0.5 - 0.5;
+    col *= 1.0 + 0.16 * g * (1.0 - smoothstep(0.03, 0.12, mpp));
+  }
+  if (a < (kind < 0.5 || (kind > 3.5 && kind < 4.5) ? 0.3 : 0.04)) discard;
+  float dist = uMPerW > 0.0 ? vW * uMPerW : 0.0;
+  col = mix(col, uHazeCol, 0.8 * smoothstep(uHaze.x, uHaze.y, dist));
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+}`;
+
+/**
+ * @param {ReturnType<typeof createCityUniforms>} uniforms shared with the houses
+ * @param {number} push how far the ink lies behind its own clump, as a share of the tree's height
+ */
+export function createLeafMaterial(uniforms = createCityUniforms(), push = 0.17) {
+  const ramp = LEAF_RAMPS.flat().map((h) => new THREE.Color(h));
+  return new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, uRamp: { value: ramp }, uInk: { value: new THREE.Color(LEAF_INK) }, uPaper: { value: new THREE.Color(SKY_HORIZON) } },
+    defines: { PUSH: push.toFixed(3) },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    side: THREE.DoubleSide,
+    transparent: true,     // for the soft edge of the pen only: everything writes depth
+    depthWrite: true,
+    depthTest: true,
+  });
+}

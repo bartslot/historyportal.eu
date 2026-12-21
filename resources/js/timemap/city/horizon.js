@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HILL_NEAR, HILL_FAR, SKY_HORIZON, INK, CLOUD_SHADE } from './palette.js';
+import { HILL_NEAR, HILL_FAR, SKY_HORIZON, INK, CLOUD_SHADE, CLOUD_WHITE, CLOUD_LINE, SKY, SKY_BLUE } from './palette.js';
 
 // A hint of distant hills along the horizon of the hero view, as in the look target: two soft washes
 // under the pale sky. Not terrain: one strip drawn in clip space at the far end of the depth range, so
@@ -109,7 +109,7 @@ export function createHorizonHills(columns = 96) {
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
     uInk: { value: new THREE.Color(INK) },
   };
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
@@ -117,9 +117,11 @@ export function createHorizonHills(columns = 96) {
   return mesh;
 }
 
-// A few clouds low in the sky, as the look target has them: white heaps with a flat, faintly blue foot.
-// One quad over the whole sky, drawn at the far end of the depth range like the hills; the heaps are a
-// function of compass direction and height above the horizon, so they stay put when the camera turns.
+// The sky over the hills, as the look target paints it: a granulated blue wash with a few deeper blooms, and white heaps
+// of round billows standing on flat feet above the hills, a pale blue-grey under them. The heaps are metaballs in two
+// dimensions: a row of discs on a foot, big in the middle, their joint edge broken into smaller billows.
+// One quad over the whole sky, drawn at the far end of the depth range like the hills; everything is a function of
+// compass direction and height above the horizon, so it stays put when the camera turns.
 const CLOUD_VERT = /* glsl */`
 varying vec2 vNdc;
 void main() {
@@ -133,6 +135,11 @@ uniform float uBearing;
 uniform vec2 uTanHalf;
 uniform float uShow;
 uniform vec3 uShade;
+uniform vec3 uBlue;
+uniform vec3 uPale;
+uniform vec3 uWhite;
+uniform vec3 uLine;
+uniform vec3 uFar;
 varying vec2 vNdc;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -140,20 +147,62 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float fbm(vec2 p) { return 0.55 * vnoise(p) + 0.28 * vnoise(p * 2.1 + 3.7) + 0.17 * vnoise(p * 4.3 + 9.1); }
+const float CELL = 15.0;                                       // degrees of sky to a heap: 24 round the compass, so it closes
+// how far outside the clouds a point of the sky lies, degrees (negative inside); foot: the height of the nearest heap's foot
+float clouds(vec2 q, out float foot) {
+  float d = 1e3, c0 = floor(q.x / CELL);
+  foot = 1.9;
+  for (int i = -1; i <= 1; i++) {
+    float c = c0 + float(i), id = mod(c, 24.0);
+    float big = hash2(vec2(id, 3.0));
+    if (big < 0.22) continue;                                   // an open stretch of sky
+    vec2 at = vec2((c + 0.5 + 0.3 * (hash2(vec2(id, 5.0)) - 0.5)) * CELL, 1.5 + 0.9 * hash2(vec2(id, 7.0)));
+    float size = 0.6 + 0.45 * big, body = 1e3, peak = 0.35 * (hash2(vec2(id, 9.0)) - 0.5);
+    for (int k = 0; k < 8; k++) {
+      float t = (float(k) + 0.5) / 4.0 - 1.0, r1 = hash2(vec2(id, 20.0 + float(k)));
+      float hump = max(0.0, 1.0 - 1.15 * abs(t - peak));
+      vec2 m = at + size * vec2(t * 6.4, 0.25 + 1.7 * hump * (0.7 + 0.5 * r1));
+      float r = size * (0.95 + 1.05 * hump * (0.65 + 0.5 * r1));
+      body = min(body, length((q - m) * vec2(0.92, 1.0)) - r);
+    }
+    body = max(body, at.y - q.y + 0.10 * sin(q.x * 1.7 + id) + 0.05 * sin(q.x * 5.3));     // cut off flat at the foot
+    if (body < d) { d = body; foot = at.y; }
+  }
+  return d;
+}
+// round billows along the edge: the distance to the nearest of a loose field of points
+float billow(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d = 1.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = vec2(hash2(i + g), hash2(i + g + 17.0));
+    d = min(d, length(g + o - f));
+  }
+  return d;
+}
 void main() {
-  float az = uBearing + atan(vNdc.x * uTanHalf.x);
+  float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x));
   float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));   // degrees above the horizon
-  if (el < 1.2 || el > 16.0) discard;
-  // heaps: wide in compass direction, low; each stands on a flat foot at the height its cell gives it
-  vec2 p = vec2(az * 7.0, el * 0.42);
-  float foot = 2.0 + 2.2 * vnoise(vec2(az * 3.5, 4.0));        // changes smoothly from heap to heap: no seam
-  float body = fbm(p) + 0.22 * fbm(p * 3.1) - 0.56;
-  float rise = smoothstep(foot, foot + 0.5, el) * (1.0 - smoothstep(foot + 1.6, foot + 3.6, el));
-  float a = smoothstep(0.0, 0.07, body * rise);
-  if (a < 0.01) discard;
-  vec3 col = mix(uShade, vec3(1.0), smoothstep(foot, foot + 1.3, el));
-  gl_FragColor = vec4(col, a * 0.92 * uShow);
+  if (el < 0.0 || el > 40.0) discard;
+  float px = 2.0 * degrees(uTanHalf.y) * fwidth(vNdc.y) * 0.5;                     // degrees to a pixel
+  vec2 q = vec2(mod(az, 360.0), el);
+  // the wash of the sky: paler to the horizon, run in blooms, the grain of the paper in it
+  float bloom = vnoise(q * vec2(0.13, 0.30) + 2.0) * 0.6 + vnoise(q * vec2(0.5, 0.8) + 9.0) * 0.4;
+  float grain = vnoise(q * 4.0) * 0.4 + vnoise(q * 9.0) * 0.35 + vnoise(q * 17.0) * 0.25 - 0.5;
+  float deep = smoothstep(2.0, 14.0, el) * 0.40 + 1.3 * (bloom - 0.50) + 0.75 * grain;
+  vec3 col = mix(mix(uFar, uPale, smoothstep(0.0, 5.0, el)), uBlue, clamp(deep, 0.0, 1.0));
+  float foot;
+  float edge = 0.50 * (billow(q * 1.0) - 0.45) + 0.14 * (billow(q * 2.6 + 5.0) - 0.45);
+  float d = clouds(q, foot) + edge * smoothstep(foot + 0.1, foot + 0.9, el);
+  // under a heap the air is a pale blue-grey
+  col = mix(col, uShade, 0.75 * smoothstep(0.9, 0.0, d) * (1.0 - smoothstep(foot - 0.1, foot + 0.3, el)));
+  float in_ = clamp(0.5 - d / px, 0.0, 1.0);
+  vec3 white = mix(uShade, uWhite, smoothstep(foot - 0.1, foot + 0.7, el + 0.5 * (bloom - 0.5)));
+  // the sky's pigment dries in a thin line against the white, and a breath of shade lies along the billows inside
+  col *= 1.0 - (1.0 - uLine) * smoothstep(2.6, 0.6, abs(d) / px) * 0.6 * bloom * smoothstep(foot + 0.1, foot + 0.6, el);
+  white = mix(white, uShade, 0.45 * smoothstep(0.16, 0.30, edge) * smoothstep(-0.1, -0.5, d));
+  col = mix(col, white * (1.0 + 0.02 * grain), in_);
+  gl_FragColor = vec4(col, uShow * smoothstep(0.0, 1.0, el) * (1.0 - smoothstep(28.0, 40.0, el)));
   #include <colorspace_fragment>
 }`;
 
@@ -168,6 +217,11 @@ export function createClouds() {
     uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
     uShow: { value: 1 },
     uShade: { value: new THREE.Color(CLOUD_SHADE) },
+    uBlue: { value: new THREE.Color(SKY_BLUE) },
+    uPale: { value: new THREE.Color(SKY) },
+    uWhite: { value: new THREE.Color(CLOUD_WHITE) },
+    uFar: { value: new THREE.Color(SKY_HORIZON) },
+    uLine: { value: new THREE.Color(CLOUD_LINE) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthTest: true, depthWrite: false }));
   mesh.frustumCulled = false;
