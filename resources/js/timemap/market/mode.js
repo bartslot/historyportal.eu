@@ -14,6 +14,10 @@ export async function openMarket(lm) {
   if (!lm.landmarks?.addStreetOverlay) throw new Error('the landmarks layer is not on the map yet');
   const before = { year: lm.getYear(), center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), fov: map.getVerticalFieldOfView?.() };
   lm.setYear(layout.year);
+  // MapLibre 6.14 loops for ever (getVisibleUnwrappedCoordinates) when the top of the picture looks exactly level:
+  // pitch + fov/2 = 90 (seen on the Mac with fov 40 at pitch 70). The market keeps the default fov and lands
+  // at pitch 76 (94.4 at the top edge), clear of it.
+  map.setVerticalFieldOfView?.(36.87);
   const market = createMarket({ container: map.getContainer(), map });
   let group = null, grounded = false;
   const remove = lm.landmarks.addStreetOverlay((pass) => {
