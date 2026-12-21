@@ -400,8 +400,12 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                         'image_url' => $f->image_url,
                         'from' => $f->era_start !== null ? (int) $f->era_start : null,
                         'to' => $f->era_end !== null ? (int) $f->era_end : null,
+                        // '27 BCE–14', not '-27–14': a minus sign is not how a class reads a year.
                         'era' => ($f->era_start !== null || $f->era_end !== null)
-                            ? trim(($f->era_start ?? '?').'–'.($f->era_end ?? '?'), '–')
+                            ? trim(implode('–', array_map(
+                                fn ($y) => $y === null ? '?' : ($y < 0 ? abs((int) $y).' BCE' : (string) $y),
+                                [$f->era_start, $f->era_end],
+                            )), '–')
                             : null,
                     ])->values()->all();
             }

@@ -132,6 +132,8 @@ class PolityEndpointTest extends TestCase
                 'figure_kind' => 'person', 'era_start' => 1800, 'era_end' => null, 'sitelinks' => 500 - $i]);
         }
 
+        $corpus->table('public.figures')->insert(['qid' => 'Q1405', 'parent_qid' => 'Q55', 'name' => 'Augustus',
+            'figure_kind' => 'ruler', 'era_start' => -27, 'era_end' => 14, 'sitelinks' => 1]);
         // An honorary office made Bismarck a Dutch ruler; the build hides such rows.
         $corpus->table('public.figures')->insert(['qid' => 'Q8442', 'parent_qid' => 'Q55', 'name' => 'Otto von Bismarck',
             'figure_kind' => 'ruler', 'era_start' => 1815, 'era_end' => 1898, 'sitelinks' => 999, 'is_publishable' => false]);
@@ -142,7 +144,8 @@ class PolityEndpointTest extends TestCase
             ->assertOk()
             ->json('figures');
 
-        $this->assertCount(20, array_filter($figures, fn ($f) => $f['kind'] === 'ruler'));
+        $this->assertCount(21, array_filter($figures, fn ($f) => $f['kind'] === 'ruler'));
+        $this->assertSame('27 BCE–14', collect($figures)->firstWhere('qid', 'Q1405')['era']);
         $this->assertCount(80, array_filter($figures, fn ($f) => $f['kind'] === 'person'));
         $first = collect($figures)->firstWhere('qid', 'QR0');
         $this->assertSame(1813, $first['from']);

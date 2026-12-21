@@ -432,7 +432,9 @@ class WikidataFiguresService
             return null;
         }
 
-        return (int) ($m[1] === '-' ? -1 : 1) * (int) $m[2];
+        // The query service writes BC years astronomically (year 0 = 1 BC): 27 BC comes back as
+        // -0026. Stored years use the historians' count, -27, like the claims JSON does.
+        return $m[1] === '-' ? -(int) $m[2] - 1 : (int) $m[2];
     }
 
     private function qidFromUri(string $uri): ?string

@@ -64,8 +64,8 @@ class WikidataFiguresServiceTest extends TestCase
                     [
                         'person' => ['value' => 'http://www.wikidata.org/entity/Q1048'],
                         'personLabel' => ['value' => 'Julius Caesar'],
-                        'birth' => ['value' => '-0100-07-12T00:00:00Z'],
-                        'death' => ['value' => '-0044-03-15T00:00:00Z'],
+                        'birth' => ['value' => '-0099-07-12T00:00:00Z'],   // WDQS: astronomical, = 100 BCE
+                        'death' => ['value' => '-0043-03-15T00:00:00Z'],   // = 44 BCE
                         'article' => ['value' => 'https://en.wikipedia.org/wiki/Julius_Caesar'],
                         'sitelinks' => ['value' => '250'],
                     ],
