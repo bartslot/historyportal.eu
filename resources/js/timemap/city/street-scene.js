@@ -8,6 +8,7 @@ import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofs, FAR_REACH } from './far-roofs.js';
+import { planField } from './plan-field.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -28,8 +29,10 @@ const CACHE_MAX = 600;
 export const TILE_M = 300;
 /** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
 export const FAR_TILE_M = 800;
+/** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
+export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
-export const RING_MERGE = 16;
+export const RING_MERGE = 12;
 /** Trees within this many metres of the ring's focus wear the kit's near level of detail. */
 export const TREE_NEAR = 95;
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
@@ -281,6 +284,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
+    if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
@@ -359,11 +363,14 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
     const blocks = buildFarRoofs(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut });
+    }, { keepOut, field: data.origin ? planField(data) : null });
     ringBlocks = blocks;
     const byTile = new Map();
+    // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
+    // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
+    // they doubled the triangles of the hero
     for (const b of blocks) {
-      const key = `${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      const key = `${b.d < RING_EDGE_M ? 'edge-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }
@@ -375,6 +382,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
       mesh.frustumCulled = false;
       mesh.name = `far-roofs-${key}`;
       group.add(mesh);
+      mesh.userData.edge = key.startsWith('edge-');
       ringTiles.push(mesh);
     }
   }

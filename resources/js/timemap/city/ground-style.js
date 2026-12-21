@@ -1,5 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
+import { planField } from './plan-field.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
@@ -130,6 +131,56 @@ export function townRings(data, count = 16, reach = 700) {
 }
 
 /**
+ * The town's two ground washes as images over the plan's distance field (step 11): the warm paper, fullest over the
+ * plan and fading out 750 m past its edge, and the roof-tone wash, fading out by 420 m. Each a single smooth fade whose
+ * reach wobbles slowly round the town, so its edge is no offset copy of the plan's outline.
+ * @param {object} data plan.json
+ * @returns {Array<{url: string, corners: number[][]}|null>|null} [paper, roofwash], each an image data URL and its corners
+ *   (top-left, top-right, bottom-right, bottom-left) as lng/lat; null without a canvas
+ */
+export function townWashImages(data) {
+  if (typeof document === 'undefined') return null;
+  const f = planField(data);
+  const { w, h, cell, x0, z0, dist } = f;
+  const hsh = (x, y, k) => {
+    let q = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k, 2147483647)) | 0;
+    q = Math.imul(q ^ (q >>> 13), 1274126177);
+    return ((q ^ (q >>> 16)) >>> 0) / 4294967296;
+  };
+  const vn = (x, y, k) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    let fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = hsh(ix, iy, k), b = hsh(ix + 1, iy, k), c = hsh(ix, iy + 1, k), d = hsh(ix + 1, iy + 1, k);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const out = [];
+  for (const [colour, peak, reach] of [[FAR_GROUND, 0.76, 750], [hex(ROOF[0]), 0.46, 420]]) {
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(w, h);
+    const [r, g, b] = rgb(colour);
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const x = x0 + (i + 0.5) * cell, z = z0 + (j + 0.5) * cell;
+        const wob = 1 + 0.35 * (vn(x / 420, z / 420, 3) - 0.5) + 0.15 * (vn(x / 140, z / 140, 4) - 0.5);
+        const t = 1 - sstep(-30, reach * wob, dist[j * w + i]);
+        const o = (j * w + i) * 4;
+        img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b;
+        img.data[o + 3] = Math.round(255 * peak * Math.pow(t, 1.3));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const x1 = x0 + w * cell, z1 = z0 + h * cell;
+    out.push({ url: cv.toDataURL('image/png'), corners: [f.toLngLat(x0, z0), f.toLngLat(x1, z0), f.toLngLat(x1, z1), f.toLngLat(x0, z1)] });
+  }
+  return out;
+}
+
+/**
  * @param {import('maplibre-gl').Map} map
  * @param {object} data m0-street.json
  * @param {string} [beforeId]
@@ -157,19 +208,25 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   // Step 8: the rings follow the town's own outline (the hull of its lots) and reach 700 m past it, so from high up the
   // town's ground runs out softly into the country (with the roofs beyond the plan, street-scene.js) instead of ending
   // at the straight edges of the plan's extent.
-  const rings = townRings(data);
-  data = { ...data, paper: { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) } };
+  // Step 11: one smooth fade each, painted into an image from the plan's own distance field (plan-field.js): the 16 and
+  // 10 stacked rings showed their edges from high up as overlapping bands (Mac step 10), and following the hull they
+  // left the plan's concave sides bare.
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
-  if (!map.getSource('m0-paper')) map.addSource('m0-paper', { type: 'geojson', data: feature(data.paper) });
-  map.addLayer({ id: 'm0-paper-fill', source: 'm0-paper', type: 'fill', minzoom: 12.5,
-    paint: { 'fill-color': FAR_GROUND, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 0.085, 16, 0.085, 17.5, 0.05] } }, shade || before);
-  ids.push('m0-paper-fill');
-  // and over it, round the plan, the warm tone of the roofs beyond it (street-scene.js sows them there), fading out by
-  // 400 m: from high up the scattered far roofs then read as a town that thins out, not as loose dots on a field
-  if (!map.getSource('m0-roofwash')) map.addSource('m0-roofwash', { type: 'geojson', data: feature({ type: 'MultiPolygon', coordinates: townRings(data, 10, 400).map((r) => [r]) }) });
-  map.addLayer({ id: 'm0-roofwash-fill', source: 'm0-roofwash', type: 'fill', minzoom: 12.5,
-    paint: { 'fill-color': ROOF[0], 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 0.06, 15.5, 0.06, 16.8, 0] } }, shade || before);
-  ids.push('m0-roofwash-fill');
+  const washes = data.origin ? townWashImages(data) : null;
+  if (washes) {
+    const [paper, roofwash] = washes;
+    for (const [key, img, opacity] of [
+      ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, 0.62]],
+      ['roofwash', roofwash, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1, 15.5, 1, 16.8, 0]],
+    ]) {
+      if (!img) continue;
+      const src = `m0-${key}`;
+      if (!map.getSource(src)) map.addSource(src, { type: 'image', url: img.url, coordinates: img.corners });
+      map.addLayer({ id: `${src}-fill`, source: src, type: 'raster', minzoom: 12.5,
+        paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, shade || before);
+      ids.push(`${src}-fill`);
+    }
+  }
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
   // step 9: from high up (the far view, zoom 14.5) they are only a breath of colour: at full strength they made a pale
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it

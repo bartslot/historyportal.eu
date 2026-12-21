@@ -63,9 +63,11 @@ const DISTRICT = 160;
  * @param {number[][]} centres the plan's houses, local metres [x, z]
  * @param {(x: number, z: number) => number|null} groundY height of the ground at a local point relative to the
  *   scene's base, or null where it is not known (no block is sown there)
- * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean}} [opts]
+ * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>}} [opts]
+ *   field: the plan's distance field (plan-field.js); without it the distance to the hull of `centres`
  * @returns {Array<{positions:Float32Array, normals:Float32Array, colors:Float32Array, heights:Float32Array,
- *   shades:Float32Array, mats:Float32Array, ruvs:Float32Array, triangles:number, cx:number, cz:number}>} one per block,
+ *   shades:Float32Array, mats:Float32Array, ruvs:Float32Array, triangles:number, cx:number, cz:number, d:number}>} one per block
+ *   (d: its distance from the plan),
  *   in the shape street-scene.js packs
  */
 export function buildFarRoofs(centres, groundY, opts = {}) {
@@ -75,15 +77,24 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of hull) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const plaster = PLASTER.map((c) => new THREE.Color(c)), roofs = ROOF.map((c) => new THREE.Color(c));
+  // step 11: the distance to the plan itself (plan-field.js) where it is known, so the town starts right at the plan's
+  // ragged edge; the hull's distance left an empty ring wherever the plan is concave (Mac step 10)
+  const field = opts.field ?? null;
+  const distTo = field ? (x, z) => field.at(x, z) : (x, z) => hullDistance(hull, x, z);
+  let mx = 0, mz = 0;
+  for (const [x, z] of hull) { mx += x / hull.length; mz += z / hull.length; }
   const out = [];
   const H = DISTRICT / 2;
   for (let gx = Math.floor((x0 - reach) / DISTRICT); gx <= Math.ceil((x1 + reach) / DISTRICT); gx++) {
     for (let gz = Math.floor((z0 - reach) / DISTRICT); gz <= Math.ceil((z1 + reach) / DISTRICT); gz++) {
       const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
-      const dd = hullDistance(hull, dcx, dcz);
+      const dd = field ? distTo(dcx, dcz) - H * 1.42 : hullDistance(hull, dcx, dcz);
       if (dd < -H * 1.5 || dd > reach + H * 1.5) continue;
       // the district's streets: a direction, a lane spacing across it and a cross-lane spacing along it
-      const a = hash(gx, gz, 4) * Math.PI;
+      // step 11: by the plan the lanes run out from the town (its roads leaving it), further off any way
+      // (a loose bias only: lanes all strictly radial put their cross lanes on rings round the town)
+      const radial = Math.atan2(dcz - mz, dcx - mx) + (hash(gx, gz, 18) - 0.5) * 1.3;
+      const a = dd < 200 ? radial : hash(gx, gz, 4) * Math.PI;
       const ux = Math.cos(a), uz = Math.sin(a);
       const spV = 30 + 10 * hash(gx, gz, 12), spU = 50 + 30 * hash(gx, gz, 13);
       const offV = hash(gx, gz, 14) * spV, offU = hash(gx, gz, 15) * spU;
@@ -108,17 +119,27 @@ export function buildFarRoofs(centres, groundY, opts = {}) {
             const hw0 = w / 2, hd0 = dp / 2;
             const corners = [[-hw0, -hd0], [hw0, -hd0], [hw0, hd0], [-hw0, hd0]].map(([p, q]) => [cx + ux * p - uz * q, cz + uz * p + ux * q]);
             if (corners.some(([px, pz]) => Math.abs(px - dcx) > H - 2 || Math.abs(pz - dcz) > H - 2)) continue;
-            const d = hullDistance(hull, cx, cz);
-            if (d < 14 || d > reach) continue;
-            // the neighbourhoods: a slow noise, cut higher the further out (a close town by the plan, hamlets far off)
+            const d = distTo(cx, cz);
+            // step 11: from a few metres off the plan's edge; in a pocket inside the plan's hull only where it is wide
+            // (a quarter of its own, not a crude box beside the plan's detailed houses)
+            const clear = field ? 3 + Math.max(w, dp) / 2 : 14;
+            if (d < clear || d > reach) continue;
+            // (the plan-field leaves the bare yards out, so the town may run on into the wide yards along the plan's edge,
+            // never into those in its middle)
+            if (field) { const hd = hullDistance(hull, cx, cz); if (hd < 0 && (d < 26 || hd < -160)) continue; }
+            // the neighbourhoods: a slow noise, cut higher the further out (a close town by the plan, hamlets far off);
+            // step 11: the first 180 m or so nearly whole, so the plan's streets run on into a town
             const f = d / reach;
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
-            if (nb < 0.38 + 0.42 * f) continue;
+            const cut = 0.38 + 0.42 * f;
+            if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
             if (hash(seed, k, 3) < 0.06 + 0.25 * f) continue;           // the odd gap in a row
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             const g = groundY(cx, cz);
             if (g === null || !Number.isFinite(g)) continue;
-            out.push(farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs));
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs);
+            blk.d = d;
+            out.push(blk);
           }
         }
       }
