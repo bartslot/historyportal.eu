@@ -91,28 +91,44 @@ export function placeShutter(out, w, mid, yb, half, side, angle, colour) {
 export function placeBalcony(out, w, s0, s1, yb, depth, rail, timber, dark) {
   const T = 0.14, top = yb + T, bw = s1 - s0, mid = (s0 + s1) / 2;
   const lines = [];
+  // step 12: a big balcony (the hero's, 5 m) is built of real timber: posts every 1.2 m or so, rails and braces of a
+  // width that holds at the hero's distance (thin, its X braces under their pen lines read as wire, Mac step 10), a
+  // bracket under every post seated on a wall plate (the bracket's foot hung loose over the shop below)
+  const big = bw > 3.6;
+  const postW = big ? 0.13 : 0.08, railT = big ? 0.12 : 0.08, braceT = big ? 0.085 : 0.05;
   wallBox(out, w, mid, yb + T / 2 + 0.02, depth / 2, bw, 0.1, depth, timber);                        // deck
-  const joists = bw > 2.8 ? 4 : 3;
+  const joists = big ? Math.max(5, Math.round(bw / 0.9) + 1) : bw > 2.8 ? 4 : 3;
   for (let i = 0; i < joists; i++) wallBox(out, w, s0 + 0.12 + ((bw - 0.24) * i) / (joists - 1), yb - 0.05, (depth + 0.12) / 2, 0.12, 0.14, depth + 0.12, dark);
+  if (big) wallBox(out, w, mid, yb - 0.02, depth + 0.02, bw + 0.1, 0.2, 0.1, dark);                      // the fascia over the joist ends
   const front = depth - 0.05;
-  const posts = bw > 2.6 ? [s0 + 0.05, mid, s1 - 0.05] : [s0 + 0.05, s1 - 0.05];
-  for (const s of posts) wallBox(out, w, s, top + rail / 2, front, 0.08, rail, 0.08, timber);
-  for (const s of [s0 + 0.05, s1 - 0.05]) wallBox(out, w, s, top + rail / 2, 0.05, 0.08, rail, 0.08, dark);
-  for (const [y, t] of [[top + rail, 0.08], [top + 0.12, 0.06]]) {
-    wallBox(out, w, mid, y, front, bw, t, 0.08, timber);                                              // front rails
+  const nP = big ? Math.max(3, Math.round(bw / 1.25)) : 0;
+  const posts = big ? Array.from({ length: nP + 1 }, (_, i) => s0 + 0.06 + ((bw - 0.12) * i) / nP) : bw > 2.6 ? [s0 + 0.05, mid, s1 - 0.05] : [s0 + 0.05, s1 - 0.05];
+  for (const s of posts) wallBox(out, w, s, top + rail / 2 + (big ? 0.06 : 0), front, postW, rail + (big ? 0.12 : 0), postW, timber);
+  for (const s of [s0 + 0.05, s1 - 0.05]) wallBox(out, w, s, top + rail / 2, 0.05, postW, rail, postW, dark);
+  for (const [y, t] of [[top + rail, railT], [top + 0.12, big ? 0.09 : 0.06]]) {
+    wallBox(out, w, mid, y, front, bw, t, big ? 0.11 : 0.08, timber);                                  // front rails
     for (const s of [s0 + 0.05, s1 - 0.05]) wallBox(out, w, s, y, depth / 2, 0.07, t, depth, dark);   // side rails
   }
   const lo = top + 0.15, hi = top + rail - 0.04;
   for (let i = 0; i < posts.length - 1; i++) {                                                         // X per front panel
-    const [a, b] = [posts[i] + 0.04, posts[i + 1] - 0.04];
-    wallBeam(out, w, [a, lo, front], [b, hi, front], 0.05, timber);
-    wallBeam(out, w, [a, hi, front], [b, lo, front], 0.05, timber);
-    lines.push([w.at(a, lo, front + 0.04), w.at(b, hi, front + 0.04)], [w.at(a, hi, front + 0.04), w.at(b, lo, front + 0.04)]);
+    const [a, b] = [posts[i] + postW / 2, posts[i + 1] - postW / 2];
+    wallBeam(out, w, [a, lo, front], [b, hi, front], braceT, timber);
+    wallBeam(out, w, [a, hi, front], [b, lo, front], braceT, timber);
+    if (!big) lines.push([w.at(a, lo, front + 0.04), w.at(b, hi, front + 0.04)], [w.at(a, hi, front + 0.04), w.at(b, lo, front + 0.04)]);
   }
   for (const s of [s0 + 0.05, s1 - 0.05]) {                                                            // X on the ends
-    wallBeam(out, w, [s, lo, 0.08], [s, hi, front - 0.04], 0.05, dark);
-    wallBeam(out, w, [s, hi, 0.08], [s, lo, front - 0.04], 0.05, dark);
+    wallBeam(out, w, [s, lo, 0.08], [s, hi, front - 0.04], braceT, dark);
+    wallBeam(out, w, [s, hi, 0.08], [s, lo, front - 0.04], braceT, dark);
   }
-  for (const s of [s0 + 0.3, s1 - 0.3]) wallBeam(out, w, [s, yb - 0.8, 0.04], [s, yb - 0.1, depth * 0.82], 0.1, dark);   // brackets
+  if (big) {
+    // a bracket under each post but the middle ones of a long run, its foot in a wall plate, its head under a joist
+    const under = posts.filter((_, i) => i === 0 || i === posts.length - 1 || i % 2 === 0);
+    for (const s of under) {
+      const sw = Math.min(Math.max(s, s0 + 0.25), s1 - 0.25);
+      wallBox(out, w, sw, yb - 0.55, 0.05, 0.16, 0.95, 0.1, dark);                                   // wall plate
+      wallBeam(out, w, [sw, yb - 0.92, 0.1], [sw, yb - 0.1, depth * 0.78], 0.11, dark);              // bracket
+      wallBeam(out, w, [sw, yb - 0.13, 0.08], [sw, yb - 0.13, depth * 0.85], 0.1, dark);             // its joist above
+    }
+  } else for (const s of [s0 + 0.3, s1 - 0.3]) wallBeam(out, w, [s, yb - 0.8, 0.04], [s, yb - 0.1, depth * 0.82], 0.1, dark);   // brackets
   return lines;
 }
