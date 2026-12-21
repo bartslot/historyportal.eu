@@ -292,10 +292,10 @@ class BuildTopics extends Command
             $corpus->table('public.figures')->updateOrInsert(
                 ['qid' => $f['qid'], 'parent_qid' => $parentQid],
                 [
+                    // role + summary are filled by `timemap:fill-figure-cards`; a rebuild leaves them be.
                     'name' => $f['name'],
                     'figure_kind' => $f['kind'],
                     'wikipedia_url' => $f['wikipedia_url'],
-                    'summary' => $f['summary'] ?? null,
                     'era_start' => $f['era_start'],
                     'era_end' => $f['era_end'],
                     'region_lat' => $f['region_lat'] ?? null,

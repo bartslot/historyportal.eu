@@ -154,4 +154,35 @@ class PolityEndpointTest extends TestCase
         $this->assertNull(collect($figures)->firstWhere('qid', 'QP0')['to']);
         $this->assertNull(collect($figures)->firstWhere('qid', 'Q8442'));
     }
+
+    /** bart, Dec 21: their role, information from Wikipedia, a link to the article. */
+    public function test_people_carry_their_role_wikipedia_text_and_link(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands', 'wikidata_id' => 'Q55']);
+        DB::connection('pgsql_corpus')->table('public.figures')->insert(['qid' => 'Q182509', 'parent_qid' => 'Q55',
+            'name' => 'Johan Rudolph Thorbecke', 'figure_kind' => 'ruler', 'role' => 'Prime Minister of the Netherlands',
+            'summary' => 'Thorbecke was a Dutch liberal statesman.', 'text_lang' => 'en',
+            'wikipedia_url' => 'https://en.wikipedia.org/wiki/Johan_Rudolph_Thorbecke']);
+
+        $this->actingAs(User::factory()->create(['role' => 'teacher']))
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->assertJsonPath('figures.0.role', 'Prime Minister of the Netherlands')
+            ->assertJsonPath('figures.0.lines', 'Thorbecke was a Dutch liberal statesman.')
+            ->assertJsonPath('figures.0.wikipedia_url', 'https://en.wikipedia.org/wiki/Johan_Rudolph_Thorbecke');
+    }
+
+    /** The code can reach a site before timemap:fill-figure-cards has added the role column there. */
+    public function test_a_corpus_without_the_role_column_still_answers(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands', 'wikidata_id' => 'Q55']);
+        $corpus = DB::connection('pgsql_corpus');
+        $corpus->statement('ALTER TABLE public.figures DROP COLUMN role, DROP COLUMN text_lang');
+        $corpus->table('public.figures')->insert(['qid' => 'Q1', 'parent_qid' => 'Q55', 'name' => 'Ann', 'figure_kind' => 'ruler']);
+
+        $this->actingAs(User::factory()->create(['role' => 'teacher']))
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->assertJsonPath('figures.0.role', null);
+    }
 }

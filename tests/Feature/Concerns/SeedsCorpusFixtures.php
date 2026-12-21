@@ -74,6 +74,8 @@ trait SeedsCorpusFixtures
                 sitelinks integer default 0,
                 is_publishable boolean default true,
                 image_url text,
+                role text,
+                text_lang text,
                 updated_at timestamptz,
                 PRIMARY KEY (qid, parent_qid)
             )');

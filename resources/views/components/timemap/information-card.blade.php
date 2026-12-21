@@ -458,9 +458,7 @@
                              and the portrait's credit. No portrait means initials, never a guess. --}}
                         <template x-for="f in people()" :key="f.key || f.qid">
                             <div class="flex flex-col gap-2 rounded-md border border-card-hairline p-2">
-                                {{-- A voyage role is a phrase ("Captain-major, commander of the fleet"), so
-                                     there the button wraps under the name instead of squeezing it. --}}
-                                <div class="flex items-center gap-3" :class="polity.voyage && 'flex-wrap gap-y-2'">
+                                <div class="flex items-center gap-3">
                                     <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-surface-raised">
                                         <template x-if="f.image_url">
                                             <img :src="f.image_url + '?width=80'" :alt="f.name"
@@ -470,19 +468,10 @@
                                             <span class="text-xs font-semibold text-card-muted" aria-hidden="true" x-text="f.initials"></span>
                                         </template>
                                     </div>
-                                    <div class="min-w-0 flex-1" :class="polity.voyage && 'basis-44'">
+                                    <div class="min-w-0 flex-1">
                                         <p class="wrap-break-word font-semibold leading-tight text-card-title" x-text="f.name"></p>
-                                        <p class="lp-card-label" :class="!polity.voyage && 'truncate'" x-text="[f.kind, f.era].filter(Boolean).join(' · ')"></p>
+                                        <p class="lp-card-label" x-text="[f.role || f.kind, f.era].filter(Boolean).join(' · ')"></p>
                                     </div>
-                                    <button type="button"
-                                            x-on:click="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? (selected = selected.filter(s => (s.key || s.qid) !== (f.key || f.qid))) : (selected = [...selected, f])"
-                                            class="btn btn-xs shrink-0 border-card-hairline bg-transparent text-card-body"
-                                            :class="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) && 'bg-card-surface-raised'">
-                                        <template x-if="selected.some(s => (s.key || s.qid) === (f.key || f.qid))">
-                                            <x-icons.check-circle class="h-3.5 w-3.5" />
-                                        </template>
-                                        <span x-text="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? @js(__('Selected')) : @js(__('Use in lesson'))"></span>
-                                    </button>
                                 </div>
                                 <template x-if="f.lines">
                                     <p class="leading-snug" x-text="f.lines"></p>
@@ -490,6 +479,24 @@
                                 <template x-if="f.credit">
                                     <p class="text-xs leading-snug text-card-muted" x-text="@js(__('Portrait')) + ': ' + f.credit"></p>
                                 </template>
+                                {{-- Under the text, so a role ("Prime Minister of the Netherlands") gets the
+                                     width of the card instead of what the button leaves over. --}}
+                                <div class="flex items-center justify-between gap-3">
+                                    <template x-if="f.wikipedia_url">
+                                        <a :href="f.wikipedia_url" target="_blank" rel="noopener"
+                                           class="inline-flex h-8 items-center text-xs text-card-title underline"
+                                           :aria-label="@js(__('Read more on')) + ' Wikipedia: ' + f.name">Wikipedia</a>
+                                    </template>
+                                    <button type="button"
+                                            x-on:click="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? (selected = selected.filter(s => (s.key || s.qid) !== (f.key || f.qid))) : (selected = [...selected, f])"
+                                            class="btn btn-xs ml-auto shrink-0 border-card-hairline bg-transparent text-card-body"
+                                            :class="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) && 'bg-card-surface-raised'">
+                                        <template x-if="selected.some(s => (s.key || s.qid) === (f.key || f.qid))">
+                                            <x-icons.check-circle class="h-3.5 w-3.5" />
+                                        </template>
+                                        <span x-text="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? @js(__('Selected')) : @js(__('Use in lesson'))"></span>
+                                    </button>
+                                </div>
                             </div>
                         </template>
                     </div>

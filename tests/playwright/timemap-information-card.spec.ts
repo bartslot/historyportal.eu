@@ -43,7 +43,9 @@ const FIXTURE = {
   predecessor: 'Roman Kingdom',
   successor: 'Roman Empire',
   figures: [
-    { qid: 'Q1048', name: 'Julius Caesar', kind: 'ruler', image_url: null, era: '100–44' },
+    { qid: 'Q1048', name: 'Julius Caesar', kind: 'ruler', image_url: null, era: '100–44',
+      role: 'Dictator of the Roman Republic', lines: 'Caesar was a Roman general and statesman.',
+      wikipedia_url: 'https://en.wikipedia.org/wiki/Julius_Caesar' },
   ],
 };
 
@@ -138,6 +140,12 @@ test('card-tabs: the active tab is a raised surface, not an underline', async ({
   await people.click();
   await expect(people).toHaveAttribute('aria-selected', 'true');
   await expect(card(page).getByText('Julius Caesar')).toBeVisible();
+  // Who they were, in words, and the article (bart, Dec 21).
+  await expect(card(page).getByText('Dictator of the Roman Republic · 100–44')).toBeVisible();
+  await expect(card(page).getByText('Caesar was a Roman general and statesman.')).toBeVisible();
+  const article = card(page).getByRole('link', { name: 'Read more on Wikipedia: Julius Caesar' });
+  await expect(article).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Julius_Caesar');
+  await expect(article).toHaveAttribute('target', '_blank');
 
   await card(page).getByRole('tab', { name: 'Over time' }).click();
   await expect(card(page).getByText('Roman Kingdom')).toBeVisible();

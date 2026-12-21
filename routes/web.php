@@ -384,20 +384,23 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
             $qid = $request->filled('qid') ? $request->string('qid')->toString() : $p?->wikidata_id;
             $figures = [];
             if ($qid) {
-                $columns = ['qid', 'name', 'figure_kind', 'image_url', 'era_start', 'era_end'];
                 $base = fn () => $corpus->table('public.figures')
                     ->where('parent_qid', $qid)
                     ->whereNotNull('name')
                     // A row the build found wrong is hidden, not deleted (see BuildTopics).
                     ->where(fn ($q) => $q->where('is_publishable', true)->orWhereNull('is_publishable'))
                     ->orderByDesc('sitelinks');
-                $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get($columns)
-                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(80)->get($columns))
+                $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get()
+                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(80)->get())
                     ->map(fn ($f) => [
                         'qid' => $f->qid,
                         'name' => $f->name,
                         'kind' => $f->figure_kind,
                         'image_url' => $f->image_url,
+                        // ?? null: a corpus where timemap:fill-figure-cards never ran has no role column.
+                        'role' => $f->role ?? null,
+                        'lines' => $f->summary,
+                        'wikipedia_url' => $f->wikipedia_url,
                         'from' => $f->era_start !== null ? (int) $f->era_start : null,
                         'to' => $f->era_end !== null ? (int) $f->era_end : null,
                         // '27 BCE–14', not '-27–14': a minus sign is not how a class reads a year.
