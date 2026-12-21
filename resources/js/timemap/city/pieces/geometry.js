@@ -17,7 +17,8 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /**
  * @param {number} mat value of the `mat` attribute for every vertex (wash-material.js MAT)
  * @returns {{tri: Function, quad: Function, finish: () => THREE.BufferGeometry, count: () => number}}
- *   tri(a, b, c, hint, shadeOfGrey = 1, uv?) winds the triangle so its normal agrees with `hint`.
+ *   tri(a, b, c, hint, shadeOfGrey = 1, uv?) winds the triangle so its normal agrees with `hint`; shadeOfGrey may be
+ *   one per corner [a, b, c].
  */
 export function soup(mat = 0) {
   const pos = [], nor = [], col = [], ruv = [];
@@ -25,13 +26,16 @@ export function soup(mat = 0) {
   const tri = (a, b, c, hint, grey = 1, uv = null) => {
     let n = cross(sub(b, a), sub(c, a));
     let [ua, ub, uc] = uv ?? [[0, 0], [0, 0], [0, 0]];
-    if (dot(n, hint) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = n.map((v) => -v); }
+    const swapped = dot(n, hint) < 0;
+    if (swapped) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = n.map((v) => -v); }
     const l = Math.hypot(...n);
     if (l < 1e-12) return;
-    for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) {
+    let [ga, gb, gc] = Array.isArray(grey) ? grey : [grey, grey, grey];
+    if (swapped) [gb, gc] = [gc, gb];
+    for (const [p, t, g] of [[a, ua, ga], [b, ub, gb], [c, uc, gc]]) {
       pos.push(p[0], p[1], p[2]);
       nor.push(n[0] / l, n[1] / l, n[2] / l);
-      col.push(grey, grey, grey);
+      col.push(g, g, g);
       ruv.push(t[0], t[1]);
     }
     tris++;
