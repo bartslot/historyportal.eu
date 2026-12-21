@@ -52,8 +52,8 @@ async function decode(bytes, at = {}) {
       try { return await inWorker; } catch (_) { /* decoded here below */ }
     }
   }
-  const { decodeTerrarium } = await import('./terrarium-decode.js');
-  return decodeTerrarium(bytes, at);
+  const [{ decodeTerrarium }, { default: wasm }] = await Promise.all([import('./terrarium-decode.js'), import('@jsquash/webp/codec/dec/webp_dec.wasm?url')]);
+  return decodeTerrarium(bytes, { ...at, wasm });
 }
 
 // Decoded tiles by archive, zoom and place: the same tiles are not decoded twice (a city reopened, a second sampler).

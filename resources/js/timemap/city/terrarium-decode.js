@@ -8,8 +8,9 @@
 //
 // Loaded only with the city look: dem-sampler.js imports this lazily, in a worker where it can (static imports only, so
 // the worker bundles as one file).
+// The decoder's WebAssembly is handed in (wasm below): its bundled URL by the worker and dem-sampler.js (a Vite `?url`
+// import, which plain node cannot load), the compiled module by tests and scripts.
 import webpDecode, { init as initWebp } from '@jsquash/webp/decode.js';
-import webpWasmUrl from '@jsquash/webp/codec/dec/webp_dec.wasm?url';
 
 /** Metres from a Terrarium pixel. */
 export const terrarium = (r, g, b) => r * 256 + g + b / 256 - 32768;
@@ -72,16 +73,17 @@ export function dropSpikes(h, size, maxStep = SPIKE_M) {
 
 let decoder = null;
 /**
- * The webp decoder, set up once. In a browser it fetches its WebAssembly from the bundle; in node (tests, scripts) pass
- * `wasm`, the compiled module (WebAssembly.compile of node_modules/@jsquash/webp/codec/dec/webp_dec.wasm).
- * @param {WebAssembly.Module} [wasm]
+ * The webp decoder, set up once from `wasm`: in a browser the URL of webp_dec.wasm in the bundle, in node (tests,
+ * scripts) the compiled module (WebAssembly.compile of node_modules/@jsquash/webp/codec/dec/webp_dec.wasm).
+ * @param {WebAssembly.Module|string} wasm
  */
 export function webpDecoder(wasm) {
   if (!decoder) {
+    if (!wasm) return Promise.reject(new Error('terrarium-decode: no WebAssembly given for the webp decoder'));
     decoder = (async () => {
       let module = wasm;
-      if (!module) {
-        const res = await fetch(webpWasmUrl);
+      if (typeof module === 'string' || module instanceof URL) {
+        const res = await fetch(module);
         module = WebAssembly.compileStreaming && /wasm/.test(res.headers.get('content-type') || '')
           ? await WebAssembly.compileStreaming(res) : await WebAssembly.compile(await res.arrayBuffer());
       }
@@ -96,7 +98,8 @@ export function webpDecoder(wasm) {
 /**
  * A Terrarium webp tile as heights, impossible spikes dropped (NaN).
  * @param {ArrayBuffer} bytes
- * @param {{z?: number, y?: number, wasm?: WebAssembly.Module}} [at] the tile's zoom and row (for its pixel size)
+ * @param {{z?: number, y?: number, wasm?: WebAssembly.Module|string}} [at] the tile's zoom and row (for its pixel size), and
+ *   the decoder's WebAssembly (webpDecoder; only needed the first time)
  * @returns {Promise<{h: Float32Array, size: number, dropped: number}>}
  */
 export async function decodeTerrarium(bytes, { z, y, wasm } = {}) {
