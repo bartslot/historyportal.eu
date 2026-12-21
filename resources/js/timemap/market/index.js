@@ -13,6 +13,7 @@ import { createWind } from './physics/wind.js';
 import { createAwning } from './physics/awning.js';
 import { createDust } from './physics/dust.js';
 import { createReadout } from './metrics.js';
+import { loadArissa } from './actors/arissa.js';
 
 // Timber, linen and the paper the city is washed on: placeholders until the History Lines wash is applied.
 const TIMBER = 0x8a6a48, LINEN = 0xe9dfc8, RED_CLOTH = 0xa8382c;
@@ -25,7 +26,7 @@ const ROLE_COLOUR = { hero: 0x2f5d8a, seller: 0x9a7b4f, porter: 0x6d5a45, shoppe
  * @param {{triggerRepaint():void, getBearing():number, on:Function, off:Function}} o.map
  * @param {object} [o.layout] market-layout.json
  */
-export function createMarket({ container, map, layout = layoutJson }) {
+export function createMarket({ container, map, layout = layoutJson, arissa: arissaUrls = null }) {
   validateLayout(layout);
   const [lng0, lat0] = layout.origin;
   const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
@@ -119,6 +120,15 @@ export function createMarket({ container, map, layout = layoutJson }) {
   owned.push(basketGeo);
   const basketMat = mat(0xb8925a);
 
+  // Arissa's own body (plan 6) replaces her stand-in once it has loaded; without the local files she stays a capsule.
+  let arissa = null, disposed = false;
+  if (arissaUrls) loadArissa(arissaUrls).then((a) => {
+    if (disposed) { a.dispose(); return; }
+    arissa = a;
+    const g = bodies.get(layout.hero.id);
+    if (g) { g.children[0].visible = false; g.add(a.object); }
+  }).catch((e) => console.warn('[market] Arissa left as a stand-in', e));
+
   // ── Ground: market metres to the street group's metres, on the city's own heights ──
   let ground = null;   // (x, z) -> y in the root's frame
   const attach = ({ local, baseElevation, groundAt }) => {
@@ -170,6 +180,10 @@ export function createMarket({ container, map, layout = layoutJson }) {
       m.position.set(x, ground(x, z), z);
       m.rotation.y = Math.atan2(a.facing[0], a.facing[1]);
       m.getObjectByName('carry').visible = !!a.carrying;
+      if (a.id === layout.hero.id && arissa) {
+        if (!arissa.object.parent) { m.children[0].visible = false; m.add(arissa.object); }
+        arissa.update(steps * CLOCK.physicsDt, Math.hypot(a.vel[0], a.vel[1]));
+      }
       // a puff of dust at each stride (every ~0.7 m walked)
       const speed = Math.hypot(a.vel[0], a.vel[1]);
       const ph = (heelPhase.get(a.id) ?? 0) + speed * CLOCK.physicsDt * steps;
@@ -189,6 +203,8 @@ export function createMarket({ container, map, layout = layoutJson }) {
     /** false stops asking for frames (stills and tests); the map then draws only when it moves */
     setLive(on) { live = !!on; if (live) { clock.resume(performance.now() / 1000); map.triggerRepaint(); } },
     dispose() {
+      disposed = true;
+      arissa?.dispose();
       document.removeEventListener('visibilitychange', onVisible);
       unsubscribe?.();
       band.dispose();

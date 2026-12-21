@@ -22,7 +22,9 @@ export async function openMarket(lm) {
   // The same scene transforms, only the map lets the camera come nearer; put back on exit.
   const maxZoomBefore = map.getMaxZoom();
   map.setMaxZoom(Math.max(maxZoomBefore, 22.6));
-  const market = createMarket({ container: map.getContainer(), map });
+  // Arissa's FBX and clips, when they have been staged locally (scripts/rome-market/stage-arissa.mjs): never in git.
+  const arissa = await fetch('/rome-market-local/arissa.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const market = createMarket({ container: map.getContainer(), map, arissa });
   let group = null, grounded = false;
   const remove = lm.landmarks.addStreetOverlay((pass) => {
     // the street group is rebuilt when better ground heights arrive: stand on the new one

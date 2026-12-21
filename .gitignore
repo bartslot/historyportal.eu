@@ -96,3 +96,6 @@ __pycache__/
 
 # The detailed coastline for map close-ups: media, rsynced on its own (docs/detail-coast.md).
 /public/map-detail/
+
+# Rome market: Arissa and her clips staged for the local preview only (scripts/rome-market/stage-arissa.mjs)
+tmp-review/colosseum/rome-market-local/
