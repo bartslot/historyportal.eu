@@ -52,7 +52,7 @@ describe('kit pieces', () => {
     const out = [];
     placeImbrexRun(out, [0, 5, 0], [8, 5, 0], colour, 0.13);
     expect(out.length).toBe(RECORD);
-    expect(Math.hypot(out[8], out[9], out[10])).toBeCloseTo(8, 6);   // z axis: the run
+    expect(Math.hypot(out[8], out[9], out[10])).toBeCloseTo(8 + 1.6 * 0.13, 6);   // z axis: the run, past both ends by 0.8 r (step 10: closed junctions)
     expect(Math.hypot(out[0], out[1], out[2])).toBeCloseTo(0.13, 6); // radius
     expect(out[5]).toBeGreaterThan(0);                               // round side up
     placeImbrexRun(out, [0, 5, 0], [0.1, 5, 0], colour);

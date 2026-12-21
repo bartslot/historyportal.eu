@@ -25,6 +25,9 @@ export const TILE_W = 0.48;
 export const TILE_COURSE = 0.42;
 /** The roof field's course: a tile shows this much of its length (step 6: shorter, so a near roof reads as the target's fine rows). */
 export const FIELD_COURSE = 0.52;
+/** The relief of a near roof tile (metres): the round of the barrel, and the step where one tile lies over the next. */
+export const TILE_ROUND = 0.15;
+export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
@@ -149,13 +152,119 @@ float drift(vec3 q) {
        + sin(q.z * 0.052 + q.y * 0.04 + 1.7) * 0.35
        + sin((q.x + q.z) * 0.11 + 0.6) * 0.15;
 }
+// step 10: a hash without sin: fract(sin(x) * 43758) of a large x (world metres times a few per metre run into the
+// thousands) has no float precision left and turns into noise from pixel to pixel; the near plaster's trowel and
+// mottling then broke up into dotted streaks (Mac step 9: "stippling"). This one stays exact at any coordinate here.
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// ---- the relief of a near roof ----------------------------------------------------------------------------
+// Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
+// ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
+const float ROUND = ${TILE_ROUND.toFixed(3)};
+const float LIP = ${TILE_LIP.toFixed(3)};
+// which tile lies at t (its column and course), and where in it: q.x -0.5..0.5 across, q.y 0 at its lower end
+vec2 tileAt(vec2 t, out vec2 q) {
+  float c = floor(t.x + 0.5);
+  float r1 = hash(vec2(c, 3.1));
+  float y = t.y + 0.16 * (r1 - 0.5);                       // no two columns laid quite alike
+  float r = floor(y);
+  q = vec2(t.x - c, y - r);
+  return vec2(c, r);
+}
+float tileHeight(vec2 t) {
+  vec2 q; vec2 id = tileAt(t, q);
+  vec3 k = vec3(hash(id + 1.3), hash(id + 8.9), hash(id + 23.1));
+  // a chipped lower end: a bite out of one corner, the tile below shows through
+  float bite = k.x > 0.90 ? 0.2 * smoothstep(0.26, 0.05, abs(q.x - 0.7 * (k.y - 0.5))) * (0.75 + 0.25 * sin(q.x * 23.0 + k.y * 40.0)) : 0.0;
+  if (q.y < bite) { q.y += 1.0; k = k.yzx; }
+  float x = q.x + 0.05 * (k.y - 0.5) * (1.0 - q.y);        // a tile lies a little askew
+  float hw = mix(0.485, 0.425, q.y);                       // and narrows to its upper end
+  float b = 1.0 - (x * x) / (hw * hw);
+  return (b > 0.0 ? ROUND * sqrt(b) : 0.0) + LIP * (1.0 - q.y) - 0.022 * k.z;
+}
+// a crack: a kinked line across the tile, how near to it in tile units (1 = far)
+float tileCrack(vec2 id, vec2 q) {
+  float k = hash(id + 51.3);
+  if (k < 0.86) return 1.0;
+  float a = (hash(id + 2.9) - 0.5) * 2.2;
+  float y0 = 0.25 + 0.5 * hash(id + 31.7);
+  float bend = 0.09 * (vnoise(vec2(q.x * 5.0 + 3.0, k * 91.0)) - 0.5) + 0.018 * (vnoise(vec2(q.x * 17.0 + 3.0, k * 37.0)) - 0.5);
+  float d = abs((q.y - y0 - a * q.x - 2.0 * bend) / sqrt(1.0 + a * a));
+  float from = k > 0.94 ? -0.6 : -0.05;                     // some run right across, some in from one side
+  return q.x * (hash(id + 77.0) > 0.5 ? 1.0 : -1.0) > from ? d : 1.0;
+}
+// where the ray that meets the slope at t0 lands on the tiles, and what is painted there. dir: tiles travelled per metre
+// of depth; L: the sun, both in the slope's own frame; fw: tiles to a pixel; base: the roof's own wash
+vec3 tileRelief(vec2 t0, vec2 dir, vec3 L, vec2 perM, vec2 fw, vec3 base) {
+  const float DEEP = ROUND + LIP;
+  const int STEPS = 18;
+  float dz = DEEP / float(STEPS), z = DEEP;
+  vec2 p = t0;
+  float was = 1.0, graze = 1.0;                                       // how close the ray passed over a round before it landed
+  for (int i = 0; i < STEPS; i++) {
+    float over = z - tileHeight(p);
+    if (over <= 0.0) break;
+    if (over > was) graze = min(graze, was);
+    was = over;
+    z -= dz; p += dir * dz;
+  }
+  float lo = 0.0, hi = dz;                                            // and halve the last step to the surface
+  for (int i = 0; i < 4; i++) {
+    float m = 0.5 * (lo + hi);
+    if (tileHeight(p - dir * m) >= z + m) lo = m; else hi = m;
+  }
+  p -= dir * lo; z += lo;
+  float h0 = tileHeight(p);
+  float cliff = smoothstep(0.008, 0.02, h0 - z);                      // on the cut face of a lower end, not on its back
+  vec2 q; vec2 id = tileAt(p, q);
+  vec3 k = vec3(hash(id + 13.7), hash(id + 29.3), hash(id + 44.9));
+
+  // light on the round, in soft steps as a wash is laid
+  float x2 = clamp(q.x / 0.47, -0.96, 0.96);
+  vec3 nT = normalize(vec3(ROUND * x2 / (0.47 * ${TILE_W.toFixed(2)} * sqrt(1.0 - x2 * x2)), LIP * perM.y, 1.0));
+  float lit = dot(nT, normalize(L));
+  vec2 sd = L.xy * perM / L.z;
+  float shadow = 0.0;
+  for (int i = 1; i <= 5; i++) {
+    float up = 0.03 * float(i);
+    shadow = max(shadow, smoothstep(0.0, 0.03, tileHeight(p + sd * up) - max(h0, z) - up));
+  }
+  float depth = 1.0 - clamp(z / DEEP, 0.0, 1.0);                      // 0 on a crown, 1 down in a channel
+
+  // the clay: each tile its own firing, from pale peach to brick red, with a mottle of its own
+  vec3 clay = base;
+  clay *= 0.98 + 0.26 * k.x;
+  clay *= mix(vec3(1.08, 0.97, 0.86), vec3(1.05, 1.06, 1.02), k.y);
+  float lay = 0.5 * (vnoise(id * vec2(0.23, 0.31) + 5.0) - 0.5);                         // they gather in patches: a repair, a bleached stretch
+  k.z = clamp(k.z + lay, 0.0, 1.0);
+  clay = mix(clay, clay * vec3(0.92, 0.72, 0.63), smoothstep(0.80, 0.92, k.z));          // about one in six, fired red
+  clay = mix(clay, clay * vec3(1.08, 1.17, 1.24), smoothstep(0.20, 0.08, k.z));          // one in seven, bleached
+  vec2 gq0 = q * vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)}) + id * 3.7;
+  float mott = vnoise(gq0 * 9.0) * 0.6 + vnoise(gq0 * 23.0) * 0.4 - 0.5;
+  clay *= 1.0 + 0.22 * mott;
+  clay *= 1.0 - 0.16 * smoothstep(0.55, 1.0, q.y);                    // dirt washed down against the tile above
+
+  float dark = 0.38 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.32 * shadow;
+  vec3 c3 = clay * mix(vec3(1.0), vec3(0.58, 0.42, 0.36), clamp(dark * 1.7, 0.0, 1.0));
+  c3 *= 1.0 + 0.16 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
+  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.85 * smoothstep(0.62, 0.95, depth));   // the channel
+  vec3 pen3 = vec3(0.075, 0.042, 0.028);
+  float mPx = ${TILE_W.toFixed(2)} * fw.x;                                   // metres to a pixel
+  float edge = 1.0 - smoothstep(0.6 * mPx, 1.9 * mPx, graze);        // just past the back of a round: its outline
+  float penSee = smoothstep(5.0, 12.0, min(1.0 / fw.x, 1.4 / fw.y));
+  c3 = mix(c3, pen3, mix(0.55, 0.88, penSee) * max(cliff, 0.85 * edge));   // the arc of each lower end, in ink
+  float px = 1.0 / max(fw.x, fw.y);
+  float cr = tileCrack(id, q);
+  c3 = mix(c3, pen3, (0.45 + 0.3 * k.x) * smoothstep(16.0, 34.0, px) * (1.0 - smoothstep(0.25, 0.7 + 0.5 * k.y, cr * px)));
+  return c3;
 }
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
@@ -218,6 +327,36 @@ void main() {
     float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
     col = mix(col, pen, max(inkSee, seeJ * (1.0 - seeV)) * 0.62 * joint);
     col *= 1.0 - 0.07 * seeU * (1.0 - seeV);
+    // step 9: past where a tile can show, a few strokes down the slope every third column, as the pen hatches a far
+    // roof (a far slope at the end of the street read as a flat smear of colour)
+    float t3 = t.x / 3.0;
+    float fw3 = fw.x / 3.0;
+    float see3 = smoothstep(2.5, 5.0, 1.0 / fw3) * (1.0 - seeU);
+    float j3 = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(t3 + 0.5) - 0.5)) / fw3);
+    col = mix(col, col * vec3(0.70, 0.58, 0.52), see3 * 0.45 * j3);
+
+    // Bart 12-21: near, real relief. The eye's ray is marched through the height field above, a second short march towards
+    // the sun gives each round its cast shadow, and the clay, the cracks and the pen are drawn where the ray lands.
+    float relief = smoothstep(5.5, 7.5, 1.0 / fw.x) * smoothstep(3.0, 4.5, 1.0 / fw.y);
+    if (relief > 0.0) {
+      vec3 N = normalize(vHint);
+      vec3 Sv = normalize(vec3(0.0, 1.0, 0.0) - N * N.y);                // up the slope
+      vec3 Eu = cross(Sv, N);                                            // along the eave, turned the way ruv runs
+      if (dot(vec2(dot(Eu, dFdx(vWorld)), dot(Eu, dFdy(vWorld))), vec2(dFdx(vRuv.x), dFdy(vRuv.x))) < 0.0) Eu = -Eu;
+      vec2 perM = 1.0 / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
+      vec3 V = normalize(vWorld - uEye);
+      vec2 dir = vec2(dot(V, Eu), dot(V, Sv)) * perM / max(-dot(V, N), 0.2);   // tiles travelled per metre of depth
+      vec3 sun = normalize(uSunDir);
+      vec3 L = vec3(dot(sun, Eu), dot(sun, Sv), max(dot(sun, N), 0.25));
+      vec3 base = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld)) * (1.0 + 0.14 * tilePatch);
+      // two rays to a pixel, a quarter of a pixel either side of its middle: the arcs come out smooth. A tile over some
+      // 50 pixels wide (close by, or on a Retina screen) is smooth enough with one
+      vec2 off = 0.25 * dFdx(t) + 0.25 * dFdy(t);
+      bool two = 1.0 / fw.x < 50.0;
+      vec3 c3 = tileRelief(two ? t - off : t, dir, L, perM, fw, base);
+      if (two) c3 = 0.5 * (c3 + tileRelief(t + off, dir, L, perM, fw, base));
+      col = mix(col, c3, relief);
+    }
   } else if (abs(vMat - 5.0) < 0.5) {
     // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
     float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
@@ -225,7 +364,13 @@ void main() {
     float see = smoothstep(2.5, 6.0, 1.0 / fw);
     float f = fract(t);
     float joint = 1.0 - smoothstep(0.5, 1.5, min(f, 1.0 - f) / fw);
-    col = mix(col, col * vec3(0.62, 0.50, 0.46), see * 0.7 * joint);
+    // step 11: softer: a thin line and a little shade just below each overlap, not a dark band across the cap (along a hip
+    // the bands read as a row of dark ticks on the Mac)
+    float lap = 1.0 - smoothstep(0.0, 0.22, f);
+    col = mix(col, col * vec3(0.80, 0.70, 0.64), see * (0.3 * lap + 0.4 * joint));
+    col = mix(col, vec3(0.075, 0.042, 0.028), 0.7 * joint * smoothstep(12.0, 20.0, 1.0 / fw));   // 12-21: near, each overlap in ink, as on the tiles
+    float kc = hash(vec2(floor(t), 7.3)), kd = hash(vec2(floor(t), 19.1));   // 12-21: each cover its own firing too
+    col *= mix(vec3(1.0), (0.88 + 0.22 * kc) * mix(vec3(1.05, 0.93, 0.86), vec3(1.0, 1.04, 1.08), kd), see);
   }
 
   if (abs(vMat - 7.0) < 0.5) {
@@ -292,7 +437,10 @@ void main() {
   bool band = abs(vMat - 6.0) < 0.5;
   bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
-  vec2 tgW = normalize(vec2(-fn.z, fn.x) + 1e-5);
+  // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
+  // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
+  // wall by up to a metre, and every pattern laid along it (trowel, damp, streaks, cracks, hatching) broke into specks
+  vec2 tgW = normalize(vec2(-vHint.z, vHint.x) + 1e-5);
   float alongW = dot(vWorld.xz, tgW);
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
@@ -319,7 +467,7 @@ void main() {
     // its pigment pools in a darker rim where the patch dried
     float bloom = smoothstep(0.12, 0.34, bloom0);
     float rim = bloom * (1.0 - smoothstep(0.34, 0.5, bloom0));
-    col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.5 * bloom);
+    col = mix(col, col * vec3(0.96, 0.88, 0.74), mid * 0.36 * bloom);   // step 10: a lighter wash (0.5: the walls read golden, Astra)
     col *= 1.0 - mid * 0.05 * rim;
     // and close in, a fine trowel texture of the plaster itself
     vec2 wq = vec2(alongW, vWorld.y);
@@ -334,7 +482,7 @@ void main() {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
     // overhang, as the target's pen lays it), and on walls in shade, in patches, as a hand hatches.
-    vec2 tg = normalize(vec2(-fn.z, fn.x) + 1e-5);
+    vec2 tg = tgW;
     float along = dot(vWorld.xz, tg);
     // the strokes keep a pen's spacing on screen: two octaves of spacing in metres, blended by distance, so a
     // near wall and one 150 m off are hatched alike (a few pixels apart), and it all goes past 260 m
@@ -358,23 +506,60 @@ void main() {
     // read as dirt (step 7)
     float plasterish = smoothstep(0.32, 0.42, vColor.b);   // plaster b >= 0.45 (linear), terracotta <= 0.26
     // 12-21: the open shaded wall is left to the wash (strokes over it read as grain or rain); the pen hatches only under eaves
-    float hatch = strokes * (band ? 0.35 : 0.25 * zone * smoothstep(0.4, 0.8, sh)) * plasterish;
-    if (band) col *= mix(vec3(1.0), vec3(0.86, 0.79, 0.68), plasterish);   // 12-21: the eave's shadow mostly a soft wash; its dense stipple read as dirt
+    // step 10: on an open wall in shade only in a few patches (zone), lighter: once the wall's direction stopped jittering
+    // (tgW) the strokes came out whole, and over a whole wall they read ruled
+    float hatch = band ? 0.0 : strokes * 0.2 * smoothstep(0.86, 0.98, zone) * smoothstep(0.4, 0.8, sh) * plasterish;
+    if (band) {
+      // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
+      // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
+      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), plasterish);
+      float bsp = 0.5 * exp2(floor(log2(max(dist, 8.0) / 16.0)));
+      float bc = (along * 0.8 + vWorld.y) / bsp;
+      float bw = max(fwidth(bc), 1e-5);
+      float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
+      float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
+      float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
+      float bsee = smoothstep(14.0, 20.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.22 * bline * keep * bsee * plasterish);
+    }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
-    // near: the odd crack in old plaster, a fine wandering pen line in a few places of a wall
+    // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
+    // one in a few cells of 3.5 m, drawn by its distance on screen, so it is a continuous line and never a loop of dots
+    // (contour lines of noise broke up into dotted loops, Mac step 9)
     float crackSee = 1.0 - smoothstep(35.0, 70.0, dist);
     if (crackSee > 0.0 && !band && plasterish > 0.5) {
-      vec2 cq = vec2(along * 1.5, vWorld.y * 0.7);
-      float place = smoothstep(0.8, 0.86, vnoise(vec2(along, vWorld.y) * 0.17 + 3.1)) * step(0.6, hash(floor(vec2(along, vWorld.y) / 7.0)));
-      float n = vnoise(cq) * 0.65 + vnoise(cq * 2.7 + 5.3) * 0.35;
-      float cw = max(fwidth(n), 1e-5);
-      float crack = 1.0 - smoothstep(0.3, 0.9, abs(n - 0.5) / cw);
-      // step 7: rarer, lighter, and not on walls in shade (there the hatching is the texture, and cracks over it read as dirt)
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), crackSee * place * crack * 0.55 * step(0.8, hash(floor(vec2(along, vWorld.y) / 7.0) + 2.3)) * (1.0 - smoothstep(0.25, 0.5, sh)));
+      vec2 wp2 = vec2(along, vWorld.y);
+      vec2 cell = floor(wp2 / 3.5);
+      float hc = hash(cell + 41.7);
+      if (hc < 0.16) {
+        vec2 p0 = (cell + vec2(0.3, 0.45) + 0.4 * vec2(hash(cell + 3.1), hash(cell + 8.2))) * 3.5;
+        float dmin = 1e3;
+        float ang = -1.35 + 0.9 * (hash(cell + 1.9) - 0.5);
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k);
+          float a = ang + 1.1 * (hash(cell + fk * 7.3 + 2.0) - 0.5);
+          vec2 p1 = p0 + vec2(cos(a), sin(a)) * (0.25 + 0.2 * hash(cell + fk * 5.1 + 9.0));
+          vec2 pa = wp2 - p0, ba = p1 - p0;
+          float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+          dmin = min(dmin, length(pa - ba * h));
+          p0 = p1;
+        }
+        float px = dmin / max(length(fwidth(wp2)) * 0.7071, 1e-5);
+        float crack = 1.0 - smoothstep(0.35, 0.95, px);
+        col = mix(col, col * vec3(0.6, 0.5, 0.4), crackSee * crack * 0.6 * (1.0 - smoothstep(0.25, 0.5, sh)));
+      }
     }
   }
 
   if (leaf) {
+    // step 11: near, the leaves in small clumps: a two-scale noise anchored in the world, lighter on a clump's crown and
+    // deeper in the hollows between, fading out by 90 m (a far crown is a wash)
+    float lsee = 1.0 - smoothstep(45.0, 90.0, dist);
+    if (lsee > 0.0) {
+      vec2 lq = vWorld.xz * 3.2 + vWorld.y * vec2(2.4, -1.9);
+      float cl = vnoise(lq) * 0.6 + vnoise(lq * 2.3 + 3.1) * 0.4;
+      col *= 1.0 + lsee * (0.2 * (cl - 0.5) - 0.14 * smoothstep(0.62, 0.85, 1.0 - cl));
+    }
     // the pen goes round the crown where it turns away from the eye: an outline on the silhouette (and where one lobe
     // stands in front of another), never strokes across the leaves. Near only; far a crown is a wash.
     float facing = abs(dot(fn, normalize(uEye - vWorld)));
@@ -385,7 +570,7 @@ void main() {
 
   // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
   // wash; world-anchored on the face's own plane, and only while a granule is a couple of pixels (far it is a calm tone)
-  if (!leaf) {
+  if (!leaf && !wall) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9)
     vec2 gq = abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y);
     vec2 gc = gq * 22.0;
     float gsee = smoothstep(1.2, 2.6, 1.0 / max(length(fwidth(gc)), 1e-5));
@@ -398,7 +583,7 @@ void main() {
   col = mix(col, uHazeCol, haze * 0.85);
   // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is
   vec2 sp = gl_FragCoord.xy;
-  col *= 1.0 + 0.03 * (vnoise(sp * 0.55) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);
+  col *= 1.0 + 0.012 * (vnoise(sp * 0.4) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);   // step 10: a finer tooth (0.03 read as stipple)
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

@@ -16,7 +16,8 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
   Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
                                         (court: 'peristyle' gives a domus there a garden court with columns;
-                                        merge: true makes the lots inside ONE domus round a court that fills the block)
+                                        merge: true makes the lots inside ONE domus round a court that fills the block;
+                                        balcony: 'big' gives an insula one big timber balcony, step 10)
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
@@ -196,6 +197,7 @@ def build(fc, proj, seed):
     land = extent.difference(street.buffer(KERB)).difference(sq.buffer(KERB)).difference(gd).difference(kp).difference(lm.buffer(1))
     placed = []
     bl, blk_yards = cg.fill_blocks(land, frontage, rng, placed)
+    cg.jog_fronts(bl, seed)
     mains = [ln for k, _, ln in lines if k == 'main']
     near_main_geom = unary_union(mains) if mains else street
     lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
@@ -259,6 +261,15 @@ def build(fc, proj, seed):
             cg.find_shared(lots)
             cg.find_tight(lots)
             houses = unary_union([Polygon(l['ring']) for l in lots])
+    # step 11: the street fronts step and bow a little (cg.jog_fronts recorded the moves); made now, after the yards, the
+    # back houses and the trees were laid out on the lots as they were, so none of those moves
+    if cg.apply_jogs(lots):
+        for l in lots:
+            r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+            l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+        cg.find_shared(lots)
+        cg.find_tight(lots)
+        houses = unary_union([Polygon(l['ring']) for l in lots])
     edge_bands = []
     if not extent.is_empty:
         cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
@@ -399,7 +410,8 @@ def main():
         'generated_by': 'scripts/city/build_plan.py',
         'street': G(poly_only(b['street'])),
         'worn': G(poly_only(b['worn'])),
-        'dirt': G(poly_only(b['dirt'], 0.05)),
+        # step 9: the earth band along the wall feet only for a plan without footways (the map paints it only then)
+        **({} if not b['sidewalk'].is_empty else {'dirt': G(poly_only(b['dirt'], 0.05))}),
         'sidewalk': G(poly_only(b['sidewalk'], 0.3)),
         'carriageway': G(poly_only(b['carriage'], 0.3)),
         'kerb': G(_lines_of(b['kerb'], 0.4)),
@@ -410,8 +422,8 @@ def main():
         # step 8: the yards and kitchen gardens near the extent's edge in bands that the map paints paler outward, so from
         # high up the plan's ground fades into the country instead of ending in a straight edge
         'edge_fade': [dict(key=k, fade=f, geometry=G(poly_only(g, 0.5))) for k, f, g in b['edge_bands'] if not g.is_empty],
-        'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], shops=l['shops'],
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {})) for l in b['lots']],
+        'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], **({'shops': True} if l['shops'] else {}),
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {}), **({'balcony': l['balcony']} if l.get('balcony') else {})) for l in b['lots']],
         'shadows': G(cg.split_cells(b['shadow'])),
         'shadow_edge': G(_lines_of(b['shadow'].boundary, 0.2)),
         'wall_shade': b['wall'],

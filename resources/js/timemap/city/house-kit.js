@@ -3,8 +3,8 @@ import {
   PLASTER, PLASTER_RARE, ROOF, WINDOW, OPENING_DEEP, SHOP_DEEP, TIMBER, TIMBER_DARK, BRICK, TERRACE, LINEN, IMPLUVIUM,
   GARDEN_DEEP, PAVING, STONE, TREE_CROWN, TREE_TRUNK,
 } from './palette.js';
-import { MAT, TILE_W } from './wash-material.js';
-import { slopeFrame, placeEaveUnits, placeImbrexRun, eaveUnitCount, RIDGE_R, COVER_R } from './pieces/roofs.js';
+import { MAT } from './wash-material.js';
+import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
@@ -215,16 +215,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const ink = (a, b, cls) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
   // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street, not a back house
-  // in a yard: lot.back, step 8);
+  // in a yard: lot.back, step 8; not a house round a garden court either, step 9: seen from above along its eaves round
+  // the court the row of plaques read as the teeth of a saw);
   // a ridge, hip or verge its run of cover tiles.
   const antefixCol = roofBase.clone().multiplyScalar(1.06);
   const eaveUnits = (a, b, inner, cls, t = tileA) => {
     if (!wantEaves || !cls) return;
-    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' && !lot.back ? pieces.antefix : null, antefixCol);
+    placeEaveUnits(pieces.eave, a, b, inner, t.eave, cls === 'eave' && type === 'domus' && !lot.back && !lot.court ? pieces.antefix : null, antefixCol);
   };
   // An eave's ink and its tile ends. Near, the line runs along the foot of the tile lips, in front of them (on the
-  // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line), and every cover end gets a
-  // small arc of the pen: the scalloped eave of the target.
+  // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line).
   const eaveEdge = (a, b, inner, cls, t = tileA) => {
     if (!cls) return;
     if (!wantEaves) { ink(a, b, cls); return; }
@@ -232,20 +232,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const fr = slopeFrame(a, b, inner);
     const z = fr.f.map((v) => -v), y = fr.n, x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
     const at = (p, dx, dy, dz) => [p[0] + x[0] * dx + y[0] * dy + z[0] * dz, p[1] + x[1] * dx + y[1] * dy + z[1] * dz, p[2] + x[2] * dx + y[2] * dy + z[2] * dz];
-    ink(at(a, 0, -0.075, 0.05), at(b, 0, -0.075, 0.05), cls);
-    if (cls !== 'eave') return;                    // the scallops on the street eaves only: they are the ones seen close
-    const count = eaveUnitCount(fr.len);
-    for (let k = -(count - 1) / 2; k <= (count - 1) / 2; k++) {
-      const s = fr.len / 2 + k * TILE_W;
-      const o = [a[0] + fr.e[0] * s, a[1] + fr.e[1] * s, a[2] + fr.e[2] * s];
-      let prev = null;
-      for (let j = 0; j <= 2; j++) {                 // two strokes: a cap over the cover end
-        const ang = Math.PI * (1 - j / 2) * 0.8 + Math.PI * 0.1, r = COVER_R + 0.012;
-        const p = at(o, Math.cos(ang) * r, Math.sin(ang) * r, 0.085);
-        if (prev) ink(prev, p, 'scallop');
-        prev = p;
-      }
-    }
+    ink(at(a, 0, -0.155, 0.085), at(b, 0, -0.155, 0.085), cls);   // 12-21: along the foot of the arches, outside them: inside, it showed between them as a row of ticks
+    // step 9: no pen arc over each cover end any more: under a pixel wide at normal size they broke into dots and read as
+    // a saw blade along the eave (Mac review, step 7); the eave is the one plain line and the cover ends a soft row of
+    // rounded ends (pieces/roofs.js)
   };
   const coverCol = roofBase.clone().multiplyScalar(0.99);
   const covers = (a, b, r = COVER_R) => { if (detail) placeImbrexRun(pieces.imbrex, a, b, coverCol, r); };
@@ -527,10 +517,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // insulae carry one, and a long front a second on another floor (the look target's front block has two); those
       // extra draws come from their own stream, so every other choice of the house stays as it was.
       const skip = [];
-      const balcony = (k, f, bw0) => {
+      const balcony = (k, f, bw0, D = 0.95) => {
         const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
         const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
-        const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, D = 0.95, T = 0.14, RH = 0.95;
+        const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, T = 0.14, RH = 0.95;
         holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
         if (detail) {
           // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
@@ -562,15 +552,22 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const extra = lot.shops && randB() < 0.6;
         const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
         let k = 0, f = 1;
+        // step 10: a house the plan marks (lot.balcony 'big', the hero's left-hand street wall) carries one big timber
+        // balcony across its middle bays instead of the drawn ones, as the look target's front block does; the draws for
+        // the others are still taken, so nothing else of the house changes
+        const big = lot.balcony === 'big';
+        if (big) balcony(Math.floor((bays - 1) / 2), floors >= 4 ? 2 : 1, Math.min(5.0, w.len - 1.2), 1.3);
         if (first || extra) {
           const R = first ? rand : randB;
           k = Math.floor(R() * bays); f = floors >= 4 && R() < 0.4 ? 2 : 1;
-          balcony(k, f, 2.2 + R() * 1.2);
+          const bw = 2.2 + R() * 1.2;
+          if (!big) balcony(k, f, bw);
         }
         // a second, on a long front of three floors or more, two bays off and a floor up or down
         if ((first || extra) && lot.shops && floors >= 3 && bays >= 4 && randB() < 0.65) {
           const k2 = (k + 2 + Math.floor(randB() * (bays - 3))) % bays, f2 = f === 1 ? 2 : 1;
-          if (Math.abs(k2 - k) >= 2) balcony(k2, f2, 2.0 + randB() * 0.8);
+          const bw = 2.0 + randB() * 0.8;
+          if (!big && Math.abs(k2 - k) >= 2) balcony(k2, f2, bw);
         }
       }
       windows(w, 24, skip, holes);
@@ -886,7 +883,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
     }
   };
-  // A garden bush or small tree: a round, lumpy crown (two pads of seven sides), lit on top and deep olive
+  // A garden bush or small tree: a round, lumpy crown (two pads of eleven sides), lit on top and deep olive
   // underneath, on a short stem when it is a tree; near, the pen goes round its widest pad.
   const shrub = (u, v, r, h, colour) => {
     const low = colour.clone().multiplyScalar(0.74), top = colour.clone().multiplyScalar(1.12);
@@ -898,7 +895,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let i = 0; i < 3; i++) quad(st[i][0], st[(i + 1) % 3][0], st[(i + 1) % 3][1], st[i][1], sub(st[i][0], P(u, v, groundY)), trunkCol, 0.3, MAT.timber);
     }
     const hh = groundY + h - y0;
-    const K = 7, rr = Array.from({ length: K }, () => r * (0.85 + rand() * 0.3));
+    // step 9: eleven sides and a smooth lumpy outline (two low waves round it), not seven random corners: the facets
+    // of the court bushes read as polygons from the hero street
+    const K = 11, ph = rand() * 6.283, ph2 = rand() * 6.283;
+    const rr = Array.from({ length: K }, (_, k) => { const a = (k / K) * Math.PI * 2; return r * (1 + 0.09 * Math.sin(2 * a + ph) + 0.06 * Math.sin(3 * a + ph2)); });
     if (!detail) {
       // far: a pointed crown on a skirt, eight triangles
       const tp = P(u, v, y0 + hh), ft = P(u, v, y0);
@@ -910,19 +910,35 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       }
       return;
     }
-    const at = (k, f, y) => { const a = (k / K) * Math.PI * 2; return P(u + Math.cos(a) * rr[k] * f, v + Math.sin(a) * rr[k] * f, y); };
-    const levels = [[0.55, y0 + hh * 0.05, low], [1.0, y0 + hh * 0.38, colour], [0.85, y0 + hh * 0.68, colour], [0.45, y0 + hh * 0.92, top]];
-    const rings = levels.map(([f, y]) => Array.from({ length: K }, (_, k) => at(k, f, y)));
-    const foot = P(u, v, y0), apex = P(u, v, y0 + hh);
+    // step 11: an irregular bush of three or four clumps (a big one and smaller ones leaning out from it at their own
+    // heights), not one egg (Mac step 10); all shaded as one ball about the bush's middle, so the light runs over the
+    // whole bush and the wash's pen goes round its silhouette only, the clumps show in its outline and in the colour
     const centre = P(u, v, y0 + hh * 0.45);
     roundAbout = [centre[0], centre[1], centre[2], r / Math.max(0.3, hh * 0.5)];
-    for (let k = 0; k < K; k++) {
-      const j = (k + 1) % K;
-      const out = sub(rings[1][k], foot);
-      tri(rings[0][k], rings[0][j], foot, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
-      for (let q = 0; q < 3; q++) quad(rings[q][k], rings[q][j], rings[q + 1][j], rings[q + 1][k], [out[0], q - 0.5, out[2]], levels[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
-      tri(rings[3][k], rings[3][j], apex, [0, 1, 0], top, 0, MAT.foliage);
-      // step 7: no pen strokes round its waist (they read as loose strokes across the leaves): the wash outlines it
+    // its own stream (from where it stands), so the house's draws after it stay as they were, near and far alike
+    const rb = seeded(Math.floor(Math.abs(u) * 977 + Math.abs(v) * 131 + r * 7919) + 17);
+    const n = 4 + (rb() < 0.5 ? 1 : 0);
+    const a0 = rb() * 6.283;
+    const clumps = [[0, 0, 0.66, 0.88 + 0.12 * rb()]];
+    for (let q = 1; q < n; q++) {
+      const a = a0 + (q / (n - 1)) * 5.2 + rb() * 0.7, d = r * (0.42 + 0.3 * rb());
+      clumps.push([Math.cos(a) * d, Math.sin(a) * d, 0.42 + 0.2 * rb(), 0.45 + 0.45 * rb()]);
+    }
+    const Kc = 8;
+    for (const [du, dv, cr, ch] of clumps) {
+      const rc = r * cr, hc = hh * ch, ph3 = rb() * 6.283;
+      const rk = Array.from({ length: Kc }, (_, k) => { const a = (k / Kc) * Math.PI * 2; return rc * (1 + 0.16 * Math.sin(2 * a + ph3) + 0.1 * Math.sin(3 * a + ph)); });
+      const at2 = (k, f, y) => { const a = (k / Kc) * Math.PI * 2 + ph3; return P(u + du + Math.cos(a) * rk[k] * f, v + dv + Math.sin(a) * rk[k] * f, y); };
+      const lv = [[0.6, y0 + hc * 0.04, low], [1.0, y0 + hc * 0.42, colour], [0.62, y0 + hc * 0.86, top]];
+      const rg = lv.map(([f, y]) => Array.from({ length: Kc }, (_, k) => at2(k, f, y)));
+      const ft = P(u + du, v + dv, y0), ap = P(u + du, v + dv, y0 + hc);
+      for (let k = 0; k < Kc; k++) {
+        const j = (k + 1) % Kc;
+        const out = sub(rg[1][k], ft);
+        tri(rg[0][k], rg[0][j], ft, [out[0], -1, out[2]], low, 0.4, MAT.foliage);
+        for (let q = 0; q < 2; q++) quad(rg[q][k], rg[q][j], rg[q + 1][j], rg[q + 1][k], [out[0], q - 0.5, out[2]], lv[q + 1][2], q === 0 ? 0.25 : 0, MAT.foliage);
+        tri(rg[2][k], rg[2][j], ap, [0, 1, 0], top, 0, MAT.foliage);
+      }
     }
     roundAbout = null;
   };

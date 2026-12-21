@@ -67,7 +67,9 @@ void main() {
   float t = position.x;                      // 0 at start, 1 at end
   vec4 p = mix(a, b, t);
   float w = p.w;
-  float width = aWeight * uPx * clamp(pow(uCenterW / w, 0.6), 0.5, 1.5);   // a firmer pen in front of the focus, as the target's
+  // a firmer pen in front of the focus, as the target's, and a finer one behind it (step 10: capped at 1.15 in front, it was
+  // 1.5 and the near corners swelled to 5-6 px; behind, it thins faster, so far windows stay crisp instead of blots)
+  float width = aWeight * uPx * clamp(pow(uCenterW / w, w > uCenterW ? 0.85 : 0.6), 0.3, 1.15);
   // step 8: a drawn line, not a ruled one: the quad is a little wider than the pen, and the fragment lays the stroke in it
   // with a pressure that swells and thins along the edge, thin ends, a slight wander and, near, a short overshoot at the
   // corners, as a hand draws (all laid along the edge in metres, so a line holds still as the eye moves)
@@ -108,7 +110,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
   float ph = vT * vLenW;                                   // metres along the edge
-  float pr = 0.8 + 0.16 * sin(ph * 1.7 + vSeed * 6.283) + 0.1 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure
+  float pr = 0.85 + 0.08 * sin(ph * 1.7 + vSeed * 6.283) + 0.05 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure (step 10: half the swell)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
   float taper = mix(0.5, 1.0, smoothstep(0.0, 5.0, endPx));
   float hw = max(0.4, vHalf * pr * taper);

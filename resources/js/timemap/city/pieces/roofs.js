@@ -1,10 +1,10 @@
 import { soup, place } from './geometry.js';
-import { MAT, TILE_W, RUV_Q } from '../wash-material.js';
+import { MAT, TILE_W, TILE_ROUND, RUV_Q } from '../wash-material.js';
 
 // Roof pieces of the Roman kit (plan 2.1). Rome's roof is tegula and imbrex: flat pans with half-round
 // covers over the joints. The pans and the courses are drawn by the wash's roof field; these are the
 // parts that stand out of the roof plane and give it its outline:
-//   roof.eave.unit  one tile lip and one cover end, TILE_W wide, repeated along every exposed eave
+//   roof.eave.unit  the lower end of one column of tiles, TILE_W wide, repeated along every exposed eave
 //   roof.imbrex     a half-round run of covers along a ridge, a hip or a gable verge (stretched; the wash
 //                   draws the joint between one cover and the next every half metre)
 //   roof.antefix    a palmette plaque standing on a cover end (domus eaves over the street)
@@ -12,29 +12,30 @@ import { MAT, TILE_W, RUV_Q } from '../wash-material.js';
 // origin on the eave edge under the middle of a cover. Imbrex: z along the run (0..1, scaled to its
 // length), x and y scaled to its radius, flat side down. Antefix: x along the eave, y up, z outwards.
 
-export const COVER_R = 0.09;      // radius of a cover tile, a little fat so it reads (drawing convention)
-export const RIDGE_R = 0.12;
+export const COVER_R = 0.15;      // radius of the covers along a hip or a verge (12-21: near a roof tile's own width, as the target's; 0.09 read as a strip)
+export const RIDGE_R = 0.17;
 
 const arc = (r, n) => Array.from({ length: n + 1 }, (_, i) => {
   const a = Math.PI * (1 - i / n);
   return [Math.cos(a) * r, Math.sin(a) * r];
 });
 
-/** roof.eave.unit: 10 triangles. */
+/** roof.eave.unit: the open lower end of a column of the relief's barrel tiles (wash-material.js), 11 triangles. */
 export function eaveUnitGeometry() {
   const s = soup(MAT.plaster);
-  const pts = arc(COVER_R, 3), z0 = -0.42, z1 = 0.07;
-  for (let i = 0; i < 3; i++) {
+  // 12-21: as wide and as round as the tiles of the field above it, its crown a hair under the roof plane, so the last
+  // course runs on over the eave and its edge is a row of arches (it was a thin cover end lying on top of the field)
+  const drop = TILE_ROUND + 0.004, z0 = -0.1, z1 = 0.08;
+  const pts = arc(1, 4).map(([x, y]) => [x * TILE_W * 0.47, y * TILE_ROUND - drop]);
+  for (let i = 0; i < 4; i++) {
     const [a, b] = [pts[i], pts[i + 1]];
-    const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0];
+    const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + drop, 0];
     s.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], out, 1.0);
   }
-  // the open end of the cover: a dark half disc, the scallop of the eave line
-  for (let i = 1; i < 3; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.7);
-  // the lip of the pan tiles either side of it, slanted back under the roof's edge: upright, it left a slit between
-  // its top and the edge of the roof field, and the wall under the overhang showed through it as a pale dashed line
+  for (let i = 1; i < 4; i++) s.tri([pts[0][0], pts[0][1], z1], [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], 0.82);
+  // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
-  s.quad([-h, -0.07, 0.03], [h, -0.07, 0.03], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 0.6, 1], 0.86);
+  s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.6);
   return s.finish();
 }
 
@@ -48,7 +49,7 @@ export function imbrexGeometry() {
     s.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], 1], [a[0], a[1], 1], out, 1.0, [[0, 0], [0, 0], [0, RUV_Q], [0, RUV_Q]]);
   }
   for (const [z, dir] of [[0, -1], [1, 1]]) {
-    for (let i = 1; i < 4; i++) s.tri([pts[0][0], pts[0][1], z], [pts[i][0], pts[i][1], z], [pts[i + 1][0], pts[i + 1][1], z], [0, 0, dir], 0.74);
+    for (let i = 1; i < 4; i++) s.tri([pts[0][0], pts[0][1], z], [pts[i][0], pts[i][1], z], [pts[i + 1][0], pts[i + 1][1], z], [0, 0, dir], 0.9);   // step 10: 0.9 (0.74: a corner read segmented)
   }
   return s.finish();
 }
@@ -121,8 +122,15 @@ export function placeEaveUnits(out, a, b, inner, colour, antefixes = null, antef
  * @param {number} [r] radius
  */
 export function placeImbrexRun(out, a, b, colour, r = COVER_R) {
+  const l0 = Math.hypot(...sub(b, a));
+  if (l0 < 0.3) return;
+  // step 10: the run reaches a little past both its ends, so where a hip meets a ridge or another hip the caps overlap
+  // into one closed junction instead of two cut ends side by side (Mac: the court's corner cap looked segmented)
+  const ext = (0.8 * r) / l0;
+  const d0 = sub(b, a);
+  a = [a[0] - d0[0] * ext, a[1] - d0[1] * ext, a[2] - d0[2] * ext];
+  b = [b[0] + d0[0] * ext, b[1] + d0[1] * ext, b[2] + d0[2] * ext];
   const z = sub(b, a);
-  if (Math.hypot(...z) < 0.3) return;
   let x = cross([0, 1, 0], z);
   if (Math.hypot(...x) < 1e-6) x = [1, 0, 0];
   x = unit(x);

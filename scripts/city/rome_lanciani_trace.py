@@ -313,6 +313,15 @@ area('block', cam_box(58, 88, 17, 41), 'Peristyle house (conjectural)', type='do
 # one-floor shop house) were a bare hipped roof in front of the street. One floor, its tabernae on the street.
 H7 = (417.2, -132.3, 276.0)
 area('block', cam_box(22.3, 36.3, -9, 30, H7), 'Peristyle house (conjectural)', type='domus', court='peristyle', merge=True, court_floors=1, court_shops=True)
+H9_10 = (416.0, -143.6, 277.65)   # the step-9 hero eye (H9 below)
+# Step 10: the look target's front block on the left carries one big timber balcony on its upper floor, and the block
+# beyond it a second (the principal balcony at about (550, 505) of the frame, the secondary at (770, 435)): the two street
+# houses there (B1229, B1231 in the H9 frame) are marked for one big balcony each instead of the small drawn ones. A tag
+# (no floors or shops), so it takes no draws and moves no other lot; set before the blocks that set floors (the first of
+# those that holds a lot ends the search for tags).
+area('block', cam_box(24, 31, -24, -3, H9_10), 'Front block with a big balcony', balcony='big')
+area('block', cam_box(41, 47, -16, -3, H9_10), 'Front block with a big balcony', balcony='big')
+
 # Step 6: the left-hand street wall in front of that court is the hero's subject (the look target's tall shop row with
 # balconies, seen at an angle from above the right-hand roofs): three and four floors, a taberna in every bay.
 area('block', cam_box(20, 110, -17, -3), floors_min=3, floors_max=4, shops=1.0)
@@ -367,6 +376,14 @@ tree(165, 44, 'pine', 17.0)   # step 6: further right, clear of the Colosseum's 
 tree(150, -36, 'pine', 17.0)
 tree(200, 28, 'cypress', 15.0)
 tree(29, 9, 'cypress', 10.5, H7, court=True)   # step 8: the cypress of the court in the hero's right foreground (appended, so no other tree's variant moves)
+# Step 9: the framing trees of the look target for the step-9 hero camera (H9, its own frame): a pair of cypresses over
+# the left-hand roofs beyond the umbrella pines already there, and a pair in a yard over the right-hand roofs beyond the court
+# (the look target's tall pair at the right edge); appended, so no other tree's variant moves
+H9 = (416.0, -143.6, 277.65)
+tree(105, -31, 'cypress', 18.0, H9)
+tree(108, -28, 'cypress', 16.5, H9)
+tree(75, 44, 'cypress', 22.0, H9)
+tree(79, 47, 'cypress', 20.0, H9)
 
 EXTENT = [(760, 1040), (735, 640), (950, 520), (1500, 395), (1720, 110), (1790, 110), (1870, 225), (1880, 395), (2200, 370), (2500, 255),
           (2720, 140), (2885, 140), (2885, 2395), (2620, 2530), (2420, 2670), (2130, 2770), (2060, 2760), (1990, 2640), (1500, 2500),
@@ -396,8 +413,13 @@ def hero_view(east, north, bearing, zoom, pitch, fov=36.87, viewport_h=941):
 # Step 7: 20 m further on and 6 m further right, a little higher (21 m), looking 276 with a 40-degree lens: the Colosseum
 # 315 px in a thousand wide as in the target (step 6: 290) and nearer the street's vanishing point; the street opens wider
 # at the foot of the frame. Chosen over a six-camera contact sheet (HEROS in /tmp/step2/shoot.mjs).
-HERO_EYE = (417.1, -132.7)
-HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=276.0, zoom=19.97, pitch=74.7, fov=40.0)
+# Step 9: 11 m to the left, over the middle of the street rather than its right-hand row (H9), a little higher (21 m) and
+# looking 277.65: from over the right-hand roofs the street drifted right behind the four-floor corner house of the
+# right-hand row (B1239) and read as ending in its front; from over the street it runs on unbroken to the Colosseum's
+# foot, with the right-foreground court in the bottom right corner, as in the look target (its road spans x 595-1040
+# at the foot of the frame). No lot or street moves. Chosen over two six-camera contact sheets.
+HERO_EYE = (416.0, -143.6)
+HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=277.65, zoom=19.98, pitch=74.4, fov=40.0)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch'], 'fov': HERO['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 

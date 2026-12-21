@@ -210,6 +210,51 @@ def fill_blocks(land, street, rng, placed):
     return bl, blk_yards
 
 
+def jog_fronts(bl, seed=0, out_max=0.45):
+    """Step 11: the street walls are no ruled lines. Each street-front lot's front corners move along the lot's own
+    normal by a slow drift laid over the plane (so a long row bows and turns a little) plus a jog of its own (0.2-0.6 m,
+    on a little over half the lots), out towards the street by 0 to `out_max` (inside the KERB strip, never onto the
+    paving; never back, so the strip between paving and wall never widens). Two neighbours share the drift at their
+    shared corner and differ by their jogs, so the row steps there: their party wall stays on its line, only its length
+    at the front changes, so no gap or overlap opens. Its own stream (a hash of the lot's corners and `seed`), so no
+    other draw of the plan moves. This only records the moves on each lot (`jog`); apply_jogs makes them once the
+    plan's yards, back houses and trees are laid out on the lots as they were."""
+    def drift(p):
+        x, y = p
+        return 0.2 * math.sin(x / 23.0 + 1.3 + seed * 0.7) * math.cos(y / 29.0 + 0.4) + 0.12 * math.sin((x + y) / 41.0 + seed)
+    for lot in bl:
+        if lot.get('pass_no') != 1:
+            continue
+        p_ = lot['pts']
+        key = f"{seed}:{p_['F0'][0]:.2f},{p_['F0'][1]:.2f},{p_['F1'][0]:.2f},{p_['F1'][1]:.2f}"
+        h = zlib.crc32(key.encode()) & 0xffffffff
+        u1, u2, u3 = (h & 0x3ff) / 1023.0, ((h >> 10) & 0x3ff) / 1023.0, ((h >> 20) & 0x3ff) / 1023.0
+        jog = (0.2 + 0.4 * u2) * (-1.0 if u3 < 0.5 else 1.0) if u1 < 0.58 else 0.0
+        lot['jog'] = [(p_['F' + t], p_['N' + t], -max(0.0, min(out_max, 0.2 + drift(p_['F' + t]) + jog))) for t in ('0', '1')]
+
+
+def apply_jogs(lots, tol=0.05):
+    """Move each lot's front corners as jog_fronts recorded (`jog` on the lot, removed here). A corner is found by
+    position (the ring may have been snapped or cleaned since); a move that would make the ring invalid is skipped.
+    Returns the number of lots moved."""
+    moved = 0
+    for lot in lots:
+        jg = lot.pop('jog', None)
+        if not jg:
+            continue
+        ring = list(lot['ring'])
+        hit = False
+        for f, nrm, d in jg:
+            for k, r in enumerate(ring):
+                if abs(r[0] - f[0]) < tol and abs(r[1] - f[1]) < tol:
+                    ring[k] = (r[0] + nrm[0] * d, r[1] + nrm[1] * d)
+                    hit = True
+        if hit and Polygon(ring).is_valid:
+            lot['ring'] = ring
+            moved += 1
+    return moved
+
+
 def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
     """Floors, roof, shops and ids for filled lots. near_main(point) is the distance to the main street (near it the
     houses are taller). blocks: [(prepared polygon, props)] with floors_min, floors_max, shops overriding the rule,
@@ -225,6 +270,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         fixed = False                      # a drawn block that sets the floors keeps them
         forced = None
         court = None
+        balcony = None
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             tag = None
@@ -247,6 +293,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
             if tag:
                 forced = tag.get('type', forced)
                 court = tag.get('court', court)
+                balcony = tag.get('balcony')
         lot_id = f'{prefix}{start + i + 1:03d}' if prefix == 'B' else f'{prefix}{start + i + 1:02d}'
         kind, floors = house_type(lot_id, lot['ring'], (a_, b_), floors, shops, fixed)
         if forced == 'domus':
@@ -260,7 +307,9 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
             kind, floors = forced, (min(floors, 2) if forced == 'domus' else max(floors, 3) if forced == 'insula' else floors)
         lots.append(dict(id=lot_id, ring=lot['ring'], type=kind,
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
-                         shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None))
+                         shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None,
+                         **({'balcony': balcony} if balcony and kind == 'insula' else {}),
+                         **({'jog': lot['jog']} if lot.get('jog') else {})))
     return lots
 
 
@@ -632,7 +681,7 @@ def make_shadows(lots, trees, landmarks, street, houses):
             parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
     cut = unary_union([Polygon(l['ring']) for l in lots] + [p for p, _ in landmarks])
     shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
-    shadow = shadow.simplify(0.2)
+    shadow = shadow.simplify(0.26)   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners
     if shadow.geom_type == 'Polygon':
         shadow = MultiPolygon([shadow])
     return MultiPolygon([g for g in shadow.geoms if g.area > 0.5])

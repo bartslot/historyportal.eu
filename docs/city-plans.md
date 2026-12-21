@@ -23,7 +23,7 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
    | Polygon | `garden` | `name` | green wash, no houses, trees |
    | Polygon | `keep_out` | | nothing is built (river, hill, ruins) |
    | Polygon | `landmark` | `name`, `height_m`, `build` | a monument, no houses, throws a shadow; `build: 'hall'` raises the footprint as a public building (stone-faced walls with arched windows under a tiled roof, on the lowest ground of its corners) for baths, temple halls and the like |
-   | Polygon | `block` | `floors_min`, `floors_max`, `shops`, `type`, `court`, `merge` | overrides the houses whose centre falls inside (`type`: insula, domus, shop or warehouse; `court: 'peristyle'` gives a domus a garden court with columns; `merge: true` makes the lots inside one domus round a court) |
+   | Polygon | `block` | `floors_min`, `floors_max`, `shops`, `type`, `court`, `merge`, `balcony` | overrides the houses whose centre falls inside (`type`: insula, domus, shop or warehouse; `court: 'peristyle'` gives a domus a garden court with columns; `merge: true` makes the lots inside one domus round a court; `balcony: 'big'` gives an insula one big timber balcony across its middle bays instead of the drawn ones. A block with none of the floors or shops keys is a tag: it takes no draws, and must come before the floor blocks that hold the same lots) |
    | Point | `tree` | `species` (`pine`, `cypress`), `height_m`, `court` | a tree set by hand (always stands); moved to open ground if it lands on a house; `court: true` stands it in the middle of the garden court of the court house it falls in |
    | Polygon | `extent` | | optional: fill only inside it (default: 60 m around the streets) |
    | Point | `view` | `bearing`, `zoom`, `pitch`, `look_at` | the camera (default: middle of the first main street, towards the first landmark) |
@@ -46,3 +46,7 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   Each street carries `trace` (`paving`, `line` or `conjectural`); the collection's `source` says what is traced and what is not.
   `m0_street.py` still writes the old one-street `m0-street.json`; the shared house, shadow and tree code is in `scripts/city/citygen.py`.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
+- Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
+  from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
+  time `resources/js/timemap/city/plan-field.js` gives the distance from the plan (not its hull): the town beyond the
+  plan (`far-roofs.js`) and the ground washes (`ground-style.js`, one image each) follow it.

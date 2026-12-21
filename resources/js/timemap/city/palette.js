@@ -80,11 +80,11 @@ export const sunDir = (sun = SUN) => {
 export const INK_WEIGHTS = {
   landmark: 1.6,   // the Colosseum: the eye finds it first
   eave: 2.1,       // street-side roof line (2-2.5 px near, as the look target's pen)
-  corner: 1.8,     // block corner, shop lintels
+  corner: 1.6,     // block corner, shop lintels
   side: 1.7,       // other exposed top edges
   ridge: 1.1,
-  frame: 1.15,     // near: the mouth of a window or a shop, its stone surround
-  fine: 0.9,       // near-ring detail: lattices, shutter battens, balcony rails
+  frame: 0.85,     // near: the mouth of a window or a shop, its stone surround
+  fine: 0.7,       // near-ring detail: lattices, shutter battens, balcony rails
   scallop: 0.7,    // the arc over each cover end along a near eave
 };
 
