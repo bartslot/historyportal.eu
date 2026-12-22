@@ -3,7 +3,7 @@ import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './hou
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
-import { PLANT_SEEDS, plantList, makePlant } from './plants.js';
+import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
@@ -663,9 +663,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // drawn plants (foliage.js): the bushes of the courts here, the trees below, in one material of their own; made ahead
   // (plants.js loadPlants, opts.plants) or grown here, one per step
   const plants = new Map();
-  for (const [key, maker, args] of plantList()) {
+  // the trees of the plan beyond pine and cypress (plan.trees[].species): grown in a worker too where the scene may wait
+  const species = extraSpecies(data.trees ?? []), plantKeys = plantList(species);
+  if (species.length && opts.plants && opts.plantsPending) growPlants(plantKeys, opts.plants);
+  for (const [key, maker, args] of plantKeys) {
     // opts.plantsPending(): the plants are still coming in (plants.js plantsGrown fills as the worker grows them): wait
-    while (!opts.plants?.has(key) && opts.plantsPending?.()) yield 'wait';
+    while (!opts.plants?.has(key) && (opts.plantsPending?.() || (opts.plantsPending && plantPending(key)))) yield 'wait';
     if (opts.plants?.has(key)) { plants.set(key, opts.plants.get(key)); continue; }
     plants.set(key, makePlant(maker, args));
     yield;
@@ -707,7 +710,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
       // not a wall of wood (and a third of the triangles); the trees set by hand always stand
       if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
-      const sp = t.species === 'cypress' ? 'cypress' : 'pine';
+      const sp = treeSpecies(t.species);
       const d = view ? Math.hypot(t.x - view.eye[0], t.z - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
       const level = d < TREE_NEAR ? 0 : d < TREE_MID || (view && t.set && d < TREE_THIN) ? 1 : 2;
       const key = `${sp}-${i % PLANT_SEEDS[sp][level]}-${level}`;
@@ -726,7 +729,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       group.add(pools[name].object);
     }
     // the trees are drawn ones (foliage.js); they join with the kit so the town changes over once
-    for (const sp of ['pine', 'cypress']) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
+    for (const sp of ['pine', 'cypress', ...species]) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
       const key = `${sp}-${seed}-${level}`;
       treePools[key] = plantPool(plants.get(key), key);
       group.add(treePools[key].object);
@@ -896,7 +899,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const t = { x, z, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
-    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
     if (placed.length % 16 === 0) yield;
   }
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
