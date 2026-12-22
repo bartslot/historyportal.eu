@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CHART, ISLET_KM2, LAKE_KM2, chartLayers, chartSources, chartImages, chartTunerControls } from '../map-chart.js';
+import { CHART, ISLET_KM2, LAKE_KM2, chartLayers, chartSources, chartImages, chartTunerControls, detailCoastLayers, COARSE_COAST_LAYERS } from '../map-chart.js';
 
 const PUBLIC = resolve(__dirname, '../../../public');
 const ids = (layers) => layers.map((l) => l.id);
@@ -43,7 +43,7 @@ describe('map-chart: the watercolour sea chart', () => {
 
     it('has no photographed ground, relief or globe source', () => {
         const sources = chartSources('');
-        expect(Object.keys(sources).sort()).toEqual(['chart-bleed', 'chart-glaze', 'chart-lakes', 'chart-land', 'chart-peaks', 'chart-tufts', 'chart-wash-land', 'chart-wash-sea', 'chart-waves', 'chart-world']);
+        expect(Object.keys(sources).sort()).toEqual(['chart-bleed', 'chart-glaze', 'chart-lakes', 'chart-land', 'chart-peaks', 'chart-tufts', 'chart-wash-land', 'chart-wash-land-full', 'chart-wash-sea', 'chart-waves', 'chart-world']);
         expect(JSON.stringify(sources)).not.toMatch(/gibs|eox|terrarium|raster-dem/);
     });
 
@@ -90,5 +90,22 @@ describe('map-chart: the watercolour sea chart', () => {
         const py = readFileSync(resolve(__dirname, '../../../scripts/build-chart-data.py'), 'utf8');
         const baked = JSON.parse(py.match(/^ISLET_KM2 = (\[.*\])$/m)[1].replace(/\(/g, '[').replace(/\)/g, ']'));
         expect(baked).toEqual(ISLET_KM2);
+    });
+
+    it('hands the coast to the detailed source at close range, each layer next to the one it replaces', () => {
+        // Bart 2026-12-19: the Golden Horn was not on the map, so the chain across it could not be shown.
+        const all = ids([...chartLayers().under, ...chartLayers().over]);
+        const detail = detailCoastLayers(CHART, { source: 'chart-detail', minzoom: 7 });
+        for (const { layer, before } of detail) {
+            expect(all).toContain(before);
+            expect(layer.minzoom).toBeGreaterThanOrEqual(6.5);
+            expect(['chart-detail', 'chart-world', 'chart-wash-land-full']).toContain(layer.source);
+        }
+        // the coarse land and washes keep the chart's colour; only its lines stop
+        for (const id of COARSE_COAST_LAYERS) expect(all).toContain(id);
+        expect(COARSE_COAST_LAYERS).not.toContain('chart-wash-land');
+        // sea over the smoothed land sits ABOVE the land wash, the real land under it
+        expect(all.indexOf(detail.find((d) => d.layer.id === 'detail-water').before)).toBeGreaterThan(all.indexOf('chart-wash-land'));
+        expect(detail.find((d) => d.layer.id === 'detail-land').before).toBe('chart-wash-land');
     });
 });

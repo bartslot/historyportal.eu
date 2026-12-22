@@ -1,0 +1,1006 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import catalogue from './landmarks.json';
+import { modelMatrix } from '../map/maplibre-compat.js';
+import { buildFabric } from './city-fabric.js';
+import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js';
+import { groundDrawn } from './city/ground-drawn.js';
+import { loadPlants, plantsGrown } from './city/plants.js';
+import { createInkMesh } from './city/ink-lines.js';
+import { addStreetGround } from './city/ground-style.js';
+import { loadDemSampler } from './city/dem-sampler.js';
+import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
+import { createHorizonHills, createClouds } from './city/horizon.js';
+import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
+import { amphitheatreFootprint } from './city/no-overlap.js';
+import { loadKit, creditLine } from './city/kit.js';
+import * as LOOK from './city/palette.js';
+
+// Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
+// blocks with little watercolour roofing"; first the Colosseum). Far out the building is the city's
+// sign, a small pen-and-wash drawing the size of the chart's mountain signs (Bart 12-21: the old 90 px
+// icon covered the coast); zoomed in it is the real thing at its real size. A click on it locks the map and flies down to it. Same machinery as the ships and horses (voyage-ships.js): a MapLibre custom
+// layer drawn by three.js on the map's own GL context, each model stood on the ground with
+// modelMatrix(). The difference is scale: a ship is a marker, held to a readable size on screen,
+// while a building is the real thing at its real size and place, so it is placed by its footprint.
+//
+// The look is History Lines rather than the model's photo textures: paper-coloured stone with a
+// loose watercolour drift, thin sepia ink on the edges, the arena sand washed in ochre.
+//
+// Lazy: lesson-map.js imports this only once the close-up coast is there, and a model is fetched
+// the first time the camera is close enough to see it.
+
+export const LANDMARKS = Array.isArray(catalogue?.landmarks) ? catalogue.landmarks : [];
+/** Close-up packs per city: its hills (elevation tiles) and its water (scripts/build-city-pack.py). */
+export const CITIES = Array.isArray(catalogue?.cities) ? catalogue.cities : [];
+
+/** From this zoom a city's hills rise and its rivers show. */
+export const CITY_ZOOM = 10;
+const TERRAIN_EXAGGERATION = 2;     // Rome's hills are 40-60 m: a touch more than life, so they read
+const WATER = '#6babbc';
+/** A city's generated houses show from this zoom (a few streets across the screen). */
+export const FABRIC_ZOOM = 13.5;            // CHART.detailWaterColor: the close-up coast's water
+
+/**
+ * Far out a landmark is the sign of its city, drawn about as big as the chart's mountain signs: ICON_MIN_PX long at
+ * country zoom, growing to ICON_PX by zoom 10; once its real size is bigger, the real size wins (Bart 12-21: at 90 px the
+ * Colosseum covered the coast by Rome and dwarfed Italy).
+ */
+export const ICON_MIN_PX = 28;
+export const ICON_PX = 40;
+/** The sign's length on screen at a zoom, before the real size takes over. */
+export const iconPx = (zoom) => ICON_MIN_PX + (ICON_PX - ICON_MIN_PX) * smoothstep(4, 10, zoom);
+/**
+ * A landmark with a far icon (city/amphitheatre.js buildAmphitheatreFar) is that drawing far out, seen from FAR_ELEV
+ * degrees above at the least (like the chart's peaks, which stand upright whatever the pitch). Between FAR_MORPH its
+ * view and height come down to the map's own, so it is the building's shape when the detailed model takes over, and
+ * between FAR_FADE the two cross by a dither (each pixel is one or the other, never both blended).
+ */
+export const FAR_ELEV = 32;
+export const FAR_MORPH = [11.5, 13.3];
+export const FAR_FADE = [13.2, 13.7];
+/** How much of the far icon (1) and of the detailed model (0) a zoom shows. */
+export const farShare = (zoom) => 1 - smoothstep(FAR_FADE[0], FAR_FADE[1], zoom);
+/** Icons show at every zoom, the whole world included (Bart 2026-12-19: "rome should be shown always"). */
+const SHOW_FROM = 0;
+/** Where a click on the icon flies to. */
+const FLY_ZOOM = 16.6;
+const FLY_PITCH = 55;
+const FLY_MS = 6000;
+const EARTH_CIRCUMFERENCE = 40_075_000;
+
+function smoothstep(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+const STONE = '#ecdcb8';      // travertine on paper: a shade warmer than the chart's land, so it reads as built
+const SAND = '#d8b26e';       // the arena floor
+const INK = '#4e3a2a';        // CHART.inkColor (map-chart.js)
+const EDGE_ANGLE = 35;        // degrees between faces before an edge gets a line: the arches, not every facet
+// A building ICON_PX long is all edges, so the ink comes in as it grows: light while small, firmer up close.
+const INK_FAR = 0.35;
+const INK_NEAR = 0.7;
+/** Ink opacity for a building drawn `px` long on screen. */
+export const inkAt = (px) => INK_FAR + (INK_NEAR - INK_FAR) * smoothstep(ICON_PX, ICON_PX * 4, px);
+const WASH = 0.07;            // how far the watercolour drift moves the colour, either way
+const POOL = 0.12;            // pigment pools at the foot of a wall: this much darker at the ground
+
+
+/** Ground metres per screen pixel at a latitude and zoom (MapLibre's 512 px tiles). */
+export const metresPerPixel = (lat, zoom) => (EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180)) / (512 * Math.pow(2, zoom));
+
+/**
+ * How much bigger than life a landmark is drawn: 1 once its real length is at least `px` on screen,
+ * more as the camera pulls away, so it holds `px` (iconPx at the zoom) as the city's sign.
+ */
+export const iconScale = (lengthM, mpp, px = ICON_PX) => Math.max(1, (px * mpp) / (Number(lengthM) || 100));
+
+/** Whether a landmark belongs on a map of this year. */
+export const standsIn = (lm, year) =>
+  !Number.isFinite(year) || ((lm.from ?? -Infinity) <= year && year <= (lm.to ?? Infinity));
+
+// A cheap, smooth value noise: the drift of a wash across a wall, not a texture.
+const drift = (x, y, z) =>
+  Math.sin(x * 0.045 + Math.sin(z * 0.03) * 2.1) * 0.5 +
+  Math.sin(z * 0.052 + y * 0.04 + 1.7) * 0.35 +
+  Math.sin((x + z) * 0.11 + 0.6) * 0.15;
+
+// One ink for every landmark, so a zoom changes it once.
+const inkMaterial = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: INK_NEAR });
+
+/**
+ * Let a material fade in by a screen dither, as the wash does (uFade, and the wash's own hash, so the far icon's
+ * inverted dither leaves exactly these pixels): a pixel is drawn or not, never a see-through ghost of the building.
+ */
+const ditherFade = (material, fade) => {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFade = fade;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `uniform float uFade;
+float fadeHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  if (fadeHash(floor(gl_FragCoord.xy)) >= uFade) discard;`);
+  };
+  material.customProgramCacheKey = () => 'landmark-dither';
+};
+
+/**
+ * Paint one mesh: a watercolour wash in vertex colours (drift, and pooling towards the ground), flat
+ * shaded so the low-poly facets read as brush strokes, and the hard edges inked over it.
+ */
+const paint = (mesh, base, height, look = null, recessAt = null, fade = null) => {
+  const geom = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  geom.deleteAttribute('uv');
+  const pos = geom.attributes.position;
+  const c = new THREE.Color(base);
+  const out = new Float32Array(pos.count * 3);
+  const heights = new Float32Array(pos.count);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);   // metres, ground at y = 0
+    // In the city look the wash material adds drift, light and pooling itself; here it is baked in.
+    // Its arches and passages are painted deeper, the way the target fills them with a warm brown wash.
+    const deep = look && recessAt ? recessAt(v) : 0;
+    const k = look ? 1 - 0.4 * deep : 1 + WASH * drift(v.x, v.y, v.z) - POOL * (1 - Math.min(1, v.y / (height * 0.35)));
+    out[i * 3] = c.r * k;
+    out[i * 3 + 1] = c.g * (look ? 1 - 0.46 * deep : k);
+    out[i * 3 + 2] = c.b * (look ? 1 - 0.54 * deep : k);
+    heights[i] = Math.max(0, v.y);
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  geom.computeVertexNormals();
+  mesh.geometry = geom;
+  if (look) {
+    // One hand for the houses and the building among them: the city's wash, lit by the same sun, in the same haze.
+    geom.setAttribute('height', new THREE.BufferAttribute(heights, 1));
+    mesh.material = createWashMaterial(look.uniforms);
+  } else {
+    mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (fade) ditherFade(mesh.material, fade);
+  }
+
+  const edges = new THREE.EdgesGeometry(geom, EDGE_ANGLE);
+  if (look) {
+    // Seen across the roofs the crown of short upright edges (corbels, mast sockets) closes into a dark comb: leave those out.
+    const p = edges.attributes.position, keep = [];
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 2) {
+      a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld);
+      const len = a.distanceTo(b);
+      const crown = Math.max(a.y, b.y) > height * 0.8;
+      if (crown && (len < 2 || Math.abs(a.y - b.y) > len * 0.7)) continue;
+      keep.push(p.getX(i), p.getY(i), p.getZ(i), p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1));
+    }
+    edges.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  }
+  const lines = new THREE.LineSegments(edges, inkMaterial);
+  mesh.add(lines);
+};
+
+/**
+ * Stand a loaded model on the map's convention: its real length in metres along the bearing of
+ * its long axis, feet on y = 0, centred on its footprint. Returns the group to place.
+ */
+const prepare = (gltf, lm, look = null) => {
+  const obj = gltf.scene;
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const along = size.x > size.z ? 'x' : 'z';
+  const scale = (Number(lm.length_m) || 100) / Math.max(size.x, size.z);
+  const centre = box.getCenter(new THREE.Vector3());
+
+  // Recentre and rescale in the model's own frame, so the wash below works in metres.
+  const fit = new THREE.Group();
+  obj.position.set(-centre.x, -box.min.y, -centre.z);
+  fit.add(obj);
+  fit.scale.setScalar(scale);
+  // Long axis to north (-Z in modelMatrix's frame), then turned to its bearing (clockwise from north).
+  const toNorth = along === 'x' ? Math.PI / 2 : 0;
+  fit.rotation.y = toNorth - ((Number(lm.bearing) || 0) * Math.PI) / 180;
+  fit.updateMatrixWorld(true);
+
+  const height = size.y * scale;
+  const ground = new Set(Array.isArray(lm.ground) ? lm.ground : []);
+  const fade = { value: 1 };
+  const meshes = [];
+  fit.traverse((n) => { if (n.isMesh) meshes.push(n); });
+  // City look: how deep a point lies behind the outer face of a round or oval building (0 on the face,
+  // 1 in an arch or a passage, 0 again in the open middle). The outer face is the largest radius found at
+  // each height, measured as a share of the footprint's half axes.
+  let recessAt = null;
+  if (look) {
+    const half = Math.max(size.x, size.z) * scale / 2, halfShort = Math.min(size.x, size.z) * scale / 2;
+    const turn = -fit.rotation.y, ct = Math.cos(turn), st2 = Math.sin(turn);
+    const radius = (v) => {
+      const x = v.x * ct + v.z * st2, z = -v.x * st2 + v.z * ct;   // back into the model's own axes
+      return along === 'x' ? Math.hypot(x / half, z / halfShort) : Math.hypot(x / halfShort, z / half);
+    };
+    const BIN = 1.5, outer = [];
+    const v = new THREE.Vector3();
+    for (const m of meshes) {
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        const k = Math.max(0, Math.floor(v.y / BIN));
+        outer[k] = Math.max(outer[k] ?? 0, radius(v));
+      }
+    }
+    recessAt = (p) => {
+      const k = Math.max(0, Math.floor(p.y / BIN));
+      const o = Math.max(outer[k] ?? 0, outer[k + 1] ?? 0, outer[k - 1] ?? 0) || 1;
+      const rel = (o - radius(p)) / o;
+      return smoothstep(0.004, 0.02, rel) * (1 - smoothstep(0.1, 0.16, rel));
+    };
+  }
+  for (const m of meshes) {
+    const name = `${m.name} ${m.material?.name || ''}`;
+    paint(m, [...ground].some((g) => name.includes(g)) ? (look ? LOOK.SAND : SAND) : (look ? LOOK.STONE : STONE), height, look, recessAt, fade);
+  }
+  // MapLibre hands three.js a projection straight to clip space, so its frustum is not the view's.
+  fit.traverse((n) => { n.frustumCulled = false; });
+
+  const group = new THREE.Group();   // scaled up as the city's icon far out; the paint above stays put
+  group.add(fit);
+  group.userData.fade = look ? look.uniforms.uFade : fade;
+  return group;
+};
+
+/**
+ * Add the landmark layer to a lesson map.
+ *
+ * @param {import('maplibre-gl').Map} map
+ * @param {{ beforeId?: string, year?: number }} [opts]
+ * @returns {{ setYear(y: number): void, destroy(): void }}
+ */
+export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
+  let year = Number(startYear);
+  const camera = new THREE.Camera();
+  const scene = new THREE.Scene();
+  // The ships' light (voyage-ships.js), with the sun from the north-west as on a drawn map.
+  scene.add(new THREE.AmbientLight(0xffffff, 1.9));
+  const sun = new THREE.DirectionalLight(0xfff3d6, 1.6);
+  sun.position.set(-0.6, 1, -0.5);
+  scene.add(sun);
+  let renderer = null;
+
+  // ?lookTest=street: the city look (city/*.js). Its uniforms are shared by the houses, their ink, the kit
+  // pieces and, in this mode, the landmark models, so everything stands in one light and one haze.
+  const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
+  const cityUniforms = streetTest ? createCityUniforms() : null;
+  // The landmarks never wait for the houses' ground: their own fade stays at 1.
+  const landmarkLook = streetTest ? { uniforms: { ...cityUniforms, uFade: { value: 1 }, uRise: { value: 1 } } } : null;
+  const horizon = streetTest ? new THREE.Group() : null;
+  if (horizon) {
+    horizon.name = 'horizon';
+    horizon.add(createClouds());
+    horizon.add(createHorizonHills());
+    horizon.visible = false;
+    scene.add(horizon);
+    // A pale wash of sky over the roofs, running to paper at the horizon, and the far ground lost in haze.
+    const sky = () => {
+      try {
+        map.setSky({
+          'sky-color': LOOK.SKY, 'horizon-color': LOOK.SKY_HORIZON, 'fog-color': LOOK.FAR_GROUND,
+          'sky-horizon-blend': 0.85, 'horizon-fog-blend': 0.75, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0,
+        });
+      } catch (_) { /* a style without sky support: the page background shows */ }
+    };
+    // Set now if the style takes it, and again when the map has loaded and settled: isStyleLoaded() can be
+    // false after 'load' has already fired (sources still arriving), and the sky was then never set.
+    if (map.isStyleLoaded?.()) sky();
+    map.once('load', sky);
+    map.once('idle', sky);
+    // The chart's peak and forest symbols are map signs: seen from among the roofs they would stand on the
+    // horizon as cut-outs. They go when the camera is down in the city and come back on the way up.
+    // (The layers arrive late, so each is checked against what it shows now, not against a remembered state.)
+    const signs = () => {
+      const want = map.getZoom() >= 15 ? 'none' : 'visible';
+      for (const id of ['mountains', 'forests', 'chart-ridges', 'chart-tufts']) {
+        try {
+          if (map.getLayer(id) && (map.getLayoutProperty(id, 'visibility') ?? 'visible') !== want) map.setLayoutProperty(id, 'visibility', want);
+        } catch (_) { /* the style is being replaced */ }
+      }
+    };
+    map.on('zoomend', signs);
+    map.on('idle', signs);
+  }
+
+  const loaded = new Map();   // id -> THREE.Group | 'pending' | 'failed'
+  const ensure = (lm) => {
+    const got = loaded.get(lm.id);
+    if (got) return typeof got === 'string' ? null : got;
+    // City look: a building the kit can build by code (landmarks.json `city_look`) is built, not fetched.
+    if (landmarkLook && lm.city_look?.kind === 'amphitheatre') {
+      const built = buildAmphitheatre({ length_m: lm.length_m, ...lm.city_look }, landmarkLook.uniforms);
+      built.rotation.y = -((Number(lm.bearing) || 0) * Math.PI) / 180;   // long axis to north, then to its bearing
+      const group = new THREE.Group();
+      group.add(built);
+      group.userData.fade = landmarkLook.uniforms.uFade;
+      group.visible = false;
+      scene.add(group);
+      loaded.set(lm.id, group);
+      return group;
+    }
+    loaded.set(lm.id, 'pending');
+    new GLTFLoader().load(lm.model, (gltf) => {
+      const group = prepare(gltf, lm, landmarkLook);
+      group.visible = false;
+      scene.add(group);
+      loaded.set(lm.id, group);
+      map.triggerRepaint();
+    }, undefined, () => {
+      loaded.set(lm.id, 'failed');
+      console.warn('[map-landmarks] model failed to load', lm.model);
+    });
+    return null;
+  };
+
+  // ── The far icon: the landmark as a sign of its city (city/amphitheatre.js buildAmphitheatreFar) ─────────
+  // Drawn in screen space: an orthographic camera puts it on its place on the map, ICON_MIN_PX..ICON_PX long, seen from
+  // FAR_ELEV degrees above at the least, lit from the upper left as the chart's drawings are, its shade side a warm ochre.
+  const farCamera = new THREE.Camera();
+  const farUniforms = createCityUniforms();
+  farUniforms.uMPerW.value = 0;       // no haze, no ink fade: one picture at one distance
+  farUniforms.uCenterW.value = 1;     // clip w is 1 everywhere, so the pen keeps its width
+  farUniforms.uSunDir.value = new THREE.Vector3(-0.8, 0.45, 0.4).normalize();   // in the icon's screen frame: x right, y up, z out of the screen
+  farUniforms.uShadeMul.value = shadeMultiplier('#d2b088');
+  const farIcons = new Map();   // id -> THREE.Group
+  const farFor = (lm) => {
+    if (lm.city_look?.kind !== 'amphitheatre') return null;
+    let g = farIcons.get(lm.id);
+    if (!g) {
+      g = buildAmphitheatreFar({ length_m: lm.length_m, width_m: lm.city_look.width_m, height_m: lm.city_look.height_m, bays: lm.city_look.far_bays ?? 16 }, farUniforms);
+      g.matrixAutoUpdate = false;
+      g.visible = false;
+      scene.add(g);
+      farIcons.set(lm.id, g);
+    }
+    return g;
+  };
+  const turnY = new THREE.Matrix4(), stretch = new THREE.Matrix4();
+
+  // CC BY asks for the maker's name where the model shows: a footprint source carries it, so the
+  // map's own (i) lists it on the close-ups that draw the building and nowhere else.
+  const SOURCE = 'landmarks-credit';
+  const credit = [...new Set(LANDMARKS.map((l) => l.attribution).filter(Boolean))].join(' · ');
+  try {
+    map.addSource(SOURCE, {
+      type: 'geojson',
+      attribution: credit,
+      data: {
+        type: 'FeatureCollection',
+        features: LANDMARKS.map((l) => ({ type: 'Feature', properties: { id: l.id }, geometry: { type: 'Point', coordinates: [l.lng, l.lat] } })),
+      },
+    });
+    map.addLayer({ id: SOURCE, type: 'circle', source: SOURCE, minzoom: SHOW_FROM, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
+  } catch (_) { /* a re-added style: the credit is already there */ }
+
+  // ── The city's ground: hills and water ────────────────────────────────────
+  // Water as the close-up coast paints it, under the landmark; hills as a watercolour hillshade and,
+  // in close-ups only, real relief (MapLibre's terrain, one source at a time: the city in view).
+  const cityIds = (c) => ({ dem: `city-dem-${c.id}`, water: `city-water-${c.id}` });
+  for (const c of CITIES) {
+    const { dem, water } = cityIds(c);
+    try {
+      if (c.terrain && !map.getSource(dem)) {
+        map.addSource(dem, {
+          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
+          tileSize: 256, maxzoom: c.terrain_maxzoom || 12, attribution: c.attribution || '',
+        });
+        // The shade reads its own copy: MapLibre draws a hillshade and the terrain best from separate sources.
+        map.addSource(`${dem}-shade`, {
+          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
+          tileSize: 256, maxzoom: c.terrain_maxzoom || 12,
+        });
+        map.addLayer({
+          id: `${dem}-shade`, type: 'hillshade', source: `${dem}-shade`, minzoom: CITY_ZOOM - 1,
+          paint: {
+            'hillshade-shadow-color': 'rgba(78, 58, 42, 0.55)',      // the chart's sepia ink, thinned
+            'hillshade-highlight-color': 'rgba(246, 241, 228, 0.45)', // paper
+            'hillshade-accent-color': 'rgba(78, 58, 42, 0.25)',
+            'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 0.5],
+            'hillshade-illumination-direction': 315,
+          },
+        }, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+      }
+      if (c.water && !map.getSource(water)) {
+        map.addSource(water, { type: 'geojson', data: `${location.origin}${c.water}` });
+        const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+        map.addLayer({
+          id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
+          paint: { 'fill-color': WATER, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
+        }, before);
+        map.addLayer({
+          id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': WATER,
+            // A river line where OSM has no bank polygon, about the Tiber's width (~100 m) close up.
+            'line-width': ['interpolate', ['exponential', 2], ['zoom'], CITY_ZOOM - 1, 1, 14, 8, 17, 60],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1],
+          },
+        }, before);
+        map.addLayer({
+          id: `${water}-ink`, type: 'line', source: water, minzoom: CITY_ZOOM, filter: ['==', ['get', 'kind'], 'area'],
+          paint: { 'line-color': INK, 'line-width': 0.8, 'line-opacity': 0.6 },
+        }, before);
+      }
+    } catch (e) { console.warn('[map-landmarks] city pack left out', c.id, e); }
+  }
+
+  // Relief only where a city's hills are loaded, and only close in: the chart itself stays flat.
+  let terrainOn = null;
+  const cityInView = () => {
+    if (map.getZoom() < CITY_ZOOM) return null;
+    const { lng, lat } = map.getCenter();
+    return CITIES.find((c) => c.terrain && lng >= c.bbox[0] && lng <= c.bbox[2] && lat >= c.bbox[1] && lat <= c.bbox[3]) || null;
+  };
+  // ?lookTest=street (plan v2, M0): one street on a real slope by the Colosseum. Hills come down
+  // from 2x to their real height by zoom 13.3, before any house stands on them.
+  const showReference = streetTest && /[?&]ref=1\b/.test(location.search);
+  const REAL_HILLS_ZOOM = 13.3;
+  const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
+  const RING_FAR_UNDER = 17;   // step 8: under this zoom (the mid and far views) the roofs beyond the plan show too
+  const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
+  const CLEAR_UNDER = 16.2;                 // under this zoom the town is drawn over the terrain, not into it
+  const exaggerationAt = (z) => {
+    if (!streetTest) return TERRAIN_EXAGGERATION;
+    const t = Math.min(1, Math.max(0, (z - 12) / (REAL_HILLS_ZOOM - 12)));
+    return Math.round((TERRAIN_EXAGGERATION + (1 - TERRAIN_EXAGGERATION) * t) * 4) / 4;   // steps of 0.25
+  };
+  let terrainExag = null;
+  const updateTerrain = () => {
+    const c = cityInView();
+    const want = c ? cityIds(c).dem : null;
+    const exag = want ? exaggerationAt(map.getZoom()) : null;
+    if (want === terrainOn && exag === terrainExag) return;
+    terrainOn = want;
+    terrainExag = exag;
+    try { map.setTerrain(want ? { source: want, exaggeration: exag } : null); } catch (_) {}
+  };
+  map.on('moveend', updateTerrain);
+  map.on('zoomend', updateTerrain);
+  if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended
+  updateTerrain();
+
+  // ── The city's houses (city-fabric.js) ──────────────────────────────────────
+  // A pack may carry generated houses. One still marked `preview` (a look test on today's
+  // footprints, not the period) loads only with ?lookTest in the address.
+  const lookTest = typeof location !== 'undefined' && /[?&]lookTest\b/.test(location.search);
+  const fabrics = new Map();   // city id -> { boxes, group, grounded } | 'pending'
+  const fabricFor = (c) => {
+    if (!c.fabric || (c.fabric_preview && !lookTest)) return null;
+    const got = fabrics.get(c.id);
+    if (got) return got === 'pending' ? null : got;
+    fabrics.set(c.id, 'pending');
+    fetch(c.fabric).then((r) => r.json()).then((j) => {
+      fabrics.set(c.id, { boxes: j.boxes || [], group: null, grounded: false, origin: { lng: c.fabric_origin[0], lat: c.fabric_origin[1] } });
+      map.triggerRepaint();
+    }).catch(() => console.warn('[map-landmarks] houses failed to load', c.id));
+    return null;
+  };
+  const elevation = (lng, lat) => {
+    try { const h = map.queryTerrainElevation([lng, lat]); return Number.isFinite(h) ? Math.max(0, h) : null; } catch (_) { return null; }
+  };
+  // Build (or rebuild once the hills are in) the houses, each standing on its own street level.
+  const fabricGroup = (f) => {
+    const terrainReady = !!map.terrain && elevation(f.origin.lng, f.origin.lat) !== null;
+    if (f.group && (f.grounded || !terrainReady)) return f.group;
+    if (f.group) { scene.remove(f.group); f.group.traverse((n) => { n.geometry?.dispose?.(); n.material?.dispose?.(); }); }
+    f.group = buildFabric(f.boxes, f.origin, terrainReady ? (lng, lat) => elevation(lng, lat) ?? 0 : () => 0);
+    f.grounded = terrainReady;
+    f.group.visible = false;
+    scene.add(f.group);
+    return f.group;
+  };
+  // The Roman kit (free models, low poly): fetched once in the city look. Its makers are named where the
+  // pieces show, the same way as the landmarks' makers: a source that carries the credit.
+  const KIT_URL = '/timemap/assets/kit/kit-roman.glb', KIT_USED = ['amphora', 'dolium', 'bowl'];   // the trees are drawn by code now (city/trees.js)
+  const cityKit = streetTest ? loadKit(KIT_URL, () => map.triggerRepaint()) : null;
+  if (streetTest) {
+    fetch('/timemap/assets/kit/credits.json').then((r) => (r.ok ? r.json() : null)).then((credits) => {
+      const line = creditLine(credits, KIT_USED);
+      const at = CITIES.find((c) => c.plan || c.street_m0);
+      if (!line || !at || map.getSource('city-kit-credit')) return;
+      const [x0, y0, x1, y1] = at.bbox;
+      map.addSource('city-kit-credit', { type: 'geojson', attribution: line,
+        data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [(x0 + x1) / 2, (y0 + y1) / 2] } } });
+      map.addLayer({ id: 'city-kit-credit', type: 'circle', source: 'city-kit-credit', minzoom: NEAR_RING_ZOOM - 1.5, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
+    }).catch(() => { /* no credits file: nothing to show */ });
+  }
+  // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
+  const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
+  const streetFor = (c) => {
+    const planUrl = c.plan || c.street_m0;
+    if (!streetTest || !planUrl) return null;
+    const got = streets.get(c.id);
+    if (got) return got === 'pending' ? null : got;
+    streets.set(c.id, 'pending');
+    // step 15: the buildings the kit builds by code among the houses (the Colosseum) are built now, while the class is far
+    // out, so their shaders are compiled ahead with the town's (precompile) instead of in the frame they first show
+    for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
+    fetch(planUrl).then((r) => r.json()).then((data) => {
+      // The 2D plan and the ground go up at once; the houses wait for ground heights.
+      const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId, c.reference ? { referenceUrl: c.reference, show: showReference } : undefined) };
+      streets.set(c.id, st);
+      map.triggerRepaint();
+      // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
+      const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin]);
+      const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
+      // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
+      const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+      // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js); the town waits for the heights (the
+      // map's own answer, before they are in, built it twice), and only at its plants for those
+      st.demWait = true;
+      loadPlants().then(() => { st.plantsIn = true; }, () => { st.plantsIn = true; });
+      Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water])
+        .then(([dem, w]) => { st.water = w; st.dem = dem; st.demWait = false; st.grounded = false; st.retry = true; prebuild(st); map.triggerRepaint(); })
+        .catch((e) => { st.demWait = false; map.triggerRepaint(); console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e); });
+    }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
+    return null;
+  };
+  if (streetTest && typeof window !== 'undefined') window.__m0 = streets;   // look-test debugging
+  // Step 15 (Bart 12-21: "theres a big lag when zooming in", "can you please make it smooth when zooming in?"): with the
+  // ground heights of the archive itself (st.dem) the town no longer waits for the map's terrain, so it is built as soon as
+  // they are in, while the class is still far out (the city in view from zoom 10), in steps of a few milliseconds between
+  // the frames (street-scene.js buildStreetSceneSteps). It was built in one go in the frame the zoom passed RISE_FROM: a
+  // freeze of 1 to 2 s, then the first refill grew the trees and the shaders were linked, half a second more.
+  const SLICE_MS = 6;
+  const later = (fn, wait) => (typeof requestIdleCallback === 'function' && !wait ? requestIdleCallback(fn, { timeout: 100 }) : setTimeout(fn, wait));
+  const sliceBuild = (st, ms) => {
+    if (!st.steps) return true;
+    const t0 = performance.now(), until = t0 + ms;
+    let r;
+    do { r = st.steps.next(); } while (!r.done && r.value !== 'wait' && performance.now() < until);
+    if (typeof window !== 'undefined') (window.__citySlices ??= []).push(performance.now() - t0);   // look-test numbers
+    if (!r.done) return false;
+    st.steps = null;
+    st.group = r.value;
+    st.grounded = true;     // the archive's heights do not change: no rebuild when the map settles
+    st.retry = false;
+    st.group.visible = false;
+    scene.add(st.group);
+    map.triggerRepaint();
+    return true;
+  };
+  const prebuild = (st) => {
+    if (st.group || st.steps || !st.dem) return;
+    const base = st.dem(...st.data.origin) ?? 0;
+    const groundAt = (lng, lat) => {
+      const h = st.dem(lng, lat);
+      return h === null || h <= 0.5 ? base : h;
+    };
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn,
+      // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
+      monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
+    // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
+    // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
+    // again a frame later
+    const run = (deadline) => {
+      if (!st.steps) return;
+      const ms = deadline && !deadline.didTimeout ? Math.min(12, Math.max(SLICE_MS, deadline.timeRemaining())) : SLICE_MS;
+      if (!sliceBuild(st, ms)) later(run, st.plantsIn ? 0 : 16);
+    };
+    later(run, 0);
+  };
+  // The town's shaders compiled and linked ahead, and their uniforms read (the stall of the first use), in a task of its own
+  // before the houses rise: where the browser links in parallel (KHR_parallel_shader_compile) once it is done.
+  let inkProto = null, compiledFor = -1;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
+  const precompile = (group) => {
+    inkProto ??= createInkMesh([], cityUniforms);
+    const materials = new Set([...renderer.compile(group, camera), ...renderer.compile(inkProto, camera, scene)]);
+    const programs = () => [...materials].map((m) => renderer.properties.get(m)?.currentProgram).filter(Boolean);
+    const warm = () => { for (const p of programs()) p.getUniforms?.(); };
+    if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
+    let tries = 0;
+    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 200) warm(); else setTimeout(poll, 10); };
+    setTimeout(poll, 10);
+  };
+  // Step 15: the near ring's first houses built ahead while the class comes down to it, between the frames
+  let nearAhead = null;
+  const prepareNearAhead = (group, view) => {
+    const pending = !nearAhead;
+    nearAhead = { group, view };
+    if (!pending) return;
+    const run = () => {
+      const a = nearAhead;
+      if (!a) return;
+      if (a.group.userData.prepareNear(a.view, performance.now() + SLICE_MS)) { nearAhead = null; return; }
+      setTimeout(run, 0);
+    };
+    setTimeout(run, 0);
+  };
+  const streetGroup = (st) => {
+    if (st.demWait) return null;   // the heights are on their way
+    if (st.dem) {
+      // the archive's heights: built ahead (prebuild), and finished here if the class came down faster than that
+      prebuild(st);
+      if (!sliceBuild(st, 3 * SLICE_MS)) { map.triggerRepaint(); return null; }
+      return st.group;
+    }
+    // House heights are baked at build time: only build on hills at their real height.
+    // Straight after a jump the elevation tiles can still be missing, and the map then answers 0 m.
+    const terrainReady = !!map.terrain && terrainExag === 1 && (st.dem || (elevation(...st.data.origin) ?? 0) > 0.5);
+    if (st.group && (st.grounded || !terrainReady || !st.retry)) return st.group;
+    if (st.group) { scene.remove(st.group); st.group.userData.dispose(); }
+    // Every house checks the ground under it: hill tiles arrive one by one, and a missing one answers
+    // 0 m, which buried a whole row. Until all of them answer, rebuild when the map settles again.
+    let missing = 0;
+    const height = st.dem ? (lng, lat) => st.dem(lng, lat) : elevation;
+    const base = terrainReady ? (height(...st.data.origin) ?? 0) : 0;
+    const groundAt = (lng, lat) => {
+      const h = height(lng, lat);
+      if (h === null || h <= 0.5) { missing++; return base; }
+      return h;
+    };
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, lowAt: terrainReady && st.dem?.low ? st.dem.low : null, water: st.water ?? null });
+    st.grounded = terrainReady && missing === 0;
+    st.retry = false;
+    st.group.visible = false;
+    scene.add(st.group);
+    return st.group;
+  };
+  // Where "fly to" lands: the hero camera among the roofs if the plan has one, else the lesson's view.
+  const streetView = () => {
+    for (const st of streets.values()) if (st !== 'pending' && (st.data.views?.hero || st.data.view)) return st.data.views?.hero || st.data.view;
+    return null;
+  };
+
+  // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
+  map.on('idle', () => {
+    for (const f of [...fabrics.values(), ...streets.values()]) {
+      if (f === 'pending' || !f.group || f.grounded || !map.terrain) continue;
+      f.retry = true;
+      map.triggerRepaint();
+    }
+  });
+
+  // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
+  let drawn = [];
+
+  const layer = {
+    id: 'map-landmarks',
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(mapInstance, gl) {
+      renderer = new THREE.WebGLRenderer({ canvas: mapInstance.getCanvas(), context: gl, antialias: true });
+      renderer.autoClear = false;
+      renderer.info.autoReset = false;   // one count for the whole layer: houses, pieces and landmarks
+      if (streetTest && typeof window !== 'undefined') window.__cityRenderer = renderer;   // look-test debugging
+    },
+    render(gl, args) {
+      if (!renderer) return;
+      const zoom = map.getZoom();
+      drawn = [];
+      if (zoom < SHOW_FROM) return;
+      renderer.info.reset();
+      const canvas = map.getCanvas();
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      // The camera in metres: how far the eye is from the centre point, and what one unit of clip w is.
+      const centre = map.getCenter();
+      const mppNow = metresPerPixel(centre.lat, zoom);
+      const centreW = map.transform?.cameraToCenterDistance || 1.5 * h;     // clip w of the centre, in pixels
+      const tanHalf = (0.5 * h) / centreW;                                    // tan of half the vertical field of view
+      const centreM = centreW * mppNow;
+      const bearing = (map.getBearing() * Math.PI) / 180, pitch = (map.getPitch() * Math.PI) / 180;
+      const forward = [Math.sin(bearing), -Math.cos(bearing)];   // on the ground: x east, z south
+      const back = centreM * Math.sin(pitch);                    // the eye stands this far behind the centre
+      /** Metres from the eye to a place on the ground. */
+      const eyeDistance = (lng, lat) => {
+        const dx = (lng - centre.lng) * 111320 * Math.cos((centre.lat * Math.PI) / 180) + forward[0] * back;
+        const dz = -(lat - centre.lat) * 110574 + forward[1] * back;
+        return Math.hypot(dx, dz, centreM * Math.cos(pitch));
+      };
+      if (cityUniforms) {
+        const u = cityUniforms;
+        u.uCenterW.value = centreW;
+        u.uMPerW.value = mppNow;
+        const fade = fadeRanges(centreM);
+        u.uHaze.value.set(fade.haze[0], fade.haze[1]);
+        u.uInkFade.value.set(fade.ink[0], fade.ink[1]);
+        u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+        // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14); the far factor
+        // a little under a third, so the heavier street pen (palette INK_WEIGHTS) does not darken the town from afar.
+        u.uPx.value = (1.5 + 0.5 * smoothstep(17.5, 19, zoom)) * (window.devicePixelRatio || 1) * (0.27 + 0.73 * smoothstep(14.5, 17.5, zoom)) * (1 + 0.12 * smoothstep(18, 19.2, zoom));   // a firmer pen among the roofs (step 10: 1.12, was 1.35: with the step-8 swell it read as felt-tip)
+      }
+      // Stand on the hills when the city's relief is up. The elevation tiles are a SURFACE model, so the
+      // building itself is in them as a 30 m bump: take the street around it (the lowest of a ring of
+      // points just outside the footprint), not the middle.
+      const groundAt = (lm) => {
+        if (!map.terrain) return 0;
+        const r = ((Number(lm.length_m) || 100) * 0.9) / 111_320;
+        let low = Infinity;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          try {
+            const h = map.queryTerrainElevation([lm.lng + (r * Math.cos(a)) / Math.cos((lm.lat * Math.PI) / 180), lm.lat + r * Math.sin(a)]);
+            if (Number.isFinite(h)) low = Math.min(low, h);
+          } catch (_) { /* tile not loaded */ }
+        }
+        return Number.isFinite(low) ? Math.max(0, low) : 0;
+      };
+      // City look: the elevation is flattened under the building (build-city-pack --close-bbox), so the
+      // height at its middle is its floor. The ring above reaches into the valleys beyond the square and
+      // stood the building some metres into the ground.
+      const cityGround = (lm) => {
+        if (!streetTest || !map.terrain || !lm.city_look) return null;
+        for (const s of streets.values()) {
+          if (s === 'pending' || !s.dem) continue;
+          const h = s.dem(lm.lng, lm.lat);
+          if (Number.isFinite(h) && h > 0.5) return h * (terrainExag ?? 1);
+        }
+        return null;
+      };
+      const globe = args?.shaderData?.variantName === 'globe';
+      const mainMatrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
+
+      // The houses first, then the landmarks stand in front of them.
+      let fabricDrawn = false;
+      let cityStats = null;
+      const streetCity = streetTest ? cityInView() : null;
+      const st = streetCity ? streetFor(streetCity) : null;
+      // the drawn hills are checked again on every arrival: away (another city, zoomed out, no terrain) they are let go of
+      for (const s of streets.values()) if (s !== 'pending' && (s !== st || zoom < CLEAR_UNDER || !map.terrain)) s.drawn = false;
+      // step 15: the town built ahead is compiled ahead too (the shaders' link cost a frame of 0.7 s as the houses rose),
+      // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
+      // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
+      if (st && compiledFor !== scene.children.length) {
+        compiledFor = scene.children.length;
+        try { precompile(scene); } catch (_) { /* compiled when first drawn */ }   // the town, the horizon, the landmarks
+        renderer.resetState();
+      }
+      // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
+      if (st && st.steps && zoom < RISE_FROM) sliceBuild(st, SLICE_MS);
+      const group = st && zoom >= RISE_FROM ? streetGroup(st) : null;
+      if (group) {
+        scene.children.forEach((n) => { if (n.isGroup && n !== horizon) n.visible = n === group; });
+        group.updateMatrixWorld(true);
+        const [olng, olat] = st.data.origin;
+        const base = group.userData.baseElevation;
+        camera.projectionMatrix = new THREE.Matrix4()
+          .fromArray(mainMatrix)
+          .multiply(new THREE.Matrix4().fromArray(modelMatrix([olng, olat], base, globe)));
+        const u = group.userData.uniforms;
+        // the eye in the group's metres: the point the projection sends to w = 0 (the wash outlines foliage with it)
+        const eye4 = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(camera.projectionMatrix.clone().invert());
+        if (Math.abs(eye4.w) > 1e-12) u.uEye.value.set(eye4.x / eye4.w, eye4.y / eye4.w, eye4.z / eye4.w);
+        const near = smoothstep(14.5, 17.5, zoom);
+        u.uFade.value = st.grounded ? 1 : 0;
+        // The eye on the ground, in the plan's metres (x east, z south), and where it looks.
+        const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
+        // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
+        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8 };
+        // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
+        // back from it by a length that halves with each zoom step)
+        if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {
+          const k = Math.pow(2, zoom - NEAR_RING_ZOOM), b = back * k;
+          prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
+        }
+        group.userData.updateNear(nearView);
+        if (group.userData.nearPending) map.triggerRepaint();   // the ring's houses are still being built: another frame
+        for (const name of ['ink', 'ink-near', 'ink-back']) {
+          const ink = group.getObjectByName(name);
+          if (ink) ink.material.uniforms.uOpacity.value = 0.3 + 0.6 * smoothstep(14.8, 17.5, zoom);   // 12-21 flat look: a lighter pen from the mid view (was 0.25 + 0.65 from 14.5: a wire net, Astra), never so faint the town falls apart from its edge   // step 8: lighter from high up, so the plan's houses do not stand out of the town round them as a dark plate
+        }
+        // Distant hills under the sky: where the ground plane ends, seen from this camera.
+        const far = new THREE.Vector4(cx + forward[0] * 60000, 0, cz + forward[1] * 60000, 1).applyMatrix4(camera.projectionMatrix);
+        let hu = null;
+        for (const part of horizon.children) {
+          hu = part.userData.uniforms;
+          hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
+          hu.uBearing.value = bearing;
+          hu.uTanHalf.value.set(tanHalf * (w / h), tanHalf);    // the map's vertical field of view (36.87 degrees unless a view narrows it)
+          hu.uShow.value = smoothstep(16, 17.5, zoom);
+        }
+        horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 16;
+        // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
+        const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
+        // Each house grows from its own ground (uRise in the shaders): a scale on the whole group pressed the hills flat
+        // too, and at the town's edges the houses then stood metres under their own plots (they showed twice from afar).
+        u.uRise.value = rise;
+        group.scale.set(1, 1, 1);
+        group.updateMatrixWorld(true);
+        // The roofs beyond the plan belong to views along the ground (the horizon in the picture): from above they are loose boxes on the map.
+        // and from high up (the far view) they show too: the town thins out into the country round its plan
+        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17, zoom < RING_FAR_UNDER, zoom >= RISE_FROM + 1.2);
+        renderer.resetState();
+        // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
+        // clear close in: the hills hide what stands behind them. From afar the houses are still low (rise)
+        // and the terrain is drawn from coarse tiles that stand over them in places: whole districts then sank
+        // under the 2D plan (they read brown) and the park's trees went. Cleared there: from that high nothing
+        // stands behind a hill.
+        if (zoom < CLEAR_UNDER && map.terrain) renderer.clearDepth();
+        // step 14: the walls' deep feet (down to the lowest ground coarser tiles may drape) only where the terrain hides them:
+        // drawn in depth with the houses (zoom CLEAR_UNDER and over), at its real height, and the houses set on it. Step 15
+        // (Bart 12-21, "we still have the tower houses"): with the terrain off or not yet in, nothing hid them (it was 1 then)
+        // and only once the hills are really drawn round the view: straight after a jump their tiles are still on the way, the map
+        // draws the flat ground or a coarse parent, and the deep feet stood over it as towers (Mac step 15, "jump in")
+        if (zoom >= CLEAR_UNDER && map.terrain && !st.drawn) {
+          // its tiles for this view all in (a coarse parent answered close enough at the middle, and the deep feet stood over
+          // the rest), and the heights at the middle and round it those of the archive
+          const dem = cityIds(streetCity).dem;
+          let loaded = false;
+          try { loaded = map.isSourceLoaded(dem); } catch (_) { /* not added yet */ }
+          st.drawn = loaded && groundDrawn(centre, Math.min(400, 0.3 * h * mppNow), st.dem, elevation);
+        }
+        if (!st.drawn && zoom >= CLEAR_UNDER) map.triggerRepaint();
+        u.uDeep.value = zoom >= CLEAR_UNDER && map.terrain && terrainExag === 1 && st.grounded && st.drawn ? 1 : 0;
+        renderer.render(scene, camera);
+        if (streetTest && typeof window !== 'undefined') window.__cityCam = camera.projectionMatrix.clone();   // look-test debugging: project plan points
+        horizon.visible = false;
+        fabricDrawn = true;
+        cityStats = group.userData.stats();
+      } else if (zoom >= FABRIC_ZOOM && !streetTest) {
+        const c = cityInView();
+        const f = c ? fabricFor(c) : null;
+        if (f) {
+          const group = fabricGroup(f);
+          scene.children.forEach((n) => { if (n.isGroup) n.visible = n === group; });
+          group.userData.ink.opacity = 0.25 + 0.3 * smoothstep(FABRIC_ZOOM, 16.5, zoom);
+          group.updateMatrixWorld(true);
+          const base = map.terrain ? (elevation(f.origin.lng, f.origin.lat) ?? 0) : 0;
+          camera.projectionMatrix = new THREE.Matrix4()
+            .fromArray(mainMatrix)
+            .multiply(new THREE.Matrix4().fromArray(modelMatrix([f.origin.lng, f.origin.lat], base, globe)));
+          renderer.resetState();
+          if (map.terrain) renderer.clearDepth();
+          renderer.render(scene, camera);
+          fabricDrawn = true;
+        }
+      }
+
+      for (const lm of LANDMARKS) {
+        if (!standsIn(lm, year)) continue;
+        const mpp = metresPerPixel(lm.lat, zoom);
+        const lengthM = Number(lm.length_m) || 100;
+        // Among the city's own houses a building is its true size: the icon's swelling (for the bare chart) made the
+        // Colosseum a fifth too big in the far view, over the plan it stands on.
+        const k = fabricDrawn && lm.city_look ? 1 : iconScale(lengthM, mpp, iconPx(zoom));
+        const px = (lengthM * k) / mpp;   // its length on screen
+        // Only a landmark in or near view is fetched and drawn.
+        const at = map.project([lm.lng, lm.lat]);
+        if (at.x < -px || at.x > w + px || at.y < -px || at.y > h + px) continue;
+        const far = fabricDrawn ? null : farFor(lm);
+        const share = far ? farShare(zoom) : 0;
+        drawn.push({ lm, x: at.x, y: at.y, r: Math.max(px * 0.55, 14) });
+
+        // The building itself: its real model, scaled up while it is smaller than the sign.
+        const group = share < 1 ? ensure(lm) : null;
+        if (group) {
+          scene.children.forEach((c) => { if (c.isGroup) c.visible = c === group; });
+          group.scale.setScalar(k);
+          group.updateMatrixWorld(true);
+          if (group.userData.fade) group.userData.fade.value = 1 - share;
+          // In the city look a building seen across the roofs carries lighter ink: at 500 m every arch edge at full strength is a blot.
+          inkMaterial.opacity = (1 - share) * inkAt(px) * (streetTest ? 0.55 + 0.45 * (1 - smoothstep(150, 450, eyeDistance(lm.lng, lm.lat))) : 1);
+          // A building built by code carries its own ink: full when a bay is about 18 px wide, lighter when its arches are under 4 px.
+          const ownInk = group.getObjectByName('amphitheatre-ink');
+          if (ownInk) {
+            const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
+            // its pen crosses with the far icon's by opacity: its own fade, apart from the wash's dither
+            if (!ownInk.userData.ownFade) { ownInk.material.uniforms.uFade = { value: 1 }; ownInk.userData.ownFade = true; }
+            ownInk.material.uniforms.uOpacity.value = (1 - share) * (0.3 + 0.5 * smoothstep(4, 18, bayPx));
+          }
+          camera.projectionMatrix = new THREE.Matrix4()
+            .fromArray(mainMatrix)
+            .multiply(new THREE.Matrix4().fromArray(modelMatrix([lm.lng, lm.lat], cityGround(lm) ?? groundAt(lm), globe)));
+          renderer.resetState();
+          // Drawn over the ground, never into it: that same bump in the elevation would push up through
+          // the arena. The building still hides its own far side (depth is cleared, not switched off).
+          // Not cleared after the houses: the building and the houses around it hide each other properly.
+          if (map.terrain && !fabricDrawn) renderer.clearDepth();
+          renderer.render(scene, camera);
+        }
+
+        // The sign: the far icon, on top (the layer is the map's last), through its own depth only.
+        if (share > 0) {
+          const t = smoothstep(FAR_MORPH[0], FAR_MORPH[1], zoom);
+          const own = 90 - map.getPitch();
+          const lifted = Math.min(own, FAR_ELEV);
+          const elev = ((lifted + (own - lifted) * t) * Math.PI) / 180;
+          const ys = 1 + (1 / far.userData.heightScale - 1) * t;   // drawn tall as a sign, its own height as the building
+          turnY.makeRotationY((((map.getBearing() - (Number(lm.bearing) || 0)) * Math.PI) / 180));
+          stretch.makeScale(1, ys, 1);
+          far.matrix.makeRotationX(elev).multiply(turnY).multiply(stretch);
+          far.matrixWorldNeedsUpdate = true;
+          far.updateMatrixWorld(true);
+          // pixels per metre, the place in clip space, and a depth that spans the building (nudged so the ink's bias works)
+          const f = px / lengthM;
+          farCamera.projectionMatrix.set(
+            (2 * f) / w, 0, 0, (2 * at.x) / w - 1,
+            0, (2 * f) / h, 0, 1 - (2 * at.y) / h,
+            0, 0, -1 / (2 * lengthM), 0.3,
+            0, 0, 0, 1);
+          const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+          farUniforms.uFade.value = share;
+          farUniforms.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+          farUniforms.uPx.value = dpr * (0.85 + 0.35 * smoothstep(30, 90, px));
+          const outline = far.getObjectByName('amphitheatre-far-outline').material.uniforms;
+          outline.uOutlinePx.value = dpr * 1.4;
+          outline.uOpacity.value = share;
+          far.getObjectByName('amphitheatre-far-ink').material.uniforms.uOpacity.value = 0.92 * share;
+          scene.children.forEach((c) => { if (c.isGroup) c.visible = c === far; });
+          renderer.resetState();
+          renderer.clearDepth();
+          renderer.render(scene, farCamera);
+        }
+      }
+      // Hand the GL context back clean (no vertex array or program of ours left bound): without this the
+      // city's hillshade, drawn off screen at the start of the next frame, came out flat.
+      renderer.resetState();
+      // Look-test numbers: what three.js submitted in this frame, and what the city says it holds.
+      if (streetTest && typeof window !== 'undefined') window.__cityStats = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, city: cityStats };
+    },
+  };
+  // On top of the style: a custom 3D layer in the middle splits MapLibre's terrain drape, and the hills
+  // under it lost their shading. It has depth, so labels it stands in front of are the only cost.
+  map.addLayer(layer);
+
+  // ── Click to fly there ──────────────────────────────────────────────────────
+  // Only on a map the class can move: a timed scene's camera belongs to the timeline.
+  const HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
+  const movable = () => HANDLERS.some((n) => map[n]?.isEnabled?.());
+  const hit = (point) => drawn.find((d) => Math.hypot(point.x - d.x, point.y - d.y) <= d.r);
+  let flying = false;
+
+  const flyTo = (lm) => {
+    // Lock the map for the flight, so a stray drag doesn't pull the class off course.
+    const locked = HANDLERS.filter((n) => map[n]?.isEnabled?.());
+    locked.forEach((n) => map[n].disable());
+    flying = true;
+    const unlock = () => {
+      flying = false;
+      locked.forEach((n) => map[n]?.enable?.());
+    };
+    map.once('moveend', unlock);
+    const view = streetTest ? streetView() : null;
+    if (view) {
+      // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
+      if (view.fov) map.setVerticalFieldOfView(view.fov);
+      map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
+      return;
+    }
+    map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: FLY_MS, essential: true });
+  };
+
+  const onClick = (e) => {
+    if (flying || !movable()) return;
+    const d = hit(e.point);
+    if (d && map.getZoom() < FLY_ZOOM - 0.5) flyTo(d.lm);
+  };
+  const onMove = (e) => {
+    const over = !flying && movable() && hit(e.point) && map.getZoom() < FLY_ZOOM - 0.5;
+    map.getCanvas().style.cursor = over ? 'pointer' : '';
+  };
+  map.on('click', onClick);
+  map.on('mousemove', onMove);
+
+  return {
+    setYear(y) {
+      year = Number(y);
+      map.triggerRepaint();
+    },
+    /** Fly down to a landmark by id, as a click on it does. */
+    flyTo(id) {
+      const lm = LANDMARKS.find((l) => l.id === id);
+      if (lm) flyTo(lm);
+    },
+    destroy() {
+      map.off('click', onClick);
+      map.off('mousemove', onMove);
+      map.off('moveend', updateTerrain);
+      map.off('zoomend', updateTerrain);
+      map.off('zoom', updateTerrain);
+      map.off('move', updateTerrain);
+      for (const st of streets.values()) if (st !== 'pending') st.removeGround?.();
+      try { if (terrainOn) map.setTerrain(null); } catch (_) {}
+      try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
+      try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}
+      scene.traverse((n) => { n.geometry?.dispose?.(); if (n.material !== inkMaterial) n.material?.dispose?.(); });
+    },
+  };
+}

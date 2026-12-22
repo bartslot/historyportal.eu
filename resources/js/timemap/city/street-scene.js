@@ -1,0 +1,955 @@
+import * as THREE from 'three';
+import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './house-kit.js';
+import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
+import { createInkMesh, buildInkGeometry } from './ink-lines.js';
+import { createTreeMeshes } from './trees.js';
+import { PLANT_SEEDS, plantList, makePlant } from './plants.js';
+import { createLeafMaterial } from './leaf-material.js';
+import { INK_WEIGHTS } from './palette.js';
+import { createPiecePool, place } from './pieces/geometry.js';
+import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
+import { boxGeometry } from './pieces/facades.js';
+import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
+import { planField } from './plan-field.js';
+import { cityIndex, wallClearance, hangCheck } from './no-overlap.js';
+
+// The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
+// NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
+// with the instanced kit: eave units, cover tiles, antefixes, and the box that shutters, sills and
+// balconies are made of. A house is drawn by exactly one of the two: the far mesh and its ink skip the
+// houses flagged in a one-row texture (uNearFlags), so there is no overlap and nothing to sort.
+
+/** Houses within this many metres of the ring's focus are built in detail. */
+export const NEAR_RADIUS = 100;
+/** Houses within this many metres of the EYE (and not behind it) get their eave units too. */
+export const EAVE_RADIUS = 72;
+/** The ring is refilled when its focus has moved this far. */
+export const NEAR_STEP = 40;
+/** The focus lies at most this far in front of the eye, on the ground. */
+export const NEAR_AHEAD = 70;
+const CACHE_MAX = 600;
+/** The far houses are cut into square tiles this wide; a tile outside the view is not submitted. */
+export const TILE_M = 300;
+/** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
+export const FAR_TILE_M = 800;
+/** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
+export const RING_EDGE_M = 170;
+/** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
+export const RING_MERGE = 12;
+/** A tree of 15 m closer to the eye than this (metres) is drawn in full, within TREE_MID with fewer, bigger clumps, beyond as
+ *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
+export const TREE_NEAR = 65;
+export const TREE_MID = 120;
+export { PLANT_SEEDS };
+/** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
+export const TREE_BEHIND = 40;
+/** ... and, past TREE_NEAR, those further to the side than this (the cosine: 75 degrees). The ring refills on a turn of about
+ *  33 degrees, so a view up to 80 degrees wide never sees one missing. */
+const TREE_CONE = 0.26;
+/** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
+export const TREE_FAR = 510;
+/** ... and past this many metres only one tree in three (but every tree set by hand). */
+export const TREE_THIN = 260;
+
+/** Step 13: the near ring's fittings and its ink are sorted again for what faces the eye once it has moved this far (m). */
+export const FACE_STEP = 6;
+/** ... a wall's fittings are left out when the eye stands more than this behind the wall's plane (metres, plus FACE_STEP). */
+const FACE_MARGIN = 0.5;
+/** ... and the far houses (and their ink) further than this behind the eye at a refill are not submitted (metres). */
+export const HOUSE_BEHIND = 60;
+
+/** Bytes per vertex of the packed house mesh. */
+export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
+
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/**
+ * Merge built houses into one packed, unindexed geometry: positions as floats, normals and colours as
+ * bytes, roof coordinates as 16-bit 1/64 m, and (with `ids`) the house index per vertex.
+ * @param {Array} houses results of buildHouse
+ * @param {number[]|null} ids house index for each entry of `houses`, or null for no `hid` attribute
+ */
+/**
+ * The parts of a hall's footprint (lng/lat ring): the footprint itself when it is small, not convex or not four to
+ * eight corners; else one wing per side between it and the footprint shrunk to SHRINK about its middle, and that
+ * middle as the core. lift: floors the wings stand lower than the core, so its walls rise clear of their ridges.
+ * @returns {Array<{polygon:number[][], shared:number[], core?:boolean, lift?:number}>}
+ */
+export function hallParts(polygon, local, SHRINK = 0.56) {
+  let ring = polygon;
+  const f = ring[0], l = ring[ring.length - 1];
+  if (f[0] === l[0] && f[1] === l[1]) ring = ring.slice(0, -1);
+  const n = ring.length, m = ring.map(local);
+  const whole = [{ polygon, shared: [] }];
+  if (n < 4 || n > 8) return whole;
+  let sign = 0;
+  for (let i = 0; i < n; i++) {
+    const a = m[i], b = m[(i + 1) % n], c = m[(i + 2) % n];
+    const t = Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));
+    if (t && sign && t !== sign) return whole;
+    sign = sign || t;
+  }
+  const cm = m.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  // the depth across: the nearest side to the middle, twice
+  let near = Infinity, far = 0;
+  for (let i = 0; i < n; i++) {
+    const a = m[i], b = m[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const d = Math.abs((b[0] - a[0]) * (cm[1] - a[1]) - (b[1] - a[1]) * (cm[0] - a[0])) / L;
+    near = Math.min(near, d); far = Math.max(far, d);
+  }
+  if (near < 20) return whole;
+  const c = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  const inner = ring.map((p) => [c[0] + (p[0] - c[0]) * SHRINK, c[1] + (p[1] - c[1]) * SHRINK]);
+  const wings = ring.map((p, i) => ({ polygon: [p, ring[(i + 1) % n], inner[(i + 1) % n], inner[i]], shared: [1, 3] }));
+  // a wing at most (1 - SHRINK) x far deep; pitched both ways it rises up to PITCH_MAX x half that over its eaves
+  const rise = 0.41 * ((1 - SHRINK) * far) / 2;
+  return [{ polygon: inner, shared: [], core: true, lift: Math.max(1, Math.ceil(rise / 3.2)) }, ...wings].map((p) => ({ ...p, lift: p.lift ?? Math.max(1, Math.ceil(rise / 3.2)) }));
+}
+
+export function packHouses(houses, ids = null) {
+  let n = 0;
+  for (const h of houses) n += h.triangles * 3;
+  const position = new Float32Array(n * 3), normal = new Int8Array(n * 3), color = new Uint8Array(n * 3);
+  const height = new Float32Array(n), shade = new Uint8Array(n), mat = new Uint8Array(n), ruv = new Int16Array(n * 2);
+  const hid = ids ? new Uint16Array(n) : null;
+  let v = 0;
+  houses.forEach((h, k) => {
+    const c = h.triangles * 3;
+    position.set(h.positions, v * 3);
+    height.set(h.heights, v);
+    for (let i = 0; i < c * 3; i++) {
+      normal[v * 3 + i] = Math.round(h.normals[i] * 127);
+      color[v * 3 + i] = Math.round(clamp01(h.colors[i]) * 255);
+    }
+    for (let i = 0; i < c; i++) {
+      shade[v + i] = Math.round(clamp01(h.shades[i]) * 255);
+      mat[v + i] = h.mats[i];
+      ruv[(v + i) * 2] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i * 2] * RUV_Q)));
+      ruv[(v + i) * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i * 2 + 1] * RUV_Q)));
+      if (hid) hid[v + i] = ids[k];
+    }
+    v += c;
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
+  g.setAttribute('height', new THREE.BufferAttribute(height, 1));
+  g.setAttribute('shade', new THREE.BufferAttribute(shade, 1, true));
+  g.setAttribute('mat', new THREE.BufferAttribute(mat, 1));
+  g.setAttribute('ruv', new THREE.BufferAttribute(ruv, 2));
+  if (hid) g.setAttribute('hid', new THREE.BufferAttribute(hid, 1));
+  g.userData.triangles = n / 3;
+  return g;
+}
+
+const inkOf = (houses) => {
+  let n = 0;
+  for (const h of houses) n += h.edges.length;
+  const out = new Float32Array(n * 7);
+  let i = 0;
+  for (const h of houses) {
+    for (const e of h.edges) {
+      out[i++] = e[0]; out[i++] = e[1]; out[i++] = e[2]; out[i++] = e[3]; out[i++] = e[4]; out[i++] = e[5];
+      out[i++] = INK_WEIGHTS[e[6]] ?? 0.5;
+    }
+  }
+  return out;
+};
+
+/**
+ * Step 10: where nothing may be sown: within `bank` metres of the water (a river's area polygons, and its lines for a
+ * stream too narrow to have one). A grid of 100 m cells keeps each question to the few edges near the point.
+ * @param {{features: Array}} water GeoJSON (kind 'area' polygons, kind 'river' lines)
+ * @param {(p: number[]) => number[]} local lng/lat -> local metres [x, z]
+ * @param {number[]} box [x0, z0, x1, z1] local metres: only water in here is looked at
+ * @returns {((x: number, z: number) => boolean)|null}
+ */
+export function waterKeepOut(water, local, box, bank = 22) {
+  const CELL = 100;
+  const rings = [], segs = [];
+  const inBox = (p) => p[0] > box[0] - 500 && p[0] < box[2] + 500 && p[1] > box[1] - 500 && p[1] < box[3] + 500;
+  for (const f of water?.features ?? []) {
+    const g = f.geometry;
+    if (!g) continue;
+    const kind = f.properties?.kind;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    if (kind === 'area') for (const poly of polys) for (const r of poly) { const lr = r.map(local); if (lr.some(inBox)) rings.push(lr); }
+    for (const line of kind === 'river' ? lines : []) { const ll = line.map(local); if (ll.some(inBox)) for (let i = 1; i < ll.length; i++) segs.push([ll[i - 1], ll[i], bank + 8]); }
+  }
+  for (const r of rings) for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length], bank]);
+  if (!segs.length) return null;
+  const grid = new Map();
+  for (const sg of segs) {
+    const [a, b, w] = sg;
+    for (let gx = Math.floor((Math.min(a[0], b[0]) - w) / CELL); gx <= Math.floor((Math.max(a[0], b[0]) + w) / CELL); gx++) {
+      for (let gz = Math.floor((Math.min(a[1], b[1]) - w) / CELL); gz <= Math.floor((Math.max(a[1], b[1]) + w) / CELL); gz++) {
+        const k = `${gx},${gz}`;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(sg);
+      }
+    }
+  }
+  const boxes = rings.map((r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))]);
+  const inside = (x, z) => {
+    let c = false;
+    for (let k = 0; k < rings.length; k++) {
+      const r = rings[k], bb = boxes[k];
+      if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+      }
+    }
+    return c;
+  };
+  return (x, z) => {
+    for (const [a, b, w] of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w) return true;
+    }
+    return rings.length > 0 && inside(x, z);
+  };
+}
+
+/** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
+const SIDE = 9;
+const SIDE_POOLS = ['box', 'amphora', 'dolium', 'bowl'];
+
+/**
+ * Step 13: the parts of a near house that face the eye standing at `eye` (local metres), give or take `slack` metres of
+ * walking: the fittings and ink of a wall the eye stands well behind are left out (the house hides them), and an eave
+ * unit whose slope faces away and whose open end points away too (it lies behind the ridge).
+ * @param {{pieces:Object, sides:number[]|null, edges:Array}} h a built house (detail 1)
+ * @param {number[]} eye [x, y, z]
+ * @returns {{pieces:Object, edges:Array}}
+ */
+export function facingParts(h, eye, slack = FACE_STEP) {
+  const S = h.sides;
+  const out = { ...h.pieces };
+  let edges = h.edges;
+  if (S && S.length) {
+    const keep = [];   // per mark: kept or not
+    for (let m = 0; m < S.length; m += SIDE) {
+      const ox = S[m + 5], oz = S[m + 6];
+      keep.push(!(ox || oz) || (eye[0] - S[m + 7]) * ox + (eye[2] - S[m + 8]) * oz > -(FACE_MARGIN + slack));
+    }
+    if (keep.some((k) => !k)) {
+      const cut = (list, j, len) => {
+        const res = [];
+        // before the first mark: kept
+        res.push(list.slice(0, S[j]));
+        for (let m = 0, k = 0; m < S.length; m += SIDE, k++) {
+          const a = S[m + j], b = m + SIDE < S.length ? S[m + SIDE + j] : len;
+          if (keep[k]) res.push(list.slice(a, b));
+        }
+        return res;
+      };
+            for (const [j, name] of SIDE_POOLS.entries()) {
+        const list = h.pieces[name];
+        if (!list?.length) continue;
+        const parts = cut(list, j, list.length);
+        const flat = new Array(parts.reduce((n, p) => n + p.length, 0));
+        let i = 0;
+        for (const p of parts) for (const v of p) flat[i++] = v;
+        out[name] = flat;
+      }
+      edges = cut(h.edges, 4, h.edges.length).flat();
+    }
+  }
+  const ev = h.pieces.eave;
+  if (ev?.length) {
+    const kept = [];
+    for (let k = 0; k < ev.length; k += 19) {
+      // record: x axis 0-2, y (out of the roof) 4-6, z (down the slope, out over the eave) 8-10, origin 12-14
+      const dx = eye[0] - ev[k + 12], dy = eye[1] - ev[k + 13], dz = eye[2] - ev[k + 14];
+      const nh = Math.hypot(ev[k + 4], ev[k + 6]), zh = Math.hypot(ev[k + 8], ev[k + 10]);
+      const above = dx * ev[k + 4] + dy * ev[k + 5] + dz * ev[k + 6] + slack * nh;
+      const front = dx * ev[k + 8] + dz * ev[k + 10] + slack * zh;
+      // the two end units of an eave always stay: they can show past the verge or the hip at its corner (the next unit along
+      // the same eave stands one tile further, its x axis the same)
+      const same = (q) => q >= 0 && q < ev.length && ev[q] === ev[k] && ev[q + 2] === ev[k + 2]
+        && Math.abs(Math.hypot(ev[q + 12] - ev[k + 12], ev[q + 13] - ev[k + 13], ev[q + 14] - ev[k + 14]) - TILE_W) < 0.02;
+      const end = !same(k - 19) || !same(k + 19);
+      if (above > -0.3 || front > -0.3 || end) for (let j = 0; j < 19; j++) kept.push(ev[k + j]);
+    }
+    out.eave = kept;
+  }
+  return { pieces: out, edges };
+}
+
+/** Metres between the points along a house's outline where its ground is read (feet in buildStreetScene). */
+const FOOT_STEP_M = 4;
+/**
+ * Points along a closed outline in lng/lat, its corners and enough between them that none is more than `step` metres
+ * from the next.
+ * @param {number[][]} poly [lng, lat] corners
+ * @param {number} kx metres per degree of longitude
+ * @param {number} ky metres per degree of latitude
+ * @param {number} step metres
+ * @returns {number[][]}
+ */
+export function outlinePoints(poly, kx, ky, step) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const k = Math.max(1, Math.ceil(Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) / step));
+    for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+  }
+  return out;
+}
+
+/**
+ * Build the district from a city plan (public/map-cities/<city>/plan.json).
+ *
+ * The group is in local metres around `data.origin` (x east, y up, z south), with y = 0 at the ground
+ * of the origin. Place it with modelMatrix([origin.lng, origin.lat], userData.baseElevation).
+ * Each frame set userData.uniforms (wash-material.js) and call userData.updateNear with the eye.
+ *
+ * @param {{origin:[number,number], lots:Array, wall_shade?:Object, trees?:Array}} data
+ * @param {(lng:number, lat:number) => number} groundAt metres of elevation
+ * @param {{uniforms?: ReturnType<typeof createCityUniforms>, kit?: ReturnType<typeof import('./kit.js').loadKit>}} [opts] uniforms to share with
+ *   other things drawn in the same look; groundFar(lng, lat): ground height or null beyond the plan, for the roofs that carry on
+ *   to the horizon (none without it); kit: the Roman kit (kit.js). Until it is in, shops stand empty and the trees are the built ones
+ *   lowAt(lng, lat): the lowest the map may drape the ground there from coarser tiles (dem-sampler.js low), or null;
+ *   with it the walls reach on down to it where the terrain is drawn in depth (lot.deep)
+ *   plants: the drawn plants made ahead (plants.js loadPlants), so none is grown here; plantsPending(): true while more of
+ *   them are still to come into opts.plants (the steps then yield 'wait' at the plants)
+ * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), prepareNear(), local(), dispose()}
+ */
+export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
+  const steps = buildStreetSceneSteps(data, groundAt, opts);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/**
+ * Step 15 (Bart 12-21: "theres a big lag when zooming in", "can you please make it smooth when zooming in?"): the same
+ * build in small steps. It yields after each piece of work (a house, a tile, a district of the roofs beyond the plan;
+ * 'wait' while it waits for opts.plants),
+ * so a caller can spread it over many frames with a time budget, or before the houses rise at all; buildStreetScene
+ * runs it through at once. The scene is the same either way.
+ * @returns {Generator<undefined, THREE.Group>}
+ */
+export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
+  const [lng0, lat0] = data.origin;
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const ky = 110574;
+  const local = ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky];
+  const base = groundAt(lng0, lat0);
+
+  // The plan's public buildings drawn with build: 'hall' (baths, temple halls) are raised as lots of their own: stone
+  // walls with arched windows under a tiled roof, standing on the lowest ground of their corners.
+  // Step 9: a big convex hall (every side 20 m or more across its middle) is split into a ring of wings round a taller
+  // middle hall, each wing pitched across its own depth and mitred into the next at the corners (the joins are party
+  // walls), the middle as tall as the whole hall stood before and the wings lower, under its eaves: one hipped roof
+  // 100 m across read as a plain box from the mid view.
+  const halls = (data.landmarks ?? []).filter((l) => l.build === 'hall' && l.polygon?.length >= 4).flatMap((l, k) => {
+    const floors = Math.max(2, Math.round((l.height_m * 0.72) / 3.2));
+    const one = { type: 'warehouse', monument: true, roof: 'hip', shops: false, seed: 7919 * (k + 1), hall: true };
+    // (step 12: a hall left whole, not split, has no lift: its floors were NaN, so buildHouse drew it two floors high,
+    // under the hill on a slope; it is now as tall as its height says)
+    return hallParts(l.polygon, local).map((p, j) => ({ ...one, id: j ? `M${k + 1}.${j}` : `M${k + 1}`, polygon: p.polygon, shared: p.shared,
+      floors: p.core || !p.lift ? floors : Math.max(2, floors - p.lift), seed: one.seed + j * 31, hallRing: l.polygon }));
+  });
+  // Every lot in local metres, with its ground height and its middle (what the near ring measures to).
+  // Step 12: a part of a hall on a slope stands on its own ground: no lower than its lowest corner, and high enough that
+  // the hill up its far side buries no more than a third of its walls; below that a plain podium runs down to the lowest
+  // corner. Grounded on the whole hall's lowest corner, the Baths of Titus (11 m from corner to corner) sank to the middle
+  // of its roof into the hill up its north-east side, the ground over its back while its ink floated (Mac step 10, mid view).
+  const hallGround = (lot) => {
+    const g = lot.polygon.map((p) => groundAt(...p)), lo = Math.min(...g), hi = Math.max(...g);
+    const y = Math.max(lo, hi - 0.33 * lot.floors * 3.2);
+    return { y, podium: y - lo };
+  };
+  // Step 14 (Bart 12-21, "some houses in mid air"): every house's walls reach down to the lowest ground along its
+  // outline (a 1.5 m skirt under its door left a gap under the downhill side of 54 houses on the hills, and under the
+  // court houses, which stand on their highest corner), and, as lot.deep, on to the lowest the map may drape there from
+  // coarser tiles further off (dem-sampler.js low; opts.lowAt).
+  const lowAt = opts.lowAt ?? null;
+  const feet = (lot, groundY) => {
+    const ring = outlinePoints(lot.polygon, kx, ky, FOOT_STEP_M);
+    const lo = Math.min(groundY, ...ring.map((p) => groundAt(...p) - base));
+    const lows = lowAt ? ring.map((p) => lowAt(...p)).filter((h) => Number.isFinite(h)) : [];
+    return { podium: groundY - lo, deep: lows.length ? Math.max(0, lo - (Math.min(...lows) - base)) : 0 };
+  };
+  const lots = [];
+  for (const lot of [...(data.lots ?? []), ...halls]) {
+    yield;
+    const polygon = lot.polygon.map(local);
+    const m = lotMetrics({ ...lot, polygon });
+    const hg = lot.hall ? hallGround(lot) : null;
+    // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
+    // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
+    // (a hall: each part on its own ground, hallGround above, step 12)
+    const groundY = (lot.hall ? hg.y : lot.court ? Math.max(...lot.polygon.map((p) => groundAt(...p))) : groundAt(...(lot.front ?? lot.polygon[0]))) - base;
+    const ft = feet(lot, groundY);
+    // step 15: never more than PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet): a bad height made towers of 226 m
+    const { podium, deep } = clampFeet(Math.max(hg?.podium ?? 0, ft.podium), ft.deep, `lot ${lot.id}`);
+    lots.push({
+      lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(deep > 0 ? { deep } : {}) },
+      groundY,
+      shade: data.wall_shade?.[lot.id],
+      cx: m.cx, cz: m.cz,
+      r: Math.max(...polygon.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
+    });
+  }
+  // Bart 12-22 ("we can't have buildings inside of each other"): every building that stands, in one index (no-overlap.js):
+  // the plan's landmarks, halls and lots (build_plan.py laid those out by the same rule) and the monuments drawn by code
+  // (opts.monuments, the Colosseum). The town beyond the plan, the trees and what hangs on the walls give way to it.
+  const index = cityIndex(data, { monuments: opts.monuments });
+  const tops = new Map(lots.map((l) => [l.lot.id, l.groundY + (l.lot.floors || 2) * FLOOR_H + 3.5]));
+  // a balcony (1.3 m at most) or an awning on a wall hangs only above every building within its reach (lot.clear: wall ->
+  // the height it must stay over; a landmark, a hall or a far block: never)
+  yield;
+  for (const [k, l] of lots.entries()) {
+    if (k % 64 === 63) yield;
+    if (l.lot.hall) continue;
+    const topOf = (it) => tops.get(it.id) ?? Infinity;
+    const clear = wallClearance(l.lot, index, topOf);
+    if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
+  }
+  const build = (i, detail, eaves) => {
+    const l = lots[i];
+    return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
+  };
+
+  const uniforms = opts.uniforms ?? createCityUniforms();
+  const group = new THREE.Group();
+  group.name = 'street-scene';
+  const flags = new Uint8Array(Math.max(1, lots.length));
+  const flagTex = new THREE.DataTexture(flags, flags.length, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  flagTex.magFilter = flagTex.minFilter = THREE.NearestFilter;
+  flagTex.needsUpdate = true;
+  uniforms.uNearFlags.value = flagTex;
+  const groundTex = new THREE.DataTexture(Float32Array.from(lots.length ? lots.map((l) => l.groundY) : [0]), Math.max(1, lots.length), 1, THREE.RedFormat, THREE.FloatType);
+  groundTex.magFilter = groundTex.minFilter = THREE.NearestFilter;
+  groundTex.needsUpdate = true;
+  uniforms.uGroundY.value = groundTex;
+
+  // ---- far: all houses, detail 0 ----------------------------------------------------------------------
+  let farTriangles = 0, farEdges = 0, vertexBytes = 0;
+  const tiles = [];
+  const frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), clip = new THREE.Matrix4();
+  /**
+   * Hide the far tiles that lie wholly outside the view. Only the four side planes are tested: the
+   * map's near and far planes are not three's.
+   * @param {THREE.Matrix4} projection the matrix the group is drawn with (clip from local metres)
+   * @param {boolean} [showRing] a view along the ground: the roofs beyond the plan show (towards the horizon), the back
+   *   houses in the yards do not (they stand behind the fronts). false: the roofs beyond the plan go, unless ringFar
+   * @param {boolean} [ringFar] a view from high up (step 8): the roofs beyond the plan show too, so the town's edge thins
+   *   out into the country instead of ending at the plan's straight edges
+   * @param {boolean} [showBack] false leaves the back houses out from high up too (the town still lies nearly flat there)
+   */
+  const cull = (projection, showRing = true, ringFar = false, showBack = true) => {
+    clip.multiplyMatrices(projection, group.matrixWorld);
+    frustum.setFromProjectionMatrix(clip);
+    for (const t of [...tiles, ...backTiles, ...ringTiles]) {
+      sphere.copy(t.geometry.boundingSphere);
+      sphere.radius += 5;
+      t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
+    }
+    for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
+    if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
+    if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
+    // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
+    // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
+    const ringOn = ringTiles.filter((t) => t.visible).length;
+    if (ringFar && !showRing && ringOn > RING_MERGE) {
+      if (!ringAll && ringBlocks.length) {
+        ringAll = new THREE.Mesh(packHouses(ringBlocks), nearMaterial);
+        ringAll.frustumCulled = false;
+        ringAll.name = 'far-roofs-all';
+        group.add(ringAll);
+      }
+      if (ringAll) { for (const t of ringTiles) t.visible = false; ringAll.visible = true; }
+    } else if (ringAll) ringAll.visible = false;
+    // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
+    // fronts, and the near ring draws the ones close to the eye
+    if (showRing || !showBack) for (const t of backTiles) t.visible = false;
+    if (backInk) backInk.visible = !showRing && showBack;
+  };
+  const farInk = { mesh: null, all: null, hids: null, total: 0 };
+  const farMaterial = createWashMaterial(uniforms, { hideNear: true });
+  const nearMaterial = createWashMaterial(uniforms);
+  const backTiles = [];
+  let backInk = null, backEdges = 0;
+  let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
+  if (lots.length) {
+    const houses = [];
+    for (let i = 0; i < lots.length; i++) { houses.push(build(i, 0, false)); yield; }
+    farShrubs = houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
+    // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull()); the back houses in
+    // the yards in tiles of their own, bigger, which street views leave out (cull)
+    const byTile = new Map(), byBack = new Map();
+    lots.forEach((l, i) => {
+      const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
+      const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key).push(i);
+    });
+    for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
+      for (const [key, ids] of m) {
+        const g = packHouses(ids.map((i) => houses[i]), ids);
+        g.computeBoundingSphere();
+        // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
+        const starts = new Uint32Array(ids.length + 1);
+        ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
+        g.userData.ids = ids;
+        g.userData.starts = starts;
+        farTriangles += g.userData.triangles;
+        const mesh = new THREE.Mesh(g, farMaterial);
+        mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
+        mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
+        group.add(mesh);
+        list.push(mesh);
+        yield;
+      }
+    }
+    vertexBytes = farTriangles * 3 * VERTEX_BYTES;
+    const inkFor = (ids) => {
+      const segs = inkOf(ids.map((i) => houses[i]));
+      const hids = new Uint16Array(segs.length / 7);
+      let e = 0;
+      for (const i of ids) for (let k = 0; k < houses[i].edges.length; k++) hids[e++] = i;
+      return { segs, hids };
+    };
+    const all = lots.map((_, i) => i);
+    const front = inkFor(all.filter((i) => !lots[i].lot.back));
+    yield;
+    const backs = inkFor(all.filter((i) => lots[i].lot.back));
+    yield;
+    farEdges = front.segs.length / 7;
+    // step 13: the front ink is compacted to the houses the far tiles draw (houseCull); a copy of all of it is kept
+    farInk.all = front.segs.slice();
+    farInk.hids = front.hids.slice();
+    farInk.total = farEdges;
+    const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
+    yield;
+    farInk.mesh = lines;
+    lines.name = 'ink';
+    group.add(lines);
+    if (backs.segs.length) {
+      backEdges = backs.segs.length / 7;
+      backInk = createInkMesh(backs.segs, uniforms, { hids: backs.hids });
+      backInk.name = 'ink-back';
+      group.add(backInk);
+    }
+  }
+
+  // ---- beyond the plan: roofs to the horizon (far-roofs.js), where the ground is known -----------------------
+  let ringTriangles = 0;
+  const ringTiles = [];
+  let ringBlocks = [], ringAll = null;
+  if (lots.length && opts.groundFar) {
+    const kxl = kx, kyl = ky;
+    let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
+    for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
+    const box = [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH];
+    const wet = opts.water ? waterKeepOut(opts.water, local, box) : null;
+    yield;
+    // step 12: and none on the roads out of town (plan.json roads): a house 7 m or more from the road's middle
+    const roads = data.roads?.coordinates?.length
+      ? waterKeepOut({ features: [{ properties: { kind: 'river' }, geometry: data.roads }] }, local, box, 3) : null;
+    const keepOut = wet && roads ? (x, z) => wet(x, z) || roads(x, z) : wet ?? roads;
+    yield;
+    const field = data.origin ? planField(data) : null;
+    yield;
+    const blocks = yield* buildFarRoofsSteps(lots.map((l) => [l.cx, l.cz]), (x, z) => {
+      const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
+      return h === null || !(h > 0.5) ? null : h - base;
+    }, { keepOut, field, index, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    ringBlocks = blocks;
+    const byTile = new Map();
+    // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
+    // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
+    // they doubled the triangles of the hero
+    for (const b of blocks) {
+      const key = `${b.d < RING_EDGE_M ? 'edge-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      if (!byTile.has(key)) byTile.set(key, []);
+      byTile.get(key).push(b);
+    }
+    for (const [key, list] of byTile) {
+      const g = packHouses(list);
+      g.computeBoundingSphere();
+      ringTriangles += g.userData.triangles;
+      const mesh = new THREE.Mesh(g, nearMaterial);
+      mesh.frustumCulled = false;
+      mesh.name = `far-roofs-${key}`;
+      group.add(mesh);
+      mesh.userData.edge = key.startsWith('edge-');
+      ringTiles.push(mesh);
+      yield;
+    }
+  }
+
+  // ---- step 13: what the far tiles and their ink submit ----------------------------------------------------
+  // Each tile draws through an index of the houses it shows: none of the near ring's (their wash and ink were thrown away
+  // in the vertex shader, but still sent: about a fifth of the hero's triangles), and in a view along the ground none well
+  // behind the eye or far off to the side. Refreshed when the ring refills, or the eye has moved HOUSE_STEP or turned.
+  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((20 * Math.PI) / 180), HOUSE_CONE = 0.42;
+  const houseView = { eye: null, forward: null, on: false };
+  const shows = (i, view) => {
+    if (flags[i]) return false;
+    if (!view) return true;
+    const l = lots[i], x = l.cx - view.eye[0], z = l.cz - view.eye[1];
+    const ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
+    if (ahead + l.r < -HOUSE_STEP) return false;
+    return !(d > 80 && ahead + l.r + HOUSE_STEP < (d - l.r - HOUSE_STEP) * HOUSE_CONE);
+  };
+  // step 15: what each house showed at the last cull; a tile (and the ink) is indexed again only where that changed
+  const shown = new Uint8Array(lots.length), was = new Uint8Array(lots.length);
+  let culled = false;
+  const houseCull = (view) => {
+    houseView.eye = view?.eye ?? null;
+    houseView.forward = view?.forward ?? null;
+    houseView.on = true;
+    was.set(shown);
+    for (let i = 0; i < lots.length; i++) shown[i] = shows(i, view) ? 1 : 0;
+    const first = !culled;
+    culled = true;
+    let any = first;
+    for (const t of [...tiles, ...backTiles]) {
+      const g = t.geometry, { ids, starts } = g.userData;
+      if (!ids) continue;
+      if (!first && g.index && !ids.some((i) => shown[i] !== was[i])) continue;
+      any = true;
+      let idx = g.index;
+      if (!idx) {
+        idx = new THREE.BufferAttribute(new Uint32Array(starts[ids.length]), 1);
+        g.setIndex(idx);
+      }
+      const a = idx.array;
+      let n = 0;
+      for (let k = 0; k < ids.length; k++) {
+        if (!shown[ids[k]]) continue;
+        for (let v = starts[k]; v < starts[k + 1]; v++) a[n++] = v;
+      }
+      g.setDrawRange(0, n);
+      g.userData.shown = n / 3;
+      idx.needsUpdate = true;
+    }
+    if (farInk.mesh && any) {
+      const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids;
+      const buf = g.getAttribute('aStart').data, dst = buf.array, hdst = g.getAttribute('aHid').array;
+      let n = 0;
+      for (let e = 0; e < farInk.total; e++) {
+        if (!shown[hid[e]]) continue;
+        for (let j = 0; j < 7; j++) dst[n * 7 + j] = src[e * 7 + j];
+        hdst[n++] = hid[e];
+      }
+      g.instanceCount = n;
+      buf.needsUpdate = true;
+      g.getAttribute('aHid').needsUpdate = true;
+      farInk.shown = n;
+    }
+  };
+  /** Refresh houseCull when the view has moved enough. view null: everything but the ring. */
+  const houseCullFor = (view) => {
+    if (!view) { if (!houseView.on || houseView.eye) houseCull(null); return; }
+    const e = houseView.eye, f = houseView.forward;
+    if (!e || Math.hypot(view.eye[0] - e[0], view.eye[1] - e[1]) >= HOUSE_STEP || view.forward[0] * f[0] + view.forward[1] * f[1] < HOUSE_TURN) houseCull(view);
+  };
+
+  // ---- near ring -----------------------------------------------------------------------------------------
+  const pools = {
+    eave: createPiecePool(eaveUnitGeometry(), nearMaterial, 'roof.eave.unit', 2048),
+    imbrex: createPiecePool(imbrexGeometry(), nearMaterial, 'roof.imbrex', 1024),
+    antefix: createPiecePool(antefixGeometry(), nearMaterial, 'roof.antefix', 256),
+    box: createPiecePool(boxGeometry(), nearMaterial, 'box', 2048),
+  };
+  // drawn plants (foliage.js): the bushes of the courts here, the trees below, in one material of their own; made ahead
+  // (plants.js loadPlants, opts.plants) or grown here, one per step
+  const plants = new Map();
+  for (const [key, maker, args] of plantList()) {
+    // opts.plantsPending(): the plants are still coming in (plants.js plantsGrown fills as the worker grows them): wait
+    while (!opts.plants?.has(key) && opts.plantsPending?.()) yield 'wait';
+    if (opts.plants?.has(key)) { plants.set(key, opts.plants.get(key)); continue; }
+    plants.set(key, makePlant(maker, args));
+    yield;
+  }
+  const leafMaterial = createLeafMaterial(uniforms);
+  const plantPool = (g, name) => { const p = createPiecePool(g, leafMaterial, name, 64); p.object.renderOrder = 1; return p; };
+  pools.bushA = plantPool(plants.get('bush-0'), 'bush-a');
+  pools.bushB = plantPool(plants.get('bush-1'), 'bush-b');
+  pools.smallTree = plantPool(plants.get('small-tree'), 'small-tree');
+  for (const p of Object.values(pools)) group.add(p.object);
+  // the courts beyond the near ring: the same plants in a dozen clumps
+  const farPools = { bush: plantPool(plants.get('bush-far'), 'bush-far'), smallTree: plantPool(plants.get('small-tree-far'), 'small-tree-far') };
+  for (const p of Object.values(farPools)) group.add(p.object);
+  // view: as in fillTrees; a view along the ground sees no court far behind it or past the thinning of the trees
+  const fillFarShrubs = (view = null) => {
+    const shown = farShrubs.filter((_, i) => {
+      if (flags[i]) return false;
+      const x = lots[i].cx - (view?.eye[0] ?? 0), z = lots[i].cz - (view?.eye[1] ?? 0);
+      return !view || (x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND && Math.hypot(x, z) < TREE_THIN);
+    });
+    for (const k of Object.keys(farPools)) farPools[k].fill(shown.map((s) => s[k]));
+  };
+  fillFarShrubs();
+  // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
+  const kit = opts.kit ?? null;
+  const KIT_POTS = ['amphora', 'dolium', 'bowl'];
+  const treePools = {};
+  let kitIn = false;
+  const WHITE = { r: 1, g: 1, b: 1 };
+  // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
+  const fillTrees = (view = null) => {
+    if (!kitIn) return;
+    const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
+    placed.forEach((t, i) => {
+      if (view) {
+        const x = t.x - view.eye[0], z = t.z - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
+        if (ahead < -TREE_BEHIND || d > TREE_FAR || (d > TREE_NEAR && ahead < d * TREE_CONE)) return;
+      }
+      // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
+      // not a wall of wood (and a third of the triangles); the trees set by hand always stand
+      if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
+      const sp = t.species === 'cypress' ? 'cypress' : 'pine';
+      const d = view ? Math.hypot(t.x - view.eye[0], t.z - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
+      const level = d < TREE_NEAR ? 0 : d < TREE_MID || (view && t.set && d < TREE_THIN) ? 1 : 2;
+      const key = `${sp}-${i % PLANT_SEEDS[sp][level]}-${level}`;
+      const k = Math.max(1, t.height_m || 10);
+      const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
+      place(lists[key], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+    });
+    for (const key of Object.keys(lists)) treePools[key].fill([lists[key]]);
+  };
+  const applyKit = () => {
+    if (kitIn || !kit?.ready) return false;
+    for (const name of KIT_POTS) {
+      const g = kit.get(name, 2) ?? kit.get(name, 1);   // the far level: the wares are seen from 25 m and more
+      if (!g) continue;
+      pools[name] = createPiecePool(g, nearMaterial, `kit.${name}`, 128);
+      group.add(pools[name].object);
+    }
+    // the trees are drawn ones (foliage.js); they join with the kit so the town changes over once
+    for (const sp of ['pine', 'cypress']) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
+      const key = `${sp}-${seed}-${level}`;
+      treePools[key] = plantPool(plants.get(key), key);
+      group.add(treePools[key].object);
+    }
+    for (const m of meshes) { group.remove(m); m.geometry.dispose(); }   // the built trees make way
+    meshes.length = 0;
+    kitIn = true;
+    fillTrees();
+    return true;
+  };
+  const cache = new Map();   // "index:eaves" -> built house
+  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null };
+  const clearNear = () => {
+    if (near.mesh) { group.remove(near.mesh); near.mesh.geometry.dispose(); near.mesh = null; }
+    if (near.ink) { group.remove(near.ink); near.ink.geometry.dispose(); near.ink.material.dispose(); near.ink = null; }
+    for (const p of Object.values(pools)) p.fill([]);
+    flags.fill(0);
+    flagTex.needsUpdate = true;
+    Object.assign(near, { focus: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null });
+  };
+  /** The ring's houses round focus f, in order: [lot index, with eave units]. */
+  const ringOf = (eye, forward, f) => {
+    const out = [];
+    lots.forEach((l, i) => {
+      const d = Math.hypot(l.cx - f[0], l.cz - f[1]);
+      if (d > NEAR_RADIUS) return;
+      const ex = l.cx - eye[0], ez = l.cz - eye[1];
+      out.push([i, Math.hypot(ex, ez) <= EAVE_RADIUS && ex * forward[0] + ez * forward[1] > -15]);
+    });
+    return out;
+  };
+  /** A ring house in detail 1, from the cache or built now. */
+  const nearHouse = (i, eaves) => {
+    const key = `${i}:${eaves ? 1 : 0}`;
+    let h = cache.get(key);
+    if (!h) {
+      h = build(i, 1, eaves);
+      cache.set(key, h);
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    }
+    return h;
+  };
+  /**
+   * Step 15: build the ring's houses for a view ahead of time, into the cache, until performance.now() passes `until`
+   * (the class is still coming down to the ring's zoom: its first refill then finds them built).
+   * @returns {boolean} whether all of them are built
+   */
+  const prepareNear = ({ eye, forward, ahead = NEAR_AHEAD }, until = Infinity) => {
+    if (!lots.length) return true;
+    const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
+    for (const [i, eaves] of ringOf(eye, forward, f)) {
+      if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
+      if (performance.now() > until) return false;
+      nearHouse(i, eaves);
+    }
+    return true;
+  };
+  /**
+   * Keep the near ring round the eye. Cheap when nothing moved; a refill rebuilds the ring's houses
+   * (cached per house) and refills the piece pools.
+   * @param {{eye:[number,number], forward:[number,number], ahead?:number, enabled?:boolean, budget?:number}} view eye and unit view
+   *   direction on the ground in local metres [x, z]; ahead: how far in front of the eye the focus may lie; budget: the
+   *   milliseconds a call may spend building the new ring's houses (step 15): the ring is refilled once they are all built,
+   *   and until then the houses stay as they are drawn (the far mesh, or the last ring), a frame or a few
+   * @returns {boolean} whether the ring was refilled
+   */
+  const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true, budget = Infinity }) => {
+    const joined = applyKit();
+    if (!enabled || !lots.length) {
+      if (near.focus) { clearNear(); fillTrees(); fillFarShrubs(); }
+      houseCullFor(null);
+      return false;
+    }
+    if (joined) near.focus = null;
+    const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
+    if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) {
+      houseCullFor({ eye, forward });
+      const e = uniforms.uEye.value;
+      if (near.faceEye && Math.hypot(e.x - near.faceEye[0], e.y - near.faceEye[1], e.z - near.faceEye[2]) >= FACE_STEP) fillFacing();
+      return false;
+    }
+    const ring = ringOf(eye, forward, f);
+    if (budget < Infinity) {
+      const until = performance.now() + budget;
+      for (const [i, eaves] of ring) {
+        if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
+        if (performance.now() > until) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
+        nearHouse(i, eaves);
+      }
+    }
+    group.userData.nearPending = false;
+    clearNear();
+    near.focus = f;
+    const houses = [];
+    for (const [i, eaves] of ring) {
+      const h = nearHouse(i, eaves);
+      houses.push(h);
+      flags[i] = 255;
+      near.windows += h.windows;
+      near.shutters += h.shutters;
+      near.balconies += h.features.includes('balcony') ? 1 : 0;
+    }
+    flagTex.needsUpdate = true;
+    houseCull({ eye, forward });
+    near.houses = houses.length;
+    fillTrees({ eye, forward });
+    fillFarShrubs({ eye, forward });
+    if (!houses.length) return true;
+    const g = packHouses(houses);
+    near.triangles = g.userData.triangles;
+    near.mesh = new THREE.Mesh(g, nearMaterial);
+    near.mesh.frustumCulled = false;
+    near.mesh.name = 'houses-near';
+    group.add(near.mesh);
+    near.list = houses;
+    near.ink = createInkMesh([], uniforms);
+    near.ink.name = 'ink-near';
+    group.add(near.ink);
+    fillFacing();
+    return true;
+  };
+  // step 13: the ring's fittings, eave units and ink that face the eye (facingParts), again each time it moves FACE_STEP
+  function fillFacing() {
+    const e = uniforms.uEye.value, eye = [e.x, e.y, e.z];
+    near.faceEye = eye;
+    const parts = near.list.map((h) => facingParts(h, eye));
+    const segs = inkOf(parts);
+    near.edges = segs.length / 7;
+    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }
+    for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []));
+  }
+
+  // step 10: no tree whose crown would stand in a roof (a lot or a hall's wing): from the mid view they grew through the
+  // roofs of the halls (Mac step 9). The trees set by hand to frame a view always stand.
+  const lotGrid = new Map();
+  const LG = 40;
+  lots.forEach((l, i) => {
+    const xs = l.lot.polygon.map((p) => p[0]), zs = l.lot.polygon.map((p) => p[1]);
+    for (let gx = Math.floor(Math.min(...xs) / LG); gx <= Math.floor(Math.max(...xs) / LG); gx++) {
+      for (let gz = Math.floor(Math.min(...zs) / LG); gz <= Math.floor(Math.max(...zs) / LG); gz++) {
+        const k = `${gx},${gz}`;
+        if (!lotGrid.has(k)) lotGrid.set(k, []);
+        lotGrid.get(k).push(i);
+      }
+    }
+  });
+  const underRoof = (x, z, r) => {
+    for (const gx of [Math.floor((x - r) / LG), Math.floor((x + r) / LG)]) for (const gz of [Math.floor((z - r) / LG), Math.floor((z + r) / LG)]) {
+      for (const i of lotGrid.get(`${gx},${gz}`) ?? []) {
+        const poly = lots[i].lot.polygon;
+        let c = false, d = Infinity;
+        for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+          const [ax, az] = poly[a], [bx, bz] = poly[b];
+          if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c;
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+          d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+        }
+        if (c || d < r) return true;
+      }
+    }
+    return false;
+  };
+  const placed = [];
+  for (const src of data.trees ?? []) {
+    const [x, z] = local([src.lng, src.lat]);
+    const t = { x, z, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
+    // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
+    // a block of the town beyond the plan: no-overlap.js)
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
+    if (placed.length % 16 === 0) yield;
+  }
+  const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
+  for (const m of meshes) group.add(m);
+  const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
+
+  const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
+  const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
+  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  /** What is submitted right now. Trees: the triangles of the crowns that show. */
+  const stats = () => {
+    const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
+    const pieceTriangles = [...Object.values(pools), ...Object.values(farPools)].reduce((s, p) => s + p.triangles(), 0);
+    const pieceCalls = [...Object.values(pools), ...Object.values(farPools)].filter((p) => p.count > 0).length;
+    const treeTris = treeTriangles();
+    const treeCalls = kitIn ? Object.values(treePools).filter((t) => t.count > 0).length : meshes.length;
+    return {
+      houses: lots.length,
+      nearHouses: near.houses,
+      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
+      ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
+      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
+      pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
+      vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
+    };
+  };
+
+  group.userData = {
+    uniforms,
+    stats,
+    baseElevation: base,
+    origin: data.origin,
+    local,
+    updateNear,
+    /** True while updateNear waits for its new ring's houses (its time budget ran out): ask for another frame. */
+    nearPending: false,
+    prepareNear,
+    cull,
+    /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
+    grounds: () => ({
+      lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
+      trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y })),
+      far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
+    }),
+    dispose() {
+      clearNear();
+      for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();
+      for (const t of Object.values(treePools)) t.dispose();
+      flagTex.dispose();
+      groundTex.dispose();
+      group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    },
+  };
+  return group;
+}

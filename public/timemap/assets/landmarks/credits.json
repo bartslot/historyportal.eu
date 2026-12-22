@@ -1,0 +1,37 @@
+{
+  "colosseum.glb": {
+    "title": "Colosseum",
+    "author": "Carlos.Maciel",
+    "source": "https://sketchfab.com/3d-models/colosseum-e749705838044be78ced42205f9f9dda",
+    "license": "CC-BY-4.0",
+    "changes": "Textures removed (the map paints it in History Lines colours), merged and quantized with gltf-transform."
+  },
+  "hagia-sophia.glb": {
+    "title": "Hagia Sophia without minarets",
+    "author": "tijmen_h",
+    "source": "https://sketchfab.com/3d-models/none-2acd8f29fa8e47209bdd1e7bf59d802f",
+    "license": "CC-BY-4.0",
+    "changes": "Textures removed (the map paints it in History Lines colours), parts merged by material; wooden window grilles and surfaces hidden from outside removed (237,146 to 27,838 triangles)."
+  },
+  "chinese-hall.glb": {
+    "title": "Chinese ancient building",
+    "author": "LsWaterPipe",
+    "source": "https://sketchfab.com/3d-models/none-dea5596f50ce4235a67b11aa2678fce4",
+    "license": "CC-BY-4.0",
+    "changes": "Textures removed (the map paints it in History Lines colours), parts merged by material and quantized with gltf-transform."
+  },
+  "great-wall.glb": {
+    "title": "Great Wall of China",
+    "author": "ryxng_",
+    "source": "https://sketchfab.com/3d-models/none-0d48b9ba570a4a2a83250d4ab68c8549",
+    "license": "CC-BY-4.0",
+    "changes": "Textures removed (the map paints it in History Lines colours), parts merged by material and quantized with gltf-transform."
+  },
+  "tuscan-temple.glb": {
+    "title": "Tuscan Temple",
+    "author": "wagnerbc",
+    "source": "https://sketchfab.com/3d-models/none-6f718ff3384b4032a067a6e30d1b4514",
+    "license": "CC-BY-4.0",
+    "changes": "Round base removed, columns simplified (51,892 to 12,952 triangles), normals removed and quantized with gltf-transform."
+  }
+}
