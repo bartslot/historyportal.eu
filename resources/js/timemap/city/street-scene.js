@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet } from './house-kit.js';
+import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './house-kit.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
@@ -11,6 +11,7 @@ import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roof
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
 import { planField } from './plan-field.js';
+import { cityIndex, wallClearance, hangCheck } from './no-overlap.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -395,6 +396,21 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       r: Math.max(...polygon.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
     });
   }
+  // Bart 12-22 ("we can't have buildings inside of each other"): every building that stands, in one index (no-overlap.js):
+  // the plan's landmarks, halls and lots (build_plan.py laid those out by the same rule) and the monuments drawn by code
+  // (opts.monuments, the Colosseum). The town beyond the plan, the trees and what hangs on the walls give way to it.
+  const index = cityIndex(data, { monuments: opts.monuments });
+  const tops = new Map(lots.map((l) => [l.lot.id, l.groundY + (l.lot.floors || 2) * FLOOR_H + 3.5]));
+  // a balcony (1.3 m at most) or an awning on a wall hangs only above every building within its reach (lot.clear: wall ->
+  // the height it must stay over; a landmark, a hall or a far block: never)
+  yield;
+  for (const [k, l] of lots.entries()) {
+    if (k % 64 === 63) yield;
+    if (l.lot.hall) continue;
+    const topOf = (it) => tops.get(it.id) ?? Infinity;
+    const clear = wallClearance(l.lot, index, topOf);
+    if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
+  }
   const build = (i, detail, eaves) => {
     const l = lots[i];
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
@@ -544,7 +560,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const blocks = yield* buildFarRoofsSteps(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut, field, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    }, { keepOut, field, index, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
@@ -878,7 +894,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
     const t = { x, z, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
-    if (t.set || !underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2))) placed.push(t);
+    // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
+    // a block of the town beyond the plan: no-overlap.js)
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
     if (placed.length % 16 === 0) yield;
   }
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);

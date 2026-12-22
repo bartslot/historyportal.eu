@@ -12,6 +12,7 @@ import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
 import { createHorizonHills, createClouds } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
+import { amphitheatreFootprint } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
 import * as LOOK from './city/palette.js';
 
@@ -572,7 +573,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const h = st.dem(lng, lat);
       return h === null || h <= 0.5 ? base : h;
     };
-    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn });
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn,
+      // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
+      monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
     // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
     // again a frame later

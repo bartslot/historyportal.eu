@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PLASTER, ROOF } from './palette.js';
 import { MAT } from './wash-material.js';
 import { SKIRT, clampFeet } from './house-kit.js';
+import { FootprintIndex, rank } from './no-overlap.js';
 
 // The town beyond the plan: roofs that carry on to the horizon, as in the look target, where the traced
 // district would otherwise end in bare ground. Not a plan and not history: plain low blocks under hipped
@@ -64,7 +65,8 @@ const DISTRICT = 160;
  * @param {number[][]} centres the plan's houses, local metres [x, z]
  * @param {(x: number, z: number) => number|null} groundY height of the ground at a local point relative to the
  *   scene's base, or null where it is not known (no block is sown there)
- * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>, lowY?: (x: number, z: number) => number|null}} [opts]
+ * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>, lowY?: (x: number, z: number) => number|null, index?: import('./no-overlap.js').FootprintIndex}} [opts]
+ *   index: the buildings already standing (no-overlap.js); the blocks are added to it as they are sown
  *   lowY: the lowest the drawn ground may be at a local point (coarser tiles), relative to the scene's base
  *   field: the plan's distance field (plan-field.js); without it the distance to the hull of `centres`
  * @returns {Array<{positions:Float32Array, normals:Float32Array, colors:Float32Array, heights:Float32Array,
@@ -95,6 +97,9 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   for (const [x, z] of hull) { mx += x / hull.length; mz += z / hull.length; }
   const out = [];
   const H = DISTRICT / 2;
+  // the footprints already standing (no-overlap.js cityIndex): a block gives way to all of them and to the blocks before it
+  const index = opts.index ?? new FootprintIndex();
+  const inWay = (it) => rank(it.source) <= rank('far');
   for (let gx = Math.floor((x0 - reach) / DISTRICT); gx <= Math.ceil((x1 + reach) / DISTRICT); gx++) {
     for (let gz = Math.floor((z0 - reach) / DISTRICT); gz <= Math.ceil((z1 + reach) / DISTRICT); gz++) {
       const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
@@ -118,17 +123,19 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
           while (u < R) {
             k++;
             const seed = gx * 7919 + gz * 104729 + lane * 31 + side * 17;
-            const w = 8 + 6 * hash(seed, k, 5), dp = 9 + 4 * hash(seed, k, 6);
+            let w = 8 + 6 * hash(seed, k, 5), dp = 9 + 4 * hash(seed, k, 6);
             const uc = u + w / 2;
             u += w + (hash(seed, k, 16) < 0.25 ? 0.8 + 2.5 * hash(seed, k, 17) : 0.15);
             // a cross lane: leave it open
             const cu = ((uc - offU) % spU + spU) % spU;
             if (cu < 3.5 + w / 2 || cu > spU - 3.5 - w / 2) continue;
-            const vc = vLane + side * (2.6 + dp / 2);
-            const cx = dcx + ux * uc - uz * vc, cz = dcz + uz * uc + ux * vc;
+            const at = (ww, dq) => {
+              const vc = vLane + side * (2.6 + dq / 2);
+              const x = dcx + ux * uc - uz * vc, z = dcz + uz * uc + ux * vc;
+              return { w: ww, dp: dq, cx: x, cz: z, corners: [[-ww / 2, -dq / 2], [ww / 2, -dq / 2], [ww / 2, dq / 2], [-ww / 2, dq / 2]].map(([p, q]) => [x + ux * p - uz * q, z + uz * p + ux * q]) };
+            };
+            let { cx, cz, corners } = at(w, dp);
             // the footprint inside the district square (the seams between two districts read as their streets)
-            const hw0 = w / 2, hd0 = dp / 2;
-            const corners = [[-hw0, -hd0], [hw0, -hd0], [hw0, hd0], [-hw0, hd0]].map(([p, q]) => [cx + ux * p - uz * q, cz + uz * p + ux * q]);
             if (corners.some(([px, pz]) => Math.abs(px - dcx) > H - 2 || Math.abs(pz - dcz) > H - 2)) continue;
             const d = distTo(cx, cz);
             // step 11: from a few metres off the plan's edge; in a pocket inside the plan's hull only where it is wide
@@ -146,6 +153,12 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
             if (hash(seed, k, 3) < 0.06 + 0.25 * f) continue;           // the odd gap in a row
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
+            // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
+            // Colosseum: opts.index) or in a block sown before it (back to back between two close lanes, 13 m deep
+            // blocks met). Shallower, then narrower too, its front kept on its lane; else none
+            const fit = [at(w, dp), at(w, dp * 0.8), at(w * 0.85, dp * 0.65)].find((v) => !index.overlaps(v.corners, undefined, inWay));
+            if (!fit) continue;
+            ({ w, dp, cx, cz, corners } = fit);
             const g = groundY(cx, cz);
             if (g === null || !Number.isFinite(g)) continue;
             // step 14: the walls down to the lowest ground round the block (they stood on its middle, 1.5 m under it), and
@@ -158,6 +171,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
             const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep);
             blk.d = d;
+            index.add('far', `far${out.length}`, corners);
             out.push(blk);
           }
         }
