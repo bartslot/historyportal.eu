@@ -41,12 +41,12 @@
       "resources/js/scene/meter-inputs/mic.js"
     ]
   },
-  "_QuizOverlay-B0ioXaR6.js": {
-    "file": "assets/QuizOverlay-B0ioXaR6.js",
+  "_QuizOverlay-DoKjtZYP.js": {
+    "file": "assets/QuizOverlay-DoKjtZYP.js",
     "name": "QuizOverlay",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_i18n-DoByrmTl.js"
     ]
   },
@@ -66,8 +66,8 @@
       "_team-colours-JOtUsqOj.js"
     ]
   },
-  "_TextOverlayLayer-udNnF7yG.js": {
-    "file": "assets/TextOverlayLayer-udNnF7yG.js",
+  "_TextOverlayLayer-B3H60Wlt.js": {
+    "file": "assets/TextOverlayLayer-B3H60Wlt.js",
     "name": "TextOverlayLayer",
     "isDynamicEntry": true,
     "imports": [
@@ -75,7 +75,7 @@
       "_comic-america-DKlp7hw_.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
-      "_big-countdown-DAKigfDp.js"
+      "_big-countdown-C0H4G3xX.js"
     ]
   },
   "_alpha-mask-C1RIm4VB.js": {
@@ -94,8 +94,8 @@
       "_vite-helpers-DqutJMZx.js"
     ]
   },
-  "_big-countdown-DAKigfDp.js": {
-    "file": "assets/big-countdown-DAKigfDp.js",
+  "_big-countdown-C0H4G3xX.js": {
+    "file": "assets/big-countdown-C0H4G3xX.js",
     "name": "big-countdown",
     "imports": [
       "_vite-helpers-DqutJMZx.js",
@@ -104,7 +104,7 @@
       "_easing-HS2C6-zA.js"
     ],
     "dynamicImports": [
-      "_engine-4xlfdp72.js"
+      "_engine-D88htyHM.js"
     ]
   },
   "_border-sweep-x64xK7di.js": {
@@ -138,17 +138,22 @@
     "file": "assets/dom-DByCrY2T.js",
     "name": "dom"
   },
+  "_earcut-CLHqjTcc.js": {
+    "file": "assets/earcut-CLHqjTcc.js",
+    "name": "earcut"
+  },
   "_easing-HS2C6-zA.js": {
     "file": "assets/easing-HS2C6-zA.js",
     "name": "easing"
   },
-  "_engine-4xlfdp72.js": {
-    "file": "assets/engine-4xlfdp72.js",
+  "_engine-D88htyHM.js": {
+    "file": "assets/engine-D88htyHM.js",
     "name": "engine",
     "isDynamicEntry": true,
     "imports": [
       "_vite-helpers-DqutJMZx.js",
       "_babylon-0CLL6keC.js",
+      "_earcut-CLHqjTcc.js",
       "_water-DnxkwYWx.js",
       "_puppet-sheet-B0KaX9MG.js",
       "_config-DwQUN7uY.js",
@@ -329,7 +334,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DkB2U-kh.js",
+    "file": "assets/app-D014TsQP.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -401,7 +406,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-yLswcAyl.js",
+    "file": "assets/index-kEljFK0C.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -420,7 +425,7 @@
       "_sail-clip-B_oWBb92.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_ambient-CnaWjG1w.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
@@ -451,7 +456,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-CgqI7M_G.js",
+    "file": "assets/cutout-dialog-JVRDyvDC.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -502,7 +507,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-Q-IOgChF.js",
+    "file": "assets/lesson-map-BtTKj5dX.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -520,7 +525,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-DSwJe-uN.js",
+    "file": "assets/lesson-player-BTObLgYA.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -533,7 +538,7 @@
       "_sail-clip-B_oWBb92.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
       "_progress-store-fwFt4ANk.js",
@@ -555,11 +560,11 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
-      "_TextOverlayLayer-udNnF7yG.js",
+      "_TextOverlayLayer-B3H60Wlt.js",
       "resources/js/scene/TeamHud.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
-      "_QuizOverlay-B0ioXaR6.js",
+      "_QuizOverlay-DoKjtZYP.js",
       "_TeamGame-vmhviVB1.js",
       "resources/js/caravan/board/index.js",
       "_PowerMeter-Dow5Rkr6.js",
@@ -593,13 +598,13 @@
     ]
   },
   "resources/js/scene/ArtworkOverlay.js": {
-    "file": "assets/ArtworkOverlay-BrhDs_qR.js",
+    "file": "assets/ArtworkOverlay-3dWWD5gS.js",
     "name": "ArtworkOverlay",
     "src": "resources/js/scene/ArtworkOverlay.js",
     "isDynamicEntry": true,
     "imports": [
       "_scene-links-BX8uJZ6_.js",
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_i18n-DoByrmTl.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
@@ -612,12 +617,12 @@
     ]
   },
   "resources/js/scene/ParallaxScene.js": {
-    "file": "assets/ParallaxScene-QW0wZ8xn.js",
+    "file": "assets/ParallaxScene-DzBzzMsc.js",
     "name": "ParallaxScene",
     "src": "resources/js/scene/ParallaxScene.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -630,7 +635,7 @@
     ]
   },
   "resources/js/scene/SplitStage.js": {
-    "file": "assets/SplitStage-DueEHGdj.js",
+    "file": "assets/SplitStage-DSk7mI6q.js",
     "name": "SplitStage",
     "src": "resources/js/scene/SplitStage.js",
     "isDynamicEntry": true,
@@ -639,7 +644,7 @@
       "_i18n-DoByrmTl.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_BalloonLayer-C-gpfOdZ.js",
-      "_big-countdown-DAKigfDp.js",
+      "_big-countdown-C0H4G3xX.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -691,15 +696,15 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-9piRVO01.js",
+    "file": "assets/index-DVCOlfZg.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-DAKigfDp.js",
-      "_QuizOverlay-B0ioXaR6.js",
+      "_big-countdown-C0H4G3xX.js",
+      "_QuizOverlay-DoKjtZYP.js",
       "_i18n-DoByrmTl.js",
-      "_TextOverlayLayer-udNnF7yG.js",
+      "_TextOverlayLayer-B3H60Wlt.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/avatar-3d.js",
@@ -790,14 +795,15 @@
     "isDynamicEntry": true
   },
   "resources/js/scene/stage25d/splat-reveal.js": {
-    "file": "assets/splat-reveal-CyH9wdoX.js",
+    "file": "assets/splat-reveal-Czb89mRj.js",
     "name": "splat-reveal",
     "src": "resources/js/scene/stage25d/splat-reveal.js",
     "isDynamicEntry": true,
     "imports": [
       "_babylon-0CLL6keC.js",
-      "_engine-4xlfdp72.js",
+      "_engine-D88htyHM.js",
       "_vite-helpers-DqutJMZx.js",
+      "_earcut-CLHqjTcc.js",
       "_water-DnxkwYWx.js",
       "_scene-animation-C_juPhwG.js",
       "_easing-HS2C6-zA.js",
@@ -825,7 +831,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-DOgX-eyk.js",
+    "file": "assets/recorder-xGWzqWfv.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -876,7 +882,7 @@
     ]
   },
   "resources/js/timemap/map-landmarks.js": {
-    "file": "assets/map-landmarks-DV_jBlWD.js",
+    "file": "assets/map-landmarks-DHRdVkIR.js",
     "name": "map-landmarks",
     "src": "resources/js/timemap/map-landmarks.js",
     "isDynamicEntry": true,
@@ -884,6 +890,7 @@
       "node_modules/three/build/three.module.js",
       "_GLTFLoader-Cx-cYDhM.js",
       "_maplibre-compat-DILjYZnq.js",
+      "_earcut-CLHqjTcc.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/lesson-map.js",
       "_map-chart-C0PXYa8d.js",
@@ -914,7 +921,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-BbdoivEH.js",
+    "file": "assets/voyage-tour-BsizG6PB.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,

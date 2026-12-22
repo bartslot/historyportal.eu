@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HAZE, SHADE_WARM, sunDir } from './palette.js';
+import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -63,6 +63,7 @@ export const createCityUniforms = () => ({
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
+  uFlat: { value: new THREE.Vector2(PAPER_WASH.lift, PAPER_WASH.sat) },   // the flat look: light let through the pigment, and how much colour it keeps
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -143,6 +144,7 @@ uniform vec3 uSunDir;
 uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
 uniform vec3 uEye;
+uniform vec2 uFlat;
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
@@ -173,6 +175,11 @@ float vnoise(vec2 p) {
 // ---- the relief of a near roof ----------------------------------------------------------------------------
 // Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
 // ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
+const float POOL_M = ${PIGMENT_POOL.size.toFixed(2)};   // pigment pooling (palette.js)
+const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
+const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
+const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
+const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 const float ROUND = ${TILE_ROUND.toFixed(3)};
 const float LIP = ${TILE_LIP.toFixed(3)};
 // which tile lies at t (its column and course), and where in it: q.x -0.5..0.5 across, q.y 0 at its lower end
@@ -257,15 +264,17 @@ vec3 tileRelief(vec2 t0, vec2 dir, vec3 L, vec2 perM, vec2 fw, vec3 base) {
   clay *= 1.0 + 0.22 * mott;
   clay *= 1.0 - 0.16 * smoothstep(0.55, 1.0, q.y);                    // dirt washed down against the tile above
 
-  float dark = 0.38 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.32 * shadow;
+  // 12-21 flat look (Astra: "each tile catches light like a little plastic cylinder"): about half the light and shade on the
+  // rounds it had, so the pen's arcs and the clay's firing carry the tiles, not the light (Bart 12-21 still wants each tile to read)
+  float dark = 0.2 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.24 * shadow;
   vec3 c3 = clay * mix(vec3(1.0), vec3(0.58, 0.42, 0.36), clamp(dark * 1.7, 0.0, 1.0));
-  c3 *= 1.0 + 0.16 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
-  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.85 * smoothstep(0.62, 0.95, depth));   // the channel
+  c3 *= 1.0 + 0.04 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
+  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.6 * smoothstep(0.62, 0.95, depth));   // the channel
   vec3 pen3 = vec3(0.075, 0.042, 0.028);
   float mPx = ${TILE_W.toFixed(2)} * fw.x;                                   // metres to a pixel
   float edge = 1.0 - smoothstep(0.6 * mPx, 1.9 * mPx, graze);        // just past the back of a round: its outline
   float penSee = smoothstep(5.0, 12.0, min(1.0 / fw.x, 1.4 / fw.y));
-  c3 = mix(c3, pen3, mix(0.55, 0.88, penSee) * max(cliff, 0.85 * edge));   // the arc of each lower end, in ink
+  c3 = mix(c3, pen3, mix(0.82, 0.96, penSee) * max(cliff, 0.9 * edge));   // the arc of each lower end, in ink (12-21 flat look: the pen draws the tiles now the light does less, 0.55)
   float px = 1.0 / max(fw.x, fw.y);
   float cr = tileCrack(id, q);
   c3 = mix(c3, pen3, (0.45 + 0.3 * k.x) * smoothstep(16.0, 34.0, px) * (1.0 - smoothstep(0.25, 0.7 + 0.5 * k.y, cr * px)));
@@ -316,9 +325,9 @@ void main() {
     // Bart 12-21: more depth and more difference in the tiles: a rounder barrel, a deeper shadow under each lip, and
     // the clay varying tile to tile and in patches of a few metres (older, sun-bleached or newly laid tiles)
     float tilePatch = vnoise(vRuv * 0.35 + 7.0) - 0.5;
-    col *= 1.0 + seeU * (0.26 * barrel - 0.12) + see * 0.24 * tint;
+    col *= 1.0 + seeU * (0.12 * barrel - 0.06) + see * 0.24 * tint;   // 12-21 flat look: a flatter barrel (0.26)
     col *= 1.0 + 0.16 * tilePatch;
-    col *= 1.0 + see * 0.06 * rise * barrel;                                      // a glint on the round
+    col *= 1.0 + see * 0.02 * rise * barrel;                                      // a glint on the round
     // the fired clay: some tiles a deeper red, some paler and yellower
     col *= mix(vec3(1.0), vec3(1.0 + 0.12 * tint2, 1.0 - 0.15 * tint2, 1.0 - 0.21 * tint2), see);
     col *= mix(vec3(1.0), vec3(1.0 + 0.06 * tilePatch, 1.0 - 0.05 * tilePatch, 1.0 - 0.12 * tilePatch), 1.0);
@@ -327,6 +336,14 @@ void main() {
     vec3 pen = col * vec3(0.30, 0.20, 0.15);
     col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
     col = mix(col, pen, inkSee * 0.78 * stroke);
+    // 12-21 (Bart: tiles on every roof slope): where a tile is too small for its arc (under 6-12 px), the pen still draws
+    // the courses as fine lines along the slope while a course is 2.5 px or more, and the joints while a tile is 3 px or
+    // more, as the target draws a roof across the street: a grid of rows, never a flat peach panel. Each by its own size on
+    // screen, with a hair-wide smoothstep, so it fades out before it could shimmer.
+    float courseSee = smoothstep(2.5, 5.0, 1.0 / fw.y) * (1.0 - inkSee);
+    float jointSee = smoothstep(3.0, 7.0, 1.0 / fw.x) * (1.0 - inkSee);
+    col = mix(col, col * vec3(0.5, 0.36, 0.3), courseSee * 0.5 * stroke);
+    col = mix(col, col * vec3(0.55, 0.4, 0.33), jointSee * 0.35 * joint);
     // a slope seen at a sharp angle squeezes its courses under a pixel long before its columns: the joints up the
     // slope and the barrels then still show, by their own width on screen, and the squeezed courses leave their tone
     float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
@@ -428,14 +445,15 @@ void main() {
     col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(60.0, 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
   }
 
+  float farPen = 0.0;
   if (vMat > 8.5 && vMat < 10.5) {
     // the far town's blocks (far-roofs.js): the pen round each face, a hair wide, fading as a face gets small
     vec3 b = abs(vMat - 9.0) < 0.5 ? vec3(min(vRuv.x, 1.0 - vRuv.x), min(vRuv.y, 1.0 - vRuv.y), 1e3) : vec3(vRuv, 1.0 - vRuv.x - vRuv.y);
     vec3 fwb = max(fwidth(b), vec3(1e-5));
     vec3 dpx = b / fwb;
-    float pe = 1.0 - smoothstep(0.3, 1.0, min(dpx.x, min(dpx.y, dpx.z)));
-    float big = smoothstep(2.5, 7.0, 1.0 / max(fwb.x, fwb.y));
-    col = mix(col, col * vec3(0.42, 0.33, 0.27), 0.75 * pe * big);
+    float pe = 1.0 - smoothstep(0.55, 1.35, min(dpx.x, min(dpx.y, dpx.z)));   // 12-21: a firmer hair (0.3-1.0 px), as the town inside the plan
+    float big = smoothstep(0.7, 3.5, 1.0 / max(fwb.x, fwb.y));   // 12-21 (Astra round 3, 6): the pen stays on the far blocks longer (2.5-7, then 1.5-5), so the town beyond the plan is drawn as the town inside it, fading out gradually
+    farPen = 0.85 * pe * big;   // laid on after the haze (below): under it the far town's pen faded to nothing   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
@@ -482,7 +500,8 @@ void main() {
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
-  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.75 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
+  // 12-21 flat look: a wall in shade is a light step under the lit one (Astra: 91-94 %), as the target leaves its walls paper
+  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.5 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
   if (wall) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
@@ -517,15 +536,20 @@ void main() {
     if (band) {
       // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
       // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
-      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), plasterish);
-      float bsp = 0.5 * exp2(floor(log2(max(dist, 8.0) / 16.0)));
+      col *= mix(vec3(1.0), vec3(0.88, 0.81, 0.71), 0.4 * plasterish);   // Astra round 5: the soft band 60 % lighter, the strokes carry it
+      float bsp = 0.36 * exp2(floor(log2(max(dist, 8.0) / 16.0)));   // 12-21 (Astra round 7): denser (0.5)
       float bc = (along * 0.8 + vWorld.y) / bsp;
       float bw = max(fwidth(bc), 1e-5);
       float bpx = (0.5 - abs(fract(bc) - 0.5)) / bw;                  // pixels to the stroke's middle
       float bline = 1.0 - smoothstep(0.7, 1.6, bpx);                   // a stroke a good 2 px wide: whole, never a row of dots
-      float keep = step(0.45, hash(vec2(floor(bc + 0.5), 5.7)));       // one stroke in two, at random
-      float bsee = smoothstep(14.0, 20.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
-      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.22 * bline * keep * bsee * plasterish);
+      float sid = floor(bc + 0.5);
+      float keep = step(0.18, hash(vec2(sid, 5.7)));                    // most strokes (one in two was too sparse once short)
+      // 12-21 (Astra round 4, contact hatching): short strokes, each its own length (6-18 px near), set off along the band
+      // like a hand's, rather than one ruled line the whole width of the wall
+      float sAlong = (along - 0.8 * vWorld.y) / (bsp * 3.2) + hash(vec2(sid, 9.1)) * 7.0;
+      keep *= step(fract(sAlong), 0.45 + 0.4 * hash(vec2(sid, floor(sAlong) + 3.3)));
+      float bsee = smoothstep(6.0, 10.0, 1.0 / bw) * (1.0 - smoothstep(90.0, 160.0, dist));
+      col = mix(col, col * vec3(0.62, 0.52, 0.42), 0.55 * bline * keep * bsee * plasterish);   // 12-21 (Astra round 3): the hatching under the eaves from further off (14-20 px a stroke) and darker (0.22)
     }
     col = mix(col, col * vec3(0.34, 0.25, 0.18), 0.85 * hatch);
     // near: the odd crack in old plaster. Step 10: a crack is a short pen stroke of three kinked segments (a metre or so),
@@ -596,8 +620,35 @@ void main() {
     col *= 1.0 - gsee * smoothstep(0.52, 0.85, gr) * (0.035 + 0.11 * darkness);
   }
 
+  // 12-21 (Astra round 3, look-shaders.js stains + dark pigment, ported per material): the wash is not even. In patches of a
+  // few metres it ran thinner (paper shows through) or went on thicker (the same hue deeper and a little richer), anchored on
+  // the face's own plane so it stays put as the camera moves; gone where a patch would be under a few pixels (far: calm tone)
+  if (!leaf) {
+    vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
+    float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
+    float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;
+    // Astra round 4, "make watercolour visibly uneven": two finer layers over the 5 m patches (1.5 m and 0.3 m, each only
+    // while it is a few pixels), and the wash's tone itself varies with them, +-8 % on a wall, +-12 % on a roof
+    vec2 pq2 = pq * (POOL_M / 1.5), pq3 = pq * (POOL_M / 0.3);
+    float s2 = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq2)), 1e-5)), s3 = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq3)), 1e-5));
+    float tone = 0.55 * pn + 0.3 * s2 * (vnoise(pq2 + 41.0) - 0.5) + 0.15 * s3 * (vnoise(pq3 + 7.7) - 0.5);
+    col *= 1.0 + psee * (wall ? POOL_TONE_WALL : POOL_TONE_ROOF) * 2.4 * tone;
+    col += (1.0 - col) * psee * POOL_LIFT * smoothstep(0.04, 0.3, pn);
+    vec3 deeper = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), col, 1.25) * 0.8;
+    col = mix(col, clamp(deeper, 0.0, 1.0), psee * POOL_DEEP * smoothstep(0.04, 0.3, -pn) * 4.0);
+  }
+
+  // Bart 12-21, "the preferred flat look": a transparent wash on white paper. The colour loses a little of its strength and
+  // the paper shows through the lights (not the pen and the deep shade: a dark stays a dark), so the town reads as the
+  // target's pale cream and peach instead of a rendered beige and brick.
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, uFlat.y);
+  col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   col = mix(col, uHazeCol, haze * 0.85);
+  // 12-21 (Astra round 6): the far town's pen over the haze, only a little lighter in it, so the town beyond the plan stays
+  // drawn and fades out gradually instead of turning into pale boxes at the plan's edge
+  col = mix(col, col * vec3(0.5, 0.4, 0.33), farPen * (1.0 - 0.45 * haze));
   // and the paper itself: a fine tooth and a softer cloud, fixed to the sheet (the screen), as a painting's paper is
   vec2 sp = gl_FragCoord.xy;
   col *= 1.0 + 0.012 * (vnoise(sp * 0.4) - 0.5) + 0.025 * (vnoise(sp * 0.06 + 11.0) - 0.5);   // step 10: a finer tooth (0.03 read as stipple)

@@ -1,7 +1,7 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { planField } from './plan-field.js';
-import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, INK, PLASTER, ROOF } from './palette.js';
+import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -58,6 +58,35 @@ export function pavingPattern(size = 512, cells = 20) {   // step 8: 20 stones a
  * @param {number} [size] pixels each way @param {number} [plots] plots each way
  * @returns {{width:number, height:number, data:Uint8Array}}
  */
+/**
+ * 12-21 (Astra, "draw the shadows"): pen hatching for the painted shadows, so a shadow reads drawn rather than a flat grey
+ * shape: fine diagonal strokes on transparency, each a little uneven in weight. 45 degrees so the tile repeats seamlessly.
+ */
+export function hatchPattern(size = 128, pitch = 8) {
+  // Astra round 4: "perfectly parallel, evenly spaced hatch lines look mechanically printed": each stroke now wanders a
+  // little sideways, swells and thins, and some break off, as a hand's strokes do (seeded, so the tile is the same each load)
+  let s = 4211;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const n = (2 * size) / pitch, strokes = Array.from({ length: n }, () => ({
+    shift: (rand() - 0.5) * 2.4, wave: 0.6 + rand() * 0.9, ph: rand() * 6.283, w: 0.6 + rand() * 0.55,
+    gap: rand() < 0.45 ? rand() * size : -1, gapLen: 6 + rand() * 14,
+  }));
+  const ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const d = (x + y) % (2 * size), k = Math.floor(d / pitch) % n, st = strokes[k];
+    const along = (x - y + size) % size;   // position along the stroke, periodic in the tile
+    const off = st.shift + 0.9 * Math.sin((along / size) * 6.283 * 2 + st.ph) * st.wave;
+    const u = (d % pitch) - 1 - off;
+    const broken = st.gap >= 0 && ((along - st.gap + size) % size) < st.gapLen;
+    const weight = st.w * (0.75 + 0.25 * Math.sin((along / size) * 6.283 * 3 + st.ph * 2));
+    const a = broken ? 0 : Math.max(0, 1 - Math.abs(u) / 1.1) * weight;
+    const o = (y * size + x) * 4;
+    for (let c = 0; c < 3; c++) data[o + c] = ink[c];
+    data[o + 3] = Math.round(255 * Math.min(1, a));
+  }
+  return { width: size, height: size, data };
+}
+
 export function gardenPattern(size = 256, plots = 4) {
   let s = 9071;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
@@ -324,10 +353,16 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
   // the shadows' fill comes cut in squares (plan.json since step 8), their soft edge from the whole outline (shadow_edge)
   const shadowEdge = { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };
   add('shadows', [
-    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': fadeIn(0.38), 'fill-antialias': false } },
+    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
     ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
   add('shadow_edge', shadowEdge);
+  if (data.shadows) {   // 12-21: the shadow wash lighter, and hatched over it in pen (from the street views; far it would be grain)
+    if (!map.hasImage('m0-hatch')) map.addImage('m0-hatch', hatchPattern(), { pixelRatio: 2 });
+    map.addLayer({ id: 'm0-shadows-hatch', source: 'm0-shadows', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-hatch',
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, SHADOW_HATCH], 'fill-antialias': false } }, before);
+    ids.push('m0-shadows-hatch');
+  }
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.

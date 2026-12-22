@@ -204,7 +204,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const trunkCol = new THREE.Color(TREE_TRUNK);
 
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
-  const edges = [], openings = [], features = [];
+  const edges = [], openings = [], features = [], protrusions = [];
+  // no-overlap.js: what hangs on a wall (a balcony, an awning) never reaches into another building. lot.clear (street-scene.js
+  // wallClearance): the walls with a building within reach, and the height it stands to; lot.hang(ring, y), when given,
+  // looks at the very piece (its footprint and its lowest point) instead of the whole wall
+  const hangs = (w, y, ring) => {
+    if (!lot.clear || lot.clear[w.i] === undefined || lot.clear[w.i] <= y) return true;
+    return lot.hang ? lot.hang(ring, y) : false;
+  };
   const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [], bushA: [], bushB: [], smallTree: [] };
   let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
   const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
@@ -277,7 +284,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     if ((cx - (a[0] + b[0]) / 2) * nx + (cz - (a[1] + b[1]) / 2) * nz > 0) { nx = -nx; nz = -nz; }
     const out = [nx, 0, nz];
     // s metres along the edge, y up, o metres out of the wall (negative: into the house)
-    return { len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
+    return { i, len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
   };
   const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) =>
     quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade, mat);
@@ -347,6 +354,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
     const bw = clamp(bw0, 2, w.len - 1), mid = clamp((w.len / bays) * (k + 0.5), bw / 2 + 0.3, w.len - bw / 2 - 0.3);
     const s0 = mid - bw / 2, s1 = mid + bw / 2, yb = groundY + f * FLOOR_H + 0.25, T = 0.14, RH = 0.95;
+    // no-overlap.js: nothing hung on a wall reaches into another building (lot.clear: wall -> the height under which a
+    // neighbour stands within reach of it, street-scene.js); the draws for it were taken, so nothing else changes
+    const hung = [w.at(s0, 0, 0), w.at(s1, 0, 0), w.at(s1, 0, D), w.at(s0, 0, D)].map((p) => [p[0], p[2]]);
+    if (!hangs(w, yb - 0.75, hung)) return;
+    protrusions.push({ wall: w.i, kind: 'balcony', y0: yb - 0.75, ring: hung });
     holes.push({ s0: mid - 0.5, s1: mid + 0.5, y0: yb + T, y1: Math.min(yb + T + 2.0, eaveY - BAND), depth: 0.25, back: dark });
     if (detail) {
       // near: the door is a recess, the balcony is built of the kit's box (deck, posts, rails, X braces, brackets)
@@ -540,9 +552,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // a faded linen awning over some shop mouths
       // (step 8: only one in three of those drawn: from above they hid the mouths, and read as floating panels, Astra 64)
       const linen = op.kind === 'taberna' && rand() < (lot.shops ? 0.28 : 0.12) ? LINEN[Math.floor(rand() * LINEN.length)] : null;
-      if (linen && randA() < 0.35) {
+      const hung = linen ? [w.at(op.s0 - 0.1, 0, 0), w.at(op.s1 + 0.1, 0, 0), w.at(op.s1 + 0.1, 0, 0.8), w.at(op.s0 - 0.1, 0, 0.8)].map((p) => [p[0], p[2]]) : null;
+      if (linen && randA() < 0.35 && hangs(w, openTop + archRise - 0.3, hung)) {
         const c = new THREE.Color(linen);
         const ya = openTop + archRise + 0.3;
+        protrusions.push({ wall: w.i, kind: 'awning', y0: ya - 0.6, ring: hung });
         // short and steep, so the shop mouth under it still shows from above
         quad(w.at(op.s0 - 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya - 0.6, 0.8), w.at(op.s0 - 0.1, ya - 0.6, 0.8), UP, c, 0, MAT.plaster);
         ink(w.at(op.s0 - 0.1, ya - 0.6, 0.8), w.at(op.s1 + 0.1, ya - 0.6, 0.8), 'side');
@@ -946,15 +960,35 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     }
   };
 
-  const column = (u, v, yb, yt, s, colour) => {
-    const h = s / 2;
+  // A column. Far: a square post (8 triangles). Near (Bart 12-22: "where are the rounded pillars?"): a round shaft of
+  // eight faces, so the wash shades it round, on a square plinth and under a square capital, as the look target's
+  // Tuscan columns round a court; the pen draws the plinth and the capital, and the shaft's two outer edges as seen
+  // across the court.
+  const box = (u, v, yb, yt, h, colour, inked, lid = true) => {
     const c = [[-h, -h], [h, -h], [h, h], [-h, h]];
     for (let i = 0; i < 4; i++) {
       const [p, q] = [c[i], c[(i + 1) % 4]];
       const out = sub(P(u + (p[0] + q[0]) / 2, v + (p[1] + q[1]) / 2, 0), P(u, v, 0));
       quad(P(u + p[0], v + p[1], yb), P(u + q[0], v + q[1], yb), P(u + q[0], v + q[1], yt), P(u + p[0], v + p[1], yt), out, colour, 0.25);
-      if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
+      if (inked) ink(P(u + p[0], v + p[1], lid ? yt : yb), P(u + q[0], v + q[1], lid ? yt : yb), 'fine');   // a plinth's top, a capital's foot (its top would show through the tiles)
     }
+    if (lid) quad(P(u - h, v - h, yt), P(u - h, v + h, yt), P(u + h, v + h, yt), P(u + h, v - h, yt), UP, colour, 0.25);
+  };
+  const column = (u, v, yb, yt, s, colour) => {
+    if (!detail) { box(u, v, yb, yt, s / 2, colour, false); return; }
+    const r = s / 2, plinth = 0.22, cap = 0.24, N = 8;
+    box(u, v, yb, yb + plinth, r * 1.35, colour, true);
+    box(u, v, yt - cap, yt, r * 1.4, colour, true, false);
+    const y0 = yb + plinth, y1 = yt - cap;
+    for (let i = 0; i < N; i++) {
+      const a0 = ((i + 0.5) / N) * Math.PI * 2, a1 = ((i + 1.5) / N) * Math.PI * 2, am = (a0 + a1) / 2;
+      const p = [Math.cos(a0) * r, Math.sin(a0) * r], q = [Math.cos(a1) * r, Math.sin(a1) * r];
+      const out = sub(P(u + Math.cos(am), v + Math.sin(am), 0), P(u, v, 0));
+      quad(P(u + p[0], v + p[1], y0), P(u + q[0], v + q[1], y0), P(u + q[0], v + q[1], y1), P(u + p[0], v + p[1], y1), out, colour, 0.25);
+    }
+    // the shaft's outline: the pen takes its two sides across v, as the house is seen from its street
+    ink(P(u, v - r * 1.02, y0), P(u, v - r * 1.02, y1), 'fine');
+    ink(P(u, v + r * 1.02, y0), P(u, v + r * 1.02, y1), 'fine');
   };
   // A garden bush or small tree: a placement of a drawn plant (foliage.js), near or far.
   const shrub = (u, v, r, h) => {
@@ -1158,6 +1192,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       type,
       openings,
       features,
+      protrusions,
     };
   }
 }

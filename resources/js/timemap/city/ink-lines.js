@@ -36,9 +36,10 @@ varying float vT;        // 0..1 along the edge
 varying float vLenW;     // the edge's length in metres (the pen's pressure and wobble are laid along it, so they hold still)
 varying float vLenPx;    // its length on screen
 varying float vSeed;
-varying float vWob;      // how far the line may wander, pixels (near only)
+varying float vWob;      // how far the line may wander, pixels
+varying float vWt;       // the edge class's weight (INK_WEIGHTS): under 1, a secondary stroke the pen may lift off
 void main() {
-  vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0;
+  vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0; vWt = aWeight;
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   #endif
@@ -74,8 +75,11 @@ void main() {
   // with a pressure that swells and thins along the edge, thin ends, a slight wander and, near, a short overshoot at the
   // corners, as a hand draws (all laid along the edge in metres, so a line holds still as the eye moves)
   float nearK = 1.0 - smoothstep(60.0, 220.0, uMPerW > 0.0 ? w * uMPerW : 1e4);
-  float wob = 0.55 * nearK * clamp(width, 0.6, 2.2);
-  float halfQ = width * 0.5 + wob + 1.0;
+  // 12-21 (Ink Lab pen, InkDrawEngine.js: wobble 0.8-1.4 px): about a pixel of wander at every distance (was near only)
+  // Astra round 5: on small buildings far off the wobble serrated the roofs: it now goes with the edge's length on screen
+  // (0.2 px on a short one, about 0.9 px on a long one)
+  float wob = mix(0.2, 0.9, smoothstep(15.0, 120.0, len)) * mix(0.8, 1.0, nearK);
+  float halfQ = width * 1.35 * 0.5 + wob + 1.0;   // room for the pen's swell (+35 %)
   float over = nearK * 1.6;
   vec2 off = nrm * position.y * halfQ + dir * (t * 2.0 - 1.0) * (width * 0.5 + over);
   vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + 2.0 * over; vWob = wob;
@@ -106,17 +110,30 @@ varying float vLenW;
 varying float vLenPx;
 varying float vSeed;
 varying float vWob;
+varying float vWt;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
   float ph = vT * vLenW;                                   // metres along the edge
-  float pr = 0.85 + 0.08 * sin(ph * 1.7 + vSeed * 6.283) + 0.05 * sin(ph * 4.3 + vSeed * 19.0);   // the pen's pressure (step 10: half the swell)
+  // 12-21, the Ink Lab pen (InkDrawEngine.js _makeStroke) laid along the edge in metres, so it holds still as the eye moves:
+  // the width jitters +-35 % (two waves, as its nW), the pen comes down firm and lifts lighter (startW 90 %, endW 55 %; which
+  // end is the start is the stroke's own), the ends taper to a point, and a secondary stroke sometimes lifts off mid-way
+  float nW = (sin(ph * 1.7 + vSeed * 6.283) + 0.5 * sin(ph * 4.3 + vSeed * 19.0)) / 1.5;
+  float pr = 1.0 + mix(0.1, 0.3, smoothstep(15.0, 120.0, vLenPx)) * nW;   // jitter +-10 % short, +-30 % long (Astra round 5)
+  float dirT = vSeed > 0.5 ? vT : 1.0 - vT;
+  float prof = mix(0.95, vWt < 0.99 ? 0.62 : 0.82, smoothstep(0.0, 1.0, dirT));   // the silhouettes keep more of their weight (a roof sits on its wall)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
-  float taper = mix(0.5, 1.0, smoothstep(0.0, 5.0, endPx));
-  float hw = max(0.4, vHalf * pr * taper);
+  float taper = mix(0.3, 1.0, smoothstep(0.0, 7.0, endPx));
+  float hw = max(0.35, vHalf * pr * prof * taper);
   float wander = vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
+  // a pen lift: on about a third of the secondary strokes, a short gap (5-7 % of their length) away from the ends, so
+  // corners stay joined (Astra round 4: "randomly interrupt 4-7 % of secondary strokes, keep corners connected")
+  if (vWt < 0.99 && fract(vSeed * 7.31) < 0.35) {
+    float gc = fract(vSeed * 3.77) * 0.5 + 0.25;
+    if (abs(vT - gc) < 0.03 && endPx > 6.0) discard;
+  }
   float cov = 1.0 - smoothstep(hw - 0.55, hw + 0.55, abs(vAcross - wander));
-  float a = uOpacity * vFade * cov * (0.86 + 0.14 * pr);
+  float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0));
   if (a <= 0.003) discard;
   gl_FragColor = vec4(uInk, a);
   #include <colorspace_fragment>
