@@ -39,6 +39,7 @@ from shapely.prepared import prep
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import citygen as cg  # noqa: E402
+import no_overlap as no  # noqa: E402
 from citygen import KERB, poly_only  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -387,6 +388,28 @@ def build(fc, proj, seed):
             trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
                               height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
         del late_set
+    # Bart 12-22 ("we can't have buildings inside of each other"): the one rule over everything laid out above
+    # (scripts/city/no_overlap.py): landmarks > halls > lots > courts > back houses, a lot that overlaps one before it is cut
+    # back or dropped, nothing else moves; then no tree stands in a building (the gardens of the terrace and the precinct
+    # had planted 114 inside the Temple of Claudius and the Baths of Trajan). A set tree keeps its place (it was put there).
+    nidx, nrep = no.enforce(lots, marks)
+    if nrep:
+        for l in lots:
+            r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
+            l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+        cg.find_shared(lots)
+        cg.find_tight(lots)
+        houses = unary_union([Polygon(l['ring']) for l in lots])
+        for src, lid, what, hits in nrep:
+            print(f'no-overlap: {src} {lid} {what} ({", ".join(f"{s} {i} {a:.2f} m2" for s, i, a in hits)})', file=sys.stderr)
+    open_names = no.enclosures(marks, unary_union([sq, gd]))
+    n_tree = len(trees)
+    trees[:] = [t for t in trees if t.get('set') or not no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
+    if len(trees) != n_tree:
+        print(f'no-overlap: {n_tree - len(trees)} trees stood in a building, left out', file=sys.stderr)
+    left_over = no.check(lots, marks)
+    if left_over:
+        sys.exit(f'no-overlap: {len(left_over)} footprints still overlap: {left_over[:8]}')
     # step 12: the scarps and unknown ground the plan keeps free (keep_out) were left bare, the pale paper showing through
     # as a white patch among the yards (Mac step 10, mid view, the Carinae scarp north of the Colosseum): painted with the
     # gardens' wash, as a grown-over slope, its outline wandering as the kitchen gardens' do
