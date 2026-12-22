@@ -72,6 +72,9 @@ final class DashboardController extends Controller
             ->latest('updated_at')
             ->first();
 
+        // A series is one card; its episodes do not also stand loose on the shelves.
+        [$seriesCards, $loose] = \App\Models\Series::splitLibrary($lessons);
+
         return view('teacher.dashboard', [
             'continueLesson' => $continueLesson,
             'classCount' => $classCount,
@@ -81,7 +84,8 @@ final class DashboardController extends Controller
             'lessonLimit' => self::LESSON_LIMIT,
             'narrator' => Narrator::active()->first(),
             'results' => $this->resultSummary($scores),
-            'shelves' => $catalog->placeShelves($lessons),
+            'shelves' => $catalog->placeShelves($loose),
+            'seriesCards' => $seriesCards,
         ]);
     }
 
