@@ -21,3 +21,13 @@ ordinary houses towards the monument, houses filling the lower two thirds, a thi
 | isfahan | 1650 | Maidan-i Shah with the Shah Mosque (blue dome, turned iwan, two pairs of minarets), Ali Qapu, Lotfollah dome | mud brick, 1-2 floors round courts, flat and small vaulted roofs, wind towers few | plane trees and poplars in rows, water channels | green lawns and modern fountain on the square |
 | venice | 1500 | the wooden Rialto bridge with its lifting middle and shops, Grand Canal; San Marco and the campanile (low temporary roof) far behind | brick and pink plaster, 3-4 floors, pointed Gothic windows in white Istrian stone, low tile roofs, funnel chimneys, water doors | hardly any trees; gondolas of all colours | the stone Rialto (1591), Salute church (1687), black-only gondolas, motor boats |
 | florence | 1480 | Santa Maria del Fiore: Brunelleschi's dome with lantern, Giotto's campanile; Ponte Vecchio | brown-ochre stone and plaster, 3-5 floors, deep wooden eaves, low tile roofs, a few cut-down towers | cypress and olive on the hills | the marble cathedral front (1887; it was unfinished), the Vasari corridor (1565), the Uffizi (1560) |
+| hormuz | 1500 | the harbour front of the island city (Jarun), the kings' palace and the tall minaret of the congregational mosque; bare red, white and ochre salt hills behind | coral stone and mud brick, white gypsum plaster, 2-3 floors, flat roofs with parapets, wind catchers, shade mats | a few date palms only, no spring on the island; sewn dhows with lateen sails on the beach and at anchor | the red Portuguese fort (1507/1515), nailed European ships, green hills. The Polos' Hormuz (1272) was the older town on the mainland near Minab, not this one |
+
+## Ships (bart, 2026-12-22: ships in the water at Hormuz and Venice)
+
+From existing models only (bart's 3D folder, `~/BartsMedia/historyportal/library`, the Marco Polo Blender scenes), nothing
+modelled from scratch, nothing whose licence forbids redistribution. Wanted: a dhow or other lateen boat (Hormuz, Cairo,
+Alexandria), a Venetian galley, a round sailing ship or cog, a gondola, an ancient galley (Carthage, Alexandria), a small
+river boat. Export per ship `docs/cities/ships/<name>.glb`: at most about 4,000 triangles, no textures, metres, length along
++X, waterline at y = 0, materials named `hull`, `deck`, `sail`, `rope`; source and licence in `docs/cities/ships/credits.json`.
+A type that is missing is listed there as missing, not made.
