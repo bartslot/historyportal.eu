@@ -477,8 +477,8 @@
                                                 class="flex h-11 w-full cursor-pointer items-center gap-3 rounded-card-pill border border-card-hairline py-1 pl-1 pr-3 text-left hover:bg-card-surface-raised">
                                             <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-surface-raised">
                                                 <template x-if="f.image_url">
-                                                    <img :src="portrait(f, 80)" :alt="''" class="h-full w-full object-cover object-top" loading="lazy"
-                                                         x-on:error="$el.remove()">
+                                                    <img :src="f.thumb || portrait(f, 80)" :alt="''" class="h-full w-full object-cover object-top" loading="lazy"
+                                                         x-on:error="f.thumb && $el.src !== portrait(f, 80) ? ($el.src = portrait(f, 80)) : $el.remove()">
                                                 </template>
                                                 <template x-if="!f.image_url">
                                                     <span class="text-xs font-semibold text-card-muted" aria-hidden="true" x-text="f.initials || initialsOf(f.name)"></span>

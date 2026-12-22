@@ -397,6 +397,7 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                         'name' => $f->name,
                         'kind' => $f->figure_kind,
                         'image_url' => $f->image_url,
+                        'thumb' => \App\Services\Corpus\FigureCards::thumbnail($f->image_url, 120),
                         // ?? null: a corpus where timemap:fill-figure-cards never ran has no role column.
                         'role' => $f->role ?? null,
                         'lines' => $f->summary,

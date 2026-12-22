@@ -129,6 +129,28 @@ final class FigureCards
         return $out;
     }
 
+    /**
+     * The Commons thumbnail itself, for a Special:FilePath portrait. FilePath answers with two
+     * redirects before the picture comes, and a list of 80 portraits sat as empty circles while
+     * they ran (bart, Dec 22). Commons files thumbnails under the md5 of the file name.
+     * Anything that is not a plain picture on Commons is left as it is.
+     */
+    public static function thumbnail(?string $url, int $px): ?string
+    {
+        if ($url === null || ! preg_match('~commons\.wikimedia\.org/wiki/Special:FilePath/([^?#]+)~', $url, $m)) {
+            return $url;
+        }
+        $name = str_replace(' ', '_', rawurldecode($m[1]));
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'], true)) {
+            return $url;   // tif, pdf, djvu: their thumbnails carry a page prefix
+        }
+        $hash = md5($name);
+        $file = rawurlencode($name);
+
+        return "https://upload.wikimedia.org/wikipedia/commons/thumb/{$hash[0]}/{$hash[0]}{$hash[1]}/{$file}/{$px}px-{$file}".($ext === 'svg' ? '.png' : '');
+    }
+
     /** The first sentence, and the second when the first says little. Never cut inside a word. */
     public static function firstSentences(string $text): string
     {

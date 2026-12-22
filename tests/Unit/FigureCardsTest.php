@@ -83,4 +83,20 @@ class FigureCardsTest extends TestCase
             'nothing' => ['', ''],
         ];
     }
+
+    public function test_a_commons_portrait_becomes_its_thumbnail_without_redirects(): void
+    {
+        $this->assertSame(
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/King_Willem_II.jpg/120px-King_Willem_II.jpg',
+            FigureCards::thumbnail('https://commons.wikimedia.org/wiki/Special:FilePath/King%20Willem%20II.jpg', 120),
+        );
+        $this->assertSame(
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Jacobus_Matthe%C3%BCs_de_Kempenaer.jpg/120px-Jacobus_Matthe%C3%BCs_de_Kempenaer.jpg',
+            FigureCards::thumbnail('https://commons.wikimedia.org/wiki/Special:FilePath/Jacobus%20Matthe%C3%BCs%20de%20Kempenaer.jpg', 120),
+        );
+        $this->assertStringEndsWith('/120px-Flag.svg.png', (string) FigureCards::thumbnail('https://commons.wikimedia.org/wiki/Special:FilePath/Flag.svg', 120));
+        $this->assertSame('https://commons.wikimedia.org/wiki/Special:FilePath/Map.tif', FigureCards::thumbnail('https://commons.wikimedia.org/wiki/Special:FilePath/Map.tif', 120));
+        $this->assertNull(FigureCards::thumbnail(null, 120));
+        $this->assertSame('/storage/x.jpg', FigureCards::thumbnail('/storage/x.jpg', 120));
+    }
 }
