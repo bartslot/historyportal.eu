@@ -960,15 +960,35 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     }
   };
 
-  const column = (u, v, yb, yt, s, colour) => {
-    const h = s / 2;
+  // A column. Far: a square post (8 triangles). Near (Bart 12-22: "where are the rounded pillars?"): a round shaft of
+  // eight faces, so the wash shades it round, on a square plinth and under a square capital, as the look target's
+  // Tuscan columns round a court; the pen draws the plinth and the capital, and the shaft's two outer edges as seen
+  // across the court.
+  const box = (u, v, yb, yt, h, colour, inked, lid = true) => {
     const c = [[-h, -h], [h, -h], [h, h], [-h, h]];
     for (let i = 0; i < 4; i++) {
       const [p, q] = [c[i], c[(i + 1) % 4]];
       const out = sub(P(u + (p[0] + q[0]) / 2, v + (p[1] + q[1]) / 2, 0), P(u, v, 0));
       quad(P(u + p[0], v + p[1], yb), P(u + q[0], v + q[1], yb), P(u + q[0], v + q[1], yt), P(u + p[0], v + p[1], yt), out, colour, 0.25);
-      if (detail) ink(P(u + p[0] * 1.04, v + p[1] * 1.04, yb), P(u + p[0] * 1.04, v + p[1] * 1.04, yt - 0.3), 'fine');   // ends under the eave line, no specks over the tiles   // near: each column drawn with the pen
+      if (inked) ink(P(u + p[0], v + p[1], lid ? yt : yb), P(u + q[0], v + q[1], lid ? yt : yb), 'fine');   // a plinth's top, a capital's foot (its top would show through the tiles)
     }
+    if (lid) quad(P(u - h, v - h, yt), P(u - h, v + h, yt), P(u + h, v + h, yt), P(u + h, v - h, yt), UP, colour, 0.25);
+  };
+  const column = (u, v, yb, yt, s, colour) => {
+    if (!detail) { box(u, v, yb, yt, s / 2, colour, false); return; }
+    const r = s / 2, plinth = 0.22, cap = 0.24, N = 8;
+    box(u, v, yb, yb + plinth, r * 1.35, colour, true);
+    box(u, v, yt - cap, yt, r * 1.4, colour, true, false);
+    const y0 = yb + plinth, y1 = yt - cap;
+    for (let i = 0; i < N; i++) {
+      const a0 = ((i + 0.5) / N) * Math.PI * 2, a1 = ((i + 1.5) / N) * Math.PI * 2, am = (a0 + a1) / 2;
+      const p = [Math.cos(a0) * r, Math.sin(a0) * r], q = [Math.cos(a1) * r, Math.sin(a1) * r];
+      const out = sub(P(u + Math.cos(am), v + Math.sin(am), 0), P(u, v, 0));
+      quad(P(u + p[0], v + p[1], y0), P(u + q[0], v + q[1], y0), P(u + q[0], v + q[1], y1), P(u + p[0], v + p[1], y1), out, colour, 0.25);
+    }
+    // the shaft's outline: the pen takes its two sides across v, as the house is seen from its street
+    ink(P(u, v - r * 1.02, y0), P(u, v - r * 1.02, y1), 'fine');
+    ink(P(u, v + r * 1.02, y0), P(u, v + r * 1.02, y1), 'fine');
   };
   // A garden bush or small tree: a placement of a drawn plant (foliage.js), near or far.
   const shrub = (u, v, r, h) => {
