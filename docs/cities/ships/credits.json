@@ -1,0 +1,105 @@
+{
+  "about": "Ships for the historic cities, from existing models only (bart, 2026-12-22). Bow at +X, y up, waterline y = 0, metres. Made with export_ships.py. Credit must be shown wherever a ship is used.",
+  "ships": [
+    {
+      "file": "galley-lateen.glb",
+      "triangles": 2878,
+      "length_m": 45.1,
+      "materials": [
+        "hull",
+        "deck",
+        "sail"
+      ],
+      "title": "Russian 22-bank Baltic galley",
+      "author": "Museovirasto Museiverket Finnish Heritage Agency",
+      "author_url": "https://sketchfab.com/Museovirasto",
+      "source": "https://sketchfab.com/3d-models/russian-22-bank-baltic-galley-4f38ab83cacc477b9f5b5f6d0230f1c9",
+      "license": "CC-BY-4.0",
+      "license_url": "http://creativecommons.org/licenses/by/4.0/",
+      "changes": "Changed: fewer parts and triangles, textures removed, plain materials, scaled to metres, turned bow to +X, waterline at y = 0. Cannon, anchors, barrels, window glass and rigging left out.",
+      "use_for": [
+        "venice"
+      ],
+      "caution": "An 18th-century galley of the Mediterranean type, standing in for a Venetian galley of 1500: three lateen sails and a long low hull fit; the high stern cabin is later. It has no oars and no rope material. The waterline is an estimate."
+    },
+    {
+      "file": "dromon.glb",
+      "triangles": 3790,
+      "length_m": 32.0,
+      "materials": [
+        "hull",
+        "deck",
+        "sail",
+        "rope"
+      ],
+      "title": "Dromon medieval ship",
+      "author": "Mitro123",
+      "author_url": "https://sketchfab.com/Mitro123",
+      "source": "https://sketchfab.com/3d-models/dromon-medieval-ship-740f6d7c5e92476f98d5507ab8422b4c",
+      "license": "CC-BY-4.0",
+      "license_url": "http://creativecommons.org/licenses/by/4.0/",
+      "changes": "Changed: fewer parts and triangles, textures removed, plain materials, scaled to metres, turned bow to +X, waterline at y = 0. Barrels and small deck items left out.",
+      "use_for": [
+        "constantinople"
+      ],
+      "caution": "An artist's Byzantine war galley, not a scale reconstruction; 32 m is a chosen length, the source has no scale. The waterline is an estimate. Do not use as a Punic or Hellenistic galley: lateen sails are too late for Carthage."
+    }
+  ],
+  "missing": [
+    {
+      "type": "dhow or other lateen boat",
+      "for": [
+        "hormuz",
+        "cairo",
+        "alexandria"
+      ]
+    },
+    {
+      "type": "round sailing ship or cog",
+      "for": [
+        "venice"
+      ]
+    },
+    {
+      "type": "gondola",
+      "for": [
+        "venice"
+      ]
+    },
+    {
+      "type": "ancient galley (square sail)",
+      "for": [
+        "carthage",
+        "alexandria"
+      ]
+    },
+    {
+      "type": "small river boat",
+      "for": [
+        "cairo",
+        "baghdad",
+        "babylon",
+        "paris"
+      ]
+    }
+  ],
+  "looked_at_and_left_out": [
+    {
+      "name": "Ship Pinnace (TegnoGenial, CC-BY-4.0)",
+      "why": "17th-century three-master"
+    },
+    {
+      "name": "dutch ship large (TegnoGenial, CC-BY-4.0)",
+      "why": "17th-century Dutch ship"
+    },
+    {
+      "name": "ship.fbx, tasman-flagship.fbx, Sail Ship.glb, traders_tallship.glb",
+      "why": "later square-rigged ships, and no licence file with them"
+    },
+    {
+      "name": "galley.blend and boat_bow.blend (Marco Polo)",
+      "why": "grey blockouts made of boxes, not ship models"
+    }
+  ],
+  "not_searched": "The 3D library on the render PC: it could not be reached on 2026-12-23 (the Mac was on another network)."
+}
