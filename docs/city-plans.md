@@ -61,3 +61,21 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   walls never reach more than `PODIUM_MAX` / `DEEP_MAX` under a house (`house-kit.js clampFeet`), and the deep feet show only
   with the terrain drawn at zoom 16.2 and over. The town is built ahead in steps (`buildStreetSceneSteps`) as soon as its
   heights are in, its plants grown in `plant-worker.js`, its shaders linked before it rises: check with `build-steps.test.js`.
+- No building inside another (Bart 12-22). One rule for every source, `scripts/city/no_overlap.py` in the plan build and
+  `resources/js/timemap/city/no-overlap.js` in the map (same names and numbers):
+  - a footprint is a building's outline on the ground (walls, not roof); two overlap when one reaches more than
+    `TOL` = 5 cm into the other, so houses on a shared party wall touch and do not overlap; containment is an overlap;
+  - who gives way is fixed: landmarks > halls > lots > courts > back houses > the town beyond the plan > trees. A later,
+    lower candidate is cut back (the plan's lots: its largest part clear, dropped under 12 m2) or shrunk to a variant that
+    fits (a far block: shallower, then narrower, front kept on its lane) or not built. What stands never moves, so lot ids stay;
+  - roofs are tested apart: over a neighbour at most `PARTY_OVER` (0.25 m; its diagonal at a corner of two party walls);
+  - a balcony or an awning hangs only where it reaches into no building below that building's top (`wallClearance`,
+    `hangCheck`, read by `house-kit.js` as `lot.clear` / `lot.hang`); a tree's trunk stands in no building (a walled ground
+    such as a precinct, a terrace or an arena is no building for a tree; a court's garden neither).
+  Where it hooks in: `build_plan.py` runs `no.enforce` over the finished layout (after the late courts and splits), drops the
+  trees in buildings, and stops if `no.check` still finds an overlap. `street-scene.js` builds `cityIndex(plan, {monuments})`
+  (the Colosseum from `landmarks.json` via `amphitheatreFootprint`, passed by `map-landmarks.js`) and hands it to
+  `far-roofs.js` (`opts.index`), to the trees and to the walls' fittings. A scene laid in the town checks its own footprints
+  with `assertNoOverlap(footprints, cityIndex(plan, {monuments}), {origin})` (throws, naming each) or `findOverlaps`.
+  Checks: `city/__tests__/no-overlap.test.js` (the real Rome plan, the far town, roofs, balconies, trees, the market's stalls)
+  and `python3 -m pytest scripts/city/test_no_overlap.py`.
