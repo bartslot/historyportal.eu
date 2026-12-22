@@ -95,7 +95,11 @@ class LessonPlayerController extends Controller
         $translations = $lesson->translations();
         $audioLanguages = $this->audioLanguages($lesson, $translations);
 
-        return view('lesson.player', compact('lesson', 'translations', 'audioLanguages'));
+        // Which episode of a series this is, and the next one. Outside the cached payload on
+        // purpose: publishing episode 2 must show on episode 1's end screen at once.
+        $episode = $lesson->episode();
+
+        return view('lesson.player', compact('lesson', 'translations', 'audioLanguages', 'episode'));
     }
 
     /**
