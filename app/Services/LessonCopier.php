@@ -28,7 +28,8 @@ class LessonCopier
             // a generated PDF, and letting the copy regenerate over it would rewrite the original's;
             // translation_group because a copy is not another language of the original, and a
             // guest's edited sandbox would otherwise be offered in the original's language switch.
-            $lesson = $source->replicate(['lesson_code', 'game_pack_path', 'translation_group']);
+            // series_id and episode_number because a copy is a lesson on its own, not another episode.
+            $lesson = $source->replicate(['lesson_code', 'game_pack_path', 'translation_group', 'series_id', 'episode_number']);
             // ...but it keeps the original's title poster: every lesson wears its Figma poster.
             $lesson->title_series = $source->titleSeries();
             $lesson->teacher_id = $owner->id;
