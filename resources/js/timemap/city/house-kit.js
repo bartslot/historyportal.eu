@@ -979,6 +979,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const r = s / 2, plinth = 0.22, cap = 0.24, N = 8;
     box(u, v, yb, yb + plinth, r * 1.35, colour, true);
     box(u, v, yt - cap, yt, r * 1.4, colour, true, false);
+    quad(P(u - r * 1.4, v - r * 1.4, yt), P(u - r * 1.4, v + r * 1.4, yt), P(u + r * 1.4, v + r * 1.4, yt), P(u + r * 1.4, v - r * 1.4, yt), UP, colour, 0.25);   // its top, now past the eave
     const y0 = yb + plinth, y1 = yt - cap;
     for (let i = 0; i < N; i++) {
       const a0 = ((i + 0.5) / N) * Math.PI * 2, a1 = ((i + 1.5) / N) * Math.PI * 2, am = (a0 + a1) / 2;
@@ -1008,7 +1009,10 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       ua: porch.ua ? Wl.ua : (R.ua + hole.ua) / 2, ub: porch.ub ? Wl.ub : (R.ub + hole.ub) / 2,
       va: porch.va ? Wl.va : (R.va + hole.va) / 2, vb: porch.vb ? Wl.vb : (R.vb + hole.vb) / 2,
     };
-    const E = { ua: hole.ua + 0.25, ub: hole.ub - 0.25, va: hole.va + 0.25, vb: hole.vb - 0.25 };
+    // the inner eave: just over the column line (Bart 12-22, the colonnade should show as in the target; 0.25 m past it
+    // hid the columns from every side but the far one)
+    const ein = (o.colSize ?? 0.42) * 0.7 + 0.02;   // just over the capitals (1.4 x the shaft), which showed past it as white specks
+    const E = { ua: hole.ua + ein, ub: hole.ub - ein, va: hole.va + ein, vb: hole.vb - ein };
     const dOut = Math.min(M.ua - R.ua, R.ub - M.ub, M.va - R.va, R.vb - M.vb);
     const rise = clamp(pitch * dOut, 0.35, 2.4), k = rise / Math.max(dOut, 0.1);
     const ridgeY = eaveY + rise;
@@ -1071,11 +1075,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         // the first is a small tree that shows over the roofs, the rest are bushes
         const r = Math.min(0.9 + rand() * 0.6, Math.min(hw, hd) * 0.4);
         // (a plan court's tree and the bigger bushes stand over its near roof, so the garden reads from the street views)
-        const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) * (o.tall ? 1.7 : 1) : r * (2 + rand()) * (o.tall ? 1.3 : 1);
+        // (Bart 12-22: the colonnade should show, so the bushes stay low, knee to shoulder, and only the tree stands up)
+        const h = c === 0 ? (eaveY - groundY) * (0.85 + rand() * 0.4) * (o.tall ? 1.7 : 1) : clamp(r * (1.0 + 0.6 * rand()), 0.6, 1.6);
         // a few down the middle; a garden of many is set out over the whole bed
         const wide = o.shrubs > 4;
-        const su = hole.ua + hw * (wide ? 0.12 + 0.76 * rand() : 0.3 + 0.4 * rand());
-        const sv = hole.va + hd * (wide ? 0.12 + 0.76 * rand() : 0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
+        // the tree in the middle of the garden, clear of the colonnades
+        const ru = rand();
+        const su = hole.ua + hw * (c === 0 ? 0.42 + 0.16 * ru : wide ? 0.12 + 0.76 * ru : 0.3 + 0.4 * ru);
+        const sv = hole.va + hd * (c === 0 ? (wide ? (rand(), 0.5) : 0.5) : wide ? 0.12 + 0.76 * rand() : 0.28 + 0.44 * (o.shrubs > 1 ? c / (o.shrubs - 1) : 0.5));
         if (detail || c < 2) shrub(su, sv, r, h);        // far, the tree and one bush
       }
     }
@@ -1102,7 +1109,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     ring(R, ex, { ua: R.ua + r, ub: R.ub - r, va: R.va + r, vb: R.vb - r }, { ua: true, ub: true, va: true, vb: true }, pd,
       { wall: inner, walk: plaster.clone().multiplyScalar(0.78), floor: paving, fill: new THREE.Color(GARDEN_DEEP), garden: true, inset: 0.35,
         shrubs: big ? clamp(Math.round(3 + holeArea / 22), 4, 10) : lot.court === 'peristyle' ? clamp(Math.round(2 + holeArea / 22), 4, 7) : 4, spacing: big ? 2.4 : 2.6,
-        maxGaps: big ? 9 : lot.court === 'peristyle' ? 12 : 4, colSize: big ? 0.48 : 0.42, tall: lot.court === 'peristyle' });   // step 8: a plan court keeps its colonnade dense on a long side
+        maxGaps: big ? 9 : lot.court === 'peristyle' ? 12 : 4, colSize: big ? 0.56 : 0.5, tall: lot.court === 'peristyle' });   // step 8: a plan court keeps its colonnade dense on a long side
     features.push('peristyle');
   };
 
