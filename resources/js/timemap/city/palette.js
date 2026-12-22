@@ -106,6 +106,19 @@ export const LEAF_RAMPS = [
   ['#454a26', '#636a35', '#828648', '#a5a561'],   // cypress
   ['#6d6c36', '#a19c58', '#cbc070', '#e2d98c'],   // bush
   ['#6b4a38', '#9a7150', '#bd8f63', '#d6b084'],   // bark
+  // the trees of the other cities (2026-12-22): the same paper, the same light, each its own green
+  ['#5e6a2c', '#86913f', '#aab354', '#cdd27a'],   // date palm, its fronds
+  ['#6e5a43', '#957a5a', '#b59a74', '#d2bb94'],   // date palm, its ringed trunk
+  ['#6b3518', '#9c5222', '#c47a33', '#e0a253'],   // dates
+  ['#5d6a2f', '#86933f', '#adb658', '#d3d483'],   // plane
+  ['#4f6a2e', '#76923e', '#9fb756', '#c8d77e'],   // lime
+  ['#4c5527', '#6d7633', '#8f9645', '#b4b563'],   // oak
+  ['#66742f', '#91a043', '#b9c45d', '#dbe08a'],   // poplar, lighter than the cypress
+  ['#5b6650', '#7f8a6e', '#a3ad90', '#c8cfb4'],   // olive, silvery grey-green
+  ['#2f4a22', '#4b6a30', '#6e8b42', '#98ac60'],   // orange tree, dark and glossy
+  ['#a8461a', '#d06a22', '#ec8f2e', '#f8b85a'],   // oranges
+  ['#46582a', '#687c39', '#8fa04d', '#b8c26e'],   // sycamore fig
+  ['#6a6f52', '#8f9470', '#b3b48e', '#d3cfae'],   // tamarisk, feathery grey-green
 ];
 /** The pen of drawn foliage: nearly black, as the target's trees are inked. */
 export const LEAF_INK = '#2a1c11';
