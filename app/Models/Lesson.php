@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\LessonStatus;
 use App\Enums\NarrativeFramework;
 use App\Enums\TitlePosition;
+use App\Models\Concerns\BelongsToSeries;
 use App\Models\Concerns\BelongsToTeacher;
 use App\Support\LessonTypes;
 use App\Support\LessonCode;
@@ -31,7 +32,7 @@ class Lesson extends Model
 
     public const SCENE_LENGTH_MAX_MS = 600000;
 
-    use BelongsToTeacher, HasFactory, SoftDeletes;
+    use BelongsToSeries, BelongsToTeacher, HasFactory, SoftDeletes;
 
     /** "What you can expect" on the title screen: at most this many lines, each at most this long. */
     public const EXPECT_MAX_LINES = 3;
@@ -65,6 +66,8 @@ class Lesson extends Model
         'language',
         'translation_group',
         'title_series',
+        'series_id',
+        'episode_number',
         'teacher_guide',
         'narration_edit_characters',
         'topic',

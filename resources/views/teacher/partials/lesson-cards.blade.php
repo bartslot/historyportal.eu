@@ -1,9 +1,41 @@
 {{-- Lesson shelves — Netflix-style: one SECTION per place group (Netherlands / France / …),
      stacked vertically, each a title over a horizontal snap-scroll row of poster cards.
      Shared by the Dashboard (/teacher) and the Lessons page (/teacher/lessons).
-     Needs: $shelves (label + lessons), $lessonCount, $lessonLimit. --}}
+     Needs: $shelves (label + lessons), $lessonCount, $lessonLimit; $seriesCards (App\Models\Series,
+     episodes loaded) for the Series shelf. --}}
 <div class="space-y-10">
-    @if(empty($shelves))
+    {{-- Series first: one card per series, which opens its episodes. Its lessons are not on the shelves below. --}}
+    @if(filled($seriesCards ?? null))
+        <section aria-label="{{ __('Series') }}">
+            <h2 class="mb-4 font-history text-xl font-light text-slate-100">{{ __('Series') }}</h2>
+            <div class="relative">
+                <x-carousel aria-label="{{ __('Series') }}">
+                    @foreach($seriesCards as $seriesCard)
+                        <a href="{{ route('teacher.series.show', $seriesCard) }}" data-series-card
+                           class="carousel-cell group relative mx-2 block aspect-2/3 w-52 overflow-hidden rounded-xl border border-slate-800 bg-slate-900 transition duration-300 hover:border-primary/40 sm:w-[15rem]">
+                            @if($seriesImage = $seriesCard->cardImageUrl())
+                                <img src="{{ $seriesImage }}" alt="" loading="lazy" decoding="async"
+                                     class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]">
+                            @else
+                                <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950">
+                                    <x-icons.building-library class="h-10 w-10 text-panel-hint" />
+                                </div>
+                            @endif
+                            <div class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-slate-950 via-slate-950/55 to-transparent"></div>
+                            <div class="absolute inset-x-0 bottom-0 p-4">
+                                <h4 class="text-base font-semibold leading-snug text-slate-100">{{ $seriesCard->title }}</h4>
+                                <p class="mt-1 text-xs text-slate-300">
+                                    {{ trans_choice(':count episode|:count episodes', $seriesCard->episodes->count(), ['count' => $seriesCard->episodes->count()]) }}
+                                </p>
+                            </div>
+                        </a>
+                    @endforeach
+                </x-carousel>
+            </div>
+        </section>
+    @endif
+
+    @if(empty($shelves) && blank($seriesCards ?? null))
         <div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 px-6 py-12 text-center">
             <x-icons.building-library class="h-8 w-8 text-panel-hint" />
             <p class="mt-3 text-sm font-medium text-slate-300">{{ __('No lessons yet') }}</p>
@@ -13,7 +45,7 @@
                 {{ __('Create lesson') }}
             </a>
         </div>
-    @else
+    @elseif(! empty($shelves))
         @foreach($shelves as $shelf)
             <section aria-label="{{ __($shelf['label']) }}">
                 <h2 class="mb-4 font-history text-xl font-light text-slate-100">{{ __($shelf['label']) }}</h2>
