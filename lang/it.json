@@ -3444,5 +3444,10 @@
     "Series name": "Nome della serie",
     "Take out": "Togli",
     "What the series is about": "Di cosa parla la serie",
-    "now in :series": "ora in :series"
+    "now in :series": "ora in :series",
+    ":count season|:count seasons": ":count stagione|:count stagioni",
+    "Season": "Stagione",
+    "Season :number": "Stagione :number",
+    "New season": "Nuova stagione",
+    "Season :season, episode :number of :total": "Stagione :season, episodio :number di :total"
 }

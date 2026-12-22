@@ -67,6 +67,7 @@ class Lesson extends Model
         'translation_group',
         'title_series',
         'series_id',
+        'season_number',
         'episode_number',
         'teacher_guide',
         'narration_edit_characters',
