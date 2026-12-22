@@ -49,6 +49,16 @@
            {{-- The explorer's year, kept here because window.__portal is not an Alpine dependency.
                 The People tab sorts on it: whoever led closest to this year first (people-by-year.js). --}}
            year: Math.round(window.__portal?.year ?? 0),
+           {{-- The person open on the People tab; null shows the list. --}}
+           person: null,
+           initialsOf(name) {
+               return String(name || '').split(/\s+/).filter(w => /^\p{Lu}/u.test(w)).slice(0, 2).map(w => w[0]).join('');
+           },
+           {{-- Commons serves Special:FilePath at any width; an already-sized URL is left alone. --}}
+           portrait(f, width) {
+               const url = String(f.image_url || '');
+               return url.includes('Special:FilePath') && !url.includes('width=') ? url + (url.includes('?') ? '&' : '?') + 'width=' + width : url;
+           },
            people() {
                const sort = window.__timemapPeopleByYear;
                const all = this.polity?.figures || [];
@@ -115,7 +125,7 @@
             if (!$event.detail.id) { voyageReq++; polity = null; loading = false; reportContext = null; provenance = null; return; }
             if ($event.detail.succeeded) noteSuccession($event.detail.previousName);
             else { succeededFrom = null; }
-            tab = 'summary'; selected = []; lead = null;
+            tab = 'summary'; selected = []; lead = null; person = null;
             provenance = $event.detail.provenance || null;
             sourcesOpen = false;
             {{-- Before any of the three ways a panel can be filled below, because all three of them
@@ -276,7 +286,7 @@
                             :class="tab === '{{ $key }}'
                                 ? 'bg-card-surface-raised font-semibold text-card-body'
                                 : 'font-medium text-card-muted'"
-                            x-on:click="tab = '{{ $key }}'; $nextTick(() => measure())">{{ $label }}</button>
+                            x-on:click="tab = '{{ $key }}'; person = null; $nextTick(() => measure())">{{ $label }}</button>
                 @endforeach
             </div>
 
@@ -447,54 +457,94 @@
 
                     {{-- People: rulers and notable figures. Selecting one carries it into the lesson
                          wizard as the protagonist, which is why the button below changes its label. --}}
+                    {{-- People (bart, Dec 22): a list of pills, portrait + name + years and a chevron;
+                         a pill opens that person on the same tab, with a back button. The list stays
+                         short enough to scan, and the detail gets the room the text needs. --}}
                     <div x-show="tab === 'people'" class="flex flex-col gap-2">
-                        <template x-if="!polity.figures || polity.figures.length === 0">
+                        <template x-if="!person && (!polity.figures || polity.figures.length === 0)">
                             <p class="text-card-muted" x-text="polity.voyage
                                 ? @js(__('No people linked yet for this voyage.'))
                                 : @js(__('No people linked yet for this territory.'))"></p>
                         </template>
-                        {{-- A voyage's people carry no Wikidata id, so they are keyed by `key`
-                             (the QID when there is one) and add a role line, a sourced sentence
-                             and the portrait's credit. No portrait means initials, never a guess. --}}
-                        <template x-for="f in people()" :key="f.key || f.qid">
-                            <div class="flex flex-col gap-2 rounded-md border border-card-hairline p-2">
+                        {{-- A voyage's people carry no Wikidata id, so they are keyed by `key` (the QID
+                             when there is one). No portrait means initials, never a guess. --}}
+                        <template x-if="!person">
+                            <ul class="flex flex-col gap-1.5" data-people-list>
+                                <template x-for="f in people()" :key="f.key || f.qid">
+                                    <li>
+                                        <button type="button" data-person-pill
+                                                x-on:click="person = f; $nextTick(() => { $refs.body && ($refs.body.scrollTop = 0); measure() })"
+                                                class="flex h-11 w-full cursor-pointer items-center gap-3 rounded-card-pill border border-card-hairline py-1 pl-1 pr-3 text-left hover:bg-card-surface-raised">
+                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-surface-raised">
+                                                <template x-if="f.image_url">
+                                                    <img :src="portrait(f, 80)" :alt="''" class="h-full w-full object-cover object-top" loading="lazy"
+                                                         x-on:error="$el.remove()">
+                                                </template>
+                                                <template x-if="!f.image_url">
+                                                    <span class="text-xs font-semibold text-card-muted" aria-hidden="true" x-text="f.initials || initialsOf(f.name)"></span>
+                                                </template>
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate font-semibold leading-tight text-card-title" x-text="f.name"></span>
+                                                <span class="lp-card-label block truncate" x-text="f.era || f.role || f.kind"></span>
+                                            </span>
+                                            <template x-if="selected.some(s => (s.key || s.qid) === (f.key || f.qid))">
+                                                <x-icons.check-circle class="h-4 w-4 shrink-0 text-card-title" />
+                                            </template>
+                                            <x-icons.chevron-right class="h-4 w-4 shrink-0 text-card-muted" />
+                                        </button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+
+                        <template x-if="person">
+                            <div class="flex flex-col gap-3" data-person-detail>
+                                <button type="button" x-on:click="person = null; $nextTick(() => measure())"
+                                        class="inline-flex h-8 cursor-pointer items-center gap-1 self-start text-xs text-card-title">
+                                    <x-icons.chevron-left class="h-4 w-4" />
+                                    <span>{{ __('People') }}</span>
+                                </button>
                                 <div class="flex items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-surface-raised">
-                                        <template x-if="f.image_url">
-                                            <img :src="f.image_url + '?width=80'" :alt="f.name"
-                                                 class="h-full w-full object-cover object-top" loading="lazy">
+                                    <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-surface-raised">
+                                        <template x-if="person.image_url">
+                                            <img :src="portrait(person, 160)" :alt="person.name" class="h-full w-full object-cover object-top"
+                                                 x-on:error="$el.remove()">
                                         </template>
-                                        <template x-if="!f.image_url && f.initials">
-                                            <span class="text-xs font-semibold text-card-muted" aria-hidden="true" x-text="f.initials"></span>
+                                        <template x-if="!person.image_url">
+                                            <span class="text-sm font-semibold text-card-muted" aria-hidden="true" x-text="person.initials || initialsOf(person.name)"></span>
                                         </template>
                                     </div>
                                     <div class="min-w-0 flex-1">
-                                        <p class="wrap-break-word font-semibold leading-tight text-card-title" x-text="f.name"></p>
-                                        <p class="lp-card-label" x-text="[f.role || f.kind, f.era].filter(Boolean).join(' · ')"></p>
+                                        <p class="wrap-break-word text-base font-semibold leading-tight text-card-title" x-text="person.name"></p>
+                                        <template x-if="person.role">
+                                            <p class="leading-snug text-card-muted" x-text="person.role"></p>
+                                        </template>
+                                        <template x-if="person.era">
+                                            <p class="lp-card-label mt-0.5" x-text="person.era"></p>
+                                        </template>
                                     </div>
                                 </div>
-                                <template x-if="f.lines">
-                                    <p class="leading-snug" x-text="f.lines"></p>
+                                <template x-if="person.lines">
+                                    <p class="leading-snug" x-text="person.lines"></p>
                                 </template>
-                                <template x-if="f.credit">
-                                    <p class="text-xs leading-snug text-card-muted" x-text="@js(__('Portrait')) + ': ' + f.credit"></p>
+                                <template x-if="person.credit">
+                                    <p class="text-xs leading-snug text-card-muted" x-text="@js(__('Portrait')) + ': ' + person.credit"></p>
                                 </template>
-                                {{-- Under the text, so a role ("Prime Minister of the Netherlands") gets the
-                                     width of the card instead of what the button leaves over. --}}
                                 <div class="flex items-center justify-between gap-3">
-                                    <template x-if="f.wikipedia_url">
-                                        <a :href="f.wikipedia_url" target="_blank" rel="noopener"
+                                    <template x-if="person.wikipedia_url">
+                                        <a :href="person.wikipedia_url" target="_blank" rel="noopener"
                                            class="inline-flex h-8 items-center text-xs text-card-title underline"
-                                           :aria-label="@js(__('Read more on')) + ' Wikipedia: ' + f.name">Wikipedia</a>
+                                           :aria-label="@js(__('Read more on')) + ' Wikipedia: ' + person.name">Wikipedia</a>
                                     </template>
                                     <button type="button"
-                                            x-on:click="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? (selected = selected.filter(s => (s.key || s.qid) !== (f.key || f.qid))) : (selected = [...selected, f])"
+                                            x-on:click="selected.some(s => (s.key || s.qid) === (person.key || person.qid)) ? (selected = selected.filter(s => (s.key || s.qid) !== (person.key || person.qid))) : (selected = [...selected, person])"
                                             class="btn btn-xs ml-auto shrink-0 border-card-hairline bg-transparent text-card-body"
-                                            :class="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) && 'bg-card-surface-raised'">
-                                        <template x-if="selected.some(s => (s.key || s.qid) === (f.key || f.qid))">
+                                            :class="selected.some(s => (s.key || s.qid) === (person.key || person.qid)) && 'bg-card-surface-raised'">
+                                        <template x-if="selected.some(s => (s.key || s.qid) === (person.key || person.qid))">
                                             <x-icons.check-circle class="h-3.5 w-3.5" />
                                         </template>
-                                        <span x-text="selected.some(s => (s.key || s.qid) === (f.key || f.qid)) ? @js(__('Selected')) : @js(__('Use in lesson'))"></span>
+                                        <span x-text="selected.some(s => (s.key || s.qid) === (person.key || person.qid)) ? @js(__('Selected')) : @js(__('Use in lesson'))"></span>
                                     </button>
                                 </div>
                             </div>
