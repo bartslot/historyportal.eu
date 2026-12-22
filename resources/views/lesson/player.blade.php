@@ -88,6 +88,8 @@
         'game_instructions_html' => $lesson->strategyGame?->instructions
             ? \Illuminate\Support\Str::markdown($lesson->strategyGame->instructions, ['html_input' => 'strip', 'allow_unsafe_links' => false])
             : null,
+        // The lesson as an episode of a series: number, total and the next one (Lesson::episode); null on its own.
+        'episode'               => $episode ?? null,
         'era'                   => $lesson->era,
         'region'                => $lesson->region,
 
@@ -454,6 +456,21 @@
             \App\Enums\TitlePosition::BottomCenter => 'inset-x-0 bottom-0 items-end justify-center title-pad-bottom text-center',
         };
     @endphp
+
+    {{-- ── Next episode ─────────────────────────────────────────────────────
+         The lesson is an episode of a series and a later one can be played: when this one ends, the
+         next stands bottom right, as on a streaming service. Above everything a scene draws (z-50);
+         a lesson on its own, or the last episode, ends as it always did. --}}
+    <template x-if="phase === 'ENDED' && lesson.episode && lesson.episode.next">
+        <a :href="lesson.episode.next.url" data-next-episode
+           class="lp-next-episode absolute bottom-6 right-6 z-50 flex h-11 max-w-[min(32rem,calc(100%-3rem))] items-center gap-3 rounded-full bg-white pl-5 pr-6 text-sm font-bold text-brand-ink transition-[filter] duration-150 ease-out hover:brightness-95 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-base">
+            <svg class="h-4 w-4 shrink-0 fill-none stroke-current" viewBox="0 0 16 17" aria-hidden="true">
+                <path d="M0.75 1.87758C0.75 1.0219 1.6674 0.479469 2.41716 0.891836L13.9577 7.23916C14.7349 7.66657 14.7349 8.78322 13.9577 9.21064L2.41716 15.558C1.6674 15.9703 0.75 15.4279 0.75 14.5722V1.87758Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="shrink-0">{{ __('Next episode') }}</span>
+            <span class="truncate font-normal" lang="{{ $contentLang }}" x-text="lesson.episode.next.title"></span>
+        </a>
+    </template>
 
     {{-- ── Chapter card ─────────────────────────────────────────────────────
          As playback enters a new chapter: its name and year over the stage, a smaller copy of the plain
@@ -1001,6 +1018,12 @@
                             {{ __('Continue where you stopped') }}
                         </button>
                     </template>
+                    {{-- An episode of a series says which one it is, beside Start. --}}
+                    @if ($episode ?? null)
+                        <p class="title-pill flex shrink-0 items-center whitespace-nowrap text-sm text-white/80" data-title-episode>
+                            {{ __('Episode :number of :total', ['number' => $episode['number'], 'total' => $episode['total']]) }}
+                        </p>
+                    @endif
                     <template x-if="!canStart">
                         <div class="title-pill flex items-center gap-2 rounded-full border border-white/30 px-5 text-sm text-white/70" data-title-rail-item>
                             <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
