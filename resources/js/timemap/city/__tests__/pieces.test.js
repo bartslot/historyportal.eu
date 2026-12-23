@@ -217,8 +217,8 @@ describe('haze, trees, horizon', () => {
     expect(triangles).toBe(2 * buildTreeGeometry('pine', 0).triangles + buildTreeGeometry('cypress', 2).triangles);
   });
   it('draws the hills as one strip', () => {
-    const h = createHorizonHills(32);
-    expect(h.geometry.index.count).toBe(3 * 32 * 6);   // step 7: three ranges (was two)
+    const h = createHorizonHills();
+    expect(h.geometry.index.count).toBe(6);
     expect(h.material.depthWrite).toBe(false);
     expect(h.renderOrder).toBeLessThan(0);
   });

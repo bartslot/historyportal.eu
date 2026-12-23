@@ -9,6 +9,11 @@ import { FootprintIndex, rank } from './no-overlap.js';
 // roofs, sown by a hash on a loose grid round the district, thinner the further out, each standing on the
 // real ground. They are cheap (14 triangles a block, no ink lines, no windows) and lie in the haze; the wash pens
 // their outlines from per-face coordinates (MAT.outline), so they read drawn as the target's far town, at no cost.
+// Look army round 2: the further from the plan, the paler the paint and the fewer the lines: first the walls lose their
+// pen, then all of a roof but its eave, and the blocks thin out, so the town ends in a few roof strokes on pale paper and
+// not in a dark band under the horizon.
+/** What the far town pales into: warm paper. */
+const FAR_PAPER = new THREE.Color('#f3e8d3');
 
 /** Blocks are sown this far beyond the district's hull, in metres. */
 export const FAR_REACH = 1200;
@@ -150,9 +155,9 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             // step 11: the first 180 m or so nearly whole, so the plan's streets run on into a town
             const f = d / reach;
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
-            const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0));   // dense: a great city filled its walls (0 = Rome's loose edge)
+            const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.12) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
             if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
-            if (hash(seed, k, 3) < 0.06 + 0.25 * f) continue;           // the odd gap in a row
+            if (hash(seed, k, 3) < 0.06 + 0.42 * f) continue;           // the odd gap in a row
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
             // Colosseum: opts.index) or in a block sown before it (back to back between two close lanes, 13 m deep
@@ -170,7 +175,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
             // step 15: within PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet)
             const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look);
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look, Math.min(1, d / 700), hash(seed, k, 23));
             blk.d = d;
             index.add('far', `far${out.length}`, corners);
             out.push(blk);
@@ -183,11 +188,15 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
 }
 
 /** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null) {
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null, away = 0, pick = 1) {
   const foot = -SKIRT - podium;   // the plain foot under the block's middle; `deep` further down (negative heights, as in house-kit.js)
   const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = (2.4 + 1.2 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
-  const wall = plaster[Math.floor(rw * plaster.length)];
-  const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs);
+  const pale = 0.12 + 0.58 * away;
+  const wall = plaster[Math.floor(rw * plaster.length)].clone().lerp(FAR_PAPER, pale);
+  const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs).lerp(FAR_PAPER, pale * 0.8);
+  // which lines the pen still draws: all of them by the plan, then the roof's, then its eave alone
+  const penWall = pick > away * 2.6, penRoof = pick > away * 1.3 - 0.15;
+  const NONE = [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5]], eave = (uv) => uv.map(([u, v]) => [0.5, v * 0.5]);
   const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];
   const pos = [], nor = [], col = [], hgt = [], mts = [], uvs = [];
   // uv: per corner, for the wash's pen (step 7): MAT.outline faces are 0..1 squares inked round their four sides,
@@ -205,8 +214,8 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
   for (let i = 0; i < 4; i++) {
     const [p, q] = [c4[i], c4[(i + 1) % 4]];
-    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], foot - deep), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
-    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
+    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], foot - deep), P(q[0], q[1], h), wall, MAT.outline, penWall ? [[0, 0], [1, 0], [1, 1]] : NONE);
+    tri(P(p[0], p[1], foot - deep), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, penWall ? [[0, 0], [1, 1], [0, 1]] : NONE);
   }
   const finish = () => {
     const n = pos.length / 3;
@@ -218,9 +227,10 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   };
   if (look?.roof === 'flat') {
     // a flat roof behind a parapet, and on some a smaller upper room (or, `domes`, a low dome drawn as a cap)
-    const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]];
+    const Q = penWall ? [[0, 0], [1, 0], [1, 1]] : NONE, Q2 = penWall ? [[0, 0], [1, 1], [0, 1]] : NONE;
     const slab = (a, b, u, y, c) => { const e = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, y)); tri(e[0], e[1], e[2], c, MAT.outline, Q); tri(e[0], e[2], e[3], c, MAT.outline, Q2); };
-    slab(hw, hd, 0, h, roof);
+    const plain = [[0, 0], [1, 0], [1, 1]], plain2 = [[0, 0], [1, 1], [0, 1]];
+    { const e = c4.map(([p, q]) => P(p, q, h)); tri(e[0], e[1], e[2], roof, MAT.outline, penRoof ? plain : eave(plain)); tri(e[0], e[2], e[3], roof, MAT.outline, penRoof ? plain2 : eave(plain2)); }
     if (rr < 0.45) {
       const a = hw * (0.35 + 0.3 * rs), b = hd * 0.55, u = (rs - 0.5) * hw * 0.6, y = h + (look.domes ? 1.4 : 2.7), k = look.domes ? 0.45 : 1;
       const lo = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, h)), hi = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p * k + u, q * k, y));
@@ -232,7 +242,8 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
   const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
   const dim = roof.clone().multiplyScalar(0.95);
-  const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]], T = [[1, 0], [0, 1], [0, 0]];
+  const all = [[0, 0], [1, 0], [1, 1]], all2 = [[0, 0], [1, 1], [0, 1]];
+  const Q = penRoof ? all : eave(all), Q2 = penRoof ? all2 : eave(all2), T = penRoof ? [[1, 0], [0, 1], [0, 0]] : [[1 / 3, 1 / 3], [1 / 3, 1 / 3], [1 / 3, 1 / 3]];
   tri(E[0], E[1], r1, roof, MAT.outline, Q); tri(E[0], r1, r0, roof, MAT.outline, Q2);
   tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
   tri(E[1], E[2], r1, dim, MAT.outlineTri, T);

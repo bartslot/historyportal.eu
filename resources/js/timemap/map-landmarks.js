@@ -432,8 +432,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const creditShips = (c) => {
     if (streetTest && shipCredits && c.ships?.length) addShipCredit(map, c, shipCredit(shipCredits, c.ships.map((s) => s.model)));
   };
+  // a town's water, fetched once, for its shadows (ground-style.js) and its roofs beyond the plan
+  const waters = new Map();
+  const waterOf = (c) => {
+    if (!waters.has(c.id)) waters.set(c.id, c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : null);
+    return waters.get(c.id);
+  };
   const layStreet = (c, st) => {
-    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
+    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
   };
   const keptCities = () => {
     const { lng, lat } = map.getCenter(), box = map.getCanvas();
@@ -588,7 +594,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin], data.appia?.line ?? []);
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
       // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
-      const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+      const water = waterOf(c) ?? Promise.resolve(null);
       // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js); the town waits for the heights (the
       // map's own answer, before they are in, built it twice), and only at its plants for those
       st.demWait = true;
@@ -791,8 +797,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uMPerW.value = mppNow;
         // the clear air of a town whose great sight stands far off (styles.js clear)
         const fade = fadeRanges(centreM), clear = styleOf(cityInView()?.id)?.clear ?? 1;
-        u.uHaze.value.set(fade.haze[0] * clear, fade.haze[1] * clear);
-        u.uInkFade.value.set(fade.ink[0] * clear, fade.ink[1] * clear);
+        // look army round 2: in a view along the roofs the far town pales and loses its pen sooner: some 500 m of houses fold
+        // into a few pixels under the horizon there, and their lines made a dark band of it. From above nothing changes.
+        const low = smoothstep(16.5, 18, zoom) * smoothstep(60, 74, map.getPitch()), part = (k) => 1 - (1 - k) * low;
+        u.uHaze.value.set(fade.haze[0] * clear * part(0.65), fade.haze[1] * clear * part(0.55));
+        u.uInkFade.value.set(fade.ink[0] * clear * part(0.86), fade.ink[1] * clear * part(0.68));
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14); the far factor
         // a little under a third, so the heavier street pen (palette INK_WEIGHTS) does not darken the town from afar.
@@ -897,7 +906,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         if (air !== (horizon.userData.haze ?? null)) { horizon.userData.haze = air; setTimeout(horizon.userData.sky, 0); }   // not while the map draws
         let hu = null;
         for (const part of horizon.children) {
-          part.userData.paint?.(styleOf(st.data.style)?.hills);
+          part.userData.paint?.(styleOf(st.data.style)?.hills, st.data.city);
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;

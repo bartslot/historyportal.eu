@@ -1,130 +1,181 @@
 import * as THREE from 'three';
 import { HILL_NEAR, HILL_FAR, SKY_HORIZON, INK, CLOUD_SHADE, CLOUD_WHITE, CLOUD_LINE, SKY, SKY_BLUE } from './palette.js';
+import { skylineOf } from './skyline.js';
 
-// A hint of distant hills along the horizon of the hero view, as in the look target: two soft washes
-// under the pale sky. Not terrain: one strip drawn in clip space at the far end of the depth range, so
-// the sky is behind it and every house and every near hill in front. Its outline is a function of the
-// compass direction, so the hills stay where they are when the camera turns.
+// The country behind the town, as in the look target: hills in layers of flat wash, each with a crisp dried edge and a thin
+// pen line along its ridge. Look army round 2: they are the real ones (skyline.js: for every degree of the compass the angle
+// the ground stands above the eye, in three ranges by distance), drawn taller than they stand, the low ones most, as a
+// painter does (drawn() below: 0.3 degrees becomes 0.9, 1 becomes 2, 3 becomes 3.7); where the ground has none, none is drawn. There the plain ends in a low broken line of what
+// grew on it (styles.js hills.low). One quad drawn in clip space at the far end of the depth range, so the sky is behind it
+// and every house and every near hill in front; everything is a function of the compass direction, so it stays put.
 //
 // Each frame set uniforms: uHorizon (ndc y of the horizon), uBearing (radians, clockwise from north),
 // uTanHalf (tan of half the horizontal and vertical field of view), uShow (0..1).
 
 const VERT = /* glsl */`
-attribute float aTop;     // 0 on the horizon, 1 on the outline
-attribute float aLayer;   // 0 the far range, 1 the near one
 uniform float uHorizon;
-uniform float uBearing;
 uniform vec2 uTanHalf;
-uniform float uRiseK;    // how high the hills stand: 1 as round Rome, near 0 for a plain or the sea
-varying float vTop;
-varying float vLayer;
-varying float vRise;
-varying float vAz;
-float outline(float az, float layer) {
-  // degrees of elevation: broad rolling hills (step 7: fewer, rounder humps, as the target's), each range its own,
-  // the far one higher and smoother, the nearer ones lower and fuller
-  float a = az + layer * 2.3;
-  float h = 0.5 + 0.4 * sin(a * 8.0 + 0.4) + 0.2 * sin(a * 15.0 + 1.9 + layer) + 0.07 * sin(a * 31.0 + 0.7);
-  return mix(2.3 * (0.45 + 0.7 * h), 1.25 * (0.1 + 0.9 * h), layer);
-}
+varying vec2 vNdc;
 void main() {
-  float az = uBearing + atan(position.x * uTanHalf.x);
   float axis = atan(uHorizon * uTanHalf.y);                              // the horizon's angle above the view axis
-  float deg = aTop * uRiseK * outline(az, aLayer) - (1.0 - aTop) * 1.2;           // the foot dips under the horizon
-  float y = tan(axis + radians(deg)) / uTanHalf.y;
-  vTop = aTop;
-  vAz = az;
-  vLayer = aLayer;
-  vRise = aTop * outline(az, aLayer);
+  float y = tan(axis + radians(mix(-1.2, 7.5, position.y))) / uTanHalf.y;
+  vNdc = vec2(position.x, y);
   gl_Position = vec4(position.x, y, 0.99995, 1.0);
 }`;
 
 const FRAG = /* glsl */`
+uniform float uHorizon;
+uniform float uBearing;
+uniform vec2 uTanHalf;
+uniform sampler2D uRidge;   // a texel a degree: the far, middle and near range
 uniform vec3 uNear;
 uniform vec3 uFar;
 uniform vec3 uFoot;
+uniform vec3 uInk;
 uniform float uShow;
 uniform float uTrees;   // 0..1: how many trees stand on the nearer hills
-varying float vTop;
-varying float vLayer;
-uniform vec3 uInk;
-varying float vRise;
-varying float vAz;
+uniform float uLow;     // the low line of a plain: 0 none, 1 palm groves, 2 hedges and copses, 3 a flat shore
+varying vec2 vNdc;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float outline(float az, float layer) {
-  float a = az + layer * 2.3;
-  float h = 0.5 + 0.4 * sin(a * 8.0 + 0.4) + 0.2 * sin(a * 15.0 + 1.9 + layer) + 0.07 * sin(a * 31.0 + 0.7);
-  return mix(2.3 * (0.45 + 0.7 * h), 1.25 * (0.1 + 0.9 * h), layer);
+vec3 texel(float i) { return texelFetch(uRidge, ivec2(int(mod(i, 360.0)), 0), 0).rgb; }
+// the three ranges at a direction (degrees): a smooth curve through the measured angles
+vec3 ridge(float az) {
+  float i = floor(az), f = az - i;
+  vec3 a = texel(i - 1.0), b = texel(i), c = texel(i + 1.0), d = texel(i + 2.0);
+  return max(vec3(0.0), b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a))));
 }
-// the trees on the hills: slender cypresses and round olives in loose groups. p: degrees round and up; x: how much crown, y: its rim
-vec2 hillTree(vec2 p) {
-  vec2 cell = vec2(0.42, 0.24), id = floor(p / cell), q = (fract(p / cell) - 0.5) * cell;
-  float group = smoothstep(0.42, 0.7, vnoise(p * vec2(0.45, 1.1) + 3.0));
-  float k = hash2(id + 5.0);
-  if (k > uTrees * group) return vec2(0.0);
-  bool slim = hash2(id + 9.0) < 0.35;
-  vec2 r = slim ? vec2(0.036, 0.085) : vec2(0.085, 0.05);
-  q.x += (hash2(id + 2.0) - 0.5) * 0.2; q.y += (hash2(id + 7.0) - 0.5) * 0.03;
-  float d = (length(q / r) - 1.0) * min(r.x, r.y), aa = max(fwidth(p.x), 1e-5);
-  return vec2(1.0 - smoothstep(-aa, aa, d), smoothstep(-2.0 * aa, 0.0, d) * (1.0 - smoothstep(0.0, aa, d)));
-}
+// as drawn: taller than they stand, the low ones most; under a twentieth of a degree is no hill
+vec3 drawn(float az) { vec3 a = max(ridge(az) - 0.05, vec3(0.0)); return 0.75 * a + 1.5 * (1.0 - exp(-2.0 * a)); }
 void main() {
-  vec3 top = mix(uFar, uNear, vLayer);
-  // step 7: painted in layers, as the target's hills: each range one soft wash, lit on the slopes that face the
-  // afternoon sun (left), a shade side a step darker, the pigment pooling a little along its upper edge, and paling
-  // into the haze at its foot; the ranges behind lighter and cooler. No dabs of wood: they read as camouflage.
-  float slope = (outline(vAz + 0.01, vLayer) - outline(vAz - 0.01, vLayer)) / 0.02;
-  float lit = smoothstep(-6.0, 6.0, -slope);
-  float wash = vnoise(vec2(vAz * 18.0 + vLayer * 5.0, vTop * 1.5)) * 0.6 + vnoise(vec2(vAz * 55.0, vTop * 3.0 + vLayer)) * 0.4;
-  vec3 body = top * mix(0.9, 1.05, lit) * (0.95 + 0.1 * wash);
-  float px = (1.0 - vTop) / max(fwidth(vTop), 1e-5);
-  body *= 1.0 - 0.1 * (1.0 - smoothstep(1.0, 7.0, px));                 // the wash's edge, where the pigment dries darker
-  vec3 col = mix(mix(uFoot, top, 0.45), body, smoothstep(0.0, 0.6, vTop));
-  if (uTrees > 0.0 && vLayer > 0.4) {
-    vec2 t = hillTree(vec2(degrees(vAz) + vLayer * 31.0, vRise)) * smoothstep(0.12, 0.35, vTop) * mix(0.45, 0.85, vLayer);
-    col = mix(col, body * vec3(0.62, 0.7, 0.58), t.x);
-    col = mix(col, uInk, t.y * 0.35);
+  float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0;
+  float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));      // degrees above the horizon
+  float px = max(abs(dFdy(el)), 1e-5);                                                // degrees to a pixel
+  vec3 h = drawn(az), slope = drawn(az + 0.6) - drawn(az - 0.6);
+  // the hand along the ridge: small humps, more of them on a high range; nothing where there is no hill
+  float rough = (vnoise(vec2(az * 1.7, 2.0)) - 0.5) * 0.6 + (vnoise(vec2(az * 5.3, 9.0)) - 0.5) * 0.28 + (vnoise(vec2(az * 14.0, 5.0)) - 0.5) * 0.10;
+  h += rough * min(h * 0.30, vec3(0.22));
+  float grain = vnoise(vec2(az, el) * 9.0) * 0.5 + vnoise(vec2(az, el) * 21.0) * 0.5 - 0.5;
+  vec4 col = vec4(0.0);
+  for (int k = 0; k < 3; k++) {                        // far, middle, near
+    float top = k == 0 ? h.x : k == 1 ? h.y : h.z, s = k == 0 ? slope.x : k == 1 ? slope.y : slope.z, kf = float(k);
+    if (top < 1.5 * px) continue;
+    float in_ = (top - el) / px;                        // pixels under the ridge
+    float cover = clamp(in_ + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) continue;
+    vec3 base = mix(uFar, uNear, kf * 0.5);
+    // two washes, each with its own edge: the first over the whole hill, a second on the slopes away from the light and in
+    // the folds, laid wet to dry, so it ends in a line; between them the paper's white shows where the first ran thin
+    float fold = vnoise(vec2(az * 0.42 + kf * 17.0, el * 1.5 + 3.0)) * 0.62 + vnoise(vec2(az * 1.5 - el * 0.7 + kf * 5.0, el * 3.2)) * 0.38;
+    float lee = fold + 0.14 * clamp(s * 2.0, -1.0, 1.0);
+    float aa = max(fwidth(lee), 1e-4);
+    float second = smoothstep(-aa, aa, lee - 0.54), rim = (1.0 - smoothstep(0.0, 2.2 * aa, abs(lee - 0.54 - aa)));
+    vec3 c = base * (1.0 + 0.07 * grain);
+    c = mix(c, base * vec3(0.915, 0.945, 0.925), second);
+    c *= 1.0 - 0.05 * rim * second;
+    c = mix(c, vec3(1.0), 0.16 * smoothstep(-aa, aa, 0.30 - fold));
+    // the pigment that dried along the ridge
+    c *= 1.0 - 0.13 * (1.0 - smoothstep(1.0, 3.2, in_));
+    // a few fold lines of the pen down the slopes, and trees
+    float fy = az * 1.15 + kf * 31.0 + 0.55 * el * (s > 0.0 ? 1.0 : -1.0) + 0.5 * vnoise(vec2(az * 0.8, el * 1.5)), id = floor(fy), r1 = hash2(vec2(id, kf + 3.0));
+    float at = (fract(fy) - 0.3 - 0.4 * r1) / max(fwidth(fy), 1e-5);
+    float down = (top - el) / max(top, 0.01);
+    float stroke = (1.0 - smoothstep(0.3, 1.1, abs(at))) * step(0.6, r1) * smoothstep(0.08, 0.14, down) * (1.0 - smoothstep(0.25 + 0.3 * r1, 0.32 + 0.3 * r1, down));
+    float weight = k == 0 ? 0.35 : k == 1 ? 0.7 : 1.0;
+    c = mix(c, uInk, 0.30 * stroke * weight * smoothstep(0.35, 0.9, top));
+    if (uTrees > 0.0 && k > 0) {
+      // woods as the pen sets them down: short scalloped rows of curls lying along the slope, their wash a shade deeper under them
+      for (int r = 0; r < 3; r++) {
+        float rf = float(r), row = top * (0.80 - 0.26 * rf) + 0.10 * (vnoise(vec2(az * 0.7 + rf * 9.0, kf)) - 0.5);
+        float some = smoothstep(0.62 - 0.3 * uTrees, 0.68 - 0.3 * uTrees, vnoise(vec2(az * 0.55 + rf * 23.0, kf * 7.0 + 2.0)));
+        float ux = az / 0.16 + rf * 0.4 + kf * 3.0, w = hash2(vec2(floor(ux), rf + 5.0));
+        float dome = row + (0.045 + 0.05 * w) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(ux) - 1.0, 2.0)));
+        float y = (dome - el) / px, show = some * step(0.2, w) * smoothstep(0.3, 0.6, top);
+        c = mix(c, base * vec3(0.80, 0.86, 0.78), show * clamp(y + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.12, row - el)) * 0.8);
+        c = mix(c, uInk, show * (1.0 - smoothstep(0.3, 1.0, abs(y))) * 0.42 * weight);
+      }
+    }
+    // the foot of a range pales into the air over the plain
+    c = mix(c, uFoot, (k == 0 ? 0.30 : 0.22) * (1.0 - smoothstep(0.0, 0.5, el / max(top, 0.01))));
+    // the pen along the ridge: thin and dark, pressed and lifted, here and there broken off
+    float press = vnoise(vec2(az * 2.1 + kf * 7.0, 1.0)) * 0.6 + vnoise(vec2(az * 7.0, kf)) * 0.4;
+    float line = (1.0 - smoothstep(0.35, 0.95 + 0.5 * press, abs(in_ - 0.9))) * smoothstep(0.24, 0.34, press) * (0.45 + 0.75 * press);
+    c = mix(c, uInk, line * (k == 0 ? 0.38 : k == 1 ? 0.58 : 0.72));
+    col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
   }
-  // a thin pen line along the skyline, lighter on the far range
-  float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.16, 0.34, vLayer);
-  col = mix(col, uInk, line);
-  gl_FragColor = vec4(mix(uFoot, col, uShow), 1.0);
+  // the plain: a low broken line of palms or copses, or a flat shore, where no hill of the near range stands
+  if (uLow > 0.5) {
+    float open = 1.0 - smoothstep(0.25, 0.6, max(h.y, h.z));
+    float stand = vnoise(vec2(az * 0.42, 4.0)) * 0.65 + vnoise(vec2(az * 1.7, 8.0)) * 0.35;
+    float some = smoothstep(0.40, 0.56, stand) * open;
+    // the ground under them: a flat strip, its upper edge lifted a little where a grove stands
+    float strip = (0.07 + 0.05 * stand) * open + (uLow > 2.5 ? 0.05 * some : 0.0);
+    if (uLow < 1.5) {                                  // scrub and young palms under the tall ones: a low scalloped edge
+      float ub = az / 0.13; strip += 0.075 * smoothstep(0.38, 0.5, stand) * open * (0.4 + hash2(vec2(floor(ub), 3.0))) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(ub) - 1.0, 2.0)));
+    }
+    vec3 g = mix(uNear, uFoot, 0.35);
+    float in_ = (strip - el) / px, cover = clamp(in_ + 0.5, 0.0, 1.0);
+    vec3 c = mix(g, uInk, 0.30 * (1.0 - smoothstep(0.3, 1.1, abs(in_ - 0.7))) * smoothstep(0.36, 0.5, vnoise(vec2(az * 3.0, 6.0))));
+    if (uLow < 2.5) {
+      // two rows of crowns: scalloped, the nearer ones darker
+      for (int k = 0; k < 2; k++) {
+        float kf = float(k), step_ = uLow < 1.5 ? 0.46 : 0.30, u = az / step_ + kf * 0.37, id = floor(u), r1 = hash2(vec2(id, 11.0 + kf)), r2 = hash2(vec2(id, 23.0 + kf));
+        if (r1 > 0.8 * some) continue;
+        vec2 q = vec2((fract(u) - 0.5 - 0.42 * (r2 - 0.5)) * step_, el - strip);
+        float d, d2 = 1e3;
+        vec3 leaf = uNear * (k == 0 ? vec3(0.90, 0.95, 0.88) : vec3(0.76, 0.83, 0.68));
+        if (uLow < 1.5) {                                // a date palm: a bare stem and a star of drooping fronds
+          float H = 0.10 + 0.20 * hash2(vec2(id, 37.0 + kf)); q.x -= 0.10 * (r1 - 0.4) * q.y / H;
+          vec2 v = q - vec2(0.0, H);
+          float a = atan(v.x, v.y), l = length(v), droop = l * l * 2.2;
+          v.y += droop; a = atan(v.x, v.y);
+          float blade = abs(fract(a / 6.28319 * 9.0 + r2) - 0.5);          // nine fronds round the head
+          d = max(l - 0.14 * (0.8 + 0.5 * r1), (0.12 + 0.9 * l - blade) * l * 0.7);
+          d2 = max(abs(q.x) - 0.45 * px - 0.004, max(-q.y, q.y - H));
+        } else {                                        // a copse: round heads on a common foot
+          float H = 0.08 + 0.10 * r2;
+          d = (length((q - vec2(0.0, H * 0.55)) / vec2(0.15, H)) - 1.0) * H + 0.012 * sin(az * 95.0) * step(0.0, q.y);
+        }
+        float body = clamp(0.5 - d / px, 0.0, 1.0), stem = clamp(0.5 - d2 / px, 0.0, 1.0);
+        c = mix(c, mix(leaf, uInk, 0.45), stem); cover = max(cover, stem);
+        c = mix(c, mix(leaf, uInk, 0.38 * (1.0 - smoothstep(0.2, 1.3, abs(d / px + 0.6)))), body); cover = max(cover, body);
+      }
+    }
+    col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
+  }
+  if (el < 0.0) col = vec4(mix(uFoot, col.rgb, col.a * smoothstep(-0.25, 0.0, el)), 1.0);                       // under the horizon line, whatever the map leaves open
+  if (col.a < 0.004) discard;
+  gl_FragColor = vec4(mix(uFoot, col.rgb, uShow), col.a);
   #include <colorspace_fragment>
 }`;
+const LOW = { palms: 1, copses: 2, shore: 3 };
 
-/** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, 3 x 2 x `columns` triangles */
-export function createHorizonHills(columns = 96) {
-  const pos = [], top = [], layer = [], index = [];
-  for (const l of [0, 0.5, 1]) {   // three ranges, far to near (step 7: a middle one, for the target's layering)
-    const start = pos.length / 3;
-    for (let i = 0; i <= columns; i++) {
-      const x = -1 + (2 * i) / columns;
-      pos.push(x, 0, 0, x, 0, 0);
-      top.push(0, 1);
-      layer.push(l, l);
-    }
-    for (let i = 0; i < columns; i++) {
-      const a = start + i * 2;
-      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-  }
+/** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, two triangles */
+export function createHorizonHills() {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aTop', new THREE.Float32BufferAttribute(top, 1));
-  g.setAttribute('aLayer', new THREE.Float32BufferAttribute(layer, 1));
-  g.setIndex(index);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const ridges = new Map();   // a city's skyline as a texture, made once
+  const ridgeOf = (city) => {
+    if (!ridges.has(city)) {
+      const t = new THREE.DataTexture(skylineOf(city), 360, 1, THREE.RGBAFormat, THREE.FloatType);
+      t.needsUpdate = true;
+      ridges.set(city, t);
+    }
+    return ridges.get(city);
+  };
   const uniforms = {
     uHorizon: { value: 0 },
     uBearing: { value: 0 },
     uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
     uShow: { value: 1 },
-    uRiseK: { value: 1 },
+    uRidge: { value: ridgeOf('rome') },
     uTrees: { value: 0 },
+    uLow: { value: 0 },
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
@@ -135,20 +186,22 @@ export function createHorizonHills(columns = 96) {
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
   mesh.userData.uniforms = uniforms;
-  /** The hills round another town (styles.js hills: {near, far, rise}); Rome's without. */
-  mesh.userData.paint = (hills) => {
+  /** The hills round another town (styles.js hills: {near, far, foot, trees, low}); Rome's without. city: whose skyline. */
+  mesh.userData.paint = (hills, city = 'rome') => {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
-    uniforms.uRiseK.value = hills?.rise ?? 1;
-    uniforms.uTrees.value = hills?.trees ?? 0;
+    uniforms.uRidge.value = ridgeOf(city);
+    uniforms.uTrees.value = hills?.trees ?? 0.3;
+    uniforms.uLow.value = LOW[hills?.low] ?? 0;
     uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
   };
   return mesh;
 }
 
-// The sky over the hills, as the look target paints it: a granulated blue wash with a few deeper blooms, and white heaps
-// of round billows standing on flat feet above the hills, a pale blue-grey under them. The heaps are metaballs in two
-// dimensions: a row of discs on a foot, big in the middle, their joint edge broken into smaller billows.
+// The sky over the hills, as the look target paints it: a granulated blue wash, deeper where it pooled, and banks of white
+// cloud over the hills, left out of the wash: the paper itself, with a crisp dried edge. A bank is a row of round billows on
+// an uneven foot, wide or narrow, high or low by a slow noise round the compass (look army round 2: they were one
+// loaf-shaped heap in every 15 degrees), and small flat ones float between.
 // One quad over the whole sky, drawn at the far end of the depth range like the hills; everything is a function of
 // compass direction and height above the horizon, so it stays put when the camera turns.
 const CLOUD_VERT = /* glsl */`
@@ -176,28 +229,34 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-const float CELL = 15.0;                                       // degrees of sky to a heap: 24 round the compass, so it closes
-// how far outside the clouds a point of the sky lies, degrees (negative inside); foot: the height of the nearest heap's foot
+// the same, its lattice closing after per cells across (so the sky closes round the compass)
+float around(vec2 p, float per) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = mod(i.x, per), b = mod(i.x + 1.0, per);
+  return mix(mix(hash2(vec2(a, i.y)), hash2(vec2(b, i.y)), f.x), mix(hash2(vec2(a, i.y + 1.0)), hash2(vec2(b, i.y + 1.0)), f.x), f.y);
+}
+// how high the bank stands at a direction, degrees; 0 or less: open sky
+float bank(float x) { return 4.6 * (around(vec2(x * 0.1, 1.5), 36.0) * 0.72 + around(vec2(x * 0.4, 7.5), 144.0) * 0.28 - 0.40); }
+// how far outside the clouds a point of the sky lies, degrees (negative inside); foot: the height of the bank's foot here
 float clouds(vec2 q, out float foot) {
-  float d = 1e3, c0 = floor(q.x / CELL);
-  foot = 1.9;
-  for (int i = -1; i <= 1; i++) {
-    float c = c0 + float(i), id = mod(c, 24.0);
-    float big = hash2(vec2(id, 3.0));
-    if (big < 0.22) continue;                                   // an open stretch of sky
-    vec2 at = vec2((c + 0.5 + 0.3 * (hash2(vec2(id, 5.0)) - 0.5)) * CELL, 1.5 + 0.9 * hash2(vec2(id, 7.0)));
-    float size = 0.6 + 0.45 * big, body = 1e3, peak = 0.35 * (hash2(vec2(id, 9.0)) - 0.5);
-    for (int k = 0; k < 8; k++) {
-      float t = (float(k) + 0.5) / 4.0 - 1.0, r1 = hash2(vec2(id, 20.0 + float(k)));
-      float hump = max(0.0, 1.0 - 1.15 * abs(t - peak));
-      vec2 m = at + size * vec2(t * 6.4, 0.25 + 1.7 * hump * (0.7 + 0.5 * r1));
-      float r = size * (0.95 + 1.05 * hump * (0.65 + 0.5 * r1));
-      body = min(body, length((q - m) * vec2(0.92, 1.0)) - r);
-    }
-    body = max(body, at.y - q.y + 0.10 * sin(q.x * 1.7 + id) + 0.05 * sin(q.x * 5.3));     // cut off flat at the foot
-    if (body < d) { d = body; foot = at.y; }
+  const float STEP = 1.5;                                      // degrees between two billows: 240 round the compass
+  float d = 1e3, c0 = floor(q.x / STEP);
+  foot = 1.7 + 1.5 * around(vec2(q.x * 0.05, 3.5), 18.0);
+  if (q.y < 7.0) for (int i = -3; i <= 3; i++) {              // (no bank reaches higher)
+    float c = c0 + float(i), id = mod(c, 240.0), r1 = hash2(vec2(id, 20.0)), r2 = hash2(vec2(id, 31.0));
+    float x = (c + 0.2 + 0.6 * r2) * STEP, H = bank(x);
+    if (H <= 0.25) continue;
+    float r = 0.34 + min(H, 2.6) * (0.42 + 0.34 * r1), f = 1.7 + 1.5 * around(vec2(x * 0.05, 3.5), 18.0);
+    d = min(d, length(q - vec2(x, f + max(0.1, H * (0.62 + 0.4 * r2) - r * 0.5))) - r);
+    d = min(d, length((q - vec2(x, f + 0.05)) * vec2(0.36, 1.0)) - 0.52 - 0.22 * H);
   }
-  return d;
+  // the foot: uneven, flat; and the small flat clouds between and above the banks
+  d = max(d, foot - q.y - 0.16 + 0.22 * around(vec2(q.x * 0.6, 2.5), 216.0) + 0.10 * around(vec2(q.x * 2.0, 5.5), 720.0));
+  float n = around(vec2(q.x * 0.15, floor(q.y / 1.6) + 40.0), 54.0), y0 = (floor(q.y / 1.6) + 0.5) * 1.6;
+  float L = (n - 0.76) * 3.4 * smoothstep(3.6, 5.0, q.y);
+  if (L > 0.0) { float e = abs(q.y - y0 - 0.12 * sin(q.x * 0.9 + n * 40.0)) - L * (0.35 + 0.65 * around(vec2(q.x * 1.0, y0), 360.0)); if (e < d) { d = e; foot = y0 - L; } }
+  return d + 0.10;
 }
 // round billows along the edge: the distance to the nearest of a loose field of points
 float billow(vec2 p) {
@@ -215,22 +274,27 @@ void main() {
   if (el < 0.0 || el > 40.0) discard;
   float px = 2.0 * degrees(uTanHalf.y) * fwidth(vNdc.y) * 0.5;                     // degrees to a pixel
   vec2 q = vec2(mod(az, 360.0), el);
-  // the wash of the sky: paler to the horizon, run in blooms, the grain of the paper in it
-  float bloom = vnoise(q * vec2(0.13, 0.30) + 2.0) * 0.6 + vnoise(q * vec2(0.5, 0.8) + 9.0) * 0.4;
-  float grain = vnoise(q * 4.0) * 0.4 + vnoise(q * 9.0) * 0.35 + vnoise(q * 17.0) * 0.25 - 0.5;
-  float deep = smoothstep(2.0, 14.0, el) * 0.40 + 1.3 * (bloom - 0.50) + 0.75 * grain;
-  vec3 col = mix(mix(uFar, uPale, smoothstep(0.0, 5.0, el)), uBlue, clamp(deep, 0.0, 1.0));
+  // the wash of the sky: paler to the horizon, run in blooms with a dried edge here and there, the paper's tooth in it
+  float bloom = around(q * vec2(0.15, 0.30) + vec2(0.0, 2.0), 54.0) * 0.6 + around(q * vec2(0.5, 0.8) + vec2(0.0, 9.0), 180.0) * 0.4;
+  float grain = around(q * 4.0, 1440.0) * 0.35 + around(q * 9.0, 3240.0) * 0.3 + around(q * 17.0, 6120.0) * 0.35 - 0.5;
+  float tooth = vnoise(gl_FragCoord.xy * 0.42) * 0.55 + vnoise(gl_FragCoord.xy * 0.19 + 7.0) * 0.45 - 0.5;   // fixed to the sheet
+  float deep = smoothstep(1.0, 11.0, el) * 0.50 + 1.2 * (bloom - 0.50) + 0.55 * grain + 0.9 * tooth * smoothstep(0.5, 4.0, el);
+  vec3 col = mix(mix(uFar, uPale, smoothstep(0.0, 3.6, el)), uBlue, clamp(deep, 0.0, 1.0));
+  // where a second wash was laid over the first: a crisp edge, as it dried
+  float wet = bloom + 0.05 * grain, aw = max(fwidth(wet), 1e-4), over_ = smoothstep(-aw, aw, wet - 0.60);
+  col = mix(col, uBlue, 0.22 * over_ * smoothstep(3.0, 7.0, el));
   float foot;
-  float edge = 0.50 * (billow(q * 1.0) - 0.45) + 0.14 * (billow(q * 2.6 + 5.0) - 0.45);
-  float d = clouds(q, foot) + edge * smoothstep(foot + 0.1, foot + 0.9, el);
-  // under a heap the air is a pale blue-grey
-  col = mix(col, uShade, 0.75 * smoothstep(0.9, 0.0, d) * (1.0 - smoothstep(foot - 0.1, foot + 0.3, el)));
+  float edge = 0.52 * (billow(q * 0.95) - 0.45) + 0.13 * (billow(q * 2.4 + 5.0) - 0.45);
+  float d = clouds(q, foot) + edge * smoothstep(foot - 0.1, foot + 0.6, el);
   float in_ = clamp(0.5 - d / px, 0.0, 1.0);
-  vec3 white = mix(uShade, uWhite, smoothstep(foot - 0.1, foot + 0.7, el + 0.5 * (bloom - 0.5)));
-  // the sky's pigment dries in a thin line against the white, and a breath of shade lies along the billows inside
-  col *= 1.0 - (1.0 - uLine) * smoothstep(2.6, 0.6, abs(d) / px) * 0.6 * bloom * smoothstep(foot + 0.1, foot + 0.6, el);
-  white = mix(white, uShade, 0.45 * smoothstep(0.16, 0.30, edge) * smoothstep(-0.1, -0.5, d));
-  col = mix(col, white * (1.0 + 0.02 * grain), in_);
+  // inside: the paper; under the billows and along the foot a second, pale blue-grey wash with its own edge
+  float under = 0.62 * (1.0 - smoothstep(0.0, 1.1, el - foot)) + 1.1 * (edge - 0.02) + 0.35 * (bloom - 0.5), au = max(fwidth(under), 1e-4);
+  vec3 white = mix(uWhite, uShade, 0.62 * smoothstep(-au, au, under - 0.34) * smoothstep(-0.04, -0.12, d));
+  // the sky's pigment dries in a thin line against the white
+  float out_ = d / px;
+  col *= 1.0 - (1.0 - uLine) * (1.0 - smoothstep(0.7, 2.4, out_)) * (0.35 + 0.65 * bloom) * (0.35 + 0.65 * smoothstep(foot, foot + 0.5, el));
+  col *= 1.0 - 0.03 * (1.0 - smoothstep(2.0, 14.0, out_));
+  col = mix(col, white * (1.0 + 0.035 * tooth), in_);
   gl_FragColor = vec4(col, uShow * smoothstep(0.0, 1.0, el) * (1.0 - smoothstep(28.0, 40.0, el)));
   #include <colorspace_fragment>
 }`;
