@@ -14940,6 +14940,7 @@
     "heightScale": 1.4,
     "c": "#c39a6b"
    },
+   "from_zoom": 12.5,
    "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
    "view": {
     "center": [
@@ -15146,5 +15147,9 @@
    ],
    "bearing": 95
   }
+ ],
+ "stands": [
+  1489,
+  1590
  ]
 }

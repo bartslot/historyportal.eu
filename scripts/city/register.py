@@ -23,7 +23,7 @@ def main():
         if not have('plan.json') or not have('terrain.pmtiles'):
             print('left out, not built yet:', i['id'])
             continue
-        d['cities'].append(dict(id=i['id'], name=i['name'], year=i['year'], bbox=[round(v, 5) for v in i['bbox']], terrain=f'{base}/terrain.pmtiles', terrain_maxzoom=14,
+        d['cities'].append(dict(id=i['id'], name=i['name'], year=i['year'], **dict(zip(('from', 'to'), i['stands'])), bbox=[round(v, 5) for v in i['bbox']], terrain=f'{base}/terrain.pmtiles', terrain_maxzoom=14,
                                 water=f'{base}/water.geojson', plan=f'{base}/plan.json', view=i['view'], **({'ships': i['ships']} if i['ships'] else {}),
                                 attribution='Elevation: Mapzen Terrain Tiles (SRTM and others)'))
         for s in i['signs']:

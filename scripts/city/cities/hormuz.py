@@ -66,4 +66,5 @@ C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(62, -14, 20), sh(
 C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='hero')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)
 C.sign('hormuz-minaret', 'The island city of Hormuz', d(128, 66), QB, mo, 70, 1300, 1622, c=PALE, tall=1.2, note='The form of the mosque is a guess; travellers describe its tall minaret.')
+C.stands = (1350, 1507)
 C.write()

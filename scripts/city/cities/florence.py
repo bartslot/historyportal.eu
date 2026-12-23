@@ -115,4 +115,5 @@ C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] 
 C.view(C.m(11.2532, 43.7682), None, bearing=22, zoom=18.0, pitch=71, fov=46, name='hero')
 C.view((10, 60), None, bearing=20, zoom=16.3, pitch=60)
 C.sign('florence-duomo', 'The dome of Florence', (dx - 6, dy), DB, duo, 153, 1471, None, c=WHITE, tall=1.0)
+C.stands = (1471, 1560)
 C.write()

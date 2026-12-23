@@ -60,6 +60,7 @@ class City:
         self.river = Polygon()        # drawn as water, dug below its banks
         self.rng = random.Random(seed)
         self.signs, self.ships, self.credits, self.source = [], [], '', {}
+        self.stands = None                            # the first and last year this plan is right for
         self.terrain = {}
         self.views = []
 
@@ -149,11 +150,11 @@ class City:
                  **({'c': c} if c else {}), **({'on': on} if on else {}), **more)
         return g
 
-    def sign(self, sid, name, at, bearing, parts, length, frm, to=None, c=None, view=None, tall=1.25, note=''):
+    def sign(self, sid, name, at, bearing, parts, length, frm, to=None, c=None, view=None, tall=1.25, note='', from_zoom=None):
         """The city's marker on the map: a few parts, drawn small far out; clicking it flies to `view`."""
         self.signs.append(dict(id=sid, name=name, lng=self.ll(at)[0], lat=self.ll(at)[1], bearing=bearing, length_m=length,
                                **{'from': frm, 'to': to}, city_look=dict(parts=parts, heightScale=tall, **({'c': c} if c else {})),
-                               **({'view': view} if view else {}), accuracy=note))
+                               **({'view': view} if view else {}), **({'from_zoom': from_zoom} if from_zoom else {}), accuracy=note))
 
     def view(self, at, look=None, zoom=18.6, pitch=74, bearing=None, name=None, fov=None):
         p = dict(kind='view', zoom=zoom, pitch=pitch)
@@ -391,7 +392,7 @@ class City:
         for s in self.signs:
             s.setdefault('view', hero)
         json.dump(dict(id=self.id, name=self.name, year=self.year, bbox=self.bbox, sea=mapping(_round(self.to_ll(self.sea.simplify(1)), 6)) if not self.sea.is_empty else None,
-                       river=mapping(_round(self.to_ll(self.river.simplify(1)), 6)) if not self.river.is_empty else None, terrain=self.terrain, view=hero, signs=self.signs, ships=self.ships),
+                       river=mapping(_round(self.to_ll(self.river.simplify(1)), 6)) if not self.river.is_empty else None, terrain=self.terrain, view=hero, signs=self.signs, ships=self.ships, stands=self.stands or (self.year - 60, self.year + 100)),
                   open(os.path.join(od, f'{self.id}.json'), 'w'), indent=1, ensure_ascii=False)
         print(self.id, 'streets', len(self.streets), 'features', len(feats))
 

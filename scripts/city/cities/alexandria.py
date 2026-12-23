@@ -93,4 +93,5 @@ C.ships = [sh(70, 40, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 12
 C.view(at(-150, -8), None, bearing=cb % 360 - 5, zoom=19.35, pitch=79.6, fov=27, name='hero')
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
 C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
+C.stands = (20, 365)
 C.write()

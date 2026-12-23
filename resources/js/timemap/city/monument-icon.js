@@ -31,8 +31,14 @@ export function buildPartsFar(lm, uniforms) {
   const outline = new THREE.Mesh(og, farOutlineMaterial(uniforms));
   outline.name = 'amphitheatre-far-outline';
 
+  // how much room the sign takes: its height or its width, whichever is more, so a tower and a long hall read as big
+  let wide = 0, high = 0;
+  for (let i = 0; i < n * 3; i += 3) { wide = Math.max(wide, Math.hypot(p[i], p[i + 2])); high = Math.max(high, p[i + 1]); }
+  const size = Math.max(wide * 1.7, high);
+  // at 40 px only the big lines read: a window or a tile row is a blot
+  const least = size * 0.07;
   const segs = [];
-  for (const e of h.edges) { const w = WEIGHT[e[6]]; if (w) segs.push(e[0], Math.max(0, e[1]) * ys, e[2], e[3], Math.max(0, e[4]) * ys, e[5], w); }
+  for (const e of h.edges) { const w = WEIGHT[e[6]]; if (w && Math.hypot(e[0] - e[3], e[1] - e[4], e[2] - e[5]) >= least) segs.push(e[0], Math.max(0, e[1]) * ys, e[2], e[3], Math.max(0, e[4]) * ys, e[5], w); }
   const ink = farInk(segs, uniforms);
   ink.name = 'amphitheatre-far-ink';
 
@@ -41,6 +47,7 @@ export function buildPartsFar(lm, uniforms) {
   group.add(outline, wash, ink);
   for (const m of group.children) m.frustumCulled = false;
   group.userData.heightScale = ys;
+  group.userData.size = size;
   group.name = `sign-${lm.id}`;
   return group;
 }

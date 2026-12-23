@@ -127,4 +127,5 @@ C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), m
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=19.1, pitch=79.6, fov=48, name='hero')
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)
+C.stands = (1345, 1560)
 C.write()

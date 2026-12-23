@@ -114,6 +114,7 @@ C.ships = [gp(12.33612, 45.43838, 150), gp(12.33592, 45.43862, 330), gp(12.33622
 C.view(C.m(12.33604, 45.43866), rm, zoom=19.3, pitch=77, name='hero')
 C.view(C.m(12.33950, 45.43345), None, bearing=5, zoom=18.4, pitch=68, name='sanmarco')
 C.view(C.m(12.33800, 45.43560), None, bearing=150, zoom=16.2, pitch=60)
-C.sign('venice-rialto', 'The wooden Rialto bridge', rm, rb, [dict(p) for p in ria], RL, 1444, 1524, c=WOOD, tall=1.4, note="After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).")
+C.sign('venice-rialto', 'The wooden Rialto bridge', rm, rb, [dict(p) for p in ria], RL, 1444, 1524, from_zoom=12.5, c=WOOD, tall=1.4, note="After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).")
 C.sign('venice-san-marco', "Saint Mark's", (tx, ty), 162, camp, 14, 1489, 1511, c=BRICK, view=C.views[1][1], tall=1.0, note='The campanile with the low roof it had between 1489 and 1513.')
+C.stands = (1489, 1590)
 C.write()

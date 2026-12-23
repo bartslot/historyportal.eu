@@ -120,4 +120,5 @@ C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),
     dict(t='box', la=62, lb=62, y0=0, y1=30), dict(t='cyl', r=24, n=12, y0=30, y1=40), dict(t='dome', r=26, y0=40, h=30, n=14, m=5, ribs=7, c='#8fae86', finial=12)],
     200, 766, None, c=BRICK, note='A sign, not to scale: the round wall and the Green Dome.')
+C.stands = (766, 935)
 C.write()

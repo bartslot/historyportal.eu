@@ -106,4 +106,5 @@ mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * 
 C.view(mid(0.86), None, bearing=BB, zoom=17.75, pitch=66, name='hero')
 C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)
 C.sign('carthage-harbour', 'The round war harbour', (hx, hy), HB, [dict(t='wall', pts=[[60 * math.cos(k * math.pi / 8), 60 * math.sin(k * math.pi / 8)] for k in range(1, 16)], h=14, w=16), dict(t='cyl', r=24, n=12, y0=0, y1=10), dict(t='cyl', r=10, n=8, y0=10, y1=34, merlon='step')], 136, -200, -146, c=WHITE, view=None, tall=1.0, note='A sign, not to scale.')
+C.stands = (-200, -146)
 C.write()

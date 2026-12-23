@@ -52,6 +52,8 @@ export const FABRIC_ZOOM = 13.5;
  */
 export const ICON_MIN_PX = 28;
 export const ICON_PX = 40;
+/** A sign made of parts is this much bigger: its parts are finer than the Colosseum's ring. */
+const PARTS_ICON = 1.3;
 /** The sign's length on screen at a zoom, before the real size takes over. */
 export const iconPx = (zoom) => ICON_MIN_PX + (ICON_PX - ICON_MIN_PX) * smoothstep(4, 10, zoom);
 /**
@@ -441,12 +443,25 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     } catch (e) { console.warn('[map-landmarks] city pack left out', c.id, e); }
   }
 
+  // A town with its own years (landmarks.json from, to) is there only on a map of those years: its shore, its plan, its houses.
+  const cityLayers = () => {
+    for (const c of CITIES) {
+      if (c.from == null && c.to == null) continue;
+      const show = standsIn(c, year) ? 'visible' : 'none';
+      const mine = [`city-water-${c.id}-`, `city-dem-${c.id}-`, `m0-${c.id}-`];
+      for (const l of map.getStyle()?.layers ?? []) {
+        if (mine.some((k) => l.id.startsWith(k)) && (l.layout?.visibility ?? 'visible') !== show) map.setLayoutProperty(l.id, 'visibility', show);
+      }
+    }
+  };
+  cityLayers();
+
   // Relief only where a city's hills are loaded, and only close in: the chart itself stays flat.
   let terrainOn = null;
   const cityInView = () => {
     if (map.getZoom() < CITY_ZOOM) return null;
     const { lng, lat } = map.getCenter();
-    return CITIES.find((c) => c.terrain && lng >= c.bbox[0] && lng <= c.bbox[2] && lat >= c.bbox[1] && lat <= c.bbox[3]) || null;
+    return CITIES.find((c) => c.terrain && standsIn(c, year) && lng >= c.bbox[0] && lng <= c.bbox[2] && lat >= c.bbox[1] && lat <= c.bbox[3]) || null;
   };
   // ?lookTest=street (plan v2, M0): one street on a real slope by the Colosseum. Hills come down
   // from 2x to their real height by zoom 13.3, before any house stands on them.
@@ -888,12 +903,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       }
 
       for (const lm of LANDMARKS) {
-        if (!standsIn(lm, year)) continue;
+        if (!standsIn(lm, year) || zoom < (lm.from_zoom ?? 0)) continue;   // from_zoom: a city's second sign waits until there is room beside the first
         const mpp = metresPerPixel(lm.lat, zoom);
         const lengthM = Number(lm.length_m) || 100;
         // Among the city's own houses a building is its true size: the icon's swelling (for the bare chart) made the
         // Colosseum a fifth too big in the far view, over the plan it stands on.
-        const k = fabricDrawn && lm.city_look ? 1 : iconScale(lengthM, mpp, iconPx(zoom));
+        const k = fabricDrawn && lm.city_look ? 1 : iconScale(farFor(lm)?.userData.size ?? lengthM, mpp, iconPx(zoom) * (lm.city_look?.parts ? PARTS_ICON : 1));
         const px = (lengthM * k) / mpp;   // its length on screen
         // Only a landmark in or near view is fetched and drawn.
         const at = map.project([lm.lng, lm.lat]);
@@ -996,7 +1011,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const view = streetTest ? streetView(lm) : null;
     if (view) {
       // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
-      if (view.fov) map.setVerticalFieldOfView(view.fov);
+      map.setVerticalFieldOfView(view.fov ?? 36.87);
       map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
       return;
     }
@@ -1018,6 +1033,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   return {
     setYear(y) {
       year = Number(y);
+      cityLayers();
+      updateTerrain();
       map.triggerRepaint();
     },
     /** Fly down to a landmark by id, as a click on it does. */
