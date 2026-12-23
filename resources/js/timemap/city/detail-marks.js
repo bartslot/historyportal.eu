@@ -75,11 +75,13 @@ uniform vec3 uDetailCol;  // the stuff under the plaster
 uniform vec4 uCourse;     // look3/facades: course height, block length (m), share of plaster walls with some, strength on stone
 uniform float uPutlog;    // share of putlog holes in a stone tower
 // The wall's own masonry in pen: bed joints that follow the wall in broken runs, upright joints between them, a stone here and
-// there a little deeper in tone. q: metres along the wall and over its foot; dEnd: metres to the wall's nearer end; wk: a number
+// there a little deeper in tone. q: metres along the wall and up, in the world's
+// height (vHeight is stretched on a wall that runs on down a slope, and drew stones three times too tall); hgt: about how far over
+// the wall's foot; dEnd: metres to the wall's nearer end; wk: a number
 // of the wall's own; stone: 1 on a stone wall (drawn in large parts of it, fading out into bare paper between), 0 on plaster (a few
 // runs only); full: 1 on a coloured stone ground floor (Florence, Cairo), drawn nearly all over.
 // Every second course goes as they crowd under 5 px, and past two such steps all of it.
-vec3 courseWork(vec3 col, vec2 q, float dEnd, float wk, float stone, float full, float dist, vec3 pen) {
+vec3 courseWork(vec3 col, vec2 q, float hgt, float dEnd, float wk, float stone, float full, float dist, vec3 pen) {
   float str = stone > 0.5 ? uCourse.w : smoothstep(0.02, 0.1, uCourse.z - wk);
   if (str <= 0.0) return col;
   vec2 fw = max(vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))), vec2(1e-5));
@@ -97,7 +99,7 @@ vec3 courseWork(vec3 col, vec2 q, float dEnd, float wk, float stone, float full,
     float big = vnoise(vec2(q.x * 0.13 + wk * 57.0, r * H * 0.19 + wk * 13.0));
     float run = vnoise(vec2(q.x * 0.85 / exp2(l0) + wk * 7.0, r * 7.31));
     float corner = 1.0 - smoothstep(0.0, 0.2 + (stone > 0.5 ? 2.3 : 1.3) * vnoise(vec2(r * 0.41, wk * 71.0 + (q.x > 0.0 ? 3.0 : 0.0))), dEnd);
-    float foot = 1.0 - smoothstep(0.0, 0.1 + 1.3 * vnoise(vec2(q.x * 0.33, wk * 19.0)), q.y);
+    float foot = 1.0 - smoothstep(0.0, 0.1 + 1.3 * vnoise(vec2(q.x * 0.33, wk * 19.0)), hgt);
     float p = stone > 0.5 ? mix(1.9 * big - 0.52 + 0.4 * max(corner, foot), 0.55 + 0.75 * big, full) : max(max(0.7 * corner, 0.66 * foot), 1.0 * smoothstep(0.7, 0.92, big));
     float d = p + 0.85 * (run - 0.5);
     if (i == 0) P.x = smoothstep(0.52, 0.6, d); else P.y = smoothstep(0.55, 0.62, d);
@@ -116,7 +118,7 @@ vec3 courseWork(vec3 col, vec2 q, float dEnd, float wk, float stone, float full,
   }
   col = mix(col, pen, see * (stone > 0.5 ? 0.6 : 0.52) * max(line, 0.85 * up));
   // putlog holes: small dark sockets up a tower, a few of them, in loose rows
-  if (stone > 0.5 && uPutlog > 0.0 && q.y > 3.6 && dEnd > 0.5) {
+  if (stone > 0.5 && uPutlog > 0.0 && hgt > 3.6 && dEnd > 0.5) {
     vec2 g = vec2(1.9, 2.3), c = floor(q / g + vec2(wk * 3.0, 0.0));
     vec2 o = (c + 0.5 - vec2(wk * 3.0, 0.0) + vec2(0.36, 0.1) * (vec2(hash(c + 3.0), hash(c + 8.0)) - 0.5)) * g;
     vec2 a = (0.12 - abs(q - o)) / fw;

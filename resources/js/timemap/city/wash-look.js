@@ -273,7 +273,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
     }
 
     // look3/facades: the courses of the stone, or of the brick where the plaster shows it (detail-marks.js courseWork)
-    if (!flatTop && !band) cW = courseWork(cW, vec2(alongW, vHeight), dEnd, vMat > 2.5 ? wB : fract(wB * 7.0 + hK), vMat > 2.5 ? 1.0 : 0.0, 1.0 - smoothstep(0.56, 0.64, lumW), dist, penC);
+    if (!flatTop && !band) cW = courseWork(cW, vec2(alongW, vWorld.y), vHeight, dEnd, vMat > 2.5 ? wB : fract(wB * 7.0 + hK), vMat > 2.5 ? 1.0 : 0.0, 1.0 - smoothstep(0.56, 0.64, lumW), dist, penC);
 
     // what the hand adds: a rare bare patch, dressed corner stones (detail-marks.js)
     if (ends && vMat < 0.5) cW = detailMarks(cW, vec2(alongW, vHeight), vRuv, dist, sh, smoothstep(0.32, 0.42, vColor.b));
@@ -298,7 +298,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
       // look3: loose groups, some long, some a few short strokes, whole parts of the wall left alone
       vec2 pg = vec2(p.x + 0.8 * p.y, p.y);
       float pat = vnoise(vec2(pg.x * 0.55, pg.y * 0.12) + wB * 50.0) * 0.32 + vnoise(pk * 0.27 + 3.0) * 0.68 + 0.13 * (h.y - 0.5);
-      pat = smoothstep(0.565, 0.59, pat) * step(0.12, h.y);
+      pat = smoothstep(0.63, 0.655, pat) * step(0.12, h.y);
       float cut = p.y * (0.22 + 0.25 * h.y) + h.y * 23.0;
       pat *= step(fract(cut), 0.35 + 0.5 * hash(vec2(floor(cut), h.y * 91.0)));      // each stroke its own length, the pen lifted between
       cW = mix(cW, penC, 0.32 * h.x * pat * smoothstep(0.45, 0.7, vShade) * mFar);

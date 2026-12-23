@@ -482,12 +482,12 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
         // look army r1, shape (hand.js): each window a little wider or narrower, taller or shorter, higher or lower
         const jit = openingJitter(...(([x, , z]) => [x, f, z])(w.at(mid, 0)), WINDOW_W, WINDOW_H);
-        const kind = randV(), blocked = kind < 0.09, small = !blocked && kind < 0.17, miss = randV() < 0.05 || (bays > 2 && gone[k]);
+        const kind = randV(), blocked = kind < 0.03, small = !blocked && kind < 0.13, miss = randV() < 0.05 || (bays > 2 && gone[k]);
         const fk = floors > 2 && f === floors - 1 ? topK : 1;
         const hw = (HALF + jit[0] / 2) * (small ? 0.55 : 1), wh = (WINDOW_H + jit[1]) * (small ? 0.45 : fk);
         const yb = groundY + f * FLOOR_H + 0.8 + jit[2] + (small ? 0.55 : 0);   // step 6: a little lower, so the deeper eave band clears the top row
         // shutters: 45% of windows (more of the common ones, as the small, blocked and low ones have none), a pair or a single leaf, each on one of four hinge angles
-        const has = randS() < SHUTTER_SHARE * 1.25 && !small && !blocked && fk > 0.92, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
+        const has = randS() < SHUTTER_SHARE * 1.2 && !small && !blocked && fk > 0.92, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
         const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
         const leaves = has ? (pair ? [[-1, angles[0]], [1, angles[1]]] : [[firstSide, angles[0]]]) : [];
         // not through a corner, the balcony door or another window
@@ -499,7 +499,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           if (detail) {
             const q = [w.at(mid - hw, yb, 0.05), w.at(mid + hw, yb, 0.05), w.at(mid + hw, yb + wh, 0.05), w.at(mid - hw, yb + wh, 0.05)];
             for (let j = 0; j < 4; j++) ink(q[j], q[(j + 1) % 4], 'fine');
-            for (let y = yb + 0.16, r = 0; y < yb + wh - 0.08; y += 0.17, r++) if (randC() < 0.6) {
+            for (let y = yb + 0.16, r = 0; y < yb + wh - 0.08; y += 0.17, r++) if (randC() < 0.38) {
               const a = mid - hw + randC() * hw * 0.7, b = Math.min(mid + hw, a + hw * (0.5 + randC()));
               ink(w.at(a, y, 0.05), w.at(b, y, 0.05), 'hair');
               for (let u = a + 0.14 + (r % 2) * 0.12; u < b; u += 0.3) ink(w.at(u, y, 0.05), w.at(u, y + 0.17, 0.05), 'hair');
