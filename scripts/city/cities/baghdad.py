@@ -79,7 +79,7 @@ for k, g in enumerate((90, 0, 270)):
 
 moat = Polygon(circle(0, 0, R_OUT + 52, 160).exterior, [circle(0, 0, R_OUT + 26, 160).exterior.coords])
 C.river = moat
-canal = LineString([pol(R_OUT + 40, 201), pol(1560, 203), pol(1700, 214), pol(1830, 226), pol(2100, 236), pol(2400, 238)]).buffer(6.5)
+canal = LineString([pol(R_OUT + 40, 201), pol(1560, 203), pol(1700, 214), pol(1830, 226), pol(2100, 236), pol(2400, 238), pol(3600, 243)]).buffer(6.5)
 C.river = unary_union([moat, canal])
 
 # the way in: a street up to the gate, over the moat, and on to the middle

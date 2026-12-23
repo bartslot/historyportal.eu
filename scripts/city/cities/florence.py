@@ -112,7 +112,7 @@ C.block(ext, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.45, 1.15, 0.5]
 C.trees = dict(cypress=5, olive=4, broadleaf=1)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] - 60, pm[1] + 22), 295), ((pm[0] + 70, pm[1] - 40), 300), ((pm[0] - 140, pm[1] + 60), 120))]
-C.view((pm[0] - 26, pm[1] - 6), None, bearing=31, zoom=18.85, pitch=78, name='hero')
+C.view(C.m(11.2532, 43.7682), None, bearing=22, zoom=18.0, pitch=71, fov=46, name='hero')
 C.view((10, 60), None, bearing=20, zoom=16.3, pitch=60)
 C.sign('florence-duomo', 'The dome of Florence', (dx - 6, dy), DB, duo, 153, 1471, None, c=WHITE, tall=1.0)
 C.write()

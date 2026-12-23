@@ -88,7 +88,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   const hull = convexHull(centres);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of hull) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const look = opts.far ?? null;   // styles.js far: {roof: 'flat' | 'tile', walls, roofs}
+  const look = opts.far ?? null;   // styles.js far: {roof: 'flat' | 'tile', walls, roofs, dense}
   const plaster = (look?.walls ?? PLASTER).map((c) => new THREE.Color(c)), roofs = (look?.roofs ?? ROOF).map((c) => new THREE.Color(c));
   // step 11: the distance to the plan itself (plan-field.js) where it is known, so the town starts right at the plan's
   // ragged edge; the hull's distance left an empty ring wherever the plan is concave (Mac step 10)
@@ -150,7 +150,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             // step 11: the first 180 m or so nearly whole, so the plan's streets run on into a town
             const f = d / reach;
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
-            const cut = 0.38 + 0.42 * f;
+            const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0));   // dense: a great city filled its walls (0 = Rome's loose edge)
             if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
             if (hash(seed, k, 3) < 0.06 + 0.25 * f) continue;           // the odd gap in a row
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;

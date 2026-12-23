@@ -563,7 +563,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
     for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
     const box = [bx0 - FAR_REACH, bz0 - FAR_REACH, bx1 + FAR_REACH, bz1 + FAR_REACH];
-    const wet = opts.water ? waterKeepOut(opts.water, local, box) : null;
+    const wet = opts.water ? waterKeepOut(opts.water, local, box, style ? style.far?.bank ?? 8 : undefined) : null;
     yield;
     // step 12: and none on the roads out of town (plan.json roads): a house 7 m or more from the road's middle
     const roads = data.roads?.coordinates?.length
@@ -575,9 +575,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     yield;
     const field = data.origin ? planField(data) : null;
     yield;
-    const blocks = yield* buildFarRoofsSteps(lots.map((l) => [l.cx, l.cz]), (x, z) => {
+    // land at sea level is land where the pack draws the town's own water (Alexandria, Venice); else it may be the sea
+    const low = style && opts.water ? -30 : 0.5;
+    const blocks = yield* buildFarRoofsSteps(lots.filter((l) => !l.lot.monument?.parts).map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
-      return h === null || !(h > 0.5) ? null : h - base;
+      return h === null || !(h > low) ? null : h - base;
     }, { keepOut, field, index, far: style?.far ?? null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();

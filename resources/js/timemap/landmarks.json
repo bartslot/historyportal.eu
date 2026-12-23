@@ -1910,12 +1910,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2528429,
-     43.7680036
+     11.2532,
+     43.7682
     ],
-    "zoom": 18.85,
-    "pitch": 78,
-    "bearing": 31
+    "zoom": 18.0,
+    "pitch": 71,
+    "bearing": 22,
+    "fov": 46
    },
    "city": "florence"
   },
@@ -3789,12 +3790,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2528429,
-     43.7680036
+     11.2532,
+     43.7682
     ],
-    "zoom": 18.85,
-    "pitch": 78,
-    "bearing": 31
+    "zoom": 18.0,
+    "pitch": 71,
+    "bearing": 22,
+    "fov": 46
    },
    "ships": [
     {

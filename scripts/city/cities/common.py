@@ -375,7 +375,10 @@ class City:
         wf = []
         if not water.is_empty:
             w2 = water.intersection(fr).simplify(0.6)
-            wf.append(dict(type='Feature', properties=dict(kind='land'), geometry=mapping(_round(self.to_ll(fr), 6))))
+            # by the sea the land of its year goes over the whole pack first (the map's own coast is coarse); inland the map
+            # draws no water of its own this close, and a plate of land only showed its edge
+            if not self.sea.is_empty:
+                wf.append(dict(type='Feature', properties=dict(kind='land'), geometry=mapping(_round(self.to_ll(fr), 6))))
             for p in polys(w2, 20):
                 wf.append(dict(type='Feature', properties=dict(kind='area', noink=True), geometry=mapping(_round(self.to_ll(p), 6))))
             shore = w2.boundary.difference(fr.boundary.buffer(2))

@@ -112,6 +112,44 @@ export function gardenPattern(size = 256, plots = 4, garden = GARDEN, gardenDeep
   }
   return { width: size, height: size, data };
 }
+/**
+ * Trodden earth, one repeating tile: slow patches of a damper and a drier tone, small stones with a pen edge on one side,
+ * and short dry-brush strokes. For the towns whose streets were never laid with stone (styles.js ground.earth).
+ */
+export function earthPattern(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
+  let s = 40503;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const base = rgb(hex(colour)), pale = rgb(hex(worn)), ink = rgb(INK);
+  const waves = Array.from({ length: 7 }, () => [Math.round(1 + rand() * 4) * (rand() < 0.5 ? -1 : 1), Math.round(1 + rand() * 4), rand() * 6.28, 0.5 + rand() * 0.5]);
+  const total = waves.reduce((a, w) => a + w[3], 0);
+  const mix = new Float32Array(size * size), pen = new Float32Array(size * size);
+  const k = (2 * Math.PI) / size;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let v = 0;
+    for (const w of waves) v += w[3] * Math.sin((x * w[0] + y * w[1]) * k + w[2]);
+    mix[y * size + x] = 0.5 + (0.9 * v) / total;
+  }
+  const at = (x, y) => (((Math.round(y) % size) + size) % size) * size + (((Math.round(x) % size) + size) % size);
+  for (let i = 0; i < 150; i++) {   // stones: a pale dot, its lower edge drawn
+    const cx = rand() * size, cy = rand() * size, r = 1 + rand() * 2.4;
+    for (let a = 0; a < 16; a++) {
+      const q = (a / 16) * 2 * Math.PI;
+      if (Math.sin(q) > -0.2) pen[at(cx + Math.cos(q) * r * 1.3, cy + Math.sin(q) * r)] = 0.4;
+      mix[at(cx + Math.cos(q) * r * 0.5, cy + Math.sin(q) * r * 0.4)] = 1.2;
+    }
+  }
+  for (let i = 0; i < 46; i++) {    // dry-brush strokes
+    const cx = rand() * size, cy = rand() * size, L = 10 + rand() * 26, d = (rand() - 0.5) * 0.5, o = 0.08 + rand() * 0.1;
+    for (let t = 0; t < L; t++) if (rand() > 0.25) pen[at(cx + t, cy + t * d)] = Math.max(pen[at(cx + t, cy + t * d)], o);
+  }
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const m = Math.max(0, Math.min(1.2, mix[i]));
+    for (let c = 0; c < 3; c++) { const v = base[c] + (pale[c] - base[c]) * m; data[i * 4 + c] = Math.max(0, Math.min(255, Math.round(v + (ink[c] - v) * pen[i]))); }
+    data[i * 4 + 3] = 255;
+  }
+  return { width: size, height: size, data };
+}
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
 
 /**
@@ -338,7 +376,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', pavingPattern(512, 20, paving), { pixelRatio: 2 });
+    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;
@@ -346,10 +384,11 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       ids.push(`m0-${key}-stones`);
     }
   } catch (_) { /* no pattern: the plain paving stays */ }
-  add('sidewalk', [
+  // (no kerbs and no raised footways where the streets are earth)
+  if (!G.earth) add('sidewalk', [
     { type: 'fill', minzoom: 15, paint: { 'fill-color': hex(pavingWorn), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } },
   ]);
-  add('carriageway', [
+  if (!G.earth) add('carriageway', [
     // step 10: a lighter kerb line, in step with the lighter pen (it was 2.6 px and read as a black cable along the kerb)
     { type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.45, 19, 0.6],
       'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.2, 20.5, 1.7] } },
@@ -359,8 +398,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // A plan with a `kerb` line (step 7: the kerb's middle, only where a footway is) carries the joints on it; an older
   // one lays them along the carriageway's outline, which also ran across lane mouths onto bare ground.
   const kerbSrc = data.kerb?.coordinates?.length ? 'm0-kerb' : 'm0-carriageway';
-  if (kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
-  if (map.getSource(kerbSrc)) {
+  if (!G.earth && kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
+  if (!G.earth && map.getSource(kerbSrc)) {
     const metres = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
     map.addLayer({ id: 'm0-kerb-joints', source: kerbSrc, type: 'line', minzoom: 17.5, layout: { 'line-cap': 'butt' }, paint: {
       'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 17.5, 0, 18.5, 0.6],
