@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 /**
  * /series/CODE: the link a teacher shares for a whole series. Public like the player, and it lists
- * only the episodes anyone with the link can play, in order.
+ * only the episodes anyone with the link can play, season by season, in order.
  */
 final class SeriesController extends Controller
 {
@@ -28,6 +28,10 @@ final class SeriesController extends Controller
             App::setLocale($language);
         }
 
-        return view('series.show', ['series' => $series, 'episodes' => $episodes]);
+        return view('series.show', [
+            'series' => $series,
+            'episodes' => $episodes,
+            'seasons' => $episodes->groupBy(fn ($lesson) => (int) $lesson->season_number),
+        ]);
     }
 }

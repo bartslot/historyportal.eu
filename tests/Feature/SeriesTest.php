@@ -242,4 +242,70 @@ class SeriesTest extends TestCase
         $this->assertNull($copy->series_id);
         $this->assertNull($copy->episode_number);
     }
+
+    public function test_episodes_count_from_one_inside_each_season(): void
+    {
+        $teacher = User::factory()->create();
+        $series = $this->series($teacher);
+        $series->add($one = $this->lesson($teacher, 'S1EP01'));
+        $series->add($two = $this->lesson($teacher, 'S1EP02'));
+        $series->add($three = $this->lesson($teacher, 'S2EP01'), 2);
+        $series->add($four = $this->lesson($teacher, 'S2EP02'));
+
+        $numbers = fn () => $series->episodes()->get()->map(fn (Lesson $l) => $l->lesson_code.' '.$l->season_number.'.'.$l->episode_number)->all();
+        $this->assertSame(['S1EP01 1.1', 'S1EP02 1.2', 'S2EP01 2.1', 'S2EP02 2.2'], $numbers());
+        $this->assertSame(2, $series->seasonCount());
+
+        // The last of season 1 leads into the first of season 2.
+        $episode = $two->fresh()->episode();
+        $this->assertSame([1, 2, 2, 2], [$episode['season'], $episode['seasons'], $episode['number'], $episode['total']]);
+        $this->assertSame(route('lesson.play', 'S2EP01'), $episode['next']['url']);
+        $this->assertSame(2, $episode['next']['season']);
+
+        // Moving on opens a new season; emptying a season closes it and the rest move up.
+        $series->moveToSeason($four->fresh(), 3);
+        $this->assertSame(['S1EP01 1.1', 'S1EP02 1.2', 'S2EP01 2.1', 'S2EP02 3.1'], $numbers());
+        $series->remove($three->fresh());
+        $this->assertSame(['S1EP01 1.1', 'S1EP02 1.2', 'S2EP02 2.1'], $numbers());
+        $series->moveToSeason($four->fresh(), 99);
+        $this->assertSame(['S1EP01 1.1', 'S1EP02 1.2', 'S2EP02 2.1'], $numbers());
+
+        // Reordering never carries an episode into another season.
+        $series->reorder([$four->id, $two->id, $one->id]);
+        $this->assertSame(['S1EP02 1.1', 'S1EP01 1.2', 'S2EP02 2.1'], $numbers());
+    }
+
+    public function test_the_series_page_shows_a_season_picker_only_with_more_than_one_season(): void
+    {
+        $teacher = User::factory()->create();
+        $series = $this->series($teacher);
+        $series->add($this->lesson($teacher, 'S1EP01'));
+        $series->add($two = $this->lesson($teacher, 'S1EP02'));
+
+        $this->get(route('series.show', $series->code))->assertOk()
+            ->assertSee('data-series-play', false)
+            ->assertDontSee('data-series-season', false);
+
+        $series->moveToSeason($two->fresh(), 2);
+
+        $this->get(route('series.show', $series->code))->assertOk()
+            ->assertSee('data-series-season', false)
+            ->assertSee('data-season="2"', false)
+            ->assertSeeInOrder([route('lesson.play', 'S1EP01'), route('lesson.play', 'S1EP02')], false);
+        $this->get(route('lesson.play', 'S1EP02'))->assertOk()->assertSee('data-title-episode', false);
+    }
+
+    public function test_the_owner_moves_an_episode_to_a_new_season_on_the_series_page(): void
+    {
+        $teacher = User::factory()->create();
+        $series = $this->series($teacher);
+        $series->add($this->lesson($teacher, 'S1EP01'));
+        $series->add($two = $this->lesson($teacher, 'S1EP02'));
+
+        Livewire::actingAs($teacher)->test(SeriesManage::class, ['series' => $series])
+            ->call('season', $two->id, 2)
+            ->assertSee('data-series-season-heading', false);
+
+        $this->assertSame([2, 1], [(int) $two->fresh()->season_number, (int) $two->fresh()->episode_number]);
+    }
 }
