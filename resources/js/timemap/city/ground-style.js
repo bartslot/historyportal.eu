@@ -357,6 +357,8 @@ export function cutOnce(source, maxzoom = source?.maxzoom) {
 }
 export const groundLayer = (layer) => (layer.minzoom > GROUND_TILE_ZOOM ? { ...layer, minzoom: GROUND_TILE_ZOOM } : layer);
 
+/** A shadow on the water: the water's own blue-green, deeper (a lavender one lay on it like paper). */
+const WET_SHADE = '#3d7288';
 const washesOf = new WeakMap();   // a plan's painted washes, kept for when its ground is laid again
 
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
@@ -597,7 +599,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   const wetShade = !!(opts.water && data.shadows);
   if (wetShade) for (const k of ['shadows', 'shadow_edge', 'water-strokes']) if (!map.getSource(`m0-${k}`)) map.addSource(`m0-${k}`, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   add('shadows', [
-    { type: 'fill', paint: { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
+    { type: 'fill', paint: { 'fill-color': wetShade ? ['match', ['get', 'wet'], 1, WET_SHADE, shadowTint] : shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
     ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
   const palms = data.style ? palmShade(data.trees) : null;
@@ -611,7 +613,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     const layer = (id, source, type, filter, paint) => { map.addLayer({ id, source, type, minzoom: 14.5, filter, paint }, before); ids.push(id); };
     // the wash's dried rim on the water, a hair darker and crisp, then the strokes that break the shade up
     layer('m0-shadow_edge-wet', 'm0-shadow_edge', 'line', ['==', ['get', 'wet'], 1], { 'line-color': '#4f6a86', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.3], 'line-width': paintEdge(0.2) });
-    layer('m0-water-strokes-dark', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 1], { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.34] });
+    layer('m0-water-strokes-dark', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 1], { 'fill-color': WET_SHADE, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.34] });
     layer('m0-water-strokes-light', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 0], { 'fill-color': opts.waterColour ?? '#8cc0b8', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.85] });
     const lay = (r) => {
       if (gone) return;

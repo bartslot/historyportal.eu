@@ -76,8 +76,8 @@ export function* waterShadeSteps(data, water, bearing = 0) {
   const warp = ([x, y]) => {
     const k = deep(x, y);
     if (!k) return [x, y];
-    return [x + k * (4.6 * (noise(x / 7, y / 7, 1) - 0.5) + 1.8 * (noise(x / 2.4, y / 2.4, 2) - 0.5)),
-      y + k * (4.6 * (noise(x / 7, y / 7, 3) - 0.5) + 1.8 * (noise(x / 2.4, y / 2.4, 4) - 0.5))];
+    return [x + k * (5.0 * (noise(x / 6.5, y / 6.5, 1) - 0.5) + 2.6 * (noise(x / 2.6, y / 2.6, 2) - 0.5)),
+      y + k * (5.0 * (noise(x / 6.5, y / 6.5, 3) - 0.5) + 2.6 * (noise(x / 2.6, y / 2.6, 4) - 0.5))];
   };
   /** a line cut at the multiples of SPLIT along its longer side, wherever it is near the water */
   const cut = (line) => {
@@ -136,9 +136,9 @@ export function* waterShadeSteps(data, water, bearing = 0) {
       if (!on || deep(p[0], p[1]) < 0.4) continue;
       k++;
       const r = (j) => hash(k, 7 + j, 5);
-      if (r(0) < 0.55) {
+      if (r(0) < 0.75) {
         const dark = r(1) < 0.55 ? 1 : 0, o = (r(2) - 0.5) * 5, u = (r(3) - 0.5) * 7;
-        lens([q[0] + across[0] * o + ahead[0] * u, q[1] + across[1] * o + ahead[1] * u], 2.2 + 5.5 * r(4) * r(4) + 1.5 * r(5), 0.55 + 0.75 * r(6), dark);
+        lens([q[0] + across[0] * o + ahead[0] * u, q[1] + across[1] * o + ahead[1] * u], 2.4 + 6.5 * r(4) * r(4) + 1.5 * r(5), 0.6 + 0.8 * r(6), dark);
       }
     }
     close();

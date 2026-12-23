@@ -63,8 +63,8 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
       const wash = (f, at, c, a) => { if (f > at) { const rim = f < at + 0.012 ? 1 : 0; dab(x, y, c, Math.min(1, a * (1 + 0.30 * tooth) + 0.20 * rim)); } };
       wash(p, 0.56, pale, 0.55);
       wash(e, 0.54, earth, 0.34);
-      wash(g, 0.555, grass, 0.50);
-      wash(g, 0.64, grass, 0.32);
+      wash(g, 0.60, grass, 0.46);
+      wash(g, 0.68, grass, 0.30);
     }
   }
   let n = 0;
@@ -73,13 +73,13 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
   for (n = 0; n < 420; n++) {
     if (n % 15 === 14) yield;
     const x = r(1) * size, y = r(2) * size, g = G[Math.floor(y) * size + Math.floor(x)];
-    if (r(3) > (g > 0.555 ? 0.6 : 0.07)) continue;
-    const blades = 3 + Math.floor(r(4) * 4), H = 7 + 8 * r(5);
+    if (r(3) > (g > 0.60 ? 0.62 : 0.05)) continue;
+    const blades = 3 + Math.floor(r(4) * 4), H = 5 + 5.5 * r(5);
     for (let b = 0; b < blades; b++) {
       const a = (b / (blades - 1) - 0.5) * 1.7 + (hash(n, b, 77) - 0.5) * 0.3, h = H * (0.7 + 0.5 * hash(n, b, 78));
       const top = [x + Math.sin(a) * h, y - Math.cos(a) * h];
-      line([x + a * 2, y], top, 1.5, leaf, 0.85, 0.8);
-      line([x + a * 2 + 0.8, y], [top[0] + 0.8, top[1]], 0.55, ink, 0.6, 0.5);
+      line([x + a * 1.5, y], top, 1.1, leaf, 0.85, 0.8);
+      line([x + a * 1.5 + 0.8, y], [top[0] + 0.8, top[1]], 0.45, ink, 0.55, 0.5);
     }
   }
   // stones, in little groups: a pale face, a shaded side, a pen line round the lower half

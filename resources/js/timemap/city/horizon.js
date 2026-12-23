@@ -5,7 +5,7 @@ import { skylineOf } from './skyline.js';
 // The country behind the town, as in the look target: hills in layers of flat wash, each with a crisp dried edge and a thin
 // pen line along its ridge. Look army round 2: they are the real ones (skyline.js: for every degree of the compass the angle
 // the ground stands above the eye, in three ranges by distance), drawn taller than they stand, the low ones most, as a
-// painter does (RISE below); where the ground has none, none is drawn. There the plain ends in a low broken line of what
+// painter does (drawn() below: 0.3 degrees becomes 0.9, 1 becomes 2, 3 becomes 3.7); where the ground has none, none is drawn. There the plain ends in a low broken line of what
 // grew on it (styles.js hills.low). One quad drawn in clip space at the far end of the depth range, so the sky is behind it
 // and every house and every near hill in front; everything is a function of the compass direction, so it stays put.
 //
@@ -50,7 +50,7 @@ vec3 ridge(float az) {
   return max(vec3(0.0), b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a))));
 }
 // as drawn: taller than they stand, the low ones most; under a twentieth of a degree is no hill
-vec3 drawn(float az) { vec3 a = max(ridge(az) - 0.05, vec3(0.0)); return RISE * a / (1.0 + 1.3 * a); }
+vec3 drawn(float az) { vec3 a = max(ridge(az) - 0.05, vec3(0.0)); return 0.75 * a + 1.5 * (1.0 - exp(-2.0 * a)); }
 void main() {
   float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0;
   float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));      // degrees above the horizon
@@ -84,7 +84,7 @@ void main() {
     float fy = az * 1.15 + kf * 31.0 + 0.55 * el * (s > 0.0 ? 1.0 : -1.0) + 0.5 * vnoise(vec2(az * 0.8, el * 1.5)), id = floor(fy), r1 = hash2(vec2(id, kf + 3.0));
     float at = (fract(fy) - 0.3 - 0.4 * r1) / max(fwidth(fy), 1e-5);
     float down = (top - el) / max(top, 0.01);
-    float stroke = (1.0 - smoothstep(0.3, 1.1, abs(at))) * step(0.45, r1) * smoothstep(0.08, 0.14, down) * (1.0 - smoothstep(0.25 + 0.3 * r1, 0.32 + 0.3 * r1, down));
+    float stroke = (1.0 - smoothstep(0.3, 1.1, abs(at))) * step(0.6, r1) * smoothstep(0.08, 0.14, down) * (1.0 - smoothstep(0.25 + 0.3 * r1, 0.32 + 0.3 * r1, down));
     float weight = k == 0 ? 0.35 : k == 1 ? 0.7 : 1.0;
     c = mix(c, uInk, 0.30 * stroke * weight * smoothstep(0.35, 0.9, top));
     if (uTrees > 0.0 && k > 0) {
@@ -152,8 +152,6 @@ void main() {
   gl_FragColor = vec4(mix(uFoot, col.rgb, uShow), col.a);
   #include <colorspace_fragment>
 }`;
-/** How much taller than they stand the hills are drawn: RISE x a / (1 + 1.3 a), in degrees: 0.3 is drawn 1.1, 1 is 2.5, 3 is 3.7. */
-const RISE = 5.9;
 const LOW = { palms: 1, copses: 2, shore: 3 };
 
 /** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, two triangles */
@@ -183,7 +181,7 @@ export function createHorizonHills() {
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
     uInk: { value: new THREE.Color(INK) },
   };
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, defines: { RISE: RISE.toFixed(2) }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
