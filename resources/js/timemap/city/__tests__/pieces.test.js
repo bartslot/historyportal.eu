@@ -142,6 +142,9 @@ describe('house detail levels', () => {
       } else if (h.mats[i] === MAT.band) {
         // look army 2: the wall under an eave: metres along it, and metres under the eave (the wash hatches the shadow by that)
         expect(u >= 0 && v >= 0 && v < 1.01).toBe(true);
+      } else if (h.mats[i] === MAT.timber || h.mats[i] === MAT.cloth) {
+        // look army 3: boards and cloth: metres along the grain and across it, or down the cloth (piece-look.js)
+        expect(u >= 0 && v >= 0 && u < 500 && v < 500).toBe(true);
       } else expect(u === 0 && v === 0).toBe(true);
     }
     expect(roofs).toBeGreaterThanOrEqual(12);
