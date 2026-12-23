@@ -35,3 +35,23 @@
 1. Build broad, level roof terraces with low parapets. Leave occasional small courts open through floors. Omit pitched red tiles and inward roof slopes.
 2. Raise rectangular wind catchers above selected roofs. Cut deep vertical slots near tops. Vary shaft heights and spacing across block.
 3. Give street walls small recessed windows and individual doorways. Face galleries into courts. Put woven shade mats on timber poles over some terraces. Avoid repeated shuttered shopfronts.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10
+Flat roofs, wind catchers, tall minaret and lateen sails suggest Hormuz, but the palace blends into the waterfront and smooth surfaces lose much of the reference’s ink detail.
+
+## The five most important changes
+
+1. **Separate the palace from the houses.** Long rows of repeated arches dominate the shore, with no clear royal enclosure. At the northern tip, build a thick-walled palace around several courts, with nine projecting towers and an 80–100 m east face. Keep the open customs gallery small and leave beach passages between adjoining house blocks.
+2. **Give the minaret depth and detail.** The peach shaft has two thin ledges and a plain turquoise stripe. Lay fine, staggered brick courses around the round shaft, add a diamond pattern to the glazed band and widen both galleries into platforms with visible brackets and railings.
+3. **Carry the ink work across the houses.** Heavy roof outlines frame largely blank cream walls, and many pointed arches look filled in. Recess openings, draw thin broken lines along plaster edges, crosshatch deep reveals and expose small patches of irregular masonry at worn corners. Add a few reed shade mats on timber poles above terraces.
+4. **Vary the harbour traffic.** The prominent boats all float offshore under raised sails. Furl some sails along the angled yards, place smaller trading boats in the shallows and beach a few on the sand. Add short broken ink ripples and pale wash highlights around the hulls.
+5. **Restore Jarun’s bare terrain.** Several rounded green tree crowns rise among the roofs, and smooth pink ridges resemble dunes. Remove visible trees, break the ridgelines into uneven rocky spurs and paint exposed faces in patches of salt white, iron red and ochre.
+
+## Already right: keep
+
+- Dense blocks of pale, flat-roofed houses with low parapets and repeated slotted wind catchers.
+- Turquoise water, brown wooden hulls and long angled yards carrying triangular sails.
