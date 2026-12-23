@@ -15,7 +15,7 @@ const WHITE = { r: 1, g: 1, b: 1 };
 const scaleTo = (p, c, k) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k];
 
 export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1), opts = {}, style) {
-  const near = opts.detail ? 1 : 0, wantEaves = near && opts.eaves !== false;
+  const near = opts.detail ? 1 : 0, wantEaves = near && opts.eaves !== false && !style.roof.plain;
   const m = lotMetrics(lot), { poly, n, street, cx, cz, area, width, depth } = m;
   const shared = new Set(lot.shared ?? []);
   const F = style.floorH, floors = Math.max(1, lot.floors | 0 || 2);
@@ -423,6 +423,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       S.ink([q[i][0], ya, q[i][1]], [q[i][0], h[i], q[i][1]], 'fine');
       S.ink([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'side');
     }
+    if (o.mouth) {   // the scoop's open side, under the high edge of its hood
+      const [a2, b2] = [q[2], q[3]], n = [inn[0] * 0.04, inn[1] * 0.04], M = (t, y) => [a2[0] + (b2[0] - a2[0]) * t + n[0], y, a2[1] + (b2[1] - a2[1]) * t + n[1]];
+      S.quad(M(0.12, ya + 0.7), M(0.88, ya + 0.7), M(0.88, h[2] - 0.18), M(0.12, h[2] - 0.18), [inn[0], 0, inn[1]], '#6a4d38', 0.4);
+      if (near) for (let t = 0.27; t < 0.8; t += 0.15) S.ink(M(t, ya + 0.7), M(t, h[2] - 0.18), 'hair');
+    }
     if (!o.open) S.fan(q.map((r, i) => [r[0], h[i], r[1]]), UP, o.tc ?? dim(c, 1.04), 0, o.roof ? MAT.roof : MAT.plaster);
     return { p, q };
   };
@@ -438,7 +443,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (fw.out[0] * sw.out[0] + fw.out[2] * sw.out[2] < 0) { fw.out = fw.out.map((v) => -v); const f0 = fw.at; fw.at = (s, y, o = 0) => f0(s, y, -o); }
     paintOpening(S, fw, w0 / 2, top + 0.05, { shape: style.door.shape, width: 0.9, height: 1.8, colour: style.window.c, door: true });
   }
-  if (X.windcatch && !tiled && !small) { const u = 0.15 + spot[0] * 0.7; hut(u, courtOn ? 0.12 : 0.2 + spot[1] * 0.3, 1.7, 1.9, top, top + 1.2, wall, { lift: 1.5, tc: '#b98d60' }); features.push('windcatcher'); }
+  if (X.windcatch && !tiled && !small) { const u = 0.15 + spot[0] * 0.7; hut(u, courtOn ? 0.12 : 0.2 + spot[1] * 0.3, 2.2, 2.2, top, top + 1.0, '#c99b6a', { lift: 1.7, tc: '#b98d60', mouth: true }); features.push('windcatcher'); }
   if (X.badgir && !tiled && !small && !lot.back) {
     const u = 0.2 + spot[0] * 0.6, v = courtOn ? 0.86 : 0.6, h = 4.2 + spot[1] * 2, r = hut(u, v, 2.2, 2.2, top, top + h, wall);
     for (let i = 0; i < 4; i++) { const a = r.q[i], b = r.q[(i + 1) % 4], w = wallOf(a, b, street, 1); if ((r.p[0] - a[0]) * w.out[0] + (r.p[1] - a[1]) * w.out[2] > 0) { w.out = w.out.map((x) => -x); const f0 = w.at; w.at = (s, y, o = 0) => f0(s, y, -o); } for (let k = 0; k < (near ? 3 : 1); k++) { const ww = near ? 0.38 : 1.5; paintOpening(S, w, near ? 0.5 + k * 0.6 : 1.1, top + h - 2.1, { shape: 'rect', width: ww, height: 1.6, colour: style.window.c, door: true, inked: !!near }); } }

@@ -66,6 +66,22 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   };
 
   /** A block over a ring of [a, b], with a top. */
+  // The stuff of a big wall in a few pen strokes: runs of courses with a joint or two, here and there, clear of its openings.
+  const courses = (w, y0, y1, o) => {
+    const area = w.len * (y1 - y0);
+    if (area < 45 || w.len < 4 || y1 - y0 < 3) return;
+    let s = Math.abs(Math.round((w.at(0, 0)[0] * 73 + w.at(0, 0)[2] * 179 + y1 * 31) * 10)) % 2147483647 || 7;
+    const rand = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+    const rows = [].concat(o.win ?? []).flatMap((k) => [].concat(k.y).map((y) => [y - 0.4, y + k.h + 0.4]));
+    const n = Math.min(26, 4 + Math.round(area / 55)), big = Math.min(2.2, Math.max(1, Math.sqrt(area) / 22)), h = 0.55 * big;
+    for (let i = 0; i < n; i++) {
+      const l = big * (1.6 + rand() * 2.6), u = 0.4 + rand() * Math.max(0, w.len - l - 0.8), y = y0 + 0.5 + Math.floor((rand() * (y1 - y0 - 1.2)) / h) * h;
+      if (u + l > w.len - 0.3 || rows.some(([a, b]) => y + h > a && y < b)) continue;
+      const at = (a, b) => w.at(u + a, groundY + y + b, 0.05), cls = big > 1.3 ? 'fine' : 'hair';
+      S.ink(at(0, 0), at(l, 0), cls); S.ink(at(l * 0.3, h), at(l * 1.05, h), cls);
+      for (let q = l * 0.35; q < l; q += h * 2.1) S.ink(at(q, 0), at(q, h), cls);
+    }
+  };
   const block = (ring, y0, y1, c, o = {}) => {
     const n = ring.length, w0 = foot(y0);
     const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
@@ -76,6 +92,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
       if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), 'fine');
       if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
+      if (o.marks !== false && !o.roofless) courses(w, y0, y1, o);
       if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
       if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.stone); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
       if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));

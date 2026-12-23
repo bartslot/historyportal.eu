@@ -29,9 +29,10 @@ C.sea = unary_union([p for p in polys(C.sea) if p.area > 90000]).buffer(0)
 # ---- the Pharos
 F = C.m(29.88542, 31.21375)
 pw = dict(w=1.6, h=2.8, step=6, y=[14, 26, 38], shape='rect')
-pha = [dict(t='box', la=104, lb=104, y0=0, y1=7, c=WARM, merlon='square'), dict(t='box', la=31, lb=31, y0=7, y1=61, c=PALE, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=PALE, merlon='square'),
-       dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=PALE, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=PALE),
-       dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=PALE)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
+ROCK, LIGHT, DEEP = '#cdb58e', '#f3dfb6', '#ecd2a2'
+pha = [dict(t='cyl', a=4, b=-6, r=88, r1=76, n=13, y0=0, y1=2.2, c=ROCK), dict(t='cyl', a=34, b=30, r=44, r1=34, n=9, y0=0, y1=4, c=ROCK), dict(t='box', la=104, lb=104, y0=0, y1=7, c=WARM, merlon='square'), dict(t='box', la=31, lb=31, y0=7, y1=61, c=LIGHT, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=DEEP, merlon='square'),
+       dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=LIGHT, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=DEEP),
+       dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=LIGHT)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
 pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='cyl', r=0.9, n=6, y0=110, y1=115.4, c='#c9a35c')]
 pha += [dict(t='stairs', a=0, b=0, la=0.1, lb=0.1, y0=0, y1=0.1)][:0]
 C.mark('The Pharos', F, D - 90, pha, 115, c=PALE, on='high')
@@ -62,10 +63,11 @@ for k in range(6):                                    # porticoes on both sides 
         if abs(b) < 46:
             continue
         C.mark(f'Canopic portico {k * 2 + (s > 0) + 1}', at(CAN + s * 16.5, b), D, portico(88, -s, PALE, TILE, 6, 6.6), 10, c=PALE, on='low')
-for k in range(5):
+BOARD = '#b88d62'
+for k in range(9):                                    # short porches of boards on columns, gaps at the side lanes and the house doors
     for s in (-1, 1):
-        a = -60 - k * 66
-        C.mark(f'Harbour street portico {k * 2 + (s > 0) + 1}', at(a, s * 11), cb, portico(58, s, PALE, TILE, 5.2, 5.8), 9, c=PALE, on='low')
+        a = -52 - k * 37 + (9 if s > 0 else 0)
+        C.mark(f'Harbour street portico {k * 2 + (s > 0) + 1}', at(a, s * 11), cb, portico(20 + (k * 7 + s) % 3 * 3, s, PALE, BOARD, 4.6, 4.6), 7, c=PALE, on='low')
 C.mark('Four-way arch', at(CAN, 0), cb, [dict(t='box', a=i * 7, b=j * 7, la=5, lb=5, y0=0, y1=10.4) for i in (-1, 1) for j in (-1, 1)] + [dict(t='box', la=20, lb=20, y0=10.4, y1=15, roof='pyramid', rise=3, rc=TILE)], 18, c=PALE, on='low')
 C.mark('Gymnasium', at(CAN - 74, 160), D, court_palace(190, 86, 9, 1, 1, 13, STONE, None, dict(w=1.6, h=3.6, step=4.4, y=3, shape='rect')), 9, c=STONE, on='low')
 C.mark('Theatre of the harbour', at(-190, 270), cb, [dict(t='cyl', a=0, r=44, n=20, y0=0, y1=16, c=STONE, win=dict(w=3.2, h=6, step=9, y=[1, 8.6]))], 17, c=STONE, on='low')
@@ -90,8 +92,8 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(70, 40, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(46, 150, 65), sh(44, -120, 245), sh(900, -220, 330)]
-C.view(at(-150, -8), None, bearing=cb % 360 - 5, zoom=19.35, pitch=79.6, fov=27, name='hero')
+C.eye(at(-262, -1), 27, cb % 360 - 7, pitch=80, fov=36, name='hero')
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
-C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
+C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104 and p.get('c') != ROCK], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
 C.stands = (20, 365)
 C.write()

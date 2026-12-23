@@ -107,9 +107,9 @@ for b, s in ((bw, -1), (be, 1)):
         L = u1 - u0
         C.mark(f'Channel of the square {b > mid} {i + 1}', at((u0 + u1) / 2, b + s * 15.5), B, [dict(t='box', b=q * 1.6, la=L, lb=0.7, y0=0, y1=0.55, c=PALE) for q in (-1, 1)] + [dict(t='flat', la=L, lb=2.6, y=0.3, c='#93c3c9', inked=False)], 0.6, c=PALE, on='low', grow=0.1)
 tents = ['#f6e9cd', '#f1dcb4', '#e2b08c', '#f8efdc', '#a9c3bd']
-for i in range(125):
+for i in range(60):
     a = a0 + 60 + C.rng.random() * (a1 - a0 - 130)
-    b = mid + C.rng.choice([-1, 1]) * (wide / 2 - 24 - abs(C.rng.gauss(0, 15)))
+    b = mid + C.rng.choice([-1, 1]) * (wide / 2 - 24 - abs(C.rng.gauss(0, 6)))
     p = Point(*at(a, b))
     if any(p.distance(g) < 5.5 for g in C.taken) or abs(b - mid) < 16:
         continue
@@ -122,7 +122,8 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2 + 30, mid), B, [dict(t='box', la=2, lb=2, y0=0, y1=0.8, c=PALE), dict(t='cyl', r=0.35, r1=0.2, n=8, y0=0.8, y1=26, c='#a97f55')], 26, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='hero')
+C.eye(at(a0 - 105, mid + 24), 38, B - 2, pitch=78, fov=42, name='hero')   # over the vaulted bazaar and its lanes, down the length of the square
+C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)
 C.sign('isfahan-shah-mosque', 'The Shah Mosque', mc, MB, sh, 130, 1630, None, c=MUD, tall=1.4)
 C.stands = (1647, 1722)

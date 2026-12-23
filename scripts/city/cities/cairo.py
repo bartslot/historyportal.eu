@@ -101,7 +101,8 @@ C.block(town, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.35, 1.15, 0.5]
 C.trees = dict(palm=7, sycamore=3)
 h = way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))
-C.view((h.x, h.y), None, bearing=199, zoom=19.05, pitch=79.5, name='hero')
+e = way.interpolate(way.project(h) + 62)
+C.eye((e.x, e.y), 25, 197, pitch=79, fov=46, name='hero')   # over the street of the two palaces
 C.view((40, 520), None, bearing=195, zoom=16.4, pitch=62)
 C.sign('cairo-qalawun', "Sultan Qalawun's minaret", (qx, qy), QB, qal, 68, 1285, None, c=STONE, tall=1.1)
 C.stands = (1326, 1420)

@@ -72,7 +72,7 @@ C.grove(Polygon([C.m(-4.7802, 37.8742), C.m(-4.7735, 37.8752), C.m(-4.7728, 37.8
 C.lot_scale = [1.35, 1.1, 0.4]
 C.trees = dict(orange=4, palm=3, cypress=3, olive=2)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((m[0] - 60, m[1] + 6), 250), ((m[0] + 66, m[1] - 20), 70))]
-C.view(at(-L / 2 - 60, 22), None, bearing=B + 6, zoom=18.75, pitch=76, name='hero')
+C.eye((mx + 105, my + 190), 34, 201, pitch=78, fov=48, name='hero')   # from the north-east: the lanes, the mosque right, river and bridge behind
 C.view((m[0] - 34, m[1] - 6), None, bearing=(br + 180 + 14) % 360, zoom=18.3, pitch=77, name='bridge')
 C.view(at(0, 0), None, bearing=170, zoom=16.6, pitch=60)
 C.sign('cordoba-mosque', 'The Great Mosque of Córdoba', (mx, my), B, [p for p in mq if p.get('roof') not in ('gable', 'pyramid')] + [dict(t='box', a=ho, b=round(-W / 2 + W / 6 * (k + 0.5), 1), la=hall, lb=round(W / 6, 1), y0=9, y1=11, c=PALE, roof='gable', rise=9, rc=TILE, tiled=False) for k in range(6)] + mt, 178, 987, None, c=STONE, tall=1.5)

@@ -434,6 +434,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
 
   const uniforms = opts.uniforms ?? createCityUniforms();
   if (style) uniforms.uInkAir.value.z = 1;
+  if (style?.roof?.plain) uniforms.uPlainTile.value = 1;
   uniforms.uFlat.value.set(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat);
   const group = new THREE.Group();
   group.name = 'street-scene';

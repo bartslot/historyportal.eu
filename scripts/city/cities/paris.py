@@ -63,7 +63,7 @@ def castle(L, W, h, r, th, c=STONE, keep=None):
     return p
 
 
-C.mark('Grand Chatelet', C.m(2.34722, 48.85762), F, castle(34, 32, 17, 4.6, 24), 34, c=STONE, on='low')
+C.mark('Grand Chatelet', C.m(2.34722, 48.85762), F, castle(34, 32, 17, 4.6, 24) + [dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=19, w=5.4, h=9, face=[f], frame=PALE, fw=0.7, merlon='square', c=STONE) for s, f in ((1, 0), (-1, 2))], 34, c=STONE, on='low')
 C.mark('Petit Chatelet', C.m(2.34636, 48.85215), F, castle(24, 22, 19, 4.6, 23), 33, c=STONE, on='low')
 C.mark('The Louvre', C.m(2.33830, 48.86010), F, castle(78, 72, 22, 6, 32, PALE, (7.8, 33)), 46, c=PALE, on='low')
 
@@ -124,7 +124,8 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='hero', wide=1.04)
+C.eye(C.m(2.34757, 48.85885), 31, 193, pitch=79, fov=46, name='hero')   # over the Rue Saint-Denis, to the Chatelet, the bridge of houses and the island
+C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)
 C.stands = (1345, 1560)

@@ -53,6 +53,7 @@ export const createCityUniforms = () => ({
   uMPerW: { value: 0 },                              // metres per unit of clip w; 0 = no haze, no ink fade
   uHaze: { value: new THREE.Vector2(...HAZE_M) },
   uInkFade: { value: new THREE.Vector2(...INK_FADE_M) },
+  uPlainTile: { value: 0 },   // 1: small flat tiles in straight, staggered rows (Paris), not Rome's barrels
   uInkAir: { value: new THREE.Vector3(120, 800, 0) },   // Rome 0: its pen stays as it is; the towns of styles.js thin out
   uPx: { value: 1 },                                 // ink width scale in CSS-ish pixels
   uResolution: { value: new THREE.Vector2(1, 1) },   // drawing buffer size in pixels
@@ -181,6 +182,7 @@ const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
 const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
 const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
 const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
+uniform float uPlainTile;
 const float ROUND = ${TILE_ROUND.toFixed(3)};
 const float LIP = ${TILE_LIP.toFixed(3)};
 // which tile lies at t (its column and course), and where in it: q.x -0.5..0.5 across, q.y 0 at its lower end
@@ -303,21 +305,22 @@ void main() {
     // and darker into the joints, its lower end a scalloped arc, and a fine pen line along that arc and up every joint
     // (the course lines the target inks one by one). Tile to tile the clay varies. Everything fades with the size of
     // a course on screen, so a far roof is a calm wash.
-    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
+    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)}) * mix(vec2(1.0), vec2(1.5, 1.35), uPlainTile);
     // the true size of a tile on screen (gradient length, not |dx|+|dy|, which halves it on a slope seen at an angle)
     vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(1e-5));
+    t.x += 0.5 * uPlainTile * mod(floor(t.y - 0.08), 2.0);
     float seeU = smoothstep(3.0, 8.0, 1.0 / fw.x);       // a tile's width, in pixels
     float seeV = smoothstep(3.0, 8.0, 1.0 / fw.y);       // a course, in pixels
     float inkSee = smoothstep(6.0, 12.0, min(1.0 / fw.x, 1.0 / fw.y));   // the pen only where a tile is a dozen pixels
     float fx = fract(t.x + 0.5) - 0.5;                    // 0 on the crown of a tile, +-0.5 between two
     float fy = fract(t.y);
-    float lip = 0.08 + 0.2 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
+    float lip = 0.08 + (1.0 - uPlainTile) * 0.2 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
     float dv = (fy - lip) / fw.y;                         // pixels above the lip line
     float dvUp = (fy + 1.0 - lip) / fw.y;                 // the same line of the course below, seen from the top of a cell
     float stroke = 1.0 - smoothstep(0.35, 1.15, min(abs(dv), abs(dvUp)));
     float under = smoothstep(-0.25, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
     float joint = 1.0 - smoothstep(0.35, 1.2, (0.5 - abs(fx)) / fw.x);      // between two columns
-    float barrel = sqrt(max(0.0, 1.0 - 4.0 * fx * fx));                     // 1 on the crown, 0 in the joint
+    float barrel = mix(sqrt(max(0.0, 1.0 - 4.0 * fx * fx)), 0.5, uPlainTile);                     // 1 on the crown, 0 in the joint
     float rise = smoothstep(0.0, 0.55, fy - lip) * (1.0 - smoothstep(0.55, 1.0, fy));   // the tile body between two lips
     vec2 cell = floor(vec2(t.x + 0.5, t.y - lip + 1.0));
     float tint = hash(cell) - 0.5;
@@ -361,7 +364,7 @@ void main() {
     // Bart 12-21: near, real relief. The eye's ray is marched through the height field above, a second short march towards
     // the sun gives each round its cast shadow, and the clay, the cracks and the pen are drawn where the ray lands.
     float relief = smoothstep(5.5, 7.5, 1.0 / fw.x) * smoothstep(3.0, 4.5, 1.0 / fw.y);
-    if (relief > 0.0) {
+    if (relief * (1.0 - uPlainTile) > 0.0) {
       vec3 N = normalize(vHint);
       vec3 Sv = normalize(vec3(0.0, 1.0, 0.0) - N * N.y);                // up the slope
       vec3 Eu = cross(Sv, N);                                            // along the eave, turned the way ruv runs
