@@ -35,3 +35,22 @@
 1. Extend tile roofs well past façades. Expose dark timber brackets beneath eaves. [5–6]
 2. Build ground floors from brown-ochre sandstone blocks. Set arched openings into stone and plaster upper floors. [5–6]
 3. Pack narrow houses tightly. Step adjacent ridges slightly and break roofline with occasional shortened stone towers. Keep pitched clay tiles shared with Rome. [2, 7, 23]
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — The Arno, shop-lined bridge and cathedral skyline identify Florence, but repetitive façades, bare hills and flat washes fall short of the reference’s ink and watercolour detail.
+
+## The five most important changes
+
+1. **Open the Ponte Vecchio approach.** A broad roof and square tower obscure the near end, and only the left shop row reads clearly. Reserve a continuous paved street through the adjoining blocks, place the tower beside the entrance and line both deck edges with low shops. Leave matching gaps halfway across for the small square.
+2. **Give houses depth.** Most façades have flat cream walls, rows of solid dark windows and thin roof edges. Vary plaster from pale ochre to warm brown, expose sandstone courses at street level, recess windows behind stone sills and extend tiled eaves over visible timber brackets.
+3. **Clarify the cathedral silhouette and openings.** The dome reads as a smooth salmon cap with fine ribs, the drum openings look arched and the campanile’s tracery merges into vertical stripes. Build eight terracotta-tiled sections separated by broad pale ribs, set one round window in each drum face and divide the bell tower’s three upper window tiers with projecting stone bands.
+4. **Plant the hills.** The slopes form uninterrupted smooth green bands. Break them into irregular patches of pale grass and grey-green olive groves. Add small groups of narrow, dark cypresses along selected ridges, leaving open stretches between groups.
+5. **Strengthen ink and watercolour contrast.** Near roof tiles have fine linework, but wall edges are thin and the Arno is nearly uniform sage green. Use heavier dark ink on nearby silhouettes and eave undersides, finer strokes on masonry joints and lighter outlines in the distance. Layer broken blue-green washes over the river with short horizontal highlights and darker reflections beneath boats and along the banks.
+
+## Already right: keep
+
+- The lantern above the red dome and the separate flat-topped campanile to its left.
+- The dense mix of low terracotta roofs with varied ridge directions and occasional shortened towers.

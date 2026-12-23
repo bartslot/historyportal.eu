@@ -35,3 +35,22 @@
 1. Divide narrow façades into exposed timber bays. Add diagonal braces and pale plaster infill.
 2. Build three to four storeys on most plots. Project an occasional upper floor over shop on short timber joists.
 3. Alternate steep street-facing gables with ridges parallel to street. Keep red clay tile dominant. Use slate on a rare roof.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 5/10 — Flat cathedral towers, an inhabited bridge and timber houses suggest medieval Paris, but repetitive façades, bare banks and sparse ink detail weaken the match.
+
+## The five most important changes
+
+1. **Give Notre-Dame its Gothic silhouette.** Only two flat towers and a band of arches stand out above the roofs. Keep both tower tops flat. Extend a long lead-grey nave roof behind them, place one slim medieval flèche over the crossing and model single-arch flying buttresses along the nave walls. Let nearer roofs hide the lower arches.
+2. **Break up the repeated house fronts.** The bridge has six similar gables with matching window grids. Several bank houses have broad, blank ground floors. Vary plot widths and floor heights. Use mostly a shop or doorway at street level, two upper floors and a roof room. Add occasional taller houses and project an upper floor on some street fronts, supported by timber brackets.
+3. **Make the fortified riverfront identifiable.** No clear Grand Châtelet, Palais towers or Sainte-Chapelle spire can be picked out. Place the fortified Châtelet at the right-bank entrance to the inhabited bridge. On the island, group four river towers along the Palais’s northern hall and raise the chapel’s slender early spire farther south. Keep these landmarks at their mapped sites even when buildings block the view.
+4. **Build a working waterfront.** Three wooden boats sit between broad, mostly empty tan banks. Keep the boats. Add a short stone quay with landing steps, mooring posts, cargo and porters. Leave stretches of exposed bank. Put waterwheel mills on the separate mill crossing. No trees stand out nearby. Use a few isolated lime, oak or poplar trees where space permits.
+5. **Restore ink and watercolour detail.** Thick brown beams, flat grey windows and broad green water dominate the foreground. Give beams fine dark edges and short grain strokes. Divide windows with slender mullions, hatch under eaves and pick out individual stones around bridge arches. Layer broken blue-green washes and short light and dark ripple strokes around piers and hulls.
+
+## Already right: keep
+
+- One prominent house-lined bridge on stone arches.
+- Exposed timber braces, pale plaster, steep tiled roofs and tall chimneys.

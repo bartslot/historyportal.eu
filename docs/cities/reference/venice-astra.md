@@ -36,3 +36,22 @@
 1. Keep red tiles. Add tall brick chimney stacks with broad, hollow, outward-flaring caps. Vary stack heights across adjoining roofs [6–7].
 2. Group pointed upper windows in pairs on selected façades. Use slender pale Istrian stone columns and trim. Keep most openings simple [8–9].
 3. Give larger canal houses loading doors at water level with grouped windows above. Keep shop shutters and counters on street side [3,8].
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Tiled roofs, coloured gondolas and a timber crossing make Venice recognizable, but the Rialto lift is hard to read, the market looks deserted and the drawing lacks the reference’s ink and wash detail.
+
+## The five most important changes
+
+1. **Make the Rialto lift visible.** The bridge reads as a continuous row of small buildings on thin poles beneath two tall frames. Build two fixed timber ramps with cross-braced piles and open-front shops along both edges. End the shops at the hinges. Raise the two inner deck leaves toward each other, leaving a clear gap above a pile-free boat channel.
+2. **Bring buildings to the water.** Broad, bare strips separate the left bank’s houses from the canal. The right bank has a nearly continuous paved walk and a conspicuous tree. Extend selected canal houses to the waterline, set arched unloading doors just above the water and add short landing steps and mooring posts. Keep narrow quays near the bridge and move the tree into a courtyard.
+3. **Build a working market.** Closed doors and small windows dominate the ground floors. No people are visible. Line the narrow streets approaching the bridge with open shop bays beneath living quarters. Add cloth awnings, counters, barrels and customers. Place porters with baskets between landings and stalls.
+4. **Vary the house fronts.** Long pink and cream façades repeat evenly spaced, dark pointed windows. Give most houses simple rectangular openings with timber shutters. Reserve paired or triple Gothic windows with pale stone trim for selected upper floors. Mix exposed brick fronts and worn patches of brick into the plastered blocks.
+5. **Strengthen the ink and wash drawing.** Roof edges, window details and distant buildings have similarly fine outlines. The canal is mostly flat turquoise with scattered long streaks. Use heavier ink on near silhouettes and eaves, fine hatching under roof overhangs and lighter lines with distance. Layer translucent washes over plaster and tiles. Break up the water with short horizontal reflections directly below piles, hulls and canal walls.
+
+## Already right: keep
+
+- Low terracotta roofs with flared chimney pots, distant grey domes and the shallow-roofed bell tower to their right.
+- Red, blue and ochre gondolas with high curved ends.
