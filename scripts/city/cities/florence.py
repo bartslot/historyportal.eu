@@ -87,9 +87,24 @@ for name, L, Wd, h in (('^Palazzo Medici', 40, 38, 24), ('^Palazzo Pitti$', 58, 
 # ---- the bridges
 P0, P1 = C.span(C.m(11.25273, 43.76747), C.m(11.25345, 43.76844), C.river)
 pm, pb, PLn = ((P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2), math.degrees(math.atan2(P1[0] - P0[0], P1[1] - P0[1])), math.dist(P0, P1) + 2
-pv = [dict(t='bridge', a0=-PLn / 2, b0=0, a1=PLn / 2, b1=0, w=19, y=7.2, low=3.4, hump=0.8, spans=3, pier=7, foot=5, parapet=1, thick=1.1, spring=0.5, cut=True, cuty=4.5, c=PALE, road='#dfd3c0', paved=2.6,
-           houses=dict(wide=4.5, deep=5.6, h=5.2, out=1.4, gap=15, c=['#f3dcae', '#efc996', '#f6e6c6', '#ecc6a0'], roof='gableb', rise=1.3, rc=TILE, rows=[0.6, 3.2], shape='rect'))]
-C.mark('Ponte Vecchio', pm, pb, pv, 15, c=PALE, on='low', outline=rect(*pm, PLn, 20, pb))
+pv = [dict(t='bridge', a0=-PLn / 2, b0=0, a1=PLn / 2, b1=0, w=19, y=7.2, low=3.4, hump=0.8, spans=3, pier=7, foot=5, parapet=1, thick=1.1, spring=0.5, cut=True, cuty=4.5, c=PALE, road='#dfd3c0', paved=1.8, kerb=5.4)]
+# the shops of the bridge of 1345: one storey, side by side in four blocks round an open square in the middle, 8 braccia (4.67 m) to
+# a shop and 16 to the street, and on the river side of each block a wall with square teeth, flush with the bridge
+# (smarthistory.org, Ponte Vecchio). The town let them out until 1495, so they still stood so in 1480; their roofs are a guess.
+def shop(rng, k):
+    return dict(floors=1, blind=[2], look=dict(floorH=round(3.25 + 0.75 * rng.random(), 2), base=dict(share=0.3), roof=dict(over=0.75, gable='side' if rng.random() < 0.7 else 'street', pitch=[15, 21], hip=0), extras=dict(tower=0, loggia=0, stack=0.12),
+                                               shop=dict(w=2.5, h=2.65, awnings=0.45)))
+
+
+pvs = C.bridge_houses(pm, pb, pv[0], dict(deep=4.67, wide=(4.25, 5.1), out=-0.45, set_back=(0.3, 0)), ends=(1.5, 1.5), gaps=[(PLn / 2 - 5.2, PLn / 2 + 5.2)], seed=1345, pick=shop)
+pdeck = lambda s: 3.4 + 3.8 * math.sin(math.pi * s / PLn) ** 0.8
+for e in (-1, 1):
+    edge = [1.5, 1.5 + (PLn / 2 - 6.7) / 3, 1.5 + (PLn / 2 - 6.7) * 2 / 3, PLn / 2 - 5.2]
+    for s0, s1 in zip(edge, edge[1:]):       # the river wall, stepping up with the bridge
+        for side in (-1, 1):
+            f0, f1 = (0, 2) if side < 0 else (2, 0)
+            pv.append(dict(t='box', a=e * ((s0 + s1) / 2 - PLn / 2), b=side * 9.27, la=s1 - s0, lb=0.52, y0=pdeck(s0) - 0.2, y1=pdeck(s1) + 4.55, c='#f0d9ae', merlon='square', merlonOn=[f0], faces=[f0], noCorner=True, win=dict(w=0.7, h=0.95, step=3.6, y=pdeck(s1) + 1.5, shape='rect', frame='#fbf1dc', fw=0.14)))
+C.mark('Ponte Vecchio', pm, pb, pv, 13, c=PALE, on='low', outline=rect(*pm, PLn, 20, pb), houses=pvs)
 for name, a, b, n in (('Ponte alle Grazie', (11.25815, 43.76565), (11.25885, 43.76685), 7), ('Ponte Santa Trinita', (11.25035, 43.76855), (11.25110, 43.76955), 5), ('Ponte alla Carraia', (11.24745, 43.76935), (11.24795, 43.77045), 5)):
     p, q = C.span(C.m(*a), C.m(*b), C.river)
     m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q)

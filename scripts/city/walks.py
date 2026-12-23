@@ -210,7 +210,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             def deck(q):
                 t = min(max(q / long, 0), 1)
                 return low + (o['y'] - low) * (min(1, min(q, long - q) / (long * 0.12)) if o.get('flat') else max(0, math.sin(math.pi * t)) ** o.get('hump', 0.6))
-            side_ = hw - (o['houses']['deep'] - o['houses'].get('out', 0) + 0.7 if o.get('houses') else 1.0)
+            side_ = hw - (o['kerb'] if o.get('kerb') else o['houses']['deep'] - o['houses'].get('out', 0) + 0.7 if o.get('houses') else 1.0)
             # a drawbridge that stands open is no way across: they turn at its foot
             half = long / 2 - long / o['spans'] / 2 - 1.5 if o.get('leaves') else long
             for a, b in ([(0.8, half), (long - half, long - 0.8)] if o.get('leaves') else [(0.8, long - 0.8)]):

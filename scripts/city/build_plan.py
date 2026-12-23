@@ -715,7 +715,7 @@ def main():
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=pr.get('at') or proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
                            polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}),
-                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c') if pr.get(k) is not None})
+                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c', 'houses') if pr.get(k) is not None})
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),

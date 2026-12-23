@@ -296,7 +296,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (frameOn && floors > 1) timber(w, jt, wallTop, !near && !st);
     // the ground floor of a wall off the street: a small high window or two, and on a long one a back door
     if (!st && from === 0 && F > 2.6) {
-      const door = rv() < 0.55 && w.len > 5.5, at = 0.2 + rv() * 0.6, k = Math.max(1, Math.floor(w.len / 4.5)), dw = D.w * 0.8;
+      const door = rv() < 0.55 && w.len > 5.5 && !lot.bridge, at = 0.2 + rv() * 0.6, k = Math.max(1, Math.floor(w.len / 4.5)), dw = D.w * 0.8;
       if (door) { paintOpening(S, w, Math.min(w.len - dw / 2 - 0.5, Math.max(dw / 2 + 0.5, w.len * at)), groundY, { shape: D.shape, width: dw, height: Math.min(D.h * 0.85, F - 0.6), colour: D.c, frame: near ? D.frame : null, door: true, inked: !!near, cls: 'fine' }); openings.push({ center: w.at(Math.min(w.len - dw / 2 - 0.5, Math.max(dw / 2 + 0.5, w.len * at)), groundY + 1), normal: w.out, width: dw, kind: 'back' }); }
       for (let b = 0; b < k; b++) {
         const s = (w.len * (b + 0.3 + 0.4 * rv())) / k, on = rv() < (W.ground === 'none' ? 0.35 : 0.7);

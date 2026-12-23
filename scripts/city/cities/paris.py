@@ -4,13 +4,14 @@ Notre-Dame, the Sainte-Chapelle and the towers of the Conciergerie stand where t
 Charles V, the houses on the bridges and the crossing spire of about 1250 are put back after the plans of J.-B. Lassus,
 Viollet-le-Duc and A. Berty (Topographie historique du vieux Paris). Streets: the small ones that outlived Haussmann, from
 OpenStreetMap, the rest by rule. The Seine keeps today's banks, which are straighter than the old ones. The Pont Saint-Michel
-was being built (1378-1387); it is shown finished. Single houses are invented."""
+was being built (decided 1378, finished 1387): it is shown as a building site, without houses. The Grand-Pont is of stone, as the
+Centre des monuments nationaux and the Atlas historique de Paris have it; single houses, on land and on the bridges, are invented."""
 import math
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from common import City, basilica, church, court_palace, polys, rect
+from common import City, basilica, church, court_palace, footprint, polys, rect
 
 C = City('paris', 'Paris', 1380, (2.3468, 48.8550), pad=(0.0195, 0.0125), seed=37)
 C.terrain = dict(smooth_m=90, bank_m=5)
@@ -66,7 +67,11 @@ def castle(L, W, h, r, th, c=STONE, keep=None):
 # its gate stands across the end of the Rue Saint-Denis, a tower on each side of it
 end, D = C.m(2.34722, 48.85785), 283
 gate = (end[0] - math.sin(math.radians(13)) * 21, end[1] - math.cos(math.radians(13)) * 21)
-C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24) + [dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=19, w=5.4, h=9, face=[f], frame=PALE, fw=0.7, oc='#4d4038', marks=False, merlon='square', c=STONE) for s, f in ((1, 2), (-1, 0))], 34, c=STONE, on='low')
+C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24) + [q for s, f in ((1, 2), (-1, 0)) for q in (
+    # the gate: a pointed way through with its grating half down, slits and a barred window over it, a gallery on small arches under the teeth
+    dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=16.4, w=5.4, h=8.6, face=[f], frame=PALE, fw=0.7, oc='#4d4038', grate='#a98258', marks=False, c=STONE, win=[dict(n=2, w=0.55, h=1.9, y=3.4, step=9, edge=1.6, shape='rect'), dict(n=3, w=1.05, h=2.3, y=10.6, step=4, edge=1.4, shape='pointed', frame=PALE, fw=0.3)]),
+    dict(t='box', b=s * 16.5, la=14.4, lb=6.4, y0=16.4, y1=19.4, c=STONE, merlon='square', win=dict(w=0.5, h=1.1, y=17.3, step=2.9, shape='rect')))], 34, c=STONE, on='low',
+       outline=footprint(castle(34, 32, 17, 4.6, 24) + [dict(t='box', b=s * 16.5, la=13, lb=5) for s in (1, -1)], gate, D).buffer(0.6, join_style=2))
 C.mark('Petit Chatelet', C.m(2.34636, 48.85215), F, castle(24, 22, 19, 4.6, 23), 33, c=STONE, on='low')
 C.mark('The Louvre', C.m(2.33830, 48.86010), F, castle(78, 72, 22, 6, 32, PALE, (7.8, 33)), 46, c=PALE, on='low')
 
@@ -84,24 +89,53 @@ C.square(Polygon([(gx - 40, gy - 45), (gx + 38, gy - 32), (gx + 30, gy + 34), (g
 C.mark('House of the pillars', (gx + 52, gy + 6), F, [dict(t='arcade', a0=8, b0=-16, a1=8, b1=16, y0=0, y1=5, bays=7, d=2)] + [dict(t='box', b=k * 8.2, la=16, lb=16, y0=0, y1=12, c=PALE, roof='gable', rise=9, rc=SLATE, win=dict(w=1.4, h=2.4, step=3.4, y=[6.4], shape='rect')) for k in (-1, 1)], 21, c=PALE, on='low')
 
 # ---- the bridges, streets of houses over the water
-HC = ['#f7ecd6', '#f1e0c2', '#fbf4e4', '#ecd6b4']
+def on_bridge(rng, k):
+    """What differs from house to house on a bridge: two to four storeys, the gable to the street and the river or the eaves, the pitch."""
+    r, t = rng.random(), rng.random()
+    floors = 2 if r < 0.24 else 3 if r < 0.8 else 4
+    ridge = 'side' if rng.random() < 0.6 else 'street'
+    return dict(floors=floors, look=dict(floorH=round(2.5 + 0.45 * t, 2), roof=dict(gable=ridge, pitch=[46, 54] if ridge == 'side' else [50, 60], hip=0.3 if ridge == 'side' else 0), jetty=0.3, base=dict(share=0.35), extras=dict(stack=0.7)))
 
 
-def bridge(name, a, b, n, w=17, houses=True, c=STONE, extra=0, wood=False):
+def bridge(name, a, b, n, w=17, houses=None, c=STONE, extra=0, wood=False):
     p, q = C.span(C.m(*a), C.m(*b), C.river)
     m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q) + extra
-    part = dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, y=7.6, low=5.6, hump=0.5, spans=n, pier=1.2 if wood else 5.5, foot=5, parapet=0.9, thick=0.9, spring=0.4, shape='beam' if wood else 'round', cut=not wood, cuty=3.4, c='#c39a6b' if wood else c, road='#efe4d0')
+    part = dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, y=7.6, low=5.6, hump=0.5, spans=n, pier=1.2 if wood else 5.5, foot=5, parapet=0.9, thick=0.9, spring=0.4, shape='beam' if wood else 'round', cut=not wood, cuty=3.4, c='#c39a6b' if wood else c, road='#efe4d0', **({} if wood else dict(paved=1.6)))
+    more = {}
     if houses:
-        part['houses'] = dict(wide=5.0, deep=5.4, h=8.6, out=1.0, from_=2.5, c=HC, roof='gableb', rise=4.4, rc='#b87763', rows=[0.4, 3.4, 6.0], shape='rect')
-    C.mark(name, m, br, [part], 21 if houses else 9, c=c, on='low', outline=rect(*m, L, w + 1, br))
+        part['kerb'] = 5.9     # metres of each side that the houses take, jetties and stalls with them (walks.py)
+        more['houses'] = C.bridge_houses(m, br, part, dict(deep=5.0, wide=(4.2, 7.4), out=0.07, set_back=(0.35, 0.5)), ends=(1.2, 1.2), gaps=houses(L), seed=len(name) * 7 + 5, pick=on_bridge)
+    C.mark(name, m, br, [part], 17 if houses else 9, c=c, on='low', outline=rect(*m, L, w + 1, br), **more)
     C.street([m, q], 'main', 8)
     return m, br, L
 
 
-PP, ppb, _ = bridge('Petit-Pont', (2.34645, 48.85238), (2.34690, 48.85300), 3)
-bridge('Pont au Change', (2.34655, 48.85615), (2.34722, 48.85722), 8)
-bridge('Pont Saint-Michel', (2.34434, 48.85375), (2.34480, 48.85430), 4)
-bridge('Planks of Mibray', (2.34840, 48.85560), (2.34925, 48.85735), 14, 6, False, wood=True)
+PP, ppb, _ = bridge('Petit-Pont', (2.34645, 48.85238), (2.34690, 48.85300), 3, houses=lambda L: [(L * 0.45, L * 0.45 + 3.4, 1)])
+bridge('Pont au Change', (2.34655, 48.85615), (2.34722, 48.85722), 8, houses=lambda L: [(L * 0.3, L * 0.3 + 3.2, 1), (L * 0.66, L * 0.66 + 2.6, 1), (L * 0.52, L * 0.52 + 3.6, -1)])
+
+
+def building_site(name, a, b, n, w=13):
+    """The new stone bridge in its second or third year: two arches closed from the south bank, then piers of falling height in their
+    timber staging. How far the work was in 1380 is not known; only its first and last year are."""
+    p, q = C.span(C.m(*a), C.m(*b), C.river)
+    m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q)
+    span, wood, parts = L / n, '#b0804f', []
+    parts.append(dict(t='box', a=-L / 2 + 1.5, la=5, lb=w, y0=0, y1=6.6, c=STONE))
+    parts.append(dict(t='arch', a0=-L / 2 + 2, b0=0, a1=-L / 2 + span, b1=0, y1=6.6, w=span - 5, hs=1.0, d=w, shape='round', c=STONE))
+    for i in range(1, n):
+        s, h = -L / 2 + i * span, [6.6, 5.0, 3.4, 2.0][min(i - 1, 3)]
+        parts.append(dict(t='box', a=s, la=4.6, lb=w, y0=0, y1=h, c=STONE))
+        parts += [dict(t='cyl', a=s, b=e * w / 2, r=2.7, n=4, turn=0, y0=0, y1=min(h, 3.2), c=PALE) for e in (-1, 1)]
+        if i < 3:      # the centring of the next arch: a trestle in the stream, beams from pier to pier, the staging's deck
+            parts += [dict(t='box', a=s + span / 2 + j * 2.4, b=v, la=0.45, lb=0.45, y0=0, y1=h - 0.3, c=wood) for j in (-1, 1) for v in (-w / 2 + 1.2, 0, w / 2 - 1.2)]
+            parts += [dict(t='box', a=s + span / 2, b=v, la=span - 4.4, lb=0.5, y0=h - 0.9, y1=h - 0.4, c=wood) for v in (-w / 2 + 1.2, 0, w / 2 - 1.2)]
+            parts.append(dict(t='box', a=s + span / 2, la=span - 4.4, lb=w * 0.7, y0=h - 0.4, y1=h - 0.15, c=wood))
+    C.mark(name, m, br, parts, 6, c=STONE, on='low', outline=rect(*m, L, 18, br))
+    C.street([m, q], 'main', 8)     # the lane that will lead to it
+
+
+building_site('Pont Saint-Michel, being built', (2.34434, 48.85375), (2.34480, 48.85430), 4)
+bridge('Planks of Mibray', (2.34840, 48.85560), (2.34925, 48.85735), 14, 6, wood=True)
 
 # ---- streets
 town = Point(30, -10).buffer(520).difference(Point(1200, -300).buffer(690))

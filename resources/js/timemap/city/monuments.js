@@ -20,6 +20,7 @@ import { clothUv } from './piece-look.js';
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
 //   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [planks: a board's width] [paved: a stone's width, for a road with drawn joints] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
+//   gallery  a0 b0 a1 b1 d y0 y1 yt [rise] [rc] [bays] [cloth] [street]  a long roof on posts over a row of stalls, boarded to the waist: floor y0 to y1 along it, eaves at yt
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
@@ -79,7 +80,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   /** How far a part stands out over the one it rests on: a gallery, a minaret's balcony. */
   const standsOut = (o, r) => {
     let under = 0;
-    for (const q of mon.parts ?? []) if ((q.t === 'box' || q.t === 'cyl') && Math.abs((q.a ?? 0) - (o.a ?? 0)) < 0.3 && Math.abs((q.b ?? 0) - (o.b ?? 0)) < 0.3 && (q.y0 ?? 0) < o.y0 - 0.5 && q.y1 >= o.y0 - 0.2) under = Math.max(under, q.t === 'cyl' ? q.r1 ?? q.r : Math.min(q.la, q.lb) / 2);
+    for (const q of mon.parts ?? []) if ((q.t === 'box' || q.t === 'cyl' || q.t === 'iwan') && Math.abs((q.a ?? 0) - (o.a ?? 0)) < 0.3 && Math.abs((q.b ?? 0) - (o.b ?? 0)) < 0.3 && (q.y0 ?? 0) < o.y0 - 0.5 && q.y1 >= o.y0 - 0.2) under = Math.max(under, q.t === 'cyl' ? q.r1 ?? q.r : Math.min(q.la, q.lb) / 2);
     return under && r - under > 0.25 && r - under < 4 ? r - under : 0;
   };
   /**
@@ -118,7 +119,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
       if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
       if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.ashlar); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
-      if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
+      if (o.merlon && (!o.merlonOn || o.merlonOn.includes(i))) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
       S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), o.pen ?? 'side');
     }
     if (!o.open && mat === MAT.timber && n === 4) S.quad(...top, UP, dim(c, 1.05), 0, mat);
@@ -414,6 +415,56 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         }
       }
     },
+    /**
+     * A row of shops under one long roof (the wooden Rialto): posts, boards up to the waist, over them the dark of the stalls
+     * between the posts, some under a cloth, some with a board let down; tiled, its ridge along the row.
+     */
+    gallery(o) {
+      const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, h = o.d / 2, n = o.bays ?? Math.max(2, Math.round(L / 2.3)), st = L / n;
+      const F = (s) => o.y0 + ((o.y1 - o.y0) * s) / L, yt = o.yt, mid = [(o.a0 + o.a1) / 2, (o.b0 + o.b1) / 2], turn = (Math.atan2(uz, ux) * 180) / Math.PI;
+      let s0 = Math.abs(o.seed ?? 7) * 7919 + 13;
+      const rand = () => { s0 = (s0 * 48271) % 2147483647; return s0 / 2147483647; };
+      for (let i = 0; i < 4; i++) rand();
+      const at = (s, v) => P2(o.a0 + ux * s - uz * v, o.b0 + uz * s + ux * v), c0 = P2(...mid), wood = [dim(o.c, 1), dim(o.c, 0.93), dim(o.c, 1.07)], post = dim(o.c, 0.8);
+      const grain = (a, b, y0, y1) => [[0, a], [0, b], [y1 - y0, b], [y1 - y0, a]];   // upright boards
+      for (const e of [-1, 1]) {
+        const w = wallFrame(at(0, e * h), at(L, e * h), c0), Y = (y) => groundY + y, inner = e === (o.street ?? 1);
+        const q = (a, b, ya, yb, za, zb, d, c, sh, mat, uv) => S.quad(w.at(a, Y(ya), d), w.at(b, Y(yb), d), w.at(b, Y(zb), d), w.at(a, Y(za), d), w.out, c, sh, mat, uv);
+        for (let i = 0; i < n; i++) {
+          const a = i * st, b = a + st, waist = inner ? 0.85 : 1.15, r = rand(), r2 = rand(), shut = !inner && r < 0.2, head = Math.min(yt - 0.3, F((a + b) / 2) + 2.3);
+          if (shut) q(a, b, F(a) - 0.5, F(b) - 0.5, yt, yt, 0, wood[Math.floor(r2 * 3)], 0, MAT.timber, grain(a, b, 0, yt - F(a)));
+          else {
+            q(a, b, F(a) - 0.5, F(b) - 0.5, F(a) + waist, F(b) + waist, 0, wood[Math.floor(r2 * 3)], 0, MAT.timber, grain(a, b, 0, waist + 0.5));
+            q(a, b, F(a) + waist, F(b) + waist, head, head, -0.25, '#7a5c46', 0.35, MAT.opening);
+            q(a, b, head, head, yt, yt, 0, wood[Math.floor(r2 * 3)], 0, MAT.timber, grain(a, b, 0, yt - head));
+            S.quad(w.at(a, Y(F(a) + waist), -0.25), w.at(b, Y(F(b) + waist), -0.25), w.at(b, Y(F(b) + waist), 0.12), w.at(a, Y(F(a) + waist), 0.12), UP, dim(o.c, 1.12), 0, MAT.timber);
+            S.ink(w.at(a, Y(F(a) + waist), 0.12), w.at(b, Y(F(b) + waist), 0.12), 'side');
+            S.ink(w.at(a, Y(head), 0), w.at(b, Y(head), 0), 'fine');
+            if (r > 0.34) {   // a cloth let down before the stall
+              const d = 0.75 + 0.5 * r2, drop = 0.45 + 0.35 * r2, c = (o.cloth ?? ['#f7efdf', '#f1e4c8', '#e9d3ae', '#d8a58c'])[Math.floor(rand() * (o.cloth?.length ?? 4))], T = head + 0.08, uv = clothUv(st, i + n * rand());
+              const A = (s, y, z) => w.at(s, Y(y), z);
+              S.quad(A(a + 0.12, T, 0.05), A(b - 0.12, T, 0.05), A(b - 0.12, T - drop, d), A(a + 0.12, T - drop, d), UP, c, 0, MAT.cloth, uv);
+              S.quad(A(a + 0.12, T - drop, d), A(b - 0.12, T - drop, d), A(b - 0.12, T - drop - 0.28, d), A(a + 0.12, T - drop - 0.28, d), w.out, c, 0, MAT.cloth, clothUv(st, 1, 1, uv[0][0] / 8));
+              S.loop([A(a + 0.12, T - drop, d), A(b - 0.12, T - drop, d), A(b - 0.12, T - drop - 0.28, d), A(a + 0.12, T - drop - 0.28, d)], 'fine');
+              for (const s of [a + 0.12, b - 0.12]) S.ink(A(s, T, 0.05), A(s, T - drop, d), 'fine');
+            }
+          }
+          if (detail) for (let k = 1; k < 5; k++) { const s = a + (st * k) / 5; S.ink(w.at(s, Y(F(s) - 0.4), 0.02), w.at(s, Y(F(s) + (shut ? yt - F(s) : waist)), 0.02), 'hair'); }
+        }
+        for (let i = 0; i <= n; i++) {   // the posts, each with its brace under the plate
+          const s = Math.min(L - 0.14, Math.max(0.14, i * st)), t = 0.14;
+          q(s - t, s + t, F(s) - 0.7, F(s) - 0.7, yt, yt, 0.08, post, 0, MAT.timber); S.ink(w.at(s - t, Y(F(s) - 0.6), 0.09), w.at(s - t, Y(yt), 0.09), 'fine'); S.ink(w.at(s + t, Y(F(s) - 0.6), 0.09), w.at(s + t, Y(yt), 0.09), 'fine');
+          if (detail) for (const g of [-1, 1]) if (s + g * 0.7 > 0 && s + g * 0.7 < L) S.ink(w.at(s, Y(yt - 0.95), 0.08), w.at(s + g * 0.65, Y(yt - 0.3), 0.08), 'side');
+        }
+      }
+      for (const [s, sg] of [[0, -1], [L, 1]]) {   // its boarded ends
+        const w = wallFrame(at(s, -h), at(s, h), c0), y = F(s) - 0.5;
+        S.quad(w.at(0, groundY + y), w.at(o.d, groundY + y), w.at(o.d, groundY + yt), w.at(0, groundY + yt), w.out, wood[1], 0, MAT.timber, grain(0, o.d, 0, yt - y));
+        for (const v of [0, o.d]) S.ink(w.at(v, groundY + y), w.at(v, groundY + yt), 'corner');
+        paintOpening(S, w, o.d / 2, groundY + F(s) + 0.05, { shape: 'rect', width: 1.1, height: 2, colour: '#5a4334', lift: 0.05, door: true, cls: 'fine' });
+      }
+      roofOver({ a: mid[0], b: mid[1], la: L, lb: o.d, turn, roof: o.roof ?? 'gable', rise: o.rise ?? 1.3, rc: o.rc, over: o.over ?? 0.55, gc: wood[1], mat: MAT.timber }, yt, wood[1]);
+    },
     stairs(o) {
       const n = o.n ?? Math.max(4, Math.min(24, Math.round((o.y1 - o.y0) / 0.6))), st = o.la / n;
       const s = o.la > 0 ? 1 : -1;
@@ -429,11 +480,17 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
     iwan(o) {
-      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, win: null });
+      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, faces: o.face ?? [1] });
       const r = rect(o.a, o.b, o.la, o.lb, o.turn), c0 = P2(o.a, o.b);
       for (const f of o.face ?? [1]) {
         const w = wallFrame(P2(...r[f]), P2(...r[(f + 1) % 4]), c0), H = o.y1 - o.y0;
         paintOpening(S, w, w.len / 2, groundY + o.y0 + 0.05, { shape: o.shape ?? 'pointed', width: o.w ?? w.len * 0.62, height: o.h ?? H * 0.82, colour: o.oc ?? DARK, frame: o.frame ?? '#7fb6c4', frameW: o.fw ?? 0.9, lift: 0.12, door: true, cls: 'side' });
+        if (o.grate) {   // a grating let halfway down the gate: bars as wide as the pointed head leaves them
+          const gw = o.w ?? w.len * 0.62, gh = o.h ?? H * 0.82, rise = Math.min(gw * 0.865, gh * 0.62), half = (y) => { const v = (y - (gh - rise)) / rise; return v <= 0 ? gw / 2 : gw * (Math.sqrt(Math.max(0, 1 - (v * 0.866) ** 2)) - 0.5); };
+          const y0 = gh * 0.42, B = (a, b, c, d) => S.quad(w.at(w.len / 2 + a, groundY + o.y0 + b, 0.2), w.at(w.len / 2 + c, groundY + o.y0 + b, 0.2), w.at(w.len / 2 + c, groundY + o.y0 + d, 0.2), w.at(w.len / 2 + a, groundY + o.y0 + d, 0.2), w.out, o.grate, 0, MAT.timber);
+          for (let u = -gw / 2 + 0.35; u < gw / 2 - 0.2; u += 0.62) { let y1 = y0; while (y1 < gh && half(y1 + 0.1) > Math.abs(u) + 0.1) y1 += 0.1; if (y1 > y0 + 0.3) B(u - 0.08, y0 - 0.35, u + 0.08, y1); }
+          for (let y = y0; y < gh - 0.5; y += 0.75) { const q = half(y + 0.15); if (q > 0.3) B(-q, y, q, y + 0.14); }
+        }
         if (o.door) paintOpening(S, w, w.len / 2, groundY + o.y0 + 0.05, { shape: 'pointed', width: w.len * 0.2, height: H * 0.32, colour: '#5d4b3e', lift: 0.2, door: true });
       }
     },
@@ -447,4 +504,4 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
 }
 
 /** The parts a monument may be made of (for scripts/city checks). */
-export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'stairs', 'flat', 'rope', 'iwan'];
+export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan'];
