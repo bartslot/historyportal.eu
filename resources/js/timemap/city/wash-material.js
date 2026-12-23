@@ -645,6 +645,7 @@ void main() {
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
+  haze *= vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0;   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
   col = mix(col, uHazeCol, haze * 0.85);
   // 12-21 (Astra round 6): the far town's pen over the haze, only a little lighter in it, so the town beyond the plan stays
   // drawn and fades out gradually instead of turning into pale boxes at the plan's edge

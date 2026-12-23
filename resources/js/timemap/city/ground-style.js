@@ -179,6 +179,28 @@ export function slabPattern(size = 512, colour = PAVING, rows = 14) {
   }
   return { width: size, height: size, data };
 }
+
+/** The pen on open water: short curved strokes in little groups and pale brushed glints, a clear repeating tile.
+ *  upright: drawn down the tile, for a town first seen looking east or west, so the waves lie across its view. */
+export function wavePattern(size = 512, upright = false) {
+  let s = 77003;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  const dab = (x0, y0, c, a) => {
+    const [x, y] = upright ? [y0, x0] : [x0, y0];
+    const i = ((((Math.round(y) % size) + size) % size) * size + (((Math.round(x) % size) + size) % size)) * 4;
+    if (data[i + 3] >= a * 255) return;
+    for (let k = 0; k < 3; k++) data[i + k] = c[k];
+    data[i + 3] = Math.round(a * 255);
+  };
+  const stroke = (cx, cy, L, h, c, a, thick) => { for (let t = 0; t <= L; t += 0.5) { const q = t / L, press = Math.sin(q * Math.PI); for (let d = 0; d < thick; d++) dab(cx + t, cy - h * Math.sin(q * Math.PI * 2) + d, c, a * press); } };
+  for (let i = 0; i < 26; i++) stroke(rand() * size, rand() * size, 40 + rand() * 90, 1.5 + rand() * 2, [255, 255, 255], 0.2 + rand() * 0.14, 3 + Math.floor(rand() * 3));
+  for (let i = 0; i < 20; i++) {
+    const x = rand() * size, y = rand() * size, n = 1 + Math.floor(rand() * 3);
+    for (let k = 0; k < n; k++) stroke(x + (rand() - 0.5) * 26, y + k * 9, 16 + rand() * 26, 1.6 + rand() * 1.4, ink, 0.42, 1.4);
+  }
+  return { width: size, height: size, data };
+}
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
 
 /**
@@ -413,11 +435,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       ids.push(`m0-${key}-stones`);
     }
   } catch (_) { /* no pattern: the plain paving stays */ }
-  // (no kerbs and no raised footways where the streets are earth)
-  if (!G.earth) add('sidewalk', [
+  const level = G.earth || G.slabs;
+  // (no kerbs and no raised footways where the streets are earth or level slabs)
+  if (!level) add('sidewalk', [
     { type: 'fill', minzoom: 15, paint: { 'fill-color': hex(pavingWorn), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } },
   ]);
-  if (!G.earth) add('carriageway', [
+  if (!level) add('carriageway', [
     // step 10: a lighter kerb line, in step with the lighter pen (it was 2.6 px and read as a black cable along the kerb)
     { type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.45, 19, 0.6],
       'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.2, 20.5, 1.7] } },
@@ -427,8 +450,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // A plan with a `kerb` line (step 7: the kerb's middle, only where a footway is) carries the joints on it; an older
   // one lays them along the carriageway's outline, which also ran across lane mouths onto bare ground.
   const kerbSrc = data.kerb?.coordinates?.length ? 'm0-kerb' : 'm0-carriageway';
-  if (!G.earth && kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
-  if (!G.earth && map.getSource(kerbSrc)) {
+  if (!level && kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
+  if (!level && map.getSource(kerbSrc)) {
     const metres = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
     map.addLayer({ id: 'm0-kerb-joints', source: kerbSrc, type: 'line', minzoom: 17.5, layout: { 'line-cap': 'butt' }, paint: {
       'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 17.5, 0, 18.5, 0.6],

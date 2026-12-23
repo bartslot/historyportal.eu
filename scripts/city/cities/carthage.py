@@ -100,6 +100,16 @@ C.block(LineString([top, foot]).buffer(110), floors_min=3, floors_max=6, shops=T
 C.block(town, floors_min=1, floors_max=3, shops=False)
 C.lot_scale = [1.05, 0.95, 0.4]
 C.trees = dict(olive=5, palm=2, pine=3)
+# the orchards of the Megara: walled plots of olives, figs and pomegranates round the edge of the houses (Appian, Diodorus)
+edge = town.convex_hull.buffer(120).intersection(main).difference(town.buffer(14)).difference(C.sea.buffer(60)).difference(circle(hx, hy, R + 90)).difference(long_.buffer(60)).difference(circle(bx, by, 150))
+for i in range(-14, 15):
+    for j in range(-14, 15):
+        plot = rect(150 + i * 74, -120 + j * 58, 66, 50, gb).intersection(edge)
+        if plot.area < 1500 or C.rng.random() < 0.35:
+            continue
+        for q in polys(plot, 1500):
+            C.garden(q, 'Megara orchards')
+            C.grove(q.buffer(-6), 23, C.rng.choice(['olive', 'olive', 'sycamore', 'orange', 'palm']), 6.5, jitter=2)
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
 C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)

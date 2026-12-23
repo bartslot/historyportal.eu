@@ -90,7 +90,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     });
     // a steep roof over a deep lot would tower: never more than a storey and a half per 4 m of front
     const maxD = Math.max(...planParts.map((p) => p.faces.maxD), 0.1);
-    if (maxD * tan > (roof.max ?? 6.5)) tan = (roof.max ?? 6.5) / maxD;
+    const most = roof.max ?? ((roof.pitch?.[1] ?? 22) > 30 ? 6.5 : 3.4);   // a low southern roof stays low, also where one slope crosses a whole lot
+    if (maxD * tan > most) tan = most / maxD;
     plan = planParts;
     for (const { part, faces } of planParts) part.src.forEach((q, e) => { if (q >= 0) topOf.set(q, { e, prof: wallProfile(part.pts, e, faces), part, faces }); });
   }

@@ -14,6 +14,7 @@ import { slopeFrame } from './pieces/roofs.js';
 //   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
 //   cone     a b r y0 h [n]
 //   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
+//   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
 //   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low]  arches between piers; low: the deck's height at its ends
@@ -225,6 +226,28 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           run -= L;
         }
       }
+    },
+    arch(o) {
+      const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, h = (o.d ?? 2) / 2, r = o.w / 2, m = 10, w0 = foot(0);
+      const Q = (s, v, y) => P(o.a0 + ux * s - uz * v, o.b0 + uz * s + ux * v, y), dir = (s, v) => { const p = P2(ux * s - uz * v, uz * s + ux * v), q = P2(0, 0); return [p[0] - q[0], 0, p[1] - q[1]]; };
+      // the opening's line, from one jamb over the crown to the other: [along the wall, height]
+      const line = Array.from({ length: m + 1 }, (_, i) => {
+        const t = i / m, x = -Math.cos(t * Math.PI);
+        return [L / 2 + r * x, o.hs + (o.shape === 'pointed' ? r * 1.2 * Math.sqrt(Math.max(0, 1 - Math.abs(x) ** 1.5)) : r * Math.sin(t * Math.PI))];
+      });
+      for (const v of [-1, 1]) {
+        const out = dir(0, v), face = (s0, s1, ya, yb, yc) => S.quad(Q(s0, v * h, ya), Q(s1, v * h, yb), Q(s1, v * h, yc ?? o.y1), Q(s0, v * h, yc ?? o.y1), out, o.c, 0, MAT.stone);
+        face(0, L / 2 - r, w0, w0); face(L / 2 + r, L, w0, w0);
+        for (let i = 0; i < m; i++) face(line[i][0], line[i + 1][0], line[i][1], line[i + 1][1]);
+        for (let i = 0; i < m; i++) S.ink(Q(line[i][0], v * h, line[i][1]), Q(line[i + 1][0], v * h, line[i + 1][1]), 'frame');
+        for (const e of [-1, 1]) S.ink(Q(L / 2 + e * r, v * h, 0), Q(L / 2 + e * r, v * h, o.hs), 'frame');
+        S.ink(Q(0, v * h, o.y1), Q(L, v * h, o.y1), 'side');
+        for (const s of [0, L]) S.ink(Q(s, v * h, 0), Q(s, v * h, o.y1), 'corner');
+      }
+      for (const [s, e] of [[0, -1], [L, 1]]) S.quad(Q(s, -h, w0), Q(s, h, w0), Q(s, h, o.y1), Q(s, -h, o.y1), dir(e, 0), o.c, 0.15, MAT.stone);
+      for (const e of [-1, 1]) S.quad(Q(L / 2 + e * r, -h, w0), Q(L / 2 + e * r, h, w0), Q(L / 2 + e * r, h, o.hs), Q(L / 2 + e * r, -h, o.hs), dir(-e, 0), o.oc ?? o.c, 0.45, MAT.stone);
+      for (let i = 0; i < m; i++) S.quad(Q(line[i][0], -h, line[i][1]), Q(line[i][0], h, line[i][1]), Q(line[i + 1][0], h, line[i + 1][1]), Q(line[i + 1][0], -h, line[i + 1][1]), [0, -1, 0], o.oc ?? o.c, 0.7, MAT.stone);
+      S.quad(Q(0, -h, o.y1), Q(L, -h, o.y1), Q(L, h, o.y1), Q(0, h, o.y1), UP, dim(o.c, 1.03), 0, MAT.stone);
     },
     bridge(o) {
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, hw = o.w / 2;

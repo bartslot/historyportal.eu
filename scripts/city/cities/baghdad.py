@@ -38,14 +38,15 @@ def wall_arc(name, r, a, b, h, w, tower=None, merlon='big'):
 
 
 gates = {'Kufa Gate': 225, 'Basra Gate': 135, 'Khorasan Gate': 45, 'Sham Gate': 315}
-half = 2.6                                            # degrees each side of a gate the walls leave open
+half_at = lambda r, w: math.degrees(w / r)             # degrees each side of a gate the walls leave open: up to its flanks
 for name, g in gates.items():
     for k in range(3):
-        a = g + half + (90 - 2 * half) * k / 3
-        b = g + half + (90 - 2 * half) * (k + 1) / 3
+        ends = lambda h: (g + h + (90 - 2 * h) * k / 3, g + h + (90 - 2 * h) * (k + 1) / 3)
+        a, b = ends(half_at(R_OUT, 38))
+        a2, b2 = ends(half_at(R_MAIN, 28.5))
         near = min(abs((a + b) / 2 - KUFA) % 360, 360 - abs((a + b) / 2 - KUFA) % 360) < 40
-        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, size=21, h=16.5, round=True, n=12))
-        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a, b, 21, 12, merlon='big')
+        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, size=21, h=16.5, round=True, n=12, side=-1))
+        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12, merlon='big')
         wall_arc(f'Inner wall {name} {k + 1}', R_IN, g + 1.6 + (90 - 3.2) * k / 3, g + 1.6 + (90 - 3.2) * (k + 1) / 3, 9, 4, merlon=None)
     # the gate: an outer gatehouse and, behind a small court, the main one under its cupola
     x, y = pol(R_MAIN + 6, g)
@@ -67,7 +68,7 @@ parts += [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win
 parts += [dict(t='iwan', a=88, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
           dict(t='box', la=32, lb=32, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
           dict(t='cyl', r=13.5, n=16, y0=25, y1=29, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
-          dict(t='dome', r=14, y0=29, h=13, n=18, m=6, ribs=9, c='#8fae86', finial=1.5),
+          dict(t='dome', r=14, y0=29, h=13, n=18, m=6, ribs=9, c='#7fa57c', finial=1.5),
           dict(t='box', y0=43.4, y1=45, la=3.4, lb=0.9, c='#8a6a45'), dict(t='box', a=1.4, y0=44.6, y1=46.4, la=0.9, lb=0.6, c='#8a6a45'), dict(t='box', a=-0.2, y0=45, y1=47.4, la=0.7, lb=0.7, c='#8a6a45')]
 C.mark('Golden Gate palace', (0, 0), 45, parts, 42, c=BRICK, on='low')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),

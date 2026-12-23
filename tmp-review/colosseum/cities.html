@@ -7,6 +7,7 @@ button{font:inherit;padding:4px 10px}</style></head>
 // Preview only (not shipped): every historic city on the real lesson map. ?lookTest=street&city=venice opens one.
 import { renderLessonMap } from '../../resources/js/lesson-map.js'
 import catalogue from '../../resources/js/timemap/landmarks.json'
+import { viewZoom } from '../../resources/js/timemap/map-landmarks.js'
 const q = new URLSearchParams(location.search)
 const cities = catalogue.cities
 const first = cities.find((c) => c.id === q.get('city'))
@@ -25,7 +26,7 @@ async function go(c) {
   lm.setYear(yearOf(c))
   const v = await view(c)
   lm.map.setVerticalFieldOfView(v.fov ?? 36.87)
-  lm.map.flyTo({ ...v, duration: 9000 })
+  lm.map.flyTo({ ...v, zoom: Math.min(viewZoom(v, lm.map), lm.map.getMaxZoom()), duration: 9000 })
 }
 const far = document.createElement('button'); far.textContent = 'Far'; far.onclick = () => lm.map.flyTo({ center: [24, 38], zoom: 3.6, pitch: 0, bearing: 0, duration: 4000 }); bar.append(far)
 for (const c of cities) { const b = document.createElement('button'); b.textContent = `${c.name || c.id}${c.year ? ` ${c.year < 0 ? -c.year + ' BC' : c.year}` : ''}`; b.onclick = () => go(c); bar.append(b) }

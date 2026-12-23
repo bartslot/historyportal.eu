@@ -7,7 +7,7 @@ import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js'
 import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
-import { addStreetGround } from './city/ground-style.js';
+import { addStreetGround, wavePattern } from './city/ground-style.js';
 import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -130,6 +130,13 @@ void main() {
   };
   material.customProgramCacheKey = () => 'landmark-dither';
 };
+
+/**
+ * The zoom that gives a hero view the same picture on every screen: a map's camera backs off as its window grows taller, and
+ * the views (scripts/city/cities) are framed on a window VIEW_H pixels high.
+ */
+const VIEW_H = 720;
+export const viewZoom = (view, map) => view.zoom + Math.log2((map.getCanvas?.().clientHeight || VIEW_H) / VIEW_H);
 
 /**
  * Paint one mesh: a watercolour wash in vertex colours (drift, and pooling towards the ground), flat
@@ -425,6 +432,15 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
           paint: { 'fill-color': waterColour, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
         }, before);
+        // the pen's waves on it, close up, where the town has a water of its own (styles.js)
+        if (styleOf(c.id)?.water) {
+          const across = Math.abs(Math.sin(((c.view?.bearing ?? 0) * Math.PI) / 180)) > 0.7, waves = across ? 'city-waves-up' : 'city-waves';
+          if (!map.hasImage(waves)) map.addImage(waves, wavePattern(512, across), { pixelRatio: 2 });
+          map.addLayer({
+            id: `${water}-waves`, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
+            paint: { 'fill-pattern': waves, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 1] },
+          }, before);
+        }
         map.addLayer({
           id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],
           layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -744,9 +760,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const u = cityUniforms;
         u.uCenterW.value = centreW;
         u.uMPerW.value = mppNow;
-        const fade = fadeRanges(centreM);
-        u.uHaze.value.set(fade.haze[0], fade.haze[1]);
-        u.uInkFade.value.set(fade.ink[0], fade.ink[1]);
+        // the clear air of a town whose great sight stands far off (styles.js clear)
+        const fade = fadeRanges(centreM), clear = styleOf(cityInView()?.id)?.clear ?? 1;
+        u.uHaze.value.set(fade.haze[0] * clear, fade.haze[1] * clear);
+        u.uInkFade.value.set(fade.ink[0] * clear, fade.ink[1] * clear);
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14); the far factor
         // a little under a third, so the heavier street pen (palette INK_WEIGHTS) does not darken the town from afar.
@@ -1012,7 +1029,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (view) {
       // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
       map.setVerticalFieldOfView(view.fov ?? 36.87);
-      map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
+      map.flyTo({ center: view.center, zoom: Math.min(viewZoom(view, map), map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
       return;
     }
     map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: FLY_MS, essential: true });

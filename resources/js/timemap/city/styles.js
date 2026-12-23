@@ -20,6 +20,7 @@
 //   far                  the houses beyond the plan (far-roofs.js): {roof: 'flat' | 'tile', walls, roofs}
 //   marks                {kind: 'brick' | 'stone' | 'plaster', h, len, joint, per}: a few pen strokes of the wall's stuff, one per `per` m2
 //   water                the colour of its river or sea on the map (the coast's blue without)
+//   clear                how much farther than usual the air stays clear (1: Rome's haze)
 //   wash                 {lift, sat}: how much paper shines through the paint and how much colour it keeps (palette.js PAPER_WASH)
 //   roof.lip, .coping    how thick the parapet is, and the length of its coping bricks (0: none)
 //   court.open           [min, max] share of the house the court takes, side by side
@@ -90,6 +91,7 @@ export const STYLES = {
     far: { dense: 0.75, roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
     hills: { near: '#d9ccaa', far: '#dcd8c8', rise: 0.12 },
     ground: { paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
+    clear: 2.2,
     water: '#7dbac8',
     trees: { palm: 6, sycamore: 2, broadleaf: 1 },
   },
@@ -106,6 +108,7 @@ export const STYLES = {
     far: { dense: 0.6, roof: 'flat', walls: ['#f2d9ad', '#e6c491'], roofs: ['#ecd6ac', '#e6cc9d'] },
     hills: { near: '#e3cda0', far: '#e6d9bd', rise: 0.75 },
     ground: { earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },
+    clear: 1.6,
     water: '#93bdb0', wash: { lift: 0.22, sat: 1.12 },
     trees: { palm: 7, sycamore: 3 },
   },

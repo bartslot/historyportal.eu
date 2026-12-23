@@ -101,7 +101,7 @@ for b, s in ((bw - 9, -1), (be + 9, 1)):
     C.row([at(a0 + 14, b), at(a1 - 14, b)], 15, 'plane', 11, 0.8)
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.05, pitch=78.5, name='hero')
+C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='hero')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)
 C.sign('isfahan-shah-mosque', 'The Shah Mosque', mc, MB, sh, 130, 1630, None, c=MUD, tall=1.4)
 C.stands = (1647, 1722)

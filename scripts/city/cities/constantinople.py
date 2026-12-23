@@ -48,9 +48,10 @@ from common import shifted
 jx, jy = C.m(28.97868, 41.00798)
 C.mark("Justinian's column", (jx, jy), 105, col + [dict(p, c='#c9a36b') for p in shifted(horse, y=35.5)], 42, c=PALE, on='low')
 MX, MY = C.m(28.97797, 41.00808)
-mil = [dict(t='box', a=s * 6, b=q * 6, la=4.4, lb=4.4, y0=0, y1=9.5) for s in (-1, 1) for q in (-1, 1)]
-mil += [dict(t='iwan', la=16.6, lb=16.6, y0=0, y1=12.5, w=8, h=9.4, shape='round', face=[0, 1, 2, 3], oc='#f3e6cd', frame=BRICK, fw=0.8, c=STONE), dict(t='box', la=15, lb=15, y0=12.5, y1=13.2, c=PALE, roof='pyramid', rise=3.4, rc=TILE, over=0.7)]
-C.mark('Milion', (MX, MY), 95, mil[4:], 17, c=STONE, on='low')
+mil = [dict(t='arch', a0=-8.3, b0=q * 7.1, a1=8.3, b1=q * 7.1, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for q in (-1, 1)]
+mil += [dict(t='arch', a0=s * 7.1, b0=-5.9, a1=s * 7.1, b1=5.9, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for s in (-1, 1)]
+mil += [dict(t='box', la=15, lb=15, y0=12.5, y1=13.2, c=PALE, roof='pyramid', rise=3.4, rc=TILE, over=0.7)]
+C.mark('Milion', (MX, MY), 95, mil, 17, c=STONE, on='low')
 aug = Polygon([(MX + 14, MY + 6), (MX + 130, MY - 16), (MX + 122, MY - 74), (MX + 8, MY - 52)])
 C.square(aug, 'Augustaion')
 C.mark('Augustaion portico', (MX + 72, MY - 74), 101, portico(104, 1, PALE, TILE, 6, 6.4), 9, c=PALE, on='low')
