@@ -44,6 +44,7 @@ uniform vec3 uNear;
 uniform vec3 uFar;
 uniform vec3 uFoot;
 uniform float uShow;
+uniform float uTrees;   // 0..1: how many trees stand on the nearer hills
 varying float vTop;
 varying float vLayer;
 uniform vec3 uInk;
@@ -60,6 +61,18 @@ float outline(float az, float layer) {
   float h = 0.5 + 0.4 * sin(a * 8.0 + 0.4) + 0.2 * sin(a * 15.0 + 1.9 + layer) + 0.07 * sin(a * 31.0 + 0.7);
   return mix(2.3 * (0.45 + 0.7 * h), 1.25 * (0.1 + 0.9 * h), layer);
 }
+// the trees on the hills: slender cypresses and round olives in loose groups. p: degrees round and up; x: how much crown, y: its rim
+vec2 hillTree(vec2 p) {
+  vec2 cell = vec2(0.42, 0.24), id = floor(p / cell), q = (fract(p / cell) - 0.5) * cell;
+  float group = smoothstep(0.42, 0.7, vnoise(p * vec2(0.45, 1.1) + 3.0));
+  float k = hash2(id + 5.0);
+  if (k > uTrees * group) return vec2(0.0);
+  bool slim = hash2(id + 9.0) < 0.35;
+  vec2 r = slim ? vec2(0.036, 0.085) : vec2(0.085, 0.05);
+  q.x += (hash2(id + 2.0) - 0.5) * 0.2; q.y += (hash2(id + 7.0) - 0.5) * 0.03;
+  float d = (length(q / r) - 1.0) * min(r.x, r.y), aa = max(fwidth(p.x), 1e-5);
+  return vec2(1.0 - smoothstep(-aa, aa, d), smoothstep(-2.0 * aa, 0.0, d) * (1.0 - smoothstep(0.0, aa, d)));
+}
 void main() {
   vec3 top = mix(uFar, uNear, vLayer);
   // step 7: painted in layers, as the target's hills: each range one soft wash, lit on the slopes that face the
@@ -72,6 +85,11 @@ void main() {
   float px = (1.0 - vTop) / max(fwidth(vTop), 1e-5);
   body *= 1.0 - 0.1 * (1.0 - smoothstep(1.0, 7.0, px));                 // the wash's edge, where the pigment dries darker
   vec3 col = mix(mix(uFoot, top, 0.45), body, smoothstep(0.0, 0.6, vTop));
+  if (uTrees > 0.0 && vLayer > 0.4) {
+    vec2 t = hillTree(vec2(degrees(vAz) + vLayer * 31.0, vRise)) * smoothstep(0.12, 0.35, vTop) * mix(0.45, 0.85, vLayer);
+    col = mix(col, body * vec3(0.62, 0.7, 0.58), t.x);
+    col = mix(col, uInk, t.y * 0.35);
+  }
   // a thin pen line along the skyline, lighter on the far range
   float line = (1.0 - smoothstep(0.6, 1.8, px)) * mix(0.16, 0.34, vLayer);
   col = mix(col, uInk, line);
@@ -106,6 +124,7 @@ export function createHorizonHills(columns = 96) {
     uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
     uShow: { value: 1 },
     uRiseK: { value: 1 },
+    uTrees: { value: 0 },
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
@@ -121,6 +140,7 @@ export function createHorizonHills(columns = 96) {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
     uniforms.uRiseK.value = hills?.rise ?? 1;
+    uniforms.uTrees.value = hills?.trees ?? 0;
     uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
   };
   return mesh;
