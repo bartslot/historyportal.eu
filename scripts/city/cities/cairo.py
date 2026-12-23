@@ -101,6 +101,7 @@ C.block(way.buffer(30), floors_min=3, floors_max=4, shops=True)
 C.block(town, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.35, 1.15, 0.5]
 C.trees = dict(palm=7, sycamore=3)
+C.keep(LineString([C.m(31.261376, 30.049981), C.m(31.261421, 30.050075)]).buffer(4))   # the fork stays open, so the street shows Qalawun's front
 h0 = way.interpolate(way.project(way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))) + 62)
 for f, l in ((62, 44), (70, -40), (96, 52), (118, -44), (150, 56)):          # walled gardens between the houses: date palms and a sycamore fig
     gx, gy = h0.x + math.sin(math.radians(197)) * f - math.cos(math.radians(197)) * l, h0.y + math.cos(math.radians(197)) * f + math.sin(math.radians(197)) * l

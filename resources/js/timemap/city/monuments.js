@@ -91,13 +91,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const w = wallFrame(P2(...ring[i]), P2(...ring[(i + 1) % n]), inside);
       S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, o.mat ?? MAT.stone);
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
-      if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), 'fine');
+      if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), o.pen ?? 'fine');
       if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
       if (o.marks !== false && !o.roofless) courses(w, y0, y1, o);
       if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
       if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.stone); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
       if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
-      S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), 'side');
+      S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), o.pen ?? 'side');
     }
     if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
   };
@@ -208,10 +208,10 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         S.ink(P(lo[0][0], lo[0][1], o.y0), P(hi[0][0], hi[0][1], o.y1), 'fine');
         S.ink(P(lo[k >> 1][0], lo[k >> 1][1], o.y0), P(hi[k >> 1][0], hi[k >> 1][1], o.y1), 'fine');
       }
-      // a square foot and a wider head on each: a bare shaft read as a post
+      // a wider head on each: a bare shaft read as a post (no foot: on a sloping street it lies under the paving)
       if (detail && o.order !== false && r > 0.3) for (let i = 0; i < n; i++) {
         const t = n > 1 ? i / (n - 1) : 0, a = o.a0 + (o.a1 - o.a0) * t, b = o.b0 + (o.b1 - o.b0) * t, turn = (Math.atan2(o.b1 - o.b0, o.a1 - o.a0) * 180) / Math.PI;
-        for (const [k, y0, y1] of [[2.9, o.y0, o.y0 + r * 0.7], [3, o.y1 - r * 0.8, o.y1]]) make.box({ a, b, la: r * k, lb: r * k, turn, y0, y1, c: o.c, marks: false, noCorner: true });
+        make.box({ a, b, la: r * 3, lb: r * 3, turn, y0: o.y1 - r * 0.8, y1: o.y1, c: o.c, marks: false, noCorner: true, pen: 'hair' });
       }
       if (o.beam) { const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0) || 1, ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, g = r * 1.3; block([[o.a0 - ux * g - uz * g, o.b0 - uz * g + ux * g], [o.a1 + ux * g - uz * g, o.b1 + uz * g + ux * g], [o.a1 + ux * g + uz * g, o.b1 + uz * g - ux * g], [o.a0 - ux * g + uz * g, o.b0 - uz * g - ux * g]], o.y1, o.y1 + o.beam, o.c, { noCorner: true }); }
     },
