@@ -117,3 +117,12 @@ and its blue mosque is pale and almost without ink, while in the reference it is
 
 Not taken over from Astra: "Justinian's Column appears clearly in the lower reference" (it is in both), the pole in Isfahan's square as an error (it is the
 tall mast from Chardin's description, see `scripts/city/cities/isfahan.py`), and the general remarks about streets that are too straight in Alexandria and Constantinople, which were straight.
+
+## 6. Missing in Rome: the Circus Maximus (Bart, 23 December)
+
+It was never built. The detailed plan stops at the street west of the Temple of Claudius, about 200 m short of the Circus, and the far town
+puts loose generic houses on its site. `rome-circus-maximus-missing.webp` shows where it belongs: a stadium about 600 m long in the valley south-west of the
+Palatine (outline drawn by hand from its known position, not a survey). The plan in `tmp-review/rome-plan/` has it in milestone 2.
+The Forum, the Palatine palaces and the Capitoline temple are missing from the plan too; generic houses stand there as well.
+
+In Rome's start view the Circus lies to the left, low and behind the big house in front, so even once built it would hardly show there. It needs its own view.
