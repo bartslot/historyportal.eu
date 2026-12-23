@@ -99,7 +99,8 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
 - Rome's start view (12-23): a click on Rome lands on `views.start`, the hero's eye (19.6 m up, same bearing) lifted from
   pitch 74.4 to 77 (zoom 19.98 to 19.72, the centre moved on along the view so the eye stays put): the start street is still
   the subject and the Colosseum is whole in frame. `views.hero` is untouched, because the review loop shoots it. Both cost the
-  same: 45 draw calls and 446,009 triangles at 1672 x 941. Set in `rome_lanciani_trace.py` (`START`); `?view=hero` in
+  same: 45 draw calls and about 446,000 triangles at 1672 x 941. At 1920 x 1080 (the eye stands further back at the same zoom)
+  the start view shows one more tile of the roofs beyond the plan: 46 calls, 455,210 triangles (the hero there: 42, 437,562). Set in `rome_lanciani_trace.py` (`START`); `?view=hero` in
   `tmp-review/colosseum/index.html` flies to the hero itself.
 - Roofs (12-23): a slope's tile rows are laid from its longest piece of eave (`house-kit.js` `slopeBase`), never from an edge
   shorter than `SAME_CORNER` (1 mm). `roofFaces` drops a corner that stands twice in a slope's ring (`dedupeRing`), and
