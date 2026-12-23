@@ -16,6 +16,8 @@ Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest
    - `C.osm_streets(...)` keeps today's streets that still lie on the old ones, `C.grid`, `C.quarters` and `C.street` lay the others;
    - `C.sea` and `C.river` are the water of its year, `C.bridges` and `C.span` cross it, `C.ships` float on it (each is moved until
      its whole length lies free of banks, bridges and other ships);
+   - `C.eye(at, height, bearing, pitch, fov, name='hero')` puts the start view where a person would stand: an eye so many metres over a
+     point of a street. Choose it to match the reference picture; `C.view` does the same from a map centre
    - `C.view(..., name='hero')` is where a click lands, `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
      is right for.
 3. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
