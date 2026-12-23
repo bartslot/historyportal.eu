@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import catalogue from '../../landmarks.json';
-import { buildStreetScene } from '../street-scene.js';
+import { buildStreetScene, startView } from '../street-scene.js';
 import { buildPartsFar } from '../monument-icon.js';
 import { createCityUniforms } from '../wash-material.js';
 import { shipCredit } from '../ships.js';
@@ -109,5 +109,34 @@ describe('tiled roofs', () => {
     }
     expect(slopes).toBeGreaterThan(300);
     expect(askew / slopes).toBeLessThan(0.01);
+  });
+});
+
+// Rome 12-23 (historic-cities review, rounds 4 and 5): "the Colosseum is not in its start view", its top cut off by the frame.
+// A click on a town lands on views.start where the plan has one, else on views.hero; Rome's start is the hero's eye lifted.
+describe('where a click on a town lands', () => {
+  const rome = JSON.parse(readFileSync(file('/map-cities/rome/plan.json'), 'utf8'));
+  // the eye of a view (metres east and north of its centre, and up), in a window 941 px high as the plans are drawn for
+  const eye = (v) => {
+    const lat = 41.889, mpp = (40075000 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** v.zoom);
+    const d = (0.5 * 941) / Math.tan(((v.fov ?? 36.87) * Math.PI) / 360) * mpp, p = (v.pitch * Math.PI) / 180, b = (v.bearing * Math.PI) / 180;
+    const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+    return [v.center[0] * kx - Math.sin(b) * d * Math.sin(p), v.center[1] * 110574 - Math.cos(b) * d * Math.sin(p), d * Math.cos(p)];
+  };
+  it('takes the start view first, then the hero, then the plan view', () => {
+    expect(startView(rome)).toBe(rome.views.start);
+    expect(startView({ views: { hero: 1 }, view: 2 })).toBe(1);
+    expect(startView({ view: 2 })).toBe(2);
+    expect(startView({})).toBeNull();
+  });
+  it("Rome's start is the hero's eye over the start street, looking higher: the hero itself stays for the review loop", () => {
+    const { hero, start } = rome.views;
+    expect(hero).toEqual({ center: [12.496491, 41.888976], zoom: 19.98, pitch: 74.4, bearing: 277.6, fov: 40 });
+    expect(start.bearing).toBe(hero.bearing);
+    expect(start.pitch).toBeGreaterThan(hero.pitch + 2);
+    expect(start.pitch).toBeLessThanOrEqual(80);   // the map's maxPitch in the street look (lesson-map.js): a higher pitch is clamped
+    const [a, b] = [eye(hero), eye(start)];
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1.5);   // the same eye, to the rounding of the plan (1e-6 degree)
+    expect(Math.abs(a[2] - b[2])).toBeLessThan(0.3);
   });
 });

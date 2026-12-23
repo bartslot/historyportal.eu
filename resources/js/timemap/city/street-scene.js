@@ -24,6 +24,13 @@ import { buildMonument } from './monuments.js';
 // houses flagged in a one-row texture (uNearFlags), so there is no overlap and nothing to sort.
 
 /** Houses within this many metres of the ring's focus are built in detail. */
+/**
+ * Where a click on a town lands: the plan's start view (the start street with its landmark in frame, Rome: the Colosseum),
+ * else its hero camera, else its older view. views.hero stays as it is for the review loop's shots (docs/city-plans.md).
+ * @param {{views?: Object<string, Object>, view?: Object}|null|undefined} data a plan.json
+ */
+export const startView = (data) => data?.views?.start || data?.views?.hero || data?.view || null;
+
 export const NEAR_RADIUS = 100;
 /** Houses within this many metres of the EYE (and not behind it) get their eave units too. */
 export const EAVE_RADIUS = 72;

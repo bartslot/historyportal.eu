@@ -18,13 +18,15 @@ Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest
      its whole length lies free of banks, bridges and other ships);
    - `C.eye(at, height, bearing, pitch, fov, name='hero')` puts the start view where a person would stand: an eye so many metres over a
      point of a street. Choose it to match the reference picture; `C.view` does the same from a map centre
-   - `C.view(..., name='hero')` is where a click lands, `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
+   - `C.view(..., name='hero')` is the review loop's camera (its shots read `views.hero`) and where a click lands; a
+     `name='start'` view, if there is one, is where a click lands instead (`street-scene.js` `startView`), `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
      is right for.
-3. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
+3. **Give it people**: a list in `resources/js/timemap/city/dress.js` and `python3 scripts/city/walks.py <city>` ([cities/people.md](cities/people.md)); again after every change of the plan.
+4. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
    where streets were not paved), the hills on its horizon, its trees, and how full the town round the plan is (`far.dense`).
-4. **Build and look:** `scripts/city/make.sh <city>`, then `tmp-review/colosseum/quick.html?city=<city>&view=hero` (seconds, flat
+5. **Build and look:** `scripts/city/make.sh <city>`, then `tmp-review/colosseum/quick.html?city=<city>&view=hero` (seconds, flat
    ground) and `cities.html?lookTest=street&city=<city>` (the real map).
-5. **Check:** `python3 -m pytest scripts/city/test_no_overlap.py` (no building in another, no tree in a house, houses dry, ships
+6. **Check:** `python3 -m pytest scripts/city/test_no_overlap.py` (no building in another, no tree in a house, houses dry, ships
    afloat) and `npx vitest run resources/js/timemap/city/__tests__/historic-cities.test.js`. Both take every city by themselves.
 
 The ships are existing CC BY models (`public/timemap/assets/ships/credits.json`); the map names their makers where they lie.
@@ -97,6 +99,18 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   (`dem-sampler.js` `coarser`), never from the origin's. A named tomb's facing in AD 210 is `face`/`frieze` in plan.json
   (travertine, marble, brick, peperino; set in `rome_lanciani_trace.py`); the rest draw theirs at random. The map builds a
   chunk of tombs only once the eye is within 1.2 km of it (`tombs.js` `BUILD_AHEAD_M`), one chunk a frame.
+- Rome's start view (12-23): a click on Rome lands on `views.start`, the hero's eye (19.6 m up, same bearing) lifted from
+  pitch 74.4 to 77 (zoom 19.98 to 19.72, the centre moved on along the view so the eye stays put): the start street is still
+  the subject and the Colosseum is whole in frame. `views.hero` is untouched, because the review loop shoots it. Both cost the
+  same: 45 draw calls and about 446,000 triangles at 1672 x 941. At 1920 x 1080 (the eye stands further back at the same zoom)
+  the start view shows one more tile of the roofs beyond the plan: 46 calls, 455,210 triangles (the hero there: 42, 437,562). Set in `rome_lanciani_trace.py` (`START`); `?view=hero` in
+  `tmp-review/colosseum/index.html` flies to the hero itself.
+- Roofs (12-23): a slope's tile rows are laid from its longest piece of eave (`house-kit.js` `slopeBase`), never from an edge
+  shorter than `SAME_CORNER` (1 mm). `roofFaces` drops a corner that stands twice in a slope's ring (`dedupeRing`), and
+  `roofOn` the same in the lot's ring (`dedupeCorners`): such an edge gave tile rows up to 46 degrees off the eave. A lot with
+  a reflex corner is roofed in two convex parts cut along that corner's bisector (`splitConvex(ring, { valley: true })`), so
+  the two slopes meet in a valley; the old cut, the arriving edge carried on, left a trough and an untiled step (lot B1232,
+  the strip left of the start street). `vernacular.js` keeps the old cut. Checks: `city/__tests__/roof-fit.test.js`.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
 - Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
   from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run

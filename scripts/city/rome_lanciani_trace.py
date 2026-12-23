@@ -452,6 +452,14 @@ HERO_EYE = (416.0, -143.6)
 HERO = dict(east=HERO_EYE[0], north=HERO_EYE[1], bearing=277.65, zoom=19.98, pitch=74.4, fov=40.0)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero', 'bearing': HERO['bearing'], 'zoom': HERO['zoom'], 'pitch': HERO['pitch'], 'fov': HERO['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
+# The start view (12-23, historic-cities review rounds 4 and 5: "the Colosseum is not in its start view", its top cut off by
+# the top of the frame): where a click on Rome lands (views.start, before views.hero). The same eye over the same street,
+# looking the same way at the same height (19.6 m), lifted 2.6 degrees (pitch 77, the zoom lowered to keep the height): the
+# Colosseum's attic now stands clear of the top edge in a 941 or a 1080 px high window and the street still runs from the foot
+# of the frame to its arches. The hero is not moved: the review loop's shots (/tmp/step2/shoot.mjs) are measured from it.
+START = dict(HERO, zoom=19.72, pitch=77.0)
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'start', 'bearing': START['bearing'], 'zoom': START['zoom'], 'pitch': START['pitch'], 'fov': START['fov']},
+                 'geometry': {'type': 'Point', 'coordinates': hero_view(**START)}})
 
 # ───────────────────────────── the Via Appia, AD 210 (Bart 12-22: "via appia") ─────────────────────────────
 # Its real course from the Porta Capena out to the sixth mile, with its tombs. Lanciani's sheets here stop at the Porta Capena

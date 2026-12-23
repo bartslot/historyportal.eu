@@ -24,7 +24,7 @@ const views = {}
 async function view(c) {
   if (c.view) return c.view
   const p = await (await fetch(c.plan)).json()
-  return (views[c.id] ??= p.views?.hero || p.view)
+  return (views[c.id] ??= p.views?.start || p.views?.hero || p.view)
 }
 async function go(c) {
   all = false
