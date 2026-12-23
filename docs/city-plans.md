@@ -76,6 +76,20 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   writes `plan-src.geojson` and a check picture (traced streets red, our own blue). Correct a street in that script, not in the GeoJSON.
   Each street carries `trace` (`paving`, `line` or `conjectural`); the collection's `source` says what is traced and what is not.
   `m0_street.py` still writes the old one-street `m0-street.json`; the shared house, shadow and tree code is in `scripts/city/citygen.py`.
+- The Via Appia (plan.json `appia` and `tombs`, `scripts/city/appia.py`) is on open data from the Porta Capena out to Casal
+  Rotondo at the sixth mile; only its first point, where the street between the Palatine and the Caelian leaves Lanciani's plan,
+  is traced. `python3 scripts/city/rome_appia_data.py` reads Overture Maps (release 2026-12-16.0, anonymous S3, pyarrow; streets
+  and building footprints from OpenStreetMap, ODbL; places from Meta and BrightQuery, CDLA Permissive 2.0) and writes
+  `scripts/city/rome_appia_data.json`: the road's line (the middle of the Viale delle Terme di Caracalla, then the Via di Porta
+  San Sebastiano and the Via Appia Antica, 26 segments merged in order, simplified to 1 m) and each named monument with its
+  record, footprint, centroid and distance from the road. `rome_lanciani_trace.py` reads that file; run both, then `build_plan.py rome`.
+  What is still not from the data, stated in plan.json `source.appia` and in each tomb's `note`: the Tomb of the Scipios, the
+  Columbarium of Pomponius Hylas (no record by that name: placed on the Meta point "Columbarium of the Scipios") and the Tumuli of
+  the Horatii and Curiatii (a BrightQuery point) stand on place points with sizes of ours; the Villa of the Quintilii's residence is
+  a block of our size at the middle of its grounds; Caecilia Metella's square base (the footprint has only the drum); the small
+  fourth- and fifth-mile tombs grown back from their surviving fronts to 3 x 2.5 m; every height; and all unnamed tombs and trees.
+  The monuments never move for the road: where one reaches into it the footway gives way (`kerb_m`, the road's edge pulled in that
+  far), and where one would reach the carriageway the line is pushed off it over 30 m each side (`shift_m`; none needs it now).
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
 - Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
   from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
