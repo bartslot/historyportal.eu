@@ -102,6 +102,14 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   The town's views (hero, start) are without it. Its pictures, like the town ground's patterns and washes, are made in
   tasks of their own after the ground goes up (`ground-style.js`), not in the task that lays it (12-23: that task was
   480-570 ms on the headless profile at zoom 10.6, the hitch on the way into Rome).
+- The Via Appia's look (12-23, Astra 6.5): the tombs are washed and hatched as the town's walls (`MAT.tomb`, and
+  `MAT.tombRound` for a drum, shaded round with the pen down its silhouette, `wash-material.js`), their shade sides
+  cross-hatched in patches; their pen is firmer and looser (`tombs.js` `TOMB_PEN`: each stroke its own weight, some broken,
+  some gone over twice). Each tomb takes its proportions and marks from a stream of its own (plinths, steps, a second
+  storey, pilasters, courses, garlands, a door) and most an inscription panel in pen towards the road. Caecilia Metella's
+  drum stands set back on its square podium, which has its own plinth and a cornice; the frieze carries garlands between
+  ox skulls, and her inscription faces the road. The road and the fields along it carry an uneven wash (`washPattern`,
+  over the road and over three bands laid along it, `appiaBands`); the kerbs a broken, swelling pen.
 - Rome's start view (12-23): a click on Rome lands on `views.start`, the hero's eye (19.6 m up, same bearing) lifted from
   pitch 74.4 to 77 (zoom 19.98 to 19.72, the centre moved on along the view so the eye stays put): the start street is still
   the subject and the Colosseum is whole in frame. `views.hero` is untouched, because the review loop shoots it. Both cost the
