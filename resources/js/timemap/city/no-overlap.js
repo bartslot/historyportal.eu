@@ -269,6 +269,22 @@ export function planLocal(origin) {
   return ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky];
 }
 
+/**
+ * Local metres as the map draws the street scene (map/maplibre-compat.js modelMatrix: web mercator about the plan's
+ * origin, MapLibre's earth radius), and back. planLocal's flat degrees (110574 m a degree of latitude) put a point 0.5 %
+ * nearer the origin to the north and south than the map's ground does: 2-3 m at the town's edge, but 22 m at the tomb
+ * of Caecilia Metella, 4 km out (Via Appia, 12-22). What stands far out (tombs.js) is drawn with this.
+ * @returns {{to: (ll:number[]) => number[], from: (xz:number[]) => number[]}}
+ */
+export function mapLocal(origin) {
+  const [lng0, lat0] = origin, R = 6371008.8, D = Math.PI / 180;
+  const k = R * Math.cos(lat0 * D), my = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * D) / 2)), y0 = my(lat0);
+  return {
+    to: ([lng, lat]) => [(lng - lng0) * D * k, -(my(lat) - y0) * k],
+    from: ([x, z]) => [lng0 + x / (D * k), (2 * Math.atan(Math.exp(y0 - z / k)) - Math.PI / 2) / D],
+  };
+}
+
 export const lotSource = (lot) => (lot.back ? 'back' : lot.hall ? 'hall' : String(lot.id).startsWith('C') ? 'court' : 'lot');
 
 /**
@@ -297,6 +313,8 @@ export function cityIndex(plan, opts = {}) {
     index.add('landmark', l.name, ring, { open: holdsHall || openShare > 0.2 });
   }
   for (const lot of plan.lots ?? []) index.add(lotSource(lot), lot.id, lot.polygon.map(local), { court: !!lot.court });
+  // the monuments of the Via Appia (plan.json tombs): buildings, a tree or a far block gives way to them
+  for (const t of plan.tombs ?? []) index.add('landmark', t.name || t.id, normRing(tombFootprint(t, local)));
   for (const [k, b] of (opts.far ?? []).entries()) index.add('far', `far${k}`, b.corners);
   return index;
 }
@@ -331,4 +349,22 @@ export function assertNoOverlap(footprints, index, opts = {}) {
   const bad = findOverlaps(footprints, index, opts);
   if (bad.length) throw new Error(`no-overlap: ${bad.length} footprints overlap the city's buildings: ${bad.map((b) => `${b.id} in ${b.source} ${b.other} (${b.area} m2)`).join('; ')}`);
   return bad;
+}
+
+/**
+ * The outline on the ground of a tomb of the road (plan.json `tombs`, scripts/city/appia.py footprint): a drum or a tumulus
+ * is round (on a square base when it has one), every other form a box `size` [width along the bearing rot, depth].
+ * @param {{form:string, center:number[], size:number[], rot?:number, base?:number}} t
+ * @param {(ll:number[]) => number[]} local lng/lat -> local metres [x east, z south]
+ * @returns {number[][]} ring in local metres
+ */
+export function tombFootprint(t, local) {
+  const [cx, cz] = local(t.center);
+  const b = ((t.rot ?? 0) * Math.PI) / 180, ux = Math.sin(b), uz = -Math.cos(b), vx = -uz, vz = ux;   // along the bearing, and across it
+  if ((t.form === 'drum' || t.form === 'tumulus') && !t.base) {
+    const r = t.size[0] / 2;
+    return Array.from({ length: 24 }, (_, i) => [cx + r * Math.cos((i / 24) * 2 * Math.PI), cz + r * Math.sin((i / 24) * 2 * Math.PI)]);
+  }
+  const w = t.base ?? t.size[0], d = t.base ?? t.size[1] ?? t.size[0];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => [cx + (ux * w * a + vx * d * c) / 2, cz + (uz * w * a + vz * d * c) / 2]);
 }

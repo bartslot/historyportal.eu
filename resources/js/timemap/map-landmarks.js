@@ -568,7 +568,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       streets.set(c.id, st);
       map.triggerRepaint();
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
-      const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin]);
+      const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin], data.appia?.line ?? []);
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
       // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
       const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);

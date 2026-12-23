@@ -3,20 +3,58 @@
 // grow: the first refill of the town grew ten of them in one frame as the houses rose. A worker (plant-worker.js) grows
 // them while the class is still flying in, and the scene gets the very same geometries.
 import * as THREE from 'three';
-import { pineGeometry, cypressGeometry, bushGeometry } from './foliage.js';
+import { pineGeometry, cypressGeometry, bushGeometry, roundTreeGeometry, poplarGeometry, tamariskGeometry, palmGeometry } from './foliage.js';
 
-/** How many different plants of a species stand in a town at each level, so no two neighbours are alike (each is a draw call). */
-export const PLANT_SEEDS = { pine: [3, 3, 1], cypress: [1, 1, 1] };
+/**
+ * How many different plants of a species stand in a town at each level (near, mid, far), so no two neighbours are alike
+ * (each that shows is a draw call). Rome has pines and cypresses; the other species join a town only when its plan names them.
+ */
+export const PLANT_SEEDS = {
+  pine: [3, 3, 1], cypress: [1, 1, 1],
+  palm: [2, 2, 1], plane: [2, 1, 1], lime: [2, 1, 1], oak: [2, 1, 1], poplar: [1, 1, 1], olive: [2, 1, 1], orange: [1, 1, 1], fig: [2, 1, 1], tamarisk: [1, 1, 1],
+};
+/** The trees a plan may name (plan.trees[].species), in the order their pools join a scene. */
+export const TREE_SPECIES = Object.keys(PLANT_SEEDS);
+/** What a name no tree has here becomes: the broadleaf of the classical town, the plane. */
+export const BROADLEAF = 'plane';
+const ALIAS = {
+  'date palm': 'palm', date_palm: 'palm', datepalm: 'palm', phoenix: 'palm',
+  broadleaf: BROADLEAF, platanus: 'plane', plane_tree: 'plane', linden: 'lime', tilia: 'lime', quercus: 'oak',
+  populus: 'poplar', 'olive tree': 'olive', olea: 'olive', citrus: 'orange', orange_tree: 'orange',
+  sycamore: 'fig', 'sycamore fig': 'fig', sycamore_fig: 'fig', sycomore: 'fig', ficus: 'fig', tamarix: 'tamarisk',
+  umbrella_pine: 'pine', stone_pine: 'pine', 'umbrella pine': 'pine', 'stone pine': 'pine',
+};
+/**
+ * The species a plan's tree is drawn as. None given: a pine (what every tree without one has always been, so Rome draws as
+ * before); a name we have, or one of its other names; any other name: the broadleaf.
+ */
+export function treeSpecies(name) {
+  if (name == null || name === '') return 'pine';
+  const n = String(name).trim().toLowerCase();
+  if (PLANT_SEEDS[n]) return n;
+  return ALIAS[n] ?? ALIAS[n.replace(/[\s-]+/g, '_')] ?? BROADLEAF;
+}
+/** The species beyond pine and cypress that the trees of a plan name, in TREE_SPECIES order. */
+export function extraSpecies(trees = []) {
+  const named = new Set(trees.map((t) => treeSpecies(t.species)));
+  return TREE_SPECIES.filter((sp) => sp !== 'pine' && sp !== 'cypress' && named.has(sp));
+}
+/** How far a tree's crown reaches out, as a share of its height (none of it may stand under a roof). */
+export const CROWN_REACH = { pine: 0.2, cypress: 0.08, palm: 0.16, plane: 0.2, lime: 0.16, oak: 0.22, poplar: 0.06, olive: 0.2, orange: 0.18, fig: 0.26, tamarisk: 0.18 };
 
-const MAKERS = { pine: pineGeometry, cypress: cypressGeometry, bush: bushGeometry };
+const round = (kind) => (seed, level) => roundTreeGeometry(kind, seed, level);
+const MAKERS = {
+  pine: pineGeometry, cypress: cypressGeometry, bush: bushGeometry, palm: palmGeometry, poplar: poplarGeometry, tamarisk: tamariskGeometry,
+  plane: round('plane'), lime: round('lime'), oak: round('oak'), olive: round('olive'), orange: round('orange'), fig: round('fig'),
+};
 
-/** Every plant the street scene draws: [key, maker, args]. */
-export function plantList() {
+/** Every plant the street scene draws: [key, maker, args]; extra: the species beyond pine and cypress (extraSpecies). */
+export function plantList(extra = []) {
   const out = [
     ['bush-0', 'bush', [0]], ['bush-1', 'bush', [1]], ['small-tree', 'bush', [2, true]],
     ['bush-far', 'bush', [0, false, true]], ['small-tree-far', 'bush', [2, true, true]],
   ];
-  for (const sp of ['pine', 'cypress']) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) {
+  for (const sp of ['pine', 'cypress', ...extra.filter((x) => x !== 'pine' && x !== 'cypress')]) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) {
     for (let seed = 0; seed < seeds; seed++) out.push([`${sp}-${seed}-${level}`, sp, [seed, level]]);
   }
   return out;
@@ -83,4 +121,26 @@ export function loadPlants() {
     worker.postMessage({ list });
   });
   return made;
+}
+
+const growing = new Set();
+/** True while the worker of growPlants is still growing this plant. */
+export const plantPending = (key) => growing.has(key);
+/**
+ * Grow more plants in a worker, into `into` (a scene's opts.plants): the species of a town that loadPlants did not grow
+ * (it grows Rome's). Where there is no worker nothing is pending, and the scene grows them itself, one per step.
+ * @param {Array<[string, string, Array]>} list as plantList's
+ * @param {Map<string, THREE.BufferGeometry>} into
+ */
+export function growPlants(list, into = out) {
+  const todo = list.filter(([key]) => !into.has(key) && !growing.has(key));
+  if (!todo.length || typeof Worker === 'undefined') return;
+  let worker;
+  try { worker = new Worker(new URL('./plant-worker.js', import.meta.url), { type: 'module' }); } catch (_) { return; }
+  for (const [key] of todo) growing.add(key);
+  let left = todo.length;
+  const done = (key, g) => { if (g && !into.has(key)) into.set(key, g); growing.delete(key); if (--left === 0) worker.terminate(); };
+  worker.onmessage = ({ data }) => done(data.key, data.error ? null : plantGeometry(data.plant));
+  worker.onerror = () => { worker.terminate(); for (const [key] of todo) growing.delete(key); };
+  worker.postMessage({ list: todo });
 }

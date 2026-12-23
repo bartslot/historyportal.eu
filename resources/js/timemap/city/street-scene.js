@@ -3,7 +3,8 @@ import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './hou
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
-import { PLANT_SEEDS, plantList, makePlant } from './plants.js';
+import { buildTombs } from './tombs.js';
+import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
@@ -11,7 +12,7 @@ import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roof
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
 import { planField } from './plan-field.js';
-import { cityIndex, wallClearance, hangCheck } from './no-overlap.js';
+import { cityIndex, wallClearance, hangCheck, mapLocal } from './no-overlap.js';
 import { styleOf } from './styles.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
@@ -684,9 +685,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // drawn plants (foliage.js): the bushes of the courts here, the trees below, in one material of their own; made ahead
   // (plants.js loadPlants, opts.plants) or grown here, one per step
   const plants = new Map();
-  for (const [key, maker, args] of plantList()) {
+  // the trees of the plan beyond pine and cypress (plan.trees[].species): grown in a worker too where the scene may wait
+  const species = extraSpecies(data.trees ?? []), plantKeys = plantList(species);
+  if (species.length && opts.plants && opts.plantsPending) growPlants(plantKeys, opts.plants);
+  for (const [key, maker, args] of plantKeys) {
     // opts.plantsPending(): the plants are still coming in (plants.js plantsGrown fills as the worker grows them): wait
-    while (!opts.plants?.has(key) && opts.plantsPending?.()) yield 'wait';
+    while (!opts.plants?.has(key) && (opts.plantsPending?.() || (opts.plantsPending && plantPending(key)))) yield 'wait';
     if (opts.plants?.has(key)) { plants.set(key, opts.plants.get(key)); continue; }
     plants.set(key, makePlant(maker, args));
     yield;
@@ -721,20 +725,24 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (!kitIn) return;
     const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
     placed.forEach((t, i) => {
+      const [tx, tz] = t.at ?? [t.x, t.z];
+      // the Via Appia's trees stand in a view only (like its tombs, out of sight from the town): the whole road's
+      // trees drawn far would add ~90k triangles to every view without a near ring
+      if (!view && t.at) return;
       if (view) {
-        const x = t.x - view.eye[0], z = t.z - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
+        const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
         if (ahead < -TREE_BEHIND || d > TREE_FAR || (d > TREE_NEAR && ahead < d * TREE_CONE)) return;
       }
       // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
       // not a wall of wood (and a third of the triangles); the trees set by hand always stand
-      if (view && !t.set && i % 3 !== 0 && Math.hypot(t.x - view.eye[0], t.z - view.eye[1]) > TREE_THIN) return;
-      const sp = t.species === 'cypress' ? 'cypress' : 'pine';
-      const d = view ? Math.hypot(t.x - view.eye[0], t.z - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
+      if (view && !t.set && i % 3 !== 0 && Math.hypot(tx - view.eye[0], tz - view.eye[1]) > TREE_THIN) return;
+      const sp = treeSpecies(t.species);
+      const d = view ? Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
       const level = d < TREE_NEAR ? 0 : d < TREE_MID || (view && t.set && d < TREE_THIN) ? 1 : 2;
       const key = `${sp}-${i % PLANT_SEEDS[sp][level]}-${level}`;
       const k = Math.max(1, t.height_m || 10);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
-      place(lists[key], [t.x, t.y, t.z], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+      place(lists[key], [tx, t.y, tz], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
     });
     for (const key of Object.keys(lists)) treePools[key].fill([lists[key]]);
   };
@@ -747,7 +755,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       group.add(pools[name].object);
     }
     // the trees are drawn ones (foliage.js); they join with the kit so the town changes over once
-    for (const sp of ['pine', 'cypress']) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
+    for (const sp of ['pine', 'cypress', ...species]) for (const [level, seeds] of PLANT_SEEDS[sp].entries()) for (let seed = 0; seed < seeds; seed++) {
       const key = `${sp}-${seed}-${level}`;
       treePools[key] = plantPool(plants.get(key), key);
       group.add(treePools[key].object);
@@ -912,16 +920,26 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return false;
   };
   const placed = [];
+  // the trees of the Via Appia (plan.json appia.trees_from on), kilometres out, are drawn where the map's ground has them
+  // (no-overlap.js mapLocal: the flat metres put them 20-40 m off their shadows), and checked in the plan's metres as the rest
+  const farFrom = data.appia?.trees_from ?? Infinity, onMap = Number.isFinite(farFrom) ? mapLocal(data.origin).to : null;
+  let treeNo = 0;
   for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
     const t = { x, z, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
+    if (treeNo++ >= farFrom) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
-    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * (t.species === 'cypress' ? 0.08 : 0.2)) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
     if (placed.length % 16 === 0) yield;
   }
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
+  // the monuments of the Via Appia (plan.json tombs, tombs.js), each chunk drawn only while the eye is near it
+  if (data.tombs?.length) {
+    group.add(buildTombs(data.tombs, data.origin, groundAt, base, uniforms));
+    yield;
+  }
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
