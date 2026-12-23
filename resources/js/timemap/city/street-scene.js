@@ -944,7 +944,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // the monuments of the Via Appia (plan.json tombs, tombs.js), each chunk drawn only while the eye is near it
   let tombGroup = null;
   if (data.tombs?.length) {
-    tombGroup = yield* buildTombsSteps(data.tombs, data.origin, groundAt, base, uniforms);
+    tombGroup = yield* buildTombsSteps(data.tombs, data.origin, groundAt, base, uniforms, { road: data.appia?.line });
     group.add(tombGroup);
     yield;
   }

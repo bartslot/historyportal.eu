@@ -31,7 +31,10 @@ export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+// tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
+// round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
+// the pen runs down its silhouette
 
 /** Metres from the eye: haze starts and is complete; ink starts to go and is gone (plan 5.3). */
 export const HAZE_M = [650, 3600];   // step 6: the far town keeps its colour longer, as the target's does
@@ -288,6 +291,9 @@ void main() {
   bool leaf = abs(vMat - 4.0) < 0.5;
   // foliage is shaded round, from its stored (smooth, ball-shaped) normals, not by facet: a drawn crown, not a gem
   if (leaf) fn = normalize(vHint);
+  bool tomb = vMat > 11.5 && vMat < 13.5;
+  bool roundT = abs(vMat - 13.0) < 0.5;
+  if (roundT) fn = normalize(vHint);   // a drum: its stored normals run round it
 
   float d = dot(fn, normalize(uSunDir));
   float s1 = smoothstep(-0.3, 0.1, d);       // the sun stands at 50 degrees: a wall that looks north or west is lit
@@ -458,13 +464,13 @@ void main() {
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
   bool band = abs(vMat - 6.0) < 0.5;
-  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5) && abs(fn.y) < 0.5;
+  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
   // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
   // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
   // wall by up to a metre, and every pattern laid along it (trowel, damp, streaks, cracks, hatching) broke into specks
   vec2 tgW = normalize(vec2(-vHint.z, vHint.x) + 1e-5);
-  float alongW = dot(vWorld.xz, tgW);
+  float alongW = tomb ? vRuv.x : dot(vWorld.xz, tgW);
   if (wall) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
     col *= 1.0 - 0.13 * (1.0 - smoothstep(0.05, 0.75, vHeight));
@@ -507,7 +513,7 @@ void main() {
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
     // overhang, as the target's pen lays it), and on walls in shade, in patches, as a hand hatches.
     vec2 tg = tgW;
-    float along = dot(vWorld.xz, tg);
+    float along = alongW;
     // the strokes keep a pen's spacing on screen: two octaves of spacing in metres, blended by distance, so a
     // near wall and one 150 m off are hatched alike (a few pixels apart), and it all goes past 260 m
     float lvl = log2(max(dist, 8.0) / 16.0);
@@ -533,6 +539,30 @@ void main() {
     // step 10: on an open wall in shade only in a few patches (zone), lighter: once the wall's direction stopped jittering
     // (tgW) the strokes came out whole, and over a whole wall they read ruled
     float hatch = band ? 0.0 : strokes * 0.2 * smoothstep(0.86, 0.98, zone) * smoothstep(0.4, 0.8, sh) * plasterish;
+    if (tomb) {
+      // 12-23 (Astra, the Via Appia 6.5: "cross-hatching on the tombs"): the shade side of a tomb hatched in patches, as a
+      // hand hatches, and where it is deepest a second set of strokes across the first; the strokes as the walls' (spacing
+      // kept on screen, gone past 260 m), and broken off here and there
+      // twice the walls' spacing (a stroke some 8-12 px from the next): at the walls' a tomb off along the road was a grey tone
+      float tAt[2], cAt[2];
+      for (int k = 0; k < 2; k++) {
+        float sp = 0.22 * exp2(l0 + float(k));
+        for (int j = 0; j < 2; j++) {
+          float hc = (along + (j == 0 ? 1.0 : -1.0) * vWorld.y) / sp;
+          float hw = max(fwidth(hc), 1e-5);
+          float st = 1.0 - smoothstep(0.35, 1.1, (0.5 - abs(fract(hc) - 0.5)) / hw);
+          st *= step(0.22, hash(vec2(floor(hc) + float(j) * 17.0, floor(vWorld.y / (sp * 6.0)) + 4.0)));   // the odd one broken off
+          float v = mix(clamp(0.5 * hw, 0.0, 0.14), st, smoothstep(4.0, 6.0, 1.0 / hw)) * smoothstep(2.0, 4.0, 1.0 / hw);
+          if (j == 0) tAt[k] = v; else cAt[k] = v;
+        }
+      }
+      float far = 1.0 - smoothstep(220.0, 320.0, dist);
+      float strokesT = mix(tAt[0], tAt[1], smoothstep(0.0, 1.0, lf)) * far;
+      float crossH = mix(cAt[0], cAt[1], smoothstep(0.0, 1.0, lf)) * far;
+      float patchT = smoothstep(0.25, 0.65, vnoise(vec2(along, vWorld.y) * 0.3 + 3.0));
+      hatch = strokesT * 0.5 * smoothstep(0.3, 0.65, sh) * mix(0.5, 1.0, patchT) + crossH * 0.38 * smoothstep(0.5, 0.85, sh) * patchT;
+      hatch += strokesT * 0.3 * (1.0 - smoothstep(0.15, 1.0, vHeight));   // and a little contact hatching at its foot
+    }
     if (band) {
       // step 10: under the eave a soft wash that deepens towards the roof, and over it a few long strokes of the pen, all one
       // way and a good 9 px apart, each its own length (the dense band of strokes broke up into a row of dots, Mac step 9)
@@ -580,6 +610,14 @@ void main() {
     }
   }
 
+  if (roundT) {
+    // the pen down a drum's silhouette, where it turns from the eye (as the crowns' outline), a line of about two pixels
+    float facingT = abs(dot(fn, normalize(uEye - vWorld)));
+    float fwT = max(fwidth(facingT), 1e-3);
+    float penT = 1.0 - smoothstep(2.0 * fwT, 3.6 * fwT, facingT);   // some three pixels
+    col = mix(col, vec3(0.13, 0.10, 0.07), 0.9 * penT * (1.0 - smoothstep(400.0, 900.0, dist)));
+  }
+
   if (leaf) {
     // step 11: near, the leaves in small clumps: a two-scale noise anchored in the world, lighter on a clump's crown and
     // deeper in the hollows between, fading out by 90 m (a far crown is a wash)
@@ -611,7 +649,7 @@ void main() {
 
   // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
   // wash; world-anchored on the face's own plane, and only while a granule is a couple of pixels (far it is a calm tone)
-  if (!leaf && !wall) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9)
+  if (!leaf && (!wall || tomb)) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9); a tomb's stone keeps them
     vec2 gq = abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y);
     vec2 gc = gq * 22.0;
     float gsee = smoothstep(1.2, 2.6, 1.0 / max(length(fwidth(gc)), 1e-5));
