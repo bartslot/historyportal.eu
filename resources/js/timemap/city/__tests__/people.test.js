@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import catalogue from '../../landmarks.json';
+import { DRESS, looksOf } from '../dress.js';
+import { bodyNormals, peopleOf, whereIs } from '../people.js';
+
+const root = resolve(import.meta.dirname, '../../../../../public/map-cities');
+const index = JSON.parse(readFileSync(resolve(root, 'people/people.json'), 'utf8'));
+const raw = readFileSync(resolve(root, 'people/people.bin'));
+const bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+const cities = catalogue.cities.filter((c) => c.id !== 'rome' && c.plan);
+const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+
+describe('the bodies', () => {
+  it.each(Object.entries(index.kinds))('%s stands on the ground at its own height in every frame', (_, k) => {
+    const frames = index.frames * 2, pos = new Int16Array(bin, k.pos, k.verts * frames * 3), slot = new Uint8Array(bin, k.slot, k.verts);
+    for (let f = 0; f < frames; f++) {
+      let low = 9, high = -9;
+      for (let v = 0; v < k.verts; v++) if (slot[v] === 0) { const y = pos[(f * k.verts + v) * 3 + 1] * index.unit_m; low = Math.min(low, y); high = Math.max(high, y); }
+      expect(Math.abs(low)).toBeLessThan(0.03);
+      expect(high).toBeGreaterThan(k.height_m * 0.9);
+      expect(high).toBeLessThan(k.height_m * 1.06);
+    }
+    for (const [at, n] of [[k.tri, k.near], [k.far_tri, k.far]]) expect(Math.max(...new Uint16Array(bin, at, n * 3))).toBeLessThan(k.verts);
+  });
+  it('close their round: the last frame leads into the first', () => {
+    for (const k of Object.values(index.kinds)) {
+      const n = k.verts * 3, pos = new Int16Array(bin, k.pos, n * index.frames * 2);
+      const gap = (a, b) => { let m = 0; for (let i = 0; i < n; i++) m += Math.abs(pos[a * n + i] - pos[b * n + i]); return m / n; };
+      for (const c of [0, index.frames]) {
+        const steps = Array.from({ length: index.frames - 1 }, (_, i) => gap(c + i, c + i + 1));
+        expect(gap(c + index.frames - 1, c)).toBeLessThan(Math.max(...steps) * 1.6);
+      }
+    }
+  });
+  it('have outward normals', () => {
+    const k = index.kinds.short, pos = new Int16Array(bin, k.pos, k.verts * 3), n = bodyNormals(pos, new Uint16Array(bin, k.tri, k.near * 3), k.verts, 1);
+    let out = 0, all = 0;
+    for (let v = 0; v < k.verts; v++) { const x = pos[v * 3], z = pos[v * 3 + 2]; if (Math.hypot(x, z) < 300) continue; all++; if (x * (n[v * 4] - 127.5) + z * (n[v * 4 + 2] - 127.5) > 0) out++; }
+    expect(out / all).toBeGreaterThan(0.75);
+  });
+});
+
+describe.each(cities.map((c) => [c.id]))('%s', (id) => {
+  const walks = JSON.parse(readFileSync(resolve(root, id, 'walks.json'), 'utf8'));
+  it('has its own dress, for bodies and things that are there', () => {
+    expect(DRESS[id].people.reduce((s, p) => s + p.share, 0)).toBe(100);
+    for (const p of DRESS[id].people) { expect(index.kinds[p.body]).toBeTruthy(); for (const w of Object.keys(p.wear ?? {})) expect(index.slots).toContain(w); }
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots);
+    expect(looks).toHaveLength(96);
+    for (const l of looks) { expect(l.colours.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true); expect(l.worn & 1).toBe(1); }
+  });
+  it('has people who go round their walks without a jump', () => {
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3));
+    expect(people.length).toBeGreaterThan(300);
+    const a = [0, 0, 0, 0], b = [0, 0, 0, 0];
+    for (const p of people.filter((_, i) => i % 9 === 0)) for (const t of [0, 33.3, 171]) {
+      whereIs(p, t, a); whereIs(p, t + 0.1, b);
+      expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeLessThan(0.14);
+      expect(a.every(Number.isFinite)).toBe(true);
+    }
+  });
+});
+
+it('every town with people has a file to go by', () => {
+  for (const id of Object.keys(DRESS)) expect(existsSync(resolve(root, id, 'walks.json')), id).toBe(true);
+});

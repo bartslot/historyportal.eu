@@ -17,6 +17,7 @@ import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js'
 import { amphitheatreFootprint } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
 import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
+import { addPeople } from './city/people.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -507,6 +508,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const REAL_HILLS_ZOOM = 13.3;
   const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
   const RING_FAR_UNDER = 17;   // step 8: under this zoom (the mid and far views) the roofs beyond the plan show too
+  const PEOPLE_ZOOM = 16.8;   // from here a person is a few pixels tall
   const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
   const CLEAR_UNDER = 16.2;                 // under this zoom the town is drawn over the terrain, not into it
   const exaggerationAt = (z) => {
@@ -643,6 +645,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.group.visible = false;
     scene.add(st.group);
     addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) { compiledFor = -1; map.triggerRepaint(); } });
+    if (st.data.style) addPeople(st.group, st.data.style, st.dem.coarser ?? st.dem).then((f) => { if (f) { st.people = f; compiledFor = -1; map.triggerRepaint(); } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
     map.triggerRepaint();
     return true;
   };
@@ -746,6 +749,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
+
+  // The people walk by the clock. A map that stands still is drawn 30 times a second for them, no more; for a class that
+  // asked for less motion they stand where they are.
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const peopleClock = () => (calm ? 40 : performance.now() / 1000 + 40);
+  let walking = 0;
+  const walkOn = () => { if (!walking) walking = setTimeout(() => { walking = 0; map.triggerRepaint(); }, 33); };
 
   const layer = {
     id: 'map-landmarks',
@@ -868,6 +878,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
         }
         group.userData.updateNear(nearView);
+        // the people in the streets, once one can make them out; they walk on while the map stands still
+        if (st.people) {
+          const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
+          if (seen && !calm) walkOn();
+        }
         if (group.userData.nearPending) map.triggerRepaint();   // the ring's houses are still being built: another frame
         // flat roofs behind parapets carry three lines where a tiled roof has one: a thinner pen from high up, or the town is a dark plate
         const town = styleOf(st.data.style)?.far, thin = !town ? 1 : town.roof === 'flat' ? 0.4 : 0.6;
