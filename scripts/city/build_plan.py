@@ -633,7 +633,7 @@ def tombs_json(ap, proj):
         # no outline: the map makes it from form, centre, size and rot (no-overlap.js tombFootprint, as appia.footprint here)
         out.append(dict(id=f'T{i + 1}', **({'name': t['name']} if t['name'] else {}), form=t['form'], center=proj.ll((t['x'], t['y']), 7),
                         rot=round(t['rot'], 1), size=t['size'],
-                        height_m=t['height_m'], **{k: t[k] for k in ('base', 'base_h', 'cone', 'top', 'conjectural', 'moved_m') if k in t}))
+                        height_m=t['height_m'], **{k: t[k] for k in ('base', 'base_h', 'cone', 'top', 'conjectural', 'kerb_m', 'shift_m', 'source') if k in t}))
     return out
 
 
