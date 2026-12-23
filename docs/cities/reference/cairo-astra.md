@@ -36,3 +36,22 @@
 1. Build stepped flat terraces around small rectangular courts. Use low parapets and omit pitched red-tile roofs.
 2. Add occasional rectangular wind scoops with north-facing mouths. Slope each hood down behind the opening into a vertical shaft.
 3. Set pale plaster upper floors over ochre masonry bases. Give selected upper windows projecting timber lattice bays on brackets in place of hinged shutters.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Flat terraces, wind scoops and stepped minarets suggest medieval Cairo, but the plain towers, repetitive house fronts and heavy brown outlines lack the reference’s architectural detail and fine inkwork.
+
+## The five most important changes
+
+1. **Distinguish the three minarets.** The central towers have mostly bare shafts and similar small caps. Give Qalawun’s single minaret two square stages beneath a round upper stage, with projecting balcony bands. Add carved stucco relief to the nearer al-Nasir school tower on the same side. Across the street, give al-Salih’s tower a square base, octagonal upper stage and ribbed cap.
+2. **Model depth on the house fronts.** Small rectangular windows dominate, with occasional shallow grids and broad pink stripes. Give ordinary houses ochre blockwork at street level and pale plaster above. Replace selected upper windows with projecting timber bays on diagonal brackets, with fine lattice across the front and sides. Open the roof scoops beneath their sloping hoods so their north-facing mouths read clearly.
+3. **Bring the market into the street.** The visible road is empty, with a row of small coloured awnings over dark openings. Vary awning width and height, use pale cloth on timber poles, and place baskets, traders and customers beneath them. Scatter pedestrians and a loaded donkey along the lane, leaving a continuous route through.
+4. **Refine the ink and wash.** Thick, overlapping brown strokes run along parapets and roof edges, while large walls carry broad tan washes. Draw each shared edge once in dark ink, halve line width for interior details, and fade distant roof lines. Use broken masonry joints and short hatch marks under ledges, leaving sunlit plaster near paper white.
+5. **Expose a few garden trees.** Only a small patch of fronds shows between roofs on the left. Place two date palms in enclosed plots with crowns above nearby parapets. Give one sycamore fig a branching trunk and broad olive canopy visible through a gap between houses.
+
+## Already right: keep
+
+- Dense, stepped flat roofs with low parapets and occasional sloping wind scoops.
+- Distant fortified ridge well left of the main dome, with pale walls and small green accents.
