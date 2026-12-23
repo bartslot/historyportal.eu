@@ -14,7 +14,7 @@ come from one list per town.
 For a new town: add its list to `dress.js`, run `python3 scripts/city/walks.py <city>`. Run it again whenever the plan changes.
 The two builders need `pip install meshoptimizer numpy scipy shapely pillow`.
 
-About 600 people walk and 300 stand in a town, more of them round its views. That is what the streets can show, not a count
+About 700 people walk and 300 stand in a town (twice as many in Isfahan, for its great square), more of them round its views. That is what the streets can show, not a count
 of the people who lived there.
 
 ## What the dress is based on

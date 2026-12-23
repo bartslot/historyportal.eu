@@ -63,6 +63,22 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
   });
 });
 
+it('those on a bridge walk on its deck', () => {
+  let seen = 0;
+  for (const id of Object.keys(DRESS)) {
+    const [plan, walks] = ['plan', 'walks'].map((n) => JSON.parse(readFileSync(resolve(root, id, `${n}.json`), 'utf8')));
+    const monuments = plan.landmarks.filter((l) => l.parts?.length && l.polygon?.length >= 3);   // the P1, P2 .. of street-scene.js
+    for (const d of walks.decks) {
+      const o = monuments[d.on].parts.find((q) => q.t === 'bridge');
+      expect(o, `${id} ${monuments[d.on].name}`).toBeTruthy();
+      expect(d.h).toHaveLength(d.p.length / 2);
+      expect(Math.max(...d.h) / 100).toBeLessThanOrEqual(o.y + 0.01);
+      seen++;
+    }
+  }
+  expect(seen).toBeGreaterThan(20);
+});
+
 it('every town with people has a file to go by', () => {
   for (const id of Object.keys(DRESS)) expect(existsSync(resolve(root, id, 'walks.json')), id).toBe(true);
 });

@@ -8,8 +8,8 @@ import { looksOf } from './dress.js';
 // with a pen line round them. Where somebody is follows from the clock alone: nothing is simulated, nothing piles up.
 
 export const PEOPLE_URL = '/map-cities/people';
-/** Metres from the eye: the full body with its pen line up to here, the light one to the second, nobody beyond. */
-export const NEAR_M = 150, FAR_M = 520;
+/** Metres from the eye: the full body up to here, the light one to the second, nobody beyond. */
+export const NEAR_M = 150, FAR_M = 640;
 const MOST = 700;          // of one body at once
 const LOOKS = 96;
 
@@ -102,6 +102,9 @@ void main() {
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
     vec2 d = (q.xy / q.w - gl_Position.xy / gl_Position.w) * uResolution;
     d = length(d) > 1e-5 ? normalize(d) : vec2(0.0);
+    #ifdef FAR
+      d *= 0.75;               // a finer pen far off, but still one: a white robe on pale ground has nothing else
+    #endif
     gl_Position.xy += d * uPenPx * 2.0 / uResolution * gl_Position.w;
     gl_Position.z += 2e-6 * gl_Position.w;
   #endif
@@ -224,7 +227,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const looks = looksOf(city, rnd, LOOKS, index.parts, index.slots);
   if (!looks.length) return null;
   const feet = new Map(group.userData.grounds().lots.map((l) => [l.id, l.y]));
-  const people = peopleOf(walks, looks, rnd, (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation, (k) => feet.get(`M${k + 1}`) ?? 0);
+  const people = peopleOf(walks, looks, rnd, (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation, (k) => feet.get(`P${k + 1}`) ?? 0);
 
   const dyes = new Uint8Array(9 * looks.length * 4), c = new THREE.Color();
   looks.forEach((l, i) => {
@@ -251,9 +254,9 @@ export async function addPeople(group, city, levelAt = () => 0) {
         holder.add(m);
         return m;
       };
-      return { at, look, n: 0, meshes: [mesh({}, side), ...(defines ? [mesh(defines, THREE.BackSide)] : [])] };
+      return { at, look, n: 0, meshes: [mesh({}, side), mesh(defines, THREE.BackSide)] };
     };
-    return [name, { body: b, near: make(b.nearTri, { PEN: '' }, THREE.DoubleSide), far: make(b.farTri, null, THREE.DoubleSide) }];
+    return [name, { body: b, near: make(b.nearTri, { PEN: '' }, THREE.DoubleSide), far: make(b.farTri, { PEN: '', FAR: '' }, THREE.DoubleSide) }];
   }));
   // their shadows on the paving, one quad each
   const sg = new THREE.InstancedBufferGeometry();

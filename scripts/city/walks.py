@@ -85,6 +85,7 @@ def build(city):
             at.setdefault(i, a); at.setdefault(j, b)
             net[i].add(j); net[j].add(i)
             width[i, j] = width[j, i] = float(pr.get('width_m') or 3)
+    along = set()
     for q in quays:   # the way along the water, a few steps in from the edge
         for d in (-1.7, 1.7):
             c = LineString(q).simplify(0.6).offset_curve(d, join_style=1, quad_segs=2)
@@ -96,25 +97,29 @@ def build(city):
                     at.setdefault(i, a); at.setdefault(j, b)
                     net[i].add(j); net[j].add(i)
                     width[i, j] = width[j, i] = 3.4
-    looks = [local(v['center']) for v in [plan['view'], *plan.get('views', {}).values()]]
-    # the class looks from beside what it looks at: some way down each view as well
-    for v in plan.get('views', {}).values():
-        b, c = math.radians(v.get('bearing', 0)), local(v['center'])
-        looks += [(c[0] + math.sin(b) * d, c[1] - math.cos(b) * d) for d in (60, 140)]
+                    along |= {(i, j), (j, i)}
+    # what the class looks at: down each view, from its eye on
+    looks = []
+    for v in [plan['view'], *plan.get('views', {}).values()]:
+        (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(v.get('pitch', 0))
+        off = 470 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom']) * math.sin(tilt)   # the eye stands this far back
+        first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                                                               # and sees the ground from here
+        looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
     def pull(x, z):
         far = [(x - a) ** 2 + (z - b) ** 2 for a, b in looks]
-        return 0.12 + sum(math.exp(-2 * d / NEAR_M ** 2) for d in far) + 7 * sum(math.exp(-2 * d / 110 ** 2) for d in far)
+        return 0.12 + sum(math.exp(-2 * d / NEAR_M ** 2) for d in far) + 9 * sum(math.exp(-2 * d / 75 ** 2) for d in far)
     edges = [(i, j) for (i, j) in width if i < j]
     def weight(e):
         a, b = at[e[0]], at[e[1]]
-        return math.dist(a, b) * min(12, width[e]) ** 1.3 * pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        return math.dist(a, b) * min(12, width[e]) ** 1.3 * pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) * (4 if e in along else 1)
     weights = [weight(e) for e in edges]
 
     def side(line, d):
         s = line.offset_curve(-d, join_style=1, quad_segs=2)   # to the right in x east, z south, and back again on the other
         return list(s.coords) if s.geom_type == 'LineString' and s.length > line.length * 0.6 else None
 
-    squares = [Polygon([local(p) for p in q[0]]).buffer(0) for q in (plan.get('squares') or {}).get('coordinates', []) if q and len(q[0]) > 3]
+    sq = plan.get('squares') or {}
+    squares = [Polygon([local(p) for p in q[0]]).buffer(0) for q in ([sq['coordinates']] if sq.get('type') == 'Polygon' else sq.get('coordinates', [])) if q and len(q[0]) > 3]
     def across():
         """A way over a square, from anywhere on it to anywhere else."""
         g = rnd.choices(squares, [q.area for q in squares])[0]
@@ -125,8 +130,9 @@ def build(city):
         return LineString([a, b])
     open_ = min(0.45, sum(q.area for q in squares) / 90000) if squares else 0
 
+    more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
     walks, walking, tries = [], 0, 0
-    while walking < WALKERS and tries < 14000 and edges:
+    while walking < WALKERS * more and tries < 14000 and edges:
         tries += 1
         e = None
         if rnd.random() < open_:
@@ -176,8 +182,8 @@ def build(city):
 
     # over the bridges: the deck's own height goes with every step (monuments.js bridge), above the ground its landmark stands on
     decks = []
-    for k, m in enumerate(plan['landmarks']):
-        for o in m.get('parts') or []:
+    for k, m in enumerate([m for m in plan['landmarks'] if m.get('parts') and len(m.get('polygon') or []) >= 3]):   # as street-scene.js counts them
+        for o in m['parts']:
             if o['t'] != 'bridge' or o['w'] < 5: continue
             long, turn, (cx, cz) = o['a1'] - o['a0'], math.radians(m.get('bearing', 0)), local(m['center'])
             low, hw = o.get('low', 0.3), o['w'] / 2
@@ -188,23 +194,23 @@ def build(city):
             # a drawbridge that stands open is no way across: they turn at its foot
             half = long / 2 - long / o['spans'] / 2 - 1.5 if o.get('leaves') else long
             for a, b in ([(0.8, half), (long - half, long - 0.8)] if o.get('leaves') else [(0.8, long - 0.8)]):
-                for _ in range(max(1, round((b - a) * side_ / 45))):
+                for _ in range(max(2, round((b - a) * side_ / 45))):
                     v = rnd.uniform(0.4, max(0.45, side_))
                     n = max(3, round((b - a) / 2.5))
                     way = [(a + (b - a) * q / n, v) for q in range(n + 1)]
                     way += [(q, -v) for q, _ in way[::-1]]
                     at_ = lambda q, v: (cx + math.sin(turn) * (o['a0'] + q) + math.cos(turn) * v, cz - math.cos(turn) * (o['a0'] + q) + math.sin(turn) * v)
-                    decks.append({'on': k, 'n': max(1, min(5, round((b - a) / rnd.uniform(14, 26)))), 'v': round(rnd.uniform(0.8, 1.2), 2),
+                    decks.append({'on': k, 'n': max(2, min(5, round((b - a) / rnd.uniform(14, 26)))), 'v': round(rnd.uniform(0.8, 1.2), 2),
                                   'p': [round(c * 10) for q, v in way for c in at_(q, v)], 'h': [round(deck(q) * 100) for q, _ in way]})
 
     # people who stand and talk, in twos and threes, at the side of a street or on a square
     stands, standing, tries, weights = [], 0, 0, [weight(e) for e in edges]
     taken = STRtree([LineString([(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)]) for q in walks]) if walks else None
     placed = []
-    while standing < STANDERS and tries < 30000 and edges:
+    while standing < STANDERS * more and tries < 30000 and edges:
         tries += 1
         e = None
-        if squares and rnd.random() < 0.3:
+        if squares and rnd.random() < 0.3 * more:
             s = rnd.choices(squares, [g.area for g in squares])[0]
             west, north, east, south = s.bounds
             x, z = rnd.uniform(west, east), rnd.uniform(north, south)
