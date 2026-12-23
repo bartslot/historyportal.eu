@@ -36,4 +36,6 @@ async function go(c) {
 const far = document.createElement('button'); far.textContent = 'Far'; far.onclick = () => { allSigns(); lm.map.flyTo({ center: [24, 38], zoom: 3.6, pitch: 0, bearing: 0, duration: 4000 }) }; bar.append(far)
 for (const c of cities) { const b = document.createElement('button'); b.textContent = `${c.name || c.id}${c.year ? ` ${c.year < 0 ? -c.year + ' BC' : c.year}` : ''}`; b.onclick = () => go(c); bar.append(b) }
 window.goCity = (id) => go(cities.find((c) => c.id === id))
+// a link to one city goes on to its start view: from the far map it shows only an icon
+if (first) { const t = setInterval(() => { if (lm.map?.loaded()) { clearInterval(t); go(first) } }, 300) }
 </script></body></html>
