@@ -7,7 +7,7 @@ import { MAT } from './wash-material.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
-import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
+import { splitConvex, roofFaces, wallProfile, SAME_CORNER } from './roof-plan.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -95,6 +95,60 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const UP = [0, 1, 0];
+
+/**
+ * A ring [x, z] with no corner standing twice: a corner whose edge to the next is shorter than SAME_CORNER is dropped,
+ * with that edge's entry of `inf`.
+ * @template T
+ * @param {number[][]} ring @param {T[]} inf per edge
+ * @returns {{ring:number[][], inf:T[], at:((i:number) => number)|null}} at: where corner i of the old ring is now (null
+ *   when nothing was dropped)
+ */
+export function dedupeCorners(ring, inf) {
+  const n = ring.length;
+  const keep = ring.map((p, i) => Math.hypot(ring[(i + 1) % n][0] - p[0], ring[(i + 1) % n][1] - p[1]) >= SAME_CORNER);
+  const kept = keep.filter(Boolean).length;
+  if (kept === n || kept < 3) return { ring, inf, at: null };
+  const index = [];
+  let k = 0;
+  keep.forEach((on, i) => { index[i] = on ? k++ : -1; });
+  // a dropped corner is the one after it
+  const at = (i) => { let j = i; while (!keep[j % n]) j++; return index[j % n]; };
+  return { ring: ring.filter((_, i) => keep[i]), inf: inf.filter((_, i) => keep[i]), at };
+}
+
+/**
+ * The two ends of the line a slope's tile rows are laid from: its longest piece of eave (an edge of the slope's ring
+ * that lies on one of its own eaves, `mine`), lifted by `up`. Where the slope keeps no piece of its eave (cut away by
+ * the slope of a nearly parallel eave beside it) the line is its eave edge of the part, at the eaves' height `y`,
+ * and of those the longest: an edge without length (a corner standing twice) gives no direction and is never taken.
+ * Last of all the slope's longest edge at its lowest.
+ * @param {{edge:number, group?:number[], ring:Array<{x:number, z:number, d:number, label:string}>}} f a face of roofFaces
+ * @param {number[][]} pts the part's ring [x, z]
+ * @param {(label:string) => boolean} mine @param {(p:{x,z,d}) => number[]} up @param {number} y
+ * @returns {number[][]} [a, b], [x, y, z] each
+ */
+export function slopeBase(f, pts, mine, up, y) {
+  const m = f.ring.length, run = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
+  let base = null, bl = SAME_CORNER;
+  for (let i = 0; i < m; i++) {
+    const p = f.ring[i], q = f.ring[(i + 1) % m], l = run(p, q);
+    if (mine(p.label) && l > bl) { bl = l; base = [up(p), up(q)]; }
+  }
+  if (base) return base;
+  for (const e of [f.edge, ...(f.group ?? [])]) {
+    const a = pts[e], b = pts[(e + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > bl) { bl = l; base = [[a[0], y, a[1]], [b[0], y, b[1]]]; }
+  }
+  if (base) return base;
+  const low = Math.min(...f.ring.map((p) => p.d));
+  bl = -1;
+  for (let i = 0; i < m; i++) {
+    const p = f.ring[i], q = f.ring[(i + 1) % m], l = run(p, q) - 1e3 * (Math.max(p.d, q.d) - low);
+    if (l > bl) { bl = l; base = [up(p), up(q)]; }
+  }
+  return base;
+}
 
 /**
  * The lot's ring (open), its street edge (the exposed edge nearest the door) and its size.
@@ -827,7 +881,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
    * exposed sides), lean (the street only), cross (the sides: a gable end to the street).
    * @param {number[][]} ring [x, z] @param {Array<{exp, kind, tight}>} inf per edge of the ring @param {number} y eaves
    */
-  const roofOn = (ring, inf, y, mode) => {
+  const roofOn = (ring0, inf0, y, mode) => {
+    // a corner standing twice in the ring (an edge without length) is one corner: the roof plan gets the ring without it,
+    // and the edge's facts and the pins move with the corners that stay
+    const { ring, inf, at } = dedupeCorners(ring0, inf0);
+    const pinned = ring0 === poly ? (at ? new Set([...pins].map(at)) : pins) : NONE;
     const has = (kind) => inf.some((e) => e.kind === kind);
     if (mode === 'cross' && inf.filter((e) => e.kind === 'side').length < 2) mode = 'gable';
     if (mode === 'gable' && !has('back')) mode = inf.some((e) => e.kind === 'side' && e.exp) ? 'hip' : 'lean';
@@ -842,7 +900,6 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     }
     const isEave = (e) => (mode === 'cross' ? e.kind === 'side'
       : e.kind === 'street' || (mode !== 'lean' && e.kind === 'back') || (mode === 'hip' && e.kind === 'side' && (!!e.exp || e.len > 8)));
-    const pinned = ring === poly ? pins : NONE;
     // corners of the ring, and the party walls (edges without an overhang) that meet at each convex one
     const rn = ring.length;
     const sgn = Math.sign(ring.reduce((s, p, i) => s + p[0] * ring[(i + 1) % rn][1] - ring[(i + 1) % rn][0] * p[1], 0)) || 1;
@@ -893,13 +950,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const top = f.ring.reduce((b, p) => (p.d > b.d ? p : b), f.ring[0]);
         const inner = up(top);
         const mine = (lab) => lab[0] === 'P' && f.group.includes(+lab.slice(1));
-        // the tile rows are laid from the middle of the slope's longest piece of eave
-        let base = null, bl = 0;
-        for (let i = 0; i < m; i++) {
-          const p = f.ring[i], q = f.ring[(i + 1) % m], l = Math.hypot(q.x - p.x, q.z - p.z);
-          if (mine(p.label) && l > bl) { bl = l; base = [up(p), up(q)]; }
-        }
-        if (!base) { const a = part.pts[f.edge], b = part.pts[(f.edge + 1) % part.pts.length]; base = [[a[0], y, a[1]], [b[0], y, b[1]]]; }
+        // the tile rows are laid from the middle of the slope's longest piece of eave (roofFaces leaves no corner twice
+        // in the ring; an edge without length gives no direction and is never taken)
+        const base = slopeBase(f, part.pts, mine, up, y);
         const fr = slopeFrame(base[0], base[1], inner);
         const span = Math.max(top.d, 0.1);
         const colourAt = (p) => t.eave.clone().lerp(t.ridge, clamp(p.d / span, 0, 1));

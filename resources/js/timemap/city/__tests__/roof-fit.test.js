@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildHouse, seeded, OVERHANG, PARTY_OVER } from '../house-kit.js';
+import { buildHouse, seeded, OVERHANG, PARTY_OVER, slopeBase, dedupeCorners } from '../house-kit.js';
 import { MAT } from '../wash-material.js';
-import { splitConvex, roofFaces, wallProfile } from '../roof-plan.js';
+import { splitConvex, roofFaces, wallProfile, dedupeRing, SAME_CORNER } from '../roof-plan.js';
 
 // Roofs fit their lots: nothing of a roof stands further out than its overhang, and nothing of it lies over
 // a neighbour's lot further than PARTY_OVER (the reach over a party wall). Checked on every lot of the Rome plan, in both levels of detail.
@@ -111,5 +111,84 @@ describe('roof-plan', () => {
     const plan = roofFaces(pts, pts.map((_, i) => ({ eave: i !== 2 && i !== 4, over: 0 })));
     expect(plan.faces.length).toBe(2);
     expect(plan.faces[0].group).toEqual([0, 1]);
+  });
+});
+
+// Rome 12-23, found while looking for "one roof left of the start street has an untiled strip" (historic-cities review,
+// round 4; that roof is B1232's, below). A lot corner that is all but straight (B186: two street edges 8 cm out of line) gave two slopes, one of which kept its eave only as a corner
+// standing twice in its ring; the tile rows were laid from that edge without length, so they ran askew or not at all.
+describe('tile rows on every slope', () => {
+  // degrees between a roof triangle's tile rows (ruv u) and the level line of its slope
+  const turned = (h) => {
+    const out = [];
+    for (let v = 0; v < h.mats.length; v += 3) {
+      if (h.mats[v] !== MAT.roof) continue;
+      const P = (k) => [0, 1, 2].map((j) => h.positions[(v + k) * 3 + j] - h.positions[v * 3 + j]);
+      const U = (k) => [0, 1].map((j) => h.ruvs[(v + k) * 2 + j] - h.ruvs[v * 2 + j]);
+      const [b, c, ub, uc] = [P(1), P(2), U(1), U(2)];
+      const n = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]];
+      const area = Math.hypot(...n) / 2, det = ub[0] * uc[1] - ub[1] * uc[0], fall = Math.hypot(n[0], n[2]);
+      if (area < 0.05 || fall / Math.abs(n[1]) < 0.05) continue;      // a sliver, or a slope too flat to have a fall
+      if (Math.abs(det) < 1e-9) { out.push(90); continue; }            // no direction at all
+      const s = uc[1] / det, t = -ub[1] / det;                           // the world direction of +u
+      const du = [0, 1, 2].map((j) => s * b[j] + t * c[j]);
+      const across = Math.abs(du[0] * n[0] + du[2] * n[2]) / (Math.hypot(du[0], du[2]) * fall || 1);
+      out.push((Math.asin(Math.min(1, across)) * 180) / Math.PI);
+    }
+    return out;
+  };
+  const build = (lot, detail) => buildHouse(lot, 0, plan.wall_shade?.[lot.id], seeded(lot.seed ?? 1), { detail });
+
+  it('roofFaces leaves no corner twice in a slope, and dedupeRing keeps the label of the edge that has a length', () => {
+    const ring = [{ x: 0, z: 0, label: 'P0' }, { x: 0, z: 0, label: 'F4' }, { x: 4, z: 1, label: 'F1' }, { x: 8, z: 0, label: 'P4' }];
+    expect(dedupeRing(ring).map((p) => p.label)).toEqual(['F4', 'F1', 'P4']);
+    expect(dedupeRing([{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 1, z: 0 }])).toHaveLength(3);   // nothing left to roof: as it was
+    for (const lot of lots.filter((l) => ['B186', 'B216', 'B777'].includes(l.id))) {
+      for (const part of splitConvex(lot.polygon)) {
+        const plan2 = roofFaces(part.pts, part.pts.map(() => ({ eave: true, over: 0.4 })));
+        for (const f of plan2.faces) f.ring.forEach((p, i) => {
+          const q = f.ring[(i + 1) % f.ring.length];
+          expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThanOrEqual(SAME_CORNER);
+        });
+      }
+    }
+  });
+
+  it('a slope with no piece of its eave left takes its eave edge, never an edge without length', () => {
+    const pts = [[0, 0], [0, 0], [10, 0], [10, 6], [0, 6]];
+    const mine = (lab) => lab === 'P0';
+    const up = (p) => [p.x, 3, p.z];
+    // its own eave only as a corner standing twice: the part's edges of its group, the longest
+    const f = { edge: 0, group: [0, 1], ring: [{ x: 0, z: 0, d: 0, label: 'P0' }, { x: 0, z: 0, d: 0, label: 'F4' }, { x: 5, z: 2, d: 2, label: 'F2' }, { x: 10, z: 0, d: 0, label: 'P4' }] };
+    expect(slopeBase(f, pts, mine, up, 3)).toEqual([[0, 3, 0], [10, 3, 0]]);
+    // nothing of the group has a length either: the slope's longest edge at its lowest
+    const g = { ...f, group: [0] };
+    expect(slopeBase(g, [[0, 0], [0, 0], [10, 6]], mine, up, 3)).toEqual([[10, 3, 0], [0, 3, 0]]);
+    // a corner standing twice in the lot is one corner, and a pin on it moves to the corner that stays
+    const d = dedupeCorners([[0, 0], [5, 0], [5, 0], [5, 5], [0, 5]], ['a', 'zero', 'b', 'c', 'd']);
+    expect(d.ring).toEqual([[0, 0], [5, 0], [5, 5], [0, 5]]);
+    expect(d.inf).toEqual(['a', 'b', 'c', 'd']);
+    expect([0, 1, 2, 3, 4].map(d.at)).toEqual([0, 1, 1, 2, 3]);
+    expect(dedupeCorners([[0, 0], [5, 0], [5, 5]], [1, 2, 3]).at).toBeNull();
+  });
+
+  it('the Rome lots whose slopes kept their eave only as a doubled corner lay their tiles along the eave', () => {
+    // found by a scan of every lot (B614 only in the near ring); before the fix their worst slopes were turned 8 to 46 degrees
+    for (const id of ['B186', 'B190', 'B216', 'B418', 'B499', 'B614', 'B777', 'B1192', 'B1410']) {
+      const lot = lots.find((l) => l.id === id);
+      for (const detail of [0, 1]) expect(Math.max(0, ...turned(build(lot, detail))), `${id} detail ${detail}`).toBeLessThan(5);
+    }
+  });
+
+  it('no slope of the Rome plan has its tile rows turned off its level line', () => {
+    let worst = 0, slopes = 0;
+    for (const lot of lots) for (const detail of [0, 1]) {
+      const t = turned(build(lot, detail));
+      slopes += t.length;
+      worst = Math.max(worst, ...t);
+    }
+    expect(slopes).toBeGreaterThan(40000);
+    // a slope whose eave ends stand out by different overhangs is laid a few degrees off; 16 to 46 was the doubled corner
+    expect(worst).toBeLessThan(12);
   });
 });

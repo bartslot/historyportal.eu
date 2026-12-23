@@ -83,6 +83,26 @@ export function splitConvex(ring) {
   return out.filter((p) => p.pts.length >= 3 && Math.abs(area2(p.pts)) > 0.02);
 }
 
+/** Below this (metres) two corners of a ring are one. */
+export const SAME_CORNER = 1e-3;
+
+/**
+ * A ring with no corner standing twice: of two corners closer than SAME_CORNER the first is dropped (the edge that
+ * starts at it has no length; the one that starts at the second keeps its label). A clip whose cut passes through a
+ * corner gives such a pair, and a slope whose only piece of eave was that edge got a frame with no direction: its tile
+ * rows ran askew, up to 46 degrees off the eave (Rome 12-23: twelve lots, B216 and B777 the worst).
+ * @template {{x:number, z:number}} P
+ * @param {P[]} ring
+ * @returns {P[]}
+ */
+export function dedupeRing(ring) {
+  const out = ring.filter((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    return Math.hypot(q.x - p.x, q.z - p.z) >= SAME_CORNER;
+  });
+  return out.length >= 3 ? out : ring;
+}
+
 // Clip a labelled ring by the half-plane f(p) <= 0 (f linear). A new edge along the cut gets `label`.
 const clip = (ring, f, label) => {
   const out = [];
@@ -168,6 +188,7 @@ export function roofFaces(pts, edges, pins = null, walls = null) {
       ring = clip(ring, (p) => dist(i, p.x, p.z) - dist(j, p.x, p.z), `F${j}`);
       if (ring.length < 3) break;
     }
+    ring = dedupeRing(ring);
     if (ring.length < 3) continue;
     ring = ring.map((p) => ({ ...p, d: dist(i, p.x, p.z) }));
     for (const p of ring) maxD = Math.max(maxD, p.d);
