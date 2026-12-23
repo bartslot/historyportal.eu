@@ -196,6 +196,8 @@ export const WALL_LOOK_MAIN = /* glsl */`
     bool flatTop = nUp > 0.5;                                                          // a terrace, a flat roof: the same paper and blotches, lying down
     vec2 p = flatTop ? vWorld.xz : vec2(alongW, vWorld.y);
     vec2 pk = p + (flatTop ? vec2(vWorld.y * 9.0, 0.0) : vec2(dot(vWorld.xz, normalize(vHint.xz + 1e-5)) * 3.7, 0.0));   // each wall its own piece of the pattern
+    bool facet = !flatTop && !band && vRuv.x + vRuv.y < 0.05;                           // a side of a round tower: one wash runs on round it
+    if (facet) pk = vec2(vWorld.x * 0.8 - vWorld.z * 0.6, vWorld.y);
     if (vMat > 2.5 && vMat < 3.5) pk *= 0.5;                                           // the great stone buildings: blotches to their size
     float mpp = max(max(length(dFdx(p)), length(dFdy(p))), 1e-5);
     float lumW = dot(vColor, vec3(0.2126, 0.7152, 0.0722));
@@ -207,15 +209,29 @@ export const WALL_LOOK_MAIN = /* glsl */`
     float houseKey = hash(floor(vColor.rg * 255.0 + 0.5) + 3.0);
     vec3 penC = vec3(0.045, 0.028, 0.018);
 
+    // look3/facades: every wall washed its own way, by a number of its own (its plane and its house's colour): some with no blotch
+    // at all, some with one large stain, some damp at the foot alone, the rest between, small marks or wide ones
+    vec2 nW = normalize(vHint.xz + 1e-5);
+    float plane = flatTop ? vWorld.y * 1.7 : dot(vWorld.xz, nW);
+    float hK = hash(floor(vColor.rb * 255.0 + 0.5) + 11.0);
+    vec2 kv = vec2(plane * 0.31 + hK * 61.0, (flatTop ? 0.0 : atan(nW.y, nW.x) * 2.3) + hK * 29.0);
+    if (facet) kv = vWorld.xz * 0.012 + hK * 61.0;
+    float wA = smoothstep(0.2, 0.8, vnoise(kv)), wB = smoothstep(0.2, 0.8, vnoise(kv + 17.3)), wC = smoothstep(0.2, 0.8, vnoise(kv * 1.3 + 41.9));
+    float none = 1.0 - smoothstep(0.14, 0.18, wA), stain = facet ? 0.0 : smoothstep(0.72, 0.76, wA);   // none, or one large stain
+    float size = stain > 0.5 ? 0.42 : wB < 0.25 ? 0.7 : wB < 0.55 ? 1.1 : wB < 0.8 ? 1.7 : 2.4;
+    // seen at a sharp angle a blotch is only a smear down the wall: there it thins out to paper
+    float facing = flatTop ? 1.0 : abs(dot(normalize(uEye - vWorld).xz, nW));
+    float seen = smoothstep(0.10, 0.34, facing);
+
     // the blotches
     float bias = 0.075 * (1.0 - smoothstep(0.0, 2.4, dEnd)) + (flatTop ? 0.0 : 0.05 * (1.0 - smoothstep(0.0, 1.6, vHeight)));
     if (band) bias += 0.09 * smoothstep(1.0, 0.3, vRuv.y);
-    float f = blotchField(pk, mpp) + bias;
+    float f = blotchField(pk * (flatTop ? 1.0 : size) + wC * 3.0, mpp) + bias * (0.3 + 1.2 * wB) - 0.3 * none * (flatTop ? 0.0 : 1.0) + 0.05 * (wC - 0.35) + 0.025 * stain;
     float fwF = max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
     float thr = mix(0.74, 0.585, uWall.y);
     vec3 cW = bare;
     float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
-    float seeB = 1.0 - smoothstep(500.0, 1300.0, dist);
+    float seeB = seen * (1.0 - smoothstep(400.0, 1000.0, dist));
     for (int i = 0; i < 2; i++) {
       float d = f - thr - (i == 0 ? -0.055 : 0.03);
       float gp = d / fwF;                                                              // pixels in from the edge
@@ -228,7 +244,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
     }
     // the damp foot: a low wash with a torn top edge
     if (!flatTop) {
-    float footT = 0.22 + 0.55 * vnoise(vec2(p.x * 0.7, 3.7)) + 0.18 * vnoise(vec2(p.x * 4.1, 9.1));
+    float footT = (0.22 + 0.55 * vnoise(vec2(p.x * 0.7, 3.7)) + 0.18 * vnoise(vec2(p.x * 4.1, 9.1))) * (wC > 0.7 ? 2.6 : wC < 0.3 ? 0.35 : 1.0);   // look3: on some walls it has climbed, on some there is hardly any
     float footD = (footT - vHeight) / max(fwidth(footT - vHeight), 1e-5);
     float foot = smoothstep(-0.6, 0.6, footD) * (1.0 - smoothstep(150.0, 320.0, dist));
     cW *= mix(vec3(1.0), vec3(0.90, 0.83, 0.70), 0.55 * foot + 0.3 * foot * (1.0 - smoothstep(0.8, 3.0, footD)));
@@ -256,6 +272,9 @@ export const WALL_LOOK_MAIN = /* glsl */`
       cW = mix(cW, penC, 0.82 * ln * mFar);
     }
 
+    // look3/facades: the courses of the stone, or of the brick where the plaster shows it (detail-marks.js courseWork)
+    if (!flatTop && !band) cW = courseWork(cW, vec2(alongW, vHeight), dEnd, vMat > 2.5 ? wB : fract(wB * 7.0 + hK), vMat > 2.5 ? 1.0 : 0.0, 1.0 - smoothstep(0.56, 0.64, lumW), dist, penC);
+
     // what the hand adds: a rare bare patch, dressed corner stones (detail-marks.js)
     if (ends && vMat < 0.5) cW = detailMarks(cW, vec2(alongW, vHeight), vRuv, dist, sh, smoothstep(0.32, 0.42, vColor.b));
 
@@ -267,15 +286,21 @@ export const WALL_LOOK_MAIN = /* glsl */`
       float inS = smoothstep(-0.6, 0.6, (edge - dn) / fd);
       cW *= mix(vec3(1.0), vec3(0.83, 0.765, 0.69), inS * 0.85);
       vec2 h = penHatch(p, 0.8, 5.0);
-      float len = edge + 0.06 + 0.34 * h.y;
+      // look3: groups of strokes, long and short, with the pen lifted between them (it ran on along the whole eave like a comb)
+      float grp = vnoise(vec2(p.x * 0.42 + hK * 40.0, 8.0)) * 0.7 + vnoise(vec2(p.x * 1.3 + hK * 9.0, 2.0)) * 0.3;
+      float len = (edge + 0.02 + 0.42 * h.y * h.y) * smoothstep(0.26, 0.58, grp) * (0.55 + 0.9 * grp);
       float on = smoothstep(-0.5, 0.5, (len - dn) / fd);
       cW = mix(cW, penC, 0.62 * h.x * on * mFar * smoothstep(3.0, 7.0, 0.5 / fd));
       cW *= mix(vec3(1.0), vec3(0.9, 0.87, 0.83), (1.0 - mFar) * inS);
     } else if (ends && vShade > 0.45) {
       // and over a wall in a cast shadow, in patches
       vec2 h = penHatch(p, 0.8, 6.0);
-      float pat = smoothstep(0.54, 0.6, vnoise(pk * 0.3 + 3.0) + 0.12 * (h.y - 0.5));
-      pat *= step(fract((p.y - 0.8 * p.x) * 0.31 + h.y * 9.0), 0.55 + 0.4 * h.y);      // each stroke its own length, the pen lifted between
+      // look3: loose groups, some long, some a few short strokes, whole parts of the wall left alone
+      vec2 pg = vec2(p.x + 0.8 * p.y, p.y);
+      float pat = vnoise(vec2(pg.x * 0.55, pg.y * 0.12) + wB * 50.0) * 0.32 + vnoise(pk * 0.27 + 3.0) * 0.68 + 0.13 * (h.y - 0.5);
+      pat = smoothstep(0.565, 0.59, pat) * step(0.12, h.y);
+      float cut = p.y * (0.22 + 0.25 * h.y) + h.y * 23.0;
+      pat *= step(fract(cut), 0.35 + 0.5 * hash(vec2(floor(cut), h.y * 91.0)));      // each stroke its own length, the pen lifted between
       cW = mix(cW, penC, 0.32 * h.x * pat * smoothstep(0.45, 0.7, vShade) * mFar);
     }
 
@@ -285,5 +310,9 @@ export const WALL_LOOK_MAIN = /* glsl */`
     float grain = mix(vnoise(ga) * 0.65 + vnoise(ga * 0.41 + 3.0) * 0.35, vnoise(gb) * 0.65 + vnoise(gb * 0.41 + 3.0) * 0.35, gf) - 0.5;
     cW *= 1.0 + 0.11 * grain;
     col = cW;
+  } else if (glassy || abs(vMat - 2.0) < 0.5) {
+    // look3/facades: the middle distance. From some 250 m on the windows, doors and timbers pale towards the wall they are in, as a
+    // painter lets them go: at full strength the houses 400-800 m off were a busy dark band (Paris, Cairo)
+    col = mix(col, vec3(0.86, 0.765, 0.62), 0.62 * smoothstep(230.0, 620.0, dist));
   }
 `;

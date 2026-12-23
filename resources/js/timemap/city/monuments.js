@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MAT } from './wash-material.js';
 import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
+import { COURSES } from './detail-marks.js';
 
 // Monuments made of parts. A city's plan says what stands where as a list of parts (plan.json landmarks with
 // build: 'parts'), so a new church, mosque, ziggurat, gate, bridge or town wall is data, not code; the same list
@@ -97,7 +98,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
       if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), o.pen ?? 'fine');
       if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
-      if (o.marks !== false && !o.roofless) courses(w, y0, y1, o);
+      if (!COURSES.on && o.marks !== false && !o.roofless) courses(w, y0, y1, o);   // look3: the wash draws the courses now (detail-marks.js courseWork)
       if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
       if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.stone); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
       if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
