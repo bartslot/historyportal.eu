@@ -59,10 +59,15 @@ C.mark("Doge's Palace", (dx, dy), PB + 2, doge, 26, c=STONE, on='low')
 C.mark('Clock tower', F(PL / 2 + 6, 0), PB, [dict(t='iwan', la=9, lb=10, y0=0, y1=22, w=4, h=6.5, shape='round', turn=0, face=[2, 0], c=STONE, frame='#d9b765', fw=0.4), dict(t='box', b=0.3, la=6.4, lb=10.2, y0=8, y1=14, c='#6f97bd', win=dict(w=5, h=5, step=9, y=8.5, shape='round', c='#d9b765')), dict(t='box', la=4, lb=4, y0=22, y1=23)], 24, c=STONE, on='low')
 for k, (lng, lat) in enumerate(((12.33991, 45.43335), (12.33954, 45.43327))):
     C.mark(f'Column on the Molo {k + 1}', C.m(lng, lat), PB, [dict(t='box', la=4, lb=4, y0=0, y1=1.6), dict(t='cyl', r=0.95, n=8, y0=1.6, y1=13.4, c='#d9b8a2'), dict(t='box', la=2.4, lb=2.4, y0=13.4, y1=14.4), dict(t='box', la=3, lb=0.9, y0=14.4, y1=16.2, c='#b7965e')], 16, c=STONE, on='low')
+# the quay of the Molo is one straight edge there, without the jetties of today
+molo = Polygon([(dx - 92, dy - 95), (dx + 48, dy - 70), (dx + 48, dy - 25), (dx - 92, dy - 25)])
+C.sea = C.sea.difference(molo.intersection(molo.difference(C.sea).buffer(9, join_style=2).buffer(-9, join_style=2))).buffer(0)
 sq = Polygon([F(-PL / 2 + 1, hw + 0.8), F(PL / 2 + 26, hw + 0.8), F(PL / 2 + 30, hw + 81), F(-PL / 2 + 1, hw + 57)])
 mo = C.m(12.33958, 45.43322)
-piazzetta = Polygon([F(PL / 2 - 18, hw + 60), F(PL / 2 + 30, hw + 60), (dx - 41, dy - 46), (dx - 90, dy - 54)])
-C.square(unary_union([sq, piazzetta]).buffer(0.5).buffer(-0.5).difference(C.sea.buffer(1)), 'Piazza San Marco')
+pt = math.radians(PB + 2)
+west = lambda b: (dx - math.sin(pt) * 41 + math.cos(pt) * b, dy - math.cos(pt) * 41 - math.sin(pt) * b)   # along the palace's west front, to the water
+piazzetta = Polygon([F(PL / 2 - 18, hw + 60), F(PL / 2 + 30, hw + 60), west(-24), west(56), (dx - 96, dy - 72)])
+C.square(unary_union([sq, piazzetta.buffer(0)]).buffer(0.5).buffer(-0.5).difference(C.sea.buffer(1)), 'Piazza San Marco')
 C.mark('San Geminiano', F(-PL / 2 - 14, hw + 28), PB, church(24, 18, 13, STONE, TILE, (26, 1, 'pyramid', -0.2), apse=False), 28, c=STONE, on='low')
 C.mark('Pilgrims hospice', F(-6, hw + 68), PB + 6, [dict(t='box', la=120, lb=11, y0=0, y1=11, c=PINK, roof='gable', rise=2.6, rc=TILE, win=dict(w=1, h=2.4, step=3, y=[1.2, 6.4], shape='pointed', frame=STONE))], 14, c=PINK, on='low')
 C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box', la=74, lb=12, y0=0, y1=9.5, c=PINK, roof='gable', rise=2.4, rc=TILE, win=dict(w=1, h=2.2, step=3.2, y=[1, 5.6], shape='pointed', frame=STONE))], 12, c=PINK, on='low')

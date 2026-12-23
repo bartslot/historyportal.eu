@@ -314,12 +314,12 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
       const M = Math.max(8, k * 4);
       for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
-      if (o.paved && detail) {   // laid stone: joints across the road, staggered between its rows
+      if (o.paved) {   // laid stone: joints across the road, staggered between its rows
         const v0 = -hw + 0.4, rows = Math.max(2, Math.round((o.w - 0.8) / o.paved)), rw = (o.w - 0.8) / rows, y = (s) => deck(s) + 0.03;
         for (let r = 0; r < rows; r++) {
           const v = v0 + r * rw, len = o.paved * 1.5;
-          for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'hair');
-          if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'hair');
+          for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'fine');
+          if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'fine');
         }
       }
       if (gap >= 0) for (const e of [-1, 1]) {   // the two leaves, hinged at the opening's ends and hauled up

@@ -26,8 +26,8 @@ lx, ly = d(R + 34 + 200, HB)
 long_ = rect(lx, ly, 400, 132, HB)
 ways = [LineString([d(R - 6, HB), d(R + 40, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
 basin = circle(hx, hy, R, 90).difference(circle(hx, hy, RI, 60))
-C.sea = unary_union([sea, basin, long_] + ways).buffer(0)
-C.sea = C.sea.difference(LineString([d(RI - 8, HB + 180), d(R + 8, HB + 180)]).buffer(4, cap_style=2))   # the causeway to the island
+C.sea = unary_union([sea.difference(circle(hx, hy, R + 38, 90)), basin, long_] + ways).buffer(0)   # today's lagoon covers half of the island
+C.sea = C.sea.difference(LineString([d(RI - 40, HB + 180), d(R + 8, HB + 180)]).buffer(4.5, cap_style=2))   # the causeway to the island
 
 # ---- the war harbour: sheds round the ring and on the island, two columns before each
 def sheds(name, r0, r1, a0, a1, n, out):

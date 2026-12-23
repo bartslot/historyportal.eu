@@ -11,7 +11,7 @@
 //                         plain: small flat tiles in straight rows, not barrels
 //   jetty                metres every upper floor steps out over the street
 //   frame                {c, share}: timber framing on the upper floors
-//   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain); foot: their foot, for a town that looks out over the sea; trees 0..1: cypresses and olives on them
+//   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain); foot: their foot, for a town that looks out over the sea; trees 0..1: cypresses and olives on them; haze: what the far ground pales into (the sea's colour by the sea)
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //                        [shutters: {c, share}] two board leaves folded back beside each window
 //   loggia               {shape, w, h, frame}: the lights of the best room's window (extras.loggia: which houses have one)
@@ -94,7 +94,7 @@ export const STYLES = {
     court: { share: 0.5, min: 170, floor: '#f4e7c9', tree: 0.5 },
     extras: { balcony: 0.12, mat: 0.2 },
     far: { dense: 0.75, roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
-    hills: { near: '#cfe1e0', far: '#dbe8e6', rise: 0.02, foot: '#cfe1e0' },
+    hills: { near: '#cfe1e0', far: '#dbe8e6', rise: 0.02, foot: '#cfe1e0', haze: '#bdd9dc' },
     ground: { slabs: true, rows: 22, paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
     clear: 4,
     water: '#6fb9c6',
@@ -126,7 +126,7 @@ export const STYLES = {
     court: { share: 0.8, min: 90, floor: '#efdfc0', tree: 0.4 },
     extras: { spouts: 0.9, cistern: 0.6, mat: 0.12, pots: 0.35 },
     far: { dense: 0.5, roof: 'flat', walls: ['#fcf5e6', '#f3dfb7'], roofs: ['#f3e3c6', '#efdab6'] },
-    hills: { near: '#b9bf98', far: '#c3cdc6', rise: 1.1, trees: 0.4 },
+    hills: { near: '#b9bf98', far: '#c3cdc6', rise: 1.1, trees: 0.4, haze: '#d3e0d8' },
     ground: { earth: true, paving: '#f3e5c9', worn: '#faf0db', dirt: '#e9d2a6', garden: '#c6d29c', yard: '#e9d5ae' },
     water: '#7dbac8',
     trees: { olive: 6, palm: 2, orange: 2, pine: 1 },

@@ -293,14 +293,16 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     horizon.visible = false;
     scene.add(horizon);
     // A pale wash of sky over the roofs, running to paper at the horizon, and the far ground lost in haze.
+    // horizon.userData.haze: the far ground's paling colour, when a town by the sea brings its own (styles.js hills.haze)
     const sky = () => {
       try {
         map.setSky({
-          'sky-color': LOOK.SKY, 'horizon-color': LOOK.SKY_HORIZON, 'fog-color': LOOK.FAR_GROUND,
+          'sky-color': LOOK.SKY, 'horizon-color': LOOK.SKY_HORIZON, 'fog-color': horizon.userData.haze ?? LOOK.FAR_GROUND,
           'sky-horizon-blend': 0.85, 'horizon-fog-blend': 0.75, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0,
         });
       } catch (_) { /* a style without sky support: the page background shows */ }
     };
+    horizon.userData.sky = sky;
     // Set now if the style takes it, and again when the map has loaded and settled: isStyleLoaded() can be
     // false after 'load' has already fired (sources still arriving), and the sky was then never set.
     if (map.isStyleLoaded?.()) sky();
@@ -870,6 +872,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }
         // Distant hills under the sky: where the ground plane ends, seen from this camera.
         const far = new THREE.Vector4(cx + forward[0] * 60000, 0, cz + forward[1] * 60000, 1).applyMatrix4(camera.projectionMatrix);
+        const air = styleOf(st.data.style)?.hills?.haze ?? null;
+        if (air !== (horizon.userData.haze ?? null)) { horizon.userData.haze = air; setTimeout(horizon.userData.sky, 0); }   // not while the map draws
         let hu = null;
         for (const part of horizon.children) {
           part.userData.paint?.(styleOf(st.data.style)?.hills);

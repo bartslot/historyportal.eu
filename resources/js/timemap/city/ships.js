@@ -86,7 +86,7 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
   S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
   const floor = (shape.floor ??= hullSection(shape));
-  if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.97)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
+  if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
   const flat = N - 2 + Math.max(0, floor.length - 2);
   const ship = S.finish({ type: 'ship' });
   // a sail is one cloth under one light, not a field of facets

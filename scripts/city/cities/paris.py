@@ -66,7 +66,7 @@ def castle(L, W, h, r, th, c=STONE, keep=None):
 # its gate stands across the end of the Rue Saint-Denis, a tower on each side of it
 end, D = C.m(2.34722, 48.85785), 283
 gate = (end[0] - math.sin(math.radians(13)) * 21, end[1] - math.cos(math.radians(13)) * 21)
-C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24) + [dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=19, w=5.4, h=9, face=[f], frame=PALE, fw=0.7, merlon='square', c=STONE) for s, f in ((1, 2), (-1, 0))], 34, c=STONE, on='low')
+C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24) + [dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=19, w=5.4, h=9, face=[f], frame=PALE, fw=0.7, oc='#4d4038', marks=False, merlon='square', c=STONE) for s, f in ((1, 2), (-1, 0))], 34, c=STONE, on='low')
 C.mark('Petit Chatelet', C.m(2.34636, 48.85215), F, castle(24, 22, 19, 4.6, 23), 33, c=STONE, on='low')
 C.mark('The Louvre', C.m(2.33830, 48.86010), F, castle(78, 72, 22, 6, 32, PALE, (7.8, 33)), 46, c=PALE, on='low')
 
