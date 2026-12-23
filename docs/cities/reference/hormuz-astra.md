@@ -55,3 +55,17 @@ Flat roofs, wind catchers, tall minaret and lateen sails suggest Hormuz, but the
 
 - Dense blocks of pale, flat-roofed houses with low parapets and repeated slotted wind catchers.
 - Turquoise water, brown wooden hulls and long angled yards carrying triangular sails.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — Flat white roofs, banded minaret and lateen sails give the harbour a strong Hormuz silhouette, but the royal palace barely stands out, the hills resemble dunes and the masonry lacks the reference’s ink detail.
+
+Three worst visible points
+
+1. On the right-hand shoreline, two square towers flank a short arcade that blends into nearby houses. Expand this into a distinct royal enclosure with an 80–100 m east face, thick pale walls, nine projecting towers distributed around the perimeter and several open courts. Keep the entrance facing the anchorage.
+2. Behind the rooftops, smooth pink ridges run across the skyline in long waves. Break them into uneven rocky crests and cut gullies down the slopes. Add chalk-white salt outcrops, iron-red faces and ochre patches with fine ink lines along exposed edges. Keep slopes bare.
+3. On the left, the minaret has a smooth peach shaft, a plain turquoise stripe and thin ledges. Wrap the shaft in fine staggered brick courses, draw a dark diamond lattice across the glazed band and give both galleries open railings and closely spaced brackets with hatched shadows underneath.

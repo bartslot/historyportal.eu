@@ -54,3 +54,17 @@ Score: 6/10 — Low courtyard houses, twin ramparts and a domed gate suggest Abb
 
 - Mostly one-storey houses with occasional upper rooms, broad open courts, level roofs and low parapets.
 - Two visible wall lines with regularly spaced projecting bastions and a pale gate cupola with no visible tile pattern.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — The double ramparts, domed gate and low courtyard houses fit Abbasid Baghdad, but the sparse palms, barely visible water and closed shopfronts leave the ink-and-wash streetscape looking dry and repetitive.
+
+Three worst visible points
+
+1. Only thin blue strips show between the last rooftops and the wall on either side of the gate bridge. Set the front row of houses back from the ditch to expose continuous turquoise water and a baked-brick bank. Cut a canal through the right-hand blocks and cluster date palms along its banks, with long, arching fronds in place of the scattered short tufts.
+2. Along the main approach, especially at lower left, separate arched doors and small awnings sit flush against solid walls. In Karkh, outside the ditch, recess two short runs of shopfronts on opposite sides of the street. Extend flat roofs over the pavement on square brick piers linked by open arches. Ink the arch edges and hatch the shaded bays behind them.
+3. At upper centre, the pointed gateway reads as a flat brown panel, and the bridge has no distinct raised edges. Recess the opening into a deep outer vault, draw brick courses around the arch and hatch the soffit. Show a strip of sunlit paving through to the small court before the domed main gate. Add low brick parapets along both sides of the bridge.

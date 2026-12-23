@@ -53,3 +53,17 @@ Score: 6/10 — Blue-topped Etemenanki, low courtyard houses and the Euphrates e
 
 - Mostly single-storey houses with flat earth roofs around open courts and occasional upper rooms.
 - Etemenanki left of the bridge road behind the long, towered enclosure wall.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 7/10 — Blue summit, stepped tower beside bridge road and flat-roofed courtyard houses make Babylon recognizable, but heavy roof outlines, sparse palms and a featureless bridge deck weaken the illustrated look.
+
+Three worst visible points
+
+1. Across foreground and middle blocks, thick overlapping brown roof lines dominate pale walls, and thin vertical seams run down blank façades. Suppress shared mesh edges, draw each roof silhouette once in fine dark ink and add short diagonal hatch strokes under parapets and inside shaded courtyards.
+2. Along near riverbank and above foreground roofs at lower left, palms have thin trunks and small star-shaped crowns. Widen mature crowns with layered, arching fronds, taper leaflets toward tips, add overlapping leaf scars to trunks and group low, branching tamarisk shrubs in gaps along bank.
+3. At centre right, bridge looks like a continuous sand-coloured ramp with a row of pale blocks along its left edge. Separate timber deck from brick supports with a dark underside shadow, draw transverse plank joints and add low wooden rails on spaced posts along both edges. Taper upstream ends of exposed piers to points.

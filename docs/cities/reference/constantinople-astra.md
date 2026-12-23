@@ -56,3 +56,18 @@ Score: 6/10 — Paired porticoes and Hagia Sophia’s stepped domes identify the
 
 - Low terracotta roofs with individually drawn curved tiles, varied ridge heights, hips and gables.
 - Tall narrow cypresses on the left and a broad green canopy on the right.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10
+The higher dome left of the Mese, stepped red roofs and cypresses fit Constantinople in 565, but the crowded monumental district and faintly outlined porticoes lose much of the reference’s architectural detail.
+
+Three worst visible points
+
+1. Behind the central arch, tiled houses crowd the tall column, and its top looks like a small cross. Clear the houses around the column south of Hagia Sophia to form the paved Augustaion. Line the square with arcades and crown the column with a bronze rider on horseback.
+2. Along both sides of the Mese, pale columns blend into solid cream strips beneath the roofs. Model separate round shafts with stepped bases and carved capitals, recess shop openings behind them, and ink the column contours and roof edges in dark brown. Keep tile lines finer than these outlines.
+3. The large cream house at lower left and banded block at mid-right have flat window walls with no visible balconies. Add fine horizontal brick joints, narrow stone courses on selected walls and projecting wooden balconies on a few upper floors, with open rails and diagonal timber braces.
