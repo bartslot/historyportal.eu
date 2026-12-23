@@ -21,6 +21,12 @@ wat = C.osm_water(min_area=60)
 C.sea = wat
 C.sea = unary_union(polys(wat, 60)).buffer(0)
 GC = max((g for g, p in C.features('water') if 'Polygon' in g.geom_type and 'Canal Grande' in (p.get('names') or '')), key=lambda g: g.area, default=None)
+if GC is not None:
+    # the canal's edge without today's landing slips and steps: they drew it as a zigzag
+    side = C.sea.difference(GC.buffer(0.3))
+    smooth = GC.buffer(-8).buffer(14).buffer(-6)
+    C.sea = unary_union([side.difference(GC.buffer(5).difference(smooth).difference(side.buffer(-1.5).buffer(1.6))), smooth, side.buffer(-1.5).buffer(8).intersection(GC.buffer(4))]).buffer(0)
+    GC = smooth
 
 # ---- Saint Mark's: the square and what stands on it
 (px0, py0), PL, PW, PB = C.find('^Procuratie Vecchie')
@@ -65,7 +71,7 @@ C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box',
 R0, R1 = C.m(12.33632, 45.43786), C.m(12.33566, 45.43818)
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
-ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=9, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', c=WOOD, road='#d9b98d',
+ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=9, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=6, c=WOOD, road='#d9b98d',
             houses=dict(wide=3.5, deep=4.6, h=3.3, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.2, rc='#b98764', rows=[0.7], shape='rect'))]
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):

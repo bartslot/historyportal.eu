@@ -17,7 +17,7 @@ import { slopeFrame } from './pieces/roofs.js';
 //   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
-//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low]  arches between piers; low: the deck's height at its ends
+//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge]  arches between piers; low: the deck's height at its ends
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
@@ -277,13 +277,19 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       for (let i = 0; i <= k; i++) {
         const c = i * span, a = Math.max(0, c - pier / 2), b = Math.min(L, c + pier / 2);
         for (const [sg, v] of sides) {
-          S.quad(Q(a, sg * hw, bed), Q(b, sg * hw, bed), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), dirOut(v), o.c, 0, MAT.stone);
+          S.quad(Q(a, sg * hw, o.piles ? deck(a) - thick : bed), Q(b, sg * hw, o.piles ? deck(b) - thick : bed), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), dirOut(v), o.c, 0, MAT.stone);
           S.ink(Q(a, sg * hw, deck(a) + par), Q(b, sg * hw, deck(b) + par), 'side');
           if (o.cut && i > 0 && i < k) {   // a cutwater: a wedge up to the springing
             const tip = hw + pier * 0.55, y = o.cuty ?? 1.2;
             for (const [p, e] of [[a, -1], [b, 1]]) { S.quad(Q(p, sg * hw, bed), Q(c, sg * tip, bed), Q(c, sg * tip, y), Q(p, sg * hw, y), [dirOut(v)[0] + e * (fa[0] * ux + fb[0] * uz), 0, dirOut(v)[2] + e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.97), 0, MAT.stone); }
             S.tri(Q(a, sg * hw, y), Q(b, sg * hw, y), Q(c, sg * tip, y), UP, o.c); S.ink(Q(a, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(b, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(c, sg * tip, bed), Q(c, sg * tip, y), 'fine');
           }
+        }
+        if (o.piles) {   // a timber bridge: a row of driven posts under a crossbeam, not a wall
+          const turn = (Math.atan2(uz, ux) * 180) / Math.PI, top = deck(c) - thick * 0.6, mid = (v) => ({ a: o.a0 + ux * c - uz * v, b: o.b0 + uz * c + ux * v, turn, c: o.pc ?? dim(o.c, 0.82) });
+          for (let q = 0; q < o.piles; q++) make.box({ ...mid(-hw + 0.7 + ((o.w - 1.4) * q) / (o.piles - 1)), la: 0.55, lb: 0.55, y0: 0, y1: top });
+          make.box({ ...mid(0), la: 0.7, lb: o.w, y0: top - 0.55, y1: top });
+          continue;
         }
         for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
       }

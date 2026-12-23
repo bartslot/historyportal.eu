@@ -156,7 +156,12 @@ class City:
                                **{'from': frm, 'to': to}, city_look=dict(parts=parts, heightScale=tall, **({'c': c} if c else {})),
                                **({'view': view} if view else {}), **({'from_zoom': from_zoom} if from_zoom else {}), accuracy=note))
 
-    def view(self, at, look=None, zoom=18.6, pitch=74, bearing=None, name=None, fov=None):
+    def view(self, at, look=None, zoom=18.6, pitch=74, bearing=None, name=None, fov=None, wide=None):
+        # wide: a wider lens on the same spot (1.16 for a start view: air over the towers, whatever stands in the corners)
+        wide = wide or (1.16 if name == 'hero' else 1)
+        if wide != 1:
+            f = math.tan(math.radians((fov or 36.87) / 2))
+            fov, zoom = round(math.degrees(2 * math.atan(f * wide)), 1), round(zoom - math.log2(wide), 2)
         p = dict(kind='view', zoom=zoom, pitch=pitch)
         if name:
             p['name'] = name

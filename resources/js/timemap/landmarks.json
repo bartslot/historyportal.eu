@@ -219,10 +219,10 @@
      29.9007832,
      31.1983378
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 79.6,
     "bearing": 330.2,
-    "fov": 27
+    "fov": 31.1
    },
    "city": "alexandria"
   },
@@ -347,9 +347,10 @@
      44.4160292,
      32.5349386
     ],
-    "zoom": 18.95,
+    "zoom": 18.74,
     "pitch": 79,
-    "bearing": 77
+    "bearing": 77,
+    "fov": 42.3
    },
    "city": "babylon"
   },
@@ -478,9 +479,10 @@
      44.3237618,
      33.3383509
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 77.5,
-    "bearing": 52
+    "bearing": 52,
+    "fov": 42.3
    },
    "city": "baghdad"
   },
@@ -691,9 +693,10 @@
      31.2615769,
      30.0503504
     ],
-    "zoom": 19.05,
+    "zoom": 18.84,
     "pitch": 79.5,
-    "bearing": 199
+    "bearing": 199,
+    "fov": 42.3
    },
    "city": "cairo"
   },
@@ -800,9 +803,10 @@
      10.3250019,
      36.8481132
     ],
-    "zoom": 17.75,
-    "pitch": 66,
-    "bearing": 165.6
+    "zoom": 17.39,
+    "pitch": 71,
+    "bearing": 165.6,
+    "fov": 42.3
    },
    "city": "carthage"
   },
@@ -1089,9 +1093,10 @@
      28.9767961,
      41.0081634
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 78.5,
-    "bearing": 95.4
+    "bearing": 95.4,
+    "fov": 42.3
    },
    "city": "constantinople"
   },
@@ -1363,9 +1368,10 @@
      -4.7805867,
      37.8801147
     ],
-    "zoom": 18.75,
+    "zoom": 18.54,
     "pitch": 76,
-    "bearing": 157.0
+    "bearing": 157.0,
+    "fov": 42.3
    },
    "city": "cordoba"
   },
@@ -1731,10 +1737,10 @@
      11.2532,
      43.7682
     ],
-    "zoom": 18.0,
+    "zoom": 17.79,
     "pitch": 71,
     "bearing": 22,
-    "fov": 46
+    "fov": 52.4
    },
    "city": "florence"
   },
@@ -1912,9 +1918,10 @@
      56.4574198,
      27.0939855
     ],
-    "zoom": 18.8,
+    "zoom": 18.59,
     "pitch": 78,
-    "bearing": 280.9
+    "bearing": 280.9,
+    "fov": 42.3
    },
    "city": "hormuz"
   },
@@ -2225,9 +2232,10 @@
      51.6773539,
      32.6583529
     ],
-    "zoom": 18.5,
+    "zoom": 18.29,
     "pitch": 78.5,
-    "bearing": 169.0
+    "bearing": 169.0,
+    "fov": 42.3
    },
    "city": "isfahan"
   },
@@ -2967,10 +2975,10 @@
      2.346895,
      48.8533287
     ],
-    "zoom": 18.95,
+    "zoom": 18.89,
     "pitch": 79.6,
     "bearing": 97,
-    "fov": 58
+    "fov": 59.9
    },
    "city": "paris"
   },
@@ -3001,6 +3009,7 @@
       "parapet": 0.9,
       "thick": 0.5,
       "shape": "beam",
+      "piles": 6,
       "c": "#c39a6b",
       "road": "#d9b98d",
       "houses": {
@@ -3128,9 +3137,10 @@
      12.33604,
      45.43866
     ],
-    "zoom": 19.3,
+    "zoom": 19.09,
     "pitch": 77,
-    "bearing": 183.2
+    "bearing": 183.2,
+    "fov": 42.3
    },
    "city": "venice"
   },
@@ -3254,10 +3264,10 @@
      29.9007832,
      31.1983378
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 79.6,
     "bearing": 330.2,
-    "fov": 27
+    "fov": 31.1
    },
    "ships": [
     {
@@ -3348,9 +3358,10 @@
      44.4160292,
      32.5349386
     ],
-    "zoom": 18.95,
+    "zoom": 18.74,
     "pitch": 79,
-    "bearing": 77
+    "bearing": 77,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3375,9 +3386,10 @@
      44.3237618,
      33.3383509
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 77.5,
-    "bearing": 52
+    "bearing": 52,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3402,9 +3414,10 @@
      31.2615769,
      30.0503504
     ],
-    "zoom": 19.05,
+    "zoom": 18.84,
     "pitch": 79.5,
-    "bearing": 199
+    "bearing": 199,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3429,9 +3442,10 @@
      10.3250019,
      36.8481132
     ],
-    "zoom": 17.75,
-    "pitch": 66,
-    "bearing": 165.6
+    "zoom": 17.39,
+    "pitch": 71,
+    "bearing": 165.6,
+    "fov": 42.3
    },
    "ships": [
     {
@@ -3522,9 +3536,10 @@
      28.9767961,
      41.0081634
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 78.5,
-    "bearing": 95.4
+    "bearing": 95.4,
+    "fov": 42.3
    },
    "ships": [
     {
@@ -3583,9 +3598,10 @@
      -4.7805867,
      37.8801147
     ],
-    "zoom": 18.75,
+    "zoom": 18.54,
     "pitch": 76,
-    "bearing": 157.0
+    "bearing": 157.0,
+    "fov": 42.3
    },
    "ships": [
     {
@@ -3628,10 +3644,10 @@
      11.2532,
      43.7682
     ],
-    "zoom": 18.0,
+    "zoom": 17.79,
     "pitch": 71,
     "bearing": 22,
-    "fov": 46
+    "fov": 52.4
    },
    "ships": [
     {
@@ -3682,9 +3698,10 @@
      56.4574198,
      27.0939855
     ],
-    "zoom": 18.8,
+    "zoom": 18.59,
     "pitch": 78,
-    "bearing": 280.9
+    "bearing": 280.9,
+    "fov": 42.3
    },
    "ships": [
     {
@@ -3799,9 +3816,10 @@
      51.6773539,
      32.6583529
     ],
-    "zoom": 18.5,
+    "zoom": 18.29,
     "pitch": 78.5,
-    "bearing": 169.0
+    "bearing": 169.0,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3826,10 +3844,10 @@
      2.346895,
      48.8533287
     ],
-    "zoom": 18.95,
+    "zoom": 18.89,
     "pitch": 79.6,
     "bearing": 97,
-    "fov": 58
+    "fov": 59.9
    },
    "ships": [
     {
@@ -3944,9 +3962,10 @@
      12.33604,
      45.43866
     ],
-    "zoom": 19.3,
+    "zoom": 19.09,
     "pitch": 77,
-    "bearing": 183.2
+    "bearing": 183.2,
+    "fov": 42.3
    },
    "ships": [
     {

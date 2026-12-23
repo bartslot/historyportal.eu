@@ -99,6 +99,27 @@ C.add(town, kind='extent')
 C.block(town, floors_min=1, floors_max=2, shops=False)
 for b, s in ((bw - 9, -1), (be + 9, 1)):
     C.row([at(a0 + 14, b), at(a1 - 14, b)], 15, 'plane', 11, 0.8)
+# the square as Chardin saw it: a stone water channel before the trees, traders' tents, the marble polo goals and the tall mast
+n = 11
+for b, s in ((bw, -1), (be, 1)):
+    for i in range(n):
+        u0, u1 = a0 + 18 + (a1 - a0 - 36) * i / n, a0 + 18 + (a1 - a0 - 36) * (i + 1) / n
+        L = u1 - u0
+        C.mark(f'Channel of the square {b > mid} {i + 1}', at((u0 + u1) / 2, b + s * 15.5), B, [dict(t='box', b=q * 1.6, la=L, lb=0.7, y0=0, y1=0.55, c=PALE) for q in (-1, 1)] + [dict(t='flat', la=L, lb=2.6, y=0.3, c='#93c3c9', inked=False)], 0.6, c=PALE, on='low', grow=0.1)
+tents = ['#f6e9cd', '#f1dcb4', '#e2b08c', '#f8efdc', '#a9c3bd']
+for i in range(125):
+    a = a0 + 60 + C.rng.random() * (a1 - a0 - 130)
+    b = mid + C.rng.choice([-1, 1]) * (wide / 2 - 24 - abs(C.rng.gauss(0, 15)))
+    p = Point(*at(a, b))
+    if any(p.distance(g) < 5.5 for g in C.taken) or abs(b - mid) < 16:
+        continue
+    r, c = C.rng.uniform(2.0, 3.0), C.rng.choice(tents)
+    kind = [dict(t='cyl', r=r * 0.94, n=8, y0=0, y1=1.7, c=c), dict(t='cone', r=r * 1.12, n=8, y0=1.7, h=1.9, c=c)] if C.rng.random() < 0.5 else [dict(t='box', a=x * r * 0.9, b=y * r * 0.7, la=0.18, lb=0.18, y0=0, y1=2.3, c='#9a6f47') for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=r * 2.1, lb=r * 1.7, y0=2.25, y1=2.4, c=c), dict(t='box', la=r * 1.5, lb=r * 0.7, y0=0, y1=0.9, c='#c79a6a')]
+    C.mark(f'Tent {i + 1}', (p.x, p.y), B + C.rng.uniform(-14, 14), kind, 4, c=c, on='low')
+for a in (a0 + 42, a1 - 42):
+    for s in (-1, 1):
+        C.mark(f'Polo goal {a > a0 + 99} {s}', at(a, mid + s * 3.7), B, [dict(t='cyl', r=0.75, r1=0.6, n=8, y0=0, y1=3.2, c=PALE)], 3.2, c=PALE, on='low')
+C.mark('Mast of the archers', at((a0 + a1) / 2 + 30, mid), B, [dict(t='box', la=2, lb=2, y0=0, y1=0.8, c=PALE), dict(t='cyl', r=0.35, r1=0.2, n=8, y0=0.8, y1=26, c='#a97f55')], 26, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='hero')

@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Historic cities preview</title>
 <style>html,body{margin:0;height:100%;background:#f6f1e4;font:14px system-ui}#m{position:absolute;inset:0}
-#bar{position:absolute;left:12px;top:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 48px)}
+#bar{position:absolute;left:12px;bottom:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 48px)}
 button{font:inherit;padding:4px 10px}</style></head>
 <body><div id="m"></div><div id="bar"></div>
 <script type="module">
@@ -16,6 +16,10 @@ const yearOf = (c) => c.year ?? 210
 const lm = renderLessonMap(document.getElementById('m'), { interactive: true, year: first ? yearOf(first) : 210, camera: first ? { center: mid(first), zoom: 10 } : { center: [24, 38], zoom: 3.6 } })
 window.lm = lm
 const bar = document.getElementById('bar')
+// the far map of this preview shows every city's sign at once; a lesson's map shows those of its own year
+let all = !first
+const allSigns = () => { all = true }
+setInterval(() => { if (all) lm.landmarks?.setYear(NaN) }, 1500)
 const views = {}
 async function view(c) {
   if (c.view) return c.view
@@ -23,12 +27,13 @@ async function view(c) {
   return (views[c.id] ??= p.views?.hero || p.view)
 }
 async function go(c) {
+  all = false
   lm.setYear(yearOf(c))
   const v = await view(c)
   lm.map.setVerticalFieldOfView(v.fov ?? 36.87)
   lm.map.flyTo({ ...v, zoom: Math.min(viewZoom(v, lm.map), lm.map.getMaxZoom()), duration: 9000 })
 }
-const far = document.createElement('button'); far.textContent = 'Far'; far.onclick = () => lm.map.flyTo({ center: [24, 38], zoom: 3.6, pitch: 0, bearing: 0, duration: 4000 }); bar.append(far)
+const far = document.createElement('button'); far.textContent = 'Far'; far.onclick = () => { allSigns(); lm.map.flyTo({ center: [24, 38], zoom: 3.6, pitch: 0, bearing: 0, duration: 4000 }) }; bar.append(far)
 for (const c of cities) { const b = document.createElement('button'); b.textContent = `${c.name || c.id}${c.year ? ` ${c.year < 0 ? -c.year + ' BC' : c.year}` : ''}`; b.onclick = () => go(c); bar.append(b) }
 window.goCity = (id) => go(cities.find((c) => c.id === id))
 </script></body></html>

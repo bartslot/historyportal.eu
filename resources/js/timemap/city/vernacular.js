@@ -307,10 +307,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const c = [cx, cz], inner = poly.map((p) => scaleTo(p, c, courtK));
     const hy = top, wy = tiled ? top - Math.min(1.6, (1 - courtK) * Math.min(width, depth) * 0.5 * 0.3) : top;
     const inW = inner.map((p, i) => wallOf(p, inner[(i + 1) % n], i, -sign));
+    // the eaves' corner: where the two overhangs meet, one point for both slopes (each wall's own left a crack down the hip)
+    const eave = (i) => {
+      const u = walls[(i + n - 1) % n], w = walls[i], a = over(u.i, 0.25), b = over(i, 0.25), dot = u.out[0] * w.out[0] + u.out[2] * w.out[2], k = 1 - dot * dot;
+      if (k < 0.05) return w.at(0, hy + 0.1, b);
+      const p = (a - b * dot) / k, q = (b - a * dot) / k;
+      return [poly[i][0] + u.out[0] * p + w.out[0] * q, hy + 0.1, poly[i][1] + u.out[2] * p + w.out[2] * q];
+    };
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, A = [poly[i][0], hy, poly[i][1]], B = [poly[j][0], hy, poly[j][1]], C = [inner[j][0], wy, inner[j][1]], Dd = [inner[i][0], wy, inner[i][1]];
       if (tiled) {
-        const o = over(i, 0.25), w = walls[i], A2 = w.at(0, hy + 0.1, o), B2 = w.at(w.len, hy + 0.1, o), fr = slopeFrame(Dd, C, A2);
+        const o = over(i, 0.25), w = walls[i], A2 = eave(i), B2 = eave(j), fr = slopeFrame(Dd, C, A2);
         S.fan([Dd, C, B2, A2], UP, tf, 0, MAT.roof, [Dd, C, B2, A2].map((p) => fr.uv(p)));
         S.ink(A2, B2, i === street ? 'eave' : 'side'); S.ink(A2, Dd, 'ridge'); S.ink(C, Dd, 'side');
       } else {

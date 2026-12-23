@@ -869,6 +869,8 @@ export function renderLessonMap (el, opts = {}) {
   const api = {
     map,
     setYear,
+    /** The 3D landmarks layer once it is on the map (map-landmarks.js), or null. */
+    get landmarks () { return landmarks },
     /** The linked territory's look (config.territory), applied in place. */
     setTerritoryLook: (stored) => { look = territoryLook(stored); paintTerritory() },
     /** The timeline's Territory row at the playhead: { fill, border } 0..1, and/or { year }. */
