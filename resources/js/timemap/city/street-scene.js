@@ -8,7 +8,7 @@ import { buildTombsSteps } from './tombs.js';
 import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
-import { createPiecePool, place } from './pieces/geometry.js';
+import { createPiecePool, place, RECORD } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
@@ -55,6 +55,8 @@ export const RING_MERGE = 12;
  *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
 export const TREE_NEAR = 65;
 export const TREE_MID = 120;
+/** ... of the trees sown by plant.py this near: they stand by the hundred, and those further off are small in the picture. */
+const SOWN_MID = 85;
 export { PLANT_SEEDS };
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
 export const TREE_BEHIND = 40;
@@ -741,6 +743,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let kitIn = false;
   const WHITE = { r: 1, g: 1, b: 1 };
   // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
+  const sownTown = (data.trees ?? []).some((t) => t.sown);
   const fillTrees = (view = null) => {
     if (!kitIn) return;
     const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
@@ -758,12 +761,14 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (view && !t.set && i % 3 !== 0 && Math.hypot(tx - view.eye[0], tz - view.eye[1]) > TREE_THIN) return;
       const sp = treeSpecies(t.species);
       const d = view ? Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
-      const level = d < TREE_NEAR ? 0 : d < TREE_MID || (view && t.set && d < TREE_THIN) ? 1 : 2;
-      const key = `${sp}-${i % PLANT_SEEDS[sp][level]}-${level}`;
+      const level = d < TREE_NEAR ? 0 : d < (t.sown ? SOWN_MID : TREE_MID) || (view && t.set && d < TREE_THIN) ? 1 : 2;
+      const key = `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;   // each shape in sight is a draw call: where trees were sown, one shape does
       const k = Math.max(1, t.height_m || 10);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
       place(lists[key], [tx, t.y, tz], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
     });
+    // a few trees at the middle distance join those drawn in full, where there are any: a call less for a few triangles more
+    if (sownTown) for (const sp of ['cypress', ...species]) { const full = lists[`${sp}-0-0`], mid = lists[`${sp}-0-1`]; if (full?.length && mid?.length && mid.length <= 14 * RECORD) full.push(...mid.splice(0)); }
     for (const key of Object.keys(lists)) treePools[key].fill([lists[key]]);
   };
   const applyKit = () => {
@@ -946,7 +951,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let treeNo = 0;
   for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
-    const t = { x, z, lng: src.lng, lat: src.lat, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
+    const t = { x, z, lng: src.lng, lat: src.lat, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set, sown: !!src.sown };
     if (treeNo++ >= farFrom) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
@@ -967,7 +972,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   if (streets) group.add(streets);
   yield;
   // the water, its quays and its banks close by (shore-mesh.js), over the map's own; Rome's river is out of sight of its plan
-  const shore = style && opts.water ? yield* shoreMeshSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style) : null;
+  const shore = style && opts.water ? yield* shoreMeshSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style, opts.ships ?? []) : null;
   if (shore) group.add(shore);
   yield;
   /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
@@ -994,7 +999,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
       farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0) + (shore?.visible ? 1 : 0),
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0) + (shore?.visible ? shore.userData.calls : 0),
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };

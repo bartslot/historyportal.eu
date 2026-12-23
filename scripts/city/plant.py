@@ -3,7 +3,7 @@
 
   python3 scripts/city/plant.py [<city> ...]       (none: every city in RULES)
 
-The town's own species (its source, C.trees) in the open yards, thickest where its first view looks, on its open river banks
+The town's own species (its source, C.trees) on the town's open ground, thickest where its first view looks, on its open river banks
 and loosely in the country round it. Which tree stood where is not known: every one is invented, as the houses are. The rule
 of no-overlap.js holds: no crown over a roof, no trunk in a building, a street, a square or the water. Sown trees carry
 `sown: 1`; a second run takes them out and sows them again, the same ones (seeded). Needs shapely.
@@ -23,21 +23,22 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 # plants.js CROWN_REACH: the crown's reach as a share of the height (broadleaf: the widest of those it is drawn as)
 REACH = dict(palm=0.2, sycamore=0.26, cypress=0.08, olive=0.2, broadleaf=0.22, poplar=0.06, plane=0.2, orange=0.18, tamarisk=0.18, pine=0.2)
 HEIGHT = dict(palm=(9, 15), sycamore=(8, 11.5), cypress=(10, 15), olive=(4.5, 6.5), broadleaf=(7.5, 12.5), poplar=(13, 18), plane=(11, 16), orange=(3.6, 5), tamarisk=(4, 6), pine=(10, 15))
-# yard: weights in the yards; seen / rest: trees per 100 m2 of yard in the first view's reach and elsewhere; bank: weights on
+# yard: weights on the open ground; seen / rest: how readily they stand in the first view's reach and elsewhere; bank: weights on
 # the open banks, every so many metres; walls: the walled bank (styles.js banks), left bare; land: trees in the country round it
 RULES = {
-    'cairo': dict(yard=dict(palm=6, sycamore=4), seen=0.9, rest=0.25, land=(dict(palm=8, sycamore=1), 120)),
-    'florence': dict(yard=dict(cypress=5, olive=3, broadleaf=3), seen=0.8, rest=0.2, bank=(dict(broadleaf=5, poplar=0, olive=1), 21), land=(dict(cypress=5, olive=5), 140),
+    'cairo': dict(yard=dict(palm=6, sycamore=4), seen=1.0, rest=0.12, land=(dict(palm=8, sycamore=1), 120)),
+    'florence': dict(yard=dict(cypress=5, olive=3, broadleaf=4), seen=1.0, rest=0.12, bank=(dict(broadleaf=5, poplar=0, olive=1), 21), land=(dict(cypress=5, olive=5), 140),
                      walls=[[(11.2607, 43.7660), (11.25885, 43.76685), (11.25345, 43.76844), (11.2511, 43.76955), (11.24795, 43.77045), (11.2465, 43.7710)]]),
-    'paris': dict(yard=dict(broadleaf=7, poplar=2), seen=0.8, rest=0.2, bank=(dict(broadleaf=5, poplar=3), 24), land=(dict(broadleaf=6, poplar=3), 90),
+    'paris': dict(yard=dict(broadleaf=7, poplar=2), seen=0.7, rest=0.12, bank=(dict(broadleaf=5, poplar=3), 24), land=(dict(broadleaf=6, poplar=3), 90),
                   walls=[[(2.3466, 48.85745), (2.3440, 48.8583), (2.3412, 48.8591)], [(2.3436, 48.8540), (2.3418, 48.8552), (2.3402, 48.8563)]]),
-    'constantinople': dict(yard=dict(cypress=5, broadleaf=4), seen=0.7, rest=0.15, land=(dict(cypress=4, olive=2, broadleaf=3), 60)),
-    'cordoba': dict(yard=dict(orange=4, palm=3, cypress=3), seen=0.7, rest=0.15, bank=(dict(broadleaf=1, poplar=2), 26)),
-    'alexandria': dict(yard=dict(palm=6, sycamore=2), seen=0.7, rest=0.2),
-    'baghdad': dict(yard=dict(palm=9, broadleaf=1), seen=0.7, rest=0.15, bank=(dict(palm=1), 14)),
-    'babylon': dict(yard=dict(palm=8, tamarisk=2), seen=0.6, rest=0.1, bank=(dict(palm=3, tamarisk=2), 14)),
+    'constantinople': dict(yard=dict(cypress=5, broadleaf=4), seen=0.7, rest=0.08, land=(dict(cypress=4, olive=2, broadleaf=3), 60)),
+    'cordoba': dict(yard=dict(orange=4, palm=3, cypress=3), seen=0.7, rest=0.08, bank=(dict(broadleaf=1, poplar=2), 26)),
+    'alexandria': dict(yard=dict(palm=6, sycamore=2), seen=0.7, rest=0.1),
+    'baghdad': dict(yard=dict(palm=9, broadleaf=1), seen=0.7, rest=0.08, bank=(dict(palm=1), 14)),
+    'babylon': dict(yard=dict(palm=8, tamarisk=2), seen=0.6, rest=0.06, bank=(dict(palm=3, tamarisk=2), 14)),
 }
 NEAR_EYE, SEEN, GAP = 24, 320, 5.0
+OPEN = (130, 17)      # the first view's own street: this far ahead and to each side no tree is sown into it
 
 
 def pick(rng, w):
@@ -71,7 +72,8 @@ def sow(plan, water, rule, seed=5):
     def plant(x, y, sp, gap=GAP):
         h = round(rng.uniform(*HEIGHT[sp]), 1)
         p = Point(x, y)
-        if math.hypot(x - ex, y - ey) < NEAR_EYE or near(x, y, gap) or off.contains(p):
+        ahead_m, side_m = (x - ex) * fx + (y - ey) * fy, abs((x - ex) * fy - (y - ey) * fx)
+        if (ahead_m < OPEN[0] and side_m < OPEN[1]) or math.hypot(x - ex, y - ey) < NEAR_EYE or near(x, y, gap) or off.contains(p):
             return False
         crown = p.buffer(h * REACH[sp] + 0.35)
         if any(solid[i].intersects(crown) for i in tree.query(crown)):
@@ -85,7 +87,8 @@ def sow(plan, water, rule, seed=5):
         r = math.hypot(dx, dy)
         return r < SEEN and dx * fx + dy * fy > 0.72 * r
 
-    yards = unary_union([geo(plan.get('yards')), geo(plan.get('rough'))])
+    # all the ground the town leaves open, not only the yards the plan names: the strips along a bank and a lane's wide corners too
+    yards = unary_union(solid).buffer(14).buffer(-9).union(geo(plan.get('yards'))).difference(unary_union([paved, wet.buffer(4)] + solid))
     for g in getattr(yards, 'geoms', [yards]):
         if g.is_empty:
             continue
