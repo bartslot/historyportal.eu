@@ -16,7 +16,8 @@ Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest
    - `C.osm_streets(...)` keeps today's streets that still lie on the old ones, `C.grid`, `C.quarters` and `C.street` lay the others;
    - `C.sea` and `C.river` are the water of its year, `C.bridges` and `C.span` cross it, `C.ships` float on it (each is moved until
      its whole length lies free of banks, bridges and other ships);
-   - `C.view(..., name='hero')` is where a click lands, `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
+   - `C.view(..., name='hero')` is the review loop's camera (its shots read `views.hero`) and where a click lands; a
+     `name='start'` view, if there is one, is where a click lands instead (`street-scene.js` `startView`), `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
      is right for.
 3. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
    where streets were not paved), the hills on its horizon, its trees, and how full the town round the plan is (`far.dense`).
@@ -95,6 +96,17 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   (`dem-sampler.js` `coarser`), never from the origin's. A named tomb's facing in AD 210 is `face`/`frieze` in plan.json
   (travertine, marble, brick, peperino; set in `rome_lanciani_trace.py`); the rest draw theirs at random. The map builds a
   chunk of tombs only once the eye is within 1.2 km of it (`tombs.js` `BUILD_AHEAD_M`), one chunk a frame.
+- Rome's start view (12-23): a click on Rome lands on `views.start`, the hero's eye (19.6 m up, same bearing) lifted from
+  pitch 74.4 to 77 (zoom 19.98 to 19.72, the centre moved on along the view so the eye stays put): the start street is still
+  the subject and the Colosseum is whole in frame. `views.hero` is untouched, because the review loop shoots it. Both cost the
+  same: 45 draw calls and 446,009 triangles at 1672 x 941. Set in `rome_lanciani_trace.py` (`START`); `?view=hero` in
+  `tmp-review/colosseum/index.html` flies to the hero itself.
+- Roofs (12-23): a slope's tile rows are laid from its longest piece of eave (`house-kit.js` `slopeBase`), never from an edge
+  shorter than `SAME_CORNER` (1 mm). `roofFaces` drops a corner that stands twice in a slope's ring (`dedupeRing`), and
+  `roofOn` the same in the lot's ring (`dedupeCorners`): such an edge gave tile rows up to 46 degrees off the eave. A lot with
+  a reflex corner is roofed in two convex parts cut along that corner's bisector (`splitConvex(ring, { valley: true })`), so
+  the two slopes meet in a valley; the old cut, the arriving edge carried on, left a trough and an untiled step (lot B1232,
+  the strip left of the start street). `vernacular.js` keeps the old cut. Checks: `city/__tests__/roof-fit.test.js`.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
 - Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
   from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
