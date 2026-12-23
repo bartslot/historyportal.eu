@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import catalogue from '../../landmarks.json';
 import { DRESS, looksOf } from '../dress.js';
-import { bodyNormals, peopleOf, whereIs } from '../people.js';
+import { FAR_M, MOST, bodyNormals, inView, peopleOf, shareAt, whereIs } from '../people.js';
 
 const root = resolve(import.meta.dirname, '../../../../../public/map-cities');
 const index = JSON.parse(readFileSync(resolve(root, 'people/people.json'), 'utf8'));
@@ -81,4 +81,20 @@ it('those on a bridge walk on its deck', () => {
 
 it('every town with people has a file to go by', () => {
   for (const id of Object.keys(DRESS)) expect(existsSync(resolve(root, id, 'walks.json')), id).toBe(true);
+});
+
+describe('the crowd in view', () => {
+  const walks = JSON.parse(readFileSync(resolve(root, 'rome', 'walks.json'), 'utf8'));
+  const looks = looksOf('rome', seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3));
+  it('comes nearest first and thins out down the street', () => {
+    const seen = inView(people, [0, 0], 14, [-1, 0], 40);
+    expect(seen.length).toBeGreaterThan(30);
+    seen.forEach((o, i) => { if (i) expect(o.d).toBeGreaterThanOrEqual(seen[i - 1].d); expect(o.d).toBeLessThanOrEqual(FAR_M); expect(o.grown).toBeGreaterThanOrEqual(0); });
+    expect(shareAt(20)).toBe(1);
+    expect(shareAt(300)).toBeLessThan(0.2);
+  });
+  it('stays under 150,000 triangles, line and shadow included', () => {
+    const [near, light] = ['near', 'far'].map((k) => Math.max(...Object.values(index.kinds).map((b) => b[k])));
+    expect(MOST.near * (near * 2 + 2) + MOST.light * (light * 2 + 2) + MOST.flat * 2).toBeLessThan(150000);
+  });
 });

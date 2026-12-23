@@ -6,12 +6,17 @@ import { looksOf } from './dress.js';
 // place in every frame lies in a texture, so a person is one instance and the graphics card moves the legs. They go round
 // the walks of public/map-cities/<city>/walks.json (scripts/city/walks.py), dressed by dress.js, in the town's own wash and
 // with a pen line round them. Where somebody is follows from the clock alone: nothing is simulated, nothing piles up.
+// The whole crowd is four draw calls: the nearest in full, the next in a light body, the rest as flat drawn figures, and the
+// shadows. The bodies share one set of textures, and a corner looks up its own place (gl_VertexID), so one call draws all four.
 
 export const PEOPLE_URL = '/map-cities/people';
-/** Metres from the eye: the full body up to here, the light one to the second, nobody beyond. */
-export const NEAR_M = 45, FAR_M = 420;   // at 45 m a person is some 33 px tall, at 420 m 4; to 150 m the full bodies were half of all triangles on screen
-const MOST = 700;          // of one body at once
-const LOOKS = 96;
+/** Metres from the eye: the full body up to here, the light one to the second, a flat figure to the third, nobody beyond. */
+export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
+/** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. */
+export const MOST = { near: 16, light: 100, flat: 600 };
+/** The share of the people drawn at `d` metres: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. */
+export const shareAt = (d) => Math.min(1, 55 / Math.max(d, 1));
+const LOOKS = 96, LIST_W = 1024;
 
 let stuff = null;          // the bodies, once for all towns
 
@@ -43,38 +48,55 @@ async function loadBodies() {
     fetch(`${PEOPLE_URL}/people.json`).then((r) => { if (!r.ok) throw new Error(`people.json ${r.status}`); return r.json(); }),
     fetch(`${PEOPLE_URL}/people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer(); }),
   ]);
-  const frames = index.frames * 2, bodies = {};
-  for (const [name, k] of Object.entries(index.kinds)) {
+  const frames = index.frames * 2, kinds = Object.entries(index.kinds), bodies = {}, u = index.unit_m;
+  const wide = kinds.reduce((n, [, k]) => n + k.verts, 0);           // all corners side by side, a row a frame
+  const place = new Uint16Array(wide * frames * 4), normal = new Uint8Array(wide * frames * 4);
+  const corners = { near: [], light: [] };                           // per body: which corner, its part and slot, packed
+  let base = 0;
+  for (const [n, [name, k]] of kinds.entries()) {
     const pos = new Int16Array(bin, k.pos, k.verts * frames * 3), tri = new Uint16Array(bin, k.tri, k.near * 3);
-    const half = new Uint16Array(k.verts * frames * 4), u = index.unit_m;
-    for (let i = 0, n = k.verts * frames; i < n; i++) for (let j = 0; j < 3; j++) half[i * 4 + j] = THREE.DataUtils.toHalfFloat(pos[i * 3 + j] * u);
-    await pause();
-    const normal = bodyNormals(pos, tri, k.verts, frames);
-    const tex = (data, type) => { const t = new THREE.DataTexture(data, k.verts, frames, THREE.RGBAFormat, type); t.needsUpdate = true; return t; };
-    const what = new Float32Array(k.verts * 2), part = new Uint8Array(bin, k.part, k.verts), slot = new Uint8Array(bin, k.slot, k.verts);
-    for (let i = 0; i < k.verts; i++) { what[i * 2] = part[i]; what[i * 2 + 1] = slot[i]; }
-    bodies[name] = { ...k, place: tex(half, THREE.HalfFloatType), normal: tex(normal, THREE.UnsignedByteType), what: new THREE.BufferAttribute(what, 2), nearTri: new THREE.BufferAttribute(tri, 1), farTri: new THREE.BufferAttribute(new Uint16Array(bin, k.far_tri, k.far * 3), 1) };
+    const own = bodyNormals(pos, tri, k.verts, frames);
+    for (let f = 0; f < frames; f++) {
+      for (let v = 0; v < k.verts; v++) for (let j = 0; j < 3; j++) place[(f * wide + base + v) * 4 + j] = THREE.DataUtils.toHalfFloat(pos[(f * k.verts + v) * 3 + j] * u);
+      normal.set(own.subarray(f * k.verts * 4, (f + 1) * k.verts * 4), (f * wide + base) * 4);
+    }
+    const part = new Uint8Array(bin, k.part, k.verts), slot = new Uint8Array(bin, k.slot, k.verts), from = base;
+    const pack = (t) => Uint32Array.from(t, (v) => (from + v) | (part[v] << 16) | (slot[v] << 20));
+    corners.near.push(pack(tri)); corners.light.push(pack(new Uint16Array(bin, k.far_tri, k.far * 3)));
+    bodies[name] = { ...k, n };
+    base += k.verts;
     await pause();
   }
-  return { index, bodies };
+  const tex = (data, w, h, format, type) => { const t = new THREE.DataTexture(data, w, h, format, type); t.needsUpdate = true; return t; };
+  const listOf = (lists) => {
+    const from = lists.map((_, k) => lists.slice(0, k).reduce((n, l) => n + l.length, 0)), all = lists.reduce((n, l) => n + l.length, 0);
+    const data = new Uint32Array(LIST_W * Math.ceil(all / LIST_W));
+    lists.forEach((l, k) => data.set(l, from[k]));
+    const t = tex(data, LIST_W, data.length / LIST_W, THREE.RedIntegerFormat, THREE.UnsignedIntType);
+    t.internalFormat = 'R32UI';
+    return { list: t, runs: lists.map((l, k) => new THREE.Vector2(from[k], l.length)), longest: Math.max(...lists.map((l) => l.length)) };
+  };
+  return { index, bodies, place: tex(place, wide, frames, THREE.RGBAFormat, THREE.HalfFloatType), normal: tex(normal, wide, frames, THREE.RGBAFormat, THREE.UnsignedByteType), near: listOf(corners.near), light: listOf(corners.light) };
 }
 
 const VERT = /* glsl */`
 precision highp float;
 precision highp sampler2D;
-attribute vec2 aWhat;      // part, slot
+precision highp usampler2D;
 attribute vec4 iAt;        // x, y, z, the way they face
-attribute vec4 iLook;      // clip frame (0..), clip (0 walks, 1 stands), look, height
+attribute vec4 iLook;      // clip frame (0..), clip (0 walks, 1 stands) + 2 x body, look, height
+uniform usampler2D uList;  // the corners of every triangle of every body: corner, part, slot
+uniform vec2 uRuns[4];     // where a body's begin, and how many
+uniform int uLongest;
 uniform sampler2D uPlace;
 uniform sampler2D uNormal;
 uniform sampler2D uLooks;
 uniform float uFrames;
 uniform float uRise;
 uniform vec3 uEye;
-#ifdef PEN
 uniform vec2 uResolution;
 uniform float uPenPx;
-#endif
+varying float vPen;
 varying vec3 vCol;
 varying vec3 vN;
 varying vec3 vP;
@@ -83,19 +105,28 @@ varying float vPart;
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
-  vPart = aWhat.x; vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vec3(0.0); vW = 1.0;
-  if (((worn >> int(aWhat.y + 0.5)) & 1) == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
+  int body = int(iLook.y * 0.5 + 0.01), corner = gl_VertexID;
+  vPen = corner >= uLongest ? 1.0 : 0.0;
+  if (vPen > 0.5) corner -= uLongest;
+  vec2 run = uRuns[body];
+  if (corner >= int(run.y)) { vPart = 0.0; vCol = vN = vP = vec3(0.0); vW = 1.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  corner += int(run.x);
+  uint packed_ = texelFetch(uList, ivec2(corner & 1023, corner >> 10), 0).r;
+  int v = int(packed_ & 65535u), part = int((packed_ >> 16) & 15u), slot = int(packed_ >> 20);
+  vPart = float(part); vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vec3(0.0); vW = 1.0;
+  if (((worn >> slot) & 1) == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0, f1 = mod(f0 + 1.0, uFrames);
-  int row = int(iLook.y * uFrames + 0.5);
-  vec3 p = mix(texelFetch(uPlace, ivec2(gl_VertexID, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(gl_VertexID, row + int(f1)), 0).xyz, t) * iLook.w;
-  vec3 n = normalize(mix(texelFetch(uNormal, ivec2(gl_VertexID, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(gl_VertexID, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
+  int row = int(mod(iLook.y + 0.01, 2.0)) * int(uFrames + 0.5);
+  vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
+  vec3 n = normalize(mix(texelFetch(uNormal, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(v, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   p = turn * p; n = turn * n;
   p.y *= uRise;
   vN = n;
-  vCol = texelFetch(uLooks, ivec2(int(aWhat.x + 0.5), look), 0).rgb;
+  vCol = texelFetch(uLooks, ivec2(part, look), 0).rgb;
   vCol *= vCol;              // stored as the square root of the linear colour, for the darks
   gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p, 1.0);
   vW = gl_Position.w;
@@ -103,16 +134,13 @@ void main() {
   vec3 to = uEye - iAt.xyz - p; float far = length(to);
   vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * min(0.35 + 0.0085 * far, 0.5 * far), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
-  #ifdef PEN
+  if (vPen > 0.5) {
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
     vec2 d = (q.xy / q.w - gl_Position.xy / gl_Position.w) * uResolution;
     d = length(d) > 1e-5 ? normalize(d) : vec2(0.0);
-    #ifdef FAR
-      d *= 0.75;               // a finer pen far off, but still one: a white robe on pale ground has nothing else
-    #endif
     gl_Position.xy += d * uPenPx * 2.0 / uResolution * gl_Position.w;
     gl_Position.z += 2e-6 * gl_Position.w;
-  #endif
+  }
 }`;
 
 const FRAG = /* glsl */`
@@ -128,13 +156,15 @@ varying vec3 vN;
 varying vec3 vP;
 varying float vW;
 varying float vPart;
+varying float vPen;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  #ifdef PEN
-    vec3 col = uPen;
-  #else
-    vec3 n = normalize(gl_FrontFacing ? vN : -vN), col = vCol;
+  vec3 col = uPen;
+  if (vPen > 0.5) { if (gl_FrontFacing) discard; }
+  else {
+    vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+    col = vCol;
     float k = dot(n, uSunDir);
     // two washes: the light, and one over it where the body turns away, its edge a little loose
     float shade = 1.0 - smoothstep(-0.02, 0.16, k + 0.16 * (vnoise(vP.xy * 9.0 + vP.z * 5.0) - 0.5));
@@ -145,7 +175,85 @@ void main() {
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(lum), col, uFlat.y);
     col += (1.0 - col) * uFlat.x * 0.7 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  #endif
+  }
+  float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
+  gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Further off a figure is some 5 to 20 pixels tall: one upright quad that faces the class, drawn as the pen would, a head, a
+// garment to its own length, the mantle across it, two legs that go. The smaller, the fainter its line.
+const FLAT_VERT = /* glsl */`
+precision highp float;
+precision highp sampler2D;
+attribute vec4 iAt;
+attribute vec4 iLook;
+uniform sampler2D uLooks;
+uniform float uFrames;
+uniform float uRise;
+uniform vec3 uEye;
+uniform vec3 uSunDir;
+uniform vec2 uResolution;
+varying vec2 vQ;
+varying vec3 vSkin;
+varying vec3 vTop;
+varying vec3 vGown;
+varying vec3 vOver;
+varying vec4 vHow;         // hem, step, the side in shade, height in pixels
+varying float vMantle;
+varying float vW;
+vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
+void main() {
+  int look = int(iLook.z + 0.5), body = int(iLook.y * 0.5 + 0.01);
+  vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
+  int worn = int(w8.x) + 256 * int(w8.y);
+  vec3 to = uEye - iAt.xyz; float far = length(to);
+  vec2 side = normalize(vec2(to.z, -to.x) + vec2(1e-5));
+  vQ = vec2(position.x * 0.42, position.y * 1.8);
+  vec3 p = iAt.xyz + vec3(side.x * vQ.x, vQ.y * uRise, side.y * vQ.x) * iLook.w;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vW = gl_Position.w;
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * min(0.35 + 0.0085 * far, 0.5 * far), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(iAt.xyz, 1.0), b = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + vec3(0.0, 1.8 * iLook.w, 0.0), 1.0);
+  float walks = 1.0 - mod(floor(iLook.y + 0.01), 2.0);
+  vSkin = dye(0, look); vGown = dye(2, look); vOver = dye(3, look);
+  vTop = (worn & 496) != 0 ? dye(4, look) : dye(1, look);           // turban, cap, hood or veil, else the hair
+  vMantle = (worn & 512) != 0 ? 1.0 : 0.0;
+  vHow = vec4(body == 0 ? 0.52 : 0.1, walks * sin(iLook.x / uFrames * 6.2832) * 0.13, dot(side, uSunDir.xz) > 0.0 ? -1.0 : 1.0, length((b.xy / b.w - a.xy / a.w) * uResolution) * 0.5);
+}`;
+const FLAT_FRAG = /* glsl */`
+precision highp float;
+uniform vec3 uHazeCol;
+uniform vec2 uHaze;
+uniform vec2 uFlat;
+uniform float uMPerW;
+uniform vec3 uPen;
+varying vec2 vQ;
+varying vec3 vSkin;
+varying vec3 vTop;
+varying vec3 vGown;
+varying vec3 vOver;
+varying vec4 vHow;
+varying float vMantle;
+varying float vW;
+float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)) - r; }
+void main() {
+  float hem = vHow.x, y = vQ.y;
+  // how far outside each shape, in metres
+  float head = length((vQ - vec2(0.0, 1.55)) * vec2(1.15, 1.0)) - 0.125;
+  float t = clamp((y - hem) / (1.38 - hem), 0.0, 1.0);
+  float gown = max(abs(vQ.x) - mix(0.23, 0.2, t) * sqrt(clamp((1.44 - y) / 0.16, 0.0, 1.0)), max(hem - y, y - 1.44));
+  float legs = min(limb(vQ, vec2(-0.07, hem + 0.05), vec2(-0.07 + vHow.y, 0.05), 0.055), limb(vQ, vec2(0.07, hem + 0.05), vec2(0.07 - vHow.y, 0.05), 0.055));
+  float d = min(head, min(gown, legs));
+  if (d > 0.0) discard;
+  vec3 col = gown <= 0.0 ? (vMantle > 0.5 && vQ.x * 0.9 + y > 1.0 - 0.45 * (1.4 - y) ? vOver : vGown) : head <= 0.0 && y > 1.56 ? vTop : vSkin;
+  col = mix(col, col * vec3(0.66, 0.6, 0.62), 0.8 * step(0.05, vQ.x * vHow.z));
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, uFlat.y);
+  col += (1.0 - col) * uFlat.x * 0.7 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
+  float px = 1.8 / max(vHow.w, 1.0);                                  // a pixel, in metres
+  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.2, 0.9, smoothstep(7.0, 26.0, vHow.w)));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
   #include <colorspace_fragment>
@@ -155,6 +263,7 @@ const SHADOW_VERT = /* glsl */`
 attribute vec4 iAt;
 attribute vec4 iLook;
 uniform vec3 uSunDir;
+uniform vec3 uEye;
 uniform float uRise;
 varying vec2 vQ;
 void main() {
@@ -163,8 +272,11 @@ void main() {
   vec2 side = vec2(-away.y, away.x);
   vQ = position.xy;
   vec2 p = away * (position.y * 0.5 + 0.5) * (len + 0.2) - away * 0.12 + side * position.x * 0.27;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.x + p.x, iAt.y + 0.05, iAt.z + p.y, 1.0);
-  gl_Position.z -= 4e-4 * gl_Position.w * 0.02;
+  vec3 on = vec3(iAt.x + p.x, iAt.y + 0.05, iAt.z + p.y), to = uEye - on; float far = length(to);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(on, 1.0);
+  // a hair before the drawn streets and behind the feet (the pull of the figures above)
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(on + to / far * min(0.3 + 0.0083 * far, 0.5 * far), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
 }`;
 const SHADOW_FRAG = /* glsl */`
 uniform vec3 uTint;
@@ -195,6 +307,7 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
   for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, look: look(), size: 0.95 + 0.1 * rnd(), phase: rnd() });
   const s = walks.stands;
   for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, look: look(), size: 0.95 + 0.1 * rnd(), phase: rnd() });
+  people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   return people;
 }
 
@@ -216,6 +329,23 @@ export function whereIs(p, t, out) {
 }
 
 /**
+ * Who is drawn for this eye, the nearest first: those ahead of it, and of those further off only a share (shareAt). Who is
+ * left out is each one's own (p.rare), so nobody comes and goes while the view stands still; as one nears they grow into sight.
+ * @returns {Array<{p: Object, d: number, grown: number}>}
+ */
+export function inView(people, eye, up, forward, now) {
+  const out = [], at = [0, 0, 0, 0];
+  for (const p of people) {
+    whereIs(p, now, at);
+    const dx = at[0] - eye[0], dz = at[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
+    if (d > FAR_M || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
+    const share = shareAt(d);
+    if (p.rare < share) out.push({ p, d, grown: share < 1 ? Math.min(1, (share - p.rare) / (0.1 * share)) : 1 });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+
+/**
  * Put a town's people in its streets.
  * @param {THREE.Group} group the town (buildStreetScene)
  * @param {string} city
@@ -225,7 +355,7 @@ export function whereIs(p, t, out) {
 export async function addPeople(group, city, levelAt = () => 0) {
   const walks = await fetch(`/map-cities/${city}/walks.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!walks) return null;
-  const { index, bodies } = await (stuff ??= loadBodies().catch((e) => { stuff = null; throw e; }));
+  const { index, bodies, place, normal, near, light } = await (stuff ??= loadBodies().catch((e) => { stuff = null; throw e; }));
   const { uniforms, baseElevation, origin } = group.userData;
   const kx = 111320 * Math.cos((origin[1] * Math.PI) / 180), ky = 110574;
   const rnd = seeded([...city].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) | 0);
@@ -244,66 +374,50 @@ export async function addPeople(group, city, levelAt = () => 0) {
 
   const holder = new THREE.Group();
   holder.name = 'people';
-  const penPx = { value: 1 }, pen = { value: new THREE.Color(INK) };
-  const kinds = Object.fromEntries(Object.entries(bodies).map(([name, b]) => {
-    const own = { ...uniforms, uPlace: { value: b.place }, uNormal: { value: b.normal }, uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uPen: pen, uPenPx: penPx };
-    const make = (tri, defines, side) => {
-      const at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
-      const mesh = (d, s) => {
-        const g = new THREE.InstancedBufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.verts * 3), 3));   // three counts the corners by it
-        g.setAttribute('aWhat', b.what); g.setAttribute('iAt', at); g.setAttribute('iLook', look); g.setIndex(tri);
-        g.instanceCount = 0;
-        const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: own, vertexShader: VERT, fragmentShader: FRAG, side: s, defines: d }));
-        m.frustumCulled = false; m.visible = false; m.renderOrder = 1;
-        holder.add(m);
-        return m;
-      };
-      return { at, look, n: 0, meshes: [mesh({}, side), mesh(defines, THREE.BackSide)] };
-    };
-    return [name, { body: b, near: make(b.nearTri, { PEN: '' }, THREE.DoubleSide), far: make(b.farTri, { PEN: '', FAR: '' }, THREE.DoubleSide) }];
-  }));
-  // their shadows on the paving, one quad each
-  const sg = new THREE.InstancedBufferGeometry();
-  sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  sg.setIndex([0, 1, 2, 0, 2, 3]);
-  const sAt = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage), sLook = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  sg.setAttribute('iAt', sAt); sg.setAttribute('iLook', sLook); sg.instanceCount = 0;
-  const shadow = new THREE.Mesh(sg, new THREE.ShaderMaterial({ uniforms: { uSunDir: uniforms.uSunDir, uRise: uniforms.uRise, uTint: { value: new THREE.Color(SHADOW_TINT) } }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  shadow.frustumCulled = false; shadow.visible = false; shadow.renderOrder = 0.75;   // over the drawn streets (street-mesh.js, 0.5)
-  holder.add(shadow);
+  const penPx = { near: { value: 1 }, light: { value: 1 } }, pen = { value: new THREE.Color(INK) };
+  const worn = { uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uPen: pen };
+  /** So many instances of one geometry: where they stand, how they look. */
+  const crowd = (most, geometry, material, order) => {
+    const at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('iAt', at); geometry.setAttribute('iLook', look); geometry.instanceCount = 0;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order;
+    holder.add(mesh);
+    return { at, look, most, n: 0, mesh };
+  };
+  const solid = (name) => {
+    const { list, runs, longest } = { near, light }[name], g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 3), 3));   // three counts the corners by it
+    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
+  };
+  const quad = (pts) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+  const sets = { near: solid('near'), light: solid('light'),
+    flat: crowd(MOST.flat, quad([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn }, vertexShader: FLAT_VERT, fragmentShader: FLAT_FRAG, side: THREE.DoubleSide }), 1),
+    // their shadows on the paving, one quad each, over the drawn streets (street-mesh.js, 0.5)
+    shade: crowd(MOST.near + MOST.light, quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), new THREE.ShaderMaterial({ uniforms: { uSunDir: uniforms.uSunDir, uEye: uniforms.uEye, uRise: uniforms.uRise, uTint: { value: new THREE.Color(SHADOW_TINT) } }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0.75) };
   group.add(holder);
 
   const p4 = [0, 0, 0, 0], stepUp = group.userData.stepUp ?? (() => 0);
+  const put = (set, p, a, b, c, d) => { const o = set.n++ * 4, l = set.look.array; set.at.array.set(p, o); l[o] = a; l[o + 1] = b; l[o + 2] = c; l[o + 3] = d; };
   /** Everyone's place at `now` (seconds), for this eye. Returns how many are drawn. */
   const update = ({ eye, up = 0, forward, now, show = true, dpr = 1 }) => {
-    const sets = Object.values(kinds).flatMap((k) => [k.near, k.far]);
-    for (const s of sets) s.n = 0;
-    let shades = 0, drawn = 0;
-    penPx.value = 0.95 * dpr;
-    if (show) for (const p of people) {
+    for (const s of Object.values(sets)) s.n = 0;
+    penPx.near.value = 0.95 * dpr; penPx.light.value = 0.75 * dpr;
+    for (const { p, d, grown } of show ? inView(people, eye, up, forward, now) : []) {
+      const set = d < NEAR_M && sets.near.n < MOST.near ? sets.near : d < LIGHT_M && sets.light.n < MOST.light ? sets.light : sets.flat;
+      if (set.n >= set.most) break;
       whereIs(p, now, p4);
-      const dx = p4[0] - eye[0], dz = p4[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
-      if (d > FAR_M || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
-      const look = looks[p.look], k = kinds[look.body], set = d < NEAR_M ? k.near : k.far;
-      if (set.n >= MOST) continue;
-      const walks_ = !!p.round;
-      const frame = walks_ ? (((now * p.round.v) / (k.body.round_m * p.size) + p.phase) % 1) * index.frames : ((now / k.body.round_s[1] + p.phase) % 1) * index.frames;
       p4[1] += stepUp(p4[0], p4[2]);   // onto the drawn street, or up on its raised walk
-      set.at.array.set(p4, set.n * 4);
-      const o = set.n * 4, a = set.look.array;
-      a[o] = frame; a[o + 1] = walks_ ? 0 : 1; a[o + 2] = p.look; a[o + 3] = p.size;
-      set.n++; drawn++;
-      if (d < NEAR_M * 1.6 && shades < MOST) { sAt.array.set(p4, shades * 4); sLook.array[shades * 4 + 3] = p.size; shades++; }
+      const body = bodies[looks[p.look].body], tall = p.size * grown;
+      const round = p.round ? (now * p.round.v) / (body.round_m * p.size) : now / body.round_s[1];
+      put(set, p4, ((round + p.phase) % 1) * index.frames, (p.round ? 0 : 1) + 2 * body.n, p.look, tall);
+      if (set !== sets.flat) put(sets.shade, p4, 0, 0, 0, tall);
     }
-    const send = (attr, n) => { attr.clearUpdateRanges(); attr.addUpdateRange(0, n * 4); attr.needsUpdate = true; };
-    for (const s of sets) {
-      for (const m of s.meshes) { m.geometry.instanceCount = s.n; m.visible = s.n > 0; }
-      if (s.n) { send(s.at, s.n); send(s.look, s.n); }
+    for (const s of Object.values(sets)) {
+      s.mesh.geometry.instanceCount = s.n; s.mesh.visible = s.n > 0;
+      if (s.n) for (const a of [s.at, s.look]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; }
     }
-    sg.instanceCount = shades; shadow.visible = shades > 0;
-    if (shades) { send(sAt, shades); send(sLook, shades); }
-    return drawn;
+    return sets.near.n + sets.light.n + sets.flat.n;
   };
   return { update, holder, people, credits: index.credits };
 }
