@@ -454,15 +454,21 @@ FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'hero
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**HERO)}})
 
 # ───────────────────────────── the Via Appia, AD 210 (Bart 12-22: "via appia") ─────────────────────────────
-# Its real course from the Porta Capena out to the fifth mile, with its tombs. Lanciani's sheets here stop at the Porta
-# Capena (the bottom edge of reference.webp, lat 41.884), so beyond it the course is given in lng/lat, read from the modern
-# roads that keep the ancient line (Viale delle Terme di Caracalla along the north-east side of the baths, Piazzale Numa
-# Pompilio, Via di Porta San Sebastiano, Via Appia Antica) and from the standing monuments on it; expect 15-40 m of error.
+# Its real course from the Porta Capena out to the sixth mile, with its tombs. Lanciani's sheets here stop at the Porta Capena
+# (the bottom edge of reference.webp, lat 41.884): beyond it the course and the monuments come from open map data, fetched by
+# scripts/city/rome_appia_data.py into rome_appia_data.json (Overture Maps; streets and footprints from OpenStreetMap): the
+# middle of the Viale delle Terme di Caracalla to the Piazzale Numa Pompilio, then the Via di Porta San Sebastiano and the
+# Via Appia Antica, which keep the ancient line, segment by segment. Each named monument stands on its own footprint (its centre,
+# its least rectangle or, for a drum, the circle of its area) or, where the data has only a place, on that point.
 # In 210 there are no Aurelian Walls (271-275): the Porta Appia / Porta San Sebastiano is only a point on the road here,
 # and no wall is drawn. The road leaves the Servian wall at the Porta Capena (its gate is not drawn either).
-# build_plan.py lays the road, its footways and kerbs (plan.json `appia`), sets the named tombs at their places, lines both
-# sides with generic tombs (tower tombs, drums, aediculae, altars, tumuli) and umbrella pines and cypresses (its own random
-# stream), and writes it all after the town, so nothing of the town moves.
+# build_plan.py lays the road, its footways and kerbs (plan.json `appia`), sets the named tombs at their places (the road's
+# edge gives way round them, never the reverse), lines both sides with generic tombs (tower tombs, drums, aediculae, altars,
+# tumuli) and umbrella pines and cypresses (its own random stream), and writes it all after the town, so nothing of the town moves.
+APPIA_DATA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rome_appia_data.json')))
+_appia_m = LineString([PROJ.to_m(p) for p in APPIA_DATA['line']])
+
+
 def appia_street(name, width, pts, note=None):
     FEATURES.append({'type': 'Feature', 'properties': {'kind': 'main', 'type': 'appia', 'width_m': width, 'trace': 'line', 'name': name, **({'note': note} if note else {})},
                      'geometry': {'type': 'LineString', 'coordinates': [list(p) for p in pts]}})
@@ -475,45 +481,87 @@ def tomb(name, form, at, size, height, rot=None, note=None, **props):
                      'geometry': {'type': 'Point', 'coordinates': list(at)}})
 
 
-APPIA = [ll(985, 2590)[:2],                    # where the street between the Palatine and the Caelian leaves the plan
-         (12.48935, 41.8846), (12.4895, 41.8838),   # Porta Capena (Piazza di Porta Capena)
-         (12.4910, 41.88255), (12.4939, 41.8803),   # along the north-east side of the Baths of Caracalla
-         (12.4955, 41.8787), (12.4968, 41.8772),    # Piazzale Numa Pompilio (the Via Latina leaves here)
-         (12.49895, 41.87595), (12.5005, 41.8745), (12.5017, 41.8736),    # Via di Porta San Sebastiano; the later Porta Appia
-         (12.5032, 41.8718), (12.5046, 41.8697),    # down to the Almo
-         (12.5065, 41.8669), (12.5085, 41.8640), (12.5105, 41.8611), (12.5127, 41.8584),   # the fork of the Via Ardeatina; the catacombs
-         (12.5157, 41.8556), (12.5180, 41.8537),    # past the later S. Sebastiano
-         (12.52008, 41.85168),                      # by the tomb of Caecilia Metella, the third mile (it stands just east of the road)
-         (12.54614, 41.83033),                      # straight on, south-east, to the Villa of the Quintilii at the fifth mile
-         (12.54940, 41.82766)]
+def road_bearing(p):
+    """The road's bearing (degrees from north) at the point nearest p (metres)."""
+    s = _appia_m.project(p)
+    a, b = _appia_m.interpolate(max(0.0, s - 5)), _appia_m.interpolate(s + 5)
+    return math.degrees(math.atan2(b.x - a.x, b.y - a.y)) % 180
+
+
+def tomb_at(key, name, form, height, note, size=None, least=None, **props):
+    """A named monument where the data puts it (rome_appia_data.json `monuments[key]`). A drum takes the circle of its footprint's
+    area; any other form its least rectangle, its width along the side nearer the road's line. `size` gives it a size the data has
+    not (a place with no footprint). `least` [w, d]: remains smaller than that are grown to it, away from the road, their front kept."""
+    d = APPIA_DATA['monuments'][key]
+    c = Point(PROJ.to_m(d['centroid']))
+    rb = road_bearing(c)
+    src = ' / '.join(f'{a} {b}' for a, b in d['records'][:1]) + f' (Overture {d["overture_id"]})'
+    if form in ('drum', 'tumulus') and size is None and 'circle_d' in d:
+        size, rot = [round(d['circle_d'], 1)], round(rb, 1)
+    elif size is None and 'rect' in d:
+        (w, dp), rot = d['rect'], d['rect_bearing']
+        if abs(((rot + 90) - rb + 90) % 180 - 90) < abs((rot - rb + 90) % 180 - 90):     # its other side lies along the road
+            w, dp, rot = dp, w, (rot + 90) % 180
+        size, rot = [round(w, 2), round(dp, 2)], round(rot, 1)
+        if least and (w < least[0] or dp < least[1]):
+            grow = max(0.0, least[1] - dp)
+            near = _appia_m.interpolate(_appia_m.project(c))
+            ox, oy = c.x - near.x, c.y - near.y
+            ol = math.hypot(ox, oy) or 1.0
+            c = Point(c.x + ox / ol * grow / 2, c.y + oy / ol * grow / 2)
+            size = [round(max(w, least[0]), 2), round(max(dp, least[1]), 2)]
+    else:
+        rot = round(rb, 1)
+    tomb(name, form, PROJ.ll((c.x, c.y), 7), size, height, rot=rot, note=note, source=src, **props)
+
+
+# the Lanciani point where the street between the Palatine and the Caelian leaves the plan, then the data's line
+APPIA = [ll(985, 2590)[:2]] + [tuple(p) for p in APPIA_DATA['line'][1:]]
 appia_street('Via Appia', 9.4, APPIA, 'Course: Lanciani to the Porta Capena; beyond, the line of the modern roads that keep it (Viale delle '
-             'Terme di Caracalla, Via di Porta San Sebastiano, Via Appia Antica) and its standing tombs. A 4.2 m carriageway of basalt '
-             'blocks (basoli) between kerbs, a footway (crepido) of 2.6 m each side.')
-tomb('Tomb of the Scipios', 'facade', (12.49939, 41.87610), (16, 11), 6.0, rot=225,
-     note='Rock-cut family tomb (3rd-2nd c. BC); its 2nd-century facade drawn as a low columned front on a podium.')
-tomb('Columbarium of Pomponius Hylas', 'aedicula', (12.50001, 41.87563), (3.4, 4.2), 3.6, rot=225,
-     note='Underground columbarium (1st c. AD); only its small entrance shows above ground.')
-tomb('Tomb of Priscilla', 'drum', (12.50508, 41.86855), (17,), 9.0, rot=150, base=20, base_h=4.0,
-     note='Drum on a square base (Flavian), by the Almo.')
-tomb('Tomb of Caecilia Metella', 'drum', (12.52028, 41.85181), (29.5,), 11.0, rot=137.5, base=32, base_h=5.0, cone=6.0,
-     note='Drum 29.5 m across on a square base (c. 30 BC), at the third mile; the castle round it is medieval and not drawn.')
-tomb('Tumuli of the Horatii and Curiatii', 'tumulus', (12.54335, 41.83255), (18,), 8.0,
-     note='Earth mounds on a stone ring, at the fifth mile.')
-tomb('Pyramid tomb', 'pyramid', (12.533259, 41.841026), (7, 7), 10.0, rot=137, conjectural=True,
-     note='Pyramid-topped tombs stood on the road; this one\'s place is ours.')
-tomb('Pyramid tomb', 'pyramid', (12.524981, 41.847522), (6, 6), 8.5, rot=137, conjectural=True,
-     note='Pyramid-topped tombs stood on the road; this one\'s place is ours.')
-tomb('Villa of the Quintilii, nymphaeum on the road', 'villa', (12.54630, 41.83044), (42, 12), 9.0, rot=137.5,
-     note='The road front of the Quintilii\'s villa (2nd c. AD; imperial since Commodus, 182).')
-tomb('Villa of the Quintilii', 'villa', (12.54690, 41.83089), (90, 55), 12.0, rot=137.5,
-     note='The residence behind it, as one block (its plan simplified).')
-tomb('Baths of Caracalla (being built)', 'site', (12.49250, 41.87920), (214, 110), 14.0, rot=135,
-     note='Begun under Septimius Severus, opened in 216: in 210 its walls stand half built, without vaults or roofs; the '
-          'precinct round it came later (Elagabalus, Severus Alexander) and is not drawn.')
-# The camera at the third mile: over the road just before the tomb of Caecilia Metella, looking on along it to the south-east.
-APPIA_EYE = PROJ.to_m((12.51805, 41.85365))
+             'Terme di Caracalla, Via di Porta San Sebastiano, Via Appia Antica) from Overture Maps / OpenStreetMap. A 4.2 m carriageway '
+             'of basalt blocks (basoli) between kerbs, a footway (crepido) of 2.6 m each side.')
+tomb_at('scipios', 'Tomb of the Scipios', 'facade', 6.0, 'Rock-cut family tomb (3rd-2nd c. BC); its 2nd-century facade drawn as a low '
+        'columned front on a podium. Placed on a place point (no footprint in the data); its size is ours.', size=(16, 11))
+tomb_at('hylas', 'Columbarium of Pomponius Hylas', 'aedicula', 3.6, 'Underground columbarium (1st c. AD); only its small entrance shows '
+        'above ground. Placed on the place point "Columbarium of the Scipios" (the data has no record by its own name).', size=(3.4, 4.2),
+        face='brick')
+tomb_at('geta', 'So-called Tomb of Geta', 'tower', 10.0, 'A tomb core by the road, on its OpenStreetMap footprint; the name is the '
+        'traditional one.')
+tomb_at('priscilla', 'Tomb of Priscilla', 'drum', 9.0, 'Drum tomb (Flavian) by the Almo, the drum of its footprint; faced in '
+        'travertine blocks (robbed later; the concrete core stands).', cone=3.0, face='travertine')
+tomb_at('servilii', 'Tomb of the Servilii', 'tower', 8.0, 'On its OpenStreetMap footprint.')
+tomb_at('metella', 'Tomb of Caecilia Metella', 'drum', 11.0, 'Drum (c. 30 BC) at the third mile, 28.2 m across as its footprint; the '
+        'square base under it is ours (the footprint has the drum only); the castle round it is medieval and not drawn.',
+        base=30.6, base_h=5.0, cone=6.0, face='travertine', frieze='marble')
+for key, name in (('servilius_quartus', 'Tomb of Marcus Servilius Quartus'), ('seneca', 'So-called Tomb of Seneca'),
+                  ('hilarus_fuscus', 'Tomb of Hilarus Fuscus'), ('claudius_secundus', 'Tomb of Tiberius Claudius Secundus'),
+                  ('rabirii', 'Tomb of the Rabirii'), ('festoni', 'Tomb with the garlands'), ('frontespizio', 'Tomb of the pediment')):
+    tomb_at(key, name, 'altar', 3.2, 'At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an '
+            'altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.',
+            least=(3.0, 2.5), face='marble')
+tomb_at('laterizio_1', 'Brick tomb I', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio I"); its height ours.', face='brick')
+tomb_at('laterizio_2', 'Brick tomb II', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio II"); its height ours.', face='brick')
+tomb_at('nuclei_a', 'Tower tomb', 'tower', 6.0, 'One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.', least=(3.0, 2.5))
+tomb_at('nuclei_b', 'Tower tomb', 'tower', 6.0, 'One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.', least=(3.0, 2.5))
+tomb_at('horatii', 'Tumuli of the Horatii and Curiatii', 'tumulus', 8.0, 'Earth mounds on a stone ring, at the fifth mile. Placed on a '
+        'place point (no footprint in the data); the size is ours.', size=(18,), face='peperino')
+tomb_at('quintili_nymphaeum', 'Villa of the Quintilii, nymphaeum on the road', 'villa', 9.0, 'The road front of the Quintilii\'s villa '
+        '(2nd c. AD; imperial since Commodus, 182), as the least rectangle of its OpenStreetMap footprint.')
+tomb_at('quintili_villa', 'Villa of the Quintilii', 'villa', 12.0, 'The residence behind it, as one block (its plan simplified), at the '
+        'middle of the villa\'s grounds in OpenStreetMap; its size and place within them are ours.', size=(90, 55))
+tomb_at('casal_rotondo', 'Casal Rotondo', 'drum', 11.0, 'Drum tomb at the sixth mile, the drum of its footprint; its height and cone '
+        'ours (the farmhouse on it is modern and not drawn); faced in travertine under a marble frieze (the fragments found there).',
+        cone=5.0, face='travertine', frieze='marble')
+tomb_at('baths_caracalla', 'Baths of Caracalla (being built)', 'site', 14.0, 'Begun under Septimius Severus, opened in 216: in 210 its '
+        'walls stand half built, without vaults or roofs; the precinct round it came later (Elagabalus, Severus Alexander) and is not '
+        'drawn. The main block as the least rectangle of its OpenStreetMap outline.')
+# The camera at the third mile: over the road 275 m before the tomb of Caecilia Metella, looking on along it to the south-east.
+_cm_s = _appia_m.project(Point(PROJ.to_m(APPIA_DATA['monuments']['metella']['centroid'])))
+_eye = _appia_m.interpolate(_cm_s - 275)
+APPIA_EYE = (_eye.x, _eye.y)
+APPIA_BEARING = round(road_bearing(_eye) + 180 if road_bearing(_eye) < 90 else road_bearing(_eye), 1) + 3.0
 _cm = PROJ.to_m(COLOSSEUM)
-APPIA_VIEW = dict(east=APPIA_EYE[0] - _cm[0], north=APPIA_EYE[1] - _cm[1], bearing=145.0, zoom=19.7, pitch=80.0, fov=40.0)
+APPIA_VIEW = dict(east=APPIA_EYE[0] - _cm[0], north=APPIA_EYE[1] - _cm[1], bearing=APPIA_BEARING, zoom=19.7, pitch=80.0, fov=40.0)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'appia', 'bearing': APPIA_VIEW['bearing'], 'zoom': APPIA_VIEW['zoom'],
                                                    'pitch': APPIA_VIEW['pitch'], 'fov': APPIA_VIEW['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**APPIA_VIEW)}})
@@ -531,19 +579,28 @@ SOURCE = {
     'not_from_the_plan': 'Ludus Magnus (found in 1937; Lanciani leaves its site empty and writes "Ludus Matutinus" further south) is placed '
                          'from today\'s remains. The Colosseum is the 188 x 156 m ellipse at 12.49231, 41.89019.',
     'conjectural': 'Streets with conjectural: true are ours, added so blocks have access. All houses, lots and trees are invented by rule.',
-    'appia': 'Via Appia from the Porta Capena to the fifth mile (plan.json appia and tombs). Lanciani covers only its start; beyond, '
-             'its line is read from the modern roads that keep it and from the standing monuments (expect 15-40 m). Named and placed '
-             'at their real sites: the Tomb of the Scipios, the Columbarium of Pomponius Hylas, the Tomb of Priscilla, the Tomb of '
-             'Caecilia Metella, the Tumuli of the Horatii and Curiatii, the Villa of the Quintilii. The two pyramid tombs and every '
-             'other tomb, pine and cypress along it are ours (their forms are those of the road: tower tombs, drums, aediculae, altars, '
-             'tumuli). State of 210: no Aurelian Walls (271-275), so no Porta Appia; the Baths of Caracalla half built (opened 216, '
-             'their precinct later); the Circus and Tomb of Maxentius (c. 309), the Aqua Antoniniana and the Arch of Drusus over the '
-             'road (its arch, 212-216) not yet built.',
+    'appia': 'Via Appia from the Porta Capena to the sixth mile (plan.json appia and tombs). Lanciani covers only its start; beyond, '
+             'its line and its monuments come from Overture Maps (release ' + APPIA_DATA['release'] + '; streets and building footprints '
+             'from OpenStreetMap, ODbL), read by scripts/city/rome_appia_data.py into rome_appia_data.json: the middle of the Viale delle '
+             'Terme di Caracalla to the Piazzale Numa Pompilio, then the Via di Porta San Sebastiano and the Via Appia Antica, which keep '
+             'the ancient line, simplified to 1 m. On their OpenStreetMap footprints: the Tomb of Priscilla, the so-called Tomb of Geta, '
+             'the Tomb of the Servilii, the Tomb of Caecilia Metella (its drum; the square base under it is ours), the tombs of the fourth '
+             'and fifth miles (M. Servilius Quartus, the so-called Seneca, Hilarus Fuscus, T. Claudius Secundus, the Rabirii, the garlands, '
+             'the pediment, two brick tombs, two tower cores; the small ones grown back from the road to 3 x 2.5 m), the nymphaeum of the '
+             'Villa of the Quintilii and Casal Rotondo. On place points only (Meta, BrightQuery; no footprint, sizes ours): the Tomb of the '
+             'Scipios, the Columbarium of Pomponius Hylas (at the point named "Columbarium of the Scipios"), the Tumuli of the Horatii and '
+             'Curiatii. The Villa of the Quintilii\'s residence is a block of our size at the middle of its grounds. Where a monument '
+             'reaches into the road, the road\'s edge gives way, never the monument. Heights are ours; every other tomb, pine and cypress '
+             'along it is ours (their forms are those of the road: tower tombs, drums, aediculae, altars, tumuli, pyramids). State of 210: '
+             'no Aurelian Walls (271-275), so no Porta Appia; the Baths of Caracalla half built (opened 216, their precinct later); the '
+             'Circus and Tomb of Maxentius (c. 309), the Aqua Antoniniana and the Arch of Drusus over the road (its arch, 212-216) not yet built.',
     'state_210': 'Left out because they came later: Arch of Constantine (315), Basilica of Maxentius (308-312). The Domus Aurea lies buried '
                  'under the Baths of Trajan and is not built. Lanciani\'s outlines of both are ignored.',
 }
 CREDITS = ('Streets and monuments traced over Rodolfo Lanciani, Forma Urbis Romae (1893-1901, public domain; scans: David Rumsey Map '
-           'Collection via Wikimedia Commons). Houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).')
+           'Collection via Wikimedia Commons). Via Appia beyond the Porta Capena: Overture Maps Foundation, release ' + APPIA_DATA['release'] + ', '
+           'with data from OpenStreetMap contributors (ODbL) and places from Meta and BrightQuery (CDLA Permissive 2.0). Houses, lots and '
+           'trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).')
 
 
 def overlay(path):

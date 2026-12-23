@@ -3,7 +3,7 @@
  "name": "rome",
  "lat0": 41.8902,
  "seed": 7,
- "credits": "Streets and monuments traced over Rodolfo Lanciani, Forma Urbis Romae (1893-1901, public domain; scans: David Rumsey Map Collection via Wikimedia Commons). Houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).",
+ "credits": "Streets and monuments traced over Rodolfo Lanciani, Forma Urbis Romae (1893-1901, public domain; scans: David Rumsey Map Collection via Wikimedia Commons). Via Appia beyond the Porta Capena: Overture Maps Foundation, release 2026-12-16.0, with data from OpenStreetMap contributors (ODbL) and places from Meta and BrightQuery (CDLA Permissive 2.0). Houses, lots and trees are invented by rule. Elevation: Mapzen Terrain Tiles (SRTM and others).",
  "source": {
   "reference": "Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in public/map-cities/rome/reference.webp and georeferenced in reference.json (affine on 11 standing buildings, about 3 m RMS).",
   "method": "Streets and monuments were read by eye off gridded crops of that picture in pixels and turned into lng/lat through its four corners (scripts/city/rome_lanciani_trace.py holds every pixel). Expect 5-10 m of error per point.",
@@ -11,7 +11,7 @@
   "traced": "Streets with trace \"paving\" lie on ancient paving Lanciani draws; trace \"line\" are streets he draws or names without paving. Monuments traced from his plan: Temple of Venus and Roma, Arch of Titus, Meta Sudans, base of the Colossus, Temple of Claudius and its terrace, Baths of Trajan, Baths of Titus (his outline follows Palladio), Porticus of Livia, Sette Sale, the Neronian arches.",
   "not_from_the_plan": "Ludus Magnus (found in 1937; Lanciani leaves its site empty and writes \"Ludus Matutinus\" further south) is placed from today's remains. The Colosseum is the 188 x 156 m ellipse at 12.49231, 41.89019.",
   "conjectural": "Streets with conjectural: true are ours, added so blocks have access. All houses, lots and trees are invented by rule.",
-  "appia": "Via Appia from the Porta Capena to the fifth mile (plan.json appia and tombs). Lanciani covers only its start; beyond, its line is read from the modern roads that keep it and from the standing monuments (expect 15-40 m). Named and placed at their real sites: the Tomb of the Scipios, the Columbarium of Pomponius Hylas, the Tomb of Priscilla, the Tomb of Caecilia Metella, the Tumuli of the Horatii and Curiatii, the Villa of the Quintilii. The two pyramid tombs and every other tomb, pine and cypress along it are ours (their forms are those of the road: tower tombs, drums, aediculae, altars, tumuli). State of 210: no Aurelian Walls (271-275), so no Porta Appia; the Baths of Caracalla half built (opened 216, their precinct later); the Circus and Tomb of Maxentius (c. 309), the Aqua Antoniniana and the Arch of Drusus over the road (its arch, 212-216) not yet built.",
+  "appia": "Via Appia from the Porta Capena to the sixth mile (plan.json appia and tombs). Lanciani covers only its start; beyond, its line and its monuments come from Overture Maps (release 2026-12-16.0; streets and building footprints from OpenStreetMap, ODbL), read by scripts/city/rome_appia_data.py into rome_appia_data.json: the middle of the Viale delle Terme di Caracalla to the Piazzale Numa Pompilio, then the Via di Porta San Sebastiano and the Via Appia Antica, which keep the ancient line, simplified to 1 m. On their OpenStreetMap footprints: the Tomb of Priscilla, the so-called Tomb of Geta, the Tomb of the Servilii, the Tomb of Caecilia Metella (its drum; the square base under it is ours), the tombs of the fourth and fifth miles (M. Servilius Quartus, the so-called Seneca, Hilarus Fuscus, T. Claudius Secundus, the Rabirii, the garlands, the pediment, two brick tombs, two tower cores; the small ones grown back from the road to 3 x 2.5 m), the nymphaeum of the Villa of the Quintilii and Casal Rotondo. On place points only (Meta, BrightQuery; no footprint, sizes ours): the Tomb of the Scipios, the Columbarium of Pomponius Hylas (at the point named \"Columbarium of the Scipios\"), the Tumuli of the Horatii and Curiatii. The Villa of the Quintilii's residence is a block of our size at the middle of its grounds. Where a monument reaches into the road, the road's edge gives way, never the monument. Heights are ours; every other tomb, pine and cypress along it is ours (their forms are those of the road: tower tombs, drums, aediculae, altars, tumuli, pyramids). State of 210: no Aurelian Walls (271-275), so no Porta Appia; the Baths of Caracalla half built (opened 216, their precinct later); the Circus and Tomb of Maxentius (c. 309), the Aqua Antoniniana and the Arch of Drusus over the road (its arch, 212-216) not yet built.",
   "state_210": "Left out because they came later: Arch of Constantine (315), Basilica of Maxentius (308-312). The Domus Aurea lies buried under the Baths of Trajan and is not built. Lanciani's outlines of both are ignored."
  },
  "features": [
@@ -9457,7 +9457,7 @@
     "width_m": 9.4,
     "trace": "line",
     "name": "Via Appia",
-    "note": "Course: Lanciani to the Porta Capena; beyond, the line of the modern roads that keep it (Viale delle Terme di Caracalla, Via di Porta San Sebastiano, Via Appia Antica) and its standing tombs. A 4.2 m carriageway of basalt blocks (basoli) between kerbs, a footway (crepido) of 2.6 m each side."
+    "note": "Course: Lanciani to the Porta Capena; beyond, the line of the modern roads that keep it (Viale delle Terme di Caracalla, Via di Porta San Sebastiano, Via Appia Antica) from Overture Maps / OpenStreetMap. A 4.2 m carriageway of basalt blocks (basoli) between kerbs, a footway (crepido) of 2.6 m each side."
    },
    "geometry": {
     "type": "LineString",
@@ -9467,84 +9467,204 @@
       41.8857281
      ],
      [
-      12.48935,
-      41.8846
+      12.490273,
+      41.88369
      ],
      [
-      12.4895,
-      41.8838
+      12.4902936,
+      41.8835747
      ],
      [
-      12.491,
-      41.88255
+      12.4904455,
+      41.8834319
      ],
      [
-      12.4939,
-      41.8803
+      12.4906053,
+      41.8832953
      ],
      [
-      12.4955,
-      41.8787
+      12.4908715,
+      41.8831114
      ],
      [
-      12.4968,
-      41.8772
+      12.4952747,
+      41.8804144
      ],
      [
-      12.49895,
-      41.87595
+      12.4964244,
+      41.8793186
      ],
      [
-      12.5005,
-      41.8745
+      12.4984372,
+      41.8778211
      ],
      [
-      12.5017,
-      41.8736
+      12.498845,
+      41.8774813
      ],
      [
-      12.5032,
-      41.8718
+      12.4991891,
+      41.877167
      ],
      [
-      12.5046,
-      41.8697
+      12.4994193,
+      41.8769371
      ],
      [
-      12.5065,
-      41.8669
+      12.5000333,
+      41.8762172
      ],
      [
-      12.5085,
-      41.864
+      12.5004274,
+      41.8756912
      ],
      [
-      12.5105,
-      41.8611
+      12.5008133,
+      41.8751316
      ],
      [
-      12.5127,
-      41.8584
+      12.5011552,
+      41.8745114
      ],
      [
-      12.5157,
-      41.8556
+      12.5013679,
+      41.8739504
      ],
      [
-      12.518,
-      41.8537
+      12.5014371,
+      41.873829
      ],
      [
-      12.52008,
-      41.85168
+      12.5015329,
+      41.8734945
      ],
      [
-      12.54614,
-      41.83033
+      12.5015468,
+      41.8733543
      ],
      [
-      12.5494,
-      41.82766
+      12.5015797,
+      41.8732529
+     ],
+     [
+      12.5019932,
+      41.8722842
+     ],
+     [
+      12.5020418,
+      41.872109
+     ],
+     [
+      12.502049,
+      41.8719787
+     ],
+     [
+      12.5019437,
+      41.8709433
+     ],
+     [
+      12.5019406,
+      41.870597
+     ],
+     [
+      12.5021155,
+      41.8697755
+     ],
+     [
+      12.5024612,
+      41.8685345
+     ],
+     [
+      12.5027601,
+      41.8676982
+     ],
+     [
+      12.5028773,
+      41.8673189
+     ],
+     [
+      12.503035,
+      41.8669863
+     ],
+     [
+      12.5035291,
+      41.8664085
+     ],
+     [
+      12.5044513,
+      41.8661062
+     ],
+     [
+      12.5048113,
+      41.8659652
+     ],
+     [
+      12.5051276,
+      41.8657982
+     ],
+     [
+      12.5054023,
+      41.865612
+     ],
+     [
+      12.506377,
+      41.8647902
+     ],
+     [
+      12.5092749,
+      41.8621783
+     ],
+     [
+      12.5146946,
+      41.8574138
+     ],
+     [
+      12.5167435,
+      41.8555472
+     ],
+     [
+      12.5200793,
+      41.8525997
+     ],
+     [
+      12.5209414,
+      41.8517982
+     ],
+     [
+      12.5217209,
+      41.8511379
+     ],
+     [
+      12.5234363,
+      41.8496104
+     ],
+     [
+      12.5239363,
+      41.8491457
+     ],
+     [
+      12.541148,
+      41.8337824
+     ],
+     [
+      12.5432605,
+      41.8319126
+     ],
+     [
+      12.5442744,
+      41.831109
+     ],
+     [
+      12.5448712,
+      41.8304685
+     ],
+     [
+      12.5550349,
+      41.8214121
+     ],
+     [
+      12.5559663,
+      41.8205616
      ]
     ]
    }
@@ -9560,14 +9680,15 @@
      11
     ],
     "height_m": 6.0,
-    "rot": 225,
-    "note": "Rock-cut family tomb (3rd-2nd c. BC); its 2nd-century facade drawn as a low columned front on a podium."
+    "rot": 150.7,
+    "note": "Rock-cut family tomb (3rd-2nd c. BC); its 2nd-century facade drawn as a low columned front on a podium. Placed on a place point (no footprint in the data); its size is ours.",
+    "source": "meta 566212437199181 (Overture 1c611add-a11f-4823-915d-45b33bb1e2aa)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.49939,
-     41.8761
+     12.5006393,
+     41.8761068
     ]
    }
   },
@@ -9582,14 +9703,39 @@
      4.2
     ],
     "height_m": 3.6,
-    "rot": 225,
-    "note": "Underground columbarium (1st c. AD); only its small entrance shows above ground."
+    "rot": 150.7,
+    "note": "Underground columbarium (1st c. AD); only its small entrance shows above ground. Placed on the place point \"Columbarium of the Scipios\" (the data has no record by its own name).",
+    "source": "meta 422262057906436 (Overture e8978201-da5d-4344-828a-d19a951f66ea)",
+    "face": "brick"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.50001,
-     41.87563
+     12.5003372,
+     41.8760111
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "So-called Tomb of Geta",
+    "form": "tower",
+    "size": [
+     12.57,
+     10.93
+    ],
+    "height_m": 10.0,
+    "rot": 161.7,
+    "note": "A tomb core by the road, on its OpenStreetMap footprint; the name is the traditional one.",
+    "source": "OpenStreetMap w117747180@7 (Overture dc53e85a-bded-4d5d-a76e-55df7bddc6de)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.502947,
+     41.8677651
     ]
    }
   },
@@ -9600,19 +9746,43 @@
     "name": "Tomb of Priscilla",
     "form": "drum",
     "size": [
-     17
+     19.1
     ],
     "height_m": 9.0,
-    "rot": 150,
-    "note": "Drum on a square base (Flavian), by the Almo.",
-    "base": 20,
-    "base_h": 4.0
+    "rot": 147.3,
+    "note": "Drum tomb (Flavian) by the Almo, the drum of its footprint; faced in travertine blocks (robbed later; the concrete core stands).",
+    "source": "OpenStreetMap w262931550@6 (Overture 2f326b68-f7cc-485b-8e5e-47d4027dabac)",
+    "cone": 3.0,
+    "face": "travertine"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.50508,
-     41.86855
+     12.5029986,
+     41.8665954
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of the Servilii",
+    "form": "tower",
+    "size": [
+     12.58,
+     11.78
+    ],
+    "height_m": 8.0,
+    "rot": 138.3,
+    "note": "On its OpenStreetMap footprint.",
+    "source": "OpenStreetMap w430380388@4 (Overture 5826ba08-346f-4116-9501-6da04bb957da)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5186473,
+     41.8545674
     ]
    }
   },
@@ -9623,20 +9793,285 @@
     "name": "Tomb of Caecilia Metella",
     "form": "drum",
     "size": [
-     29.5
+     28.2
     ],
     "height_m": 11.0,
-    "rot": 137.5,
-    "note": "Drum 29.5 m across on a square base (c. 30 BC), at the third mile; the castle round it is medieval and not drawn.",
-    "base": 32,
+    "rot": 141.1,
+    "note": "Drum (c. 30 BC) at the third mile, 28.2 m across as its footprint; the square base under it is ours (the footprint has the drum only); the castle round it is medieval and not drawn.",
+    "source": "OpenStreetMap r5267846@3 (Overture 63751a92-9199-41f4-a409-6a58049ba7c3)",
+    "base": 30.6,
     "base_h": 5.0,
-    "cone": 6.0
+    "cone": 6.0,
+    "face": "travertine",
+    "frieze": "marble"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.52028,
-     41.85181
+     12.5208737,
+     41.8521846
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of Marcus Servilius Quartus",
+    "form": "altar",
+    "size": [
+     3.45,
+     2.5
+    ],
+    "height_m": 3.2,
+    "rot": 139.5,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w165345505@4 (Overture 27b44ef0-d408-4b5d-9b99-ed42d523a184)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5323096,
+     41.8417718
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "So-called Tomb of Seneca",
+    "form": "altar",
+    "size": [
+     3.0,
+     2.5
+    ],
+    "height_m": 3.2,
+    "rot": 143.7,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w165345506@2 (Overture bf4849f5-8c8a-4e5e-8bc8-c03b8ca7e65f)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5329756,
+     41.8411696
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of Hilarus Fuscus",
+    "form": "altar",
+    "size": [
+     3.19,
+     2.5
+    ],
+    "height_m": 3.2,
+    "rot": 144.0,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028765@2 (Overture 0d67972a-a368-408b-b71f-508b3fb13c54)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5363165,
+     41.8380287
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of Tiberius Claudius Secundus",
+    "form": "altar",
+    "size": [
+     3.0,
+     2.5
+    ],
+    "height_m": 3.2,
+    "rot": 137.8,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028767@2 (Overture d0745339-48bb-4393-a304-f676c05a6f6d)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5371386,
+     41.8372507
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of the Rabirii",
+    "form": "altar",
+    "size": [
+     3.0,
+     2.5
+    ],
+    "height_m": 3.2,
+    "rot": 141.5,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028766@3 (Overture 453b4b1b-c3ce-4291-a81d-2b0c267f0e3b)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5386488,
+     41.8359257
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb with the garlands",
+    "form": "altar",
+    "size": [
+     3.0,
+     2.84
+    ],
+    "height_m": 3.2,
+    "rot": 138.1,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158029488@3 (Overture 74ae2afc-691e-4b5a-b307-8856e8f80ae7)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5396315,
+     41.8350404
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tomb of the pediment",
+    "form": "altar",
+    "size": [
+     3.0,
+     3.48
+    ],
+    "height_m": 3.2,
+    "rot": 136.6,
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158029487@2 (Overture c21d1055-bbab-45f9-bf71-dd242e1557df)",
+    "face": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5396697,
+     41.8350055
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Brick tomb I",
+    "form": "tower",
+    "size": [
+     7.05,
+     6.33
+    ],
+    "height_m": 7.0,
+    "rot": 140.0,
+    "note": "At its OpenStreetMap footprint (\"Laterizio I\"); its height ours.",
+    "source": "OpenStreetMap w158036042@1 (Overture 862b8ecd-c6bf-4f62-b1a5-2e6e8f8c6b2a)",
+    "face": "brick"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5432794,
+     41.8320275
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Brick tomb II",
+    "form": "tower",
+    "size": [
+     5.46,
+     8.57
+    ],
+    "height_m": 7.0,
+    "rot": 138.3,
+    "note": "At its OpenStreetMap footprint (\"Laterizio II\"); its height ours.",
+    "source": "OpenStreetMap w158036043@1 (Overture a9c78c89-8d4c-4e1f-a5ad-aa496dbd8b79)",
+    "face": "brick"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5435207,
+     41.8319451
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tower tomb",
+    "form": "tower",
+    "size": [
+     3.0,
+     2.5
+    ],
+    "height_m": 6.0,
+    "rot": 139.7,
+    "note": "One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.",
+    "source": "OpenStreetMap w158036054@2 (Overture 18a2ed15-e79d-4d94-b6bb-6cfa7b77aa0e)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5432261,
+     41.8318524
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Tower tomb",
+    "form": "tower",
+    "size": [
+     3.0,
+     2.5
+    ],
+    "height_m": 6.0,
+    "rot": 140.8,
+    "note": "One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.",
+    "source": "OpenStreetMap w158036052@2 (Overture 393c736f-7b05-4663-bb36-e8ed96be85c6)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5432648,
+     41.8318215
     ]
    }
   },
@@ -9650,59 +10085,16 @@
      18
     ],
     "height_m": 8.0,
-    "note": "Earth mounds on a stone ring, at the fifth mile."
+    "rot": 139.9,
+    "note": "Earth mounds on a stone ring, at the fifth mile. Placed on a place point (no footprint in the data); the size is ours.",
+    "source": "BrightQuery 33603984165 (Overture 1cb92fea-feec-4f02-8e93-90bea8e70099)",
+    "face": "peperino"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.54335,
-     41.83255
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "tomb",
-    "name": "Pyramid tomb",
-    "form": "pyramid",
-    "size": [
-     7,
-     7
-    ],
-    "height_m": 10.0,
-    "rot": 137,
-    "note": "Pyramid-topped tombs stood on the road; this one's place is ours.",
-    "conjectural": true
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     12.533259,
-     41.841026
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "kind": "tomb",
-    "name": "Pyramid tomb",
-    "form": "pyramid",
-    "size": [
-     6,
-     6
-    ],
-    "height_m": 8.5,
-    "rot": 137,
-    "note": "Pyramid-topped tombs stood on the road; this one's place is ours.",
-    "conjectural": true
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     12.524981,
-     41.847522
+     12.5461421,
+     41.829565
     ]
    }
   },
@@ -9713,18 +10105,19 @@
     "name": "Villa of the Quintilii, nymphaeum on the road",
     "form": "villa",
     "size": [
-     42,
-     12
+     36.99,
+     28.98
     ],
     "height_m": 9.0,
-    "rot": 137.5,
-    "note": "The road front of the Quintilii's villa (2nd c. AD; imperial since Commodus, 182)."
+    "rot": 143.4,
+    "note": "The road front of the Quintilii's villa (2nd c. AD; imperial since Commodus, 182), as the least rectangle of its OpenStreetMap footprint.",
+    "source": "OpenStreetMap r2201961@4 (Overture 4a3cda61-4136-4dfc-9ff3-214bde02bb28)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.5463,
-     41.83044
+     12.5481912,
+     41.8278383
     ]
    }
   },
@@ -9739,14 +10132,40 @@
      55
     ],
     "height_m": 12.0,
-    "rot": 137.5,
-    "note": "The residence behind it, as one block (its plan simplified)."
+    "rot": 139.9,
+    "note": "The residence behind it, as one block (its plan simplified), at the middle of the villa's grounds in OpenStreetMap; its size and place within them are ours.",
+    "source": "OpenStreetMap r20711017@1 (Overture 3bd87583-9f91-300f-8bae-f12fa1cc621c)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.5469,
-     41.83089
+     12.5505484,
+     41.8300187
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tomb",
+    "name": "Casal Rotondo",
+    "form": "drum",
+    "size": [
+     37.4
+    ],
+    "height_m": 11.0,
+    "rot": 140.6,
+    "note": "Drum tomb at the sixth mile, the drum of its footprint; its height and cone ours (the farmhouse on it is modern and not drawn); faced in travertine under a marble frieze (the fragments found there).",
+    "source": "OpenStreetMap w165337739@4 (Overture ce1ead78-5e1e-4662-92dc-f4b039572b81)",
+    "cone": 5.0,
+    "face": "travertine",
+    "frieze": "marble"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5557045,
+     41.8211042
     ]
    }
   },
@@ -9757,18 +10176,19 @@
     "name": "Baths of Caracalla (being built)",
     "form": "site",
     "size": [
-     214,
-     110
+     224.17,
+     115.27
     ],
     "height_m": 14.0,
-    "rot": 135,
-    "note": "Begun under Septimius Severus, opened in 216: in 210 its walls stand half built, without vaults or roofs; the precinct round it came later (Elagabalus, Severus Alexander) and is not drawn."
+    "rot": 134.1,
+    "note": "Begun under Septimius Severus, opened in 216: in 210 its walls stand half built, without vaults or roofs; the precinct round it came later (Elagabalus, Severus Alexander) and is not drawn. The main block as the least rectangle of its OpenStreetMap outline.",
+    "source": "OpenStreetMap r2723446@7 (Overture a4c7bdf9-7df4-402d-822c-c6f7d485c7c1)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4925,
-     41.8792
+     12.4931213,
+     41.8793573
     ]
    }
   },
@@ -9777,7 +10197,7 @@
    "properties": {
     "kind": "view",
     "name": "appia",
-    "bearing": 145.0,
+    "bearing": 142.7,
     "zoom": 19.7,
     "pitch": 80.0,
     "fov": 40.0
@@ -9785,8 +10205,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.5186523,
-     41.8530048
+     12.5191706,
+     41.8533384
     ]
    }
   }

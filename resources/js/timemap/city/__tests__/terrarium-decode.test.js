@@ -33,7 +33,7 @@ describe('Terrarium tiles decoded without a canvas (step 15)', () => {
   it('gives the heights Chromium\'s canvas gave, for every tile of Rome\'s terrain', async () => {
     const { decode } = await import('@jsquash/webp/decode.js').then(async (m) => { await m.init(wasm); return { decode: m.default }; });
     const keys = Object.keys(canvas.tiles);
-    expect(keys.length).toBe(92);
+    expect(keys.length).toBe(142);   // 92 before the close patch reached down the Via Appia (2026-12-23)
     for (const k of keys) {
       const [z, x, y] = k.split('/').map(Number);
       const r = await archive.getZxy(z, x, y);
@@ -101,5 +101,20 @@ describe('the spike guard (defence in depth)', () => {
     // neighbour stands in for it), the coarse zooms' lowest ground likewise
     expect(worst).toBeLessThan(12);
     expect(worstLow).toBeLessThan(20);
+  }, 60000);
+
+  it('the Via Appia has heights of its own at zoom 14, and past the close patch the next coarser zoom stands in', async () => {
+    const bbox = [12.47, 41.80, 12.60, 41.92];
+    const dem = await loadDemSampler(FILE, bbox, 14, 8, { source: new FileSource(FILE), decode: (bytes, at) => decodeTerrarium(bytes, { ...at, wasm }) });
+    // the tomb of Caecilia Metella (about 54 m) and Casal Rotondo, at the sixth mile, on the patch since 2026-12-23
+    const metella = dem(12.5208737, 41.8521846), rotondo = dem(12.5557045, 41.8211042);
+    expect(metella).toBeGreaterThan(48);
+    expect(metella).toBeLessThan(62);
+    expect(rotondo).not.toBeNull();
+    // beyond the patch (12.62 E): zoom 14 knows nothing, .coarser answers from the zoom 12 tiles, which the map drapes there
+    const off = [12.598, 41.83];
+    expect(dem(...off)).toBeNull();
+    expect(dem.coarser(...off)).toBeGreaterThan(20);
+    expect(dem.coarser(12.5208737, 41.8521846)).toBe(metella);
   }, 60000);
 });

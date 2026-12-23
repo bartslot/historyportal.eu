@@ -136,7 +136,8 @@ async function zoomSampler(archive, bbox, zoom, key, decodeFn, report) {
  * @param {number} zoom the archive's highest zoom
  * @param {number} [coarser] how many zooms under `zoom` the map may still drape further off (see low below)
  * @returns {Promise<((lng: number, lat: number) => number|null) & {low: (lng: number, lat: number) => number|null}>}
- *   bilinear height in metres at `zoom`, null outside; .low: the lowest the drawn ground can be there. MapLibre drapes
+ *   bilinear height in metres at `zoom`, null outside; .coarser: the same, or where `zoom` has no tile there the next coarser
+ *   zoom's that has one (null only outside them all); .low: the lowest the drawn ground can be there. MapLibre drapes
  *   the far ground of a view along the street from coarser tiles (a zoom or more under this one for each doubling of the
  *   distance; towards the horizon of a view along the street as coarse as zoom 6), smoother than these, and lower than
  *   them on a hill top or a ridge: a house stood on these heights a kilometre off then floated over the drawn hill, up
@@ -155,6 +156,12 @@ export async function loadDemSampler(url, bbox, zoom = 14, coarser = 8, { source
   const samplers = await Promise.all(zooms.map((z) => zoomSampler(archive, bbox, z, key, decodeFn, report)));
   const fine = samplers[0];
   const sample = (lng, lat) => fine(lng, lat);
+  /** Where the archive's top zoom has no tile (a close patch that ends), the next coarser zoom's height: MapLibre drapes that
+   *  one there too. The Via Appia beyond the patch fell back to the Colosseum's height and sank 12-50 m into its ground. */
+  sample.coarser = (lng, lat) => {
+    for (const f of samplers) { const h = f(lng, lat); if (h !== null) return h; }
+    return null;
+  };
   sample.low = (lng, lat) => {
     let lo = null;
     for (const f of samplers) { const h = f.lowest(lng, lat); if (h !== null && (lo === null || h < lo)) lo = h; }

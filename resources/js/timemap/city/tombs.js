@@ -16,9 +16,15 @@ import { tombFootprint, mapLocal } from './no-overlap.js';
 
 /** A chunk of tombs is drawn while the eye is within this many metres of one of its tombs (the haze has them by then). */
 export const TOMB_SHOW_M = 750;
+/** ...and built (its mesh and ink) once the eye is within this much more of one of them. */
+export const BUILD_AHEAD_M = 450;
 const CHUNK_M = 400;
 const EARTH = '#cfc79a', EARTH_SHADE = '#b7b07f';
 const TUFA = '#e3d3b2', PEPERINO = '#d8d2c4';   // the grey-brown volcanic stones of the Campagna, under the wash
+const MARBLE = '#fbf6ec';                        // Luna and Pentelic marble, a shade whiter than the travertine (STONE)
+/** A named tomb's facing (plan.json `face`, `frieze`, from scripts/city/rome_lanciani_trace.py): what it was faced in by AD 210.
+ *  The generic tombs (and a named one whose facing is lost with it) draw theirs from their own random stream. */
+const FACES = { travertine: STONE, marble: MARBLE, brick: BRICK, peperino: PEPERINO, tufa: TUFA, plaster: PLASTER[0] };
 
 function builder() {
   const pos = [], nor = [], col = [], hgt = [], mat = [], ruv = [], ink = [];
@@ -111,7 +117,9 @@ function addTomb(B, t, ring, y, rand) {
   const stone = C(STONE).multiplyScalar(0.95 + 0.06 * rand()), plaster = C(PLASTER[Math.floor(rand() * PLASTER.length)]);
   const brick = C(BRICK).multiplyScalar(0.94 + 0.08 * rand()), roof = C(ROOF[Math.floor(rand() * ROOF.length)]);
   const r0 = rand();
-  const face = t.form === 'site' ? brick : r0 < 0.35 ? brick : r0 < 0.6 ? C(TUFA).multiplyScalar(0.96 + 0.06 * rand()) : r0 < 0.8 ? stone : r0 < 0.9 ? C(PEPERINO) : plaster;
+  const drawn = t.form === 'site' ? brick : r0 < 0.35 ? brick : r0 < 0.6 ? C(TUFA).multiplyScalar(0.96 + 0.06 * rand()) : r0 < 0.8 ? stone : r0 < 0.9 ? C(PEPERINO) : plaster;
+  const face = FACES[t.face] ? (t.face === 'brick' ? brick : C(FACES[t.face])) : drawn;
+  const frieze = FACES[t.frieze] ? C(FACES[t.frieze]) : stone;
   const [cx, cz] = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
   const b = ((t.rot ?? 0) * Math.PI) / 180, ux = Math.sin(b), uz = -Math.cos(b), vx = -uz, vz = ux;
   const rect = (w, d, ox = 0, oz = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => [cx + ux * (ox + (w * a) / 2) + vx * (oz + (d * c) / 2), cz + uz * (ox + (w * a) / 2) + vz * (oz + (d * c) / 2)]);
@@ -167,17 +175,17 @@ function addTomb(B, t, ring, y, rand) {
       let y1 = y;
       if (t.base) {
         y1 = y + (t.base_h ?? 2);
-        B.prism(ring, foot, y1, stone, { ground: y });
+        B.prism(ring, foot, y1, FACES[t.face] && t.face !== 'brick' ? face : stone, { ground: y });
       }
       const n = R > 8 ? 28 : 18;
       if (t.form === 'tumulus') {
-        B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, y1 + 1.4, stone, { corners: false, cap: false, ground: y });
+        B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, y1 + 1.4, FACES[t.face] ? face : stone, { corners: false, cap: false, ground: y });
         B.spire(B.circle(cx, cz, R * 0.97, n), y1 + 1.4, y + H, C(EARTH), { ink: false, mat: MAT.plaster });
         break;
       }
       const top = y1 + (H - (t.cone ? 0 : 0.6)) * (t.base ? 0.85 : 1);
       B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, top - 1.2, face, { corners: false, ground: y });
-      B.prism(B.circle(cx, cz, R * 1.025, n), top - 1.2, top, stone, { corners: false });     // the frieze
+      B.prism(B.circle(cx, cz, R * 1.025, n), top - 1.2, top, frieze, { corners: false });     // the frieze
       if (t.cone) B.spire(B.circle(cx, cz, R * 0.95, n), top, top + t.cone, C(EARTH_SHADE), { ink: false, mat: MAT.plaster });
       else B.spire(B.circle(cx, cz, R, n), top, top + R * 0.25, stone, { ink: false });
       break;
@@ -249,6 +257,14 @@ function addTomb(B, t, ring, y, rand) {
  * @returns {THREE.Group} userData: {count, triangles(): the triangles of the chunks that show, footprints}
  */
 export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityUniforms()) {
+  const steps = buildTombsSteps(tombs, origin, groundAt, base, uniforms);
+  let r;
+  do r = steps.next(); while (!r.done);
+  return r.value;
+}
+
+/** buildTombs in steps (a yield every few dozen tombs), for the street scene built between the frames. */
+export function* buildTombsSteps(tombs, origin, groundAt, base, uniforms = createCityUniforms()) {
   const { to: local, from: toLngLat } = mapLocal(origin);
   const group = new THREE.Group();
   group.name = 'tombs';
@@ -260,36 +276,58 @@ export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityU
     const key = `${Math.floor(x / CHUNK_M)},${Math.floor(z / CHUNK_M)}`;
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push([t, ring, y]);
-    footprints.push({ id: t.id, footprint: ring });
+    footprints.push({ id: t.id, footprint: ring, y });
+    if (footprints.length % 48 === 0) yield;
   }
   const material = createWashMaterial(uniforms);
   const parts = [];
-  for (const [key, list] of chunks) {
+  // A chunk's mesh and ink are built only once the eye comes within BUILD_AHEAD_M of it, one chunk per frame at most
+  // (Bart 12-23, zooming in 13 % slower with the road: its 681 tombs were built in one step of 100-250 ms on the way in,
+  // though the town's views draw none of them)
+  const build = (part) => {
     const B = builder();
-    for (const [t, ring, y] of list) addTomb(B, t, ring, y, seeded(7717 + Number(String(t.id).replace(/\D/g, '') || 1) * 13));
+    for (const [t, ring, y] of part.userData.list) addTomb(B, t, ring, y, seeded(7717 + Number(String(t.id).replace(/\D/g, '') || 1) * 13));
     const { geometry, ink, triangles } = B.finish();
-    const part = new THREE.Group();
-    part.name = `tombs-${key}`;
+    const key = part.userData.key;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `tombs-wash-${key}`;
     part.add(mesh);
     if (ink.length) { const lines = createInkMesh(ink, uniforms); lines.name = `tombs-ink-${key}`; part.add(lines); }
-    part.userData = { spots: list.map(([t]) => local(t.center)), triangles, edges: ink.length };
+    Object.assign(part.userData, { built: true, triangles, edges: ink.length });
+  };
+  for (const [key, list] of chunks) {
+    const part = new THREE.Group();
+    part.name = `tombs-${key}`;
+    part.visible = false;
+    part.userData = { key, list, spots: list.map(([t]) => local(t.center)), built: false, triangles: 0, edges: 0 };
     parts.push(part);
     group.add(part);
   }
+  const within = (p, e, r) => p.userData.spots.some(([x, z]) => Math.hypot(x - e.x, z - e.z) < r);
   // shown by the eye's distance (the Baths of Caracalla, 200 m across, count from their middle: 1.1 km from the hero's eye) (uniforms.uEye, the group's metres), when the scene's matrices are brought up to date for a frame
   const show = () => {
     const e = uniforms.uEye.value;
-    for (const p of parts) p.visible = p.userData.spots.some(([x, z]) => Math.hypot(x - e.x, z - e.z) < TOMB_SHOW_M);
+    let next = null, nextShown = false;
+    for (const p of parts) {
+      const near = within(p, e, TOMB_SHOW_M);
+      if (!p.userData.built && (near || within(p, e, TOMB_SHOW_M + BUILD_AHEAD_M)) && (!next || (near && !nextShown))) { next = p; nextShown = near; }
+      p.visible = near && p.userData.built;
+    }
+    if (next) { build(next); next.visible = nextShown; }
   };
   const update = group.updateMatrixWorld.bind(group);
   group.updateMatrixWorld = (force) => { show(); update(force); };
+  yield;
   show();
   group.userData = {
     count: (tombs ?? []).length,
     footprints,
+    /** For checks: each tomb's outline on the map [lng, lat], its ground (y, the scene's metres) and its wall foot. */
+    grounds: () => footprints.map((f) => ({ id: f.id, ground: f.footprint.map((q) => toLngLat(q)), y: f.y, foot: f.y - SKIRT })),
     show,
+    /** Every chunk built now (checks, tests); the map builds them as the eye comes near. */
+    buildAll: () => { for (const p of parts) if (!p.userData.built) build(p); },
+    built: () => parts.filter((p) => p.userData.built).length,
     triangles: () => parts.reduce((s, p) => s + (p.visible ? p.userData.triangles : 0), 0),
   };
   return group;
