@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAT } from './wash-material.js';
 import { openingJitter } from './hand.js';
+import { wallRuv } from './wash-look.js';
 
 // The triangle and ink collector behind every building that is not a Roman house: the vernacular houses (vernacular.js) and
 // the monuments made of parts (monuments.js). finish() hands back the record buildHouse gives (house-kit.js), so
@@ -40,6 +41,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     const l = Math.hypot(...n);
     if (l < 1e-9) return;
     const k = ink3(colour);
+    if (!uv && (mat === MAT.plaster || mat === MAT.stone)) [ua, ub, uc] = wallRuv(a, b, c, n) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) {
       pos.push(p[0], p[1], p[2]);
       nor.push(n[0] / l, n[1] / l, n[2] / l);

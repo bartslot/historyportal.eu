@@ -4,6 +4,7 @@ import {
   GARDEN_DEEP, PAVING, STONE, TREE_TRUNK,
 } from './palette.js';
 import { MAT } from './wash-material.js';
+import { wallRuv } from './wash-look.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
@@ -259,6 +260,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const trunkCol = new THREE.Color(TREE_TRUNK);
 
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [];
+  let wallCtx = null;   // look/wash: the wall being built (wallOf), so its faces cut round openings share one wash
   const edges = [], openings = [], features = [], protrusions = [];
   // no-overlap.js: what hangs on a wall (a balcony, an awning) never reaches into another building. lot.clear (street-scene.js
   // wallClearance): the walls with a building within reach, and the height it stands to; lot.hang(ring, y), when given,
@@ -284,6 +286,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const len = Math.hypot(...nrm);
     if (len < 1e-9) return;
     nrm = nrm.map((v) => v / len);
+    if (!uv && (mat === MAT.plaster || mat === MAT.stone)) [ua, ub, uc] = wallRuv(a, b, c, nrm, wallCtx) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, colour, t] of [[a, ca, ua], [b, cb, ub], [c, cc, uc]]) {
       pos.push(p[0], p[1], p[2]);
       nor.push(nrm[0], nrm[1], nrm[2]);
@@ -341,8 +344,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // s metres along the edge, y up, o metres out of the wall (negative: into the house)
     return { i, len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
   };
-  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) =>
+  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) => {
+    const k = wallCtx; wallCtx = w;
     quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade, mat);
+    wallCtx = k;
+  };
   // A painted opening (far houses): ruv runs 0..1 across and up it, so the wash paints a stone frame, a pen line round
   // it and the glazing bars by its size on screen (wash-material.js MAT.window), and the wall's hatching stays off it.
   const pane = (w, s0, s1, yb, yt, colour, o = LIFT, mat = MAT.window) => {
@@ -722,6 +728,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   for (let i = 0; i < n; i++) {
     const w = wallOf(i);
+    wallCtx = w;   // look/wash: every face in this wall's plane takes its ends from the whole wall
     mark(w.len < 0.05 ? null : w, poly[i], poly[(i + 1) % n]);
     if (w.len < 0.05) continue;
     // Party walls are built too: a neighbour may be lower, or a yard. They carry no ink and no detail.
@@ -792,6 +799,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       }
     }
   }
+  wallCtx = null;
 
   mark(null, null, null);
 
