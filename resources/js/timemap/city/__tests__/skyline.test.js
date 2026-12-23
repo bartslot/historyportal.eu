@@ -29,10 +29,13 @@ describe('shadows on the water', () => {
     const r = drain(waterShadeSteps(data, water, 0));
     const dry = r.shadows.features.find((f) => f.properties.wet === 0), wet = r.shadows.features.find((f) => f.properties.wet === 1);
     expect(dry.geometry.coordinates[0]).toEqual(data.shadows.coordinates[0]);
-    const ring = wet.geometry.coordinates[0][0], off = ring.filter(([x, y]) => x > 10 * m && x < 30 * m && y > 10 * m).map(([, y]) => Math.abs(y / m - 20));
+    const xy = (f) => f.geometry.coordinates.flat(2), top = xy(wet).filter(([x]) => x > 10 * m && x < 30 * m).map(([, y]) => y / m), off = [Math.max(...top) - 20];
     expect(Math.max(...off)).toBeGreaterThan(0.5);
     expect(Math.max(...off)).toBeLessThan(4);
     expect(r.strokes.features.some((f) => f.geometry.coordinates.length > 2)).toBe(true);
+    // one that lies over the shore is parted along it: the ground's colour ends where the water begins
+    expect(Math.max(...xy(dry).map(([x]) => x / m))).toBeLessThan(0.1);
+    expect(Math.min(...xy(wet).map(([x]) => x / m))).toBeGreaterThan(-0.1);
   });
   it('has nothing to do where no shadow falls on it', () => {
     expect(drain(waterShadeSteps({ ...data, shadows: { type: 'MultiPolygon', coordinates: [square(-30, 0, -10, 20)] } }, water, 0))).toBe(null);
