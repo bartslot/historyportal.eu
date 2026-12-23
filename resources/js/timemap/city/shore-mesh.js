@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { INK, HAZE } from './palette.js';
 import { fill, splat, polysOf, ringsOf, hollow } from './street-mesh.js';
 
-// The water of a town and its edges, drawn by hand (look army round 3): one merged mesh over the map's own water, close by.
+// The water of a town and its edges, drawn by hand (look army round 3): one mesh (two where it is walled) over the map's own water, close by.
 // The water is a sheet of quads whose shader lays the washes, the ripples, the glints of bare paper and the houses' broken
 // reflections; the same sheet runs a little up the land, where a bank of earth has its shingle, its grass and its tufts.
 // Where the bank is walled (styles.js banks) a ribbon stands along it: the wall's face down to the water, its edge of long
@@ -166,8 +166,11 @@ export function quayRibbon(out, shores, walled, yOf, { deck = 0.7, inland = 4, l
   return posts;
 }
 
-/** Mooring poles off a quay, singly and in twos and threes, in water wide enough for a boat. */
-export function mooringPoles(out, posts, sd, { every = 11 } = {}) {
+/** In a boat of 14 by 3 metres, bow at `bearing`, and a hand's room round it? The larger ships lie out on open water. */
+const inBoat = (dx, dz, bearing) => { const b = (bearing * Math.PI) / 180, s = Math.sin(b), c = -Math.cos(b); return Math.abs(dx * s + dz * c) < 7.5 && Math.abs(dx * c - dz * s) < 1.9; };
+
+/** Mooring poles off a quay, singly and in twos and threes, in water wide enough for a boat; none in a ship (ships: [x, z, bearing]). */
+export function mooringPoles(out, posts, sd, { every = 11, ships = [] } = {}) {
   let next = 4, last = -1, many = 0;
   for (const [n, { p, q, water, along }] of posts.entries()) {
     if (along < last) next = 5 * hash(n, 1);
@@ -179,7 +182,7 @@ export function mooringPoles(out, posts, sd, { every = 11 } = {}) {
     for (let k = 0; k < group; k++) {
       const off = 1.5 + 0.9 * hash(n, 4 + k), side = (k - (group - 1) / 2) * 0.62, r = 0.12 + 0.04 * hash(n, 7 + k), H = 1.9 + 1.3 * hash(n, 10 + k), lean = 0.12 * (hash(n, 13 + k) - 0.5);
       const cx = p[0] - q[0] * off - q[1] * side, cz = p[1] - q[1] * off + q[0] * side;
-      if (sd(cx, cz) < 0.8) continue;
+      if (sd(cx, cz) < 0.8 || ships.some(([x, z, b]) => inBoat(cx - x, cz - z, b))) continue;
       const lo = [], hi = [];
       for (let j = 0; j < 6; j++) {
         const a = (j / 6) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
@@ -260,6 +263,7 @@ void main() {
   vec3 paper = vec3(0.992, 0.978, 0.945), ink = uInk, col;
   float inked = 0.0, alpha = uStreet;
 
+  if ((vPart > 2.5 && vUv.y < 0.28) || (vPart > 0.5 && vPart < 1.5 && vUv.y < 0.0)) discard;   // under the water
   if (vPart > 2.5) {                                   // a mooring pole: lit from the left, dark at its wet foot, a line down each side
     vec3 to = normalize(uEye - vP);
     vec2 n = vec2(cos(vUv.x), sin(vUv.x)), e = normalize(to.xz);
@@ -300,7 +304,7 @@ void main() {
     float lit = step(0.0, dot(nf.xz, uSunDir.xz));
     col = mix(paper, uStone, 0.35 + 0.6 * step(0.5, t) * t);
     col = mix(col, uStone * vec3(0.90, 0.86, 0.80), 0.8 * wash(fbm(vec2(x * 0.22, y * 0.5) + row * 0.07), 0.52).x);
-    col = mix(col * vec3(0.80, 0.785, 0.85), col, lit);
+    col = mix(col * vec3(0.875, 0.86, 0.90), col, lit);
     float tide = y - 0.34 - 0.28 * vn(vec2(x * 0.7, 2.0)) - 0.1 * vn(vec2(x * 3.1, 5.0));
     col = mix(col, vec3(0.50, 0.56, 0.47), 0.62 * step(tide, 0.0));
     float gap = step(0.3, vn(vec2(x * 0.8, row * 3.0)));
@@ -368,7 +372,7 @@ void main() {
       if (hit && t < 75.0) {
         vec2 land = p + way * t;
         float el = (uEye.y - vP.y) / max(dist, 1.0), az = atan(way.y, way.x) * dist, H = 0.0, back = 1.5;
-        for (int i = 0; i < 4; i++) { float o = i == 0 ? 1.2 : i == 1 ? 3.0 : i == 2 ? 6.0 : 10.0, hh = field(land + way * o).z; if (hh > 1.0) { H = hh; back = o; break; } }
+        for (int i = 0; i < 5; i++) { float o = i == 0 ? 1.2 : i == 1 ? 3.0 : i == 2 ? 6.0 : i == 3 ? 10.0 : 18.0, hh = field(land + way * o).z; if (hh > 1.0) { H = hh; back = o; break; } }
         float wave = 0.55 * (vn(vec2(q.x * 0.22, q.y * 1.5)) - 0.5) * (1.0 + 0.012 * dist);
         float y = (t + back) * el, up = y / max(H, 0.1);
         // upright strokes, each its own length and weight, cut across by the water's own movement
@@ -376,7 +380,7 @@ void main() {
         float wide = abs(fract(sx) - 0.5) * 1.15, body = under(wide, 0.18 + 0.36 * k, px) * step(0.34, k2);
         float cut = step(0.38, vn(vec2(id * 3.1, q.y * (0.55 + 0.5 * k)))) * step(up, 0.45 + 0.6 * k);
         vec3 tint = up > 0.72 ? uRoof : k2 > 0.8 ? vec3(0.45, 0.42, 0.40) : uWall;
-        if (H > 1.0) col = mix(col, col * 0.42 + tint * 0.50, body * cut * (0.62 - 0.3 * up));
+        if (H > 1.0) col = mix(col, col * 0.36 + tint * 0.58, body * cut * (0.80 - 0.35 * up));
       }
       // the painted shade of the houses: the water's own blue, deeper, its edge drawn out level
       float sh = f.y + 1.5 * (vn(q * vec2(0.22, 0.9)) - 0.5) + 0.8 * (vn(q * vec2(0.6, 2.3) + 3.0) - 0.5), dim = under(-sh, 0.0, fine);
@@ -384,6 +388,7 @@ void main() {
       col = mix(col, col * 0.93, dim * under(sh, 0.12, fine));
       // ripples: short level strokes in little groups; and glints, the paper left bare
       for (int k = 0; k < 2; k++) {
+        if (k == 0 && air > 170.0) continue;                         // far off only the long ones
         float kf = float(k); vec2 cell = k == 0 ? vec2(5.2, 1.7) : vec2(13.0, 4.1), g = q / cell + kf * 9.3, i = floor(g), o = (g - i - 0.5 - 0.4 * (h2(i + 5.0) - 0.5)) * cell;
         float who = h1(i + 41.0 + kf * 60.0), L = cell.x * (0.16 + 0.20 * fract(who * 13.0)), s = o.x / L, bend = 0.10 * cell.y * sin(s * 3.6 + who * 20.0), press = max(0.0, 1.0 - s * s);
         float calm = step(0.42, vn(i * 0.35 + kf * 7.0));
@@ -405,7 +410,7 @@ void main() {
  * @param {object} plan plan.json @param {object} water water.geojson @param {(p: number[]) => number[]} local lng/lat to local metres
  * @param {(x: number, z: number) => number} heightAt the ground, local metres @param {object} uniforms the town's @param {object} style its profile (styles.js)
  */
-export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style) {
+export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, ships = []) {
   const banks = style.banks ?? {}, walled = walledAt(banks, local);
   const f = yield* shoreFieldSteps(plan, water, local, walled);
   if (!f) return null;
@@ -430,15 +435,16 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style) {
     }
   }
   yield;
+  const sheet = out.index.splice(0);
   const posts = quayRibbon(out, f.shores, walled, { water: level, land: at }, banks);
   yield;
-  const poles = banks.poles ? mooringPoles(out, posts, f.sd, banks.poles === true ? {} : banks.poles) : 0;
+  const poles = banks.poles ? mooringPoles(out, posts, f.sd, { ...(banks.poles === true ? {} : banks.poles), ships: ships.map((s) => [...local(s.at), s.bearing ?? 0]) }) : 0;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.pos), 3));
   g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(out.uv), 2));
   g.setAttribute('aPart', new THREE.BufferAttribute(new Uint8Array(out.part), 1));
   g.setAttribute('aHigh', new THREE.BufferAttribute(new Float32Array(out.high), 1));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(out.index), 1));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sheet), 1));
   yield;
   const tex = new THREE.DataTexture(f.data, f.W, f.H, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
@@ -451,13 +457,26 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style) {
       uWall: { value: seen(style.walls?.[0] ?? '#f5ead2') }, uRoof: { value: seen(style.roof?.c?.[0] ?? '#d98d66') },
       uSand: { value: seen(banks.sand ?? '#ecdcbb') }, uGrass: { value: seen(banks.grass ?? '#c3cf94') }, uDirt: { value: seen(G.dirt ?? '#ecdcbc') },
       uLook: { value: new THREE.Vector2(Math.sin(b), -Math.cos(b)) }, uBank: { value: new THREE.Vector2(banks.beach ?? 4, banks.green ?? 0.5) } },
-    vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: true,
+    vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
+    // the ships float in it, and its depth is taken nearer than it lies: so it is laid first, before the houses and the ships
+    // (blended, yet not in three's list of see-through things, which come last), and leaves no depth to hide them
+    transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false,
     defines: banks.deck > 1 ? { DECK: banks.deck.toFixed(1) } : {},
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'shore';
   mesh.frustumCulled = false;
-  mesh.renderOrder = 0.45;    // after the houses, before the streets, which run over the banks
-  mesh.userData = { triangles: out.index.length / 3, poles, dispose: () => tex.dispose() };
+  mesh.renderOrder = -1;
+  mesh.userData = { triangles: (sheet.length + out.index.length) / 3, calls: 1, poles, dispose: () => tex.dispose() };
+  if (out.index.length) {     // the walls and the poles stand in the round, so they are a mesh of their own over the same points
+    const w = new THREE.BufferGeometry(), solid = material.clone();
+    for (const [k, a] of Object.entries(g.attributes)) w.setAttribute(k, a);
+    w.setIndex(new THREE.BufferAttribute(new Uint32Array(out.index), 1));
+    solid.uniforms = material.uniforms; solid.transparent = true; solid.blending = THREE.NormalBlending; solid.depthWrite = true;
+    const walls = new THREE.Mesh(w, solid);
+    walls.name = 'quays'; walls.frustumCulled = false; walls.renderOrder = 0.45;   // after the houses, before the streets, which run over the banks
+    mesh.add(walls);
+    mesh.userData.calls = 2;
+  }
   return mesh;
 }
