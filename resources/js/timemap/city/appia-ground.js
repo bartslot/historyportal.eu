@@ -3,6 +3,7 @@
 // here from plan.json `tombs` and the trees from appia.trees_from on; stored as polygons they were 200 KB). The town's
 // streets are drawn by ground-style.js, which calls this.
 import { tombFootprint } from './no-overlap.js';
+import { planField } from './plan-field.js';
 import { SHADOW_TINT, INK } from './palette.js';
 
 /** The basalt of the road: a cool grey under the wash. */
@@ -52,6 +53,110 @@ export function* basoliPatternSteps(size = 256, cells = 7) {
     data[o + 3] = 255;
   } }
   return { width: size, height: size, data };
+}
+
+/**
+ * 12-23 (Astra, the Via Appia 6.5: "the soil and the road look like flat fills"): an uneven wash as one repeating tile on
+ * transparency, laid over the road and the fields along it. Pigment pooled in patches, darker where a patch dried at its
+ * rim, the paper showing through between, and a fine grain of settled pigment; periodic noise, so the tile has no seam.
+ * @param {number} [size] pixels each way @param {{seed?: number, patches?: number, grain?: number, strength?: number,
+ *   pigment?: string}} [o] patches: noise cells a tile; grain: grain cells a tile
+ */
+export function washPattern(size = 512, o = {}) {
+  let r; const steps = washPatternSteps(size, o);
+  do r = steps.next(); while (!r.done);
+  return r.value;
+}
+/** washPattern in steps (a yield every 32 rows). */
+export function* washPatternSteps(size = 512, o = {}) {
+  let s = o.seed ?? 20261223;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const lattice = (P) => { const v = new Float32Array(P * P); for (let i = 0; i < v.length; i++) v[i] = rand(); return v; };
+  const noise = (v, P, x, y) => {   // periodic value noise, x and y in cells
+    const ix = Math.floor(x), iy = Math.floor(y);
+    let fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const i0 = ((ix % P) + P) % P, j0 = ((iy % P) + P) % P, i1 = (i0 + 1) % P, j1 = (j0 + 1) % P;
+    const a = v[j0 * P + i0], b = v[j0 * P + i1], c = v[j1 * P + i0], d = v[j1 * P + i1];
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const P1 = o.patches ?? 5, PG = o.grain ?? 128;
+  const oct = [1, 2, 4, 8].map((m) => [P1 * m, lattice(P1 * m)]), warp = [lattice(P1 * 2), lattice(P1 * 2)];
+  const vg = lattice(PG), vh = lattice(PG * 2);
+  const fbm = (u, w) => { let n = 0, a = 0.5, t = 0; for (const [P, v] of oct) { n += a * noise(v, P, u * P, w * P); t += a; a *= 0.5; } return n / t; };
+  const dark = rgb(o.pigment ?? '#7d6444'), k = o.strength ?? 1;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) { if (y % 32 === 31) yield; for (let x = 0; x < size; x++) {
+    let u = x / size, w = y / size;
+    // a slow warp, so the patches have no grid in them
+    const wu = noise(warp[0], P1 * 2, u * P1 * 2, w * P1 * 2) - 0.5, ww = noise(warp[1], P1 * 2, u * P1 * 2, w * P1 * 2) - 0.5;
+    u += wu * 0.12; w += ww * 0.12;
+    const n = fbm(u, w);
+    const pooled = Math.max(0, Math.min(1, (n - 0.5) / 0.16));             // where the wash went on thicker
+    const rim = Math.max(0, 1 - Math.abs(n - 0.58) / 0.03) * 0.35;         // its edge, where the pigment pooled as it dried
+    const paper = Math.max(0, Math.min(1, (0.44 - n) / 0.12));             // where it ran thin and the paper shows
+    const g = noise(vg, PG, u * PG, w * PG), h = noise(vh, PG * 2, u * PG * 2, w * PG * 2);
+    const grain = Math.max(0, (0.6 * g + 0.4 * h - 0.62) / 0.22);           // granulation: pigment settled in the paper's pits
+    const a = k * (0.13 * pooled + 0.1 * rim + 0.12 * grain * (0.5 + pooled)), lift = k * 0.16 * paper * (1 - grain);
+    const oo = (y * size + x) * 4;
+    if (a >= lift) { data[oo] = dark[0]; data[oo + 1] = dark[1]; data[oo + 2] = dark[2]; data[oo + 3] = Math.round(255 * Math.min(1, a)); }
+    else { data[oo] = 255; data[oo + 1] = 251; data[oo + 2] = 240; data[oo + 3] = Math.round(255 * Math.min(1, lift)); }
+  } }
+  return { width: size, height: size, data };
+}
+
+/** The road's line from where it leaves the town (the plan's own ground, plan-field.js) by more than `clear` metres. */
+export function appiaOutOfTown(data, clear = 300) {
+  const line = data.appia?.line ?? [];
+  if (!data.origin || !data.lots?.length) return line;
+  const f = planField(data), [lng0, lat0] = data.origin;
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
+  const i = line.findIndex(([lng, lat]) => f.at((lng - lng0) * kx, -(lat - lat0) * ky) > clear);
+  return i < 0 ? [] : line.slice(i);
+}
+
+/** Douglas-Peucker over points [x, y], tolerance in their units. */
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(), [ax, ay] = pts[i], [bx, by] = pts[j], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+    let best = -1, k = -1;
+    for (let m = i + 1; m < j; m++) { const d = Math.abs((pts[m][0] - ax) * dy - (pts[m][1] - ay) * dx) / l; if (d > best) { best = d; k = m; } }
+    if (best > tol) { keep[k] = 1; st.push([i, k], [k, j]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+/**
+ * The fields along the road (out of town), as bands laid one in another about its line, `widths` metres to each side:
+ * their washes add up, so the wash is fullest along the road and runs out to the sides. Each a simple polygon round the
+ * line, its corners mitred (the road bends gently out here). Made once a plan.
+ * @param {object} data plan.json @returns {object} GeoJSON FeatureCollection
+ */
+const bandsOf = new WeakMap();
+export function appiaBands(data) {
+  if (!bandsOf.has(data)) bandsOf.set(data, bands(data, [90, 160, 240]));
+  return bandsOf.get(data);
+}
+function bands(data, widths) {
+  const out = appiaOutOfTown(data);
+  if (out.length < 2) return { type: 'FeatureCollection', features: [] };
+  const [lng0, lat0] = out[0];
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
+  const pts = simplify(out.map(([lng, lat]) => [(lng - lng0) * kx, (lat - lat0) * ky]), 25);
+  const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+  const side = (r) => pts.map((p, i) => {
+    const n0 = nrm(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), n1 = nrm(pts[Math.min(pts.length - 2, i)], pts[Math.min(pts.length - 1, i + 1)]);
+    const mx = n0[0] + n1[0], my = n0[1] + n1[1], ml = Math.hypot(mx, my) || 1, cos = Math.max(0.5, (mx * n0[0] + my * n0[1]) / ml);
+    return [p[0] + (mx / ml) * (r / cos), p[1] + (my / ml) * (r / cos)];
+  });
+  const ll = ([x, y]) => [lng0 + x / kx, lat0 + y / ky];
+  return { type: 'FeatureCollection', features: widths.map((r) => {
+    const ring = [...side(r), ...side(-r).reverse()].map(ll);
+    return { type: 'Feature', properties: { r }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } };
+  }) };
 }
 
 /** Convex hull of points [x, y] (monotone chain). */
@@ -132,6 +237,17 @@ export function addAppiaGround(map, data, before, image) {
   const layer = (l) => { map.addLayer(l, before); ids.push(l.id); };
   const fadeIn = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, o];
   const addImage = image ?? ((id, make, o) => map.addImage(id, make(), o));
+  // the fields along the road washed unevenly (washPattern): three bands laid one in another along its line (appiaBands),
+  // so the wash runs out to the sides, under everything of the road
+  const out = appiaOutOfTown(data);
+  try {
+    if (out.length > 1) {
+      if (!map.hasImage('m0-appia-fieldwash')) addImage('m0-appia-fieldwash', () => (image ? washPatternSteps : washPattern)(512, { seed: 7211, patches: 3, grain: 160, strength: 0.9 }), { pixelRatio: 2 });
+      const band = src('bands', appiaBands(data));
+      layer({ id: 'm0-appia-fields-wash', source: band, type: 'fill', minzoom: 13.5, paint: { 'fill-pattern': 'm0-appia-fieldwash', 'fill-antialias': false,
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 15, 0.45] } });
+    }
+  } catch (_) { /* no pattern: the plain fields stay */ }
   const shadows = src('shadows', appiaShadows(data));
   layer({ id: 'm0-appia-shadows-fill', source: shadows, type: 'fill', minzoom: 12.8, paint: { 'fill-color': hex(SHADOW_TINT), 'fill-antialias': false,
     'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28] } });
@@ -144,10 +260,24 @@ export function addAppiaGround(map, data, before, image) {
     layer({ id: 'm0-appia-basoli', source: carriage, type: 'fill', minzoom: 16.2, paint: { 'fill-pattern': 'm0-basoli', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.2, 0, 17.2, 1] } });
   } catch (_) { /* no pattern: the plain basalt stays */ }
   layer({ id: 'm0-appia-sidewalk-fill', source: side, type: 'fill', minzoom: 15, paint: { 'fill-color': FOOTWAY, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } });
-  layer({ id: 'm0-appia-kerb-ink', source: carriage, type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.5, 19, 0.65],
-    'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.3, 20.5, 1.8] } });
-  layer({ id: 'm0-appia-street-ink', source: street, type: 'line', minzoom: 12.8, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.5, 16, 0.3],
-    'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 17, 1.0] } });
+  // the road's own wash, uneven over the stones and the footways alike (washPattern), finer than the fields'
+  try {
+    if (!map.hasImage('m0-appia-roadwash')) addImage('m0-appia-roadwash', () => (image ? washPatternSteps : washPattern)(512, { seed: 9044, patches: 4, grain: 128, strength: 1.1 }), { pixelRatio: 2 });
+    layer({ id: 'm0-appia-road-wash', source: street, type: 'fill', minzoom: 15, paint: { 'fill-pattern': 'm0-appia-roadwash', 'fill-antialias': false,
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 0.9] } });
+  } catch (_) { /* no pattern: the plain road stays */ }
+  // 12-23 (Astra: "stronger ink on the road"): the kerbs in a looser, firmer pen. A line of long strokes with short breaks
+  // between them, each stroke its own length, and over it a second, wider and lighter one in another rhythm, so the line
+  // swells and thins along the road as a hand's does
+  layer({ id: 'm0-appia-kerb-ink', source: carriage, type: 'line', minzoom: 15, layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.62, 19, 0.78],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.6, 19, 1.5, 20.5, 2.0], 'line-dasharray': [22, 2.2, 13, 1.6, 31, 2.8, 9, 1.4] } });
+  layer({ id: 'm0-appia-kerb-press', source: carriage, type: 'line', minzoom: 16, layout: { 'line-cap': 'round' },
+    paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17.5, 0.28], 'line-blur': 0.6,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.2, 19, 2.8, 20.5, 3.6], 'line-dasharray': [4, 7, 9, 5, 3, 11, 6, 6] } });
+  layer({ id: 'm0-appia-street-ink', source: street, type: 'line', minzoom: 12.8, layout: { 'line-cap': 'round' },
+    paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.5, 16, 0.42],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 17, 1.1, 19, 1.4], 'line-dasharray': [26, 1.8, 15, 2.4, 34, 1.5] } });
   return { ids, sources };
 }
 

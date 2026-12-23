@@ -105,11 +105,12 @@ describe('the Via Appia', () => {
     const [lng, lat] = plan.views.appia.center;
     view = { lng, lat, zoom: 17, pitch: 60 };
     for (const f of on.moveend) f();
-    expect(appiaIds().length).toBe(7);
+    expect(appiaIds().length).toBe(10);   // its seven and (12-23) the washes of its fields and road, and the kerbs' second pen
     expect(layers.indexOf('m0-appia-street-ink')).toBeLessThan(layers.indexOf('m0-lots-fill'));   // under the 2D plan, as before
     // the pictures come in later tasks, a few milliseconds each
-    for (let i = 0; i < 400 && !(images.has('m0-paving') && images.has('m0-basoli')); i++) await new Promise((r) => setTimeout(r, 10));
-    for (const id of ['m0-beds', 'm0-paving', 'm0-hatch', 'm0-basoli']) expect(images.has(id)).toBe(true);
+    const want = ['m0-beds', 'm0-paving', 'm0-hatch', 'm0-basoli', 'm0-appia-roadwash', 'm0-appia-fieldwash'];
+    for (let i = 0; i < 600 && !want.every((id) => images.has(id)); i++) await new Promise((r) => setTimeout(r, 10));
+    for (const id of want) expect(images.has(id)).toBe(true);
     view = { lng: 12.4945, lat: 41.8893, zoom: 11, pitch: 0 };
     for (const f of on.moveend) f();
     expect(appiaIds()).toEqual([]);

@@ -1,7 +1,7 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { planField, planFieldSteps } from './plan-field.js';
-import { addAppiaGroundNear, appiaShadowsSteps } from './appia-ground.js';
+import { addAppiaGroundNear, appiaShadowsSteps, appiaBands } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
@@ -265,6 +265,28 @@ export function* townWashImagesSteps(data, roofColour = ROOF[0]) {
   return out;
 }
 
+/**
+ * The map's one resolver of missing pictures (setMissingStyleImageResolver), shared by the towns on it: each adds its own
+ * and takes it away again. Without that call (an older map, the tests) the styleimagemissing event, answered at once.
+ * @returns {() => void} take it away
+ */
+const resolversOf = new WeakMap();
+function missingImages(map, resolve) {
+  if (typeof map.setMissingStyleImageResolver !== 'function') {
+    const on = (ev) => { resolve(ev.id, true); };
+    map.on?.('styleimagemissing', on);
+    return () => map.off?.('styleimagemissing', on);
+  }
+  let set = resolversOf.get(map);
+  if (!set) {
+    set = new Set();
+    resolversOf.set(map, set);
+    map.setMissingStyleImageResolver((id) => { for (const r of set) { const p = r(id); if (p) return p; } return undefined; });
+  }
+  set.add(resolve);
+  return () => set.delete(resolve);
+}
+
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
 function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
@@ -317,20 +339,36 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     if (!gone && (cur || later.length)) setTimeout(run, 0); else running = false;
   };
   const schedule = () => { if (!running && later.length) { running = true; setTimeout(run, 0); } };
-  const pending = new Map();   // real image id -> { steps(): its steps, started once, finish(img) }
+  const pending = new Map();   // real image id -> { steps(): its steps, started once, finish(img), done: a promise of it }
   const image = (id, make, o) => {
     if (map.hasImage(id) || pending.has(realId(id))) return;
-    let it = null;
+    let it = null, settle;
     const e = {
       steps: () => { if (!it) { const r = make(); it = r && typeof r.next === 'function' ? r : (function* () { return r; })(); } return it; },
-      finish: (img) => { pending.delete(realId(id)); if (!gone && img && !map.hasImage(id)) map.addImage(id, img, o); },
+      finish: (img) => { pending.delete(realId(id)); if (!gone && img && !map.hasImage(id)) map.addImage(id, img, o); settle(); },
+      done: new Promise((r) => { settle = r; }),
     };
+    e.job = function* () { const s = e.steps(); let r; while (!(r = s.next()).done) yield; e.finish(r.value); };
     pending.set(realId(id), e);
-    later.push(function* () { const s = e.steps(); let r; while (!(r = s.next()).done) yield; e.finish(r.value); });
+    later.push(e.job);
     schedule();
   };
-  const onMissing = (ev) => { const e = pending.get(ev.id); if (e) e.finish(drain(e.steps())); };
-  realMap.on?.('styleimagemissing', onMissing);
+  // asked for one before its turn (a tile at zoom 16 and over): it goes first, and the map waits for it
+  // (MapLibre 6: a styleimagemissing listener can no longer answer the request in hand)
+  const resolve = (id, now = false) => {
+    const e = pending.get(id);
+    if (!e) return undefined;
+    if (now) { e.finish(drain(e.steps())); return e.done; }
+    const k = later.indexOf(e.job);
+    if (k > 0) {
+      later.splice(k, 1);
+      if (cur) { const c = cur; cur = null; later.unshift(e.job, () => c); }   // the job under way goes on after it
+      else later.unshift(e.job);
+    }
+    schedule();
+    return e.done;
+  };
+  const unresolve = missingImages(realMap, resolve);
   const add = (key, layer) => {
     if (!data[key]) return;
     const src = `m0-${key}`;
@@ -479,7 +517,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // the Via Appia out of town (plan.json appia: its basalt road, footways, kerbs; the shadows of its tombs and trees), on
   // the map only while the view is near the road (appia-ground.js addAppiaGroundNear), under the 2D plan's lots
   const appia = data.appia ? addAppiaGroundNear(map, realMap, data, () => (map.getLayer('m0-lots-fill') ? 'm0-lots-fill' : before), image) : null;
-  if (data.appia) later.push(() => (gone ? null : appiaShadowsSteps(data)));   // made ahead, for the first time it goes on
+  if (data.appia) later.push(() => (gone ? null : appiaShadowsSteps(data)), () => { if (!gone) appiaBands(data); });   // made ahead, for the first time it goes on
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.
@@ -518,6 +556,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
     for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
-    realMap.off?.('styleimagemissing', onMissing);
+    unresolve();
+    for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come
   };
 }
