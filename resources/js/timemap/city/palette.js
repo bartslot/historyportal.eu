@@ -139,11 +139,11 @@ export const CLOUD_LINE = '#9fbfd6';
  */
 export const PAINT_LIGHT = {
   on: typeof location !== 'undefined' && /[?&]paintLight=0\b/.test(location.search) ? 0 : 1,
-  shade: [0.86, 0.85, 0.9],
-  cast: [0.72, 0.7, 0.84],
+  shade: [0.89, 0.855, 0.845],
+  cast: [0.8, 0.78, 0.88],
   sun: [1.0, 0.985, 0.94],
   paper: 0.1,
-  foot: { m: 1.5, depth: 0.22 },
+  foot: { m: 1.6, depth: 0.28 },
   eave: { m: 1.0, depth: 0.3 },
   air: [140, 1600],
 };

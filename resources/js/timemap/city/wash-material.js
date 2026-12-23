@@ -324,7 +324,9 @@ void main() {
   float airP = uMPerW > 0.0 ? smoothstep(PL_AIR.x * uHaze.x, PL_AIR.y * uHaze.x, vW * uMPerW) : 0.0;
   if (!leaf) {
     float soft = roundT ? 0.12 : 0.03;
-    float unlitP = 1.0 - 0.45 * smoothstep(-0.05 - soft, -0.05 + soft, d) - 0.55 * smoothstep(0.22 - soft, 0.22 + soft, d);
+    // four bands of the sun's angle, three values and a deeper one: two faces of a house that both turn from the sun are
+    // still told apart, as a painter always parts two sides of a block
+    float unlitP = 1.0 - 0.3 * smoothstep(-0.4 - soft, -0.4 + soft, d) - 0.3 * smoothstep(-0.05 - soft, -0.05 + soft, d) - 0.4 * smoothstep(0.22 - soft, 0.22 + soft, d);
     unlit = mix(unlit, unlitP * (1.0 - 0.6 * airP), uPaint);
   }
 
@@ -543,6 +545,10 @@ void main() {
   colP *= mix(vec3(1.0), PL_SUN, litP);
   colP += (1.0 - colP) * PL_PAPER * litP * (1.0 - airP) * smoothstep(0.25, 0.6, dot(colP, vec3(0.3, 0.5, 0.2)));
   colP *= mix(vec3(1.0), PL_SHADE, unlit * (wall || tomb ? 1.0 : 0.75));
+  // a graded wash: on a wall in shade the brush starts dark at the top and the pigment thins as it runs down (a few metres)
+  // and lower down the shade side takes the warm light thrown up off the sunlit street, as a painter warms it
+  if (wall) colP *= 1.0 - 0.07 * unlit * smoothstep(1.0, 9.0, vHeight) * (1.0 - airP);
+  if (wall) colP *= mix(vec3(1.0), vec3(1.035, 1.0, 0.92), unlit * (1.0 - smoothstep(2.0, 8.0, vHeight)) * (1.0 - airP));
   float castP = clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP);
   colP *= mix(vec3(1.0), PL_CAST, castP * (1.0 - 0.45 * unlit));
   if (band) colP *= vec3(0.95, 0.97, 1.08);   // the shadow under the eave a cool wash, not a darker copy of the wall
