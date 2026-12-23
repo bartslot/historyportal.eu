@@ -508,7 +508,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     features.push('chimney');
   }
   if (X.stack && plan) {
-    const side = spot[0] < 0.5 ? 0.09 : 0.91, v = 0.35 + spot[1] * 0.3, h = top + ridgeUp + 0.9 + spot[2] * 0.8;
+    const v = 0.35 + spot[1] * 0.3;
+    // by a side wall, but always over the house itself: on a skew lot 9% in from the corner of its box hung in the air
+    const over = (s) => [[-0.6, -0.8], [0.6, -0.8], [0.6, 0.8], [-0.6, 0.8]].every(([a, b]) => {
+      const c = at(s, v), x = c[0] + dir[0] * a + inn[0] * b, z = c[1] + dir[1] * a + inn[1] * b;
+      let hit = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > z) !== (poly[j][1] > z) && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) hit = !hit;
+      return hit;
+    });
+    let side = spot[0] < 0.5 ? 0.09 : 0.91;
+    for (let k = 0; k < 6 && !over(side); k++) side += (0.5 - side) * 0.3;
+    const h = top + ridgeUp + 0.9 + spot[2] * 0.8;
     hut(side, v, 0.75, 1.2, roofBase, h, X.stackC ?? dim('#e0b794', 0.97));
     if (near) for (const d of [-0.28, 0.28]) hut(side, v + d / depth, 0.34, 0.34, h, h + 0.45, '#cf8460');
     features.push('chimney');

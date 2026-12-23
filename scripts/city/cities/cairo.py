@@ -29,6 +29,7 @@ A = 66
 qal = [dict(t='box', a=0, b=24, la=A, lb=18, y0=0, y1=20, merlon='step', pilasters=dict(step=6.6, w=1.6, d=0.8), win=[dict(w=1.6, h=3, step=6.6, y=2.4, shape='rect'), dict(w=3.4, h=9.6, step=6.6, y=7.4, shape='pointed', c='#8d7657', frame=PALE, fw=0.45)]),
        dict(t='box', a=19, b=0, la=28, lb=30, y0=0, y1=19, merlon='step', win=dict(w=1.5, h=4, step=5, y=10, shape='pointed')), dict(t='cyl', a=19, r=10.5, n=8, y0=19, y1=26, c=PALE, win=dict(w=1.6, h=3.6, step=9, y=20.6, shape='pointed')), dict(t='dome', a=19, r=10.2, y0=26, h=12, n=16, m=6, shape='pointed', ribs=8, c=PALE, finial=2.4),
        dict(t='box', a=-18, b=-6, la=30, lb=14, y0=0, y1=15, merlon='step'), dict(t='box', a=-3, b=-22, la=60, lb=12, y0=0, y1=13, merlon='step', win=dict(w=1.4, h=3, step=6, y=6, shape='pointed')), dict(t='iwan', a=-4, b=33.3, la=6, lb=1.4, y0=0, y1=15, w=3.4, h=9.5, face=[2, 0], frame='#fbf3e2', fw=0.7)]
+qal += [dict(t='box', a=0, b=b, la=A + 0.5 if b == 24 else 28.5, lb=18.5 if b == 24 else 30.5, y0=17.5, y1=18.5, c='#d9b98a') for b in (24,)]   # the band of writing along the street front
 qal += minaret(57, 8.4, PALE, 28, 22, 'square', 0)[:1] + [dict(t='box', a=28, b=22, la=7, lb=7, y0=41, y1=48, c=PALE, win=dict(w=1.1, h=3, step=3, y=43, shape='horseshoe'), merlon='step'), dict(t='cyl', a=28, b=22, r=2.8, n=10, y0=48, y1=54.5, c=PALE), dict(t='dome', a=28, b=22, r=2.8, y0=54.5, h=3.6, n=8, m=3, shape='bulb', ribs=4, c=PALE, finial=1.8)]
 C.mark("Sultan Qalawun's complex", (qx, qy), QB, qal, 58, c=STONE, on='low')
 nx, ny = qx + math.sin(math.radians(sb)) * 49, qy + math.cos(math.radians(sb)) * 49
@@ -100,6 +101,15 @@ C.block(way.buffer(30), floors_min=3, floors_max=4, shops=True)
 C.block(town, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.35, 1.15, 0.5]
 C.trees = dict(palm=7, sycamore=3)
+h0 = way.interpolate(way.project(way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))) + 62)
+for f, l in ((66, 34), (96, -30), (150, 46)):          # walled gardens between the houses: date palms and a sycamore fig
+    gx, gy = h0.x + math.sin(math.radians(197)) * f - math.cos(math.radians(197)) * l, h0.y + math.cos(math.radians(197)) * f + math.sin(math.radians(197)) * l
+    plot = rect(gx, gy, 17, 15, 197)
+    if any(plot.intersects(g) for g in C.taken):
+        continue
+    C.keep(plot)
+    for a, b, sp, hh in ((-4.5, -3.5, 'palm', 13), (4, 3.5, 'palm', 11), (4.5, -4, 'palm', 12), (-3.5, 3.5, 'sycamore', 7)):
+        C.tree(gx + a, gy + b, sp, hh)
 h = way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))
 e = way.interpolate(way.project(h) + 62)
 C.eye((e.x, e.y), 25, 197, pitch=79.5, fov=50, name='hero')   # over the street of the two palaces

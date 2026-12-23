@@ -102,6 +102,11 @@ for i in range(26):
         continue
     k = C.rng.uniform(1.7, 2.4)
     C.mark(f'Market stall {i + 1}', (p.x, p.y), BB + C.rng.uniform(-12, 12), [dict(t='box', a=x * k * 0.9, b=y * k * 0.7, la=0.16, lb=0.16, y0=0, y1=2.3, c="#b98f66") for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=k * 2.1, lb=k * 1.7, y0=2.3, y1=2.42, c=C.rng.choice(['#f6e9cd', '#a98fb0', '#e2b08c', '#f1dcb4'])), dict(t='box', la=k * 1.2, lb=0.8, y0=0, y1=0.9, c="#b98f66")], 2.5, c=PALE, on='low')
+ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
+for i in range(int(ring.length / 12)):
+    p = ring.interpolate(i * 12 + 4)
+    if p.distance(Point(hx, hy)) > R + 60 and p.distance(LineString([top, foot])) > 9 and all(p.distance(g) > 4 for g in C.taken):
+        C.tree(p.x, p.y, 'olive' if i % 3 else 'orange', 6.5)
 for s in (-1, 1):
     C.street([(top[0] + s * 26, top[1] - 14), ((top[0] + foot[0]) / 2 + s * 105, (top[1] + foot[1]) / 2 + 20), (foot[0] + s * 150, foot[1] + 66)], 'street', 6)
 low = town.intersection(box(60, -700, 900, 260))

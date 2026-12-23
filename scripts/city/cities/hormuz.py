@@ -38,7 +38,7 @@ badgir = lambda a, b, y, h: [dict(t='box', a=a, b=b, la=4, lb=4, y0=y, y1=y + h,
 BRICKS, BAND = '#e3b08a', '#8cc3c6'
 # the palace: courts behind one long low wall with nine towers and a single gate
 wp = dict(w=1.2, h=2.2, step=5.2, y=7.4, shape='pointed', frame=WHITE)
-pal = court_palace(112, 64, 11, 1, 2, 9, WHITE, 'step', wp) + [dict(t='iwan', b=33.5, la=20, lb=6, y0=0, y1=14, w=7, h=9.5, face=[0], frame=CORAL, fw=0.8, merlon='step')]
+pal = court_palace(112, 64, 14, 1, 2, 9, WHITE, 'step', wp) + [dict(t='iwan', b=33.5, la=20, lb=6, y0=0, y1=18, w=8, h=12.5, face=[0], frame=CORAL, fw=0.8, merlon='step')]
 pal += [dict(t='box', a=a, b=b, la=8.5, lb=8.5, y0=0, y1=17.5, c=WHITE, merlon='step', win=dict(w=0.9, h=1.6, step=5, y=13, shape='rect')) for a, b in ((-56, 32), (-20, 32), (20, 32), (56, 32), (-56, -32), (-20, -32), (20, -32), (56, -32), (56, 0))]
 C.mark("The kings' palace", d(78, -86), V, pal, 19, c=WHITE, on='low')
 QB = 215.0
@@ -67,6 +67,12 @@ C.lot_scale = [1.15, 1.05, 0.4]
 C.trees = {}
 sh = lambda a, b, r: dict(model='dhow', at=C.ll(d(-a, b)), bearing=round((V + r) % 360, 1))
 C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(62, -14, 20), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
+ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the start view sees it
+for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300)):
+    q = Point(ex + math.sin(math.radians(326)) * f + math.cos(math.radians(326)) * r, ey + math.cos(math.radians(326)) * f - math.sin(math.radians(326)) * r)
+    if C.sea.buffer(-14).contains(q) and all(math.dist((q.x, q.y), C.m(*s['at'])) > 34 for s in C.ships):
+        C.ships.append(dict(model='dhow', at=C.ll((q.x, q.y)), bearing=b))
+print('ships', len(C.ships))
 C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='hero')   # over a lane, past the minaret to the palace and the strait
 C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='harbour')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)

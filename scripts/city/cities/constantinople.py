@@ -24,7 +24,7 @@ hs = [dict(t='box', la=74, lb=70, y0=0, y1=21, c=STONE, rc=LEAD, win=W1),
       dict(t='box', a=0, la=70, lb=34, y0=21, y1=27, c=STONE, rc=LEAD, win=dict(w=1.6, h=2.8, step=5, y=22.4)),
       dict(t='box', la=40, lb=40, y0=21, y1=41, c=PALE, rc=LEAD, faces=[1, 3], win=dict(w=2, h=3.4, step=5, y=[27, 33])),
       dict(t='dome', a=17, r=16.4, y0=25, h=14.5, n=16, m=5, half=180, ribs=5, c=LEAD), dict(t='dome', a=-17, r=16.4, y0=25, h=14.5, n=16, m=5, half=0, ribs=5, c=LEAD),
-      dict(t='cyl', r=17.6, n=20, y0=41, y1=45.4, c=PALE, win=dict(w=1.5, h=3, step=9, y=41.7)),
+      dict(t='cyl', r=17.6, n=20, y0=41, y1=45.4, c=PALE, win=dict(w=1.2, h=3, step=2.7, y=41.7)),
       dict(t='dome', r=17, y0=45.4, h=11.2, n=20, m=6, ribs=10, c=LEAD, finial=3)]
 for sa in (-1, 1):
     for sb in (-1, 1):
@@ -43,7 +43,8 @@ C.mark('Hagia Eirene', C.m(28.98105, 41.00975), 131, he, 38, c=STONE, on='low')
 
 # ---- the Augustaion, Justinian's column with the rider, the Milion
 horse = [dict(t='box', y0=0, y1=4, la=3.2, lb=1.3), dict(t='box', a=1.7, y0=3, y1=5.6, la=1.1, lb=0.9), dict(t='box', a=-0.1, y0=3.6, y1=6.6, la=0.9, lb=1), dict(t='box', a=0.6, b=0.9, y0=5.2, y1=5.8, la=0.5, lb=2.2)]
-col = [dict(t='box', la=9, lb=9, y0=0, y1=1.6), dict(t='box', la=7, lb=7, y0=0, y1=7.5), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=7.5, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
+col = [dict(t='box', la=16 - 1.7 * k, lb=16 - 1.7 * k, y0=0.6 * k, y1=0.6 * k + 0.6) for k in range(5)]   # seven steps in the sources, five drawn
+col += [dict(t='box', la=7, lb=7, y0=3, y1=8.5), dict(t='box', la=7.8, lb=7.8, y0=8.5, y1=9.2), dict(t='cyl', r=2.9, n=10, y0=9.2, y1=10), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=10, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
 from common import shifted
 jx, jy = C.m(28.97868, 41.00798)
 C.mark("Justinian's column", (jx, jy), 105, col + [dict(p, c='#c9a36b') for p in shifted(horse, y=35.5)], 42, c=PALE, on='low')

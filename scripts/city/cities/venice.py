@@ -77,7 +77,7 @@ R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # fr
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
 ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, c=WOOD, road='#d9b98d',
-            houses=dict(wide=6.4, deep=4.8, h=3.3, out=0.35, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
+            houses=dict(wide=4.8, deep=4.8, h=3.3, out=0.35, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):
         ria.append(dict(t='box', a=a, b=b, la=0.7, lb=0.7, y0=6, y1=15.5, c='#a97f55'))
