@@ -127,3 +127,23 @@ export const LEAF_INK = '#2a1c11';
 export const SKY_BLUE = '#a9d6f5';
 export const CLOUD_WHITE = '#fdfbf6';
 export const CLOUD_LINE = '#9fbfd6';
+
+/**
+ * Look army round 1, LIGHT: a painter's light in place of the computer's shading (wash-material.js uPaint, ground-style.js
+ * shadows). on: 1 paints, 0 is the old Lambert-like light exactly; ?paintLight=0 in the page's address turns it off too.
+ *   steps: the faces fall into three values, lit, turned (a half step) and shade, instead of a tone for every angle;
+ *   shade/cast: linear filters for the form shade (a light, cooler step under the warm light) and for a cast shadow (a cool
+ *   lavender glaze); sun: the warm cast of the light on lit faces; paper: how much of the paper the light lets through;
+ *   foot/eave: the soft dark wash where a wall meets the ground and under its eave (metres, depth);
+ *   air: aerial perspective from air[0] to air[1] metres: the value steps flatten and the colour pales into the warm haze.
+ */
+export const PAINT_LIGHT = {
+  on: typeof location !== 'undefined' && /[?&]paintLight=0\b/.test(location.search) ? 0 : 1,
+  shade: [0.86, 0.85, 0.9],
+  cast: [0.72, 0.7, 0.84],
+  sun: [1.0, 0.985, 0.94],
+  paper: 0.1,
+  foot: { m: 1.5, depth: 0.22 },
+  eave: { m: 1.0, depth: 0.3 },
+  air: [140, 1600],
+};

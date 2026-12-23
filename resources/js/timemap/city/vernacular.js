@@ -5,6 +5,7 @@ import { slopeFrame, placeEaveUnits } from './pieces/roofs.js';
 import { placeBalcony } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { createSolid, paintOpening, emptyPieces, ink3, dim, UP } from './solid.js';
+import { PAINT_LIGHT } from './palette.js';
 
 // A house of any town but Rome, from the town's style profile (styles.js). The same lot in, the same record out as
 // buildHouse (house-kit.js), so the street scene packs, culls, inks and dresses it alike. Every choice is drawn before
@@ -66,6 +67,13 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
 
   // ---- walls -----------------------------------------------------------------------------------------------
   const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat);
+  // look army LIGHT: a wall under an eave carries its top over the ground in ruv.y, so the wash lays a soft shadow down from it
+  // (wash-material.js PL_EAVE); a flat roof's parapet has no eave and gets none
+  const eaveQuad = (w, s0, s1, ya, yb, o, c, top, mat = MAT.plaster) => {
+    if (!PAINT_LIGHT.on || mat !== MAT.plaster) return wQuad(w, s0, s1, ya, yb, o, c, mat);
+    const t = [0, top - groundY];
+    S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat, [t, t, t, t]);
+  };
   const isStreet = (i) => i === street;
   const topOf = new Map();     // per wall: the profile of its top (gables)
   let plan = null, planParts = null, tan = 0;
@@ -103,15 +111,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const wallTop = tiled || courtTiled ? top : top + parapet;
     // the foot, the ground floor, the floors over it
     const y1 = Math.min(groundY + F, wallTop);
+    const eaved = tiled || courtTiled;
+    const wq = (w, s0, s1, ya, yb, o, c, mat) => (eaved ? eaveQuad(w, s0, s1, ya, yb, o, c, wallTop, mat) : wQuad(w, s0, s1, ya, yb, o, c, mat));
     if (baseOn || jt) {
-      wQuad(w, 0, w.len, S.y0, y1, 0, free(i) ? base : wall, baseOn ? MAT.stone : MAT.plaster);
-      if (!jt) wQuad(w, 0, w.len, y1, wallTop, 0, wall);
+      wq(w, 0, w.len, S.y0, y1, 0, free(i) ? base : wall, baseOn ? MAT.stone : MAT.plaster);
+      if (!jt) wq(w, 0, w.len, y1, wallTop, 0, wall);
       if (free(i) && baseOn) S.ink(w.at(0, y1), w.at(w.len, y1), 'fine');
-    } else wQuad(w, 0, w.len, S.y0, wallTop, 0, wall);
+    } else wq(w, 0, w.len, S.y0, wallTop, 0, wall);
     if (jt) {
       for (let f = 1; f < floors; f++) {
         const o = jt * f, ya = groundY + f * F, yb = f === floors - 1 ? wallTop : ya + F;
-        wQuad(w, 0, w.len, ya, yb, o, wall);
+        wq(w, 0, w.len, ya, yb, o, wall);
         S.quad(w.at(0, ya, o - jt), w.at(w.len, ya, o - jt), w.at(w.len, ya, o), w.at(0, ya, o), [0, -1, 0], dim(wall, 0.62), 1);
         for (const [s, d] of [[0, -1], [w.len, 1]]) S.quad(w.at(s, ya, 0), w.at(s, ya, o), w.at(s, yb, o), w.at(s, yb, 0), w.dir.map((v) => v * d), wall, 0.15);
         S.ink(w.at(0, ya, o), w.at(w.len, ya, o), 'corner');

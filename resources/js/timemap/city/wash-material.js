@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
+import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -18,6 +18,7 @@ import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js
 //   - a screen-hash dither fade-in driven by uFade (0 = nothing, 1 = fully there).
 // It ends with colorspace_fragment, so the canvas gets sRGB exactly as the landmarks' Lambert material does.
 
+const v3 = (a) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
 const WASH = 0.045;
 const POOL = 0.06;
 /** Roof tile module in metres: the target's tile is about 0.45 m across (step 4 review); a touch more so it reads. */
@@ -50,6 +51,10 @@ export const fadeRanges = (centreM) => ({
   ink: [Math.max(INK_FADE_M[0], centreM * 1.2), Math.max(INK_FADE_M[1], centreM * 2.6)],
 });
 
+/** Look army LIGHT: one switch for every town and landmark on the map (window.__paintLight in the look test, to compare). */
+const PAINT_U = { value: PAINT_LIGHT.on };
+if (typeof window !== 'undefined' && /[?&]lookTest=street\b/.test(window.location?.search ?? '')) window.__paintLight = PAINT_U;
+
 /** Uniforms shared by wash and ink materials. Set uCenterW, uMPerW, uHaze, uInkFade, uPx, uResolution, uFade every frame. */
 export const createCityUniforms = () => ({
   uCenterW: { value: 1e9 },                          // clip-space w of the map centre on the ground
@@ -69,6 +74,7 @@ export const createCityUniforms = () => ({
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
   uFlat: { value: new THREE.Vector2(PAPER_WASH.lift, PAPER_WASH.sat) },   // the flat look: light let through the pigment, and how much colour it keeps
+  uPaint: PAINT_U,                                   // look army LIGHT: 1 a painter's light (palette.js PAINT_LIGHT), 0 the old shading
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -150,6 +156,15 @@ uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
 uniform vec3 uEye;
 uniform vec2 uFlat;
+// look army LIGHT (palette.js PAINT_LIGHT): a painter's light, mixed in by uPaint
+uniform float uPaint;
+const vec3 PL_SHADE = ${v3(PAINT_LIGHT.shade)};
+const vec3 PL_CAST = ${v3(PAINT_LIGHT.cast)};
+const vec3 PL_SUN = ${v3(PAINT_LIGHT.sun)};
+const float PL_PAPER = ${PAINT_LIGHT.paper.toFixed(3)};
+const vec2 PL_FOOT = vec2(${PAINT_LIGHT.foot.m.toFixed(3)}, ${PAINT_LIGHT.foot.depth.toFixed(3)});
+const vec2 PL_EAVE = vec2(${PAINT_LIGHT.eave.m.toFixed(3)}, ${PAINT_LIGHT.eave.depth.toFixed(3)});
+const vec2 PL_AIR = vec2(${PAINT_LIGHT.air[0].toFixed(1)}, ${PAINT_LIGHT.air[1].toFixed(1)}) / ${HAZE_M[0].toFixed(1)};   // times uHaze.x
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
@@ -303,6 +318,15 @@ void main() {
   float s2 = smoothstep(0.15, 0.42, d);
   float unlit = 1.0 - mix(mix(0.0, 0.55, s1), 1.0, s2);
   if (leaf) unlit = 1.0 - smoothstep(-0.35, 0.55, d);       // one soft fall of light over each lobe
+  // LIGHT: a painter puts a face in one of three values, not a tone for every angle: lit (turned to the sun), a half step
+  // where it turns away, and shade. Each step has a narrow soft edge (a drum or a dome still turns). Further off the steps
+  // flatten (aerial perspective: the far town has less contrast than the near street).
+  float airP = uMPerW > 0.0 ? smoothstep(PL_AIR.x * uHaze.x, PL_AIR.y * uHaze.x, vW * uMPerW) : 0.0;
+  if (!leaf) {
+    float soft = roundT ? 0.12 : 0.03;
+    float unlitP = 1.0 - 0.45 * smoothstep(-0.05 - soft, -0.05 + soft, d) - 0.55 * smoothstep(0.22 - soft, 0.22 + soft, d);
+    unlit = mix(unlit, unlitP * (1.0 - 0.6 * airP), uPaint);
+  }
 
   vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
 
@@ -511,7 +535,31 @@ void main() {
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
   // 12-21 flat look: a wall in shade is a light step under the lit one (Astra: 91-94 %), as the target leaves its walls paper
-  col *= mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.5 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
+  vec3 colOld = col * mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.5 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
+  // LIGHT: the light is warm and lets the paper through; the shade side is one light step down and cooler (it takes the sky);
+  // a cast shadow (vShade, baked) is a third, cool lavender glaze laid over either, thinner in the distance
+  vec3 colP = col;
+  float litP = 1.0 - unlit;
+  colP *= mix(vec3(1.0), PL_SUN, litP);
+  colP += (1.0 - colP) * PL_PAPER * litP * (1.0 - airP) * smoothstep(0.25, 0.6, dot(colP, vec3(0.3, 0.5, 0.2)));
+  colP *= mix(vec3(1.0), PL_SHADE, unlit * (wall || tomb ? 1.0 : 0.75));
+  float castP = clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP);
+  colP *= mix(vec3(1.0), PL_CAST, castP * (1.0 - 0.45 * unlit));
+  if (band) colP *= vec3(0.95, 0.97, 1.08);   // the shadow under the eave a cool wash, not a darker copy of the wall
+  col = mix(colOld, colP, uPaint);
+  if (wall && uPaint > 0.0) {
+    // where a wall meets the ground a soft dark wash, its top edge ragged as a brush leaves it; under an eave the same, from
+    // the wall's top down (ruv.y: the wall's top over its ground, vernacular.js; 0 where a house carries its own band)
+    float footTop = PL_FOOT.x * (0.7 + 0.6 * vnoise(vec2(alongW * 0.6, 1.3)));
+    float foot = 1.0 - smoothstep(0.0, footTop, vHeight);
+    float eave = 0.0;
+    if (vRuv.y > 1.0 && vMat < 0.5) {
+      float eTop = PL_EAVE.x * (0.7 + 0.6 * vnoise(vec2(alongW * 0.5, 7.7)));
+      eave = 1.0 - smoothstep(0.0, eTop, vRuv.y - vHeight);
+    }
+    float near = 1.0 - 0.7 * airP;
+    col *= mix(vec3(1.0), PL_CAST, uPaint * near * min(1.0, PL_FOOT.y * foot * foot / (1.0 - PL_CAST.g) + PL_EAVE.y * eave * eave / (1.0 - PL_CAST.g)));
+  }
   if (wall) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
@@ -686,6 +734,8 @@ void main() {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
+  // LIGHT: the distance pales into the warm air long before the haze proper takes it
+  col = mix(col, uHazeCol, uPaint * 0.32 * airP);
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   haze *= vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0;   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
   col = mix(col, uHazeCol, haze * 0.85);
