@@ -119,7 +119,7 @@ vec3 pkLattice(vec3 c, vec2 q) {
     float see = smoothstep(2.6, 4.6, cw / mpp);
     bool open_ = k < 1.5 && hash(vec2(pid, 6.6)) < 0.22 && m.y < 1.32;                           // a small shutter standing open
     vec3 lat = mix(wood * 1.06, dark, open_ ? 1.0 : hole);
-    inner = mix(mix(wood, dark, 0.56), lat, see);
+    inner = mix(mix(wood, dark, 0.42), lat, see);
     inner = mix(inner, dark, 0.6 * (1.0 - smoothstep(0.0, 0.16, hi - m.y)) * step(hash(vec2(floor(l.x / cw), 4.0)), 0.9));   // dark under the rail
     if (open_) inner = mix(inner, PK_PEN, 0.0);
   }
@@ -133,7 +133,8 @@ vec3 pkBrick(vec3 c, vec2 q, float un) {
   float seed = floor(q.x / 8.0);
   vec2 fq = max(fwidth(q), vec2(1e-5)); float mpp = max(fq.x, fq.y);
   bool red = c.g < c.r * 0.62;
-  vec2 bs = red ? vec2(0.27, 0.105) : vec2(0.46, 0.25);
+  if (!red) c = mix(c, vec3(1.0, 0.95, 0.855), 0.5);
+  vec2 bs = red ? vec2(0.27, 0.105) : vec2(0.58, 0.31);
   float w = 0.012 * (vnoise(q * vec2(2.0, 6.0) + seed) - 0.5);
   float row = floor((q.y + w) / bs.y), bx = q.x / bs.x + 0.5 * mod(row, 2.0) + (red ? 0.0 : 0.5 * hash(vec2(row, seed)));
   vec2 id = vec2(floor(bx), row + seed * 3.0);
@@ -142,8 +143,8 @@ vec3 pkBrick(vec3 c, vec2 q, float un) {
   vec3 b = c * mix(vec3(1.0), red ? (0.80 + 0.36 * h) * mix(vec3(1.05, 0.96, 0.9), vec3(1.0, 1.08, 1.12), hash(id + 5.0)) : vec3(0.90 + 0.14 * h), see);
   b = pkWash(b, q * 1.3 + seed, mpp, red ? 0.6 : 0.8);
   float joint = max(pkLine((fract((q.y + w) / bs.y + 0.5) - 0.5) * bs.y, fq.y), pkLine((fract(bx + 0.5) - 0.5) * bs.x, fq.x));
-  float gone = red ? 1.0 : 0.45 + 0.55 * step(0.46, vnoise(q * 1.9 + seed * 3.0));
-  b = mix(b, red ? b * vec3(0.38, 0.27, 0.22) : PK_PEN, (red ? 0.85 : 0.62) * joint * gone * see);
+  float gone = red ? 1.0 : 0.30 + 0.70 * step(0.52, vnoise(q * 1.9 + seed * 3.0));
+  b = mix(b, red ? b * vec3(0.38, 0.27, 0.22) : PK_PEN, (red ? 0.85 : 0.52) * joint * gone * see);
   // plaster still on it, its edge torn
   if (red) {
     float t = 0.62 * tornNoise(q * vec2(1.1, 0.95) + seed * 7.3) + 0.38 * tornNoise(q * 3.4 + seed) + 0.10 * smoothstep(0.6, 2.4, q.y) - 0.60;
@@ -224,19 +225,20 @@ vec3 pkCorbel(vec3 c, vec2 q) {
 // the courses of a big stone wall in a light pen: whole near its ends and in drifts, lifted off between; p metres along and up it
 vec3 pkAshlar(vec3 c, vec2 p, float seed, float dist) {
   float fx = max(fwidth(p.x), 1e-5), fy = max(fwidth(p.y), 1e-5);
-  float lvl = max(log2(max(fy * 6.5, fx * 3.6) / 0.48), 0.0), l0 = floor(lvl), lf = lvl - l0, sp = 0.48 * exp2(l0);
+  float unit = vColor.g < vColor.r * 0.72 ? 0.24 : 0.48;                                        // a red wall is brick: smaller courses
+  float lvl = max(log2(max(fy * 7.5, fx * 4.0) / unit), 0.0), l0 = floor(lvl), lf = lvl - l0, sp = unit * exp2(l0);
   float y = p.y + 0.03 * (vnoise(vec2(p.x * 0.35, p.y * 0.2)) - 0.5);
   float i = floor(y / sp + 0.5), row = floor(y / sp);
   float odd = mod(i, 2.0) > 0.5 ? 1.0 - smoothstep(0.35, 0.9, lf) : 1.0;
   float bl = sp * 2.1, bx = p.x / bl + 0.5 * mod(row, 2.0) + 0.3 * hash(vec2(row, 3.0));
   float bed = pkLine(y - i * sp, fy) * odd, up = pkLine((fract(bx) - 0.5) * bl, fx) * (1.0 - smoothstep(0.35, 0.9, lf));
   float zone = 0.6 * vnoise(p * 0.13 + seed) + 0.4 * vnoise(p * 0.45 + seed + 7.0);
-  float on = smoothstep(0.36, 0.50, zone), lift = step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3)));
+  float on = smoothstep(0.42, 0.54, zone), lift = step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3)));
   vec2 id = vec2(floor(bx + 0.5), row);
   float t = hash(id + 8.0);
   c *= 1.0 - on * step(0.62, t) * 0.11 * (t - 0.3) * vec3(0.8, 1.2, 1.9) * (1.0 - smoothstep(0.35, 0.9, lf));
   float far = 1.0 - smoothstep(500.0, 1100.0, dist);
-  return mix(c, PK_PEN, far * (0.13 + 0.40 * on) * max(bed * lift, up * on));
+  return mix(c, PK_PEN, far * (0.10 + 0.36 * on) * max(bed * lift, up * on));
 }
 `;
 
@@ -249,16 +251,16 @@ export const PIECE_LOOK_MAIN = /* glsl */`
     float un = clamp(unlit, 0.0, 1.0) * (1.0 - 0.6 * airP);
     float mppP = max(max(length(dFdx(vWorld)), length(dFdy(vWorld))), 1e-5);
     if (pkW) {
-      bool woody = dot(c, vec3(0.2126, 0.7152, 0.0722)) < 0.52 && c.b < c.g * 0.85;
-      if (woody) c = pkWood(c, vRuv, vPiece.xy, vPiece.z, un, mppP);
+      bool woody = dot(c, vec3(0.2126, 0.7152, 0.0722)) < 0.62 && c.b < c.g * 0.72;
+      if (woody) c = pkWood(c + (vec3(1.0, 0.86, 0.66) - c) * 0.10, vRuv, vPiece.xy, vPiece.z, un, mppP);
       else c = pkWash(c, vec2(alongW, vWorld.y) * 1.7, mppP, 0.6);                               // dressed stone: a lintel, a sill
-    } else if (vMat < 15.5) c = pkLattice(c, vRuv);
+    } else if (vMat < 15.5) c = pkLattice(c + (vec3(1.0, 0.86, 0.66) - c) * 0.12, vRuv);
     else if (vMat < 16.5) c = pkBrick(c, vRuv, un);
     else if (vMat < 17.5) c = pkCloth(c, vRuv, step(dot(uEye - vWorld, vHint), 0.0));
     else if (vMat < 18.5) c = pkRail(c, vRuv);
     else if (vMat > 19.5) c = pkCorbel(mix(c, vec3(1.0, 0.955, 0.865), 0.7 * uWall.x), vRuv);
     // light: the wall's three values, a little stronger, and on the side away from the sun slanting strokes over them
-    c *= mix(vec3(1.0), vec3(0.80, 0.745, 0.70), un);
+    c *= mix(vec3(1.0), vMat > 15.5 && vMat < 16.5 && c.g > c.r * 0.7 ? vec3(0.90, 0.84, 0.75) : vec3(0.84, 0.77, 0.71), un);
     c *= mix(vec3(1.0), vec3(0.74, 0.69, 0.66), clamp(vShade, 0.0, 1.0) * (1.0 - 0.5 * un) * (1.0 - 0.6 * airP));
     if (abs(fn.y) < 0.6 && (vMat > 15.5 && vMat < 16.5)) {
       vec2 h = penHatch(vec2(alongW, vWorld.y), 0.8, 4.6);

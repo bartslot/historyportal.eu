@@ -102,7 +102,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     const n = ring.length, w0 = foot(y0);
     const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
     const top = ring.map((p) => P(p[0], p[1], y1)), mat = o.mat ?? stuff(c), plain = mat !== MAT.ashlar || o.marks === false || o.roofless || o.noCorner;
-    const wins = [].concat(o.win ?? []), out = plain || !detail ? 0 : standsOut({ ...o, y0 }, Math.min(o.la ?? 0, o.lb ?? 0) / 2);
+    const wins = [].concat(o.win ?? []), out = plain ? 0 : standsOut({ ...o, y0 }, Math.min(o.la ?? 0, o.lb ?? 0) / 2);
     for (let i = 0; i < n; i++) {
       const w = wallFrame(P2(...ring[i]), P2(...ring[(i + 1) % n]), inside);
       S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, mat);
@@ -152,7 +152,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     slope([E[0], E[1], m1, m0], rc, tiled);
     slope([E[2], E[3], m0, m1], rc, tiled);
     if (kind === 'hip') { slope([E[1], E[2], m1], rc, tiled); slope([E[3], E[0], m0], rc, tiled); }
-    else for (const [p, s, m, sg] of [[E[1], E[2], m1, 1], [E[3], E[0], m0, -1]]) { S.tri(p, s, m, dirv(alongA, sg, o.turn), o.gc ?? c, 0, MAT.stone); S.ink(p, m, 'side'); S.ink(s, m, 'side'); }
+    else for (const [p, s, m, sg] of [[E[1], E[2], m1, 1], [E[3], E[0], m0, -1]]) { S.tri(p, s, m, dirv(alongA, sg, o.turn), o.gc ?? c, 0, o.mat ?? MAT.stone, o.mat === MAT.timber ? [p, s, m].map((v) => [v[1] - p[1], Math.hypot(v[0] - p[0], v[2] - p[2])]) : null); S.ink(p, m, 'side'); S.ink(s, m, 'side'); }
   };
   const dirv = (alongA, sg, turn = 0) => { const t = (turn * Math.PI) / 180, u = alongA ? [Math.cos(t), Math.sin(t)] : [-Math.sin(t), Math.cos(t)]; return [(fa[0] * u[0] + fb[0] * u[1]) * sg, 0, (fa[1] * u[0] + fb[1] * u[1]) * sg]; };
   const fbv = (sg) => [fa[0] * sg, 0, fa[1] * sg];
@@ -174,7 +174,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     cyl(o) {
       const n = o.n ?? 12, r1 = o.r1 ?? o.r, turn = ((o.turn ?? (180 / n)) * Math.PI) / 180;
       const lo = circle(o.a, o.b, o.r, n, turn, turn + TAU), hi = circle(o.a, o.b, r1, n, turn, turn + TAU), w0 = foot(o.y0);
-      const c0 = P2(o.a, o.b), sol = detail && stuff(o.c) === MAT.ashlar, out = sol ? standsOut(o, o.r) : 0;
+      const c0 = P2(o.a, o.b), sol = stuff(o.c) === MAT.ashlar, out = sol ? standsOut(o, o.r) : 0;
       // under a cap or a parapet of a stout tower a row of small arches, and a course over them that stands out
       const crown = sol && !out && o.r > 3 && r1 === o.r && o.y1 - o.y0 > 10 && (o.merlon || (mon.parts ?? []).some((q) => q.t === 'cone' && (q.a ?? 0) === o.a && (q.b ?? 0) === o.b && Math.abs(q.y0 - o.y1) < 0.3));
       // a tower on a wall (`along`: the wall's direction): a line down each side just clear of the wall, and shade on one flank
@@ -364,8 +364,8 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         const v0 = -hw + 0.4, rows = Math.max(2, Math.round((o.w - 0.8) / o.paved)), rw = (o.w - 0.8) / rows, y = (s) => deck(s) + 0.03;
         for (let r = 0; r < rows; r++) {
           const v = v0 + r * rw, len = o.paved * 1.5;
-          for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'fine');
-          if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'fine');
+          for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'hair');
+          if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'hair');
         }
       }
       if (o.planks) {   // a deck of boards: their joints right across, a board here and there a little askew
@@ -392,7 +392,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           let s = r0;
           for (let i = 0; i < n; i++) {
             const wide = ((r1 - r0) * cut[i]) / sum, mid = s + wide / 2, y = deck(mid), h = H.h * (0.78 + 0.42 * rand()), deep = H.deep * (0.92 + 0.12 * rand());
-            const z = sg * (hw - deep / 2 + (H.out ?? 0)), a = o.a0 + ux * mid - uz * z, b = o.b0 + uz * mid + ux * z, c = dim(cols[Math.floor(rand() * cols.length)], 0.93 + 0.12 * rand());
+            const z = sg * (hw - deep / 2 + (H.out ?? 0)), a = o.a0 + ux * mid - uz * z, b = o.b0 + uz * mid + ux * z, c = dim(wooden ? ['#d2a271', '#c08d5c', '#dcb283', '#b98459', '#cfa77e'][Math.floor(rand() * 5)] : cols[Math.floor(rand() * cols.length)], 0.93 + 0.12 * rand());
             const kind = rand() < 0.68 ? H.roof ?? 'gable' : (H.roof ?? 'gable') === 'gable' ? 'gableb' : 'gable', tall = rand();
             s += wide;
             make.box({ a, b, la: wide - 0.12, lb: deep, turn, y0: Math.max(0.05, y - 0.6), y1: y + h, c, mat: wooden ? MAT.timber : MAT.stone, roof: kind, rise: (H.rise ?? 1.6) * (0.8 + 0.4 * tall), rc: dim(H.rc ?? '#dd9068', 0.92 + 0.2 * rand()), over: 0.25, gc: c,

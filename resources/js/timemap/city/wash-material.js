@@ -537,7 +537,7 @@ ${roofField(MAT)}
   // 12-21 (Astra round 3, look-shaders.js stains + dark pigment, ported per material): the wash is not even. In patches of a
   // few metres it ran thinner (paper shows through) or went on thicker (the same hue deeper and a little richer), anchored on
   // the face's own plane so it stays put as the camera moves; gone where a patch would be under a few pixels (far: calm tone)
-  if (!leaf) {
+  if (!leaf && !glassy) {
     vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
     float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
     float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;

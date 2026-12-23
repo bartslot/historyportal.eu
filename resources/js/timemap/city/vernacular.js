@@ -316,7 +316,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
    */
   function turnedBay(w, m, y0, o, k) {
     const r = (j) => (((lot.seed ?? 1) * 0.618 + k * 0.377 + j * 0.271) % 1), bw = 1.9 + 0.75 * r(1), bh = 2.05 + 0.5 * r(2), d = 0.72, y = y0 - 0.15 * r(3);
-    const c = ink3(['#b9804f', '#ad7446', '#c48e5c', '#a56d44'][Math.floor(r(4) * 4)]), dark = dim(c, 0.55), a = m - bw / 2, b = m + bw / 2, P = (s, v, q) => w.at(s, v, q + o);
+    const c = ink3(['#c99263', '#bd8456', '#d3a070', '#b77d50'][Math.floor(r(4) * 4)]), dark = dim(c, 0.55), a = m - bw / 2, b = m + bw / 2, P = (s, v, q) => w.at(s, v, q + o);
     const N = Math.round(bw / 0.7), u = 1 + Math.floor(r(5) * 40), up = y + bh, lattice = (p, q, e, f, out, x0, n, sh) => S.quad(p, q, e, f, out, c, sh, MAT.lattice, [[x0, 0], [x0 + n, 0], [x0 + n, 1], [x0, 1]]);
     lattice(P(a, y, d), P(b, y, d), P(b, up, d), P(a, up, d), w.out, u, N, w.sh);
     for (const [s, e] of [[a, -1], [b, 1]]) lattice(P(s, y, 0), P(s, y, d), P(s, up, d), P(s, up, 0), w.dir.map((v) => v * e), u + 50, 1, w.sh);
@@ -325,7 +325,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const g = 0.17, f = d + 0.22, hi = up + 0.42, lo = up + 0.06, L = [P(a - g, lo, f), P(b + g, lo, f), P(b + g, hi, 0), P(a - g, hi, 0)];
     S.quad(...L, UP, dim(c, 1.12), 0, MAT.timber, [[0, 0], [0, bw + 2 * g], [f, bw + 2 * g], [f, 0]]);
     S.quad(P(a - g, lo - 0.13, f), P(b + g, lo - 0.13, f), L[1], L[0], w.out, dim(c, 0.9), w.sh, MAT.timber);
-    for (const [s, e] of [[a - g, -1], [b + g, 1]]) S.tri(P(s, lo - 0.13, f), P(s, hi, 0), P(s, lo - 0.13, 0), w.dir.map((v) => v * e), dim(c, 0.8), 0.3, MAT.timber, [[0.02, 0.05], [f, 0.15], [f, 0.05]]);
+    if (near) for (const [s, e] of [[a - g, -1], [b + g, 1]]) S.tri(P(s, lo - 0.13, f), P(s, hi, 0), P(s, lo - 0.13, 0), w.dir.map((v) => v * e), dim(c, 0.8), 0.3, MAT.timber, [[0.02, 0.05], [f, 0.15], [f, 0.05]]);
     // brackets
     for (const s of near ? [a + 0.12, (a + b) / 2, b - 0.12] : [a + 0.12, b - 0.12]) {
       const t = 0.075, p = [P(s - t, y - 0.78, 0.03), P(s + t, y - 0.78, 0.03), P(s + t, y, d * 0.9), P(s - t, y, d * 0.9)];
@@ -554,7 +554,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     S.quad(Q(-a, top, -b), Q(a, top, -b), Q(a, lo, -b), Q(-a, lo, -b), back, c, 0, mat, boards ? [[0, 0], [0, w0], [lo - top, w0], [lo - top, 0]] : undefined);
     // the mouth: its dark back wall half a metre in, a sill of boards, the two front posts
     const deepIn = b - Math.min(0.7, d0 * 0.4), my = lo + ((hi - lo) * (deepIn + b)) / d0, sill = top + 0.42;
-    S.quad(Q(-a, top, deepIn), Q(a, top, deepIn), Q(a, my, deepIn), Q(-a, my, deepIn), f, '#5a4030', 0.6, MAT.opening);
+    S.quad(Q(-a, top, deepIn), Q(a, top, deepIn), Q(a, my, deepIn), Q(-a, my, deepIn), f, '#6f4e37', 0.75, MAT.timber, [[0, 0], [0, w0], [my - top, w0], [my - top, 0]]);
     S.quad(Q(-a, top, b), Q(a, top, b), Q(a, sill, b), Q(-a, sill, b), f, dim(wood, 0.95), 0, MAT.timber);
     for (const g of [-1, 1]) S.quad(Q(g * a, sill, b), Q(g * (a - 0.17), sill, b), Q(g * (a - 0.17), hi, b), Q(g * a, hi, b), f, wood, 0, MAT.timber);
     S.ink(Q(-a, sill, b), Q(a, sill, b), 'fine');
