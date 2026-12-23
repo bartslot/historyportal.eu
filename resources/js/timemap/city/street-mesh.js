@@ -29,8 +29,9 @@ const linesOf = (g) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.
 export const pavingOf = (ground) => ({ kind: KINDS[ground?.kind] ?? (ground?.earth ? KINDS.earth : ground?.slabs ? KINDS.slabs : KINDS.basalt), raised: !ground });
 
 /** Even-odd fill of rings into a mask of texels (1 inside), rings in texel units. */
-function fill(mask, W, H, rings) {
+function* fill(mask, W, H, rings) {
   const rows = new Map();
+  let work = 0;
   for (const r of rings) {
     for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
       let [x0, y0] = r[j], [x1, y1] = r[i];
@@ -43,9 +44,11 @@ function fill(mask, W, H, rings) {
         if (!row) rows.set(y, row = []);
         row.push(x0 + (y + 0.5 - y0) * k);
       }
+      if (++work % 1500 === 0) yield;
     }
   }
   for (const [y, xs] of rows) {
+    if (++work % 150 === 0) yield;
     xs.sort((a, b) => a - b);
     for (let i = 0; i + 1 < xs.length; i += 2) {
       for (let x = Math.max(0, Math.ceil(xs[i] - 0.5)); x + 0.5 < xs[i + 1] && x < W; x++) mask[y * W + x] = 1;
@@ -76,7 +79,7 @@ function* splat(dist, W, H, lines, reach, closed, skip) {
           if (q < dist[k]) dist[k] = q;
         }
       }
-      if (++n % 200 === 0) yield;
+      if ((n += (y1 - y0 + 1) * (x1 - x0 + 1)) > 60000) { n = 0; yield; }
     }
   }
 }
@@ -99,7 +102,9 @@ export function mainWay(rings) {
  */
 export function* streetFieldSteps(plan, local, raised) {
   const m = (rings) => rings.map((r) => r.map(local)).filter((r) => r.length > 2);
-  const street = m(ringsOf(plan.street)), squares = m(ringsOf(plan.squares));
+  const street = m(ringsOf(plan.street));
+  yield;
+  const squares = m(ringsOf(plan.squares));
   if (!street.length && !squares.length) return null;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const r of [...street, ...squares]) for (const [x, z] of r) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
@@ -114,25 +119,31 @@ export function* streetFieldSteps(plan, local, raised) {
   };
   const S = T(street), Q = T(squares);
   const ground = new Uint8Array(W * H);
-  fill(ground, W, H, S); fill(ground, W, H, Q);
+  yield* fill(ground, W, H, S); yield* fill(ground, W, H, Q);
   yield;
   const edge = new Uint8Array(W * H).fill(255);
   yield* splat(edge, W, H, [...S, ...Q], reach, true, inner(ground));
   let road = ground, kerb = edge;
   if (raised && plan.carriageway) {
     const C = T(m(ringsOf(plan.carriageway)));
+    yield;
     road = new Uint8Array(W * H);
-    fill(road, W, H, C); fill(road, W, H, Q);
+    yield* fill(road, W, H, C); yield* fill(road, W, H, Q);
     yield;
     kerb = new Uint8Array(W * H).fill(255);
     yield* splat(kerb, W, H, [...C, ...Q], reach, true, inner(road));
   }
   const dark = new Uint8Array(W * H), gloom = new Uint8Array(W * H).fill(255);
-  fill(dark, W, H, T(m(ringsOf(plan.shadows))));
+  const D = T(m(ringsOf(plan.shadows)));
   yield;
-  yield* splat(gloom, W, H, T(linesOf(plan.shadow_edge ?? plan.shadows).map((r) => r.map(local))), 4, !plan.shadow_edge, plan.shadow_edge ? null : inner(dark));
+  yield* fill(dark, W, H, D);
+  yield;
+  const E = T(linesOf(plan.shadow_edge ?? plan.shadows).map((r) => r.map(local)));
+  yield;
+  yield* splat(gloom, W, H, E, 4, !plan.shadow_edge, plan.shadow_edge ? null : inner(dark));
   const wall = new Uint8Array(W * H).fill(255);
   const walls = [...(plan.lots ?? []), ...(plan.landmarks ?? [])].map((l) => l.polygon?.map(local)).filter((r) => r?.length > 2);
+  yield;
   yield* splat(wall, W, H, T(walls), 4, true, null);
   // which patches, and which quads of them, hold any street
   const patches = [], near = 255 * (VERGE + TEXEL) / REACH, step = PATCH / QUADS;
@@ -147,7 +158,7 @@ export function* streetFieldSteps(plan, local, raised) {
       }
       if (quads.length) patches.push({ i, j, x: x0 + i * PATCH_M, z: z0 + j * PATCH_M, quads });
     }
-    if (j % 8 === 7) yield;
+    if (j % 4 === 3) yield;
   }
   // packed with a border of one texel, so a patch blends into its neighbour without a seam
   const B = PATCH + 2, width = 2048, across = Math.floor(width / B), height = Math.max(B, Math.ceil(patches.length / across) * B);
@@ -163,7 +174,7 @@ export function* streetFieldSteps(plan, local, raised) {
       data[o + 2] = signed(gloom[k], dark[k]);
       data[o + 3] = wall[k];
     }
-    if (n % 60 === 59) yield;
+    if (n % 30 === 29) yield;
   }
   return { data, width, height, patches, x0, z0, way: mainWay([...street, ...squares]) };
 }
