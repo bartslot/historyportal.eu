@@ -238,9 +238,22 @@ void main() {
     unlit = mix(unlit, unlitP * (1.0 - 0.6 * airP), uPaint);
   }
 
-  vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
-
 ${roofField(MAT)}
+  float nUp = normalize(vHint).y;   // the stored normal: on a sliver of a triangle the derivatives' one is noise
+  bool band = abs(vMat - 6.0) < 0.5;
+  // round 2: a plaster or stone wall (and the band under its eave, and a flat roof) is painted whole by WALL_LOOK_MAIN, after the flat look;
+  // the washes below are for what is left of the walls: tombs and the far blocks. Not instanced pieces, nor anything green
+  #ifdef USE_INSTANCING
+  bool wl = false;
+  #else
+  bool wl = dot(uWashLook, vec4(1.0)) > 0.0 && (vMat < 0.5 || band || abs(vMat - 3.0) < 0.5) && (abs(nUp) < 0.5 || (nUp > 0.5 && !band)) && vColor.g <= vColor.r * 1.02;
+  #endif
+  // round 4, speed: a wall, a roof and a part are each painted whole from vColor at the end (WALL_LOOK_MAIN, ROOF_FINISH,
+  // PIECE_LOOK_MAIN), so whatever the shared washes below lay on them is thrown away: some twenty noises a pixel. They skip it
+  bool own = roofOwn || wl || abs(vMat - 2.0) < 0.5 || (vMat > 14.5 && vMat < 18.5) || (vMat > 19.5 && vMat < 20.5);
+  vec3 col = vColor;
+  if (!own) col *= 1.0 + ${WASH.toFixed(3)} * drift(vWorld);
+
   if (abs(vMat - 7.0) < 0.5) {
     // A painted window (far houses): ruv is 0..1 across and up it. A stone frame round a dark opening that is
     // deepest under its head, a pen line round the frame and round the glass, and, once the window is a dozen pixels
@@ -307,17 +320,8 @@ ${roofField(MAT)}
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  bool band = abs(vMat - 6.0) < 0.5;
   bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
-  float nUp = normalize(vHint).y;   // the stored normal: on a sliver of a triangle the derivatives' one is noise
-  // round 2: a plaster or stone wall (and the band under its eave, and a flat roof) is painted whole by WALL_LOOK_MAIN, after the flat look;
-  // the washes below are for what is left of the walls: tombs and the far blocks. Not instanced pieces, nor anything green
-  #ifdef USE_INSTANCING
-  bool wl = false;
-  #else
-  bool wl = dot(uWashLook, vec4(1.0)) > 0.0 && (vMat < 0.5 || band || abs(vMat - 3.0) < 0.5) && (abs(nUp) < 0.5 || (nUp > 0.5 && !band)) && vColor.g <= vColor.r * 1.02;
-  #endif
   // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
   // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
   // wall by up to a metre, and every pattern laid along it (trowel, damp, streaks, cracks, hatching) broke into specks
@@ -358,6 +362,8 @@ ${roofField(MAT)}
   // warm shade: the unlit side and the painted shadows lean to ochre and lose some light; a wall turned from the
   // sun goes a warm ochre a step darker, as the shade sides of the target's houses do
   float sh = clamp(max(unlit, vShade * 0.9), 0.0, 1.0);
+  bool glassy = vMat > 6.5 && vMat < 8.5;   // round 2: a window or a shop's mouth stays warm: the lavender glaze turned the panes violet
+  if (!own) {
   // 12-21 flat look: a wall in shade is a light step under the lit one (Astra: 91-94 %), as the target leaves its walls paper
   vec3 colOld = col * mix(vec3(1.0), wall ? vec3(0.95, 0.9, 0.82) : uShadeMul, wall ? sh * 0.5 : sh);   // step 8: a lighter shade side (the target's walls stay paper-pale, Astra: excess yellow)
   // LIGHT: the light is warm and lets the paper through; the shade side is one light step down and cooler (it takes the sky);
@@ -372,7 +378,6 @@ ${roofField(MAT)}
   if (wall) colP *= 1.0 - 0.07 * unlit * smoothstep(1.0, 9.0, vHeight) * (1.0 - airP);
   if (wall) colP *= mix(vec3(1.0), vec3(1.035, 1.0, 0.92), unlit * (1.0 - smoothstep(2.0, 8.0, vHeight)) * (1.0 - airP));
   float castP = clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP);
-  bool glassy = vMat > 6.5 && vMat < 8.5;   // round 2: a window or a shop's mouth stays warm: the lavender glaze turned the panes violet
   colP *= mix(vec3(1.0), glassy ? vec3(0.86, 0.82, 0.79) : PL_CAST, castP * (1.0 - 0.45 * unlit));
   if (band) colP *= vec3(0.95, 0.97, 1.08);   // the shadow under the eave a cool wash, not a darker copy of the wall
   col = mix(colOld, colP, uPaint);
@@ -382,6 +387,7 @@ ${roofField(MAT)}
     float foot = 1.0 - smoothstep(0.0, footTop, vHeight);
     float near = 1.0 - 0.7 * airP;
     col *= mix(vec3(1.0), PL_CAST, uPaint * near * min(1.0, PL_FOOT.y * foot * foot / (1.0 - PL_CAST.g)));
+  }
   }
   if (wall && !wl) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
@@ -525,7 +531,7 @@ ${roofField(MAT)}
 
   // step 8: watercolour granulation: pigment settles in the pits of the paper as fine specks, more of it in a darker
   // wash; world-anchored on the face's own plane, and only while a granule is a couple of pixels (far it is a calm tone)
-  if (!leaf && (!wall || tomb)) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9); a tomb's stone keeps them
+  if (!leaf && !own && (!wall || tomb)) {   // step 10: not on walls: near, its specks read as stipple on the plaster (Mac step 9); a tomb's stone keeps them
     vec2 gq = abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y);
     vec2 gc = gq * 22.0;
     float gsee = smoothstep(1.2, 2.6, 1.0 / max(length(fwidth(gc)), 1e-5));
@@ -537,7 +543,7 @@ ${roofField(MAT)}
   // 12-21 (Astra round 3, look-shaders.js stains + dark pigment, ported per material): the wash is not even. In patches of a
   // few metres it ran thinner (paper shows through) or went on thicker (the same hue deeper and a little richer), anchored on
   // the face's own plane so it stays put as the camera moves; gone where a patch would be under a few pixels (far: calm tone)
-  if (!leaf && !glassy) {
+  if (!leaf && !own && !glassy) {
     vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
     float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
     float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;
