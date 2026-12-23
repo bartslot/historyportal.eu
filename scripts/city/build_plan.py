@@ -11,6 +11,7 @@ plan-src.geojson is a FeatureCollection in lng/lat. Optional collection-level me
 seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Features, by properties.kind:
   LineString  main | street | alley     width_m (defaults 7 / 4.5 / 2.5)    streets; `main` also gets a worn band
   Polygon     square                    paved open space (gets paving, no houses)
+  Polygon     no_trees                  no tree is sown here (a palace quay)
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
@@ -225,11 +226,11 @@ def tree_species(name):
     return str(name).strip().lower() if name else 'pine'
 
 
-def build(fc, proj, seed):
+def build(fc, proj, seed, paved=True):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
-    named, set_trees, look_gardens = [], [], []
+    named, set_trees, look_gardens, no_trees = [], [], [], []
     appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
@@ -261,6 +262,8 @@ def build(fc, proj, seed):
                     keep.append(part)
                 elif kind == 'clear':
                     CLEAR.append(part)
+                elif kind == 'no_trees':
+                    no_trees.append(part)
                 elif kind == 'landmark':
                     marks.append((part, pr))
                 elif kind == 'block':
@@ -319,11 +322,13 @@ def build(fc, proj, seed):
     cx, cy = extent.centroid.x, extent.centroid.y
     x0, y0, x1, y1 = extent.bounds
     n = len(lots)
-    free_zone = extent.intersection(street.buffer(45)).difference(lm.buffer(25))
+    free_zone = extent.intersection(street.buffer(45)).difference(lm.buffer(25)).difference(unary_union(no_trees) if no_trees else Polygon())
     trees = cg.place_trees(rng, blk_yards, blocked_geom, houses, line_geom, free_zone, (cx, cy),
                            spread=max(x1 - x0, y1 - y0) / 2, want=(10, 12 + n // 40), extra=(n // 16 + 5, n // 10 + 10))
     if gardens:
         cg.garden_trees(rng, gardens, trees, houses.buffer(1.5), blocked_geom)
+    if fc.get('trees') == {}:       # a town that is known to have had none
+        trees = []
     if set_trees:
         from shapely.ops import nearest_points
         open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
@@ -458,7 +463,7 @@ def build(fc, proj, seed):
         yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
         yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
-    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
+    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
         # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB
@@ -483,6 +488,15 @@ def build(fc, proj, seed):
     # its inner corners), not in a square notch that broke the footway's end
     carriage = carriage.buffer(1.6, join_style=1, resolution=6).buffer(-1.6, join_style=1, resolution=6).intersection(street).buffer(0)
     sidewalk = street.difference(carriage.buffer(0.01)).difference(sq).buffer(0).simplify(0.05)
+    paint, street_ink = street, None
+    if paved:
+        # the other towns: a sliver of bare ground between two streets is paved over, and the pen draws a street's edge only
+        # where a house, a wall or a garden stands along it; a line that ran on into the open read as a loose end
+        stands = unary_union([houses, lm, gd]).difference(sq)
+        paint = street.union(street.buffer(4, join_style=1).buffer(-4, join_style=1).difference(unary_union([houses.buffer(0.3), lm.buffer(0.3), gd, kp, sq]))).buffer(0).simplify(0.1)
+        carriage = unary_union([carriage, paint.difference(street.buffer(0.05)).buffer(1.2).intersection(paint)]).buffer(0)
+        sidewalk = paint.difference(carriage.buffer(0.01)).difference(sq).buffer(0).simplify(0.05)
+        street_ink = paint.boundary.intersection(stands.buffer(2.2))
     # the kerb's long stones: a line down the middle of the kerb band (0.5 m out from the carriageway), kept only where it
     # runs over a footway, so its joints never cross a lane mouth onto bare ground
     kerb = carriage.buffer(0.5, join_style=1, resolution=6).boundary.intersection(sidewalk.buffer(0.02)) if not carriage.is_empty else LineString()
@@ -519,7 +533,7 @@ def build(fc, proj, seed):
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
         if npr.get('fov'):
             views[npr['name']]['fov'] = float(npr['fov'])
-    return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
+    return dict(street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing, appia=ap)
@@ -653,7 +667,7 @@ def main():
     SRC_PATH[:] = [src]
     seed = a.seed if a.seed is not None else int(fc.get('seed', 7))
     cg.LOT_SCALE[:] = ((fc.get('lot_scale') or []) + [1.0, 1.0, 1.0][len(fc.get('lot_scale') or []):])
-    b = build(fc, proj, seed)
+    b = build(fc, proj, seed, paved=a.city != 'rome')   # Rome's streets stay as its own thread drew them
     if fc.get('trees'):
         species_mix(b['trees'], fc['trees'], seed)
     ref = os.path.join(d, 'reference.json')
@@ -667,6 +681,7 @@ def main():
         **({'style': fc['style']} if fc.get('style') else {}), **({'year': fc['year']} if fc.get('year') is not None else {}),
         'generated_by': 'scripts/city/build_plan.py',
         'street': G(poly_only(b['street'])),
+        **({'street_ink': G(_lines_of(b['street_ink'], 0.8))} if b['street_ink'] is not None else {}),
         'worn': G(poly_only(b['worn'])),
         # step 9: the earth band along the wall feet only for a plan without footways (the map paints it only then)
         **({} if not b['sidewalk'].is_empty else {'dirt': G(poly_only(b['dirt'], 0.05))}),

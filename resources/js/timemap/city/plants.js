@@ -40,7 +40,7 @@ export function extraSpecies(trees = []) {
   return TREE_SPECIES.filter((sp) => sp !== 'pine' && sp !== 'cypress' && named.has(sp));
 }
 /** How far a tree's crown reaches out, as a share of its height (none of it may stand under a roof). */
-export const CROWN_REACH = { pine: 0.2, cypress: 0.08, palm: 0.16, plane: 0.2, lime: 0.16, oak: 0.22, poplar: 0.06, olive: 0.2, orange: 0.18, fig: 0.26, tamarisk: 0.18 };
+export const CROWN_REACH = { pine: 0.2, cypress: 0.08, palm: 0.2, plane: 0.2, lime: 0.16, oak: 0.22, poplar: 0.06, olive: 0.2, orange: 0.18, fig: 0.26, tamarisk: 0.18 };
 
 const round = (kind) => (seed, level) => roundTreeGeometry(kind, seed, level);
 const MAKERS = {

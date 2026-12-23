@@ -1,0 +1,25 @@
+"""Nobody walks through a wall: every step of every walk of every town keeps clear of the houses. pytest scripts/city"""
+import glob, json, math, os
+import pytest
+from shapely import STRtree
+from shapely.geometry import Point, Polygon
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'map-cities'))
+TOWNS = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, '*', 'walks.json')))
+
+
+@pytest.mark.parametrize('town', TOWNS)
+def test_clear_of_the_houses(town):
+    plan, walks = (json.load(open(os.path.join(ROOT, town, n))) for n in ('plan.json', 'walks.json'))
+    lng0, lat0 = plan['origin']
+    kx, ky = 111320 * math.cos(math.radians(lat0)), 110574
+    solid = [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]
+    tree = STRtree([Polygon([((x - lng0) * kx, -(y - lat0) * ky) for x, y in p]).buffer(0) for p in solid])
+    spots = []
+    for w in walks['walks']:
+        p = [(w['p'][i] / 10, w['p'][i + 1] / 10) for i in range(0, len(w['p']), 2)]
+        spots += p + [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(p, p[1:])]
+    spots += [(walks['stands'][i] / 10, walks['stands'][i + 1] / 10) for i in range(0, len(walks['stands']), 3)]
+    hit = {i for i in tree.query([Point(s) for s in spots], 'within')[0]}
+    assert len(spots) > 5000
+    assert not hit, [spots[i] for i in sorted(hit)[:5]]

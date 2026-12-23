@@ -14,9 +14,10 @@ import { slopeFrame } from './pieces/roofs.js';
 //   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
 //   cone     a b r y0 h [n]
 //   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
+//   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
-//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low]  arches between piers; low: the deck's height at its ends
+//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [paved: a stone's width, for a road with drawn joints] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
@@ -50,6 +51,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   const merlons = (w, y, kind, c, th2 = 0.6) => {
     // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
     const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h = kind === 'big' ? 1.9 : 1.1;
+    if (detail) S.ink(w.at(0, y, -th2), w.at(w.len, y, -th2), 'fine');   // their foot, seen from the roof side: without it the teeth were loose marks
     for (let i = 0; i < n; i++) {
       const s = p * (i + 0.5);
       const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
@@ -65,6 +67,22 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   };
 
   /** A block over a ring of [a, b], with a top. */
+  // The stuff of a big wall in a few pen strokes: runs of courses with a joint or two, here and there, clear of its openings.
+  const courses = (w, y0, y1, o) => {
+    const area = w.len * (y1 - y0);
+    if (area < 45 || w.len < 4 || y1 - y0 < 3) return;
+    let s = Math.abs(Math.round((w.at(0, 0)[0] * 73 + w.at(0, 0)[2] * 179 + y1 * 31) * 10)) % 2147483647 || 7;
+    const rand = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+    const rows = [].concat(o.win ?? []).flatMap((k) => [].concat(k.y).map((y) => [y - 0.4, y + k.h + 0.4]));
+    const n = Math.min(26, 4 + Math.round(area / 55)), big = Math.min(2.2, Math.max(1, Math.sqrt(area) / 22)), h = 0.55 * big;
+    for (let i = 0; i < n; i++) {
+      const l = big * (1.6 + rand() * 2.6), u = 0.4 + rand() * Math.max(0, w.len - l - 0.8), y = y0 + 0.5 + Math.floor((rand() * (y1 - y0 - 1.2)) / h) * h;
+      if (u + l > w.len - 0.3 || rows.some(([a, b]) => y + h > a && y < b)) continue;
+      const at = (a, b) => w.at(u + a, groundY + y + b, 0.05), cls = big > 1.3 ? 'fine' : 'hair';
+      S.ink(at(0, 0), at(l, 0), cls); S.ink(at(l * 0.3, h), at(l * 1.05, h), cls);
+      for (let q = l * 0.35; q < l; q += h * 2.1) S.ink(at(q, 0), at(q, h), cls);
+    }
+  };
   const block = (ring, y0, y1, c, o = {}) => {
     const n = ring.length, w0 = foot(y0);
     const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
@@ -73,12 +91,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const w = wallFrame(P2(...ring[i]), P2(...ring[(i + 1) % n]), inside);
       S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, o.mat ?? MAT.stone);
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
-      if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), 'fine');
+      if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), o.pen ?? 'fine');
       if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
+      if (o.marks !== false && !o.roofless) courses(w, y0, y1, o);
       if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
       if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.stone); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
       if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
-      S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), 'side');
+      S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), o.pen ?? 'side');
     }
     if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
   };
@@ -133,10 +152,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const n = o.n ?? 12, r1 = o.r1 ?? o.r, turn = ((o.turn ?? (180 / n)) * Math.PI) / 180;
       const lo = circle(o.a, o.b, o.r, n, turn, turn + TAU), hi = circle(o.a, o.b, r1, n, turn, turn + TAU), w0 = foot(o.y0);
       const c0 = P2(o.a, o.b);
+      // a tower on a wall (`along`: the wall's direction): a line down each side just clear of the wall, and shade on one flank
+      const seam = o.along == null ? null : Math.round((((o.along - turn) % TAU) + TAU) % TAU / (TAU / n)) % n, half = Math.round(n / 2);
       for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0);
-        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, 0, MAT.stone);
-        if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
+        const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0), off = seam == null ? n : (i - seam + n) % n;
+        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, seam != null && (off < n / 6 || off >= n - n / 6) ? 0.55 : 0, MAT.stone);
+        if (seam != null && [1, half - 1, half + 1, n - 1].includes(off)) S.ink(P(lo[i][0], lo[i][1], w0), P(hi[i][0], hi[i][1], o.y1), 'corner');
+        else if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
         S.ink(P(hi[i][0], hi[i][1], o.y1), P(hi[j][0], hi[j][1], o.y1), 'side');
         if (o.y0 > 0.01) S.ink(P(lo[i][0], lo[i][1], o.y0), P(lo[j][0], lo[j][1], o.y0), 'fine');
         if (o.win && (o.every ? i % o.every === 0 : true)) windows(w, o.win, o.y1);
@@ -186,6 +208,11 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         S.ink(P(lo[0][0], lo[0][1], o.y0), P(hi[0][0], hi[0][1], o.y1), 'fine');
         S.ink(P(lo[k >> 1][0], lo[k >> 1][1], o.y0), P(hi[k >> 1][0], hi[k >> 1][1], o.y1), 'fine');
       }
+      // a wider head on each: a bare shaft read as a post (no foot: on a sloping street it lies under the paving)
+      if (detail && o.order !== false && r > 0.3) for (let i = 0; i < n; i++) {
+        const t = n > 1 ? i / (n - 1) : 0, a = o.a0 + (o.a1 - o.a0) * t, b = o.b0 + (o.b1 - o.b0) * t, turn = (Math.atan2(o.b1 - o.b0, o.a1 - o.a0) * 180) / Math.PI;
+        make.box({ a, b, la: r * 3, lb: r * 3, turn, y0: o.y1 - r * 0.8, y1: o.y1, c: o.c, marks: false, noCorner: true, pen: 'hair' });
+      }
       if (o.beam) { const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0) || 1, ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, g = r * 1.3; block([[o.a0 - ux * g - uz * g, o.b0 - uz * g + ux * g], [o.a1 + ux * g - uz * g, o.b1 + uz * g + ux * g], [o.a1 + ux * g + uz * g, o.b1 + uz * g - ux * g], [o.a0 - ux * g + uz * g, o.b0 - uz * g - ux * g]], o.y1, o.y1 + o.beam, o.c, { noCorner: true }); }
     },
     wall(o) {
@@ -215,13 +242,35 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nn = nrm(i), sg = T.side ?? 1;
           for (; run < L; run += T.every ?? 50) {
             const t = run / L, a = p[0] + (q[0] - p[0]) * t + nn[0] * sg * hw * 0.8, b = p[1] + (q[1] - p[1]) * t + nn[1] * sg * hw * 0.8;
-            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
+            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, along: Math.atan2(q[1] - p[1], q[0] - p[0]), merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
             else make.box({ a, b, la: T.size, lb: T.size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
             if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
           }
           run -= L;
         }
       }
+    },
+    arch(o) {
+      const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, h = (o.d ?? 2) / 2, r = o.w / 2, m = 10, w0 = foot(0);
+      const Q = (s, v, y) => P(o.a0 + ux * s - uz * v, o.b0 + uz * s + ux * v, y), dir = (s, v) => { const p = P2(ux * s - uz * v, uz * s + ux * v), q = P2(0, 0); return [p[0] - q[0], 0, p[1] - q[1]]; };
+      // the opening's line, from one jamb over the crown to the other: [along the wall, height]
+      const line = Array.from({ length: m + 1 }, (_, i) => {
+        const t = i / m, x = -Math.cos(t * Math.PI);
+        return [L / 2 + r * x, o.hs + (o.shape === 'pointed' ? r * 1.2 * Math.sqrt(Math.max(0, 1 - Math.abs(x) ** 1.5)) : r * Math.sin(t * Math.PI))];
+      });
+      for (const v of [-1, 1]) {
+        const out = dir(0, v), face = (s0, s1, ya, yb, yc) => S.quad(Q(s0, v * h, ya), Q(s1, v * h, yb), Q(s1, v * h, yc ?? o.y1), Q(s0, v * h, yc ?? o.y1), out, o.c, 0, MAT.stone);
+        face(0, L / 2 - r, w0, w0); face(L / 2 + r, L, w0, w0);
+        for (let i = 0; i < m; i++) face(line[i][0], line[i + 1][0], line[i][1], line[i + 1][1]);
+        for (let i = 0; i < m; i++) S.ink(Q(line[i][0], v * h, line[i][1]), Q(line[i + 1][0], v * h, line[i + 1][1]), 'frame');
+        for (const e of [-1, 1]) S.ink(Q(L / 2 + e * r, v * h, 0), Q(L / 2 + e * r, v * h, o.hs), 'frame');
+        S.ink(Q(0, v * h, o.y1), Q(L, v * h, o.y1), 'side');
+        for (const s of [0, L]) S.ink(Q(s, v * h, 0), Q(s, v * h, o.y1), 'corner');
+      }
+      for (const [s, e] of [[0, -1], [L, 1]]) S.quad(Q(s, -h, w0), Q(s, h, w0), Q(s, h, o.y1), Q(s, -h, o.y1), dir(e, 0), o.c, 0.15, MAT.stone);
+      for (const e of [-1, 1]) S.quad(Q(L / 2 + e * r, -h, w0), Q(L / 2 + e * r, h, w0), Q(L / 2 + e * r, h, o.hs), Q(L / 2 + e * r, -h, o.hs), dir(-e, 0), o.oc ?? o.c, 0.45, MAT.stone);
+      for (let i = 0; i < m; i++) S.quad(Q(line[i][0], -h, line[i][1]), Q(line[i][0], h, line[i][1]), Q(line[i + 1][0], h, line[i + 1][1]), Q(line[i + 1][0], -h, line[i + 1][1]), [0, -1, 0], o.oc ?? o.c, 0.7, MAT.stone);
+      S.quad(Q(0, -h, o.y1), Q(L, -h, o.y1), Q(L, h, o.y1), Q(0, h, o.y1), UP, dim(o.c, 1.03), 0, MAT.stone);
     },
     bridge(o) {
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, hw = o.w / 2;
@@ -231,7 +280,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const sides = [[1, [-uz * 1, ux * 1]], [-1, [uz, -ux]]];
       const dirOut = (v) => [fa[0] * v[0] + fb[0] * v[1], 0, fa[1] * v[0] + fb[1] * v[1]];
       const thick = o.thick ?? 1, par = o.parapet ?? 0.9;
+      const gap = o.leaves ? (k - 1) / 2 : -1;   // the span that opens (spans odd)
       for (let i = 0; i < k; i++) {
+        if (i === gap) continue;
         const s0 = i * span + pier / 2, s1 = (i + 1) * span - pier / 2;
         const spring = o.spring ?? -1;
         const under = (t) => { const s = s0 + (s1 - s0) * t, top = deck((s0 + s1) / 2) - thick; const ar = o.shape === 'beam' ? top : o.shape === 'pointed' ? spring + (top - spring) * (1 - Math.abs(2 * t - 1) ** 1.6) : spring + (top - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); return Math.min(ar, deck(s) - thick * 0.6); };
@@ -251,7 +302,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       for (let i = 0; i <= k; i++) {
         const c = i * span, a = Math.max(0, c - pier / 2), b = Math.min(L, c + pier / 2);
         for (const [sg, v] of sides) {
-          S.quad(Q(a, sg * hw, bed), Q(b, sg * hw, bed), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), dirOut(v), o.c, 0, MAT.stone);
+          S.quad(Q(a, sg * hw, o.piles ? deck(a) - thick : bed), Q(b, sg * hw, o.piles ? deck(b) - thick : bed), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), dirOut(v), o.c, 0, MAT.stone);
           S.ink(Q(a, sg * hw, deck(a) + par), Q(b, sg * hw, deck(b) + par), 'side');
           if (o.cut && i > 0 && i < k) {   // a cutwater: a wedge up to the springing
             const tip = hw + pier * 0.55, y = o.cuty ?? 1.2;
@@ -259,10 +310,31 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
             S.tri(Q(a, sg * hw, y), Q(b, sg * hw, y), Q(c, sg * tip, y), UP, o.c); S.ink(Q(a, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(b, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(c, sg * tip, bed), Q(c, sg * tip, y), 'fine');
           }
         }
+        if (o.piles) {   // a timber bridge: a row of driven posts under a crossbeam, not a wall
+          const turn = (Math.atan2(uz, ux) * 180) / Math.PI, top = deck(c) - thick * 0.6, mid = (v) => ({ a: o.a0 + ux * c - uz * v, b: o.b0 + uz * c + ux * v, turn, c: o.pc ?? dim(o.c, 0.82) });
+          for (let q = 0; q < o.piles; q++) make.box({ ...mid(-hw + 0.7 + ((o.w - 1.4) * q) / (o.piles - 1)), la: 0.55, lb: 0.55, y0: 0, y1: top });
+          make.box({ ...mid(0), la: 0.7, lb: o.w, y0: top - 0.55, y1: top });
+          continue;
+        }
         for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
       }
       const M = Math.max(8, k * 4);
-      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      if (o.paved) {   // laid stone: joints across the road, staggered between its rows
+        const v0 = -hw + 0.4, rows = Math.max(2, Math.round((o.w - 0.8) / o.paved)), rw = (o.w - 0.8) / rows, y = (s) => deck(s) + 0.03;
+        for (let r = 0; r < rows; r++) {
+          const v = v0 + r * rw, len = o.paved * 1.5;
+          for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'fine');
+          if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'fine');
+        }
+      }
+      if (gap >= 0) for (const e of [-1, 1]) {   // the two leaves, hinged at the opening's ends and hauled up
+        const t = (o.leaves * Math.PI) / 180, l = span * 0.62, h = L / 2 + (e * span) / 2, v = hw - 1.2, y = deck(h), s2 = h - e * Math.cos(t) * l, y2 = y + Math.sin(t) * l;
+        const top = [Q(h, -v, y), Q(h, v, y), Q(s2, v, y2), Q(s2, -v, y2)], n = [e * Math.sin(t), Math.cos(t)], N3 = (k2) => [k2 * n[0] * (fa[0] * ux + fb[0] * uz), k2 * n[1], k2 * n[0] * (fa[1] * ux + fb[1] * uz)];
+        S.quad(...top, N3(1), o.road ?? o.c, 0, MAT.timber); S.quad(...top, N3(-1), dim(o.c, 0.8), 0.5, MAT.timber);
+        S.loop(top, 'corner');
+        for (let q = 1; q < 9; q++) { const f = q / 9, a = h + (s2 - h) * f, b = y + (y2 - y) * f; S.ink(Q(a, -v, b), Q(a, v, b), 'fine'); }
+      }
       // houses on it: a row along each side, a gap in the middle when asked
       if (o.houses) {
         const H = o.houses, rows = [[1], [-1]], cols = H.c ?? ['#f3dfb8', '#efcfa6', '#f6ead0'];

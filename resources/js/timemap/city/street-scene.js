@@ -6,7 +6,7 @@ import { createTreeMeshes } from './trees.js';
 import { buildTombsSteps } from './tombs.js';
 import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
-import { INK_WEIGHTS } from './palette.js';
+import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
@@ -440,6 +440,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   };
 
   const uniforms = opts.uniforms ?? createCityUniforms();
+  // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
+  Object.assign(uniforms, {
+    uInkAir: { value: new THREE.Vector3(120, 800, style ? 1 : 0) },
+    uPlainTile: { value: style?.roof?.plain ? 1 : 0 },
+    uFlat: { value: new THREE.Vector2(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat) },
+  });
   const group = new THREE.Group();
   group.name = 'street-scene';
   const flags = new Uint8Array(Math.max(1, lots.length));

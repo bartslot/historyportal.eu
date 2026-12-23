@@ -158,6 +158,56 @@ export function* earthPatternSteps(size = 512, colour = '#e8d0a0', worn = '#f3e2
 }
 /** earthPatternSteps made at once. */
 export function earthPattern(...a) { return drain(earthPatternSteps(...a)); }
+
+/**
+ * Large marble slabs in rows, one repeating tile: rows of one height, each stone its own length and tone, fine joints
+ * (styles.js ground.slabs: the colonnaded streets of the late Roman east, not Rome's rough basalt).
+ */
+export function slabPattern(size = 512, colour = PAVING, rows = 14) {
+  let s = 90001;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const base = rgb(hex(colour)), ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.round((r * size) / rows), y1 = Math.round(((r + 1) * size) / rows), H = y1 - y0;
+    const start = Math.floor(rand() * size), ends = [];
+    for (let x = 0; x < size;) { const w = H * (1.3 + rand() * 1.3); x = size - x - w < H * 1.2 ? size : x + w; ends.push(Math.round(x)); }
+    let k = 0, tone = rand();
+    for (let x = 0; x < size; x++) {
+      if (x >= ends[k]) { k++; tone = rand(); }
+      const left = x - (ends[k - 1] ?? 0);
+      for (let y = y0; y < y1; y++) {
+        const wob = Math.sin((x * 2 * Math.PI * 5) / size + r * 1.7) * 0.8;
+        const joint = left < 1.6 || y - y0 < 1.6 + wob ? 0.34 : left < 4 || y - y0 < 4 ? 0.05 : 0;
+        const i = (y * size + ((x + start) % size)) * 4, m = 0.965 + tone * 0.05;
+        for (let c = 0; c < 3; c++) { const v = Math.min(255, base[c] * m); data[i + c] = Math.round(v + (ink[c] - v) * joint); }
+        data[i + 3] = 255;
+      }
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+/** The pen on open water: short curved strokes in little groups and pale brushed glints, a clear repeating tile.
+ *  upright: drawn down the tile, for a town first seen looking east or west, so the waves lie across its view. */
+export function wavePattern(size = 512, upright = false) {
+  let s = 77003;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  const dab = (x0, y0, c, a) => {
+    const [x, y] = upright ? [y0, x0] : [x0, y0];
+    const i = ((((Math.round(y) % size) + size) % size) * size + (((Math.round(x) % size) + size) % size)) * 4;
+    if (data[i + 3] >= a * 255) return;
+    for (let k = 0; k < 3; k++) data[i + k] = c[k];
+    data[i + 3] = Math.round(a * 255);
+  };
+  const stroke = (cx, cy, L, h, c, a, thick) => { for (let t = 0; t <= L; t += 0.5) { const q = t / L, press = Math.sin(q * Math.PI); for (let d = 0; d < thick; d++) dab(cx + t, cy - h * Math.sin(q * Math.PI * 2) + d, c, a * press); } };
+  for (let i = 0; i < 26; i++) stroke(rand() * size, rand() * size, 40 + rand() * 90, 1.5 + rand() * 2, [255, 255, 255], 0.2 + rand() * 0.14, 3 + Math.floor(rand() * 3));
+  for (let i = 0; i < 20; i++) {
+    const x = rand() * size, y = rand() * size, n = 1 + Math.floor(rand() * 3);
+    for (let k = 0; k < n; k++) stroke(x + (rand() - 0.5) * 26, y + k * 9, 16 + rand() * 26, 1.6 + rand() * 1.4, ink, 0.42, 1.4);
+  }
+  return { width: size, height: size, data };
+}
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
 /** Run steps (a generator that yields now and then) to its end, and give back what it returns. */
 export function drain(steps) { let r; do r = steps.next(); while (!r.done); return r.value; }
@@ -287,6 +337,26 @@ function missingImages(map, resolve) {
   return () => set.delete(resolve);
 }
 
+/**
+ * A town's ground is cut into tiles once, at zoom 14, and those tiles serve every closer view. MapLibre copies each
+ * pattern (1 MB for the paving) into every tile it cuts and cuts them all again at each whole zoom level: the way in
+ * uploaded 100 MB in one go and stuttered. At zoom 14 a tile unit is still under 0.3 m. What such a source needs of its
+ * layers: they start by zoom 14 (groundLayer; their own opacity keeps them out of sight until later), and no paint
+ * property depends on both the zoom and the feature.
+ */
+export const GROUND_TILE_ZOOM = 14;
+export function addGroundSource(map, id, options) {
+  map.addSource(id, { maxzoom: GROUND_TILE_ZOOM, ...options });
+  cutOnce(map.getSource(id));
+}
+/** One cut of a source's tiles for every zoom closer than `maxzoom` (its own when left out): see above. */
+export function cutOnce(source, maxzoom = source?.maxzoom) {
+  if (source) Object.assign(source, { reparseOverscaled: false, maxzoom });
+}
+export const groundLayer = (layer) => (layer.minzoom > GROUND_TILE_ZOOM ? { ...layer, minzoom: GROUND_TILE_ZOOM } : layer);
+
+const washesOf = new WeakMap();   // a plan's painted washes, kept for when its ground is laid again
+
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
 function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
@@ -295,9 +365,9 @@ function renamed(map, prefix) {
     name: id,
     getStyle: () => map.getStyle(),
     getLayer: (l) => map.getLayer(id(l)), removeLayer: (l) => map.removeLayer(id(l)),
-    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => map.addSource(id(l), o),
+    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
     hasImage: (l) => map.hasImage(id(l)), addImage: (l, ...a) => map.addImage(id(l), ...a), removeImage: (l) => map.removeImage(id(l)),
-    addLayer: (l, before) => map.addLayer({ ...l, id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
+    addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
   };
 }
 
@@ -391,11 +461,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
   const anchorWash = () => shade || ids.find((id) => map.getLayer(id)) || before;   // where it would have gone, had it gone up first
   if (data.origin) later.unshift(function* () {
-    const washes = gone ? null : yield* townWashImagesSteps(data, G.roof ?? ROOF[0]);
+    let washes = washesOf.get(data) ?? null;   // painted once per plan, kept for when its ground is laid again
+    if (!washes && !gone) { washes = yield* townWashImagesSteps(data, G.roof ?? ROOF[0]); if (washes) washesOf.set(data, washes); }
     if (!washes || gone) return;
     const [paper, roofwash] = washes, under = anchorWash();
     for (const [key, img, opacity] of [
-      ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, 0.62]],
+      ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, G.paved ? 0.12 : 0.62]],
       ['roofwash', roofwash, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1, 15.5, 1, 16.8, 0]],
     ]) {
       if (!img) continue;
@@ -471,7 +542,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : pavingPatternSteps(512, 20, paving)), { pixelRatio: 2 });
+    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : G.slabs ? (function* () { return slabPattern(512, paving, G.rows); })() : pavingPatternSteps(512, 20, paving)), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;
@@ -479,11 +550,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       ids.push(`m0-${key}-stones`);
     }
   } catch (_) { /* no pattern: the plain paving stays */ }
-  // (no kerbs and no raised footways where the streets are earth)
-  if (!G.earth) add('sidewalk', [
+  const level = G.earth || G.slabs;
+  // (no kerbs and no raised footways where the streets are earth or level slabs)
+  if (!level) add('sidewalk', [
     { type: 'fill', minzoom: 15, paint: { 'fill-color': hex(pavingWorn), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } },
   ]);
-  if (!G.earth) add('carriageway', [
+  if (!level) add('carriageway', [
     // step 10: a lighter kerb line, in step with the lighter pen (it was 2.6 px and read as a black cable along the kerb)
     { type: 'line', minzoom: 15, paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 17, 0.45, 19, 0.6],
       'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.5, 19, 1.2, 20.5, 1.7] } },
@@ -493,8 +565,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // A plan with a `kerb` line (step 7: the kerb's middle, only where a footway is) carries the joints on it; an older
   // one lays them along the carriageway's outline, which also ran across lane mouths onto bare ground.
   const kerbSrc = data.kerb?.coordinates?.length ? 'm0-kerb' : 'm0-carriageway';
-  if (!G.earth && kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
-  if (!G.earth && map.getSource(kerbSrc)) {
+  if (!level && kerbSrc === 'm0-kerb' && !map.getSource('m0-kerb')) map.addSource('m0-kerb', { type: 'geojson', data: feature(data.kerb) });
+  if (!level && map.getSource(kerbSrc)) {
     const metres = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
     map.addLayer({ id: 'm0-kerb-joints', source: kerbSrc, type: 'line', minzoom: 17.5, layout: { 'line-cap': 'butt' }, paint: {
       'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 17.5, 0, 18.5, 0.6],
@@ -533,7 +605,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     paint: { 'line-color': INK, 'line-opacity': planFade(0.7), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 15, 0.9] } }, before);
   ids.push('m0-lots-fill', 'm0-lots-ink');
   if (data.street) {
-    map.addLayer({ id: 'm0-street-ink', source: 'm0-street', type: 'line', minzoom: 12.8,
+    if (data.street_ink && !map.getSource('m0-street_ink')) map.addSource('m0-street_ink', { type: 'geojson', data: feature(data.street_ink) });
+    map.addLayer({ id: 'm0-street-ink', source: data.street_ink ? 'm0-street_ink' : 'm0-street', type: 'line', minzoom: 12.8,
       paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.6, 16, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 17, 1.2] } }, before);
     ids.push('m0-street-ink');
   }
@@ -554,7 +627,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come

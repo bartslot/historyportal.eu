@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.stubGlobal('location', { origin: 'http://test', search: '' });
+const { addCityPack, addShipCredit, ARRIVE_ZOOM, citiesToKeep, cityIsNear, removeCityPack } = await import('../city-pack.js');
+const { CITIES } = await import('../../map-landmarks.js');
+
+const city = (id) => CITIES.find((c) => c.id === id);
+const over = (id, zoom) => ({ lng: (city(id).bbox[0] + city(id).bbox[2]) / 2, lat: (city(id).bbox[1] + city(id).bbox[3]) / 2, zoom, px: 1280 });
+const always = () => true;
+
+/** A map that only keeps the books: removing a source a layer still reads is an error, as in MapLibre. */
+const fakeMap = () => {
+  const layers = new Map(), sources = new Map(), images = new Set(['city-paved', 'city-waves', 'city-waves-up']);
+  return {
+    layers, sources,
+    getLayer: (id) => layers.get(id), addLayer: (l) => { if (!sources.has(l.source)) throw new Error(`no source ${l.source}`); layers.set(l.id, l); }, removeLayer: (id) => layers.delete(id),
+    getSource: (id) => sources.get(id), addSource: (id, s) => { sources.set(id, s); },
+    removeSource: (id) => { for (const l of layers.values()) if (l.source === id) throw new Error(`${id} in use by ${l.id}`); sources.delete(id); },
+    hasImage: (id) => images.has(id), addImage: (id) => images.add(id),
+  };
+};
+
+describe('only the town the class is near has its ground on the map', () => {
+  it('in a street of one town no other town is there', () => {
+    for (const c of CITIES) for (const zoom of [11, 14, 18]) expect(citiesToKeep(CITIES, CITIES.map((x) => x.id), over(c.id, zoom), always)).toEqual([c.id]);
+  });
+  it('comes on before its first layer shows, and not from far out', () => {
+    expect(ARRIVE_ZOOM).toBeLessThan(9);
+    expect(cityIsNear(city('rome'), over('rome', ARRIVE_ZOOM))).toBe(true);
+    expect(citiesToKeep(CITIES, [], over('rome', 6), always)).toEqual([]);
+  });
+  it('stays when the class zooms out, and goes for the next town', () => {
+    expect(citiesToKeep(CITIES, ['rome'], over('rome', 4), always)).toEqual(['rome']);
+    expect(citiesToKeep(CITIES, ['rome'], over('venice', 12), always)).toEqual(['venice']);
+  });
+  it('is there before a flight sets off, and goes when its years are over', () => {
+    expect(citiesToKeep(CITIES, [], over('rome', 4), always, 'venice')).toEqual(['venice']);
+    expect(citiesToKeep(CITIES, ['venice'], over('venice', 14), (c) => c.id !== 'venice')).toEqual([]);
+  });
+  it('leaves nothing behind', () => {
+    for (const c of CITIES) {
+      const map = fakeMap();
+      addCityPack(map, c);
+      if (c.ships?.length) addShipCredit(map, c, 'Ship by someone');
+      expect(map.layers.size).toBeGreaterThan(3);
+      removeCityPack(map, c);
+      expect([...map.layers.keys(), ...map.sources.keys()]).toEqual([]);
+    }
+  });
+});

@@ -16,14 +16,17 @@ Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest
    - `C.osm_streets(...)` keeps today's streets that still lie on the old ones, `C.grid`, `C.quarters` and `C.street` lay the others;
    - `C.sea` and `C.river` are the water of its year, `C.bridges` and `C.span` cross it, `C.ships` float on it (each is moved until
      its whole length lies free of banks, bridges and other ships);
+   - `C.eye(at, height, bearing, pitch, fov, name='hero')` puts the start view where a person would stand: an eye so many metres over a
+     point of a street. Choose it to match the reference picture; `C.view` does the same from a map centre
    - `C.view(..., name='hero')` is the review loop's camera (its shots read `views.hero`) and where a click lands; a
      `name='start'` view, if there is one, is where a click lands instead (`street-scene.js` `startView`), `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
      is right for.
-3. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
+3. **Give it people**: a list in `resources/js/timemap/city/dress.js` and `python3 scripts/city/walks.py <city>` ([cities/people.md](cities/people.md)); again after every change of the plan.
+4. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
    where streets were not paved), the hills on its horizon, its trees, and how full the town round the plan is (`far.dense`).
-4. **Build and look:** `scripts/city/make.sh <city>`, then `tmp-review/colosseum/quick.html?city=<city>&view=hero` (seconds, flat
+5. **Build and look:** `scripts/city/make.sh <city>`, then `tmp-review/colosseum/quick.html?city=<city>&view=hero` (seconds, flat
    ground) and `cities.html?lookTest=street&city=<city>` (the real map).
-5. **Check:** `python3 -m pytest scripts/city/test_no_overlap.py` (no building in another, no tree in a house, houses dry, ships
+6. **Check:** `python3 -m pytest scripts/city/test_no_overlap.py` (no building in another, no tree in a house, houses dry, ships
    afloat) and `npx vitest run resources/js/timemap/city/__tests__/historic-cities.test.js`. Both take every city by themselves.
 
 The ships are existing CC BY models (`public/timemap/assets/ships/credits.json`); the map names their makers where they lie.

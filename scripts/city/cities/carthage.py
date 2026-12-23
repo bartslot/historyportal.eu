@@ -26,8 +26,8 @@ lx, ly = d(R + 34 + 200, HB)
 long_ = rect(lx, ly, 400, 132, HB)
 ways = [LineString([d(R - 6, HB), d(R + 40, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
 basin = circle(hx, hy, R, 90).difference(circle(hx, hy, RI, 60))
-C.sea = unary_union([sea, basin, long_] + ways).buffer(0)
-C.sea = C.sea.difference(LineString([d(RI - 8, HB + 180), d(R + 8, HB + 180)]).buffer(4, cap_style=2))   # the causeway to the island
+C.sea = unary_union([sea.difference(circle(hx, hy, R + 38, 90)), basin, long_] + ways).buffer(0)   # today's lagoon covers half of the island
+C.sea = C.sea.difference(LineString([d(RI - 40, HB + 180), d(R + 8, HB + 180)]).buffer(4.5, cap_style=2))   # the causeway to the island
 
 # ---- the war harbour: sheds round the ring and on the island, two columns before each
 def sheds(name, r0, r1, a0, a1, n, out):
@@ -40,7 +40,10 @@ def sheds(name, r0, r1, a0, a1, n, out):
         e = r0 if out else r1                         # the open end is towards the water
         for s in (-1, 1):
             q = math.radians(t) + s * w * 0.4 / e
-            parts.append(dict(t='cyl', a=round((e + (1 if out else -1)) * math.cos(q), 2), b=round((e + (1 if out else -1)) * math.sin(q), 2), r=0.5, n=6, y0=0, y1=4.4, c=WHITE))
+            parts.append(dict(t='cyl', a=round((e + (1 if out else -1)) * math.cos(q), 2), b=round((e + (1 if out else -1)) * math.sin(q), 2), r=0.75, r1=0.6, n=7, y0=0, y1=4.4, c=WHITE))
+        q = t + (a1 - a0) / n * 0.5                       # the stone wall between two bays, and the timber slip down into the water
+        parts.append(dict(t='box', a=round(m * math.cos(math.radians(q)), 2), b=round(m * math.sin(math.radians(q)), 2), la=round(abs(r1 - r0) - 1.5, 2), lb=0.9, turn=round(q, 2), y0=0, y1=4.5, c=OCHRE, marks=False))
+        parts.append(dict(t='box', a=round((e + (4 if out else -4)) * x, 2), b=round((e + (4 if out else -4)) * y, 2), la=11, lb=round(w * 0.42, 2), turn=round(t, 2), y0=0, y1=0.5, c='#b98f66', marks=False))
         b = r1 if out else r0 + 1
         parts.append(dict(t='box', a=round((b - 0.6) * x, 2), b=round((b - 0.6) * y, 2), la=1.2, lb=round(math.radians((a1 - a0) / n) * b, 2), turn=round(t, 2), y0=0, y1=4.6, c=OCHRE))
     ring = lambda r, x0, x1, z=14: [(hx + math.sin(math.radians(x0 + (x1 - x0) * i / z)) * r, hy + math.cos(math.radians(x0 + (x1 - x0) * i / z)) * r) for i in range(z + 1)]
@@ -79,7 +82,7 @@ C.wall_line('Byrsa wall', LineString([(bx + 128 * math.cos(math.radians(q)), by 
 # ---- the sea wall
 shore = sea.buffer(15).boundary.simplify(8).intersection(box(-120, -560, 900, 900))
 main = max(polys(C.frame.difference(C.sea)), key=lambda p: p.area)
-C.wall_line('Sea wall', shore.intersection(main.buffer(-3)), 12, 5, dict(every=55, size=11, h=16), 'step', seg=220, c=OCHRE)
+C.wall_line('Sea wall', shore.intersection(main.buffer(-3)).difference(circle(hx, hy, R + 60, 60)), 12, 5, dict(every=55, size=11, h=16), 'step', seg=220, c=OCHRE)
 
 # ---- streets
 gb = 31.0                                             # the shore grid of the Punic town
@@ -90,20 +93,47 @@ top = (bx + math.sin(math.radians(BB)) * 76, by + math.cos(math.radians(BB)) * 7
 C.street([top, foot], 'main', 9)
 sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
+# its market: cloth on four posts, a lane kept free down the middle to the harbour gate
+ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
+for i in range(26):
+    a, b = C.rng.uniform(-28, 28), C.rng.choice([-1, 1]) * C.rng.uniform(8, 28)
+    p = Point(foot[0] - 20 + ux * a + uy * b, foot[1] + 34 + uy * a - ux * b)
+    if not sq.buffer(-4).contains(p) or p.distance(Point(hx, hy)) < R + 56 or any(p.distance(g) < 5 for g in C.taken):
+        continue
+    k = C.rng.uniform(1.7, 2.4)
+    C.mark(f'Market stall {i + 1}', (p.x, p.y), BB + C.rng.uniform(-12, 12), [dict(t='box', a=x * k * 0.9, b=y * k * 0.7, la=0.16, lb=0.16, y0=0, y1=2.3, c="#b98f66") for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=k * 2.1, lb=k * 1.7, y0=2.3, y1=2.42, c=C.rng.choice(['#f6e9cd', '#a98fb0', '#e2b08c', '#f1dcb4'])), dict(t='box', la=k * 1.2, lb=0.8, y0=0, y1=0.9, c="#b98f66")], 2.5, c=PALE, on='low')
+ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
+for i in range(int(ring.length / 12)):
+    p = ring.interpolate(i * 12 + 4)
+    if p.distance(Point(hx, hy)) > R + 60 and p.distance(LineString([top, foot])) > 9 and all(p.distance(g) > 4 for g in C.taken):
+        C.tree(p.x, p.y, 'olive' if i % 3 else 'orange', 6.5)
 for s in (-1, 1):
     C.street([(top[0] + s * 26, top[1] - 14), ((top[0] + foot[0]) / 2 + s * 105, (top[1] + foot[1]) / 2 + 20), (foot[0] + s * 150, foot[1] + 66)], 'street', 6)
 low = town.intersection(box(60, -700, 900, 260))
 C.grid(low, gb, 78, 52, w=5.2, off=(200, 0), jitter=3)
 C.quarters(town, 2300, w=3.4, tilt=6, dead_ends=0.1)
 C.add(town, kind='extent')
-C.block(LineString([top, foot]).buffer(110), floors_min=3, floors_max=6, shops=True)
+half = ((top[0] + foot[0]) / 2, (top[1] + foot[1]) / 2)
+C.block(LineString([top, half]).buffer(90), floors_min=3, floors_max=6, shops=True)   # Appian's six storeys: on the streets up to the Byrsa
+C.block(LineString([half, foot]).buffer(110), floors_min=1, floors_max=3, shops=True)
 C.block(town, floors_min=1, floors_max=3, shops=False)
 C.lot_scale = [1.05, 0.95, 0.4]
 C.trees = dict(olive=5, palm=2, pine=3)
+# the orchards of the Megara: walled plots of olives, figs and pomegranates round the edge of the houses (Appian, Diodorus)
+edge = town.convex_hull.buffer(120).intersection(main).difference(town.buffer(14)).difference(C.sea.buffer(60)).difference(circle(hx, hy, R + 90)).difference(long_.buffer(60)).difference(circle(bx, by, 150))
+for i in range(-14, 15):
+    for j in range(-14, 15):
+        plot = rect(150 + i * 74, -120 + j * 58, 66, 50, gb).intersection(edge)
+        if plot.area < 1500 or C.rng.random() < 0.35:
+            continue
+        for q in polys(plot, 1500):
+            C.garden(q, 'Megara orchards')
+            C.grove(q.buffer(-6), 23, C.rng.choice(['olive', 'olive', 'sycamore', 'orange', 'palm']), 6.5, jitter=2)
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
 C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
-C.view(mid(0.86), None, bearing=BB, zoom=17.75, pitch=66, name='hero')
+C.eye(d(R + 205, BB + 180), 34, BB, pitch=77.5, fov=42, name='hero')   # over the street down from the Byrsa, to the round harbour
+C.eye(d(R + 40, BB + 178), 30, BB + 180, pitch=80, fov=46, name='byrsa')
 C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)
 C.sign('carthage-harbour', 'The round war harbour', (hx, hy), HB, [dict(t='wall', pts=[[60 * math.cos(k * math.pi / 8), 60 * math.sin(k * math.pi / 8)] for k in range(1, 16)], h=14, w=16), dict(t='cyl', r=24, n=12, y0=0, y1=10), dict(t='cyl', r=10, n=8, y0=10, y1=34, merlon='step')], 136, -200, -146, c=WHITE, view=None, tall=1.0, note='A sign, not to scale.')
 C.stands = (-200, -146)

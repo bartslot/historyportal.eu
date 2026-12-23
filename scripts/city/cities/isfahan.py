@@ -79,7 +79,7 @@ C.mark('Shah Mosque', mc, MB, sh, 57, c=MUD, on='low')
 C.mark('Mosque of Sheikh Lotfollah', (lx, ly), B, [dict(t='iwan', b=20, a=0, la=24, lb=7, y0=0, y1=15, w=9, h=11.5, face=[2], frame=BLUE, fw=1.4, c=TURQ, oc='#5f93ad'), dict(t='box', b=-2, a=2, la=27, lb=27, turn=45, y0=0, y1=14, c=MUD), dict(t='cyl', a=2, b=-2, r=10.6, n=18, y0=14, y1=19, c=TURQ, win=dict(w=1.5, h=3, step=9, y=15, shape='pointed')), dict(t='dome', a=2, b=-2, r=11, y0=19, h=13, n=18, m=6, shape='pointed', ribs=9, c=CREAM, finial=2.4)], 34, c=MUD, on='low')
 C.mark('Ali Qapu', (qx, qy), B, [dict(t='box', b=6, la=22, lb=20, y0=0, y1=36, c=MUD, win=[dict(w=2.6, h=4.4, step=5, y=[13, 20, 27], shape='pointed', frame=PALE)]), dict(t='box', b=-9, la=32, lb=17, y0=0, y1=13, c=MUD, win=[dict(w=3, h=4, step=6, y=[7.6], shape='pointed', frame=PALE), dict(w=5.4, h=6.4, step=40, y=0.1, shape='pointed', c='#6b5846', frame=TURQ, fw=0.7)]),
        *[colonnade(-14, -16 + j * 7, 14, -16 + j * 7, 25, 6, '#b98a5c', 0.42, 13, 0.6) for j in range(3)], dict(t='box', b=-9, la=33, lb=18.4, y0=25.6, y1=27.4, c='#c99b6a')], 36, c=MUD, on='low')
-C.mark('Portal of the imperial bazaar', at(a0 - 6, mid), B, [dict(t='iwan', la=12, lb=30, y0=0, y1=19, w=11, h=14.5, face=[1], frame=BLUE, fw=1.5, c=MUD, oc='#7a6654')] + [dict(t='box', a=0, b=s * 21, la=11, lb=12, y0=0, y1=12, c=MUD, win=dict(w=3, h=3.8, step=5, y=[0.4, 6.6], shape='pointed', frame=PALE)) for s in (-1, 1)], 19, c=MUD, on='low')
+C.mark('Portal of the imperial bazaar', at(a0 - 6, mid), B, [dict(t='iwan', la=12, lb=30, y0=0, y1=19, w=11, h=14.5, face=[1], frame=BLUE, fw=1.5, c=MUD, oc='#7a6654'), dict(t='iwan', a=-6.5, la=2, lb=17, y0=0, y1=16, w=8, h=10.5, face=[3], frame=PALE, fw=0.9, c=MUD, oc='#7a6654'), dict(t='dome', a=-3, r=6, y0=19, h=6.4, n=14, m=5, ribs=7, c=MUD)] + [dict(t='box', a=0, b=s * 21, la=11, lb=12, y0=0, y1=12, c=MUD, win=dict(w=3, h=3.8, step=5, y=[0.4, 6.6], shape='pointed', frame=PALE)) for s in (-1, 1)], 19, c=MUD, on='low')
 bz = [dict(t='dome', a=-i * 8.4, r=4.1, y0=6.2, h=2.8, n=10, m=3, ribs=5, c=PALE) for i in range(20)]
 C.mark('Vaulted bazaar', at(a0 - 26, mid), B, [dict(t='box', a=-80, la=170, lb=10, y0=0, y1=6.4, c=MUD)] + bz, 10, c=MUD, on='low')
 (fx, fy), FL, FW, FB = C.find('^مسجد جامع اصفهان')
@@ -99,9 +99,31 @@ C.add(town, kind='extent')
 C.block(town, floors_min=1, floors_max=2, shops=False)
 for b, s in ((bw - 9, -1), (be + 9, 1)):
     C.row([at(a0 + 14, b), at(a1 - 14, b)], 15, 'plane', 11, 0.8)
+# the square as Chardin saw it: a stone water channel before the trees, traders' tents, the marble polo goals and the tall mast
+n = 22   # short, so each lies level on the sloping ground
+for b, s in ((bw, -1), (be, 1)):
+    for i in range(n):
+        u0, u1 = a0 + 18 + (a1 - a0 - 36) * i / n, a0 + 18 + (a1 - a0 - 36) * (i + 1) / n
+        L = u1 - u0
+        C.mark(f'Channel of the square {b > mid} {i + 1}', at((u0 + u1) / 2, b + s * 15.5), B, [dict(t='box', b=q * 1.6, la=L, lb=0.7, y0=0, y1=0.95, c=PALE) for q in (-1, 1)] + [dict(t='flat', la=L, lb=2.6, y=0.8, c='#93c3c9', inked=False)], 1, c=PALE, on='low', grow=0.1)
+tents = ['#f6e9cd', '#f1dcb4', '#e2b08c', '#f8efdc', '#a9c3bd']
+for i in range(60):
+    a = a0 + 60 + C.rng.random() * (a1 - a0 - 130)
+    b = mid + C.rng.choice([-1, 1]) * (wide / 2 - 24 - abs(C.rng.gauss(0, 6)))
+    p = Point(*at(a, b))
+    if any(p.distance(g) < 5.5 for g in C.taken) or abs(b - mid) < 16:
+        continue
+    r, c = C.rng.uniform(2.0, 3.0), C.rng.choice(tents)
+    kind = [dict(t='cyl', r=r * 0.94, n=8, y0=0, y1=1.7, c=c), dict(t='cone', r=r * 1.12, n=8, y0=1.7, h=1.9, c=c)] if C.rng.random() < 0.5 else [dict(t='box', a=x * r * 0.9, b=y * r * 0.7, la=0.18, lb=0.18, y0=0, y1=2.3, c='#9a6f47') for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=r * 2.1, lb=r * 1.7, y0=2.25, y1=2.4, c=c), dict(t='box', la=r * 1.5, lb=r * 0.7, y0=0, y1=0.9, c='#c79a6a')]
+    C.mark(f'Tent {i + 1}', (p.x, p.y), B + C.rng.uniform(-14, 14), kind, 4, c=c, on='low')
+for a in (a0 + 42, a1 - 42):
+    for s in (-1, 1):
+        C.mark(f'Polo goal {a > a0 + 99} {s}', at(a, mid + s * 3.7), B, [dict(t='cyl', r=0.75, r1=0.6, n=8, y0=0, y1=3.2, c=PALE)], 3.2, c=PALE, on='low')
+C.mark('Mast of the archers', at((a0 + a1) / 2 + 30, mid), B, [dict(t='box', la=2, lb=2, y0=0, y1=0.8, c=PALE), dict(t='cyl', r=0.35, r1=0.2, n=8, y0=0.8, y1=26, c='#a97f55')], 26, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.05, pitch=78.5, name='hero')
+C.eye(at(a0 - 135, mid + 20), 45, B - 1, pitch=79.5, fov=35, name='hero')   # over the vaulted bazaar and its lanes, down the length of the square
+C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)
 C.sign('isfahan-shah-mosque', 'The Shah Mosque', mc, MB, sh, 130, 1630, None, c=MUD, tall=1.4)
 C.stands = (1647, 1722)

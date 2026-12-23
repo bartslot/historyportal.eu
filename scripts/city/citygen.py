@@ -786,8 +786,9 @@ def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.2
     return len(added)
 
 
-def make_shadows(lots, trees, landmarks, street, houses):
-    """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out."""
+def make_shadows(lots, trees, landmarks, street, houses, open_under=()):
+    """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out (not those of `open_under`:
+    a bridge on piles, whose shadow lies on the water under it)."""
     parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
     for poly, h in landmarks:
         parts.append(sweep(poly, h))
@@ -799,7 +800,7 @@ def make_shadows(lots, trees, landmarks, street, houses):
             parts.append(LineString([(t['x'], t['y']), (t['x'] + SHADOW_DIR[0] * o * 0.9, t['y'] + SHADOW_DIR[1] * o * 0.9)]).buffer(0.3))
         else:                               # a thin ellipse along the ground
             parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
-    cut = unary_union([Polygon(l['ring']) for l in lots] + [p for p, _ in landmarks])
+    cut = unary_union([Polygon(l['ring']) for l in lots] + [p for i, (p, _) in enumerate(landmarks) if i not in open_under])
     shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
     shadow = shadow.simplify(0.29)   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners; step 12: 0.29, for the footways cut in squares
     if shadow.geom_type == 'Polygon':

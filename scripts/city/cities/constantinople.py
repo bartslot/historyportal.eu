@@ -24,7 +24,7 @@ hs = [dict(t='box', la=74, lb=70, y0=0, y1=21, c=STONE, rc=LEAD, win=W1),
       dict(t='box', a=0, la=70, lb=34, y0=21, y1=27, c=STONE, rc=LEAD, win=dict(w=1.6, h=2.8, step=5, y=22.4)),
       dict(t='box', la=40, lb=40, y0=21, y1=41, c=PALE, rc=LEAD, faces=[1, 3], win=dict(w=2, h=3.4, step=5, y=[27, 33])),
       dict(t='dome', a=17, r=16.4, y0=25, h=14.5, n=16, m=5, half=180, ribs=5, c=LEAD), dict(t='dome', a=-17, r=16.4, y0=25, h=14.5, n=16, m=5, half=0, ribs=5, c=LEAD),
-      dict(t='cyl', r=17.6, n=20, y0=41, y1=45.4, c=PALE, win=dict(w=1.5, h=3, step=9, y=41.7)),
+      dict(t='cyl', r=17.6, n=20, y0=41, y1=45.4, c=PALE, win=dict(w=1.2, h=3, step=2.7, y=41.7)),
       dict(t='dome', r=17, y0=45.4, h=11.2, n=20, m=6, ribs=10, c=LEAD, finial=3)]
 for sa in (-1, 1):
     for sb in (-1, 1):
@@ -42,17 +42,23 @@ he += [dict(t='box', a=8, la=22, lb=22, y0=19, y1=26, c=STONE), dict(t='cyl', a=
 C.mark('Hagia Eirene', C.m(28.98105, 41.00975), 131, he, 38, c=STONE, on='low')
 
 # ---- the Augustaion, Justinian's column with the rider, the Milion
-horse = [dict(t='box', y0=0, y1=4, la=3.2, lb=1.3), dict(t='box', a=1.7, y0=3, y1=5.6, la=1.1, lb=0.9), dict(t='box', a=-0.1, y0=3.6, y1=6.6, la=0.9, lb=1), dict(t='box', a=0.6, b=0.9, y0=5.2, y1=5.8, la=0.5, lb=2.2)]
-col = [dict(t='box', la=9, lb=9, y0=0, y1=1.6), dict(t='box', la=7, lb=7, y0=0, y1=7.5), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=7.5, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
+horse = [dict(t='box', y0=1.5, y1=3.3, la=3.4, lb=1.5), dict(t='box', a=2, y0=2.8, y1=5, la=0.9, lb=0.8), dict(t='box', a=2.6, y0=4.4, y1=5.2, la=1.3, lb=0.7)]
+horse += [dict(t='box', a=a, b=b, y0=0, y1=1.6, la=0.5, lb=0.45) for a in (-1.4, 1.4) for b in (-0.5, 0.5)] + [dict(t='box', a=-1.9, y0=1, y1=3, la=0.4, lb=0.4)]
+horse += [dict(t='box', a=-0.2, y0=3.2, y1=5.6, la=1, lb=1.3), dict(t='box', a=-0.2, b=0.95, y0=1.9, y1=3.6, la=0.7, lb=0.4), dict(t='box', a=-0.2, b=-0.95, y0=1.9, y1=3.6, la=0.7, lb=0.4),
+          dict(t='cyl', a=-0.2, r=0.45, n=7, y0=5.6, y1=6.5), dict(t='cone', a=-0.2, r=0.7, y0=6.4, h=1.3, n=7), dict(t='box', a=0.5, b=1, y0=5, y1=5.5, la=1.6, lb=0.45), dict(t='box', a=1.2, b=1, y0=5.4, y1=6.8, la=0.4, lb=0.4)]   # the raised right hand, the plumed helmet
+col = [dict(t='box', la=16 - 1.7 * k, lb=16 - 1.7 * k, y0=0.6 * k, y1=0.6 * k + 0.6) for k in range(5)]   # seven steps in the sources, five drawn
+col += [dict(t='box', la=7, lb=7, y0=3, y1=8.5), dict(t='box', la=7.8, lb=7.8, y0=8.5, y1=9.2), dict(t='cyl', r=2.9, n=10, y0=9.2, y1=10), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=10, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
 from common import shifted
 jx, jy = C.m(28.97868, 41.00798)
-C.mark("Justinian's column", (jx, jy), 105, col + [dict(p, c='#c9a36b') for p in shifted(horse, y=35.5)], 42, c=PALE, on='low')
+C.mark("Justinian's column", (jx, jy), 105, col + [dict(p, c='#c9a36b') for p in shifted([dict(p, **{k: v * 1.25 for k, v in p.items() if k in ('a', 'b', 'la', 'lb', 'y0', 'y1', 'r', 'h')}) for p in horse], y=35.5)], 42, c=PALE, on='low')
 MX, MY = C.m(28.97797, 41.00808)
-mil = [dict(t='box', a=s * 6, b=q * 6, la=4.4, lb=4.4, y0=0, y1=9.5) for s in (-1, 1) for q in (-1, 1)]
-mil += [dict(t='iwan', la=16.6, lb=16.6, y0=0, y1=12.5, w=8, h=9.4, shape='round', face=[0, 1, 2, 3], oc='#f3e6cd', frame=BRICK, fw=0.8, c=STONE), dict(t='box', la=15, lb=15, y0=12.5, y1=13.2, c=PALE, roof='pyramid', rise=3.4, rc=TILE, over=0.7)]
-C.mark('Milion', (MX, MY), 95, mil[4:], 17, c=STONE, on='low')
+mil = [dict(t='arch', a0=-8.3, b0=q * 7.1, a1=8.3, b1=q * 7.1, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for q in (-1, 1)]
+mil += [dict(t='arch', a0=s * 7.1, b0=-5.9, a1=s * 7.1, b1=5.9, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for s in (-1, 1)]
+mil += [dict(t='box', la=15, lb=15, y0=12.5, y1=13.2, c=PALE, roof='pyramid', rise=3.4, rc=TILE, over=0.7)]
+C.mark('Milion', (MX, MY), 95, mil, 17, c=STONE, on='low')
 aug = Polygon([(MX + 14, MY + 6), (MX + 130, MY - 16), (MX + 122, MY - 74), (MX + 8, MY - 52)])
 C.square(aug, 'Augustaion')
+C.keep(aug.buffer(13).difference(aug))                # the square breathes: no house against the column
 C.mark('Augustaion portico', (MX + 72, MY - 74), 101, portico(104, 1, PALE, TILE, 6, 6.4), 9, c=PALE, on='low')
 C.mark('Senate house', (MX + 152, MY - 52), 101, basilica(34, 20, 13, 0, STONE, TILE, apse=False), 20, c=STONE, on='low')
 
@@ -102,7 +108,7 @@ while d - seg > 6:
         if s > 0 and L - d < 40:                      # the way into the Hippodrome's yard
             pass
         p = way.interpolate(L - d + seg / 2)
-        C.mark(f'Mese portico {k + 1}', (p.x + n[0] * s * 11.2, p.y + n[1] * s * 11.2), BR, portico(seg, s, PALE, TILE, 5.4, 5.4), 8.5, c=PALE, on='low')
+        C.mark(f'Mese portico {k + 1}', (p.x + n[0] * s * 11.2, p.y + n[1] * s * 11.2), BR, portico(seg, s, PALE, TILE, 5.4, 5.4, r=0.48, shops='#f0d9b8'), 8.5, c=PALE, on='low')
         k += 1
     d -= seg + gap
 forum = circle(FX, FY, 66)
@@ -127,7 +133,7 @@ C.street([C.m(28.97370, 41.00850), C.m(28.97330, 41.00600), C.m(28.97250, 41.003
 C.street([C.m(28.97215, 41.00930), C.m(28.97160, 41.01150), C.m(28.97080, 41.01350)], 'street', 6)
 C.quarters(ext, 3000, w=4.0, tilt=8, dead_ends=0.15)
 C.add(ext, kind='extent')
-C.block(way.buffer(34), floors_min=2, floors_max=3, shops=True)
+C.block(way.buffer(34), floors_min=2, floors_max=4, shops=True)
 C.block(ext, floors_min=1, floors_max=3, shops=False)
 C.garden(rect(*C.m(28.97905, 41.00480), 120, 60, 38), 'palace garden')
 for a in range(3):

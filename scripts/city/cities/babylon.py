@@ -40,8 +40,8 @@ C.river = Polygon([at(EB + 6 * math.sin(v / 170), v) for v in range(-2300, 2301,
 # ---- the tower
 stages = [(91.5, 0, 33), (78, 33, 51), (60, 51, 57), (51, 57, 63), (42, 63, 69), (33, 69, 75)]
 pil = lambda s: dict(step=s, w=s * 0.4, d=0.9)
-tower = [dict(t='box', la=s, lb=s, y0=y0, y1=y1, c=BRICK if k % 2 == 0 else PALE, pilasters=pil(15 if k < 2 else 8.5)) for k, (s, y0, y1) in enumerate(stages)]
-tower += [dict(t='box', la=25, lb=22, y0=75, y1=91, c=BLUE, merlon='step', pilasters=dict(step=5, w=1.6, d=0.6), win=dict(w=3, h=8, step=30, y=75.2, shape='rect', c='#5c4a3c')),
+tower = [dict(t='box', la=s, lb=s, y0=y0, y1=y1, c=BRICK if k % 2 == 0 else PALE, bands=dict(step=3, h=0.16, c='#d9a97c'), **(dict(pilasters=dict(step=18, w=5, d=0.5)) if k < 2 else {})) for k, (s, y0, y1) in enumerate(stages)]
+tower += [dict(t='box', la=25, lb=22, y0=75, y1=91, c=BLUE, merlon='step', win=dict(w=3, h=8, step=30, y=75.2, shape='rect', c='#5c4a3c')),
           dict(t='stairs', a=-74, la=56, lb=9, y0=0, y1=33, n=22), dict(t='stairs', a=-33.5, la=11, lb=9, y0=33, y1=51, n=10),
           dict(t='box', a=-48, b=-30, la=7, lb=34, y0=0, y1=17), dict(t='box', a=-48, b=30, la=7, lb=34, y0=0, y1=17)]
 C.mark('Etemenanki', at(0, 0), T, tower, 91, c=BRICK, on='low')
@@ -63,7 +63,7 @@ C.mark('Esagila', at(-20, -292), T + 90, court_palace(86, 79, 19, 1, 1, 24, PALE
 C.mark('Esagila east court', at(84, -292), T + 90, court_palace(90, 104, 10, 1, 1, 12, PALE), 10, c=PALE, on='low')
 
 # ---- the bridge: boat-shaped piers of brick and stone, a timber deck
-C.mark('Bridge', at((WB + EB) / 2, -172), T + 90, [dict(t='bridge', a0=-76, b0=0, a1=76, b1=0, w=11, y=6.2, low=3.4, flat=True, spans=8, pier=8.6, foot=3, parapet=0.9, thick=0.7, shape='beam', cut=True, cuty=3.6, c=BRICK, road='#c99b6a')], 7, c=BRICK, outline=rect(*at((WB + EB) / 2, -172), 152, 11, T + 90), on='low')
+C.mark('Bridge', at((WB + EB) / 2, -172), T + 90, [dict(t='bridge', a0=-76, b0=0, a1=76, b1=0, w=11, y=6.2, low=3.4, flat=True, spans=8, pier=8.6, foot=3, parapet=0.9, thick=0.7, shape='beam', cut=True, cuty=3.6, c=BRICK, road='#ecd6ae')], 7, c=BRICK, outline=rect(*at((WB + EB) / 2, -172), 152, 11, T + 90), on='low')
 
 # ---- the palace, the gate and the walls
 C.mark('Southern Palace', at(36, 650), T + 90, court_palace(306, 184, 17, 5, 2, 17, BRICK) + [dict(t='iwan', a=20, b=60, la=52, lb=18, y0=0, y1=24, w=9, h=14, shape='round', face=[0, 2], frame=BLUE, fw=1.4, merlon='step', c=PALE)], 24, c=BRICK, on='low')
@@ -114,6 +114,6 @@ C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, tamarisk=2)
 C.view(at(-486, -128), None, bearing=77, zoom=18.95, pitch=79, name='hero')
 C.view(at(60, 200), None, bearing=20, zoom=16.0, pitch=58)
-C.sign('babylon-etemenanki', 'The Tower of Babylon', at(0, 0), T, [dict(p) for p in tower if p['t'] == 'box' and 'pilasters' in p], 100, -600, -480, c=BRICK, note='Etemenanki after the Esagila tablet; its height is argued over.')
+C.sign('babylon-etemenanki', 'The Tower of Babylon', at(0, 0), T, [dict(p) for p in tower if p['t'] == 'box' and p.get('la') == p.get('lb') or p.get('c') == BLUE], 100, -600, -480, c=BRICK, note='Etemenanki after the Esagila tablet; its height is argued over.')
 C.stands = (-590, -480)
 C.write()

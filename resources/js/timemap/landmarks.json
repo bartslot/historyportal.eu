@@ -40,7 +40,7 @@
       "lb": 31,
       "y0": 7,
       "y1": 61,
-      "c": "#fffaf0",
+      "c": "#f3dfb6",
       "win": {
        "w": 1.6,
        "h": 2.8,
@@ -59,7 +59,7 @@
       "lb": 33,
       "y0": 61,
       "y1": 63,
-      "c": "#fffaf0",
+      "c": "#ecd2a2",
       "merlon": "square"
      },
      {
@@ -68,7 +68,7 @@
       "n": 8,
       "y0": 63,
       "y1": 91,
-      "c": "#fffaf0",
+      "c": "#f3dfb6",
       "win": {
        "w": 1.3,
        "h": 2.6,
@@ -86,7 +86,7 @@
       "n": 8,
       "y0": 91,
       "y1": 92.4,
-      "c": "#fffaf0"
+      "c": "#ecd2a2"
      },
      {
       "t": "cyl",
@@ -94,7 +94,7 @@
       "n": 12,
       "y0": 92.4,
       "y1": 99,
-      "c": "#fffaf0"
+      "c": "#f3dfb6"
      },
      {
       "t": "cyl",
@@ -216,13 +216,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.9007832,
-     31.1983378
+     29.9004962,
+     31.198622
     ],
-    "zoom": 19.35,
-    "pitch": 79.6,
-    "bearing": 330.2,
-    "fov": 27
+    "zoom": 18.86,
+    "pitch": 80,
+    "bearing": 328.2,
+    "fov": 36
    },
    "city": "alexandria"
   },
@@ -244,10 +244,15 @@
       "y0": 0,
       "y1": 33,
       "c": "#f3d9b0",
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
+      },
       "pilasters": {
-       "step": 15,
-       "w": 6.0,
-       "d": 0.9
+       "step": 18,
+       "w": 5,
+       "d": 0.5
       }
      },
      {
@@ -257,10 +262,15 @@
       "y0": 33,
       "y1": 51,
       "c": "#f8e6c8",
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
+      },
       "pilasters": {
-       "step": 15,
-       "w": 6.0,
-       "d": 0.9
+       "step": 18,
+       "w": 5,
+       "d": 0.5
       }
      },
      {
@@ -270,10 +280,10 @@
       "y0": 51,
       "y1": 57,
       "c": "#f3d9b0",
-      "pilasters": {
-       "step": 8.5,
-       "w": 3.4000000000000004,
-       "d": 0.9
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
       }
      },
      {
@@ -283,10 +293,10 @@
       "y0": 57,
       "y1": 63,
       "c": "#f8e6c8",
-      "pilasters": {
-       "step": 8.5,
-       "w": 3.4000000000000004,
-       "d": 0.9
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
       }
      },
      {
@@ -296,10 +306,10 @@
       "y0": 63,
       "y1": 69,
       "c": "#f3d9b0",
-      "pilasters": {
-       "step": 8.5,
-       "w": 3.4000000000000004,
-       "d": 0.9
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
       }
      },
      {
@@ -309,10 +319,10 @@
       "y0": 69,
       "y1": 75,
       "c": "#f8e6c8",
-      "pilasters": {
-       "step": 8.5,
-       "w": 3.4000000000000004,
-       "d": 0.9
+      "bands": {
+       "step": 3,
+       "h": 0.16,
+       "c": "#d9a97c"
       }
      },
      {
@@ -323,11 +333,6 @@
       "y1": 91,
       "c": "#5b93c4",
       "merlon": "step",
-      "pilasters": {
-       "step": 5,
-       "w": 1.6,
-       "d": 0.6
-      },
       "win": {
        "w": 3,
        "h": 8,
@@ -347,9 +352,10 @@
      44.4160292,
      32.5349386
     ],
-    "zoom": 18.95,
+    "zoom": 18.74,
     "pitch": 79,
-    "bearing": 77
+    "bearing": 77,
+    "fov": 42.3
    },
    "city": "babylon"
   },
@@ -470,17 +476,18 @@
      }
     ],
     "heightScale": 1.25,
-    "c": "#efd3a2"
+    "c": "#efc9a0"
    },
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3237618,
-     33.3383509
+     44.324172,
+     33.3390747
     ],
-    "zoom": 19.35,
-    "pitch": 77.5,
-    "bearing": 52
+    "zoom": 18.71,
+    "pitch": 78.5,
+    "bearing": 51,
+    "fov": 44
    },
    "city": "baghdad"
   },
@@ -518,11 +525,14 @@
         "shape": "rect"
        },
        {
-        "w": 1.8,
-        "h": 4.4,
+        "w": 3.4,
+        "h": 9.6,
         "step": 6.6,
-        "y": 9.5,
-        "shape": "pointed"
+        "y": 7.4,
+        "shape": "pointed",
+        "c": "#8d7657",
+        "frame": "#f9ead0",
+        "fw": 0.45
        }
       ]
      },
@@ -618,6 +628,16 @@
      },
      {
       "t": "box",
+      "a": 0,
+      "b": 24,
+      "la": 66.5,
+      "lb": 18.5,
+      "y0": 17.5,
+      "y1": 18.5,
+      "c": "#d9b98a"
+     },
+     {
+      "t": "box",
       "a": 28,
       "b": 22,
       "la": 8.4,
@@ -688,12 +708,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     31.2615769,
-     30.0503504
+     31.2612665,
+     30.0497379
     ],
-    "zoom": 19.05,
+    "zoom": 18.54,
     "pitch": 79.5,
-    "bearing": 199
+    "bearing": 197,
+    "fov": 50
    },
    "city": "cairo"
   },
@@ -797,12 +818,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3250019,
-     36.8481132
+     10.325254,
+     36.8473214
     ],
-    "zoom": 17.75,
-    "pitch": 66,
-    "bearing": 165.6
+    "zoom": 18.51,
+    "pitch": 77.5,
+    "bearing": 165.6,
+    "fov": 42
    },
    "city": "carthage"
   },
@@ -906,9 +928,9 @@
       "y1": 45.4,
       "c": "#fdf4e3",
       "win": {
-       "w": 1.5,
+       "w": 1.2,
        "h": 3,
-       "step": 9,
+       "step": 2.7,
        "y": 41.7
       }
      },
@@ -1089,9 +1111,10 @@
      28.9767961,
      41.0081634
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 78.5,
-    "bearing": 95.4
+    "bearing": 95.4,
+    "fov": 42.3
    },
    "city": "constantinople"
   },
@@ -1360,12 +1383,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     -4.7805867,
-     37.8801147
+     -4.7790021,
+     37.8793992
     ],
-    "zoom": 18.75,
-    "pitch": 76,
-    "bearing": 157.0
+    "zoom": 18.22,
+    "pitch": 78,
+    "bearing": 201,
+    "fov": 48
    },
    "city": "cordoba"
   },
@@ -1728,13 +1752,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2532,
-     43.7682
+     11.2532862,
+     43.7683153
     ],
-    "zoom": 18.0,
-    "pitch": 71,
-    "bearing": 22,
-    "fov": 46
+    "zoom": 18.45,
+    "pitch": 77.5,
+    "bearing": 26.4,
+    "fov": 42
    },
    "city": "florence"
   },
@@ -1760,10 +1784,10 @@
       "merlon": "step",
       "c": "#fbf1dd",
       "win": {
-       "w": 1.4,
-       "h": 3.2,
+       "w": 2.6,
+       "h": 4.6,
        "step": 4.6,
-       "y": 2,
+       "y": 0.8,
        "shape": "pointed",
        "frame": "#fffaf1"
       }
@@ -1779,10 +1803,10 @@
       "merlon": "step",
       "c": "#fbf1dd",
       "win": {
-       "w": 1.4,
-       "h": 3.2,
+       "w": 2.6,
+       "h": 4.6,
        "step": 4.6,
-       "y": 2,
+       "y": 0.8,
        "shape": "pointed",
        "frame": "#fffaf1"
       }
@@ -1798,10 +1822,10 @@
       "merlon": "step",
       "c": "#fbf1dd",
       "win": {
-       "w": 1.4,
-       "h": 3.2,
+       "w": 2.6,
+       "h": 4.6,
        "step": 4.6,
-       "y": 2,
+       "y": 0.8,
        "shape": "pointed",
        "frame": "#fffaf1"
       }
@@ -1817,90 +1841,129 @@
       "merlon": "step",
       "c": "#fbf1dd",
       "win": {
-       "w": 1.4,
-       "h": 3.2,
+       "w": 2.6,
+       "h": 4.6,
        "step": 4.6,
-       "y": 2,
+       "y": 0.8,
        "shape": "pointed",
        "frame": "#fffaf1"
       }
      },
      {
-      "t": "box",
-      "a": 30,
-      "la": 16,
-      "lb": 18,
-      "y0": 0,
-      "y1": 13,
-      "c": "#fffaf1"
-     },
-     {
-      "t": "dome",
-      "a": 30,
-      "r": 8.2,
-      "y0": 13,
-      "h": 9.5,
-      "n": 16,
-      "m": 6,
-      "shape": "pointed",
-      "ribs": 8,
-      "c": "#fbf1dd",
-      "finial": 2
-     },
-     {
-      "t": "box",
-      "a": -28,
-      "b": 24,
+      "t": "iwan",
+      "a": -31,
       "la": 8,
-      "lb": 8,
+      "lb": 16,
       "y0": 0,
-      "y1": 11,
+      "y1": 14,
+      "w": 7,
+      "h": 10.5,
+      "face": [
+       3
+      ],
+      "frame": "#efdcbd",
+      "fw": 0.9,
+      "merlon": "step",
+      "c": "#fffaf1"
+     },
+     {
+      "t": "box",
+      "a": -27,
+      "b": 23,
+      "la": 10,
+      "lb": 10,
+      "y0": 0,
+      "y1": 10,
       "c": "#fffaf1"
      },
      {
       "t": "cyl",
-      "a": -28,
-      "b": 24,
-      "r": 3.6,
-      "r1": 2.5,
-      "n": 12,
-      "y0": 11,
-      "y1": 40,
-      "c": "#fffaf1",
-      "win": null
+      "a": -27,
+      "b": 23,
+      "r": 3.9,
+      "r1": 3.5,
+      "n": 14,
+      "y0": 10,
+      "y1": 19,
+      "c": "#e3b08a"
      },
      {
       "t": "cyl",
-      "a": -28,
-      "b": 24,
-      "r": 3.7,
-      "n": 12,
-      "y0": 40,
-      "y1": 41,
-      "c": "#8fbcc4"
+      "a": -27,
+      "b": 23,
+      "r": 3.5,
+      "r1": 3.4,
+      "n": 14,
+      "y0": 19,
+      "y1": 22,
+      "c": "#8cc3c6"
      },
      {
       "t": "cyl",
-      "a": -28,
-      "b": 24,
+      "a": -27,
+      "b": 23,
+      "r": 3.4,
+      "r1": 3.1,
+      "n": 14,
+      "y0": 22,
+      "y1": 28,
+      "c": "#e3b08a"
+     },
+     {
+      "t": "cyl",
+      "a": -27,
+      "b": 23,
+      "r": 4.5,
+      "r1": 4.5,
+      "n": 14,
+      "y0": 28,
+      "y1": 29.2,
+      "c": "#fbf1dd"
+     },
+     {
+      "t": "cyl",
+      "a": -27,
+      "b": 23,
+      "r": 2.9,
+      "r1": 2.6,
+      "n": 14,
+      "y0": 29.2,
+      "y1": 39,
+      "c": "#e3b08a"
+     },
+     {
+      "t": "cyl",
+      "a": -27,
+      "b": 23,
+      "r": 3.8,
+      "r1": 3.8,
+      "n": 14,
+      "y0": 39,
+      "y1": 40.1,
+      "c": "#fbf1dd"
+     },
+     {
+      "t": "cyl",
+      "a": -27,
+      "b": 23,
       "r": 2.0,
-      "n": 10,
-      "y0": 41,
-      "y1": 47,
-      "c": "#fffaf1"
+      "r1": 1.8,
+      "n": 14,
+      "y0": 40.1,
+      "y1": 44.5,
+      "c": "#e3b08a"
      },
      {
       "t": "dome",
-      "a": -28,
-      "b": 24,
+      "a": -27,
+      "b": 23,
       "r": 2.2,
-      "y0": 47,
-      "h": 3,
-      "n": 10,
+      "y0": 44.5,
+      "h": 2.8,
+      "n": 12,
       "m": 4,
-      "ribs": 5,
-      "c": "#8fbcc4",
-      "finial": 1.6
+      "c": "#fffaf1",
+      "finial": 1.2
      }
     ],
     "heightScale": 1.2,
@@ -1909,12 +1972,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4574198,
-     27.0939855
+     56.4575038,
+     27.0938863
     ],
-    "zoom": 18.8,
-    "pitch": 78,
-    "bearing": 280.9
+    "zoom": 18.96,
+    "pitch": 74,
+    "bearing": 225,
+    "fov": 46
    },
    "city": "hormuz"
   },
@@ -2222,12 +2286,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6773539,
-     32.6583529
+     51.6768993,
+     32.6595884
     ],
-    "zoom": 18.05,
-    "pitch": 78.5,
-    "bearing": 169.0
+    "zoom": 18.22,
+    "pitch": 79.5,
+    "bearing": 168.0,
+    "fov": 35
    },
    "city": "isfahan"
   },
@@ -2964,49 +3029,52 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.346895,
-     48.8533287
+     2.347093,
+     48.8571813
     ],
-    "zoom": 19.1,
-    "pitch": 79.6,
-    "bearing": 97,
-    "fov": 48
+    "zoom": 18.1,
+    "pitch": 73.5,
+    "bearing": 191,
+    "fov": 46
    },
    "city": "paris"
   },
   {
    "id": "venice-rialto",
    "name": "The wooden Rialto bridge",
-   "lng": 12.33599,
-   "lat": 45.43802,
-   "bearing": -55.53709932171256,
-   "length_m": 64.52942224933241,
+   "lng": 12.3359374,
+   "lat": 45.4380455,
+   "bearing": -55.53709932171255,
+   "length_m": 40.715404836280435,
    "from": 1444,
    "to": 1524,
    "city_look": {
     "parts": [
      {
       "t": "bridge",
-      "a0": -32.264711124666206,
+      "a0": -20.357702418140217,
       "b0": 0,
-      "a1": 32.264711124666206,
+      "a1": 20.357702418140217,
       "b1": 0,
       "w": 17,
       "y": 8.2,
       "low": 1.2,
       "hump": 0.75,
-      "spans": 9,
+      "spans": 5,
+      "leaves": 52,
       "pier": 0.9,
       "foot": 3,
       "parapet": 0.9,
       "thick": 0.5,
       "shape": "beam",
+      "piles": 5,
       "c": "#c39a6b",
       "road": "#d9b98d",
       "houses": {
-       "wide": 3.5,
-       "deep": 4.6,
+       "wide": 4.8,
+       "deep": 4.8,
        "h": 3.3,
+       "out": 0.35,
        "from_": 3,
        "gap": 13,
        "c": [
@@ -3015,8 +3083,8 @@
         "#e2c29b"
        ],
        "roof": "gable",
-       "rise": 1.2,
-       "rc": "#b98764",
+       "rise": 1.5,
+       "rc": "#dd8f6c",
        "rows": [
         0.7
        ],
@@ -3057,18 +3125,18 @@
       "a0": -5.6,
       "b0": -7.6,
       "y0": 15.5,
-      "a1": -0.33599999999999997,
-      "b1": -7.6,
-      "y1": 8.8
+      "a1": -2.52,
+      "b1": -6.46,
+      "y1": 12.2
      },
      {
       "t": "rope",
       "a0": -5.6,
       "b0": 7.6,
       "y0": 15.5,
-      "a1": -0.33599999999999997,
-      "b1": 7.6,
-      "y1": 8.8
+      "a1": -2.52,
+      "b1": 6.46,
+      "y1": 12.2
      },
      {
       "t": "box",
@@ -3104,18 +3172,18 @@
       "a0": 5.6,
       "b0": -7.6,
       "y0": 15.5,
-      "a1": 0.33599999999999997,
-      "b1": -7.6,
-      "y1": 8.8
+      "a1": 2.52,
+      "b1": -6.46,
+      "y1": 12.2
      },
      {
       "t": "rope",
       "a0": 5.6,
       "b0": 7.6,
       "y0": 15.5,
-      "a1": 0.33599999999999997,
-      "b1": 7.6,
-      "y1": 8.8
+      "a1": 2.52,
+      "b1": 6.46,
+      "y1": 12.2
      }
     ],
     "heightScale": 1.4,
@@ -3125,12 +3193,13 @@
    "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
    "view": {
     "center": [
-     12.33604,
-     45.43866
+     12.3359382,
+     45.4380537
     ],
-    "zoom": 19.3,
-    "pitch": 77,
-    "bearing": 183.2
+    "zoom": 19.04,
+    "pitch": 80,
+    "bearing": 52,
+    "fov": 46
    },
    "city": "venice"
   },
@@ -3198,12 +3267,12 @@
    },
    "view": {
     "center": [
-     12.3395,
-     45.43345
+     12.33604,
+     45.43848
     ],
-    "zoom": 18.4,
-    "pitch": 68,
-    "bearing": 5
+    "zoom": 19.6,
+    "pitch": 77.5,
+    "bearing": 189.5
    },
    "accuracy": "The campanile with the low roof it had between 1489 and 1513.",
    "city": "venice"
@@ -3251,13 +3320,13 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.9007832,
-     31.1983378
+     29.9004962,
+     31.198622
     ],
-    "zoom": 19.35,
-    "pitch": 79.6,
-    "bearing": 330.2,
-    "fov": 27
+    "zoom": 18.86,
+    "pitch": 80,
+    "bearing": 328.2,
+    "fov": 36
    },
    "ships": [
     {
@@ -3348,9 +3417,10 @@
      44.4160292,
      32.5349386
     ],
-    "zoom": 18.95,
+    "zoom": 18.74,
     "pitch": 79,
-    "bearing": 77
+    "bearing": 77,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3372,12 +3442,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3237618,
-     33.3383509
+     44.324172,
+     33.3390747
     ],
-    "zoom": 19.35,
-    "pitch": 77.5,
-    "bearing": 52
+    "zoom": 18.71,
+    "pitch": 78.5,
+    "bearing": 51,
+    "fov": 44
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3399,12 +3470,13 @@
    "plan": "/map-cities/cairo/plan.json",
    "view": {
     "center": [
-     31.2615769,
-     30.0503504
+     31.2612665,
+     30.0497379
     ],
-    "zoom": 19.05,
+    "zoom": 18.54,
     "pitch": 79.5,
-    "bearing": 199
+    "bearing": 197,
+    "fov": 50
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3426,12 +3498,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3250019,
-     36.8481132
+     10.325254,
+     36.8473214
     ],
-    "zoom": 17.75,
-    "pitch": 66,
-    "bearing": 165.6
+    "zoom": 18.51,
+    "pitch": 77.5,
+    "bearing": 165.6,
+    "fov": 42
    },
    "ships": [
     {
@@ -3522,9 +3595,10 @@
      28.9767961,
      41.0081634
     ],
-    "zoom": 19.35,
+    "zoom": 19.14,
     "pitch": 78.5,
-    "bearing": 95.4
+    "bearing": 95.4,
+    "fov": 42.3
    },
    "ships": [
     {
@@ -3580,12 +3654,13 @@
    "plan": "/map-cities/cordoba/plan.json",
    "view": {
     "center": [
-     -4.7805867,
-     37.8801147
+     -4.7790021,
+     37.8793992
     ],
-    "zoom": 18.75,
-    "pitch": 76,
-    "bearing": 157.0
+    "zoom": 18.22,
+    "pitch": 78,
+    "bearing": 201,
+    "fov": 48
    },
    "ships": [
     {
@@ -3625,13 +3700,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2532,
-     43.7682
+     11.2532862,
+     43.7683153
     ],
-    "zoom": 18.0,
-    "pitch": 71,
-    "bearing": 22,
-    "fov": 46
+    "zoom": 18.45,
+    "pitch": 77.5,
+    "bearing": 26.4,
+    "fov": 42
    },
    "ships": [
     {
@@ -3679,12 +3754,13 @@
    "plan": "/map-cities/hormuz/plan.json",
    "view": {
     "center": [
-     56.4574198,
-     27.0939855
+     56.4575038,
+     27.0938863
     ],
-    "zoom": 18.8,
-    "pitch": 78,
-    "bearing": 280.9
+    "zoom": 18.96,
+    "pitch": 74,
+    "bearing": 225,
+    "fov": 46
    },
    "ships": [
     {
@@ -3710,14 +3786,6 @@
       27.0938039
      ],
      "bearing": 217.9
-    },
-    {
-     "model": "dhow",
-     "at": [
-      56.4579622,
-      27.0945122
-     ],
-     "bearing": 162.9
     },
     {
      "model": "dhow",
@@ -3774,6 +3842,134 @@
       27.0980647
      ],
      "bearing": 332.9
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4573794,
+      27.095509
+     ],
+     "bearing": 300
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4568735,
+      27.0958577
+     ],
+     "bearing": 70
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4574717,
+      27.0964375
+     ],
+     "bearing": 285
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4567003,
+      27.0967348
+     ],
+     "bearing": 95
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.457424,
+      27.0973904
+     ],
+     "bearing": 310
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4562888,
+      27.0976859
+     ],
+     "bearing": 60
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4570251,
+      27.0985674
+     ],
+     "bearing": 290
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4558752,
+      27.0989632
+     ],
+     "bearing": 80
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.4543655,
+      27.098705
+     ],
+     "bearing": 300
+    },
+    {
+     "model": "dhow",
+     "at": [
+      56.45798,
+      27.09338
+     ],
+     "bearing": 25
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.45764,
+      27.09369
+     ],
+     "bearing": 318
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.4577,
+      27.093905
+     ],
+     "bearing": 262
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.457668,
+      27.09405
+     ],
+     "bearing": 236
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.457245,
+      27.094425
+     ],
+     "bearing": 212
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.4578,
+      27.09396
+     ],
+     "bearing": 80
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.4574,
+      27.09429
+     ],
+     "bearing": 30
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
@@ -3796,12 +3992,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6773539,
-     32.6583529
+     51.6768993,
+     32.6595884
     ],
-    "zoom": 18.05,
-    "pitch": 78.5,
-    "bearing": 169.0
+    "zoom": 18.22,
+    "pitch": 79.5,
+    "bearing": 168.0,
+    "fov": 35
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3823,13 +4020,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.346895,
-     48.8533287
+     2.347093,
+     48.8571813
     ],
-    "zoom": 19.1,
-    "pitch": 79.6,
-    "bearing": 97,
-    "fov": 48
+    "zoom": 18.1,
+    "pitch": 73.5,
+    "bearing": 191,
+    "fov": 46
    },
    "ships": [
     {
@@ -3941,12 +4138,13 @@
    "plan": "/map-cities/venice/plan.json",
    "view": {
     "center": [
-     12.33604,
-     45.43866
+     12.3359382,
+     45.4380537
     ],
-    "zoom": 19.3,
-    "pitch": 77,
-    "bearing": 183.2
+    "zoom": 19.04,
+    "pitch": 80,
+    "bearing": 52,
+    "fov": 46
    },
    "ships": [
     {

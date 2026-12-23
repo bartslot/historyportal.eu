@@ -156,7 +156,12 @@ class City:
                                **{'from': frm, 'to': to}, city_look=dict(parts=parts, heightScale=tall, **({'c': c} if c else {})),
                                **({'view': view} if view else {}), **({'from_zoom': from_zoom} if from_zoom else {}), accuracy=note))
 
-    def view(self, at, look=None, zoom=18.6, pitch=74, bearing=None, name=None, fov=None):
+    def view(self, at, look=None, zoom=18.6, pitch=74, bearing=None, name=None, fov=None, wide=None):
+        # wide: a wider lens on the same spot (1.16 for a start view: air over the towers, whatever stands in the corners)
+        wide = wide or (1.16 if name == 'hero' else 1)
+        if wide != 1:
+            f = math.tan(math.radians((fov or 36.87) / 2))
+            fov, zoom = round(math.degrees(2 * math.atan(f * wide)), 1), round(zoom - math.log2(wide), 2)
         p = dict(kind='view', zoom=zoom, pitch=pitch)
         if name:
             p['name'] = name
@@ -169,6 +174,13 @@ class City:
         v = dict(center=self.ll(at), zoom=zoom, pitch=pitch, bearing=round(bearing, 1), **({'fov': fov} if fov else {}))
         self.views.append((name, v))
         return v
+
+    def eye(self, at, height, bearing, pitch=77, fov=50, name=None):
+        """A start view told from where one stands: an eye `height` m over the point `at`, looking along `bearing`."""
+        b, d = math.radians(bearing), height * math.tan(math.radians(pitch))
+        far, lat = height / math.cos(math.radians(pitch)), self.ll(at)[1]
+        zoom = math.log2(360 / math.tan(math.radians(fov / 2)) * 78271.517 * math.cos(math.radians(lat)) / far)
+        return self.view((at[0] + math.sin(b) * d, at[1] + math.cos(b) * d), None, zoom=round(zoom, 2), pitch=pitch, bearing=bearing, name=name, fov=fov, wide=1)
 
     # ---- open data
     def features(self, name, within=None):
@@ -370,7 +382,7 @@ class City:
               'credits': self.credits, 'source': self.source, 'features': feats}
         if getattr(self, 'lot_scale', None):
             fc['lot_scale'] = self.lot_scale
-        if getattr(self, 'trees', None):
+        if getattr(self, 'trees', None) is not None:
             fc['trees'] = self.trees
         json.dump(fc, open(os.path.join(d, 'plan-src.geojson'), 'w'), separators=(',', ':'), ensure_ascii=False)
         wf = []
@@ -536,12 +548,13 @@ def court_palace(L, W, h, nx, ny, t=14, c=None, merlon='step', win=None, a=0.0, 
     return out
 
 
-def portico(L, side, c, rc, deep=5.0, h=5.6, step=3.6, r=0.42):
+def portico(L, side, c, rc, deep=5.0, h=5.6, step=3.6, r=0.42, shops=None):
     """A covered walk L long on a street side: columns towards the street (side 1: they stand at -b), a tiled lean-to roof."""
     n = max(2, round(L / step))
     s = side
     return [colonnade(-L / 2, -s * (deep / 2 - 0.6), L / 2, -s * (deep / 2 - 0.6), h, n, c, r, 0.0, 0.7),
-            dict(t='box', la=L, lb=deep, turn=0 if s > 0 else 180, y0=h + 0.7, y1=h + 0.95, c=c, roof='lean', rise=1.7, rc=rc, over=0.35)]
+            dict(t='box', la=L, lb=deep, turn=0 if s > 0 else 180, y0=h + 0.7, y1=h + 0.95, c=c, roof='lean', rise=1.7, rc=rc, over=0.35)] + (
+               [dict(t='box', b=s * (deep / 2 - 0.15), la=L, lb=0.3, y0=0, y1=h + 0.7, c=shops, win=dict(w=2.1, h=3.1, step=step, y=0.05, c='#8f6f55', frame=c))] if shops else [])
 
 
 def _wall_line(self, name, ln, h, w, tower=None, merlon='big', seg=170, c=None, **kw):

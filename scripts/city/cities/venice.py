@@ -21,6 +21,12 @@ wat = C.osm_water(min_area=60)
 C.sea = wat
 C.sea = unary_union(polys(wat, 60)).buffer(0)
 GC = max((g for g, p in C.features('water') if 'Polygon' in g.geom_type and 'Canal Grande' in (p.get('names') or '')), key=lambda g: g.area, default=None)
+if GC is not None:
+    # the canal's edge without today's landing slips and steps: they drew it as a zigzag
+    side = C.sea.difference(GC.buffer(0.3))
+    smooth = GC.buffer(-8).buffer(14).buffer(-6)
+    C.sea = unary_union([side.difference(GC.buffer(5).difference(smooth).difference(side.buffer(-1.5).buffer(1.6))), smooth, side.buffer(-1.5).buffer(8).intersection(GC.buffer(4))]).buffer(0)
+    GC = smooth
 
 # ---- Saint Mark's: the square and what stands on it
 (px0, py0), PL, PW, PB = C.find('^Procuratie Vecchie')
@@ -53,26 +59,31 @@ C.mark("Doge's Palace", (dx, dy), PB + 2, doge, 26, c=STONE, on='low')
 C.mark('Clock tower', F(PL / 2 + 6, 0), PB, [dict(t='iwan', la=9, lb=10, y0=0, y1=22, w=4, h=6.5, shape='round', turn=0, face=[2, 0], c=STONE, frame='#d9b765', fw=0.4), dict(t='box', b=0.3, la=6.4, lb=10.2, y0=8, y1=14, c='#6f97bd', win=dict(w=5, h=5, step=9, y=8.5, shape='round', c='#d9b765')), dict(t='box', la=4, lb=4, y0=22, y1=23)], 24, c=STONE, on='low')
 for k, (lng, lat) in enumerate(((12.33991, 45.43335), (12.33954, 45.43327))):
     C.mark(f'Column on the Molo {k + 1}', C.m(lng, lat), PB, [dict(t='box', la=4, lb=4, y0=0, y1=1.6), dict(t='cyl', r=0.95, n=8, y0=1.6, y1=13.4, c='#d9b8a2'), dict(t='box', la=2.4, lb=2.4, y0=13.4, y1=14.4), dict(t='box', la=3, lb=0.9, y0=14.4, y1=16.2, c='#b7965e')], 16, c=STONE, on='low')
+# the quay of the Molo is one straight edge there, without the jetties of today
+molo = Polygon([(dx - 92, dy - 95), (dx + 48, dy - 70), (dx + 48, dy - 25), (dx - 92, dy - 25)])
+C.sea = C.sea.difference(molo.intersection(molo.difference(C.sea).buffer(9, join_style=2).buffer(-9, join_style=2))).buffer(0)
 sq = Polygon([F(-PL / 2 + 1, hw + 0.8), F(PL / 2 + 26, hw + 0.8), F(PL / 2 + 30, hw + 81), F(-PL / 2 + 1, hw + 57)])
 mo = C.m(12.33958, 45.43322)
-piazzetta = Polygon([F(PL / 2 - 18, hw + 60), F(PL / 2 + 30, hw + 60), (dx - 41, dy - 46), (dx - 90, dy - 54)])
-C.square(unary_union([sq, piazzetta]).buffer(0.5).buffer(-0.5).difference(C.sea.buffer(1)), 'Piazza San Marco')
+pt = math.radians(PB + 2)
+west = lambda b: (dx - math.sin(pt) * 41 + math.cos(pt) * b, dy - math.cos(pt) * 41 - math.sin(pt) * b)   # along the palace's west front, to the water
+piazzetta = Polygon([F(PL / 2 - 18, hw + 60), F(PL / 2 + 30, hw + 60), west(-24), west(56), (dx - 96, dy - 72)])
+C.square(unary_union([sq, piazzetta.buffer(0)]).buffer(0.5).buffer(-0.5).difference(C.sea.buffer(1)), 'Piazza San Marco')
 C.mark('San Geminiano', F(-PL / 2 - 14, hw + 28), PB, church(24, 18, 13, STONE, TILE, (26, 1, 'pyramid', -0.2), apse=False), 28, c=STONE, on='low')
 C.mark('Pilgrims hospice', F(-6, hw + 68), PB + 6, [dict(t='box', la=120, lb=11, y0=0, y1=11, c=PINK, roof='gable', rise=2.6, rc=TILE, win=dict(w=1, h=2.4, step=3, y=[1.2, 6.4], shape='pointed', frame=STONE))], 14, c=PINK, on='low')
 C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box', la=74, lb=12, y0=0, y1=9.5, c=PINK, roof='gable', rise=2.4, rc=TILE, win=dict(w=1, h=2.2, step=3.2, y=[1, 5.6], shape='pointed', frame=STONE))], 12, c=PINK, on='low')
 
 # ---- the wooden Rialto: two ramps of shops and a lifting middle hung from posts
-R0, R1 = C.m(12.33632, 45.43786), C.m(12.33566, 45.43818)
+R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # from bank to bank
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
-ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=9, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', c=WOOD, road='#d9b98d',
-            houses=dict(wide=3.5, deep=4.6, h=3.3, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.2, rc='#b98764', rows=[0.7], shape='rect'))]
+ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, c=WOOD, road='#d9b98d',
+            houses=dict(wide=4.8, deep=4.8, h=3.3, out=0.35, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):
         ria.append(dict(t='box', a=a, b=b, la=0.7, lb=0.7, y0=6, y1=15.5, c='#a97f55'))
     ria.append(dict(t='box', a=a, la=0.7, lb=16, y0=15, y1=15.7, c='#a97f55'))
     for b in (-7.6, 7.6):
-        ria.append(dict(t='rope', a0=a, b0=b, y0=15.5, a1=a * 0.06, b1=b, y1=8.8))
+        ria.append(dict(t='rope', a0=a, b0=b, y0=15.5, a1=a * 0.45, b1=b * 0.85, y1=12.2))
 C.mark('Rialto bridge', rm, rb, ria, 16, c=WOOD, on='low', outline=rect(*rm, RL, 17, rb))
 C.street([R1, C.m(12.33530, 45.43838), C.m(12.33470, 45.43860)], 'main', 9)
 C.street([R0, C.m(12.33655, 45.43768)], 'main', 9)
@@ -107,11 +118,13 @@ if GC is not None:
     C.block(GC.buffer(26), floors_min=3, floors_max=4, shops=False)
 C.block(ext, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [0.95, 0.8, 0.25]
+C.add(GC.buffer(22), kind='no_trees')
 C.trees = dict(broadleaf=3, cypress=1)
 gp = lambda lng, lat, b, m='gondola': dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [gp(12.33612, 45.43838, 150), gp(12.33592, 45.43862, 330), gp(12.33622, 45.43872, 160), gp(12.33570, 45.43905, 140), gp(12.33560, 45.43770, 215), gp(12.33520, 45.43725, 35), gp(12.33490, 45.43690, 210),
            gp(12.33975, 45.43285, 80), gp(12.34040, 45.43290, 75), gp(12.33930, 45.43268, 260), gp(12.34110, 45.43300, 60), gp(12.34040, 45.43215, 70, 'galley-lateen'), gp(12.34280, 45.43170, 285, 'galley-lateen'), gp(12.33800, 45.43170, 250, 'galley-lateen'), gp(12.34560, 45.43220, 95, 'galley-lateen')]
-C.view(C.m(12.33604, 45.43866), rm, zoom=19.3, pitch=77, name='hero')
+C.eye(C.m(12.33508, 45.43758), 15, 52, pitch=80, fov=46, name='hero')   # over the wharf of the west bank, to the open bridge
+C.view(C.m(12.33604, 45.43848), rm, zoom=19.6, pitch=77.5, name='canal')
 C.view(C.m(12.33950, 45.43345), None, bearing=5, zoom=18.4, pitch=68, name='sanmarco')
 C.view(C.m(12.33800, 45.43560), None, bearing=150, zoom=16.2, pitch=60)
 C.sign('venice-rialto', 'The wooden Rialto bridge', rm, rb, [dict(p) for p in ria], RL, 1444, 1524, from_zoom=12.5, c=WOOD, tall=1.4, note="After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).")

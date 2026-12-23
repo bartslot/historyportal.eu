@@ -35,15 +35,20 @@ d = lambda a, b: (S.x + math.sin(math.radians(IN)) * a + math.sin(math.radians(V
 side = 1 if abs((IN - V) % 360 - 90) < 1 else -1
 badgir = lambda a, b, y, h: [dict(t='box', a=a, b=b, la=4, lb=4, y0=y, y1=y + h, c=PALE, win=dict(w=0.6, h=h * 0.42, step=1.0, y=y + h * 0.5, shape='rect'), merlon=None)]
 
-wp = dict(w=1.3, h=2.8, step=3.8, y=[4.2, 9.2], shape='pointed', frame=WHITE)
-pal = court_palace(78, 62, 14, 2, 1, 12, WHITE, 'step', wp) + [dict(t='iwan', a=-39, la=6, lb=20, y0=0, y1=18, w=6, h=11, face=[3], frame=CORAL, fw=0.8, merlon='step')]
-for a, b in ((-30, 25), (-30, -25), (6, 25), (32, -25), (32, 25)):
-    pal += badgir(a, b, 14, 10)
-C.mark("The kings' palace", d(76, -74), IN, pal, 24, c=WHITE, on='low')
+BRICKS, BAND = '#e3b08a', '#8cc3c6'
+# the palace: courts behind one long low wall with nine towers and a single gate
+wp = dict(w=1.2, h=2.2, step=5.2, y=7.4, shape='pointed', frame=WHITE)
+pal = court_palace(112, 64, 14, 1, 2, 9, WHITE, 'step', wp) + [dict(t='iwan', b=33.5, la=20, lb=6, y0=0, y1=18, w=8, h=12.5, face=[0], frame=CORAL, fw=0.8, merlon='step')]
+pal += [dict(t='box', a=a, b=b, la=8.5, lb=8.5, y0=0, y1=17.5, c=WHITE, merlon='step', win=dict(w=0.9, h=1.6, step=5, y=13, shape='rect')) for a, b in ((-56, 32), (-20, 32), (20, 32), (56, 32), (-56, -32), (-20, -32), (20, -32), (56, -32), (56, 0))]
+C.mark("The kings' palace", d(78, -86), V, pal, 19, c=WHITE, on='low')
 QB = 215.0
-mo = court_palace(66, 56, 9, 1, 1, 13, PALE, 'step', dict(w=1.4, h=3.2, step=4.6, y=2, shape='pointed', frame=WHITE)) + [dict(t='box', a=30, la=16, lb=18, y0=0, y1=13, c=WHITE), dict(t='dome', a=30, r=8.2, y0=13, h=9.5, n=16, m=6, shape='pointed', ribs=8, c=PALE, finial=2)]
-mo += [dict(t='box', a=-28, b=24, la=8, lb=8, y0=0, y1=11, c=WHITE), dict(t='cyl', a=-28, b=24, r=3.6, r1=2.5, n=12, y0=11, y1=40, c=WHITE, win=None), dict(t='cyl', a=-28, b=24, r=3.7, n=12, y0=40, y1=41, c='#8fbcc4'), dict(t='cyl', a=-28, b=24, r=2.0, n=10, y0=41, y1=47, c=WHITE), dict(t='dome', a=-28, b=24, r=2.2, y0=47, h=3, n=10, m=4, ribs=5, c='#8fbcc4', finial=1.6)]
-C.mark('The great mosque', d(128, 66), QB, mo, 51, c=PALE, on='low')
+# the mosque: flat terraces on pointed arcades, a tall gate, and the brick minaret with its two galleries and tile band
+mo = court_palace(66, 56, 9, 1, 1, 13, PALE, 'step', dict(w=2.6, h=4.6, step=4.6, y=0.8, shape='pointed', frame=WHITE)) + [dict(t='iwan', a=-31, la=8, lb=16, y0=0, y1=14, w=7, h=10.5, face=[3], frame=CORAL, fw=0.9, merlon='step', c=WHITE)]
+mo += [dict(t='box', a=-27, b=23, la=10, lb=10, y0=0, y1=10, c=WHITE)]
+for y0, y1, r0, r1, c in ((10, 19, 3.9, 3.5, BRICKS), (19, 22, 3.5, 3.4, BAND), (22, 28, 3.4, 3.1, BRICKS), (28, 29.2, 4.5, 4.5, PALE), (29.2, 39, 2.9, 2.6, BRICKS), (39, 40.1, 3.8, 3.8, PALE), (40.1, 44.5, 2.0, 1.8, BRICKS)):
+    mo.append(dict(t='cyl', a=-27, b=23, r=r0, r1=r1, n=14, y0=y0, y1=y1, c=c))
+mo += [dict(t='dome', a=-27, b=23, r=2.2, y0=44.5, h=2.8, n=12, m=4, c=WHITE, finial=1.2)]
+C.mark('The great mosque', d(128, 66), QB, mo, 49, c=PALE, on='low')
 C.mark('Custom house', d(46, 34), V, [dict(t='arcade', a0=-26, b0=-7, a1=26, b1=-7, y0=0, y1=6, bays=9, d=2, shape='pointed'), dict(t='arcade', a0=-26, b0=7, a1=26, b1=7, y0=0, y1=6, bays=9, d=2, shape='pointed'), dict(t='box', la=54, lb=16, y0=6, y1=11, c=WHITE, merlon='step', win=dict(w=1.2, h=2.4, step=4, y=7, shape='pointed'))] + badgir(12, 0, 11, 7), 18, c=WHITE, on='low')
 for k, (a, b) in enumerate(((118, -20), (196, 40), (236, -120), (300, 60), (210, 170), (150, -190), (330, -60))):
     C.mark(f'Cistern {k + 1}', d(a, b), V, [dict(t='cyl', r=8, n=14, y0=0, y1=2.4, c=CORAL), dict(t='dome', r=7.8, y0=2.4, h=5.4, n=14, m=5, ribs=7, c=PALE), dict(t='box', a=9, la=8, lb=4, y0=0, y1=3.4, c=CORAL, win=dict(w=1.6, h=2.4, step=9, y=0.1, shape='pointed'))], 8, c=PALE, on='low')
@@ -57,13 +62,23 @@ C.quarters(town, 2300, w=3.2, tilt=10, dead_ends=0.35)
 C.add(town, kind='extent')
 C.block(LineString([d(12, -330), d(12, 300)]).buffer(44), floors_min=2, floors_max=3, shops=True)
 C.block(town, floors_min=1, floors_max=3, shops=False)
-for a, b in ((22, -20), (25, -27), (24, 92), (27, 100), (23, 190), (60, -118)):
-    C.tree(*d(a, b), 'palm', 11)
+# (no palms: in 1507 the island had no green tree and no fresh water)
 C.lot_scale = [1.15, 1.05, 0.4]
-C.trees = dict(palm=1)
+C.trees = {}
 sh = lambda a, b, r: dict(model='dhow', at=C.ll(d(-a, b)), bearing=round((V + r) % 360, 1))
-C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(62, -14, 20), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
-C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='hero')
+C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
+ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the town view sees it
+for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300)):
+    q = Point(ex + math.sin(math.radians(326)) * f + math.cos(math.radians(326)) * r, ey + math.cos(math.radians(326)) * f - math.sin(math.radians(326)) * r)
+    if C.sea.buffer(-14).contains(q) and all(math.dist((q.x, q.y), C.m(*s['at'])) > 34 for s in C.ships):
+        C.ships.append(dict(model='dhow', at=C.ll((q.x, q.y)), bearing=b))
+C.ships.append(dict(model='dhow', at=(56.45798, 27.09338), bearing=25))
+# the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
+C.ships += [dict(model='river-boat', at=a, bearing=b) for a, b in (((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30))]
+print('ships', len(C.ships))
+C.eye(C.m(56.4583, 27.0946), 32, 225, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
+C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='town')   # over a lane, past the minaret to the palace and the strait
+C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='harbour')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)
 C.sign('hormuz-minaret', 'The island city of Hormuz', d(128, 66), QB, mo, 70, 1300, 1622, c=PALE, tall=1.2, note='The form of the mosque is a guess; travellers describe its tall minaret.')
 C.stands = (1350, 1507)
