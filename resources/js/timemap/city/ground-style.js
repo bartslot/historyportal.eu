@@ -2,7 +2,7 @@
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { planField, planFieldSteps } from './plan-field.js';
 import { addAppiaGroundNear, appiaShadowsSteps, appiaBands } from './appia-ground.js';
-import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF } from './palette.js';
+import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF, PAINT_LIGHT } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -574,9 +574,15 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     ids.push('m0-kerb-joints');
   }
   // the shadows' fill comes cut in squares (plan.json since step 8), their soft edge from the whole outline (shadow_edge)
-  const shadowEdge = { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };
+  // look army LIGHT (palette.js PAINT_LIGHT): a cast shadow is a cool wash with a soft edge, as a brush lays it: the edge a
+  // blurred band some 0.9 m wide in the ground's metres, and the tint a cooler lavender
+  const paintEdge = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
+  const shadowTint = PAINT_LIGHT.on ? '#77779f' : hex(SHADOW_TINT);
+  const shadowEdge = PAINT_LIGHT.on
+    ? { type: 'line', paint: { 'line-color': shadowTint, 'line-opacity': fadeIn(0.2), 'line-width': paintEdge(0.9), 'line-blur': paintEdge(0.9) } }
+    : { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };
   add('shadows', [
-    { type: 'fill', paint: { 'fill-color': hex(SHADOW_TINT), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
+    { type: 'fill', paint: { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
     ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
   add('shadow_edge', shadowEdge);
