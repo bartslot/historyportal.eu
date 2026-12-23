@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
+import { WALL_LOOK_FN, WALL_LOOK_MAIN, WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
 
@@ -196,6 +196,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 ${WASH_LOOK_FN}
+${WALL_LOOK_FN}
 ${DETAIL_GLSL}
 // ---- the relief of a near roof ----------------------------------------------------------------------------
 // Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
@@ -450,6 +451,7 @@ void main() {
     float see = smoothstep(4.0, 9.0, wpx);
     vec3 frameCol = vec3(0.80, 0.70, 0.54);
     vec3 glass = col * mix(0.62, 1.05, smoothstep(0.1, 0.85, 1.0 - q.y));   // dark under the head, lighter at the sill
+    glass = penGlass(glass, vec2(dot(vWorld.xz, normalize(vec2(-vHint.z, vHint.x) + 1e-5)), vWorld.y));   // round 2: hatched, as the target's panes
     col = mix(col, mix(glass, frameCol, inFrame), see);
     // pen: round the outside, and round the glass
     vec2 dOut = e / fwq;                                     // pixels to the outer edge
@@ -461,6 +463,9 @@ void main() {
     col = mix(col, pen, smoothstep(2.5, 5.0, wpx) * 0.85 * penOut);
     col = mix(col, pen, see * 0.7 * max(inner, bars));
   }
+
+  // round 2: a door, a shop's mouth, the back of a window's recess: a dark drawn in slanting strokes of the pen
+  if (abs(vMat - 8.0) < 0.5 && abs(fn.y) < 0.5) col = penGlass(col, vec2(dot(vWorld.xz, normalize(vec2(-vHint.z, vHint.x) + 1e-5)), vWorld.y));
 
   if (abs(vMat - 11.0) < 0.5) {
     // a peristyle garden (house-kit.js): ruv in metres from the bed's middle. Gravel paths cross at a round basin; the
@@ -502,12 +507,20 @@ void main() {
   bool band = abs(vMat - 6.0) < 0.5;
   bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
+  float nUp = normalize(vHint).y;   // the stored normal: on a sliver of a triangle the derivatives' one is noise
+  // round 2: a plaster or stone wall (and the band under its eave, and a flat roof) is painted whole by WALL_LOOK_MAIN, after the flat look;
+  // the washes below are for what is left of the walls: tombs and the far blocks. Not instanced pieces, nor anything green
+  #ifdef USE_INSTANCING
+  bool wl = false;
+  #else
+  bool wl = dot(uWashLook, vec4(1.0)) > 0.0 && (vMat < 0.5 || band || abs(vMat - 3.0) < 0.5) && (abs(nUp) < 0.5 || (nUp > 0.5 && !band)) && vColor.g <= vColor.r * 1.02;
+  #endif
   // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
   // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
   // wall by up to a metre, and every pattern laid along it (trowel, damp, streaks, cracks, hatching) broke into specks
   vec2 tgW = normalize(vec2(-vHint.z, vHint.x) + 1e-5);
   float alongW = tomb ? vRuv.x : dot(vWorld.xz, tgW);
-  if (wall) {
+  if (wall && !wl) {
     // walls: a darker foot where the street's dirt splashes, and near, light mottling of old plaster
     col *= 1.0 - 0.13 * (1.0 - smoothstep(0.05, 0.75, vHeight));
     // step 8: the damp of the street rises up the foot of the wall as a weathered band, its top edge ragged and its
@@ -556,7 +569,8 @@ void main() {
   if (wall) colP *= 1.0 - 0.07 * unlit * smoothstep(1.0, 9.0, vHeight) * (1.0 - airP);
   if (wall) colP *= mix(vec3(1.0), vec3(1.035, 1.0, 0.92), unlit * (1.0 - smoothstep(2.0, 8.0, vHeight)) * (1.0 - airP));
   float castP = clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP);
-  colP *= mix(vec3(1.0), PL_CAST, castP * (1.0 - 0.45 * unlit));
+  bool glassy = vMat > 6.5 && vMat < 8.5;   // round 2: a window or a shop's mouth stays warm: the lavender glaze turned the panes violet
+  colP *= mix(vec3(1.0), glassy ? vec3(0.86, 0.82, 0.79) : PL_CAST, castP * (1.0 - 0.45 * unlit));
   if (band) colP *= vec3(0.95, 0.97, 1.08);   // the shadow under the eave a cool wash, not a darker copy of the wall
   col = mix(colOld, colP, uPaint);
   if (wall && uPaint > 0.0) {
@@ -566,7 +580,7 @@ void main() {
     float near = 1.0 - 0.7 * airP;
     col *= mix(vec3(1.0), PL_CAST, uPaint * near * min(1.0, PL_FOOT.y * foot * foot / (1.0 - PL_CAST.g)));
   }
-  if (wall) {
+  if (wall && !wl) {
     // pen hatching: fine diagonal strokes, world-anchored along the wall, only while a stroke is a few pixels from the
     // next (it fades out before it would turn to a grey mush). Under every eave a dense band of it (the shadow of the
     // overhang, as the target's pen lays it), and on walls in shade, in patches, as a hand hatches.
@@ -742,6 +756,7 @@ ${WASH_LOOK_MAIN}
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
+${WALL_LOOK_MAIN}
   // LIGHT: the distance pales into the warm air long before the haze proper takes it
   col = mix(col, uHazeCol, uPaint * 0.32 * airP);
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;

@@ -4,6 +4,8 @@ import {
   GARDEN_DEEP, PAVING, STONE, TREE_TRUNK,
 } from './palette.js';
 import { MAT } from './wash-material.js';
+import { crackLines, dripLines } from './solid.js';
+import { DETAIL } from './detail-marks.js';
 import { wallRuv } from './wash-look.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
@@ -248,7 +250,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   if (lot.monument) plaster.set(STONE).lerp(new THREE.Color(PLASTER[0]), 0.4);
   const wallCol = type === 'warehouse' && brickBase ? brick : plaster;
   const baseCol = brickBase ? brick : plaster;                 // the ground floor of the street wall
-  const bandCol = wallCol.clone().multiplyScalar(0.76), bandSoft = wallCol.clone().multiplyScalar(0.88);   // under the eaves: deep, then softer
+  const randC = seeded((((lot.seed ?? 1) >>> 0) ^ 0xc4ac) >>> 0);   // near: the cracks and the rain's strokes, their own stream
   const reveal = baseCol.clone().multiplyScalar(0.88);
   const soffit = baseCol.clone().multiplyScalar(0.74);
   const course = plaster.clone().multiplyScalar(1.05);
@@ -286,6 +288,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const len = Math.hypot(...nrm);
     if (len < 1e-9) return;
     nrm = nrm.map((v) => v / len);
+    // round 2: a face that lies square to its hint takes the hint itself for its normal. Worked out per triangle it differed in the
+    // last digits, which 8 bits rounded one way here and the other there, and the patterns laid along a wall jumped at its seams
+    if (dot(nrm, hint) > 0.99999 && dot(hint, hint) < 1.00001) nrm = hint;
     if (!uv && (mat === MAT.plaster || mat === MAT.stone)) [ua, ub, uc] = wallRuv(a, b, c, nrm, wallCtx) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, colour, t] of [[a, ca, ua], [b, cb, ub], [c, cc, uc]]) {
       pos.push(p[0], p[1], p[2]);
@@ -356,34 +361,42 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     tri(a, b, c, w.out, colour, w.sh, mat, [[0, 0], [1, 0], [1, 1]]);
     tri(a, c, d, w.out, colour, w.sh, mat, [[0, 0], [1, 1], [0, 1]]);
   };
-  // the shadow of the overhang on the wall under it: near, deep under the eave and softer below; far, one band
+  // the shadow of the overhang on the wall under it
   // The band stops a few centimetres under the roof: its top edge would lie in the roof plane, 0.45 m up the slope
   // from the eave, and show through the tiles as a broken pale line.
   const eaveBand = (w) => {
     const top = eaveY - 0.05;
-    if (!detail) { rect(w, 0, w.len, eaveY - BAND, top, bandCol, 0, w.sh, MAT.band); return; }
-    rect(w, 0, w.len, eaveY - BAND, eaveY - BAND * 0.55, bandSoft, 0, w.sh, MAT.band);
-    rect(w, 0, w.len, eaveY - BAND * 0.55, top, bandCol, 0, w.sh, MAT.band);
+    // round 2: the wall's own colour, and how far under the eave each corner is: the wash (WALL_LOOK_MAIN) paints the shadow
+    // there as pen hatching with a torn edge
+    const lo = eaveY - BAND - 0.01, a = w.at(0, lo), b = w.at(w.len, lo), c = w.at(w.len, top), d = w.at(0, top);
+    tri(a, b, c, w.out, wallCol, w.sh, MAT.band, [[0, top - lo], [w.len, top - lo], [w.len, 0]]);
+    tri(a, c, d, w.out, wallCol, w.sh, MAT.band, [[0, top - lo], [w.len, 0], [0, 0]]);
   };
   // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
   // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.
   const holedRect = (w, s0, s1, yb, yt, colour, holes) => {
+    // round 2: each piece of wall between the holes reaches as far up and down as it can before it meets one. Cut row by row the
+    // windows' uneven heads left strips a centimetre high, which the wash drew as a dotted white line along them. Pieces
+    // overlap, which shows nowhere: a wall's paint goes by where it is
+    const done = new Set();
+    const piece = (a, b, ya, yc) => {
+      let lo = yb, hi = yt;
+      for (const h of holes) if (h.s0 < b - 1e-4 && h.s1 > a + 1e-4) { if (h.y1 <= ya + 1e-6) lo = Math.max(lo, h.y1); else if (h.y0 >= yc - 1e-6) hi = Math.min(hi, h.y0); }
+      const key = [a, b, lo, hi].map((v) => v.toFixed(3)).join();
+      if (!done.has(key)) { done.add(key); rect(w, a, b, lo, hi, colour); }
+    };
     const ys = [...new Set([yb, yt, ...holes.flatMap((h) => [h.y0, h.y1])])].filter((y) => y >= yb && y <= yt).sort((p, q) => p - q);
-    let solidFrom = null;
     for (let i = 0; i < ys.length - 1; i++) {
       const ya = ys[i], yc = ys[i + 1];
       if (yc - ya < 1e-6) continue;
       const act = holes.filter((h) => h.y0 <= ya + 1e-6 && h.y1 >= yc - 1e-6).sort((p, q) => p.s0 - q.s0);
-      if (!act.length) { solidFrom ??= ya; continue; }
-      if (solidFrom !== null) { rect(w, s0, s1, solidFrom, ya, colour); solidFrom = null; }
       let cur = s0;
       for (const h of act) {
-        if (h.s0 > cur + 1e-4) rect(w, cur, h.s0, ya, yc, colour);
+        if (h.s0 > cur + 1e-4) piece(cur, h.s0, ya, yc);
         cur = Math.max(cur, h.s1);
       }
-      if (cur < s1 - 1e-4) rect(w, cur, s1, ya, yc, colour);
+      if (cur < s1 - 1e-4) piece(cur, s1, ya, yc);
     }
-    if (solidFrom !== null) rect(w, s0, s1, solidFrom, yt, colour);
     const side = colour.clone().multiplyScalar(0.9), under = colour.clone().multiplyScalar(0.78), sill = colour.clone().multiplyScalar(1.02);
     const along = w.dir, back = [-along[0], 0, -along[2]];
     for (const h of holes) {
@@ -399,12 +412,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const c = [w.at(h.s0, h.y0, 0.02), w.at(h.s1, h.y0, 0.02), w.at(h.s1, h.y1, 0.02), w.at(h.s0, h.y1, 0.02)];
       for (let k = 0; k < 4; k++) ink(c[k], c[(k + 1) % 4], h.bare ? 'fine' : 'frame');
       if (h.frame) {
-        // a pale stone surround, painted a hair proud of the wall: two jambs and a lintel a little wider
-        const fw = 0.12, o = 0.012;
-        rect(w, h.s0 - fw, h.s0, h.y0, h.y1, surroundCol, o);
-        rect(w, h.s1, h.s1 + fw, h.y0, h.y1, surroundCol, o);
-        rect(w, h.s0 - fw - 0.05, h.s1 + fw + 0.05, h.y1, h.y1 + 0.16, surroundCol, o);
-        ink(w.at(h.s0 - fw - 0.05, h.y1 + 0.16, o + 0.01), w.at(h.s1 + fw + 0.05, h.y1 + 0.16, o + 0.01), 'frame');
+        // round 2: a stone lintel laid over the opening and standing out of the wall, as the target's, the pen round it and a
+        // firmer line under it for its shadow; the sill under the window is a box (windows())
+        const a = h.s0 - 0.17, b = h.s1 + 0.17, y0 = h.y1, y1 = h.y1 + 0.2, o = 0.11, m = MAT.timber;
+        quad(w.at(a, y0, o), w.at(b, y0, o), w.at(b, y1, o), w.at(a, y1, o), w.out, surroundCol, w.sh, m);
+        quad(w.at(a, y1), w.at(b, y1), w.at(b, y1, o), w.at(a, y1, o), UP, surroundCol, 0, m);
+        for (const [s, e] of [[a, -1], [b, 1]]) quad(w.at(s, y0), w.at(s, y0, o), w.at(s, y1, o), w.at(s, y1), along.map((v) => v * e), side, w.sh, m);
+        const q = [w.at(a, y0, o + 0.01), w.at(b, y0, o + 0.01), w.at(b, y1, o + 0.01), w.at(a, y1, o + 0.01)];
+        ink(q[0], q[1], 'frame'); ink(q[1], q[2], 'fine'); ink(q[2], q[3], 'fine'); ink(q[3], q[0], 'fine');
+        ink(w.at(a + 0.04, y0 - 0.05, 0.02), w.at(b + 0.05, y0 - 0.05, 0.02), 'frame');
       }
     }
   };
@@ -477,16 +493,23 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           // a side or back wall beyond the eave ring keeps the bare recess: no sill, lattice or shutter to see from there
           const dressed = !plainFar || wantEaves;
           holes.push({ s0: mid - hw, s1: mid + hw, y0: yb, y1: yb + wh, depth: WINDOW_RECESS, back: window_, bare: !dressed, frame: dressed });
-          if (!plainFar) { wallBox(pieces.box, w, mid, yb - 0.04, 0.05, 2 * hw + 0.2, 0.08, 0.14, sillCol); sills++; }
-          if (dressed && !leaves.length) {
-            // an open window shows its grille: upright iron bars in the reveal (step 8: a cross of mullion and transom read as
-            // a modern sash, Astra 57; the target's open windows are barred)
-            const d = -WINDOW_RECESS + 0.015;
-            for (const f of [-0.5, 0, 0.5]) ink(w.at(mid + f * hw, yb, d), w.at(mid + f * hw, yb + wh, d), 'fine');
+          if (dressed) {
+            // the sill: a stone slab standing out, the pen along its face, a firm line under it for its shadow, now and then rain
+            const a = mid - hw - 0.14, b = mid + hw + 0.14, o = 0.17;
+            wallBox(pieces.box, w, mid, yb - 0.08, 0.07, b - a, 0.16, 0.18, sillCol); sills++;
+            ink(w.at(a, yb, o), w.at(b, yb, o), 'fine'); ink(w.at(a, yb - 0.16, o), w.at(b, yb - 0.16, o), 'frame');
+            ink(w.at(a, yb, o), w.at(a, yb - 0.16, o), 'fine'); ink(w.at(b, yb, o), w.at(b, yb - 0.16, o), 'fine');
+            ink(w.at(a + 0.04, yb - 0.22, 0.02), w.at(b + 0.05, yb - 0.22, 0.02), 'frame');
+            if (randC() < DETAIL.rome.streak) for (const [p, q] of dripLines(randC, a, b, yb - 0.2)) ink(w.at(p[0], p[1], 0.02), w.at(q[0], q[1], 0.02), 'hair');
+          }
+          if (randC() < DETAIL.rome.crack) {
+            const e = randC() < 0.5 ? -1 : 1, up = randC() < 0.45;
+            for (const [p, q] of crackLines(randC, mid + e * (hw + 0.14), up ? yb + wh + 0.2 : yb - 0.14, up ? Math.PI / 2 - e * 0.5 : -Math.PI / 2 + e * 0.5, 1.25))
+              if (q[0] > 0.05 && q[0] < w.len - 0.05 && q[1] < eaveY - 0.1) ink(w.at(p[0], p[1], 0.02), w.at(q[0], q[1], 0.02), 'hair');
           }
           for (const [side, angle] of dressed ? leaves : []) {
             leafBoxes++;
-            for (const [p, q] of placeShutter(pieces.box, w, mid, yb, hw, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
+            for (const [p, q] of placeShutter(pieces.box, w, mid, yb, hw, side, angle, leafCol)) ink(p, q, 'fine');
           }
         } else {
           pane(w, mid - hw, mid + hw, yb, yb + wh, window_);
@@ -501,6 +524,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const sillCol = stone.clone().lerp(plaster, 0.35).multiplyScalar(1.1);
   const surroundCol = stone.clone().lerp(plaster, 0.5).multiplyScalar(1.07);
+  const leafCol = timber.clone().lerp(stone, 0.12);   // round 2: weathered boards, paler than the balcony, as the target's
   const frameCol = stone.clone().multiplyScalar(1.02);
   const shopDeep = new THREE.Color(SHOP_DEEP);
   const inside = shopDeep.clone().multiplyScalar(1.12), floorCol = shopDeep.clone().multiplyScalar(1.2);
@@ -646,6 +670,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       rect(w, 0, w.len, upperFrom, bandY, wallCol === baseCol ? baseCol : wallCol);
     }
     eaveBand(w);
+    // near: a crack or two from the wall's own edges (its corners, the eave)
+    if (detail && w.len > 3) for (const [s, y, d] of [[0, eaveY - 0.8 - randC() * (eaveY - groundY) * 0.6, -0.3], [w.len, eaveY - 0.8 - randC() * (eaveY - groundY) * 0.6, Math.PI + 0.3], [w.len * randC(), eaveY - 0.1, -Math.PI / 2]])
+      if (randC() < DETAIL.rome.crack) for (const [p, q] of crackLines(randC, s, y, d, 1.6)) if (q[0] > 0 && q[0] < w.len) ink(w.at(p[0], p[1], 0.02), w.at(q[0], q[1], 0.02), 'hair');
 
     if (tall) {
       // the plaster above the string course is emitted last: near, its windows and balcony door are cut out of it
