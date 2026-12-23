@@ -63,7 +63,7 @@ C.mark('Esagila', at(-20, -292), T + 90, court_palace(86, 79, 19, 1, 1, 24, PALE
 C.mark('Esagila east court', at(84, -292), T + 90, court_palace(90, 104, 10, 1, 1, 12, PALE), 10, c=PALE, on='low')
 
 # ---- the bridge: boat-shaped piers of brick and stone, a timber deck
-C.mark('Bridge', at((WB + EB) / 2, -172), T + 90, [dict(t='bridge', a0=-76, b0=0, a1=76, b1=0, w=11, y=6.2, low=3.4, flat=True, spans=8, pier=8.6, foot=3, parapet=0.9, thick=0.7, shape='beam', cut=True, cuty=3.6, c=BRICK, road='#c99b6a')], 7, c=BRICK, outline=rect(*at((WB + EB) / 2, -172), 152, 11, T + 90), on='low')
+C.mark('Bridge', at((WB + EB) / 2, -172), T + 90, [dict(t='bridge', a0=-76, b0=0, a1=76, b1=0, w=11, y=6.2, low=3.4, flat=True, spans=8, pier=8.6, foot=3, parapet=0.9, thick=0.7, shape='beam', cut=True, cuty=3.6, c=BRICK, road='#ecd6ae')], 7, c=BRICK, outline=rect(*at((WB + EB) / 2, -172), 152, 11, T + 90), on='low')
 
 # ---- the palace, the gate and the walls
 C.mark('Southern Palace', at(36, 650), T + 90, court_palace(306, 184, 17, 5, 2, 17, BRICK) + [dict(t='iwan', a=20, b=60, la=52, lb=18, y0=0, y1=24, w=9, h=14, shape='round', face=[0, 2], frame=BLUE, fw=1.4, merlon='step', c=PALE)], 24, c=BRICK, on='low')

@@ -695,13 +695,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     31.2612856,
-     30.0497921
+     31.2612665,
+     30.0497379
     ],
-    "zoom": 18.74,
-    "pitch": 79,
+    "zoom": 18.54,
+    "pitch": 79.5,
     "bearing": 197,
-    "fov": 46
+    "fov": 50
    },
    "city": "cairo"
   },
@@ -805,13 +805,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3250019,
-     36.8481132
+     10.3252314,
+     36.8473925
     ],
-    "zoom": 17.39,
-    "pitch": 71,
+    "zoom": 18.22,
+    "pitch": 78,
     "bearing": 165.6,
-    "fov": 42.3
+    "fov": 50
    },
    "city": "carthage"
   },
@@ -3456,13 +3456,13 @@
    "plan": "/map-cities/cairo/plan.json",
    "view": {
     "center": [
-     31.2612856,
-     30.0497921
+     31.2612665,
+     30.0497379
     ],
-    "zoom": 18.74,
-    "pitch": 79,
+    "zoom": 18.54,
+    "pitch": 79.5,
     "bearing": 197,
-    "fov": 46
+    "fov": 50
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3484,13 +3484,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3250019,
-     36.8481132
+     10.3252314,
+     36.8473925
     ],
-    "zoom": 17.39,
-    "pitch": 71,
+    "zoom": 18.22,
+    "pitch": 78,
     "bearing": 165.6,
-    "fov": 42.3
+    "fov": 50
    },
    "ships": [
     {

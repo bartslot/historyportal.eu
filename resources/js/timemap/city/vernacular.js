@@ -143,6 +143,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
     if (X.beams && w.len > 3 && st && near) for (let s = 0.6; s < w.len - 0.4; s += 0.85) for (let f = 1; f <= floors; f++) place(pieces.box, w.at(s, groundY + f * F - 0.25, 0.14), w.dir.map((v) => v * 0.16), [0, 0.16, 0], w.out.map((v) => v * 0.36), ink3('#9a6f47'));
 
+    // short clay drains from the terrace, out through the parapet
+    if (X.spouts && near && !tiled && w.len > 3) for (let s = 1 + rp() * 2; s < w.len - 0.6; s += 4.5 + rp() * 3) { place(pieces.box, w.at(s, top + 0.12, 0.35), w.dir.map((v) => v * 0.2), [0, 0.2, 0], w.out.map((v) => v * 0.75), ink3('#c98f68')); S.ink(w.at(s, top + 0.22, 0), w.at(s, top + 0.2, 0.74), 'fine'); }
     openWall(w, st, jt, wallTop);
     // the shade under the eaves: a row of short slanting strokes, here and there left out
     if (near && tiled && !courtTiled && w.len > 2 && roof.over > 0.2) for (let s = 0.2, o = jt * (floors - 1) + 0.03; s < w.len - 0.4; s += 0.34) if (rp() < 0.8) S.ink(w.at(s, wallTop - 0.08, o), w.at(s + 0.2, wallTop - 0.3 - rp() * 0.3, o), 'hair');
@@ -470,7 +472,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   }
   if (X.stack && plan) {
     const side = spot[0] < 0.5 ? 0.09 : 0.91, v = 0.35 + spot[1] * 0.3, h = top + ridgeUp + 0.9 + spot[2] * 0.8;
-    hut(side, v, 0.75, 1.2, roofBase, h, dim('#e0b794', 0.97));
+    hut(side, v, 0.75, 1.2, roofBase, h, X.stackC ?? dim('#e0b794', 0.97));
     if (near) for (const d of [-0.28, 0.28]) hut(side, v + d / depth, 0.34, 0.34, h, h + 0.45, '#cf8460');
     features.push('chimney');
   }
