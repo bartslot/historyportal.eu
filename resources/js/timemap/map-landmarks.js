@@ -7,7 +7,7 @@ import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js'
 import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
-import { addStreetGround, slabPattern, wavePattern } from './city/ground-style.js';
+import { addGroundSource, addStreetGround, cutOnce, groundLayer, slabPattern, wavePattern } from './city/ground-style.js';
 import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -394,6 +394,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     map.addLayer({ id: SOURCE, type: 'circle', source: SOURCE, minzoom: SHOW_FROM, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
   } catch (_) { /* a re-added style: the credit is already there */ }
 
+  // the chart's own papers (sea grain, land) are patterns too, on flat ground: one cut for all the close views
+  for (const [id, z] of [['chart-world', 12], ['chart-land', 12], ['chart-detail']]) cutOnce(map.getSource(id), z);
+
   // ── The city's ground: hills and water ────────────────────────────────────
   // Water as the close-up coast paints it, under the landmark; hills as a watercolour hillshade and,
   // in close-ups only, real relief (MapLibre's terrain, one source at a time: the city in view).
@@ -423,42 +426,42 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
       }
       if (c.water && !map.getSource(water)) {
-        map.addSource(water, { type: 'geojson', data: `${location.origin}${c.water}` });
+        addGroundSource(map, water, { type: 'geojson', data: `${location.origin}${c.water}` });
         const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
         // the coast of the town's own year where it is not today's: its land first, its water over it
-        map.addLayer({
+        map.addLayer(groundLayer({
           id: `${water}-land`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'land'],
           paint: { 'fill-color': LAND, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 1] },
-        }, before);
+        }), before);
         // a town paved from wall to quay (styles.js ground.paved): its stones on all of its land, close up
         const G = styleOf(c.id)?.ground;
         if (G?.paved) {
           if (!map.hasImage('city-paved')) map.addImage('city-paved', slabPattern(512, G.paving, G.rows), { pixelRatio: 2 });
-          map.addLayer({
+          map.addLayer(groundLayer({
             id: `${water}-paved`, type: 'fill', source: water, minzoom: 16.4, filter: ['==', ['get', 'kind'], 'land'],
             paint: { 'fill-pattern': 'city-paved', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1] },
-          }, before);
+          }), before);
         }
-        map.addLayer({
+        map.addLayer(groundLayer({
           id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
           paint: { 'fill-color': waterColour, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
-        }, before);
+        }), before);
         // the pen's waves on it, close up, where the town has a water of its own (styles.js)
         if (styleOf(c.id)?.water) {
           const across = Math.abs(Math.sin(((c.view?.bearing ?? 0) * Math.PI) / 180)) > 0.7, waves = across ? 'city-waves-up' : 'city-waves';
           if (!map.hasImage(waves)) map.addImage(waves, wavePattern(512, across), { pixelRatio: 2 });
-          map.addLayer({
+          map.addLayer(groundLayer({
             id: `${water}-waves`, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
             paint: { 'fill-pattern': waves, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 1] },
-          }, before);
+          }), before);
         }
         // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker
         if (styleOf(c.id)?.water) for (const [k, m, o] of [['deep', 1.6, 0.3], ['shade', 5, 0.16]]) {
           const W = (q) => ['interpolate', ['exponential', 2], ['zoom'], 15, q * 0.3, 20, q * 9.6];
-          map.addLayer({
+          map.addLayer(groundLayer({
             id: `${water}-${k}`, type: 'line', source: water, minzoom: 15, filter: ['==', ['get', 'kind'], 'area'],
             paint: { 'line-color': '#3f6f78', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, o], 'line-width': W(m), 'line-offset': W(m / 2), 'line-blur': W(m * 0.45) },
-          }, before);
+          }), before);
         }
         map.addLayer({
           id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],

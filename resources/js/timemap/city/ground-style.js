@@ -298,6 +298,24 @@ export function townWashImages(data, roofColour = ROOF[0]) {
   return out;
 }
 
+/**
+ * A town's ground is cut into tiles once, at zoom 14, and those tiles serve every closer view. MapLibre copies each
+ * pattern (1 MB for the paving) into every tile it cuts and cuts them all again at each whole zoom level: the way in
+ * uploaded 100 MB in one go and stuttered. At zoom 14 a tile unit is still under 0.3 m. What such a source needs of its
+ * layers: they start by zoom 14 (groundLayer; their own opacity keeps them out of sight until later), and no paint
+ * property depends on both the zoom and the feature.
+ */
+export const GROUND_TILE_ZOOM = 14;
+export function addGroundSource(map, id, options) {
+  map.addSource(id, { maxzoom: GROUND_TILE_ZOOM, ...options });
+  cutOnce(map.getSource(id));
+}
+/** One cut of a source's tiles for every zoom closer than `maxzoom` (its own when left out): see above. */
+export function cutOnce(source, maxzoom = source?.maxzoom) {
+  if (source) Object.assign(source, { reparseOverscaled: false, maxzoom });
+}
+export const groundLayer = (layer) => (layer.minzoom > GROUND_TILE_ZOOM ? { ...layer, minzoom: GROUND_TILE_ZOOM } : layer);
+
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
 function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
@@ -305,9 +323,9 @@ function renamed(map, prefix) {
   return {
     getStyle: () => map.getStyle(),
     getLayer: (l) => map.getLayer(id(l)), removeLayer: (l) => map.removeLayer(id(l)),
-    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => map.addSource(id(l), o),
+    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
     hasImage: (l) => map.hasImage(id(l)), addImage: (l, ...a) => map.addImage(id(l), ...a), removeImage: (l) => map.removeImage(id(l)),
-    addLayer: (l, before) => map.addLayer({ ...l, id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
+    addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
   };
 }
 
