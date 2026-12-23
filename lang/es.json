@@ -3486,5 +3486,10 @@
     "Series name": "Nombre de la serie",
     "Take out": "Quitar",
     "What the series is about": "De qué trata la serie",
-    "now in :series": "ahora en :series"
+    "now in :series": "ahora en :series",
+    ":count season|:count seasons": ":count temporada|:count temporadas",
+    "Season": "Temporada",
+    "Season :number": "Temporada :number",
+    "New season": "Nueva temporada",
+    "Season :season, episode :number of :total": "Temporada :season, episodio :number de :total"
 }

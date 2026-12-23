@@ -1021,7 +1021,9 @@
                     {{-- An episode of a series says which one it is, beside Start. --}}
                     @if ($episode ?? null)
                         <p class="title-pill flex shrink-0 items-center whitespace-nowrap text-sm text-white/80" data-title-episode>
-                            {{ __('Episode :number of :total', ['number' => $episode['number'], 'total' => $episode['total']]) }}
+                            {{ $episode['seasons'] > 1
+                                ? __('Season :season, episode :number of :total', ['season' => $episode['season'], 'number' => $episode['number'], 'total' => $episode['total']])
+                                : __('Episode :number of :total', ['number' => $episode['number'], 'total' => $episode['total']]) }}
                         </p>
                     @endif
                     <template x-if="!canStart">
