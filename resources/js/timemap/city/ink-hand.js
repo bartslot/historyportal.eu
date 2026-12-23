@@ -71,7 +71,8 @@ export const HAND_VERT_MAIN = /* glsl */`
       float dropI = smoothstep(80.0, 240.0, dm);
       float dropC = 0.6 * smoothstep(220.0, 700.0, dm);
       float dropS = (aWeight >= 1.7 ? 0.2 : 0.5) * smoothstep(500.0, 1400.0, dm);   // the eaves and the landmarks' outline stay longest
-      float drop = inner * dropI + crease * dropC + sil * dropS;
+      // the big shapes keep their line: a stroke long on the screen (a tower, a dome's drum, a palace's roofline) is not dropped
+      float drop = (inner * dropI + crease * dropC + sil * dropS) * (1.0 - smoothstep(22.0, 60.0, len));
       handKeep = mix(1.0, smoothstep(drop - 0.12, drop + 0.12, r1), uInkHand.w);
       // the accents that stay are a touch firmer, as the inker's few far strokes are
       width *= mix(1.0, 1.0 + 0.15 * crease * dropC, uInkHand.w);
