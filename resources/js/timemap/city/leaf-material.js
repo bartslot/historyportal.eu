@@ -72,7 +72,7 @@ void main() {
   // thins away as a clump turns to the eye, so nothing pops. A bush keeps some, as its leaves are drawn one by one.
   if (kind < 0.5) {
     float facing = dot(n, V);
-    pen *= sty > 1.5 ? 1.0 : 1.0 - smoothstep(0.30, 0.62, facing);
+    pen *= sty > 4.5 && sty < 5.5 ? 0.35 : sty > 1.5 ? 1.0 : 1.0 - smoothstep(0.30, 0.62, facing);
     if (pen < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   float push = 0.0;
@@ -162,7 +162,7 @@ float scallop(vec2 q, float seed, float species) {
 // leaves as the palm gets small), so far off there is no comb of loose pixels but a feathered edge.
 float frondG(vec2 q, float mpp) {
   float wide = vUnit / (FROND_K * mpp);                                  // pixels to a leaflet at its closest
-  float k = FROND_K / exp2(max(0.0, ceil(log2(4.6 / max(wide, 1e-3)))));
+  float k = FROND_K / exp2(max(0.0, ceil(log2(3.6 / max(wide, 1e-3)))));
   return q.y * k - abs(q.x) * (0.35 + 0.65 * k);
 }
 float ribbonOut(vec2 q, float px, float mpp) {
@@ -234,8 +234,8 @@ void main() {
     a = clamp(0.5 - sd, 0.0, 1.0) * step(-w - 1.3, sd);          // a ring, not a disc: no dark through the seams of the wash
   } else if (kind > 3.5 && kind < 4.5) {
     float w = vPen * (0.45 + 0.7 * hand) * mix(0.6, 1.0, smoothstep(1.0, 5.0, R / mpp));
-    a = clamp(0.5 - (ribbonOut(vQ, R / mpp, mpp) - (abs(vSty - 5.0) < 0.5 ? max(0.6 * w, 0.5) * smoothstep(0.8, 3.0, R / mpp) : w)), 0.0, 1.0);
-    if (abs(vSty - 5.0) < 0.5) { a *= smoothstep(0.5, 2.0, R / mpp); col = mix(col, ramp(0.1, vTone.z), 0.35); }
+    a = clamp(0.5 - (ribbonOut(vQ, R / mpp, mpp) - (abs(vSty - 5.0) < 0.5 ? max(0.6 * w, 0.5) * smoothstep(0.8, 3.0, R / mpp) : abs(vSty - 6.0) < 0.5 ? 0.6 * w : w)), 0.0, 1.0);
+    if (abs(vSty - 5.0) < 0.5) { a *= smoothstep(1.2, 3.0, R / mpp); col = mix(col, ramp(0.1, vTone.z), 0.35); }
   } else if (kind > 5.5) {
     // a twig: pen at its edges, bark between them where it is wide enough, gone before its end
     float w = max(R / mpp, 0.3 * vPen) * smoothstep(0.0, 0.35, vTone.x), in_ = w - abs(vQ.x) * R / mpp;
@@ -307,7 +307,7 @@ void main() {
         float g1 = vQ.y * 0.9 + vQ.x * 0.35, g2 = vQ.y * 0.9 - vQ.x * 0.35, fg = max(fwidth(g1), 1e-4);
         float ring = max(clamp(0.5 + 0.4 * vPen - min(fract(g1), 1.0 - fract(g1)) / fg, 0.0, 1.0), clamp(0.5 + 0.4 * vPen - min(fract(g2), 1.0 - fract(g2)) / fg, 0.0, 1.0));
         col = mix(col, uInk, 0.6 * ring * (1.0 - smoothstep(0.25, 0.5, fg)));
-        col = mix(col, uInk, 0.22 * step(0.35, vQ.x) * (1.0 - smoothstep(0.25, 0.5, fg)));      // its shade side
+        col = mix(col, uInk, 0.10 * step(0.35, vQ.x) * (1.0 - smoothstep(0.25, 0.5, fg)));      // its shade side
       } else {
         // a few strokes of bark
         float bk = vnoise(vec2(vQ.x * 3.0 + seed * 17.0, vQ.y * 0.9 + 5.0));

@@ -780,8 +780,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uMPerW.value = mppNow;
         // the clear air of a town whose great sight stands far off (styles.js clear)
         const fade = fadeRanges(centreM), clear = styleOf(cityInView()?.id)?.clear ?? 1;
-        u.uHaze.value.set(fade.haze[0] * clear, fade.haze[1] * clear);
-        u.uInkFade.value.set(fade.ink[0] * clear, fade.ink[1] * clear);
+        // look army round 2: in a view along the roofs the far town pales and loses its pen sooner: some 500 m of houses fold
+        // into a few pixels under the horizon there, and their lines made a dark band of it. From above nothing changes.
+        const low = smoothstep(16.5, 18, zoom) * smoothstep(60, 74, map.getPitch()), part = (k) => 1 - (1 - k) * low;
+        u.uHaze.value.set(fade.haze[0] * clear * part(0.65), fade.haze[1] * clear * part(0.55));
+        u.uInkFade.value.set(fade.ink[0] * clear * part(0.86), fade.ink[1] * clear * part(0.68));
         u.uResolution.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
         // Ink: about 1.5 px close up, thinning and fading far out (look proposal: 0.6 px at 40 % by zoom 14); the far factor
         // a little under a third, so the heavier street pen (palette INK_WEIGHTS) does not darken the town from afar.

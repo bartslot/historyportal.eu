@@ -113,7 +113,7 @@ export const STYLES = {
     far: { dense: 0.6, roof: 'flat', walls: ['#f8ecd2', '#efdab2'], roofs: ['#f5e8cc', '#f0dfbd'] },
     hills: { near: '#e3d3ad', far: '#e6dcc6', low: 'palms' },
     ground: { earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },
-    clear: 1.6,
+    clear: 1.15,
     water: '#93bdb0', wash: { lift: 0.22, sat: 1.12 },
     trees: { palm: 6, sycamore: 4 },
   },

@@ -129,12 +129,12 @@ void main() {
         float d, d2 = 1e3;
         vec3 leaf = uNear * (k == 0 ? vec3(0.90, 0.95, 0.88) : vec3(0.76, 0.83, 0.68));
         if (uLow < 1.5) {                                // a date palm: a bare stem and a star of drooping fronds
-          float H = 0.13 + 0.26 * hash2(vec2(id, 37.0 + kf)); q.x -= 0.10 * (r1 - 0.4) * q.y / H;
+          float H = 0.10 + 0.20 * hash2(vec2(id, 37.0 + kf)); q.x -= 0.10 * (r1 - 0.4) * q.y / H;
           vec2 v = q - vec2(0.0, H);
           float a = atan(v.x, v.y), l = length(v), droop = l * l * 2.2;
           v.y += droop; a = atan(v.x, v.y);
           float blade = abs(fract(a / 6.28319 * 9.0 + r2) - 0.5);          // nine fronds round the head
-          d = max(l - 0.17 * (0.8 + 0.5 * r1), (0.10 + 0.9 * l - blade) * l * 0.7);
+          d = max(l - 0.14 * (0.8 + 0.5 * r1), (0.12 + 0.9 * l - blade) * l * 0.7);
           d2 = max(abs(q.x) - 0.45 * px - 0.004, max(-q.y, q.y - H));
         } else {                                        // a copse: round heads on a common foot
           float H = 0.08 + 0.10 * r2;

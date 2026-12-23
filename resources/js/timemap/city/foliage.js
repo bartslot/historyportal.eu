@@ -479,7 +479,7 @@ export function palmFronds(seed = 0, level = 0) {
   const rand = seeded(2203 + seed * 71);
   const lean = [0.06 + 0.05 * rand(), rand() * 6.283];
   const top = [Math.cos(lean[1]) * lean[0], 0.79, Math.sin(lean[1]) * lean[0]];
-  const n = [38, 26, 15][level], out = [];   // look army round 2: a full crown (24, 16, 10), uneven: some fronds long, some short, the old ones hanging
+  const n = [38, 28, 20][level], out = [];   // look army round 2: a full crown (24, 16, 10), uneven: some fronds long, some short, the old ones hanging
   let a = rand() * 6.283;
   // one at a time, round the heart by the golden angle: the young ones stand up, the old ones arch out and hang
   for (let i = 0; i < n; i++, a += 2.399963) {

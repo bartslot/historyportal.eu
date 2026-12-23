@@ -109,7 +109,7 @@ export const LEAF_RAMPS = [
   ['#6b4a38', '#9a7150', '#bd8f63', '#d6b084'],   // bark
   // the trees of the other cities (2026-12-22): the same paper, the same light, each its own green
   ['#6a7638', '#95a24e', '#bac468', '#dce093'],   // date palm, its fronds (look army round 2: paler, as the references wash them)
-  ['#6e5a43', '#957a5a', '#b59a74', '#d2bb94'],   // date palm, its ringed trunk
+  ['#80694e', '#a88c69', '#c5aa82', '#dcc8a3'],   // date palm, its ringed trunk
   ['#6b3518', '#9c5222', '#c47a33', '#e0a253'],   // dates
   ['#5d6a2f', '#86933f', '#adb658', '#d3d483'],   // plane
   ['#4f6a2e', '#76923e', '#9fb756', '#c8d77e'],   // lime

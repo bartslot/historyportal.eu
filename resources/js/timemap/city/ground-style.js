@@ -482,6 +482,15 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
   // step 9: from high up (the far view, zoom 14.5) they are only a breath of colour: at full strength they made a pale
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
+  // look army round 2: under all of it, where no water of its own runs through the town, the bare ground between the plan's
+  // pieces (strips along a wall, corners no yard took) in the yards' own washes, or it stays the map's flat paper
+  if (data.yards && data.origin && !opts.water) {
+    const ring = townRings(data, 2, 15)[1];
+    map.addSource('m0-bare', { type: 'geojson', data: feature({ type: 'Polygon', coordinates: [ring] }) });
+    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard), { pixelRatio: 2 });
+    map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before);
+    ids.push('m0-bare-marks');
+  }
   const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
   add('yards', { type: 'fill', paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
   // step 10: the gardens' straight edges were the plan's polygon edges, hard against the yards and the country (Mac step 9,
@@ -672,7 +681,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come

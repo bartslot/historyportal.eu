@@ -101,10 +101,10 @@ export function* waterShadeSteps(data, water, bearing = 0) {
   let n = 0, moved = 0;
   for (const poly of data.shadows.coordinates) {
     if (++n % 60 === 0) yield;
-    const ring = poly.map((r) => r.map(loc)), on = ring[0].filter((p) => at(p[0], p[1])).length;
+    const ring = poly.map((r) => r.map(loc)), on = ring[0].filter((p, i) => i && at(p[0], p[1])).length;
     if (!on) { dry.push(poly); continue; }
     moved++;
-    (on * 2 > ring[0].length ? wet : dry).push(ring.map((r) => cut(r).map((p) => geo(warp(p)))));
+    (on * 2 >= ring[0].length - 1 ? wet : dry).push(ring.map((r) => cut(r).map((p) => geo(warp(p)))));
   }
   if (!moved) return null;
   const lines = { wet: [], dry: [] }, strokes = [[], []];

@@ -155,7 +155,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             // step 11: the first 180 m or so nearly whole, so the plan's streets run on into a town
             const f = d / reach;
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
-            const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.3) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
+            const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.12) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
             if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
             if (hash(seed, k, 3) < 0.06 + 0.42 * f) continue;           // the odd gap in a row
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
