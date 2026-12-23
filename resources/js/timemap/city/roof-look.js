@@ -75,6 +75,9 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     q = vec2(x, y - r - slip);
     float dl = clamp(0.8 * x / r2, -2.5, 2.5);
     gA = max(length(vec2(tx.y - dl * tx.x, ty.y - dl * ty.x)), 1e-5);
+    // beside a joint the arc turns upright; on a squeezed slope that sliver is thinner than a pixel and its distance estimate
+    // ran up the whole tile, a row of dots along the joint: it may reach no further than a tenth of the tile
+    gA = min(gA, max(gy, 0.10));
     lipIn = lip;
   }
   float big = smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
