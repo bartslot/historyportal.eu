@@ -40,6 +40,7 @@ from shapely.prepared import prep
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import citygen as cg  # noqa: E402
 import no_overlap as no  # noqa: E402
+import appia  # noqa: E402
 from citygen import KERB, poly_only  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -219,15 +220,25 @@ def load(path):
     return fc, cg.Proj(lat0)
 
 
+def tree_species(name):
+    """A tree's species as plan-src gives it (resources/js/timemap/city/plants.js treeSpecies reads it): none is a pine."""
+    return str(name).strip().lower() if name else 'pine'
+
+
 def build(fc, proj, seed):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
     named, set_trees, look_gardens = [], [], []
+    appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
-        if kind in WIDTH and g.geom_type in ('LineString', 'MultiLineString'):
+        if kind in WIDTH and pr.get('type') == 'appia' and g.geom_type == 'LineString':
+            appias.append((float(pr.get('width_m', 9.4)), g))
+        elif kind == 'tomb' and g.geom_type == 'Point':
+            tomb_feats.append((g, pr))
+        elif kind in WIDTH and g.geom_type in ('LineString', 'MultiLineString'):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
         elif kind == 'tree' and g.geom_type == 'Point':
@@ -318,7 +329,7 @@ def build(fc, proj, seed):
                 at = host.centroid
             else:
                 at = pt if open_ground.contains(pt) else nearest_points(open_ground, pt)[0]
-            trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
+            trees.append(dict(x=at.x, y=at.y, species=tree_species(pr.get('species')),
                               height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
     # A square drawn with look: garden is open ground like any square (the lots front on it as before), but it is
     # painted as a garden and planted, from its own random stream, so nothing else of the plan moves.
@@ -385,7 +396,7 @@ def build(fc, proj, seed):
                 continue
             host = next((c for c in late_rings if c.contains(pt)), None)
             at = host.centroid if host is not None and pr.get('court') else pt
-            trees.append(dict(x=at.x, y=at.y, species='cypress' if pr.get('species') == 'cypress' else 'pine',
+            trees.append(dict(x=at.x, y=at.y, species=tree_species(pr.get('species')),
                               height_m=round(float(pr.get('height_m', 14.0)), 1), variant=i % 3, r=3.0, set=True))
         del late_set
     # Bart 12-22 ("we can't have buildings inside of each other"): the one rule over everything laid out above
@@ -407,6 +418,8 @@ def build(fc, proj, seed):
     trees[:] = [t for t in trees if t.get('set') or not no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
     if len(trees) != n_tree:
         print(f'no-overlap: {n_tree - len(trees)} trees stood in a building, left out', file=sys.stderr)
+    # the Via Appia (appia.py): its road, tombs and trees, after everything of the town, from a random stream of its own
+    ap = appia.build(appias, tomb_feats, street, houses, marks, np.random.default_rng(seed + 909)) if appias else None
     left_over = no.check(lots, marks)
     if left_over:
         sys.exit(f'no-overlap: {len(left_over)} footprints still overlap: {left_over[:8]}')
@@ -438,6 +451,12 @@ def build(fc, proj, seed):
         yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
+    if ap:
+        # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
+        # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB
+        ap['trees_from'] = len(trees)
+        for t in ap['trees']:
+            trees.append(dict(t, variant=len(trees) % 3))
     wall = cg.wall_shade(lots, shadow)
 
     mains_road = unary_union([vbuf(it, lambda k, w: w / 2) for it in items if it[0] == 'main']).intersection(street) if mains else Polygon()
@@ -495,7 +514,7 @@ def build(fc, proj, seed):
     return dict(street=street, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(street).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
-                extent=extent, c=c, bearing=bearing)
+                extent=extent, c=c, bearing=bearing, appia=ap)
 
 
 def plot(b, path):
@@ -537,6 +556,24 @@ def plot(b, path):
     ax.set_xlim(x0 - 30, x1 + 30); ax.set_ylim(y0 - 30, y1 + 30)
     ax.set_aspect('equal'); ax.set_title('plan: lots %d trees %d (north up, light from NW)' % (len(b['lots']), len(b['trees'])))
     fig.savefig(path, dpi=90, bbox_inches='tight')
+
+
+def appia_json(ap, G, proj):
+    """plan.json `appia`: the road out of town (appia.py), drawn by ground-style.js as the town's streets are."""
+    return dict(name='Via Appia', width_m=ap['width'], line=[proj.ll(p) for p in ap['line'].coords],
+                street=G(poly_only(ap['street'], 0.2)), carriageway=G(poly_only(ap['carriage'], 0.2)),
+                sidewalk=G(poly_only(ap['sidewalk'], 0.2)), kerb=G(_lines_of(ap['kerb'], 0.4)), trees_from=ap['trees_from'])
+
+
+def tombs_json(ap, proj):
+    """plan.json `tombs`: the monuments of the road (resources/js/timemap/city/tombs.js builds them)."""
+    out = []
+    for i, t in enumerate(ap['tombs']):
+        # no outline: the map makes it from form, centre, size and rot (no-overlap.js tombFootprint, as appia.footprint here)
+        out.append(dict(id=f'T{i + 1}', **({'name': t['name']} if t['name'] else {}), form=t['form'], center=proj.ll((t['x'], t['y']), 7),
+                        rot=round(t['rot'], 1), size=t['size'],
+                        height_m=t['height_m'], **{k: t[k] for k in ('base', 'base_h', 'cone', 'top', 'conjectural', 'moved_m') if k in t}))
+    return out
 
 
 def main():
@@ -596,6 +633,7 @@ def main():
         'landmarks': [dict(name=pr.get('name', ''), center=proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
                            polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}))
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
+        **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),
         'source': fc.get('source', {}),
         'credits': fc.get('credits', DEFAULT_CREDITS),
