@@ -11,7 +11,7 @@
 //                         plain: small flat tiles in straight rows, not barrels
 //   jetty                metres every upper floor steps out over the street
 //   frame                {c, share}: timber framing on the upper floors
-//   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain)
+//   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain); foot: their foot, for a town that looks out over the sea
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //                        [shutters: {c, share}] two board leaves folded back beside each window
 //   loggia               {shape, w, h, frame}: the lights of the best room's window (extras.loggia: which houses have one)
@@ -94,7 +94,7 @@ export const STYLES = {
     court: { share: 0.5, min: 170, floor: '#f4e7c9', tree: 0.5 },
     extras: { balcony: 0.12, mat: 0.2 },
     far: { dense: 0.75, roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
-    hills: { near: '#cfe1e0', far: '#dbe8e6', rise: 0.02 },
+    hills: { near: '#cfe1e0', far: '#dbe8e6', rise: 0.02, foot: '#cfe1e0' },
     ground: { slabs: true, rows: 22, paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
     clear: 4,
     water: '#6fb9c6',
@@ -191,7 +191,7 @@ export const STYLES = {
   florence: {
     walls: ['#f5dfa6', '#f1d596', '#f8e8bd', '#eecb8c', '#f8edcd'], wallsRare: ['#e8b083', '#d8b888'], marks: STONE,
     base: { c: '#d3a876', share: 0.85 },
-    floorH: 3.6, roof: tile(['#d98d66', '#cf8059', '#df9b75'], { over: 1.0, pitch: [14, 18], hip: 0.45 }),
+    floorH: 3.6, roof: tile(['#d98d66', '#cf8059', '#df9b75'], { over: 1.35, pitch: [14, 18], hip: 0.45 }),
     window: { shape: 'rect', w: 0.85, h: 1.75, bay: 2.8, c: '#7c6857', frame: '#fbf1dc', blank: 0.08, ground: 'slit' },
     door: { shape: 'round', w: 1.7, h: 3.0, c: '#6d4c36', frame: '#cfb180' },
     shop: { shape: 'round', w: 2.7, h: 3.0, c: '#705944', awning: ['#c47a5e', '#ead9b0', '#93a08a'], share: 0.9 },

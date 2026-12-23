@@ -121,6 +121,7 @@ export function createHorizonHills(columns = 96) {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
     uniforms.uRiseK.value = hills?.rise ?? 1;
+    uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
   };
   return mesh;
 }

@@ -489,7 +489,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     paint: { 'line-color': INK, 'line-opacity': planFade(0.7), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 15, 0.9] } }, before);
   ids.push('m0-lots-fill', 'm0-lots-ink');
   if (data.street) {
-    map.addLayer({ id: 'm0-street-ink', source: 'm0-street', type: 'line', minzoom: 12.8,
+    if (data.street_ink && !map.getSource('m0-street_ink')) map.addSource('m0-street_ink', { type: 'geojson', data: feature(data.street_ink) });
+    map.addLayer({ id: 'm0-street-ink', source: data.street_ink ? 'm0-street_ink' : 'm0-street', type: 'line', minzoom: 12.8,
       paint: { 'line-color': INK, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.6, 16, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 17, 1.2] } }, before);
     ids.push('m0-street-ink');
   }
@@ -509,7 +510,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     for (const id of appia.sources) if (map.getSource(id)) map.removeSource(id);
   };
 }

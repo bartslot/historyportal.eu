@@ -54,3 +54,17 @@ Score: 6/10 — The Arno, shop-lined bridge and cathedral skyline identify Flore
 
 - The lantern above the red dome and the separate flat-topped campanile to its left.
 - The dense mix of low terracotta roofs with varied ridge directions and occasional shortened towers.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — Low terracotta roofs, ochre plaster and ribbed dome suggest Renaissance Florence, but the bridge reads as a dry street, the houses lack deep timber eaves and the hills look bare.
+
+Three worst visible points
+
+1. Make Ponte Vecchio read as a river crossing. Only a sliver of green water shows left of the shops, and a broad blank wall hides the river on the right. Pull back the large riverside block on the right, lower the flanking roofs at the near bridgehead and open both shop rows midway into a small paved square with views of the Arno on both sides.
+2. Give foreground houses depth and stronger ink outlines. On the left, thin roof edges meet flat plaster walls above plain rectangular windows and a smooth brown base. Extend tiled eaves over exposed timber brackets, draw dark shadow lines beneath them, divide the base into sandstone courses and recess windows behind stone lintels and sills.
+3. Break up the smooth green hills across the skyline. Trees cluster near the left riverbank while the slopes behind the city look empty. Scatter small groups of slender dark cypresses and low grey-green olive crowns along the slopes, leaving open grass between groups. Trace ridges and tree crowns with fine ink lines.

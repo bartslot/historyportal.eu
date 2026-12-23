@@ -7,6 +7,7 @@ import { buildPartsFar } from '../monument-icon.js';
 import { createCityUniforms } from '../wash-material.js';
 import { shipCredit } from '../ships.js';
 import { STYLES } from '../styles.js';
+import { buildVernacular } from '../vernacular.js';
 
 // Every city of the catalogue that is laid out by scripts/city/cities/*.py: its plan builds, in its own style.
 const root = resolve(import.meta.dirname, '../../../../..');
@@ -55,5 +56,31 @@ describe('towns on one map', () => {
     expect(own[0].uFlat.value.x).not.toBeCloseTo(STYLES.cairo.wash.lift);
     expect([shared.uPlainTile.value, shared.uInkAir.value.z]).toEqual([0, 0]);   // Rome's pen and tiles stay as they were
     expect(own[0].uCenterW).toBe(shared.uCenterW);   // the camera's numbers stay shared
+  });
+});
+
+describe('tiled roofs', () => {
+  // a corner that stood twice in a roof's ring gave an eave without length, and a third of the roofs lost their tile courses
+  it.each(['cordoba', 'paris', 'florence', 'venice'])('%s: the tiles run along the eave and up the slope, at their true size', (id) => {
+    const plan = JSON.parse(readFileSync(resolve(root, `public/map-cities/${id}/plan.json`), 'utf8'));
+    const o = plan.lots[0].polygon[0], kx = 111320 * Math.cos((o[1] * Math.PI) / 180);
+    const local = ([lng, lat]) => [(lng - o[0]) * kx, -(lat - o[1]) * 110574];
+    let slopes = 0, askew = 0;
+    for (const [i, l] of plan.lots.slice(0, 400).entries()) {
+      let s = i + 1;
+      const rand = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const h = buildVernacular({ ...l, polygon: l.polygon.map(local), front: l.front ? local(l.front) : undefined }, 0, null, rand, { detail: false }, STYLES[id]);
+      for (let v = 0; v < h.mats.length; v += 3) {
+        if (h.mats[v] !== 1) continue;
+        const P = (k) => [0, 1, 2].map((j) => h.positions[(v + k) * 3 + j] - h.positions[v * 3 + j]), U = (k) => [0, 1].map((j) => h.ruvs[(v + k) * 2 + j] - h.ruvs[v * 2 + j]);
+        const [b, c, ub, uc] = [P(1), P(2), U(1), U(2)];
+        const area = Math.hypot(b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]);
+        if (area < 1) continue;
+        slopes++;
+        if (Math.abs(Math.abs(ub[0] * uc[1] - ub[1] * uc[0]) / area - 1) > 0.2) askew++;
+      }
+    }
+    expect(slopes).toBeGreaterThan(300);
+    expect(askew / slopes).toBeLessThan(0.01);
   });
 });

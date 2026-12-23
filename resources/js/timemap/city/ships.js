@@ -51,6 +51,23 @@ const shapeOf = (model) => {
   return shapes.get(model);
 };
 
+/** The hull cut level at height y, as [x, z] round the boat: the floor of an open boat, so no water shows inside it. */
+export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
+  const half = new Array(bins).fill(0), from = mid - length / 2, step = length / bins;
+  for (let i = 0, f = 0; i < tris.length; i += 9, f++) {
+    if (part[f] !== 'hull') continue;
+    for (let j = 0; j < 3; j++) {
+      const a = i + j * 3, b = i + ((j + 1) % 3) * 3;
+      if ((tris[a + 1] > y) === (tris[b + 1] > y)) continue;
+      const t = (y - tris[a + 1]) / (tris[b + 1] - tris[a + 1]), x = tris[a] + t * (tris[b] - tris[a]), z = tris[a + 2] + t * (tris[b + 2] - tris[a + 2]);
+      const k = Math.min(bins - 1, Math.max(0, Math.floor((x - from) / step)));
+      half[k] = Math.max(half[k], Math.abs(z));
+    }
+  }
+  const used = half.map((h, k) => [from + (k + 0.5) * step, h]).filter(([, h]) => h > 0.05);
+  return used.length < 3 ? [] : [...used, ...used.slice().reverse().map(([x, h]) => [x, -h])];
+}
+
 /** One ship on the water at [x, z] (local metres), its waterline at y; the record buildHouse gives. */
 export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
   const S = createSolid(y, { skirt: 0 });
@@ -68,11 +85,14 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
   // the dark of the water round the hull, so the ship lies in it
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
   S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
+  const floor = (shape.floor ??= hullSection(shape));
+  if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.97)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
+  const flat = N - 2 + Math.max(0, floor.length - 2);
   const ship = S.finish({ type: 'ship' });
   // a sail is one cloth under one light, not a field of facets
   const sums = {}, N3 = ship.normals;
   const side = (f, m) => (N3[f * 9] * m[0] + N3[f * 9 + 1] * m[1] + N3[f * 9 + 2] * m[2] < 0 ? -1 : 1);
-  const sails = shape.part.map((q, f) => (q === 'sail' ? f : -1)).filter((f) => f >= 0 && ship.triangles - (N - 2) === shape.part.length);
+  const sails = shape.part.map((q, f) => (q === 'sail' ? f : -1)).filter((f) => f >= 0 && ship.triangles - flat === shape.part.length);
   for (const f of sails) { const m = (sums.m ??= [N3[f * 9], N3[f * 9 + 1], N3[f * 9 + 2]]), g = side(f, m); for (let j = 0; j < 3; j++) m[j] += g * N3[f * 9 + j]; }
   if (sums.m) {
     const m = sums.m, l = Math.hypot(...m) || 1;

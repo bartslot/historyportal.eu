@@ -55,3 +55,19 @@ Score: 6/10 — Flat terraces, wind scoops and stepped minarets suggest medieval
 
 - Dense, stepped flat roofs with low parapets and occasional sloping wind scoops.
 - Distant fortified ridge well left of the main dome, with pale walls and small green accents.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — Stepped flat roofs, hooded wind catchers and warm ink washes suggest medieval Cairo, but plain monument façades, repetitive windows and a barely legible Citadel weaken the match.
+
+Three worst visible points
+
+1. **Qalawun’s street front.** Right of centre, two rows of small dark arches puncture a broad tan wall below the dome. Model the roughly 67 m by 20 m stone front with tall recessed pointed bays, slender engaged columns, a carved horizontal band and a deep entrance passage between tomb and school. Use fine ink lines for stone joints and carving.
+
+2. **Screened windows.** On both sides of the foreground street, most windows look like flat brown rectangles. On selected upper floors, extend timber bays over the lane on angled brackets. Divide fronts and sides into panels of fine wooden lattice under shallow projecting caps. Keep intervening windows flush.
+
+3. **Citadel silhouette.** Left of centre, pale walls and tiny green roofs almost disappear against the smooth tan hillside. Shape a distinct rocky spur beneath the fortress, step crenellated walls along its edge and break the skyline with projecting round towers, palace roofs and two tiled minaret crowns. Keep the distant scale and darken the wall outlines just enough to separate them from the slope.

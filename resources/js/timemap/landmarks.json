@@ -2273,13 +2273,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6768089,
-     32.6598877
+     51.6773539,
+     32.6583529
     ],
-    "zoom": 18.37,
-    "pitch": 78,
-    "bearing": 167.0,
-    "fov": 42
+    "zoom": 18.29,
+    "pitch": 78.5,
+    "bearing": 169.0,
+    "fov": 42.3
    },
    "city": "isfahan"
   },
@@ -3029,19 +3029,19 @@
   {
    "id": "venice-rialto",
    "name": "The wooden Rialto bridge",
-   "lng": 12.33599,
-   "lat": 45.43802,
-   "bearing": -55.53709932171256,
-   "length_m": 64.52942224933241,
+   "lng": 12.3359374,
+   "lat": 45.4380455,
+   "bearing": -55.53709932171255,
+   "length_m": 40.715404836280435,
    "from": 1444,
    "to": 1524,
    "city_look": {
     "parts": [
      {
       "t": "bridge",
-      "a0": -32.264711124666206,
+      "a0": -20.357702418140217,
       "b0": 0,
-      "a1": 32.264711124666206,
+      "a1": 20.357702418140217,
       "b1": 0,
       "w": 17,
       "y": 8.2,
@@ -3184,7 +3184,7 @@
     ],
     "zoom": 19.39,
     "pitch": 77.5,
-    "bearing": 184.4,
+    "bearing": 189.5,
     "fov": 42.3
    },
    "city": "venice"
@@ -3858,13 +3858,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6768089,
-     32.6598877
+     51.6773539,
+     32.6583529
     ],
-    "zoom": 18.37,
-    "pitch": 78,
-    "bearing": 167.0,
-    "fov": 42
+    "zoom": 18.29,
+    "pitch": 78.5,
+    "bearing": 169.0,
+    "fov": 42.3
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -4009,7 +4009,7 @@
     ],
     "zoom": 19.39,
     "pitch": 77.5,
-    "bearing": 184.4,
+    "bearing": 189.5,
     "fov": 42.3
    },
    "ships": [

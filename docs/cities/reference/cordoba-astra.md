@@ -53,3 +53,18 @@ Score: 6/10 — Parallel mosque roofs, square minaret and white patio houses sug
 
 - Long parallel gables and a square minaret rising clear of the mosque roofline.
 - Whitewashed street walls with broad blank stretches and small, widely spaced openings.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10
+Parallel mosque gables, square minaret, arched bridge and low white houses make Córdoba recognizable, but bare court, repetitive outskirts and flat roof textures weaken period detail and watercolor style.
+
+Three worst visible points
+
+1. Mosque court, center right. Almost the entire sandy expanse between prayer hall and minaret is bare. Scatter a few palms and broad olive crowns inside court walls, leaving most ground open. Avoid formal rows.
+2. Far riverbanks, across upper third. Hundreds of nearly identical detached white houses form dense bands on both sides of the river. Cluster distant houses into irregular blocks sharing walls, then break up outer edges with broad patches of ochre fields, orchards and riverside trees.
+3. Foreground roofs, especially lower left. Several large slopes read as flat peach panels with thin straight stripes. Model rounded barrel-tile covers and recessed channels running downhill, expose curved tile ends at eaves, and vary terracotta washes by tile. Use fine, uneven ink lines at overlaps and heavier outlines along eaves.

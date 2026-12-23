@@ -56,3 +56,17 @@ Score: 6/10 — Circular harbour and dense, flat-roofed housing read as Punic Ca
 
 - Circular naval basin, central island with raised command building and narrow connection to the outer basin.
 - Dense adjoining blocks, varied house heights and flat, pale terraces.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — The circular harbour, central island and flat whitewashed and ochre roofs make Carthage recognisable, but the dockyards look flimsy, the streets lack greenery and heavy roof outlines dominate the drawing.
+
+Three worst visible points
+
+1. Around the basin and on the island, repeated low gables on thin posts look like open canopies. Build deep stone shipsheds along both facing shores, with paired Ionic columns at each entrance, enclosed stores above and timber slipways descending into the water. Keep the central command building above the shed roofs.
+2. Across the foreground, thick, uneven black roof edges overpower pale walls with tiny brown rectangles for windows. Thin the roof strokes to match the wall corners, recess doors and windows behind visible lintels, and add fine diagonal hatching inside reveals and beneath projecting drain spouts.
+3. Beside the broad central street, most roof gaps and yards are bare, with just a few rounded tree crowns on the left. Plant scattered olives and pomegranates in open courts on both sides. Let branching trunks and irregular, ink-outlined clusters of leaves rise above selected parapets.

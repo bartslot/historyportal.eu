@@ -55,3 +55,17 @@ Score: 6/10 — Landmark placement and sandy field identify Maidan-i Shah, but p
 
 - Single pale Lotfollah dome on the left, Ali Qapu’s projecting columned terrace on the right and two pairs of Shah Mosque minarets at the far end.
 - Long sandy rectangle with narrow water channels along both sides, free of lawns and a modern fountain.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 7/10 — Sandy field, tree-lined channels, landmark placement and low courtyard houses read as Safavid Isfahan, but pale mosque surfaces, repetitive roofs and heavy outlines weaken the illustrated style.
+
+Three worst visible points
+
+1. At the far end, the Shah Mosque has a washed-out turquoise portal and a sharply faceted blue dome. Round out the bulbous dome with more radial segments, deepen the pointed entrance recess and add cobalt-and-white tile bands to the portal, dome and both minaret pairs. Keep the entrance square to the field and turn the sanctuary 45° to the viewer’s right.
+2. Beyond both long arcades, nearly identical flat blocks stretch to the horizon, while the foreground vaults form a single regular chain. Vary adjoining courtyard houses between one and two storeys, step their parapets and scatter small mud-covered vaults among mostly flat roofs. Keep the covered bazaar at the north gate.
+3. Across the foreground, thick brown roof edges dominate pale walls with sparse grid marks and smooth shading. Thin the ink lines on parapets, use finer strokes for interior edges and replace grid marks with short diagonal hatching on shaded walls and inside arch recesses.

@@ -55,3 +55,17 @@ Score: 6/10 — Tiled roofs, coloured gondolas and a timber crossing make Venice
 
 - Low terracotta roofs with flared chimney pots, distant grey domes and the shallow-roofed bell tower to their right.
 - Red, blue and ochre gondolas with high curved ends.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — Flared chimneys, low tiled roofs and coloured gondolas suggest Venice around 1500, but broad empty quays, an unclear Rialto drawbridge and sparse ink detail weaken the match.
+
+Three worst visible points
+
+1. Broad paved strips separate both banks from the water, especially below the long pink façade on the left. Move selected canal houses to the waterline and set their arched unloading doors at boat level. Cluster buildings around narrow lanes leading to the bridge, with open shop bays below living quarters.
+2. At centre, the timber bridge has rows of thin vertical piles and a dense tangle of boards between two tall frames. Build two inclined, shop-lined approaches on cross-braced timber supports. End the shops before the central channel and hinge two bare deck leaves upward from opposite sides, leaving clear water visible between their tips.
+3. On the right foreground houses, fine lines overshoot roof edges and windows, while large plaster surfaces look flat. Clip hatch strokes to each surface, give outer edges heavier dark ink lines, and add short, finer shadows under eaves and inside window recesses. Break up flat plaster colours with subtle, uneven watercolour washes.

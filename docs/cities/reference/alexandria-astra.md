@@ -48,3 +48,17 @@ Score: 6/10 — Pale houses, mixed roofs and a broad avenue fit Roman Alexandria
 
 - Broad, straight avenue ending at the waterfront, with the lighthouse off its axis.
 - Mostly low, pale houses mixing flat parapeted terraces with shallow terracotta roofs.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10 — Pale low-rise houses, mixed roofs and a broad avenue fit Alexandria, but faint colonnades, flat harbour colours and barely visible palms weaken the illustrated setting.
+
+Three worst visible points
+
+1. Along both sides of the avenue, brown roofs sit on white strips with hairline supports that disappear into the pavement. Replace each strip with a shallow lintel on round stone columns with wider bases and capitals. Ink both edges of each shaft, shade the walkway behind it and keep gaps between porticoes.
+2. Behind the waterfront, a broad cream band cuts across the harbour below the horizon, and ships sit on smooth colour with no visible ripples. Carry turquoise water to the horizon, break up the gradient with short horizontal ink and watercolour strokes, and add dark contact shadows along the hulls.
+3. At lower left, one dense round canopy dominates while only small palm crowns peek above distant roofs. Open a courtyard in the left foreground block and plant two date palms of different heights. Raise their crowns above the parapet, with ringed trunks and long arching fronds silhouetted against the water.

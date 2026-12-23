@@ -114,7 +114,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         wQuad(w, 0, w.len, ya, yb, o, wall);
         S.quad(w.at(0, ya, o - jt), w.at(w.len, ya, o - jt), w.at(w.len, ya, o), w.at(0, ya, o), [0, -1, 0], dim(wall, 0.62), 1);
         for (const [s, d] of [[0, -1], [w.len, 1]]) S.quad(w.at(s, ya, 0), w.at(s, ya, o), w.at(s, yb, o), w.at(s, yb, 0), w.dir.map((v) => v * d), wall, 0.15);
-        S.ink(w.at(0, ya, o), w.at(w.len, ya, o), 'side');
+        S.ink(w.at(0, ya, o), w.at(w.len, ya, o), 'corner');
         S.ink(w.at(0, ya, o), w.at(0, yb, o), 'fine'); S.ink(w.at(w.len, ya, o), w.at(w.len, yb, o), 'fine');
       }
     }
@@ -131,7 +131,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       S.quad(w.at(0, top), w.at(w.len, top), w.at(w.len, top + db), w.at(0, top + da), w.out, wall, w.sh);
     }
     if (free(i)) S.ink(w.at(0, groundY), w.at(0, wallTop), st || isStreet((i + n - 1) % n) ? 'corner' : 'fine');
-    if (!tiled && !courtTiled) S.ink(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'eave' : 'side');
+    if (!tiled && !courtTiled) S.ink(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
     if (!free(i)) return;
     if (bandsOn && w.len > 1.5) for (let y = groundY + style.bands.step; y < wallTop - 0.4; y += style.bands.step) {
       const f = Math.floor((y - groundY) / F); wQuad(w, 0, w.len, y, y + style.bands.h, 0.02 + jt * Math.min(f, floors - 1), style.bands.c);
@@ -334,8 +334,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (off) for (const p of pts) { const s = (p[0] - sw.at(0, 0)[0]) * sw.out[0] + (p[2] - sw.at(0, 0)[2]) * sw.out[2]; if (s > -0.3) { p[0] += sw.out[0] * off; p[2] += sw.out[2] * off; } }
         if (pts.length < 3) continue;
         const labels = face.ring.map((p) => p.label);
-        let e0 = labels.findIndex((l) => face.group?.some((g) => l === `P${g}`) || l === `P${face.edge}`);
-        if (e0 < 0) e0 = 0;
+        // its eave: the longest outline edge that lies level (a corner can stand twice in the ring: an edge without length, and the tiles lost their courses)
+        const run = (k) => { const p = pts[k], q = pts[(k + 1) % pts.length]; return Math.hypot(q[0] - p[0], q[2] - p[2]); };
+        const level = (k) => Math.abs(pts[k][1] - pts[(k + 1) % pts.length][1]) < 0.03 * run(k) + 0.01;
+        const own = labels.map((l, k) => k).filter((k) => labels[k].startsWith('P')), flat = own.filter(level).filter((k) => run(k) > 0.2);
+        const e0 = Math.max(0, (flat.length ? flat : own).reduce((best, k) => (best < 0 || run(k) > run(best) ? k : best), -1));
         const a = pts[e0], b = pts[(e0 + 1) % pts.length], inner = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length, s[2] + p[2] / pts.length], [0, 0, 0]);
         const fr = slopeFrame(a, b, inner);
         S.fan(pts, UP, tf, 0, MAT.roof, pts.map((p) => fr.uv(p)));
@@ -423,7 +426,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       const j = (i + 1) % 4, mx = (q[i][0] + q[j][0]) / 2 - p[0], mz = (q[i][1] + q[j][1]) / 2 - p[1];
       S.quad([q[i][0], ya, q[i][1]], [q[j][0], ya, q[j][1]], [q[j][0], h[j], q[j][1]], [q[i][0], h[i], q[i][1]], [mx, 0, mz], c, i === 1 || i === 2 ? 0.25 : 0);
       S.ink([q[i][0], ya, q[i][1]], [q[i][0], h[i], q[i][1]], 'fine');
-      S.ink([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'side');
+      S.ink([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'corner');
     }
     if (o.mouth) {   // the scoop's open side, under the high edge of its hood
       const [a2, b2] = [q[2], q[3]], n = [inn[0] * 0.04, inn[1] * 0.04], M = (t, y) => [a2[0] + (b2[0] - a2[0]) * t + n[0], y, a2[1] + (b2[1] - a2[1]) * t + n[1]];
@@ -490,7 +493,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     features.push('tower');
   }
   if (X.dormer && plan && roof.gable !== 'street' && !small) hut(0.5, 0.18, 1.4, 2, top, top + 1.9, wall, { tc: roofCol });
-  if (X.mat && !tiled && !courtOn && !small) {
+  if (X.mat && !features.includes('windcatcher') && !tiled && !courtOn && !small) {
     // a reed mat on four poles
     const c = ink3('#dcc089'), p = at(0.3 + spot[2] * 0.4, 0.28), y = top + 2.2, a = Math.min(1.7, width / 3), b = Math.min(1.4, depth / 4);
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);

@@ -54,3 +54,20 @@ Score: 5/10 — Flat cathedral towers, an inhabited bridge and timber houses sug
 
 - One prominent house-lined bridge on stone arches.
 - Exposed timber braces, pale plaster, steep tiled roofs and tall chimneys.
+
+---
+
+# Round 4
+
+The preview at `c8e196b66` against this reference, scored without people.
+
+Score: 6/10
+Flat twin towers, slim spires and dense timber houses suggest medieval Paris, but the street runs into a blank tower and repeated roof shapes and sparse ink detail weaken the illustrated look.
+
+Three worst visible points
+
+1. At the end of the central street, a solid round tower blocks the route through the Grand Châtelet. Align a pointed gate passage with rue Saint-Denis, place a round tower on either side and carry the paving through to the house-lined Pont aux Changeurs. Keep the near end of the bridge screened by the gatehouse.
+
+2. Broad roof spans and identical square window grids dominate both foreground blocks, especially beneath the large blue-grey roof on the right. Split the blocks into narrow adjoining plots. Turn several steep gables toward the street, vary ridge heights and project an occasional upper floor over exposed joists. Use red clay tile on most roofs and reserve slate for isolated buildings.
+
+3. On the left skyline, Notre-Dame’s long flank reads as a low horizontal strip with small dark openings. No flying arches stand out. Raise the clerestory above the aisle roof, draw tall pointed windows between the bays and span the aisle with single flying arches to outer piers. Outline each arch in dark ink and leave open space beneath it so the buttresses read at this distance.

@@ -68,7 +68,7 @@ C.mark('Pilgrims hospice', F(-6, hw + 68), PB + 6, [dict(t='box', la=120, lb=11,
 C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box', la=74, lb=12, y0=0, y1=9.5, c=PINK, roof='gable', rise=2.4, rc=TILE, win=dict(w=1, h=2.2, step=3.2, y=[1, 5.6], shape='pointed', frame=STONE))], 12, c=PINK, on='low')
 
 # ---- the wooden Rialto: two ramps of shops and a lifting middle hung from posts
-R0, R1 = C.m(12.33632, 45.43786), C.m(12.33566, 45.43818)
+R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # from bank to bank
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
 ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=7, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=6, c=WOOD, road='#d9b98d',
