@@ -51,7 +51,9 @@ export function wallRuv(a, b, c, n, wall = null) {
   tx /= tl; tz /= tl;
   const s = [a, b, c].map((p) => p[0] * tx + p[2] * tz);
   const lo = Math.min(...s), hi = Math.max(...s);
-  if (hi - lo < 0.05 || hi - lo > 400) return null;
+  // a narrow face (a chimney, a pier, a facet of a round tower) gets none: a rim on each facet of a tower fluted it, so
+  // the shader washes such faces by where they are in the world, across one face into the next
+  if (hi - lo < 3 || hi - lo > 400) return null;
   return s.map((v) => [v - lo, hi - v]);
 }
 
@@ -96,7 +98,7 @@ export const WASH_LOOK_MAIN = /* glsl */`
       float leftEnd = alongW - vRuv.x;                     // the face's left end, metres along its wall: one value per face
       // a key that is the same all over one face and differs from the next (its plane, and where along the wall it starts)
       // (a flat roof: by its height and where it lies, so neighbouring terraces differ and one large one drifts)
-      vec2 key = isTop ? vec2(vWorld.y * 0.9, 0.0) + vWorld.xz * 0.05
+      vec2 key = (isTop || (isWall && !hasRuv)) ? vec2(vWorld.y * (isTop ? 0.9 : 0.0), 0.0) + vWorld.xz * 0.05
                : isRoof ? vec2(dot(vWorld, N) * 0.83, ang * 1.7 + 3.1)
                         : vec2(dot(vWorld.xz, nh) * 0.71 + (hasRuv ? leftEnd * 0.53 : 0.0), ang * 1.9 + (hasRuv ? leftEnd * 0.21 : 0.0));
       float k1 = vnoise(key * 1.3 + 2.7), k2 = vnoise(key * 1.7 + 9.4), k3 = vnoise(key * 2.3 + 21.1), k4 = vnoise(key * 0.9 + 33.3);
@@ -110,7 +112,7 @@ export const WASH_LOOK_MAIN = /* glsl */`
       else if (hasRuv) fq = vec2(vRuv.x / width - 0.5, clamp(vHeight / 10.0, 0.0, 1.0) - 0.5);
       else if (isFar) fq = vec2(vRuv.x - 0.5, vRuv.y - 0.5);
       else if (isTop) fq = 0.5 * vec2(sin(vWorld.x * 0.11 + k2 * 6.0), sin(vWorld.z * 0.13 + k3 * 6.0));
-      else fq = vec2(sin(alongW * 0.21 + k1 * 6.0) * 0.5, clamp(vHeight / 10.0, 0.0, 1.0) - 0.5);
+      else fq = vec2(sin(vWorld.x * 0.13 + vWorld.z * 0.09 + k1 * 6.0) * 0.5, clamp(vHeight / 10.0, 0.0, 1.0) - 0.5);   // across facets, unbroken
       // the brush's wobble: the gradient is no ruled ramp
       fq += 0.12 * vec2(vnoise(vec2(alongW, vWorld.y) * 0.35 + key) - 0.5, vnoise(vec2(alongW, vWorld.y) * 0.3 + key.yx + 5.0) - 0.5);
 
@@ -153,7 +155,7 @@ export const WASH_LOOK_MAIN = /* glsl */`
       float nearEdge = 1.0 - smoothstep(0.0, 1.2, dE);
       float thr = 0.76 - 0.1 * nearEdge - 0.05 * k4;
       // only on walls: on a roof the gaps read as snow or droppings on the tiles
-      float gap = smoothstep(thr, thr + 0.09, gn) * gsee * (0.3 + 0.7 * lit) * (isWall ? 1.0 : 0.0);
+      float gap = smoothstep(thr, thr + 0.09, gn) * gsee * (0.3 + 0.7 * lit) * (hasRuv ? 1.0 : 0.0);   // walls of some width only
       col = mix(col, paper, uWashLook.z * 0.5 * gap * farOff);
     }
   }
