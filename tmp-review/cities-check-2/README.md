@@ -152,3 +152,20 @@ Positions against OpenStreetMap's outlines of the ruins (centre to centre):
   down to the Tiber where the crowded middle of the city was.
 - Uncertain: Baths of Titus, whose outline follows Palladio's drawing; Lanciani's map is from 1893-1901, so later digs are not in it.
 - Building shapes, heights and the insides of the plots were not checked one by one. The other twelve cities were not checked for this.
+
+## 8. Paris: the bridge of houses (Bart, 23 December: "that bridge looks awful, maybe we need Tripo3D")
+
+`paris-grand-pont.webp`: the bridge from four sides in `2e3589e8f`. The arches and the shape of the whole are fine; the houses are the problem.
+`bridge()` in `scripts/city/cities/paris.py` (line 90) puts one house in a row on both sides: always 5 m wide, 8.6 m high, the same gable and the same
+windows. No timber frame, no chimneys, no shops on the street side, and a roof colour (`#b87763`) that no other house in the start view has, so from the start view it
+reads as a dark red comb. The town's own houses beside it have all of this already.
+
+Advice: build the bridge's houses with the town's own house rules, with differing widths, heights, roof turns and some gaps, plus frames, chimneys and the
+town's roof colours. No generated model for this one: it would be one mesh with its own surface, while our pen lines, roof tiles and washes are drawn from
+the parts of a building. A generated model suits single shapes that rules cannot make, such as the statue of the Colossus in Rome. The map can already load
+glb files (`ships.js`, `kit.js`).
+
+Check first: whether the bridge of 1380 was stone or timber. Sources disagree: rebuilt in stone after the flood of 1296
+(https://www.cometoparis.com/fre/decouvrir-paris/petites-histoires/ponts-de-paris-s1066) or replaced by a wooden one
+(https://en.wikipedia.org/wiki/Pont_Notre-Dame). Also: the Pont Saint-Michel already stands full of houses in our plan, while our own source says it was
+finished in 1387.
