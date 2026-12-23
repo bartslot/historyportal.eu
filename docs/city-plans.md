@@ -31,6 +31,29 @@ Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest
 
 The ships are existing CC BY models (`public/timemap/assets/ships/credits.json`); the map names their makers where they lie.
 
+## The streets close by, and what each rests on
+
+From zoom 16.3 to 17 the streets drawn by `resources/js/timemap/city/street-mesh.js` fade in over the map's own paving
+(`ground-style.js`, which carries on further out). It is one merged mesh, one draw call: quads of 8 m on the houses' own
+heights, and a texture of distances (to the kerb, the street's edge, a wall, a painted shadow) from which the shader draws
+stones, joints, worn tracks, dirt and the shadow's edge, so every edge is crisp at any zoom. It lies 5 cm over those heights and is
+nudged towards the eye. Where the map drapes a coarser hill over it far off, the map's own paving shows, so the two must keep
+the same colours. Rome has a second sheet 0.32 m higher: the raised walks. The kerb's face is no geometry: the shader draws it
+on what the eye sees of the lower sheet under the upper one's edge. People step up onto it (`stepUp`). `ground.kind` in
+`styles.js` picks the paving.
+
+| Town | Drawn as | Source | What is a guess |
+|---|---|---|---|
+| Rome | polygonal basalt; walks raised 0.32 m, 2.1 m wide to the wall on main streets, 1.45 m on others; carriageway 3.8 m | Pompeii only: kerbs over 30 cm on average (Poehler, world-archaeology.com, "Driving the streets of Pompeii"), about 0.5 m, walks 2.5 to 4 m on average (Rocchio, UCLA dissertation 0dg2c4ww) | that Rome's were like them; ours are narrower because the traced streets have no more room. No crossing stones: mostly a Pompeii thing |
+| Cordoba | trodden gravel, level | [Huerta de San Pedro](https://www.juntadeandalucia.es/cultura/tabula/bitstream/20.500.11947/8012/1/AAA_2003_039_cordobadelallave_cordoba.pdf): compacted gravel, small stones, potsherds; [Camacho Cruz and Valera Perez, Antiqvitas 32 (2020), 129-130](https://dialnet.unirioja.es/descarga/articulo/7788568.pdf): the same in the western suburbs, streets of 4.9 to 5.8 m with a covered drain | that streets inside the medina were the same; the drain is not drawn |
+| Venice | brick on edge, herringbone, pale | [V. Foramitti, "La pavimentazione nella storia di Venezia"](https://www.insula.it/images/pdf/resource/quadernipdf/Q01-03.pdf): brick first, "in cortello" or flat, San Marco in herringbone in 1267; trachyte in quantity only from the 16th century | the pattern in an ordinary street; the reference picture shows pale slabs |
+| Paris | small sandstone setts, level | [Ville de Paris](https://www.paris.fr/pages/le-pave-parisien-a-l-epreuve-du-temps-7511): main streets paved from 1186, sandstone of Fontainebleau | size and pattern; whether these side streets were paved |
+| Florence | plain slabs, level | [The Materials of the Town](https://www.yourwaytoflorence.com/db/brunell/material.htm): streets and squares paved in stone, no more | size, shape and pattern: **no good source yet**, so kept modest |
+| Constantinople, Alexandria | large slabs in rows, level | none found for the surface | the slabs (kept from the first build) |
+| Carthage | trodden earth | [Tunisie, une histoire vivante](https://tunisianhistory.com/fr/3d/punic-carthage/): a Byrsa street 7 m wide "en terre battue plutot que pavee", with steps where steep | the steps are not drawn |
+| Cairo | trodden earth | `cities/reference/cairo-sources.md`: lanes of excavated Fustat often unpaved | the main street |
+| Babylon, Baghdad, Hormuz, Isfahan | trodden earth | none for ordinary streets (Babylon's Processional Way was paved) | the surface |
+
 ---
 
 # Adding a city to the town view

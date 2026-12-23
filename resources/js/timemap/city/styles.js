@@ -29,7 +29,8 @@
 //   roof.lip, .coping    how thick the parapet is, and the length of its coping bricks (0: none)
 //   court.open           [min, max] share of the house the court takes, side by side
 //                        [slabs, rows: level slabs, how many rows a tile], [paved: all of its land, up to the quays]
-//   ground               {paving, worn, dirt, garden, yard}
+//   ground               {paving, worn, dirt, garden, yard}, earth or slabs, and kind: how the street is drawn close by (street-mesh.js:
+//                        slabs, setts, brick, gravel, earth; what each rests on: docs/city-plans.md, street sources)
 //   trees                species sown in gardens and yards (weights)
 
 const flat = (c, more = {}) => ({ kind: 'flat', c, parapet: [0.5, 1.1], steps: 0.35, ...more });
@@ -65,7 +66,7 @@ export const STYLES = {
     extras: { mashrabiya: 0.12, tower: 0.012, pots: 0.3 },
     far: { dense: 0.65, roof: 'tile', walls: ['#fdfaf2', '#faf3e4'], roofs: ['#dda27a', '#cf9a7c'] },
     hills: { near: '#a9b98a', far: '#bccab6', rise: 1.25, trees: 0.55 },
-    ground: { paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
+    ground: { earth: true, kind: 'gravel', paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
     water: '#a3c0a8',
     trees: { orange: 4, palm: 3, cypress: 3, olive: 2 },
   },
@@ -80,7 +81,7 @@ export const STYLES = {
     extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.35 },
     far: { dense: 0.45, roof: 'tile', steep: true, walls: ['#f5ead2', '#ecdcc0'], roofs: ['#c9826a', '#8f98a6', '#b87763'] },
     hills: { near: '#b6c49b', far: '#c8d3c2', rise: 0.4, trees: 0.5 },
-    ground: { paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
+    ground: { kind: 'setts', paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
     water: '#9dc0b4',
     trees: { broadleaf: 7, poplar: 3 },
   },
@@ -184,7 +185,7 @@ export const STYLES = {
     extras: { funnel: 0.95, altana: 0.12, balcony: 0.08, loggia: 0.6 },
     far: { dense: 0.95, bank: 2.5, roof: 'tile', walls: ['#efb9a0', '#f3cbb0'], roofs: ['#dd8f6c', '#e39e7c'] },
     hills: { near: '#c5cfc0', far: '#cfd9dc', rise: 0.35 },
-    ground: { slabs: true, rows: 22, paved: true, paving: '#f3e9da', worn: '#faf4e9', dirt: '#f0e6d6', garden: '#c5d6a8', yard: '#e9dcc4' },
+    ground: { slabs: true, kind: 'brick', rows: 44, paved: true, paving: '#f3d9c6', worn: '#f8e8da', dirt: '#ecd3bf', garden: '#c5d6a8', yard: '#e9dcc4' },
     water: '#8cc0b8',
     trees: { broadleaf: 2, cypress: 1 },
   },

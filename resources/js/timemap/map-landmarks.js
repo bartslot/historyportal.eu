@@ -855,6 +855,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
         }
         group.userData.updateNear(nearView);
+        group.userData.showStreets?.(st.grounded ? zoom : 0);
         // the people in the streets, once one can make them out; they walk on while the map stands still
         if (st.people) {
           const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });

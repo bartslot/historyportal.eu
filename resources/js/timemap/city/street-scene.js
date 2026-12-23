@@ -17,6 +17,7 @@ import { cityIndex, wallClearance, hangCheck, mapLocal } from './no-overlap.js';
 import { styleOf } from './styles.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
+import { streetMeshSteps, STREET_FADE } from './street-mesh.js';
 import { bendBuilding, jitterLot } from './hand.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
@@ -960,6 +961,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     group.add(tombGroup);
     yield;
   }
+  // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
+  const streets = yield* streetMeshSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style ? style.ground ?? {} : null);
+  if (streets) group.add(streets);
+  yield;
+  /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
+  const showStreets = (zoom) => {
+    if (!streets) return;
+    const t = clamp01((zoom - STREET_FADE[0]) / (STREET_FADE[1] - STREET_FADE[0]));
+    streets.material.uniforms.uStreet.value = t;
+    streets.visible = t > 0;
+  };
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
@@ -975,11 +987,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return {
       houses: lots.length,
       nearHouses: near.houses,
-      triangles: farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
+      triangles: (streets?.visible ? streets.userData.triangles : 0) + farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
       farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls,
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0),
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };
@@ -995,6 +1007,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     nearPending: false,
     prepareNear,
     cull,
+    showStreets,
+    /** How far over the ground the drawn street lies at a spot: more on a raised walk, 0 off it (people.js). */
+    stepUp: (x, z) => streets?.userData.stepUp(x, z) ?? 0,
     /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
     grounds: () => ({
       lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
@@ -1007,6 +1022,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();
       for (const t of Object.values(treePools)) t.dispose();
       flagTex.dispose();
+      streets?.userData.dispose();
       groundTex.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     },
