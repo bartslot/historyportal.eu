@@ -7,7 +7,8 @@ import { buildStreetScene, buildStreetSceneSteps, startView } from './city/stree
 import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
-import { addGroundSource, addStreetGround, cutOnce, groundLayer, slabPattern, wavePattern } from './city/ground-style.js';
+import { addStreetGround, cutOnce } from './city/ground-style.js';
+import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack } from './city/city-pack.js';
 import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -38,11 +39,8 @@ export const LANDMARKS = Array.isArray(catalogue?.landmarks) ? catalogue.landmar
 /** Close-up packs per city: its hills (elevation tiles) and its water (scripts/build-city-pack.py). */
 export const CITIES = Array.isArray(catalogue?.cities) ? catalogue.cities : [];
 
-/** From this zoom a city's hills rise and its rivers show. */
-export const CITY_ZOOM = 10;
+export { CITY_ZOOM };
 const TERRAIN_EXAGGERATION = 2;     // Rome's hills are 40-60 m: a touch more than life, so they read
-const WATER = '#6babbc';             // CHART.detailWaterColor: the close-up coast's water
-const LAND = '#f1e6cd';              // the chart's painted land, for a shore that has since moved (cities/*.py land)
 /** A city's generated houses show from this zoom (a few streets across the screen). */
 export const FABRIC_ZOOM = 13.5;
 
@@ -398,102 +396,41 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // the chart's own papers (sea grain, land) are patterns too, on flat ground: one cut for all the close views
   for (const [id, z] of [['chart-world', 12], ['chart-land', 12], ['chart-detail']]) cutOnce(map.getSource(id), z);
 
-  // ── The city's ground: hills and water ────────────────────────────────────
-  // Water as the close-up coast paints it, under the landmark; hills as a watercolour hillshade and,
-  // in close-ups only, real relief (MapLibre's terrain, one source at a time: the city in view).
-  const cityIds = (c) => ({ dem: `city-dem-${c.id}`, water: `city-water-${c.id}` });
-  for (const c of CITIES) {
-    const { dem, water } = cityIds(c), waterColour = styleOf(c.id)?.water ?? WATER;
-    try {
-      if (c.terrain && !map.getSource(dem)) {
-        map.addSource(dem, {
-          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
-          tileSize: 256, maxzoom: c.terrain_maxzoom || 12, attribution: c.attribution || '',
-        });
-        // The shade reads its own copy: MapLibre draws a hillshade and the terrain best from separate sources.
-        map.addSource(`${dem}-shade`, {
-          type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
-          tileSize: 256, maxzoom: c.terrain_maxzoom || 12,
-        });
-        map.addLayer({
-          id: `${dem}-shade`, type: 'hillshade', source: `${dem}-shade`, minzoom: CITY_ZOOM - 1,
-          paint: {
-            'hillshade-shadow-color': 'rgba(78, 58, 42, 0.55)',      // the chart's sepia ink, thinned
-            'hillshade-highlight-color': 'rgba(246, 241, 228, 0.45)', // paper
-            'hillshade-accent-color': 'rgba(78, 58, 42, 0.25)',
-            'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 0.5],
-            'hillshade-illumination-direction': 315,
-          },
-        }, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
-      }
-      if (c.water && !map.getSource(water)) {
-        addGroundSource(map, water, { type: 'geojson', data: `${location.origin}${c.water}` });
-        const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
-        // the coast of the town's own year where it is not today's: its land first, its water over it
-        map.addLayer(groundLayer({
-          id: `${water}-land`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'land'],
-          paint: { 'fill-color': LAND, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 1] },
-        }), before);
-        // a town paved from wall to quay (styles.js ground.paved): its stones on all of its land, close up
-        const G = styleOf(c.id)?.ground;
-        if (G?.paved) {
-          if (!map.hasImage('city-paved')) map.addImage('city-paved', slabPattern(512, G.paving, G.rows), { pixelRatio: 2 });
-          map.addLayer(groundLayer({
-            id: `${water}-paved`, type: 'fill', source: water, minzoom: 16.4, filter: ['==', ['get', 'kind'], 'land'],
-            paint: { 'fill-pattern': 'city-paved', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1] },
-          }), before);
-        }
-        map.addLayer(groundLayer({
-          id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
-          paint: { 'fill-color': waterColour, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
-        }), before);
-        // the pen's waves on it, close up, where the town has a water of its own (styles.js)
-        if (styleOf(c.id)?.water) {
-          const across = Math.abs(Math.sin(((c.view?.bearing ?? 0) * Math.PI) / 180)) > 0.7, waves = across ? 'city-waves-up' : 'city-waves';
-          if (!map.hasImage(waves)) map.addImage(waves, wavePattern(512, across), { pixelRatio: 2 });
-          map.addLayer(groundLayer({
-            id: `${water}-waves`, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
-            paint: { 'fill-pattern': waves, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 1] },
-          }), before);
-        }
-        // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker
-        if (styleOf(c.id)?.water) for (const [k, m, o] of [['deep', 1.6, 0.3], ['shade', 5, 0.16]]) {
-          const W = (q) => ['interpolate', ['exponential', 2], ['zoom'], 15, q * 0.3, 20, q * 9.6];
-          map.addLayer(groundLayer({
-            id: `${water}-${k}`, type: 'line', source: water, minzoom: 15, filter: ['==', ['get', 'kind'], 'area'],
-            paint: { 'line-color': '#3f6f78', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, o], 'line-width': W(m), 'line-offset': W(m / 2), 'line-blur': W(m * 0.45) },
-          }), before);
-        }
-        map.addLayer({
-          id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],
-          layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: {
-            'line-color': waterColour,
-            // A river line where OSM has no bank polygon, about the Tiber's width (~100 m) close up.
-            'line-width': ['interpolate', ['exponential', 2], ['zoom'], CITY_ZOOM - 1, 1, 14, 8, 17, 60],
-            'line-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1],
-          },
-        }, before);
-        map.addLayer({
-          id: `${water}-ink`, type: 'line', source: water, minzoom: CITY_ZOOM, filter: ['any', ['==', ['get', 'kind'], 'shore'], ['all', ['==', ['get', 'kind'], 'area'], ['!', ['has', 'noink']]]],
-          paint: { 'line-color': INK, 'line-width': 0.8, 'line-opacity': 0.6 },
-        }, before);
-      }
-    } catch (e) { console.warn('[map-landmarks] city pack left out', c.id, e); }
-  }
-
-  // A town with its own years (landmarks.json from, to) is there only on a map of those years: its shore, its plan, its houses.
-  const cityLayers = () => {
+  // ── The city's ground: hills and water (city/city-pack.js) ─────────────────
+  // Only the town the class is near is on the map. It comes on before its first layer shows, and goes when another town is
+  // near or its own years (landmarks.json from, to) are over.
+  const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
+  const packs = new Set();   // ids of the towns whose ground is on the map
+  let ahead = null;          // the town a flight is on its way to
+  let shipCredits = null;
+  const creditShips = (c) => {
+    if (streetTest && shipCredits && c.ships?.length) addShipCredit(map, c, shipCredit(shipCredits, c.ships.map((s) => s.model)));
+  };
+  const layStreet = (c, st) => {
+    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
+  };
+  const keptCities = () => {
+    const { lng, lat } = map.getCenter(), box = map.getCanvas();
+    return new Set(citiesToKeep(CITIES, [...packs], { lng, lat, zoom: map.getZoom(), px: Math.max(box.clientWidth, box.clientHeight) || 1280 }, (c) => standsIn(c, year), ahead));
+  };
+  const arrive = (keep) => {
     for (const c of CITIES) {
-      if (c.from == null && c.to == null) continue;
-      const show = standsIn(c, year) ? 'visible' : 'none';
-      const mine = [`city-water-${c.id}-`, `city-dem-${c.id}-`, `m0-${c.id}-`];
-      for (const l of map.getStyle()?.layers ?? []) {
-        if (mine.some((k) => l.id.startsWith(k)) && (l.layout?.visibility ?? 'visible') !== show) map.setLayoutProperty(l.id, 'visibility', show);
-      }
+      if (!keep.has(c.id) || packs.has(c.id)) continue;
+      packs.add(c.id);
+      addCityPack(map, c, beforeId);
+      creditShips(c);
+      const st = streets.get(c.id);
+      if (st && st !== 'pending') layStreet(c, st);
     }
   };
-  cityLayers();
+  const leave = (keep) => {
+    for (const c of CITIES) {
+      if (keep.has(c.id) || !packs.delete(c.id)) continue;
+      const st = streets.get(c.id);
+      if (st && st !== 'pending') { st.removeGround?.(); st.removeGround = null; }
+      removeCityPack(map, c);
+    }
+  };
 
   // Relief only where a city's hills are loaded, and only close in: the chart itself stays flat.
   let terrainOn = null;
@@ -518,16 +455,24 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   let terrainExag = null;
   const updateTerrain = () => {
+    const keep = keptCities();
+    arrive(keep);
     const c = cityInView();
     const want = c ? cityIds(c).dem : null;
     const exag = want ? exaggerationAt(map.getZoom()) : null;
-    if (want === terrainOn && exag === terrainExag) return;
-    terrainOn = want;
-    terrainExag = exag;
-    try { map.setTerrain(want ? { source: want, exaggeration: exag } : null); } catch (_) {}
+    if (want !== terrainOn || exag !== terrainExag) {
+      terrainOn = want;
+      terrainExag = exag;
+      try { map.setTerrain(want ? { source: want, exaggeration: exag } : null); } catch (_) {}
+    }
+    leave(keep);   // after the terrain has let go of its hills
   };
+  const arrived = () => { ahead = null; };
+  map.on('moveend', arrived);
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
+  const onWay = () => arrive(keptCities());   // the ground comes on during the way in, the hills rise at its end
+  if (!streetTest) map.on('move', onWay);
   if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended
   updateTerrain();
 
@@ -577,19 +522,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     }).catch(() => { /* no credits file: nothing to show */ });
   }
   // The ships' makers are named where their ships lie (CC BY).
-  const fleets = streetTest ? CITIES.filter((c) => c.ships?.length) : [];
-  if (fleets.length) {
+  if (streetTest && CITIES.some((c) => c.ships?.length)) {
     fetch(`${SHIPS_URL}/credits.json`).then((r) => (r.ok ? r.json() : null)).then((credits) => {
-      for (const c of fleets) {
-        const id = `city-ships-${c.id}`, line = shipCredit(credits, c.ships.map((s) => s.model));
-        if (!line || map.getSource(id)) continue;
-        map.addSource(id, { type: 'geojson', attribution: line, data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c.ships[0].at } } });
-        map.addLayer({ id, type: 'circle', source: id, minzoom: RISE_FROM, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
-      }
+      shipCredits = credits;
+      for (const c of CITIES) if (packs.has(c.id)) creditShips(c);
     }).catch(() => { /* no credits file: nothing to show */ });
   }
   // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
-  const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
   // every town has its own table of house heights and near houses; the light, the haze and the pen are shared
   const ownUniforms = () => ({ ...cityUniforms, uNearFlags: { value: null }, uGroundY: { value: null } });
   const groundColours = (data) => { const s = styleOf(data.style); return s ? { ...s.ground, roof: s.far?.roofs?.[0] } : undefined; };
@@ -604,8 +543,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     fetch(planUrl).then((r) => r.json()).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: addStreetGround(map, data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) }) };
+      const st = { data, ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: null };
       streets.set(c.id, st);
+      if (packs.has(c.id)) layStreet(c, st);
       map.triggerRepaint();
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
       const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin], data.appia?.line ?? []);
@@ -1057,6 +997,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const hit = (point) => drawn.find((d) => Math.hypot(point.x - d.x, point.y - d.y) <= d.r);
   let flying = false;
 
+  // a town's ground comes on before the flight there, not in the middle of it
+  const headFor = (lm) => {
+    ahead = CITIES.find((c) => lm.lng >= c.bbox[0] && lm.lng <= c.bbox[2] && lm.lat >= c.bbox[1] && lm.lat <= c.bbox[3])?.id ?? null;
+    updateTerrain();
+  };
+
   const flyTo = (lm) => {
     // Lock the map for the flight, so a stray drag doesn't pull the class off course.
     const locked = HANDLERS.filter((n) => map[n]?.isEnabled?.());
@@ -1070,10 +1016,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const view = streetTest ? streetView(lm) : null;
     if (view) {
       // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
-      map.setVerticalFieldOfView(view.fov ?? 36.87);
+      map.setVerticalFieldOfView(view.fov ?? 36.87);   // (this ends a move too, so the heading is set after it)
+      headFor(lm);
       map.flyTo({ center: view.center, zoom: Math.min(viewZoom(view, map), map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
       return;
     }
+    headFor(lm);
     map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: FLY_MS, essential: true });
   };
 
@@ -1092,7 +1040,6 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   return {
     setYear(y) {
       year = Number(y);
-      cityLayers();
       updateTerrain();
       map.triggerRepaint();
     },
@@ -1108,8 +1055,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('zoomend', updateTerrain);
       map.off('zoom', updateTerrain);
       map.off('move', updateTerrain);
-      for (const st of streets.values()) if (st !== 'pending') st.removeGround?.();
-      try { if (terrainOn) map.setTerrain(null); } catch (_) {}
+      map.off('move', onWay);
+      map.off('moveend', arrived);
+      try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}
       scene.traverse((n) => { n.geometry?.dispose?.(); if (n.material !== inkMaterial) n.material?.dispose?.(); });

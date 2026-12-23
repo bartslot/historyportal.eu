@@ -316,6 +316,8 @@ export function cutOnce(source, maxzoom = source?.maxzoom) {
 }
 export const groundLayer = (layer) => (layer.minzoom > GROUND_TILE_ZOOM ? { ...layer, minzoom: GROUND_TILE_ZOOM } : layer);
 
+const washesOf = new WeakMap();   // a plan's painted washes, kept for when its ground is laid again
+
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
 function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
@@ -365,7 +367,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // 10 stacked rings showed their edges from high up as overlapping bands (Mac step 10), and following the hull they
   // left the plan's concave sides bare.
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
-  const washes = data.origin ? townWashImages(data, G.roof ?? ROOF[0]) : null;
+  if (data.origin && !washesOf.has(data)) washesOf.set(data, townWashImages(data, G.roof ?? ROOF[0]));
+  const washes = washesOf.get(data) ?? null;
   if (washes) {
     const [paper, roofwash] = washes;
     for (const [key, img, opacity] of [
