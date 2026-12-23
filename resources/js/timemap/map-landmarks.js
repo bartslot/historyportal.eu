@@ -73,6 +73,25 @@ const SHOW_FROM = 0;
 const FLY_ZOOM = 16.6;
 const FLY_PITCH = 55;
 const FLY_MS = 6000;
+/** How long a click on a town waits for its plan (plan.json, ~2.6 MB for Rome) before it sets off without it; it then turns
+ *  toward the plan's start view when the plan comes in (flyOnPlan). Bart 12-23: the first click on Rome flew to the old high
+ *  view, as the plan was fetched only once the town was in view (zoom 10), after the flight had picked its view. */
+export const PLAN_WAIT_MS = 300;
+
+/**
+ * Fly as soon as the view is known. The plan in within `ms`: `go(view)` once, with its view. Slower: `go(null)` at once (the
+ * flight sets off toward the landmark), then `retarget(view)` when the plan comes in with a view. Resolves to what happened.
+ * @param {Promise<any>} plan the town's plan.json
+ * @param {(data: any) => any} viewOf its start view (street-scene.js startView)
+ */
+export function flyOnPlan(plan, viewOf, { go, retarget, ms = PLAN_WAIT_MS, wait = (t) => new Promise((r) => setTimeout(r, t)) }) {
+  const view = Promise.resolve(plan).then((d) => viewOf(d) || null, () => null);
+  return Promise.race([view.then((v) => ({ v })), wait(ms).then(() => null)]).then((inTime) => {
+    if (inTime) { go(inTime.v); return 'in-time'; }
+    go(null);
+    return view.then((v) => { if (v) retarget(v); return v ? 'retargeted' : 'no-view'; });
+  });
+}
 const EARTH_CIRCUMFERENCE = 40_075_000;
 
 function smoothstep(a, b, x) {
@@ -553,6 +572,17 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // every town has its own table of house heights and near houses; the light, the haze and the pen are shared
   const ownUniforms = () => ({ ...cityUniforms, uNearFlags: { value: null }, uGroundY: { value: null } });
   const groundColours = (data) => { const s = styleOf(data.style); return s ? { ...s.ground, roof: s.far?.roofs?.[0] } : undefined; };
+  // Each town's plan is fetched once, by whichever wants it first: a hover or click on its landmark, or the town in view.
+  const plans = new Map();      // city id -> Promise of its plan.json
+  const planData = new Map();   // city id -> the plan, once in
+  const planOf = (c) => {
+    if (!plans.has(c.id)) {
+      const p = fetch(c.plan || c.street_m0).then((r) => r.json());
+      plans.set(c.id, p);
+      p.then((d) => { planData.set(c.id, d); }, () => { plans.delete(c.id); });
+    }
+    return plans.get(c.id);
+  };
   const streetFor = (c) => {
     const planUrl = c.plan || c.street_m0;
     if (!streetTest || !planUrl) return null;
@@ -562,7 +592,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     // step 15: the buildings the kit builds by code among the houses (the Colosseum) are built now, while the class is far
     // out, so their shaders are compiled ahead with the town's (precompile) instead of in the frame they first show
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
-    fetch(planUrl).then((r) => r.json()).then((data) => {
+    planOf(c).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
       const st = { data, ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: addStreetGround(map, data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) }) };
       streets.set(c.id, st);
@@ -690,11 +720,18 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     return st.group;
   };
   // Where "fly to" lands: the plan's start view among the roofs if it has one (startView), else the lesson's view.
+  const cityOf = (lm) => CITIES.find((o) => lm && lm.lng > o.bbox[0] && lm.lng < o.bbox[2] && lm.lat > o.bbox[1] && lm.lat < o.bbox[3]) || null;
+  // the town whose plan a flight to this landmark still has to wait for (none: its view is known now)
+  const planToWaitFor = (lm) => {
+    if (!streetTest || lm?.view) return null;
+    const c = cityOf(lm);
+    return c && (c.plan || c.street_m0) && !planData.has(c.id) ? c : null;
+  };
   const streetView = (lm) => {
     if (lm?.view) return lm.view;
-    const c = CITIES.find((o) => lm && lm.lng > o.bbox[0] && lm.lng < o.bbox[2] && lm.lat > o.bbox[1] && lm.lat < o.bbox[3]);
-    const st = c && streets.get(c.id);
-    return (st && st !== 'pending' && startView(st.data)) || c?.view || null;
+    const c = cityOf(lm);
+    const data = c && planData.get(c.id);
+    return (data && startView(data)) || c?.view || null;
   };
 
   // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
@@ -1000,25 +1037,75 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const movable = () => HANDLERS.some((n) => map[n]?.isEnabled?.());
   const hit = (point) => drawn.find((d) => Math.hypot(point.x - d.x, point.y - d.y) <= d.r);
   let flying = false;
+  let flight = 0;   // the current flight, so a plan that comes in after it ended (or after another click) is not flown to
+  const DEFAULT_FOV = 36.87;
+  const STREET_MS = 7000;
+  // the lens eased to its new width while the flight turns, rather than in one jump
+  const easeFov = (to, ms, alive) => {
+    const from = map.getVerticalFieldOfView?.() ?? DEFAULT_FOV, t0 = performance.now();
+    if (!Number.isFinite(from) || Math.abs(from - to) < 0.01) { map.setVerticalFieldOfView(to); return; }
+    const step = () => {
+      if (!alive()) return;
+      const t = Math.min(1, (performance.now() - t0) / ms);
+      map.setVerticalFieldOfView(from + (to - from) * smoothstep(0, 1, t));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const viewCamera = (view, duration) => ({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration, essential: true });
+
+  // a move by the class (a drag, a wheel), so a plan that comes in after the flight landed does not pull the map from under them
+  let touched = 0;
+  const onTouch = (e) => { if (e?.originalEvent) touched++; };
+  map.on('movestart', onTouch);
 
   const flyTo = (lm) => {
+    const me = ++flight, mine = touched;
+    let locked = [];
     // Lock the map for the flight, so a stray drag doesn't pull the class off course.
-    const locked = HANDLERS.filter((n) => map[n]?.isEnabled?.());
-    locked.forEach((n) => map[n].disable());
-    flying = true;
-    const unlock = () => {
+    const lock = () => {
+      locked = HANDLERS.filter((n) => map[n]?.isEnabled?.());
+      locked.forEach((n) => map[n].disable());
+      flying = true;
+    };
+    // the flight's own end: a change of lens is a moveend too (setVerticalFieldOfView), but not one with the camera at rest
+    const landed = () => {
+      if (map.isMoving()) return;
+      map.off('moveend', landed);
       flying = false;
       locked.forEach((n) => map[n]?.enable?.());
+      locked = [];
     };
-    map.once('moveend', unlock);
-    const view = streetTest ? streetView(lm) : null;
-    if (view) {
-      // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
-      map.setVerticalFieldOfView(view.fov ?? 36.87);
-      map.flyTo({ center: view.center, zoom: Math.min(view.zoom, map.getMaxZoom()), pitch: view.pitch, bearing: view.bearing, duration: 7000, essential: true });
-      return;
-    }
-    map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: FLY_MS, essential: true });
+    const go = (view) => {
+      if (flight !== me) return;
+      if (view) {
+        // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
+        map.setVerticalFieldOfView(view.fov ?? DEFAULT_FOV);
+        map.flyTo(viewCamera(view, STREET_MS));
+      } else {
+        map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: streetTest ? STREET_MS : FLY_MS, essential: true });
+      }
+      map.on('moveend', landed);
+    };
+    lock();
+    const town = planToWaitFor(lm);
+    if (!town) { go(streetTest ? streetView(lm) : null); return; }
+    // The town's plan is not in yet (a first click): wait for it a moment (PLAN_WAIT_MS), else set off toward the landmark at
+    // once and turn toward the plan's start view when it comes in, in the time the flight had left (a flight that has
+    // landed by then, with the map untouched since, flies on from where it stopped).
+    let setOff = 0;
+    flyOnPlan(planOf(town), startView, {
+      go: (view) => { setOff = performance.now(); go(view ?? town.view ?? null); },
+      retarget: (view) => {
+        if (flight !== me || touched !== mine) return;
+        const left = Math.max(2500, STREET_MS - (performance.now() - setOff));
+        if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
+        else lock();
+        map.flyTo(viewCamera(view, left));
+        map.on('moveend', landed);
+        easeFov(view.fov ?? DEFAULT_FOV, Math.min(1500, left), () => flight === me);
+      },
+    });
   };
 
   const onClick = (e) => {
@@ -1027,8 +1114,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (d && map.getZoom() < FLY_ZOOM - 0.5) flyTo(d.lm);
   };
   const onMove = (e) => {
-    const over = !flying && movable() && hit(e.point) && map.getZoom() < FLY_ZOOM - 0.5;
-    map.getCanvas().style.cursor = over ? 'pointer' : '';
+    const d = !flying && movable() && map.getZoom() < FLY_ZOOM - 0.5 ? hit(e.point) : null;
+    map.getCanvas().style.cursor = d ? 'pointer' : '';
+    // a hover fetches the town's plan ahead, so the click usually finds it in
+    const town = d && planToWaitFor(d.lm);
+    if (town) planOf(town);
   };
   map.on('click', onClick);
   map.on('mousemove', onMove);
@@ -1047,6 +1137,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     },
     destroy() {
       map.off('click', onClick);
+      map.off('movestart', onTouch);
       map.off('mousemove', onMove);
       map.off('moveend', updateTerrain);
       map.off('zoomend', updateTerrain);
