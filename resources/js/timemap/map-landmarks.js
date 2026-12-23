@@ -818,6 +818,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const far = new THREE.Vector4(cx + forward[0] * 60000, 0, cz + forward[1] * 60000, 1).applyMatrix4(camera.projectionMatrix);
         let hu = null;
         for (const part of horizon.children) {
+          part.userData.paint?.(styleOf(st.data.style)?.hills);
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;

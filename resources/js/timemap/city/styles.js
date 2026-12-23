@@ -10,6 +10,7 @@
 //                         steps: share of flat houses with an upper room, hip: share}
 //   jetty                metres every upper floor steps out over the street
 //   frame                {c, share}: timber framing on the upper floors
+//   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain)
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //   door                 {shape, w, h, c, frame}
 //   shop                 {shape, w, h, c, awning, share}: the street openings of a lot with shops
@@ -41,6 +42,7 @@ export const STYLES = {
     court: { share: 0.3, min: 200, floor: '#efe3c9', tree: 0.6 },
     extras: { balcony: 0.55, tower: 0.01 },
     far: { roof: 'tile', walls: ['#fbf0da', '#f3dfc0'], roofs: ['#e08d66', '#d98560'] },
+    hills: { near: '#b9c4a2', far: '#c9d3c6', rise: 0.45 },
     ground: { paving: '#f4ebdc', worn: '#fbf5ea', dirt: '#e7d6b6', garden: '#cbdcae', yard: '#e6d8b8' },
     trees: { cypress: 5, broadleaf: 4, olive: 1 },
   },
@@ -53,6 +55,7 @@ export const STYLES = {
     court: { share: 0.85, min: 95, floor: '#f1e6d2', tree: 0.8, tiled: true },
     extras: { mashrabiya: 0.12, tower: 0.05, pots: 0.3 },
     far: { roof: 'tile', walls: ['#fdfaf2', '#faf3e4'], roofs: ['#dda27a', '#cf9a7c'] },
+    hills: { near: '#a9b98a', far: '#bccab6', rise: 1.25 },
     ground: { paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
     trees: { orange: 4, palm: 3, cypress: 3, olive: 2 },
   },
@@ -66,6 +69,7 @@ export const STYLES = {
     shop: { shape: 'rect', w: 2.3, h: 1.9, c: '#75604e', awning: ['#a5b0a0', '#c98f7a', '#d9c69b'], share: 1 },
     extras: { stack: 0.95, dormer: 0.35 },
     far: { roof: 'tile', steep: true, walls: ['#f5ead2', '#ecdcc0'], roofs: ['#c9826a', '#8f98a6', '#b87763'] },
+    hills: { near: '#b6c49b', far: '#c8d3c2', rise: 0.4 },
     ground: { paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
     trees: { broadleaf: 7, poplar: 3 },
   },
@@ -79,6 +83,7 @@ export const STYLES = {
     court: { share: 0.5, min: 170, floor: '#f4e7c9', tree: 0.5 },
     extras: { balcony: 0.12, mat: 0.2 },
     far: { roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
+    hills: { near: '#d9ccaa', far: '#dcd8c8', rise: 0.12 },
     ground: { paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
     trees: { palm: 6, sycamore: 2, broadleaf: 1 },
   },
@@ -93,6 +98,7 @@ export const STYLES = {
     court: { share: 0.7, min: 130, floor: '#efdcb4', tree: 0.3 },
     extras: { windcatch: 0.55, mashrabiya: 0.75, mat: 0.25, pots: 0.15 },
     far: { roof: 'flat', walls: ['#f2d9ad', '#e6c491'], roofs: ['#ecd6ac', '#e6cc9d'] },
+    hills: { near: '#e3cda0', far: '#e6d9bd', rise: 0.75 },
     ground: { paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },
     trees: { palm: 7, sycamore: 3 },
   },
@@ -105,6 +111,7 @@ export const STYLES = {
     court: { share: 0.6, min: 120, floor: '#efdfc0', tree: 0.4 },
     extras: { cistern: 0.5, mat: 0.3, pots: 0.35 },
     far: { roof: 'flat', walls: ['#fcf5e6', '#f3dfb7'], roofs: ['#f3e3c6', '#efdab6'] },
+    hills: { near: '#b9bf98', far: '#c3cdc6', rise: 1.1 },
     ground: { paving: '#f3e5c9', worn: '#faf0db', dirt: '#e9d2a6', garden: '#c6d29c', yard: '#e9d5ae' },
     trees: { olive: 5, palm: 2, pine: 3 },
   },
@@ -117,6 +124,7 @@ export const STYLES = {
     court: { share: 0.95, min: 85, floor: '#f6e8ca', tree: 0.75, open: [0.46, 0.6] },
     extras: { mat: 0.15, windcatch: 0.05, dome: 0.03, pots: 0.4, beams: 0.35 },
     far: { roof: 'flat', walls: ['#f5dfb8', '#efd0a0'], roofs: ['#f7e9cb', '#f3e2bf'] },
+    hills: { near: '#d6cfa6', far: '#ddd8c2', rise: 0.1 },
     ground: { paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba' },
     trees: { palm: 9, broadleaf: 1 },
   },
@@ -129,6 +137,7 @@ export const STYLES = {
     court: { share: 0.95, min: 80, floor: '#f7e6c8', tree: 0.35, open: [0.44, 0.58] },
     extras: { saw: 0.35, beams: 0.5, mat: 0.45, pots: 0.35 },
     far: { roof: 'flat', walls: ['#f6dcb6', '#f0c79a'], roofs: ['#f8e6c6', '#f5dfb9'] },
+    hills: { near: '#d6cfa6', far: '#ddd8c2', rise: 0.1 },
     ground: { paving: '#fbf0dc', worn: '#fff8ea', dirt: '#f0dbb6', garden: '#bfd094', yard: '#efd9b2' },
     trees: { palm: 9, tamarisk: 2 },
   },
@@ -141,6 +150,7 @@ export const STYLES = {
     court: { share: 0.9, min: 100, floor: '#efdcb6', tree: 0.7, pool: '#9cc7cf' },
     extras: { dome: 0.75, badgir: 0.06, loggia: 0.25 },
     far: { roof: 'flat', domes: true, walls: ['#efd3a4', '#e4c08b'], roofs: ['#ecd4a7', '#e7cb99'] },
+    hills: { near: '#d2b893', far: '#d9cbbb', rise: 1.7 },
     ground: { paving: '#f2dfba', worn: '#f8ebcf', dirt: '#e8d0a0', garden: '#bfd298', yard: '#e7cf9f' },
     trees: { plane: 6, poplar: 5, cypress: 2 },
   },
@@ -154,6 +164,7 @@ export const STYLES = {
     court: { share: 0.2, min: 260, floor: '#eee3d2', tree: 0.25 },
     extras: { funnel: 0.95, altana: 0.2, balcony: 0.12, loggia: 0.35 },
     far: { roof: 'tile', walls: ['#efb9a0', '#f3cbb0'], roofs: ['#dd8f6c', '#e39e7c'] },
+    hills: { near: '#c5cfc0', far: '#cfd9dc', rise: 0.35 },
     ground: { paving: '#f3e9da', worn: '#faf4e9', dirt: '#e8dcc4', garden: '#c5d6a8', yard: '#e9dcc4' },
     trees: { broadleaf: 2, cypress: 1 },
   },
@@ -167,6 +178,7 @@ export const STYLES = {
     court: { share: 0.3, min: 300, floor: '#efe0c0', tree: 0.3 },
     extras: { tower: 0.06, loggia: 0.2, stack: 0.4 },
     far: { roof: 'tile', walls: ['#f0d39d', '#e9c78c'], roofs: ['#d98d66', '#df9b75'] },
+    hills: { near: '#a9bb8b', far: '#bccbb8', rise: 1.4 },
     ground: { paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
     trees: { cypress: 5, olive: 4, broadleaf: 1 },
   },
@@ -180,6 +192,7 @@ export const STYLES = {
     court: { share: 0.7, min: 120, floor: '#f1e4c8', tree: 0.15 },
     extras: { badgir: 0.45, mat: 0.45, beams: 0.35, pots: 0.2 },
     far: { roof: 'flat', walls: ['#fcf6ea', '#f0dfc4'], roofs: ['#f3e6cc', '#efdfc0'] },
+    hills: { near: '#d9a78a', far: '#e4c6ab', rise: 0.9 },
     ground: { paving: '#f4e6cb', worn: '#faf0dc', dirt: '#ecd4ac', garden: '#d5d3a4', yard: '#ebd5b0' },
     trees: { palm: 1 },
   },
