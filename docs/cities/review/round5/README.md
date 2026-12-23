@@ -15,7 +15,7 @@ Headless Brave, 1920x1080, muted, one page at a time. All views were shot at `6d
 | Carthage | 6 | 6 | `6ddd54dea` | [picture](carthage-brave.webp) | [side by side](side-by-side/carthage.webp) |
 | Baghdad | 6 | 6 | `6ddd54dea` | [picture](baghdad-brave.webp) | [side by side](side-by-side/baghdad.webp) |
 | Babylon | 7 | 7 | `6ddd54dea` | [picture](babylon-brave.webp) | [side by side](side-by-side/babylon.webp) |
-| Isfahan | 7 | pending | `6ddd54dea` | [picture](isfahan-brave.webp) | [side by side](side-by-side/isfahan.webp) |
+| Isfahan | 7 | not scored, 7 in [round 7](../round7/report.md) | `6ddd54dea` | [picture](isfahan-brave.webp) | [side by side](side-by-side/isfahan.webp) |
 
 There are 12 side-by-sides, because there are 12 references (none for Rome). The button bar is cropped off our half.
 
