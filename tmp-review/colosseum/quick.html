@@ -6,6 +6,7 @@ import { buildStreetScene } from '../../resources/js/timemap/city/street-scene.j
 import { createCityUniforms, fadeRanges } from '../../resources/js/timemap/city/wash-material.js'
 import { loadPlants } from '../../resources/js/timemap/city/plants.js'
 import { styleOf } from '../../resources/js/timemap/city/styles.js'
+import { addShips } from '../../resources/js/timemap/city/ships.js'
 import catalogue from '../../resources/js/timemap/landmarks.json'
 const q = new URLSearchParams(location.search), id = q.get('city'), c = catalogue.cities.find((o) => o.id === id)
 const W = innerWidth, H = innerHeight
@@ -14,6 +15,7 @@ const uniforms = createCityUniforms()
 const G = 5
 const group = buildStreetScene(data, () => G, { uniforms, water, groundFar: () => G })
 const local = group.userData.local
+await addShips(group, c.ships, () => G)
 const scene = new THREE.Scene(); scene.add(new THREE.AmbientLight(0xffffff, 1.9)); const sun = new THREE.DirectionalLight(0xfff3d6, 1.6); sun.position.set(-.6, 1, -.5); scene.add(sun)
 const S = styleOf(data.style)?.ground || {}
 const flat = (g, col, y) => { for (const p of !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) { if (!p[0]?.length) continue
@@ -38,7 +40,7 @@ u.uPx.value = (1.5 + .5 * s(17.5, 19, z)) * (.27 + .73 * s(14.5, 17.5, z)) * (1 
 scene.add(ground, group)
 const t0 = performance.now()
 for (let i = 0; i < 400; i++) { group.userData.updateNear({ eye: [cam.position.x, cam.position.z], forward: f, ahead: back * .6, enabled: z >= 16.5, budget: 200 }); if (!group.userData.nearPending) break }
-for (const n of ['ink', 'ink-near', 'ink-back']) { const k = group.getObjectByName(n); if (k) k.material.uniforms.uOpacity.value = .3 + .6 * s(14.8, 17.5, z) }
+for (const n of ['ink', 'ink-near', 'ink-back', 'ink-ships']) { const k = group.getObjectByName(n); if (k) k.material.uniforms.uOpacity.value = .3 + .6 * s(14.8, 17.5, z) }
 group.updateMatrixWorld(true); group.userData.cull(M, z >= 17, z < 15.5, true)
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor('#dcebf2'); r.render(scene, camera)
 window.__done = { calls: r.info.render.calls, tris: r.info.render.triangles, ms: performance.now() - t0, eye: cam.position.y }

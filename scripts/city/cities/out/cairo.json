@@ -1,0 +1,240 @@
+{
+ "id": "cairo",
+ "name": "Cairo",
+ "year": 1340,
+ "bbox": [
+  31.2441,
+  30.0255,
+  31.2771,
+  30.0625
+ ],
+ "sea": null,
+ "river": null,
+ "terrain": {
+  "smooth_m": 85
+ },
+ "view": {
+  "center": [
+   31.2615769,
+   30.0503504
+  ],
+  "zoom": 19.05,
+  "pitch": 79.5,
+  "bearing": 199
+ },
+ "signs": [
+  {
+   "id": "cairo-qalawun",
+   "name": "Sultan Qalawun's minaret",
+   "lng": 31.2608103,
+   "lat": 30.0494447,
+   "bearing": 22.0,
+   "length_m": 68,
+   "from": 1285,
+   "to": null,
+   "city_look": {
+    "parts": [
+     {
+      "t": "box",
+      "a": 0,
+      "b": 24,
+      "la": 66,
+      "lb": 18,
+      "y0": 0,
+      "y1": 20,
+      "merlon": "step",
+      "pilasters": {
+       "step": 6.6,
+       "w": 1.6,
+       "d": 0.8
+      },
+      "win": [
+       {
+        "w": 1.6,
+        "h": 3,
+        "step": 6.6,
+        "y": 2.4,
+        "shape": "rect"
+       },
+       {
+        "w": 1.8,
+        "h": 4.4,
+        "step": 6.6,
+        "y": 9.5,
+        "shape": "pointed"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 19,
+      "b": 0,
+      "la": 28,
+      "lb": 30,
+      "y0": 0,
+      "y1": 19,
+      "merlon": "step",
+      "win": {
+       "w": 1.5,
+       "h": 4,
+       "step": 5,
+       "y": 10,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 19,
+      "r": 10.5,
+      "n": 8,
+      "y0": 19,
+      "y1": 26,
+      "c": "#f9ead0",
+      "win": {
+       "w": 1.6,
+       "h": 3.6,
+       "step": 9,
+       "y": 20.6,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "dome",
+      "a": 19,
+      "r": 10.2,
+      "y0": 26,
+      "h": 12,
+      "n": 16,
+      "m": 6,
+      "shape": "pointed",
+      "ribs": 8,
+      "c": "#f9ead0",
+      "finial": 2.4
+     },
+     {
+      "t": "box",
+      "a": -18,
+      "b": -6,
+      "la": 30,
+      "lb": 14,
+      "y0": 0,
+      "y1": 15,
+      "merlon": "step"
+     },
+     {
+      "t": "box",
+      "a": -3,
+      "b": -22,
+      "la": 60,
+      "lb": 12,
+      "y0": 0,
+      "y1": 13,
+      "merlon": "step",
+      "win": {
+       "w": 1.4,
+       "h": 3,
+       "step": 6,
+       "y": 6,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "iwan",
+      "a": -4,
+      "b": 33.3,
+      "la": 6,
+      "lb": 1.4,
+      "y0": 0,
+      "y1": 15,
+      "w": 3.4,
+      "h": 9.5,
+      "face": [
+       2,
+       0
+      ],
+      "frame": "#fbf3e2",
+      "fw": 0.7
+     },
+     {
+      "t": "box",
+      "a": 28,
+      "b": 22,
+      "la": 8.4,
+      "lb": 8.4,
+      "y0": 0,
+      "y1": 41.04,
+      "c": "#f9ead0",
+      "merlon": "step",
+      "win": [
+       {
+        "w": 1.092,
+        "h": 2.6,
+        "step": 2.688,
+        "y": [
+         17.099999999999998,
+         29.64
+        ],
+        "shape": "horseshoe"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 28,
+      "b": 22,
+      "la": 7,
+      "lb": 7,
+      "y0": 41,
+      "y1": 48,
+      "c": "#f9ead0",
+      "win": {
+       "w": 1.1,
+       "h": 3,
+       "step": 3,
+       "y": 43,
+       "shape": "horseshoe"
+      },
+      "merlon": "step"
+     },
+     {
+      "t": "cyl",
+      "a": 28,
+      "b": 22,
+      "r": 2.8,
+      "n": 10,
+      "y0": 48,
+      "y1": 54.5,
+      "c": "#f9ead0"
+     },
+     {
+      "t": "dome",
+      "a": 28,
+      "b": 22,
+      "r": 2.8,
+      "y0": 54.5,
+      "h": 3.6,
+      "n": 8,
+      "m": 3,
+      "shape": "bulb",
+      "ribs": 4,
+      "c": "#f9ead0",
+      "finial": 1.8
+     }
+    ],
+    "heightScale": 1.1,
+    "c": "#f0d5a6"
+   },
+   "accuracy": "",
+   "view": {
+    "center": [
+     31.2615769,
+     30.0503504
+    ],
+    "zoom": 19.05,
+    "pitch": 79.5,
+    "bearing": 199
+   }
+  }
+ ],
+ "ships": []
+}

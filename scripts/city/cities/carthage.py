@@ -1,0 +1,109 @@
+"""Carthage about 150 BC, on the eve of the last war with Rome: from the slope of the Byrsa down to the round war harbour.
+
+The two harbours are the lagoons that are still there; their old size (the round basin about 325 m across, the Admiral's island
+about 125 m, ship sheds for some 170 ships round it and 30 on the island) is after H. Hurst's excavation and Appian (Libyca 96),
+who also gives the houses of up to six storeys on the streets up to the Byrsa. The temple of Eshmun with its long stair stood on
+that hill; its form is a guess in a Punic manner. Street grid by the sea after F. Rakob. Houses are invented by rule. Nothing
+Roman: no baths, no arena, no tiled roofs."""
+import math
+
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+from common import City, circle, colonnade, court_palace, polys, rect, shifted
+
+C = City('carthage', 'Carthage', -150, (10.3252, 36.8495), pad=(0.0215, 0.0165), seed=61)
+C.terrain = dict(smooth_m=75)
+C.credits = 'Harbours after H. Hurst and Appian, streets after F. Rakob; houses invented. Coast © OpenStreetMap contributors, Overture Maps. Ground: Mapzen Terrain Tiles.'
+C.source = dict(basis='excavations, Appian', certain='the two harbours, the Byrsa, the shore grid', invented='houses, the temple, wall towers')
+WHITE, PALE, OCHRE, RED, ROOF = '#fdf6e8', '#fbeed6', '#f1d6a4', '#d99477', '#f3dfbb'
+sea = unary_union([p for p in polys(C.osm_water()) if p.area > 90000])
+hx, hy = C.m(10.32585, 36.84545)
+R, RI = 162, 62
+HB = 196.0                                            # the way out: from the round basin to the long one and the sea
+d = lambda r, b: (hx + math.sin(math.radians(b)) * r, hy + math.cos(math.radians(b)) * r)
+lx, ly = d(R + 34 + 200, HB)
+long_ = rect(lx, ly, 400, 132, HB)
+ways = [LineString([d(R - 6, HB), d(R + 40, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
+basin = circle(hx, hy, R, 90).difference(circle(hx, hy, RI, 60))
+C.sea = unary_union([sea, basin, long_] + ways).buffer(0)
+C.sea = C.sea.difference(LineString([d(RI - 8, HB + 180), d(R + 8, HB + 180)]).buffer(4, cap_style=2))   # the causeway to the island
+
+# ---- the war harbour: sheds round the ring and on the island, two columns before each
+def sheds(name, r0, r1, a0, a1, n, out):
+    parts, m = [], (r0 + r1) / 2
+    for k in range(n):
+        t = a0 + (a1 - a0) * (k + 0.5) / n
+        w = math.radians((a1 - a0) / n) * min(r0, r1)
+        x, y = math.cos(math.radians(t)), math.sin(math.radians(t))
+        parts.append(dict(t='box', a=round(m * x, 2), b=round(m * y, 2), la=round(abs(r1 - r0), 2), lb=round(w * 0.97, 2), turn=round(t, 2), y0=4.4, y1=5.2, c=PALE, roof='gable', rise=1.9, rc=ROOF, tiled=False, over=0.1))
+        e = r0 if out else r1                         # the open end is towards the water
+        for s in (-1, 1):
+            q = math.radians(t) + s * w * 0.4 / e
+            parts.append(dict(t='cyl', a=round((e + (1 if out else -1)) * math.cos(q), 2), b=round((e + (1 if out else -1)) * math.sin(q), 2), r=0.5, n=6, y0=0, y1=4.4, c=WHITE))
+        b = r1 if out else r0 + 1
+        parts.append(dict(t='box', a=round((b - 0.6) * x, 2), b=round((b - 0.6) * y, 2), la=1.2, lb=round(math.radians((a1 - a0) / n) * b, 2), turn=round(t, 2), y0=0, y1=4.6, c=OCHRE))
+    ring = lambda r, x0, x1, z=14: [(hx + math.sin(math.radians(x0 + (x1 - x0) * i / z)) * r, hy + math.cos(math.radians(x0 + (x1 - x0) * i / z)) * r) for i in range(z + 1)]
+    lo, hi = min(r0, r1) - 0.5, max(r0, r1) + 0.5
+    C.mark(name, (hx, hy), 0, parts, 8, c=PALE, on='zero', outline=Polygon(ring(lo, a0, a1) + ring(hi, a0, a1)[::-1]))
+
+
+gap = 6
+span = (360 - 2 * gap) / 8
+for k in range(8):                                    # 160 sheds round the basin, drawn two ships to a roof
+    g = HB + gap + span * k + (0 if k < 4 else 0)
+    a, b = g + 0.4, g + span - 0.4
+    if a - HB < 180 < b - HB:                         # leave the causeway open
+        sheds(f'Ship sheds {k + 1}a', R + 2, R + 36, a, HB + 178, max(2, round(10 * (HB + 178 - a) / span)), True)
+        sheds(f'Ship sheds {k + 1}b', R + 2, R + 36, HB + 182, b, max(2, round(10 * (b - HB - 182) / span)), True)
+    else:
+        sheds(f'Ship sheds {k + 1}', R + 2, R + 36, a, b, 10, True)
+for k, (a, b) in enumerate(((HB + 14, HB + 166), (HB + 194, HB + 346))):
+    sheds(f'Island sheds {k + 1}', RI - 32, RI - 3, a, b, 8, False)
+C.mark("The Admiral's house", (hx, hy), HB, [dict(t='cyl', r=16, n=8, y0=0, y1=10, c=WHITE, win=dict(w=1.4, h=2.4, step=5, y=[2, 6], shape='rect')), dict(t='cyl', r=9, n=8, y0=10, y1=17, c=PALE, win=dict(w=1.2, h=2.2, step=5, y=12, shape='rect')), dict(t='cyl', r=9.8, n=8, y0=17, y1=18.4, c=WHITE, merlon='step')], 19, c=WHITE, on='zero')
+wall = LineString([d(R + 44, HB + 14 + (332) * i / 36) for i in range(37)])
+C.wall_line('Harbour wall', wall, 8, 3, None, 'step', seg=180, c=OCHRE)
+for s in (-1, 1):
+    x, y = lx + math.cos(math.radians(HB)) * s * 82, ly - math.sin(math.radians(HB)) * s * 82
+    C.mark(f'Merchant quay store {(s + 3) // 2}', (x, y), HB, [dict(t='box', a=-138 + 46 * k, la=42, lb=16, y0=0, y1=7 + k % 2, c=WHITE if k % 2 else OCHRE, win=dict(w=1.4, h=2.2, step=5, y=0.2, shape='rect')) for k in range(7)], 9, c=WHITE, on='zero')
+
+# ---- the Byrsa: the temple of Eshmun over its stair, the citadel wall
+bx, by = C.m(10.32335, 36.85330)
+BB = math.degrees(math.atan2(hx - bx, hy - by)) % 360
+em = [dict(t='box', la=58, lb=40, y0=0, y1=6, c=PALE), dict(t='stairs', a=50, la=-42, lb=15, y0=0, y1=6, n=16, c=WHITE)]
+em += [dict(t='box', a=-6, la=34, lb=19, y0=6, y1=17, c=WHITE, merlon='step'), dict(t='box', a=-6, la=35.4, lb=20.4, y0=15.6, y1=17.2, c=RED, merlon='step'), dict(t='iwan', a=11.6, la=1.6, lb=17, y0=6, y1=15.6, w=4, h=7, shape='rect', face=[1], frame=RED, fw=0.7, c=WHITE)]
+em += [dict(t='cyl', a=17.5, b=s * 6.5, r=1.05, n=10, y0=6, y1=17.6, c=PALE) for s in (-1, 1)] + [dict(t='box', a=17.5, b=s * 6.5, la=2.7, lb=2.7, y0=17.6, y1=18.8, c=RED) for s in (-1, 1)]
+C.mark('Temple of Eshmun', (bx, by), BB, em, 19, c=WHITE, on='low')
+C.wall_line('Byrsa wall', LineString([(bx + 128 * math.cos(math.radians(q)), by + 92 * math.sin(math.radians(q))) for q in range(-62, 243, 12)]), 11, 5, dict(every=44, size=11, h=16), 'step', seg=170, c=OCHRE)
+
+# ---- the sea wall
+shore = sea.buffer(15).boundary.simplify(8).intersection(box(-120, -560, 900, 900))
+main = max(polys(C.frame.difference(C.sea)), key=lambda p: p.area)
+C.wall_line('Sea wall', shore.intersection(main.buffer(-3)), 12, 5, dict(every=55, size=11, h=16), 'step', seg=220, c=OCHRE)
+
+# ---- streets
+gb = 31.0                                             # the shore grid of the Punic town
+town = Polygon([(bx - 270, by - 20), (bx - 150, by + 190), (bx + 190, by + 190), (620, 330), (520, -20), (330, -330), (240, -520), (-20, -520), (-190, -330), (bx - 240, by - 260)])
+town = town.intersection(main).difference(C.sea.buffer(22)).difference(circle(hx, hy, R + 50)).difference(long_.buffer(26)).difference(Polygon([(bx + 120 * math.cos(math.radians(q)), by + 84 * math.sin(math.radians(q))) for q in range(0, 360, 15)]))
+foot = (hx + math.sin(math.radians(BB + 180)) * (R + 58), hy + math.cos(math.radians(BB + 180)) * (R + 58))
+top = (bx + math.sin(math.radians(BB)) * 76, by + math.cos(math.radians(BB)) * 76)
+C.street([top, foot], 'main', 9)
+sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
+C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
+for s in (-1, 1):
+    C.street([(top[0] + s * 26, top[1] - 14), ((top[0] + foot[0]) / 2 + s * 105, (top[1] + foot[1]) / 2 + 20), (foot[0] + s * 150, foot[1] + 66)], 'street', 6)
+low = town.intersection(box(60, -700, 900, 260))
+C.grid(low, gb, 78, 52, w=5.2, off=(200, 0), jitter=3)
+C.quarters(town, 2300, w=3.4, tilt=6, dead_ends=0.1)
+C.add(town, kind='extent')
+C.block(LineString([top, foot]).buffer(110), floors_min=3, floors_max=6, shops=True)
+C.block(town, floors_min=1, floors_max=3, shops=False)
+C.lot_scale = [1.05, 0.95, 0.4]
+C.trees = dict(olive=5, palm=2, pine=3)
+g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
+C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
+mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
+C.view(mid(0.86), None, bearing=BB, zoom=17.75, pitch=66, name='hero')
+C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)
+C.sign('carthage-harbour', 'The round war harbour', (hx, hy), HB, [dict(t='wall', pts=[[60 * math.cos(k * math.pi / 8), 60 * math.sin(k * math.pi / 8)] for k in range(1, 16)], h=14, w=16), dict(t='cyl', r=24, n=12, y0=0, y1=10), dict(t='cyl', r=10, n=8, y0=10, y1=34, merlon='step')], 136, -200, -146, c=WHITE, view=None, tall=1.0, note='A sign, not to scale.')
+C.write()

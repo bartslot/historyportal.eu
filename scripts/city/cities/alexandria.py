@@ -1,0 +1,96 @@
+"""Alexandria about AD 100: a straight street down to the Great Harbour, the Pharos across the water.
+
+Almost nothing of it is above ground. The direction of the streets (the Canopic Way lies at about 65 degrees) and the wide
+main streets are after Mahmud el-Falaki's survey (1866); the Pharos stood where the fort of Qaitbay is, its three storeys after
+H. Thiersch, Pharos (1909): about 100 m high, how high exactly nobody knows. The island was tied to the town by the
+Heptastadion, the causeway that has since silted up into the neck of the modern town, so the two harbours are opened again
+here. The Caesareum with its two obelisks (now in London and New York) stood near today's Ramleh station; the hill of Pan is
+Kom el-Dikka; the Serapeum stood where "Pompey's Pillar" stands (that column is later, 298). Houses are invented by rule."""
+import math
+
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+from common import City, basilica, circle, colonnade, court_palace, polys, portico, rect, temple
+
+C = City('alexandria', 'Alexandria', 100, (29.8960, 31.2010), pad=(0.0345, 0.0245), seed=53)
+C.terrain = dict(smooth_m=110, level=5, keep=0.55)
+C.credits = 'Plan after Mahmud el-Falaki (1866), the Pharos after H. Thiersch (1909); houses invented. Coast © OpenStreetMap contributors, Overture Maps. Ground: Mapzen Terrain Tiles.'
+C.source = dict(basis='surveys of 1866, descriptions, finds', certain='the Pharos, the causeway, direction of the streets', invented='houses, forms of most buildings')
+STONE, PALE, WARM, TILE = '#fbf0d9', '#fffaf0', '#f3e0ba', '#e79a72'
+sea = unary_union([p for p in polys(C.osm_water()) if p.area > 90000])
+neck = Polygon([C.m(*p) for p in ((29.8835, 31.1930), (29.8905, 31.1965), (29.9005, 31.2005), (29.9030, 31.2030), (29.8925, 31.2100), (29.8868, 31.2098), (29.8790, 31.2050), (29.8700, 31.2012), (29.8740, 31.1960))])
+D = 65.25
+h0, h1 = C.m(29.8915, 31.1955), C.m(29.8806, 31.2075)
+dyke = LineString([h0, h1]).buffer(17, cap_style=2)
+C.sea = unary_union([sea, neck]).difference(dyke).buffer(3).buffer(-3)
+C.sea = unary_union([p for p in polys(C.sea) if p.area > 90000]).buffer(0)
+
+# ---- the Pharos
+F = C.m(29.88542, 31.21375)
+pw = dict(w=1.6, h=2.8, step=6, y=[14, 26, 38], shape='rect')
+pha = [dict(t='box', la=104, lb=104, y0=0, y1=7, c=WARM, merlon='square'), dict(t='box', la=31, lb=31, y0=7, y1=61, c=PALE, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=PALE, merlon='square'),
+       dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=PALE, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=PALE),
+       dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=PALE)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
+pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='cyl', r=0.9, n=6, y0=110, y1=115.4, c='#c9a35c')]
+pha += [dict(t='stairs', a=0, b=0, la=0.1, lb=0.1, y0=0, y1=0.1)][:0]
+C.mark('The Pharos', F, D - 90, pha, 115, c=PALE, on='high')
+
+# ---- the harbour front: the Caesareum and its obelisks
+cb = D - 90
+S = lambda a, b: (math.sin(math.radians(cb)) * a + math.cos(math.radians(cb)) * b, math.cos(math.radians(cb)) * a - math.sin(math.radians(cb)) * b)   # a towards the harbour, b along the shore eastwards
+zx, zy = C.m(29.9002, 31.1996)
+at = lambda a, b: (zx + S(a, b)[0], zy + S(a, b)[1])
+C.mark('Caesareum', at(-62, 60), cb, temple(46, 25, 12, PALE, TILE, 3.2, (6, 11), 0.95), 22, c=PALE, on='low')
+C.mark('Caesareum court west', at(-62, 31), cb, portico(86, -1, PALE, TILE, 7, 7), 10, c=PALE, on='low')
+C.mark('Caesareum court east', at(-62, 89), cb, portico(86, 1, PALE, TILE, 7, 7), 10, c=PALE, on='low')
+for k, b in enumerate((49, 71)):
+    C.mark(f'Obelisk {k + 1}', at(-24, b), cb, [dict(t='box', la=4.4, lb=4.4, y0=0, y1=2.4, c=PALE), dict(t='cyl', r=1.65, r1=1.1, n=4, turn=45, y0=2.4, y1=22, c='#e6b392'), dict(t='cone', r=1.1, y0=22, h=1.9, n=4, c='#d9b765')], 24, c='#e6b392', on='low')
+C.square(Polygon([at(-22, 20), at(-22, 100), at(-108, 100), at(-108, 20)]), 'Caesareum court')
+for k in range(4):
+    C.mark(f'Harbour store {k + 1}', at(-22, -190 + k * 42), cb, [dict(t='box', b=s * 9, la=30, lb=18, y0=0, y1=8, c=WARM, roof='gable', rise=3.6, rc=TILE, win=dict(w=1.2, h=1.4, step=5, y=5, shape='rect')) for s in (-1, 1)], 12, c=WARM, on='low')
+
+# ---- the straight streets
+town = Polygon([at(-14, -330), at(-14, 330), at(-700, 330), at(-700, -330)]).difference(C.sea.buffer(9))
+W0 = 0
+C.street([at(20, W0), at(-720, W0)], 'main', 14)
+CAN = -420
+C.street([at(CAN, -340), at(CAN, 340)], 'main', 24)
+for k in range(6):                                    # porticoes on both sides of the Canopic Way
+    for s in (-1, 1):
+        b = -285 + k * 104 + (14 if k > 2 else 0)
+        if abs(b) < 46:
+            continue
+        C.mark(f'Canopic portico {k * 2 + (s > 0) + 1}', at(CAN + s * 16.5, b), D, portico(88, -s, PALE, TILE, 6, 6.6), 10, c=PALE, on='low')
+for k in range(5):
+    for s in (-1, 1):
+        a = -60 - k * 66
+        C.mark(f'Harbour street portico {k * 2 + (s > 0) + 1}', at(a, s * 11), cb, portico(58, s, PALE, TILE, 5.2, 5.8), 9, c=PALE, on='low')
+C.mark('Four-way arch', at(CAN, 0), cb, [dict(t='box', a=i * 7, b=j * 7, la=5, lb=5, y0=0, y1=10.4) for i in (-1, 1) for j in (-1, 1)] + [dict(t='box', la=20, lb=20, y0=10.4, y1=15, roof='pyramid', rise=3, rc=TILE)], 18, c=PALE, on='low')
+C.mark('Gymnasium', at(CAN - 74, 160), D, court_palace(190, 86, 9, 1, 1, 13, STONE, None, dict(w=1.6, h=3.6, step=4.4, y=3, shape='rect')), 9, c=STONE, on='low')
+C.mark('Theatre of the harbour', at(-190, 270), cb, [dict(t='cyl', a=0, r=44, n=20, y0=0, y1=16, c=STONE, win=dict(w=3.2, h=6, step=9, y=[1, 8.6]))], 17, c=STONE, on='low')
+px, py = C.m(29.90385, 31.19540)
+C.mark('Hill of Pan', (px, py), 0, [dict(t='cone', r=34, y0=0, h=19, n=14, c='#e3d3a4'), dict(t='cyl', r=6, n=12, y0=16, y1=22, c=PALE), dict(t='cone', r=6.6, y0=22, h=3, n=12, c=TILE)], 25, c='#e3d3a4', on='low')
+sx, sy = C.m(29.89650, 31.18250)
+C.mark('Serapeum', (sx, sy), cb, [dict(t='box', la=164, lb=78, y0=0, y1=8, c=WARM)] + [dict(q, y0=q.get('y0', 0) + 8, y1=q['y1'] + 8) for q in temple(44, 22, 12, PALE, TILE, 2.4, (6, 11), 0.9)] + [colonnade(-78, s * 36, 78, s * 36, 15, 34, PALE, 0.5, 8, 1) for s in (-1, 1)], 30, c=PALE, on='low')
+C.grid(town, D, 74, 92, w=6.5, off=at(CAN, 0), jitter=0)
+C.quarters(town, 3400, w=3.6, tilt=1.5, dead_ends=0)
+C.add(town, kind='extent')
+C.block(LineString([at(-8, 0), at(-720, 0)]).buffer(40), floors_min=2, floors_max=3, shops=True)
+C.block(town, floors_min=1, floors_max=3, shops=False)
+# the village on the island and the causeway to it
+isle = max((p for p in polys(C.frame.difference(C.sea)) if p.distance(Point(F)) < 60 or p.contains(Point(F))), key=lambda p: p.area)
+C.street([h0, h1], 'main', 14)
+for s in (-1, 1):
+    C.wall_line('Causeway parapet', LineString([h0, h1]).parallel_offset(14, 'left' if s < 0 else 'right'), 3, 2, None, None, seg=260, c=PALE)
+C.row([at(-13, b) for b in (-320, -10)], 26, 'palm', 12, 2)
+C.row([at(-13, b) for b in (14, 320)], 26, 'palm', 12, 2)
+C.garden(Polygon([at(CAN - 30, 60), at(CAN - 30, 118), at(CAN - 118, 118), at(CAN - 118, 60)]).buffer(-6), 'garden of the gymnasium')
+C.lot_scale = [1.4, 1.15, 0.5]
+C.trees = dict(palm=6, sycamore=2, broadleaf=1)
+sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
+C.ships = [sh(70, 40, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(46, 150, 65), sh(44, -120, 245), sh(900, -220, 330)]
+C.view(at(-150, -8), None, bearing=cb % 360 - 5, zoom=19.35, pitch=79.6, fov=27, name='hero')
+C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
+C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
+C.write()

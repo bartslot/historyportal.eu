@@ -16,6 +16,7 @@ import { createHorizonHills, createClouds } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
+import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -520,6 +521,18 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.addLayer({ id: 'city-kit-credit', type: 'circle', source: 'city-kit-credit', minzoom: NEAR_RING_ZOOM - 1.5, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
     }).catch(() => { /* no credits file: nothing to show */ });
   }
+  // The ships' makers are named where their ships lie (CC BY).
+  const fleets = streetTest ? CITIES.filter((c) => c.ships?.length) : [];
+  if (fleets.length) {
+    fetch(`${SHIPS_URL}/credits.json`).then((r) => (r.ok ? r.json() : null)).then((credits) => {
+      for (const c of fleets) {
+        const id = `city-ships-${c.id}`, line = shipCredit(credits, c.ships.map((s) => s.model));
+        if (!line || map.getSource(id)) continue;
+        map.addSource(id, { type: 'geojson', attribution: line, data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c.ships[0].at } } });
+        map.addLayer({ id, type: 'circle', source: id, minzoom: RISE_FROM, paint: { 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-radius': 1 } });
+      }
+    }).catch(() => { /* no credits file: nothing to show */ });
+  }
   // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
   const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
   // every town has its own table of house heights and near houses; the light, the haze and the pen are shared
@@ -536,7 +549,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     fetch(planUrl).then((r) => r.json()).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: addStreetGround(map, data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) }) };
+      const st = { data, ships: c.ships, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: addStreetGround(map, data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) }) };
       streets.set(c.id, st);
       map.triggerRepaint();
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
@@ -575,6 +588,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.retry = false;
     st.group.visible = false;
     scene.add(st.group);
+    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) { compiledFor = -1; map.triggerRepaint(); } });
     map.triggerRepaint();
     return true;
   };
@@ -796,7 +810,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }
         group.userData.updateNear(nearView);
         if (group.userData.nearPending) map.triggerRepaint();   // the ring's houses are still being built: another frame
-        for (const name of ['ink', 'ink-near', 'ink-back']) {
+        for (const name of ['ink', 'ink-near', 'ink-back', 'ink-ships']) {
           const ink = group.getObjectByName(name);
           if (ink) ink.material.uniforms.uOpacity.value = 0.3 + 0.6 * smoothstep(14.8, 17.5, zoom);   // 12-21 flat look: a lighter pen from the mid view (was 0.25 + 0.65 from 14.5: a wire net, Astra), never so faint the town falls apart from its edge   // step 8: lighter from high up, so the plan's houses do not stand out of the town round them as a dark plate
         }

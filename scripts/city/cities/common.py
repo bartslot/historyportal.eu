@@ -193,6 +193,16 @@ class City:
         hits.sort(reverse=True)
         return hits[nth][1:]
 
+    def span(self, p, q, water, land=6.0):
+        """Where the line through p and q crosses `water`: the two feet of a bridge there, `land` metres up each bank."""
+        L = math.dist(p, q)
+        u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
+        ln = LineString([(p[0] - u[0] * 260, p[1] - u[1] * 260), (q[0] + u[0] * 260, q[1] + u[1] * 260)])
+        mid = Point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        s = min((l for l in lines(ln.intersection(water), 8)), key=lambda l: l.distance(mid))
+        a, b = s.coords[0], s.coords[-1]
+        return (a[0] - u[0] * land, a[1] - u[1] * land), (b[0] + u[0] * land, b[1] + u[1] * land)
+
     def bridges(self, water, max_len=22, w=3.0, c='#f3e7d3', most=90, near=None, **kw):
         """A small arched bridge wherever a street drawn so far crosses `water` in one short stretch."""
         done, k = [], 0
@@ -304,7 +314,40 @@ class City:
         return unary_union([self.sea, self.river])
 
     # ---- out
+    SHIP_M = {'galley-lateen': 45, 'dromon': 32, 'dhow': 18, 'gondola': 11, 'galley-square-sail': 45, 'river-boat': 7, 'river-barge-sail': 16}
+
+    def moor(self):
+        """Every ship on open water: moved to the nearest place where its whole length floats, clear of banks, bridges and
+        the other ships, turned a little where the water is narrow. One that fits nowhere near is left out."""
+        out, free = [], self.water.intersection(self.frame).difference(unary_union([g.buffer(1.5) for g in self.taken]) if self.taken else Polygon())
+        for s in self.ships:
+            n = self.SHIP_M.get(s['model'], 20)
+            x, y = self.m(*s['at'])
+            best = None
+            for r in range(0, 160, 6):
+                for k in range(max(1, r // 3)):
+                    q = 2 * math.pi * k / max(1, r // 3)
+                    for t in (0, 15, -15, 35, -35, 60, -60, 90):
+                        b = math.radians(s['bearing'] + t)
+                        px, py = x + r * math.cos(q), y + r * math.sin(q)
+                        hull = LineString([(px - math.sin(b) * n * 0.55, py - math.cos(b) * n * 0.55), (px + math.sin(b) * n * 0.55, py + math.cos(b) * n * 0.55)]).buffer(n * 0.13)
+                        if free.contains(hull):
+                            best = (px, py, (s['bearing'] + t) % 360, hull)
+                            break
+                    if best:
+                        break
+                if best:
+                    break
+            if not best:
+                print(self.id, 'no water for', s['model'], s['at'])
+                continue
+            free = free.difference(best[3].buffer(2))
+            out.append(dict(model=s['model'], at=self.ll(best[:2]), bearing=round(best[2], 1)))
+        self.ships = out
+
     def write(self):
+        if self.ships and not self.water.is_empty:
+            self.moor()
         d = os.path.join(ROOT, 'public', 'map-cities', self.id)
         os.makedirs(d, exist_ok=True)
         fr, water = self.frame, self.water
