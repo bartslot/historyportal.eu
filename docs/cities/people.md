@@ -1,13 +1,13 @@
 # The people in the streets
 
-Four light bodies walk and talk in every town: a man in a short tunic, a man in a long robe, a woman in a gown and a
+Four light bodies walk, talk, haggle, call out and wait in every town: a man in a short tunic, a man in a long robe, a woman in a gown and a
 woman under one great cloth. What they wear on top (turban, cap, tall cap, hood, veil, mantle, beard, hair) and their colours
 come from one list per town.
 
 | Step | File |
 |---|---|
-| Bodies: MakeHuman (CC0), walk and talk from the CMU motion capture library (free for all uses), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
-| Where they go: rounds along the streets, clear of walls, trees and water; small groups that stand and talk | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
+| Bodies: MakeHuman (CC0), two walks and five ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
+| Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
 | What they wear | `resources/js/timemap/city/dress.js` |
 | Drawing them | `resources/js/timemap/city/people.js` |
 

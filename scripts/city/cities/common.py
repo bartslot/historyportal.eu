@@ -334,7 +334,7 @@ class City:
         the other ships, turned a little where the water is narrow. One that fits nowhere near is left out."""
         out, free = [], self.water.intersection(self.frame).difference(unary_union([g.buffer(1.5) for g in self.taken]) if self.taken else Polygon())
         for s in self.ships:
-            n = self.SHIP_M.get(s['model'], 20)
+            n = self.SHIP_M.get(s['model'], 20) * (s.get('size') or [1])[0]
             x, y = self.m(*s['at'])
             best = None
             for r in range(0, 160, 6):
@@ -355,7 +355,7 @@ class City:
                 print(self.id, 'no water for', s['model'], s['at'])
                 continue
             free = free.difference(best[3].buffer(2))
-            out.append(dict(model=s['model'], at=self.ll(best[:2]), bearing=round(best[2], 1)))
+            out.append(dict(s, at=self.ll(best[:2]), bearing=round(best[2], 1)))
         self.ships = out
 
     def write(self):
@@ -384,6 +384,8 @@ class City:
             fc['lot_scale'] = self.lot_scale
         if getattr(self, 'trees', None) is not None:
             fc['trees'] = self.trees
+        if getattr(self, 'loose_shade', None):
+            fc['loose_shade'] = self.loose_shade
         json.dump(fc, open(os.path.join(d, 'plan-src.geojson'), 'w'), separators=(',', ':'), ensure_ascii=False)
         wf = []
         if not water.is_empty:

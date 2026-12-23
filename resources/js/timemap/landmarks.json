@@ -3300,7 +3300,8 @@
    ],
    "fabric_preview": true,
    "plan": "/map-cities/rome/plan.json",
-   "reference": "/map-cities/rome/reference.json"
+   "reference": "/map-cities/rome/reference.json",
+   "level": 40.8
   },
   {
    "id": "alexandria",
@@ -3394,7 +3395,8 @@
      "bearing": 330
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 10.5
   },
   {
    "id": "babylon",
@@ -3422,7 +3424,8 @@
     "bearing": 77,
     "fov": 42.3
    },
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 31.9
   },
   {
    "id": "baghdad",
@@ -3450,7 +3453,8 @@
     "bearing": 51,
     "fov": 44
    },
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 38.0
   },
   {
    "id": "cairo",
@@ -3478,7 +3482,8 @@
     "bearing": 199,
     "fov": 46
    },
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 28.1
   },
   {
    "id": "carthage",
@@ -3572,7 +3577,8 @@
      "bearing": 330
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 5.8
   },
   {
    "id": "constantinople",
@@ -3634,7 +3640,8 @@
      "bearing": 285
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 43.1
   },
   {
    "id": "cordoba",
@@ -3680,7 +3687,8 @@
      "bearing": 70
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 111.8
   },
   {
    "id": "florence",
@@ -3734,7 +3742,8 @@
      "bearing": 120
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 47.0
   },
   {
    "id": "hormuz",
@@ -3766,18 +3775,30 @@
     {
      "model": "dhow",
      "at": [
-      56.4578379,
-      27.0941578
+      56.4578403,
+      27.0941549
      ],
-     "bearing": 67.9
+     "bearing": 67.9,
+     "size": [
+      1.3,
+      1.25,
+      1.12
+     ],
+     "rig": "furled"
     },
     {
      "model": "dhow",
      "at": [
-      56.4576493,
-      27.0942795
+      56.4576541,
+      27.0942738
      ],
-     "bearing": 232.9
+     "bearing": 232.9,
+     "size": [
+      0.82,
+      0.95,
+      0.84
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3785,7 +3806,13 @@
       56.4570156,
       27.0946572
      ],
-     "bearing": 232.9
+     "bearing": 232.9,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "furled"
     },
     {
      "model": "river-boat",
@@ -3793,7 +3820,12 @@
       56.456834,
       27.0947407
      ],
-     "bearing": 52.9
+     "bearing": 52.9,
+     "size": [
+      1.45,
+      1.2,
+      1.15
+     ]
     },
     {
      "model": "river-boat",
@@ -3801,7 +3833,12 @@
       56.4576882,
       27.0936093
      ],
-     "bearing": 52.9
+     "bearing": 52.9,
+     "size": [
+      1,
+      1,
+      1
+     ]
     },
     {
      "model": "river-boat",
@@ -3809,15 +3846,26 @@
       56.4577894,
       27.0937228
      ],
-     "bearing": 232.9
+     "bearing": 217.9,
+     "size": [
+      1.45,
+      1.2,
+      1.15
+     ]
     },
     {
-     "model": "river-boat",
+     "model": "dhow",
      "at": [
-      56.4577606,
-      27.0936584
+      56.4578292,
+      27.0936639
      ],
-     "bearing": 292.9
+     "bearing": 232.9,
+     "size": [
+      0.6,
+      0.72,
+      0.62
+     ],
+     "rig": "bare"
     },
     {
      "model": "dhow",
@@ -3825,15 +3873,27 @@
       56.4575142,
       27.0945032
      ],
-     "bearing": 212.9
+     "bearing": 212.9,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
      "at": [
-      56.4580163,
-      27.0941719
+      56.4578952,
+      27.0940634
      ],
-     "bearing": 202.9
+     "bearing": 217.9,
+     "size": [
+      0.82,
+      0.95,
+      0.84
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3841,7 +3901,13 @@
       56.4581553,
       27.0938039
      ],
-     "bearing": 217.9
+     "bearing": 217.9,
+     "size": [
+      1.12,
+      0.78,
+      0.94
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3849,7 +3915,13 @@
       56.4586794,
       27.0939326
      ],
-     "bearing": 342.9
+     "bearing": 342.9,
+     "size": [
+      1.3,
+      1.25,
+      1.12
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3857,7 +3929,13 @@
       56.457966,
       27.0953768
      ],
-     "bearing": 292.9
+     "bearing": 292.9,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "furled"
     },
     {
      "model": "dhow",
@@ -3865,7 +3943,13 @@
       56.4589381,
       27.0946752
      ],
-     "bearing": 152.9
+     "bearing": 152.9,
+     "size": [
+      1.12,
+      0.78,
+      0.94
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3873,7 +3957,13 @@
       56.4599689,
       27.0943537
      ],
-     "bearing": 22.9
+     "bearing": 22.9,
+     "size": [
+      0.82,
+      0.95,
+      0.84
+     ],
+     "rig": "one"
     },
     {
      "model": "dhow",
@@ -3881,7 +3971,13 @@
       56.4592751,
       27.0959246
      ],
-     "bearing": 112.9
+     "bearing": 112.9,
+     "size": [
+      1.3,
+      1.25,
+      1.12
+     ],
+     "rig": "furled"
     },
     {
      "model": "dhow",
@@ -3889,7 +3985,13 @@
       56.4608495,
       27.0958584
      ],
-     "bearing": 222.9
+     "bearing": 222.9,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3897,7 +3999,13 @@
       56.460758,
       27.0980647
      ],
-     "bearing": 332.9
+     "bearing": 332.9,
+     "size": [
+      0.82,
+      0.95,
+      0.84
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3905,7 +4013,13 @@
       56.4573794,
       27.095509
      ],
-     "bearing": 300
+     "bearing": 300,
+     "size": [
+      1.12,
+      0.78,
+      0.94
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3913,7 +4027,13 @@
       56.4568735,
       27.0958577
      ],
-     "bearing": 70
+     "bearing": 70,
+     "size": [
+      0.6,
+      0.72,
+      0.62
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3921,7 +4041,13 @@
       56.4574717,
       27.0964375
      ],
-     "bearing": 285
+     "bearing": 285,
+     "size": [
+      1.3,
+      1.25,
+      1.12
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3929,7 +4055,13 @@
       56.4567003,
       27.0967348
      ],
-     "bearing": 95
+     "bearing": 95,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "furled"
     },
     {
      "model": "dhow",
@@ -3937,7 +4069,13 @@
       56.457424,
       27.0973904
      ],
-     "bearing": 310
+     "bearing": 310,
+     "size": [
+      0.82,
+      0.95,
+      0.84
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3945,7 +4083,13 @@
       56.4562888,
       27.0976859
      ],
-     "bearing": 60
+     "bearing": 60,
+     "size": [
+      1.12,
+      0.78,
+      0.94
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3953,7 +4097,13 @@
       56.4570251,
       27.0985674
      ],
-     "bearing": 290
+     "bearing": 290,
+     "size": [
+      0.6,
+      0.72,
+      0.62
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3961,7 +4111,13 @@
       56.4558752,
       27.0989632
      ],
-     "bearing": 80
+     "bearing": 80,
+     "size": [
+      1.3,
+      1.25,
+      1.12
+     ],
+     "rig": "set"
     },
     {
      "model": "dhow",
@@ -3969,7 +4125,13 @@
       56.4543655,
       27.098705
      ],
-     "bearing": 300
+     "bearing": 300,
+     "size": [
+      1.08,
+      1.0,
+      1.0
+     ],
+     "rig": "furled"
     },
     {
      "model": "dhow",
@@ -3977,7 +4139,13 @@
       56.45798,
       27.09338
      ],
-     "bearing": 25
+     "bearing": 25,
+     "size": [
+      0.6,
+      0.72,
+      0.62
+     ],
+     "rig": "set"
     },
     {
      "model": "river-boat",
@@ -3985,7 +4153,12 @@
       56.45764,
       27.0937985
      ],
-     "bearing": 353
+     "bearing": 353,
+     "size": [
+      1,
+      1,
+      1
+     ]
     },
     {
      "model": "river-boat",
@@ -3993,7 +4166,12 @@
       56.4577,
       27.093905
      ],
-     "bearing": 262
+     "bearing": 262,
+     "size": [
+      1.45,
+      1.2,
+      1.15
+     ]
     },
     {
      "model": "river-boat",
@@ -4001,7 +4179,12 @@
       56.457668,
       27.09405
      ],
-     "bearing": 236
+     "bearing": 236,
+     "size": [
+      0.75,
+      0.85,
+      0.85
+     ]
     },
     {
      "model": "river-boat",
@@ -4009,7 +4192,12 @@
       56.457245,
       27.094425
      ],
-     "bearing": 212
+     "bearing": 212,
+     "size": [
+      1,
+      1,
+      1
+     ]
     },
     {
      "model": "river-boat",
@@ -4017,7 +4205,12 @@
       56.4578,
       27.09396
      ],
-     "bearing": 80
+     "bearing": 95,
+     "size": [
+      1.45,
+      1.2,
+      1.15
+     ]
     },
     {
      "model": "river-boat",
@@ -4025,10 +4218,16 @@
       56.4574,
       27.09429
      ],
-     "bearing": 30
+     "bearing": 30,
+     "size": [
+      0.75,
+      0.85,
+      0.85
+     ]
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 2.1
   },
   {
    "id": "isfahan",
@@ -4056,7 +4255,8 @@
     "bearing": 168.0,
     "fov": 35
    },
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 1573.4
   },
   {
    "id": "paris",
@@ -4174,7 +4374,8 @@
      "bearing": 125
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 34.2
   },
   {
    "id": "venice",
@@ -4396,7 +4597,8 @@
      "bearing": 214.9
     }
    ],
-   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "level": 1.5
   }
  ]
 }

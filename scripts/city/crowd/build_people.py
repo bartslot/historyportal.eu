@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The people of the historic cities: a few light bodies that walk and talk, for resources/js/timemap/city/people.js.
+"""The people of the historic cities: a few light bodies that walk, talk, haggle and wait, for resources/js/timemap/city/people.js.
 
 The body is MakeHuman's own (CC0), the motion is captured (CMU Graphics Lab, free for all uses). Clothes are laid round the
 moving body by code, as the houses are laid on their lots: a sleeve is the arm a little wider, a skirt is the line round
@@ -17,7 +17,8 @@ OUT = ROOT / 'public/map-cities/people'
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/people-src')
 MPFB = 'https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/refs/heads/master'
 CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s/%s.bvh'
-WALK, TALK = '35_01', '18_08'
+# two ways to walk, then five to stand: listening, telling, haggling, calling out, waiting
+WALKS, STANDS = ['35_01', '08_01'], ['18_08', '19_08', '18_10', '13_27', '40_10']
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
@@ -37,7 +38,7 @@ def sources():
             n = m.name.split('/data/', 1)[-1]
             if n in ('3dobjs/base.obj', 'rigs/standard/rig.mixamo.json', 'rigs/standard/weights.mixamo.json') or re.match(r'targets/macrodetails/(caucasian-(fe)?male-(young|old)|universal-(fe)?male-young-averagemuscle-averageweight)\.target\.gz', n):
                 want[n] = t.extractfile(m).read()
-    for c in (WALK, TALK):
+    for c in WALKS + STANDS:
         f = CACHE / f'{c}.bvh'
         if not f.exists(): urllib.request.urlretrieve(CMU % (f'{int(c[:2]):03d}', c), f)
     return want
@@ -125,9 +126,11 @@ def clip(name, walk):
     else:
         step, best = 6, None
         near = lambda i, j: sum(np.abs(turn[i][k] - turn[j][k]).sum() for k in ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Head', 'Hips'))
-        for i in range(120, len(turn) - 600, 24):
-            for j in range(i + 300, i + 540, step):
-                n = near(i, j)
+        arms = np.array([np.concatenate([t[k].ravel() for k in ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Head')]) for t in turn])
+        busy = lambda i, j: min(6.0, arms[i:j:step].std(0).sum())
+        for i in range(min(120, len(turn) // 10), max(121, len(turn) - 600), 24):
+            for j in range(i + 300, min(i + 540, len(turn) - 2), step):
+                n = near(i, j) - 0.5 * busy(i, j)   # it closes, and something happens in it
                 if best is None or n < best[0]: best = (n, i, j)
         _, a, b = best
     at = a + (b - a) * np.arange(FRAMES) / FRAMES
@@ -144,6 +147,10 @@ def clip(name, walk):
             before = int(max(0, a - (b - t)))
             pose = {k: slerpish(pose[k], turn[before][k], w * 0.5 if walk else w * 0.8) for k in pose}
         poses.append({k: back @ r for k, r in pose.items()})
+    if not walk:   # who stands, stands over their feet: the captured pair leaned towards each other, alone it looks like falling
+        down = np.mean([p[f'{s}{b}'] @ np.array([0, -1.0, 0]) for p in poses for s in ('Left', 'Right') for b in ('UpLeg', 'Leg')], 0)
+        upright = turn_to(down, np.array([0, -1.0, 0]))
+        poses = [{k: r if 'Foot' in k or 'Toe' in k else upright @ r for k, r in p.items()} for p in poses]
     leg = np.linalg.norm(rest['LeftUpLeg']) + np.linalg.norm(rest['LeftLeg'])
     return poses, rest, travel / leg, (b - a) / 120
 
@@ -275,7 +282,7 @@ def smooth_round(x, k=1):
     return x
 
 
-def fall(points, levels, N, pad, folds=0.0, hang=0.97, clips=2):
+def fall(points, levels, N, pad, folds=0.0, hang=0.97):
     """Cloth let fall round the points (frames x n x 3) from the first level down: never narrower than what it hangs from."""
     F = len(points)
     C, R = np.zeros((F, len(levels), 2)), np.zeros((F, len(levels), N))
@@ -285,9 +292,8 @@ def fall(points, levels, N, pad, folds=0.0, hang=0.97, clips=2):
             if len(near) < 8: near = points[f][np.argsort(np.abs(points[f][:, 1] - y))[:40]]
             C[f, k] = (near[:, [0, 2]].max(0) + near[:, [0, 2]].min(0)) / 2
             R[f, k] = around(near, C[f, k], N, pad[k] if np.ndim(pad) else pad)
-    per = F // clips
-    for c in range(clips):
-        s = slice(c * per, (c + 1) * per)
+    for c in range(F // FRAMES):
+        s = slice(c * FRAMES, (c + 1) * FRAMES)
         C[s], R[s] = smooth_round(C[s], 2), smooth_round(R[s], 2)
     for k in range(1, len(levels)):
         C[:, k] = 0.45 * C[:, k] + 0.55 * C[:, k - 1]
@@ -309,8 +315,8 @@ def shorter(poses, share):
 def person(src, clips, kind):
     sex, height = kind['sex'], kind['height']
     b = Body(src, sex, height)
-    got = [b.pose(shorter(poses, kind['step']) if c == 0 else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
-    posed, heads = np.concatenate([g[0] for g in got]), got[0][1] + got[1][1]
+    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
+    posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
     fb = b.bone[b.faces]
     is_ = lambda *n: np.all(np.isin(fb, n), 1)
@@ -389,7 +395,7 @@ def person(src, clips, kind):
         q.shell(posed, b.faces[only & (up > np.interp(fore, [-1, 0.1, 0.45, 0.9], [-0.2, -0.1, 0.62, 0.9]))], 0.026, 90, 'mantle')
         still = posed.copy()
         arms = b.w[:, [i for i, n in enumerate(b.names) if re.search('Arm|Hand|Shoulder', n)]].sum(1)[None, :, None]
-        for c in range(2): still[c * FRAMES:(c + 1) * FRAMES] = 0.25 * posed[c * FRAMES:(c + 1) * FRAMES] + 0.75 * posed[c * FRAMES:(c + 1) * FRAMES].mean(0)
+        for c in range(len(clips)): still[c * FRAMES:(c + 1) * FRAMES] = 0.25 * posed[c * FRAMES:(c + 1) * FRAMES] + 0.75 * posed[c * FRAMES:(c + 1) * FRAMES].mean(0)
         still = still * arms + posed * (1 - arms)
         sh = b.head['LeftArm'][1]
         neck = wound([(1.14, 0.3), (1.14, 0.02)], 18)
@@ -410,8 +416,8 @@ KINDS = {
 
 def main():
     src = sources()
-    clips = [clip(WALK, True), clip(TALK, False)]
-    blob, index = [], {'frames': FRAMES, 'parts': PARTS, 'slots': SLOTS, 'unit_m': 0.0005, 'kinds': {},
+    clips = [clip(c, True) for c in WALKS] + [clip(c, False) for c in STANDS]
+    blob, index = [], {'frames': FRAMES, 'walks': len(WALKS), 'clips': len(clips), 'parts': PARTS, 'slots': SLOTS, 'unit_m': 0.0005, 'kinds': {},
                        'credits': 'People: bodies by MakeHuman (CC0), movement from mocap.cs.cmu.edu (CMU Graphics Lab, NSF EIA-0196217)'}
     at = 0
     def put(a):
@@ -432,7 +438,7 @@ def main():
         far = np.concatenate(far).astype(np.uint16)
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
-                                'round_m': round(float(clips[0][2] * leg * kind['step']), 3), 'round_s': [round(c[3], 2) for c in clips],
+                                'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
                                 'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
         print(name, index['kinds'][name])
     OUT.mkdir(parents=True, exist_ok=True)

@@ -602,7 +602,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // look army LIGHT (palette.js PAINT_LIGHT): a cast shadow is a cool lavender wash. Round 2: its edge is where the wash
   // dried, a thin crisp line a shade darker (it was a blurred band 0.9 m wide, and the target has no blur anywhere)
   const paintEdge = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
-  const shadowTint = PAINT_LIGHT.on ? '#77779f' : hex(SHADOW_TINT);
+  const shadowTint = G.shade ?? (PAINT_LIGHT.on ? '#77779f' : hex(SHADOW_TINT));   // G.shade: on pale sand the lavender reads as a grey plate
   const shadowEdge = PAINT_LIGHT.on
     ? { type: 'line', paint: { 'line-color': shadowTint, 'line-opacity': fadeIn(0.3), 'line-width': paintEdge(0.14) } }
     : { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };

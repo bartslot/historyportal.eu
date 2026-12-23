@@ -786,12 +786,13 @@ def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.2
     return len(added)
 
 
-def make_shadows(lots, trees, landmarks, street, houses, open_under=()):
+def make_shadows(lots, trees, landmarks, street, houses, open_under=(), water=None):
     """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out (not those of `open_under`:
     a bridge on piles, whose shadow lies on the water under it)."""
     parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
-    for poly, h in landmarks:
-        parts.append(sweep(poly, h))
+    for i, (poly, h) in enumerate(landmarks):
+        s = sweep(poly, h)
+        parts.append(s.intersection(water) if i in open_under and water is not None else s)   # and none on the shore at its foot, where it lies on the ground
     for t in trees:
         o = t['height_m'] * SHADOW_K
         if t['species'] == 'pine':          # umbrella crown high up, radius about a third of the height
@@ -802,10 +803,12 @@ def make_shadows(lots, trees, landmarks, street, houses, open_under=()):
             parts.append(ellipse(t['x'] + SHADOW_DIR[0] * o / 2, t['y'] + SHADOW_DIR[1] * o / 2, o + 2, 3.0, 135, 20))
     cut = unary_union([Polygon(l['ring']) for l in lots] + [p for i, (p, _) in enumerate(landmarks) if i not in open_under])
     shadow = unary_union(parts).difference(cut).intersection(unary_union([street.buffer(60), houses.buffer(25)]))
-    shadow = shadow.simplify(0.29)   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners; step 12: 0.29, for the footways cut in squares
-    if shadow.geom_type == 'Polygon':
-        shadow = MultiPolygon([shadow])
-    return MultiPolygon([g for g in shadow.geoms if g.area > 0.5])
+    return polys(shadow.simplify(0.29))   # step 11: 0.26 (was 0.2): the stepped street fronts gave the outline more corners; step 12: 0.29, for the footways cut in squares
+
+
+def polys(g, least=0.5):
+    """The areas of a shape worth keeping."""
+    return MultiPolygon([p for p in _polys(g) if p.area > least])
 
 
 def split_cells(g, cell=80.0):

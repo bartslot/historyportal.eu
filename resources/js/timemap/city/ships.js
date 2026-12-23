@@ -14,22 +14,63 @@ export const SHIPS_URL = '/timemap/assets/ships';
 
 /** A few paints per part, so two boats side by side differ. */
 const PAINT = {
-  hull: ['#8a5f42', '#6f4d3a', '#9a6a45', '#7a4a3c'],
+  hull: ['#8a5f42', '#5c443a', '#b0855a', '#7a4a3c', '#94806a', '#9a6a45', '#4d4643'],
   deck: ['#d9b98a', '#cfae7e'],
-  sail: ['#f7eed9', '#f3dcb4', '#e2ab84', '#f7eed9'],
+  sail: ['#f7eed9', '#ecc99a', '#faf4e6', '#d99a74', '#f3dcb4'],
   rope: ['#7d6650'],
 };
 /** Venice in 1500: gondolas were painted in every colour; the law that made them black came later in that century. */
 const BRIGHT = { gondola: ['#8c3b34', '#4f6f86', '#5d4636', '#7d7a43', '#9c5a35'] };
+/** Where the town does not say: no two hulls from one yard are quite alike. */
+const LIKE = [[1, 1, 1], [0.93, 1.04, 0.95], [0.98, 0.94, 1.03], [0.9, 0.97, 0.92], [1.02, 1.03, 0.98]];
 const RIPPLE = '#5a9cae';
 const EDGE_ANGLE = 38;
 
 const shapes = new Map();   // model -> Promise<{tris: Float32Array, part: string[], edges: Float32Array, length, width}>
 
+const toLine = (p, a, b) => { const d = b.map((v, j) => v - a[j]), l = d.reduce((n, v) => n + v * v, 0) || 1, t = Math.min(1, Math.max(0, p.reduce((n, v, j) => n + (v - a[j]) * d[j], 0) / l)); return Math.hypot(...p.map((v, j) => v - a[j] - t * d[j])); };
+const cornerKey = (x, y, z) => `${Math.round(x * 50)},${Math.round(y * 50)},${Math.round(z * 50)}`;
+
+/**
+ * The sails of a ship, each cloth on its own, biggest first: the corners it has and the yard it hangs from, which is the one of
+ * its three sides that lies along a spar (`spars`: the edges of the hull and masts, six numbers each).
+ */
+export function sailsOf(pos, part, spars = []) {
+  const cloths = [];         // Map key -> corner
+  part.forEach((name, f) => {
+    if (name !== 'sail') return;
+    const own = new Map([0, 3, 6].map((j) => pos.slice(f * 9 + j, f * 9 + j + 3)).map((v) => [cornerKey(...v), [...v]]));
+    for (let k = cloths.length - 1; k >= 0; k--) if ([...own.keys()].some((c) => cloths[k].has(c))) { for (const [c, v] of cloths[k]) own.set(c, v); cloths.splice(k, 1); }
+    cloths.push(own);
+  });
+  const lines = [];
+  for (let i = 0; i < spars.length; i += 6) lines.push([spars.slice(i, i + 3), spars.slice(i + 3, i + 6)]);
+  return cloths.map((at) => {
+    const pts = [...at.values()];
+    let a = pts[0], b = pts[0], c = pts[0], long = 0, off = -1;
+    for (const p of pts) for (const q of pts) { const d = Math.hypot(...p.map((v, j) => v - q[j])); if (d > long) { long = d; a = p; b = q; } }
+    for (const p of pts) { const d = toLine(p, a, b); if (d > off) { off = d; c = p; } }
+    const far = ([p, q]) => [0.15, 0.32, 0.5, 0.68, 0.85].reduce((n, t) => { const m = p.map((v, j) => v + (q[j] - v) * t); return n + Math.min(...lines.map((l) => toLine(m, ...l))); }, 0);
+    const yard = lines.length ? [[a, b], [b, c], [a, c]].map((o) => [far(o), o]).sort((x, y) => x[0] - y[0])[0][1] : [a, b];
+    return { corners: new Set(at.keys()), yard, long };
+  }).sort((x, y) => y.long - x.long);
+}
+
+/** What becomes of a corner of a sail: null where the cloth is ashore, on the yard where it is furled, else itself. */
+export function clothAt(sails, rig, p) {
+  if (!rig || rig === 'set') return p;
+  const k = sails.findIndex((s) => s.corners.has(cornerKey(...p)));
+  if (k < 0 || (rig === 'one' && k === sails.length - 1)) return p;   // `one`: the small one up, the great one furled
+  if (rig === 'bare') return null;
+  const [a, b] = sails[k].yard, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1;
+  const t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / l, on = [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
+  return on.map((v, j) => v + (p[j] - v) * 0.075);
+}
+
 /** A ship's triangles in metres, each with its part, and the edges worth a line. */
 export function shipShape(scene) {
   scene.updateMatrixWorld(true);
-  const pos = [], part = [], edges = [];
+  const pos = [], part = [], edges = [], edgePart = [];
   const box = new THREE.Box3().setFromObject(scene), size = box.getSize(new THREE.Vector3());
   const least = size.x / 45;
   scene.traverse((o) => {
@@ -41,9 +82,9 @@ export function shipShape(scene) {
     for (let i = 0; i < p.length / 9; i++) part.push(name);
     if (name === 'rope') return;
     const e = new THREE.EdgesGeometry(g, EDGE_ANGLE).attributes.position.array;
-    for (let i = 0; i < e.length; i += 6) if (Math.hypot(e[i] - e[i + 3], e[i + 1] - e[i + 4], e[i + 2] - e[i + 5]) >= least) for (let j = 0; j < 6; j++) edges.push(e[i + j]);
+    for (let i = 0; i < e.length; i += 6) if (Math.hypot(e[i] - e[i + 3], e[i + 1] - e[i + 4], e[i + 2] - e[i + 5]) >= least) { for (let j = 0; j < 6; j++) edges.push(e[i + j]); edgePart.push(name); }
   });
-  return { tris: Float32Array.from(pos), part, edges: Float32Array.from(edges), length: size.x, width: size.z, mid: (box.min.x + box.max.x) / 2 };
+  return { tris: Float32Array.from(pos), part, edges: Float32Array.from(edges), edgePart, sails: sailsOf(pos, part, edges.filter((_, i) => edgePart[Math.floor(i / 6)] === 'hull')), length: size.x, width: size.z, mid: (box.min.x + box.max.x) / 2 };
 }
 
 const shapeOf = (model) => {
@@ -68,20 +109,29 @@ export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
   return used.length < 3 ? [] : [...used, ...used.slice().reverse().map(([x, h]) => [x, -h])];
 }
 
-/** One ship on the water at [x, z] (local metres), its waterline at y; the record buildHouse gives. */
-export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
+/**
+ * One ship on the water at [x, z] (local metres), its waterline at y; the record buildHouse gives. `size`: its length, beam and
+ * height times the model's. `rig`: 'set' (default), 'furled', 'one' (the small sail up, the great one furled) or 'bare'.
+ */
+export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig } = {}) {
   const S = createSolid(y, { skirt: 0 });
   const b = (bearing * Math.PI) / 180, fx = Math.sin(b), fz = -Math.cos(b);   // the bow's way
-  const at = (px, py, pz) => [x + px * fx - pz * fz, y + py, z + px * fz + pz * fx];
+  const [sl, sb, sh] = size;
+  const at = (px, py, pz) => [x + px * sl * fx - pz * sb * fz, y + py * sh, z + px * sl * fz + pz * sb * fx];
   const colour = (part) => { const list = (part === 'hull' && BRIGHT[model]) || PAINT[part]; return list[k % list.length]; };
   const t = shape.tris;
   for (let i = 0, f = 0; i < t.length; i += 9, f++) {
-    const p = at(t[i], t[i + 1], t[i + 2]), q = at(t[i + 3], t[i + 4], t[i + 5]), r = at(t[i + 6], t[i + 7], t[i + 8]);
+    const c = [0, 3, 6].map((j) => { const v = [t[i + j], t[i + j + 1], t[i + j + 2]]; return shape.part[f] === 'sail' ? clothAt(shape.sails, rig, v) : v; });
+    if (c.includes(null)) continue;
+    const [p, q, r] = c.map((v) => at(...v));
     const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
     S.tri(p, q, r, [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], colour(shape.part[f]));
   }
   const e = shape.edges;
-  for (let i = 0; i < e.length; i += 6) if (e[i + 1] > 0 || e[i + 4] > 0) S.ink(at(e[i], e[i + 1], e[i + 2]), at(e[i + 3], e[i + 4], e[i + 5]), 'fine');
+  for (let i = 0; i < e.length; i += 6) if (e[i + 1] > 0 || e[i + 4] > 0) {
+    const [p, q] = [0, 3].map((j) => { const v = [e[i + j], e[i + j + 1], e[i + j + 2]]; return shape.edgePart[i / 6] === 'sail' ? clothAt(shape.sails, rig, v) : v; });
+    if (p && q) S.ink(at(...p), at(...q), 'fine');
+  }
   // the dark of the water round the hull, so the ship lies in it
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
   S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
@@ -92,7 +142,7 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
   // a sail is one cloth under one light, not a field of facets
   const sums = {}, N3 = ship.normals;
   const side = (f, m) => (N3[f * 9] * m[0] + N3[f * 9 + 1] * m[1] + N3[f * 9 + 2] * m[2] < 0 ? -1 : 1);
-  const sails = shape.part.map((q, f) => (q === 'sail' ? f : -1)).filter((f) => f >= 0 && ship.triangles - flat === shape.part.length);
+  const sails = (!rig || rig === 'set' ? shape.part : []).map((q, f) => (q === 'sail' ? f : -1)).filter((f) => f >= 0 && ship.triangles - flat === shape.part.length);
   for (const f of sails) { const m = (sums.m ??= [N3[f * 9], N3[f * 9 + 1], N3[f * 9 + 2]]), g = side(f, m); for (let j = 0; j < 3; j++) m[j] += g * N3[f * 9 + j]; }
   if (sums.m) {
     const m = sums.m, l = Math.hypot(...m) || 1;
@@ -104,7 +154,7 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0) {
 /**
  * Put a town's ships on its water. Resolves when they are in; a model that does not come is left out.
  * @param {THREE.Group} group the town (buildStreetScene)
- * @param {Array<{model: string, at: number[], bearing: number}>} ships
+ * @param {Array<{model: string, at: number[], bearing: number, size?: number[], rig?: string}>} ships
  * @param {(lng: number, lat: number) => number|null} levelAt metres of elevation of the ground or water
  */
 export async function addShips(group, ships, levelAt = () => 0) {
@@ -115,9 +165,9 @@ export async function addShips(group, ships, levelAt = () => 0) {
     let shape;
     try { shape = await shapeOf(s.model); } catch (_) { console.warn('[city] ship left out', s.model); continue; }
     // rivers are drawn on the hills: the highest of bow, middle and stern, so no hull is under the painted water
-    const b = ((s.bearing ?? 0) * Math.PI) / 180, r = shape.length * 0.35;
+    const b = ((s.bearing ?? 0) * Math.PI) / 180, r = shape.length * (s.size?.[0] ?? 1) * 0.35;
     const levels = [-r, 0, r].map((d) => levelAt(s.at[0] + (Math.sin(b) * d) / (111320 * Math.cos((s.at[1] * Math.PI) / 180)), s.at[1] + (Math.cos(b) * d) / 110574)).filter(Number.isFinite);
-    built.push(placeShip(shape, s.model, local(s.at), Math.max(0, ...levels) - baseElevation, s.bearing ?? 0, k));
+    built.push(placeShip(shape, s.model, local(s.at), Math.max(0, ...levels) - baseElevation, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig }));
   }
   if (!built.length) return null;
   const mesh = new THREE.Mesh(packHouses(built), createWashMaterial(uniforms));

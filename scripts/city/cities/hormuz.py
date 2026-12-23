@@ -85,20 +85,30 @@ C.block(town, floors_min=1, floors_max=3, shops=False)
 # (no palms: in 1507 the island had no green tree and no fresh water)
 C.lot_scale = [1.15, 1.05, 0.4]
 C.trees = {}
-sh = lambda a, b, r: dict(model='dhow', at=C.ll(d(-a, b)), bearing=round((V + r) % 360, 1))
+# The fleet. One hull (dhow) and one rowing boat are the models we have for this sea, so each lies here in its own size, beam
+# and rig: [length, beam, height] times the model's; at a pier or at anchor the sails are furled on the yard, a small one is up to dry,
+# or the cloth is ashore; only those under way have both set.
+C.loose_shade = [0.7, 2.2]
+BIG, TRADER, COASTER, SMALL, SAMBUK = [1.3, 1.25, 1.12], [1.08, 1.0, 1.0], [0.82, 0.95, 0.84], [0.6, 0.72, 0.62], [1.12, 0.78, 0.94]
+def ship(at, bearing, size=TRADER, rig='set', model='dhow'):
+    return dict(model=model, at=at, bearing=round(bearing % 360, 1), size=size, **({'rig': rig} if model == 'dhow' else {}))
+sh = lambda a, b, r, *how: ship(C.ll(d(-a, b)), V + r, *how)
 out = (IN + 180) % 360
-tied = lambda name, b, off, a, r=0, model='dhow': dict(model=model, at=C.ll(d(piers[name][0] - a, b + off)), bearing=round((out + r) % 360, 1))
-C.ships = [tied('The long pier', -3, 9.2, 24), tied('The long pier', -3, -9.2, 22, 180), tied('The palace pier', -92, 8.6, 18, 180), tied('The palace pier', -92, -6, 14, 0, 'river-boat'),
-           tied('The customs pier', 40, 5.6, 12, 0, 'river-boat'), tied('The customs pier', 40, -5.6, 18, 180, 'river-boat'), tied('The customs pier', 40, 5.6, 21, 180, 'river-boat')]   # lying at the piers
-C.ships += [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
+tied = lambda name, b, off, a, r, *how: ship(C.ll(d(piers[name][0] - a, b + off)), out + r, *how)
+ROW = lambda k: ([1, 1, 1], None, 'river-boat') if k == 0 else ([1.45, 1.2, 1.15], None, 'river-boat') if k == 1 else ([0.75, 0.85, 0.85], None, 'river-boat')
+C.ships = [tied('The long pier', -3, 9.6, 24, 0, BIG, 'furled'), tied('The long pier', -3, -8.4, 22, 180, COASTER, 'set'), tied('The palace pier', -92, 8.6, 18, 180, TRADER, 'furled'), tied('The palace pier', -92, -6, 14, 0, *ROW(1)),
+           tied('The customs pier', 40, 5.6, 12, 0, *ROW(0)), tied('The customs pier', 40, -5.6, 18, 180, *ROW(1)), tied('The customs pier', 40, 5.6, 22, 180, SMALL, 'bare')]   # lying at the piers
+C.ships += [sh(26, -40, 70, TRADER, 'set'), sh(34, 12, 60, COASTER, 'set'), sh(30, 60, 75, SAMBUK, 'set'), sh(80, 80, 200, BIG, 'set'), sh(120, -90, 150, TRADER, 'furled'), sh(150, 30, 10, SAMBUK, 'set'),
+            sh(210, 120, 240, COASTER, 'one'), sh(260, -60, 330, BIG, 'furled'), sh(380, 40, 80, TRADER, 'set'), sh(520, -160, 190, COASTER, 'set')]
 ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the town view sees it
-for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300)):
+HOW = [(SAMBUK, 'set'), (SMALL, 'set'), (BIG, 'set'), (TRADER, 'furled'), (COASTER, 'set')]
+for k, (f, r, b) in enumerate(((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300))):
     q = Point(ex + math.sin(math.radians(326)) * f + math.cos(math.radians(326)) * r, ey + math.cos(math.radians(326)) * f - math.sin(math.radians(326)) * r)
     if C.sea.buffer(-14).contains(q) and all(math.dist((q.x, q.y), C.m(*s['at'])) > 34 for s in C.ships):
-        C.ships.append(dict(model='dhow', at=C.ll((q.x, q.y)), bearing=b))
-C.ships.append(dict(model='dhow', at=(56.45798, 27.09338), bearing=25))
+        C.ships.append(ship(C.ll((q.x, q.y)), b, *HOW[k % 5]))
+C.ships.append(ship((56.45798, 27.09338), 25, SMALL, 'set'))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
-C.ships += [dict(model='river-boat', at=a, bearing=b) for a, b in (((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30))]
+C.ships += [ship(a, b, *ROW(k % 3)) for k, (a, b) in enumerate((((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30)))]
 print('ships', len(C.ships))
 C.eye(C.m(56.4583, 27.0946), 32, 225, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
 C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='town')   # over a lane, past the minaret to the palace and the strait

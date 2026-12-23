@@ -442,13 +442,15 @@ def build(fc, proj, seed, paved=True):
     kp_paint = wobble(kp.intersection(extent).difference(houses.buffer(1.0)).difference(street.buffer(0.5)).difference(lm.buffer(1.0)).buffer(-1.5)).simplify(1.6) if not kp.is_empty else Polygon()
     # step 12: country roads carrying the plan's streets out into the town round it (outer_roads); the city's water from
     # water.geojson next to the source (its areas and its river lines, 15 m wide)
-    water_g = None
+    water_g = sea_g = None      # sea_g: where there is water in it, islands taken out
     wpath = os.path.join(os.path.dirname(SRC_PATH[0]), 'water.geojson') if SRC_PATH else None
     if wpath and os.path.exists(wpath):
         wparts = []
         for f in json.load(open(wpath)).get('features', []):
             g = to_m(shape(f['geometry']))
             wparts.append(g if g.geom_type in ('Polygon', 'MultiPolygon') else g.buffer(15.0))
+        area = lambda dry: unary_union([to_m(shape(f['geometry'])).buffer(0) for f in json.load(open(wpath)).get('features', []) if 'Polygon' in f['geometry']['type'] and (f['properties'].get('kind') == 'land') == dry])
+        sea_g = area(False).difference(area(True))
         water_g = unary_union(wparts).buffer(0) if wparts else None
     roads = outer_roads(lines, extent, houses, water_g) if not extent.is_empty else []
     edge_bands = []
@@ -463,13 +465,15 @@ def build(fc, proj, seed, paved=True):
         yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
         yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
-    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}) if (lots or landmarks) else MultiPolygon()
+    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
         # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB
         ap['trees_from'] = len(trees)
         for t in ap['trees']:
             trees.append(dict(t, variant=len(trees) % 3))
+    if fc.get('loose_shade') and not shadow.is_empty:   # on bare sand a shadow's straight edge reads as a grey plate: a brush's edge
+        shadow = cg.polys(wobble(shadow, *fc['loose_shade']).difference(unary_union([cg.Polygon(l['ring']) for l in lots])).simplify(0.2))
     wall = cg.wall_shade(lots, shadow)
 
     mains_road = unary_union([vbuf(it, lambda k, w: w / 2) for it in items if it[0] == 'main']).intersection(street) if mains else Polygon()

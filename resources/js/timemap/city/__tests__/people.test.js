@@ -14,7 +14,7 @@ const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 214748364
 
 describe('the bodies', () => {
   it.each(Object.entries(index.kinds))('%s stands on the ground at its own height in every frame', (_, k) => {
-    const frames = index.frames * 2, pos = new Int16Array(bin, k.pos, k.verts * frames * 3), slot = new Uint8Array(bin, k.slot, k.verts);
+    const frames = index.frames * index.clips, pos = new Int16Array(bin, k.pos, k.verts * frames * 3), slot = new Uint8Array(bin, k.slot, k.verts);
     for (let f = 0; f < frames; f++) {
       let low = 9, high = -9;
       for (let v = 0; v < k.verts; v++) if (slot[v] === 0) { const y = pos[(f * k.verts + v) * 3 + 1] * index.unit_m; low = Math.min(low, y); high = Math.max(high, y); }
@@ -26,9 +26,9 @@ describe('the bodies', () => {
   });
   it('close their round: the last frame leads into the first', () => {
     for (const k of Object.values(index.kinds)) {
-      const n = k.verts * 3, pos = new Int16Array(bin, k.pos, n * index.frames * 2);
+      const n = k.verts * 3, pos = new Int16Array(bin, k.pos, n * index.frames * index.clips);
       const gap = (a, b) => { let m = 0; for (let i = 0; i < n; i++) m += Math.abs(pos[a * n + i] - pos[b * n + i]); return m / n; };
-      for (const c of [0, index.frames]) {
+      for (let c = 0; c < index.frames * index.clips; c += index.frames) {
         const steps = Array.from({ length: index.frames - 1 }, (_, i) => gap(c + i, c + i + 1));
         expect(gap(c + index.frames - 1, c)).toBeLessThan(Math.max(...steps) * 1.6);
       }
@@ -51,13 +51,26 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
     expect(looks).toHaveLength(96);
     for (const l of looks) { expect(l.colours.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true); expect(l.worn & 1).toBe(1); }
   });
+  it('has knots of people that do different things, and walkers who go together', () => {
+    expect(walks.acts).toHaveLength(walks.stands.length / 3);
+    expect(new Set(walks.acts).size).toBe(index.clips - index.walks);
+    let together = 0, all = 0;       // somebody else within two steps, beside them or, in a narrow lane, behind
+    for (const { n, f } of [...walks.walks, ...walks.decks]) {
+      expect(f).toHaveLength(n * 2);
+      for (let a = 0; a < n; a++) { all++; if (Array.from({ length: n }, (_, b) => b).some((b) => b !== a && Math.hypot(f[a * 2] - f[b * 2], f[a * 2 + 1] - f[b * 2 + 1]) < 17)) together++; }
+    }
+    expect(together / all).toBeGreaterThan(0.4);
+    expect(together / all).toBeLessThan(0.9);
+    const people = peopleOf(walks, looksOf(id, seeded(7), 96, index.parts, index.slots), seeded(3), undefined, undefined, index.walks);
+    people.forEach((p, i) => { if (i) expect(p.look).not.toBe(people[i - 1].look); expect(p.clip).toBeLessThan(index.clips); });
+  });
   it('has people who go round their walks without a jump', () => {
-    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3));
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
     expect(people.length).toBeGreaterThan(300);
     const a = [0, 0, 0, 0], b = [0, 0, 0, 0];
     for (const p of people.filter((_, i) => i % 9 === 0)) for (const t of [0, 33.3, 171]) {
       whereIs(p, t, a); whereIs(p, t + 0.1, b);
-      expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeLessThan(0.14);
+      expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeLessThan(0.2);   // the one on the outside of a pair steps out in a turn
       expect(a.every(Number.isFinite)).toBe(true);
     }
   });
@@ -85,7 +98,7 @@ it('every town with people has a file to go by', () => {
 
 describe('the crowd in view', () => {
   const walks = JSON.parse(readFileSync(resolve(root, 'rome', 'walks.json'), 'utf8'));
-  const looks = looksOf('rome', seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3));
+  const looks = looksOf('rome', seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
   it('comes nearest first and thins out down the street', () => {
     const seen = inView(people, [0, 0], 14, [-1, 0], 40);
     expect(seen.length).toBeGreaterThan(30);
@@ -95,6 +108,6 @@ describe('the crowd in view', () => {
   });
   it('stays under 150,000 triangles, line and shadow included', () => {
     const [near, light] = ['near', 'far'].map((k) => Math.max(...Object.values(index.kinds).map((b) => b[k])));
-    expect(MOST.near * (near * 2 + 2) + MOST.light * (light * 2 + 2) + MOST.flat * 2).toBeLessThan(150000);
+    expect(MOST.near * (near * 2 + 2) + MOST.light * (light * 2 + 2) + MOST.flat * 4).toBeLessThan(150000);
   });
 });

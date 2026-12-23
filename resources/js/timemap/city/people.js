@@ -16,6 +16,8 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 export const MOST = { near: 16, light: 100, flat: 600 };
 /** The share of the people drawn at `d` metres: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. */
 export const shareAt = (d) => Math.min(1, 55 / Math.max(d, 1));
+/** Their shadows on the paving, up to here. */
+const SHADE_M = 240;
 const LOOKS = 96, LIST_W = 1024;
 
 let stuff = null;          // the bodies, once for all towns
@@ -48,7 +50,7 @@ async function loadBodies() {
     fetch(`${PEOPLE_URL}/people.json`).then((r) => { if (!r.ok) throw new Error(`people.json ${r.status}`); return r.json(); }),
     fetch(`${PEOPLE_URL}/people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer(); }),
   ]);
-  const frames = index.frames * 2, kinds = Object.entries(index.kinds), bodies = {}, u = index.unit_m;
+  const frames = index.frames * index.clips, kinds = Object.entries(index.kinds), bodies = {}, u = index.unit_m;
   const wide = kinds.reduce((n, [, k]) => n + k.verts, 0);           // all corners side by side, a row a frame
   const place = new Uint16Array(wide * frames * 4), normal = new Uint8Array(wide * frames * 4);
   const corners = { near: [], light: [] };                           // per body: which corner, its part and slot, packed
@@ -84,7 +86,7 @@ precision highp float;
 precision highp sampler2D;
 precision highp usampler2D;
 attribute vec4 iAt;        // x, y, z, the way they face
-attribute vec4 iLook;      // clip frame (0..), clip (0 walks, 1 stands) + 2 x body, look, height
+attribute vec4 iLook;      // clip frame (0..), clip (index.walks of them walk, the rest stand) + 8 x body, look + how much broader or slimmer, height
 uniform usampler2D uList;  // the corners of every triangle of every body: corner, part, slot
 uniform vec2 uRuns[4];     // where a body's begin, and how many
 uniform int uLongest;
@@ -106,7 +108,7 @@ void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
   // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
-  int body = int(iLook.y * 0.5 + 0.01), corner = gl_VertexID;
+  int body = int(iLook.y * 0.125 + 0.01), corner = gl_VertexID;
   vPen = corner >= uLongest ? 1.0 : 0.0;
   if (vPen > 0.5) corner -= uLongest;
   vec2 run = uRuns[body];
@@ -117,9 +119,10 @@ void main() {
   vPart = float(part); vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vec3(0.0); vW = 1.0;
   if (((worn >> slot) & 1) == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0, f1 = mod(f0 + 1.0, uFrames);
-  int row = int(mod(iLook.y + 0.01, 2.0)) * int(uFrames + 0.5);
+  int row = int(mod(iLook.y + 0.01, 8.0)) * int(uFrames + 0.5);
   vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
   vec3 n = normalize(mix(texelFetch(uNormal, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(v, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
+  p.xz *= 1.0 + iLook.z - float(look);      // no two are equally broad
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
@@ -190,6 +193,7 @@ attribute vec4 iAt;
 attribute vec4 iLook;
 uniform sampler2D uLooks;
 uniform float uFrames;
+uniform float uWalks;
 uniform float uRise;
 uniform vec3 uEye;
 uniform vec3 uSunDir;
@@ -204,7 +208,7 @@ varying float vMantle;
 varying float vW;
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
-  int look = int(iLook.z + 0.5), body = int(iLook.y * 0.5 + 0.01);
+  int look = int(iLook.z + 0.5), body = int(iLook.y * 0.125 + 0.01);
   vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
   int worn = int(w8.x) + 256 * int(w8.y);
   vec3 to = uEye - iAt.xyz; float far = length(to);
@@ -216,7 +220,7 @@ void main() {
   vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * min(0.35 + 0.0085 * far, 0.5 * far), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   vec4 a = projectionMatrix * modelViewMatrix * vec4(iAt.xyz, 1.0), b = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + vec3(0.0, 1.8 * iLook.w, 0.0), 1.0);
-  float walks = 1.0 - mod(floor(iLook.y + 0.01), 2.0);
+  float walks = mod(floor(iLook.y + 0.01), 8.0) < uWalks ? 1.0 : 0.0;
   vSkin = dye(0, look); vGown = dye(2, look); vOver = dye(3, look);
   vTop = (worn & 496) != 0 ? dye(4, look) : dye(1, look);           // turban, cap, hood or veil, else the hair
   vMantle = (worn & 512) != 0 ? 1.0 : 0.0;
@@ -284,29 +288,38 @@ varying vec2 vQ;
 void main() {
   float w = mix(0.75, 0.9, smoothstep(-1.0, 0.2, vQ.y)) * (1.0 - smoothstep(0.55, 1.0, vQ.y) * 0.45);   // the feet, the body, the head
   float a = 1.0 - smoothstep(w - 0.16, w, abs(vQ.x));
-  a *= 1.0 - smoothstep(0.9, 1.0, abs(vQ.y));
+  a *= 1.0 - smoothstep(0.86, 1.0, abs(vQ.y));
   if (a < 0.02) discard;
-  gl_FragColor = vec4(uTint, a * 0.4);
+  gl_FragColor = vec4(uTint, a * mix(0.62, 0.4, smoothstep(-0.95, -0.45, vQ.y)));   // darkest under the feet: they stand on it
   #include <colorspace_fragment>
 }`;
 
 const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Everyone in a town: who they are and which way they go. Local metres; no graphics. */
-export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0) {
+export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1) {
   // a round over a bridge brings the deck's height with it, above the ground its landmark stands on (footOf)
-  const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, on, h }) => {
+  const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, f, on, h }) => {
     const pts = [];
     for (let i = 0; i < p.length; i += 2) pts.push([p[i] / 10, p[i + 1] / 10]);
     const far = [0];
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    return { pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v };
+    return { pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f };
   });
   const people = [];
-  const look = () => Math.floor(rnd() * looks.length);
-  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, look: look(), size: 0.95 + 0.1 * rnd(), phase: rnd() });
+  let last = -1;
+  /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. */
+  const own = (child = 0) => {
+    let look = Math.floor(rnd() * looks.length);
+    const small = rnd() < child, fits = (l) => l !== last && !(small && looks[l].grown);
+    for (let k = 0; k < looks.length && !fits(look); k++) look = (look + 1) % looks.length;
+    last = look;
+    return { look, size: small ? 0.64 + 0.16 * rnd() : 0.92 + 0.15 * rnd(), broad: small ? 0 : 0.26 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
+  };
+  // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
+  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i ? 0.12 : 0), clip: Math.floor(rnd() * walkClips) });
   const s = walks.stands;
-  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, look: look(), size: 0.95 + 0.1 * rnd(), phase: rnd() });
+  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(walks.acts?.[i / 3] === 0 ? 0.12 : 0), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   return people;
 }
@@ -325,6 +338,7 @@ export function whereIs(p, t, out) {
   const c = pts[(next + 1) % pts.length], z = pts[(lo + pts.length - 1) % pts.length];
   const w0 = Math.atan2(b[0] - z[0], b[1] - z[1]), w1 = Math.atan2(c[0] - a[0], c[1] - a[1]);
   out[3] = w0 + (((w1 - w0 + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
+  if (p.aside) { out[0] += Math.cos(out[3]) * p.aside; out[2] -= Math.sin(out[3]) * p.aside; }
   return out;
 }
 
@@ -362,7 +376,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const looks = looksOf(city, rnd, LOOKS, index.parts, index.slots);
   if (!looks.length) return null;
   const feet = new Map(group.userData.grounds().lots.map((l) => [l.id, l.y]));
-  const people = peopleOf(walks, looks, rnd, (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation, (k) => feet.get(`P${k + 1}`) ?? 0);
+  const people = peopleOf(walks, looks, rnd, (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks);
 
   const dyes = new Uint8Array(9 * looks.length * 4), c = new THREE.Color();
   looks.forEach((l, i) => {
@@ -375,7 +389,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const holder = new THREE.Group();
   holder.name = 'people';
   const penPx = { near: { value: 1 }, light: { value: 1 } }, pen = { value: new THREE.Color(INK) };
-  const worn = { uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uPen: pen };
+  const worn = { uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uWalks: { value: index.walks }, uPen: pen };
   /** So many instances of one geometry: where they stand, how they look. */
   const crowd = (most, geometry, material, order) => {
     const at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -394,7 +408,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const sets = { near: solid('near'), light: solid('light'),
     flat: crowd(MOST.flat, quad([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn }, vertexShader: FLAT_VERT, fragmentShader: FLAT_FRAG, side: THREE.DoubleSide }), 1),
     // their shadows on the paving, one quad each, over the drawn streets (street-mesh.js, 0.5)
-    shade: crowd(MOST.near + MOST.light, quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), new THREE.ShaderMaterial({ uniforms: { uSunDir: uniforms.uSunDir, uEye: uniforms.uEye, uRise: uniforms.uRise, uTint: { value: new THREE.Color(SHADOW_TINT) } }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0.75) };
+    shade: crowd(MOST.near + MOST.light + MOST.flat, quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), new THREE.ShaderMaterial({ uniforms: { uSunDir: uniforms.uSunDir, uEye: uniforms.uEye, uRise: uniforms.uRise, uTint: { value: new THREE.Color(SHADOW_TINT) } }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0.75) };
   group.add(holder);
 
   const p4 = [0, 0, 0, 0], stepUp = group.userData.stepUp ?? (() => 0);
@@ -409,9 +423,9 @@ export async function addPeople(group, city, levelAt = () => 0) {
       whereIs(p, now, p4);
       p4[1] += stepUp(p4[0], p4[2]);   // onto the drawn street, or up on its raised walk
       const body = bodies[looks[p.look].body], tall = p.size * grown;
-      const round = p.round ? (now * p.round.v) / (body.round_m * p.size) : now / body.round_s[1];
-      put(set, p4, ((round + p.phase) % 1) * index.frames, (p.round ? 0 : 1) + 2 * body.n, p.look, tall);
-      if (set !== sets.flat) put(sets.shade, p4, 0, 0, 0, tall);
+      const round = p.round ? (now * p.round.v) / (body.round_m[p.clip] * p.size) : (now * p.pace) / body.round_s[p.clip];
+      put(set, p4, ((round + p.phase) % 1) * index.frames, p.clip + 8 * body.n, p.look + p.broad, tall);
+      if (d < SHADE_M) put(sets.shade, p4, 0, 0, 0, tall);
     }
     for (const s of Object.values(sets)) {
       s.mesh.geometry.instanceCount = s.n; s.mesh.visible = s.n > 0;

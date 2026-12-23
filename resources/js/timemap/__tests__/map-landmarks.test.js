@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE, flyOnPlan, isOffView, PLAN_WAIT_MS } from '../map-landmarks.js'
+import catalogue from '../landmarks.json'
+import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE, flightLevel, flyOnPlan, isOffView, PLAN_WAIT_MS } from '../map-landmarks.js'
 
 describe('map landmarks', () => {
   it('far out a landmark holds iconPx on screen; close up it is its real size', () => {
@@ -123,3 +124,19 @@ describe('isOffView', () => {
     expect(isOffView(at({ bearing: 150 }), view)).toBe(true)
   })
 })
+
+describe('the height of the view during a flight', () => {
+  it('leaves at the old height and has the ground of the landing well before it lands', () => {
+    expect(flightLevel(0, 1573, 0)).toBe(0);
+    expect(flightLevel(0, 1573, 0.6)).toBe(1573);
+    expect(flightLevel(0, 1573, 1)).toBe(1573);
+  });
+  it('starts over from where it is when the height comes late, and still arrives', () => {
+    expect(flightLevel(300, 1573, 0.7, 0.7)).toBe(300);
+    expect(flightLevel(300, 1573, 1, 0.7)).toBe(1573);
+    expect(flightLevel(300, 1573, 1, 0.95)).toBe(1573);
+  });
+  it('every town knows the ground of its start view', () => {
+    for (const c of catalogue.cities) expect(c.level, c.id).toBeGreaterThanOrEqual(0);
+  });
+});

@@ -98,6 +98,13 @@ export function isOffView(now, view) {
   return Math.abs(now.zoom - view.zoom) > 0.1 || Math.abs(now.pitch - view.pitch) > 1 || Math.abs(turn) > 1
     || Math.abs(now.center.lng - c[0]) * Math.cos((c[1] * Math.PI) / 180) > reach || Math.abs(now.center.lat - c[1]) > reach;
 }
+/**
+ * How high the middle of the view lies during a flight, `k` of the way (0..1): from the height it left to the height of the
+ * ground where it lands, all of it while the map is still far out. `from` is where in the flight that height became known.
+ */
+export function flightLevel(start, end, k, from = 0) {
+  return start + (end - start) * smoothstep(from, Math.min(0.98, Math.max(from + 0.25, 0.55)), k);
+}
 const EARTH_CIRCUMFERENCE = 40_075_000;
 
 function smoothstep(a, b, x) {
@@ -1093,6 +1100,50 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     updateTerrain();
   };
 
+  // A flight's middle goes to the height of the ground where it lands, known ahead from the elevation archive. The map itself
+  // knows it only once the hills there are loaded, often in the last moments: it then found its camera under a hill (Isfahan
+  // lies 1,570 m up), and lifted it out by turning the view up.
+  const levels = new Map();   // "lng,lat" -> Promise<metres | null>
+  const levelAt = ([lng, lat]) => {
+    const c = CITIES.find((o) => o.terrain && lng >= o.bbox[0] && lng <= o.bbox[2] && lat >= o.bbox[1] && lat <= o.bbox[3]);
+    if (!c) return Promise.resolve(null);
+    const key = `${lng},${lat}`, e = 1e-4;
+    if (!levels.has(key)) levels.set(key, loadDemSampler(`${location.origin}${c.terrain}`, [lng - e, lat - e, lng + e, lat + e], c.terrain_maxzoom || 12, 2).then((dem) => dem.coarser(lng, lat)).catch(() => { levels.delete(key); return null; }));
+    return levels.get(key);
+  };
+  const camera_ = map._camera ?? map;   // the two states a flight may edit (MapLibre has no elevation for flyTo)
+  const setLevel = (h) => { for (const t of [camera_._requestedCameraState, camera_.transform]) if (t && t.elevation !== h) t.setElevation?.(h); };
+  let endLevel = null;
+  const holdLevel = (view, ms, alive) => {
+    endLevel?.();
+    if (!streetTest || !map.setCenterClampedToGround || !camera_.transform?.setElevation) return;
+    const t0 = performance.now();
+    const at = Array.isArray(view.center) ? view.center : [view.center.lng, view.center.lat];
+    const town = CITIES.find((c) => at[0] >= c.bbox[0] && at[0] <= c.bbox[2] && at[1] >= c.bbox[1] && at[1] <= c.bbox[3]);
+    if (!Number.isFinite(town?.level)) return;
+    // the catalogue's height of the start view to set off with (register.py), the very spot's once the archive has told it
+    const now = () => camera_.transform.elevation / (terrainOn ? terrainExag || 1 : 1);
+    let ground = town.level, since = 0, start = now();
+    map.setCenterClampedToGround(false);
+    const k = () => Math.min(1, (performance.now() - t0) / ms);
+    const level = () => flightLevel(start, ground, k(), since) * (terrainExag ?? exaggerationAt(map.getZoom()));
+    const onFrame = () => {
+      const flying = alive();
+      if (flying) setLevel(level());
+      if (flying && (k() < 1 || map.isMoving())) return;
+      // landed, or somebody took over: back to the map once its own hills are in. Before that it would find 0 there, and jump
+      const own = map.terrain ? map.queryTerrainElevation(flying ? at : map.getCenter()) : 0;
+      if (!map.terrain || Math.abs((own ?? 1e9) - camera_.transform.elevation) < 3 || map.areTilesLoaded() || performance.now() - t0 > ms + 30000) endLevel?.();
+    };
+    levelAt(at).then((h) => {
+      if (h === null || endLevel !== end || Math.abs(h - ground) < 1 || k() >= 1) return;
+      since = k(); start = now(); ground = Math.max(0, h);
+    });
+    const end = () => { endLevel = null; map.off('move', onFrame); map.off('render', onFrame); map.setCenterClampedToGround(true); };
+    endLevel = end;
+    map.on('move', onFrame); map.on('render', onFrame);
+  };
+
   const flyTo = (lm) => {
     const me = ++flight, mine = touched;
     let locked = [];
@@ -1123,6 +1174,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         map.setVerticalFieldOfView(view.fov ?? DEFAULT_FOV);   // (a moveend at rest, so the heading is set after it)
         headFor(lm);
         map.flyTo(aim = viewCamera(view, STREET_MS));
+        holdLevel(view, STREET_MS, () => flight === me && touched === mine);
       } else {
         headFor(lm);
         map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: streetTest ? STREET_MS : FLY_MS, essential: true });
@@ -1144,6 +1196,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
         else lock();
         map.flyTo(aim = viewCamera(view, left));
+        holdLevel(view, left, () => flight === me && touched === mine);
         again = 0;
         map.on('moveend', landed);
         easeFov(view.fov ?? DEFAULT_FOV, Math.min(1500, left), () => flight === me);
@@ -1183,6 +1236,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (c) flyTo({ id: c.id, lng: (c.bbox[0] + c.bbox[2]) / 2, lat: (c.bbox[1] + c.bbox[3]) / 2 });
     },
     destroy() {
+      endLevel?.();
       map.off('click', onClick);
       map.off('movestart', onTouch);
       map.off('mousemove', onMove);

@@ -28,7 +28,7 @@ PARTS = {'rome': [(-560, -640, 660, 560, 0.65), (1700, 3580, 2420, 4400, 0.16)]}
 
 def build(city):
     parts = [part(city, k, *b) for k, b in enumerate(PARTS.get(city, [(-1e6, -1e6, 1e6, 1e6, 1)]))]
-    out = {'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']]}
+    out = {'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']], 'acts': [v for o in parts for v in o['acts']]}
     json.dump(out, open(os.path.join(CITIES, city, 'walks.json'), 'w'), separators=(',', ':'))
     walking, standing = sum(w['n'] for w in out['walks']), len(out['stands']) // 3
     return f'{city}: {walking} walking on {len(out["walks"])} rounds, {sum(d["n"] for d in out["decks"])} on bridges, {standing} standing, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'
@@ -126,10 +126,16 @@ def part(city, number, west_, north_, east_, south_, crowd):
     def pull(x, z):
         far = [(x - a) ** 2 + (z - b) ** 2 for a, b in looks]
         return 0.12 + sum(math.exp(-2 * d / NEAR_M ** 2) for d in far) + 9 * sum(math.exp(-2 * d / 75 ** 2) for d in far)
+    # a town is not equally busy everywhere: some corners are full, the next stretch is empty
+    mood = {}
+    def busy(x, z):
+        k = (int(x // 38), int(z // 38))
+        if k not in mood: mood[k] = random.Random(f'{city} {k}').choices((0.04, 0.5, 1.2, 3), (4, 3, 3, 2))[0]
+        return max(mood[k], 0.35) if any((x - a) ** 2 + (z - b) ** 2 < 45 ** 2 for a, b in looks) else mood[k]
     edges = [(i, j) for (i, j) in width if i < j]
     def weight(e):
         a, b = at[e[0]], at[e[1]]
-        return math.dist(a, b) * min(12, width[e]) ** 1.3 * pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) * (4 if e in along else 1)
+        return math.dist(a, b) * min(12, width[e]) ** 1.3 * pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) * busy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ** 0.5 * (4 if e in along else 1)
     weights = [weight(e) for e in edges]
 
     def side(line, d):
@@ -147,6 +153,25 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not 24 < far < 170 or not g.contains(Point(a)) or not g.contains(Point(b)) or rnd.random() > pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2): return None
         return LineString([a, b])
     open_ = min(0.45, sum(q.area for q in squares) / 90000) if squares else 0
+
+    def bunches(n, length, abreast):
+        """n people along a round of so many metres, alone, in twos and threes, with open road between: [metres along it, metres aside] each."""
+        groups, left = [], n
+        while left > 0:
+            g = min(left, rnd.choices((1, 2, 3, 4), (5, 6, 3, 1))[0])
+            groups.append(g); left -= g
+        for _ in range(12):   # some follow close, some far; never through each other
+            starts = sorted(rnd.uniform(0, length) for _ in groups)
+            if all((b - a) % length > 4.5 for a, b in zip(starts, starts[1:] + starts[:1])) or len(starts) == 1: break
+        else: starts = [(k + rnd.uniform(0, 0.5)) * length / len(groups) for k in range(len(groups))]
+        out = []
+        for g, s in zip(groups, starts):
+            for k in range(g):
+                row, two = k // 2, abreast and (k % 2 or k + 1 < g)
+                back = row * 1.15 + rnd.uniform(-0.22, 0.22) if abreast else k * 1.0 + rnd.uniform(0, 0.25)
+                aside = (0.36 if k % 2 else -0.36) if two else rnd.uniform(-0.15, 0.15) if abreast else 0
+                out += [round((s - back) % length * 10), round(aside * 10)]
+        return out
 
     more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
     walks, walking, tries = [], 0, 0
@@ -195,7 +220,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not all(free((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(loop, loop[1:])): continue   # nor a corner clipped between two steps
         length = LineString(loop + loop[:1]).length
         people = max(1, min(6, round(length / rnd.uniform(28, 60) * min(1.5, 0.5 + w / 8))))
-        walks.append({'n': people, 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]})
+        wide = d > 0.95 and all(free(x, z, KEEP_OFF + 0.36) for x, z in loop)
+        walks.append({'n': people, 'f': bunches(people, length, wide), 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]})
         walking += people
         if e is not None: weights[e] /= 0.93
 
@@ -222,41 +248,66 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     def at_(q, v):
                         a_, b_ = o['a0'] + ux * q - uz * v, o['b0'] + uz * q + ux * v
                         return cx + math.sin(turn) * a_ + math.cos(turn) * b_, cz - math.cos(turn) * a_ + math.sin(turn) * b_
-                    decks.append({'on': k, 'n': max(2, min(5, round((b - a) / rnd.uniform(14, 26)))), 'v': round(rnd.uniform(0.8, 1.2), 2),
+                    n_ = max(2, min(8, round((b - a) / rnd.uniform(8, 17))))
+                    decks.append({'on': k, 'n': n_, 'f': bunches(n_, 2 * (b - a), v > 0.95 and v < side_ - 0.4), 'v': round(rnd.uniform(0.8, 1.2), 2),
                                   'p': [round(c * 10) for q, v in way for c in at_(q, v)], 'h': [round(deck(q) * 100) for q, _ in way]})
 
-    # people who stand and talk, in twos and threes, at the side of a street or on a square
-    stands, standing, tries, weights = [], 0, 0, [weight(e) for e in edges]
+    # people who stand: knots of two to five that talk, somebody at a wall or a shop with a buyer or two before them, a few who
+    # wait alone. Knots draw knots: a spot where some stand gets more, the next stretch none.
+    stands, acts, tries, weights = [], [], 0, [weight(e) for e in edges]
     taken = STRtree([LineString([(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)]) for q in walks]) if walks else None
-    placed = []
-    while standing < STANDERS * more * crowd and tries < 30000 and edges:
-        tries += 1
-        e = None
+    placed, hot = [], []       # the knots, and the spots that draw more
+    LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
+    near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
+    def spot():
+        if hot and rnd.random() < 0.62:
+            (x, z), a, d = rnd.choice(hot), rnd.uniform(0, 2 * math.pi), abs(rnd.gauss(0, 5)) + 1.8
+            return x + math.cos(a) * d, z + math.sin(a) * d
         if squares and rnd.random() < 0.3 * more:
             s = rnd.choices(squares, [g.area for g in squares])[0]
             west, north, east, south = s.bounds
             x, z = rnd.uniform(west, east), rnd.uniform(north, south)
-            if not s.contains(Point(x, z)) or rnd.random() > pull(x, z): continue
+            return (x, z) if s.contains(Point(x, z)) and rnd.random() < pull(x, z) * busy(x, z) else None
+        e = rnd.choices(range(len(edges)), weights)[0]
+        i, j = edges[e]
+        weights[e] *= 0.97
+        t, w, a, b = rnd.random(), width[i, j], at[i], at[j]
+        l, o = math.dist(a, b), rnd.choice((-1, 1)) * rnd.uniform(0.2, 0.46) * w
+        x, z = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * o
+        return (x, z) if rnd.random() < busy(x, z) else None
+    def wall(x, z):
+        """Which way the open street lies from a spot by a wall, degrees; None in the open."""
+        i, j = int((z - z0) / CELL), int((x - x0) / CELL)
+        if not (3 <= i < room.shape[0] - 3 and 3 <= j < room.shape[1] - 3) or not 0.5 <= room[i, j] <= 1.1: return None
+        gx, gz = room[i, j + 3] - room[i, j - 3], room[i + 3, j] - room[i - 3, j]
+        return math.degrees(math.atan2(gx, gz)) if math.hypot(gx, gz) > 0.6 else None
+    while len(stands) < STANDERS * more * crowd and tries < 40000 and edges:
+        tries += 1
+        p = spot()
+        if not p or not here(p): continue
+        (x, z), knot, open_way = p, [], wall(*p)      # knot: x, z, the way they face, what they do
+        if open_way is not None and rnd.random() < 0.75:
+            u = math.radians(open_way)
+            knot.append((x, z, open_way + rnd.uniform(-20, 20), rnd.choice((HAGGLE, CALL, TELL, WAIT))))
+            for k in range(rnd.choices((0, 1, 2, 3), (2, 5, 4, 1))[0]):
+                a, d = u + (0, 0.75, -0.7)[k] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.95, 1.25)
+                knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-14, 14), rnd.choice((HAGGLE, LISTEN, WAIT, LISTEN))))
         else:
-            e = rnd.choices(range(len(edges)), weights)[0]
-            i, j = edges[e]
-            weights[e] *= 0.93
-            t, w = rnd.random(), width[i, j]
-            a, b = at[i], at[j]
-            l = math.dist(a, b)
-            o = rnd.choice((-1, 1)) * rnd.uniform(0.2, 0.42) * w
-            x, z = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * o
-        n = rnd.choices((1, 2, 3, 4), (1, 6, 3, 1))[0]
-        r = {1: 0, 2: 0.42, 3: 0.55, 4: 0.7}[n]
-        if not free(x, z, r + 0.35) or any(math.dist((x, z), p) < 2.6 for p in placed): continue
-        if taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r + 0.4)): continue
-        turn = rnd.uniform(0, 360)
-        for k in range(n):
-            a = math.radians(turn + 360 * k / n + rnd.uniform(-12, 12))
-            stands.append([round((x + math.sin(a) * r) * 10), round((z + math.cos(a) * r) * 10), round((math.degrees(a) + 180) % 360)])
-        placed.append((x, z)); standing += n
-        if e is not None: weights[e] /= 0.95
-    return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s]}
+            n = rnd.choices((1, 2, 3, 4, 5), (2, 6, 5, 3, 2))[0]
+            if n == 1: knot.append((x, z, rnd.uniform(0, 360), WAIT))
+            else:
+                turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.45, 3: 0.58, 4: 0.72, 5: 0.86}[n]
+                gap = rnd.uniform(0, 70) if n > 2 else 0       # the ring stands open on one side
+                for k in range(n):
+                    a, d = math.radians(turn + (360 - gap) * k / n + rnd.uniform(-13, 13)), r * rnd.uniform(0.88, 1.22)
+                    knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller else rnd.choice((LISTEN, LISTEN, WAIT, TELL))))
+        mine = [(q[0], q[1]) for q in knot]
+        if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine): continue
+        if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
+        for qx, qz, way, act in knot: stands.append([round(qx * 10), round(qz * 10), round(way % 360)]); acts.append(act)
+        placed += mine
+        if len(hot) < 26 * more * crowd: hot.append((x, z))
+    return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s], 'acts': acts}
 
 
 if __name__ == '__main__':

@@ -230,7 +230,7 @@ export const STYLES = {
     extras: { badgir: 0.45, mat: 0.85, beams: 0.35, pots: 0.65 }, jars: 4,
     far: { dense: 0.25, roof: 'flat', walls: ['#fcf6ea', '#f0dfc4'], roofs: ['#f3e6cc', '#efdfc0'] },
     hills: { near: '#e2c4b2', far: '#e2d6d6' },
-    ground: { fields: 0, grass: 0, earth: true, paving: '#f4e6cb', worn: '#faf0dc', dirt: '#ecd4ac', garden: '#d5d3a4', yard: '#ebd5b0' },
+    ground: { fields: 0, grass: 0, earth: true, paving: '#f4e6cb', worn: '#faf0dc', dirt: '#ecd4ac', garden: '#d5d3a4', yard: '#ebd5b0', shade: '#a0785f' },
     banks: { beach: 14, green: 0, sand: '#f0dcb2' },
     water: '#7cc0c4',
     trees: {},

@@ -88,7 +88,7 @@ const HAIR = ['#33261f', '#46342a', '#5a4334', '#2c2320', '#8d8680'];
  * @param {number} count
  * @param {string[]} parts people.json's parts (skin hair tunic mantle head legs belt shoes)
  * @param {string[]} slots people.json's slots
- * @returns {Array<{body: string, worn: number, colours: string[]}>} worn: one bit per slot
+ * @returns {Array<{body: string, grown: boolean, worn: number, colours: string[]}>} worn: one bit per slot; grown: no child's dress
  */
 export function looksOf(city, rnd, count, parts, slots) {
   const town = DRESS[city];
@@ -112,6 +112,6 @@ export function looksOf(city, rnd, count, parts, slots) {
       skin, tunic, hair: pick(p.hair ?? HAIR), mantle: pick(p.mantle ?? [tunic]), head: pick(p.head ?? UNDYED),
       legs: legs === 'bare' ? skin : legs, belt: p.belt === 'none' ? tunic : pick(p.belt ?? LEATHER), shoes: pick(LEATHER),
     };
-    return { body: p.body, worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
+    return { body: p.body, grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
   });
 }
