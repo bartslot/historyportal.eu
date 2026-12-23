@@ -141,7 +141,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       const k = Math.round(w.len / 1.7);
       for (let j = 1; j < k; j++) { const s = (w.len * j) / k; wQuad(w, s, Math.min(w.len, s + 0.3), S.y0, wallTop - 0.05, 0.015, dim(wall, 0.84)); if (near || j % 2) S.ink(w.at(s, groundY, 0.03), w.at(s, wallTop, 0.03), 'fine'); }
     }
-    if (X.beams && w.len > 3 && st && near) for (let s = 0.6; s < w.len - 0.4; s += 0.85) for (let f = 1; f <= floors; f++) place(pieces.box, w.at(s, groundY + f * F - 0.25, 0.14), w.dir.map((v) => v * 0.16), [0, 0.16, 0], w.out.map((v) => v * 0.36), ink3('#9a6f47'));
+    if (X.beams && w.len > 3 && st && near) for (let s = 0.9; s < w.len - 0.4; s += 1.5) for (let f = 1; f <= floors; f++) place(pieces.box, w.at(s, groundY + f * F - 0.25, 0.1), w.dir.map((v) => v * 0.16), [0, 0.16, 0], w.out.map((v) => v * 0.24), ink3('#9a6f47'));
 
     // short clay drains from the terrace, out through the parapet
     if (X.spouts && near && !tiled && w.len > 3) for (let s = 1 + rp() * 2; s < w.len - 0.6; s += 4.5 + rp() * 3) { place(pieces.box, w.at(s, top + 0.12, 0.35), w.dir.map((v) => v * 0.2), [0, 0.2, 0], w.out.map((v) => v * 0.75), ink3('#c98f68')); S.ink(w.at(s, top + 0.22, 0), w.at(s, top + 0.2, 0.74), 'fine'); }
@@ -544,7 +544,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     S.fan(q, UP, c); S.fan(q, [0, -1, 0], dim(c, 0.8), 0.4); S.loop(q, 'fine'); for (const v of q) S.ink(v, [v[0], top, v[2]], 'fine');
   }
   if (X.cistern && !tiled && !courtOn && !small) hut(0.7, 0.6, 1.0, 1.0, top, top + 0.7, dim(wall, 0.96), { tc: '#8f7862' });
-  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) { const s = sw.len - 0.7, p = sw.at(s, groundY, 0.45), k = 0.9; place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], [1.12, 1.5, 1.7]);   // pale clay (the piece's own colour is a dark red)
+  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) { const s = sw.len - 0.7, p = sw.at(s, groundY, 0.45), k = 0.9; place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], { r: 1.12, g: 1.5, b: 1.7 });   // pale clay (the piece's own colour is a dark red)
     for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); } }
 
   return S.finish({ type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });

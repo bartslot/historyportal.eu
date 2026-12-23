@@ -51,6 +51,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   const merlons = (w, y, kind, c, th2 = 0.6) => {
     // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
     const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h = kind === 'big' ? 1.9 : 1.1;
+    if (detail) S.ink(w.at(0, y, -th2), w.at(w.len, y, -th2), 'fine');   // their foot, seen from the roof side: without it the teeth were loose marks
     for (let i = 0; i < n; i++) {
       const s = p * (i + 0.5);
       const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
@@ -206,6 +207,11 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (let j = 0; j < k; j++) { const q = (j + 1) % k, w = wallFrame(P2(...lo[j]), P2(...lo[q]), c0); S.quad(P(lo[j][0], lo[j][1], foot(o.y0)), P(lo[q][0], lo[q][1], foot(o.y0)), P(hi[q][0], hi[q][1], o.y1), P(hi[j][0], hi[j][1], o.y1), w.out, o.c, 0, MAT.stone); }
         S.ink(P(lo[0][0], lo[0][1], o.y0), P(hi[0][0], hi[0][1], o.y1), 'fine');
         S.ink(P(lo[k >> 1][0], lo[k >> 1][1], o.y0), P(hi[k >> 1][0], hi[k >> 1][1], o.y1), 'fine');
+      }
+      // a square foot and a wider head on each: a bare shaft read as a post
+      if (detail && o.order !== false && r > 0.3) for (let i = 0; i < n; i++) {
+        const t = n > 1 ? i / (n - 1) : 0, a = o.a0 + (o.a1 - o.a0) * t, b = o.b0 + (o.b1 - o.b0) * t, turn = (Math.atan2(o.b1 - o.b0, o.a1 - o.a0) * 180) / Math.PI;
+        for (const [k, y0, y1] of [[2.9, o.y0, o.y0 + r * 0.7], [3, o.y1 - r * 0.8, o.y1]]) make.box({ a, b, la: r * k, lb: r * k, turn, y0, y1, c: o.c, marks: false, noCorner: true });
       }
       if (o.beam) { const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0) || 1, ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, g = r * 1.3; block([[o.a0 - ux * g - uz * g, o.b0 - uz * g + ux * g], [o.a1 + ux * g - uz * g, o.b1 + uz * g + ux * g], [o.a1 + ux * g + uz * g, o.b1 + uz * g - ux * g], [o.a0 - ux * g + uz * g, o.b0 - uz * g - ux * g]], o.y1, o.y1 + o.beam, o.c, { noCorner: true }); }
     },

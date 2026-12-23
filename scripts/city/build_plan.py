@@ -463,7 +463,7 @@ def build(fc, proj, seed, paved=True):
         yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
         yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
-    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses) if (lots or landmarks) else MultiPolygon()
+    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
         # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB

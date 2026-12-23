@@ -548,12 +548,13 @@ def court_palace(L, W, h, nx, ny, t=14, c=None, merlon='step', win=None, a=0.0, 
     return out
 
 
-def portico(L, side, c, rc, deep=5.0, h=5.6, step=3.6, r=0.42):
+def portico(L, side, c, rc, deep=5.0, h=5.6, step=3.6, r=0.42, shops=None):
     """A covered walk L long on a street side: columns towards the street (side 1: they stand at -b), a tiled lean-to roof."""
     n = max(2, round(L / step))
     s = side
     return [colonnade(-L / 2, -s * (deep / 2 - 0.6), L / 2, -s * (deep / 2 - 0.6), h, n, c, r, 0.0, 0.7),
-            dict(t='box', la=L, lb=deep, turn=0 if s > 0 else 180, y0=h + 0.7, y1=h + 0.95, c=c, roof='lean', rise=1.7, rc=rc, over=0.35)]
+            dict(t='box', la=L, lb=deep, turn=0 if s > 0 else 180, y0=h + 0.7, y1=h + 0.95, c=c, roof='lean', rise=1.7, rc=rc, over=0.35)] + (
+               [dict(t='box', b=s * (deep / 2 - 0.15), la=L, lb=0.3, y0=0, y1=h + 0.7, c=shops, win=dict(w=2.1, h=3.1, step=step, y=0.05, c='#8f6f55', frame=c))] if shops else [])
 
 
 def _wall_line(self, name, ln, h, w, tower=None, merlon='big', seg=170, c=None, **kw):

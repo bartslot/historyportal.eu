@@ -102,10 +102,10 @@ C.block(town, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.35, 1.15, 0.5]
 C.trees = dict(palm=7, sycamore=3)
 h0 = way.interpolate(way.project(way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))) + 62)
-for f, l in ((66, 34), (96, -30), (150, 46)):          # walled gardens between the houses: date palms and a sycamore fig
+for f, l in ((62, 44), (70, -40), (96, 52), (118, -44), (150, 56)):          # walled gardens between the houses: date palms and a sycamore fig
     gx, gy = h0.x + math.sin(math.radians(197)) * f - math.cos(math.radians(197)) * l, h0.y + math.cos(math.radians(197)) * f + math.sin(math.radians(197)) * l
     plot = rect(gx, gy, 17, 15, 197)
-    if any(plot.intersects(g) for g in C.taken):
+    if any(plot.intersects(g) for g in C.taken) or way.buffer(8).intersects(plot):
         continue
     C.keep(plot)
     for a, b, sp, hh in ((-4.5, -3.5, 'palm', 13), (4, 3.5, 'palm', 11), (4.5, -4, 'palm', 12), (-3.5, 3.5, 'sycamore', 7)):
