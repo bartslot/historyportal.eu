@@ -169,6 +169,7 @@ export function* streetFieldSteps(plan, local, raised) {
 }
 
 const VERT = /* glsl */`
+uniform vec3 uEye;
 attribute vec2 aUv;
 attribute float aTop;
 varying vec3 vP;
@@ -179,7 +180,11 @@ void main() {
   vP = position; vUv = aUv; vTop = aTop;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   vW = gl_Position.w;
-  gl_Position.z -= NUDGE * gl_Position.w;   // the map drapes its hills from coarser cells than these heights: over them by a hair
+  // the map drapes its hills from coarser cells than these heights, up to a few decimetres over them close by and more further
+  // off: the depth is taken a little nearer the eye, 0.3 m and 0.8 % of the way, less than any house is deep
+  vec3 to = uEye - position; float d = length(to);
+  vec4 q = projectionMatrix * modelViewMatrix * vec4(position + to / d * min(0.3 + 0.008 * d, 0.5 * d), 1.0);
+  gl_Position.z = q.z / q.w * gl_Position.w;
 }`;
 
 const FRAG = /* glsl */`
@@ -440,7 +445,7 @@ export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null)
       uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uBase: { value: seen(ground?.paving ?? '#fbf3e6') }, uWorn: { value: seen(ground?.worn ?? '#fff8ef') }, uDirt: { value: seen(ground?.dirt ?? '#ecdcbc') },
       uWay: { value: new THREE.Vector2(Math.cos(f.way), Math.sin(f.way)) } },
     vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: raised,   // raised: the pen of a wall's foot goes no further than the walk
-    defines: { KIND: kind, KERB: KERB_M.toFixed(3), NUDGE: '2e-6', ...(raised ? { RAISED: '' } : {}) },
+    defines: { KIND: kind, KERB: KERB_M.toFixed(3), ...(raised ? { RAISED: '' } : {}) },
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'streets';

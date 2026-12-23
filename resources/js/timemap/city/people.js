@@ -70,6 +70,7 @@ uniform sampler2D uNormal;
 uniform sampler2D uLooks;
 uniform float uFrames;
 uniform float uRise;
+uniform vec3 uEye;
 #ifdef PEN
 uniform vec2 uResolution;
 uniform float uPenPx;
@@ -98,6 +99,10 @@ void main() {
   vCol *= vCol;              // stored as the square root of the linear colour, for the darks
   gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p, 1.0);
   vW = gl_Position.w;
+  // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet
+  vec3 to = uEye - iAt.xyz - p; float far = length(to);
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * min(0.35 + 0.0085 * far, 0.5 * far), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
   #ifdef PEN
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
     vec2 d = (q.xy / q.w - gl_Position.xy / gl_Position.w) * uResolution;
