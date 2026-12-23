@@ -76,7 +76,13 @@ vec3 washHue(vec3 c, float warm, float pink) {
 
 /** GLSL: the block in main(), before the flat look; reads col, fn, leaf, alongW, dist, sh of the wash shader. */
 export const WASH_LOOK_MAIN = /* glsl */`
-  if (dot(uWashLook, vec4(1.0)) > 0.0 && !leaf) {
+  // not on instanced pieces (the kit's small parts, the plain trees) nor on anything green (a tree or a hedge drawn as plaster)
+  #ifdef USE_INSTANCING
+  bool washOk = false;
+  #else
+  bool washOk = vColor.g <= vColor.r * 1.02;
+  #endif
+  if (dot(uWashLook, vec4(1.0)) > 0.0 && !leaf && washOk) {
     bool isRoof = abs(vMat - 1.0) < 0.5;
     bool isWall = (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && abs(fn.y) < 0.5;
     bool isFar = vMat > 8.5 && vMat < 10.5;
