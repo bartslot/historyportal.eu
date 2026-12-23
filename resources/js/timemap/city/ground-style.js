@@ -150,6 +150,34 @@ export function earthPattern(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
   }
   return { width: size, height: size, data };
 }
+
+/**
+ * Large marble slabs in rows, one repeating tile: rows of one height, each stone its own length and tone, fine joints
+ * (styles.js ground.slabs: the colonnaded streets of the late Roman east, not Rome's rough basalt).
+ */
+export function slabPattern(size = 512, colour = PAVING, rows = 14) {
+  let s = 90001;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  const base = rgb(hex(colour)), ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.round((r * size) / rows), y1 = Math.round(((r + 1) * size) / rows), H = y1 - y0;
+    const start = Math.floor(rand() * size), ends = [];
+    for (let x = 0; x < size;) { const w = H * (1.3 + rand() * 1.3); x = size - x - w < H * 1.2 ? size : x + w; ends.push(Math.round(x)); }
+    let k = 0, tone = rand();
+    for (let x = 0; x < size; x++) {
+      if (x >= ends[k]) { k++; tone = rand(); }
+      const left = x - (ends[k - 1] ?? 0);
+      for (let y = y0; y < y1; y++) {
+        const wob = Math.sin((x * 2 * Math.PI * 5) / size + r * 1.7) * 0.8;
+        const joint = left < 1.6 || y - y0 < 1.6 + wob ? 0.34 : left < 4 || y - y0 < 4 ? 0.05 : 0;
+        const i = (y * size + ((x + start) % size)) * 4, m = 0.965 + tone * 0.05;
+        for (let c = 0; c < 3; c++) { const v = Math.min(255, base[c] * m); data[i + c] = Math.round(v + (ink[c] - v) * joint); }
+        data[i + 3] = 255;
+      }
+    }
+  }
+  return { width: size, height: size, data };
+}
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
 
 /**
@@ -376,7 +404,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
+    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : G.slabs ? slabPattern(512, paving) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;

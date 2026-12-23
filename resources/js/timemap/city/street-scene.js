@@ -5,7 +5,7 @@ import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
 import { PLANT_SEEDS, plantList, makePlant } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
-import { INK_WEIGHTS } from './palette.js';
+import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
 import { createPiecePool, place } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
@@ -432,6 +432,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   };
 
   const uniforms = opts.uniforms ?? createCityUniforms();
+  uniforms.uFlat.value.set(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat);
   const group = new THREE.Group();
   group.name = 'street-scene';
   const flags = new Uint8Array(Math.max(1, lots.length));

@@ -319,7 +319,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         S.quad([poly[i][0], pt, poly[i][1]], [poly[j][0], pt, poly[j][1]], [b[0], pt, b[1]], [a[0], pt, a[1]], UP, dim(wall, 1.03));
         S.quad([a[0], hy, a[1]], [b[0], hy, b[1]], [b[0], pt, b[1]], [a[0], pt, a[1]], [c[0] - (a[0] + b[0]) / 2, 0, c[1] - (a[1] + b[1]) / 2], dim(wall, 0.9), 0.3);
         if (near) { S.ink([a[0], pt, a[1]], [b[0], pt, b[1]], 'fine'); if (roof.coping) coping(poly[i], poly[j], a, b, pt); }
-        S.ink([C[0], wy + 0.5, C[2]], [Dd[0], wy + 0.5, Dd[2]], 'side'); }
+        S.ink([C[0], wy + 0.5, C[2]], [Dd[0], wy + 0.5, Dd[2]], 'frame'); }
       // the court's own walls, with a gallery of openings
       const w = inW[i], ct = tiled ? wy : wy + 0.5;
       S.quad(w.at(0, groundY - 0.3), w.at(w.len, groundY - 0.3), w.at(w.len, ct), w.at(0, ct), w.out, dim(wall, 0.98), 0.35);

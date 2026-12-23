@@ -133,10 +133,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const n = o.n ?? 12, r1 = o.r1 ?? o.r, turn = ((o.turn ?? (180 / n)) * Math.PI) / 180;
       const lo = circle(o.a, o.b, o.r, n, turn, turn + TAU), hi = circle(o.a, o.b, r1, n, turn, turn + TAU), w0 = foot(o.y0);
       const c0 = P2(o.a, o.b);
+      // a tower on a wall (`along`: the wall's direction): a line down each side just clear of the wall, and shade on one flank
+      const seam = o.along == null ? null : Math.round((((o.along - turn) % TAU) + TAU) % TAU / (TAU / n)) % n, half = Math.round(n / 2);
       for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0);
-        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, 0, MAT.stone);
-        if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
+        const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0), off = seam == null ? n : (i - seam + n) % n;
+        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, seam != null && (off < n / 6 || off >= n - n / 6) ? 0.55 : 0, MAT.stone);
+        if (seam != null && [1, half - 1, half + 1, n - 1].includes(off)) S.ink(P(lo[i][0], lo[i][1], w0), P(hi[i][0], hi[i][1], o.y1), 'corner');
+        else if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
         S.ink(P(hi[i][0], hi[i][1], o.y1), P(hi[j][0], hi[j][1], o.y1), 'side');
         if (o.y0 > 0.01) S.ink(P(lo[i][0], lo[i][1], o.y0), P(lo[j][0], lo[j][1], o.y0), 'fine');
         if (o.win && (o.every ? i % o.every === 0 : true)) windows(w, o.win, o.y1);
@@ -215,7 +218,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nn = nrm(i), sg = T.side ?? 1;
           for (; run < L; run += T.every ?? 50) {
             const t = run / L, a = p[0] + (q[0] - p[0]) * t + nn[0] * sg * hw * 0.8, b = p[1] + (q[1] - p[1]) * t + nn[1] * sg * hw * 0.8;
-            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
+            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, along: Math.atan2(q[1] - p[1], q[0] - p[0]), merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
             else make.box({ a, b, la: T.size, lb: T.size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
             if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
           }

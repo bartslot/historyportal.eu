@@ -390,7 +390,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // in close-ups only, real relief (MapLibre's terrain, one source at a time: the city in view).
   const cityIds = (c) => ({ dem: `city-dem-${c.id}`, water: `city-water-${c.id}` });
   for (const c of CITIES) {
-    const { dem, water } = cityIds(c);
+    const { dem, water } = cityIds(c), waterColour = styleOf(c.id)?.water ?? WATER;
     try {
       if (c.terrain && !map.getSource(dem)) {
         map.addSource(dem, {
@@ -423,13 +423,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }, before);
         map.addLayer({
           id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
-          paint: { 'fill-color': WATER, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
+          paint: { 'fill-color': waterColour, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
         }, before);
         map.addLayer({
           id: `${water}-river`, type: 'line', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'river'],
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': WATER,
+            'line-color': waterColour,
             // A river line where OSM has no bank polygon, about the Tiber's width (~100 m) close up.
             'line-width': ['interpolate', ['exponential', 2], ['zoom'], CITY_ZOOM - 1, 1, 14, 8, 17, 60],
             'line-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1],
