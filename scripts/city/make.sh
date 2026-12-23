@@ -7,6 +7,7 @@ if [ $# -eq 0 ]; then set -- $(ls scripts/city/cities/*.py | xargs -n1 basename 
 one() {
   (cd scripts/city/cities && python3 "$1.py")
   python3 scripts/city/build_plan.py "$1" 2>/dev/null | tail -n 1
+  python3 scripts/city/plant.py "$1"
   python3 scripts/city/terrain.py "$1"
 }
 for city in "$@"; do one "$city"; done

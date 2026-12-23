@@ -74,19 +74,23 @@ void main() {
     float lee = fold + 0.14 * clamp(s * 2.0, -1.0, 1.0);
     float aa = max(fwidth(lee), 1e-4);
     float second = smoothstep(-aa, aa, lee - 0.54), rim = (1.0 - smoothstep(0.0, 2.2 * aa, abs(lee - 0.54 - aa)));
-    vec3 c = base * (1.0 + 0.07 * grain);
-    c = mix(c, base * vec3(0.915, 0.945, 0.925), second);
-    c *= 1.0 - 0.05 * rim * second;
-    c = mix(c, vec3(1.0), 0.16 * smoothstep(-aa, aa, 0.30 - fold));
+    // (round 3: softer. A thin first wash that pales down the slope, over it broad shoulders a shade deeper, hardly any rim)
+    float hang = (top - el) / max(top, 0.01);
+    vec3 c = mix(base, vec3(1.0), 0.10 + 0.30 * smoothstep(0.05, 0.95, hang)) * (1.0 + 0.06 * grain);
+    float shoulder = vnoise(vec2(az * 0.23 + kf * 9.0, 4.0)) * 0.7 + vnoise(vec2(az * 0.9 + kf * 3.0, 6.0)) * 0.3, lie = hang - 0.18 - 0.75 * shoulder, la = max(fwidth(lie), 1e-4);
+    c = mix(c, mix(base, vec3(1.0), 0.02), 0.55 * smoothstep(-la, la, -lie));
+    c = mix(c, c * vec3(0.925, 0.955, 0.93), second * (0.8 - 0.4 * hang));
+    c *= 1.0 - 0.025 * rim * second;
+    c = mix(c, vec3(1.0), 0.14 * smoothstep(-aa, aa, 0.30 - fold));
     // the pigment that dried along the ridge
-    c *= 1.0 - 0.13 * (1.0 - smoothstep(1.0, 3.2, in_));
+    c *= 1.0 - 0.07 * (1.0 - smoothstep(1.0, 3.2, in_));
     // a few fold lines of the pen down the slopes, and trees
     float fy = az * 1.15 + kf * 31.0 + 0.55 * el * (s > 0.0 ? 1.0 : -1.0) + 0.5 * vnoise(vec2(az * 0.8, el * 1.5)), id = floor(fy), r1 = hash2(vec2(id, kf + 3.0));
     float at = (fract(fy) - 0.3 - 0.4 * r1) / max(fwidth(fy), 1e-5);
     float down = (top - el) / max(top, 0.01);
     float stroke = (1.0 - smoothstep(0.3, 1.1, abs(at))) * step(0.6, r1) * smoothstep(0.08, 0.14, down) * (1.0 - smoothstep(0.25 + 0.3 * r1, 0.32 + 0.3 * r1, down));
     float weight = k == 0 ? 0.35 : k == 1 ? 0.7 : 1.0;
-    c = mix(c, uInk, 0.30 * stroke * weight * smoothstep(0.35, 0.9, top));
+    c = mix(c, uInk, 0.09 * stroke * weight * smoothstep(0.35, 0.9, top));
     if (uTrees > 0.0 && k > 0) {
       // woods as the pen sets them down: short scalloped rows of curls lying along the slope, their wash a shade deeper under them
       for (int r = 0; r < 3; r++) {
@@ -95,16 +99,16 @@ void main() {
         float ux = az / 0.16 + rf * 0.4 + kf * 3.0, w = hash2(vec2(floor(ux), rf + 5.0));
         float dome = row + (0.045 + 0.05 * w) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(ux) - 1.0, 2.0)));
         float y = (dome - el) / px, show = some * step(0.2, w) * smoothstep(0.3, 0.6, top);
-        c = mix(c, base * vec3(0.80, 0.86, 0.78), show * clamp(y + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.12, row - el)) * 0.8);
-        c = mix(c, uInk, show * (1.0 - smoothstep(0.3, 1.0, abs(y))) * 0.42 * weight);
+        c = mix(c, base * vec3(0.86, 0.91, 0.82), show * clamp(y + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.12, row - el)) * 0.6);
+        c = mix(c, uInk, show * (1.0 - smoothstep(0.3, 1.0, abs(y))) * 0.16 * weight);
       }
     }
     // the foot of a range pales into the air over the plain
     c = mix(c, uFoot, (k == 0 ? 0.30 : 0.22) * (1.0 - smoothstep(0.0, 0.5, el / max(top, 0.01))));
     // the pen along the ridge: thin and dark, pressed and lifted, here and there broken off
     float press = vnoise(vec2(az * 2.1 + kf * 7.0, 1.0)) * 0.6 + vnoise(vec2(az * 7.0, kf)) * 0.4;
-    float line = (1.0 - smoothstep(0.35, 0.95 + 0.5 * press, abs(in_ - 0.9))) * smoothstep(0.24, 0.34, press) * (0.45 + 0.75 * press);
-    c = mix(c, uInk, line * (k == 0 ? 0.38 : k == 1 ? 0.58 : 0.72));
+    float line = (1.0 - smoothstep(0.35, 0.95 + 0.5 * press, abs(in_ - 0.9))) * smoothstep(0.40, 0.50, press) * (0.45 + 0.75 * press);
+    c = mix(c, uInk, line * (k == 0 ? 0.30 : k == 1 ? 0.46 : 0.58));
     col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
   }
   // the plain: a low broken line of palms or copses, or a flat shore, where no hill of the near range stands
@@ -198,10 +202,8 @@ export function createHorizonHills() {
   return mesh;
 }
 
-// The sky over the hills, as the look target paints it: a granulated blue wash, deeper where it pooled, and banks of white
-// cloud over the hills, left out of the wash: the paper itself, with a crisp dried edge. A bank is a row of round billows on
-// an uneven foot, wide or narrow, high or low by a slow noise round the compass (look army round 2: they were one
-// loaf-shaped heap in every 15 degrees), and small flat ones float between.
+// The sky over the hills, as the look target paints it: a granulated blue wash, deeper where it pooled, and a few heaps of
+// white cloud left out of the wash: the paper itself, with a crisp dried edge on top and a thin blue-grey shade underneath.
 // One quad over the whole sky, drawn at the far end of the depth range like the hills; everything is a function of
 // compass direction and height above the horizon, so it stays put when the camera turns.
 const CLOUD_VERT = /* glsl */`
@@ -236,27 +238,37 @@ float around(vec2 p, float per) {
   float a = mod(i.x, per), b = mod(i.x + 1.0, per);
   return mix(mix(hash2(vec2(a, i.y)), hash2(vec2(b, i.y)), f.x), mix(hash2(vec2(a, i.y + 1.0)), hash2(vec2(b, i.y + 1.0)), f.x), f.y);
 }
-// how high the bank stands at a direction, degrees; 0 or less: open sky
-float bank(float x) { return 4.6 * (around(vec2(x * 0.1, 1.5), 36.0) * 0.72 + around(vec2(x * 0.4, 7.5), 144.0) * 0.28 - 0.40); }
-// how far outside the clouds a point of the sky lies, degrees (negative inside); foot: the height of the bank's foot here
-float clouds(vec2 q, out float foot) {
-  const float STEP = 1.5;                                      // degrees between two billows: 240 round the compass
-  float d = 1e3, c0 = floor(q.x / STEP);
-  foot = 1.7 + 1.5 * around(vec2(q.x * 0.05, 3.5), 18.0);
-  if (q.y < 7.0) for (int i = -3; i <= 3; i++) {              // (no bank reaches higher)
-    float c = c0 + float(i), id = mod(c, 240.0), r1 = hash2(vec2(id, 20.0)), r2 = hash2(vec2(id, 31.0));
-    float x = (c + 0.2 + 0.6 * r2) * STEP, H = bank(x);
-    if (H <= 0.25) continue;
-    float r = 0.34 + min(H, 2.6) * (0.42 + 0.34 * r1), f = 1.7 + 1.5 * around(vec2(x * 0.05, 3.5), 18.0);
-    d = min(d, length(q - vec2(x, f + max(0.1, H * (0.62 + 0.4 * r2) - r * 0.5))) - r);
-    d = min(d, length((q - vec2(x, f + 0.05)) * vec2(0.36, 1.0)) - 0.52 - 0.22 * H);
+// The clouds (round 3: they were a row of like bumps on one line). A few heaps to the compass, one to a stretch of HEAP
+// degrees at most, each its own width, height and place: wide billows leaning on each other, the biggest off its middle,
+// small ones trailing out to its ends; and higher up, rarer, long thin ones. Gives how far outside the nearest billow a
+// point of the sky lies, degrees (negative inside); lit: where on that billow it is, up and to the light over nought;
+// foot: how high over the heap's own foot it lies.
+const float HEAP = 24.0;
+float clouds(vec2 q, out float lit, out float foot) {
+  float d = 1e3; lit = 0.0; foot = 1.0;
+  for (int k = 0; k < 2; k++) {
+    float kf = float(k), wide = k == 0 ? HEAP : 40.0, many = 360.0 / wide, c0 = floor(q.x / wide);
+    if (k == 1 && q.y < 7.0) continue;
+    for (int i = -1; i <= 1; i++) {
+      float c = c0 + float(i), id = mod(c, many) + kf * 50.0, r1 = hash2(vec2(id, 20.0)), r2 = hash2(vec2(id, 31.0)), r3 = hash2(vec2(id, 47.0)), r4 = hash2(vec2(id, 59.0));
+      if (r1 > (k == 0 ? 0.80 : 0.55)) continue;
+      float W = k == 0 ? 8.0 + 15.0 * r2 : 7.0 + 9.0 * r2, H = k == 0 ? 2.2 + 3.8 * r3 * (0.5 + 0.5 * r2) : 0.7 + 0.8 * r3;
+      float x0 = (c + 0.25 + 0.5 * r4) * wide, y0 = k == 0 ? 2.3 + 2.6 * hash2(vec2(id, 71.0)) : 9.0 + 7.0 * r3, crest = 0.3 + 0.4 * hash2(vec2(id, 83.0));
+      if (abs(q.x - x0) > W * 0.5 + H + 1.0 || q.y > y0 + H * 1.5 + 1.0 || q.y < y0 - 1.0) continue;
+      for (int j = 0; j < 9; j++) {
+        float jf = float(j), h = hash2(vec2(id, 100.0 + jf)), g = hash2(vec2(id, 130.0 + jf)), u = (jf + 0.5 + 0.7 * (h - 0.5)) / 9.0;
+        float t = u < crest ? u / crest : (1.0 - u) / (1.0 - crest), body = pow(clamp(t, 0.0, 1.0), 0.8);
+        float r = H * (0.16 + 0.40 * body * (0.65 + 0.7 * g)), y = y0 + r * 0.45 + H * 0.46 * body * (0.3 + 0.9 * h);
+        vec2 v = (q - vec2(x0 + (u - 0.5) * W, y)) * vec2(k == 0 ? 0.82 : 0.42, 1.0);
+        float e = length(v) - r;
+        if (e < d) { d = e; lit = (0.75 * v.y - 0.5 * v.x) / r; foot = (q.y - y0) / H; }
+      }
+      // its foot: one long soft line, no teeth
+      float under = y0 - q.y + 0.10 * sin(q.x * 0.55 + r2 * 6.0);
+      if (d < 50.0 && under > d) d = under;
+    }
   }
-  // the foot: uneven, flat; and the small flat clouds between and above the banks
-  d = max(d, foot - q.y - 0.16 + 0.22 * around(vec2(q.x * 0.6, 2.5), 216.0) + 0.10 * around(vec2(q.x * 2.0, 5.5), 720.0));
-  float n = around(vec2(q.x * 0.15, floor(q.y / 1.6) + 40.0), 54.0), y0 = (floor(q.y / 1.6) + 0.5) * 1.6;
-  float L = (n - 0.76) * 3.4 * smoothstep(3.6, 5.0, q.y);
-  if (L > 0.0) { float e = abs(q.y - y0 - 0.12 * sin(q.x * 0.9 + n * 40.0)) - L * (0.35 + 0.65 * around(vec2(q.x * 1.0, y0), 360.0)); if (e < d) { d = e; foot = y0 - L; } }
-  return d + 0.10;
+  return d;
 }
 // round billows along the edge: the distance to the nearest of a loose field of points
 float billow(vec2 p) {
@@ -283,17 +295,21 @@ void main() {
   // where a second wash was laid over the first: a crisp edge, as it dried
   float wet = bloom + 0.05 * grain, aw = max(fwidth(wet), 1e-4), over_ = smoothstep(-aw, aw, wet - 0.60);
   col = mix(col, uBlue, 0.22 * over_ * smoothstep(3.0, 7.0, el));
-  float foot;
-  float edge = 0.52 * (billow(q * 0.95) - 0.45) + 0.13 * (billow(q * 2.4 + 5.0) - 0.45);
-  float d = clouds(q, foot) + edge * smoothstep(foot - 0.1, foot + 0.6, el);
-  float in_ = clamp(0.5 - d / px, 0.0, 1.0);
-  // inside: the paper; under the billows and along the foot a second, pale blue-grey wash with its own edge
-  float under = 0.62 * (1.0 - smoothstep(0.0, 1.1, el - foot)) + 1.1 * (edge - 0.02) + 0.35 * (bloom - 0.5), au = max(fwidth(under), 1e-4);
-  vec3 white = mix(uWhite, uShade, 0.62 * smoothstep(-au, au, under - 0.34) * smoothstep(-0.04, -0.12, d));
+  float foot, lit;
+  float edge = 0.42 * (billow(q * 0.85) - 0.45) + 0.16 * (billow(q * 2.1 + 5.0) - 0.45) + 0.05 * (around(q * 7.0, 2520.0) - 0.5);
+  float d = clouds(q, lit, foot);
+  d += edge * smoothstep(-0.05, 0.25, foot);
+  // the edge is crisp on top and lets go at the foot, where the cloud thins into the air
+  float in_ = clamp(0.5 - d / px, 0.0, 1.0) * smoothstep(-0.08, 0.20, foot + 0.10 * (bloom - 0.5));
+  // inside: the paper; two thin blue-grey washes on the side away from the light and under the billows, the first bled out wet
+  float away = -lit + 0.9 * (edge + 0.02) + 0.5 * (bloom - 0.5) + 0.35 * (1.0 - smoothstep(0.0, 0.5, foot)), au = max(fwidth(away), 1e-4);
+  float deepIn = smoothstep(-0.03, -0.30, d);
+  vec3 white = mix(uWhite, uShade, 0.34 * smoothstep(-0.10, 0.55, away) * deepIn);
+  white = mix(white, uShade * vec3(0.97, 0.98, 1.0), 0.40 * smoothstep(-au, au * 3.0, away - 0.42) * deepIn);
   // the sky's pigment dries in a thin line against the white
   float out_ = d / px;
-  col *= 1.0 - (1.0 - uLine) * (1.0 - smoothstep(0.7, 2.4, out_)) * (0.35 + 0.65 * bloom) * (0.35 + 0.65 * smoothstep(foot, foot + 0.5, el));
-  col *= 1.0 - 0.03 * (1.0 - smoothstep(2.0, 14.0, out_));
+  col *= 1.0 - (1.0 - uLine) * (1.0 - smoothstep(0.7, 2.4, out_)) * (0.25 + 0.75 * bloom) * smoothstep(0.02, 0.30, foot);
+  col *= 1.0 - 0.03 * (1.0 - smoothstep(2.0, 14.0, out_)) * smoothstep(0.0, 0.3, foot);
   col = mix(col, white * (1.0 + 0.035 * tooth), in_);
   gl_FragColor = vec4(col, uShow * smoothstep(0.0, 1.0, el) * (1.0 - smoothstep(28.0, 40.0, el)));
   #include <colorspace_fragment>

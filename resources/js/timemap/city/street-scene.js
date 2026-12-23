@@ -18,6 +18,7 @@ import { styleOf } from './styles.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
 import { streetMeshSteps, STREET_FADE } from './street-mesh.js';
+import { shoreMeshSteps } from './shore-mesh.js';
 import { bendBuilding, jitterLot } from './hand.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
@@ -962,15 +963,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     yield;
   }
   // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
-  const streets = yield* streetMeshSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style ? style.ground ?? {} : null);
+  const streets = yield* streetMeshSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style ? style.ground ?? {} : null, opts.water ?? null);
   if (streets) group.add(streets);
+  yield;
+  // the water, its quays and its banks close by (shore-mesh.js), over the map's own; Rome's river is out of sight of its plan
+  const shore = style && opts.water ? yield* shoreMeshSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style) : null;
+  if (shore) group.add(shore);
   yield;
   /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
   const showStreets = (zoom) => {
-    if (!streets) return;
     const t = clamp01((zoom - STREET_FADE[0]) / (STREET_FADE[1] - STREET_FADE[0]));
-    streets.material.uniforms.uStreet.value = t;
-    streets.visible = t > 0;
+    for (const m of [streets, shore]) if (m) { m.material.uniforms.uStreet.value = t; m.visible = t > 0; }
   };
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
@@ -987,11 +990,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return {
       houses: lots.length,
       nearHouses: near.houses,
-      triangles: (streets?.visible ? streets.userData.triangles : 0) + farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
+      triangles: (streets?.visible ? streets.userData.triangles : 0) + (shore?.visible ? shore.userData.triangles : 0) + farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
       farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
-      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0),
+      drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0) + (shore?.visible ? 1 : 0),
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,
     };
   };
@@ -1023,6 +1026,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       for (const t of Object.values(treePools)) t.dispose();
       flagTex.dispose();
       streets?.userData.dispose();
+      shore?.userData.dispose();
       groundTex.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     },

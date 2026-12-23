@@ -23,13 +23,16 @@
 //   far                  the houses beyond the plan (far-roofs.js): {roof: 'flat' | 'tile', walls, roofs}
 //   marks                {kind: 'brick' | 'stone' | 'plaster', h, len, joint, per}: a few pen strokes of the wall's stuff, one per `per` m2
 //   water                the colour of its river or sea on the map (the coast's blue without)
+//   banks                how its water's edge is drawn (shore-mesh.js): {kind: 'quay'} walled all along, or walls: [{line: [lng, lat][], r}] where it
+//                        is walled within r metres of a line; stone, deck: metres of ground on the wall, inland: how far in its top is level with
+//                        the ground, poles: mooring poles; and the open bank: beach: metres of shingle, green: 0..1 of grass, sand, grass: washes
 //   patch                {c, share}: plaster fallen off, the stones under it bare in ragged patches (near)
 //   clear                how much farther than usual the air stays clear (1: Rome's haze)
 //   wash                 {lift, sat}: how much paper shines through the paint and how much colour it keeps (palette.js PAPER_WASH)
 //   roof.lip, .coping    how thick the parapet is, and the length of its coping bricks (0: none)
 //   court.open           [min, max] share of the house the court takes, side by side
 //                        [slabs, rows: level slabs, how many rows a tile], [paved: all of its land, up to the quays]
-//   ground               {paving, worn, dirt, garden, yard}, earth or slabs, and kind: how the street is drawn close by (street-mesh.js:
+//   ground               {paving, worn, dirt, garden, yard}, fields: 0..1 how green the plots of the country round it are, 0: no fields; earth or slabs, and kind: how the street is drawn close by (street-mesh.js:
 //                        slabs, setts, brick, gravel, earth; what each rests on: docs/city-plans.md, street sources)
 //   trees                species sown in gardens and yards (weights)
 
@@ -52,7 +55,8 @@ export const STYLES = {
     extras: { balcony: 0.55, tower: 0.01 },
     far: { dense: 0.5, roof: 'tile', walls: ['#fbf0da', '#f3dfc0'], roofs: ['#e08d66', '#d98560'] },
     hills: { near: '#c3cfb4', far: '#d2dfdf', trees: 0.45 },
-    ground: { slabs: true, rows: 22, paving: '#f4ebdc', worn: '#fbf5ea', dirt: '#e7d6b6', garden: '#cbdcae', yard: '#e6d8b8' },
+    ground: { fields: 0.5, slabs: true, rows: 22, paving: '#f4ebdc', worn: '#fbf5ea', dirt: '#e7d6b6', garden: '#cbdcae', yard: '#e6d8b8' },
+    banks: { beach: 6, green: 0.6, sand: '#e8d8b6' },
     water: '#7fb6c6',
     trees: { cypress: 5, broadleaf: 4, olive: 1 },
   },
@@ -66,7 +70,8 @@ export const STYLES = {
     extras: { mashrabiya: 0.12, tower: 0.012, pots: 0.3 },
     far: { dense: 0.65, roof: 'tile', walls: ['#fdfaf2', '#faf3e4'], roofs: ['#dda27a', '#cf9a7c'] },
     hills: { near: '#c0cdb0', far: '#d0ddd6', trees: 0.55, low: 'copses' },
-    ground: { earth: true, kind: 'gravel', paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
+    ground: { fields: 0.55, earth: true, kind: 'gravel', paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
+    banks: { beach: 4, green: 0.95, grass: '#b9c98b' },
     water: '#a3c0a8',
     trees: { orange: 4, palm: 3, cypress: 3, olive: 2 },
   },
@@ -81,7 +86,9 @@ export const STYLES = {
     extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.35 },
     far: { dense: 0.45, roof: 'tile', steep: true, walls: ['#f5ead2', '#ecdcc0'], roofs: ['#eb9b74', '#9fb1c8', '#e48f69'] },
     hills: { near: '#c4d1ae', far: '#d3ded3', trees: 0.5, low: 'copses' },
-    ground: { kind: 'setts', paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
+    ground: { fields: 0.65, kind: 'setts', paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
+    // two stretches of quay, the rest open bank (docs/city-plans.md, banks)
+    banks: { beach: 6, green: 0.8, grass: '#b5c98a', sand: '#e6d6b2', stone: '#efe2c8', deck: 5, inland: 5, walls: [{ line: [[2.3466, 48.85745], [2.3440, 48.8583], [2.3412, 48.8591]], r: 42 }, { line: [[2.3436, 48.8540], [2.3418, 48.8552], [2.3402, 48.8563]], r: 42 }] },
     water: '#9dc0b4',
     trees: { broadleaf: 7, poplar: 3 },
   },
@@ -96,8 +103,9 @@ export const STYLES = {
     extras: { balcony: 0.12, mat: 0.2 },
     far: { dense: 0.75, roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
     hills: { near: '#cfe1e0', far: '#dbe8e6', foot: '#cfe1e0', haze: '#bdd9dc' },
-    ground: { slabs: true, rows: 22, paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
+    ground: { fields: 0, slabs: true, rows: 22, paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
     clear: 4,
+    banks: { beach: 9, green: 0.25, sand: '#f2dfb4' },
     water: '#6fb9c6',
     trees: { palm: 6, sycamore: 2, broadleaf: 1 },
   },
@@ -113,7 +121,7 @@ export const STYLES = {
     extras: { windcatch: 0.6, mashrabiya: 0.85, mat: 0.45, pots: 0.4 }, oriels: 3, catcher: 3, jars: 2,
     far: { dense: 0.6, roof: 'flat', walls: ['#f8ecd2', '#efdab2'], roofs: ['#f5e8cc', '#f0dfbd'] },
     hills: { near: '#e3d3ad', far: '#e6dcc6', low: 'palms' },
-    ground: { earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },
+    ground: { fields: 0.25, earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },
     clear: 1.15,
     water: '#93bdb0', wash: { lift: 0.22, sat: 1.12 },
     trees: { palm: 6, sycamore: 4 },
@@ -128,7 +136,8 @@ export const STYLES = {
     extras: { spouts: 0.9, cistern: 0.6, mat: 0.12, pots: 0.35 },
     far: { dense: 0.5, roof: 'flat', walls: ['#fcf5e6', '#f3dfb7'], roofs: ['#f3e3c6', '#efdab6'] },
     hills: { near: '#bfcdb0', far: '#cddcdc', trees: 0.4, haze: '#d3e0d8' },
-    ground: { earth: true, paving: '#f3e5c9', worn: '#faf0db', dirt: '#e9d2a6', garden: '#c6d29c', yard: '#e9d5ae' },
+    ground: { fields: 0.5, earth: true, paving: '#f3e5c9', worn: '#faf0db', dirt: '#e9d2a6', garden: '#c6d29c', yard: '#e9d5ae' },
+    banks: { beach: 9, green: 0.35, sand: '#efdab0' },
     water: '#7dbac8',
     trees: { olive: 6, palm: 2, orange: 2, pine: 1 },
   },
@@ -142,7 +151,8 @@ export const STYLES = {
     extras: { mat: 0.15, windcatch: 0.05, dome: 0.03, pots: 0.4, beams: 0.35 },
     far: { dense: 0.6, roof: 'flat', walls: ['#f5dfb8', '#efd0a0'], roofs: ['#f7e9cb', '#f3e2bf'] },
     hills: { near: '#c9d0a2', far: '#ddd8c2', low: 'palms' },
-    ground: { earth: true, paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba' },
+    ground: { fields: 0.5, earth: true, paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba' },
+    banks: { beach: 4, green: 0.7, grass: '#bfcb86', sand: '#ecd3a4' },
     water: '#8fbdb6', wash: { lift: 0.2, sat: 1.15 },
     trees: { palm: 9, broadleaf: 1 },
   },
@@ -156,7 +166,8 @@ export const STYLES = {
     extras: { saw: 0.35, beams: 0.5, mat: 0.45, pots: 0.35 },
     far: { dense: 0.5, roof: 'flat', walls: ['#f6dcb6', '#f0c79a'], roofs: ['#f8e6c6', '#f5dfb9'] },
     hills: { near: '#c9d0a2', far: '#ddd8c2', low: 'palms' },
-    ground: { earth: true, paving: '#fbf0dc', worn: '#fff8ea', dirt: '#f0dbb6', garden: '#bfd094', yard: '#efd9b2' },
+    ground: { fields: 0.45, earth: true, paving: '#fbf0dc', worn: '#fff8ea', dirt: '#f0dbb6', garden: '#bfd094', yard: '#efd9b2' },
+    banks: { beach: 4, green: 0.7, grass: '#bfcb86', sand: '#ecd3a4' },
     water: '#8fbdb6', wash: { lift: 0.16, sat: 1.22 },
     trees: { palm: 9, tamarisk: 2 },
   },
@@ -170,7 +181,8 @@ export const STYLES = {
     extras: { dome: 0.75, badgir: 0.06, loggia: 0.25 },
     far: { dense: 0.55, roof: 'flat', domes: true, walls: ['#efd3a4', '#e4c08b'], roofs: ['#ecd4a7', '#e7cb99'] },
     hills: { near: '#d9c6a6', far: '#d8d3cf' },
-    ground: { earth: true, paving: '#f2dfba', worn: '#f8ebcf', dirt: '#e8d0a0', garden: '#bfd298', yard: '#e7cf9f' },
+    ground: { fields: 0.35, earth: true, paving: '#f2dfba', worn: '#f8ebcf', dirt: '#e8d0a0', garden: '#bfd298', yard: '#e7cf9f' },
+    banks: { kind: 'quay', stone: '#efe0c2', inland: 3 },
     trees: { plane: 6, poplar: 5, cypress: 2 },
   },
   venice: {
@@ -185,7 +197,8 @@ export const STYLES = {
     extras: { funnel: 0.95, altana: 0.12, balcony: 0.08, loggia: 0.6 },
     far: { dense: 0.95, bank: 2.5, roof: 'tile', walls: ['#efb9a0', '#f3cbb0'], roofs: ['#efb088', '#f2b78f'] },
     hills: { near: '#c5d2c0', far: '#d3e0e8', low: 'shore' },
-    ground: { slabs: true, kind: 'brick', rows: 44, paved: true, paving: '#f3d9c6', worn: '#f8e8da', dirt: '#ecd3bf', garden: '#c5d6a8', yard: '#e9dcc4' },
+    ground: { fields: 0, slabs: true, kind: 'brick', rows: 44, paved: true, paving: '#f3d9c6', worn: '#f8e8da', dirt: '#ecd3bf', garden: '#c5d6a8', yard: '#e9dcc4' },
+    banks: { kind: 'quay', stone: '#f0e2cb', inland: 3.5, poles: true },
     water: '#8cc0b8',
     trees: { broadleaf: 2, cypress: 1 },
   },
@@ -200,7 +213,9 @@ export const STYLES = {
     extras: { tower: 0.06, loggia: 0.2, stack: 0.4 },
     far: { dense: 0.4, roof: 'tile', walls: ['#f0d39d', '#e9c78c'], roofs: ['#f0ae83', '#f3b78d'] },
     hills: { near: '#bfcdb0', far: '#cddcd6', trees: 0.8 },
-    ground: { slabs: true, rows: 22, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
+    ground: { fields: 0.65, slabs: true, rows: 22, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
+    // the right bank walled along the lungarni, the left not (docs/city-plans.md, banks)
+    banks: { beach: 5, green: 0.75, grass: '#bccb8c', sand: '#ead8b4', stone: '#ead3a6', deck: 5, inland: 5, walls: [{ line: [[11.2607, 43.7660], [11.25885, 43.76685], [11.25345, 43.76844], [11.2511, 43.76955], [11.24795, 43.77045], [11.2465, 43.7710]], r: 48 }] },
     water: '#9cc3b8',
     trees: { cypress: 5, olive: 4, broadleaf: 1 },
   },
@@ -215,7 +230,8 @@ export const STYLES = {
     extras: { badgir: 0.45, mat: 0.85, beams: 0.35, pots: 0.65 }, jars: 4,
     far: { dense: 0.25, roof: 'flat', walls: ['#fcf6ea', '#f0dfc4'], roofs: ['#f3e6cc', '#efdfc0'] },
     hills: { near: '#e2c4b2', far: '#e2d6d6' },
-    ground: { earth: true, paving: '#f4e6cb', worn: '#faf0dc', dirt: '#ecd4ac', garden: '#d5d3a4', yard: '#ebd5b0' },
+    ground: { fields: 0, earth: true, paving: '#f4e6cb', worn: '#faf0dc', dirt: '#ecd4ac', garden: '#d5d3a4', yard: '#ebd5b0' },
+    banks: { beach: 14, green: 0, sand: '#f0dcb2' },
     water: '#7cc0c4',
     trees: {},
   },

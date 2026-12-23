@@ -22,14 +22,15 @@ const VERGE = 0.7;
 const LIFT = 0.05;
 const KINDS = { basalt: 0, slabs: 1, setts: 2, brick: 3, gravel: 4, earth: 5 };
 
-const ringsOf = (g) => (!g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []);
+export const ringsOf = (g) => (!g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []);
+export const polysOf = (g) => (!g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []);
 const linesOf = (g) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : ringsOf(g));
 
 /** Which paving a town's streets have (styles.js ground), and whether they have a raised footway. */
 export const pavingOf = (ground) => ({ kind: KINDS[ground?.kind] ?? (ground?.earth ? KINDS.earth : ground?.slabs ? KINDS.slabs : KINDS.basalt), raised: !ground });
 
 /** Even-odd fill of rings into a mask of texels (1 inside), rings in texel units. */
-function* fill(mask, W, H, rings) {
+export function* fill(mask, W, H, rings) {
   const rows = new Map();
   let work = 0;
   for (const r of rings) {
@@ -57,7 +58,7 @@ function* fill(mask, W, H, rings) {
 }
 
 /** The distance (texels x 255 / reach) to the nearest of some lines, kept where smaller; `skip(mx, my, nx, ny)` leaves a piece out. */
-function* splat(dist, W, H, lines, reach, closed, skip) {
+export function* splat(dist, W, H, lines, reach, closed, skip) {
   let n = 0;
   const Q = 255 / reach;
   for (const l of lines) {
@@ -98,9 +99,10 @@ export function mainWay(rings) {
  * The distances round a town's streets, in patches of 16 m packed into one texture; steps (a generator), as the town's build.
  * Red: to the kerb, over half on the carriageway. Green: to the street's edge, over half inside. Blue: to a painted
  * shadow's edge, over half in it. Alpha: to the nearest wall, none at 0.
+ * water: the town's water.geojson; the paving stops at it (its verge would hang out over the canal).
  * @returns {Generator<undefined, {data: Uint8Array, width: number, height: number, patches: Array<{x: number, z: number, u: number, v: number, quads: number[]}>, way: number}|null>}
  */
-export function* streetFieldSteps(plan, local, raised) {
+export function* streetFieldSteps(plan, local, raised, water = null) {
   const m = (rings) => rings.map((r) => r.map(local)).filter((r) => r.length > 2);
   const street = m(ringsOf(plan.street));
   yield;
@@ -132,6 +134,11 @@ export function* streetFieldSteps(plan, local, raised) {
     yield;
     kerb = new Uint8Array(W * H).fill(255);
     yield* splat(kerb, W, H, [...C, ...Q], reach, true, inner(road));
+  }
+  if (water) {
+    const wet = new Uint8Array(W * H);
+    for (const f of water.features ?? []) for (const poly of f.properties?.kind === 'area' ? polysOf(f.geometry) : []) { yield* fill(wet, W, H, T(m(poly))); yield; }
+    for (let k = 0; k < wet.length; k++) if (wet[k]) { ground[k] = 0; edge[k] = 255; }
   }
   const dark = new Uint8Array(W * H), gloom = new Uint8Array(W * H).fill(255);
   const D = T(m(ringsOf(plan.shadows)));
@@ -183,6 +190,7 @@ const VERT = /* glsl */`
 uniform vec3 uEye;
 attribute vec2 aUv;
 attribute float aTop;
+attribute float aOver;
 varying vec3 vP;
 varying vec2 vUv;
 varying float vTop;
@@ -192,9 +200,10 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   vW = gl_Position.w;
   // the map drapes its hills from coarser cells than these heights, up to a few decimetres over them close by and more further
-  // off: the depth is taken a little nearer the eye, 0.3 m and 0.8 % of the way, less than any house is deep
+  // off: the depth is taken a little nearer the eye, 0.3 m and 0.8 % of the way, less than any house is deep; and more at the
+  // foot of a step in the ground (a quay), where the map's cells cut the corner and stood over the paving in patches (aOver)
   vec3 to = uEye - position; float d = length(to);
-  vec4 q = projectionMatrix * modelViewMatrix * vec4(position + to / d * min(0.3 + 0.008 * d, 0.5 * d), 1.0);
+  vec4 q = projectionMatrix * modelViewMatrix * vec4(position + to / d * min(0.3 + 0.008 * d + 2.0 * aOver, 0.5 * d), 1.0);
   gl_Position.z = q.z / q.w * gl_Position.w;
 }`;
 
@@ -412,19 +421,30 @@ void main() {
 }`;
 
 /**
+ * How far the map's own hills may stand over a point of the ground, metres: they are drawn from cells of up to CELL_M, so in a
+ * hollow or at the foot of a step the straight cell runs over it. None on an even slope, however steep.
+ */
+const CELL_M = 8;
+export function hollow(at, x, z) {
+  const h = at(x, z), c = CELL_M;
+  const over = Math.max((at(x - c, z) + at(x + c, z)) / 2, (at(x, z - c) + at(x, z + c)) / 2, (at(x - c, z - c) + at(x + c, z + c)) / 2, (at(x - c, z + c) + at(x + c, z - c)) / 2) - h;
+  return over > 0.05 ? Math.min(over, 1.5) : 0;
+}
+
+/**
  * The drawn streets of a town as one mesh, in steps (street-scene.js buildStreetSceneSteps); null where the plan has none.
  * @param {object} plan plan.json @param {(p: number[]) => number[]} local lng/lat to local metres
  * @param {(x: number, z: number) => number} heightAt the ground, local metres @param {object} uniforms the town's
  * @param {object|null} ground its style's ground (styles.js), null for Rome
  */
-export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null) {
+export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null, water = null) {
   const { kind, raised } = pavingOf(ground);
-  const f = yield* streetFieldSteps(plan, local, raised);
+  const f = yield* streetFieldSteps(plan, local, raised, water);
   if (!f) return null;
   yield;
   const quads = f.patches.reduce((s, p) => s + p.quads.length, 0), sheets = raised ? 2 : 1;
-  const position = new Float32Array(quads * sheets * 12), uv = new Float32Array(quads * sheets * 8), top = new Uint8Array(quads * sheets * 4), index = new Uint32Array(quads * sheets * 6);
-  const heights = new Map(), QM = PATCH_M / QUADS;
+  const position = new Float32Array(quads * sheets * 12), uv = new Float32Array(quads * sheets * 8), top = new Uint8Array(quads * sheets * 4), over = new Float32Array(quads * sheets * 4), index = new Uint32Array(quads * sheets * 6);
+  const heights = new Map(), overs = new Map(), QM = PATCH_M / QUADS;
   const at = (x, z) => { const k = `${x},${z}`; let h = heights.get(k); if (h === undefined) heights.set(k, h = heightAt(x, z)); return h; };
   let v = 0, t = 0, n = 0;
   for (let sheet = 0; sheet < sheets; sheet++) for (const p of f.patches) {
@@ -435,6 +455,9 @@ export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null)
         position.set([X, at(X, Z) + LIFT + (sheet ? KERB_M : 0), Z], (v + k) * 3);
         uv.set([p.u + (X - p.x) / TEXEL, p.v + (Z - p.z) / TEXEL], (v + k) * 2);
         top[v + k] = sheet;
+        const key = `${X},${Z}`;
+        if (!overs.has(key)) overs.set(key, hollow(at, X, Z));
+        over[v + k] = overs.get(key);
       }
       index.set([v, v + 3, v + 2, v, v + 2, v + 1], t);
       v += 4; t += 6;
@@ -445,6 +468,7 @@ export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null)
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('aTop', new THREE.BufferAttribute(top, 1));
+  g.setAttribute('aOver', new THREE.BufferAttribute(over, 1));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   const tex = new THREE.DataTexture(f.data, f.width, f.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;

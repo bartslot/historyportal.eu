@@ -61,10 +61,11 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
       G[y * size + x] = g;
       // each wash flat, its rim (the last hundredth of the field before its edge) darker; the paler one is the worn path
       const wash = (f, at, c, a) => { if (f > at) { const rim = f < at + 0.012 ? 1 : 0; dab(x, y, c, Math.min(1, a * (1 + 0.30 * tooth) + 0.20 * rim)); } };
-      wash(p, 0.56, pale, 0.55);
-      wash(e, 0.54, earth, 0.34);
-      wash(g, 0.60, grass, 0.46);
-      wash(g, 0.68, grass, 0.30);
+      wash(p, 0.55, pale, 0.62);
+      wash(e, 0.50, earth, 0.36);
+      wash(e, 0.60, earth, 0.26);
+      wash(g, 0.52, grass, 0.56);
+      wash(g, 0.62, grass, 0.42);
     }
   }
   let n = 0;
@@ -73,7 +74,7 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
   for (n = 0; n < 420; n++) {
     if (n % 15 === 14) yield;
     const x = r(1) * size, y = r(2) * size, g = G[Math.floor(y) * size + Math.floor(x)];
-    if (r(3) > (g > 0.60 ? 0.62 : 0.05)) continue;
+    if (r(3) > (g > 0.52 ? 0.66 : 0.06)) continue;
     const blades = 3 + Math.floor(r(4) * 4), H = 5 + 5.5 * r(5);
     for (let b = 0; b < blades; b++) {
       const a = (b / (blades - 1) - 0.5) * 1.7 + (hash(n, b, 77) - 0.5) * 0.3, h = H * (0.7 + 0.5 * hash(n, b, 78));
@@ -161,14 +162,16 @@ export function* kitchenBedsSteps(size = 512, garden = '#d9e3bd', deep = '#c3d2a
 
 /**
  * The shade a date palm throws on the ground: a thin stroke of its stem and a ragged star of its fronds, to the south-east
- * (palette.js SUN: 315 degrees, 50 high). Without one a palm stood on the page as a cut-out.
+ * (palette.js SUN: 315 degrees, 50 high). Without one a palm stood on the page as a cut-out. The trees sown after the plan's
+ * own shadows were cut (scripts/city/plant.py) have theirs here too: a scalloped round, a long one under a cypress or a poplar.
  * @param {Array<{lng:number, lat:number, species?:string, height_m?:number}>} trees
  * @returns {object|null} a GeoJSON MultiPolygon
  */
-export function palmShade(trees = []) {
+export function treeShade(trees = []) {
   const out = [];
   trees.forEach((t, n) => {
-    if (!/palm/.test(t.species ?? '')) return;
+    const palm = /palm/.test(t.species ?? '');
+    if (!palm && !t.sown) return;
     const H = t.height_m ?? 12, kx = 111320 * Math.cos((t.lat * Math.PI) / 180), d = (0.8 * H) / Math.tan((50 * Math.PI) / 180), q = Math.SQRT1_2;
     const at = (x, y) => [t.lng + x / kx, t.lat + y / 110574], c = [d * q, -d * q], w = 0.028 * H * q;
     const stem = [[-w, -w], [w, w], [c[0] + w * 0.7, c[1] + w * 0.7], [c[0] - w * 0.7, c[1] - w * 0.7]], star = [], many = 11 + Math.floor(3 * hash(n, 1, 61));
@@ -176,6 +179,12 @@ export function palmShade(trees = []) {
       const a = ((i + 0.35 * (hash(n, i, 62) - 0.5)) / many) * 6.2832, R = H * (0.24 + 0.12 * hash(n, i, 63)), step = 3.1416 / many;
       // a frond: out along one side, back along the other, a notch down to the heart between it and the next
       star.push([a - step, 0.10 * H], [a - step * 0.55, R * 0.62], [a + step * 0.1, R], [a + step * 0.5, R * 0.55]);
+    }
+    if (!palm) {
+      const slim = /cypress|poplar/.test(t.species ?? ''), R = H * (slim ? 0.09 : 0.24), r = [], n = 14;
+      for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * 6.2832, k = R * (i % 2 ? 1.08 : 0.92) * (0.9 + 0.2 * hash(i, 5, 64 + star.length)), u = Math.cos(a) * k, v = Math.sin(a) * k, s = slim ? 5 : 1.25; r.push([c[0] * 0.75 + (u * s - v) * q, -c[0] * 0.75 - (u * s + v) * q]); }
+      out.push([[...r, r[0]].map(([x, y]) => at(x, y))]);
+      return;
     }
     const ring = (pts) => { const r = pts.map(([x, y]) => at(x, y)); return [[...r, r[0]]]; };
     out.push(ring(stem), ring(star.map(([a, r]) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r])));
