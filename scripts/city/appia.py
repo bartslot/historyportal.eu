@@ -127,7 +127,7 @@ def build(lines, tomb_feats, town_street, houses, marks, rng):
             raise SystemExit(f"appia: {pr['name']} overlaps the town or another tomb")
         placed.append(fp)
         tombs.append(dict(name=pr['name'], form=pr['form'], x=pt.x, y=pt.y, poly=fp, size=size, rot=rot, height_m=float(pr['height_m']),
-                          **{k: pr[k] for k in ('base', 'base_h', 'cone', 'conjectural', 'note', 'source') if k in pr}))
+                          **{k: pr[k] for k in ('base', 'base_h', 'cone', 'face', 'frieze', 'conjectural', 'note', 'source') if k in pr}))
     named = [(t, t['poly']) for t in tombs if t['form'] != 'site']
 
     # the road gives way to them: the line off any that would reach the carriageway, then the footway cut back round them

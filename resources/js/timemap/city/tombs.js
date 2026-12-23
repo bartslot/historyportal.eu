@@ -19,6 +19,10 @@ export const TOMB_SHOW_M = 750;
 const CHUNK_M = 400;
 const EARTH = '#cfc79a', EARTH_SHADE = '#b7b07f';
 const TUFA = '#e3d3b2', PEPERINO = '#d8d2c4';   // the grey-brown volcanic stones of the Campagna, under the wash
+const MARBLE = '#fbf6ec';                        // Luna and Pentelic marble, a shade whiter than the travertine (STONE)
+/** A named tomb's facing (plan.json `face`, `frieze`, from scripts/city/rome_lanciani_trace.py): what it was faced in by AD 210.
+ *  The generic tombs (and a named one whose facing is lost with it) draw theirs from their own random stream. */
+const FACES = { travertine: STONE, marble: MARBLE, brick: BRICK, peperino: PEPERINO, tufa: TUFA, plaster: PLASTER[0] };
 
 function builder() {
   const pos = [], nor = [], col = [], hgt = [], mat = [], ruv = [], ink = [];
@@ -111,7 +115,9 @@ function addTomb(B, t, ring, y, rand) {
   const stone = C(STONE).multiplyScalar(0.95 + 0.06 * rand()), plaster = C(PLASTER[Math.floor(rand() * PLASTER.length)]);
   const brick = C(BRICK).multiplyScalar(0.94 + 0.08 * rand()), roof = C(ROOF[Math.floor(rand() * ROOF.length)]);
   const r0 = rand();
-  const face = t.form === 'site' ? brick : r0 < 0.35 ? brick : r0 < 0.6 ? C(TUFA).multiplyScalar(0.96 + 0.06 * rand()) : r0 < 0.8 ? stone : r0 < 0.9 ? C(PEPERINO) : plaster;
+  const drawn = t.form === 'site' ? brick : r0 < 0.35 ? brick : r0 < 0.6 ? C(TUFA).multiplyScalar(0.96 + 0.06 * rand()) : r0 < 0.8 ? stone : r0 < 0.9 ? C(PEPERINO) : plaster;
+  const face = FACES[t.face] ? (t.face === 'brick' ? brick : C(FACES[t.face])) : drawn;
+  const frieze = FACES[t.frieze] ? C(FACES[t.frieze]) : stone;
   const [cx, cz] = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
   const b = ((t.rot ?? 0) * Math.PI) / 180, ux = Math.sin(b), uz = -Math.cos(b), vx = -uz, vz = ux;
   const rect = (w, d, ox = 0, oz = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => [cx + ux * (ox + (w * a) / 2) + vx * (oz + (d * c) / 2), cz + uz * (ox + (w * a) / 2) + vz * (oz + (d * c) / 2)]);
@@ -167,17 +173,17 @@ function addTomb(B, t, ring, y, rand) {
       let y1 = y;
       if (t.base) {
         y1 = y + (t.base_h ?? 2);
-        B.prism(ring, foot, y1, stone, { ground: y });
+        B.prism(ring, foot, y1, FACES[t.face] && t.face !== 'brick' ? face : stone, { ground: y });
       }
       const n = R > 8 ? 28 : 18;
       if (t.form === 'tumulus') {
-        B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, y1 + 1.4, stone, { corners: false, cap: false, ground: y });
+        B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, y1 + 1.4, FACES[t.face] ? face : stone, { corners: false, cap: false, ground: y });
         B.spire(B.circle(cx, cz, R * 0.97, n), y1 + 1.4, y + H, C(EARTH), { ink: false, mat: MAT.plaster });
         break;
       }
       const top = y1 + (H - (t.cone ? 0 : 0.6)) * (t.base ? 0.85 : 1);
       B.prism(B.circle(cx, cz, R, n), t.base ? y1 : foot, top - 1.2, face, { corners: false, ground: y });
-      B.prism(B.circle(cx, cz, R * 1.025, n), top - 1.2, top, stone, { corners: false });     // the frieze
+      B.prism(B.circle(cx, cz, R * 1.025, n), top - 1.2, top, frieze, { corners: false });     // the frieze
       if (t.cone) B.spire(B.circle(cx, cz, R * 0.95, n), top, top + t.cone, C(EARTH_SHADE), { ink: false, mat: MAT.plaster });
       else B.spire(B.circle(cx, cz, R, n), top, top + R * 0.25, stone, { ink: false });
       break;
@@ -260,7 +266,7 @@ export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityU
     const key = `${Math.floor(x / CHUNK_M)},${Math.floor(z / CHUNK_M)}`;
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push([t, ring, y]);
-    footprints.push({ id: t.id, footprint: ring });
+    footprints.push({ id: t.id, footprint: ring, y });
   }
   const material = createWashMaterial(uniforms);
   const parts = [];
@@ -289,6 +295,8 @@ export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityU
   group.userData = {
     count: (tombs ?? []).length,
     footprints,
+    /** For checks: each tomb's outline on the map [lng, lat], its ground (y, the scene's metres) and its wall foot. */
+    grounds: () => footprints.map((f) => ({ id: f.id, ground: f.footprint.map((q) => toLngLat(q)), y: f.y, foot: f.y - SKIRT })),
     show,
     triangles: () => parts.reduce((s, p) => s + (p.visible ? p.userData.triangles : 0), 0),
   };

@@ -9705,7 +9705,8 @@
     "height_m": 3.6,
     "rot": 150.7,
     "note": "Underground columbarium (1st c. AD); only its small entrance shows above ground. Placed on the place point \"Columbarium of the Scipios\" (the data has no record by its own name).",
-    "source": "meta 422262057906436 (Overture e8978201-da5d-4344-828a-d19a951f66ea)"
+    "source": "meta 422262057906436 (Overture e8978201-da5d-4344-828a-d19a951f66ea)",
+    "face": "brick"
    },
    "geometry": {
     "type": "Point",
@@ -9749,9 +9750,10 @@
     ],
     "height_m": 9.0,
     "rot": 147.3,
-    "note": "Drum tomb (Flavian) by the Almo, the drum of its footprint.",
+    "note": "Drum tomb (Flavian) by the Almo, the drum of its footprint; faced in travertine blocks (robbed later; the concrete core stands).",
     "source": "OpenStreetMap w262931550@6 (Overture 2f326b68-f7cc-485b-8e5e-47d4027dabac)",
-    "cone": 3.0
+    "cone": 3.0,
+    "face": "travertine"
    },
    "geometry": {
     "type": "Point",
@@ -9799,7 +9801,9 @@
     "source": "OpenStreetMap r5267846@3 (Overture 63751a92-9199-41f4-a409-6a58049ba7c3)",
     "base": 30.6,
     "base_h": 5.0,
-    "cone": 6.0
+    "cone": 6.0,
+    "face": "travertine",
+    "frieze": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9821,8 +9825,9 @@
     ],
     "height_m": 3.2,
     "rot": 139.5,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w165345505@4 (Overture 27b44ef0-d408-4b5d-9b99-ed42d523a184)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w165345505@4 (Overture 27b44ef0-d408-4b5d-9b99-ed42d523a184)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9844,8 +9849,9 @@
     ],
     "height_m": 3.2,
     "rot": 143.7,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w165345506@2 (Overture bf4849f5-8c8a-4e5e-8bc8-c03b8ca7e65f)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w165345506@2 (Overture bf4849f5-8c8a-4e5e-8bc8-c03b8ca7e65f)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9867,8 +9873,9 @@
     ],
     "height_m": 3.2,
     "rot": 144.0,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w158028765@2 (Overture 0d67972a-a368-408b-b71f-508b3fb13c54)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028765@2 (Overture 0d67972a-a368-408b-b71f-508b3fb13c54)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9890,8 +9897,9 @@
     ],
     "height_m": 3.2,
     "rot": 137.8,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w158028767@2 (Overture d0745339-48bb-4393-a304-f676c05a6f6d)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028767@2 (Overture d0745339-48bb-4393-a304-f676c05a6f6d)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9913,8 +9921,9 @@
     ],
     "height_m": 3.2,
     "rot": 141.5,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w158028766@3 (Overture 453b4b1b-c3ce-4291-a81d-2b0c267f0e3b)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158028766@3 (Overture 453b4b1b-c3ce-4291-a81d-2b0c267f0e3b)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9936,8 +9945,9 @@
     ],
     "height_m": 3.2,
     "rot": 138.1,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w158029488@3 (Overture 74ae2afc-691e-4b5a-b307-8856e8f80ae7)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158029488@3 (Overture 74ae2afc-691e-4b5a-b307-8856e8f80ae7)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9959,8 +9969,9 @@
     ],
     "height_m": 3.2,
     "rot": 136.6,
-    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours.",
-    "source": "OpenStreetMap w158029487@2 (Overture c21d1055-bbab-45f9-bf71-dd242e1557df)"
+    "note": "At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.",
+    "source": "OpenStreetMap w158029487@2 (Overture c21d1055-bbab-45f9-bf71-dd242e1557df)",
+    "face": "marble"
    },
    "geometry": {
     "type": "Point",
@@ -9983,7 +9994,8 @@
     "height_m": 7.0,
     "rot": 140.0,
     "note": "At its OpenStreetMap footprint (\"Laterizio I\"); its height ours.",
-    "source": "OpenStreetMap w158036042@1 (Overture 862b8ecd-c6bf-4f62-b1a5-2e6e8f8c6b2a)"
+    "source": "OpenStreetMap w158036042@1 (Overture 862b8ecd-c6bf-4f62-b1a5-2e6e8f8c6b2a)",
+    "face": "brick"
    },
    "geometry": {
     "type": "Point",
@@ -10006,7 +10018,8 @@
     "height_m": 7.0,
     "rot": 138.3,
     "note": "At its OpenStreetMap footprint (\"Laterizio II\"); its height ours.",
-    "source": "OpenStreetMap w158036043@1 (Overture a9c78c89-8d4c-4e1f-a5ad-aa496dbd8b79)"
+    "source": "OpenStreetMap w158036043@1 (Overture a9c78c89-8d4c-4e1f-a5ad-aa496dbd8b79)",
+    "face": "brick"
    },
    "geometry": {
     "type": "Point",
@@ -10074,7 +10087,8 @@
     "height_m": 8.0,
     "rot": 139.9,
     "note": "Earth mounds on a stone ring, at the fifth mile. Placed on a place point (no footprint in the data); the size is ours.",
-    "source": "BrightQuery 33603984165 (Overture 1cb92fea-feec-4f02-8e93-90bea8e70099)"
+    "source": "BrightQuery 33603984165 (Overture 1cb92fea-feec-4f02-8e93-90bea8e70099)",
+    "face": "peperino"
    },
    "geometry": {
     "type": "Point",
@@ -10141,9 +10155,11 @@
     ],
     "height_m": 11.0,
     "rot": 140.6,
-    "note": "Drum tomb at the sixth mile, the drum of its footprint; its height and cone ours (the farmhouse on it is modern and not drawn).",
+    "note": "Drum tomb at the sixth mile, the drum of its footprint; its height and cone ours (the farmhouse on it is modern and not drawn); faced in travertine under a marble frieze (the fragments found there).",
     "source": "OpenStreetMap w165337739@4 (Overture ce1ead78-5e1e-4662-92dc-f4b039572b81)",
-    "cone": 5.0
+    "cone": 5.0,
+    "face": "travertine",
+    "frieze": "marble"
    },
    "geometry": {
     "type": "Point",

@@ -925,7 +925,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let treeNo = 0;
   for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
-    const t = { x, z, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
+    const t = { x, z, lng: src.lng, lat: src.lat, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set };
     if (treeNo++ >= farFrom) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
@@ -935,8 +935,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
   // the monuments of the Via Appia (plan.json tombs, tombs.js), each chunk drawn only while the eye is near it
+  let tombGroup = null;
   if (data.tombs?.length) {
-    group.add(buildTombs(data.tombs, data.origin, groundAt, base, uniforms));
+    tombGroup = buildTombs(data.tombs, data.origin, groundAt, base, uniforms);
+    group.add(tombGroup);
     yield;
   }
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
@@ -977,7 +979,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     /** What stands where, for checks: each lot's footprint, its ground (y) and its wall foot; trees; the roofs beyond the plan. Local metres. */
     grounds: () => ({
       lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
-      trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y })),
+      trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y, lng: t.lng, lat: t.lat })),
+      tombs: tombGroup?.userData.grounds() ?? [],
       far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
     }),
     dispose() {

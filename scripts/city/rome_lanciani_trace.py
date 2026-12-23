@@ -523,31 +523,35 @@ appia_street('Via Appia', 9.4, APPIA, 'Course: Lanciani to the Porta Capena; bey
 tomb_at('scipios', 'Tomb of the Scipios', 'facade', 6.0, 'Rock-cut family tomb (3rd-2nd c. BC); its 2nd-century facade drawn as a low '
         'columned front on a podium. Placed on a place point (no footprint in the data); its size is ours.', size=(16, 11))
 tomb_at('hylas', 'Columbarium of Pomponius Hylas', 'aedicula', 3.6, 'Underground columbarium (1st c. AD); only its small entrance shows '
-        'above ground. Placed on the place point "Columbarium of the Scipios" (the data has no record by its own name).', size=(3.4, 4.2))
+        'above ground. Placed on the place point "Columbarium of the Scipios" (the data has no record by its own name).', size=(3.4, 4.2),
+        face='brick')
 tomb_at('geta', 'So-called Tomb of Geta', 'tower', 10.0, 'A tomb core by the road, on its OpenStreetMap footprint; the name is the '
         'traditional one.')
-tomb_at('priscilla', 'Tomb of Priscilla', 'drum', 9.0, 'Drum tomb (Flavian) by the Almo, the drum of its footprint.', cone=3.0)
+tomb_at('priscilla', 'Tomb of Priscilla', 'drum', 9.0, 'Drum tomb (Flavian) by the Almo, the drum of its footprint; faced in '
+        'travertine blocks (robbed later; the concrete core stands).', cone=3.0, face='travertine')
 tomb_at('servilii', 'Tomb of the Servilii', 'tower', 8.0, 'On its OpenStreetMap footprint.')
 tomb_at('metella', 'Tomb of Caecilia Metella', 'drum', 11.0, 'Drum (c. 30 BC) at the third mile, 28.2 m across as its footprint; the '
         'square base under it is ours (the footprint has the drum only); the castle round it is medieval and not drawn.',
-        base=30.6, base_h=5.0, cone=6.0)
+        base=30.6, base_h=5.0, cone=6.0, face='travertine', frieze='marble')
 for key, name in (('servilius_quartus', 'Tomb of Marcus Servilius Quartus'), ('seneca', 'So-called Tomb of Seneca'),
                   ('hilarus_fuscus', 'Tomb of Hilarus Fuscus'), ('claudius_secundus', 'Tomb of Tiberius Claudius Secundus'),
                   ('rabirii', 'Tomb of the Rabirii'), ('festoni', 'Tomb with the garlands'), ('frontespizio', 'Tomb of the pediment')):
     tomb_at(key, name, 'altar', 3.2, 'At its OpenStreetMap footprint (the relief front that stands today); grown back from the road to an '
-            'altar tomb of 3 x 2.5 m, its height ours.', least=(3.0, 2.5))
-tomb_at('laterizio_1', 'Brick tomb I', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio I"); its height ours.')
-tomb_at('laterizio_2', 'Brick tomb II', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio II"); its height ours.')
+            'altar tomb of 3 x 2.5 m, its height ours; its front marble, as the reliefs and inscriptions that survive of it.',
+            least=(3.0, 2.5), face='marble')
+tomb_at('laterizio_1', 'Brick tomb I', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio I"); its height ours.', face='brick')
+tomb_at('laterizio_2', 'Brick tomb II', 'tower', 7.0, 'At its OpenStreetMap footprint ("Laterizio II"); its height ours.', face='brick')
 tomb_at('nuclei_a', 'Tower tomb', 'tower', 6.0, 'One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.', least=(3.0, 2.5))
 tomb_at('nuclei_b', 'Tower tomb', 'tower', 6.0, 'One of two tower cores at their OpenStreetMap footprints, grown to 3 x 2.5 m.', least=(3.0, 2.5))
 tomb_at('horatii', 'Tumuli of the Horatii and Curiatii', 'tumulus', 8.0, 'Earth mounds on a stone ring, at the fifth mile. Placed on a '
-        'place point (no footprint in the data); the size is ours.', size=(18,))
+        'place point (no footprint in the data); the size is ours.', size=(18,), face='peperino')
 tomb_at('quintili_nymphaeum', 'Villa of the Quintilii, nymphaeum on the road', 'villa', 9.0, 'The road front of the Quintilii\'s villa '
         '(2nd c. AD; imperial since Commodus, 182), as the least rectangle of its OpenStreetMap footprint.')
 tomb_at('quintili_villa', 'Villa of the Quintilii', 'villa', 12.0, 'The residence behind it, as one block (its plan simplified), at the '
         'middle of the villa\'s grounds in OpenStreetMap; its size and place within them are ours.', size=(90, 55))
 tomb_at('casal_rotondo', 'Casal Rotondo', 'drum', 11.0, 'Drum tomb at the sixth mile, the drum of its footprint; its height and cone '
-        'ours (the farmhouse on it is modern and not drawn).', cone=5.0)
+        'ours (the farmhouse on it is modern and not drawn); faced in travertine under a marble frieze (the fragments found there).',
+        cone=5.0, face='travertine', frieze='marble')
 tomb_at('baths_caracalla', 'Baths of Caracalla (being built)', 'site', 14.0, 'Begun under Septimius Severus, opened in 216: in 210 its '
         'walls stand half built, without vaults or roofs; the precinct round it came later (Elagabalus, Severus Alexander) and is not '
         'drawn. The main block as the least rectangle of its OpenStreetMap outline.')
