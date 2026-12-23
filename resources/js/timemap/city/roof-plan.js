@@ -23,11 +23,18 @@ const area2 = (ring) => {
 /**
  * Cut a ring into convex parts. Every edge of a part remembers the edge of the lot it lies on (`src`), or -1
  * for a cut through the lot.
+ * Cut by default along the edge that arrives at a reflex corner, carried on through the lot. opts.valley cuts along the
+ * corner's bisector instead: that is the valley of the whole roof there (a straight skeleton's arc from a reflex corner
+ * runs along its bisector), so where the nearest eaves on both sides are the two edges at the corner the two parts'
+ * slopes meet along the cut at one height. Carried on, the edge's own slope ran on along the cut at the height of its
+ * eave, under the other part's slope: a trough, and a strip of untiled step between them (Rome 12-23, lot B1232 by the
+ * start street, the "strip without tiles" of the historic-cities review, round 4).
  * @param {number[][]} ring open ring, either winding
+ * @param {{valley?: boolean}} [opts]
  * @returns {Array<{pts:number[][], src:number[], vid:number[]}>} counter-clockwise parts (in x, z read as x, y);
  *   vid: which corner of the lot a corner of the part is, or -1
  */
-export function splitConvex(ring) {
+export function splitConvex(ring, opts = {}) {
   let pts = ring.map((p) => [p[0], p[1]]), src = ring.map((_, i) => i), vid = ring.map((_, i) => i);
   if (area2(pts) < 0) {
     // reversed: edge i of the new ring is edge n-2-i of the old one
@@ -51,9 +58,15 @@ export function splitConvex(ring) {
       if (l > EPS && (e1[0] * e2[1] - e1[1] * e2[0]) / l < -0.1) reflex = i;      // more than about 6 degrees inwards
     }
     if (reflex < 0 || n < 4) { out.push(part); continue; }
-    // carry the edge that arrives at the reflex corner on through the lot, to the first edge it meets
+    // carry the edge that arrives at the reflex corner on through the lot, to the first edge it meets; opts.valley: cut
+    // along the corner's bisector instead
     const b = part.pts[reflex], a = part.pts[(reflex + n - 1) % n];
-    const d = [b[0] - a[0], b[1] - a[1]];
+    let d = [b[0] - a[0], b[1] - a[1]];
+    if (opts.valley) {
+      const c = part.pts[(reflex + 1) % n], la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      const h = [-((a[0] - b[0]) / la + (c[0] - b[0]) / lc), -((a[1] - b[1]) / la + (c[1] - b[1]) / lc)];
+      if (la > EPS && lc > EPS && Math.hypot(...h) > 1e-3) d = h;
+    }
     let best = null;
     for (let m = 0; m < n; m++) {
       if (m === reflex || m === (reflex + n - 1) % n) continue;
@@ -66,16 +79,20 @@ export function splitConvex(ring) {
       if (t > 1e-6 && s >= -1e-6 && s <= 1 + 1e-6 && (!best || t < best.t)) best = { t, m, s, at: [b[0] + d[0] * t, b[1] + d[1] * t] };
     }
     if (!best) { out.push(part); continue; }
+    // a cut that ends on a corner ends on that corner (the end of edge m is the start of edge m + 1): no corner twice in a
+    // part, and no sliver between the two parts left out
+    if (best.s >= 1 - 1e-6) { best.m = (best.m + 1) % n; best.s = 0; }
+    const onCorner = best.s <= 1e-6;
     const A = { pts: [], src: [], vid: [] }, B = { pts: [], src: [], vid: [] };
     // A: reflex .. m, then the cut point, closed by the cut back to the reflex corner
     for (let i = reflex; ; i = (i + 1) % n) {
       A.pts.push(part.pts[i]); A.src.push(part.src[i]); A.vid.push(part.vid[i]);
       if (i === best.m) break;
     }
-    if (best.s < 1 - 1e-6) { A.pts.push(best.at); A.src.push(-1); A.vid.push(-1); } else A.src[A.src.length - 1] = -1;
+    if (!onCorner) { A.pts.push(best.at); A.src.push(-1); A.vid.push(-1); } else A.src[A.src.length - 1] = -1;
     // B: the cut point .. the corner before the reflex one, the reflex corner, and the cut
-    if (best.s < 1 - 1e-6) { B.pts.push(best.at); B.src.push(part.src[best.m]); B.vid.push(-1); }
-    for (let i = (best.m + 1) % n; i !== reflex; i = (i + 1) % n) { B.pts.push(part.pts[i]); B.src.push(part.src[i]); B.vid.push(part.vid[i]); }
+    if (!onCorner) { B.pts.push(best.at); B.src.push(part.src[best.m]); B.vid.push(-1); }
+    for (let i = onCorner ? best.m : (best.m + 1) % n; i !== reflex; i = (i + 1) % n) { B.pts.push(part.pts[i]); B.src.push(part.src[i]); B.vid.push(part.vid[i]); }
     B.pts.push(b); B.src.push(-1); B.vid.push(part.vid[reflex]);
     work.push(A, B);
   }

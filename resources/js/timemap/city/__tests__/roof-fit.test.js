@@ -192,3 +192,69 @@ describe('tile rows on every slope', () => {
     expect(worst).toBeLessThan(12);
   });
 });
+
+// Rome 12-23: the roof by the start street with the untiled strip is B1232's, a lot with a reflex corner. Cut along the edge
+// that arrives at that corner, the edge's slope ran on along the cut at the height of its eave, under the other part's slope:
+// a trough 11 m long and a strip of untiled step. Cut along the corner's bisector the two parts' slopes meet in a valley.
+describe('a lot with a reflex corner', () => {
+  const b1232 = lots.find((l) => l.id === 'B1232');
+  // the height (in run, before the pitch) of each part's slopes along the cut between two parts, and the most they differ
+  const mismatch = (ring, opts) => {
+    const parts = splitConvex(ring, opts).map((part) => {
+      const plan2 = roofFaces(part.pts, part.src.map((k) => ({ eave: k >= 0, over: 0 })));
+      return { part, h: (x, z) => Math.max(0, Math.min(...plan2.eaves.map((j) => plan2.dist(j, x, z)))) };
+    });
+    let worst = 0;
+    for (const { part, h } of parts) part.pts.forEach((a, i) => {
+      if (part.src[i] >= 0) return;
+      const b = part.pts[(i + 1) % part.pts.length];
+      const other = parts.find((o) => o.part !== part && o.part.src.some((k, j) => k < 0 && [o.part.pts[j], o.part.pts[(j + 1) % o.part.pts.length]].every((q) => Math.min(Math.hypot(q[0] - a[0], q[1] - a[1]), Math.hypot(q[0] - b[0], q[1] - b[1])) < 1e-6)));
+      if (!other) return;
+      for (let t = 0.1; t < 1; t += 0.2) {
+        const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+        worst = Math.max(worst, Math.abs(h(x, z) - other.h(x, z)));
+      }
+    });
+    return { parts: parts.length, worst };
+  };
+
+  it('is cut along the bisector of that corner: the two slopes meet along the cut at one height', () => {
+    const before = mismatch(b1232.polygon, {}), after = mismatch(b1232.polygon, { valley: true });
+    expect(before.parts).toBe(2);
+    expect(before.worst).toBeGreaterThan(1.5);       // the trough under the other part's slope
+    expect(after.parts).toBe(2);
+    expect(after.worst).toBeLessThan(0.05);
+    // an L: the valley runs from the inner corner to the outer one
+    const L = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
+    const parts = splitConvex(L, { valley: true });
+    expect(parts.length).toBe(2);
+    expect(parts.flatMap((p) => p.pts).filter((q) => q[0] === 0 && q[1] === 0).length).toBe(2);
+    expect(mismatch(L, { valley: true }).worst).toBeLessThan(1e-6);
+  });
+
+  it('B1232 has no step between its two slopes', () => {
+    const h = buildHouse(b1232, 0, plan.wall_shade?.[b1232.id], seeded(b1232.seed), { detail: 1 });
+    // the walls that rise above the eaves (MAT.plaster over the roof line). A lean roof has none but the walls under the
+    // cut between its two parts. Where the parts meet at one height those come in back-to-back pairs that reach the
+    // roof on both sides and stay hidden under it; a step is a wall on one side that reaches higher than the other.
+    const eaveY = b1232.floors * 3.2;
+    const tops = { a: [], b: [] };
+    for (let v = 0; v < h.mats.length; v += 3) {
+      if (h.mats[v] !== MAT.plaster) continue;
+      const pts = [0, 1, 2].map((k) => [0, 1, 2].map((j) => h.positions[(v + k) * 3 + j]));
+      if (Math.min(...pts.map((p) => p[1])) < eaveY - 0.1) continue;
+      const [b, c] = [1, 2].map((k) => pts[k].map((x, j) => x - pts[0][j]));
+      const side = b[1] * c[2] - b[2] * c[1] > 0 ? 'a' : 'b';      // which way the wall faces
+      tops[side].push(...pts.filter((p) => p[1] > eaveY));
+    }
+    // the old cut: a wall 0.8 m high on one side only
+    expect(tops.a.length + tops.b.length).toBeGreaterThan(0);
+    for (const [mine, theirs] of [[tops.a, tops.b], [tops.b, tops.a]]) {
+      for (const p of mine) {
+        const near = theirs.filter((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.05);
+        expect(near.length).toBeGreaterThan(0);
+        expect(Math.min(...near.map((q) => Math.abs(q[1] - p[1])))).toBeLessThan(0.02);
+      }
+    }
+  });
+});

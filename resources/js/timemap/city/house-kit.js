@@ -912,7 +912,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       return ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) * sgn > -1e-9;
     };
     const cornerAt = (p) => ring.findIndex((q) => Math.abs(q[0] - p[0]) < 1e-3 && Math.abs(q[1] - p[1]) < 1e-3);
-    for (const part of splitConvex(ring)) {
+    // a lot with a reflex corner is roofed in convex parts cut along the corner's bisector, the valley (roof-plan.js)
+    for (const part of splitConvex(ring, { valley: true })) {
       const pe = part.src.map((k) => (k < 0 ? { eave: false, over: 0, exp: false, cut: true }
         : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : isEave(inf[k]) ? OVERHANG : VERGE, exp: inf[k].exp }));
       if (!pe.some((e) => e.eave)) {
