@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { INK } from './palette.js';
 import { createCityUniforms } from './wash-material.js';
+import { HAND_FRAG_DECL, HAND_FRAG_MAIN, HAND_VERT_DECL, HAND_VERT_MAIN, INK_HAND_UNIFORM } from './ink-hand.js';
 
 // Ink for the generated city: one instanced mesh, one instance per edge, a screen-space-width quad.
 // It fades out by distance in metres (uInkFade, with uMPerW turning clip w into metres), so fine lines
@@ -39,6 +40,7 @@ varying float vLenPx;    // its length on screen
 varying float vSeed;
 varying float vWob;      // how far the line may wander, pixels
 varying float vWt;       // the edge class's weight (INK_WEIGHTS): under 1, a secondary stroke the pen may lift off
+${HAND_VERT_DECL}
 void main() {
   vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0; vWt = aWeight;
   #ifdef HIDE_NEAR
@@ -84,9 +86,14 @@ void main() {
   float wob = mix(0.2, 0.9, smoothstep(15.0, 120.0, len)) * mix(0.8, 1.0, nearK);
   float halfQ = width * 1.35 * 0.5 + wob + 1.0;   // room for the pen's swell (+35 %)
   float over = nearK * 1.6;
-  vec2 off = nrm * position.y * halfQ + dir * (t * 2.0 - 1.0) * (width * 0.5 + over);
-  vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + 2.0 * over; vWob = wob;
   vSeed = fract(sin(dot(s0.xz + s1.zx * 0.37 + s0.y, vec2(12.9898, 78.233))) * 43758.5453);
+  // look army "ink" (ink-hand.js): weight by meaning, the pen's own ends, lost edges in the light, fewer lines far off
+  ${HAND_VERT_MAIN}
+  float reachA = uInkHand.y > 0.0 ? max(0.0, handExtA) + 1.0 : width * 0.5 + over;
+  float reachB = uInkHand.y > 0.0 ? max(0.0, handExtB) + 1.0 : width * 0.5 + over;
+  halfQ = width * 1.35 * 0.5 + wob + 1.0;
+  vec2 off = nrm * position.y * halfQ + dir * (t > 0.5 ? reachB : -reachA);
+  vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + reachA + reachB - width; vWob = wob;
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
   // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
@@ -98,7 +105,8 @@ void main() {
   gl_Position = vec4(ndc * w, z * w, w);
   vW = w;
   vFade = uMPerW > 0.0 ? 1.0 - smoothstep(uInkFade.x, uInkFade.y, w * uMPerW) : 1.0;
-  vFade *= 1.0 - 0.6 * air;
+  vFade *= (1.0 - 0.6 * air) * handKeep;
+  if (handKeep < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; }
 }`;
 
 const FRAG = /* glsl */`
@@ -115,9 +123,11 @@ varying float vLenPx;
 varying float vSeed;
 varying float vWob;
 varying float vWt;
+${HAND_FRAG_DECL}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
+  ${HAND_FRAG_MAIN}
   float ph = vT * vLenW;                                   // metres along the edge
   // 12-21, the Ink Lab pen (InkDrawEngine.js _makeStroke) laid along the edge in metres, so it holds still as the eye moves:
   // the width jitters +-35 % (two waves, as its nW), the pen comes down firm and lifts lighter (startW 90 %, endW 55 %; which
@@ -127,6 +137,7 @@ void main() {
   float dirT = vSeed > 0.5 ? vT : 1.0 - vT;
   float prof = mix(0.95, vWt < 0.99 ? 0.62 : 0.82, smoothstep(0.0, 1.0, dirT));   // the silhouettes keep more of their weight (a roof sits on its wall)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
+  if (uInkHand.y > 0.0) endPx = handEndPx;   // the pen's own ends (ink-hand.js)
   float taper = mix(0.3, 1.0, smoothstep(0.0, 7.0, endPx));
   float hw = max(0.35, vHalf * pr * prof * taper);
   float wander = vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
@@ -137,7 +148,7 @@ void main() {
     if (abs(vT - gc) < 0.03 && endPx > 6.0) discard;
   }
   float cov = 1.0 - smoothstep(hw - 0.55, hw + 0.55, abs(vAcross - wander));
-  float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0));
+  float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0)) * handLose;
   if (vWt < 0.4) a *= 0.6;   // the wall's own strokes (hair): a lighter hand
   if (a <= 0.003) discard;
   gl_FragColor = vec4(uInk, a);
@@ -180,6 +191,9 @@ export function createInkMesh(segments, uniforms = createCityUniforms(), opts = 
       uInk: { value: new THREE.Color(INK) },
       uOpacity: { value: opts.opacity ?? 0.85 },
       uDepthBias: { value: opts.depthBias ?? 3e-3 },   // 0.3% of the distance to the line
+      uInkHand: INK_HAND_UNIFORM,   // look army "ink" (ink-hand.js LOOK_INK)
+      uSunDir: uniforms.uSunDir ?? { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
+      uEye: uniforms.uEye ?? { value: new THREE.Vector3(0, 1e6, 0) },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
