@@ -126,3 +126,29 @@ Palatine (outline drawn by hand from its known position, not a survey). The plan
 The Forum, the Palatine palaces and the Capitoline temple are missing from the plan too; generic houses stand there as well.
 
 In Rome's start view the Circus lies to the left, low and behind the big house in front, so even once built it would hardly show there. It needs its own view.
+
+## 7. Is Rome's historical plan correct? (Bart, 23 December)
+
+The plan shows Rome around 210. The part that is built is well founded; the rest of the city is not Rome yet.
+
+Positions against OpenStreetMap's outlines of the ruins (centre to centre):
+
+| Building | Off by |
+|---|---|
+| Arch of Titus | 3 m |
+| Base of the Colossus | 5 m |
+| Sette Sale | 6 m |
+| Temple of Venus and Roma | 9 m |
+| Colosseum | 9 m |
+| Ludus Magnus | 21 m (only part of it is dug out, so its centre today is not the centre of the whole building) |
+
+- Streets inside the plan: 17.1 km traced from Lanciani's Forma Urbis (6.6 km of it on paving he drew), 3.2 km (16 %) added by us. The start view's street
+  is one of those on old paving, under today's Via di San Giovanni in Laterano.
+- Houses, plots and trees: all invented by rule. The plan says so itself.
+- Correctly left out for 210: Arch of Constantine, Basilica of Maxentius, Aurelian Walls. The Baths of Caracalla stand half built.
+- Wrong: the statue of the Colossus is missing. Only its 3 m base is drawn; `statue_height_m: 31` is in `rome_lanciani_trace.py` line 212 but no code reads
+  it. The statue was restored after Commodus and last mentioned in 354 (https://wikipedia.com/wiki/Colossus_of_Nero).
+- Wrong: beyond the plan the town is made up. Circus Maximus, Forum, Palatine palaces and Capitoline are missing, and there is open green between the houses
+  down to the Tiber where the crowded middle of the city was.
+- Uncertain: Baths of Titus, whose outline follows Palladio's drawing; Lanciani's map is from 1893-1901, so later digs are not in it.
+- Building shapes, heights and the insides of the plots were not checked one by one. The other twelve cities were not checked for this.
