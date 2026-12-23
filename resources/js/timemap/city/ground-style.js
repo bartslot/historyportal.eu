@@ -1,6 +1,7 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { planField } from './plan-field.js';
+import { addAppiaGround } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
@@ -363,6 +364,9 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
       'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, SHADOW_HATCH], 'fill-antialias': false } }, before);
     ids.push('m0-shadows-hatch');
   }
+  // the Via Appia out of town (plan.json appia: its basalt road, footways, kerbs; the shadows of its tombs and trees)
+  const appia = data.appia ? addAppiaGround(map, data, before) : { ids: [], sources: [] };
+  ids.push(...appia.ids);
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.
@@ -399,5 +403,6 @@ export function addStreetGround(map, data, beforeId, opts = {}) {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
     for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const id of appia.sources) if (map.getSource(id)) map.removeSource(id);
   };
 }
