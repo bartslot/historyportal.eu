@@ -28,9 +28,17 @@
                 {{ __('No episodes yet. Add your first lesson below.') }}
             </p>
         @else
+            @php
+                $seasons = $this->episodes->groupBy(fn ($lesson) => (int) $lesson->season_number);
+                $seasonCount = $seasons->count();
+            @endphp
+            @foreach ($seasons as $seasonNumber => $seasonEpisodes)
+            @if ($seasonCount > 1)
+                <h3 class="mb-2 mt-6 text-sm font-semibold text-base-content first:mt-0" data-series-season-heading>{{ __('Season :number', ['number' => $seasonNumber]) }}</h3>
+            @endif
             <ol class="divide-y divide-slate-800 border-y border-slate-800" data-series-episodes>
-                @foreach ($this->episodes as $lesson)
-                    <li class="flex items-center gap-4 py-3" wire:key="episode-{{ $lesson->id }}">
+                @foreach ($seasonEpisodes as $lesson)
+                    <li class="flex items-center gap-4 py-3" wire:key="episode-{{ $lesson->id }}-{{ $lesson->season_number }}-{{ $seasonCount }}">
                         <span class="w-8 shrink-0 text-center font-history text-2xl font-light text-panel-hint">{{ $lesson->episode_number }}</span>
                         <span class="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-slate-900">
                             @if ($image = $lesson->cardImageUrl())
@@ -42,6 +50,17 @@
                             <span class="text-sm text-panel-hint">{{ $lesson->status->label() }}</span>
                         </span>
                         <span class="flex shrink-0 items-center gap-1">
+                            {{-- Which season the episode is in. The last option opens a new season; a season
+                                 with only this episode has none, moving it on would leave the same season. --}}
+                            <select class="select select-sm w-auto" aria-label="{{ __('Season') }}" data-series-episode-season
+                                    x-data @change="$wire.season({{ $lesson->id }}, Number($event.target.value))">
+                                @for ($n = 1; $n <= $seasonCount; $n++)
+                                    <option value="{{ $n }}" @selected($n === (int) $seasonNumber)>{{ __('Season :number', ['number' => $n]) }}</option>
+                                @endfor
+                                @if ($seasonEpisodes->count() > 1 || (int) $seasonNumber !== $seasonCount)
+                                    <option value="{{ $seasonCount + 1 }}">{{ __('New season') }}</option>
+                                @endif
+                            </select>
                             <button type="button" class="btn btn-ghost btn-sm btn-square" wire:click="move({{ $lesson->id }}, -1)"
                                     @disabled($loop->first) data-tooltip="{{ __('Earlier') }}" aria-label="{{ __('Earlier') }}">
                                 <x-icons.chevron-down class="h-4 w-4 rotate-180" />
@@ -57,6 +76,7 @@
                     </li>
                 @endforeach
             </ol>
+            @endforeach
         @endif
 
         @if ($this->available->isNotEmpty())
