@@ -90,6 +90,11 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   fourth- and fifth-mile tombs grown back from their surviving fronts to 3 x 2.5 m; every height; and all unnamed tombs and trees.
   The monuments never move for the road: where one reaches into it the footway gives way (`kerb_m`, the road's edge pulled in that
   far), and where one would reach the carriageway the line is pushed off it over 30 m each side (`shift_m`; none needs it now).
+  Its ground: Rome's `terrain.pmtiles` carries zoom 13-14 over the whole road (close box 12.4795 41.805 12.578 41.9083, 10.0 MB;
+  `scripts/build-city-pack.py`), and where zoom 14 has no tile the street's heights come from the next coarser zoom
+  (`dem-sampler.js` `coarser`), never from the origin's. A named tomb's facing in AD 210 is `face`/`frieze` in plan.json
+  (travertine, marble, brick, peperino; set in `rome_lanciani_trace.py`); the rest draw theirs at random. The map builds a
+  chunk of tombs only once the eye is within 1.2 km of it (`tombs.js` `BUILD_AHEAD_M`), one chunk a frame.
 - Sun is fixed (azimuth 315, altitude 50); shadows and wall shading are baked into `plan.json`.
 - Step 11: street-front lots step and bow a little (`citygen.jog_fronts` records 0-0.45 m outward moves per front corner
   from its own hash stream, `apply_jogs` makes them after yards, back houses and trees, so nothing else moves). At run
