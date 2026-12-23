@@ -1,0 +1,45 @@
+<!doctype html><html><body style="margin:0;background:#dcebf2"><canvas id="c"></canvas>
+<script type="module">
+// Preview only: one city without the map (flat ground, plan colours), to compare its look with the reference in seconds.
+import * as THREE from 'three'
+import { buildStreetScene } from '../../resources/js/timemap/city/street-scene.js'
+import { createCityUniforms, fadeRanges } from '../../resources/js/timemap/city/wash-material.js'
+import { loadPlants } from '../../resources/js/timemap/city/plants.js'
+import { styleOf } from '../../resources/js/timemap/city/styles.js'
+import catalogue from '../../resources/js/timemap/landmarks.json'
+const q = new URLSearchParams(location.search), id = q.get('city'), c = catalogue.cities.find((o) => o.id === id)
+const W = innerWidth, H = innerHeight
+const [data, water] = await Promise.all([fetch(c.plan).then((r) => r.json()), c.water ? fetch(c.water).then((r) => r.json()) : null, loadPlants().catch((e) => console.log('plants', e))])
+const uniforms = createCityUniforms()
+const G = 5
+const group = buildStreetScene(data, () => G, { uniforms, water, groundFar: () => G })
+const local = group.userData.local
+const scene = new THREE.Scene(); scene.add(new THREE.AmbientLight(0xffffff, 1.9)); const sun = new THREE.DirectionalLight(0xfff3d6, 1.6); sun.position.set(-.6, 1, -.5); scene.add(sun)
+const S = styleOf(data.style)?.ground || {}
+const flat = (g, col, y) => { for (const p of !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) { if (!p[0]?.length) continue
+  const v2 = (r) => r.map((x) => { const l = local(x); return new THREE.Vector2(l[0], -l[1]) }); const s = new THREE.Shape(v2(p[0])); s.holes = p.slice(1).map((h) => new THREE.Path(v2(h)))
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: col, polygonOffset: true, polygonOffsetUnits: -y * 40, side: 2 })); m.rotation.x = -Math.PI / 2; m.position.y = y * 0.01 - 0.12; m.renderOrder = y; m.material.depthWrite = false; ground.add(m) } }
+const ground = new THREE.Group()
+const base = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshBasicMaterial({ color: S.dirt || '#efe3c8' , depthWrite: false})); base.rotation.x = -Math.PI / 2; base.position.y = -0.14; base.renderOrder = -1; ground.add(base)
+for (const k of ['land', 'area']) for (const f of water?.features || []) if (f.properties.kind === k) flat(f.geometry, k === 'land' ? '#f1e6cd' : '#6babbc', k === 'land' ? 1 : 2)
+flat(data.gardens, S.garden || '#c9d9a8', 3); flat(data.street || data.streets, S.paving || '#e9dcc0', 4); flat(data.squares, S.paving || '#e9dcc0', 5)
+const hero = { ...(data.views?.[q.get('view') || 'hero'] || data.view), ...JSON.parse(q.get('v') || '{}') }
+const fov = hero.fov ?? 36.87, mpp = 40075000 * Math.cos(hero.center[1] * Math.PI / 180) / (512 * 2 ** hero.zoom)
+const dist = 0.5 * H / Math.tan(fov * Math.PI / 360), D = dist * mpp, b = hero.bearing * Math.PI / 180, p = hero.pitch * Math.PI / 180
+const [cx, cz] = local(hero.center), f = [Math.sin(b), -Math.cos(b)], back = D * Math.sin(p)
+const cam = new THREE.PerspectiveCamera(fov, W / H, 1, 20000)
+cam.position.set(cx - f[0] * back, D * Math.cos(p), cz - f[1] * back); cam.up.set(p < .05 ? f[0] : 0, p < .05 ? 0 : 1, p < .05 ? f[1] : 0); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld()
+// as the map does it: one matrix whose w is in pixels
+const M = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiplyScalar(1 / mpp)
+const camera = new THREE.Camera(); camera.projectionMatrix = M; camera.projectionMatrixInverse = M.clone().invert()
+const s = (a, b2, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b2 - a))); return t * t * (3 - 2 * t) }
+const u = uniforms, z = hero.zoom; u.uCenterW.value = dist; u.uMPerW.value = mpp; const fr = fadeRanges(D); u.uHaze.value.set(...fr.haze); u.uInkFade.value.set(...fr.ink); u.uResolution.value.set(W, H)
+u.uPx.value = (1.5 + .5 * s(17.5, 19, z)) * (.27 + .73 * s(14.5, 17.5, z)) * (1 + .12 * s(18, 19.2, z)); u.uFade.value = 1; u.uRise.value = 1; u.uDeep.value = 0; u.uEye.value.copy(cam.position)
+scene.add(ground, group)
+const t0 = performance.now()
+for (let i = 0; i < 400; i++) { group.userData.updateNear({ eye: [cam.position.x, cam.position.z], forward: f, ahead: back * .6, enabled: z >= 16.5, budget: 200 }); if (!group.userData.nearPending) break }
+for (const n of ['ink', 'ink-near', 'ink-back']) { const k = group.getObjectByName(n); if (k) k.material.uniforms.uOpacity.value = .3 + .6 * s(14.8, 17.5, z) }
+group.updateMatrixWorld(true); group.userData.cull(M, z >= 17, z < 15.5, true)
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor('#dcebf2'); r.render(scene, camera)
+window.__done = { calls: r.info.render.calls, tris: r.info.render.triangles, ms: performance.now() - t0, eye: cam.position.y }
+</script></body></html>

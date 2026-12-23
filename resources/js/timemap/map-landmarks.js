@@ -8,6 +8,8 @@ import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { addStreetGround } from './city/ground-style.js';
+import { styleOf } from './city/styles.js';
+import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
 import { createHorizonHills, createClouds } from './city/horizon.js';
@@ -37,9 +39,10 @@ export const CITIES = Array.isArray(catalogue?.cities) ? catalogue.cities : [];
 /** From this zoom a city's hills rise and its rivers show. */
 export const CITY_ZOOM = 10;
 const TERRAIN_EXAGGERATION = 2;     // Rome's hills are 40-60 m: a touch more than life, so they read
-const WATER = '#6babbc';
+const WATER = '#6babbc';             // CHART.detailWaterColor: the close-up coast's water
+const LAND = '#f1e6cd';              // the chart's painted land, for a shore that has since moved (cities/*.py land)
 /** A city's generated houses show from this zoom (a few streets across the screen). */
-export const FABRIC_ZOOM = 13.5;            // CHART.detailWaterColor: the close-up coast's water
+export const FABRIC_ZOOM = 13.5;
 
 /**
  * Far out a landmark is the sign of its city, drawn about as big as the chart's mountain signs: ICON_MIN_PX long at
@@ -310,6 +313,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
   const loaded = new Map();   // id -> THREE.Group | 'pending' | 'failed'
   const ensure = (lm) => {
+    if (lm.city_look?.parts) return null;   // a monument of a plan is built with its town (street-scene.js), not here
     const got = loaded.get(lm.id);
     if (got) return typeof got === 'string' ? null : got;
     // City look: a building the kit can build by code (landmarks.json `city_look`) is built, not fetched.
@@ -349,10 +353,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   farUniforms.uShadeMul.value = shadeMultiplier('#d2b088');
   const farIcons = new Map();   // id -> THREE.Group
   const farFor = (lm) => {
-    if (lm.city_look?.kind !== 'amphitheatre') return null;
+    if (lm.city_look?.kind !== 'amphitheatre' && !lm.city_look?.parts) return null;
     let g = farIcons.get(lm.id);
     if (!g) {
-      g = buildAmphitheatreFar({ length_m: lm.length_m, width_m: lm.city_look.width_m, height_m: lm.city_look.height_m, bays: lm.city_look.far_bays ?? 16 }, farUniforms);
+      g = lm.city_look.parts ? buildPartsFar(lm, farUniforms) : buildAmphitheatreFar({ length_m: lm.length_m, width_m: lm.city_look.width_m, height_m: lm.city_look.height_m, bays: lm.city_look.far_bays ?? 16 }, farUniforms);
       g.matrixAutoUpdate = false;
       g.visible = false;
       scene.add(g);
@@ -409,6 +413,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (c.water && !map.getSource(water)) {
         map.addSource(water, { type: 'geojson', data: `${location.origin}${c.water}` });
         const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+        // the coast of the town's own year where it is not today's: its land first, its water over it
+        map.addLayer({
+          id: `${water}-land`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'land'],
+          paint: { 'fill-color': LAND, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 1] },
+        }, before);
         map.addLayer({
           id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
           paint: { 'fill-color': WATER, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM, 1] },
@@ -424,7 +433,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           },
         }, before);
         map.addLayer({
-          id: `${water}-ink`, type: 'line', source: water, minzoom: CITY_ZOOM, filter: ['==', ['get', 'kind'], 'area'],
+          id: `${water}-ink`, type: 'line', source: water, minzoom: CITY_ZOOM, filter: ['any', ['==', ['get', 'kind'], 'shore'], ['all', ['==', ['get', 'kind'], 'area'], ['!', ['has', 'noink']]]],
           paint: { 'line-color': INK, 'line-width': 0.8, 'line-opacity': 0.6 },
         }, before);
       }
@@ -513,6 +522,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   }
   // M0 street: ground layers by MapLibre (they drape), houses, ink and trees by the kit in city/.
   const streets = new Map();   // city id -> { data, group, grounded, removeGround } | 'pending'
+  // every town has its own table of house heights and near houses; the light, the haze and the pen are shared
+  const ownUniforms = () => ({ ...cityUniforms, uNearFlags: { value: null }, uGroundY: { value: null } });
+  const groundColours = (data) => { const s = styleOf(data.style); return s ? { ...s.ground, roof: s.far?.roofs?.[0] } : undefined; };
   const streetFor = (c) => {
     const planUrl = c.plan || c.street_m0;
     if (!streetTest || !planUrl) return null;
@@ -524,7 +536,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     fetch(planUrl).then((r) => r.json()).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, dem: null, group: null, grounded: false, retry: true, removeGround: addStreetGround(map, data, beforeId, c.reference ? { referenceUrl: c.reference, show: showReference } : undefined) };
+      const st = { data, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: addStreetGround(map, data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) }) };
       streets.set(c.id, st);
       map.triggerRepaint();
       // Ground heights from the elevation archive itself (see dem-sampler.js), over the town's extent.
@@ -573,7 +585,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const h = st.dem(lng, lat);
       return h === null || h <= 0.5 ? base : h;
     };
-    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: cityUniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn,
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar: st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn,
       // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
       monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
@@ -636,7 +648,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || h <= 0.5) { missing++; return base; }
       return h;
     };
-    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: cityUniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, lowAt: terrainReady && st.dem?.low ? st.dem.low : null, water: st.water ?? null });
+    st.group = buildStreetScene(st.data, terrainReady ? groundAt : () => 0, { uniforms: st.uniforms, kit: cityKit, groundFar: terrainReady && st.dem ? st.dem : null, lowAt: terrainReady && st.dem?.low ? st.dem.low : null, water: st.water ?? null });
     st.grounded = terrainReady && missing === 0;
     st.retry = false;
     st.group.visible = false;
@@ -644,9 +656,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     return st.group;
   };
   // Where "fly to" lands: the hero camera among the roofs if the plan has one, else the lesson's view.
-  const streetView = () => {
-    for (const st of streets.values()) if (st !== 'pending' && (st.data.views?.hero || st.data.view)) return st.data.views?.hero || st.data.view;
-    return null;
+  const streetView = (lm) => {
+    if (lm?.view) return lm.view;
+    const c = CITIES.find((o) => lm && lm.lng > o.bbox[0] && lm.lng < o.bbox[2] && lm.lat > o.bbox[1] && lm.lat < o.bbox[3]);
+    const st = c && streets.get(c.id);
+    return (st && st !== 'pending' && (st.data.views?.hero || st.data.view)) || c?.view || null;
   };
 
   // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
@@ -864,12 +878,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // Only a landmark in or near view is fetched and drawn.
         const at = map.project([lm.lng, lm.lat]);
         if (at.x < -px || at.x > w + px || at.y < -px || at.y > h + px) continue;
+        // a monument of parts stands among the houses of its town (street-scene.js); from afar it is only its sign
+        const parts = !!lm.city_look?.parts;
         const far = fabricDrawn ? null : farFor(lm);
-        const share = far ? farShare(zoom) : 0;
+        const share = far ? (parts ? 1 : farShare(zoom)) : 0;
         drawn.push({ lm, x: at.x, y: at.y, r: Math.max(px * 0.55, 14) });
 
         // The building itself: its real model, scaled up while it is smaller than the sign.
-        const group = share < 1 ? ensure(lm) : null;
+        const group = share < 1 && !parts ? ensure(lm) : null;
         if (group) {
           scene.children.forEach((c) => { if (c.isGroup) c.visible = c === group; });
           group.scale.setScalar(k);
@@ -957,7 +973,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       locked.forEach((n) => map[n]?.enable?.());
     };
     map.once('moveend', unlock);
-    const view = streetTest ? streetView() : null;
+    const view = streetTest ? streetView(lm) : null;
     if (view) {
       // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
       if (view.fov) map.setVerticalFieldOfView(view.fov);

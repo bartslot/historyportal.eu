@@ -12,6 +12,9 @@ import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
 import { planField } from './plan-field.js';
 import { cityIndex, wallClearance, hangCheck } from './no-overlap.js';
+import { styleOf } from './styles.js';
+import { buildVernacular } from './vernacular.js';
+import { buildMonument } from './monuments.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -339,6 +342,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const ky = 110574;
   const local = ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky];
   const base = groundAt(lng0, lat0);
+  // another town than Rome: its houses come from its style profile (styles.js), its monuments are lists of parts in the plan
+  const style = styleOf(data.style);
+  const monuments = (data.landmarks ?? []).filter((l) => l.parts?.length && l.polygon?.length >= 3)
+    .map((l, k) => ({ id: `P${k + 1}`, monument: l, hall: true, polygon: l.polygon, floors: Math.max(1, Math.round((l.height_m || 10) / FLOOR_H)), seed: 104729 + k * 31 }));
 
   // The plan's public buildings drawn with build: 'hall' (baths, temple halls) are raised as lots of their own: stone
   // walls with arched windows under a tiled roof, standing on the lowest ground of their corners.
@@ -360,6 +367,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // corner. Grounded on the whole hall's lowest corner, the Baths of Titus (11 m from corner to corner) sank to the middle
   // of its roof into the hill up its north-east side, the ground over its back while its ink floated (Mac step 10, mid view).
   const hallGround = (lot) => {
+    if (lot.monument?.parts) {
+      // a monument of parts: on the lowest ground of its outline (a bridge: the water), its middle or the highest
+      const g = outlinePoints(lot.polygon, kx, ky, 12).map((p) => groundAt(...p)), lo = Math.min(...g), on = lot.monument.on;
+      const y = on === 'high' ? Math.max(...g) : on === 'low' ? lo : on === 'zero' ? 0 : Math.max(lo, groundAt(...lot.monument.center));
+      return { y, podium: Math.max(0, y - lo) };
+    }
     const g = lot.polygon.map((p) => groundAt(...p)), lo = Math.min(...g), hi = Math.max(...g);
     const y = Math.max(lo, hi - 0.33 * lot.floors * 3.2);
     return { y, podium: y - lo };
@@ -376,7 +389,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return { podium: groundY - lo, deep: lows.length ? Math.max(0, lo - (Math.min(...lows) - base)) : 0 };
   };
   const lots = [];
-  for (const lot of [...(data.lots ?? []), ...halls]) {
+  for (const lot of [...(data.lots ?? []), ...halls, ...monuments]) {
     yield;
     const polygon = lot.polygon.map(local);
     const m = lotMetrics({ ...lot, polygon });
@@ -413,6 +426,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   }
   const build = (i, detail, eaves) => {
     const l = lots[i];
+    if (l.lot.monument?.parts) return buildMonument(l.lot.monument, l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
+    if (style && !l.lot.hall) return buildVernacular(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves }, style);
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
   };
 
@@ -553,14 +568,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // step 12: and none on the roads out of town (plan.json roads): a house 7 m or more from the road's middle
     const roads = data.roads?.coordinates?.length
       ? waterKeepOut({ features: [{ properties: { kind: 'river' }, geometry: data.roads }] }, local, box, 3) : null;
-    const keepOut = wet && roads ? (x, z) => wet(x, z) || roads(x, z) : wet ?? roads;
+    // and none on the ground the plan keeps clear beyond its houses (plan.json clear: a precinct, the strip along a wall)
+    const clear = data.clear ? waterKeepOut({ features: [{ properties: { kind: 'area' }, geometry: data.clear }] }, local, box, 4) : null;
+    const wetOrClear = clear ? (x, z) => clear(x, z) || !!wet?.(x, z) : wet;
+    const keepOut = wetOrClear && roads ? (x, z) => wetOrClear(x, z) || roads(x, z) : wetOrClear ?? roads;
     yield;
     const field = data.origin ? planField(data) : null;
     yield;
     const blocks = yield* buildFarRoofsSteps(lots.map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > 0.5) ? null : h - base;
-    }, { keepOut, field, index, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    }, { keepOut, field, index, far: style?.far ?? null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     ringBlocks = blocks;
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in

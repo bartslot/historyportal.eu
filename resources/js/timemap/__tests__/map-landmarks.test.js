@@ -54,8 +54,14 @@ describe('map landmarks', () => {
 
   it('every landmark has a model, a credit, a real place and a size', () => {
     for (const l of LANDMARKS) {
-      expect(l.model).toMatch(/^\/timemap\/assets\/landmarks\/.+\.glb$/)
-      expect(l.attribution).toBeTruthy()
+      // a sign of a town laid out by scripts/city/cities is a few parts of our own; any other is a model, with its maker
+      if (l.city_look?.parts) {
+        expect(l.city_look.parts.length).toBeGreaterThan(0)
+        expect(l.view?.center).toHaveLength(2)
+      } else {
+        expect(l.model).toMatch(/^\/timemap\/assets\/landmarks\/.+\.glb$/)
+        expect(l.attribution).toBeTruthy()
+      }
       expect(Math.abs(l.lng)).toBeLessThanOrEqual(180)
       expect(Math.abs(l.lat)).toBeLessThanOrEqual(90)
       expect(l.length_m).toBeGreaterThan(0)

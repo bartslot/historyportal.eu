@@ -1,47 +1,208 @@
 {
-  "_note": "Famous buildings that rise out of the lesson map in close-ups (map-landmarks.js). Placement is the real footprint (OpenStreetMap via Overture buildings 2026-12-16): centre, the bearing of the long axis, and its length in metres. from/to are the years the MODEL is right for; outside them nothing is drawn. Credits for every model: public/timemap/assets/landmarks/credits.json.",
-  "landmarks": [
-    {
-      "id": "colosseum",
-      "name": "Colosseum",
-      "model": "/timemap/assets/landmarks/colosseum.glb",
-      "attribution": "Colosseum model: Carlos.Maciel (Sketchfab), CC BY 4.0",
-      "lng": 12.49231,
-      "lat": 41.89019,
-      "bearing": 115.7,
-      "length_m": 188,
-      "from": 80,
-      "to": null,
-      "ground": [
-        "colisand"
+ "_note": "Famous buildings that rise out of the lesson map in close-ups (map-landmarks.js). Placement is the real footprint (OpenStreetMap via Overture buildings 2026-12-16): centre, the bearing of the long axis, and its length in metres. from/to are the years the MODEL is right for; outside them nothing is drawn. Credits for every model: public/timemap/assets/landmarks/credits.json.",
+ "landmarks": [
+  {
+   "id": "colosseum",
+   "name": "Colosseum",
+   "model": "/timemap/assets/landmarks/colosseum.glb",
+   "attribution": "Colosseum model: Carlos.Maciel (Sketchfab), CC BY 4.0",
+   "lng": 12.49231,
+   "lat": 41.89019,
+   "bearing": 115.7,
+   "length_m": 188,
+   "from": 80,
+   "to": null,
+   "ground": [
+    "colisand"
+   ],
+   "city_look": {
+    "kind": "amphitheatre",
+    "width_m": 156,
+    "height_m": 48,
+    "bays": 80
+   },
+   "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
+  },
+  {
+   "id": "baghdad-round-city",
+   "name": "Round City of Baghdad",
+   "lng": 44.335,
+   "lat": 33.3475,
+   "bearing": 45,
+   "length_m": 200,
+   "from": 766,
+   "to": null,
+   "city_look": {
+    "parts": [
+     {
+      "t": "wall",
+      "pts": [
+       [
+        90.0,
+        0.0
+       ],
+       [
+        83.1491579260158,
+        34.44150891285808
+       ],
+       [
+        63.63961030678928,
+        63.63961030678927
+       ],
+       [
+        34.44150891285808,
+        83.1491579260158
+       ],
+       [
+        5.5109105961630896e-15,
+        90.0
+       ],
+       [
+        -34.441508912858076,
+        83.1491579260158
+       ],
+       [
+        -63.63961030678927,
+        63.63961030678928
+       ],
+       [
+        -83.1491579260158,
+        34.44150891285809
+       ],
+       [
+        -90.0,
+        1.1021821192326179e-14
+       ],
+       [
+        -83.14915792601582,
+        -34.44150891285807
+       ],
+       [
+        -63.639610306789294,
+        -63.63961030678927
+       ],
+       [
+        -34.44150891285813,
+        -83.14915792601579
+       ],
+       [
+        -1.6532731788489267e-14,
+        -90.0
+       ],
+       [
+        34.4415089128581,
+        -83.1491579260158
+       ],
+       [
+        63.63961030678926,
+        -63.639610306789294
+       ],
+       [
+        83.14915792601579,
+        -34.44150891285813
+       ]
       ],
-      "city_look": { "kind": "amphitheatre", "width_m": 156, "height_m": 48, "bays": 80 },
-      "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
-    }
-  ],
-  "_note_cities": "Close-up packs per city: real elevation (terrain, Terrarium-encoded webp PMTiles from Mapzen Terrain Tiles on AWS) and the city's water (rivers as lines, river banks, lakes; OpenStreetMap via Overture 2026-12-16). Built by scripts/build-city-pack.py. Water is today's course: the Tiber's embankments date from 1876-1926.",
-  "cities": [
-    {
-      "id": "rome",
-      "name": "Rome",
-      "bbox": [
-        12.25,
-        41.7,
-        12.75,
-        42.05
-      ],
-      "terrain": "/map-cities/rome/terrain.pmtiles",
-      "terrain_maxzoom": 14,
-      "water": "/map-cities/rome/water.geojson",
-      "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-      "fabric": "/map-cities/rome/fabric-look-test.json",
-      "fabric_origin": [
-        12.492346,
-        41.890267
-      ],
-      "fabric_preview": true,
-      "plan": "/map-cities/rome/plan.json",
-      "reference": "/map-cities/rome/reference.json"
-    }
-  ]
+      "closed": true,
+      "h": 24,
+      "w": 14,
+      "tower": {
+       "every": 70,
+       "size": 26,
+       "h": 32,
+       "round": true,
+       "n": 8
+      }
+     },
+     {
+      "t": "box",
+      "la": 62,
+      "lb": 62,
+      "y0": 0,
+      "y1": 30
+     },
+     {
+      "t": "cyl",
+      "r": 24,
+      "n": 12,
+      "y0": 30,
+      "y1": 40
+     },
+     {
+      "t": "dome",
+      "r": 26,
+      "y0": 40,
+      "h": 30,
+      "n": 14,
+      "m": 5,
+      "ribs": 7,
+      "c": "#8fae86",
+      "finial": 12
+     }
+    ],
+    "heightScale": 1.25,
+    "c": "#efd3a2"
+   },
+   "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
+   "view": {
+    "center": [
+     44.3237618,
+     33.3383509
+    ],
+    "zoom": 19.35,
+    "pitch": 77.5,
+    "bearing": 52
+   },
+   "city": "baghdad"
+  }
+ ],
+ "_note_cities": "Close-up packs per city: real elevation (terrain, Terrarium-encoded webp PMTiles from Mapzen Terrain Tiles on AWS) and the city's water (rivers as lines, river banks, lakes; OpenStreetMap via Overture 2026-12-16). Built by scripts/build-city-pack.py. Water is today's course: the Tiber's embankments date from 1876-1926.",
+ "cities": [
+  {
+   "id": "rome",
+   "name": "Rome",
+   "bbox": [
+    12.25,
+    41.7,
+    12.75,
+    42.05
+   ],
+   "terrain": "/map-cities/rome/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/rome/water.geojson",
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
+   "fabric": "/map-cities/rome/fabric-look-test.json",
+   "fabric_origin": [
+    12.492346,
+    41.890267
+   ],
+   "fabric_preview": true,
+   "plan": "/map-cities/rome/plan.json",
+   "reference": "/map-cities/rome/reference.json"
+  },
+  {
+   "id": "baghdad",
+   "name": "Baghdad",
+   "year": 800,
+   "bbox": [
+    44.301,
+    33.3215,
+    44.369,
+    33.3735
+   ],
+   "terrain": "/map-cities/baghdad/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/baghdad/water.geojson",
+   "plan": "/map-cities/baghdad/plan.json",
+   "view": {
+    "center": [
+     44.3237618,
+     33.3383509
+    ],
+    "zoom": 19.35,
+    "pitch": 77.5,
+    "bearing": 52
+   },
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+  }
+ ]
 }

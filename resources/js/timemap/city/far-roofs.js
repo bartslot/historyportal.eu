@@ -88,7 +88,8 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   const hull = convexHull(centres);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of hull) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const plaster = PLASTER.map((c) => new THREE.Color(c)), roofs = ROOF.map((c) => new THREE.Color(c));
+  const look = opts.far ?? null;   // styles.js far: {roof: 'flat' | 'tile', walls, roofs}
+  const plaster = (look?.walls ?? PLASTER).map((c) => new THREE.Color(c)), roofs = (look?.roofs ?? ROOF).map((c) => new THREE.Color(c));
   // step 11: the distance to the plan itself (plan-field.js) where it is known, so the town starts right at the plan's
   // ragged edge; the hull's distance left an empty ring wherever the plan is concave (Mac step 10)
   const field = opts.field ?? null;
@@ -169,7 +170,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
             // step 15: within PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet)
             const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep);
+            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look);
             blk.d = d;
             index.add('far', `far${out.length}`, corners);
             out.push(blk);
@@ -182,9 +183,9 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
 }
 
 /** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0) {
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null) {
   const foot = -SKIRT - podium;   // the plain foot under the block's middle; `deep` further down (negative heights, as in house-kit.js)
-  const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = 2.4 + 1.2 * rr;   // step 6: lower walls, more roof
+  const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = (2.4 + 1.2 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
   const wall = plaster[Math.floor(rw * plaster.length)];
   const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs);
   const P = (u, v, y) => [cx + ux * u - uz * v, g + y, cz + uz * u + ux * v];
@@ -207,6 +208,27 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
     tri(P(p[0], p[1], foot - deep), P(q[0], q[1], foot - deep), P(q[0], q[1], h), wall, MAT.outline, [[0, 0], [1, 0], [1, 1]]);
     tri(P(p[0], p[1], foot - deep), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, [[0, 0], [1, 1], [0, 1]]);
   }
+  const finish = () => {
+    const n = pos.length / 3;
+    return {
+      positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
+      shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
+      g, foot: g + foot, deep, corners: c4.map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[2]]; }),
+    };
+  };
+  if (look?.roof === 'flat') {
+    // a flat roof behind a parapet, and on some a smaller upper room (or, `domes`, a low dome drawn as a cap)
+    const Q = [[0, 0], [1, 0], [1, 1]], Q2 = [[0, 0], [1, 1], [0, 1]];
+    const slab = (a, b, u, y, c) => { const e = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, y)); tri(e[0], e[1], e[2], c, MAT.outline, Q); tri(e[0], e[2], e[3], c, MAT.outline, Q2); };
+    slab(hw, hd, 0, h, roof);
+    if (rr < 0.45) {
+      const a = hw * (0.35 + 0.3 * rs), b = hd * 0.55, u = (rs - 0.5) * hw * 0.6, y = h + (look.domes ? 1.4 : 2.7), k = look.domes ? 0.45 : 1;
+      const lo = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, h)), hi = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p * k + u, q * k, y));
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; tri(lo[i], lo[j], hi[j], wall, MAT.outline, Q); tri(lo[i], hi[j], hi[i], wall, MAT.outline, Q2); }
+      slab(a * k, b * k, u, y, roof);
+    }
+    return finish();
+  }
   const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
   const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
   const dim = roof.clone().multiplyScalar(0.95);
@@ -215,10 +237,5 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
   tri(E[1], E[2], r1, dim, MAT.outlineTri, T);
   tri(E[3], E[0], r0, roof, MAT.outlineTri, T);
-  const n = pos.length / 3;
-  return {
-    positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
-    shades: new Float32Array(n), mats: new Float32Array(mts), ruvs: new Float32Array(uvs), triangles: n / 3, cx, cz,
-    g, foot: g + foot, deep, corners: c4.map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[2]]; }),
-  };
+  return finish();
 }

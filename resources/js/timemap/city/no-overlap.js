@@ -286,7 +286,7 @@ export function cityIndex(plan, opts = {}) {
   const marks = (plan.landmarks ?? []).filter((l) => l.polygon?.length >= 3);
   const halls = marks.filter((l) => l.build === 'hall').map((l) => normRing(l.polygon.map(local)));
   const openRings = [plan.squares, plan.gardens].flatMap((g) => (!g ? [] : g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []))
-    .map((r) => normRing(r.map(local)));
+    .filter((r) => r?.length >= 3).map((r) => normRing(r.map(local)));   // a town without squares has an empty polygon
   for (const m of opts.monuments ?? []) index.add('landmark', m.id, m.ring.map(local), { monument: true });
   for (const l of marks) {
     const ring = normRing(l.polygon.map(local));
