@@ -66,14 +66,18 @@ C.block(town, floors_min=1, floors_max=3, shops=False)
 C.lot_scale = [1.15, 1.05, 0.4]
 C.trees = {}
 sh = lambda a, b, r: dict(model='dhow', at=C.ll(d(-a, b)), bearing=round((V + r) % 360, 1))
-C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(62, -14, 20), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
-ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the start view sees it
+C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
+ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the town view sees it
 for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300)):
     q = Point(ex + math.sin(math.radians(326)) * f + math.cos(math.radians(326)) * r, ey + math.cos(math.radians(326)) * f - math.sin(math.radians(326)) * r)
     if C.sea.buffer(-14).contains(q) and all(math.dist((q.x, q.y), C.m(*s['at'])) > 34 for s in C.ships):
         C.ships.append(dict(model='dhow', at=C.ll((q.x, q.y)), bearing=b))
+C.ships.append(dict(model='dhow', at=(56.45798, 27.09338), bearing=25))
+# the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
+C.ships += [dict(model='river-boat', at=a, bearing=b) for a, b in (((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30))]
 print('ships', len(C.ships))
-C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='hero')   # over a lane, past the minaret to the palace and the strait
+C.eye(C.m(56.4583, 27.0946), 32, 225, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
+C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='town')   # over a lane, past the minaret to the palace and the strait
 C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='harbour')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)
 C.sign('hormuz-minaret', 'The island city of Hormuz', d(128, 66), QB, mo, 70, 1300, 1622, c=PALE, tall=1.2, note='The form of the mosque is a guess; travellers describe its tall minaret.')
