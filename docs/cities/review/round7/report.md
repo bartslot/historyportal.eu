@@ -1,5 +1,14 @@
 # Round 7
 
+## Update 2: build `9e0145970`
+
+Paris, Florence, Venice, Cordoba and Constantinople were retaken on `9e0145970`; the other start views are from `63ad3459a`. Side-by-sides are remade to match. The bugs named as open in the update below are from before this build.
+
+- **Fixed: the open gables in Paris.** No tiles behind the timber any more. No open gables in the start views of the other four either.
+- **Fixed: the Ponte Vecchio joins the street**, without the beige strip. The tree with the loose shadow on the river is gone from the start view too.
+- **Still open in Paris: a few chimneys stand in front of the wall** and end in mid-air below the eaves, most clearly on the house left of the gate.
+- Small, Florence: a white chip sticks up at the left corner of the bridge's near end.
+
 ## Update: build `63ad3459a`
 
 All 13 start views, the extra views and the 12 side-by-sides in this folder now show build `63ad3459a`, so Astra's scores use one version for every city. The zoom test and the older bug list further down are from `ea27c1b1d`.
