@@ -50,7 +50,7 @@ vec3 ridge(float az) {
   return max(vec3(0.0), b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a))));
 }
 // as drawn: taller than they stand, the low ones most; under a twentieth of a degree is no hill
-vec3 drawn(float az) { vec3 a = max(ridge(az) - 0.05, vec3(0.0)); return RISE * a / (1.0 + 0.85 * a); }
+vec3 drawn(float az) { vec3 a = max(ridge(az) - 0.05, vec3(0.0)); return RISE * a / (1.0 + 1.3 * a); }
 void main() {
   float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0;
   float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));      // degrees above the horizon
@@ -152,8 +152,8 @@ void main() {
   gl_FragColor = vec4(mix(uFoot, col.rgb, uShow), col.a);
   #include <colorspace_fragment>
 }`;
-/** How much taller than they stand the hills are drawn: RISE x a / (1 + 0.85 a), in degrees: 0.3 is drawn 0.8, 1 is 2.1, 3 is 3.4. */
-const RISE = 4.2;
+/** How much taller than they stand the hills are drawn: RISE x a / (1 + 1.3 a), in degrees: 0.3 is drawn 1.1, 1 is 2.5, 3 is 3.7. */
+const RISE = 5.9;
 const LOW = { palms: 1, copses: 2, shore: 3 };
 
 /** @returns {THREE.Mesh} userData.uniforms to set each frame; one draw call, two triangles */
@@ -245,7 +245,7 @@ float clouds(vec2 q, out float foot) {
   const float STEP = 1.5;                                      // degrees between two billows: 240 round the compass
   float d = 1e3, c0 = floor(q.x / STEP);
   foot = 1.7 + 1.5 * around(vec2(q.x * 0.05, 3.5), 18.0);
-  for (int i = -3; i <= 3; i++) {
+  if (q.y < 7.0) for (int i = -3; i <= 3; i++) {              // (no bank reaches higher)
     float c = c0 + float(i), id = mod(c, 240.0), r1 = hash2(vec2(id, 20.0)), r2 = hash2(vec2(id, 31.0));
     float x = (c + 0.2 + 0.6 * r2) * STEP, H = bank(x);
     if (H <= 0.25) continue;

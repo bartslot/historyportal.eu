@@ -1,7 +1,6 @@
 // The real hills round each city, as seen from the eye of its start view: for every whole degree of the compass the angle the
-// ground stands above the level of the eye, in three ranges by distance. Measured, not drawn: tools below. Heights: Mapzen
-// Terrain Tiles (terrarium), the source of the cities' own terrain, today's surface; the earth's curve and the air's
-// refraction (7/6 of the earth's radius, about) are in it. Baghdad and Babylon lie in a plain: theirs are empty.
+// ground stands above the level of the eye, in three ranges by distance. Measured, not drawn. Heights: Mapzen Terrain Tiles
+// (terrarium), the source of the cities' own terrain, today's surface; the earth's curve and the air's refraction are in it. Baghdad and Babylon lie in a plain: theirs are empty.
 // Built by scripts/city/skyline.py. Coding: one character a degree from north by east, its place in CODE x 0.05 degrees;
 // c(n) stands for n times c.
 export const CODE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_.~!*+=@#%^&';

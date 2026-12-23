@@ -478,12 +478,12 @@ export function tamariskGeometry(seed = 0, level = 0) {
 export function palmFronds(seed = 0, level = 0) {
   const rand = seeded(2203 + seed * 71);
   const lean = [0.06 + 0.05 * rand(), rand() * 6.283];
-  const top = [Math.cos(lean[1]) * lean[0], 0.8, Math.sin(lean[1]) * lean[0]];
+  const top = [Math.cos(lean[1]) * lean[0], 0.79, Math.sin(lean[1]) * lean[0]];
   const n = [38, 26, 15][level], out = [];   // look army round 2: a full crown (24, 16, 10), uneven: some fronds long, some short, the old ones hanging
   let a = rand() * 6.283;
   // one at a time, round the heart by the golden angle: the young ones stand up, the old ones arch out and hang
   for (let i = 0; i < n; i++, a += 2.399963) {
-    const h = (i + 0.5) / n, rise = 1.12 - 1.42 * h + 0.22 * (rand() - 0.5), L = (0.30 + 0.13 * rand()) * (1 - 0.3 * Math.max(0, h - 0.7));
+    const h = (i + 0.5) / n, rise = 1.02 - 1.32 * h + 0.18 * (rand() - 0.5), L = (0.30 + 0.13 * rand()) * (1 - 0.3 * Math.max(0, h - 0.7));
     const az = a + 0.15 * (rand() - 0.5), droop = 0.85 + 0.45 * h + 0.2 * (rand() - 0.5);
     const end = add(top, heading(az, rise - droop * 0.5), L);
     const w = bough(add(top, heading(az, rise), 0.01), heading(az, rise), end, heading(az, rise - droop), 0.03, 0);

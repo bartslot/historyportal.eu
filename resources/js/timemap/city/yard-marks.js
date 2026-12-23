@@ -1,0 +1,184 @@
+// The ground between the houses, drawn (look army round 2): one tile of marks for the trodden yards, laid over their flat
+// wash and their shadows, and one of beds for the kitchen gardens. Pure data, made a few rows at a time (ground-style.js).
+import { INK } from './palette.js';
+
+const rgb = (c) => { const h = typeof c === 'string' ? c : `#${c.getHexString()}`; return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const hash = (x, y, k) => {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k | 0, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** Value noise that closes after n cells both ways; u, v: 0..1 over the tile. */
+const closing = (u, v, n, k) => {
+  const x = u * n, y = v * n, ix = Math.floor(x), iy = Math.floor(y), m = (a) => ((a % n) + n) % n;
+  let fx = x - ix, fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = hash(m(ix), m(iy), k), b = hash(m(ix + 1), m(iy), k), c = hash(m(ix), m(iy + 1), k), d = hash(m(ix + 1), m(iy + 1), k);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+};
+const lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+
+/** A sheet of RGBA that wraps, painted over itself: dab(x, y, colour, alpha) lays colour over what is there. */
+function sheet(size) {
+  const data = new Uint8Array(size * size * 4), m = (a) => ((a % size) + size) % size;
+  const dab = (x, y, c, a) => {
+    if (a <= 0) return;
+    const o = (m(Math.floor(y)) * size + m(Math.floor(x))) * 4, was = data[o + 3] / 255, all = a + was * (1 - a);
+    for (let k = 0; k < 3; k++) data[o + k] = Math.round((c[k] * a + data[o + k] * was * (1 - a)) / all);
+    data[o + 3] = Math.round(255 * all);
+  };
+  /** a pen line from p to q, r half its width in pixels, thinning to its end */
+  const line = (p, q, r, c, a, taper = 0) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.ceil(L), pad = Math.ceil(r + 1);
+    const seen = new Set();
+    for (let i = 0; i <= n; i++) {
+      const cx = p[0] + ((q[0] - p[0]) * i) / Math.max(1, n), cy = p[1] + ((q[1] - p[1]) * i) / Math.max(1, n);
+      for (let y = Math.floor(cy) - pad; y <= cy + pad; y++) for (let x = Math.floor(cx) - pad; x <= cx + pad; x++) {
+        const key = x * 65536 + y;
+        if (seen.has(key)) continue;
+        const dx = q[0] - p[0], dy = q[1] - p[1], t = Math.max(0, Math.min(1, ((x + 0.5 - p[0]) * dx + (y + 0.5 - p[1]) * dy) / (L * L || 1)));
+        const d = Math.hypot(x + 0.5 - p[0] - dx * t, y + 0.5 - p[1] - dy * t) - r * (1 - taper * t);
+        if (d < 0.5) { seen.add(key); dab(x, y, c, a * Math.min(1, 0.5 - d)); }
+      }
+    }
+  };
+  return { data, dab, line };
+}
+
+/**
+ * A yard's marks: patches of a darker, damper earth and of thin grass, each with the crisp darker rim of a wash that dried;
+ * tufts of grass, small stones with their shaded side, a few loose strokes of the pen. Clear between them.
+ */
+export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc', yard = '#eadcbd') {
+  const { data, dab, line } = sheet(size), ink = rgb(INK), earth = lerp(rgb(dirt), [168, 118, 68], 0.42), pale = lerp(rgb(yard), [255, 251, 240], 0.75);
+  const grass = lerp(rgb(garden), [140, 158, 84], 0.55), leaf = [112, 128, 62];
+  const field = (u, v, k) => closing(u, v, 3, k) * 0.55 + closing(u, v, 7, k + 1) * 0.3 + closing(u, v, 17, k + 2) * 0.15;
+  const G = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    if (y % 6 === 5) yield;
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size, e = field(u, v, 11), g = field(u, v, 31), p = field(u, v, 51), tooth = closing(u, v, 128, 71) - 0.5;
+      G[y * size + x] = g;
+      // each wash flat, its rim (the last hundredth of the field before its edge) darker; the paler one is the worn path
+      const wash = (f, at, c, a) => { if (f > at) { const rim = f < at + 0.012 ? 1 : 0; dab(x, y, c, Math.min(1, a * (1 + 0.30 * tooth) + 0.20 * rim)); } };
+      wash(p, 0.56, pale, 0.55);
+      wash(e, 0.54, earth, 0.34);
+      wash(g, 0.555, grass, 0.50);
+      wash(g, 0.64, grass, 0.32);
+    }
+  }
+  let n = 0;
+  const r = (k) => hash(n, k, 901);
+  // tufts: three to six blades from one foot, thick where the grass wash lies, rare on the bare earth
+  for (n = 0; n < 420; n++) {
+    if (n % 15 === 14) yield;
+    const x = r(1) * size, y = r(2) * size, g = G[Math.floor(y) * size + Math.floor(x)];
+    if (r(3) > (g > 0.555 ? 0.6 : 0.07)) continue;
+    const blades = 3 + Math.floor(r(4) * 4), H = 7 + 8 * r(5);
+    for (let b = 0; b < blades; b++) {
+      const a = (b / (blades - 1) - 0.5) * 1.7 + (hash(n, b, 77) - 0.5) * 0.3, h = H * (0.7 + 0.5 * hash(n, b, 78));
+      const top = [x + Math.sin(a) * h, y - Math.cos(a) * h];
+      line([x + a * 2, y], top, 1.5, leaf, 0.85, 0.8);
+      line([x + a * 2 + 0.8, y], [top[0] + 0.8, top[1]], 0.55, ink, 0.6, 0.5);
+    }
+  }
+  // stones, in little groups: a pale face, a shaded side, a pen line round the lower half
+  for (n = 1000; n < 1030; n++) {
+    const gx = r(1) * size, gy = r(2) * size, many = 1 + Math.floor(r(3) * 4);
+    for (let q = 0; q < many; q++) {
+      const cx = gx + (hash(n, q, 5) - 0.5) * 44, cy = gy + (hash(n, q, 6) - 0.5) * 26, R = 3 + 5.5 * hash(n, q, 7) ** 2, ph = hash(n, q, 8) * 6.28;
+      for (let y = Math.floor(cy - R - 2); y <= cy + R + 2; y++) for (let x = Math.floor(cx - R * 1.5 - 2); x <= cx + R * 1.5 + 2; x++) {
+        const dx = (x + 0.5 - cx) / 1.35, dy = y + 0.5 - cy, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) - R * (0.85 + 0.15 * Math.cos(a * 3 + ph));
+        if (d < 0.5) dab(x, y, dx + dy > R * 0.25 ? [196, 184, 166] : [247, 240, 226], Math.min(1, 0.5 - d) * 0.95);
+        const pen = 1 - Math.abs(d) / (dx + dy > 0 ? 1.1 : 0.7);
+        if (pen > 0) dab(x, y, ink, pen * (dx + dy > 0 ? 0.8 : 0.45));
+      }
+    }
+    yield;
+  }
+  // loose strokes: the unevenness of trodden ground
+  for (n = 2000; n < 2044; n++) {
+    const x = r(1) * size, y = r(2) * size, L = 8 + 22 * r(3), a = (r(4) - 0.5) * 0.5;
+    line([x, y], [x + Math.cos(a) * L, y + Math.sin(a) * L], 0.55, ink, 0.34, 0.6);
+    if (r(5) < 0.4) line([x + 5, y + 5], [x + 5 + Math.cos(a) * L * 0.6, y + 5 + Math.sin(a) * L * 0.6], 0.5, ink, 0.28, 0.6);
+  }
+  return { width: size, height: size, data };
+}
+
+/**
+ * The kitchen gardens: a patchwork of beds, each with its own crop in rows and its own green, dug earth showing between the
+ * rows, pale trodden paths between the beds. Every plant a dab with a dried rim and a touch of pen. Opaque.
+ */
+export function* kitchenBedsSteps(size = 512, garden = '#d9e3bd', deep = '#c3d2a0', yard = '#eadcbd') {
+  const { data, dab, line } = sheet(size), ink = rgb(INK), path = lerp(rgb(yard), [255, 250, 238], 0.45), soil = lerp(rgb(yard), [170, 120, 72], 0.34);
+  for (let y = 0; y < size; y++) {
+    if (y % 32 === 31) yield;
+    for (let x = 0; x < size; x++) { const o = (y * size + x) * 4; data[o] = path[0]; data[o + 1] = path[1]; data[o + 2] = path[2]; data[o + 3] = 255; }
+  }
+  // the beds: strips of land side by side, each cut across where its owner pleased
+  const beds = [], wide = [0, 0.29, 0.5, 0.78, 1];
+  for (let i = 0; i < 4; i++) {
+    const many = 2 + Math.floor(3 * hash(i, 1, 57)), cuts = [0];
+    for (let j = 1; j < many; j++) cuts.push((j + 0.55 * (hash(i, j, 58) - 0.5)) / many);
+    const off = hash(i, 2, 59);
+    cuts.forEach((c, j) => beds.push([wide[i], c + off, wide[i + 1], (cuts[j + 1] ?? 1) + off].map((v) => v * size)));
+  }
+  const greens = [lerp(rgb(garden), [128, 150, 70], 0.5), lerp(rgb(deep), [104, 132, 66], 0.55), lerp(rgb(garden), [170, 172, 82], 0.5), lerp(rgb(deep), [138, 160, 92], 0.35)];
+  for (const [n, [l, t0, r, b]] of beds.entries()) {
+    yield;
+    const h = (k) => hash(n, k, 407), x0 = l + 6 + 4 * h(1), y0 = t0 + 6 + 4 * h(2), x1 = r - 5 - 5 * h(3), y1 = b - 5 - 5 * h(4);
+    const c = greens[Math.floor(h(5) * greens.length)], along = h(6) < 0.5, pitch = 13 + 6 * h(7), fallow = h(8) < 0.12;
+    const wob = (t, k) => 2.4 * (closing(t / 64, 0.37, 8, n * 7 + k) - 0.5);
+    for (let y = Math.floor(y0) - 2; y <= y1 + 2; y++) {
+      if (y % 16 === 0) yield;
+      for (let x = Math.floor(x0) - 2; x <= x1 + 2; x++) {
+      const d = Math.min(x - x0 - wob(y, 1), x1 - x - wob(y, 2), y - y0 - wob(x, 3), y1 - y - wob(x, 4));
+      if (d < 0) continue;
+      dab(x, y, soil, 0.85);
+      if (d < 1.5) dab(x, y, ink, d < 1 ? 0.42 : 0.18);
+      }
+    }
+    const [a0, a1, b0, b1] = along ? [x0, x1, y0, y1] : [y0, y1, x0, x1];
+    for (let row = b0 + pitch * 0.6, q = 0; row < b1 - pitch * 0.4; row += pitch, q++) {
+      yield;
+      if (fallow) { line(along ? [a0 + 4, row] : [row, a0 + 4], along ? [a1 - 4, row + 1] : [row + 1, a1 - 4], 0.6, ink, 0.4); continue; }
+      const gap = 8.5 + 4 * h(9);
+      for (let t = a0 + 6, m = 0; t < a1 - 5; t += gap, m++) {
+        const e = hash(n * 97 + q, m, 11);
+        if (e < 0.07) continue;
+        const cx = (along ? t : row) + (e - 0.5) * 3, cy = (along ? row : t) + (hash(n * 97 + q, m, 12) - 0.5) * 3, R = pitch * (0.30 + 0.13 * e), ph = e * 6.28;
+        for (let y = Math.floor(cy - R - 2); y <= cy + R + 2; y++) for (let x = Math.floor(cx - R - 2); x <= cx + R + 2; x++) {
+          const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy) - R * (0.86 + 0.14 * Math.cos(Math.atan2(dy, dx) * 5 + ph));
+          if (d < 0.5) dab(x, y, dx + dy > R * 0.2 ? c.map((v) => v * 0.84) : c, Math.min(1, 0.5 - d));
+          const pen = 1 - Math.abs(d) / 0.9;
+          if (pen > 0 && dx + dy > -R * 0.3) dab(x, y, ink, pen * 0.55);
+        }
+      }
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+/**
+ * The shade a date palm throws on the ground: a thin stroke of its stem and a ragged star of its fronds, to the south-east
+ * (palette.js SUN: 315 degrees, 50 high). Without one a palm stood on the page as a cut-out.
+ * @param {Array<{lng:number, lat:number, species?:string, height_m?:number}>} trees
+ * @returns {object|null} a GeoJSON MultiPolygon
+ */
+export function palmShade(trees = []) {
+  const out = [];
+  trees.forEach((t, n) => {
+    if (!/palm/.test(t.species ?? '')) return;
+    const H = t.height_m ?? 12, kx = 111320 * Math.cos((t.lat * Math.PI) / 180), d = (0.8 * H) / Math.tan((50 * Math.PI) / 180), q = Math.SQRT1_2;
+    const at = (x, y) => [t.lng + x / kx, t.lat + y / 110574], c = [d * q, -d * q], w = 0.028 * H * q;
+    const stem = [[-w, -w], [w, w], [c[0] + w * 0.7, c[1] + w * 0.7], [c[0] - w * 0.7, c[1] - w * 0.7]], star = [], many = 11 + Math.floor(3 * hash(n, 1, 61));
+    for (let i = 0; i < many; i++) {
+      const a = ((i + 0.35 * (hash(n, i, 62) - 0.5)) / many) * 6.2832, R = H * (0.24 + 0.12 * hash(n, i, 63)), step = 3.1416 / many;
+      // a frond: out along one side, back along the other, a notch down to the heart between it and the next
+      star.push([a - step, 0.10 * H], [a - step * 0.55, R * 0.62], [a + step * 0.1, R], [a + step * 0.5, R * 0.55]);
+    }
+    const ring = (pts) => { const r = pts.map(([x, y]) => at(x, y)); return [[...r, r[0]]]; };
+    out.push(ring(stem), ring(star.map(([a, r]) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r])));
+  });
+  return out.length ? { type: 'MultiPolygon', coordinates: out } : null;
+}

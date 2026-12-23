@@ -425,8 +425,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const creditShips = (c) => {
     if (streetTest && shipCredits && c.ships?.length) addShipCredit(map, c, shipCredit(shipCredits, c.ships.map((s) => s.model)));
   };
+  // a town's water, fetched once, for its shadows (ground-style.js) and its roofs beyond the plan
+  const waters = new Map();
+  const waterOf = (c) => {
+    if (!waters.has(c.id)) waters.set(c.id, c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : null);
+    return waters.get(c.id);
+  };
   const layStreet = (c, st) => {
-    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
+    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
   };
   const keptCities = () => {
     const { lng, lat } = map.getCenter(), box = map.getCanvas();
@@ -581,7 +587,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const pts = data.lots.flatMap((l) => l.polygon).concat([data.origin], data.appia?.line ?? []);
       const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
       // step 10: and the city's water, so the roofs beyond the plan keep off the river and its banks
-      const water = c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+      const water = waterOf(c) ?? Promise.resolve(null);
       // step 15: and the drawn plants, grown in a worker meanwhile (city/plants.js); the town waits for the heights (the
       // map's own answer, before they are in, built it twice), and only at its plants for those
       st.demWait = true;
