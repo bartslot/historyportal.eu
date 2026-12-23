@@ -479,15 +479,15 @@ export function palmFronds(seed = 0, level = 0) {
   const rand = seeded(2203 + seed * 71);
   const lean = [0.06 + 0.05 * rand(), rand() * 6.283];
   const top = [Math.cos(lean[1]) * lean[0], 0.8, Math.sin(lean[1]) * lean[0]];
-  const n = [24, 16, 10][level], out = [];
+  const n = [38, 26, 15][level], out = [];   // look army round 2: a full crown (24, 16, 10), uneven: some fronds long, some short, the old ones hanging
   let a = rand() * 6.283;
   // one at a time, round the heart by the golden angle: the young ones stand up, the old ones arch out and hang
   for (let i = 0; i < n; i++, a += 2.399963) {
-    const h = (i + 0.5) / n, rise = 0.92 - 1.12 * h + 0.12 * (rand() - 0.5), L = (0.355 + 0.1 * rand()) * (1 - 0.15 * Math.abs(h - 0.5));
-    const az = a + 0.15 * (rand() - 0.5), droop = 0.7 + 0.5 * h;
+    const h = (i + 0.5) / n, rise = 1.12 - 1.42 * h + 0.22 * (rand() - 0.5), L = (0.30 + 0.13 * rand()) * (1 - 0.3 * Math.max(0, h - 0.7));
+    const az = a + 0.15 * (rand() - 0.5), droop = 0.85 + 0.45 * h + 0.2 * (rand() - 0.5);
     const end = add(top, heading(az, rise - droop * 0.5), L);
     const w = bough(add(top, heading(az, rise), 0.01), heading(az, rise), end, heading(az, rise - droop), 0.03, 0);
-    const W = 0.030 + 0.008 * rand();
+    const W = (0.029 + 0.007 * rand()) * [1, 1.05, 1.1][level];
     out.push({ wood: { at: w.at, along: w.along, r: (t) => 0.0016 + W * Math.sin(Math.PI * Math.pow(Math.min(1, t), 0.55)) * (1 - 0.25 * t) }, h });
   }
   return { top, fronds: out };
@@ -506,9 +506,9 @@ export function palmGeometry(seed = 0, level = 0) {
     tone: (p, nr) => Math.max(0.05, Math.min(1, 0.35 + 3 * (p[1] - top[1]) + 0.2 * nr[1])), species: SPECIES.palm, tries: sketch ? 100 : 400 }, rand);
   // the trunk: a little curved, a little thicker at its foot
   const bend = [-top[2], 0, top[0]].map((x) => x * 0.6 * (rand() - 0.5));
-  const trunk = bough([0, -0.03, 0], [0, 1, 0], [top[0], top[1] - 0.02, top[2]], unit([top[0] * 2, 1, top[2] * 2]), 0.026, 0.018, bend);
+  const trunk = bough([0, -0.03, 0], [0, 1, 0], [top[0], top[1] - 0.02, top[2]], unit([top[0] * 2, 1, top[2] * 2]), 0.031, 0.024, bend);
   B.limb(boughPoints(trunk, [10, 6, 3][level]), 0.55, rand(), SPECIES.palmTrunk);
-  for (const { wood: w, h } of fronds) B.limb(boughPoints(w, [9, 6, 3][level]), 0.75 - 0.4 * h, rand(), SPECIES.palm);
+  for (const { wood: w, h } of fronds) B.limb(boughPoints(w, [9, 6, 3][level]), 0.86 - 0.62 * h + 0.16 * (rand() - 0.5), rand(), SPECIES.palm);
   if (!far) {
     // dates: three or four bunches hanging under the crown
     const bunches = 3 + Math.floor(rand() * 2);

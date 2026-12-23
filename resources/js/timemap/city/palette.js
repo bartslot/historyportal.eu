@@ -15,8 +15,8 @@ export const FAR_GROUND = '#ead6b8';
 export const SKY = '#cbe4f8';
 export const SKY_HORIZON = '#f4f1e6';
 /** Distant hills under the sky: two soft washes, the far one bluer. */
-export const HILL_NEAR = '#b4c296';
-export const HILL_FAR = '#c6d1bd';
+export const HILL_NEAR = '#c3d0b8';   // look army round 2: the target's blue-green (#c9d2bc-#dfe3cc), paler: they are far
+export const HILL_FAR = '#d3dfdb';
 /** The foot of a cloud: white with a breath of the sky in it. */
 export const CLOUD_SHADE = '#dfeaf2';
 /** Sepia ink (Astra's starting palette; CHART.inkColor in map-chart.js is a shade lighter). */
@@ -108,7 +108,7 @@ export const LEAF_RAMPS = [
   ['#6d6c36', '#a19c58', '#cbc070', '#e2d98c'],   // bush
   ['#6b4a38', '#9a7150', '#bd8f63', '#d6b084'],   // bark
   // the trees of the other cities (2026-12-22): the same paper, the same light, each its own green
-  ['#5e6a2c', '#86913f', '#aab354', '#cdd27a'],   // date palm, its fronds
+  ['#6a7638', '#95a24e', '#bac468', '#dce093'],   // date palm, its fronds (look army round 2: paler, as the references wash them)
   ['#6e5a43', '#957a5a', '#b59a74', '#d2bb94'],   // date palm, its ringed trunk
   ['#6b3518', '#9c5222', '#c47a33', '#e0a253'],   // dates
   ['#5d6a2f', '#86933f', '#adb658', '#d3d483'],   // plane

@@ -874,7 +874,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         if (air !== (horizon.userData.haze ?? null)) { horizon.userData.haze = air; setTimeout(horizon.userData.sky, 0); }   // not while the map draws
         let hu = null;
         for (const part of horizon.children) {
-          part.userData.paint?.(styleOf(st.data.style)?.hills);
+          part.userData.paint?.(styleOf(st.data.style)?.hills, st.data.city);
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;
