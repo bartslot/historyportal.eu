@@ -3,7 +3,7 @@ import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './hou
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
-import { buildTombs } from './tombs.js';
+import { buildTombsSteps } from './tombs.js';
 import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS } from './palette.js';
@@ -937,7 +937,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // the monuments of the Via Appia (plan.json tombs, tombs.js), each chunk drawn only while the eye is near it
   let tombGroup = null;
   if (data.tombs?.length) {
-    tombGroup = buildTombs(data.tombs, data.origin, groundAt, base, uniforms);
+    tombGroup = yield* buildTombsSteps(data.tombs, data.origin, groundAt, base, uniforms);
     group.add(tombGroup);
     yield;
   }

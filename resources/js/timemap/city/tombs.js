@@ -16,6 +16,8 @@ import { tombFootprint, mapLocal } from './no-overlap.js';
 
 /** A chunk of tombs is drawn while the eye is within this many metres of one of its tombs (the haze has them by then). */
 export const TOMB_SHOW_M = 750;
+/** ...and built (its mesh and ink) once the eye is within this much more of one of them. */
+export const BUILD_AHEAD_M = 450;
 const CHUNK_M = 400;
 const EARTH = '#cfc79a', EARTH_SHADE = '#b7b07f';
 const TUFA = '#e3d3b2', PEPERINO = '#d8d2c4';   // the grey-brown volcanic stones of the Campagna, under the wash
@@ -255,6 +257,14 @@ function addTomb(B, t, ring, y, rand) {
  * @returns {THREE.Group} userData: {count, triangles(): the triangles of the chunks that show, footprints}
  */
 export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityUniforms()) {
+  const steps = buildTombsSteps(tombs, origin, groundAt, base, uniforms);
+  let r;
+  do r = steps.next(); while (!r.done);
+  return r.value;
+}
+
+/** buildTombs in steps (a yield every few dozen tombs), for the street scene built between the frames. */
+export function* buildTombsSteps(tombs, origin, groundAt, base, uniforms = createCityUniforms()) {
   const { to: local, from: toLngLat } = mapLocal(origin);
   const group = new THREE.Group();
   group.name = 'tombs';
@@ -267,30 +277,47 @@ export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityU
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push([t, ring, y]);
     footprints.push({ id: t.id, footprint: ring, y });
+    if (footprints.length % 48 === 0) yield;
   }
   const material = createWashMaterial(uniforms);
   const parts = [];
-  for (const [key, list] of chunks) {
+  // A chunk's mesh and ink are built only once the eye comes within BUILD_AHEAD_M of it, one chunk per frame at most
+  // (Bart 12-23, zooming in 13 % slower with the road: its 681 tombs were built in one step of 100-250 ms on the way in,
+  // though the town's views draw none of them)
+  const build = (part) => {
     const B = builder();
-    for (const [t, ring, y] of list) addTomb(B, t, ring, y, seeded(7717 + Number(String(t.id).replace(/\D/g, '') || 1) * 13));
+    for (const [t, ring, y] of part.userData.list) addTomb(B, t, ring, y, seeded(7717 + Number(String(t.id).replace(/\D/g, '') || 1) * 13));
     const { geometry, ink, triangles } = B.finish();
-    const part = new THREE.Group();
-    part.name = `tombs-${key}`;
+    const key = part.userData.key;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `tombs-wash-${key}`;
     part.add(mesh);
     if (ink.length) { const lines = createInkMesh(ink, uniforms); lines.name = `tombs-ink-${key}`; part.add(lines); }
-    part.userData = { spots: list.map(([t]) => local(t.center)), triangles, edges: ink.length };
+    Object.assign(part.userData, { built: true, triangles, edges: ink.length });
+  };
+  for (const [key, list] of chunks) {
+    const part = new THREE.Group();
+    part.name = `tombs-${key}`;
+    part.visible = false;
+    part.userData = { key, list, spots: list.map(([t]) => local(t.center)), built: false, triangles: 0, edges: 0 };
     parts.push(part);
     group.add(part);
   }
+  const within = (p, e, r) => p.userData.spots.some(([x, z]) => Math.hypot(x - e.x, z - e.z) < r);
   // shown by the eye's distance (the Baths of Caracalla, 200 m across, count from their middle: 1.1 km from the hero's eye) (uniforms.uEye, the group's metres), when the scene's matrices are brought up to date for a frame
   const show = () => {
     const e = uniforms.uEye.value;
-    for (const p of parts) p.visible = p.userData.spots.some(([x, z]) => Math.hypot(x - e.x, z - e.z) < TOMB_SHOW_M);
+    let next = null, nextShown = false;
+    for (const p of parts) {
+      const near = within(p, e, TOMB_SHOW_M);
+      if (!p.userData.built && (near || within(p, e, TOMB_SHOW_M + BUILD_AHEAD_M)) && (!next || (near && !nextShown))) { next = p; nextShown = near; }
+      p.visible = near && p.userData.built;
+    }
+    if (next) { build(next); next.visible = nextShown; }
   };
   const update = group.updateMatrixWorld.bind(group);
   group.updateMatrixWorld = (force) => { show(); update(force); };
+  yield;
   show();
   group.userData = {
     count: (tombs ?? []).length,
@@ -298,6 +325,9 @@ export function buildTombs(tombs, origin, groundAt, base, uniforms = createCityU
     /** For checks: each tomb's outline on the map [lng, lat], its ground (y, the scene's metres) and its wall foot. */
     grounds: () => footprints.map((f) => ({ id: f.id, ground: f.footprint.map((q) => toLngLat(q)), y: f.y, foot: f.y - SKIRT })),
     show,
+    /** Every chunk built now (checks, tests); the map builds them as the eye comes near. */
+    buildAll: () => { for (const p of parts) if (!p.userData.built) build(p); },
+    built: () => parts.filter((p) => p.userData.built).length,
     triangles: () => parts.reduce((s, p) => s + (p.visible ? p.userData.triangles : 0), 0),
   };
   return group;

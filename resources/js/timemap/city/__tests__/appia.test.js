@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildTombs, TOMB_SHOW_M } from '../tombs.js';
-import { cityIndex, tombFootprint, normRing } from '../no-overlap.js';
+import { cityIndex, tombFootprint, normRing, mapLocal } from '../no-overlap.js';
+import { createCityUniforms } from '../wash-material.js';
 import { appiaShadows } from '../appia-ground.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,12 +36,31 @@ describe('the Via Appia', () => {
 
   it('builds the tombs in chunks and shows none from the Colosseum', () => {
     const g = buildTombs(plan.tombs, plan.origin, () => 20, 20);
+    g.updateMatrixWorld(true);
+    expect(g.children.filter((c) => c.visible).length).toBe(0);
+    // from the town only the chunks round the Baths of Caracalla are built ahead (Bart 12-23: zooming in 13 % slower, when the
+    // whole road was built on the way in); the others are built as the eye comes down the road
+    expect(g.userData.built()).toBeLessThanOrEqual(3);
+    expect(TOMB_SHOW_M).toBeLessThan(1000);
+    g.userData.buildAll();
     let tris = 0; g.traverse((o) => { if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
     expect(tris).toBeGreaterThan(1000);
     expect(g.children.length).toBeGreaterThan(5);
+  });
+
+  it('builds a chunk as the eye comes within reach of it, one a frame, and shows it within TOMB_SHOW_M', () => {
+    const u = createCityUniforms();
+    const g = buildTombs(plan.tombs, plan.origin, () => 20, 20, u);
+    const metella = mapLocal(plan.origin).to(plan.tombs.find((t) => t.name === 'Tomb of Caecilia Metella').center);
+    u.uEye.value.set(metella[0], 30, metella[1]);
+    const before = g.userData.built();
     g.updateMatrixWorld(true);
-    expect(g.children.filter((c) => c.visible).length).toBe(0);
-    expect(TOMB_SHOW_M).toBeLessThan(1000);
+    expect(g.userData.built()).toBe(before + 1);
+    for (let f = 0; f < 40; f++) g.updateMatrixWorld(true);
+    const shown = g.children.filter((c) => c.visible);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((c) => c.userData.built)).toBe(true);
+    expect(g.userData.triangles()).toBeGreaterThan(0);
   });
 
   it('casts shadows for its tombs and trees', () => {

@@ -9,6 +9,7 @@ import { STONE, BRICK } from '../palette.js';
 const plan = JSON.parse(fs.readFileSync('public/map-cities/rome/plan.json', 'utf8'));
 const colours = (tomb) => {
   const g = buildTombs([tomb], plan.origin, () => 50, 50);
+  g.userData.buildAll();
   const out = new Set();
   g.traverse((o) => {
     const c = o.isMesh && o.geometry.getAttribute('color');
