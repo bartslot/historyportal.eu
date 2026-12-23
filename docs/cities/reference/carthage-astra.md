@@ -37,3 +37,22 @@
 1. Build level, walkable terraces with low parapets and occasional projecting drains. Omit pitched red tile roofs.
 2. Cut deep rectangular courts into narrow adjoining plots, roughly 5 × 15 m. Put cistern rims at court floor level. Leave roof edges flat around openings.
 3. Give street fronts narrow doors leading through passages to courts. Use sparse upper windows and varied floor counts. Avoid repeating shutter pairs and open shop bays along every frontage.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Circular harbour and dense, flat-roofed housing read as Punic Carthage, but the sheds look like lightweight canopies, street façades repeat rigid window grids, and heavy roof outlines overpower the pale washes.
+
+## The five most important changes
+
+1. **Rebuild the shipsheds on both shores.** Thin posts hold up shallow roofs over open water, with wide gaps between groups on the island. Extend adjoining stone bays radially along both facing shores. Run timber slipways down earth ramps into the water, add upper stores and frame each bay entrance with paired Ionic columns. Keep those columns confined to the docks.
+2. **Make Byrsa visible alongside the harbour.** The broad central street leads downhill to the water. No summit temple or long stair is visible from here. Check Byrsa from the harbour side before adding geometry. On the rocky summit approach, ensure 60 steps climb to a plain rectangular temple of Eshmun with a recessed doorway. Let houses hide parts of the climb.
+3. **Give houses deeper courts and less uniform façades.** Many roofs show small outlined rectangles, and street walls repeat grids of square windows. On narrow adjoining plots, cut open courts down to ground level, leaving flat terraces with low parapets and projecting drain spouts. Place cistern rims only on court floors. Break up window grids with blank plaster, recessed timber doors and narrow shuttered openings.
+4. **Bring planting into residential blocks.** Most visible tree cover sits in detached groves on the right. Reserve scattered open courts and garden plots between houses for low, branching olives and pomegranates. Let a few crowns rise above parapets. Keep palms and umbrella pines occasional.
+5. **Thin the roof lines and deepen the washes.** Dark, overlapping strokes dominate nearby parapets while distant water fades almost to cream. Draw each shared roof edge once in fine brown-black ink. Reserve heavier strokes for silhouettes, hatch recessed openings and apply mottled whitewash and warm ochre to plaster. Keep a turquoise wash visible across both basins, with short, broken ripple strokes.
+
+## Already right: keep
+
+- Circular naval basin, central island with raised command building and narrow connection to the outer basin.
+- Dense adjoining blocks, varied house heights and flat, pale terraces.
