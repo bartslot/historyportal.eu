@@ -3,6 +3,7 @@ import { WALL_LOOK_FN, WALL_LOOK_MAIN, WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUni
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 import { ROOF_FINISH, roofField, roofFn } from './roof-look.js';
 import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
+import { PIECE_LOOK_FN, PIECE_LOOK_MAIN, PIECE_VERT_DECL, PIECE_VERT_MAIN } from './piece-look.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -35,7 +36,7 @@ export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 // tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
 // round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
 // the pen runs down its silhouette
@@ -112,6 +113,7 @@ varying vec2 vRuv;
 varying float vW;
 uniform float uRise;
 uniform float uDeep;
+${PIECE_VERT_DECL}
 void main() {
   vec3 p = position;
   vec3 n = normal;
@@ -142,6 +144,7 @@ void main() {
   vShade = shade;
   vMat = mat;
   vRuv = uv2;
+${PIECE_VERT_MAIN}
   gl_Position = projectionMatrix * viewMatrix * wp;
   #ifdef VARIANTS
     if (abs(vid - iVariant) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // not this instance's crown: off screen
@@ -199,6 +202,7 @@ float vnoise(vec2 p) {
 ${WASH_LOOK_FN}
 ${WALL_LOOK_FN}
 ${DETAIL_GLSL}
+${PIECE_LOOK_FN}
 const float POOL_M = ${PIGMENT_POOL.size.toFixed(2)};   // pigment pooling (palette.js)
 const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
 const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
@@ -533,7 +537,7 @@ ${roofField(MAT)}
   // 12-21 (Astra round 3, look-shaders.js stains + dark pigment, ported per material): the wash is not even. In patches of a
   // few metres it ran thinner (paper shows through) or went on thicker (the same hue deeper and a little richer), anchored on
   // the face's own plane so it stays put as the camera moves; gone where a patch would be under a few pixels (far: calm tone)
-  if (!leaf) {
+  if (!leaf && !glassy) {
     vec2 pq = (abs(fn.y) > 0.5 ? vWorld.xz : vec2(alongW, vWorld.y)) / POOL_M;
     float psee = smoothstep(3.0, 9.0, 1.0 / max(length(fwidth(pq)), 1e-5));
     float pn = vnoise(pq + 17.0) * 0.65 + vnoise(pq * 2.3 + 4.1) * 0.35 - 0.5;
@@ -556,6 +560,7 @@ ${WASH_LOOK_MAIN}
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
 ${WALL_LOOK_MAIN}
+${PIECE_LOOK_MAIN}
 ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the haze proper takes it
   col = mix(col, uHazeCol, uPaint * 0.32 * airP);
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;

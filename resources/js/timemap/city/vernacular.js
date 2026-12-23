@@ -7,12 +7,12 @@ import { place } from './pieces/geometry.js';
 import { detailOf } from './detail-marks.js';
 import { createSolid, crackLines, dripLines, paintOpening, emptyPieces, ink3, dim, UP } from './solid.js';
 import { overK } from './hand.js';
+import { clothUv } from './piece-look.js';
 
 // A house of any town but Rome, from the town's style profile (styles.js). The same lot in, the same record out as
 // buildHouse (house-kit.js), so the street scene packs, culls, inks and dresses it alike. Every choice is drawn before
 // anything is built, so the near and the far version of a house are the same house.
 
-const LINE = '#6c5646';
 const WHITE = { r: 1, g: 1, b: 1 };
 const scaleTo = (p, c, k) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k];
 
@@ -263,11 +263,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         openings.push({ center: w.at(s, groundY + h / 2), normal: w.out, width: H.w, kind: 'shop' });
         // an awning on two poles over some of the mouths
         if (H.awning && ((b * 7 + (lot.seed ?? 1)) % 10) < (H.awnings ?? 0.5) * 10 && clearAt(w.i, groundY + 2) && lot.clear?.[w.i] === undefined) {
-          const ay = groundY + h + 0.2, dy = 0.65, o = 1.35, c = H.awning[(b + (lot.seed ?? 1)) % H.awning.length], hw = H.w / 2 + 0.1;
-          const q = [w.at(s - hw, ay, 0.06), w.at(s + hw, ay, 0.06), w.at(s + hw, ay - dy, o), w.at(s - hw, ay - dy, o)];
-          S.quad(...q, UP, c); S.quad(...q, [0, -1, 0], dim(c, 0.8), 0.3);
-          S.loop(q, 'fine');
-          if (near) for (const e of [-1, 1]) S.ink(w.at(s + e * hw, ay - dy, o), w.at(s + e * hw, groundY, o), 'fine');
+          const k = (lot.seed ?? 1) * 0.381966 + b * 0.77, r1 = k % 1, r2 = (k * 7.13) % 1, c = H.awning[(b + (lot.seed ?? 1)) % H.awning.length];
+          awning(w, s, groundY + h + 0.12 + r1 * 0.22, H.w / 2 + 0.02 + r2 * 0.14, 1.1 + r2 * 0.3, 0.5 + r1 * 0.28, c, (lot.seed ?? 1) + b * 3);
           features.push('awning');
         }
       } else if (w.len > D.w + 0.6) {
@@ -305,28 +302,73 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (r < W.blank || (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2))) continue;
         win(s, y, o);
       }
-      if (oriel(f)) for (const m of mashAt) { box3(w, m, y - 0.35, 2.4, 2.2, 0.75, '#b98658', '#8d6240', true, o); features.push('oriel'); }
+      if (oriel(f)) for (const m of mashAt) { turnedBay(w, m, y - 0.45, o, f * 5 + Math.round(m * 3)); features.push('oriel'); }
       if (f === balF) {
         const bw = Math.min(w.len - 1.2, 4.2);
         if (near) for (const [a, b] of placeBalcony(pieces.box, { ...w, at: (a2, b2, c2 = 0) => w.at(a2, b2, c2 + o) }, w.len / 2 - bw / 2, w.len / 2 + bw / 2, groundY + f * F, 1.0, 0.95, ink3('#b98a5c'), ink3('#9a6f47'))) S.ink(a, b, 'fine');
-        else box3(w, w.len / 2, groundY + f * F, bw, 1.0, 1.0, '#c39c70', '#9a6f47', false, o);
+        else deck(w, w.len / 2, groundY + f * F, bw, 1.0, o);
       }
     }
   }
-  /** A timber box hung on a wall (a mashrabiya, a far balcony): its front may carry a lattice of pen lines. */
-  function box3(w, s, y, bw, bh, d, c, dark, lattice, o = 0) {
-    const a = s - bw / 2, b = s + bw / 2, W2 = (u, v, q) => w.at(u, v, q + o);
-    S.quad(W2(a, y, d), W2(b, y, d), W2(b, y + bh, d), W2(a, y + bh, d), w.out, c, w.sh, MAT.timber);
-    for (const [u, e] of [[a, -1], [b, 1]]) S.quad(W2(u, y, 0), W2(u, y, d), W2(u, y + bh, d), W2(u, y + bh, 0), w.dir.map((v) => v * e), dim(c, 0.86), w.sh, MAT.timber);
-    S.quad(W2(a, y + bh, 0), W2(b, y + bh, 0), W2(b, y + bh, d), W2(a, y + bh, d), UP, dim(c, 1.1), 0, MAT.timber);
-    S.quad(W2(a, y, 0), W2(b, y, 0), W2(b, y, d), W2(a, y, d), [0, -1, 0], dark, 1, MAT.timber);
-    S.loop([W2(a, y, d), W2(b, y, d), W2(b, y + bh, d), W2(a, y + bh, d)], 'frame');
-    if (lattice) {
-      S.quad(W2(a + 0.2, y + bh * 0.35, d + 0.02), W2(b - 0.2, y + bh * 0.35, d + 0.02), W2(b - 0.2, y + bh - 0.2, d + 0.02), W2(a + 0.2, y + bh - 0.2, d + 0.02), w.out, dark, w.sh, MAT.timber);
-      S.ink(W2(a, y + bh * 0.33, d + 0.03), W2(b, y + bh * 0.33, d + 0.03), 'fine');
-      if (near) { for (let u = a + 0.3; u < b; u += 0.3) S.ink(W2(u, y + bh * 0.35, d + 0.03), W2(u, y + bh - 0.2, d + 0.03), 'fine'); for (let v = y + bh * 0.35 + 0.3; v < y + bh - 0.2; v += 0.3) S.ink(W2(a + 0.2, v, d + 0.03), W2(b - 0.2, v, d + 0.03), 'fine'); }
+  /**
+   * An oriel of turned wood (Cairo's mashrabiya): board panels under a lattice between rails, its sides alike (MAT.lattice draws
+   * them), on slanting brackets, under a small boarded roof that stands out over it. No two quite the same size.
+   */
+  function turnedBay(w, m, y0, o, k) {
+    const r = (j) => (((lot.seed ?? 1) * 0.618 + k * 0.377 + j * 0.271) % 1), bw = 1.9 + 0.75 * r(1), bh = 2.05 + 0.5 * r(2), d = 0.72, y = y0 - 0.15 * r(3);
+    const c = ink3(['#c99263', '#bd8456', '#d3a070', '#b77d50'][Math.floor(r(4) * 4)]), dark = dim(c, 0.55), a = m - bw / 2, b = m + bw / 2, P = (s, v, q) => w.at(s, v, q + o);
+    const N = Math.round(bw / 0.7), u = 1 + Math.floor(r(5) * 40), up = y + bh, lattice = (p, q, e, f, out, x0, n, sh) => S.quad(p, q, e, f, out, c, sh, MAT.lattice, [[x0, 0], [x0 + n, 0], [x0 + n, 1], [x0, 1]]);
+    lattice(P(a, y, d), P(b, y, d), P(b, up, d), P(a, up, d), w.out, u, N, w.sh);
+    for (const [s, e] of [[a, -1], [b, 1]]) lattice(P(s, y, 0), P(s, y, d), P(s, up, d), P(s, up, 0), w.dir.map((v) => v * e), u + 50, 1, w.sh);
+    S.quad(P(a, y, 0), P(b, y, 0), P(b, y, d), P(a, y, d), [0, -1, 0], dark, 1, MAT.timber);
+    // the roof: boards on a slope, standing out all round, a fascia along its front
+    const g = 0.17, f = d + 0.22, hi = up + 0.42, lo = up + 0.06, L = [P(a - g, lo, f), P(b + g, lo, f), P(b + g, hi, 0), P(a - g, hi, 0)];
+    S.quad(...L, UP, dim(c, 1.12), 0, MAT.timber, [[0, 0], [0, bw + 2 * g], [f, bw + 2 * g], [f, 0]]);
+    S.quad(P(a - g, lo - 0.13, f), P(b + g, lo - 0.13, f), L[1], L[0], w.out, dim(c, 0.9), w.sh, MAT.timber);
+    if (near) for (const [s, e] of [[a - g, -1], [b + g, 1]]) S.tri(P(s, lo - 0.13, f), P(s, hi, 0), P(s, lo - 0.13, 0), w.dir.map((v) => v * e), dim(c, 0.8), 0.3, MAT.timber, [[0.02, 0.05], [f, 0.15], [f, 0.05]]);
+    // brackets
+    for (const s of near ? [a + 0.12, (a + b) / 2, b - 0.12] : [a + 0.12, b - 0.12]) {
+      const t = 0.075, p = [P(s - t, y - 0.78, 0.03), P(s + t, y - 0.78, 0.03), P(s + t, y, d * 0.9), P(s - t, y, d * 0.9)];
+      S.quad(...p, [w.out[0], -0.6, w.out[2]], dim(c, 0.86), 0.25, MAT.timber);
+      if (near) { for (const e of [-1, 1]) S.tri(P(s + e * t, y - 0.78, 0.03), P(s + e * t, y, d * 0.9), P(s + e * t, y, 0.03), w.dir.map((v) => v * e), dim(c, 0.62), 0.4, MAT.timber, [[0, 0.02], [1, 0.02], [1, 0.18]]); S.loop(p, 'fine'); }
+    }
+    S.loop([P(a, y, d), P(b, y, d), P(b, up, d), P(a, up, d)], near ? 'frame' : 'fine');
+    S.loop(L, near ? 'frame' : 'fine'); if (near) { S.ink(P(a - g, lo - 0.13, f), P(b + g, lo - 0.13, f), 'fine'); for (const s of [a, b]) S.ink(P(s, y, 0), P(s, y, d), 'fine'); }
+  }
+  /** A balcony seen from far: a deck and a railing round it (MAT.rail draws its posts and leaves the rest open). */
+  function deck(w, s, y, bw, d, o = 0) {
+    const a = s - bw / 2, b = s + bw / 2, P = (u, v, q) => w.at(u, v, q + o), c = ink3('#b98a5c');
+    S.quad(P(a, y, 0), P(b, y, 0), P(b, y, d), P(a, y, d), [0, -1, 0], dim(c, 0.6), 1, MAT.timber);
+    S.quad(P(a, y, d), P(b, y, d), P(b, y + 0.16, d), P(a, y + 0.16, d), w.out, c, w.sh, MAT.timber);
+    railing([P(a, y + 0.16, 0), P(a, y + 0.16, d), P(b, y + 0.16, d), P(b, y + 0.16, 0)], c, false);
+    S.ink(P(a, y, d), P(b, y, d), 'fine');
+  }
+  /** A railing 0.95 m high along a line of points. */
+  function railing(line, c, closed = true) {
+    for (let i = 0; i < line.length - (closed ? 0 : 1); i++) {
+      const p = line[i], q = line[(i + 1) % line.length], L = Math.hypot(q[0] - p[0], q[2] - p[2]), u = (v) => [v[0], v[1] + 0.95, v[2]], k = Math.max(1, Math.round(L / 0.95)) * 0.95;
+      S.quad(p, q, u(q), u(p), [(q[2] - p[2]) / L, 0, -(q[0] - p[0]) / L], c, 0, MAT.rail, [[0, 0], [k, 0], [k, 1], [0, 1]]);
+      S.ink(u(p), u(q), 'fine');
     }
   }
+  /** Cloth over a shop's mouth: it hangs in a belly between the wall and its front pole, a scalloped edge before it, two uneven poles. */
+  function awning(w, s, ay, hw, o, dy, c, seed) {
+    const nx = near ? 2 : 1, ny = near ? 3 : 1, sag = near ? 0.13 : 0, W = 2 * hw, uv = clothUv(W, seed), skew = ((seed * 0.29) % 1 - 0.5) * 0.12;
+    const P = (i, j) => { const t = i / nx, v = j / ny; return w.at(s - hw + W * t, ay - dy * v + skew * (t - 0.5) * v - sag * Math.sin(Math.PI * Math.min(1, v * 0.96)) - (i > 0 && i < nx ? 0.07 * v : 0), 0.06 + (o - 0.06) * v); };
+    const U = (i, j) => [uv[0][0] + (W * i) / nx, j / ny];
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < ny; j++) S.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), UP, c, 0, MAT.cloth, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)]);
+      const a = P(i, ny), b = P(i + 1, ny), down = (p) => [p[0] + w.out[0] * 0.02, p[1] - 0.25, p[2] + w.out[2] * 0.02];
+      S.quad(a, b, down(b), down(a), w.out, c, w.sh, MAT.cloth, [U(i, ny), U(i + 1, ny), [U(i + 1, 0)[0], 2], [U(i, 0)[0], 2]]);
+    }
+    for (const e of [0, nx]) for (let j = 0; j < ny; j++) S.ink(P(e, j), P(e, j + 1), 'fine');
+    for (const e of [0, 1]) {
+      const h = P(e * nx, ny), f = w.at(s - hw + W * e + ((seed * (e + 2) * 0.37) % 1 - 0.5) * 0.16, groundY, o + ((seed * (e + 1) * 0.53) % 1 - 0.5) * 0.12);
+      if (near) pole(f, h, 0.075); else S.ink(h, f, 'fine');
+    }
+  }
+  /** A pole from its foot to its head, t thick. */
+  function pole(f, h, t, c = '#9c7048') { place(pieces.box, [0, 1, 2].map((j) => (f[j] + h[j]) / 2), sw.dir.map((v) => v * t), [h[0] - f[0], h[1] - f[1], h[2] - f[2]], sw.out.map((v) => v * t), ink3(c)); }
   /** Timber framing on the upper floors: posts, a rail under and over the windows, a brace at each end. */
   function timber(w, jt, wallTop, sparse) {   // sparse: a side wall far off, every other post and no braces (the frames were over half of Paris)
     const c = ink3(style.frame.c), T = 0.17, L = 0.035;
@@ -476,21 +518,55 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const hut = (u, v, w0, d0, ya, yb, c, o = {}) => {
     const p = at(u, v), a = w0 / 2, b = d0 / 2;
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, p[1] + dir[1] * s + inn[1] * t]);
-    const lift = o.lift ?? 0;   // the back edge this much higher: a windcatcher's lid
-    const h = [yb, yb, yb + lift, yb + lift];
+    const h = [yb, yb, yb, yb];
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4, mx = (q[i][0] + q[j][0]) / 2 - p[0], mz = (q[i][1] + q[j][1]) / 2 - p[1];
-      S.quad([q[i][0], ya, q[i][1]], [q[j][0], ya, q[j][1]], [q[j][0], h[j], q[j][1]], [q[i][0], h[i], q[i][1]], [mx, 0, mz], c, i === 1 || i === 2 ? 0.25 : 0);
+      S.quad([q[i][0], ya, q[i][1]], [q[j][0], ya, q[j][1]], [q[j][0], h[j], q[j][1]], [q[i][0], h[i], q[i][1]], [mx, 0, mz], c, i === 1 || i === 2 ? 0.25 : 0, o.mat ?? MAT.plaster);
       S.ink([q[i][0], ya, q[i][1]], [q[i][0], h[i], q[i][1]], 'fine');
       S.ink([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'corner');
     }
-    if (o.mouth) {   // the scoop's open side, under the high edge of its hood
-      const [a2, b2] = [q[2], q[3]], n = [inn[0] * 0.04, inn[1] * 0.04], M = (t, y) => [a2[0] + (b2[0] - a2[0]) * t + n[0], y, a2[1] + (b2[1] - a2[1]) * t + n[1]];
-      S.quad(M(0.12, ya + 0.7), M(0.88, ya + 0.7), M(0.88, h[2] - 0.18), M(0.12, h[2] - 0.18), [inn[0], 0, inn[1]], '#6a4d38', 0.4);
-      if (near) for (let t = 0.27; t < 0.8; t += 0.15) S.ink(M(t, ya + 0.7), M(t, h[2] - 0.18), 'hair');
-    }
     if (!o.open) S.fan(q.map((r, i) => [r[0], h[i], r[1]]), UP, o.tc ?? dim(c, 1.04), 0, o.roof ? MAT.roof : MAT.plaster);
     return { p, q };
+  };
+  const square = (p, a, y, b = a) => [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
+  /** The four sides between two squares (square() above), drawn as brickwork: `v0` metres below the cap at the upper one. */
+  const shell = (p, lo, hi, c, { v0 = 0, seed = 0, mat = MAT.brick, ink = true, cls = 'corner' } = {}) => {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, L = Math.hypot(lo[j][0] - lo[i][0], lo[j][2] - lo[i][2]), x = 8 * ((seed * 5 + i) % 60), h = Math.hypot(hi[i][0] - lo[i][0], hi[i][1] - lo[i][1], hi[i][2] - lo[i][2]);
+      S.quad(lo[i], lo[j], hi[j], hi[i], [(lo[i][0] + lo[j][0]) / 2 - p[0], 0, (lo[i][2] + lo[j][2]) / 2 - p[1]], c, 0, mat, mat === MAT.brick ? [[x, v0 + h], [x + L, v0 + h], [x + L, v0], [x, v0]] : undefined);
+      if (ink) { S.ink(lo[i], hi[i], cls); S.ink(hi[i], hi[j], cls); }
+    }
+  };
+  /**
+   * A wind catcher (Cairo's malqaf): a hut open to the north wind, its lid of boards rising to the open side and standing out
+   * over it. Boarded or plastered, each its own size. The open side is a real hollow, its back wall in the dark.
+   */
+  const windCatcher = (u, v, z) => {
+    const r = (j) => ((lot.seed ?? 1) * 0.618 + j * 0.377) % 1, boards = r(1) < 0.72, p = at(u, v);
+    const most = Math.min(width, depth) * 0.42, w0 = Math.min(most, z * (0.62 + 0.36 * r(2))), d0 = Math.min(most, z * (0.6 + 0.3 * r(3))), lo = top + 1.35 + 0.5 * r(4), hi = lo + d0 * (0.28 + 0.16 * r(5));
+    const f = [sw.out, sw.out.map((q) => -q), sw.dir, sw.dir.map((q) => -q)].reduce((a, b) => (b[2] < a[2] ? b : a)), e = [-f[2], 0, f[0]];   // f: the side that looks north
+    const Q = (a, y, b) => [p[0] + e[0] * a + f[0] * b, y, p[1] + e[2] * a + f[2] * b], a = w0 / 2, b = d0 / 2, back = f.map((q) => -q);
+    const c = boards ? ink3(['#b8804f', '#ab7246', '#c28d5d'][Math.floor(r(6) * 3)]) : dim(wall, 0.98), wood = ink3('#b07a4b'), mat = boards ? MAT.timber : MAT.plaster, tl = boards ? (h0, h1) => [[0, 0], [0, d0], [h1, d0], [h0, 0]] : () => undefined;
+    for (const g of [-1, 1]) {
+      S.quad(Q(g * a, top, -b), Q(g * a, top, b), Q(g * a, hi, b), Q(g * a, lo, -b), e.map((q) => q * g), c, g < 0 ? 0.1 : 0, mat, tl(lo - top, hi - top));
+      S.ink(Q(g * a, top, b), Q(g * a, hi, b), 'corner'); S.ink(Q(g * a, top, -b), Q(g * a, lo, -b), 'corner');
+    }
+    S.quad(Q(-a, top, -b), Q(a, top, -b), Q(a, lo, -b), Q(-a, lo, -b), back, c, 0, mat, boards ? [[0, 0], [0, w0], [lo - top, w0], [lo - top, 0]] : undefined);
+    // the mouth: its dark back wall half a metre in, a sill of boards, the two front posts
+    const deepIn = b - Math.min(0.7, d0 * 0.4), my = lo + ((hi - lo) * (deepIn + b)) / d0, sill = top + 0.42;
+    S.quad(Q(-a, top, deepIn), Q(a, top, deepIn), Q(a, my, deepIn), Q(-a, my, deepIn), f, '#6f4e37', 0.75, MAT.timber, [[0, 0], [0, w0], [my - top, w0], [my - top, 0]]);
+    S.quad(Q(-a, top, b), Q(a, top, b), Q(a, sill, b), Q(-a, sill, b), f, dim(wood, 0.95), 0, MAT.timber);
+    for (const g of [-1, 1]) S.quad(Q(g * a, sill, b), Q(g * (a - 0.17), sill, b), Q(g * (a - 0.17), hi, b), Q(g * a, hi, b), f, wood, 0, MAT.timber);
+    S.ink(Q(-a, sill, b), Q(a, sill, b), 'fine');
+    // the lid
+    const g = 0.2, fr = 0.5, slope = (hi - lo) / d0, yf = hi + slope * fr + 0.05, yb2 = lo - slope * 0.15 + 0.05, R = [Q(-a - g, yf, b + fr), Q(a + g, yf, b + fr), Q(a + g, yb2, -b - 0.15), Q(-a - g, yb2, -b - 0.15)], len = d0 + fr + 0.15;
+    S.quad(...R, UP, dim(wood, 1.12), 0, MAT.timber, [[0, 0], [0, w0 + 2 * g], [len, w0 + 2 * g], [len, 0]]);
+    const T = (q) => [q[0], q[1] - 0.12, q[2]];
+    for (let i = 0; i < 4; i++) { const q = R[i], h = R[(i + 1) % 4]; if (near || i !== 2) S.quad(T(q), T(h), h, q, [f, e, back, e.map((x) => -x)][i], dim(wood, 0.82), 0.2, MAT.timber); S.ink(q, h, 'corner'); }
+    if (near) for (const h of [-1, 1]) {   // a strut on either side, under the lid
+      const q = [Q(h * (a + 0.03), top + 0.95, b - 0.12), Q(h * (a + 0.03), top + 1.1, b - 0.12), Q(h * (a + 0.03), yf - 0.1, b + fr - 0.06), Q(h * (a + 0.03), yf - 0.24, b + fr - 0.06)];
+      S.quad(...q, e.map((x) => x * h), dim(wood, 0.9), 0, MAT.timber); S.loop(q, 'fine'); S.ink(T(R[0]), T(R[1]), 'fine');
+    }
   };
   // the roof surface over a point: for what pierces a tiled roof, start well inside it
   const small = Math.min(width, depth) < 4.2;
@@ -504,7 +580,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (fw.out[0] * sw.out[0] + fw.out[2] * sw.out[2] < 0) { fw.out = fw.out.map((v) => -v); const f0 = fw.at; fw.at = (s, y, o = 0) => f0(s, y, -o); }
     paintOpening(S, fw, w0 / 2, top + 0.05, { shape: style.door.shape, width: 0.9, height: 1.8, colour: style.window.c, door: true });
   }
-  if (X.windcatch && !tiled && !small) { const u = 0.15 + spot[0] * 0.7; const z = style.catcher ?? 2.2; hut(u, courtOn ? 0.12 : 0.2 + spot[1] * 0.3, z, z, top, top + z * 0.45, '#c99b6a', { lift: z * 0.77, tc: '#b98d60', mouth: true }); features.push('windcatcher'); }
+  if (X.windcatch && !tiled && !small) { windCatcher(0.18 + spot[0] * 0.64, courtOn ? 0.13 : 0.24 + spot[1] * 0.3, style.catcher ?? 2.2); features.push('windcatcher'); }
   if (X.badgir && !tiled && !small && !lot.back) {
     const u = 0.2 + spot[0] * 0.6, v = courtOn ? 0.86 : 0.6, h = 4.2 + spot[1] * 2, r = hut(u, v, 2.2, 2.2, top, top + h, wall);
     for (let i = 0; i < 4; i++) { const a = r.q[i], b = r.q[(i + 1) % 4], w = wallOf(a, b, street, 1); if ((r.p[0] - a[0]) * w.out[0] + (r.p[1] - a[1]) * w.out[2] > 0) { w.out = w.out.map((x) => -x); const f0 = w.at; w.at = (s, y, o = 0) => f0(s, y, -o); } for (let k = 0; k < (near ? 3 : 1); k++) { const ww = near ? 0.38 : 1.5; paintOpening(S, w, near ? 0.5 + k * 0.6 : 1.1, top + h - 2.1, { shape: 'rect', width: ww, height: 1.6, colour: style.window.c, door: true, inked: !!near }); } }
@@ -522,11 +598,24 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   if (X.funnel && plan && !lot.back) {
     // the flared chimney pot of Venice: a shaft on the wall top and an upturned cone
     const u = 0.12 + spot[0] * 0.76, v = 0.12, y1 = top + ridgeUp * 0.35 + 1.3 + spot[1] * 0.9, p = at(u, v), brick = style.patch?.c ?? wall, cap = '#f7ecdc';
-    hut(u, v, 0.8, 0.8, roofBase, y1, brick);
-    const N = near ? 8 : 5, lo = [], hi = [];
-    for (let q = 0; q < N; q++) { const f = (q / N) * 2 * Math.PI; lo.push([p[0] + Math.cos(f) * 0.5, y1, p[1] + Math.sin(f) * 0.5]); hi.push([p[0] + Math.cos(f) * 0.95, y1 + 1.15, p[1] + Math.sin(f) * 0.95]); }
-    for (let q = 0; q < N; q++) { const q2 = (q + 1) % N; S.quad(lo[q], lo[q2], hi[q2], hi[q], [lo[q][0] + lo[q2][0] - 2 * p[0], -0.1, lo[q][2] + lo[q2][2] - 2 * p[1]], cap, q % 2 ? 0.2 : 0); if (near || q % 2 === 0) S.ink(lo[q], hi[q], 'fine'); }
-    S.fan(hi, UP, LINE, 0.6); S.loop(hi, 'side'); S.loop(lo, 'fine');
+    const seed = 1 + ((lot.seed ?? 1) % 50), kind = near || spot[2] < 0.6 ? spot[2] : 0.9, t = 0.34 + 0.12 * spot[3], stone = ink3(spot[2] < 0.3 ? '#f4e6d0' : cap);
+    shell(p, square(p, t, roofBase), square(p, t * 0.96, y1), brick, { seed });
+    if (kind < 0.78) {
+      // the upturned pot: a neck, four sides leaning out laid in courses, a thick lip round a dark hollow
+      const big = 0.72 + 0.3 * spot[1], h = y1 + 0.16, hy = h + 0.62 + 0.38 * spot[1], lip = hy + 0.2;
+      if (near) { shell(p, square(p, t + 0.09, y1 - 0.1), square(p, t + 0.09, h), stone, { seed, mat: MAT.plaster, cls: 'fine' }); S.fan(square(p, t + 0.09, h), UP, stone); }
+      shell(p, square(p, t, near ? h : y1), square(p, big, hy), stone, { seed: seed + 9, v0: 5, cls: near ? 'corner' : 'fine' });
+      if (near) {
+        shell(p, square(p, big + 0.07, hy), square(p, big + 0.07, lip), stone, { mat: MAT.plaster, cls: 'side' }); S.loop(square(p, big + 0.07, hy), 'fine');
+        const o = square(p, big + 0.07, lip), n2 = square(p, big - 0.15, lip), deep = square(p, big - 0.3, lip - 0.35);
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; S.quad(o[i], o[j], n2[j], n2[i], UP, dim(stone, 1.04), 0); S.quad(n2[i], n2[j], deep[j], deep[i], UP, '#8a7363', 0.7, MAT.opening); }
+        S.fan(deep, UP, '#4e3d33', 0.8, MAT.opening); S.loop(n2, 'fine');
+      } else S.fan(square(p, big, hy), UP, '#6a5648', 0.6);
+    } else {
+      // or a plain head: a slab on the shaft, a small clay pipe or two
+      const h = y1 + 0.2; shell(p, square(p, t + 0.12, y1), square(p, t + 0.12, h), stone, { mat: MAT.plaster, cls: 'fine' }); S.fan(square(p, t + 0.12, h), UP, stone); S.loop(square(p, t + 0.12, y1), 'fine');
+      const c2 = square(p, 0.17, h), d2 = square(p, 0.21, h + 0.45); shell(p, c2, d2, ink3('#d98a62'), { v0: 5, seed: 3, cls: 'fine' }); S.fan(d2, UP, '#57453a', 0.6);
+    }
     features.push('chimney');
   }
   if (X.stack && plan) {
@@ -538,24 +627,38 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > z) !== (poly[j][1] > z) && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) hit = !hit;
       return hit;
     });
-    let side = spot[0] < 0.5 ? 0.09 : 0.91;
+    let side = spot[0] < 0.5 ? 0.17 : 0.83;
     for (let k = 0; k < 6 && !over(side); k++) side += (0.5 - side) * 0.3;
     const h = top + ridgeUp + 0.9 + spot[2] * 0.8;
-    hut(side, v, 0.75, 1.2, roofBase, h, X.stackC ?? dim('#e0b794', 0.97));
-    if (near) for (const d of [-0.28, 0.28]) hut(side, v + d / depth, 0.34, 0.34, h, h + 0.45, '#cf8460');
+    const p = at(side, v), seed = 1 + ((lot.seed ?? 1) % 50), c = dim(style.extras.stackC ?? '#ecc9a4', 0.96 + spot[3] * 0.06), ta = 0.38 + spot[1] * 0.12, tb = 0.55 + spot[3] * 0.25;
+    shell(p, square(p, ta, roofBase, tb), square(p, ta, h, tb), c, { seed });
+    if (near) {   // the head: a slab that stands out all round, the pots on it
+      const k = h + 0.2, o = square(p, ta + 0.11, h, tb + 0.11), o2 = square(p, ta + 0.11, k, tb + 0.11);
+      shell(p, o, o2, dim(c, 1.03), { mat: MAT.plaster, cls: 'frame' }); S.loop(o, 'fine'); S.fan(o2, UP, dim(c, 1.02));
+      for (const d of spot[2] < 0.35 ? [0] : [-0.3, 0.3]) { const q = [p[0] + inn[0] * d, p[1] + inn[1] * d], lo = square(q, 0.17, k), hi = square(q, 0.14, k + 0.3 + spot[1] * 0.2); shell(q, lo, hi, ink3('#cf8460'), { seed: 7, v0: 5, cls: 'fine' }); S.fan(hi, UP, '#57453a', 0.6); }
+    } else S.fan(square(p, ta, h, tb), UP, '#7c6757', 0.4);
     features.push('chimney');
   }
   if (X.altana && plan && !lot.back && !small) {
-    // a timber deck on posts over the ridge
-    const y = top + ridgeUp + 0.9, w0 = Math.min(3.6, width - 1), d0 = 2.4, c = ink3('#b98a5c'), a = w0 / 2, b = d0 / 2, p = at(0.5, 0.5);
-    const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
-    S.fan(q, UP, c, 0, MAT.timber); S.fan(q, [0, -1, 0], dim(c, 0.7), 0.5, MAT.timber); S.loop(q, 'side');
-    const r = q.map((v) => [v[0], v[1] + 0.95, v[2]]); S.loop(r, 'fine');
-    q.forEach((v, i) => S.ink([v[0], top, v[2]], r[i], 'fine'));
+    // a roof terrace: a deck of boards on beams, its posts standing in the roof, a railing round it
+    const y = top + ridgeUp + 0.5, w0 = Math.min(4.2, width - 1.2), d0 = Math.min(2.8, depth * 0.5), c = ink3('#b98a5c'), a = w0 / 2, b = d0 / 2, p = at(0.5, 0.5);
+    const under = square(p, a, y, b), q = square(p, a, y + 0.2, b);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; S.quad(under[i], under[j], q[j], q[i], [(q[i][0] + q[j][0]) / 2 - p[0], 0, (q[i][2] + q[j][2]) / 2 - p[1]], dim(c, 0.9), 0, MAT.timber); S.ink(under[i], under[j], 'fine'); }
+    S.quad(...q, UP, dim(c, 1.1), 0, MAT.timber, [[0, 0], [0, w0], [d0, w0], [d0, 0]]); S.fan(under, [0, -1, 0], dim(c, 0.55), 0.6, MAT.timber); S.loop(q, 'side');
+    railing(q, c);
+    for (const [s, t] of [[-1, -1], [0, -1], [1, -1], [1, 1], [0, 1], [-1, 1]]) {
+      const x = [p[0] + dir[0] * s * (a - 0.1) + inn[0] * t * (b - 0.1), p[1] + dir[1] * s * (a - 0.1) + inn[1] * t * (b - 0.1)], foot = [x[0], top - 0.1, x[1]], head = [x[0], y + 0.02, x[1]];
+      if (near) { pole(foot, head, 0.17, '#a67a50'); if (s) pole([x[0], y - 0.75, x[1]], [x[0] - dir[0] * s * 0.7, y, x[1] - dir[1] * s * 0.7], 0.1, '#a67a50'); }
+      else S.ink(foot, head, 'side');
+    }
   }
   if (X.tower && !small && !lot.back && !courtOn) {
-    const w0 = Math.min(5, width * 0.7), h = top + ridgeUp + F * (2 + spot[2] * 2.5), r = hut(0.5, 0.5, w0, Math.min(w0, depth * 0.7), roofBase, h, dim(baseOn ? base : wall, 0.97), { tc: roofCol });
+    const w0 = Math.min(5, width * 0.7), h = top + ridgeUp + F * (2 + spot[2] * 2.5), tc = ink3(style.tower ?? '#f0dcb4'), r = hut(0.5, 0.5, w0, Math.min(w0, depth * 0.7), roofBase, h, tc, { mat: MAT.ashlar });
     for (let i = 0; i < 4; i++) { const a = r.q[i], b = r.q[(i + 1) % 4], w = wallOf(a, b, street, 1); if ((r.p[0] - a[0]) * w.out[0] + (r.p[1] - a[1]) * w.out[2] > 0) { w.out = w.out.map((x) => -x); const f0 = w.at; w.at = (s, y, o = 0) => f0(s, y, -o); } for (let y = h - 2.6; y > top + ridgeUp + 0.5; y -= F * 1.3) paintOpening(S, w, w.len / 2, y, { shape: style.window.shape, width: style.window.w * 0.8, height: style.window.h * 0.8, colour: style.window.c, inked: !!near, door: true }); }
+    if (spot[1] < 0.7) for (let i = 0; i < 4; i++) {   // a row of square teeth on its edge
+      const p2 = r.q[i], q2 = r.q[(i + 1) % 4], P = (t, y) => [p2[0] + (q2[0] - p2[0]) * t, y, p2[1] + (q2[1] - p2[1]) * t], n3 = [(p2[0] + q2[0]) / 2 - r.p[0], 0, (p2[1] + q2[1]) / 2 - r.p[1]], kk = near ? 4 : 3;
+      for (let j = 0; j < kk; j++) { const t0 = (j + 0.0) / (kk - 0.42), t1 = t0 + 0.58 / (kk - 0.42), T = [P(t0, h), P(t0, h + 0.85), P(t1, h + 0.85), P(t1, h)]; S.quad(...T, n3, tc, 0, MAT.ashlar); S.loop(T, 'fine', false); }
+    }
     features.push('tower');
   }
   if (X.dormer && plan && roof.gable !== 'street' && !small) hut(0.5, 0.18, 1.4, 2, top, top + 1.9, wall, { tc: roofCol });
@@ -565,8 +668,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const a = Math.min(courtOn ? 2.4 : 1.7, width / 3), b = courtOn ? Math.min(1.4, strip / 2 - 0.7) : Math.min(1.4, depth / 4);
     if (b > 0.6) {
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
-    S.fan(q, UP, c); S.fan(q, [0, -1, 0], dim(c, 0.8), 0.4); S.loop(q, 'fine'); for (const v of q) S.ink(v, [v[0], top, v[2]], 'fine');
-    if (near) for (let k = 1; k < 5; k++) { const t = k / 5, l = (i, j) => q[i].map((e, h) => e + (q[j][h] - e) * t + (h === 1 ? 0.02 : 0)); S.ink(l(0, 1), l(3, 2), 'hair'); }   // the reeds
+    q[0][1] -= 0.18; q[2][1] += 0.1; S.quad(...q, UP, c, 0, MAT.cloth, clothUv(2 * a, 1, 0, 5)); S.loop(q, 'fine'); for (const v of q) { if (near) pole([v[0], top, v[2]], v, 0.07); else S.ink(v, [v[0], top, v[2]], 'fine'); }
     features.push('mat');
     }
   }

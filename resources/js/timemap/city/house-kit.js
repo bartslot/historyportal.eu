@@ -7,6 +7,7 @@ import { MAT } from './wash-material.js';
 import { crackLines, dripLines } from './solid.js';
 import { DETAIL } from './detail-marks.js';
 import { wallRuv } from './wash-look.js';
+import { clothUv, grainUv } from './piece-look.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
@@ -304,7 +305,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     }
     tris++;
   };
-  const quad = (a, b, c, d, hint, colour, shade, mat) => { tri(a, b, c, hint, colour, shade, mat); tri(a, c, d, hint, colour, shade, mat); };
+  const quad = (a, b, c, d, hint, colour, shade, mat, uv = mat === MAT.timber ? grainUv(a, b, c) : null) => { tri(a, b, c, hint, colour, shade, mat, uv && [uv[0], uv[1], uv[2]]); tri(a, c, d, hint, colour, shade, mat, uv && [uv[0], uv[2], uv[3]]); };
   // A roof slope: a, b on the eave, c, d on the ridge (d may be left out: a hip end). The tile field is
   // laid from the eave; the wash deepens a little towards the ridge.
   const slope = (a, b, c, d, t) => {
@@ -647,7 +648,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const ya = openTop + archRise + 0.3;
         protrusions.push({ wall: w.i, kind: 'awning', y0: ya - 0.6, ring: hung });
         // short and steep, so the shop mouth under it still shows from above
-        quad(w.at(op.s0 - 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya - 0.6, 0.8), w.at(op.s0 - 0.1, ya - 0.6, 0.8), UP, c, 0, MAT.plaster);
+        quad(w.at(op.s0 - 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya, 0.02), w.at(op.s1 + 0.1, ya - 0.6, 0.8), w.at(op.s0 - 0.1, ya - 0.6, 0.8), UP, c, 0, MAT.cloth, clothUv(op.s1 - op.s0 + 0.2, lot.seed));
+        quad(w.at(op.s0 - 0.1, ya - 0.6, 0.8), w.at(op.s1 + 0.1, ya - 0.6, 0.8), w.at(op.s1 + 0.1, ya - 0.84, 0.82), w.at(op.s0 - 0.1, ya - 0.84, 0.82), w.out, c, 0, MAT.cloth, clothUv(op.s1 - op.s0 + 0.2, lot.seed, 1));
         ink(w.at(op.s0 - 0.1, ya - 0.6, 0.8), w.at(op.s1 + 0.1, ya - 0.6, 0.8), 'side');
         for (const sx of [op.s0 - 0.1, op.s1 + 0.1]) ink(w.at(sx, ya, 0.02), w.at(sx, ya - 0.6, 0.8), 'fine');
         if (!features.includes('awning')) features.push('awning');
