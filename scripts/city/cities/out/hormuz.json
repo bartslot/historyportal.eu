@@ -799,13 +799,13 @@
  },
  "view": {
   "center": [
-   56.4574198,
-   27.0939855
+   56.4569711,
+   27.0933021
   ],
-  "zoom": 18.59,
-  "pitch": 78,
-  "bearing": 280.9,
-  "fov": 42.3
+  "zoom": 18.86,
+  "pitch": 76,
+  "bearing": 326,
+  "fov": 46
  },
  "signs": [
   {
@@ -1018,13 +1018,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4574198,
-     27.0939855
+     56.4569711,
+     27.0933021
     ],
-    "zoom": 18.59,
-    "pitch": 78,
-    "bearing": 280.9,
-    "fov": 42.3
+    "zoom": 18.86,
+    "pitch": 76,
+    "bearing": 326,
+    "fov": 46
    }
   }
  ],

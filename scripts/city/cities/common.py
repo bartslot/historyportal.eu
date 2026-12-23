@@ -382,7 +382,7 @@ class City:
               'credits': self.credits, 'source': self.source, 'features': feats}
         if getattr(self, 'lot_scale', None):
             fc['lot_scale'] = self.lot_scale
-        if getattr(self, 'trees', None):
+        if getattr(self, 'trees', None) is not None:
             fc['trees'] = self.trees
         json.dump(fc, open(os.path.join(d, 'plan-src.geojson'), 'w'), separators=(',', ':'), ensure_ascii=False)
         wf = []

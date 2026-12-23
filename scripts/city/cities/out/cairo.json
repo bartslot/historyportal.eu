@@ -58,11 +58,14 @@
         "shape": "rect"
        },
        {
-        "w": 1.8,
-        "h": 4.4,
+        "w": 3.4,
+        "h": 9.6,
         "step": 6.6,
-        "y": 9.5,
-        "shape": "pointed"
+        "y": 7.4,
+        "shape": "pointed",
+        "c": "#8d7657",
+        "frame": "#f9ead0",
+        "fw": 0.45
        }
       ]
      },

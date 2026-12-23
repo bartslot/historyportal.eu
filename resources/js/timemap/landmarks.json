@@ -481,13 +481,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3236652,
-     33.3385138
+     44.324172,
+     33.3390747
     ],
-    "zoom": 19.14,
-    "pitch": 77.5,
-    "bearing": 58,
-    "fov": 42.3
+    "zoom": 18.71,
+    "pitch": 78.5,
+    "bearing": 51,
+    "fov": 44
    },
    "city": "baghdad"
   },
@@ -525,11 +525,14 @@
         "shape": "rect"
        },
        {
-        "w": 1.8,
-        "h": 4.4,
+        "w": 3.4,
+        "h": 9.6,
         "step": 6.6,
-        "y": 9.5,
-        "shape": "pointed"
+        "y": 7.4,
+        "shape": "pointed",
+        "c": "#8d7657",
+        "frame": "#f9ead0",
+        "fw": 0.45
        }
       ]
      },
@@ -805,13 +808,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3252314,
-     36.8473925
+     10.325254,
+     36.8473214
     ],
-    "zoom": 18.22,
-    "pitch": 78,
+    "zoom": 18.51,
+    "pitch": 77.5,
     "bearing": 165.6,
-    "fov": 50
+    "fov": 42
    },
    "city": "carthage"
   },
@@ -1959,13 +1962,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4574198,
-     27.0939855
+     56.4569711,
+     27.0933021
     ],
-    "zoom": 18.59,
-    "pitch": 78,
-    "bearing": 280.9,
-    "fov": 42.3
+    "zoom": 18.86,
+    "pitch": 76,
+    "bearing": 326,
+    "fov": 46
    },
    "city": "hormuz"
   },
@@ -2273,13 +2276,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6773539,
-     32.6583529
+     51.6768993,
+     32.6595884
     ],
-    "zoom": 18.29,
-    "pitch": 78.5,
-    "bearing": 169.0,
-    "fov": 42.3
+    "zoom": 18.22,
+    "pitch": 79.5,
+    "bearing": 168.0,
+    "fov": 35
    },
    "city": "isfahan"
   },
@@ -3047,14 +3050,14 @@
       "y": 8.2,
       "low": 1.2,
       "hump": 0.75,
-      "spans": 7,
+      "spans": 5,
       "leaves": 52,
       "pier": 0.9,
       "foot": 3,
       "parapet": 0.9,
       "thick": 0.5,
       "shape": "beam",
-      "piles": 6,
+      "piles": 5,
       "c": "#c39a6b",
       "road": "#d9b98d",
       "houses": {
@@ -3179,13 +3182,13 @@
    "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
    "view": {
     "center": [
-     12.33604,
-     45.43848
+     12.3359382,
+     45.4380537
     ],
-    "zoom": 19.39,
-    "pitch": 77.5,
-    "bearing": 189.5,
-    "fov": 42.3
+    "zoom": 19.04,
+    "pitch": 80,
+    "bearing": 52,
+    "fov": 46
    },
    "city": "venice"
   },
@@ -3253,12 +3256,12 @@
    },
    "view": {
     "center": [
-     12.3395,
-     45.43345
+     12.33604,
+     45.43848
     ],
-    "zoom": 18.4,
-    "pitch": 68,
-    "bearing": 5
+    "zoom": 19.6,
+    "pitch": 77.5,
+    "bearing": 189.5
    },
    "accuracy": "The campanile with the low roof it had between 1489 and 1513.",
    "city": "venice"
@@ -3428,13 +3431,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3236652,
-     33.3385138
+     44.324172,
+     33.3390747
     ],
-    "zoom": 19.14,
-    "pitch": 77.5,
-    "bearing": 58,
-    "fov": 42.3
+    "zoom": 18.71,
+    "pitch": 78.5,
+    "bearing": 51,
+    "fov": 44
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -3484,13 +3487,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3252314,
-     36.8473925
+     10.325254,
+     36.8473214
     ],
-    "zoom": 18.22,
-    "pitch": 78,
+    "zoom": 18.51,
+    "pitch": 77.5,
     "bearing": 165.6,
-    "fov": 50
+    "fov": 42
    },
    "ships": [
     {
@@ -3740,13 +3743,13 @@
    "plan": "/map-cities/hormuz/plan.json",
    "view": {
     "center": [
-     56.4574198,
-     27.0939855
+     56.4569711,
+     27.0933021
     ],
-    "zoom": 18.59,
-    "pitch": 78,
-    "bearing": 280.9,
-    "fov": 42.3
+    "zoom": 18.86,
+    "pitch": 76,
+    "bearing": 326,
+    "fov": 46
    },
    "ships": [
     {
@@ -3858,13 +3861,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6773539,
-     32.6583529
+     51.6768993,
+     32.6595884
     ],
-    "zoom": 18.29,
-    "pitch": 78.5,
-    "bearing": 169.0,
-    "fov": 42.3
+    "zoom": 18.22,
+    "pitch": 79.5,
+    "bearing": 168.0,
+    "fov": 35
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   },
@@ -4004,13 +4007,13 @@
    "plan": "/map-cities/venice/plan.json",
    "view": {
     "center": [
-     12.33604,
-     45.43848
+     12.3359382,
+     45.4380537
     ],
-    "zoom": 19.39,
-    "pitch": 77.5,
-    "bearing": 189.5,
-    "fov": 42.3
+    "zoom": 19.04,
+    "pitch": 80,
+    "bearing": 52,
+    "fov": 46
    },
    "ships": [
     {

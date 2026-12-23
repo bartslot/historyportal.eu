@@ -36,7 +36,10 @@ mq += [dict(t='box', a=-L / 2 + 4, la=8, lb=W - 16, y0=0, y1=9, c=STONE, merlon=
        dict(t='arcade', a0=ho - hall / 2 - 0.8, b0=-W / 2 + 9, a1=ho - hall / 2 - 0.8, b1=W / 2 - 9, y0=0, y1=9, bays=17, d=1.4, shape='horseshoe', oh=6.6, frame=RED, c=PALE)]
 mt = minaret(47, 8.6, PALE, -L / 2 + 5, 4, 'square')
 mt[0]['bands'] = dict(step=6.4, h=0.7, c='#e6b48e')
-C.mark('Great Mosque', (mx, my), B, mq + mt, 48, c=STONE, on='low')
+# its ground, the court left open (a slit in the side keeps it one outline), so the orange trees can stand in it
+poly = lambda a0, a1, b0, b1: Polygon([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)])
+plan = poly(-L / 2 - 1, L / 2 + 2, -W / 2 - 2, W / 2 + 2).difference(poly(-L / 2 + 9, ho - hall / 2 - 2, -W / 2 + 9, W / 2 - 9)).difference(poly(ca - 0.4, ca + 0.4, -W / 2 - 3, 0))
+C.mark('Great Mosque', (mx, my), B, mq + mt, 48, c=STONE, on='low', outline=plan)
 for i in range(3):                                    # the orange court, set trees
     for j in range(9):
         p = at(-L / 2 + 18 + i * 14, -W / 2 + 18 + j * (W - 36) / 8)

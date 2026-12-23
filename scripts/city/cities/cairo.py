@@ -26,7 +26,7 @@ sb = 22.0
 (qx, qy), QL, QW, QB = C.find('^مجموعة السلطان قلاوون|Qalawun|قلاوون')
 QB = sb
 A = 66
-qal = [dict(t='box', a=0, b=24, la=A, lb=18, y0=0, y1=20, merlon='step', pilasters=dict(step=6.6, w=1.6, d=0.8), win=[dict(w=1.6, h=3, step=6.6, y=2.4, shape='rect'), dict(w=1.8, h=4.4, step=6.6, y=9.5, shape='pointed')]),
+qal = [dict(t='box', a=0, b=24, la=A, lb=18, y0=0, y1=20, merlon='step', pilasters=dict(step=6.6, w=1.6, d=0.8), win=[dict(w=1.6, h=3, step=6.6, y=2.4, shape='rect'), dict(w=3.4, h=9.6, step=6.6, y=7.4, shape='pointed', c='#8d7657', frame=PALE, fw=0.45)]),
        dict(t='box', a=19, b=0, la=28, lb=30, y0=0, y1=19, merlon='step', win=dict(w=1.5, h=4, step=5, y=10, shape='pointed')), dict(t='cyl', a=19, r=10.5, n=8, y0=19, y1=26, c=PALE, win=dict(w=1.6, h=3.6, step=9, y=20.6, shape='pointed')), dict(t='dome', a=19, r=10.2, y0=26, h=12, n=16, m=6, shape='pointed', ribs=8, c=PALE, finial=2.4),
        dict(t='box', a=-18, b=-6, la=30, lb=14, y0=0, y1=15, merlon='step'), dict(t='box', a=-3, b=-22, la=60, lb=12, y0=0, y1=13, merlon='step', win=dict(w=1.4, h=3, step=6, y=6, shape='pointed')), dict(t='iwan', a=-4, b=33.3, la=6, lb=1.4, y0=0, y1=15, w=3.4, h=9.5, face=[2, 0], frame='#fbf3e2', fw=0.7)]
 qal += minaret(57, 8.4, PALE, 28, 22, 'square', 0)[:1] + [dict(t='box', a=28, b=22, la=7, lb=7, y0=41, y1=48, c=PALE, win=dict(w=1.1, h=3, step=3, y=43, shape='horseshoe'), merlon='step'), dict(t='cyl', a=28, b=22, r=2.8, n=10, y0=48, y1=54.5, c=PALE), dict(t='dome', a=28, b=22, r=2.8, y0=54.5, h=3.6, n=8, m=3, shape='bulb', ribs=4, c=PALE, finial=1.8)]

@@ -54,6 +54,7 @@ mil += [dict(t='box', la=15, lb=15, y0=12.5, y1=13.2, c=PALE, roof='pyramid', ri
 C.mark('Milion', (MX, MY), 95, mil, 17, c=STONE, on='low')
 aug = Polygon([(MX + 14, MY + 6), (MX + 130, MY - 16), (MX + 122, MY - 74), (MX + 8, MY - 52)])
 C.square(aug, 'Augustaion')
+C.keep(aug.buffer(13).difference(aug))                # the square breathes: no house against the column
 C.mark('Augustaion portico', (MX + 72, MY - 74), 101, portico(104, 1, PALE, TILE, 6, 6.4), 9, c=PALE, on='low')
 C.mark('Senate house', (MX + 152, MY - 52), 101, basilica(34, 20, 13, 0, STONE, TILE, apse=False), 20, c=STONE, on='low')
 

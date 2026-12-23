@@ -327,6 +327,8 @@ def build(fc, proj, seed, paved=True):
                            spread=max(x1 - x0, y1 - y0) / 2, want=(10, 12 + n // 40), extra=(n // 16 + 5, n // 10 + 10))
     if gardens:
         cg.garden_trees(rng, gardens, trees, houses.buffer(1.5), blocked_geom)
+    if fc.get('trees') == {}:       # a town that is known to have had none
+        trees = []
     if set_trees:
         from shapely.ops import nearest_points
         open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)

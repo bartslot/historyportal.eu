@@ -78,7 +78,7 @@ C.mark('Mosque of al-Mansur', pol(156, 225), 225, mq, 11, c=PALE, on='low')
 for k, g in enumerate((90, 0, 270)):
     C.mark(f'Guards hall {k + 1}', pol(330, g), g, [dict(t='box', la=24, lb=120, y0=0, y1=9, merlon='step', win=dict(w=2.4, h=4.4, step=6, y=0.1, shape='pointed'))], 9, c=BRICK, on='low')
 
-moat = Polygon(circle(0, 0, R_OUT + 52, 160).exterior, [circle(0, 0, R_OUT + 26, 160).exterior.coords])
+moat = Polygon(circle(0, 0, R_OUT + 70, 160).exterior, [circle(0, 0, R_OUT + 26, 160).exterior.coords])
 C.river = moat
 canal = LineString([pol(R_OUT + 40, 201), pol(1560, 203), pol(1700, 214), pol(1830, 226), pol(2100, 236), pol(2400, 238), pol(3600, 243)]).buffer(6.5)
 C.river = unary_union([moat, canal])
@@ -95,7 +95,7 @@ C.street(ax, 'main', 15)
 C.street([pol(1332, 225), pol(1296, 225)], 'main', 10)
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
-C.mark('Moat bridge', pol(R_OUT + 39, 225), 225, [dict(t='bridge', a0=-17, b0=0, a1=17, b1=0, w=11, y=1.2, spans=3, foot=3, parapet=1, low=0.6, spring=-1.5, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 39, 225), 34, 11, 225), on='low')
+C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=1.2, spans=5, foot=3, parapet=1, low=0.6, spring=-1.5, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
 sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1900, a) for a in range(243, 206, -3)])
 ring = Polygon([pol(1204, a) for a in range(205, 246, 2)] + [pol(856, a) for a in range(245, 204, -2)])
 C.street(arc(1194, 198, 252), 'street', 6)
@@ -113,9 +113,11 @@ for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -
     x, y = way(d - 1352)
     C.tree(x + s * 33 * math.cos(math.radians(58)), y - s * 33 * math.sin(math.radians(58)), 'palm', 13)
 C.row([pol(1555, 204.4), pol(1700, 215.2), pol(1830, 227.4)], 24, 'palm', 13, 3)
+for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the bank, in loose groups
+    C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.view(way(105), pol(1200, 225), bearing=58, zoom=19.35, pitch=77.5, name='hero')
+C.eye(way(165), 27, 51, pitch=78.5, fov=44, name='hero')   # over the shop street, to the gate and its moat
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

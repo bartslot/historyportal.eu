@@ -483,11 +483,11 @@ export function palmFronds(seed = 0, level = 0) {
   let a = rand() * 6.283;
   // one at a time, round the heart by the golden angle: the young ones stand up, the old ones arch out and hang
   for (let i = 0; i < n; i++, a += 2.399963) {
-    const h = (i + 0.5) / n, rise = 1.05 - 1.25 * h + 0.12 * (rand() - 0.5), L = (0.3 + 0.1 * rand()) * (1 - 0.15 * Math.abs(h - 0.5));
+    const h = (i + 0.5) / n, rise = 1.05 - 1.25 * h + 0.12 * (rand() - 0.5), L = (0.37 + 0.11 * rand()) * (1 - 0.15 * Math.abs(h - 0.5));
     const az = a + 0.15 * (rand() - 0.5), droop = 0.7 + 0.5 * h;
     const end = add(top, heading(az, rise - droop * 0.5), L);
     const w = bough(add(top, heading(az, rise), 0.01), heading(az, rise), end, heading(az, rise - droop), 0.03, 0);
-    const W = 0.028 + 0.008 * rand();
+    const W = 0.033 + 0.009 * rand();
     out.push({ wood: { at: w.at, along: w.along, r: (t) => 0.0016 + W * Math.sin(Math.PI * Math.pow(Math.min(1, t), 0.55)) * (1 - 0.25 * t) }, h });
   }
   return { top, fronds: out };

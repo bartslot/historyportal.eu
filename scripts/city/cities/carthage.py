@@ -93,6 +93,15 @@ top = (bx + math.sin(math.radians(BB)) * 76, by + math.cos(math.radians(BB)) * 7
 C.street([top, foot], 'main', 9)
 sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
+# its market: cloth on four posts, a lane kept free down the middle to the harbour gate
+ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
+for i in range(26):
+    a, b = C.rng.uniform(-28, 28), C.rng.choice([-1, 1]) * C.rng.uniform(8, 28)
+    p = Point(foot[0] - 20 + ux * a + uy * b, foot[1] + 34 + uy * a - ux * b)
+    if not sq.buffer(-4).contains(p) or p.distance(Point(hx, hy)) < R + 56 or any(p.distance(g) < 5 for g in C.taken):
+        continue
+    k = C.rng.uniform(1.7, 2.4)
+    C.mark(f'Market stall {i + 1}', (p.x, p.y), BB + C.rng.uniform(-12, 12), [dict(t='box', a=x * k * 0.9, b=y * k * 0.7, la=0.16, lb=0.16, y0=0, y1=2.3, c="#b98f66") for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=k * 2.1, lb=k * 1.7, y0=2.3, y1=2.42, c=C.rng.choice(['#f6e9cd', '#a98fb0', '#e2b08c', '#f1dcb4'])), dict(t='box', la=k * 1.2, lb=0.8, y0=0, y1=0.9, c="#b98f66")], 2.5, c=PALE, on='low')
 for s in (-1, 1):
     C.street([(top[0] + s * 26, top[1] - 14), ((top[0] + foot[0]) / 2 + s * 105, (top[1] + foot[1]) / 2 + 20), (foot[0] + s * 150, foot[1] + 66)], 'street', 6)
 low = town.intersection(box(60, -700, 900, 260))
@@ -118,7 +127,7 @@ for i in range(-14, 15):
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
 C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
-C.eye(d(R + 215, BB + 180), 33, BB, pitch=78, fov=50, name='hero')   # over the street down from the Byrsa, to the round harbour
+C.eye(d(R + 205, BB + 180), 34, BB, pitch=77.5, fov=42, name='hero')   # over the street down from the Byrsa, to the round harbour
 C.eye(d(R + 40, BB + 178), 30, BB + 180, pitch=80, fov=46, name='byrsa')
 C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)
 C.sign('carthage-harbour', 'The round war harbour', (hx, hy), HB, [dict(t='wall', pts=[[60 * math.cos(k * math.pi / 8), 60 * math.sin(k * math.pi / 8)] for k in range(1, 16)], h=14, w=16), dict(t='cyl', r=24, n=12, y0=0, y1=10), dict(t='cyl', r=10, n=8, y0=10, y1=34, merlon='step')], 136, -200, -146, c=WHITE, view=None, tall=1.0, note='A sign, not to scale.')

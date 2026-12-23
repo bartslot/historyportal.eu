@@ -14923,13 +14923,13 @@
  },
  "view": {
   "center": [
-   12.33604,
-   45.43848
+   12.3359382,
+   45.4380537
   ],
-  "zoom": 19.39,
-  "pitch": 77.5,
-  "bearing": 189.5,
-  "fov": 42.3
+  "zoom": 19.04,
+  "pitch": 80,
+  "bearing": 52,
+  "fov": 46
  },
  "signs": [
   {
@@ -14953,14 +14953,14 @@
       "y": 8.2,
       "low": 1.2,
       "hump": 0.75,
-      "spans": 7,
+      "spans": 5,
       "leaves": 52,
       "pier": 0.9,
       "foot": 3,
       "parapet": 0.9,
       "thick": 0.5,
       "shape": "beam",
-      "piles": 6,
+      "piles": 5,
       "c": "#c39a6b",
       "road": "#d9b98d",
       "houses": {
@@ -15085,13 +15085,13 @@
    "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
    "view": {
     "center": [
-     12.33604,
-     45.43848
+     12.3359382,
+     45.4380537
     ],
-    "zoom": 19.39,
-    "pitch": 77.5,
-    "bearing": 189.5,
-    "fov": 42.3
+    "zoom": 19.04,
+    "pitch": 80,
+    "bearing": 52,
+    "fov": 46
    }
   },
   {
@@ -15158,12 +15158,12 @@
    },
    "view": {
     "center": [
-     12.3395,
-     45.43345
+     12.33604,
+     45.43848
     ],
-    "zoom": 18.4,
-    "pitch": 68,
-    "bearing": 5
+    "zoom": 19.6,
+    "pitch": 77.5,
+    "bearing": 189.5
    },
    "accuracy": "The campanile with the low roof it had between 1489 and 1513."
   }

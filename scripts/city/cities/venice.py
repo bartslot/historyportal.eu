@@ -76,7 +76,7 @@ C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box',
 R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # from bank to bank
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
-ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=7, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=6, c=WOOD, road='#d9b98d',
+ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, c=WOOD, road='#d9b98d',
             houses=dict(wide=6.4, deep=4.6, h=3.3, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):
@@ -123,7 +123,8 @@ C.trees = dict(broadleaf=3, cypress=1)
 gp = lambda lng, lat, b, m='gondola': dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [gp(12.33612, 45.43838, 150), gp(12.33592, 45.43862, 330), gp(12.33622, 45.43872, 160), gp(12.33570, 45.43905, 140), gp(12.33560, 45.43770, 215), gp(12.33520, 45.43725, 35), gp(12.33490, 45.43690, 210),
            gp(12.33975, 45.43285, 80), gp(12.34040, 45.43290, 75), gp(12.33930, 45.43268, 260), gp(12.34110, 45.43300, 60), gp(12.34040, 45.43215, 70, 'galley-lateen'), gp(12.34280, 45.43170, 285, 'galley-lateen'), gp(12.33800, 45.43170, 250, 'galley-lateen'), gp(12.34560, 45.43220, 95, 'galley-lateen')]
-C.view(C.m(12.33604, 45.43848), rm, zoom=19.6, pitch=77.5, name='hero')
+C.eye(C.m(12.33508, 45.43758), 15, 52, pitch=80, fov=46, name='hero')   # over the wharf of the west bank, to the open bridge
+C.view(C.m(12.33604, 45.43848), rm, zoom=19.6, pitch=77.5, name='canal')
 C.view(C.m(12.33950, 45.43345), None, bearing=5, zoom=18.4, pitch=68, name='sanmarco')
 C.view(C.m(12.33800, 45.43560), None, bearing=150, zoom=16.2, pitch=60)
 C.sign('venice-rialto', 'The wooden Rialto bridge', rm, rb, [dict(p) for p in ria], RL, 1444, 1524, from_zoom=12.5, c=WOOD, tall=1.4, note="After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).")
