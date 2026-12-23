@@ -19,7 +19,7 @@ export const LOOK_DETAIL = { on: 1 };
 // bare: the colour of the stuff under the plaster
 const D = (crack, patch, streak, quoin, putlog, kind, bare) => ({ crack, patch, streak, quoin, putlog, kind, bare });
 export const DETAIL = {
-  rome: D(0.26, 0.16, 0.8, 0.22, 0.16, 0, '#d9946c'),
+  rome: D(0.3, 0.22, 0.95, 0.22, 0.16, 0, '#d9946c'),
   venice: D(0.2, 0.34, 0.85, 0.08, 0, 0, '#d98a66'),
   constantinople: D(0.22, 0.18, 0.7, 0.3, 0.1, 0, '#dc9a78'),
   cordoba: D(0.16, 0.12, 0.5, 0.12, 0.05, 1, '#e6cfa8'),
@@ -81,7 +81,7 @@ vec3 detailMarks(vec3 col, vec2 q, vec2 wr, float dist, float sh, float pl) {
       float across = 1.0 - smoothstep(wd * 0.5, wd, abs(q.x - x0 - wob) * (1.0 + 0.6 * t));
       float run = across * smoothstep(-0.12, 0.1, t) * (1.0 - smoothstep(0.15, 1.0, t)) * step(t, 1.0);
       float see = near * smoothstep(0.7, 2.0, wd / mpp);
-      col = mix(col, col * vec3(0.84, 0.79, 0.7), see * 0.6 * run * pl);
+      col = mix(col, col * vec3(0.82, 0.76, 0.66), see * 0.7 * run * pl);
     }
   }
 
