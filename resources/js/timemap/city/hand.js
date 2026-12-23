@@ -8,7 +8,7 @@
 //     that corner the same way: nothing opens between neighbours, and a house stays watertight. Two parts:
 //       lean  horizontal, (y - groundY) x L(x, z), L a slow field (wavelength LEAN_WAVE): zero at the ground (grounded), a
 //             few centimetres at the eaves. Slow enough that a wall stays flat to well under the 4 cm a painted window
-//             stands off it (the error over a 10 m wall is about 6 mm).
+//             stands off it (the error over a 10 m wall is about 1.5 cm).
 //       sag   vertical only, G(x, z) ramped in over the first floors: eaves and ridges that are not level, wall tops at
 //             slightly different heights. Moving points up and down never moves them out of a vertical wall.
 //  2. jitterLot(): exposed corners of a lot (both its walls free of a neighbour) pulled a few centimetres inwards, so a
@@ -20,12 +20,12 @@
 export const LOOK = {
   shape: {
     on: 1,
-    lean: 0.006,       // most lean, metres per metre of height (0.006: 6 cm at 10 m)
+    lean: 0.012,       // most lean, metres per metre of height (0.012: 12 cm at 10 m)
     leanWave: 55,      // metres; the lean field's wavelength
-    sag: 0.11,         // most vertical offset at the top, metres
-    sagWave: 9,        // metres; the sag field's wavelength (about one house: each eave tilts its own way)
+    sag: 0.24,         // most vertical offset at the top, metres
+    sagWave: 8,        // metres; the sag field's wavelength (about one house: each eave tilts its own way)
     sagRamp: 7,        // metres above the ground over which the sag comes in (the ground floor stays level at its foot)
-    corner: 0.22,      // most pull of an exposed corner, metres
+    corner: 0.35,      // most pull of an exposed corner, metres
     overhang: 0.35,    // eave overhang varies from 1 - this share to 1.12
     openings: 1,       // 1: windows vary in size and height
   },
@@ -187,8 +187,8 @@ export const overK = (seed, edge) => (S().on ? 1 - S().overhang + hash01(seed ??
 export function openingJitter(x, y, z, w, h) {
   if (!S().on || !S().openings) return [0, 0, 0];
   return [
-    (hash01(x, z, 13 + Math.round(y)) * 2 - 1) * 0.06 * w,
-    (hash01(x, z, 17 + Math.round(y)) * 2 - 1) * 0.07 * h,
-    (hash01(x, z, 19 + Math.round(y)) * 2 - 1) * 0.06,
+    (hash01(x, z, 13 + Math.round(y)) * 2 - 1) * 0.09 * w,
+    (hash01(x, z, 17 + Math.round(y)) * 2 - 1) * 0.1 * h,
+    (hash01(x, z, 19 + Math.round(y)) * 2 - 1) * 0.1,
   ];
 }
