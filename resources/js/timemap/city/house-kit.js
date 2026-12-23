@@ -273,6 +273,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [], bushA: [], bushB: [], smallTree: [] };
   let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
+  const randE = seeded((((lot.seed ?? 1) >>> 0) ^ 0x2be7) >>> 0);     // the pen's strokes under the eaves (near only)
   const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
   const randW = seeded((((lot.seed ?? 1) >>> 0) ^ 0x3a7e5) >>> 0);    // step 8: the wares' glaze and the shop shelves (near only)
   const randA = seeded((((lot.seed ?? 1) >>> 0) ^ 0xa3e1) >>> 0);     // step 8: which awnings are hung (both levels)
@@ -853,7 +854,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const b = poly[(i + 1) % n];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const par = Math.abs(((b[0] - a[0]) * eu[0] + (b[1] - a[1]) * eu[1]) / l);
-    return { exp: shared.has(i) ? false : i === street ? 'eave' : 'side', kind: i === street ? 'street' : par > 0.7 ? 'back' : 'side', tight: tight.has(i), len: l };
+    return { low: shared.has(i) && lot.lower?.[i] < floors, exp: shared.has(i) ? false : i === street ? 'eave' : 'side', kind: i === street ? 'street' : par > 0.7 ? 'back' : 'side', tight: tight.has(i), len: l };
   });
   // A lot of four corners carries the frame exactly: (u, v) is stretched over it corner to corner, so a roof
   // built in the frame (a ring round a court, a terrace) ends on the lot's own walls and not on its rectangle.
@@ -954,7 +955,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // a lot with a reflex corner is roofed in convex parts cut along the corner's bisector, the valley (roof-plan.js)
     for (const part of splitConvex(ring, { valley: true })) {
       const pe = part.src.map((k) => (k < 0 ? { eave: false, over: 0, exp: false, cut: true }
-        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : (isEave(inf[k]) ? OVERHANG : VERGE) * overK(lot.seed, k), exp: inf[k].exp }));
+        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : (isEave(inf[k]) ? OVERHANG : VERGE) * overK(lot.seed, k), exp: inf[k].exp, low: inf[k].low }));
       if (!pe.some((e) => e.eave)) {
         // a part with no eave of its own (the inner arm of an L): its longest edge that is not a cut carries one
         let best = -1, bl = 0;
@@ -1007,6 +1008,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
               // along a party wall or a cut: no tile ends. Near, a gable over a party wall still gets its pen line:
               // the neighbour hides it where it is taller, and where it is lower the gable no longer shows as a
               // pale wedge with no edge between two roofs (step 5)
+              // look2/roofs: near, an eave over a lower neighbour (lot.lower) shows too, and ended in a bare cut edge
+              if (detail && !e.cut && mine(p.label) && e.low) eaveEdge(a, b, inner, 'side', t);
               if (detail && !e.cut && !mine(p.label) && !e.eave && Math.abs(a[1] - b[1]) > 0.3) ink(a, b, 'ridge');
               continue;
             }
@@ -1026,7 +1029,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           } else if (+p.label.slice(1) > f.edge) {
             const level = Math.abs(a[1] - b[1]) < 0.05;            // a ridge; else a hip
             const lift = detail && level ? RIDGE_R * 0.8 : 0;
-            ink([a[0], a[1] + lift, a[2]], [b[0], b[1] + lift, b[2]], 'ridge');
+            if (!detail) ink([a[0], a[1] + lift, a[2]], [b[0], b[1] + lift, b[2]], 'ridge');   // look2/roofs: near, the covers carry their own two pen lines (roof-look.js); a ruled one along their crown read as a model's edge
             covers(a, b, level ? RIDGE_R : COVER_R);
           }
         }
@@ -1126,7 +1129,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       const A = outC(i), B = outC(j);
       slope(A, B, cM[j], cM[i], i % 2 ? tileB : tileA);
       slope(cE[j], cE[i], cM[i], cM[j], i % 2 ? tileA : tileB);
-      ink(cM[i], cM[j], 'ridge');
+      if (!detail) ink(cM[i], cM[j], 'ridge');
       eaveEdge(A, B, cM[i], e, i % 2 ? tileB : tileA);
       eaveEdge(cE[j], cE[i], cM[i], 'side', i % 2 ? tileA : tileB);
       covers(cM[i], cM[j], RIDGE_R);

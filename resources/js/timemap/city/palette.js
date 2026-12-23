@@ -31,7 +31,7 @@ export const INK = '#3a2a1e';   // a shade darker than Astra's sepia: the target
 export const PLASTER = ['#fbf0d9', '#f8e9cb', '#f8e8c8', '#fcf3e0', '#f6e4c0', '#f9ecd2', '#fbf1dc', '#f7e6c5'];
 /** About one house in eight has an ochre or faded pink finish (pale, as everything in the target is). */
 export const PLASTER_RARE = ['#f2d7a8', '#efcaa8'];
-export const ROOF = ['#eeaa7f', '#e9a174', '#f0b086', '#e3976c', '#f2b48b'];   // warm terracotta (target lit tiles #d98a5f-#e8a275 once the tile strokes are in)
+export const ROOF = ['#f3b68a', '#efac7e', '#f6bf95', '#e9a274', '#f4b98c'];   // look2/roofs: the target's warm orange terracotta (its lit tiles sample #f5b686-#f8c19a, the burnt ones #e1a97e); drawn as they are, without the paper lift that turned them pink
 export const STONE = '#faebd3';          // travertine
 export const SAND = '#e6c88e';           // arena floor
 export const PAVING = '#fbf3e6';         // near-white paving of the target (step 8: a touch warmer, the target's #f8ede4-#fbf2e8)

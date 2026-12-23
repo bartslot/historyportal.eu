@@ -1,7 +1,7 @@
 import { lotMetrics, seeded, PARTY_OVER } from './house-kit.js';
 import { MAT } from './wash-material.js';
 import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
-import { slopeFrame, placeEaveUnits } from './pieces/roofs.js';
+import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { placeBalcony } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { detailOf } from './detail-marks.js';
@@ -409,7 +409,10 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
               if (roof.brackets && near && o > 0.3) for (let u = 0.4, y = Math.min(p[1], q[1]) - 0.13, oj = lotE === street ? off : 0; u < w.len - 0.3; u += 0.9) { place(pieces.box, w.at(u, y, oj + o * 0.42), w.dir.map((v) => v * 0.13), [0, 0.16, 0], w.out.map((v) => v * o * 0.8), ink3(roof.brackets)); S.ink(w.at(u, y - 0.08, oj), w.at(u, y - 0.08, oj + o * 0.8), 'fine'); }
               if (o > 0.3) { const y = Math.min(p[1], q[1]) - 0.03, oj = lotE === street ? off : 0; S.quad(w.at(0, y, oj), w.at(w.len, y, oj), w.at(w.len, y, oj + o), w.at(0, y, oj + o), [0, -1, 0], dim('#b08a63', 0.9), 1, MAT.timber); if (near) for (let s = 0.4; s < w.len; s += 0.9) S.ink(w.at(s, y - 0.02, oj), w.at(s, y - 0.02, oj + o), 'fine'); }
             }
-          } else if (k < pts.length) S.ink(p, q, 'ridge');
+          } else if (near) {
+            // near, a ridge or a hip is a run of cover tiles, each its own piece, with the pen down both its sides (roof-look.js)
+            if (+l.slice(1) > face.edge) placeImbrexRun(pieces.imbrex, p, q, tf, Math.abs(p[1] - q[1]) < 0.05 ? RIDGE_R : COVER_R);
+          } else S.ink(p, q, 'ridge');
         });
       }
     }
