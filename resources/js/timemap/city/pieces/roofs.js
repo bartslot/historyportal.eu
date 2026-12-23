@@ -39,7 +39,7 @@ export function eaveUnitGeometry() {
   for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 3 ? 0.3 : 0.38], [[0, RUV_Q], [0, RUV_Q], [0, RUV_Q]]);
   // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
-  s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.6);
+  s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.92);
   return s.finish();
 }
 

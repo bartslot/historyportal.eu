@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
-import { ROOF_EAVE_FN, ROOF_FINISH, roofField, roofFn } from './roof-look.js';
+import { ROOF_FINISH, roofField, roofFn } from './roof-look.js';
 import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
@@ -204,7 +204,6 @@ const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
 const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
 const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 ${roofFn({ tileW: TILE_W, course: FIELD_COURSE, coverCourse: TILE_COURSE })}
-${ROOF_EAVE_FN}
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
 

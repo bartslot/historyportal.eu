@@ -248,7 +248,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   if (lot.monument) plaster.set(STONE).lerp(new THREE.Color(PLASTER[0]), 0.4);
   const wallCol = type === 'warehouse' && brickBase ? brick : plaster;
   const baseCol = brickBase ? brick : plaster;                 // the ground floor of the street wall
-  const bandCol = wallCol.clone().multiplyScalar(0.76), bandSoft = wallCol.clone().multiplyScalar(0.88);   // under the eaves: deep, then softer
+  const bandCol = wallCol.clone().multiplyScalar(0.88);   // the shade under a far eave (near, the pen draws it)
   const reveal = baseCol.clone().multiplyScalar(0.88);
   const soffit = baseCol.clone().multiplyScalar(0.74);
   const course = plaster.clone().multiplyScalar(1.05);
@@ -271,6 +271,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   };
   const pieces = { eave: [], imbrex: [], antefix: [], box: [], amphora: [], dolium: [], bowl: [], bushA: [], bushB: [], smallTree: [] };
   let tris = 0, windowCount = 0, shutterCount = 0, fittings = 0, sills = 0, leafBoxes = 0;
+  const randE = seeded((((lot.seed ?? 1) >>> 0) ^ 0x2be7) >>> 0);     // the pen's strokes under the eaves (near only)
   const randP = seeded((((lot.seed ?? 1) >>> 0) ^ 0x51f15e) >>> 0);   // shop fittings: their own stream too
   const randW = seeded((((lot.seed ?? 1) >>> 0) ^ 0x3a7e5) >>> 0);    // step 8: the wares' glaze and the shop shelves (near only)
   const randA = seeded((((lot.seed ?? 1) >>> 0) ^ 0xa3e1) >>> 0);     // step 8: which awnings are hung (both levels)
@@ -362,12 +363,14 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   const eaveBand = (w) => {
     const top = eaveY - 0.05;
     if (!detail) { rect(w, 0, w.len, eaveY - BAND, top, bandCol, 0, w.sh, MAT.band); return; }
-    // look2/roofs: near, the wall itself runs up to the eave and the shadow is a strip laid over it, of which the wash
-    // (roof-look.js) keeps only its ragged-edged tone and the pen's strokes (ruv: metres along the wall, metres under the eave)
+    // look2/roofs: near, the wall itself runs up to the eave and the shadow is the pen's: slanted strokes, each its own
+    // length, a run of them longer here and shorter there, the odd one left out (it was a grey strip ruled across the wall)
     rect(w, 0, w.len, eaveY - BAND, top, wallCol, 0, w.sh);
-    const a = w.at(0, eaveY - BAND, 0.07), b = w.at(w.len, eaveY - BAND, 0.07), c = w.at(w.len, top, 0.07), d = w.at(0, top, 0.07);
-    tri(a, b, c, w.out, wallCol, w.sh, MAT.band, [[0, BAND], [w.len, BAND], [w.len, 0.05]]);
-    tri(a, c, d, w.out, wallCol, w.sh, MAT.band, [[0, BAND], [w.len, 0.05], [0, 0.05]]);
+    if (!wantEaves) return;
+    for (let s = 0.25, run = randE() * 9; s < w.len - 0.15; s += 0.2 + 0.13 * randE()) {
+      const h = 0.22 + 0.16 * (1 + Math.sin(s * 0.9 + run)) + 0.24 * randE();
+      if (randE() > 0.1) ink(w.at(s, eaveY - 0.14, 0.03), w.at(Math.max(0.05, s - h * 0.5), eaveY - 0.14 - h, 0.03), 'hair');
+    }
   };
   // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
   // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.

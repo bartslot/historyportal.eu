@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { MAT } from './wash-material.js';
 import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
@@ -25,6 +26,9 @@ import { slopeFrame } from './pieces/roofs.js';
 
 const DARK = '#8a6f58';
 const TAU = Math.PI * 2;
+// what a cap is covered with, read off its colour: terracotta tiles, or slate (roof-look.js pens both)
+const clay = (c) => { const k = new THREE.Color(c); return k.g < k.r * 0.6; };
+const slate = (c) => { const k = new THREE.Color(c); return k.b > k.r * 1.1; };
 
 export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0, 0], detail = 1 } = {}) {
   const S = createSolid(groundY, { podium, deep, skirt: mon.skirt ?? 1.5 });
@@ -176,7 +180,10 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         const q = half ? j + 1 : (j + 1) % n, a = rings[i][j], b = rings[i][q], c = rings[i + 1][q], d = rings[i + 1][j];
         const hint = [(a[0] + b[0]) / 2 - ctr[0], (pr[i][1] + 0.01) * 0.6, (a[2] + b[2]) / 2 - ctr[2]];
         const col = o.stripe && j % 2 ? o.stripe : o.c;
-        S.quad(a, b, c, d, hint, col, 0, MAT.stone);
+        if (clay(col)) {   // look2/roofs: a tiled dome (Florence) is penned tile by tile, as every roof
+          const fr = slopeFrame(a, b, [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2, (c[2] + d[2]) / 2]), up = pr[i][1] * 1.2;
+          S.fan([a, b, c, d], hint, col, 0, MAT.roof, [a, b, c, d].map((p) => { const t = fr.uv(p); return [t[0] + j * fr.len, t[1] + up]; }));
+        } else S.quad(a, b, c, d, hint, col, 0, MAT.stone);
       }
       const ribs = o.ribs ?? (detail ? 8 : 6);
       for (let r = 0; r < ribs; r++) { const j = Math.round((r * N) / ribs) % (half ? N + 1 : n); for (let i = 0; i < m; i++) S.ink(rings[i][j], rings[i + 1][j], o.ribs ? 'corner' : 'fine'); }
@@ -191,7 +198,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     },
     cone(o) {
       const n = o.n ?? 12, lo = circle(o.a, o.b, o.r, n).map((p) => P(p[0], p[1], o.y0)), t = P(o.a, o.b, o.y0 + o.h), c0 = P(o.a, o.b, o.y0);
-      for (let i = 0; i < n; i++) { const a = lo[i], b = lo[(i + 1) % n]; S.tri(a, b, t, [(a[0] + b[0]) / 2 - c0[0], 0.3 * o.r, (a[2] + b[2]) / 2 - c0[2]], o.c, 0, MAT.stone); S.ink(a, b, 'side'); if (n <= 8 || i % 3 === 0) S.ink(a, t, 'fine'); }
+      for (let i = 0; i < n; i++) { const a = lo[i], b = lo[(i + 1) % n]; const hint = [(a[0] + b[0]) / 2 - c0[0], 0.3 * o.r, (a[2] + b[2]) / 2 - c0[2]];
+        if (o.r > 2 && (clay(o.c) || slate(o.c))) { const fr = slopeFrame(a, b, t); S.fan([a, b, t], hint, o.c, 0, MAT.roof, [a, b, t].map((p) => { const q = fr.uv(p); return [q[0] + i * fr.len, q[1]]; })); }   // look2/roofs: a tower's cap in tile or slate
+        else S.tri(a, b, t, hint, o.c, 0, MAT.stone); S.ink(a, b, 'side'); if (n <= 8 || i % 3 === 0) S.ink(a, t, 'fine'); }
     },
     arcade(o) {
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, d = (o.d ?? 1.2) / 2;
