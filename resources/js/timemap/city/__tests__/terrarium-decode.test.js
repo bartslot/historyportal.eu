@@ -102,4 +102,19 @@ describe('the spike guard (defence in depth)', () => {
     expect(worst).toBeLessThan(12);
     expect(worstLow).toBeLessThan(20);
   }, 60000);
+
+  it('the Via Appia has heights of its own at zoom 14, and past the close patch the next coarser zoom stands in', async () => {
+    const bbox = [12.47, 41.80, 12.60, 41.92];
+    const dem = await loadDemSampler(FILE, bbox, 14, 8, { source: new FileSource(FILE), decode: (bytes, at) => decodeTerrarium(bytes, { ...at, wasm }) });
+    // the tomb of Caecilia Metella (about 54 m) and Casal Rotondo, at the sixth mile, on the patch since 2026-12-23
+    const metella = dem(12.5208737, 41.8521846), rotondo = dem(12.5557045, 41.8211042);
+    expect(metella).toBeGreaterThan(48);
+    expect(metella).toBeLessThan(62);
+    expect(rotondo).not.toBeNull();
+    // beyond the patch (12.62 E): zoom 14 knows nothing, .coarser answers from the zoom 12 tiles, which the map drapes there
+    const off = [12.598, 41.83];
+    expect(dem(...off)).toBeNull();
+    expect(dem.coarser(...off)).toBeGreaterThan(20);
+    expect(dem.coarser(12.5208737, 41.8521846)).toBe(metella);
+  }, 60000);
 });

@@ -611,8 +611,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const prebuild = (st) => {
     if (st.group || st.steps || !st.dem) return;
     const base = st.dem(...st.data.origin) ?? 0;
+    // where the archive's top zoom has no tile, the next coarser zoom's height (dem-sampler.js coarser), not the origin's;
+    // the roofs beyond the plan (groundFar) keep st.dem itself, whose null there ends them
+    const at = st.dem.coarser ?? st.dem;
     const groundAt = (lng, lat) => {
-      const h = st.dem(lng, lat);
+      const h = at(lng, lat);
       if (st.data.style) return h === null ? base : Math.max(0, h);   // its own water is drawn: low land is land
       return h === null || h <= 0.5 ? base : h;
     };
