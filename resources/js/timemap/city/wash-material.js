@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
+import { WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -69,6 +70,7 @@ export const createCityUniforms = () => ({
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
   uFlat: { value: new THREE.Vector2(PAPER_WASH.lift, PAPER_WASH.sat) },   // the flat look: light let through the pigment, and how much colour it keeps
+  uWashLook: { value: washLookUniform() },          // look/wash: the hand-laid wash (wash-look.js WASH_LOOK)
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -177,6 +179,7 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+${WASH_LOOK_FN}
 // ---- the relief of a near roof ----------------------------------------------------------------------------
 // Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
 // ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
@@ -680,6 +683,7 @@ void main() {
     col = mix(col, clamp(deeper, 0.0, 1.0), psee * POOL_DEEP * smoothstep(0.04, 0.3, -pn) * 4.0);
   }
 
+${WASH_LOOK_MAIN}
   // Bart 12-21, "the preferred flat look": a transparent wash on white paper. The colour loses a little of its strength and
   // the paper shows through the lights (not the pen and the deep shade: a dark stays a dark), so the town reads as the
   // target's pale cream and peach instead of a rendered beige and brick.
@@ -707,6 +711,7 @@ void main() {
  *   (the near ring draws it in detail instead).
  */
 export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
+  uniforms.uWashLook ??= { value: washLookUniform() };
   const m = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: VERT,

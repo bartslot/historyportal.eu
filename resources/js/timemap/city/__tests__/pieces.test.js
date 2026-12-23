@@ -136,6 +136,9 @@ describe('house detail levels', () => {
       } else if (h.mats[i] === MAT.window) {
         // step 7: a painted window carries 0..1 across and up it (the wash paints its frame from that)
         expect(u >= 0 && u <= 1 && v >= 0 && v <= 1).toBe(true);
+      } else if ((h.mats[i] === MAT.plaster || h.mats[i] === MAT.stone) && Math.abs(h.normals[i * 3 + 1]) < 0.3) {
+        // look/wash: an upright wall carries metres from its face's left end and to its right end (wash-look.js wallRuv)
+        expect((u === 0 && v === 0) || (u >= -1e-6 && v >= -1e-6 && u + v > 0.04)).toBe(true);
       } else expect(u === 0 && v === 0).toBe(true);
     }
     expect(roofs).toBeGreaterThanOrEqual(12);
