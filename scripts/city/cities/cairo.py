@@ -38,9 +38,10 @@ C.mark("al-Nasir Muhammad's madrasa", (nx, ny), sb, nas, 43, c=WARM, on='low')
 C.mark('Madrasa of al-Salih', (ax + 6, ay), sb, court_palace(60, 44, 14, 2, 1, 9, STONE, 'step', dict(w=1.5, h=4, step=5, y=7, shape='pointed')) + minaret(37, 7, PALE, 0, -20, 'square') + [dict(t='box', a=36, b=-16, la=12, lb=12, y0=0, y1=13), dict(t='dome', a=36, b=-16, r=5.6, y0=13, h=8, n=12, m=5, shape='pointed', ribs=6, c=PALE, finial=1.5)], 37, c=STONE, on='low')
 
 # ---- the great courts
-def mosque(name, find, h, mins, L=None, W=None, b=None, c=STONE, dome=None):
+def mosque(name, find, h, mins, L=None, W=None, b=None, c=STONE, dome=None, at=None):
+    # at: lng, lat of a building the open data has without a name
     try:
-        (x, y), l0, w0, b0 = C.find(find)
+        (x, y), l0, w0, b0 = (C.m(*at), L, W, b) if at else C.find(find)
     except SystemExit as e:
         print(e)
         return None
@@ -85,7 +86,7 @@ cx, cy = C.m(31.26120, 30.02980)
 ring = [(-190, -60), (-150, 90), (-60, 150), (70, 175), (190, 120), (235, 20), (170, -90), (40, -130), (-90, -150)]
 for k, (p, q) in enumerate(zip(ring, ring[1:] + ring[:1])):
     C.wall_line(f'Citadel wall {k + 1}', LineString([(cx + p[0], cy + p[1]), (cx + q[0], cy + q[1])]), 13, 6, dict(every=52, size=15, h=19, round=True, n=10), 'square', seg=260, c=STONE)
-mosque('Mosque of al-Nasir in the Citadel', 'مسجد الناصر محمد|Nasir Mu?hammad.*(Mosque|Citadel)|الناصر محمد بن قلاوون بالقلعة', 11, lambda L, W: [minaret(34, 6, PALE, -L / 2 + 4, 4), minaret(33, 6, PALE, L / 2 - 6, W / 2 - 4)], L=63, W=57, b=131, dome=(7.5, GREEN))
+mosque('Mosque of al-Nasir in the Citadel', 'مسجد الناصر محمد|Nasir Mu?hammad.*(Mosque|Citadel)|الناصر محمد بن قلاوون بالقلعة', 11, lambda L, W: [minaret(34, 6, PALE, -L / 2 + 4, 4), minaret(33, 6, PALE, L / 2 - 6, W / 2 - 4)], L=63, W=57, b=131, dome=(7.5, GREEN), at=(31.26071, 30.02933))
 C.mark('Great Iwan of the Citadel', (cx - 60, cy - 15), 20, [dict(t='arcade', a0=-18, b0=17, a1=18, b1=17, y0=0, y1=17, bays=5, d=2, shape='pointed'), dict(t='box', la=36, lb=32, y0=0, y1=17, merlon='step', win=dict(w=2.4, h=7, step=7, y=3, shape='pointed')), dict(t='cyl', r=12.4, n=16, y0=17, y1=22, c=PALE, win=dict(w=1.4, h=2.8, step=9, y=18)), dict(t='dome', r=12.6, y0=22, h=14, n=18, m=6, shape='pointed', ribs=9, c=GREEN, finial=3)], 36, c=STONE, on='low')
 C.mark('Striped palace', (cx - 120, cy - 60), 20, [dict(t='box', la=50, lb=34, y0=0, y1=20, bands=dict(step=2.4, h=1.1, c='#d9a883'), merlon='step', win=dict(w=2, h=4, step=6, y=[5, 12], shape='pointed'))], 21, c=PALE, on='low')
 
