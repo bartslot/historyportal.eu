@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+
+// Look army round 1, "ink": the hand-drawn pen over the city's ruled edges (ink-lines.js).
+// SketchUp draws every box edge with one even, ruler-straight line. A History Lines inker does not:
+//   1. weight follows meaning: a firm silhouette (eaves, a roof's outer edges), a lighter crease (corners, ridges)
+//      and a fine interior line (window frames, joints, courses), which is dropped first as the street recedes;
+//   2. at a corner the pen runs a little past the meeting point or stops just short of it;
+//   3. on a wall the sun lights, the line loses itself for a stretch (the eye fills it in), most on the fine lines;
+//   4. the density falls off with distance: the far town is wash with only a few accents left.
+// The classes are read from the edge's weight (palette.js INK_WEIGHTS): >= 1.25 silhouette, 0.85-1.25 crease, below interior.
+// Everything is laid along the edge by the edge's own seed, so a stroke holds still as the eye moves.
+// LOOK_INK is the switch for the merge: on 0 is the pen as it was; each lever can be tuned or turned off alone.
+
+/** The hand-drawn pen's levers. on: 0 turns the whole effect off. */
+export const LOOK_INK = {
+  on: 1,
+  weight: 1,     // the silhouette / crease / interior hierarchy (1 = as tuned, 0 = INK_WEIGHTS as they are)
+  corners: 1,    // overshoot and stop-short at the ends of a stroke
+  lost: 1,       // lost edges on the sunlit walls
+  thin: 1,       // fewer lines with distance
+};
+
+// the preview's before/after: ?inkHand=0 draws the pen as it was (look-test tooling only; nothing in the app sets it)
+if (typeof location !== 'undefined' && /[?&]inkHand=0\b/.test(location.search)) LOOK_INK.on = 0;
+// ... and ?inkHand=weight,corners,lost,thin sets each lever (look-test tuning)
+if (typeof location !== 'undefined') {
+  const m = /[?&]inkHand=([\d.]+),([\d.]+),([\d.]+),([\d.]+)/.exec(location.search);
+  if (m) Object.assign(LOOK_INK, { weight: +m[1], corners: +m[2], lost: +m[3], thin: +m[4] });
+}
+
+/** The uniform the ink material reads: x weight, y corners, z lost, w thin (all 0 when LOOK_INK.on is 0). */
+export const inkHandValue = (L = LOOK_INK) => (L.on ? [L.weight, L.corners, L.lost, L.thin] : [0, 0, 0, 0]);
+
+/** One uniform shared by every ink material, so the pen can be tuned (or turned off) live: x weight, y corners, z lost, w thin. */
+export const INK_HAND_UNIFORM = { value: new THREE.Vector4(...inkHandValue()) };
+if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]lookTest\b/.test(location.search)) window.__inkHand = INK_HAND_UNIFORM;
+
+/** Vertex-shader chunk: declarations. Needs uSunDir and uEye (wash-material.js createCityUniforms). */
+export const HAND_VERT_DECL = /* glsl */`
+uniform vec4 uInkHand;
+uniform vec3 uSunDir;
+uniform vec3 uEye;
+varying vec2 vHandSa;    // the stroke's true start on the screen, pixels from the middle of the drawing buffer
+varying vec2 vHandDir;   // its direction on the screen
+varying vec3 vHandEnds;  // where the pen comes down and lifts, pixels along from the start; z: the true length
+varying vec3 vHandLost;  // a stretch of the stroke lost in the light: centre (0..1), half-width (0..1), how much
+float handHash(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
+`;
+
+/**
+ * Vertex-shader chunk, run once the screen ends (sa, sb, len, dir), the pen's width and the seed are known.
+ * It returns through: width (scaled), handExtA / handExtB (pixels the stroke reaches past each end, its cap included;
+ * under 0 it stops short), handKeep (0..1 alpha).
+ */
+export const HAND_VERT_MAIN = /* glsl */`
+  float handKeep = 1.0;
+  float handExtA = 0.0, handExtB = 0.0;
+  vHandSa = sa; vHandDir = dir; vHandEnds = vec3(0.0, len, len); vHandLost = vec3(0.5, 0.0, 0.0);
+  if (dot(uInkHand, vec4(1.0)) > 0.0) {
+    float hs = vSeed * 113.0 + 7.0;
+    float r1 = handHash(hs), r2 = handHash(hs + 1.7), r3 = handHash(hs + 3.1), r4 = handHash(hs + 5.3), r5 = handHash(hs + 8.9), r6 = handHash(hs + 12.7);
+    float sil = step(1.25, aWeight);
+    float crease = step(0.85, aWeight) * (1.0 - sil);
+    float inner = 1.0 - sil - crease;
+    float dm = uMPerW > 0.0 ? 0.5 * (a.w + b.w) * uMPerW : 0.0;   // metres to the stroke's middle (the same for its four corners)
+    // 1. weight follows meaning: the outline firmer, the crease and the interior lighter
+    width *= mix(1.0, sil * 1.15 + crease * 0.88 + inner * 0.94, uInkHand.x);
+    // 4. density falls with distance: the interior goes first (from 80 m), then most creases (from 220 m), then some of
+    //    the outline (from 500 m); each stroke has its own threshold, and fades out over a short band rather than popping
+    if (uMPerW > 0.0) {
+      float dropI = smoothstep(80.0, 240.0, dm);
+      float dropC = 0.6 * smoothstep(220.0, 700.0, dm);
+      float dropS = (aWeight >= 1.7 ? 0.2 : 0.5) * smoothstep(500.0, 1400.0, dm);   // the eaves and the landmarks' outline stay longest
+      float drop = inner * dropI + crease * dropC + sil * dropS;
+      handKeep = mix(1.0, smoothstep(drop - 0.12, drop + 0.12, r1), uInkHand.w);
+      // the accents that stay are a touch firmer, as the inker's few far strokes are
+      width *= mix(1.0, 1.0 + 0.15 * crease * dropC, uInkHand.w);
+    }
+    // 2. at the ends: on about 40 % of the strokes the pen runs past the corner (up to 4 px near, the outline most), on
+    //    about 30 % it stops short of it (up to 3 px), the rest meet; nearer the eye, the bigger the gesture
+    float nearG = uMPerW > 0.0 ? 1.0 - smoothstep(40.0, 400.0, dm) : 0.0;
+    float g = uInkHand.y * mix(0.35, 1.0, nearG) * smoothstep(20.0, 70.0, len) * (1.0 - 0.7 * inner);   // short strokes (a window's frame) meet
+    float overMax = mix(1.6, 4.2, sil) + 1.2 * crease;
+    // (measured from the pen's round cap, half its width past the corner, where a meeting stroke ends)
+    handExtA = 0.5 * width + g * (r2 < 0.4 ? overMax * (0.4 + 0.6 * r3) : (r2 > 0.7 ? -mix(1.5, 3.5, r3) - 0.5 * width : 0.0));
+    handExtB = 0.5 * width + g * (r4 < 0.4 ? overMax * (0.4 + 0.6 * r5) : (r4 > 0.7 ? -mix(1.5, 3.5, r5) - 0.5 * width : 0.0));
+    handExtA = max(handExtA, -0.2 * len); handExtB = max(handExtB, -0.2 * len);
+    vHandEnds = vec3(-handExtA, len + handExtB, len);
+    // 3. lost in the light: a level stroke on a wall that faces both the eye and the sun (the wall's normal is the edge's
+    //    level perpendicular, turned to the eye), and on some of the uprights a stretch, as the pen lifts in the highlights
+    vec3 ew = s1 - s0;
+    float lenW = length(ew);
+    float level = lenW > 1e-3 ? 1.0 - smoothstep(0.35, 0.7, abs(ew.y) / lenW) : 0.0;
+    vec2 nx = lenW > 1e-3 ? normalize(vec2(-ew.z, ew.x) + 1e-6) : vec2(0.0, 1.0);
+    vec3 mid = 0.5 * (s0 + s1);
+    if (dot(nx, uEye.xz - mid.xz) < 0.0) nx = -nx;
+    float lit = smoothstep(0.15, 0.65, dot(vec3(nx.x, 0.0, nx.y), normalize(uSunDir)));
+    float upright = 1.0 - level;
+    // how much of a stroke is lost, and how deep: the interior most, the outline least (it only thins)
+    float chance = level * lit * (inner * 0.5 + crease * 0.65 + sil * 0.45) + upright * (inner * 0.35 + crease * 0.3);
+    float on = step(r6 * 0.999, chance) * step(14.0, len) * uInkHand.z;
+    float depth = inner * 0.8 + crease * 0.85 + sil * 0.55;
+    vHandLost = vec3(0.3 + 0.4 * r5, on * mix(0.12, 0.28, r4), on * depth);
+  }
+`;
+
+/** Fragment-shader chunk: declarations. */
+export const HAND_FRAG_DECL = /* glsl */`
+uniform vec4 uInkHand;
+uniform vec2 uResolution;
+varying vec2 vHandSa;
+varying vec2 vHandDir;
+varying vec3 vHandEnds;
+varying vec3 vHandLost;
+`;
+
+/**
+ * Fragment-shader chunk, run before the coverage: from the pixel's place along the stroke (from gl_FragCoord, so it is
+ * true on the screen) it cuts the stroke at the pen's own ends, tapers to them, and loses the lit stretch.
+ * Sets handEndPx (pixels to the nearer end) and handLose (alpha factor).
+ */
+export const HAND_FRAG_MAIN = /* glsl */`
+  float handEndPx = 1e4, handLose = 1.0;
+  if (dot(uInkHand, vec4(1.0)) > 0.0) {
+    float u = dot(gl_FragCoord.xy - 0.5 * uResolution - vHandSa, vHandDir);
+    if (u < vHandEnds.x - 0.5 || u > vHandEnds.y + 0.5) discard;
+    handEndPx = min(u - vHandEnds.x, vHandEnds.y - u);
+    if (vHandLost.z > 0.0) {
+      float tt = u / max(vHandEnds.z, 1.0);
+      float k = 1.0 - smoothstep(vHandLost.y * 0.55, vHandLost.y, abs(tt - vHandLost.x));
+      handLose = 1.0 - vHandLost.z * k;
+    }
+  }
+`;
