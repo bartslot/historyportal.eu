@@ -14,6 +14,164 @@
   "appia": "Via Appia from the Porta Capena to the sixth mile (plan.json appia and tombs). Lanciani covers only its start; beyond, its line and its monuments come from Overture Maps (release 2026-12-16.0; streets and building footprints from OpenStreetMap, ODbL), read by scripts/city/rome_appia_data.py into rome_appia_data.json: the middle of the Viale delle Terme di Caracalla to the Piazzale Numa Pompilio, then the Via di Porta San Sebastiano and the Via Appia Antica, which keep the ancient line, simplified to 1 m. On their OpenStreetMap footprints: the Tomb of Priscilla, the so-called Tomb of Geta, the Tomb of the Servilii, the Tomb of Caecilia Metella (its drum; the square base under it is ours), the tombs of the fourth and fifth miles (M. Servilius Quartus, the so-called Seneca, Hilarus Fuscus, T. Claudius Secundus, the Rabirii, the garlands, the pediment, two brick tombs, two tower cores; the small ones grown back from the road to 3 x 2.5 m), the nymphaeum of the Villa of the Quintilii and Casal Rotondo. On place points only (Meta, BrightQuery; no footprint, sizes ours): the Tomb of the Scipios, the Columbarium of Pomponius Hylas (at the point named \"Columbarium of the Scipios\"), the Tumuli of the Horatii and Curiatii. The Villa of the Quintilii's residence is a block of our size at the middle of its grounds. Where a monument reaches into the road, the road's edge gives way, never the monument. Heights are ours; every other tomb, pine and cypress along it is ours (their forms are those of the road: tower tombs, drums, aediculae, altars, tumuli, pyramids). State of 210: no Aurelian Walls (271-275), so no Porta Appia; the Baths of Caracalla half built (opened 216, their precinct later); the Circus and Tomb of Maxentius (c. 309), the Aqua Antoniniana and the Arch of Drusus over the road (its arch, 212-216) not yet built.",
   "state_210": "Left out because they came later: Arch of Constantine (315), Basilica of Maxentius (308-312). The Domus Aurea lies buried under the Baths of Trajan and is not built. Lanciani's outlines of both are ignored."
  },
+ "circus": {
+  "bearing": 128.2,
+  "a0": -524.0,
+  "half": 76.0,
+  "arena": [
+   [
+    -508.0,
+    37.5
+   ],
+   [
+    -360.0,
+    42.0
+   ],
+   [
+    0.0,
+    43.5
+   ]
+  ],
+  "height": 28.0,
+  "spina": {
+   "a0": -360.0,
+   "a1": -16.0,
+   "b": 7.2,
+   "width": 9.0
+  },
+  "obelisk": {
+   "a": -179.4,
+   "height": 23.7
+  },
+  "gates": 12,
+  "arch": {
+   "width": 17.0,
+   "depth": 15.0,
+   "height": 21.0
+  },
+  "pulvinar": {
+   "a": -214.0,
+   "width": 20.0
+  },
+  "sol": {
+   "a": -150.0,
+   "width": 15.0
+  },
+  "origin": [
+   12.4879567,
+   41.8848044
+  ],
+  "outline": [
+   [
+    12.4835527,
+    41.8882655
+   ],
+   [
+    12.4885273,
+    41.8853401
+   ],
+   [
+    12.4886166,
+    41.8852801
+   ],
+   [
+    12.4886946,
+    41.885212
+   ],
+   [
+    12.48876,
+    41.8851369
+   ],
+   [
+    12.4888116,
+    41.8850562
+   ],
+   [
+    12.4888486,
+    41.8849711
+   ],
+   [
+    12.4888703,
+    41.8848832
+   ],
+   [
+    12.4888765,
+    41.8847939
+   ],
+   [
+    12.4888668,
+    41.8847048
+   ],
+   [
+    12.4888416,
+    41.8846174
+   ],
+   [
+    12.4888013,
+    41.8845332
+   ],
+   [
+    12.4887465,
+    41.8844537
+   ],
+   [
+    12.4886782,
+    41.8843801
+   ],
+   [
+    12.4885976,
+    41.8843138
+   ],
+   [
+    12.488506,
+    41.8842559
+   ],
+   [
+    12.488405,
+    41.8842074
+   ],
+   [
+    12.4882963,
+    41.8841691
+   ],
+   [
+    12.4881818,
+    41.8841417
+   ],
+   [
+    12.4880635,
+    41.8841256
+   ],
+   [
+    12.4879433,
+    41.8841211
+   ],
+   [
+    12.4878234,
+    41.8841283
+   ],
+   [
+    12.4877057,
+    41.8841471
+   ],
+   [
+    12.4875923,
+    41.8841771
+   ],
+   [
+    12.4874852,
+    41.8842179
+   ],
+   [
+    12.4873862,
+    41.8842687
+   ],
+   [
+    12.4824116,
+    41.8871941
+   ]
+  ]
+ },
  "features": [
   {
    "type": "Feature",
@@ -10225,6 +10383,7355 @@
     "coordinates": [
      12.5191706,
      41.8533384
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Circus Maximus",
+    "height_m": 28.0,
+    "build": "circus"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.483553,
+       41.888266
+      ],
+      [
+       12.482412,
+       41.887194
+      ],
+      [
+       12.487386,
+       41.884269
+      ],
+      [
+       12.487485,
+       41.884218
+      ],
+      [
+       12.487592,
+       41.884177
+      ],
+      [
+       12.487706,
+       41.884147
+      ],
+      [
+       12.487823,
+       41.884128
+      ],
+      [
+       12.487943,
+       41.884121
+      ],
+      [
+       12.488064,
+       41.884126
+      ],
+      [
+       12.488182,
+       41.884142
+      ],
+      [
+       12.488296,
+       41.884169
+      ],
+      [
+       12.488405,
+       41.884207
+      ],
+      [
+       12.488506,
+       41.884256
+      ],
+      [
+       12.488598,
+       41.884314
+      ],
+      [
+       12.488678,
+       41.88438
+      ],
+      [
+       12.488746,
+       41.884454
+      ],
+      [
+       12.488801,
+       41.884533
+      ],
+      [
+       12.488842,
+       41.884617
+      ],
+      [
+       12.488867,
+       41.884705
+      ],
+      [
+       12.488876,
+       41.884794
+      ],
+      [
+       12.48887,
+       41.884883
+      ],
+      [
+       12.488849,
+       41.884971
+      ],
+      [
+       12.488812,
+       41.885056
+      ],
+      [
+       12.48876,
+       41.885137
+      ],
+      [
+       12.488695,
+       41.885212
+      ],
+      [
+       12.488617,
+       41.88528
+      ],
+      [
+       12.488527,
+       41.88534
+      ],
+      [
+       12.483553,
+       41.888266
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Domus Flavia",
+    "height_m": 30.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -44.5,
+      "b": 67.0,
+      "la": 113,
+      "lb": 90,
+      "y0": 0,
+      "y1": 1.2,
+      "c": "#f3e2c4",
+      "marks": false
+     },
+     {
+      "t": "box",
+      "a": -71.0,
+      "b": 63.5,
+      "la": 46,
+      "lb": 33,
+      "y0": 1.2,
+      "y1": 26,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 6.5,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 5.0,
+        "step": 6.5,
+        "y": 16.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.4,
+        "h": 5,
+        "step": 7.5,
+        "y": 3,
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -76.0,
+      "b": 92.5,
+      "la": 36,
+      "lb": 21,
+      "y0": 1.2,
+      "y1": 16,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 4.5,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 2,
+       "h": 3.6,
+       "step": 6,
+       "y": 9.5,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": -77.0,
+      "b": 40.5,
+      "la": 34,
+      "lb": 11,
+      "y0": 1.2,
+      "y1": 13,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.6,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 1.6,
+       "h": 2.6,
+       "step": 5,
+       "y": 8.5,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": -19.0,
+      "b": 98.0,
+      "la": 58,
+      "lb": 16,
+      "y0": 1.2,
+      "y1": 11.5,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3.4,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 1.5,
+       "h": 2.4,
+       "step": 4.6,
+       "y": 7,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": -19.0,
+      "b": 32.0,
+      "la": 58,
+      "lb": 16,
+      "y0": 1.2,
+      "y1": 11.5,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3.4,
+      "rc": "#efac7e",
+      "win": {
+       "w": 1.5,
+       "h": 2.4,
+       "step": 4.6,
+       "y": 7,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "flat",
+      "a": -19.0,
+      "b": 65.0,
+      "la": 42,
+      "lb": 34,
+      "y": 1.35,
+      "c": "#cfdcae"
+     },
+     {
+      "t": "cyl",
+      "a": -19,
+      "b": 65,
+      "r": 9,
+      "n": 8,
+      "y0": 1.2,
+      "y1": 1.9,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "cyl",
+      "a": -19,
+      "b": 65,
+      "r": 3,
+      "n": 8,
+      "y0": 1.9,
+      "y1": 2.9,
+      "c": "#cfdcae"
+     },
+     {
+      "t": "cols",
+      "a0": -101,
+      "b0": 22,
+      "a1": -101,
+      "b1": 112,
+      "y0": 1.2,
+      "y1": 9.7,
+      "n": 23,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -98.0,
+      "b": 67.0,
+      "la": 91.0,
+      "lb": 7,
+      "turn": 270.0,
+      "y0": 9.7,
+      "y1": 10.6,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -40,
+      "b0": 48,
+      "a1": -40,
+      "b1": 82,
+      "y0": 1.2,
+      "y1": 9.2,
+      "n": 9,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -43.5,
+      "b": 65.0,
+      "la": 35.0,
+      "lb": 8,
+      "turn": 90.0,
+      "y0": 9.2,
+      "y1": 10.1,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.96,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": 2,
+      "b0": 48,
+      "a1": 2,
+      "b1": 82,
+      "y0": 1.2,
+      "y1": 9.2,
+      "n": 9,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 5.5,
+      "b": 65.0,
+      "la": 35.0,
+      "lb": 8,
+      "turn": 270.0,
+      "y0": 9.2,
+      "y1": 10.1,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.96,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -40,
+      "b0": 82,
+      "a1": 2,
+      "b1": 82,
+      "y0": 1.2,
+      "y1": 9.2,
+      "n": 11,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -19.0,
+      "b": 85.25,
+      "la": 43.0,
+      "lb": 7.5,
+      "turn": 0.0,
+      "y0": 9.2,
+      "y1": 10.1,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.82,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -40,
+      "b0": 48,
+      "a1": 2,
+      "b1": 48,
+      "y0": 1.2,
+      "y1": 9.2,
+      "n": 11,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -19.0,
+      "b": 44.75,
+      "la": 43.0,
+      "lb": 7.5,
+      "turn": 180.0,
+      "y0": 9.2,
+      "y1": 10.1,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.82,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "box",
+      "a": 27.0,
+      "b": 66.5,
+      "la": 34,
+      "lb": 31,
+      "y0": 0,
+      "y1": 22,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 6,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 6,
+        "step": 6.5,
+        "y": 12.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 3.2,
+        "h": 7,
+        "step": 7.5,
+        "y": 2,
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 28.0,
+      "b": 93.0,
+      "la": 32,
+      "lb": 18,
+      "y0": 0,
+      "y1": 8.5,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 3.2,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 2.2,
+       "h": 4,
+       "step": 5.5,
+       "y": 2,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": 28.0,
+      "b": 41.0,
+      "la": 32,
+      "lb": 16,
+      "y0": 0,
+      "y1": 8.5,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 3,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 2.2,
+       "h": 4,
+       "step": 5.5,
+       "y": 2,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4869441,
+     41.8889733
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.487674,
+       41.88906
+      ],
+      [
+       12.486835,
+       41.889605
+      ],
+      [
+       12.485625,
+       41.888576
+      ],
+      [
+       12.486463,
+       41.888032
+      ],
+      [
+       12.487674,
+       41.88906
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Libraries of Apollo",
+    "height_m": 15.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 78.0,
+      "b": 64.25,
+      "la": 40,
+      "lb": 12.5,
+      "y0": 0,
+      "y1": 12,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 1.8,
+       "h": 3.2,
+       "step": 5.5,
+       "y": 7,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": 78.0,
+      "b": 78.25,
+      "la": 40,
+      "lb": 12.5,
+      "y0": 0,
+      "y1": 12,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3,
+      "rc": "#efac7e",
+      "win": {
+       "w": 1.8,
+       "h": 3.2,
+       "step": 5.5,
+       "y": 7,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4858815,
+     41.8882069
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.486057,
+       41.888165
+      ],
+      [
+       12.485784,
+       41.888342
+      ],
+      [
+       12.485433,
+       41.888044
+      ],
+      [
+       12.485707,
+       41.887867
+      ],
+      [
+       12.486057,
+       41.888165
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Domus Augustana",
+    "height_m": 20.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -54.0,
+      "b": -13.0,
+      "la": 12,
+      "lb": 66,
+      "y0": 0,
+      "y1": 10,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": {
+       "w": 1.5,
+       "h": 2.6,
+       "step": 4.6,
+       "y": 5.8,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "box",
+      "a": -22.0,
+      "b": -42.0,
+      "la": 52,
+      "lb": 10,
+      "y0": 0,
+      "y1": 10,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.6,
+      "rc": "#efac7e",
+      "win": {
+       "w": 1.5,
+       "h": 2.6,
+       "step": 4.6,
+       "y": 5.8,
+       "shape": "round",
+       "c": "#8a6f58"
+      }
+     },
+     {
+      "t": "flat",
+      "a": -22.0,
+      "b": -8.0,
+      "la": 48,
+      "lb": 44,
+      "y": 0.25,
+      "c": "#cfdcae"
+     },
+     {
+      "t": "box",
+      "a": -15.0,
+      "b": -7.5,
+      "la": 32,
+      "lb": 26.0,
+      "y0": 0,
+      "y1": 0.7,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "flat",
+      "a": -15.0,
+      "b": -7.5,
+      "la": 30,
+      "lb": 24.0,
+      "y": 0.8,
+      "c": "#a9cbd0"
+     },
+     {
+      "t": "cols",
+      "a0": -46,
+      "b0": -30,
+      "a1": 2,
+      "b1": -30,
+      "y0": 0,
+      "y1": 7.5,
+      "n": 13,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -22.0,
+      "b": -33.25,
+      "la": 49.0,
+      "lb": 7.5,
+      "turn": 180.0,
+      "y0": 7.5,
+      "y1": 8.4,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.82,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -46,
+      "b0": 14,
+      "a1": 2,
+      "b1": 14,
+      "y0": 0,
+      "y1": 7.5,
+      "n": 13,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -22.0,
+      "b": 17.0,
+      "la": 49.0,
+      "lb": 7,
+      "turn": 0.0,
+      "y0": 7.5,
+      "y1": 8.4,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -46,
+      "b0": -30,
+      "a1": -46,
+      "b1": 14,
+      "y0": 0,
+      "y1": 7.5,
+      "n": 12,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -46.75,
+      "b": -8.0,
+      "la": 45.0,
+      "lb": 2.5,
+      "turn": 90.0,
+      "y0": 7.5,
+      "y1": 8.4,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 0.42,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "box",
+      "a": 15.0,
+      "b": -33.5,
+      "la": 22,
+      "lb": 27,
+      "y0": 0,
+      "y1": 13,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 15.0,
+      "b": -7.0,
+      "la": 22,
+      "lb": 26,
+      "y0": 0,
+      "y1": 16,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 4.4,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 15.0,
+      "b": 18.5,
+      "la": 22,
+      "lb": 25,
+      "y0": 0,
+      "y1": 13,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 39.0,
+      "b": -36.5,
+      "la": 26,
+      "lb": 21,
+      "y0": 0,
+      "y1": 12,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 3.6,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 39.0,
+      "b": 21.5,
+      "la": 26,
+      "lb": 19,
+      "y0": 0,
+      "y1": 12,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 3.4,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 39.0,
+      "b": -7.0,
+      "la": 26,
+      "lb": 38,
+      "y0": 0,
+      "y1": 8,
+      "c": "#f3e2c4",
+      "win": {
+       "w": 1.8,
+       "h": 3.2,
+       "step": 5,
+       "y": 2.5,
+       "shape": "round",
+       "c": "#8a6f58"
+      },
+      "merlon": null
+     },
+     {
+      "t": "dome",
+      "a": 39,
+      "b": -7,
+      "r": 8,
+      "y0": 8,
+      "h": 5.5,
+      "n": 16,
+      "c": "#f3e2c4"
+     },
+     {
+      "t": "box",
+      "a": 69.0,
+      "b": -36.0,
+      "la": 34,
+      "lb": 22,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3.6,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 69.0,
+      "b": 21.5,
+      "la": 34,
+      "lb": 19,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3.4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 91.0,
+      "b": -6.5,
+      "la": 18,
+      "lb": 37,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "gableb",
+      "rise": 3.4,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 4.8,
+        "y": 7.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.6,
+        "step": 4.8,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "flat",
+      "a": 67.0,
+      "b": -6.5,
+      "la": 30,
+      "lb": 37,
+      "y": 0.3,
+      "c": "#f4e9d2"
+     },
+     {
+      "t": "box",
+      "a": 68.5,
+      "b": -6.5,
+      "la": 17,
+      "lb": 21,
+      "y0": 0,
+      "y1": 0.8,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "flat",
+      "a": 68.5,
+      "b": -6.5,
+      "la": 15,
+      "lb": 19,
+      "y": 0.95,
+      "c": "#a9cbd0"
+     },
+     {
+      "t": "cols",
+      "a0": 56,
+      "b0": -21,
+      "a1": 56,
+      "b1": 8,
+      "y0": 0,
+      "y1": 7,
+      "n": 9,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 54.0,
+      "b": -6.5,
+      "la": 30.0,
+      "lb": 5,
+      "turn": 90.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.12,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": 78,
+      "b0": -21,
+      "a1": 78,
+      "b1": 8,
+      "y0": 0,
+      "y1": 7,
+      "n": 9,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 80.0,
+      "b": -6.5,
+      "la": 30.0,
+      "lb": 5,
+      "turn": 270.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.12,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": 56,
+      "b0": 8,
+      "a1": 78,
+      "b1": 8,
+      "y0": 0,
+      "y1": 7,
+      "n": 7,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 67.0,
+      "b": 10.0,
+      "la": 23.0,
+      "lb": 5,
+      "turn": 0.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.12,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": 56,
+      "b0": -21,
+      "a1": 78,
+      "b1": -21,
+      "y0": 0,
+      "y1": 7,
+      "n": 7,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 67.0,
+      "b": -23.0,
+      "la": 23.0,
+      "lb": 5,
+      "turn": 180.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.12,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        119.0,
+        -50.0
+       ],
+       [
+        114.53,
+        -43.5
+       ],
+       [
+        100,
+        -43.5
+       ],
+       [
+        100,
+        -50.0
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        114.53,
+        -43.5
+       ],
+       [
+        110.8,
+        -36.56
+       ],
+       [
+        100,
+        -36.56
+       ],
+       [
+        100,
+        -43.5
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        110.8,
+        -36.56
+       ],
+       [
+        107.85,
+        -29.24
+       ],
+       [
+        100,
+        -29.24
+       ],
+       [
+        100,
+        -36.56
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        107.85,
+        -29.24
+       ],
+       [
+        105.72,
+        -21.65
+       ],
+       [
+        100,
+        -21.65
+       ],
+       [
+        100,
+        -29.24
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        105.72,
+        -21.65
+       ],
+       [
+        104.43,
+        -13.87
+       ],
+       [
+        100,
+        -13.87
+       ],
+       [
+        100,
+        -21.65
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        104.43,
+        -13.87
+       ],
+       [
+        104.0,
+        -6.0
+       ],
+       [
+        100,
+        -6.0
+       ],
+       [
+        100,
+        -13.87
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        104.0,
+        -6.0
+       ],
+       [
+        104.43,
+        1.87
+       ],
+       [
+        100,
+        1.87
+       ],
+       [
+        100,
+        -6.0
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        104.43,
+        1.87
+       ],
+       [
+        105.72,
+        9.65
+       ],
+       [
+        100,
+        9.65
+       ],
+       [
+        100,
+        1.87
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        105.72,
+        9.65
+       ],
+       [
+        107.85,
+        17.24
+       ],
+       [
+        100,
+        17.24
+       ],
+       [
+        100,
+        9.65
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        107.85,
+        17.24
+       ],
+       [
+        110.8,
+        24.56
+       ],
+       [
+        100,
+        24.56
+       ],
+       [
+        100,
+        17.24
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        110.8,
+        24.56
+       ],
+       [
+        114.53,
+        31.5
+       ],
+       [
+        100,
+        31.5
+       ],
+       [
+        100,
+        24.56
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        114.53,
+        31.5
+       ],
+       [
+        119.0,
+        38.0
+       ],
+       [
+        100,
+        38.0
+       ],
+       [
+        100,
+        31.5
+       ]
+      ],
+      "y0": 0,
+      "y1": 9.5,
+      "c": "#f9ecd2",
+      "faces": [
+       0
+      ],
+      "roofless": true,
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6.2,
+        "step": 7.4,
+        "y": -9.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 3.2,
+        "h": 5.2,
+        "step": 7.4,
+        "y": -2.2,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 1
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 3.7,
+        "y": 4.8,
+        "shape": "round",
+        "c": "#8a6f58",
+        "n": 2
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 109.5,
+      "b": 41.5,
+      "la": 19,
+      "lb": 7,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2,
+        "h": 4,
+        "step": 5,
+        "y": -8,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3.4,
+        "step": 5,
+        "y": -1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.6,
+        "h": 2.6,
+        "step": 4.5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ],
+      "roof": "gable",
+      "rise": 2,
+      "rc": "#efac7e"
+     },
+     {
+      "t": "box",
+      "a": 109.5,
+      "b": -53.5,
+      "la": 19,
+      "lb": 7,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2,
+        "h": 4,
+        "step": 5,
+        "y": -8,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3.4,
+        "step": 5,
+        "y": -1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.6,
+        "h": 2.6,
+        "step": 4.5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ],
+      "roof": "gable",
+      "rise": 2,
+      "rc": "#efac7e"
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4870248,
+     41.8880851
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.487936,
+       41.888341
+      ],
+      [
+       12.487312,
+       41.888746
+      ],
+      [
+       12.486702,
+       41.888378
+      ],
+      [
+       12.48593,
+       41.887722
+      ],
+      [
+       12.485802,
+       41.887805
+      ],
+      [
+       12.485643,
+       41.887669
+      ],
+      [
+       12.485711,
+       41.887625
+      ],
+      [
+       12.48624,
+       41.887473
+      ],
+      [
+       12.486505,
+       41.88711
+      ],
+      [
+       12.486582,
+       41.887059
+      ],
+      [
+       12.486659,
+       41.887248
+      ],
+      [
+       12.487005,
+       41.887549
+      ],
+      [
+       12.487936,
+       41.888341
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Stadium of the palace",
+    "height_m": 27.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 16.0,
+      "b": -53.5,
+      "la": 144,
+      "lb": 7,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "lean",
+      "rise": 1.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 4.4,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.0,
+        "step": 4.4,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 16.0,
+      "b": -94.5,
+      "la": 144,
+      "lb": 7,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 1.6,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 4.4,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.0,
+        "step": 4.4,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -52.0,
+      "b": -74.0,
+      "la": 8,
+      "lb": 34,
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "roof": "gableb",
+      "rise": 1.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 4.4,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.0,
+        "h": 3.0,
+        "step": 4.4,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "flat",
+      "a": 20.0,
+      "b": -74.0,
+      "la": 136,
+      "lb": 34,
+      "y": 0.25,
+      "c": "#cfdcae"
+     },
+     {
+      "t": "box",
+      "a": -37.0,
+      "b": -74.0,
+      "la": 6,
+      "lb": 12,
+      "y0": 0,
+      "y1": 0.9,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "box",
+      "a": 79.0,
+      "b": -74.0,
+      "la": 6,
+      "lb": 12,
+      "y0": 0,
+      "y1": 0.9,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "flat",
+      "a": -37.0,
+      "b": -74.0,
+      "la": 4,
+      "lb": 10,
+      "y": 1.0,
+      "c": "#a9cbd0"
+     },
+     {
+      "t": "flat",
+      "a": 79.0,
+      "b": -74.0,
+      "la": 4,
+      "lb": 10,
+      "y": 1.0,
+      "c": "#a9cbd0"
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        88.0,
+        -50.0
+       ],
+       [
+        98.32,
+        -53.22
+       ],
+       [
+        95.31,
+        -59.28
+       ],
+       [
+        88.0,
+        -57.0
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        98.32,
+        -53.22
+       ],
+       [
+        105.87,
+        -62.0
+       ],
+       [
+        100.66,
+        -65.5
+       ],
+       [
+        95.31,
+        -59.28
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        105.87,
+        -62.0
+       ],
+       [
+        108.64,
+        -74.0
+       ],
+       [
+        102.62,
+        -74.0
+       ],
+       [
+        100.66,
+        -65.5
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        108.64,
+        -74.0
+       ],
+       [
+        105.87,
+        -86.0
+       ],
+       [
+        100.66,
+        -82.5
+       ],
+       [
+        102.62,
+        -74.0
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        105.87,
+        -86.0
+       ],
+       [
+        98.32,
+        -94.78
+       ],
+       [
+        95.31,
+        -88.72
+       ],
+       [
+        100.66,
+        -82.5
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        98.32,
+        -94.78
+       ],
+       [
+        88.0,
+        -98.0
+       ],
+       [
+        88.0,
+        -91.0
+       ],
+       [
+        95.31,
+        -88.72
+       ]
+      ],
+      "y0": 0,
+      "y1": 11,
+      "c": "#f9ecd2",
+      "win": [
+       {
+        "w": 2.4,
+        "h": 3.8,
+        "step": 5.2,
+        "y": 0.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3,
+        "step": 5.2,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        42.5,
+        -98.0
+       ],
+       [
+        40.02,
+        -107.25
+       ],
+       [
+        37.42,
+        -105.75
+       ],
+       [
+        39.5,
+        -98.0
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        40.02,
+        -107.25
+       ],
+       [
+        33.25,
+        -114.02
+       ],
+       [
+        31.75,
+        -111.42
+       ],
+       [
+        37.42,
+        -105.75
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        33.25,
+        -114.02
+       ],
+       [
+        24.0,
+        -116.5
+       ],
+       [
+        24.0,
+        -113.5
+       ],
+       [
+        31.75,
+        -111.42
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        24.0,
+        -116.5
+       ],
+       [
+        14.75,
+        -114.02
+       ],
+       [
+        16.25,
+        -111.42
+       ],
+       [
+        24.0,
+        -113.5
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        14.75,
+        -114.02
+       ],
+       [
+        7.98,
+        -107.25
+       ],
+       [
+        10.58,
+        -105.75
+       ],
+       [
+        16.25,
+        -111.42
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        7.98,
+        -107.25
+       ],
+       [
+        5.5,
+        -98.0
+       ],
+       [
+        8.5,
+        -98.0
+       ],
+       [
+        10.58,
+        -105.75
+       ]
+      ],
+      "y0": 0,
+      "y1": 17,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.4,
+        "step": 7,
+        "y": 3,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 7,
+        "y": 11,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "dome",
+      "a": 24,
+      "b": -98,
+      "r": 18,
+      "y0": 17,
+      "h": 10,
+      "n": 20,
+      "m": 5,
+      "half": 90,
+      "c": "#f3e2c4"
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4875286,
+     41.8876385
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.488369,
+       41.888012
+      ],
+      [
+       12.487919,
+       41.888304
+      ],
+      [
+       12.486765,
+       41.887323
+      ],
+      [
+       12.486714,
+       41.88711
+      ],
+      [
+       12.486932,
+       41.886968
+      ],
+      [
+       12.48721,
+       41.887033
+      ],
+      [
+       12.487573,
+       41.887335
+      ],
+      [
+       12.487716,
+       41.887278
+      ],
+      [
+       12.487889,
+       41.887357
+      ],
+      [
+       12.48797,
+       41.887495
+      ],
+      [
+       12.487876,
+       41.887592
+      ],
+      [
+       12.488369,
+       41.888012
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Severan palace and baths",
+    "height_m": 19.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 45.0,
+      "b": -117.5,
+      "la": 30,
+      "lb": 29,
+      "y0": 0,
+      "y1": 13,
+      "c": "#e9bf9b",
+      "roof": "gable",
+      "rise": 4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 3.2,
+        "h": 5,
+        "step": 7,
+        "y": 6.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2,
+        "h": 3.2,
+        "step": 7,
+        "y": 1.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 44.0,
+      "b": -150.5,
+      "la": 28,
+      "lb": 35,
+      "y0": 0,
+      "y1": 16,
+      "c": "#e9bf9b",
+      "roof": "gableb",
+      "rise": 4.6,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 3.6,
+        "h": 6,
+        "step": 8,
+        "y": 8.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.2,
+        "h": 3.6,
+        "step": 8,
+        "y": 2,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 74.5,
+      "b": -135.5,
+      "la": 27,
+      "lb": 65,
+      "y0": 0,
+      "y1": 11,
+      "c": "#e9bf9b",
+      "roof": "gableb",
+      "rise": 4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 4.2,
+        "step": 6,
+        "y": 5.5,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 106.0,
+      "b": -158.5,
+      "la": 32,
+      "lb": 109,
+      "y0": 0,
+      "y1": 0.6,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 4.6,
+        "h": 8.2,
+        "step": 7.6,
+        "y": -20.5,
+        "shape": "round",
+        "c": "#8a6f58",
+        "edge": 1.2
+       },
+       {
+        "w": 4.6,
+        "h": 8.0,
+        "step": 7.6,
+        "y": -10,
+        "shape": "round",
+        "c": "#8a6f58",
+        "edge": 1.2
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 132.55,
+      "b": -123.0,
+      "la": 20.9,
+      "lb": 38,
+      "y0": 0,
+      "y1": -8,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 4.6,
+        "h": 8.6,
+        "step": 7.4,
+        "y": -19,
+        "shape": "round",
+        "c": "#8a6f58",
+        "edge": 1.2
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 100.0,
+      "b": -174.0,
+      "la": 16,
+      "lb": 68,
+      "y0": 0.6,
+      "y1": 11.5,
+      "c": "#f9ecd2",
+      "roof": "gableb",
+      "rise": 3.4,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.8,
+        "h": 3.2,
+        "step": 5,
+        "y": 7,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.4,
+        "h": 4.4,
+        "step": 5,
+        "y": 1.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": 102.0,
+      "b": -124.0,
+      "la": 20,
+      "lb": 28,
+      "y0": 0.6,
+      "y1": 14.5,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.8,
+        "h": 3.2,
+        "step": 5,
+        "y": 9.4,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 2.4,
+        "h": 4.8,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "cols",
+      "a0": 119.5,
+      "b0": -211,
+      "a1": 119.5,
+      "b1": -140,
+      "y0": 0.6,
+      "y1": 8.1,
+      "n": 18,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 113.75,
+      "b": -175.5,
+      "la": 72.0,
+      "lb": 12.5,
+      "turn": 90.0,
+      "y0": 8.1,
+      "y1": 9.0,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 3.22,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4876294,
+     41.8870955
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.488323,
+       41.887015
+      ],
+      [
+       12.487717,
+       41.887409
+      ],
+      [
+       12.486805,
+       41.886634
+      ],
+      [
+       12.48717,
+       41.886397
+      ],
+      [
+       12.487336,
+       41.886539
+      ],
+      [
+       12.487983,
+       41.886118
+      ],
+      [
+       12.488247,
+       41.886342
+      ],
+      [
+       12.487841,
+       41.886606
+      ],
+      [
+       12.488323,
+       41.887015
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Temple of Apollo on the Palatine",
+    "height_m": 24.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 25.0,
+      "b": 123.2,
+      "la": 38.8,
+      "lb": 22.4,
+      "y0": 0,
+      "y1": 4.7,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "box",
+      "a": 19.35,
+      "b": 123.2,
+      "la": 24.5,
+      "lb": 19.2,
+      "y0": 4.7,
+      "y1": 18.7,
+      "c": "#fbf6ec",
+      "pilasters": {
+       "step": 4.2,
+       "w": 1.0,
+       "d": 0.35
+      }
+     },
+     {
+      "t": "box",
+      "a": 25.0,
+      "b": 123.2,
+      "la": 38.8,
+      "lb": 22.4,
+      "y0": 18.7,
+      "y1": 20.5,
+      "c": "#fbf6ec",
+      "roof": "gable",
+      "rise": 4.4799999999999995,
+      "rc": "#efac7e",
+      "gc": "#fbf6ec",
+      "over": 0.6,
+      "marks": false
+     },
+     {
+      "t": "cols",
+      "a0": 42.8,
+      "b0": 113.6,
+      "a1": 42.8,
+      "b1": 132.8,
+      "y0": 4.7,
+      "y1": 18.7,
+      "n": 6,
+      "r": 0.7,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "cols",
+      "a0": 38.0,
+      "b0": 113.6,
+      "a1": 38.0,
+      "b1": 132.8,
+      "y0": 4.7,
+      "y1": 18.7,
+      "n": 2,
+      "r": 0.7,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "stairs",
+      "a": 47.69,
+      "b": 123.2,
+      "la": 6.58,
+      "lb": 17.919999999999998,
+      "y0": 4.7,
+      "y1": 0,
+      "n": 7,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "box",
+      "a": 65.0,
+      "b": 132.5,
+      "la": 26,
+      "lb": 41,
+      "y0": 0,
+      "y1": 1,
+      "c": "#f3e2c4",
+      "marks": false
+     },
+     {
+      "t": "cols",
+      "a0": 76,
+      "b0": 113,
+      "a1": 76,
+      "b1": 152,
+      "y0": 1,
+      "y1": 7,
+      "n": 11,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 78.5,
+      "b": 132.5,
+      "la": 40.0,
+      "lb": 6,
+      "turn": 270.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.4,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": 53,
+      "b0": 152,
+      "a1": 76,
+      "b1": 152,
+      "y0": 1,
+      "y1": 7,
+      "n": 7,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 64.5,
+      "b": 154.5,
+      "la": 24.0,
+      "lb": 6,
+      "turn": 0.0,
+      "y0": 7,
+      "y1": 7.9,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.4,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4857488,
+     41.8888184
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.485961,
+       41.88884
+      ],
+      [
+       12.485746,
+       41.88898
+      ],
+      [
+       12.485377,
+       41.888666
+      ],
+      [
+       12.485167,
+       41.888802
+      ],
+      [
+       12.484944,
+       41.888613
+      ],
+      [
+       12.485369,
+       41.888337
+      ],
+      [
+       12.485961,
+       41.88884
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Domus Tiberiana",
+    "height_m": 14.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -98.0,
+      "b": 203.5,
+      "la": 140,
+      "lb": 107,
+      "y0": 0,
+      "y1": 0.8,
+      "c": "#f3e2c4",
+      "marks": false
+     },
+     {
+      "t": "box",
+      "a": -162.0,
+      "b": 203.5,
+      "la": 12,
+      "lb": 107,
+      "y0": 0.8,
+      "y1": 10.5,
+      "c": "#f9ecd2",
+      "roof": "gableb",
+      "rise": 3,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.8,
+        "h": 3,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -34.0,
+      "b": 203.5,
+      "la": 12,
+      "lb": 107,
+      "y0": 0.8,
+      "y1": 10.5,
+      "c": "#f9ecd2",
+      "roof": "gableb",
+      "rise": 3,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.8,
+        "h": 3,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -98.0,
+      "b": 156.0,
+      "la": 116,
+      "lb": 12,
+      "y0": 0.8,
+      "y1": 10.5,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.8,
+        "h": 3,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -98.0,
+      "b": 251.0,
+      "la": 116,
+      "lb": 12,
+      "y0": 0.8,
+      "y1": 10.5,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 3,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.8,
+        "h": 3,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "flat",
+      "a": -98.0,
+      "b": 203.5,
+      "la": 104,
+      "lb": 71,
+      "y": 1.0,
+      "c": "#cfdcae"
+     },
+     {
+      "t": "box",
+      "a": -98.0,
+      "b": 204.0,
+      "la": 36,
+      "lb": 20,
+      "y0": 0.8,
+      "y1": 9,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 3.4,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 1.6,
+        "h": 2.8,
+        "step": 5,
+        "y": 6,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1.8,
+        "h": 3,
+        "step": 5,
+        "y": 1.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -182.0,
+      "b": 195.5,
+      "la": 28,
+      "lb": 123,
+      "y0": 0,
+      "y1": 0.8,
+      "c": "#e9bf9b",
+      "win": [
+       {
+        "w": 4.4,
+        "h": 8,
+        "step": 7.2,
+        "y": -19,
+        "shape": "round",
+        "c": "#8a6f58",
+        "edge": 1.2
+       },
+       {
+        "w": 4.4,
+        "h": 7,
+        "step": 7.2,
+        "y": -8.6,
+        "shape": "round",
+        "c": "#8a6f58",
+        "edge": 1.2
+       }
+      ]
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4859864,
+     41.8900729
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.487361,
+       41.890332
+      ],
+      [
+       12.486231,
+       41.891066
+      ],
+      [
+       12.484885,
+       41.889923
+      ],
+      [
+       12.485869,
+       41.889283
+      ],
+      [
+       12.486988,
+       41.890234
+      ],
+      [
+       12.487134,
+       41.890139
+      ],
+      [
+       12.487361,
+       41.890332
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Temple of Magna Mater",
+    "height_m": 19.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 6.0,
+      "b": 219.0,
+      "la": 33.0,
+      "lb": 17.0,
+      "y0": 0,
+      "y1": 3.5,
+      "c": "#fbf6ec",
+      "turn": -8
+     },
+     {
+      "t": "box",
+      "a": 1.3,
+      "b": 219.66,
+      "la": 20.5,
+      "lb": 13.8,
+      "y0": 3.5,
+      "y1": 14.5,
+      "c": "#fbf6ec",
+      "pilasters": {
+       "step": 3.3,
+       "w": 1.0,
+       "d": 0.35
+      },
+      "turn": -8
+     },
+     {
+      "t": "box",
+      "a": 6.0,
+      "b": 219.0,
+      "la": 33.0,
+      "lb": 17.0,
+      "y0": 14.5,
+      "y1": 16.3,
+      "c": "#fbf6ec",
+      "roof": "gable",
+      "rise": 3.4000000000000004,
+      "rc": "#efac7e",
+      "gc": "#fbf6ec",
+      "over": 0.6,
+      "marks": false,
+      "turn": -8
+     },
+     {
+      "t": "cols",
+      "a0": 19.79,
+      "b0": 210.09,
+      "a1": 21.72,
+      "b1": 223.76,
+      "y0": 3.5,
+      "y1": 14.5,
+      "n": 6,
+      "r": 0.55,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "cols",
+      "a0": 15.93,
+      "b0": 210.64,
+      "a1": 17.85,
+      "b1": 224.3,
+      "y0": 3.5,
+      "y1": 14.5,
+      "n": 2,
+      "r": 0.55,
+      "c": "#fbf6ec"
+     },
+     {
+      "t": "stairs",
+      "a": 24.77,
+      "b": 216.36,
+      "la": 4.8999999999999995,
+      "lb": 13.600000000000001,
+      "y0": 3.5,
+      "y1": 0,
+      "n": 7,
+      "c": "#fbf6ec",
+      "turn": -8
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4849692,
+     41.889468
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.485221,
+       41.889531
+      ],
+      [
+       12.484979,
+       41.88964
+      ],
+      [
+       12.484761,
+       41.889305
+      ],
+      [
+       12.484949,
+       41.889218
+      ],
+      [
+       12.485221,
+       41.889531
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Terrace of the Vigna Barberini",
+    "height_m": 9.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "poly",
+      "pts": [
+       [
+        -262.65,
+        48.19
+       ],
+       [
+        -290.81,
+        -36.89
+       ],
+       [
+        -166.65,
+        -79.21
+       ],
+       [
+        -126.45,
+        18.31
+       ]
+      ],
+      "y0": 0,
+      "y1": 0.6,
+      "c": "#f3e2c4",
+      "marks": false
+     },
+     {
+      "t": "poly",
+      "pts": [
+       [
+        -256.02,
+        40.32
+       ],
+       [
+        -280.52,
+        -33.71
+       ],
+       [
+        -172.5,
+        -70.52
+       ],
+       [
+        -137.53,
+        14.32
+       ]
+      ],
+      "y0": 0.6,
+      "y1": 0.75,
+      "c": "#cfdcae",
+      "marks": false,
+      "roofless": true
+     },
+     {
+      "t": "cols",
+      "a0": -256.02,
+      "b0": 40.32,
+      "a1": -280.52,
+      "b1": -33.71,
+      "y0": 0.6,
+      "y1": 7.1,
+      "n": 15,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -271.12,
+      "b": 4.25,
+      "la": 78.98,
+      "lb": 7,
+      "turn": 71.69,
+      "y0": 7.1,
+      "y1": 8.0,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -280.52,
+      "b0": -33.71,
+      "a1": -172.5,
+      "b1": -70.52,
+      "y0": 0.6,
+      "y1": 7.1,
+      "n": 22,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -227.48,
+      "b": -54.95,
+      "la": 115.12,
+      "lb": 7,
+      "turn": 161.18,
+      "y0": 7.1,
+      "y1": 8.0,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -172.5,
+      "b0": -70.52,
+      "a1": -137.53,
+      "b1": 14.32,
+      "y0": 0.6,
+      "y1": 7.1,
+      "n": 18,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -152.24,
+      "b": -29.24,
+      "la": 92.76,
+      "lb": 7,
+      "turn": 247.6,
+      "y0": 7.1,
+      "y1": 8.0,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     },
+     {
+      "t": "cols",
+      "a0": -137.53,
+      "b0": 14.32,
+      "a1": -256.02,
+      "b1": 40.32,
+      "y0": 0.6,
+      "y1": 7.1,
+      "n": 24,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": -196.13,
+      "b": 30.25,
+      "la": 122.31,
+      "lb": 7,
+      "turn": 347.62,
+      "y0": 7.1,
+      "y1": 8.0,
+      "c": "#fbf6ec",
+      "roof": "lean",
+      "rise": 1.68,
+      "rc": "#efac7e",
+      "over": 0.3,
+      "marks": false,
+      "noCorner": true
+     }
+    ],
+    "bearing": 221.0,
+    "at": [
+     12.4870133,
+     41.888212
+    ],
+    "stand": [
+     12.4888114,
+     41.8895709
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.488665,
+       41.890275
+      ],
+      [
+       12.487853,
+       41.889176
+      ],
+      [
+       12.489062,
+       41.888871
+      ],
+      [
+       12.489665,
+       41.889962
+      ],
+      [
+       12.488665,
+       41.890275
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Septizodium",
+    "height_m": 30.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": 0.0,
+      "b": 5.0,
+      "la": 92,
+      "lb": 4,
+      "y0": 0,
+      "y1": 29,
+      "c": "#fbf6ec",
+      "win": [
+       {
+        "w": 9.5,
+        "h": 8.6,
+        "step": 26,
+        "y": 0.8,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 9,
+        "h": 7.4,
+        "step": 26,
+        "y": 11.2,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 8.6,
+        "h": 6.8,
+        "step": 26,
+        "y": 20.6,
+        "shape": "round",
+        "c": "#8a6f58"
+       }
+      ],
+      "marks": false
+     },
+     {
+      "t": "box",
+      "a": 0.0,
+      "b": -1.25,
+      "la": 95.0,
+      "lb": 10.5,
+      "y0": 0,
+      "y1": 0.8,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -5.4,
+      "a1": 46.5,
+      "b1": -5.4,
+      "y0": 0.8,
+      "y1": 9.8,
+      "n": 27,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "beam": 1.2
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -1,
+      "a1": 46.5,
+      "b1": -1,
+      "y0": 0.8,
+      "y1": 9.8,
+      "n": 9,
+      "r": 0.45,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 0.0,
+      "b": -1.25,
+      "la": 95.0,
+      "lb": 10.5,
+      "y0": 10.399999999999999,
+      "y1": 11.2,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -5.4,
+      "a1": 46.5,
+      "b1": -5.4,
+      "y0": 11.2,
+      "y1": 19.2,
+      "n": 27,
+      "r": 0.4,
+      "c": "#fbf6ec",
+      "beam": 1.2
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -1,
+      "a1": 46.5,
+      "b1": -1,
+      "y0": 11.2,
+      "y1": 19.2,
+      "n": 9,
+      "r": 0.4,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 0.0,
+      "b": -1.25,
+      "la": 95.0,
+      "lb": 10.5,
+      "y0": 19.8,
+      "y1": 20.6,
+      "c": "#fbf6ec",
+      "marks": false
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -5.4,
+      "a1": 46.5,
+      "b1": -5.4,
+      "y0": 20.6,
+      "y1": 27.6,
+      "n": 27,
+      "r": 0.35,
+      "c": "#fbf6ec",
+      "beam": 1.2
+     },
+     {
+      "t": "cols",
+      "a0": -46.5,
+      "b0": -1,
+      "a1": 46.5,
+      "b1": -1,
+      "y0": 20.6,
+      "y1": 27.6,
+      "n": 9,
+      "r": 0.35,
+      "c": "#fbf6ec",
+      "order": false
+     },
+     {
+      "t": "box",
+      "a": 0.0,
+      "b": 0.25,
+      "la": 95.0,
+      "lb": 13.5,
+      "y0": 28.8,
+      "y1": 30,
+      "c": "#fbf6ec",
+      "marks": false
+     }
+    ],
+    "bearing": 218.0,
+    "at": [
+     12.4890858,
+     41.8856574
+    ],
+    "stand": [
+     12.489219,
+     41.8855796
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.489511,
+       41.885958
+      ],
+      [
+       12.489373,
+       41.886038
+      ],
+      [
+       12.488656,
+       41.88536
+      ],
+      [
+       12.488794,
+       41.885279
+      ],
+      [
+       12.489511,
+       41.885958
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Insula under Sant'Anastasia",
+    "height_m": 14.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -452.25,
+      "b": -103.17,
+      "la": 19.5,
+      "lb": 22.34,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#e9bf9b",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -433.46,
+      "b": -103.18,
+      "la": 18.1,
+      "lb": 22.35,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f8e8c8",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -415.1,
+      "b": -102.12,
+      "la": 18.62,
+      "lb": 20.25,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f3e2c4",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -398.9,
+      "b": -103.91,
+      "la": 13.79,
+      "lb": 23.81,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     }
+    ],
+    "bearing": 128.2,
+    "at": [
+     12.4879567,
+     41.8848044
+    ],
+    "stand": [
+     12.4845787,
+     41.8878226
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.484441,
+       41.888208
+      ],
+      [
+       12.484253,
+       41.888031
+      ],
+      [
+       12.484927,
+       41.887635
+      ],
+      [
+       12.485115,
+       41.887811
+      ],
+      [
+       12.484441,
+       41.888208
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Shops by the Circus, west",
+    "height_m": 14.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -307.08,
+      "b": -101.09,
+      "la": 21.84,
+      "lb": 18.18,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -285.89,
+      "b": -102.56,
+      "la": 20.55,
+      "lb": 21.13,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -268.8,
+      "b": -102.87,
+      "la": 13.61,
+      "lb": 21.74,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#f8e8c8",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -248.47,
+      "b": -102.41,
+      "la": 15.06,
+      "lb": 20.82,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -230.79,
+      "b": -102.72,
+      "la": 20.3,
+      "lb": 21.43,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#e9bf9b",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -213.32,
+      "b": -101.62,
+      "la": 14.64,
+      "lb": 19.24,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     }
+    ],
+    "bearing": 128.2,
+    "at": [
+     12.4879567,
+     41.8848044
+    ],
+    "stand": [
+     12.4861451,
+     41.8869015
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.485793,
+       41.88739
+      ],
+      [
+       12.48562,
+       41.887228
+      ],
+      [
+       12.486693,
+       41.886597
+      ],
+      [
+       12.486865,
+       41.886759
+      ],
+      [
+       12.485793,
+       41.88739
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Shops by the Circus, middle",
+    "height_m": 14.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -189.14,
+      "b": -103.71,
+      "la": 13.72,
+      "lb": 23.42,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f3e2c4",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -171.29,
+      "b": -102.24,
+      "la": 21.99,
+      "lb": 20.47,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -155.15,
+      "b": -103.55,
+      "la": 10.29,
+      "lb": 23.1,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -137.53,
+      "b": -103.3,
+      "la": 16.94,
+      "lb": 22.61,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -119.47,
+      "b": -103.32,
+      "la": 19.18,
+      "lb": 22.65,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f8e8c8",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -103.94,
+      "b": -102.4,
+      "la": 11.88,
+      "lb": 20.79,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#f9ecd2",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     }
+    ],
+    "bearing": 128.2,
+    "at": [
+     12.4879567,
+     41.8848044
+    ],
+    "stand": [
+     12.4872369,
+     41.8862595
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.486966,
+       41.886723
+      ],
+      [
+       12.486778,
+       41.886546
+      ],
+      [
+       12.487718,
+       41.885994
+      ],
+      [
+       12.487906,
+       41.88617
+      ],
+      [
+       12.486966,
+       41.886723
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "landmark",
+    "late": true,
+    "name": "Shops by the Circus, east",
+    "height_m": 14.0,
+    "build": "near",
+    "parts": [
+     {
+      "t": "box",
+      "a": -85.33,
+      "b": -103.54,
+      "la": 13.34,
+      "lb": 23.08,
+      "y0": 0,
+      "y1": 7.8,
+      "c": "#f9ecd2",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -70.18,
+      "b": -103.97,
+      "la": 16.96,
+      "lb": 23.93,
+      "y0": 0,
+      "y1": 14.399999999999999,
+      "c": "#e9bf9b",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4,
+         11.7
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -53.85,
+      "b": -103.44,
+      "la": 15.7,
+      "lb": 22.87,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f8e8c8",
+      "roof": "gable",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -33.6,
+      "b": -102.81,
+      "la": 16.8,
+      "lb": 21.63,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#e9bf9b",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#f3b68a",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -15.6,
+      "b": -103.81,
+      "la": 19.2,
+      "lb": 23.63,
+      "y0": 0,
+      "y1": 11.099999999999998,
+      "c": "#f8e8c8",
+      "roof": "hip",
+      "rise": 2.8,
+      "rc": "#efac7e",
+      "win": [
+       {
+        "w": 2.6,
+        "h": 3.2,
+        "step": 4.4,
+        "y": 0.1,
+        "shape": "round",
+        "c": "#8a6f58"
+       },
+       {
+        "w": 1,
+        "h": 1.6,
+        "step": 3.2,
+        "y": [
+         5.1,
+         8.4
+        ],
+        "shape": "rect",
+        "c": "#8a6f58"
+       }
+      ]
+     }
+    ],
+    "bearing": 128.2,
+    "at": [
+     12.4879567,
+     41.8848044
+    ],
+    "stand": [
+     12.4881672,
+     41.8857123
+    ]
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.487953,
+       41.886142
+      ],
+      [
+       12.487766,
+       41.885966
+      ],
+      [
+       12.488591,
+       41.88548
+      ],
+      [
+       12.488779,
+       41.885656
+      ],
+      [
+       12.487953,
+       41.886142
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Forum Romanum",
+    "site": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48355,
+       41.89265
+      ],
+      [
+       12.4834,
+       41.8919
+      ],
+      [
+       12.48395,
+       41.89135
+      ],
+      [
+       12.4847,
+       41.89085
+      ],
+      [
+       12.4854,
+       41.8911
+      ],
+      [
+       12.4864,
+       41.89105
+      ],
+      [
+       12.4879,
+       41.89062
+      ],
+      [
+       12.4885,
+       41.89075
+      ],
+      [
+       12.48835,
+       41.8912
+      ],
+      [
+       12.48745,
+       41.89195
+      ],
+      [
+       12.4866,
+       41.89255
+      ],
+      [
+       12.4856,
+       41.89325
+      ],
+      [
+       12.48455,
+       41.89345
+      ],
+      [
+       12.48355,
+       41.89265
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Imperial fora",
+    "site": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.485,
+       41.89655
+      ],
+      [
+       12.484,
+       41.8964
+      ],
+      [
+       12.48372,
+       41.8958
+      ],
+      [
+       12.484,
+       41.8948
+      ],
+      [
+       12.4847,
+       41.89352
+      ],
+      [
+       12.4856,
+       41.8933
+      ],
+      [
+       12.4866,
+       41.8926
+      ],
+      [
+       12.48745,
+       41.892
+      ],
+      [
+       12.4886,
+       41.89215
+      ],
+      [
+       12.4883,
+       41.8929
+      ],
+      [
+       12.4879,
+       41.894
+      ],
+      [
+       12.4872,
+       41.89505
+      ],
+      [
+       12.4862,
+       41.89595
+      ],
+      [
+       12.485,
+       41.89655
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Temple of Jupiter on the Capitoline",
+    "site": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48305,
+       41.89222
+      ],
+      [
+       12.48232,
+       41.8929
+      ],
+      [
+       12.4818,
+       41.89262
+      ],
+      [
+       12.48172,
+       41.89205
+      ],
+      [
+       12.4824,
+       41.8915
+      ],
+      [
+       12.48298,
+       41.8917
+      ],
+      [
+       12.48305,
+       41.89222
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Forum Boarium",
+    "site": false
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48205,
+       41.88862
+      ],
+      [
+       12.48225,
+       41.88915
+      ],
+      [
+       12.48165,
+       41.88968
+      ],
+      [
+       12.48085,
+       41.88945
+      ],
+      [
+       12.48095,
+       41.88862
+      ],
+      [
+       12.4815,
+       41.88838
+      ],
+      [
+       12.48205,
+       41.88862
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Forum Holitorium",
+    "site": false
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.47985,
+       41.89125
+      ],
+      [
+       12.4803,
+       41.89055
+      ],
+      [
+       12.4809,
+       41.89085
+      ],
+      [
+       12.4805,
+       41.8915
+      ],
+      [
+       12.47985,
+       41.89125
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "garden",
+    "name": "Palatine"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.486007,
+       41.890962
+      ],
+      [
+       12.485012,
+       41.890228
+      ],
+      [
+       12.484147,
+       41.889357
+      ],
+      [
+       12.484405,
+       41.888593
+      ],
+      [
+       12.484452,
+       41.888085
+      ],
+      [
+       12.484868,
+       41.88763
+      ],
+      [
+       12.488579,
+       41.885447
+      ],
+      [
+       12.488644,
+       41.88552
+      ],
+      [
+       12.48941,
+       41.88619
+      ],
+      [
+       12.48961,
+       41.886778
+      ],
+      [
+       12.489884,
+       41.887659
+      ],
+      [
+       12.490038,
+       41.888247
+      ],
+      [
+       12.490181,
+       41.888751
+      ],
+      [
+       12.490239,
+       41.889087
+      ],
+      [
+       12.489958,
+       41.889507
+      ],
+      [
+       12.489564,
+       41.890117
+      ],
+      [
+       12.488603,
+       41.890414
+      ],
+      [
+       12.487812,
+       41.890563
+      ],
+      [
+       12.486795,
+       41.890775
+      ],
+      [
+       12.486007,
+       41.890962
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "open",
+    "look": "paved",
+    "name": "Streets round the Circus Maximus"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48861,
+       41.885418
+      ],
+      [
+       12.483531,
+       41.888404
+      ],
+      [
+       12.48338,
+       41.888263
+      ],
+      [
+       12.483091,
+       41.888354
+      ],
+      [
+       12.48219,
+       41.887508
+      ],
+      [
+       12.482375,
+       41.887319
+      ],
+      [
+       12.482225,
+       41.887178
+      ],
+      [
+       12.487304,
+       41.884191
+      ],
+      [
+       12.487417,
+       41.884133
+      ],
+      [
+       12.48754,
+       41.884086
+      ],
+      [
+       12.487669,
+       41.884052
+      ],
+      [
+       12.487804,
+       41.884031
+      ],
+      [
+       12.487941,
+       41.884022
+      ],
+      [
+       12.488079,
+       41.884027
+      ],
+      [
+       12.488214,
+       41.884046
+      ],
+      [
+       12.488345,
+       41.884077
+      ],
+      [
+       12.48847,
+       41.884121
+      ],
+      [
+       12.488585,
+       41.884177
+      ],
+      [
+       12.48869,
+       41.884243
+      ],
+      [
+       12.488783,
+       41.884319
+      ],
+      [
+       12.488861,
+       41.884403
+      ],
+      [
+       12.488924,
+       41.884494
+      ],
+      [
+       12.48897,
+       41.88459
+      ],
+      [
+       12.488999,
+       41.88469
+      ],
+      [
+       12.48901,
+       41.884792
+      ],
+      [
+       12.489003,
+       41.884895
+      ],
+      [
+       12.488978,
+       41.884995
+      ],
+      [
+       12.488935,
+       41.885093
+      ],
+      [
+       12.488876,
+       41.885185
+      ],
+      [
+       12.488801,
+       41.885271
+      ],
+      [
+       12.488712,
+       41.885349
+      ],
+      [
+       12.48861,
+       41.885418
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.486007,
+       41.890962
+      ],
+      [
+       12.485012,
+       41.890228
+      ],
+      [
+       12.484147,
+       41.889357
+      ],
+      [
+       12.484405,
+       41.888593
+      ],
+      [
+       12.484452,
+       41.888085
+      ],
+      [
+       12.484868,
+       41.88763
+      ],
+      [
+       12.488579,
+       41.885447
+      ],
+      [
+       12.488644,
+       41.88552
+      ],
+      [
+       12.48941,
+       41.88619
+      ],
+      [
+       12.48961,
+       41.886778
+      ],
+      [
+       12.489884,
+       41.887659
+      ],
+      [
+       12.490038,
+       41.888247
+      ],
+      [
+       12.490181,
+       41.888751
+      ],
+      [
+       12.490239,
+       41.889087
+      ],
+      [
+       12.489958,
+       41.889507
+      ],
+      [
+       12.489564,
+       41.890117
+      ],
+      [
+       12.488603,
+       41.890414
+      ],
+      [
+       12.487812,
+       41.890563
+      ],
+      [
+       12.486795,
+       41.890775
+      ],
+      [
+       12.486007,
+       41.890962
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.483531,
+       41.888404
+      ],
+      [
+       12.482225,
+       41.887178
+      ],
+      [
+       12.487304,
+       41.884191
+      ],
+      [
+       12.487417,
+       41.884133
+      ],
+      [
+       12.48754,
+       41.884086
+      ],
+      [
+       12.487669,
+       41.884052
+      ],
+      [
+       12.487804,
+       41.884031
+      ],
+      [
+       12.487941,
+       41.884022
+      ],
+      [
+       12.488079,
+       41.884027
+      ],
+      [
+       12.488214,
+       41.884046
+      ],
+      [
+       12.488345,
+       41.884077
+      ],
+      [
+       12.48847,
+       41.884121
+      ],
+      [
+       12.488585,
+       41.884177
+      ],
+      [
+       12.48869,
+       41.884243
+      ],
+      [
+       12.488783,
+       41.884319
+      ],
+      [
+       12.488861,
+       41.884403
+      ],
+      [
+       12.488924,
+       41.884494
+      ],
+      [
+       12.48897,
+       41.88459
+      ],
+      [
+       12.488999,
+       41.88469
+      ],
+      [
+       12.48901,
+       41.884792
+      ],
+      [
+       12.489003,
+       41.884895
+      ],
+      [
+       12.488978,
+       41.884995
+      ],
+      [
+       12.488935,
+       41.885093
+      ],
+      [
+       12.488876,
+       41.885185
+      ],
+      [
+       12.488801,
+       41.885271
+      ],
+      [
+       12.488712,
+       41.885349
+      ],
+      [
+       12.48861,
+       41.885418
+      ],
+      [
+       12.483531,
+       41.888404
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.483508,
+       41.888223
+      ],
+      [
+       12.483091,
+       41.888354
+      ],
+      [
+       12.48219,
+       41.887508
+      ],
+      [
+       12.482457,
+       41.887236
+      ],
+      [
+       12.483508,
+       41.888223
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48355,
+       41.89265
+      ],
+      [
+       12.4834,
+       41.8919
+      ],
+      [
+       12.48395,
+       41.89135
+      ],
+      [
+       12.4847,
+       41.89085
+      ],
+      [
+       12.4854,
+       41.8911
+      ],
+      [
+       12.4864,
+       41.89105
+      ],
+      [
+       12.4879,
+       41.89062
+      ],
+      [
+       12.4885,
+       41.89075
+      ],
+      [
+       12.48835,
+       41.8912
+      ],
+      [
+       12.48745,
+       41.89195
+      ],
+      [
+       12.4866,
+       41.89255
+      ],
+      [
+       12.4856,
+       41.89325
+      ],
+      [
+       12.48455,
+       41.89345
+      ],
+      [
+       12.48355,
+       41.89265
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.485,
+       41.89655
+      ],
+      [
+       12.484,
+       41.8964
+      ],
+      [
+       12.48372,
+       41.8958
+      ],
+      [
+       12.484,
+       41.8948
+      ],
+      [
+       12.4847,
+       41.89352
+      ],
+      [
+       12.4856,
+       41.8933
+      ],
+      [
+       12.4866,
+       41.8926
+      ],
+      [
+       12.48745,
+       41.892
+      ],
+      [
+       12.4886,
+       41.89215
+      ],
+      [
+       12.4883,
+       41.8929
+      ],
+      [
+       12.4879,
+       41.894
+      ],
+      [
+       12.4872,
+       41.89505
+      ],
+      [
+       12.4862,
+       41.89595
+      ],
+      [
+       12.485,
+       41.89655
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48305,
+       41.89222
+      ],
+      [
+       12.48232,
+       41.8929
+      ],
+      [
+       12.4818,
+       41.89262
+      ],
+      [
+       12.48172,
+       41.89205
+      ],
+      [
+       12.4824,
+       41.8915
+      ],
+      [
+       12.48298,
+       41.8917
+      ],
+      [
+       12.48305,
+       41.89222
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48205,
+       41.88862
+      ],
+      [
+       12.48225,
+       41.88915
+      ],
+      [
+       12.48165,
+       41.88968
+      ],
+      [
+       12.48085,
+       41.88945
+      ],
+      [
+       12.48095,
+       41.88862
+      ],
+      [
+       12.4815,
+       41.88838
+      ],
+      [
+       12.48205,
+       41.88862
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "clear"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.47985,
+       41.89125
+      ],
+      [
+       12.4803,
+       41.89055
+      ],
+      [
+       12.4809,
+       41.89085
+      ],
+      [
+       12.4805,
+       41.8915
+      ],
+      [
+       12.47985,
+       41.89125
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "dense",
+    "name": "The crowded city by the Tiber"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.479,
+       41.901
+      ],
+      [
+       12.4712,
+       41.8985
+      ],
+      [
+       12.4695,
+       41.893
+      ],
+      [
+       12.47,
+       41.887
+      ],
+      [
+       12.4735,
+       41.882
+      ],
+      [
+       12.4775,
+       41.8785
+      ],
+      [
+       12.485,
+       41.88
+      ],
+      [
+       12.4905,
+       41.8815
+      ],
+      [
+       12.4938,
+       41.8838
+      ],
+      [
+       12.4925,
+       41.8853
+      ],
+      [
+       12.489233,
+       41.886035
+      ],
+      [
+       12.488644,
+       41.88552
+      ],
+      [
+       12.488579,
+       41.885447
+      ],
+      [
+       12.486805,
+       41.886491
+      ],
+      [
+       12.485,
+       41.8868
+      ],
+      [
+       12.4842,
+       41.888
+      ],
+      [
+       12.484407,
+       41.888571
+      ],
+      [
+       12.484405,
+       41.888593
+      ],
+      [
+       12.484147,
+       41.889357
+      ],
+      [
+       12.485012,
+       41.890228
+      ],
+      [
+       12.486007,
+       41.890962
+      ],
+      [
+       12.486795,
+       41.890775
+      ],
+      [
+       12.487812,
+       41.890563
+      ],
+      [
+       12.488023,
+       41.890523
+      ],
+      [
+       12.4893,
+       41.8918
+      ],
+      [
+       12.4885,
+       41.8955
+      ],
+      [
+       12.487,
+       41.9
+      ],
+      [
+       12.479,
+       41.901
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "road",
+    "name": "Street from the Circus to the Septizodium",
+    "trace": "paving"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4889497,
+      41.8849166
+     ],
+     [
+      12.4889601,
+      41.8847678
+     ],
+     [
+      12.4894083,
+      41.8857281
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "road",
+    "name": "Street from the Circus to the Porta Capena",
+    "trace": "line"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4886578,
+      41.8842695
+     ],
+     [
+      12.4887575,
+      41.8843533
+     ],
+     [
+      12.4892642,
+      41.8848883
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "road",
+    "name": "Vicus Tuscus",
+    "trace": "line"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4852036,
+      41.8916187
+     ],
+     [
+      12.484874,
+      41.8911154
+     ],
+     [
+      12.4844765,
+      41.8905703
+     ],
+     [
+      12.4839656,
+      41.8899414
+     ],
+     [
+      12.4833422,
+      41.8894808
+     ],
+     [
+      12.4828886,
+      41.8891038
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "road",
+    "name": "Clivus Palatinus",
+    "trace": "paving"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      12.4885928,
+      41.8906026
+     ],
+     [
+      12.4883204,
+      41.8903092
+     ],
+     [
+      12.4881212,
+      41.8898896
+     ],
+     [
+      12.4880068,
+      41.8894699
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 11.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4877786,
+     41.8880014
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 11.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4879883,
+     41.8878653
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4875966,
+     41.8878331
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4877153,
+     41.8876606
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 11.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4873259,
+     41.887603
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4873808,
+     41.8873763
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4870803,
+     41.8873805
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4868009,
+     41.8887559
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4865821,
+     41.888898
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.486562,
+     41.8885529
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4863432,
+     41.888695
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4865054,
+     41.8902133
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 15.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4859837,
+     41.8904806
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 13.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4858502,
+     41.8896837
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.485415,
+     41.8899426
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 13.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.486171,
+     41.8899291
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4857266,
+     41.8902894
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 15.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.485464,
+     41.888918
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489757,
+     41.888532
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488257,
+     41.88653
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.7
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488884,
+     41.886425
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 15.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489592,
+     41.888521
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488376,
+     41.887615
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.4
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489064,
+     41.887748
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 11.6
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489578,
+     41.888785
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.6
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489349,
+     41.886583
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.484666,
+     41.888266
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 13.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489596,
+     41.887767
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 10.3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489326,
+     41.886951
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 12.4
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488451,
+     41.88625
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.7
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.486226,
+     41.88928
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 10.6
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489032,
+     41.888042
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488194,
+     41.8899
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.485493,
+     41.887328
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488689,
+     41.88678
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.487851,
+     41.890501
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489072,
+     41.887618
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.6
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488955,
+     41.886588
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.6
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.484579,
+     41.889698
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.9
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.487835,
+     41.889749
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.2
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489205,
+     41.887386
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 14.7
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.485077,
+     41.889044
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 12.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488566,
+     41.887733
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 10.7
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.487961,
+     41.889889
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.4
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.485984,
+     41.889165
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489417,
+     41.889055
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.4
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.486816,
+     41.889878
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 14.3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.487227,
+     41.88982
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.2
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.484848,
+     41.888482
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 15.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489574,
+     41.886874
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488759,
+     41.887737
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 10.7
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.484452,
+     41.889179
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488608,
+     41.88846
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 9.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488115,
+     41.890216
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 13.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489053,
+     41.888246
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 12.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489702,
+     41.889217
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.1
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488385,
+     41.88818
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 10.2
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488546,
+     41.886394
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 11.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488848,
+     41.887132
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 14.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.490072,
+     41.888885
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.1
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489831,
+     41.889445
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "cypress",
+    "height_m": 14.8
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489719,
+     41.888654
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489225,
+     41.888753
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 13.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.48759,
+     41.890491
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 9.9
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.489349,
+     41.886381
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "tree",
+    "after": true,
+    "species": "pine",
+    "height_m": 11.3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.488622,
+     41.88702
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "view",
+    "name": "circus",
+    "bearing": 41.0,
+    "zoom": 16.5,
+    "pitch": 70.0,
+    "fov": 40.0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4877619,
+     41.8879553
     ]
    }
   }
