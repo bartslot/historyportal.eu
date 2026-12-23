@@ -542,7 +542,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : G.slabs ? (function* () { return slabPattern(512, paving, G.rows); })() : pavingPatternSteps(512, 20, paving)), { pixelRatio: 2 });
+    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : G.slabs ? (function* () { return slabPattern(512, paving, G.rows); })() : pavingPatternSteps(512, G.kind === 'setts' ? 38 : 20, paving)), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;
@@ -550,8 +550,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       ids.push(`m0-${key}-stones`);
     }
   } catch (_) { /* no pattern: the plain paving stays */ }
-  const level = G.earth || G.slabs;
-  // (no kerbs and no raised footways where the streets are earth or level slabs)
+  const level = G.earth || G.slabs || G.kind;
+  // (no kerbs and no raised footways where the streets are level: every town but Rome, see docs/city-plans.md, street sources)
   if (!level) add('sidewalk', [
     { type: 'fill', minzoom: 15, paint: { 'fill-color': hex(pavingWorn), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } },
   ]);
@@ -574,12 +574,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     ids.push('m0-kerb-joints');
   }
   // the shadows' fill comes cut in squares (plan.json since step 8), their soft edge from the whole outline (shadow_edge)
-  // look army LIGHT (palette.js PAINT_LIGHT): a cast shadow is a cool wash with a soft edge, as a brush lays it: the edge a
-  // blurred band some 0.9 m wide in the ground's metres, and the tint a cooler lavender
+  // look army LIGHT (palette.js PAINT_LIGHT): a cast shadow is a cool lavender wash. Round 2: its edge is where the wash
+  // dried, a thin crisp line a shade darker (it was a blurred band 0.9 m wide, and the target has no blur anywhere)
   const paintEdge = (m) => ['interpolate', ['exponential', 2], ['zoom'], 15, m * 0.5624, 22, m * 72];
   const shadowTint = PAINT_LIGHT.on ? '#77779f' : hex(SHADOW_TINT);
   const shadowEdge = PAINT_LIGHT.on
-    ? { type: 'line', paint: { 'line-color': shadowTint, 'line-opacity': fadeIn(0.2), 'line-width': paintEdge(0.9), 'line-blur': paintEdge(0.9) } }
+    ? { type: 'line', paint: { 'line-color': shadowTint, 'line-opacity': fadeIn(0.3), 'line-width': paintEdge(0.14) } }
     : { type: 'line', paint: { 'line-color': hex(SHADOW_TINT), 'line-opacity': fadeIn(0.26), 'line-width': 2, 'line-blur': 2 } };
   add('shadows', [
     { type: 'fill', paint: { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it

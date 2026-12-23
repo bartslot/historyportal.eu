@@ -70,6 +70,7 @@ uniform sampler2D uNormal;
 uniform sampler2D uLooks;
 uniform float uFrames;
 uniform float uRise;
+uniform vec3 uEye;
 #ifdef PEN
 uniform vec2 uResolution;
 uniform float uPenPx;
@@ -98,6 +99,10 @@ void main() {
   vCol *= vCol;              // stored as the square root of the linear colour, for the darks
   gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p, 1.0);
   vW = gl_Position.w;
+  // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet
+  vec3 to = uEye - iAt.xyz - p; float far = length(to);
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * min(0.35 + 0.0085 * far, 0.5 * far), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
   #ifdef PEN
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
     vec2 d = (q.xy / q.w - gl_Position.xy / gl_Position.w) * uResolution;
@@ -265,11 +270,11 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const sAt = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage), sLook = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
   sg.setAttribute('iAt', sAt); sg.setAttribute('iLook', sLook); sg.instanceCount = 0;
   const shadow = new THREE.Mesh(sg, new THREE.ShaderMaterial({ uniforms: { uSunDir: uniforms.uSunDir, uRise: uniforms.uRise, uTint: { value: new THREE.Color(SHADOW_TINT) } }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  shadow.frustumCulled = false; shadow.visible = false; shadow.renderOrder = 0;
+  shadow.frustumCulled = false; shadow.visible = false; shadow.renderOrder = 0.75;   // over the drawn streets (street-mesh.js, 0.5)
   holder.add(shadow);
   group.add(holder);
 
-  const p4 = [0, 0, 0, 0];
+  const p4 = [0, 0, 0, 0], stepUp = group.userData.stepUp ?? (() => 0);
   /** Everyone's place at `now` (seconds), for this eye. Returns how many are drawn. */
   const update = ({ eye, up = 0, forward, now, show = true, dpr = 1 }) => {
     const sets = Object.values(kinds).flatMap((k) => [k.near, k.far]);
@@ -284,6 +289,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
       if (set.n >= MOST) continue;
       const walks_ = !!p.round;
       const frame = walks_ ? (((now * p.round.v) / (k.body.round_m * p.size) + p.phase) % 1) * index.frames : ((now / k.body.round_s[1] + p.phase) % 1) * index.frames;
+      p4[1] += stepUp(p4[0], p4[2]);   // onto the drawn street, or up on its raised walk
       set.at.array.set(p4, set.n * 4);
       const o = set.n * 4, a = set.look.array;
       a[o] = frame; a[o + 1] = walks_ ? 0 : 1; a[o + 2] = p.look; a[o + 3] = p.size;

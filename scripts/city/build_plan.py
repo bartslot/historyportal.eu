@@ -479,7 +479,10 @@ def build(fc, proj, seed, paved=True):
 
     # Footways: a strip of long stones along both sides of every street wide enough to have one, and the
     # carriageway between them (its outline is the kerb).
-    SIDE = {'main': 1.0, 'street': 0.75}
+    # Rome (12-23, the pavement): with the KERB gap to the fronts 2.1 m and 1.45 m of raised walk, and a carriageway of 3.8 m on
+    # the main streets (the Appia's is 4.2 m). Pompeii's walks were 2.5 to 4 m on average, wider than these streets have room
+    # for. It is taken from the carriageway, never from a house. The other towns' walks lie level and are not drawn.
+    SIDE = {'main': 1.0, 'street': 0.75} if paved else {'main': 1.6, 'street': 0.95}
     walked = [(k, w, ln) for k, w, ln in lines if k in SIDE and w >= 4.5]
     carriage = unary_union([vbuf(it, lambda k, w: w / 2 - SIDE[k]) for it in items if it[0] in SIDE and it[1] >= 4.5]) if walked else Polygon()
     narrow = unary_union([vbuf(it, lambda k, w: w / 2 + 0.05) for it in items if not (it[0] in SIDE and it[1] >= 4.5)] or [Polygon()])
