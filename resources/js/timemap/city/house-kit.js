@@ -468,7 +468,11 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // Far: a painted quad, and a painted leaf beside it where a shutter stands open. Near: the window is
   // pushed onto `holes` (the caller cuts them out of its wall), with a stone sill and shutter leaves.
   const HALF = WINDOW_W / 2;
+  // look3/facades: which windows are not the common one, from a stream of its own (a wall's other choices stay as they were).
+  // A blocked window: Ostia's House of Diana had upper windows walled up about AD 180 (ostia-antica.org regio1/4/4-2.htm)
+  const seedV = (((lot.seed ?? 1) >>> 0) ^ 0x71c93) >>> 0, topK = 0.7 + (seedV % 97) / 97 * 0.25, fillCol = plaster.clone().lerp(new THREE.Color(BRICK), 0.3);
   const windows = (w, cap, skip, holes = [], from = 1, plainFar = false) => {
+    const randV = seeded((seedV + w.i * 7919) >>> 0), gone = Array.from({ length: 6 }, () => randV() < 0.12);
     const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
     const bayW = w.len / bays;
     let done = 0;
@@ -479,15 +483,31 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
         // look army r1, shape (hand.js): each window a little wider or narrower, taller or shorter, higher or lower
         const jit = openingJitter(...(([x, , z]) => [x, f, z])(w.at(mid, 0)), WINDOW_W, WINDOW_H);
-        const hw = HALF + jit[0] / 2, wh = WINDOW_H + jit[1];
-        const yb = groundY + f * FLOOR_H + 0.8 + jit[2];   // step 6: a little lower, so the deeper eave band clears the top row
-        // shutters: 45% of windows, a pair or a single leaf, each on one of four hinge angles
-        const has = randS() < SHUTTER_SHARE, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
+        const kind = randV(), blocked = kind < 0.03, small = !blocked && kind < 0.13, miss = randV() < 0.05 || (bays > 2 && gone[k]);
+        const fk = floors > 2 && f === floors - 1 ? topK : 1;
+        const hw = (HALF + jit[0] / 2) * (small ? 0.55 : 1), wh = (WINDOW_H + jit[1]) * (small ? 0.45 : fk);
+        const yb = groundY + f * FLOOR_H + 0.8 + jit[2] + (small ? 0.55 : 0);   // step 6: a little lower, so the deeper eave band clears the top row
+        // shutters: 45% of windows (more of the common ones, as the small, blocked and low ones have none), a pair or a single leaf, each on one of four hinge angles
+        const has = randS() < SHUTTER_SHARE * 1.2 && !small && !blocked && fk > 0.92, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
         const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
         const leaves = has ? (pair ? [[-1, angles[0]], [1, angles[1]]] : [[firstSide, angles[0]]]) : [];
         // not through a corner, the balcony door or another window
         const fits = mid - hw > 0.3 && mid + hw < w.len - 0.3 && !holes.some((h) => h.s0 < mid + hw + 0.1 && h.s1 > mid - hw - 0.1 && h.y0 < yb + wh && h.y1 > yb);
-        if (!fits) continue;
+        if (!fits || miss) continue;
+        if (blocked) {   // walled up: flush but for a finger, the pen round it and a few courses of its brick
+          done++;
+          rect(w, mid - hw, mid + hw, yb, yb + wh, fillCol, LIFT * 0.6);
+          if (detail) {
+            const q = [w.at(mid - hw, yb, 0.05), w.at(mid + hw, yb, 0.05), w.at(mid + hw, yb + wh, 0.05), w.at(mid - hw, yb + wh, 0.05)];
+            for (let j = 0; j < 4; j++) ink(q[j], q[(j + 1) % 4], 'fine');
+            for (let y = yb + 0.16, r = 0; y < yb + wh - 0.08; y += 0.17, r++) if (randC() < 0.38) {
+              const a = mid - hw + randC() * hw * 0.7, b = Math.min(mid + hw, a + hw * (0.5 + randC()));
+              ink(w.at(a, y, 0.05), w.at(b, y, 0.05), 'hair');
+              for (let u = a + 0.14 + (r % 2) * 0.12; u < b; u += 0.3) ink(w.at(u, y, 0.05), w.at(u, y + 0.17, 0.05), 'hair');
+            }
+          }
+          continue;
+        }
         done++;
         windowCount++;
         shutterCount += leaves.length;
@@ -771,7 +791,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       eaveBand(w);
       const holes = [], skip = [];
       if (i === sideBig) sideBalcony(w, holes, skip, nf);
-      if (w.len >= 3 && type !== 'domus') windows(w, 8, skip, holes, Math.max(1, nf), i !== sideBig);
+      if (w.len >= 3 && type !== 'domus') windows(w, 20, skip, holes, Math.max(1, nf), i !== sideBig);
       if (holes.length) holedRect(w, 0, w.len, yN, eaveY - BAND, wallCol, holes);
       else rect(w, 0, w.len, yN, eaveY - BAND, wallCol);
       ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'side');     // where the neighbour's roof meets it

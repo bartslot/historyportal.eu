@@ -439,6 +439,20 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const clear = wallClearance(l.lot, index, topOf);
     if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
   }
+  // look3/facades: a party wall whose neighbour the plan left out (dropped beside a landmark or the river) is open to the eye
+  // from the ground up: its `lower` is 0, so it gets its windows (vernacular.js)
+  if (style) for (const [k, l] of lots.entries()) {
+    if (k % 256 === 255) yield;
+    const R = l.lot.polygon, n = R.length;
+    for (const e of l.lot.shared ?? []) {
+      if (l.lot.hall || l.lot.lower?.[e] !== undefined) continue;
+      const a = R[e], b = R[(e + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 3) continue;
+      let nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
+      if (((a[0] + b[0]) / 2 - l.cx) * nx + ((a[1] + b[1]) / 2 - l.cz) * nz < 0) { nx = -nx; nz = -nz; }
+      if (![0.3, 0.5, 0.7].some((t) => index.at(a[0] + (b[0] - a[0]) * t + nx * 1.5, a[1] + (b[1] - a[1]) * t + nz * 1.5, (it) => it.id !== l.lot.id).length)) l.lot.lower = { ...l.lot.lower, [e]: 0 };
+    }
+  }
   const buildRaw = (i, detail, eaves) => {
     const l = lots[i];
     if (l.lot.monument?.parts) return buildMonument(l.lot.monument, l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
