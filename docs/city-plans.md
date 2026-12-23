@@ -96,6 +96,12 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   (`dem-sampler.js` `coarser`), never from the origin's. A named tomb's facing in AD 210 is `face`/`frieze` in plan.json
   (travertine, marble, brick, peperino; set in `rome_lanciani_trace.py`); the rest draw theirs at random. The map builds a
   chunk of tombs only once the eye is within 1.2 km of it (`tombs.js` `BUILD_AHEAD_M`), one chunk a frame.
+  The road's ground (its sources and layers, `appia-ground.js` `addAppiaGroundNear`) is on the map only while the view is
+  near the road: from zoom 12.3 with the road within 400 m of the view's middle, or within the ground the view shows round
+  it (its half diagonal in metres, more the more it is tilted); off again under zoom 11.9 or 25 % and 100 m further off.
+  The town's views (hero, start) are without it. Its pictures, like the town ground's patterns and washes, are made in
+  tasks of their own after the ground goes up (`ground-style.js`), not in the task that lays it (12-23: that task was
+  480-570 ms on the headless profile at zoom 10.6, the hitch on the way into Rome).
 - Rome's start view (12-23): a click on Rome lands on `views.start`, the hero's eye (19.6 m up, same bearing) lifted from
   pitch 74.4 to 77 (zoom 19.98 to 19.72, the centre moved on along the view so the eye stays put): the start street is still
   the subject and the Colosseum is whole in frame. `views.hero` is untouched, because the review loop shoots it. Both cost the

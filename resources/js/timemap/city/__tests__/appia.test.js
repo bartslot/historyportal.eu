@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { buildTombs, TOMB_SHOW_M } from '../tombs.js';
 import { cityIndex, tombFootprint, normRing, mapLocal } from '../no-overlap.js';
 import { createCityUniforms } from '../wash-material.js';
-import { appiaShadows } from '../appia-ground.js';
+import { appiaShadows, appiaWanted, appiaDistance, APPIA_ON_ZOOM, APPIA_OFF_ZOOM } from '../appia-ground.js';
+import { addStreetGround } from '../ground-style.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const plan = JSON.parse(fs.readFileSync(path.join(here, '../../../../../public/map-cities/rome/plan.json'), 'utf8'));
@@ -65,5 +66,55 @@ describe('the Via Appia', () => {
 
   it('casts shadows for its tombs and trees', () => {
     expect(appiaShadows(plan).features.length).toBeGreaterThan(300);
+  });
+
+  // 12-23: the road's ground is on the map only near the road (zooming into Rome 8-12 % slower with it up from zoom 10)
+  it('puts its ground on the map only while the view is near the road, with hysteresis', () => {
+    const line = plan.appia.line, half = Math.hypot(1672, 941) / 2;
+    const hero = plan.views.hero, start = plan.views.start, appia = plan.views.appia;
+    const at = (v, zoom = v.zoom) => ({ zoom, center: v.center, pitch: v.pitch, halfDiagPx: half });
+    expect(appiaDistance(line, appia.center)).toBeLessThan(30);
+    expect(appiaWanted(false, at(appia), line)).toBe(true);
+    // the town's views do not show the road: off, whether it was on or not
+    for (const v of [hero, start]) for (const was of [false, true]) expect(appiaWanted(was, at(v), line)).toBe(false);
+    // from high up over Rome: off under APPIA_ON_ZOOM, on above it, and once on it stays on down to APPIA_OFF_ZOOM
+    const rome = { center: [12.4945, 41.8893], pitch: 0 };
+    expect(appiaWanted(false, at(rome, 10.6), line)).toBe(false);
+    expect(appiaWanted(false, at(rome, APPIA_ON_ZOOM + 0.1), line)).toBe(true);
+    expect(appiaWanted(true, at(rome, (APPIA_ON_ZOOM + APPIA_OFF_ZOOM) / 2), line)).toBe(true);
+    expect(appiaWanted(false, at(rome, (APPIA_ON_ZOOM + APPIA_OFF_ZOOM) / 2), line)).toBe(false);
+    expect(appiaWanted(true, at(rome, APPIA_OFF_ZOOM - 0.1), line)).toBe(false);
+  });
+
+  it('lays the town ground without the road, and the road as the view comes near it', async () => {
+    const layers = [], sources = new Set(), images = new Set(), on = {};
+    let view = { lng: 12.4945, lat: 41.8893, zoom: 10.6, pitch: 0 };
+    const map = {
+      getStyle: () => ({ layers: [] }), getLayer: (id) => layers.includes(id),
+      addLayer: (l, before) => { const i = before ? layers.indexOf(before) : -1; layers.splice(i < 0 ? layers.length : i, 0, l.id); },
+      removeLayer: (id) => layers.splice(layers.indexOf(id), 1), getSource: (id) => sources.has(id), addSource: (id) => sources.add(id), removeSource: (id) => sources.delete(id),
+      hasImage: (id) => images.has(id), addImage: (id) => images.add(id),
+      on: (e, f) => { (on[e] ??= []).push(f); }, off: (e, f) => { on[e] = (on[e] ?? []).filter((g) => g !== f); },
+      getCenter: () => ({ lng: view.lng, lat: view.lat }), getZoom: () => view.zoom, getPitch: () => view.pitch, getCanvas: () => ({ clientWidth: 1672, clientHeight: 941 }),
+    };
+    const remove = addStreetGround(map, plan, undefined, {});
+    const appiaIds = () => layers.filter((id) => id.includes('appia'));
+    expect(appiaIds()).toEqual([]);
+    expect([...sources].some((id) => id.includes('appia'))).toBe(false);
+    expect(images.size).toBe(0);   // the pictures come in tasks of their own, later
+    const [lng, lat] = plan.views.appia.center;
+    view = { lng, lat, zoom: 17, pitch: 60 };
+    for (const f of on.moveend) f();
+    expect(appiaIds().length).toBe(7);
+    expect(layers.indexOf('m0-appia-street-ink')).toBeLessThan(layers.indexOf('m0-lots-fill'));   // under the 2D plan, as before
+    // the pictures come in later tasks, a few milliseconds each
+    for (let i = 0; i < 400 && !(images.has('m0-paving') && images.has('m0-basoli')); i++) await new Promise((r) => setTimeout(r, 10));
+    for (const id of ['m0-beds', 'm0-paving', 'm0-hatch', 'm0-basoli']) expect(images.has(id)).toBe(true);
+    view = { lng: 12.4945, lat: 41.8893, zoom: 11, pitch: 0 };
+    for (const f of on.moveend) f();
+    expect(appiaIds()).toEqual([]);
+    expect([...sources].some((id) => id.includes('appia'))).toBe(false);
+    remove();
+    expect(on.moveend.length + on.move.length + on.styleimagemissing.length).toBe(0);
   });
 });

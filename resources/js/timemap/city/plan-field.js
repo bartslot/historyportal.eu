@@ -73,6 +73,16 @@ function edt1(f, n, d, v, z) {
 export function planField(data, opts = {}) {
   const key = data.lots ?? data;
   if (cache.has(key)) return cache.get(key);
+  const steps = planFieldSteps(data, opts);
+  let r;
+  do r = steps.next(); while (!r.done);
+  return r.value;
+}
+
+/** planField in steps (a yield every few dozen rows), for the ground laid between the frames (ground-style.js). Cached the same. */
+export function* planFieldSteps(data, opts = {}) {
+  const key = data.lots ?? data;
+  if (cache.has(key)) return cache.get(key);
   const pad = opts.pad ?? 1500;
   const [ox, oy] = data.origin;
   const kx = 111320 * Math.cos((oy * Math.PI) / 180), ky = 110574;
@@ -96,17 +106,20 @@ export function planField(data, opts = {}) {
   const w = Math.ceil((x1 + pad - x0) / cell) + 1, h = Math.ceil((z1 + pad - z0) / cell) + 1;
   const occ = new Uint8Array(w * h);
   for (const s of shapes) fillRings(occ, w, h, s.map((r) => r.map((p) => [(p[0] - x0) / cell, (p[1] - z0) / cell])));
+  yield;
   // the squared distance transform, columns then rows
   const INF = 1e12, n = Math.max(w, h);
   const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), zz = new Float64Array(n + 1);
   const sq = new Float64Array(w * h);
   for (let i = 0; i < w * h; i++) sq[i] = occ[i] ? 0 : INF;
   for (let x = 0; x < w; x++) {
+    if (x % 64 === 63) yield;
     for (let y = 0; y < h; y++) f[y] = sq[y * w + x];
     edt1(f, h, d, v, zz);
     for (let y = 0; y < h; y++) sq[y * w + x] = d[y];
   }
   for (let y = 0; y < h; y++) {
+    if (y % 64 === 63) yield;
     for (let x = 0; x < w; x++) f[x] = sq[y * w + x];
     edt1(f, w, d, v, zz);
     for (let x = 0; x < w; x++) sq[y * w + x] = d[x];
@@ -125,6 +138,7 @@ export function planField(data, opts = {}) {
     inside: (x, z) => at(x, z) < cell * 0.5,
     toLngLat: (x, z) => [ox + x / kx, oy - z / ky],
   };
+  if (cache.has(key)) return cache.get(key);   // made meanwhile, at once, by someone who could not wait
   cache.set(key, field);
   return field;
 }

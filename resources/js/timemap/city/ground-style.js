@@ -1,7 +1,7 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
-import { planField } from './plan-field.js';
-import { addAppiaGround } from './appia-ground.js';
+import { planField, planFieldSteps } from './plan-field.js';
+import { addAppiaGroundNear, appiaShadowsSteps } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
@@ -13,7 +13,7 @@ const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
  * @param {number} [size] pixels each way @param {number} [cells] stones each way
  * @returns {{width:number, height:number, data:Uint8Array}} RGBA, opaque
  */
-export function pavingPattern(size = 512, cells = 20, colour = PAVING) {   // step 8: 20 stones a tile (was 28): the target's big irregular blocks
+export function* pavingPatternSteps(size = 512, cells = 20, colour = PAVING) {   // step 8: 20 stones a tile (was 28): the target's big irregular blocks
   let s = 20261220;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
   const step = size / cells;
@@ -30,13 +30,14 @@ export function pavingPattern(size = 512, cells = 20, colour = PAVING) {   // st
   // a warm grey that varies stone to stone, the joint a fine pen line
   const sx0 = Math.SQRT1_2, sy0 = Math.SQRT1_2;   // towards the shadow side, in the tile's x east, y south
   const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+  for (let y = 0; y < size; y++) { if (y % 32 === 31) yield; for (let x = 0; x < size; x++) {
     const ci = Math.floor(x / step), cj = Math.floor(y / step);
     let d1 = 1e9, d2 = 1e9, best = 0, bx = 0, by = 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const i = (ci + di + cells) % cells, j = (cj + dj + cells) % cells, k = j * cells + i;
       const sx = px[k] + (ci + di - i) * step, sy = py[k] + (cj + dj - j) * step;
-      const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy);
+      const ex = x + 0.5 - sx, ey = y + 0.5 - sy;
+      const d = Math.sqrt(ex * ex + ey * ey);   // not Math.hypot: three times slower here, the same bytes
       if (d < d1) { d2 = d1; d1 = d; best = k; bx = sx; by = sy; } else if (d < d2) d2 = d;
     }
     const edge = (d2 - d1) * 0.5;                              // about the distance to the joint, in pixels
@@ -49,9 +50,11 @@ export function pavingPattern(size = 512, cells = 20, colour = PAVING) {   // st
     const o = (y * size + x) * 4;
     for (let c = 0; c < 3; c++) data[o + c] = Math.max(0, Math.min(255, Math.round(stone[c] * t * w[c] * (1 - joint) + ink[c] * joint)));
     data[o + 3] = 255;
-  }
+  } }
   return { width: size, height: size, data };
 }
+/** pavingPatternSteps made at once. */
+export function pavingPattern(...a) { return drain(pavingPatternSteps(...a)); }
 /**
  * Step 9: the kitchen gardens of the block interiors as a patchwork of beds: plots of rows, each plot its own green and
  * its rows one way or the other, a pale path between plots, the furrows a fine darker line. Seen from the mid view the
@@ -88,14 +91,14 @@ export function hatchPattern(size = 128, pitch = 8) {
   return { width: size, height: size, data };
 }
 
-export function gardenPattern(size = 256, plots = 4, garden = GARDEN, gardenDeep = GARDEN_DEEP, yard = YARD) {
+export function* gardenPatternSteps(size = 256, plots = 4, garden = GARDEN, gardenDeep = GARDEN_DEEP, yard = YARD) {
   let s = 9071;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
   const base = rgb(garden), deep = rgb(gardenDeep), path = rgb(yard), ink = rgb(INK);
   const step = size / plots;
   const plot = Array.from({ length: plots * plots }, () => ({ dir: rand() < 0.5, tone: rand(), pitch: 5 + Math.floor(rand() * 3) }));
   const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+  for (let y = 0; y < size; y++) { if (y % 32 === 31) yield; for (let x = 0; x < size; x++) {
     const i = Math.floor(x / step), j = Math.floor(y / step), p = plot[j * plots + i];
     const lx = x - i * step, ly = y - j * step;
     const edge = Math.min(lx, ly, step - 1 - lx, step - 1 - ly);
@@ -110,14 +113,16 @@ export function gardenPattern(size = 256, plots = 4, garden = GARDEN, gardenDeep
     const o = (y * size + x) * 4;
     for (let k = 0; k < 3; k++) data[o + k] = Math.max(0, Math.min(255, Math.round(c[k])));
     data[o + 3] = 255;
-  }
+  } }
   return { width: size, height: size, data };
 }
+/** gardenPatternSteps made at once. */
+export function gardenPattern(...a) { return drain(gardenPatternSteps(...a)); }
 /**
  * Trodden earth, one repeating tile: slow patches of a damper and a drier tone, small stones with a pen edge on one side,
  * and short dry-brush strokes. For the towns whose streets were never laid with stone (styles.js ground.earth).
  */
-export function earthPattern(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
+export function* earthPatternSteps(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
   let s = 40503;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
   const base = rgb(hex(colour)), pale = rgb(hex(worn)), ink = rgb(INK);
@@ -125,11 +130,11 @@ export function earthPattern(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
   const total = waves.reduce((a, w) => a + w[3], 0);
   const mix = new Float32Array(size * size), pen = new Float32Array(size * size);
   const k = (2 * Math.PI) / size;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+  for (let y = 0; y < size; y++) { if (y % 32 === 31) yield; for (let x = 0; x < size; x++) {
     let v = 0;
     for (const w of waves) v += w[3] * Math.sin((x * w[0] + y * w[1]) * k + w[2]);
     mix[y * size + x] = 0.5 + (0.9 * v) / total;
-  }
+  } }
   const at = (x, y) => (((Math.round(y) % size) + size) % size) * size + (((Math.round(x) % size) + size) % size);
   for (let i = 0; i < 150; i++) {   // stones: a pale dot, its lower edge drawn
     const cx = rand() * size, cy = rand() * size, r = 1 + rand() * 2.4;
@@ -151,7 +156,11 @@ export function earthPattern(size = 512, colour = '#e8d0a0', worn = '#f3e2bd') {
   }
   return { width: size, height: size, data };
 }
+/** earthPatternSteps made at once. */
+export function earthPattern(...a) { return drain(earthPatternSteps(...a)); }
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
+/** Run steps (a generator that yields now and then) to its end, and give back what it returns. */
+export function drain(steps) { let r; do r = steps.next(); while (!r.done); return r.value; }
 
 /**
  * Feathered rings round a town: its lots' hull pushed out from its middle by 0..700 m, its edge wobbling, as lng/lat
@@ -207,9 +216,15 @@ export function townRings(data, count = 16, reach = 700) {
  *   (top-left, top-right, bottom-right, bottom-left) as lng/lat; null without a canvas
  */
 export function townWashImages(data, roofColour = ROOF[0]) {
+  return drain(townWashImagesSteps(data, roofColour));
+}
+/** townWashImages in steps (a yield every few dozen rows). */
+export function* townWashImagesSteps(data, roofColour = ROOF[0]) {
   if (typeof document === 'undefined') return null;
-  const f = planField(data);
-  const { w, h, cell, x0, z0, dist } = f;
+  const f = yield* planFieldSteps(data);
+  // 12-23: a pixel every two of the field's cells (16 m): the fades run over 420-750 m, and the two pictures, 506 x 531 at
+  // a cell each, took some 50 ms to premultiply and upload in the frame they came in (headless), and as long to encode
+  const S = 2, cell = f.cell * S, w = Math.ceil(f.w / S), h = Math.ceil(f.h / S), { x0, z0 } = f;
   const hsh = (x, y, k) => {
     let q = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k, 2147483647)) | 0;
     q = Math.imul(q ^ (q >>> 13), 1274126177);
@@ -232,16 +247,18 @@ export function townWashImages(data, roofColour = ROOF[0]) {
     const img = ctx.createImageData(w, h);
     const [r, g, b] = rgb(colour);
     for (let j = 0; j < h; j++) {
+      if (j % 48 === 47) yield;
       for (let i = 0; i < w; i++) {
         const x = x0 + (i + 0.5) * cell, z = z0 + (j + 0.5) * cell;
         const wob = 1 + 0.35 * (vn(x / 420, z / 420, 3) - 0.5) + 0.15 * (vn(x / 140, z / 140, 4) - 0.5);
-        const t = 1 - sstep(-30, reach * wob, dist[j * w + i]);
+        const t = 1 - sstep(-30, reach * wob, f.at(x, z));
         const o = (j * w + i) * 4;
         img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b;
         img.data[o + 3] = Math.round(255 * peak * Math.pow(t, 1.3));
       }
     }
     ctx.putImageData(img, 0, 0);
+    yield;
     const x1 = x0 + w * cell, z1 = z0 + h * cell;
     out.push({ url: cv.toDataURL('image/png'), corners: [f.toLngLat(x0, z0), f.toLngLat(x1, z0), f.toLngLat(x1, z1), f.toLngLat(x0, z1)] });
   }
@@ -253,6 +270,7 @@ function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
   const paint = (p) => (p ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k.endsWith('-pattern') ? id(v) : v])) : p);
   return {
+    name: id,
     getStyle: () => map.getStyle(),
     getLayer: (l) => map.getLayer(id(l)), removeLayer: (l) => map.removeLayer(id(l)),
     getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => map.addSource(id(l), o),
@@ -277,6 +295,42 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   const paving = G.paving ?? PAVING, pavingWorn = G.worn ?? PAVING_WORN, dirt = G.dirt ?? DIRT, garden = G.garden ?? GARDEN, yard = G.yard ?? YARD;
   const ids = [];
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+  // 12-23 (Bart: zooming into Rome 8-12 % slower, its longest hitch at zoom 10.6, where the plan comes in and this runs):
+  // the pattern tiles (the paving alone 140-200 ms on the headless profile) and the two wash pictures (160 ms) were made
+  // in the one task that laid the ground, the whole of it 480-570 ms there. Their layers still go up now, in order, but
+  // they show from zoom 16 (the patterns) and 12.5 (the washes): each picture is made in a task of its own after this one,
+  // or at once if the map asks for one first (styleimagemissing).
+  let gone = false;
+  const realId = opts.city ? map.name : (v) => v;
+  // a job is a function; one that gives back steps (a generator) is run on in slices of SLICE_MS, a task each
+  const later = [], SLICE_MS = 8;
+  let running = false, cur = null;
+  const run = () => {
+    const t0 = performance.now();
+    try {
+      while (!gone && (cur || later.length) && performance.now() - t0 < SLICE_MS) {
+        if (cur) { if (cur.next().done) cur = null; continue; }
+        const r = later.shift()();
+        if (r && typeof r.next === 'function') cur = r;
+      }
+    } catch (_) { cur = null; /* no picture: the plain wash stays */ }
+    if (!gone && (cur || later.length)) setTimeout(run, 0); else running = false;
+  };
+  const schedule = () => { if (!running && later.length) { running = true; setTimeout(run, 0); } };
+  const pending = new Map();   // real image id -> { steps(): its steps, started once, finish(img) }
+  const image = (id, make, o) => {
+    if (map.hasImage(id) || pending.has(realId(id))) return;
+    let it = null;
+    const e = {
+      steps: () => { if (!it) { const r = make(); it = r && typeof r.next === 'function' ? r : (function* () { return r; })(); } return it; },
+      finish: (img) => { pending.delete(realId(id)); if (!gone && img && !map.hasImage(id)) map.addImage(id, img, o); },
+    };
+    pending.set(realId(id), e);
+    later.push(function* () { const s = e.steps(); let r; while (!(r = s.next()).done) yield; e.finish(r.value); });
+    schedule();
+  };
+  const onMissing = (ev) => { const e = pending.get(ev.id); if (e) e.finish(drain(e.steps())); };
+  realMap.on?.('styleimagemissing', onMissing);
   const add = (key, layer) => {
     if (!data[key]) return;
     const src = `m0-${key}`;
@@ -297,9 +351,11 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // 10 stacked rings showed their edges from high up as overlapping bands (Mac step 10), and following the hull they
   // left the plan's concave sides bare.
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
-  const washes = data.origin ? townWashImages(data, G.roof ?? ROOF[0]) : null;
-  if (washes) {
-    const [paper, roofwash] = washes;
+  const anchorWash = () => shade || ids.find((id) => map.getLayer(id)) || before;   // where it would have gone, had it gone up first
+  if (data.origin) later.unshift(function* () {
+    const washes = gone ? null : yield* townWashImagesSteps(data, G.roof ?? ROOF[0]);
+    if (!washes || gone) return;
+    const [paper, roofwash] = washes, under = anchorWash();
     for (const [key, img, opacity] of [
       ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, 0.62]],
       ['roofwash', roofwash, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1, 15.5, 1, 16.8, 0]],
@@ -308,10 +364,10 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       const src = `m0-${key}`;
       if (!map.getSource(src)) map.addSource(src, { type: 'image', url: img.url, coordinates: img.corners });
       map.addLayer({ id: `${src}-fill`, source: src, type: 'raster', minzoom: 12.5,
-        paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, shade || before);
+        paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, under);
       ids.push(`${src}-fill`);
     }
-  }
+  });
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
   // step 9: from high up (the far view, zoom 14.5) they are only a breath of colour: at full strength they made a pale
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
@@ -324,7 +380,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   add('yard_gardens', [{ type: 'fill', paint: { 'fill-color': garden, 'fill-opacity': yardFade(0.5), 'fill-antialias': false } }, feather(0.3)]);
   // step 9: over them, from the mid view in, their beds (gardenPattern), fading out again close to the ground
   try {
-    if (data.yard_gardens && !map.hasImage('m0-beds')) map.addImage('m0-beds', gardenPattern(256, 4, garden, G.garden_deep ?? (G.garden ? G.garden : GARDEN_DEEP), yard), { pixelRatio: 2 });
+    if (data.yard_gardens) image('m0-beds', () => gardenPatternSteps(256, 4, garden, G.garden_deep ?? (G.garden ? G.garden : GARDEN_DEEP), yard), { pixelRatio: 2 });
     if (map.getSource('m0-yard_gardens')) {
       map.addLayer({ id: 'm0-yard_gardens-beds', source: 'm0-yard_gardens', type: 'fill', minzoom: 16.6, paint: { 'fill-pattern': 'm0-beds',
         'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.6, 0, 17.4, 0.6, 18.0, 0.6, 19.0, 0.35], 'fill-antialias': false } }, before);   // step 10: from 16.6 (the stripes read as a grid in the mid view)
@@ -377,7 +433,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
+    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : pavingPatternSteps(512, 20, paving)), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;
@@ -415,14 +471,15 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   ]);
   add('shadow_edge', shadowEdge);
   if (data.shadows) {   // 12-21: the shadow wash lighter, and hatched over it in pen (from the street views; far it would be grain)
-    if (!map.hasImage('m0-hatch')) map.addImage('m0-hatch', hatchPattern(), { pixelRatio: 2 });
+    image('m0-hatch', () => hatchPattern(), { pixelRatio: 2 });
     map.addLayer({ id: 'm0-shadows-hatch', source: 'm0-shadows', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-hatch',
       'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, SHADOW_HATCH], 'fill-antialias': false } }, before);
     ids.push('m0-shadows-hatch');
   }
-  // the Via Appia out of town (plan.json appia: its basalt road, footways, kerbs; the shadows of its tombs and trees)
-  const appia = data.appia ? addAppiaGround(map, data, before) : { ids: [], sources: [] };
-  ids.push(...appia.ids);
+  // the Via Appia out of town (plan.json appia: its basalt road, footways, kerbs; the shadows of its tombs and trees), on
+  // the map only while the view is near the road (appia-ground.js addAppiaGroundNear), under the 2D plan's lots
+  const appia = data.appia ? addAppiaGroundNear(map, realMap, data, () => (map.getLayer('m0-lots-fill') ? 'm0-lots-fill' : before), image) : null;
+  if (data.appia) later.push(() => (gone ? null : appiaShadowsSteps(data)));   // made ahead, for the first time it goes on
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.
@@ -443,8 +500,9 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     ids.push('m0-street-ink');
   }
 
+  schedule();   // the pictures, one task each, the washes first (they show from 12.5, the patterns from 16)
+
   // The reference picture (old plan, drawing) at its real position, under everything of the plan.
-  let gone = false;
   if (opts.show && opts.referenceUrl) {
     fetch(opts.referenceUrl).then((r) => (r.ok ? r.json() : null)).then((ref) => {
       if (gone || !ref?.image || ref.corners?.length !== 4 || map.getSource('m0-reference')) return;
@@ -459,6 +517,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
     for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
-    for (const id of appia.sources) if (map.getSource(id)) map.removeSource(id);
+    appia?.remove();
+    realMap.off?.('styleimagemissing', onMissing);
   };
 }
