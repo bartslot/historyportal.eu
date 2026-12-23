@@ -319,7 +319,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
       }
       const M = Math.max(8, k * 4);
-      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0, MAT.stone); }
       if (o.paved) {   // laid stone: joints across the road, staggered between its rows
         const v0 = -hw + 0.4, rows = Math.max(2, Math.round((o.w - 0.8) / o.paved)), rw = (o.w - 0.8) / rows, y = (s) => deck(s) + 0.03;
         for (let r = 0; r < rows; r++) {

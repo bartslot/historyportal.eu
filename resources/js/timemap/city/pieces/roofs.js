@@ -22,7 +22,7 @@ const arc = (r, n) => Array.from({ length: n + 1 }, (_, i) => {
 
 /** roof.eave.unit: the open lower end of a column of the relief's barrel tiles (wash-material.js), 14 triangles. */
 export function eaveUnitGeometry() {
-  const s = soup(MAT.plaster);
+  const s = soup(MAT.tileEnd);   // look2/roofs: drawn by roof-look.js, its open end (ruv.y = 1) a dark hollow
   // 12-21: as wide and as round as the tiles of the field above it, its crown a hair under the roof plane, so the last
   // course runs on over the eave and its edge is a row of arches (it was a thin cover end lying on top of the field)
   const drop = TILE_ROUND + 0.004, z0 = -0.1, z1 = 0.08;
@@ -36,7 +36,7 @@ export function eaveUnitGeometry() {
   // was a flat lid as light as the tile): a fan from the middle of its foot, darkest there; the light rim is the crown above
   // it (seen from over the roofs, the end is a strip a few pixels high: lighter at its rim, it read as tile) (4 triangles, was 3)
   const foot = [0, -drop + 0.012, z1];
-  for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 3 ? 0.3 : 0.38]);
+  for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 3 ? 0.3 : 0.38], [[0, RUV_Q], [0, RUV_Q], [0, RUV_Q]]);
   // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
   s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.6);
@@ -50,7 +50,8 @@ export function imbrexGeometry() {
   for (let i = 0; i < 4; i++) {
     const [a, b] = [pts[i], pts[i + 1]];
     const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0];
-    s.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], 1], [a[0], a[1], 1], out, 1.0, [[0, 0], [0, 0], [0, RUV_Q], [0, RUV_Q]]);
+    const u0 = (i / 2 - 1) * RUV_Q, u1 = ((i + 1) / 2 - 1) * RUV_Q;   // round it, -1..1 (times its radius: the pen finds its two edges)
+    s.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], 1], [a[0], a[1], 1], out, 1.0, [[u0, 0], [u1, 0], [u1, RUV_Q], [u0, RUV_Q]]);
   }
   for (const [z, dir] of [[0, -1], [1, 1]]) {
     for (let i = 1; i < 4; i++) s.tri([pts[0][0], pts[0][1], z], [pts[i][0], pts[i][1], z], [pts[i + 1][0], pts[i + 1][1], z], [0, 0, dir], 0.9);   // step 10: 0.9 (0.74: a corner read segmented)

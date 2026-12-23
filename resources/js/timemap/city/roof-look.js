@@ -1,0 +1,274 @@
+// Look army round 2, the ROOFS (look2/roofs): a roof is drawn flat, by a pen and a brush, not rendered. What the look
+// target's roofs are made of (tmp-review/rome-plan/look/rome-street-a-colour.webp, docs/cities/reference/*-colour.webp):
+//   near    every tile outlined with a crisp dark line that swells, thins and breaks; the rows waver and no tile lies quite in
+//           line; each tile one flat tone (warm orange, some pale, some burnt) with a hard edge to the next, and a flat sliver
+//           of shade under each lower end and down one side. No gradient, no gloss;
+//   middle  an inker does not draw smaller tiles, he draws fewer: the module doubles as the roof recedes, and more of the
+//           lines are left out, so some rows run together into wash;
+//   far     a few pale broken strokes along the slope, never a grid;
+//   flat    (Cairo, Babylon, terraces) pale paper with uneven washes that dried with an edge, a few cracks.
+// The shared wash after it (granulation, pigment pools, paper lift) is soft and turned the terracotta pink, so a roof keeps
+// its own colour: roofField draws it into roofCol, and ROOF_FINISH, after the shared steps, lights that and puts it back.
+// All widths are in units of the pen on the screen (uPx: device pixels included), all patterns lie in roof metres.
+
+const f3 = (v) => v.toFixed(3);
+
+/**
+ * GLSL functions; after hash and vnoise of the wash's fragment shader.
+ * @param {{tileW: number, course: number, coverCourse: number}} k the roof module, metres (wash-material.js)
+ */
+export const roofFn = ({ tileW, course, coverCourse }) => /* glsl */`
+uniform float uPx;
+uniform float uPlainTile;
+const vec2 RF_BARREL = vec2(${f3(tileW)}, ${f3(course)});
+const vec2 RF_PLAIN = vec2(0.34, 0.26);
+const vec3 RF_PEN = vec3(0.060, 0.030, 0.016);
+const vec3 RF_PAPER = vec3(1.0, 0.86, 0.68);
+float rfLine(float dpx, float hw) { return 1.0 - smoothstep(hw - 0.5, hw + 0.5, dpx); }
+
+// one tile's own firing: a flat tone, and tiles of a kind lie together here and there (a repair, a bleached stretch)
+vec3 rfClay(vec3 c, vec2 id, bool slate) {
+  float k = hash(id + 13.7) + 0.5 * (vnoise(id * vec2(0.21, 0.29) + 5.0) - 0.5);
+  float j = hash(id + 44.9);
+  c *= 0.97 + 0.08 * j;
+  if (slate) return k < 0.18 ? c * vec3(1.18, 1.15, 1.10) : (k > 0.80 ? c * vec3(0.78, 0.80, 0.86) : c);
+  if (k < 0.24) return mix(c, RF_PAPER, 0.30);
+  if (k > 0.86) return c * vec3(0.92, 0.72, 0.58);
+  if (k > 0.70) return c * vec3(0.97, 0.88, 0.81);
+  return c;
+}
+
+// the tiles at one scale s (1 = true size, 2 = the inker's coarser tile farther off): colour in, drawn roof out
+// m: metres along the eave and up the slope; dx, dy: its change per pixel; U: the pen's unit in pixels
+vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate) {
+  bool plain = uPlainTile > 0.5;
+  vec2 size = (plain ? RF_PLAIN : RF_BARREL) * s;
+  vec2 t = m / size, tx = dx / size, ty = dy / size;
+  // the hand: a row sags and climbs over a few tiles, a column leans (held still at the eave, where the tile ends stand)
+  float off = smoothstep(0.0, 3.0, t.y);
+  t.y += 0.34 * (vnoise(vec2(t.x * 0.13 + key, t.y * 0.21)) - 0.5) + 0.16 * (vnoise(vec2(t.x * 0.7, t.y * 0.45 + key)) - 0.5);
+  t.x += off * 0.34 * (vnoise(vec2(t.y * 0.24 + key, t.x * 0.17)) - 0.5);
+  float gx = max(length(vec2(tx.x, ty.x)), 1e-5), gy = max(length(vec2(tx.y, ty.y)), 1e-5);
+  float wpx = 1.0 / (gx * U), hpx = 1.0 / (gy * U);            // a tile on the screen, in pen units
+  vec2 id, q; float gA, lipIn;
+  if (plain) {
+    // small flat tiles, staggered, each with a lower edge of its own height
+    float row = floor(t.y);
+    for (int i = 0; i < 2; i++) {
+      float x = t.x + 0.5 * mod(row, 2.0) + 0.24 * (hash(vec2(row, key + 2.0)) - 0.5);
+      id = vec2(floor(x), row);
+      q = vec2(x - id.x - 0.5, t.y - row - 0.20 * (hash(id + 71.3) - 0.2) - 0.10 * (hash(id + 5.1) - 0.5) * (x - id.x - 0.5));
+      if (q.y >= 0.0) break;
+      row -= 1.0;
+    }
+    gA = gy; lipIn = 0.0;
+  } else {
+    float c = floor(t.x + 0.5);
+    float x = t.x - c;
+    float r2 = sqrt(max(0.012, 1.0 - 4.0 * x * x));
+    float lip = 0.20 * (1.0 - r2);
+    float y = t.y + 0.18 * (hash(vec2(c, 3.1 + key)) - 0.5) - lip;
+    float r = floor(y);
+    float slip = 0.10 * (hash(vec2(c, r) + 71.3) - 0.5);      // this tile lies a little out of its row
+    if (y - r < slip) r -= 1.0;
+    id = vec2(c, r);
+    q = vec2(x, y - r - slip);
+    float dl = clamp(0.8 * x / r2, -2.5, 2.5);
+    gA = max(length(vec2(tx.y - dl * tx.x, ty.y - dl * ty.x)), 1e-5);
+    lipIn = lip;
+  }
+  float big = smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
+  vec3 col = mix(clay, rfClay(clay, id + key * 7.0, slate), mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0));
+
+  // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
+  float up = 1.0 - q.y;
+  float under = 1.0 - smoothstep(-0.5, 0.5, (up - (plain ? 0.12 : 0.15) * (0.75 + 0.5 * hash(id + 3.7))) / gA);
+  col = mix(col, col * (slate ? vec3(0.70, 0.72, 0.78) : vec3(0.80, 0.62, 0.52)), big * 0.8 * under);
+  if (!plain) {
+    float side = smoothstep(-0.5, 0.5, (q.x - 0.24 - 0.12 * (vnoise(vec2(q.y * 2.0 + id.y * 3.0, id.x * 5.0)) - 0.5)) / gx);
+    col = mix(col, col * vec3(0.88, 0.76, 0.68), big * 0.75 * side);
+  }
+
+  // the pen: the lower ends (the rows) first, the joints between two columns lighter; each line has its own weight and
+  // now and then lifts off, more often the smaller the tile
+  float seeR = smoothstep(2.6, 5.5, hpx), seeJ = smoothstep(3.0, 7.0, wpx);
+  float small = 1.0 - smoothstep(6.0, 15.0, min(wpx, hpx));
+  float run = t.x * 0.8 + id.y * 17.0;
+  float row1 = vnoise(vec2(run, id.y * 3.1 + key)), row2 = vnoise(vec2(run * 0.4 + 40.0, id.y * 1.7));
+  float below = q.y < 0.5 ? id.y : id.y + 1.0;                  // the line at the tile's foot, or the one at its head
+  float rowN = vnoise(vec2(t.x * 0.75 + below * 17.0, below * 3.1 + key));
+  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small));
+  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx));
+  float arc = rfLine(min(q.y, up) / gA, hwR) * keepR;
+  float side2 = q.x < 0.0 ? id.x : id.x + 1.0;
+  float colN = vnoise(vec2((t.y + side2 * 11.0) * 0.8, side2 * 2.7 + key));
+  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, small));
+  float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
+  float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
+  col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * arc, seeJ * mix(0.90, 0.62, small) * joint));
+
+  // close by, a crack across one tile in a dozen, and short strokes of the pen down the shaded side of some
+  if (min(wpx, hpx) > 22.0) {
+    float h = hash(id + 51.3), see = smoothstep(22.0, 34.0, min(wpx, hpx));
+    if (h < 0.08) {
+      float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
+      col = mix(col, RF_PEN, see * 0.7 * rfLine(abs(q.y - cy) / gy, U * 0.4) * step(h < 0.04 ? -0.5 : 0.0, q.x));
+    } else if (!plain && h > 0.45) {
+      float n = 7.0, sy = q.y * n + q.x * 1.6, si = floor(sy);
+      float st = rfLine((0.5 - abs(fract(sy) - 0.5)) / (gy * n), U * 0.32) * step(0.27 + 0.10 * hash(id + si), q.x) * step(si, 2.0 + 4.0 * h) * step(q.y, 0.82);
+      col = mix(col, RF_PEN, see * 0.55 * st);
+    }
+  }
+  return col;
+}
+
+// a wash laid over the whole slope: darker pools and thin places, each with the edge it dried to (metres in, tones out)
+vec3 rfPools(vec3 col, vec2 m, float key, float U, vec3 deep, vec3 thin, float scale) {
+  m += 1.6 * vec2(vnoise(m * 0.7 + key), vnoise(m.yx * 0.6 + key + 7.0)) / (scale * 4.0);   // (bent, or the noise's square grid shows)
+  float n = vnoise(m * scale + key * 13.0) * 0.62 + vnoise(m * scale * 2.7 + key * 5.0) * 0.26 + vnoise(m * scale * 8.0) * 0.12;
+  float g = max(length(vec2(dFdx(n), dFdy(n))), 1e-6);
+  float see = 1.0 - smoothstep(0.05, 0.16, g * U);
+  float a = smoothstep(-0.6, 0.6, (n - 0.60) / g), b = smoothstep(-0.6, 0.6, (0.36 - n) / g);
+  col = mix(col, col * deep, see * a);
+  col = mix(col, col * deep, see * 0.7 * a * (1.0 - smoothstep(0.8 * U, 2.0 * U, (n - 0.60) / g)));       // the rim, where the pigment gathered
+  return mix(col, thin, see * 0.14 * b);
+}
+
+vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
+  float U = max(0.5 * uPx, 0.35);
+  vec2 dx = dFdx(m), dy = dFdy(m);
+  // metres to a pixel along the roof's less squeezed way: how far off it is, whatever its slope
+  float mpp = max(min(length(dx), length(dy)), 1e-5);
+  // the size of the drawn tile is chosen for the slope as a whole, from the middle of its eave: a slope is drawn with one
+  // tile all over, and changes to the next size at once (a blend showed two grids on top of each other)
+  vec3 Sv = normalize(vec3(0.0, 1.0, 0.0) - N * N.y), Eu = cross(Sv, N);
+  if (dot(vec2(dot(Eu, dFdx(vWorld)), dot(Eu, dFdy(vWorld))), vec2(dx.x, dy.x)) < 0.0) Eu = -Eu;
+  float slopeM = mpp * clamp(distance(uEye, vWorld - Eu * m.x - Sv * m.y) / max(distance(uEye, vWorld), 0.1), 0.4, 2.5);
+  bool plain = uPlainTile > 0.5;
+  bool slate = base.b > base.r;
+  base *= slate ? vec3(1.0) : (plain ? vec3(1.07, 1.09, 1.10) : vec3(1.13, 1.18, 1.20));             // the wash as bright as the target's: the pen and the burnt tiles take the rest
+  float w0 = (plain ? RF_PLAIN.x : RF_BARREL.x) / (mpp * U);     // a true tile, in pen units
+  vec3 clay = rfPools(base, m, key, U, slate ? vec3(0.84, 0.87, 0.92) : vec3(0.95, 0.82, 0.73), slate ? vec3(0.86, 0.89, 0.93) : RF_PAPER, 0.30);
+  float lv = clamp(log2((plain ? 12.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + 0.5, 0.0, plain ? 2.0 : 1.0);
+  float l0 = floor(lv);
+  float px = w0 * exp2(l0);                                       // the drawn tile, in pen units
+  float near = smoothstep(3.2, 7.0, px);
+  vec3 col = clay;
+  if (near > 0.0) {
+    vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate);
+    col = mix(col, a, near);
+  }
+  if (near < 1.0) {
+    // far: a few strokes along the courses, some ten pen units apart, most of them left out
+    float lsp = log2(11.0 * mpp * U / 0.5), k0 = floor(lsp);
+    float gy = max(length(vec2(dx.y, dy.y)), 1e-6);
+    for (int k = 0; k < 2; k++) {
+      float sp = 0.5 * exp2(k0 + float(k)), w = k == 0 ? 1.0 - smoothstep(0.3, 0.7, lsp - k0) : smoothstep(0.3, 0.7, lsp - k0);
+      if (w <= 0.0) continue;
+      float y = m.y / sp + 0.35 * (vnoise(vec2(m.x / sp * 0.35 + key, m.y / sp * 0.3)) - 0.5), r = floor(y);
+      float run = m.x / (sp * 3.5) + hash(vec2(r, key)) * 9.0, seg = floor(run);
+      float on = step(hash(vec2(seg, r) + key), 0.42) * step(fract(run), 0.45 + 0.5 * hash(vec2(seg, r) + 4.4));
+      float ln = rfLine(abs(y - r - 0.5) * sp / gy, 0.5 * U) * smoothstep(2.0, 4.5, sp / (gy * U));
+      col = mix(col, clay * (slate ? vec3(0.62, 0.64, 0.70) : vec3(0.62, 0.46, 0.38)), (1.0 - near) * farStrokes * w * on * ln);
+    }
+  }
+  return col;
+}
+
+// a run of cover tiles along a ridge, a hip or a verge: separate pieces, each its own tone, its joint penned
+vec3 rfCover(vec3 base, vec2 m, float key) {
+  float y = m.y;
+  float U = max(0.5 * uPx, 0.35);
+  // pieces as long as an inker cares to draw: longer far off, never closer than some ten pen units
+  float px0 = ${f3(coverCourse)} * 1.3 / (max(fwidth(y), 1e-5) * U);
+  float t = y / (${f3(coverCourse)} * 1.3 * exp2(clamp(ceil(log2(11.0 / px0)), 0.0, 3.0)));
+  t += 0.16 * (hash(vec2(floor(t + 0.5), key)) - 0.5);
+  float g = max(fwidth(t), 1e-5), px = 1.0 / (g * U);
+  float id = floor(t), f = t - id;
+  vec3 col = mix(base, rfClay(base, vec2(id, 7.0 + key), base.b > base.r), smoothstep(3.0, 7.0, px));
+  col = mix(col, col * vec3(0.80, 0.64, 0.55), smoothstep(5.0, 9.0, px) * (1.0 - smoothstep(-0.5, 0.5, (f - 0.17) / g)));
+  float keep = step(mix(0.6, 0.12, smoothstep(9.0, 22.0, px)), hash(vec2(floor(t + 0.5), key + 3.0)));
+  // its two long edges, where it lies on the tiles
+  col = mix(col, RF_PEN, 0.85 * rfLine(max(0.15 - abs(m.x), 0.0) / max(fwidth(m.x), 1e-5), U * mix(0.5, 0.9, vnoise(vec2(y * 1.3, key)))) * smoothstep(2.0, 4.0, 0.3 / (max(fwidth(m.x), 1e-5) * U)));
+  return mix(col, RF_PEN, smoothstep(4.0, 9.0, px) * 0.85 * keep * rfLine(min(f, 1.0 - f) / g, U * mix(0.35, 0.7, hash(vec2(floor(t + 0.5), 5.0)))));
+}
+
+// a flat roof: limewash on mud or stone, laid unevenly, with a few cracks and the odd stain
+vec3 rfFlat(vec3 base, vec2 m, float key) {
+  float U = max(0.5 * uPx, 0.35);
+  vec3 col = mix(base, vec3(1.0, 0.955, 0.875), 0.62);
+  vec3 ochre = mix(vec3(1.0), base * vec3(1.02, 0.97, 0.88), 0.45);
+  col = rfPools(col, m, key, U, ochre, vec3(1.0, 0.98, 0.94), 0.085);
+  // a rain stain: a second, greyer glaze in a few places, its rim darker than its middle
+  float n = vnoise(m * 0.30 + 71.0) * 0.8 + vnoise(m * 1.4 + 3.0) * 0.2, g = max(length(vec2(dFdx(n), dFdy(n))), 1e-6);
+  float s = smoothstep(-0.6, 0.6, (n - 0.76) / g), rim = s * (1.0 - smoothstep(0.8 * U, 1.8 * U, (n - 0.76) / g));
+  col *= 1.0 - (vec3(0.05, 0.075, 0.10) * s + vec3(0.12, 0.16, 0.20) * rim) * (1.0 - smoothstep(0.05, 0.14, g * U));
+  // cracks: the pen follows a wandering line for a metre or three, then lifts
+  float c = vnoise(m * 0.36 + 23.0) * 0.93 + vnoise(m * 2.2 + 9.0) * 0.07, gc = max(length(vec2(dFdx(c), dFdy(c))), 1e-6);
+  float here = smoothstep(0.66, 0.68, vnoise(m * 0.27 + 47.0)) * (1.0 - smoothstep(0.03, 0.08, gc * U));
+  return mix(col, vec3(0.16, 0.10, 0.06), 0.62 * here * rfLine(abs(c - 0.5) / gc, U * mix(0.3, 0.7, vnoise(m * 1.3))));
+}
+`;
+
+/** GLSL function, with roofFn: the shadow a near eave throws on its wall, laid over the wall: the pen's slanted
+ *  strokes, each its own length, and nothing between them (the wall's own wash shows). a: how much is laid. */
+export const ROOF_EAVE_FN = /* glsl */`
+vec3 rfEaveShadow(vec2 m, float key, out float a) {
+  float U = max(0.5 * uPx, 0.35);
+  float sp = 0.145, x = (m.x + 0.55 * m.y) / sp;
+  float gx = max(length(vec2(dFdx(x), dFdy(x))), 1e-5);
+  float id = floor(x), h = hash(vec2(id, key + 2.0));
+  float st = rfLine(abs(x - id - 0.5 - 0.55 * (h - 0.5)) / gx, U * mix(0.28, 0.5, h)) * step(m.y, 0.22 + 0.30 * vnoise(vec2(id * 0.09, key + 8.0)) + 0.34 * hash(vec2(id, key + 8.0))) * step(0.14, h);
+  float see = smoothstep(2.5, 5.0, 1.0 / (gx * U));
+  st = mix(0.16 * step(m.y, 0.6), st, see);
+  a = 0.72 * st;
+  return RF_PEN * 1.2;
+}
+`;
+
+/** In main(), in place of the old roof field and cover run: draws the roof into roofCol (roofOwn: this pixel is a roof). */
+export const roofField = (MAT) => /* glsl */`
+  bool roofOwn = false;
+  vec3 roofCol = vec3(0.0);
+  float roofShade = 1.0;                                   // how much of the light's shade a roof takes
+  {
+    vec3 rN = normalize(vHint);
+    // the same all over one slope, another on the next (rounded: a roof's corners differ in the last digits)
+    float rKey = floor(fract(dot(rN, vec3(3.7, 1.3, 5.1)) * 2.0 + 0.031) * 23.0) * 1.7;
+    if (abs(vMat - ${MAT.roof.toFixed(1)}) < 0.5) { roofOwn = true; roofCol = rfRoof(vColor, vRuv, rN, rKey, 0.85); }
+    else if (abs(vMat - ${MAT.cover.toFixed(1)}) < 0.5) { roofOwn = true; roofCol = rfCover(vColor * vec3(1.13, 1.18, 1.20), vRuv, rKey); }
+    else if (abs(vMat - ${MAT.tileEnd.toFixed(1)}) < 0.5) {
+      // the last tile of a column over the eave: its round, and its open end, a dark hollow (ruv.y > 0 on the end)
+      roofOwn = true;
+      roofCol = rfClay(vColor * vec3(1.13, 1.18, 1.20), floor(vWorld.xz * 2.1), false);
+      if (vRuv.y > 0.01) roofCol = RF_PEN * 2.2;
+    }
+  #ifndef USE_INSTANCING
+    else if (vMat > 8.5 && vMat < 10.5 && rN.y > 0.2 && vColor.g < vColor.r * 0.72) {
+      // the far town's hipped roofs: no roof metres of their own, so the courses are contour lines
+      roofOwn = true;
+      vec2 e = normalize(vec2(-rN.z, rN.x) + 1e-5);
+      roofCol = rfRoof(vColor, vec2(dot(vWorld.xz, e), vWorld.y / max(sqrt(1.0 - rN.y * rN.y), 0.2)), rN, rKey, 0.7);
+    } else if (vMat > 8.5 && vMat < 10.5 && rN.y > 0.2 && vColor.b > vColor.r) { roofOwn = true; roofCol = vColor; }
+    else if (vMat < 0.5 && rN.y > 0.9 && vHeight > 2.4 && vColor.b > 0.28) {
+      roofOwn = true; roofShade = 0.8;
+      roofCol = rfFlat(vColor, vWorld.xz + vWorld.y * 3.1, rKey);
+    }
+  #endif
+  }
+`;
+
+/** In main(), after the shared flat look: the roof as drawn, under the painter's light (reads unlit, airP, vShade, PL_CAST). */
+export const ROOF_FINISH = /* glsl */`
+  if (abs(vMat - 6.0) < 0.5 && vRuv.y > 0.01) {
+    float eaveA;
+    vec3 eaveC = rfEaveShadow(vRuv, floor(alongW * 0.02), eaveA);
+    if (eaveA < 0.12) discard;
+    col = mix(vColor * vec3(1.0, 0.97, 0.92), eaveC, eaveA);
+  }
+  if (roofOwn) {
+    bool cool = roofCol.b > roofCol.r;
+    col = roofCol * mix(vec3(1.0), cool ? vec3(0.88, 0.89, 0.92) : vec3(0.93, 0.86, 0.81), roofShade * unlit * (1.0 - 0.5 * airP));
+    col *= mix(vec3(1.0), PL_CAST, clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP));
+  }
+`;

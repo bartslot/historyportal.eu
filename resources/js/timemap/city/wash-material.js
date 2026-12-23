@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
+import { ROOF_EAVE_FN, ROOF_FINISH, roofField, roofFn } from './roof-look.js';
 import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
@@ -27,14 +28,14 @@ const POOL = 0.06;
 export const TILE_W = 0.48;
 export const TILE_COURSE = 0.42;
 /** The roof field's course: a tile shows this much of its length (step 6: shorter, so a near roof reads as the target's fine rows). */
-export const FIELD_COURSE = 0.52;
+export const FIELD_COURSE = 0.62;
 /** The relief of a near roof tile (metres): the round of the barrel, and the step where one tile lies over the next. */
 export const TILE_ROUND = 0.15;
 export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 // tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
 // round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
 // the pen runs down its silhouette
@@ -197,115 +198,13 @@ float vnoise(vec2 p) {
 }
 ${WASH_LOOK_FN}
 ${DETAIL_GLSL}
-// ---- the relief of a near roof ----------------------------------------------------------------------------
-// Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
-// ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
 const float POOL_M = ${PIGMENT_POOL.size.toFixed(2)};   // pigment pooling (palette.js)
 const float POOL_LIFT = ${PIGMENT_POOL.lift.toFixed(3)};
 const float POOL_TONE_WALL = ${PIGMENT_POOL.toneWall.toFixed(3)};
 const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
 const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
-uniform float uPlainTile;
-const float ROUND = ${TILE_ROUND.toFixed(3)};
-const float LIP = ${TILE_LIP.toFixed(3)};
-// which tile lies at t (its column and course), and where in it: q.x -0.5..0.5 across, q.y 0 at its lower end
-vec2 tileAt(vec2 t, out vec2 q) {
-  float c = floor(t.x + 0.5);
-  float r1 = hash(vec2(c, 3.1));
-  float y = t.y + 0.16 * (r1 - 0.5);                       // no two columns laid quite alike
-  float r = floor(y);
-  q = vec2(t.x - c, y - r);
-  return vec2(c, r);
-}
-float tileHeight(vec2 t) {
-  vec2 q; vec2 id = tileAt(t, q);
-  vec3 k = vec3(hash(id + 1.3), hash(id + 8.9), hash(id + 23.1));
-  // a chipped lower end: a bite out of one corner, the tile below shows through
-  float bite = k.x > 0.90 ? 0.2 * smoothstep(0.26, 0.05, abs(q.x - 0.7 * (k.y - 0.5))) * (0.75 + 0.25 * sin(q.x * 23.0 + k.y * 40.0)) : 0.0;
-  if (q.y < bite) { q.y += 1.0; k = k.yzx; }
-  float x = q.x + 0.05 * (k.y - 0.5) * (1.0 - q.y);        // a tile lies a little askew
-  float hw = mix(0.485, 0.425, q.y);                       // and narrows to its upper end
-  float b = 1.0 - (x * x) / (hw * hw);
-  return (b > 0.0 ? ROUND * sqrt(b) : 0.0) + LIP * (1.0 - q.y) - 0.022 * k.z;
-}
-// a crack: a kinked line across the tile, how near to it in tile units (1 = far)
-float tileCrack(vec2 id, vec2 q) {
-  float k = hash(id + 51.3);
-  if (k < 0.86) return 1.0;
-  float a = (hash(id + 2.9) - 0.5) * 2.2;
-  float y0 = 0.25 + 0.5 * hash(id + 31.7);
-  float bend = 0.09 * (vnoise(vec2(q.x * 5.0 + 3.0, k * 91.0)) - 0.5) + 0.018 * (vnoise(vec2(q.x * 17.0 + 3.0, k * 37.0)) - 0.5);
-  float d = abs((q.y - y0 - a * q.x - 2.0 * bend) / sqrt(1.0 + a * a));
-  float from = k > 0.94 ? -0.6 : -0.05;                     // some run right across, some in from one side
-  return q.x * (hash(id + 77.0) > 0.5 ? 1.0 : -1.0) > from ? d : 1.0;
-}
-// where the ray that meets the slope at t0 lands on the tiles, and what is painted there. dir: tiles travelled per metre
-// of depth; L: the sun, both in the slope's own frame; fw: tiles to a pixel; base: the roof's own wash
-vec3 tileRelief(vec2 t0, vec2 dir, vec3 L, vec2 perM, vec2 fw, vec3 base) {
-  const float DEEP = ROUND + LIP;
-  const int STEPS = 18;
-  float dz = DEEP / float(STEPS), z = DEEP;
-  vec2 p = t0;
-  float was = 1.0, graze = 1.0;                                       // how close the ray passed over a round before it landed
-  for (int i = 0; i < STEPS; i++) {
-    float over = z - tileHeight(p);
-    if (over <= 0.0) break;
-    if (over > was) graze = min(graze, was);
-    was = over;
-    z -= dz; p += dir * dz;
-  }
-  float lo = 0.0, hi = dz;                                            // and halve the last step to the surface
-  for (int i = 0; i < 4; i++) {
-    float m = 0.5 * (lo + hi);
-    if (tileHeight(p - dir * m) >= z + m) lo = m; else hi = m;
-  }
-  p -= dir * lo; z += lo;
-  float h0 = tileHeight(p);
-  float cliff = smoothstep(0.008, 0.02, h0 - z);                      // on the cut face of a lower end, not on its back
-  vec2 q; vec2 id = tileAt(p, q);
-  vec3 k = vec3(hash(id + 13.7), hash(id + 29.3), hash(id + 44.9));
-
-  // light on the round, in soft steps as a wash is laid
-  float x2 = clamp(q.x / 0.47, -0.96, 0.96);
-  vec3 nT = normalize(vec3(ROUND * x2 / (0.47 * ${TILE_W.toFixed(2)} * sqrt(1.0 - x2 * x2)), LIP * perM.y, 1.0));
-  float lit = dot(nT, normalize(L));
-  vec2 sd = L.xy * perM / L.z;
-  float shadow = 0.0;
-  for (int i = 1; i <= 5; i++) {
-    float up = 0.03 * float(i);
-    shadow = max(shadow, smoothstep(0.0, 0.03, tileHeight(p + sd * up) - max(h0, z) - up));
-  }
-  float depth = 1.0 - clamp(z / DEEP, 0.0, 1.0);                      // 0 on a crown, 1 down in a channel
-
-  // the clay: each tile its own firing, from pale peach to brick red, with a mottle of its own
-  vec3 clay = base;
-  clay *= 0.98 + 0.26 * k.x;
-  clay *= mix(vec3(1.08, 0.97, 0.86), vec3(1.05, 1.06, 1.02), k.y);
-  float lay = 0.5 * (vnoise(id * vec2(0.23, 0.31) + 5.0) - 0.5);                         // they gather in patches: a repair, a bleached stretch
-  k.z = clamp(k.z + lay, 0.0, 1.0);
-  clay = mix(clay, clay * vec3(0.92, 0.72, 0.63), smoothstep(0.80, 0.92, k.z));          // about one in six, fired red
-  clay = mix(clay, clay * vec3(1.08, 1.17, 1.24), smoothstep(0.20, 0.08, k.z));          // one in seven, bleached
-  vec2 gq0 = q * vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)}) + id * 3.7;
-  float mott = vnoise(gq0 * 9.0) * 0.6 + vnoise(gq0 * 23.0) * 0.4 - 0.5;
-  clay *= 1.0 + 0.22 * mott;
-  clay *= 1.0 - 0.16 * smoothstep(0.55, 1.0, q.y);                    // dirt washed down against the tile above
-
-  // 12-21 flat look (Astra: "each tile catches light like a little plastic cylinder"): about half the light and shade on the
-  // rounds it had, so the pen's arcs and the clay's firing carry the tiles, not the light (Bart 12-21 still wants each tile to read)
-  float dark = 0.2 * (1.0 - smoothstep(0.30, 0.92, lit)) + 0.24 * shadow;
-  vec3 c3 = clay * mix(vec3(1.0), vec3(0.58, 0.42, 0.36), clamp(dark * 1.7, 0.0, 1.0));
-  c3 *= 1.0 + 0.04 * smoothstep(0.86, 0.99, lit) * (1.0 - shadow);     // the light on the round
-  c3 = mix(c3, clay * vec3(0.30, 0.19, 0.15), 0.6 * smoothstep(0.62, 0.95, depth));   // the channel
-  vec3 pen3 = vec3(0.075, 0.042, 0.028);
-  float mPx = ${TILE_W.toFixed(2)} * fw.x;                                   // metres to a pixel
-  float edge = 1.0 - smoothstep(0.6 * mPx, 1.9 * mPx, graze);        // just past the back of a round: its outline
-  float penSee = smoothstep(5.0, 12.0, min(1.0 / fw.x, 1.4 / fw.y));
-  c3 = mix(c3, pen3, mix(0.82, 0.96, penSee) * max(cliff, 0.9 * edge));   // the arc of each lower end, in ink (12-21 flat look: the pen draws the tiles now the light does less, 0.55)
-  float px = 1.0 / max(fw.x, fw.y);
-  float cr = tileCrack(id, q);
-  c3 = mix(c3, pen3, (0.45 + 0.3 * k.x) * smoothstep(16.0, 34.0, px) * (1.0 - smoothstep(0.25, 0.7 + 0.5 * k.y, cr * px)));
-  return c3;
-}
+${roofFn({ tileW: TILE_W, course: FIELD_COURSE, coverCourse: TILE_COURSE })}
+${ROOF_EAVE_FN}
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
 
@@ -337,106 +236,7 @@ void main() {
 
   vec3 col = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld));
 
-  if (abs(vMat - 1.0) < 0.5) {
-    // The roof field, drawn as the target's pen draws a near roof: every curved tile a little barrel, lit on its round
-    // and darker into the joints, its lower end a scalloped arc, and a fine pen line along that arc and up every joint
-    // (the course lines the target inks one by one). Tile to tile the clay varies. Everything fades with the size of
-    // a course on screen, so a far roof is a calm wash.
-    vec2 t = vRuv / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)}) * mix(vec2(1.0), vec2(1.5, 1.35), uPlainTile);
-    // the true size of a tile on screen (gradient length, not |dx|+|dy|, which halves it on a slope seen at an angle)
-    vec2 fw = max(vec2(length(vec2(dFdx(t.x), dFdy(t.x))), length(vec2(dFdx(t.y), dFdy(t.y)))), vec2(1e-5));
-    t.x += 0.5 * uPlainTile * mod(floor(t.y - 0.08), 2.0);
-    float seeU = smoothstep(3.0, 8.0, 1.0 / fw.x);       // a tile's width, in pixels
-    float seeV = smoothstep(3.0, 8.0, 1.0 / fw.y);       // a course, in pixels
-    float inkSee = smoothstep(6.0, 12.0, min(1.0 / fw.x, 1.0 / fw.y));   // the pen only where a tile is a dozen pixels
-    float fx = fract(t.x + 0.5) - 0.5;                    // 0 on the crown of a tile, +-0.5 between two
-    float fy = fract(t.y);
-    float lip = 0.08 + (1.0 - uPlainTile) * 0.2 * (1.0 - sqrt(max(0.0, 1.0 - 4.0 * fx * fx)));
-    float dv = (fy - lip) / fw.y;                         // pixels above the lip line
-    float dvUp = (fy + 1.0 - lip) / fw.y;                 // the same line of the course below, seen from the top of a cell
-    float stroke = 1.0 - smoothstep(0.35, 1.15, min(abs(dv), abs(dvUp)));
-    float under = smoothstep(-0.25, 0.0, fy - lip) * step(fy, lip);          // shadow under the lip
-    float joint = 1.0 - smoothstep(0.35, 1.2, (0.5 - abs(fx)) / fw.x);      // between two columns
-    float barrel = mix(sqrt(max(0.0, 1.0 - 4.0 * fx * fx)), 0.5, uPlainTile);                     // 1 on the crown, 0 in the joint
-    float rise = smoothstep(0.0, 0.55, fy - lip) * (1.0 - smoothstep(0.55, 1.0, fy));   // the tile body between two lips
-    vec2 cell = floor(vec2(t.x + 0.5, t.y - lip + 1.0));
-    float tint = hash(cell) - 0.5;
-    float tint2 = hash(cell + 17.3) - 0.5;
-    float see = min(seeU, seeV);
-    // Bart 12-21: more depth and more difference in the tiles: a rounder barrel, a deeper shadow under each lip, and
-    // the clay varying tile to tile and in patches of a few metres (older, sun-bleached or newly laid tiles)
-    float tilePatch = vnoise(vRuv * 0.35 + 7.0) - 0.5;
-    col *= 1.0 + seeU * (0.12 * barrel - 0.06) + see * 0.24 * tint;   // 12-21 flat look: a flatter barrel (0.26)
-    col *= 1.0 + 0.16 * tilePatch;
-    col *= 1.0 + see * 0.02 * rise * barrel;                                      // a glint on the round
-    // the fired clay: some tiles a deeper red, some paler and yellower
-    col *= mix(vec3(1.0), vec3(1.0 + 0.12 * tint2, 1.0 - 0.15 * tint2, 1.0 - 0.21 * tint2), see);
-    col *= mix(vec3(1.0), vec3(1.0 + 0.06 * tilePatch, 1.0 - 0.05 * tilePatch, 1.0 - 0.12 * tilePatch), 1.0);
-    col *= 1.0 - see * 0.4 * under;
-    // the pen: dark sepia, a hair under a pixel and a half
-    vec3 pen = col * vec3(0.30, 0.20, 0.15);
-    col = mix(col, col * vec3(0.55, 0.40, 0.33), see * (1.0 - inkSee) * 0.7 * max(stroke, joint * 0.9));
-    col = mix(col, pen, inkSee * 0.78 * stroke);
-    // 12-21 (Bart: tiles on every roof slope): where a tile is too small for its arc (under 6-12 px), the pen still draws
-    // the courses as fine lines along the slope while a course is 1.7 px or more, and the joints while a tile is 3 px or
-    // more, as the target draws a roof across the street: a grid of rows, never a flat peach panel. Each by its own size on
-    // screen, with a hair-wide smoothstep, so it fades out before it could shimmer.
-    float courseSee = smoothstep(1.7, 3.6, 1.0 / fw.y) * (1.0 - inkSee);
-    float jointSee = smoothstep(3.0, 7.0, 1.0 / fw.x) * (1.0 - inkSee);
-    col = mix(col, col * vec3(0.5, 0.36, 0.3), courseSee * 0.5 * stroke);
-    col = mix(col, col * vec3(0.55, 0.4, 0.33), jointSee * 0.35 * joint);
-    // a slope seen at a sharp angle squeezes its courses under a pixel long before its columns: the joints up the
-    // slope and the barrels then still show, by their own width on screen, and the squeezed courses leave their tone
-    float seeJ = smoothstep(5.0, 10.0, 1.0 / fw.x);
-    col = mix(col, pen, max(inkSee, 0.45 * seeJ * (1.0 - seeV)) * 0.62 * joint);
-    col *= 1.0 - 0.07 * seeU * (1.0 - seeV);
-    // step 9: past where a tile can show, a few strokes down the slope every third column, as the pen hatches a far
-    // roof (a far slope at the end of the street read as a flat smear of colour)
-    float t3 = t.x / 3.0;
-    float fw3 = fw.x / 3.0;
-    float see3 = smoothstep(2.5, 5.0, 1.0 / fw3) * (1.0 - seeU);
-    float j3 = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(t3 + 0.5) - 0.5)) / fw3);
-    col = mix(col, col * vec3(0.70, 0.58, 0.52), see3 * 0.45 * j3);
-    col = roofSlips(col, t, fw);   // look army: a tile out of line here and there (detail-marks.js)
-
-    // Bart 12-21: near, real relief. The eye's ray is marched through the height field above, a second short march towards
-    // the sun gives each round its cast shadow, and the clay, the cracks and the pen are drawn where the ray lands.
-    float relief = smoothstep(5.5, 7.5, 1.0 / fw.x) * smoothstep(3.0, 4.5, 1.0 / fw.y);
-    if (relief * (1.0 - uPlainTile) > 0.0) {
-      vec3 N = normalize(vHint);
-      vec3 Sv = normalize(vec3(0.0, 1.0, 0.0) - N * N.y);                // up the slope
-      vec3 Eu = cross(Sv, N);                                            // along the eave, turned the way ruv runs
-      if (dot(vec2(dot(Eu, dFdx(vWorld)), dot(Eu, dFdy(vWorld))), vec2(dFdx(vRuv.x), dFdy(vRuv.x))) < 0.0) Eu = -Eu;
-      vec2 perM = 1.0 / vec2(${TILE_W.toFixed(2)}, ${FIELD_COURSE.toFixed(2)});
-      vec3 V = normalize(vWorld - uEye);
-      vec2 dir = vec2(dot(V, Eu), dot(V, Sv)) * perM / max(-dot(V, N), 0.2);   // tiles travelled per metre of depth
-      vec3 sun = normalize(uSunDir);
-      vec3 L = vec3(dot(sun, Eu), dot(sun, Sv), max(dot(sun, N), 0.25));
-      vec3 base = vColor * (1.0 + ${WASH.toFixed(3)} * drift(vWorld)) * (1.0 + 0.14 * tilePatch);
-      // two rays to a pixel, a quarter of a pixel either side of its middle: the arcs come out smooth. A tile over some
-      // 50 pixels wide (close by, or on a Retina screen) is smooth enough with one
-      vec2 off = 0.25 * dFdx(t) + 0.25 * dFdy(t);
-      bool two = 1.0 / fw.x < 50.0;
-      vec3 c3 = tileRelief(two ? t - off : t, dir, L, perM, fw, base);
-      if (two) c3 = 0.5 * (c3 + tileRelief(t + off, dir, L, perM, fw, base));
-      col = mix(col, c3, relief);
-    }
-  } else if (abs(vMat - 5.0) < 0.5) {
-    // A run of cover tiles (ridge, hip, verge): only the joint between one cover and the next.
-    float t = vRuv.y / ${TILE_COURSE.toFixed(2)};
-    float fw = max(fwidth(t), 1e-5);
-    float see = smoothstep(2.5, 6.0, 1.0 / fw);
-    float f = fract(t);
-    float joint = 1.0 - smoothstep(0.5, 1.5, min(f, 1.0 - f) / fw);
-    // step 11: softer: a thin line and a little shade just below each overlap, not a dark band across the cap (along a hip
-    // the bands read as a row of dark ticks on the Mac)
-    float lap = 1.0 - smoothstep(0.0, 0.22, f);
-    col = mix(col, col * vec3(0.80, 0.70, 0.64), see * (0.3 * lap + 0.4 * joint));
-    col = mix(col, vec3(0.075, 0.042, 0.028), 0.7 * joint * smoothstep(12.0, 20.0, 1.0 / fw));   // 12-21: near, each overlap in ink, as on the tiles
-    float kc = hash(vec2(floor(t), 7.3)), kd = hash(vec2(floor(t), 19.1));   // 12-21: each cover its own firing too
-    col *= mix(vec3(1.0), (0.88 + 0.22 * kc) * mix(vec3(1.05, 0.93, 0.86), vec3(1.0, 1.04, 1.08), kd), see);
-  }
-
+${roofField(MAT)}
   if (abs(vMat - 7.0) < 0.5) {
     // A painted window (far houses): ruv is 0..1 across and up it. A stone frame round a dark opening that is
     // deepest under its head, a pen line round the frame and round the glass, and, once the window is a dozen pixels
@@ -742,7 +542,7 @@ ${WASH_LOOK_MAIN}
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));   // the paler a wash, the more paper: the walls go to cream, the roofs keep their clay
-  // LIGHT: the distance pales into the warm air long before the haze proper takes it
+${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the haze proper takes it
   col = mix(col, uHazeCol, uPaint * 0.32 * airP);
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   haze *= vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0;   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
