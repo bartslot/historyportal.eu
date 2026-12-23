@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MAT } from './wash-material.js';
+import { openingJitter } from './hand.js';
 
 // The triangle and ink collector behind every building that is not a Roman house: the vernacular houses (vernacular.js) and
 // the monuments made of parts (monuments.js). finish() hands back the record buildHouse gives (house-kit.js), so
@@ -104,7 +105,14 @@ export function openingShape(shape, w, h, seg = 6) {
  * when `frame` is a colour, the pen round it. Rectangles go down as MAT.window (the wash draws frame and bars by size).
  */
 export function paintOpening(S, w, s, y, o) {
-  const { shape = 'rect', width, height, colour, frame = null, frameW = 0.14, cls = 'fine', lift = 0.05, door = false, inked = true } = o;
+  const { shape = 'rect', colour, frame = null, frameW = 0.14, cls = 'fine', lift = 0.05, door = false, inked = true } = o;
+  // look army r1, shape (hand.js): no two openings quite alike; a door keeps its foot on the step
+  let { width, height } = o;
+  if (width < 4) {
+    const p = w.at(s, 0), [dw, dh, dy] = openingJitter(p[0], y, p[2], width, height);
+    width += dw; height += dh;
+    if (!door) y += dy;
+  }
   if (shape === 'rect' && !door) {
     const a = w.at(s - width / 2, y, lift), b = w.at(s + width / 2, y, lift), c = w.at(s + width / 2, y + height, lift), d = w.at(s - width / 2, y + height, lift);
     if (frame) {

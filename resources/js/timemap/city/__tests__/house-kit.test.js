@@ -141,9 +141,10 @@ describe('house kit', () => {
     expect(classes.has('ridge')).toBe(true);
     expect(classes.has('corner')).toBe(true);
     for (const type of TYPES) for (const e of buildHouse(lot({ type, polygon: [[0, 0], [14, 0], [14, 26], [0, 26]], front: [7, 0], shared: [] }), 0, []).edges) expect(INK_WEIGHTS[e[6]]).toBeGreaterThan(0);
-    // the street eave hangs over the street (z < 0), within the overhang
+    // the street eave hangs over the street (z < 0), within the overhang (hand.js overK varies it a little, house by house)
     const eave = h.edges.find((e) => e[6] === 'eave');
-    expect(eave[2]).toBeCloseTo(-OVERHANG, 5);
+    expect(-eave[2]).toBeGreaterThan(OVERHANG * 0.6);
+    expect(-eave[2]).toBeLessThanOrEqual(OVERHANG * 1.12 + 1e-6);
   });
 
   it('reaches 1.5 m below the ground and the eave sits floors x 3.2 above it', () => {

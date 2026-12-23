@@ -8,6 +8,7 @@ import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { splitConvex, roofFaces, wallProfile, SAME_CORNER } from './roof-plan.js';
+import { overK, openingJitter } from './hand.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -452,13 +453,16 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         if (skip && [].concat(skip).some((q) => q.f === f && q.k === k)) continue;
         if (rand() < WINDOW_BLANK) continue;
         const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
-        const yb = groundY + f * FLOOR_H + 0.8;   // step 6: a little lower, so the deeper eave band clears the top row
+        // look army r1, shape (hand.js): each window a little wider or narrower, taller or shorter, higher or lower
+        const jit = openingJitter(...(([x, , z]) => [x, f, z])(w.at(mid, 0)), WINDOW_W, WINDOW_H);
+        const hw = HALF + jit[0] / 2, wh = WINDOW_H + jit[1];
+        const yb = groundY + f * FLOOR_H + 0.8 + jit[2];   // step 6: a little lower, so the deeper eave band clears the top row
         // shutters: 45% of windows, a pair or a single leaf, each on one of four hinge angles
         const has = randS() < SHUTTER_SHARE, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
         const angles = [SHUTTER_ANGLES[Math.floor(randS() * 4)], SHUTTER_ANGLES[Math.floor(randS() * 4)]];
         const leaves = has ? (pair ? [[-1, angles[0]], [1, angles[1]]] : [[firstSide, angles[0]]]) : [];
         // not through a corner, the balcony door or another window
-        const fits = mid - HALF > 0.3 && mid + HALF < w.len - 0.3 && !holes.some((h) => h.s0 < mid + HALF + 0.1 && h.s1 > mid - HALF - 0.1 && h.y0 < yb + WINDOW_H && h.y1 > yb);
+        const fits = mid - hw > 0.3 && mid + hw < w.len - 0.3 && !holes.some((h) => h.s0 < mid + hw + 0.1 && h.s1 > mid - hw - 0.1 && h.y0 < yb + wh && h.y1 > yb);
         if (!fits) continue;
         done++;
         windowCount++;
@@ -466,23 +470,23 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         if (detail) {
           // a side or back wall beyond the eave ring keeps the bare recess: no sill, lattice or shutter to see from there
           const dressed = !plainFar || wantEaves;
-          holes.push({ s0: mid - HALF, s1: mid + HALF, y0: yb, y1: yb + WINDOW_H, depth: WINDOW_RECESS, back: window_, bare: !dressed, frame: dressed });
-          if (!plainFar) { wallBox(pieces.box, w, mid, yb - 0.04, 0.05, WINDOW_W + 0.2, 0.08, 0.14, sillCol); sills++; }
+          holes.push({ s0: mid - hw, s1: mid + hw, y0: yb, y1: yb + wh, depth: WINDOW_RECESS, back: window_, bare: !dressed, frame: dressed });
+          if (!plainFar) { wallBox(pieces.box, w, mid, yb - 0.04, 0.05, 2 * hw + 0.2, 0.08, 0.14, sillCol); sills++; }
           if (dressed && !leaves.length) {
             // an open window shows its grille: upright iron bars in the reveal (step 8: a cross of mullion and transom read as
             // a modern sash, Astra 57; the target's open windows are barred)
             const d = -WINDOW_RECESS + 0.015;
-            for (const f of [-0.5, 0, 0.5]) ink(w.at(mid + f * HALF, yb, d), w.at(mid + f * HALF, yb + WINDOW_H, d), 'fine');
+            for (const f of [-0.5, 0, 0.5]) ink(w.at(mid + f * hw, yb, d), w.at(mid + f * hw, yb + wh, d), 'fine');
           }
           for (const [side, angle] of dressed ? leaves : []) {
             leafBoxes++;
-            for (const [p, q] of placeShutter(pieces.box, w, mid, yb, HALF, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
+            for (const [p, q] of placeShutter(pieces.box, w, mid, yb, hw, side, angle, w.sh > 0.5 ? timberDark : timber)) ink(p, q, 'fine');
           }
         } else {
-          pane(w, mid - HALF, mid + HALF, yb, yb + WINDOW_H, window_);
+          pane(w, mid - hw, mid + hw, yb, yb + wh, window_);
           for (const [side, angle] of plainFar ? [] : leaves) {      // far side walls: the window alone
-            if (angle >= 90) rect(w, mid + side * (HALF + 0.04) + Math.min(0, side) * 0.32, mid + side * (HALF + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + WINDOW_H + 0.03, timber, LIFT, w.sh, MAT.timber);
-            else rect(w, mid + Math.min(0, side) * HALF, mid + Math.max(0, side) * HALF, yb, yb + WINDOW_H, timber, LIFT * 1.5, w.sh, MAT.timber);
+            if (angle >= 90) rect(w, mid + side * (hw + 0.04) + Math.min(0, side) * 0.32, mid + side * (hw + 0.04) + Math.max(0, side) * 0.32, yb - 0.03, yb + wh + 0.03, timber, LIFT, w.sh, MAT.timber);
+            else rect(w, mid + Math.min(0, side) * hw, mid + Math.max(0, side) * hw, yb, yb + wh, timber, LIFT * 1.5, w.sh, MAT.timber);
           }
         }
       }
@@ -915,7 +919,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // a lot with a reflex corner is roofed in convex parts cut along the corner's bisector, the valley (roof-plan.js)
     for (const part of splitConvex(ring, { valley: true })) {
       const pe = part.src.map((k) => (k < 0 ? { eave: false, over: 0, exp: false, cut: true }
-        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : isEave(inf[k]) ? OVERHANG : VERGE, exp: inf[k].exp }));
+        : { eave: isEave(inf[k]), over: !inf[k].exp || inf[k].tight ? PARTY_OVER : (isEave(inf[k]) ? OVERHANG : VERGE) * overK(lot.seed, k), exp: inf[k].exp }));
       if (!pe.some((e) => e.eave)) {
         // a part with no eave of its own (the inner arm of an L): its longest edge that is not a cut carries one
         let best = -1, bl = 0;
@@ -925,7 +929,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         });
         if (best < 0) best = 0;
         pe[best].eave = true;
-        pe[best].over = pe[best].exp && !(part.src[best] >= 0 && inf[part.src[best]].tight) ? OVERHANG : 0;
+        pe[best].over = pe[best].exp && !(part.src[best] >= 0 && inf[part.src[best]].tight) ? OVERHANG * overK(lot.seed, part.src[best]) : 0;
       }
       // a corner of the part that is a corner of the lot: pinned as the lot's, and bounded by the lot's party walls there
       // even where the part has no edge along them (the cut of an L that ends on a corner)

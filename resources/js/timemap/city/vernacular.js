@@ -5,6 +5,7 @@ import { slopeFrame, placeEaveUnits } from './pieces/roofs.js';
 import { placeBalcony } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { createSolid, paintOpening, emptyPieces, ink3, dim, UP } from './solid.js';
+import { overK } from './hand.js';
 
 // A house of any town but Rome, from the town's style profile (styles.js). The same lot in, the same record out as
 // buildHouse (house-kit.js), so the street scene packs, culls, inks and dresses it alike. Every choice is drawn before
@@ -62,7 +63,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   // a floor steps out over the street only where nothing stands within reach
   const jet = style.jetty && floors > 1 && clearAt(street, groundY + 2) && (lot.clear?.[street] === undefined) && sw.len > 3 ? style.jetty : 0;
   const jetty = jet * (floors - 1);
-  const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want);
+  // look army r1, shape (hand.js overK): each free eave overhangs by its own amount
+  const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want * overK(lot.seed, i));
 
   // ---- walls -----------------------------------------------------------------------------------------------
   const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat);

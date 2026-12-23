@@ -16,6 +16,7 @@ import { cityIndex, wallClearance, hangCheck, mapLocal } from './no-overlap.js';
 import { styleOf } from './styles.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
+import { bendBuilding, jitterLot } from './hand.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -399,8 +400,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const lots = [];
   for (const lot of [...(data.lots ?? []), ...halls, ...monuments]) {
     yield;
-    const polygon = lot.polygon.map(local);
-    const m = lotMetrics({ ...lot, polygon });
+    const plain = lot.polygon.map(local), polygon = lot.monument?.parts ? plain : jitterLot(plain, lot);
+    const m = lotMetrics({ ...lot, polygon: plain });
     const hg = lot.hall ? hallGround(lot) : null;
     // a hall stands on the lowest ground of its corners; a house round a garden court on the highest (step 8: on a
     // slope the draped ground rose over its court floor and the garden from the front's height, and only the bushes showed).
@@ -413,8 +414,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       lot: { ...lot, polygon, front: lot.front ? local(lot.front) : undefined, balcony_at: lot.balcony_at ? local(lot.balcony_at) : undefined, ...(podium > 0 ? { podium } : {}), ...(deep > 0 ? { deep } : {}) },
       groundY,
       shade: data.wall_shade?.[lot.id],
+      plain,          // the plan's own outline (hand.js jitterLot pulls a corner in): what the trees keep clear of
       cx: m.cx, cz: m.cz,
-      r: Math.max(...polygon.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
+      r: Math.max(...plain.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
     });
   }
   // Bart 12-22 ("we can't have buildings inside of each other"): every building that stands, in one index (no-overlap.js):
@@ -432,12 +434,14 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const clear = wallClearance(l.lot, index, topOf);
     if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
   }
-  const build = (i, detail, eaves) => {
+  const buildRaw = (i, detail, eaves) => {
     const l = lots[i];
     if (l.lot.monument?.parts) return buildMonument(l.lot.monument, l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
     if (style && !l.lot.hall) return buildVernacular(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves }, style);
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
   };
+  // look army r1, shape (hand.js, LOOK.shape): every building leans, sags and settles a little, as a pen draws it
+  const build = (i, detail, eaves) => bendBuilding(buildRaw(i, detail, eaves), lots[i].groundY);
 
   const uniforms = opts.uniforms ?? createCityUniforms();
   // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
@@ -905,7 +909,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const lotGrid = new Map();
   const LG = 40;
   lots.forEach((l, i) => {
-    const xs = l.lot.polygon.map((p) => p[0]), zs = l.lot.polygon.map((p) => p[1]);
+    const xs = l.plain.map((p) => p[0]), zs = l.plain.map((p) => p[1]);
     for (let gx = Math.floor(Math.min(...xs) / LG); gx <= Math.floor(Math.max(...xs) / LG); gx++) {
       for (let gz = Math.floor(Math.min(...zs) / LG); gz <= Math.floor(Math.max(...zs) / LG); gz++) {
         const k = `${gx},${gz}`;
@@ -917,7 +921,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const underRoof = (x, z, r) => {
     for (const gx of [Math.floor((x - r) / LG), Math.floor((x + r) / LG)]) for (const gz of [Math.floor((z - r) / LG), Math.floor((z + r) / LG)]) {
       for (const i of lotGrid.get(`${gx},${gz}`) ?? []) {
-        const poly = lots[i].lot.polygon;
+        const poly = lots[i].plain;
         let c = false, d = Infinity;
         for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
           const [ax, az] = poly[a], [bx, bz] = poly[b];
