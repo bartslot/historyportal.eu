@@ -43,5 +43,5 @@ for (let i = 0; i < 400; i++) { group.userData.updateNear({ eye: [cam.position.x
 for (const n of ['ink', 'ink-near', 'ink-back', 'ink-ships']) { const k = group.getObjectByName(n); if (k) k.material.uniforms.uOpacity.value = .3 + .6 * s(14.8, 17.5, z) }
 group.updateMatrixWorld(true); group.userData.cull(M, z >= 17, z < 15.5, true)
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor('#dcebf2'); r.render(scene, camera)
-window.__done = { calls: r.info.render.calls, tris: r.info.render.triangles, ms: performance.now() - t0, eye: cam.position.y }
+window.__stats = group.userData.stats(); window.__done = { calls: r.info.render.calls, tris: r.info.render.triangles, ms: performance.now() - t0, eye: cam.position.y }
 </script></body></html>

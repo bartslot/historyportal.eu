@@ -1,3 +1,34 @@
+# Historic cities, one system
+
+Rome 210 was the first town (its own chapter below). Twelve more stand on the same engine, each a short source of its own:
+Alexandria 100, Babylon 570 BC, Baghdad 800, Cairo 1340, Carthage 150 BC, Constantinople 565, Cordoba 1000, Florence 1480,
+Hormuz 1500, Isfahan 1650, Paris 1380 and Venice 1500. They show with `?lookTest=street`, each only on a map of its own years.
+
+## Add a historic city
+
+1. **Fetch the open map data** once: `python3 scripts/city/fetch_open_data.py <city> west south east north` (streets, waters and
+   building outlines of today, from Overture and OpenStreetMap).
+2. **Write `scripts/city/cities/<city>.py`**, starting from the one that is most like it. It says in its first lines what is certain
+   and what is invented. `common.py` gives the tools:
+   - `C.find('name')` places a monument on the outline it still has; `C.mark(...)` builds it from parts (`box`, `poly`, `cyl`,
+     `dome`, `cone`, `arcade`, `cols`, `wall`, `bridge`, `stairs`, `iwan` ...), with helpers for a church, a court palace, a minaret,
+     a temple, a portico and a city wall;
+   - `C.osm_streets(...)` keeps today's streets that still lie on the old ones, `C.grid`, `C.quarters` and `C.street` lay the others;
+   - `C.sea` and `C.river` are the water of its year, `C.bridges` and `C.span` cross it, `C.ships` float on it (each is moved until
+     its whole length lies free of banks, bridges and other ships);
+   - `C.view(..., name='hero')` is where a click lands, `C.sign(...)` the drawn marker on the far map, `C.stands` the years the plan
+     is right for.
+3. **Give it a style** in `resources/js/timemap/city/styles.js`: walls, roof, windows, doors, shops, courtyards, ground (`earth: true`
+   where streets were not paved), the hills on its horizon, its trees, and how full the town round the plan is (`far.dense`).
+4. **Build and look:** `scripts/city/make.sh <city>`, then `tmp-review/colosseum/quick.html?city=<city>&view=hero` (seconds, flat
+   ground) and `cities.html?lookTest=street&city=<city>` (the real map).
+5. **Check:** `python3 -m pytest scripts/city/test_no_overlap.py` (no building in another, no tree in a house, houses dry, ships
+   afloat) and `npx vitest run resources/js/timemap/city/__tests__/historic-cities.test.js`. Both take every city by themselves.
+
+The ships are existing CC BY models (`public/timemap/assets/ships/credits.json`); the map names their makers where they lie.
+
+---
+
 # Adding a city to the town view
 
 A city goes through three steps: a **reference picture** laid on the map, a **2D top-down plan** drawn over it, and

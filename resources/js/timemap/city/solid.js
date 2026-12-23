@@ -115,6 +115,13 @@ export function paintOpening(S, w, s, y, o) {
     if (inked) S.loop([a, b, c, d], cls);
     return;
   }
+  if (!inked) {   // a far house: the arch as five corners, three triangles
+    const five = (h, vh, l) => { const spring = shape === 'rect' ? vh : Math.max(vh * 0.45, vh - h * 0.62); return [[-h, 0], [h, 0], [h, spring], [0, vh], [-h, spring]].map(([u, v]) => w.at(s + u, y + v, l)); };
+    if (frame) S.fan(five(width / 2 + frameW, height + frameW, lift / 2), w.out, frame, w.sh);
+    if (shape === 'rect') S.quad(w.at(s - width / 2, y, lift), w.at(s + width / 2, y, lift), w.at(s + width / 2, y + height, lift), w.at(s - width / 2, y + height, lift), w.out, colour, 1, MAT.opening);
+    else S.fan(five(width / 2, height, lift), w.out, colour, 1, MAT.opening);
+    return;
+  }
   const ring = openingShape(shape, width, height).map(([u, v]) => w.at(s + u, y + v, lift));
   if (frame) {
     const k = (width + 2 * frameW) / width, kh = (height + frameW) / height;
