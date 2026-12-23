@@ -16,7 +16,7 @@ from common import City, court_palace, minaret, polys, rect
 C = City('hormuz', 'Hormuz', 1500, (56.4600, 27.0940), pad=(0.030, 0.0265), seed=71)
 C.terrain = dict(smooth_m=40)
 C.credits = 'Plan by rule after Encyclopaedia Iranica and travellers (Barbosa and others). Coast © OpenStreetMap contributors, Overture Maps. Ground: Mapzen Terrain Tiles.'
-C.source = dict(basis='descriptions', certain='the island, the site of the town, the harbour side', invented='streets, houses, form of palace and mosque')
+C.source = dict(basis='descriptions', certain='the island, the site of the town, the harbour side', invented='streets, houses, form of palace and mosque, place and form of the landing')
 WHITE, PALE, CORAL, WOOD = '#fffaf1', '#fbf1dd', '#efdcbd', '#b98a5c'
 C.sea = unary_union([p for p in polys(C.osm_water(subtypes=('ocean',))) if p.area > 90000]).buffer(0)
 isl = max(polys(C.frame.difference(C.sea).buffer(-32).buffer(32).intersection(C.frame.difference(C.sea))), key=lambda p: p.area)   # without today's harbour moles
@@ -50,6 +50,10 @@ for y0, y1, r0, r1, c in ((10, 19, 3.9, 3.5, BRICKS), (19, 22, 3.5, 3.4, BAND), 
 mo += [dict(t='dome', a=-27, b=23, r=2.2, y0=44.5, h=2.8, n=12, m=4, c=WHITE, finial=1.2)]
 C.mark('The great mosque', d(128, 66), QB, mo, 49, c=PALE, on='low')
 C.mark('Custom house', d(46, 34), V, [dict(t='arcade', a0=-26, b0=-7, a1=26, b1=-7, y0=0, y1=6, bays=9, d=2, shape='pointed'), dict(t='arcade', a0=-26, b0=7, a1=26, b1=7, y0=0, y1=6, bays=9, d=2, shape='pointed'), dict(t='box', la=54, lb=16, y0=6, y1=11, c=WHITE, merlon='step', win=dict(w=1.2, h=2.4, step=4, y=7, shape='pointed'))] + badgir(12, 0, 11, 7), 18, c=WHITE, on='low')
+# one long stone landing on the beach: Iranica records traces of a long wharf on the island; its date, place and form here are ours
+landing = [dict(t='box', a=-3.75, la=42.5, lb=6, y0=0, y1=1.7, c=CORAL), dict(t='box', a=22, la=9, lb=13, y0=0, y1=1.7, c=CORAL), dict(t='stairs', a=8, b=4.1, la=7, lb=2.2, y0=0, y1=1.7, n=6, c=CORAL)]
+landing += [dict(t='cyl', a=a, b=b, r=0.28, r1=0.24, n=7, y0=1.7, y1=2.7, c=WOOD) for a, b in ((-8, -2.5), (4, -2.5), (-2, 2.5), (18.6, -5.8), (25.6, -5.8), (18.6, 5.8), (25.6, 5.8))]
+C.mark('Stone landing', C.m(56.4576023, 27.0942327), (IN + 180) % 360, landing, 2.7, c=CORAL, on='low')
 for k, (a, b) in enumerate(((118, -20), (196, 40), (236, -120), (300, 60), (210, 170), (150, -190), (330, -60))):
     C.mark(f'Cistern {k + 1}', d(a, b), V, [dict(t='cyl', r=8, n=14, y0=0, y1=2.4, c=CORAL), dict(t='dome', r=7.8, y0=2.4, h=5.4, n=14, m=5, ribs=7, c=PALE), dict(t='box', a=9, la=8, lb=4, y0=0, y1=3.4, c=CORAL, win=dict(w=1.6, h=2.4, step=9, y=0.1, shape='pointed'))], 8, c=PALE, on='low')
 
@@ -74,9 +78,9 @@ for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95)
         C.ships.append(dict(model='dhow', at=C.ll((q.x, q.y)), bearing=b))
 C.ships.append(dict(model='dhow', at=(56.45798, 27.09338), bearing=25))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
-C.ships += [dict(model='river-boat', at=a, bearing=b) for a, b in (((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30))]
+C.ships += [dict(model='river-boat', at=a, bearing=b) for a, b in (((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.457679, 27.0942167), 233), ((56.4574, 27.09429), 30))]
 print('ships', len(C.ships))
-C.eye(C.m(56.4583, 27.0946), 32, 225, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
+C.eye(C.m(56.4583, 27.0946), 32, 229, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, landing, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
 C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='town')   # over a lane, past the minaret to the palace and the strait
 C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='harbour')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)

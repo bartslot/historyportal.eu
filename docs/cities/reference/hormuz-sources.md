@@ -32,6 +32,8 @@
 - Two galleries and a rounded cap follow some later views. Others show a pointed top or different divisions. The palace also had religious buildings nearby, so identifying every pictured tower with the Friday mosque is uncertain. Three visible palace courts and the distribution of its nine towers are estimates. [1, 2, 4]
 - Boat counts, beaching positions and furled lateen sails are choices. Regional evidence supports sewn hulls more firmly than a single rig for Jarun in 1500. No museum reconstruction of this exact waterfront was located. [5, 8, 9]
 
+- The stone landing beside the customs house is a choice. Encyclopaedia Iranica ([“Hormuz ii”](https://iranicaonline.org/articles/hormuz-ii)) is reported by a search summary to record traces of a long wharf on the island and a harbour on its sheltered northern side; the article itself could not be opened here. The date of that wharf is unknown to us, so its place, length and form, and whether it stood in 1500, are a guess. No source found describes a row of piers.
+
 ## Conflicts with the brief
 
 - Looking north along the palace street keeps the mosque beside the crossing and the palace beyond it. Jarun’s bare salt, red rock and ochre hills lie behind the viewer. The distant ridge across the strait is mainland Iran. Looking inland from the harbour would reverse the order of palace and town. [1, 2, 7]
