@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE } from '../map-landmarks.js'
+import { describe, expect, it, vi } from 'vitest'
+import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE, flyOnPlan, PLAN_WAIT_MS } from '../map-landmarks.js'
 
 describe('map landmarks', () => {
   it('far out a landmark holds iconPx on screen; close up it is its real size', () => {
@@ -66,5 +66,43 @@ describe('map landmarks', () => {
       expect(Math.abs(l.lat)).toBeLessThanOrEqual(90)
       expect(l.length_m).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('the first click on a town waits for its plan (Bart 12-23: it flew to the old high view)', () => {
+  const plan = { views: { start: { center: [12.496, 41.889], zoom: 19.72, pitch: 77, bearing: 277.6, fov: 40 } } }
+  const viewOf = (d) => d?.views?.start || null
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms))
+
+  it('a plan in within the wait: one flight, straight to its start view', async () => {
+    const go = vi.fn(), retarget = vi.fn()
+    const r = await flyOnPlan(later(5, plan), viewOf, { go, retarget, ms: 60 })
+    expect(r).toBe('in-time')
+    expect(go).toHaveBeenCalledTimes(1)
+    expect(go).toHaveBeenCalledWith(plan.views.start)
+    expect(retarget).not.toHaveBeenCalled()
+  })
+
+  it('a slow plan: the flight sets off at once, then turns to the start view when the plan comes in', async () => {
+    const calls = []
+    const go = (v) => calls.push(['go', v]), retarget = (v) => calls.push(['retarget', v])
+    const done = flyOnPlan(later(120, plan), viewOf, { go, retarget, ms: 30 })
+    await later(60)
+    expect(calls).toEqual([['go', null]])   // under way before the plan is in
+    expect(await done).toBe('retargeted')
+    expect(calls).toEqual([['go', null], ['retarget', plan.views.start]])
+  })
+
+  it('a plan that fails or has no view: the flight goes on to the landmark, nothing to turn to', async () => {
+    const go = vi.fn(), retarget = vi.fn()
+    expect(await flyOnPlan(Promise.reject(new Error('404')), viewOf, { go, retarget, ms: 30 })).toBe('in-time')
+    expect(go).toHaveBeenLastCalledWith(null)
+    expect(await flyOnPlan(later(60, {}), viewOf, { go, retarget, ms: 10 })).toBe('no-view')
+    expect(retarget).not.toHaveBeenCalled()
+  })
+
+  it('waits no longer than a moment, so the click still feels instant', () => {
+    expect(PLAN_WAIT_MS).toBeGreaterThan(0)
+    expect(PLAN_WAIT_MS).toBeLessThanOrEqual(300)
   })
 })
