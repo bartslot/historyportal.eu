@@ -322,7 +322,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const sky = () => {
       try {
         map.setSky({
-          'sky-color': LOOK.SKY, 'horizon-color': LOOK.SKY_HORIZON, 'fog-color': horizon.userData.haze ?? LOOK.FAR_GROUND,
+          'sky-color': LOOK.SKY, 'horizon-color': horizon.userData.haze ?? LOOK.SKY_HORIZON, 'fog-color': horizon.userData.haze ?? LOOK.FAR_GROUND,
           'sky-horizon-blend': 0.85, 'horizon-fog-blend': 0.75, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0,
         });
       } catch (_) { /* a style without sky support: the page background shows */ }
@@ -648,7 +648,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (st.data.style) return h === null ? base : Math.max(0, h);   // its own water is drawn: low land is land
       return h === null || h <= 0.5 ? base : h;
     };
-    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar: st.within ?? st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, plants: plantsGrown(), plantsPending: () => !st.plantsIn,
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar: st.within ?? st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, ships: st.ships ?? [], plants: plantsGrown(), plantsPending: () => !st.plantsIn,
       // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
       monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at

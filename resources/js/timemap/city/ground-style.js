@@ -2,7 +2,8 @@
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { planField, planFieldSteps } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
-import { yardMarksSteps, kitchenBedsSteps, palmShade } from './yard-marks.js';
+import { fieldsSteps } from './country.js';
+import { yardMarksSteps, kitchenBedsSteps, treeShade } from './yard-marks.js';
 import { addAppiaGroundNear, appiaShadowsSteps, appiaBands } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF, PAINT_LIGHT } from './palette.js';
 
@@ -486,12 +487,23 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
   // look army round 2: under all of it, where no water of its own runs through the town, the bare ground between the plan's
   // pieces (strips along a wall, corners no yard took) in the yards' own washes, or it stays the map's flat paper
-  if (data.yards && data.origin && !opts.water) {
+  // (round 3: with a water too, under it: Florence's and Venice's edges lay bare)
+  const waterId = `city-water-${opts.city ?? data.city}-area`, underWater = map.getLayer(waterId) ? waterId : before;
+  if (data.yards && data.origin) {
     const ring = townRings(data, 2, 15)[1];
     map.addSource('m0-bare', { type: 'geojson', data: feature({ type: 'Polygon', coordinates: [ring] }) });
-    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard), { pixelRatio: 2 });
-    map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before);
+    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
+    map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-bare-marks');
+  }
+  // the country round the town (country.js): fields in flat washes, where it was one pale strip from the last roofs to the hills
+  if (data.origin && G.fields !== 0) {
+    map.addSource('m0-fields', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const from = map.getLayer('m0-bare-marks') ? 'm0-bare-marks' : underWater, show = (o) => ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, o];
+    map.addLayer({ id: 'm0-fields-fill', source: 'm0-fields', type: 'fill', minzoom: 14.5, filter: ['has', 'c'], paint: { 'fill-color': ['get', 'c'], 'fill-opacity': show(0.8), 'fill-antialias': false } }, from);
+    map.addLayer({ id: 'm0-fields-line', source: 'm0-fields', type: 'line', minzoom: 14.5, filter: ['!', ['has', 'c']], paint: { 'line-color': ['match', ['get', 'k'], 'rim', '#8b8a5e', INK], 'line-opacity': show(0.42), 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 19, 1.1] } }, from);
+    ids.push('m0-fields-fill', 'm0-fields-line');
+    later.push(function* () { const f = yield* fieldsSteps(data, { garden, dirt: hex(dirt), yard, green: G.fields }); if (!gone) map.getSource('m0-fields')?.setData(f); });
   }
   const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
   add('yards', { type: 'fill', paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
@@ -602,7 +614,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     { type: 'fill', paint: { 'fill-color': wetShade ? ['match', ['get', 'wet'], 1, WET_SHADE, shadowTint] : shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
     ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
-  const palms = data.style ? palmShade(data.trees) : null;
+  const palms = data.style ? treeShade(data.trees) : null;
   if (palms) {
     map.addSource('m0-palm-shade', { type: 'geojson', data: feature(palms) });
     map.addLayer({ id: 'm0-palm-shade-fill', source: 'm0-palm-shade', type: 'fill', minzoom: 15.5, paint: { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 0.34] } }, before);
@@ -634,7 +646,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // wash as an artist would touch them in last (they were one flat beige, and in the shade a hatched grey)
   try {
     if (data.yards && map.getSource('m0-yards')) {
-      image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard), { pixelRatio: 2 });
+      image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
       for (const k of ['yards', 'rough']) {
         if (!map.getSource(`m0-${k}`)) continue;
         map.addLayer({ id: `m0-${k}-marks`, source: `m0-${k}`, type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before);
@@ -683,7 +695,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come

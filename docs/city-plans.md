@@ -55,6 +55,27 @@ on what the eye sees of the lower sheet under the upper one's edge. People step 
 | Cairo | trodden earth | `cities/reference/cairo-sources.md`: lanes of excavated Fustat often unpaved | the main street |
 | Babylon, Baghdad, Hormuz, Isfahan | trodden earth | none for ordinary streets (Babylon's Processional Way was paved) | the surface |
 
+## The water, its banks and the green, and what each rests on
+
+`resources/js/timemap/city/shore-mesh.js` draws a town's water and banks close by, over the map's own: a sheet whose shader lays
+the washes, ripples, glints and the houses' reflections, and up the open banks shingle, grass and a path; where the bank is
+walled (`styles.js` `banks`) a ribbon with the wall's face, its stone edge and mooring poles. One draw call, two where it is
+walled. The sheet is drawn before the houses and leaves no depth, or it would cut into the ships.
+The teal slivers in Venice's quay were the map's coarser terrain standing over the paving at the quay's foot, not a fault in
+`water-shade.js`: `street-mesh.js` `hollow()` finds such spots and takes the paving's depth nearer there, and the paving now stops at the water.
+
+| Town | Banks drawn | Source | What is a guess |
+|---|---|---|---|
+| Florence | right bank walled, left bank shingle and grass | [Frati, "Danni, cause e rimedi nell'alluvione del 1333"](https://flore.unifi.it/bitstream/2158/1357065/1/frati.pdf), 52-53: the Commune built lungarni and walls to hold the banks, with some success on the right bank and not on the left; the first lungarno was founded in 1172 on "muri di argine". [Salvestrini](https://flore.unifi.it/retrieve/e398c378-b36b-179a-e053-3705fe0a4cff/Salvestrini.pdf), 142: a wide dry gravel bed at a bridge head in July 1273 | how high the wall was, its stone, exactly how far it ran; the grass |
+| Paris | walls at the quai de la Megisserie and the quai des Grands Augustins, open banks elsewhere | [Centre des monuments nationaux](https://www.monuments-nationaux.fr/var/cmn_inter/storage/original/application/4f1aa51e33b91525a58bf9371cee42b4.pdf): Augustins 1312, Megisserie 1369 | that they were of stone (it does not say), their length; the open banks |
+| Venice | stone edge everywhere, mooring poles | quaysides and their widening: [Agazzi, Medieval Rialto, ch. 2](https://edizionicafoscari.unive.it/media/pdf/books/978-88-6969-670-1/978-88-6969-670-1-ch-02_pS2mLAY.pdf) | **no source found for the edge of about 1500**: the pale stone and the poles follow the approved reference picture |
+| Isfahan | stone edge | none | all of it |
+| The others | sand or shingle, some grass; Hormuz bare | none | all of it |
+
+Trees: `scripts/city/plant.py` (run by `make.sh` after `build_plan.py`) sows more of a town's own species on its open ground,
+its open banks and the country round it, marked `sown: 1`. Where each stands is invented; none stands in a building, a street or the
+water. The fields round a town (`country.js`, `ground.fields`) are invented too.
+
 ---
 
 # Adding a city to the town view
