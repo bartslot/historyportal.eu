@@ -897,9 +897,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         u.uRise.value = rise;
         group.scale.set(1, 1, 1);
         group.updateMatrixWorld(true);
-        // The roofs beyond the plan belong to views along the ground (the horizon in the picture): from above they are loose boxes on the map.
-        // and from high up (the far view) they show too: the town thins out into the country round its plan
-        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17, zoom < RING_FAR_UNDER, zoom >= RISE_FROM + 1.2);
+        // The roofs beyond the plan show at every height: from above the town thins out into the country round its plan. (They
+        // went from zoom 17 when the view had no horizon, and a town looked down on stopped dead at its plan's edge.)
+        group.userData.cull(camera.projectionMatrix, horizon.visible && zoom >= 17, zoom < RING_FAR_UNDER || !horizon.visible, zoom >= RISE_FROM + 1.2);
         renderer.resetState();
         // The elevation is flattened under the Colosseum (build-city-pack --close-bbox), so no depth
         // clear close in: the hills hide what stands behind them. From afar the houses are still low (rise)

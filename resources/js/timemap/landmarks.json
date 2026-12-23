@@ -1742,13 +1742,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2532887,
-     43.7683679
+     11.2532862,
+     43.7683153
     ],
-    "zoom": 18.41,
-    "pitch": 79.5,
-    "bearing": 25.4,
-    "fov": 43
+    "zoom": 18.45,
+    "pitch": 77.5,
+    "bearing": 26.4,
+    "fov": 42
    },
    "city": "florence"
   },
@@ -3019,12 +3019,12 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3470802,
-     48.8574447
+     2.347093,
+     48.8571813
     ],
-    "zoom": 18.04,
-    "pitch": 79,
-    "bearing": 193,
+    "zoom": 18.1,
+    "pitch": 73.5,
+    "bearing": 191,
     "fov": 46
    },
    "city": "paris"
@@ -3062,8 +3062,9 @@
       "road": "#d9b98d",
       "houses": {
        "wide": 6.4,
-       "deep": 4.6,
+       "deep": 4.8,
        "h": 3.3,
+       "out": 0.35,
        "from_": 3,
        "gap": 13,
        "c": [
@@ -3689,13 +3690,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2532887,
-     43.7683679
+     11.2532862,
+     43.7683153
     ],
-    "zoom": 18.41,
-    "pitch": 79.5,
-    "bearing": 25.4,
-    "fov": 43
+    "zoom": 18.45,
+    "pitch": 77.5,
+    "bearing": 26.4,
+    "fov": 42
    },
    "ships": [
     {
@@ -3889,12 +3890,12 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3470802,
-     48.8574447
+     2.347093,
+     48.8571813
     ],
-    "zoom": 18.04,
-    "pitch": 79,
-    "bearing": 193,
+    "zoom": 18.1,
+    "pitch": 73.5,
+    "bearing": 191,
     "fov": 46
    },
    "ships": [

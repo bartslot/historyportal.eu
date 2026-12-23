@@ -125,6 +125,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       const flip = Math.hypot(g.part.pts[g.e][0] - w.at(0, 0)[0], g.part.pts[g.e][1] - w.at(0, 0)[2]) > 0.05;
       const P = g.prof.map(({ t, d }) => w.at((flip ? 1 - t : t) * w.len, top + d * tan, o));
       S.fan(P, w.out, wall, w.sh);
+      if (frameOn) gableTimber(w, o + 0.035, g.prof.map(({ t, d }) => [(flip ? 1 - t : t) * w.len, top + d * tan]), top);
     } else if (g && Math.max(g.prof[0].d, g.prof[1].d) > 0.05) {
       const [p, q] = g.prof; const flip = Math.hypot(g.part.pts[g.e][0] - w.at(0, 0)[0], g.part.pts[g.e][1] - w.at(0, 0)[2]) > 0.05;
       const da = (flip ? q : p).d * tan, db = (flip ? p : q).d * tan;
@@ -327,6 +328,24 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
   }
 
+  /** The framing of a gable: a tie beam, posts up to the slope, a collar beam half way, and the rafters along its edge. */
+  function gableTimber(w, o, prof, y0) {
+    const c = ink3(style.frame.c), T = 0.17, line = [...prof].sort((a, b) => a[0] - b[0]);
+    const under = (s) => { for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (s <= b[0]) return b[0] - a[0] < 1e-6 ? b[1] : a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); } return y0; };
+    const quad = (s0, s1, l0, l1, h0, h1) => S.quad(w.at(s0, l0, o), w.at(s1, l1, o), w.at(s1, h1, o), w.at(s0, h0, o), w.out, c, w.sh, MAT.timber);
+    const peak = Math.max(...line.map((p) => p[1])) - y0;
+    if (w.len < 3 || peak < 1.2) return;
+    quad(0, w.len, y0, y0, y0 + 0.2, y0 + 0.2);
+    for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (b[0] - a[0] > 0.3) quad(a[0], b[0], Math.max(y0, a[1] - 0.3), Math.max(y0, b[1] - 0.3), a[1], b[1]); }
+    const k = 2 * Math.max(1, Math.round(w.len / 3.6));
+    for (let j = 1; j < k; j++) { const s = (w.len * j) / k; quad(s - T / 2, s + T / 2, y0 + 0.2, y0 + 0.2, under(s - T / 2), under(s + T / 2)); }
+    for (const y of peak > 5 ? [y0 + peak * 0.33, y0 + peak * 0.66] : [y0 + peak * 0.48]) {
+      let a = null, b = null;
+      for (let j = 0; j <= 60; j++) { const s = (w.len * j) / 60; if (under(s) > y + 0.2) { a ??= s; b = s; } }
+      if (a !== null && b - a > 0.6) quad(a, b, y, y, y + T, y + T);
+    }
+  }
+
   /** The joints of a coping, across the top of a parapet. */
   function coping(a, b, a2, b2, y) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.floor(L / roof.coping);
@@ -515,7 +534,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     S.fan(q, UP, c); S.fan(q, [0, -1, 0], dim(c, 0.8), 0.4); S.loop(q, 'fine'); for (const v of q) S.ink(v, [v[0], top, v[2]], 'fine');
   }
   if (X.cistern && !tiled && !courtOn && !small) hut(0.7, 0.6, 1.0, 1.0, top, top + 0.7, dim(wall, 0.96), { tc: '#8f7862' });
-  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) { const s = sw.len - 0.7, p = sw.at(s, groundY, 0.45), k = 0.9; place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], ink3('#c98a62')); }
+  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) { const s = sw.len - 0.7, p = sw.at(s, groundY, 0.45), k = 0.9; place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], [1.12, 1.5, 1.7]);   // pale clay (the piece's own colour is a dark red)
+    for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); } }
 
   return S.finish({ type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });
 }
