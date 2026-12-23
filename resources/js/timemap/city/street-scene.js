@@ -433,9 +433,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   };
 
   const uniforms = opts.uniforms ?? createCityUniforms();
-  if (style) uniforms.uInkAir.value.z = 1;
-  if (style?.roof?.plain) uniforms.uPlainTile.value = 1;
-  uniforms.uFlat.value.set(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat);
+  // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
+  Object.assign(uniforms, {
+    uInkAir: { value: new THREE.Vector3(120, 800, style ? 1 : 0) },
+    uPlainTile: { value: style?.roof?.plain ? 1 : 0 },
+    uFlat: { value: new THREE.Vector2(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat) },
+  });
   const group = new THREE.Group();
   group.name = 'street-scene';
   const flags = new Uint8Array(Math.max(1, lots.length));

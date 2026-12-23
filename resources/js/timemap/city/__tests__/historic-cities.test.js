@@ -44,3 +44,16 @@ describe.each(cities.map((c) => [c.id, c]))('%s', (id, c) => {
     for (const m of marks) expect(buildPartsFar(m, createCityUniforms()).children.length).toBeGreaterThan(0);
   });
 });
+
+describe('towns on one map', () => {
+  it('keep their own look, whichever is built last', () => {
+    const shared = createCityUniforms();
+    const small = (id) => { const p = JSON.parse(readFileSync(file(cities.find((c) => c.id === id).plan), 'utf8')); return { ...p, lots: p.lots.slice(0, 5), landmarks: [], trees: [] }; };
+    const own = ['venice', 'paris', 'cairo'].map((id) => { const uniforms = { ...shared }; buildStreetScene(small(id), () => 5, { uniforms }); return uniforms; });
+    expect(own.map((u) => u.uPlainTile.value)).toEqual([0, 1, 0]);
+    expect(own[2].uFlat.value.x).toBeCloseTo(STYLES.cairo.wash.lift);
+    expect(own[0].uFlat.value.x).not.toBeCloseTo(STYLES.cairo.wash.lift);
+    expect([shared.uPlainTile.value, shared.uInkAir.value.z]).toEqual([0, 0]);   // Rome's pen and tiles stay as they were
+    expect(own[0].uCenterW).toBe(shared.uCenterW);   // the camera's numbers stay shared
+  });
+});
