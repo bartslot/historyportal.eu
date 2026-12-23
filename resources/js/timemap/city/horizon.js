@@ -245,7 +245,7 @@ float around(vec2 p, float per) {
 // foot: how high over the heap's own foot it lies.
 const float HEAP = 24.0;
 float clouds(vec2 q, out float lit, out float foot) {
-  float d = 1e3; lit = 0.0; foot = 1.0;
+  float d = 1e3, mass = 0.0; lit = 0.0; foot = 1.0;
   for (int k = 0; k < 2; k++) {
     float kf = float(k), wide = k == 0 ? HEAP : 40.0, many = 360.0 / wide, c0 = floor(q.x / wide);
     if (k == 1 && q.y < 7.0) continue;
@@ -253,22 +253,22 @@ float clouds(vec2 q, out float lit, out float foot) {
       float c = c0 + float(i), id = mod(c, many) + kf * 50.0, r1 = hash2(vec2(id, 20.0)), r2 = hash2(vec2(id, 31.0)), r3 = hash2(vec2(id, 47.0)), r4 = hash2(vec2(id, 59.0));
       if (r1 > (k == 0 ? 0.80 : 0.55)) continue;
       float W = k == 0 ? 8.0 + 15.0 * r2 : 7.0 + 9.0 * r2, H = k == 0 ? 2.2 + 3.8 * r3 * (0.5 + 0.5 * r2) : 0.7 + 0.8 * r3;
-      float x0 = (c + 0.25 + 0.5 * r4) * wide, y0 = k == 0 ? 2.3 + 2.6 * hash2(vec2(id, 71.0)) : 9.0 + 7.0 * r3, crest = 0.3 + 0.4 * hash2(vec2(id, 83.0));
+      W = min(W, H * (k == 0 ? 4.4 : 9.0));      // no wider than its billows reach each other: no row of loose puffs
+      float x0 = (c + 0.25 + 0.5 * r4) * wide, y0 = k == 0 ? 1.5 + 2.8 * hash2(vec2(id, 71.0)) : 9.0 + 7.0 * r3, crest = 0.3 + 0.4 * hash2(vec2(id, 83.0));
       if (abs(q.x - x0) > W * 0.5 + H + 1.0 || q.y > y0 + H * 1.5 + 1.0 || q.y < y0 - 1.0) continue;
       for (int j = 0; j < 9; j++) {
         float jf = float(j), h = hash2(vec2(id, 100.0 + jf)), g = hash2(vec2(id, 130.0 + jf)), u = (jf + 0.5 + 0.7 * (h - 0.5)) / 9.0;
         float t = u < crest ? u / crest : (1.0 - u) / (1.0 - crest), body = pow(clamp(t, 0.0, 1.0), 0.8);
-        float r = H * (0.16 + 0.40 * body * (0.65 + 0.7 * g)), y = y0 + r * 0.45 + H * 0.46 * body * (0.3 + 0.9 * h);
+        float r = H * (0.22 + 0.36 * body * (0.65 + 0.7 * g)), y = y0 + r * 0.45 + H * 0.46 * body * (0.3 + 0.9 * h);
         vec2 v = (q - vec2(x0 + (u - 0.5) * W, y)) * vec2(k == 0 ? 0.82 : 0.42, 1.0);
         float e = length(v) - r;
-        if (e < d) { d = e; lit = (0.75 * v.y - 0.5 * v.x) / r; foot = (q.y - y0) / H; }
+        float w = exp(-6.0 * e / H) * exp(-1.5 * kf); mass += w; lit += w * (0.75 * v.y - 0.5 * v.x) / r;   // blended: no seam where two billows meet
+        if (e < d) { d = e; foot = (q.y - y0) / H; }
       }
-      // its foot: one long soft line, no teeth
-      float under = y0 - q.y + 0.10 * sin(q.x * 0.55 + r2 * 6.0);
-      if (d < 50.0 && under > d) d = under;
     }
   }
-  return d;
+  lit /= max(mass, 1e-6);
+  return mass > 0.0 ? d : 1e3;
 }
 // round billows along the edge: the distance to the nearest of a loose field of points
 float billow(vec2 p) {
@@ -300,12 +300,12 @@ void main() {
   float d = clouds(q, lit, foot);
   d += edge * smoothstep(-0.05, 0.25, foot);
   // the edge is crisp on top and lets go at the foot, where the cloud thins into the air
-  float in_ = clamp(0.5 - d / px, 0.0, 1.0) * smoothstep(-0.08, 0.20, foot + 0.10 * (bloom - 0.5));
+  float in_ = clamp(0.5 - d / px, 0.0, 1.0) * smoothstep(0.02, 0.17, foot + 0.55 * (around(q * vec2(0.35, 0.9) + 30.0, 126.0) - 0.5) + 0.2 * (bloom - 0.5));
   // inside: the paper; two thin blue-grey washes on the side away from the light and under the billows, the first bled out wet
   float away = -lit + 0.9 * (edge + 0.02) + 0.5 * (bloom - 0.5) + 0.35 * (1.0 - smoothstep(0.0, 0.5, foot)), au = max(fwidth(away), 1e-4);
   float deepIn = smoothstep(-0.03, -0.30, d);
-  vec3 white = mix(uWhite, uShade, 0.34 * smoothstep(-0.10, 0.55, away) * deepIn);
-  white = mix(white, uShade * vec3(0.97, 0.98, 1.0), 0.40 * smoothstep(-au, au * 3.0, away - 0.42) * deepIn);
+  vec3 white = mix(uWhite, uShade, (0.16 * smoothstep(-au, au * 2.0, away + 0.04) + 0.14 * smoothstep(-0.10, 0.55, away)) * deepIn);
+  white = mix(white, uShade * vec3(0.97, 0.98, 1.0), 0.40 * smoothstep(-au, au * 2.0, away - 0.42) * deepIn);
   // the sky's pigment dries in a thin line against the white
   float out_ = d / px;
   col *= 1.0 - (1.0 - uLine) * (1.0 - smoothstep(0.7, 2.4, out_)) * (0.25 + 0.75 * bloom) * smoothstep(0.02, 0.30, foot);
