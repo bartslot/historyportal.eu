@@ -16,7 +16,7 @@ C = City('baghdad', 'Baghdad', 800, (44.335, 33.3475), pad=(0.034, 0.026), seed=
 C.terrain = dict(level=True, keep=0.06, smooth_m=120, bank_m=2.6)
 C.credits = 'Plan after Guy Le Strange, Baghdad during the Abbasid Caliphate (1900); houses and lanes invented. Ground: Mapzen Terrain Tiles.'
 C.source = dict(basis='written descriptions', certain='order of walls, gates, palace and mosque', invented='houses, lanes, the suburb, wall heights in part')
-BRICK, PALE, DARK = '#efd3a2', '#f4e0b9', '#e4c08c'
+BRICK, PALE, DARK = '#efc9a0', '#f4e0b9', '#e4c08c'
 R_OUT, R_MAIN, R_IN = 1290, 1225, 850
 KUFA = 225                                            # the gate towards the south-west
 
@@ -55,21 +55,21 @@ for name, g in gates.items():
         dict(t='iwan', a=62, la=16, lb=46, y0=0, y1=17, w=9, h=12, face=[1, 3], frame=DARK, fw=1.2, merlon='step'),
         dict(t='box', a=62, b=-29, la=14, lb=14, y0=0, y1=15, merlon='step'), dict(t='box', a=62, b=29, la=14, lb=14, y0=0, y1=15, merlon='step'),
         dict(t='box', a=32, b=-20, la=46, lb=4, y0=0, y1=11), dict(t='box', a=32, b=20, la=46, lb=4, y0=0, y1=11),
-        dict(t='iwan', la=30, lb=54, y0=0, y1=27, w=11, h=17, face=[1, 3], frame=DARK, fw=1.4, merlon='step'),
-        dict(t='box', a=0, b=0, la=26, lb=34, y0=27, y1=32, merlon='step'),
-        dict(t='cyl', r=12.5, n=16, y0=32, y1=37, win=dict(w=1.7, h=3.2, step=9, y=33, shape='pointed'), c=PALE),
-        dict(t='dome', r=12.8, y0=37, h=14, n=16, m=6, shape='pointed', ribs=8, c=dome, finial=3),
-    ], 51, c=BRICK, on='low')
+        dict(t='iwan', la=30, lb=54, y0=0, y1=24, w=11, h=16, face=[1, 3], frame=DARK, fw=1.4, merlon='step'),
+        dict(t='box', a=0, b=0, la=24, lb=26, y0=24, y1=27, merlon='step'),
+        dict(t='cyl', r=10, n=16, y0=27, y1=31, win=dict(w=1.5, h=2.6, step=7, y=27.8, shape='pointed'), c=PALE),
+        dict(t='dome', r=10.3, y0=31, h=11, n=16, m=6, shape='pointed', ribs=8, c=dome, finial=3),
+    ], 45, c=BRICK, on='low')
 # the palace, the mosque and the guards' halls in the open middle
 b = 30
 half_p = 100
 parts = [dict(t='box', b=s * 92, la=200, lb=16, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
 parts += [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
 parts += [dict(t='iwan', a=88, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
-          dict(t='box', la=32, lb=32, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
-          dict(t='cyl', r=13.5, n=16, y0=25, y1=29, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
-          dict(t='dome', r=14, y0=29, h=13, n=18, m=6, ribs=9, c='#7fa57c', finial=1.5),
-          dict(t='box', y0=43.4, y1=45, la=3.4, lb=0.9, c='#8a6a45'), dict(t='box', a=1.4, y0=44.6, y1=46.4, la=0.9, lb=0.6, c='#8a6a45'), dict(t='box', a=-0.2, y0=45, y1=47.4, la=0.7, lb=0.7, c='#8a6a45')]
+          dict(t='box', la=40, lb=40, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
+          dict(t='cyl', r=17.5, n=20, y0=25, y1=30, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
+          dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e', finial=1),
+          dict(t='box', y0=44.4, y1=46, la=3.4, lb=0.9, c='#8a6a45'), dict(t='box', a=1.4, y0=45.6, y1=47.4, la=0.9, lb=0.6, c='#8a6a45'), dict(t='box', a=-0.2, y0=46, y1=48.4, la=0.7, lb=0.7, c='#8a6a45')]
 C.mark('Golden Gate palace', (0, 0), 45, parts, 42, c=BRICK, on='low')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),
       dict(t='box', a=-24, b=-46, la=36, lb=8, y0=0, y1=11), dict(t='box', a=-24, b=46, la=36, lb=8, y0=0, y1=11),
@@ -84,13 +84,13 @@ canal = LineString([pol(R_OUT + 40, 201), pol(1560, 203), pol(1700, 214), pol(18
 C.river = unary_union([moat, canal])
 
 # the way in: a street up to the gate, over the moat, and on to the middle
-def way(d, turn=13):
+def way(d, turn=24):
     # out of the gate the road bends off to the west, so that the palace dome shows beside the gatehouse
     (x, y), t = pol(1352, 225), math.radians(225 + turn)
     return x + math.sin(t) * d, y + math.cos(t) * d
 
 
-ax = [way(700, 9), way(480, 11), way(300), way(150), way(0)]
+ax = [way(700, 17), way(480, 20), way(300), way(150), way(0)]
 C.street(ax, 'main', 15)
 C.street([pol(1332, 225), pol(1296, 225)], 'main', 10)
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
@@ -115,7 +115,7 @@ for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -
 C.row([pol(1555, 204.4), pol(1700, 215.2), pol(1830, 227.4)], 24, 'palm', 13, 3)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.view(way(105), pol(1200, 225), bearing=52, zoom=19.35, pitch=77.5, name='hero')
+C.view(way(105), pol(1200, 225), bearing=58, zoom=19.35, pitch=77.5, name='hero')
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

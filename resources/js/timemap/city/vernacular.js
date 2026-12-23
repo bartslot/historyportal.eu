@@ -143,6 +143,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
 
     openWall(w, st, jt, wallTop);
     if (near && style.marks) courses(w, jt, wallTop, style.marks);
+    if (near && style.patch && !jt && w.len > 3 && rw() < style.patch.share) barePatch(w, wallTop, style.patch.c);
   });
 
   /**
@@ -160,6 +161,22 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (k.kind === 'plaster') continue;
       S.ink(w.at(s + l * 0.35, y + k.h, o), w.at(s + l * 1.05, y + k.h, o), 'hair');
       for (let u = s + l * 0.4; u < s + l; u += k.joint) S.ink(w.at(u, y, o), w.at(u, y + k.h, o), 'hair');
+    }
+  }
+
+  /** Plaster come off: a ragged patch with the wall's stones drawn in it, clear of the openings. */
+  function barePatch(w, wallTop, c) {
+    const rx = 0.7 + rw() * 0.9, ry = 0.6 + rw() * 0.8, o = 0.028, n0 = 11;
+    if (w.len < 2 * rx + 0.4) return;
+    const s = rx + 0.2 + rw() * (w.len - 2 * rx - 0.4), y = groundY + ry + 0.1 + rw() * Math.max(0, wallTop - groundY - 2 * ry - 0.6), from = w.at(0, 0);
+    if (openings.some((p) => p.normal === w.out && Math.abs((p.center[0] - from[0]) * w.dir[0] + (p.center[2] - from[2]) * w.dir[2] - s) < rx + p.width / 2 + 0.15 && Math.abs(p.center[1] - y) < ry + 1.3)) return;
+    const rim = Array.from({ length: n0 }, (_, i) => { const t = (i / n0) * Math.PI * 2, k = 0.72 + 0.28 * rw(); return w.at(s + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k, o); });
+    S.fan([w.at(s, y, o), ...rim, rim[0]], w.out, c, w.sh, MAT.plaster);
+    for (let i = 0; i < n0; i++) S.ink(rim[i], rim[(i + 1) % n0], 'hair');
+    for (let v = -ry * 0.6, r = 0; v < ry * 0.7; v += 0.32, r++) {
+      const half = rx * 0.7 * Math.sqrt(Math.max(0, 1 - (v / ry) ** 2)), at = (u, h) => w.at(s + u, y + h, o + 0.01);
+      S.ink(at(-half, v), at(half, v), 'hair');
+      for (let u = -half + 0.2 + (r % 2) * 0.22; u < half; u += 0.48) S.ink(at(u, v), at(u, Math.min(v + 0.32, ry * 0.7)), 'hair');
     }
   }
 

@@ -1,0 +1,39 @@
+# Constantinople, AD 565 · Colour review
+
+## 1. Exclusions
+
+- **Minarets — absent.** Clear church skyline. Shaft at centre-right carries a rider. Far-right point belongs to an obelisk.
+- **Ottoman houses — absent.** Both foreground balconies have open timber rails. No obvious enclosed, overhanging upper rooms.
+- **Crosses on every roof — absent.** House ridges bare. Small finial on main dome too indistinct to identify.
+
+## 2. Monuments
+
+- **Hagia Sophia, left.** One broad, low-looking main dome. For 565, favour higher replacement dedicated in 562. Exact rise hard to judge from drawing [3–4].
+- About 13 arched windows visible around near side. Brief’s window ring reads clearly. Full count of 40 unverifiable [3].
+- One large half dome facing viewer, two smaller curved roofs below. Opposite half dome plausibly hidden. Sources describe two large half domes, east and west [3–4].
+- Plain pale masonry, massive stepped shoulders. Four supporting piers cannot be counted from outside. No clear later flying buttresses [3–4].
+- **Augustaion.** One equestrian column right of church fits square. Street arch frames square, but drawing leaves separation from church’s west court unclear [5, 7–8].
+- **Hippodrome.** One obelisk tip above long right arcade. No visible seating or track to confirm circus. Rightward position fits plan. Circus lies southwest of church [5, 9–12].
+
+## 3. Houses, roofs and trees
+
+- Several façades show two or three window levels. Pale brick courses and broad stone bands visible at lower left. Low terracotta gables and hips plausible [1–2].
+- Two prominent wooden balconies, one per side. Paired covered walks fit Mese. Shopfronts partly hidden [2, 6].
+- Red tiles and classical columns shared with Rome. No clear Roman transplant or later housing detail [1, 14–15].
+- Two cypresses at left, one spreading tree at right, possibly plane. Courtyard locations speculative. No clear Bosporus visible [12–13].
+
+## 4. Framing and drawing
+
+- View clears nearby roofs and follows street. Houses flank lower two thirds, but paving fills much of centre. Sky reaches roughly upper quarter in open gaps. Exact 35 m height and 15° tilt unverifiable.
+- Porticoes converge consistently toward arch. A few pedestrians merge with columns under left walk. No obvious major perspective fault.
+- No readable text or modern objects spotted. Marks on statue base indistinct.
+
+## 5. Verdict
+
+- **PASS WITH NOTES** — Main dome looks shallow for 565, but drawing alone cannot establish that it depicts the collapsed first dome [3–4].
+
+## 6. Three generator notes for distinguishing this scene from Rome
+
+1. Expose brick on selected façades. Add occasional horizontal stone courses. Keep shuttered plaster fronts sparse [1–2].
+2. Step adjoining houses between two and four storeys. Alternate gables and hips to break ridge lines. Keep red clay tiles shared with Rome [1–2, 14–15].
+3. Run tiled shop porticoes along both sides of Mese. Interrupt runs at side streets. Add occasional open timber balconies above [2, 6].

@@ -128,7 +128,7 @@ C.street([C.m(28.97370, 41.00850), C.m(28.97330, 41.00600), C.m(28.97250, 41.003
 C.street([C.m(28.97215, 41.00930), C.m(28.97160, 41.01150), C.m(28.97080, 41.01350)], 'street', 6)
 C.quarters(ext, 3000, w=4.0, tilt=8, dead_ends=0.15)
 C.add(ext, kind='extent')
-C.block(way.buffer(34), floors_min=2, floors_max=3, shops=True)
+C.block(way.buffer(34), floors_min=2, floors_max=4, shops=True)
 C.block(ext, floors_min=1, floors_max=3, shops=False)
 C.garden(rect(*C.m(28.97905, 41.00480), 120, 60, 38), 'palace garden')
 for a in range(3):
