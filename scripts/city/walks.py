@@ -22,8 +22,21 @@ PAVED = {'venice'}     # paved up to the water, streets or not: people go along 
 NEAR_M = 330           # round the places the class looks from there are more of them
 
 
+# a town too wide for one sheet: the parts where people go, each (west, north, east, south, share of the crowd) in metres from its origin
+PARTS = {'rome': [(-560, -640, 660, 560, 0.65), (1700, 3580, 2420, 4400, 0.16)]}   # round the Colosseum; the Via Appia where its view looks
+
+
 def build(city):
-    rnd = random.Random(f'walks {city}')
+    parts = [part(city, k, *b) for k, b in enumerate(PARTS.get(city, [(-1e6, -1e6, 1e6, 1e6, 1)]))]
+    out = {'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']]}
+    json.dump(out, open(os.path.join(CITIES, city, 'walks.json'), 'w'), separators=(',', ':'))
+    walking, standing = sum(w['n'] for w in out['walks']), len(out['stands']) // 3
+    return f'{city}: {walking} walking on {len(out["walks"])} rounds, {sum(d["n"] for d in out["decks"])} on bridges, {standing} standing, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'
+
+
+def part(city, number, west_, north_, east_, south_, crowd):
+    rnd = random.Random(f'walks {city}' + (f' {number}' if number else ''))
+    here = lambda p: west_ <= p[0] <= east_ and north_ <= p[1] <= south_
     src = json.load(open(os.path.join(CITIES, city, 'plan-src.geojson')))['features']
     plan = json.load(open(os.path.join(CITIES, city, 'plan.json')))
     lng0, lat0 = plan['origin']
@@ -31,7 +44,7 @@ def build(city):
     local = lambda p: ((p[0] - lng0) * kx, -(p[1] - lat0) * ky)
     # what one may walk on, drawn on a sheet of a quarter metre a square: how far every spot is from a wall, a tree or water
     src_lines = [[local(p) for p in f['geometry']['coordinates']] for f in src if f['geometry']['type'] == 'LineString']
-    xs, zs = [p[0] for l in src_lines for p in l], [p[1] for l in src_lines for p in l]
+    xs, zs = [p[0] for l in src_lines for p in l if here(p)], [p[1] for l in src_lines for p in l if here(p)]
     x0, z0 = min(xs) - 15, min(zs) - 15
     size = (int((max(xs) + 15 - x0) / CELL) + 1, int((max(zs) + 15 - z0) / CELL) + 1)
     sheet = Image.new('1', size, 0)
@@ -62,6 +75,11 @@ def build(city):
         for f in sea:
             if f['properties'].get('kind') != 'land': fill(f['geometry'], 0)
     for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
+    for m in plan.get('tombs', []):   # along the Via Appia
+        (x, z), r = local(m['center']), max(m['size']) / 2 + 0.6
+        if here((x, z)): pen.ellipse([(x - r - x0) / CELL, (z - r - z0) / CELL, (x + r - x0) / CELL, (z + r - z0) / CELL], fill=0)
+    if plan.get('appia'):
+        for k in ('street', 'sidewalk'): fill(plan['appia'][k], 1)
     for t in plan['trees']:
         x, z = local((t['lng'], t['lat']))
         x, z, r = (x - x0) / CELL, (z - z0) / CELL, 0.5 / CELL
@@ -81,7 +99,7 @@ def build(city):
         pts = [local(p) for p in g['coordinates']]
         for a, b in zip(pts, pts[1:]):
             i, j = key(a), key(b)
-            if i == j: continue
+            if i == j or not here(a) or not here(b): continue
             at.setdefault(i, a); at.setdefault(j, b)
             net[i].add(j); net[j].add(i)
             width[i, j] = width[j, i] = float(pr.get('width_m') or 3)
@@ -132,7 +150,7 @@ def build(city):
 
     more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
     walks, walking, tries = [], 0, 0
-    while walking < WALKERS * more and tries < 14000 and edges:
+    while walking < WALKERS * more * crowd and tries < 14000 and edges:
         tries += 1
         e = None
         if rnd.random() < open_:
@@ -174,6 +192,7 @@ def build(city):
         lo, hi = best[1] / (n - 1), (best[1] + best[0] - 1) / (n - 1)
         cut = lambda c: c[round(lo * (len(c) - 1)):round(hi * (len(c) - 1)) + 1]
         loop = cut(a) + cut(b)[::-1]
+        if not all(free((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(loop, loop[1:])): continue   # nor a corner clipped between two steps
         length = LineString(loop + loop[:1]).length
         people = max(1, min(6, round(length / rnd.uniform(28, 60) * min(1.5, 0.5 + w / 8))))
         walks.append({'n': people, 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]})
@@ -210,7 +229,7 @@ def build(city):
     stands, standing, tries, weights = [], 0, 0, [weight(e) for e in edges]
     taken = STRtree([LineString([(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)]) for q in walks]) if walks else None
     placed = []
-    while standing < STANDERS * more and tries < 30000 and edges:
+    while standing < STANDERS * more * crowd and tries < 30000 and edges:
         tries += 1
         e = None
         if squares and rnd.random() < 0.3 * more:
@@ -237,12 +256,10 @@ def build(city):
             stands.append([round((x + math.sin(a) * r) * 10), round((z + math.cos(a) * r) * 10), round((math.degrees(a) + 180) % 360)])
         placed.append((x, z)); standing += n
         if e is not None: weights[e] /= 0.95
-    out = {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s]}
-    json.dump(out, open(os.path.join(CITIES, city, 'walks.json'), 'w'), separators=(',', ':'))
-    return f'{city}: {walking} walking on {len(walks)} rounds, {sum(d["n"] for d in decks)} on bridges, {standing} standing, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'
+    return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s]}
 
 
 if __name__ == '__main__':
-    cities = sys.argv[1:] or [os.path.basename(p)[:-3] for p in sorted(glob.glob(os.path.join(ROOT, 'scripts/city/cities/*.py'))) if not p.endswith('common.py')]
+    cities = sys.argv[1:] or [os.path.basename(p)[:-3] for p in sorted(glob.glob(os.path.join(ROOT, 'scripts/city/cities/*.py'))) if not p.endswith('common.py')] + ['rome']
     with ProcessPoolExecutor() as ex:
         for line in ex.map(build, cities): print(line)

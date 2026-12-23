@@ -249,7 +249,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         hatch(s, groundY, H.w, h * 0.7);
         openings.push({ center: w.at(s, groundY + h / 2), normal: w.out, width: H.w, kind: 'shop' });
         // an awning on two poles over some of the mouths
-        if (H.awning && ((b * 7 + (lot.seed ?? 1)) % 10) < 5 && clearAt(w.i, groundY + 2) && lot.clear?.[w.i] === undefined) {
+        if (H.awning && ((b * 7 + (lot.seed ?? 1)) % 10) < (H.awnings ?? 0.5) * 10 && clearAt(w.i, groundY + 2) && lot.clear?.[w.i] === undefined) {
           const ay = groundY + h + 0.2, dy = 0.65, o = 1.35, c = H.awning[(b + (lot.seed ?? 1)) % H.awning.length], hw = H.w / 2 + 0.1;
           const q = [w.at(s - hw, ay, 0.06), w.at(s + hw, ay, 0.06), w.at(s + hw, ay - dy, o), w.at(s - hw, ay - dy, o)];
           S.quad(...q, UP, c); S.quad(...q, [0, -1, 0], dim(c, 0.8), 0.3);
@@ -267,9 +267,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const bays = Math.floor((w.len - 0.7) / W.bay);
     const logF = X.loggia && st && floors > (L ? 1 : 2) && w.len > (L ? 4.6 : 6) ? 1 : -1;       // the piano nobile's row of windows, close set
     const mash = X.mashrabiya && st && floors > 1 && lot.clear?.[w.i] === undefined && w.len > 4 ? 1 + Math.floor(spot[0] * (floors - 1)) : -1;
-    const mashS = w.len * (0.3 + 0.4 * spot[1]);
+    // style.oriels: how many of them hang side by side; then they hang on every floor over the street
+    const mashN = mash < 0 ? 0 : style.oriels ? Math.min(style.oriels, Math.max(1, Math.floor(w.len / 5))) : 1;
+    const mashAt = Array.from({ length: mashN }, (_, i) => (mashN > 1 ? (w.len * (i + 0.5)) / mashN + (spot[1] - 0.5) * 1.2 : w.len * (0.3 + 0.4 * spot[1])));
+    const oriel = (f) => mashN > 0 && f > 0 && (style.oriels ? (f + mash) % 2 === 1 || floors < 4 : f === mash);
     const balF = X.balcony && st && floors > 1 && lot.clear?.[w.i] === undefined && w.len > 5 ? Math.min(floors - 1, 1 + Math.floor(spot[2] * 2)) : -1;
-    if (frameOn && floors > 1) timber(w, jt, wallTop);
+    if (frameOn && floors > 1) timber(w, jt, wallTop, !near && !st);
     for (let f = st ? 1 : W.ground === 'none' ? 1 : 0; f < floors; f++) {
       const o = jt * f, y = groundY + f * F + (W.high ? F - W.h - 0.7 : Math.max(0.6, (F - W.h) * 0.52));
       if (y + W.h > wallTop) break;
@@ -286,10 +289,10 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       }
       for (let b = 0; b < bays; b++) {
         const s = 0.35 + ((w.len - 0.7) * (b + 0.5)) / bays, r = rw();
-        if (r < W.blank || (f === mash && Math.abs(s - mashS) < 2)) continue;
+        if (r < W.blank || (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2))) continue;
         win(s, y, o);
       }
-      if (f === mash) box3(w, mashS, y - 0.35, 2.4, 2.2, 0.75, '#b98658', '#8d6240', true, o);
+      if (oriel(f)) for (const m of mashAt) { box3(w, m, y - 0.35, 2.4, 2.2, 0.75, '#b98658', '#8d6240', true, o); features.push('oriel'); }
       if (f === balF) {
         const bw = Math.min(w.len - 1.2, 4.2);
         if (near) for (const [a, b] of placeBalcony(pieces.box, { ...w, at: (a2, b2, c2 = 0) => w.at(a2, b2, c2 + o) }, w.len / 2 - bw / 2, w.len / 2 + bw / 2, groundY + f * F, 1.0, 0.95, ink3('#b98a5c'), ink3('#9a6f47'))) S.ink(a, b, 'fine');
@@ -312,7 +315,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
   }
   /** Timber framing on the upper floors: posts, a rail under and over the windows, a brace at each end. */
-  function timber(w, jt, wallTop) {
+  function timber(w, jt, wallTop, sparse) {   // sparse: a side wall far off, every other post and no braces (the frames were over half of Paris)
     const c = ink3(style.frame.c), T = 0.17, L = 0.035;
     if (w.len < 2) return;
     for (let f = 1; f < floors; f++) {
@@ -320,7 +323,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       const strip = (s0, s1, y0, y1) => wQuad(w, Math.max(0, s0), Math.min(w.len, s1), y0, y1, o, c, MAT.timber);
       strip(0, w.len, ya, ya + 0.22);
       if (f === floors - 1) strip(0, w.len, yb - 0.2, yb);
-      for (let j = 0; j <= k; j++) { const s = Math.min(w.len - T, (w.len * j) / k - (j ? T / 2 : 0)); strip(s, s + T, ya + 0.22, yb); }
+      for (let j = 0; j <= k; j += sparse && j + 1 < k ? 2 : 1) { const s = Math.min(w.len - T, (w.len * j) / k - (j ? T / 2 : 0)); strip(s, s + T, ya + 0.22, yb); }
+      if (sparse) continue;
       const bay = w.len / k;
       for (const [s0, s1] of [[T, bay], [w.len - T, w.len - bay]]) {
         const e = Math.sign(s1 - s0) * 0.2;
@@ -484,7 +488,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (fw.out[0] * sw.out[0] + fw.out[2] * sw.out[2] < 0) { fw.out = fw.out.map((v) => -v); const f0 = fw.at; fw.at = (s, y, o = 0) => f0(s, y, -o); }
     paintOpening(S, fw, w0 / 2, top + 0.05, { shape: style.door.shape, width: 0.9, height: 1.8, colour: style.window.c, door: true });
   }
-  if (X.windcatch && !tiled && !small) { const u = 0.15 + spot[0] * 0.7; hut(u, courtOn ? 0.12 : 0.2 + spot[1] * 0.3, 2.2, 2.2, top, top + 1.0, '#c99b6a', { lift: 1.7, tc: '#b98d60', mouth: true }); features.push('windcatcher'); }
+  if (X.windcatch && !tiled && !small) { const u = 0.15 + spot[0] * 0.7; const z = style.catcher ?? 2.2; hut(u, courtOn ? 0.12 : 0.2 + spot[1] * 0.3, z, z, top, top + z * 0.45, '#c99b6a', { lift: z * 0.77, tc: '#b98d60', mouth: true }); features.push('windcatcher'); }
   if (X.badgir && !tiled && !small && !lot.back) {
     const u = 0.2 + spot[0] * 0.6, v = courtOn ? 0.86 : 0.6, h = 4.2 + spot[1] * 2, r = hut(u, v, 2.2, 2.2, top, top + h, wall);
     for (let i = 0; i < 4; i++) { const a = r.q[i], b = r.q[(i + 1) % 4], w = wallOf(a, b, street, 1); if ((r.p[0] - a[0]) * w.out[0] + (r.p[1] - a[1]) * w.out[2] > 0) { w.out = w.out.map((x) => -x); const f0 = w.at; w.at = (s, y, o = 0) => f0(s, y, -o); } for (let k = 0; k < (near ? 3 : 1); k++) { const ww = near ? 0.38 : 1.5; paintOpening(S, w, near ? 0.5 + k * 0.6 : 1.1, top + h - 2.1, { shape: 'rect', width: ww, height: 1.6, colour: style.window.c, door: true, inked: !!near }); } }
@@ -539,15 +543,23 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     features.push('tower');
   }
   if (X.dormer && plan && roof.gable !== 'street' && !small) hut(0.5, 0.18, 1.4, 2, top, top + 1.9, wall, { tc: roofCol });
-  if (X.mat && !features.includes('windcatcher') && !tiled && !courtOn && !small) {
-    // a reed mat on four poles
-    const c = ink3('#dcc089'), p = at(0.3 + spot[2] * 0.4, 0.28), y = top + 2.2, a = Math.min(1.7, width / 3), b = Math.min(1.4, depth / 4);
+  if (X.mat && !features.includes('windcatcher') && !tiled && !small) {
+    // a reed mat on four poles; on a house round a court it stands on the strip along the street
+    const strip = (depth * (1 - courtK)) / 2, c = ink3('#dcc089'), y = top + 2.2, p = at(0.3 + spot[2] * 0.4, courtOn ? (1 - courtK) / 4 : 0.28);
+    const a = Math.min(courtOn ? 2.4 : 1.7, width / 3), b = courtOn ? Math.min(1.4, strip / 2 - 0.7) : Math.min(1.4, depth / 4);
+    if (b > 0.6) {
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
     S.fan(q, UP, c); S.fan(q, [0, -1, 0], dim(c, 0.8), 0.4); S.loop(q, 'fine'); for (const v of q) S.ink(v, [v[0], top, v[2]], 'fine');
+    if (near) for (let k = 1; k < 5; k++) { const t = k / 5, l = (i, j) => q[i].map((e, h) => e + (q[j][h] - e) * t + (h === 1 ? 0.02 : 0)); S.ink(l(0, 1), l(3, 2), 'hair'); }   // the reeds
+    features.push('mat');
+    }
   }
   if (X.cistern && !tiled && !courtOn && !small) hut(0.7, 0.6, 1.0, 1.0, top, top + 0.7, dim(wall, 0.96), { tc: '#8f7862' });
-  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) { const s = sw.len - 0.7, p = sw.at(s, groundY, 0.45), k = 0.9; place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], { r: 1.12, g: 1.5, b: 1.7 });   // pale clay (the piece's own colour is a dark red)
-    for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); } }
+  if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) for (let m = 0; m < (style.jars ?? 1); m++) {
+    const k = 0.9 - 0.12 * (m % 3), p = sw.at(sw.len - 0.7 - m * 0.62, groundY, m % 3 === 1 ? 0.8 : 0.45);
+    place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], { r: 1.12, g: 1.5, b: 1.7 });   // pale clay (the piece's own colour is a dark red)
+    for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); }
+  }
 
   return S.finish({ type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });
 }

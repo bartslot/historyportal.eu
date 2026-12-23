@@ -10,6 +10,11 @@ const EARTH = ['#c9a57c', '#b98e66', '#a98a6b', '#d8bd94'];
 const LEATHER = ['#6b4a34', '#7a573d', '#5a4030'];
 
 export const DRESS = {
+  rome: { skin: ['#e8bd9a', '#dba681', '#cf9870', '#b98058'], people: [
+    { body: 'short', share: 44, wear: { hair: 1, beard: 0.6, hood: 0.12, mantle: 0.16 }, tunic: [...UNDYED, ...UNDYED, '#c9a57c', '#b9705a', '#d9b27c', '#8c7a68'], head: ['#8a6a4c', '#6f5a48', '#a5745a'], mantle: ['#8a6a4c', '#6f5a48', '#a5745a'], legs: ['bare'] },
+    { body: 'robe', share: 12, wear: { hair: 1, beard: 0.8, mantle: 1 }, tunic: WHITE, mantle: ['#fbf8f0', '#f3ecdc', '#fbf8f0', '#d8c7a6'], belt: 'none' },
+    { body: 'gown', share: 44, wear: { longhair: 0.5, veil: 0.5, mantle: 0.55 }, tunic: ['#f3ead6', '#c8705a', '#d6a94f', '#8fa07c', '#a4707c', '#8fa6b8', '#e6cf9c'], head: ['#f6efe0', '#c98a6a', '#d9b27c', '#8fa07c'], mantle: ['#a4574b', '#d6a94f', '#f1e6d0', '#7f8f9c', '#8a6a78'] },
+  ] },
   constantinople: { skin: ['#e6b794', '#dba681', '#cf9870'], people: [
     { body: 'short', share: 44, wear: { hair: 1, beard: 0.4, mantle: 0.3 }, tunic: [...UNDYED, '#c96f55', '#d9a05a', '#7f9fb5', '#9aae7c'], mantle: ['#a5745a', '#6f7f8c', '#b98e66', '#8a9470'], legs: ['#a98a6b', '#8c7a68', '#c9b08c'] },
     { body: 'robe', share: 14, wear: { hair: 1, beard: 0.7, mantle: 0.9 }, tunic: WHITE, mantle: ['#8d5a68', '#f1e6d0', '#7a6a88', '#e3c48e', '#6f8494'] },

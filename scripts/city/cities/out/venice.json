@@ -14923,13 +14923,13 @@
  },
  "view": {
   "center": [
-   12.3359382,
-   45.4380537
+   12.3358953,
+   45.4376662
   ],
-  "zoom": 19.04,
-  "pitch": 80,
-  "bearing": 52,
-  "fov": 46
+  "zoom": 19.42,
+  "pitch": 79,
+  "bearing": 41,
+  "fov": 52
  },
  "signs": [
   {
@@ -14964,12 +14964,12 @@
       "c": "#c39a6b",
       "road": "#d9b98d",
       "houses": {
-       "wide": 4.8,
+       "wide": 3.3,
        "deep": 4.8,
        "h": 3.3,
        "out": 0.35,
-       "from_": 3,
-       "gap": 13,
+       "from_": 1.5,
+       "gap": 8.5,
        "c": [
         "#d9b48a",
         "#cfa679",
@@ -15086,13 +15086,13 @@
    "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
    "view": {
     "center": [
-     12.3359382,
-     45.4380537
+     12.3358953,
+     45.4376662
     ],
-    "zoom": 19.04,
-    "pitch": 80,
-    "bearing": 52,
-    "fov": 46
+    "zoom": 19.42,
+    "pitch": 79,
+    "bearing": 41,
+    "fov": 52
    }
   },
   {
@@ -15289,6 +15289,78 @@
     45.4322
    ],
    "bearing": 95
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3358967,
+    45.4377924
+   ],
+   "bearing": 212.4
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3357693,
+    45.4377295
+   ],
+   "bearing": 23.4
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    12.3356506,
+    45.4378137
+   ],
+   "bearing": 221.0
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3356914,
+    45.4375877
+   ],
+   "bearing": 40.0
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3355203,
+    45.4375473
+   ],
+   "bearing": 29.0
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3355422,
+    45.4374397
+   ],
+   "bearing": 223.1
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    12.3353899,
+    45.4373606
+   ],
+   "bearing": 31.1
+  },
+  {
+   "model": "river-barge-sail",
+   "at": [
+    12.3352219,
+    45.4374735
+   ],
+   "bearing": 259.9
+  },
+  {
+   "model": "gondola",
+   "at": [
+    12.3353316,
+    45.4373777
+   ],
+   "bearing": 214.9
   }
  ],
  "stands": [

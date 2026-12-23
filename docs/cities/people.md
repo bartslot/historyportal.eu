@@ -1,6 +1,6 @@
 # The people in the streets
 
-Four light bodies walk and talk in every town but Rome: a man in a short tunic, a man in a long robe, a woman in a gown and a
+Four light bodies walk and talk in every town: a man in a short tunic, a man in a long robe, a woman in a gown and a
 woman under one great cloth. What they wear on top (turban, cap, tall cap, hood, veil, mantle, beard, hair) and their colours
 come from one list per town.
 
@@ -12,6 +12,7 @@ come from one list per town.
 | Drawing them | `resources/js/timemap/city/people.js` |
 
 For a new town: add its list to `dress.js`, run `python3 scripts/city/walks.py <city>`. Run it again whenever the plan changes.
+Rome is too wide for one sheet: `walks.py` `PARTS` gives it people round the Colosseum and where the Via Appia's view looks.
 The two builders need `pip install meshoptimizer numpy scipy shapely pillow`.
 
 About 700 people walk and 300 stand in a town (twice as many in Isfahan, for its great square), more of them round its views. That is what the streets can show, not a count
@@ -24,6 +25,7 @@ lesson says it aloud. The shares (how many men in turbans, how many women in a g
 
 | Town | Sure | Our choice |
 |---|---|---|
+| Rome 210 | Belted tunics to the knee, short sleeves; the toga avoided by most working citizens; women in tunics to the ankle or foot, the great shawl (palla) over them, veiled outdoors; undyed white wool preferred, dyed cloth common ([Wikipedia](https://en.wikipedia.org/wiki/Clothing_in_ancient_Rome)) | No togas; a few men in a long white tunic with a cloak, some in a hooded one; beards as in the emperors' portraits of these years |
 | Constantinople 565 | - (the page we wanted did not load) | Tunics to the knee with leggings, a cloak on the shoulder, women in long dresses with a veil. This follows the common picture of the time |
 | Córdoba 1000 | A white under-tunic with a robe over it, a turban over a cap for formal wear, mantles and veils for women, veiling was a choice ([Hearthglow](https://hearthglow.atlantia.sca.org/?p=1767), a re-enactment site) | Many men bareheaded or in a cap |
 | Paris 1380 | Workers' tunics to the knee or calf, women to the ankle, hoods; townsmen wear the chaperon ([FIT](https://fashionhistory.fitnyc.edu/1350-1399/)) | The colours |

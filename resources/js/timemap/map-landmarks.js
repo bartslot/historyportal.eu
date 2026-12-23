@@ -91,6 +91,13 @@ export function flyOnPlan(plan, viewOf, { go, retarget, ms = PLAN_WAIT_MS, wait 
     return view.then((v) => { if (v) retarget(v); return v ? 'retargeted' : 'no-view'; });
   });
 }
+/** Did a flight end somewhere else than its view? (a tenth of a zoom, a degree, a few metres on the screen's scale) */
+export function isOffView(now, view) {
+  const c = Array.isArray(view.center) ? view.center : [view.center.lng, view.center.lat], turn = (((now.bearing - view.bearing) % 360) + 540) % 360 - 180;
+  const reach = 40 / 2 ** view.zoom;   // about 30 px
+  return Math.abs(now.zoom - view.zoom) > 0.1 || Math.abs(now.pitch - view.pitch) > 1 || Math.abs(turn) > 1
+    || Math.abs(now.center.lng - c[0]) * Math.cos((c[1] * Math.PI) / 180) > reach || Math.abs(now.center.lat - c[1]) > reach;
+}
 const EARTH_CIRCUMFERENCE = 40_075_000;
 
 function smoothstep(a, b, x) {
@@ -601,6 +608,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // freeze of 1 to 2 s, then the first refill grew the trees and the shaders were linked, half a second more.
   const SLICE_MS = 6;
   const later = (fn, wait) => (typeof requestIdleCallback === 'function' && !wait ? requestIdleCallback(fn, { timeout: 100 }) : setTimeout(fn, wait));
+  // What joins a town that is already up (ships, people) stays hidden until its shaders are linked: drawn at once, that link
+  // was one frame of up to half a second in the middle of the flight.
+  const joining = [];
+  const joins = (holder) => { holder.visible = false; joining.push(holder); map.triggerRepaint(); };
   const sliceBuild = (st, ms) => {
     if (!st.steps) return true;
     const t0 = performance.now(), until = t0 + ms;
@@ -613,9 +624,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.grounded = true;     // the archive's heights do not change: no rebuild when the map settles
     st.retry = false;
     st.group.visible = false;
+    st.group.userData.linked = false;
     scene.add(st.group);
-    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) { compiledFor = -1; map.triggerRepaint(); } });
-    if (st.data.style) addPeople(st.group, st.data.style, st.dem.coarser ?? st.dem).then((f) => { if (f) { st.people = f; compiledFor = -1; map.triggerRepaint(); } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
+    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) joins(f); });
+    addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { if (f) { joins(f.holder); st.people = f; } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
     map.triggerRepaint();
     return true;
   };
@@ -636,9 +648,13 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
     // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
     // again a frame later
+    let last = performance.now();
     const run = (deadline) => {
       if (!st.steps) return;
-      const ms = deadline && !deadline.didTimeout ? Math.min(12, Math.max(SLICE_MS, deadline.timeRemaining())) : SLICE_MS;
+      // where a frame takes long (a school laptop) those slices are too few and the town took a minute: a fifth of the time gone by
+      const now = performance.now(), gone = now - last;
+      const ms = deadline && !deadline.didTimeout ? Math.min(12, Math.max(SLICE_MS, deadline.timeRemaining())) : Math.min(120, Math.max(SLICE_MS, gone / 5));
+      last = now;
       if (!sliceBuild(st, ms)) later(run, st.plantsIn ? 0 : 16);
     };
     later(run, 0);
@@ -646,11 +662,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // The town's shaders compiled and linked ahead, and their uniforms read (the stall of the first use), in a task of its own
   // before the houses rise: where the browser links in parallel (KHR_parallel_shader_compile) once it is done.
   let inkProto = null, compiledFor = -1;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
-  const precompile = (group) => {
+  const precompile = (group, done) => {
     inkProto ??= createInkMesh([], cityUniforms);
-    const materials = new Set([...renderer.compile(group, camera), ...renderer.compile(inkProto, camera, scene)]);
-    const programs = () => [...materials].map((m) => renderer.properties.get(m)?.currentProgram).filter(Boolean);
-    const warm = () => { for (const p of programs()) p.getUniforms?.(); };
+    const materials = new Set([...renderer.compile(group, camera, scene), ...renderer.compile(inkProto, camera, scene)]);
+    // every program of a material: one worn by a mesh and by instanced pieces has two, and only the last is its current one
+    const programs = () => [...materials].flatMap((m) => { const o = renderer.properties.get(m); return o?.programs ? [...o.programs.values()] : [o?.currentProgram]; }).filter(Boolean);
+    const warm = () => { for (const p of programs()) p.getUniforms?.(); done?.(); map.triggerRepaint(); };
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
     let tries = 0;
     const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 200) warm(); else setTimeout(poll, 10); };
@@ -824,12 +841,17 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
       if (st && compiledFor !== scene.children.length) {
         compiledFor = scene.children.length;
-        try { precompile(scene); } catch (_) { /* compiled when first drawn */ }   // the town, the horizon, the landmarks
+        const fresh = scene.children.filter((n) => n.userData.linked === false), done = () => fresh.forEach((n) => { n.userData.linked = true; });
+        try { precompile(scene, done); } catch (_) { done(); }   // the town, the horizon, the landmarks
+        renderer.resetState();
+      }
+      if (joining.length) {
+        for (const h of joining.splice(0)) { const done = () => { h.visible = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
       if (st && st.steps && zoom < RISE_FROM) sliceBuild(st, SLICE_MS);
-      const group = st && zoom >= RISE_FROM ? streetGroup(st) : null;
+      const built = st && zoom >= RISE_FROM ? streetGroup(st) : null, group = built?.userData.linked === false ? null : built;   // shown once its shaders are linked
       if (group) {
         scene.children.forEach((n) => { if (n.isGroup && n !== horizon) n.visible = n === group; });
         group.updateMatrixWorld(true);
@@ -1071,8 +1093,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       flying = true;
     };
     // the flight's own end: a change of lens is a moveend too (setVerticalFieldOfView), but not one with the camera at rest
+    let aim = null, again = 0;
     const landed = () => {
       if (map.isMoving()) return;
+      // the hills that come in on arrival can push the camera out of its view (Isfahan lies 1,570 m up): it is set once more
+      if (aim && again < 3 && flight === me && isOffView({ center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }, aim)) {
+        if (++again < 3) map.easeTo({ ...aim, duration: 500, essential: true }); else map.jumpTo(aim);
+        return;
+      }
       map.off('moveend', landed);
       flying = false;
       locked.forEach((n) => map[n]?.enable?.());
@@ -1084,7 +1112,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
         map.setVerticalFieldOfView(view.fov ?? DEFAULT_FOV);   // (a moveend at rest, so the heading is set after it)
         headFor(lm);
-        map.flyTo(viewCamera(view, STREET_MS));
+        map.flyTo(aim = viewCamera(view, STREET_MS));
       } else {
         headFor(lm);
         map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: streetTest ? STREET_MS : FLY_MS, essential: true });
@@ -1105,7 +1133,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const left = Math.max(2500, STREET_MS - (performance.now() - setOff));
         if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
         else lock();
-        map.flyTo(viewCamera(view, left));
+        map.flyTo(aim = viewCamera(view, left));
+        again = 0;
         map.on('moveend', landed);
         easeFov(view.fov ?? DEFAULT_FOV, Math.min(1500, left), () => flight === me);
       },
@@ -1137,6 +1166,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     flyTo(id) {
       const lm = LANDMARKS.find((l) => l.id === id);
       if (lm) flyTo(lm);
+    },
+    /** Fly to a town's start view by its id (CITIES), as a click on its sign does. */
+    flyToCity(id) {
+      const c = CITIES.find((o) => o.id === id);
+      if (c) flyTo({ id: c.id, lng: (c.bbox[0] + c.bbox[2]) / 2, lat: (c.bbox[1] + c.bbox[3]) / 2 });
     },
     destroy() {
       map.off('click', onClick);

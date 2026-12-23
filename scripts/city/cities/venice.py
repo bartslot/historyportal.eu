@@ -77,7 +77,7 @@ R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # fr
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
 ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, c=WOOD, road='#d9b98d',
-            houses=dict(wide=4.8, deep=4.8, h=3.3, out=0.35, from_=3, gap=13, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
+            houses=dict(wide=3.3, deep=4.8, h=3.3, out=0.35, from_=1.5, gap=8.5, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):
         ria.append(dict(t='box', a=a, b=b, la=0.7, lb=0.7, y0=6, y1=15.5, c='#a97f55'))
@@ -87,6 +87,10 @@ for a in (-5.6, 5.6):
 C.mark('Rialto bridge', rm, rb, ria, 16, c=WOOD, on='low', outline=rect(*rm, RL, 17, rb))
 C.street([R1, C.m(12.33530, 45.43838), C.m(12.33470, 45.43860)], 'main', 9)
 C.street([R0, C.m(12.33655, 45.43768)], 'main', 9)
+# the Riva del Ferro and del Carbon: the wharf where iron and coal were landed, from the bridge along the east bank
+east = LineString([C.m(*p) for p in ((12.336039, 45.4379), (12.335859, 45.4377), (12.335646, 45.4375), (12.335447, 45.4373), (12.335279, 45.4372), (12.335160, 45.4371), (12.33500, 45.4370))])
+wharf = east.parallel_offset(5.2, 'left')
+C.street(wharf, 'main', 10)
 fx, fy = C.m(12.33676, 45.43812)
 C.mark('Fondaco dei Tedeschi', (fx, fy), rb + 180, court_palace(50, 42, 15, 1, 1, 12, PINK, 'step', dict(w=1.1, h=2.4, step=3.4, y=[1.4, 6, 10.4], shape='pointed', frame=STONE)), 17, c=PINK, on='low')
 
@@ -114,6 +118,7 @@ print('bridges', nb)
 C.quarters(town, 1900, w=2.2, tilt=6, dead_ends=0.2)
 ext = town.difference(C.sea.buffer(1.2))
 C.add(ext, kind='extent')
+C.block(wharf.buffer(22, cap_style=2), floors_min=2, floors_max=3, shops=True)   # shops under the houses of the wharf
 if GC is not None:
     C.block(GC.buffer(26), floors_min=3, floors_max=4, shops=False)
 C.block(ext, floors_min=2, floors_max=4, shops=False)
@@ -123,7 +128,12 @@ C.trees = dict(broadleaf=3, cypress=1)
 gp = lambda lng, lat, b, m='gondola': dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [gp(12.33612, 45.43838, 150), gp(12.33592, 45.43862, 330), gp(12.33622, 45.43872, 160), gp(12.33570, 45.43905, 140), gp(12.33560, 45.43770, 215), gp(12.33520, 45.43725, 35), gp(12.33490, 45.43690, 210),
            gp(12.33975, 45.43285, 80), gp(12.34040, 45.43290, 75), gp(12.33930, 45.43268, 260), gp(12.34110, 45.43300, 60), gp(12.34040, 45.43215, 70, 'galley-lateen'), gp(12.34280, 45.43170, 285, 'galley-lateen'), gp(12.33800, 45.43170, 250, 'galley-lateen'), gp(12.34560, 45.43220, 95, 'galley-lateen')]
-C.eye(C.m(12.33508, 45.43758), 15, 52, pitch=80, fov=46, name='hero')   # over the wharf of the west bank, to the open bridge
+# boats tied up along the wharf: gondolas and a few of the lagoon's cargo boats
+for k, (f, m, off, turn) in enumerate(((16, 'gondola', 3, 0), (24, 'gondola', 2.6, 186), (33, 'river-boat', 4, 4), (44, 'gondola', 3, 183), (52, 'gondola', 6.2, 172), (64, 'gondola', 2.8, 8), (78, 'river-boat', 7.5, 176), (82, 'river-barge-sail', 26, 30), (90, 'gondola', 3.2, 0))):
+    q, n = east.interpolate(f), east.interpolate(f + 1)
+    b = math.atan2(n.x - q.x, n.y - q.y)
+    C.ships.append(dict(model=m, at=C.ll((q.x + math.cos(b) * off, q.y - math.sin(b) * off)), bearing=round((math.degrees(b) + turn) % 360, 1)))
+C.eye(C.m(12.33542, 45.43728), 11, 41, pitch=79, fov=52, name='hero')   # along the shops of the east wharf, to the open bridge
 C.view(C.m(12.33604, 45.43848), rm, zoom=19.6, pitch=77.5, name='canal')
 C.view(C.m(12.33950, 45.43345), None, bearing=5, zoom=18.4, pitch=68, name='sanmarco')
 C.view(C.m(12.33800, 45.43560), None, bearing=150, zoom=16.2, pitch=60)

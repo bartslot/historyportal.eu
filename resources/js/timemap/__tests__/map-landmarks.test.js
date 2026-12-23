@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE, flyOnPlan, PLAN_WAIT_MS } from '../map-landmarks.js'
+import { LANDMARKS, ICON_PX, ICON_MIN_PX, iconPx, iconScale, metresPerPixel, standsIn, inkAt, farShare, FAR_FADE, flyOnPlan, isOffView, PLAN_WAIT_MS } from '../map-landmarks.js'
 
 describe('map landmarks', () => {
   it('far out a landmark holds iconPx on screen; close up it is its real size', () => {
@@ -104,5 +104,22 @@ describe('the first click on a town waits for its plan (Bart 12-23: it flew to t
   it('waits no longer than a moment, so the click still feels instant', () => {
     expect(PLAN_WAIT_MS).toBeGreaterThan(0)
     expect(PLAN_WAIT_MS).toBeLessThanOrEqual(300)
+  })
+})
+
+describe('isOffView', () => {
+  const view = { center: [51.6769, 32.6596], zoom: 18.2, pitch: 79.5, bearing: 168 }
+  const at = (o = {}) => ({ center: { lng: 51.6769, lat: 32.6596 }, zoom: 18.2, pitch: 79.5, bearing: 168, ...o })
+
+  it('lets a flight that landed on its view be', () => {
+    expect(isOffView(at(), view)).toBe(false)
+    expect(isOffView(at({ zoom: 18.25, pitch: 79, bearing: -192.3 }), view)).toBe(false)   // the same heading, a turn on
+  })
+
+  it('sees a flight that ended elsewhere, lower, flatter or turned', () => {
+    expect(isOffView(at({ center: { lng: 51.6779, lat: 32.6596 } }), view)).toBe(true)
+    expect(isOffView(at({ zoom: 17.6 }), view)).toBe(true)
+    expect(isOffView(at({ pitch: 60 }), view)).toBe(true)
+    expect(isOffView(at({ bearing: 150 }), view)).toBe(true)
   })
 })

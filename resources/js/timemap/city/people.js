@@ -9,7 +9,7 @@ import { looksOf } from './dress.js';
 
 export const PEOPLE_URL = '/map-cities/people';
 /** Metres from the eye: the full body up to here, the light one to the second, nobody beyond. */
-export const NEAR_M = 150, FAR_M = 640;
+export const NEAR_M = 45, FAR_M = 420;   // at 45 m a person is some 33 px tall, at 420 m 4; to 150 m the full bodies were half of all triangles on screen
 const MOST = 700;          // of one body at once
 const LOOKS = 96;
 
@@ -279,7 +279,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
     if (show) for (const p of people) {
       whereIs(p, now, p4);
       const dx = p4[0] - eye[0], dz = p4[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
-      if (d > FAR_M || (flat > up && dx * forward[0] + dz * forward[1] < 0.3 * flat)) continue;
+      if (d > FAR_M || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
       const look = looks[p.look], k = kinds[look.body], set = d < NEAR_M ? k.near : k.far;
       if (set.n >= MOST) continue;
       const walks_ = !!p.round;
