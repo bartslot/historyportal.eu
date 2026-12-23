@@ -252,9 +252,9 @@ export const PIECE_LOOK_MAIN = /* glsl */`
     float mppP = max(max(length(dFdx(vWorld)), length(dFdy(vWorld))), 1e-5);
     if (pkW) {
       bool woody = dot(c, vec3(0.2126, 0.7152, 0.0722)) < 0.62 && c.b < c.g * 0.72;
-      if (woody) c = pkWood(c + (vec3(1.0, 0.86, 0.66) - c) * 0.10, vRuv, vPiece.xy, vPiece.z, un, mppP);
+      if (woody) c = pkWood(c + (vec3(1.0, 0.80, 0.55) - c) * 0.14, vRuv, vPiece.xy, vPiece.z, un, mppP);
       else c = pkWash(c, vec2(alongW, vWorld.y) * 1.7, mppP, 0.6);                               // dressed stone: a lintel, a sill
-    } else if (vMat < 15.5) c = pkLattice(c + (vec3(1.0, 0.86, 0.66) - c) * 0.12, vRuv);
+    } else if (vMat < 15.5) c = pkLattice(c + (vec3(1.0, 0.80, 0.55) - c) * 0.20, vRuv);
     else if (vMat < 16.5) c = pkBrick(c, vRuv, un);
     else if (vMat < 17.5) c = pkCloth(c, vRuv, step(dot(uEye - vWorld, vHint), 0.0));
     else if (vMat < 18.5) c = pkRail(c, vRuv);
