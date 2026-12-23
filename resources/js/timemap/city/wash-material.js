@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HAZE, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
+import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
 // opaque, depth write on, so no sorting and no alpha. Colours come in as vertex colours (linear, as three
@@ -69,6 +70,7 @@ export const createCityUniforms = () => ({
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
   uFlat: { value: new THREE.Vector2(PAPER_WASH.lift, PAPER_WASH.sat) },   // the flat look: light let through the pigment, and how much colour it keeps
+  ...detailUniforms(null),                           // detail-marks.js: cracks, bare patches, streaks, quoins (Rome's; a town sets its own)
   uEye: { value: new THREE.Vector3(0, 1e6, 0) },     // the eye in the group's local metres (map-landmarks.js), for the foliage's outline                               // 0..1: how far the houses have risen out of the 2D plan (their ground stays put)
 });
 
@@ -177,6 +179,7 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+${DETAIL_GLSL}
 // ---- the relief of a near roof ----------------------------------------------------------------------------
 // Barrel tiles as a height field over the slope (t: x in tiles along the eave, y in courses up the slope), so the eye's
 // ray can be marched into it: the rounds hide the channels behind them and every lower end stands out as an arc.
@@ -366,6 +369,7 @@ void main() {
     float see3 = smoothstep(2.5, 5.0, 1.0 / fw3) * (1.0 - seeU);
     float j3 = 1.0 - smoothstep(0.3, 1.0, (0.5 - abs(fract(t3 + 0.5) - 0.5)) / fw3);
     col = mix(col, col * vec3(0.70, 0.58, 0.52), see3 * 0.45 * j3);
+    col = roofSlips(col, t, fw);   // look army: a tile out of line here and there (detail-marks.js)
 
     // Bart 12-21: near, real relief. The eye's ray is marched through the height field above, a second short march towards
     // the sun gives each round its cast shadow, and the clay, the cracks and the pen are drawn where the ray lands.
@@ -612,6 +616,7 @@ void main() {
         col = mix(col, col * vec3(0.6, 0.5, 0.4), crackSee * crack * 0.6 * (1.0 - smoothstep(0.25, 0.5, sh)));
       }
     }
+    if (!band && !tomb) col = detailMarks(col, vec2(along, vHeight), vRuv, dist, sh, plasterish);   // look army: hand-made marks (detail-marks.js)
   }
 
   if (roundT) {

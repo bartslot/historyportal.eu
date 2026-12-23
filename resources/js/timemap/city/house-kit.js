@@ -340,8 +340,13 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     // s metres along the edge, y up, o metres out of the wall (negative: into the house)
     return { i, len, out, dir: [dx, 0, dz], sh: wallShade?.[i] ?? 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
   };
-  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) =>
-    quad(w.at(s0, yb, o), w.at(s1, yb, o), w.at(s1, yt, o), w.at(s0, yt, o), w.out, colour, shade, mat);
+  // detail-marks.js: a plaster wall's ruv is metres from its two ends (the wash draws quoins at the corners from it)
+  const rect = (w, s0, s1, yb, yt, colour, o = 0, shade = w.sh, mat = MAT.plaster) => {
+    const a = w.at(s0, yb, o), b = w.at(s1, yb, o), c = w.at(s1, yt, o), d = w.at(s0, yt, o);
+    const u0 = [s0, w.len - s0], u1 = [s1, w.len - s1];
+    const uv = mat === MAT.plaster ? [u0, u1, u1, u0] : null;
+    tri(a, b, c, w.out, colour, shade, mat, uv && [uv[0], uv[1], uv[2]]); tri(a, c, d, w.out, colour, shade, mat, uv && [uv[0], uv[2], uv[3]]);
+  };
   // A painted opening (far houses): ruv runs 0..1 across and up it, so the wash paints a stone frame, a pen line round
   // it and the glazing bars by its size on screen (wash-material.js MAT.window), and the wall's hatching stays off it.
   const pane = (w, s0, s1, yb, yt, colour, o = LIFT, mat = MAT.window) => {

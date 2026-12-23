@@ -65,7 +65,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want);
 
   // ---- walls -----------------------------------------------------------------------------------------------
-  const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat);
+  // detail-marks.js: a plaster wall's ruv is metres from its two ends (the wash draws quoins at the corners from it)
+  const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat,
+    mat === MAT.plaster ? [[s0, w.len - s0], [s1, w.len - s1], [s1, w.len - s1], [s0, w.len - s0]] : null);
   const isStreet = (i) => i === street;
   const topOf = new Map();     // per wall: the profile of its top (gables)
   let plan = null, planParts = null, tan = 0;

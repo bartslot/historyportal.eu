@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './house-kit.js';
+import { detailUniforms } from './detail-marks.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
@@ -445,6 +446,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     uInkAir: { value: new THREE.Vector3(120, 800, style ? 1 : 0) },
     uPlainTile: { value: style?.roof?.plain ? 1 : 0 },
     uFlat: { value: new THREE.Vector2(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat) },
+    ...detailUniforms(style),
   });
   const group = new THREE.Group();
   group.name = 'street-scene';
