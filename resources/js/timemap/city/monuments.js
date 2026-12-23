@@ -17,7 +17,7 @@ import { slopeFrame } from './pieces/roofs.js';
 //   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
-//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge]  arches between piers; low: the deck's height at its ends
+//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
@@ -257,7 +257,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const sides = [[1, [-uz * 1, ux * 1]], [-1, [uz, -ux]]];
       const dirOut = (v) => [fa[0] * v[0] + fb[0] * v[1], 0, fa[1] * v[0] + fb[1] * v[1]];
       const thick = o.thick ?? 1, par = o.parapet ?? 0.9;
+      const gap = o.leaves ? (k - 1) / 2 : -1;   // the span that opens (spans odd)
       for (let i = 0; i < k; i++) {
+        if (i === gap) continue;
         const s0 = i * span + pier / 2, s1 = (i + 1) * span - pier / 2;
         const spring = o.spring ?? -1;
         const under = (t) => { const s = s0 + (s1 - s0) * t, top = deck((s0 + s1) / 2) - thick; const ar = o.shape === 'beam' ? top : o.shape === 'pointed' ? spring + (top - spring) * (1 - Math.abs(2 * t - 1) ** 1.6) : spring + (top - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); return Math.min(ar, deck(s) - thick * 0.6); };
@@ -294,7 +296,14 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
       }
       const M = Math.max(8, k * 4);
-      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      if (gap >= 0) for (const e of [-1, 1]) {   // the two leaves, hinged at the opening's ends and hauled up
+        const t = (o.leaves * Math.PI) / 180, l = span * 0.62, h = L / 2 + (e * span) / 2, v = hw - 1.2, y = deck(h), s2 = h - e * Math.cos(t) * l, y2 = y + Math.sin(t) * l;
+        const top = [Q(h, -v, y), Q(h, v, y), Q(s2, v, y2), Q(s2, -v, y2)], n = [e * Math.sin(t), Math.cos(t)], N3 = (k2) => [k2 * n[0] * (fa[0] * ux + fb[0] * uz), k2 * n[1], k2 * n[0] * (fa[1] * ux + fb[1] * uz)];
+        S.quad(...top, N3(1), o.road ?? o.c, 0, MAT.timber); S.quad(...top, N3(-1), dim(o.c, 0.8), 0.5, MAT.timber);
+        S.loop(top, 'corner');
+        for (let q = 1; q < 9; q++) { const f = q / 9, a = h + (s2 - h) * f, b = y + (y2 - y) * f; S.ink(Q(a, -v, b), Q(a, v, b), 'fine'); }
+      }
       // houses on it: a row along each side, a gap in the middle when asked
       if (o.houses) {
         const H = o.houses, rows = [[1], [-1]], cols = H.c ?? ['#f3dfb8', '#efcfa6', '#f6ead0'];

@@ -37,3 +37,22 @@
 1. Expose brick on selected façades. Add occasional horizontal stone courses. Keep shuttered plaster fronts sparse [1–2].
 2. Step adjoining houses between two and four storeys. Alternate gables and hips to break ridge lines. Keep red clay tiles shared with Rome [1–2, 14–15].
 3. Run tiled shop porticoes along both sides of Mese. Interrupt runs at side streets. Add occasional open timber balconies above [2, 6].
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Paired porticoes and Hagia Sophia’s stepped domes identify the Mese, but the empty street, blocky monuments and rigid paving grid lose much of the reference’s illustrated city life.
+
+## The five most important changes
+
+1. **Give the Mese working shopfronts.** Both walks read as rows of pale posts beside an empty road. Add outlined round shafts with stepped bases and carved capitals, recess shop doors behind them and hang cloth between selected columns. Place small groups of robed pedestrians under the porticoes, along the road and through the arch.
+2. **Refine Hagia Sophia’s dome and masonry.** The main dome shows a handful of broad panels above widely spaced dark openings. Keep the higher 562 profile. Cut 40 evenly spaced arched windows around the full base, show only the facing arc and draw fine ribs up from the piers between windows. Add thin masonry courses to the blank structural shoulders.
+3. **Make the Augustaion legible.** Roofs crowd the central arch, and the tall column above it ends in a small angular upright. Clear domestic roofs from the square south of Hagia Sophia, frame it with open arcades and crown Justinian’s column with a bronze horse and rider on a stepped capital.
+4. **Break up the house façades.** Large cream walls have sparse windows, broad pink stripes in places and no visible projecting balconies. Draw fine brick courses, narrow the contrasting bands to pale stone courses and add timber balconies with open rails and diagonal braces to selected upper floors facing the Mese.
+5. **Soften the paving and shadows.** Long dark joints run toward the arch, and a hard striped shadow covers the left side. Lay pale slabs in staggered transverse rows of varied lengths. Use thin, broken tan seams and a light wash for the portico shadow. Remove diagonal hatch lines crossing the slabs.
+
+## Already right: keep
+
+- Low terracotta roofs with individually drawn curved tiles, varied ridge heights, hips and gables.
+- Tall narrow cypresses on the left and a broad green canopy on the right.

@@ -351,7 +351,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (washes) {
     const [paper, roofwash] = washes;
     for (const [key, img, opacity] of [
-      ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, 0.62]],
+      ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, G.paved ? 0.12 : 0.62]],
       ['roofwash', roofwash, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1, 15.5, 1, 16.8, 0]],
     ]) {
       if (!img) continue;
@@ -427,7 +427,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : G.slabs ? slabPattern(512, paving) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
+    if (!map.hasImage('m0-paving')) map.addImage('m0-paving', G.earth ? earthPattern(512, dirt, paving) : G.slabs ? slabPattern(512, paving, G.rows) : pavingPattern(512, 20, paving), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;

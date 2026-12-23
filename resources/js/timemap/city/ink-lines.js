@@ -24,6 +24,7 @@ uniform float uRise;
 #endif
 uniform float uMPerW;
 uniform vec2 uInkFade;
+uniform vec3 uInkAir;     // the pen goes finer and paler with distance: from, to (metres), how much
 uniform float uPx;
 uniform float uCenterW;
 uniform vec2 uResolution;
@@ -71,6 +72,8 @@ void main() {
   // a firmer pen in front of the focus, as the target's, and a finer one behind it (step 10: capped at 1.15 in front, it was
   // 1.5 and the near corners swelled to 5-6 px; behind, it thins faster, so far windows stay crisp instead of blots)
   float width = aWeight * uPx * clamp(pow(uCenterW / w, w > uCenterW ? 0.85 : 0.6), 0.3, 1.15);
+  float air = uMPerW > 0.0 ? uInkAir.z * smoothstep(uInkAir.x, uInkAir.y, w * uMPerW) : 0.0;
+  width *= 1.0 - 0.4 * air;
   // step 8: a drawn line, not a ruled one: the quad is a little wider than the pen, and the fragment lays the stroke in it
   // with a pressure that swells and thins along the edge, thin ends, a slight wander and, near, a short overshoot at the
   // corners, as a hand draws (all laid along the edge in metres, so a line holds still as the eye moves)
@@ -95,6 +98,7 @@ void main() {
   gl_Position = vec4(ndc * w, z * w, w);
   vW = w;
   vFade = uMPerW > 0.0 ? 1.0 - smoothstep(uInkFade.x, uInkFade.y, w * uMPerW) : 1.0;
+  vFade *= 1.0 - 0.6 * air;
 }`;
 
 const FRAG = /* glsl */`
@@ -134,6 +138,7 @@ void main() {
   }
   float cov = 1.0 - smoothstep(hw - 0.55, hw + 0.55, abs(vAcross - wander));
   float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0));
+  if (vWt < 0.4) a *= 0.6;   // the wall's own strokes (hair): a lighter hand
   if (a <= 0.003) discard;
   gl_FragColor = vec4(uInk, a);
   #include <colorspace_fragment>

@@ -12,6 +12,8 @@
 //   frame                {c, share}: timber framing on the upper floors
 //   hills                {near, far, rise}: the hills on the horizon: their two washes, and how high (1 = round Rome, 0.1 = a plain)
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
+//                        [shutters: {c, share}] two board leaves folded back beside each window
+//   loggia               {shape, w, h, frame}: the lights of the best room's window (extras.loggia: which houses have one)
 //   door                 {shape, w, h, c, frame}
 //   shop                 {shape, w, h, c, awning, share}: the street openings of a lot with shops
 //   court                {share, min, floor, tree}: a court in lots over min m2
@@ -25,6 +27,7 @@
 //   wash                 {lift, sat}: how much paper shines through the paint and how much colour it keeps (palette.js PAPER_WASH)
 //   roof.lip, .coping    how thick the parapet is, and the length of its coping bricks (0: none)
 //   court.open           [min, max] share of the house the court takes, side by side
+//                        [slabs, rows: level slabs, how many rows a tile], [paved: all of its land, up to the quays]
 //   ground               {paving, worn, dirt, garden, yard}
 //   trees                species sown in gardens and yards (weights)
 
@@ -47,7 +50,7 @@ export const STYLES = {
     extras: { balcony: 0.55, tower: 0.01 },
     far: { dense: 0.5, roof: 'tile', walls: ['#fbf0da', '#f3dfc0'], roofs: ['#e08d66', '#d98560'] },
     hills: { near: '#b9c4a2', far: '#c9d3c6', rise: 0.45 },
-    ground: { slabs: true, paving: '#f4ebdc', worn: '#fbf5ea', dirt: '#e7d6b6', garden: '#cbdcae', yard: '#e6d8b8' },
+    ground: { slabs: true, rows: 22, paving: '#f4ebdc', worn: '#fbf5ea', dirt: '#e7d6b6', garden: '#cbdcae', yard: '#e6d8b8' },
     water: '#7fb6c6',
     trees: { cypress: 5, broadleaf: 4, olive: 1 },
   },
@@ -169,33 +172,34 @@ export const STYLES = {
     trees: { plane: 6, poplar: 5, cypress: 2 },
   },
   venice: {
-    walls: ['#efb9a0', '#e8a88c', '#f3cbb0', '#eec2a4', '#f4d9b4'], wallsRare: ['#d98f78', '#f8ead4'], marks: BRICK,
+    walls: ['#f3c3b2', '#efb5a4', '#f7d6c4', '#f5e3b8', '#f8e9cf'], wallsRare: ['#e3a08c', '#f1dd9e'], marks: BRICK, patch: { c: '#dd9a78', share: 0.75 },
     base: { c: '#f3e8d8', share: 0.35 },
     floorH: 3.4, roof: tile(['#dd8f6c', '#d3845f', '#e39e7c'], { over: 0.35, pitch: [15, 20], hip: 0.55 }),
-    window: { shape: 'pointed', w: 0.85, h: 1.9, bay: 1.9, c: '#6f7376', frame: '#fffaf1', blank: 0.1, ground: 'slit' },
+    window: { shape: 'rect', w: 0.85, h: 1.55, bay: 2.7, c: '#6f7376', frame: '#fffaf1', blank: 0.12, ground: 'slit', shutters: { c: '#8a9a6c', share: 0.75 } },
+    loggia: { shape: 'pointed', w: 0.95, h: 2.3, frame: '#fffaf1' },
     door: { shape: 'pointed', w: 1.5, h: 2.7, c: '#5f7470', frame: '#fffaf1' },
     shop: { shape: 'rect', w: 2.1, h: 2.3, c: '#6c5a50', awning: ['#c9796a', '#e9d7b0', '#8ea6a2'], share: 0.9 },
     court: { share: 0.2, min: 260, floor: '#eee3d2', tree: 0.25 },
-    extras: { funnel: 0.95, altana: 0.2, balcony: 0.12, loggia: 0.35 },
+    extras: { funnel: 0.95, altana: 0.12, balcony: 0.08, loggia: 0.6 },
     far: { dense: 0.95, bank: 2.5, roof: 'tile', walls: ['#efb9a0', '#f3cbb0'], roofs: ['#dd8f6c', '#e39e7c'] },
     hills: { near: '#c5cfc0', far: '#cfd9dc', rise: 0.35 },
-    ground: { paving: '#f3e9da', worn: '#faf4e9', dirt: '#e8dcc4', garden: '#c5d6a8', yard: '#e9dcc4' },
+    ground: { slabs: true, rows: 22, paved: true, paving: '#f3e9da', worn: '#faf4e9', dirt: '#f0e6d6', garden: '#c5d6a8', yard: '#e9dcc4' },
     water: '#8cc0b8',
     trees: { broadleaf: 2, cypress: 1 },
   },
   florence: {
-    walls: ['#f0d39d', '#e9c78c', '#f4deb2', '#e2ba7c', '#f3e3c4'], wallsRare: ['#e8b083', '#d8b888'], marks: STONE,
-    base: { c: '#dcc092', share: 0.7 },
+    walls: ['#f5dfa6', '#f1d596', '#f8e8bd', '#eecb8c', '#f8edcd'], wallsRare: ['#e8b083', '#d8b888'], marks: STONE,
+    base: { c: '#d3a876', share: 0.85 },
     floorH: 3.6, roof: tile(['#d98d66', '#cf8059', '#df9b75'], { over: 1.0, pitch: [14, 18], hip: 0.45 }),
-    window: { shape: 'round', w: 1.0, h: 1.7, bay: 2.5, c: '#7c6857', frame: '#e6d3aa', blank: 0.06, ground: 'slit' },
+    window: { shape: 'rect', w: 0.85, h: 1.75, bay: 2.8, c: '#7c6857', frame: '#fbf1dc', blank: 0.08, ground: 'slit' },
     door: { shape: 'round', w: 1.7, h: 3.0, c: '#6d4c36', frame: '#cfb180' },
     shop: { shape: 'round', w: 2.7, h: 3.0, c: '#705944', awning: ['#c47a5e', '#ead9b0', '#93a08a'], share: 0.9 },
     court: { share: 0.3, min: 300, floor: '#efe0c0', tree: 0.3 },
     extras: { tower: 0.06, loggia: 0.2, stack: 0.4 },
     far: { dense: 0.4, roof: 'tile', walls: ['#f0d39d', '#e9c78c'], roofs: ['#d98d66', '#df9b75'] },
     hills: { near: '#a9bb8b', far: '#bccbb8', rise: 1.4 },
-    ground: { slabs: true, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
-    water: '#a3c0a8',
+    ground: { slabs: true, rows: 22, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
+    water: '#9cc3b8',
     trees: { cypress: 5, olive: 4, broadleaf: 1 },
   },
   hormuz: {

@@ -53,6 +53,7 @@ export const createCityUniforms = () => ({
   uMPerW: { value: 0 },                              // metres per unit of clip w; 0 = no haze, no ink fade
   uHaze: { value: new THREE.Vector2(...HAZE_M) },
   uInkFade: { value: new THREE.Vector2(...INK_FADE_M) },
+  uInkAir: { value: new THREE.Vector3(120, 800, 0) },   // Rome 0: its pen stays as it is; the towns of styles.js thin out
   uPx: { value: 1 },                                 // ink width scale in CSS-ish pixels
   uResolution: { value: new THREE.Vector2(1, 1) },   // drawing buffer size in pixels
   uFade: { value: 1 },                               // dither fade-in 0..1

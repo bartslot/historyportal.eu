@@ -11,6 +11,7 @@ plan-src.geojson is a FeatureCollection in lng/lat. Optional collection-level me
 seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Features, by properties.kind:
   LineString  main | street | alley     width_m (defaults 7 / 4.5 / 2.5)    streets; `main` also gets a worn band
   Polygon     square                    paved open space (gets paving, no houses)
+  Polygon     no_trees                  no tree is sown here (a palace quay)
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
@@ -229,7 +230,7 @@ def build(fc, proj, seed):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
-    named, set_trees, look_gardens = [], [], []
+    named, set_trees, look_gardens, no_trees = [], [], [], []
     appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
@@ -261,6 +262,8 @@ def build(fc, proj, seed):
                     keep.append(part)
                 elif kind == 'clear':
                     CLEAR.append(part)
+                elif kind == 'no_trees':
+                    no_trees.append(part)
                 elif kind == 'landmark':
                     marks.append((part, pr))
                 elif kind == 'block':
@@ -319,7 +322,7 @@ def build(fc, proj, seed):
     cx, cy = extent.centroid.x, extent.centroid.y
     x0, y0, x1, y1 = extent.bounds
     n = len(lots)
-    free_zone = extent.intersection(street.buffer(45)).difference(lm.buffer(25))
+    free_zone = extent.intersection(street.buffer(45)).difference(lm.buffer(25)).difference(unary_union(no_trees) if no_trees else Polygon())
     trees = cg.place_trees(rng, blk_yards, blocked_geom, houses, line_geom, free_zone, (cx, cy),
                            spread=max(x1 - x0, y1 - y0) / 2, want=(10, 12 + n // 40), extra=(n // 16 + 5, n // 10 + 10))
     if gardens:

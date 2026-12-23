@@ -35,3 +35,22 @@
 1. Build level earth roofs with low parapets around street and court edges. Omit pitched red tile planes and inward roof slopes.
 2. Join mostly one-storey room ranges around broad rectangular courts. Add occasional upper rooms. Reserve shop arcades for short market stretches.
 3. Give walls warm, matte mud-brick surfaces. Use baked-brick accents at selected openings. Keep street windows sparse and omit repeated shutter pairs.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Low courtyard houses, twin ramparts and a domed gate suggest Abbasid Baghdad, but barely visible water, sparse palms, a faint palace silhouette and heavy roof outlines weaken the match.
+
+## The five most important changes
+
+1. **Expose the water and group palms along it.** Only narrow turquoise patches show between roofs and wall. Pull the nearest housing blocks back from the outer rampart to reveal a continuous water-filled ditch with a baked-brick embankment. Carry the gate road across it on a bridge. Run an open canal between suburban blocks, with a clear strip of water visible along its length. Replace scattered single palms with loose groups along canal banks and in selected open courts.
+2. **Give the gate passage depth.** The pointed outer arch looks sealed by a flat brown surface. Cut a vaulted passage through the wall, reveal paving under the arch and flank it with projecting bastions. Leave a small paved court before the taller, cupola-topped main gate in the second wall.
+3. **Make the palace identifiable at distance.** A small green cap barely clears the wall left of the pale gate dome. No rider is discernible. Keep the two domes separated, deepen the green and preserve the mounted figure’s horse-and-rider outline in the distant model. Let the ramparts hide the palace base and mosque.
+4. **Build short market arcades in Karkh.** Scattered dark arches and individual awnings sit flush against house fronts. Along both sides of one short stretch of the approach outside the walls, recess shopfronts behind rows of brick piers and arches. Add cloth shades and jars in selected bays. Leave the central roadway open.
+5. **Replace heavy roof lines and repeated hash marks with finer ink detail.** Use one thin, slightly irregular contour per parapet edge. Fade distant lines, break brick courses into short horizontal runs and concentrate diagonal hatching under arches and along shaded walls.
+
+## Already right: keep
+
+- Mostly one-storey houses with occasional upper rooms, broad open courts, level roofs and low parapets.
+- Two visible wall lines with regularly spaced projecting bastions and a pale gate cupola with no visible tile pattern.
