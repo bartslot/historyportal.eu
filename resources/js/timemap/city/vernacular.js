@@ -95,7 +95,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const most = roof.max ?? ((roof.pitch?.[1] ?? 22) > 30 ? 6.5 : 3.4);   // a low southern roof stays low, also where one slope crosses a whole lot
     if (maxD * tan > most) tan = most / maxD;
     plan = planParts;
-    for (const { part, faces } of planParts) part.src.forEach((q, e) => { if (q >= 0) topOf.set(q, { e, prof: wallProfile(part.pts, e, faces), part, faces }); });
+    for (const { part, faces } of planParts) part.src.forEach((q, e) => { if (q >= 0) topOf.set(q, [...(topOf.get(q) ?? []), { e, prof: wallProfile(part.pts, e, faces), part }]); });
   }
 
   walls.forEach((w, i) => {
@@ -118,18 +118,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         S.ink(w.at(0, ya, o), w.at(0, yb, o), 'fine'); S.ink(w.at(w.len, ya, o), w.at(w.len, yb, o), 'fine');
       }
     }
-    // a gable over it
-    const g = topOf.get(i);
-    if (g && g.prof.length > 2) {
-      const o = jt * (floors - 1);
-      const flip = Math.hypot(g.part.pts[g.e][0] - w.at(0, 0)[0], g.part.pts[g.e][1] - w.at(0, 0)[2]) > 0.05;
-      const P = g.prof.map(({ t, d }) => w.at((flip ? 1 - t : t) * w.len, top + d * tan, o));
-      S.fan(P, w.out, wall, w.sh);
-      if (frameOn) gableTimber(w, o + 0.035, g.prof.map(({ t, d }) => [(flip ? 1 - t : t) * w.len, top + d * tan]), top);
-    } else if (g && Math.max(g.prof[0].d, g.prof[1].d) > 0.05) {
-      const [p, q] = g.prof; const flip = Math.hypot(g.part.pts[g.e][0] - w.at(0, 0)[0], g.part.pts[g.e][1] - w.at(0, 0)[2]) > 0.05;
-      const da = (flip ? q : p).d * tan, db = (flip ? p : q).d * tan;
-      S.quad(w.at(0, top), w.at(w.len, top), w.at(w.len, top + db), w.at(0, top + da), w.out, wall, w.sh);
+    // a gable over it: one for each part of the roof that ends on this wall, over its own stretch of it
+    for (const g of topOf.get(i) ?? []) {
+      const along = (p) => (p[0] - w.at(0, 0)[0]) * w.dir[0] + (p[1] - w.at(0, 0)[2]) * w.dir[2];
+      const s0 = along(g.part.pts[g.e]), s1 = along(g.part.pts[(g.e + 1) % g.part.pts.length]), o = jt * (floors - 1);
+      const line = g.prof.map(({ t, d }) => [s0 + (s1 - s0) * t, top + d * tan]);
+      if (line.length > 2) {
+        S.fan(line.map(([s, y]) => w.at(s, y, o)), w.out, wall, w.sh);
+        if (frameOn) gableTimber(w, o + 0.035, line, top);
+      }
+      const [p, q] = [line[0], line.at(-1)];
+      if (Math.max(p[1], q[1]) > top + 0.05) S.quad(w.at(p[0], top, o), w.at(q[0], top, o), w.at(q[0], q[1], o), w.at(p[0], p[1], o), w.out, wall, w.sh);
     }
     if (free(i)) S.ink(w.at(0, groundY), w.at(0, wallTop), st || isStreet((i + n - 1) % n) ? 'corner' : 'fine');
     if (!tiled && !courtTiled) S.ink(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
@@ -334,14 +333,15 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const under = (s) => { for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (s <= b[0]) return b[0] - a[0] < 1e-6 ? b[1] : a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); } return y0; };
     const quad = (s0, s1, l0, l1, h0, h1) => S.quad(w.at(s0, l0, o), w.at(s1, l1, o), w.at(s1, h1, o), w.at(s0, h0, o), w.out, c, w.sh, MAT.timber);
     const peak = Math.max(...line.map((p) => p[1])) - y0;
-    if (w.len < 3 || peak < 1.2) return;
-    quad(0, w.len, y0, y0, y0 + 0.2, y0 + 0.2);
+    const from = line[0][0], len = line.at(-1)[0] - from;
+    if (len < 3 || peak < 1.2) return;
+    quad(from, from + len, y0, y0, y0 + 0.2, y0 + 0.2);
     for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (b[0] - a[0] > 0.3) quad(a[0], b[0], Math.max(y0, a[1] - 0.3), Math.max(y0, b[1] - 0.3), a[1], b[1]); }
-    const k = 2 * Math.max(1, Math.round(w.len / 3.6));
-    for (let j = 1; j < k; j++) { const s = (w.len * j) / k; quad(s - T / 2, s + T / 2, y0 + 0.2, y0 + 0.2, under(s - T / 2), under(s + T / 2)); }
+    const k = 2 * Math.max(1, Math.round(len / 3.6));
+    for (let j = 1; j < k; j++) { const s = from + (len * j) / k; quad(s - T / 2, s + T / 2, y0 + 0.2, y0 + 0.2, under(s - T / 2), under(s + T / 2)); }
     for (const y of peak > 5 ? [y0 + peak * 0.33, y0 + peak * 0.66] : [y0 + peak * 0.48]) {
       let a = null, b = null;
-      for (let j = 0; j <= 60; j++) { const s = (w.len * j) / 60; if (under(s) > y + 0.2) { a ??= s; b = s; } }
+      for (let j = 0; j <= 60; j++) { const s = from + (len * j) / 60; if (under(s) > y + 0.2) { a ??= s; b = s; } }
       if (a !== null && b - a > 0.6) quad(a, b, y, y, y + T, y + T);
     }
   }

@@ -60,6 +60,33 @@ describe('towns on one map', () => {
 });
 
 describe('tiled roofs', () => {
+  // two parts of a split roof ending on one wall each have their own gable: one of them was left open, and the framing hung before tiles
+  it('fills the wall behind every timber of a gable', () => {
+    const plan = JSON.parse(readFileSync(resolve(root, 'public/map-cities/paris/plan.json'), 'utf8'));
+    const o = plan.lots[0].polygon[0], kx = 111320 * Math.cos((o[1] * Math.PI) / 180);
+    const local = ([lng, lat]) => [(lng - o[0]) * kx, -(lat - o[1]) * 110574];
+    let timbers = 0, open = 0;
+    for (const l of plan.lots.filter((x) => x.polygon.length > 4).slice(0, 120)) {
+      const h = buildVernacular({ ...l, polygon: l.polygon.map(local), front: l.front ? local(l.front) : undefined }, 0, null, undefined, { detail: false }, STYLES.paris);
+      const tris = [];
+      for (let v = 0; v < h.mats.length; v += 3) if (h.mats[v] !== 1) tris.push({ timber: h.mats[v] === 2, n: [h.normals[v * 3], h.normals[v * 3 + 2]], p: [0, 1, 2].map((k) => [0, 1, 2].map((j) => h.positions[(v + k) * 3 + j])) });
+      for (const t of tris) {
+        if (!t.timber) continue;
+        const c = [0, 1, 2].map((j) => (t.p[0][j] + t.p[1][j] + t.p[2][j]) / 3), ax = Math.abs(t.n[0]) > Math.abs(t.n[1]) ? 2 : 0;
+        const side = (a, b) => (b[ax] - a[ax]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[ax] - a[ax]);
+        const wall = tris.some((u) => {
+          if (u.timber || u.n[0] * t.n[0] + u.n[1] * t.n[1] < 0.99 || Math.abs((u.p[0][0] - c[0]) * t.n[0] + (u.p[0][2] - c[2]) * t.n[1]) > 0.6) return false;
+          const s = [side(u.p[0], u.p[1]), side(u.p[1], u.p[2]), side(u.p[2], u.p[0])];
+          return s.every((x) => x > -1e-3) || s.every((x) => x < 1e-3);
+        });
+        timbers++;
+        if (!wall) open++;
+      }
+    }
+    expect(timbers).toBeGreaterThan(1000);
+    expect(open / timbers).toBeLessThan(0.0005);
+  });
+
   // a corner that stood twice in a roof's ring gave an eave without length, and a third of the roofs lost their tile courses
   it.each(['cordoba', 'paris', 'florence', 'venice'])('%s: the tiles run along the eave and up the slope, at their true size', (id) => {
     const plan = JSON.parse(readFileSync(resolve(root, `public/map-cities/${id}/plan.json`), 'utf8'));

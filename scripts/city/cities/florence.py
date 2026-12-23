@@ -87,7 +87,7 @@ for name, L, Wd, h in (('^Palazzo Medici', 40, 38, 24), ('^Palazzo Pitti$', 58, 
 # ---- the bridges
 P0, P1 = C.span(C.m(11.25273, 43.76747), C.m(11.25345, 43.76844), C.river)
 pm, pb, PLn = ((P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2), math.degrees(math.atan2(P1[0] - P0[0], P1[1] - P0[1])), math.dist(P0, P1) + 2
-pv = [dict(t='bridge', a0=-PLn / 2, b0=0, a1=PLn / 2, b1=0, w=19, y=9.0, low=6.4, hump=0.8, spans=3, pier=7, foot=5, parapet=1, thick=1.1, spring=0.5, cut=True, cuty=4.5, c=PALE, road='#dfd3c0', paved=2.6,
+pv = [dict(t='bridge', a0=-PLn / 2, b0=0, a1=PLn / 2, b1=0, w=19, y=7.2, low=3.4, hump=0.8, spans=3, pier=7, foot=5, parapet=1, thick=1.1, spring=0.5, cut=True, cuty=4.5, c=PALE, road='#dfd3c0', paved=2.6,
            houses=dict(wide=4.5, deep=5.6, h=5.2, out=1.4, gap=15, c=['#f3dcae', '#efc996', '#f6e6c6', '#ecc6a0'], roof='gableb', rise=1.3, rc=TILE, rows=[0.6, 3.2], shape='rect'))]
 C.mark('Ponte Vecchio', pm, pb, pv, 15, c=PALE, on='low', outline=rect(*pm, PLn, 20, pb))
 for name, a, b, n in (('Ponte alle Grazie', (11.25815, 43.76565), (11.25885, 43.76685), 7), ('Ponte Santa Trinita', (11.25035, 43.76855), (11.25110, 43.76955), 5), ('Ponte alla Carraia', (11.24745, 43.76935), (11.24795, 43.77045), 5)):
@@ -102,6 +102,8 @@ market = C.m(11.25405, 43.77145)
 old = rect(*market, 200, 200, 91)
 C.osm_streets(town.difference(old).difference(C.river.buffer(9)), K, min_len=26, gap=9, skip=("Lungarno degli Acciaiuoli", "Piazzale degli Uffizi", "Lungarno Anna Maria Luisa de' Medici"))
 C.square(rect(*market, 58, 44, 91), 'Mercato Vecchio')
+for (x, y), e in ((P0, -1), (P1, 1)):                     # the paving runs on to the bridge's own stones
+    C.square(rect(x + e * math.sin(math.radians(pb)) * 7, y + e * math.cos(math.radians(pb)) * 7, 15, 13, pb), 'Ponte Vecchio head')
 C.street([pm, (P1[0] + 4, P1[1] + 9), C.m(11.25390, 43.76935), C.m(11.25415, 43.77090), C.m(11.25440, 43.77270)], 'main', 7)
 C.street([pm, (P0[0] - math.sin(math.radians(pb)) * 75, P0[1] - math.cos(math.radians(pb)) * 75), C.m(11.25210, 43.76680), C.m(11.25135, 43.76590)], 'main', 7)
 C.quarters(town.difference(C.river.buffer(7)), 3000, w=3.6, tilt=7, dead_ends=0.1)

@@ -1,5 +1,20 @@
 # Round 7
 
+## Update: build `63ad3459a`
+
+All 13 start views, the extra views and the 12 side-by-sides in this folder now show build `63ad3459a`, so Astra's scores use one version for every city. The zoom test and the older bug list further down are from `ea27c1b1d`.
+
+- **Fixed: the outer houses stay when you look down.** Paris, Rome and Baghdad at zoom 16.5 (left) and 17.3 (right): [picture](houses-stay-paris-rome-baghdad.webp).
+- **Fixed: the Rialto's deck edge** no longer runs across the shop houses. Its shadow on the water is still a thin loose strip.
+- **Better: the pots** are dark now instead of bright red.
+- **Paris and Florence have new cameras** and come much closer to their references: the gate with its towers, the bridge and the river in Paris; the Ponte Vecchio with the Arno on both sides in Florence. The top of the Palazzo Vecchio's tower is cut off in Florence.
+- **New in Paris: red tiles show through some of the new timber gables**, most clearly on the house just left of the gate and on one near the river at the left.
+- Still open in Florence: the river tree's shadow lies well away from its trunk, half on the water (the "shadow without a tree" of round 5), and the beige strip at the near end of the bridge.
+
+Every city opens without page errors. Rome still logs one cancelled terrain request, and Paris one console line, "error: Error"; both pictures are complete.
+
+## First pass: build `ea27c1b1d`
+
 Build `ea27c1b1d`, headless Brave on the GPU, 1920x1080, muted, one page at a time. Start views of all 12 cities and Rome are here as `<city>-brave.webp`; `side-by-side/` has the 12 pairs, ChatGPT reference left, ours right (no reference for Rome).
 
 ## Zoom test (ms): zoom 14 to the start view in 6 s, twice
