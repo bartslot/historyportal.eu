@@ -24,10 +24,11 @@ trait BelongsToSeries
     }
 
     /**
-     * What the player shows about the episode: its number, how many the series has, and the next
-     * one a class can open (null on the last). Null for a lesson in no series.
+     * What the player shows about the episode: its season and number, how many episodes the season
+     * and how many seasons the series has, and the next one a class can open, which may be the
+     * first of the next season (null on the last). Null for a lesson in no series.
      *
-     * @return array{series: string, url: string, number: int, total: int, next: ?array{number: int, title: string, url: string}}|null
+     * @return array{series: string, url: string, season: int, seasons: int, number: int, total: int, next: ?array{season: int, number: int, title: string, url: string}}|null
      */
     public function episode(): ?array
     {
@@ -36,16 +37,22 @@ trait BelongsToSeries
             return null;
         }
 
+        $season = (int) $this->season_number;
+        $number = (int) $this->episode_number;
         $next = $series->playableEpisodes()
-            ->where('episode_number', '>', (int) $this->episode_number)
-            ->first(['id', 'title', 'topic', 'lesson_code', 'episode_number']);
+            ->where(fn ($q) => $q->where('season_number', '>', $season)
+                ->orWhere(fn ($q) => $q->where('season_number', $season)->where('episode_number', '>', $number)))
+            ->first(['id', 'title', 'topic', 'lesson_code', 'season_number', 'episode_number']);
 
         return [
             'series' => $series->title,
             'url' => route('series.show', $series->code),
-            'number' => (int) $this->episode_number,
-            'total' => $series->episodes()->count(),
+            'season' => $season,
+            'seasons' => $series->seasonCount(),
+            'number' => $number,
+            'total' => $series->episodes()->where('season_number', $season)->count(),
             'next' => $next ? [
+                'season' => (int) $next->season_number,
                 'number' => (int) $next->episode_number,
                 'title' => (string) ($next->title ?: $next->topic),
                 'url' => route('lesson.play', ['lessonCode' => $next->lesson_code]),

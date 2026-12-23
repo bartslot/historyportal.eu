@@ -12,7 +12,7 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * One series, for its owner: its name and description, its episodes in order, and the link that
+ * One series, for its owner: its name and description, its seasons and episodes in order, and the link that
  * plays them. Every change here can be undone here (add back, move back, rename).
  */
 class SeriesManage extends Component
@@ -82,10 +82,19 @@ class SeriesManage extends Component
         $this->refreshLists();
     }
 
-    /** Move an episode one place earlier (-1) or later (+1). */
+    /** Move an episode to another season; one past the last season opens a new one. */
+    public function season(int $lessonId, int $season): void
+    {
+        $lesson = $this->series->episodes()->findOrFail($lessonId);
+        $this->series->moveToSeason($lesson, $season);
+        $this->refreshLists();
+    }
+
+    /** Move an episode one place earlier (-1) or later (+1) inside its season. */
     public function move(int $lessonId, int $by): void
     {
-        $ids = $this->series->episodes()->pluck('id')->all();
+        $season = (int) $this->series->episodes()->findOrFail($lessonId)->season_number;
+        $ids = $this->series->episodes()->where('season_number', $season)->pluck('id')->all();
         $from = array_search($lessonId, $ids, true);
         $to = $from === false ? false : $from + ($by < 0 ? -1 : 1);
         if ($from === false || $to < 0 || $to >= count($ids)) {
