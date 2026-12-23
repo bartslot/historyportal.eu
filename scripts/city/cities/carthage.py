@@ -82,7 +82,7 @@ C.wall_line('Byrsa wall', LineString([(bx + 128 * math.cos(math.radians(q)), by 
 # ---- the sea wall
 shore = sea.buffer(15).boundary.simplify(8).intersection(box(-120, -560, 900, 900))
 main = max(polys(C.frame.difference(C.sea)), key=lambda p: p.area)
-C.wall_line('Sea wall', shore.intersection(main.buffer(-3)), 12, 5, dict(every=55, size=11, h=16), 'step', seg=220, c=OCHRE)
+C.wall_line('Sea wall', shore.intersection(main.buffer(-3)).difference(circle(hx, hy, R + 60, 60)), 12, 5, dict(every=55, size=11, h=16), 'step', seg=220, c=OCHRE)
 
 # ---- streets
 gb = 31.0                                             # the shore grid of the Punic town
