@@ -33,7 +33,7 @@ describe('Terrarium tiles decoded without a canvas (step 15)', () => {
   it('gives the heights Chromium\'s canvas gave, for every tile of Rome\'s terrain', async () => {
     const { decode } = await import('@jsquash/webp/decode.js').then(async (m) => { await m.init(wasm); return { decode: m.default }; });
     const keys = Object.keys(canvas.tiles);
-    expect(keys.length).toBe(92);
+    expect(keys.length).toBe(142);   // 92 before the close patch reached down the Via Appia (2026-12-23)
     for (const k of keys) {
       const [z, x, y] = k.split('/').map(Number);
       const r = await archive.getZxy(z, x, y);

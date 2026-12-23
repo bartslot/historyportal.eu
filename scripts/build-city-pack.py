@@ -8,7 +8,7 @@ Writes public/map-cities/<city>/terrain.pmtiles and water.geojson, then add the 
 resources/js/timemap/landmarks.json (map-landmarks.js reads it).
 
 - terrain: Mapzen Terrain Tiles (Terrarium PNG, AWS open data, s3.amazonaws.com/elevation-tiles-prod),
-  zoom 6-12, re-encoded as lossless webp in one PMTiles file. Rome is 6.7 MB.
+  zoom 6-12, re-encoded as lossless webp in one PMTiles file (Rome with its close patch: 10.0 MB, 142 tiles).
 - water: Overture base/water (OpenStreetMap). The close-up coast keeps only water areas of 2 km2 and up
   (docs/detail-coast.md), and OSM draws the Tiber's banks as many small polygons, so the Tiber was missing.
   Here: every river line, the water polygons that touch a river (its banks), and lakes of 0.05 km2 and up.
@@ -19,7 +19,10 @@ Close-up patch (M0 look test): --close-bbox W S E N --close-maxzoom 14 adds zoom
 Colosseum's bump to the median ground just outside it (the DEM is a surface model with the building in it):
 
     python3 scripts/build-city-pack.py rome 12.25 41.70 12.75 42.05 --only terrain \
-        --close-bbox 12.4795 41.8722 12.5052 41.9083 --close-maxzoom 14
+        --close-bbox 12.4795 41.805 12.578 41.9083 --close-maxzoom 14
+
+Rome's box (2026-12-23) reaches from the town down the Via Appia to Casal Rotondo: with the town's box alone (12.4795 41.8722
+12.5052 41.9083) the road south of about 41.869 had no zoom 13-14 tiles, so its tombs and trees stood on no height of their own.
 
 Needs: pyarrow, shapely, pillow, numpy; the pmtiles CLI (github.com/protomaps/go-pmtiles) on PATH or --pmtiles,
 or else the python `pmtiles` package (pip install pmtiles), which is used as a fallback.
