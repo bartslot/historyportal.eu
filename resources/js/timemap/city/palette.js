@@ -95,6 +95,7 @@ export const INK_WEIGHTS = {
   ridge: 0.95,
   frame: 0.75,     // near: the mouth of a window or a shop, its stone surround
   fine: 0.6,       // near-ring detail: lattices, shutter battens, balcony rails
+  hair: 0.34,      // near: brick courses, stone joints, cracks in the plaster (vernacular.js courses)
   scallop: 0.7,    // the arc over each cover end along a near eave
 };
 

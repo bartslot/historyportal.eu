@@ -108,6 +108,10 @@ Route::prefix('{locale}')
             ->name('public.article.localized');
     });
 
+// A whole series by its link: the episodes anyone can play, in order (App\Models\Series).
+Route::get('/series/{code}', \App\Http\Controllers\SeriesController::class)
+    ->where('code', '[A-Za-z0-9]{4,8}')->name('series.show');
+
 // Student lesson player — public, no auth required
 Route::get('/lesson/{lessonCode}', LessonPlayerController::class)->name('lesson.play');
 // The player's subtitles in another language (translated once, cached for every class).
@@ -280,6 +284,12 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
         Route::redirect('/dashboard', '/teacher');
 
         Route::get('/lessons', \App\Http\Controllers\Teacher\LessonIndexController::class)->name('lessons.index');
+
+        // Series: lessons as numbered episodes. Made from the Lessons page, managed on its own page.
+        Route::post('/series', \App\Http\Controllers\Teacher\SeriesStoreController::class)
+            ->middleware('throttle:20,1')->name('series.store');
+        Route::get('/series/{series}', \App\Livewire\Teacher\SeriesManage::class)
+            ->whereNumber('series')->name('series.show');
 
         // Offline lessons: only on a laptop that keeps local copies (OFFLINE_SYNC_REMOTE); 404 on the live site.
         Route::get('/offline', \App\Livewire\OfflineLessons::class)->name('offline');

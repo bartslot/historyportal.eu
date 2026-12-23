@@ -256,7 +256,7 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
  * and uFade, so with the icon's uFade at s and the building's at 1 - s each pixel of the crossing is one or the other.
  * (The pens keep the same pixels as the wash and also cross by their opacity.)
  */
-const invertFade = (material) => {
+export const invertFade = (material) => {
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;', 'if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;');
   };
@@ -265,6 +265,49 @@ const invertFade = (material) => {
 };
 
 const FAR_DARK = '#a68a6c';     // a step lighter than palette OPENING: at a few pixels a mouth darker than this reads as a hole in the map
+
+/** The bold outline of a far icon: back faces pushed out a few pixels on screen, for any mesh with outward normals. */
+export function farOutlineMaterial(uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uResolution: uniforms.uResolution, uFade: uniforms.uFade, uOpacity: { value: 1 }, uOutlinePx: { value: 2.2 }, uInk: { value: new THREE.Color(INK) } },
+    vertexShader: /* glsl */`
+      uniform vec2 uResolution;
+      uniform float uOutlinePx;
+      void main() {
+        vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 d = projectionMatrix * vec4(mat3(modelViewMatrix) * normal, 0.0);
+        vec2 px = d.xy * uResolution;
+        if (dot(px, px) > 1e-12) c.xy += normalize(px) * uOutlinePx * 2.0 / uResolution * c.w;
+        gl_Position = c;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uInk;
+      uniform float uOpacity;
+      uniform float uFade;
+      // the wash's hash: where the wash leaves a pixel to the building, the hull's far faces behind it must not show
+      float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      void main() {
+        if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;
+        gl_FragColor = vec4(uInk, uOpacity);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+/** The pen of a far icon. */
+export function farInk(segs, uniforms) {
+  const ink = createInkMesh(new Float32Array(segs), uniforms, { opacity: 0.92, depthBias: 0.02 });
+  // the pen keeps the wash's pixels (so no hidden line shows through a pixel the wash left), and fades by its opacity too
+  ink.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;',
+      'vec3 p3 = fract(floor(gl_FragCoord.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); if (fract((p3.x + p3.y) * p3.z) < 1.0 - uFade) discard;');
+  };
+  ink.material.customProgramCacheKey = () => 'far-icon-ink';
+  return ink;
+}
 
 /**
  * @param {{length_m?: number, width_m?: number, height_m?: number, bays?: number, heightScale?: number}} [size]
@@ -398,43 +441,11 @@ export function buildAmphitheatreFar(size = {}, uniforms = createCityUniforms())
     const mid = A.clone().add(B).add(C);
     if (fn.x * mid.x + fn.z * mid.z < 0) { for (let k = 0; k < hi.length; k += 3) [hi[k + 1], hi[k + 2]] = [hi[k + 2], hi[k + 1]]; hg.setIndex(hi); }
   }
-  const outlineMat = new THREE.ShaderMaterial({
-    uniforms: { uResolution: uniforms.uResolution, uFade: uniforms.uFade, uOpacity: { value: 1 }, uOutlinePx: { value: 2.2 }, uInk: { value: new THREE.Color(INK) } },
-    vertexShader: /* glsl */`
-      uniform vec2 uResolution;
-      uniform float uOutlinePx;
-      void main() {
-        vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        vec4 d = projectionMatrix * vec4(mat3(modelViewMatrix) * normal, 0.0);
-        vec2 px = d.xy * uResolution;
-        if (dot(px, px) > 1e-12) c.xy += normalize(px) * uOutlinePx * 2.0 / uResolution * c.w;
-        gl_Position = c;
-      }`,
-    fragmentShader: /* glsl */`
-      uniform vec3 uInk;
-      uniform float uOpacity;
-      uniform float uFade;
-      // the wash's hash: where the wash leaves a pixel to the building, the hull's far faces behind it must not show
-      float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-      void main() {
-        if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;
-        gl_FragColor = vec4(uInk, uOpacity);
-        #include <colorspace_fragment>
-      }`,
-    side: THREE.BackSide,
-    transparent: true,
-    depthWrite: false,
-  });
+  const outlineMat = farOutlineMaterial(uniforms);
   const outline = new THREE.Mesh(hg, outlineMat);
   outline.name = 'amphitheatre-far-outline';
 
-  const ink = createInkMesh(new Float32Array(segs), uniforms, { opacity: 0.92, depthBias: 0.02 });
-  // the pen keeps the wash's pixels (so no hidden line shows through a pixel the wash left), and fades by its opacity too
-  ink.material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;',
-      'vec3 p3 = fract(floor(gl_FragCoord.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); if (fract((p3.x + p3.y) * p3.z) < 1.0 - uFade) discard;');
-  };
-  ink.material.customProgramCacheKey = () => 'far-icon-ink';
+  const ink = farInk(segs, uniforms);
   ink.name = 'amphitheatre-far-ink';
 
   const group = new THREE.Group();

@@ -21,7 +21,7 @@ const ALIAS = {
   'date palm': 'palm', date_palm: 'palm', datepalm: 'palm', phoenix: 'palm',
   broadleaf: BROADLEAF, platanus: 'plane', plane_tree: 'plane', linden: 'lime', tilia: 'lime', quercus: 'oak',
   populus: 'poplar', 'olive tree': 'olive', olea: 'olive', citrus: 'orange', orange_tree: 'orange',
-  'sycamore fig': 'fig', sycamore_fig: 'fig', sycomore: 'fig', ficus: 'fig', tamarix: 'tamarisk',
+  sycamore: 'fig', 'sycamore fig': 'fig', sycamore_fig: 'fig', sycomore: 'fig', ficus: 'fig', tamarix: 'tamarisk',
   umbrella_pine: 'pine', stone_pine: 'pine', 'umbrella pine': 'pine', 'stone pine': 'pine',
 };
 /**

@@ -1,0 +1,131 @@
+"""Paris about 1380, under Charles V: the Ile de la Cite with Notre-Dame, the Palais and the bridges full of houses.
+
+Notre-Dame, the Sainte-Chapelle and the towers of the Conciergerie stand where they stand; the two Chatelets, the Louvre of
+Charles V, the houses on the bridges and the crossing spire of about 1250 are put back after the plans of J.-B. Lassus,
+Viollet-le-Duc and A. Berty (Topographie historique du vieux Paris). Streets: the small ones that outlived Haussmann, from
+OpenStreetMap, the rest by rule. The Seine keeps today's banks, which are straighter than the old ones. The Pont Saint-Michel
+was being built (1378-1387); it is shown finished. Single houses are invented."""
+import math
+
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+from common import City, basilica, church, court_palace, polys, rect
+
+C = City('paris', 'Paris', 1380, (2.3468, 48.8550), pad=(0.0195, 0.0125), seed=37)
+C.terrain = dict(smooth_m=90, bank_m=5)
+C.credits = 'Monuments after Viollet-le-Duc, Lassus and Berty; streets and river © OpenStreetMap contributors, Overture Maps. Ground: Mapzen Terrain Tiles.'
+C.source = dict(basis='standing buildings, plans of the 19th century', certain='Notre-Dame, Sainte-Chapelle, Palais towers, bridge sites', invented='the single houses, most lanes')
+STONE, PALE, LEAD, SLATE, TILE = '#f3e6cc', '#fbf3e2', '#a9b4c0', '#8f98a6', '#c9826a'
+C.river = unary_union([p for p in polys(C.osm_water(subtypes=('river',))) if p.area > 20000]).buffer(0)
+
+(nx, ny), NL, NW, NB = C.find('^Cathédrale Notre-Dame de Paris')
+F = NB + 180 if NB < 180 and math.sin(math.radians(NB)) > 0 else NB          # +a towards the west front
+nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=STONE, roof='gable', rise=10.5, rc=LEAD, over=0.4, win=dict(w=2.6, h=8, step=6, y=22, shape='pointed')),
+      dict(t='box', a=-6, b=11.6, la=100, lb=10, y0=0, y1=20, c=STONE, roof='flat', rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')), dict(t='box', a=-6, b=-11.6, la=100, lb=10, y0=0, y1=20, c=STONE, rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')),
+      dict(t='box', a=-6, b=19.5, la=98, lb=6, y0=0, y1=10.5, c=STONE, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')), dict(t='box', a=-6, b=-19.5, la=98, lb=6, y0=0, y1=10.5, c=STONE, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')),
+      dict(t='box', a=-8, la=14, lb=48, y0=0, y1=33, c=STONE, roof='gableb', rise=10.5, rc=LEAD, over=0.2, win=dict(w=9, h=9, step=30, y=20, frame=PALE, fw=0.8)),
+      dict(t='cyl', a=-56, r=6.8, n=12, y0=0, y1=33, c=STONE, win=dict(w=1.8, h=8, step=9, y=22, shape='pointed')), dict(t='cone', a=-56, r=7.2, y0=33, h=10.5, n=12, c=LEAD),
+      dict(t='cyl', a=-56, r=16, n=14, y0=0, y1=20, c=STONE, win=dict(w=2, h=5, step=9, y=12, shape='pointed')), dict(t='cyl', a=-56, r=22, n=14, y0=0, y1=10.5, c=STONE, win=dict(w=2.4, h=5.4, step=9, y=3, shape='pointed')),
+      dict(t='cyl', a=-8, r=2.2, n=8, y0=42, y1=52, c=LEAD), dict(t='cone', a=-8, r=2.5, y0=52, h=26, n=8, c=LEAD)]
+for s in (-1, 1):
+    nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=STONE, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
+           dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=43, y1=68, c=STONE, win=dict(w=2.1, h=15, step=4.4, y=47, shape='pointed')), dict(t='box', a=54, b=s * 13.6, la=12.8, lb=13.6, y0=68, y1=69.4, c=PALE)]
+    for k in range(9):                                # flying buttresses: a pier outside and the arch as two pen lines and a thin web
+        a = 40 - k * 11
+        nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=STONE), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=STONE), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]
+nd += [dict(t='box', a=54, la=12.6, lb=13.4, y0=0, y1=43, c=STONE, win=[dict(w=4.4, h=8, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=9.6, h=9.6, step=20, y=21.5, frame=PALE, fw=0.9)]),
+       dict(t='arcade', a0=61.4, b0=-20.6, a1=61.4, b1=20.6, y0=33.5, y1=43, bays=18, d=1, shape='pointed', oh=7, c=PALE), dict(t='arcade', a0=61, b0=-20.6, a1=61, b1=20.6, y0=14, y1=18.6, bays=28, d=0.7, shape='pointed', oh=3.8, c=PALE)]
+C.mark('Notre-Dame', (nx, ny), F, nd, 78, c=STONE, on='low')
+u = (math.sin(math.radians(F)), math.cos(math.radians(F)))
+C.square(rect(nx + u[0] * 84, ny + u[1] * 84, 36, 46, F), 'Parvis Notre-Dame')
+
+# ---- the Palais
+(sx, sy), SL, SW, SB = C.find('Sainte-Chapelle')
+SB = F
+ch = [dict(t='box', la=30, lb=12.5, y0=0, y1=29, c=STONE, roof='gable', rise=11, rc=SLATE, over=0.3, win=[dict(w=3.2, h=14, step=5.8, y=11, shape='pointed', c='#7d86a8'), dict(w=2.4, h=3, step=5.8, y=2.5, shape='pointed')]), dict(t='cyl', a=-15, r=6.2, n=10, y0=0, y1=29, c=STONE, win=dict(w=2, h=14, step=9, y=11, shape='pointed', c='#7d86a8')), dict(t='cone', a=-15, r=6.5, y0=29, h=11, n=10, c=SLATE), dict(t='cone', a=-2, r=1.5, y0=39, h=35, n=8, c=LEAD)]
+ch += [dict(t='box', a=-13 + k * 5.7, b=s * 7.3, la=1.3, lb=2, y0=0, y1=29, c=PALE, roof='pyramid', rise=5, rc=PALE, over=0) for k in range(6) for s in (-1, 1)]
+C.mark('Sainte-Chapelle', (sx, sy), SB, ch, 75, c=STONE, on='low')
+hx, hy = C.m(2.34580, 48.85605)
+C.mark('Great Hall of the Palais', (hx, hy), F + 90, [dict(t='box', b=s * 7.2, la=66, lb=14.4, y0=0, y1=17, c=STONE, roof='gable', rise=12, rc=SLATE, win=dict(w=2.4, h=7, step=8, y=7, shape='pointed')) for s in (-1, 1)], 29, c=STONE, on='low')
+for k, (lng, lat, r, h, cone) in enumerate(((2.34515, 48.85665, 6, 26, 15), (2.34545, 48.85660, 5.4, 26, 15), (2.34440, 48.85655, 5.6, 22, 13))):
+    C.mark(f'Tower of the Palais {k + 1}', C.m(lng, lat), 0, [dict(t='cyl', r=r, n=14, y0=0, y1=h, c=PALE, merlon=None, win=dict(w=0.9, h=1.8, step=9, y=[10, 18])), dict(t='cone', r=r + 0.7, y0=h, h=cone, n=14, c=SLATE)], h + cone, c=PALE, on='low')
+C.mark('Clock tower of the Palais', C.m(2.34635, 48.85625), F, [dict(t='box', la=8.4, lb=8.4, y0=0, y1=33, c=STONE, win=dict(w=1.2, h=3, step=9, y=[14, 24], shape='pointed')), dict(t='box', la=9.6, lb=9.6, y0=33, y1=37, c=PALE, roof='pyramid', rise=10, rc=SLATE)], 47, c=STONE, on='low')
+
+# ---- the two Chatelets and the Louvre
+def castle(L, W, h, r, th, c=STONE, keep=None):
+    p = court_palace(L, W, h, 1, 1, max(6, min(L, W) * 0.24), c, 'square', dict(w=1.1, h=2.2, step=8, y=h * 0.55, shape='pointed'))
+    for sa in (-1, 1):
+        for sb in (-1, 1):
+            p += [dict(t='cyl', a=sa * (L / 2 - 1), b=sb * (W / 2 - 1), r=r, n=12, y0=0, y1=th, c=c, win=dict(w=0.8, h=2, step=9, y=th * 0.6)), dict(t='cone', a=sa * (L / 2 - 1), b=sb * (W / 2 - 1), r=r + 0.6, y0=th, h=r * 2.3, n=12, c=SLATE)]
+    if keep:
+        p += [dict(t='cyl', r=keep[0], n=16, y0=0, y1=keep[1], c=PALE, merlon='square', win=dict(w=1, h=2.4, step=9, y=[12, 22])), dict(t='cone', r=keep[0] - 1.6, y0=keep[1], h=10, n=16, c=SLATE)]
+    return p
+
+
+C.mark('Grand Chatelet', C.m(2.34722, 48.85762), F, castle(34, 32, 17, 4.6, 24), 34, c=STONE, on='low')
+C.mark('Petit Chatelet', C.m(2.34636, 48.85215), F, castle(24, 22, 19, 4.6, 23), 33, c=STONE, on='low')
+C.mark('The Louvre', C.m(2.33830, 48.86010), F, castle(78, 72, 22, 6, 32, PALE, (7.8, 33)), 46, c=PALE, on='low')
+
+# ---- churches and the pillared house
+for name, h, tw, fr in (('^Église Saint-Séverin', 20, (38, 1, 'spire', 0.3), 1), ('Saint-Julien-le-Pauvre', 13, None, 1), ('Saint-Merr[iy]', 19, (32, 1, 'pyramid', 0.3), 1), ('Saint-Germain.*Auxerrois', 21, (40, 1, 'spire', -0.1), 1), ('^Église Saint-Eustache', 14, None, 1), ('Saint-Gervais', 19, (36, 1, 'pyramid', -0.2), 1), ('Abbaye de Saint-Germain|Saint-Germain-des-Prés', 19, (44, 0.2, 'spire', 0.42), 1), ('Blancs-Manteaux', 15, None, 1)):
+    try:
+        (x, y), L, W, b = C.find(name)
+    except SystemExit as e:
+        print(e)
+        continue
+    L, W = min(L, 72), min(W, 30)
+    C.mark(name.strip('^').split('|')[0].replace('Église ', '').replace('.', "'").replace('[iy]', 'i'), (x, y), b if math.sin(math.radians(b)) < 0 else b + 180, church(L, W, h, STONE, SLATE if h > 18 else TILE, tw, front=fr, rise=W * 0.32), h + 8, c=STONE, on='low')
+gx, gy = C.m(2.35165, 48.85650)
+C.square(Polygon([(gx - 40, gy - 45), (gx + 38, gy - 32), (gx + 30, gy + 34), (gx - 36, gy + 28)]), 'Place de Greve')
+C.mark('House of the pillars', (gx + 52, gy + 6), F, [dict(t='arcade', a0=8, b0=-16, a1=8, b1=16, y0=0, y1=5, bays=7, d=2)] + [dict(t='box', b=k * 8.2, la=16, lb=16, y0=0, y1=12, c=PALE, roof='gable', rise=9, rc=SLATE, win=dict(w=1.4, h=2.4, step=3.4, y=[6.4], shape='rect')) for k in (-1, 1)], 21, c=PALE, on='low')
+
+# ---- the bridges, streets of houses over the water
+HC = ['#f7ecd6', '#f1e0c2', '#fbf4e4', '#ecd6b4']
+
+
+def bridge(name, a, b, n, w=17, houses=True, c=STONE, extra=0, wood=False):
+    p, q = C.span(C.m(*a), C.m(*b), C.river)
+    m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q) + extra
+    part = dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, y=7.6, low=5.6, hump=0.5, spans=n, pier=1.2 if wood else 5.5, foot=5, parapet=0.9, thick=0.9, spring=0.4, shape='beam' if wood else 'round', cut=not wood, cuty=3.4, c='#c39a6b' if wood else c, road='#efe4d0')
+    if houses:
+        part['houses'] = dict(wide=5.0, deep=5.4, h=8.6, out=1.0, from_=2.5, c=HC, roof='gableb', rise=4.4, rc='#b87763', rows=[0.4, 3.4, 6.0], shape='rect')
+    C.mark(name, m, br, [part], 21 if houses else 9, c=c, on='low', outline=rect(*m, L, w + 1, br))
+    C.street([m, q], 'main', 8)
+    return m, br, L
+
+
+PP, ppb, _ = bridge('Petit-Pont', (2.34645, 48.85238), (2.34690, 48.85300), 3)
+bridge('Pont au Change', (2.34655, 48.85615), (2.34722, 48.85722), 8)
+bridge('Pont Saint-Michel', (2.34434, 48.85375), (2.34480, 48.85430), 4)
+bridge('Planks of Mibray', (2.34840, 48.85560), (2.34925, 48.85735), 14, 6, False, wood=True)
+
+# ---- streets
+town = Point(30, -10).buffer(520).difference(Point(1200, -300).buffer(690))
+ile = max((p for p in polys(C.frame.difference(C.river)) if p.contains(Point(nx, ny))), key=lambda p: p.area)
+K = dict(residential=('street', 4.6), pedestrian=('street', 4.6), living_street=('street', 4.2), unclassified=('street', 4.4))
+C.street([C.m(2.34690, 48.85300), C.m(2.34790, 48.85460), C.m(2.34840, 48.85556)], 'main', 6.5)
+C.street([C.m(2.34636, 48.85195), C.m(2.34560, 48.85040), C.m(2.34480, 48.84900)], 'main', 7)
+C.street([C.m(2.34722, 48.85785), C.m(2.34800, 48.86000)], 'main', 7)
+C.street([C.m(2.34928, 48.85745), C.m(2.35040, 48.86010)], 'main', 7)
+C.osm_streets(town.difference(C.river.buffer(7)).difference(ile), K, min_len=30, gap=10)
+C.quarters(town.difference(box(-520, 60, -205, 320)), 1900, w=3.4, tilt=9, dead_ends=0.15)
+ext = town.difference(C.river.buffer(4)).difference(Polygon([C.m(2.3400, 48.8590), C.m(2.3438, 48.8561), C.m(2.3434, 48.8553), C.m(2.3400, 48.8570)]))
+C.add(ext, kind='extent')
+C.block(ext, floors_min=3, floors_max=5, shops=True)
+west = ile.buffer(-4).intersection(box(-460, -100, -205, 300))
+C.grove(west, 15, 'broadleaf', 10, 3)
+isl = [p for p in polys(C.frame.difference(C.river)) if p.contains(Point(*C.m(2.3565, 48.8517)))]
+if isl:
+    C.grove(isl[0].buffer(-6), 34, 'poplar', 14, 8)
+C.lot_scale = [0.85, 1.0, 0.4]
+C.trees = dict(broadleaf=7, poplar=3)
+ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
+C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
+vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
+C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
+C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=19.1, pitch=79.6, fov=48, name='hero')
+C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
+C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)
+C.stands = (1345, 1560)
+C.write()

@@ -52,11 +52,15 @@ final class LessonIndexController extends Controller
             ->limit(self::LESSON_LIMIT)
             ->get();
 
+        // A series is one card; its episodes do not also stand loose on the shelves.
+        [$seriesCards, $loose] = \App\Models\Series::splitLibrary($lessons);
+
         return view('teacher.lessons', [
             'editingLessons' => $editing,
             'lessonCount' => $lessonCount,
             'lessonLimit' => self::LESSON_LIMIT,
-            'shelves' => $catalog->placeShelves($lessons),
+            'shelves' => $catalog->placeShelves($loose),
+            'seriesCards' => $seriesCards,
             'sharedLessons' => $shared,
         ]);
     }

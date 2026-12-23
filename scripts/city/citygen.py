@@ -121,6 +121,9 @@ def runs_of(co, fr):
     return out
 
 
+LOT_SCALE = [1.0, 1.0, 1.0]   # another town's lots: how much wider and deeper than Rome's, and how many gaps between (plan-src `lot_scale`)
+
+
 def fill_blocks(land, street, rng, placed):
     """Fill the land frontage-first. `placed` holds polygons already standing (modified in place).
     Returns (lots, yards): lots are dicts {ring, pts, d, pass_no}, yards are open spots for trees."""
@@ -152,17 +155,17 @@ def fill_blocks(land, street, rng, placed):
                     Lr, s = rl.length, float(rng.uniform(1, 4))
                     prev, chain = None, []
                     while s < Lr - 3:
-                        w = float(rng.uniform(*wr))
+                        w = float(rng.uniform(*wr)) * LOT_SCALE[0]
                         if s + w > Lr:
                             break
-                        if rng.random() < yard_p:
+                        if rng.random() < yard_p * LOT_SCALE[2]:
                             (_, _), (nx, ny) = tangent_normal(rl, s + w / 2)
                             q = rl.interpolate(s + w / 2)
                             blk_yards.append((q.x + nx * 8, q.y + ny * 8))
                             s += w
                             prev = None
                             continue
-                        d0 = float(rng.uniform(*dr))
+                        d0 = float(rng.uniform(*dr)) * LOT_SCALE[1]
                         got = None
                         for d in (d0, d0 * 0.85, d0 * 0.7, d0 * 0.55, d0 * 0.4):
                             if d < 7:
@@ -742,6 +745,9 @@ def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.2
             continue
         room = p.buffer(0.45)
         budget = p.area * share
+        bx0, by0, bx1, by1 = p.bounds
+        near_trees = [q for q in tree_pts if bx0 - 6 < q[0] < bx1 + 6 and by0 - 6 < q[1] < by1 + 6]
+        near_placed = [q for q in placed if q.bounds[0] < bx1 + 3 and q.bounds[2] > bx0 - 3 and q.bounds[1] < by1 + 3 and q.bounds[3] > by0 - 3]
         co = list(orient(p, 1.0).exterior.coords)
         for a, b in zip(co[:-1], co[1:]):
             L = math.dist(a, b)
@@ -764,9 +770,10 @@ def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.2
                     r = [(a[0] + ux * t + nx * o, a[1] + uy * t + ny * o), (a[0] + ux * (t + w) + nx * o, a[1] + uy * (t + w) + ny * o),
                          (a[0] + ux * (t + w) + nx * (o + d), a[1] + uy * (t + w) + ny * (o + d)), (a[0] + ux * t + nx * (o + d), a[1] + uy * t + ny * (o + d))]
                     rp = Polygon(r)
-                    if (room.contains(rp) and not any(q.intersects(rp.buffer(0.6)) for q in placed)
-                            and not any(rp.buffer(r_).contains(Point(x, y)) for x, y, r_ in tree_pts)):
+                    if (room.contains(rp) and not any(q.intersects(rp.buffer(0.6)) for q in near_placed)
+                            and not any(rp.buffer(r_).contains(Point(x, y)) for x, y, r_ in near_trees)):
                         placed.append(rp)
+                        near_placed.append(rp)
                         budget -= rp.area
                         floors = 2 if rng.random() < 0.3 else 1
                         roof = 'lean' if rng.random() < 0.6 else 'gable'

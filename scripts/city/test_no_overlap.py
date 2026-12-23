@@ -1,14 +1,16 @@
 """
-The no-overlap rule of build_plan.py (scripts/city/no_overlap.py) on its own and on the Rome plan it wrote.
+The no-overlap rule of build_plan.py (scripts/city/no_overlap.py) on its own and on every plan it wrote.
 
     python3 -m pytest scripts/city/test_no_overlap.py      (or: python3 scripts/city/test_no_overlap.py)
 """
+import glob
 import json
 import math
 import os
 import sys
 
-from shapely.geometry import Point, Polygon
+import pytest
+from shapely.geometry import Point, Polygon, shape
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -47,8 +49,11 @@ def test_enforce_cuts_the_later_and_lower_and_moves_nothing_else():
     assert no.check(lots, [hall]) == []
 
 
-def _rome():
-    d = json.load(open(os.path.join(ROOT, 'public', 'map-cities', 'rome', 'plan.json')))
+CITIES = sorted(os.path.basename(os.path.dirname(f)) for f in glob.glob(os.path.join(ROOT, 'public', 'map-cities', '*', 'plan.json')))
+
+
+def _plan(city):
+    d = json.load(open(os.path.join(ROOT, 'public', 'map-cities', city, 'plan.json')))
     lng0, lat0 = d['origin']
     kx, ky = 111320 * math.cos(math.radians(lat0)), 110574
     loc = lambda p: ((p[0] - lng0) * kx, (p[1] - lat0) * ky)  # noqa: E731
@@ -57,14 +62,16 @@ def _rome():
     return d, loc, lots, marks
 
 
-def test_rome_plan_has_no_overlapping_footprints():
-    _, _, lots, marks = _rome()
-    assert len(lots) > 2500
+@pytest.mark.parametrize('city', CITIES)
+def test_plan_has_no_overlapping_footprints(city):
+    _, _, lots, marks = _plan(city)
+    assert len(lots) > (2500 if city == 'rome' else 900)
     assert no.check(lots, marks) == []
 
 
-def test_rome_plan_trees_stand_in_no_building():
-    d, loc, lots, marks = _rome()
+@pytest.mark.parametrize('city', CITIES)
+def test_plan_trees_stand_in_no_building(city):
+    d, loc, lots, marks = _plan(city)
     index = no.Index()
     for p, pr in marks:
         index.add('hall' if pr.get('build') == 'hall' else 'landmark', pr.get('name', ''), p)
@@ -87,8 +94,23 @@ def test_rome_plan_trees_stand_in_no_building():
             assert hosts == [], (t, hosts)
 
 
+@pytest.mark.parametrize('city', [c for c in CITIES if c != 'rome'])
+def test_houses_stand_dry_and_ships_float(city):
+    d, loc, lots, _ = _plan(city)
+    f = os.path.join(ROOT, 'public', 'map-cities', city, 'water.geojson')
+    parts = [shape(x['geometry']) for x in json.load(open(f))['features'] if x['properties']['kind'] == 'area']
+    wet = unary_union([Polygon([loc(p) for p in g.exterior.coords], [[loc(p) for p in r.coords] for r in g.interiors]).buffer(0)
+                       for w in parts for g in getattr(w, 'geoms', [w])]) if parts else Polygon()
+    if not wet.is_empty:
+        from shapely import STRtree
+        polys = [no.footprint(l['ring']) for l in lots]
+        deep = wet.buffer(-1.5)
+        drowned = [lots[i]['id'] for i in STRtree(polys).query(deep, predicate='intersects') if polys[i].intersection(deep).area > 2]
+        assert drowned == []
+    cat = json.load(open(os.path.join(ROOT, 'resources', 'js', 'timemap', 'landmarks.json')))
+    for s in next(c for c in cat['cities'] if c['id'] == city).get('ships', []):
+        assert wet.contains(Point(loc(s['at']))), s
+
+
 if __name__ == '__main__':
-    for name, fn in list(globals().items()):
-        if name.startswith('test_'):
-            fn()
-            print('ok', name)
+    sys.exit(pytest.main([__file__, '-q']))

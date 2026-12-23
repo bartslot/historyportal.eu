@@ -79,7 +79,7 @@ def wander(kind, i, ln, others, seed):
     off = WANDER_M[kind] * (0.65 * np.sin(2 * math.pi * s / 95 + ph[0]) + 0.35 * np.sin(2 * math.pi * s / 37 + ph[1]))
     far = np.ones(len(c))
     if not others.is_empty:
-        d = np.array([others.distance(Point(x, y)) for x, y in c])
+        d = shapely.distance(others, shapely.points(c))
         far = np.clip((d - 4.0) / 12.0, 0, 1)
     end = np.clip(np.minimum(s, s[-1] - s) / 12.0, 0, 1)
     k = far * end
@@ -259,6 +259,8 @@ def build(fc, proj, seed):
                     gardens.append(part)
                 elif kind == 'keep_out':
                     keep.append(part)
+                elif kind == 'clear':
+                    CLEAR.append(part)
                 elif kind == 'landmark':
                     marks.append((part, pr))
                 elif kind == 'block':
@@ -279,7 +281,13 @@ def build(fc, proj, seed):
     road = unary_union([ln.buffer(w / 2, cap_style=2, join_style=1, resolution=4) for _, w, ln in lines])
     # the paving inside the street wanders (Bart 12-21) while the street's outline, and so every lot, house and view, stays
     raw = unary_union([ln for _, _, ln in lines])
-    items = [(k, w, wander(k, i, ln, raw.difference(ln.buffer(0.01)), seed), i, seed) for i, (k, w, ln) in enumerate(lines)]
+    # only the streets within 16 m bear on it (wander), so each line looks at its own surroundings, not at the whole town
+    tree = shapely.STRtree([ln for _, _, ln in lines])
+
+    def around(ln):
+        x0, y0, x1, y1 = ln.bounds
+        return unary_union([lines[j][2] for j in sorted(tree.query(shapely.box(x0 - 17, y0 - 17, x1 + 17, y1 + 17)))]).difference(ln.buffer(0.01))
+    items = [(k, w, wander(k, i, ln, around(ln), seed), i, seed) for i, (k, w, ln) in enumerate(lines)]
     street = road.simplify(0.1)
     sq = unary_union(squares) if squares else Polygon()
     gd = unary_union(gardens) if gardens else Polygon()
@@ -517,6 +525,59 @@ def build(fc, proj, seed):
                 extent=extent, c=c, bearing=bearing, appia=ap)
 
 
+CLEAR = []   # ground the town beyond the plan (far-roofs.js) keeps free too
+
+
+def species_mix(trees, mix, seed):
+    """Another town's trees (fc['trees']: species -> weight): the sown ones are dealt out by weight, the set ones keep theirs."""
+    names, w = list(mix), [mix[k] for k in mix]
+    H = dict(palm=(9, 14), cypress=(9, 16), broadleaf=(8, 14), plane=(12, 19), poplar=(13, 20), olive=(4.5, 7), orange=(3.2, 5), sycamore=(9, 13), tamarisk=(4, 7), pine=(9, 14))
+    rng = np.random.default_rng(seed + 909)
+    for t in trees:
+        if t.get('set'):
+            continue
+        t['species'] = names[int(rng.choice(len(names), p=np.array(w) / sum(w)))]
+        lo, hi = H.get(t['species'], (8, 13))
+        t['height_m'] = round(float(rng.uniform(lo, hi)), 1)
+
+
+def quick_plot(b, path, size=1500):
+    """The check picture of a big town, with pillow: seconds where matplotlib takes minutes."""
+    from PIL import Image, ImageDraw
+    x0, y0, x1, y1 = b['extent'].bounds
+    for p, _ in b['marks']:
+        a = p.bounds
+        x0, y0, x1, y1 = min(x0, a[0]), min(y0, a[1]), max(x1, a[2]), max(y1, a[3])
+    k = size / max(x1 - x0, y1 - y0)
+    im = Image.new('RGB', (int((x1 - x0) * k) + 1, int((y1 - y0) * k) + 1), '#f4eddd')
+    d = ImageDraw.Draw(im)
+
+    def P(c):
+        return [((x - x0) * k, (y1 - y) * k) for x, y in (q[:2] for q in c)]
+
+    def fill(g, c, hole='#f4eddd', line=None):
+        for p in _polys_of(g):
+            d.polygon(P(p.exterior.coords), fill=c, outline=line)
+            for r in p.interiors:
+                d.polygon(P(r.coords), fill=hole)
+    fill(b['gardens'], '#cfe0b8'); fill(b['street'], '#d8c9a8'); fill(b['squares'], '#e3d6b8')
+    for key, g in WATER_SEEN:
+        fill(g, '#9cc7cf')
+    for l in b['lots']:
+        d.polygon(P(l['ring']), fill='#d9906a' if not l.get('back') else '#e0b48f', outline='#5a3a2a')
+    for p, _ in b['marks']:
+        d.polygon(P(p.exterior.coords), fill='#b0a090', outline='#000')
+    for t in b['trees']:
+        x, y = P([(t['x'], t['y'])])[0]
+        d.ellipse([x - 2, y - 2, x + 2, y + 2], fill='#4f7a3a')
+    c = b['c']
+    d.line(P([(c.x, c.y), (c.x + 60 * math.sin(math.radians(b['bearing'])), c.y + 60 * math.cos(math.radians(b['bearing'])))]), fill='#c0f', width=3)
+    im.save(path)
+
+
+WATER_SEEN = []
+
+
 def plot(b, path):
     import matplotlib
     matplotlib.use('Agg')
@@ -591,7 +652,10 @@ def main():
     fc, proj = load(src)
     SRC_PATH[:] = [src]
     seed = a.seed if a.seed is not None else int(fc.get('seed', 7))
+    cg.LOT_SCALE[:] = ((fc.get('lot_scale') or []) + [1.0, 1.0, 1.0][len(fc.get('lot_scale') or []):])
     b = build(fc, proj, seed)
+    if fc.get('trees'):
+        species_mix(b['trees'], fc['trees'], seed)
     ref = os.path.join(d, 'reference.json')
     if os.path.exists(ref):
         r = json.load(open(ref))
@@ -600,6 +664,7 @@ def main():
     G = proj.geom_ll
     data = {
         'city': a.city,
+        **({'style': fc['style']} if fc.get('style') else {}), **({'year': fc['year']} if fc.get('year') is not None else {}),
         'generated_by': 'scripts/city/build_plan.py',
         'street': G(poly_only(b['street'])),
         'worn': G(poly_only(b['worn'])),
@@ -630,8 +695,9 @@ def main():
         'view': b['view'],
         'views': b['views'],
         'origin': b['origin'],
-        'landmarks': [dict(name=pr.get('name', ''), center=proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
-                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}))
+        'landmarks': [dict(name=pr.get('name', ''), center=pr.get('at') or proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
+                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}),
+                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c') if pr.get(k) is not None})
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),
@@ -644,7 +710,7 @@ def main():
         fh.write(text)
     print(f"{a.city}: {len(b['lots'])} lots, {len(b['trees'])} trees, {len(b['lines'])} street lines ({b['n_main']} main), "
           f"{len(b['shadow'].geoms)} shadow polys, {len(text) / 1024:.1f} KB -> {out}")
-    plot(b, a.plot or f'/tmp/{a.city}-plan.png')
+    (quick_plot if len(b['lots']) > 1200 or fc.get('style') else plot)(b, a.plot or f'/tmp/{a.city}-plan.png')
 
 
 if __name__ == '__main__':

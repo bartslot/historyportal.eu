@@ -1,0 +1,312 @@
+import { MAT } from './wash-material.js';
+import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
+import { slopeFrame } from './pieces/roofs.js';
+
+// Monuments made of parts. A city's plan says what stands where as a list of parts (plan.json landmarks with
+// build: 'parts'), so a new church, mosque, ziggurat, gate, bridge or town wall is data, not code; the same list
+// drawn from far off is the city's marker (map-landmarks.js). Every part is a few flat faces and their pen lines.
+//
+// Frame of a monument: a metres along its bearing, b metres to the right of that, y metres over its ground.
+// Parts (t), colours as hex; every one takes c (its colour):
+//   box      a b la lb y0 y1 [turn] [win] [roof: flat|gable|gableb|hip|lean|pyramid] [rise] [rc] [over] [merlon] [plain]
+//   poly     pts [[a,b]..] y0 y1 [win] [merlon]            a block of any convex outline
+//   cyl      a b r [r1] [n] y0 y1 [win] [merlon]           a round or many-sided tower, r1 its top radius
+//   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
+//   cone     a b r y0 h [n]
+//   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
+//   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
+//   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
+//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low]  arches between piers; low: the deck's height at its ends
+//   stairs   a b la lb y0 y1 [n]                           rises along a
+//   flat     a b la lb y                                   a paved terrace top
+//   rope     a0 b0 y0 a1 b1 y1                              one pen line
+// win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
+
+const DARK = '#8a6f58';
+const TAU = Math.PI * 2;
+
+export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0, 0], detail = 1 } = {}) {
+  const S = createSolid(groundY, { podium, deep, skirt: mon.skirt ?? 1.5 });
+  const th = ((mon.bearing ?? 0) * Math.PI) / 180;
+  const fa = [Math.sin(th), -Math.cos(th)], fb = [Math.cos(th), Math.sin(th)];
+  const P2 = (a, b) => [origin[0] + fa[0] * a + fb[0] * b, origin[1] + fa[1] * a + fb[1] * b];
+  const P = (a, b, y) => { const p = P2(a, b); return [p[0], groundY + y, p[1]]; };
+  // a part whose foot is at the ground runs on down to the lowest ground round the building
+  const foot = (y) => (y <= 0.01 ? S.y0 - groundY : y);
+  const base = mon.c ?? '#efe0c4';
+
+  const windows = (w, win, y1) => {
+    if (!win) return;
+    for (const o of Array.isArray(win) ? win : [win]) {
+      const edge = o.edge ?? o.w * 0.8, room = w.len - 2 * edge;
+      if (room < o.w * 0.6) continue;
+      const k = o.n ?? Math.max(1, Math.floor(room / o.step + 0.35));
+      for (const y of Array.isArray(o.y) ? o.y : [o.y]) {
+        if (y + o.h > y1 + 0.01) continue;
+        for (let i = 0; i < k; i++) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: o.c ?? DARK, frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
+      }
+    }
+  };
+  const merlons = (w, y, kind, c, th2 = 0.6) => {
+    // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
+    const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h = kind === 'big' ? 1.9 : 1.1;
+    for (let i = 0; i < n; i++) {
+      const s = p * (i + 0.5);
+      const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
+        : kind === 'swallow' ? [[-tw / 2, 0], [-tw / 2, h * 1.2], [0, h * 0.75], [tw / 2, h * 1.2], [tw / 2, 0]]
+          : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
+      const front = prof.map(([u, v]) => w.at(s + u, y + v, 0)), back = prof.map(([u, v]) => w.at(s + u, y + v, -th2));
+      const mid = w.at(s, y, 0), midB = w.at(s, y, -th2);
+      S.fan([mid, ...front], w.out, c, w.sh);
+      S.fan([midB, ...back], w.out.map((v) => -v), c, 0.3);
+      if (detail) for (let k = 1; k + 2 < prof.length; k++) if (Math.abs(prof[k][1] - prof[k + 1][1]) < 0.01 || kind === 'swallow') S.quad(front[k], front[k + 1], back[k + 1], back[k], UP, c, 0);
+      if (detail || i % 2 === 0) S.loop(detail ? front : [front[1], front[front.length - 2]], 'fine', false);
+    }
+  };
+
+  /** A block over a ring of [a, b], with a top. */
+  const block = (ring, y0, y1, c, o = {}) => {
+    const n = ring.length, w0 = foot(y0);
+    const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
+    const top = ring.map((p) => P(p[0], p[1], y1));
+    for (let i = 0; i < n; i++) {
+      const w = wallFrame(P2(...ring[i]), P2(...ring[(i + 1) % n]), inside);
+      S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, o.mat ?? MAT.stone);
+      if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
+      if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), 'fine');
+      if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
+      if (o.bands) for (let y = y0 + o.bands.step; y < y1 - 0.3; y += o.bands.step) S.quad(w.at(0, groundY + y, 0.02), w.at(w.len, groundY + y, 0.02), w.at(w.len, groundY + y + o.bands.h, 0.02), w.at(0, groundY + y + o.bands.h, 0.02), w.out, o.bands.c, 0);
+      if (o.pilasters) { const k = Math.max(1, Math.round(w.len / o.pilasters.step)), pw = o.pilasters.w; for (let j = 0; j <= k; j++) { const s = Math.min(w.len - pw / 2, Math.max(pw / 2, (w.len * j) / k)), d = o.pilasters.d ?? 0.7; const A = (u, y, q) => w.at(s + u, groundY + y, q); S.quad(A(-pw / 2, w0, d), A(pw / 2, w0, d), A(pw / 2, y1, d), A(-pw / 2, y1, d), w.out, c, 0, MAT.stone); for (const e of [-1, 1]) S.quad(A((e * pw) / 2, w0, 0), A((e * pw) / 2, w0, d), A((e * pw) / 2, y1, d), A((e * pw) / 2, y1, 0), w.dir.map((v) => v * e), c, 0.2, MAT.stone); S.quad(A(-pw / 2, y1, 0), A(pw / 2, y1, 0), A(pw / 2, y1, d), A(-pw / 2, y1, d), UP, c, 0); S.ink(A(-pw / 2, y0, d), A(-pw / 2, y1, d), 'fine'); S.ink(A(pw / 2, y0, d), A(pw / 2, y1, d), 'fine'); } }
+      if (o.merlon) merlons(w, groundY + y1, o.merlon === true ? 'square' : o.merlon, dim(c, 1.02));
+      S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), 'side');
+    }
+    if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
+  };
+  const rect = (a, b, la, lb, turn = 0, grow = 0) => {
+    const t = (turn * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const u = i * (la / 2 + grow), v = j * (lb / 2 + grow); return [a + u * ct - v * st, b + u * st + v * ct]; });
+  };
+  const slope = (pts, c, ruv = true) => {
+    // a roof plane: pts[0], pts[1] its eave
+    const fr = slopeFrame(pts[0], pts[1], pts[2]);
+    S.fan(pts, UP, c, 0, ruv ? MAT.roof : MAT.plaster, pts.map((p) => fr.uv(p)));
+    S.loop(pts, 'ridge');
+    S.ink(pts[0], pts[1], 'eave');
+  };
+  const roofOver = (o, y1, c) => {
+    const kind = o.roof ?? 'flat';
+    if (kind === 'flat') return;
+    const g = o.over ?? 0.5, r = rect(o.a, o.b, o.la, o.lb, o.turn, g), h = o.rise ?? Math.min(o.la, o.lb) * 0.25, rc = o.rc ?? '#e0986c';
+    const e = r.map((p) => P(p[0], p[1], y1 - 0.05));
+    const mid = (p, q, y) => P((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, y);
+    const tiled = o.tiled !== false;
+    if (kind === 'pyramid') { const t = P(o.a, o.b, y1 + h); for (let i = 0; i < 4; i++) slope([e[i], e[(i + 1) % 4], t], rc, tiled); return; }
+    if (kind === 'lean') { const up = [P(r[2][0], r[2][1], y1 + h), P(r[3][0], r[3][1], y1 + h)]; slope([e[0], e[1], up[0], up[1]], rc, tiled); S.tri(e[1], e[2], up[0], fbv(1), c); S.tri(e[0], e[3], up[1], fbv(-1), c); return; }
+    const alongA = kind === 'gable' || (kind === 'hip' && o.la >= o.lb);   // the ridge runs along a
+    const q = alongA ? [0, 1, 2, 3] : [1, 2, 3, 0];
+    const E = q.map((i) => e[i]), R = q.map((i) => r[i]);
+    let m0 = mid(R[3], R[0], y1 + h), m1 = mid(R[1], R[2], y1 + h);
+    if (kind === 'hip') { const L = alongA ? o.la : o.lb, W = alongA ? o.lb : o.la, k = Math.min(0.5, W / 2 / L); const lerp = (p, s, t) => p.map((v, i) => v + (s[i] - v) * t); [m0, m1] = [lerp(m0, m1, k), lerp(m1, m0, k)]; }
+    slope([E[0], E[1], m1, m0], rc, tiled);
+    slope([E[2], E[3], m0, m1], rc, tiled);
+    if (kind === 'hip') { slope([E[1], E[2], m1], rc, tiled); slope([E[3], E[0], m0], rc, tiled); }
+    else for (const [p, s, m, sg] of [[E[1], E[2], m1, 1], [E[3], E[0], m0, -1]]) { S.tri(p, s, m, dirv(alongA, sg, o.turn), o.gc ?? c, 0, MAT.stone); S.ink(p, m, 'side'); S.ink(s, m, 'side'); }
+  };
+  const dirv = (alongA, sg, turn = 0) => { const t = (turn * Math.PI) / 180, u = alongA ? [Math.cos(t), Math.sin(t)] : [-Math.sin(t), Math.cos(t)]; return [(fa[0] * u[0] + fb[0] * u[1]) * sg, 0, (fa[1] * u[0] + fb[1] * u[1]) * sg]; };
+  const fbv = (sg) => [fa[0] * sg, 0, fa[1] * sg];
+
+  const circle = (a, b, r, n, from = 0, to = TAU) => Array.from({ length: n + (to - from < TAU - 0.01 ? 1 : 0) }, (_, i) => { const t = from + ((to - from) * i) / n; return [a + Math.cos(t) * r, b + Math.sin(t) * r]; });
+  const profile = (shape, r, h, m) => Array.from({ length: m + 1 }, (_, i) => {
+    const t = i / m;
+    if (shape === 'pointed') { const s = t * 0.5 * Math.PI; return [r * Math.pow(Math.cos(s), 0.8), h * (0.86 * Math.sin(s) + 0.14 * t * t)]; }
+    if (shape === 'bulb') { const s = t * Math.PI * 0.5; return [r * (Math.cos(s) ** 0.75) * (1 + 0.13 * Math.sin(Math.min(1, t * 2.2) * Math.PI)), h * (0.84 * Math.sin(s) ** 0.95 + 0.16 * t ** 3)]; }
+    return [r * Math.cos((t * Math.PI) / 2), h * Math.sin((t * Math.PI) / 2)];
+  });
+
+  const make = {
+    box(o) {
+      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, o);
+      roofOver(o, o.y1, o.c);
+    },
+    poly(o) { block(o.pts, o.y0, o.y1, o.c, o); },
+    cyl(o) {
+      const n = o.n ?? 12, r1 = o.r1 ?? o.r, turn = ((o.turn ?? (180 / n)) * Math.PI) / 180;
+      const lo = circle(o.a, o.b, o.r, n, turn, turn + TAU), hi = circle(o.a, o.b, r1, n, turn, turn + TAU), w0 = foot(o.y0);
+      const c0 = P2(o.a, o.b);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0);
+        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, 0, MAT.stone);
+        if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
+        S.ink(P(hi[i][0], hi[i][1], o.y1), P(hi[j][0], hi[j][1], o.y1), 'side');
+        if (o.y0 > 0.01) S.ink(P(lo[i][0], lo[i][1], o.y0), P(lo[j][0], lo[j][1], o.y0), 'fine');
+        if (o.win && (o.every ? i % o.every === 0 : true)) windows(w, o.win, o.y1);
+        if (o.merlon) merlons(wallFrame(P2(...hi[i]), P2(...hi[j]), c0), groundY + o.y1, o.merlon === true ? 'square' : o.merlon, dim(o.c, 1.02), 0.4);
+      }
+      S.fan(hi.map((p) => P(p[0], p[1], o.y1)), UP, dim(o.c, 1.03), 0, MAT.stone);
+    },
+    dome(o) {
+      const n = o.n ?? 16, m = o.m ?? 5, pr = profile(o.shape ?? 'round', o.r, o.h, m);
+      const half = o.half !== undefined, f0 = ((o.turn ?? 0) * Math.PI) / 180, f = half ? ((o.half + 90) * Math.PI) / 180 : f0, to = half ? f + Math.PI : f + TAU, k = half ? Math.ceil(n / 2) : n;
+      const rings = pr.map(([r, y]) => circle(o.a, o.b, r, k, f, to).map((p) => P(p[0], p[1], o.y0 + y)));
+      const ctr = P(o.a, o.b, o.y0);
+      const N = half ? k : n;
+      for (let i = 0; i < m; i++) for (let j = 0; j < N; j++) {
+        const q = half ? j + 1 : (j + 1) % n, a = rings[i][j], b = rings[i][q], c = rings[i + 1][q], d = rings[i + 1][j];
+        const hint = [(a[0] + b[0]) / 2 - ctr[0], (pr[i][1] + 0.01) * 0.6, (a[2] + b[2]) / 2 - ctr[2]];
+        const col = o.stripe && j % 2 ? o.stripe : o.c;
+        S.quad(a, b, c, d, hint, col, 0, MAT.stone);
+      }
+      const ribs = o.ribs ?? (detail ? 8 : 6);
+      for (let r = 0; r < ribs; r++) { const j = Math.round((r * N) / ribs) % (half ? N + 1 : n); for (let i = 0; i < m; i++) S.ink(rings[i][j], rings[i + 1][j], o.ribs ? 'corner' : 'fine'); }
+      if (o.ribc) for (let r = 0; r < ribs; r++) {   // stone ribs laid over the shell (the cathedral of Florence)
+        const f = f0 + (r * TAU) / ribs, hw = (o.ribw ?? 1) / 2, L = pr.map(([q, y]) => [-1, 1].map((e) => { const a = Math.cos(f) * (q + 0.25) - Math.sin(f) * hw * e, b = Math.sin(f) * (q + 0.25) + Math.cos(f) * hw * e; return P(o.a + a, o.b + b, o.y0 + y + 0.1); }));
+        for (let i = 0; i < m; i++) { const hint = [L[i][0][0] - ctr[0], 0.5, L[i][0][2] - ctr[2]]; S.quad(L[i][0], L[i][1], L[i + 1][1], L[i + 1][0], hint, ink3(o.ribc), 0, MAT.stone); for (const e of [0, 1]) S.ink(L[i][e], L[i + 1][e], 'fine'); }
+      }
+      // the outline of a dome changes with the eye: a pen line up every flank keeps it drawn from any side
+      if (!o.ribs && detail) for (let j = 0; j < N; j++) S.ink(rings[0][j], rings[1][j], 'fine');
+      S.loop(rings[0], 'side', !half);
+      if (o.finial) { const t = P(o.a, o.b, o.y0 + o.h), u = P(o.a, o.b, o.y0 + o.h + o.finial); S.ink(t, u, 'landmark'); }
+    },
+    cone(o) {
+      const n = o.n ?? 12, lo = circle(o.a, o.b, o.r, n).map((p) => P(p[0], p[1], o.y0)), t = P(o.a, o.b, o.y0 + o.h), c0 = P(o.a, o.b, o.y0);
+      for (let i = 0; i < n; i++) { const a = lo[i], b = lo[(i + 1) % n]; S.tri(a, b, t, [(a[0] + b[0]) / 2 - c0[0], 0.3 * o.r, (a[2] + b[2]) / 2 - c0[2]], o.c, 0, MAT.stone); S.ink(a, b, 'side'); if (n <= 8 || i % 3 === 0) S.ink(a, t, 'fine'); }
+    },
+    arcade(o) {
+      const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, d = (o.d ?? 1.2) / 2;
+      const ring = [[o.a0 - uz * d, o.b0 + ux * d], [o.a1 - uz * d, o.b1 + ux * d], [o.a1 + uz * d, o.b1 - ux * d], [o.a0 + uz * d, o.b0 - ux * d]];
+      const bay = L / o.bays, w = o.w ?? bay * 0.66, h = o.oh ?? (o.y1 - o.y0) * 0.78;
+      block(ring, o.y0, o.y1, o.c, { faces: [0, 2], merlon: o.merlon, win: { n: o.bays, w, h, y: o.y0 + 0.02, step: bay, edge: 0, shape: o.shape ?? 'round', c: o.oc, frame: o.frame } });
+    },
+    cols(o) {
+      const n = o.n, r = o.r ?? 0.5;
+      for (let i = 0; i < n; i++) {
+        const t = n > 1 ? i / (n - 1) : 0, a = o.a0 + (o.a1 - o.a0) * t, b = o.b0 + (o.b1 - o.b0) * t, k = detail ? 7 : 4;
+        const lo = circle(a, b, r, k), hi = circle(a, b, r * 0.86, k), c0 = P2(a, b);
+        for (let j = 0; j < k; j++) { const q = (j + 1) % k, w = wallFrame(P2(...lo[j]), P2(...lo[q]), c0); S.quad(P(lo[j][0], lo[j][1], foot(o.y0)), P(lo[q][0], lo[q][1], foot(o.y0)), P(hi[q][0], hi[q][1], o.y1), P(hi[j][0], hi[j][1], o.y1), w.out, o.c, 0, MAT.stone); }
+        S.ink(P(lo[0][0], lo[0][1], o.y0), P(hi[0][0], hi[0][1], o.y1), 'fine');
+        S.ink(P(lo[k >> 1][0], lo[k >> 1][1], o.y0), P(hi[k >> 1][0], hi[k >> 1][1], o.y1), 'fine');
+      }
+      if (o.beam) { const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0) || 1, ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, g = r * 1.3; block([[o.a0 - ux * g - uz * g, o.b0 - uz * g + ux * g], [o.a1 + ux * g - uz * g, o.b1 + uz * g + ux * g], [o.a1 + ux * g + uz * g, o.b1 + uz * g - ux * g], [o.a0 - ux * g + uz * g, o.b0 - uz * g - ux * g]], o.y1, o.y1 + o.beam, o.c, { noCorner: true }); }
+    },
+    wall(o) {
+      const pts = o.pts, n = pts.length, h = o.h, hw = o.w / 2, m = o.closed ? n : n - 1;
+      const T = o.tower;
+      let run = T ? (T.every ?? 50) / 2 : 0;
+      // mitred corners, so the walk along the top has no gaps
+      const nrm = (i) => { const p = pts[i], q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; };
+      const side = pts.map((p, i) => {
+        const na = i > 0 || o.closed ? nrm((i + n - 1) % n) : nrm(i), nb = i < n - 1 || o.closed ? nrm(i) : na;
+        const mx = na[0] + nb[0], mz = na[1] + nb[1], ml = Math.hypot(mx, mz) || 1, k = Math.min(2, 1 / Math.max(0.35, (mx * nb[0] + mz * nb[1]) / ml));
+        return [(mx / ml) * k, (mz / ml) * k];
+      });
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % n, p = pts[i], q = pts[j];
+        const ring = [[p[0] + side[i][0] * hw, p[1] + side[i][1] * hw], [q[0] + side[j][0] * hw, q[1] + side[j][1] * hw], [q[0] - side[j][0] * hw, q[1] - side[j][1] * hw], [p[0] - side[i][0] * hw, p[1] - side[i][1] * hw]];
+        const c0 = P2((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        for (const [x, y] of [[0, 1], [2, 3]]) {
+          const w = wallFrame(P2(...ring[x]), P2(...ring[y]), c0);
+          S.quad(w.at(0, S.y0), w.at(w.len, S.y0), w.at(w.len, groundY + h), w.at(0, groundY + h), w.out, o.c, 0, MAT.stone);
+          S.ink(w.at(0, groundY + h), w.at(w.len, groundY + h), 'side');
+          if (o.bands) for (let y2 = o.bands.step; y2 < h - 0.4; y2 += o.bands.step) S.quad(w.at(0, groundY + y2, 0.03), w.at(w.len, groundY + y2, 0.03), w.at(w.len, groundY + y2 + o.bands.h, 0.03), w.at(0, groundY + y2 + o.bands.h, 0.03), w.out, o.bands.c, 0);
+          if (o.merlon) merlons(w, groundY + h, o.merlon === true ? 'big' : o.merlon, dim(o.c, 1.02), 0.7);
+        }
+        S.fan(ring.map((r) => P(r[0], r[1], h)), UP, dim(o.c, 1.04), 0, MAT.stone);
+        if (T) {
+          const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nn = nrm(i), sg = T.side ?? 1;
+          for (; run < L; run += T.every ?? 50) {
+            const t = run / L, a = p[0] + (q[0] - p[0]) * t + nn[0] * sg * hw * 0.8, b = p[1] + (q[1] - p[1]) * t + nn[1] * sg * hw * 0.8;
+            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
+            else make.box({ a, b, la: T.size, lb: T.size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
+            if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
+          }
+          run -= L;
+        }
+      }
+    },
+    bridge(o) {
+      const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, hw = o.w / 2;
+      const Q = (s, v, y) => P(o.a0 + ux * s - uz * v, o.b0 + uz * s + ux * v, y);
+      const low = o.low ?? 0.3, deck = (s) => low + (o.y - low) * (o.flat ? Math.min(1, Math.min(s, L - s) / (L * 0.12)) : Math.sin((Math.PI * Math.min(Math.max(s / L, 0), 1))) ** (o.hump ?? 0.6));
+      const bed = -(o.foot ?? 4), k = o.spans, span = L / k, pier = o.pier ?? span * 0.2, N = detail ? 10 : 6;
+      const sides = [[1, [-uz * 1, ux * 1]], [-1, [uz, -ux]]];
+      const dirOut = (v) => [fa[0] * v[0] + fb[0] * v[1], 0, fa[1] * v[0] + fb[1] * v[1]];
+      const thick = o.thick ?? 1, par = o.parapet ?? 0.9;
+      for (let i = 0; i < k; i++) {
+        const s0 = i * span + pier / 2, s1 = (i + 1) * span - pier / 2;
+        const spring = o.spring ?? -1;
+        const under = (t) => { const s = s0 + (s1 - s0) * t, top = deck((s0 + s1) / 2) - thick; const ar = o.shape === 'beam' ? top : o.shape === 'pointed' ? spring + (top - spring) * (1 - Math.abs(2 * t - 1) ** 1.6) : spring + (top - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); return Math.min(ar, deck(s) - thick * 0.6); };
+        for (const [sg, v] of sides) {
+          const out = dirOut(v);
+          for (let q = 0; q < N; q++) {
+            const t0 = q / N, t1 = (q + 1) / N, a = s0 + (s1 - s0) * t0, b = s0 + (s1 - s0) * t1;
+            S.quad(Q(a, sg * hw, under(t0)), Q(b, sg * hw, under(t1)), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), out, o.c, 0, MAT.stone);
+            S.ink(Q(a, sg * hw, under(t0)), Q(b, sg * hw, under(t1)), 'corner');
+            S.ink(Q(a, sg * hw, deck(a) + par), Q(b, sg * hw, deck(b) + par), 'side');
+            S.quad(Q(a, sg * (hw - 0.4), deck(a)), Q(b, sg * (hw - 0.4), deck(b)), Q(b, sg * (hw - 0.4), deck(b) + par), Q(a, sg * (hw - 0.4), deck(a) + par), out.map((x) => -x), o.c, 0.4, MAT.stone);
+            S.quad(Q(a, sg * (hw - 0.4), deck(a) + par), Q(b, sg * (hw - 0.4), deck(b) + par), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), UP, dim(o.c, 1.03), 0);
+          }
+        }
+        for (let q = 0; q < N; q++) { const t0 = q / N, t1 = (q + 1) / N, a = s0 + (s1 - s0) * t0, b = s0 + (s1 - s0) * t1; S.quad(Q(a, -hw, under(t0)), Q(b, -hw, under(t1)), Q(b, hw, under(t1)), Q(a, hw, under(t0)), DOWN, dim(o.c, 0.75), 0.9, MAT.stone); }
+      }
+      for (let i = 0; i <= k; i++) {
+        const c = i * span, a = Math.max(0, c - pier / 2), b = Math.min(L, c + pier / 2);
+        for (const [sg, v] of sides) {
+          S.quad(Q(a, sg * hw, bed), Q(b, sg * hw, bed), Q(b, sg * hw, deck(b) + par), Q(a, sg * hw, deck(a) + par), dirOut(v), o.c, 0, MAT.stone);
+          S.ink(Q(a, sg * hw, deck(a) + par), Q(b, sg * hw, deck(b) + par), 'side');
+          if (o.cut && i > 0 && i < k) {   // a cutwater: a wedge up to the springing
+            const tip = hw + pier * 0.55, y = o.cuty ?? 1.2;
+            for (const [p, e] of [[a, -1], [b, 1]]) { S.quad(Q(p, sg * hw, bed), Q(c, sg * tip, bed), Q(c, sg * tip, y), Q(p, sg * hw, y), [dirOut(v)[0] + e * (fa[0] * ux + fb[0] * uz), 0, dirOut(v)[2] + e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.97), 0, MAT.stone); }
+            S.tri(Q(a, sg * hw, y), Q(b, sg * hw, y), Q(c, sg * tip, y), UP, o.c); S.ink(Q(a, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(b, sg * hw, y), Q(c, sg * tip, y), 'fine'); S.ink(Q(c, sg * tip, bed), Q(c, sg * tip, y), 'fine');
+          }
+        }
+        for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
+      }
+      const M = Math.max(8, k * 4);
+      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; S.quad(Q(a, -hw + 0.4, deck(a)), Q(b, -hw + 0.4, deck(b)), Q(b, hw - 0.4, deck(b)), Q(a, hw - 0.4, deck(a)), UP, o.road ?? dim(o.c, 1.04), 0); }
+      // houses on it: a row along each side, a gap in the middle when asked
+      if (o.houses) {
+        const H = o.houses, rows = [[1], [-1]], cols = H.c ?? ['#f3dfb8', '#efcfa6', '#f6ead0'];
+        let n = 0;
+        for (const [sg] of rows) for (let s = H.from ?? H.from_ ?? 4; s + H.wide <= L - (H.from ?? H.from_ ?? 4) + 0.01; s += H.wide) {
+          if (H.gap && Math.abs(s + H.wide / 2 - L / 2) < H.gap / 2) continue;
+          const v = sg * (hw - H.deep / 2 + (H.out ?? 0)), a = o.a0 + ux * (s + H.wide / 2) - uz * v, b = o.b0 + uz * (s + H.wide / 2) + ux * v, y = deck(s + H.wide / 2);
+          const h = H.h * (0.85 + 0.3 * (((n * 37) % 10) / 10));
+          make.box({ a, b, la: H.wide - 0.15, lb: H.deep, turn: (Math.atan2(uz, ux) * 180) / Math.PI, y0: Math.max(0.05, y - 0.6), y1: y + h, c: cols[n % cols.length], roof: H.roof ?? 'gable', rise: H.rise ?? 1.6, rc: H.rc, over: 0.25, win: { w: 0.8, h: 1.2, step: 2, y: H.rows ? H.rows.map((r) => y + r) : [y + h - 2], shape: H.shape ?? 'rect', c: DARK } });
+          n++;
+        }
+      }
+    },
+    stairs(o) {
+      const n = o.n ?? Math.max(4, Math.min(24, Math.round((o.y1 - o.y0) / 0.6))), st = o.la / n;
+      const s = o.la > 0 ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const a0 = o.a - o.la / 2 + st * i, y = o.y0 + ((o.y1 - o.y0) * (i + 1)) / n, yp = o.y0 + ((o.y1 - o.y0) * i) / n, h = o.lb / 2;
+        S.quad(P(a0, o.b - h, yp), P(a0, o.b + h, yp), P(a0, o.b + h, y), P(a0, o.b - h, y), fbv(-s), dim(o.c, 0.88), 0.2);
+        S.quad(P(a0, o.b - h, y), P(a0, o.b + h, y), P(a0 + st, o.b + h, y), P(a0 + st, o.b - h, y), UP, o.c, 0);
+        for (const e of [-1, 1]) S.quad(P(a0, o.b + e * h, foot(o.y0)), P(a0 + st, o.b + e * h, foot(o.y0)), P(a0 + st, o.b + e * h, y), P(a0, o.b + e * h, y), [fb[0] * e, 0, fb[1] * e], dim(o.c, 0.95), 0);
+        S.ink(P(a0, o.b - h, y), P(a0, o.b + h, y), 'fine');
+      }
+    },
+    flat(o) { S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, MAT.stone); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
+    rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
+    // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
+    iwan(o) {
+      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, win: null });
+      const r = rect(o.a, o.b, o.la, o.lb, o.turn), c0 = P2(o.a, o.b);
+      for (const f of o.face ?? [1]) {
+        const w = wallFrame(P2(...r[f]), P2(...r[(f + 1) % 4]), c0), H = o.y1 - o.y0;
+        paintOpening(S, w, w.len / 2, groundY + o.y0 + 0.05, { shape: o.shape ?? 'pointed', width: o.w ?? w.len * 0.62, height: o.h ?? H * 0.82, colour: o.oc ?? DARK, frame: o.frame ?? '#7fb6c4', frameW: o.fw ?? 0.9, lift: 0.12, door: true, cls: 'side' });
+        if (o.door) paintOpening(S, w, w.len / 2, groundY + o.y0 + 0.05, { shape: 'pointed', width: w.len * 0.2, height: H * 0.32, colour: '#5d4b3e', lift: 0.2, door: true });
+      }
+    },
+  };
+  for (const part of mon.parts ?? []) {
+    const f = make[part.t];
+    if (!f) { console.warn('[city] unknown part', part.t, 'in', mon.name); continue; }
+    f({ a: 0, b: 0, y0: 0, ...part, c: ink3(part.c ?? base) });
+  }
+  return S.finish({ type: 'monument' });
+}
+
+/** The parts a monument may be made of (for scripts/city checks). */
+export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'stairs', 'flat', 'rope', 'iwan'];

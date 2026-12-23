@@ -15,6 +15,7 @@ attribute float aLayer;   // 0 the far range, 1 the near one
 uniform float uHorizon;
 uniform float uBearing;
 uniform vec2 uTanHalf;
+uniform float uRiseK;    // how high the hills stand: 1 as round Rome, near 0 for a plain or the sea
 varying float vTop;
 varying float vLayer;
 varying float vRise;
@@ -29,7 +30,7 @@ float outline(float az, float layer) {
 void main() {
   float az = uBearing + atan(position.x * uTanHalf.x);
   float axis = atan(uHorizon * uTanHalf.y);                              // the horizon's angle above the view axis
-  float deg = aTop * outline(az, aLayer) - (1.0 - aTop) * 1.2;           // the foot dips under the horizon
+  float deg = aTop * uRiseK * outline(az, aLayer) - (1.0 - aTop) * 1.2;           // the foot dips under the horizon
   float y = tan(axis + radians(deg)) / uTanHalf.y;
   vTop = aTop;
   vAz = az;
@@ -104,6 +105,7 @@ export function createHorizonHills(columns = 96) {
     uBearing: { value: 0 },
     uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
     uShow: { value: 1 },
+    uRiseK: { value: 1 },
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
@@ -114,6 +116,12 @@ export function createHorizonHills(columns = 96) {
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
   mesh.userData.uniforms = uniforms;
+  /** The hills round another town (styles.js hills: {near, far, rise}); Rome's without. */
+  mesh.userData.paint = (hills) => {
+    uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
+    uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
+    uniforms.uRiseK.value = hills?.rise ?? 1;
+  };
   return mesh;
 }
 

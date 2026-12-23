@@ -11,6 +11,11 @@
         </div>
 
         <div class="flex items-center justify-end gap-3">
+            {{-- A series holds lessons as numbered episodes; it gets its name and lessons on its own page. --}}
+            <form method="POST" action="{{ route('teacher.series.store') }}">
+                @csrf
+                <button type="submit" class="btn" data-new-series>{{ __('New series') }}</button>
+            </form>
             <a href="{{ route('teacher.lessons.chat') }}" class="btn btn-primary">
                 <x-icons.sparkles class="h-4 w-4" />
                 {{ __('New lesson') }}
