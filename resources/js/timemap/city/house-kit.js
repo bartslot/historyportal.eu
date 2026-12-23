@@ -12,7 +12,7 @@ import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './
 import { wallBox, placeShutter, placeBalcony, SHUTTER_ANGLES } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { splitConvex, roofFaces, wallProfile, SAME_CORNER } from './roof-plan.js';
-import { overK, openingJitter } from './hand.js';
+import { overK, openingJitter, ownStream, agedRoof, sagPieces, sagShares } from './hand.js';
 
 // One generated Roman house, by type:
 //   insula    3-5 floors: a row of tabernae (real recesses) on the street, a string course, small windows,
@@ -43,8 +43,8 @@ export const VERGE = 0.2;         // how far a roof stands out over an exposed g
 /** Over a party wall or a close neighbour the roof still reaches this far, so the narrow gap (ambitus) between two
  *  houses is roofed over instead of showing as a pale slit of wall between their roofs. */
 export const PARTY_OVER = 0.25;
-export const PITCH_MIN = Math.tan((15 * Math.PI) / 180);   // roof rise per metre of run
-export const PITCH_MAX = Math.tan((22 * Math.PI) / 180);
+export const PITCH_MIN = Math.tan((14 * Math.PI) / 180);   // roof rise per metre of run
+export const PITCH_MAX = Math.tan((25 * Math.PI) / 180);
 export const SKIRT = 1.5;        // walls reach this far below the ground point, so a slope never shows a gap
 /**
  * Step 15 (Bart 12-21, "we still have the tower houses"): the most a wall may reach under its house's ground. Rome's
@@ -235,15 +235,21 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // the terrain is drawn in depth with the houses (uDeep in wash-material.js)
   const yFoot = groundY - SKIRT - (lot.podium ?? 0), deep = Math.max(0, lot.deep ?? 0);
   const y0 = yFoot - deep;
-  const eaveY = groundY + floors * FLOOR_H;
+  // round 4: neighbours differ: how high the eaves lie over the floors, how steep the roof, how old its tiles, which way its
+  // ridge runs, and here and there a room built up over the middle of it, under a roof of its own
+  const randH = ownStream(lot.seed, 17), plainLot = !lot.monument;
+  const lift = plainLot ? randH() ** 1.3 * (floors > 1 ? 0.95 : 0.6) : (randH(), 0);
+  const age = [randH(), randH(), randH()], ridgeWay = randH(), roomOn = randH(), roomAt = [randH(), randH(), randH(), randH(), randH()];
+  const eaveY = groundY + floors * FLOOR_H + lift;
   const front = lot.front ?? [cx, cz];
 
   // Colours. A warehouse and one insula in seven show brick; one house in eight an ochre or red finish.
   const plaster = new THREE.Color(rand() < 0.125 ? PLASTER_RARE[Math.floor(rand() * PLASTER_RARE.length)] : PLASTER[Math.floor(rand() * PLASTER.length)]);
   const roofBase = new THREE.Color(ROOF[Math.floor(rand() * ROOF.length)]).multiplyScalar(0.93 + rand() * 0.12);   // age and warmth
+  if (plainLot) roofBase.copy(agedRoof(roofBase, age[0]));
   const tiles = (c) => ({ eave: c.clone().multiplyScalar(1.03), ridge: c.clone().multiplyScalar(0.94) });   // an even, pale wash
   const stepCol = roofBase.clone().multiplyScalar(0.7);
-  const tileA = tiles(roofBase), tileB = tiles(roofBase.clone().multiplyScalar(0.94 + rand() * 0.1));
+  const tileA = tiles(roofBase), tileB = tiles((plainLot && age[1] < 0.22 ? agedRoof(roofBase, age[2] * 0.62) : roofBase.clone()).multiplyScalar(0.94 + rand() * 0.1));   // one side in four or five laid at another time
   const pitch = PITCH_MIN + rand() * (PITCH_MAX - PITCH_MIN);
   const brick = new THREE.Color(BRICK).multiplyScalar(0.95 + rand() * 0.1);
   const brickBase = (type === 'warehouse' ? rand() < 0.6 : type === 'insula' && rand() < 0.15) && !lot.monument;
@@ -310,10 +316,24 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // laid from the eave; the wash deepens a little towards the ridge.
   const slope = (a, b, c, d, t) => {
     const fr = slopeFrame(a, b, c);
+    if (detail && d && sagPieces(Math.hypot(b[0] - a[0], b[2] - a[2])) > 1) {   // round 4: its eave and its ridge in pieces (roofOn)
+      const R = [], mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k), run = (p, q, cp, cq) => { R.push([p, cp]); if (Math.abs(p[1] - q[1]) < 0.05) for (const k of sagShares(Math.hypot(q[0] - p[0], q[2] - p[2]))) R.push([mix(p, q, k), cp]); };
+      run(a, b, t.eave); run(b, c, t.eave); run(c, d, t.ridge); run(d, a, t.ridge);
+      const mid = [0, 1, 2].map((i) => (a[i] + b[i] + c[i] + d[i]) / 4), cm = t.eave.clone().lerp(t.ridge, 0.5);
+      for (let i = 0; i < R.length; i++) { const [p, cp] = R[i], [q, cq] = R[(i + 1) % R.length]; tri(mid, p, q, UP, [cm, cp, cq], 0, MAT.roof, [fr.uv(mid), fr.uv(p), fr.uv(q)]); }
+      return;
+    }
     tri(a, b, c, UP, [t.eave, t.eave, t.ridge], 0, MAT.roof, [fr.uv(a), fr.uv(b), fr.uv(c)]);
     if (d) tri(a, c, d, UP, [t.eave, t.ridge, t.ridge], 0, MAT.roof, [fr.uv(a), fr.uv(c), fr.uv(d)]);
   };
-  const ink = (a, b, cls) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
+  const ink = (a, b, cls, joint = 0) => { if (cls) edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls, joint]); };
+  // near, a long level line is laid in pieces, so that it dips and rises with the roof under it (hand.js sagPieces); the pen
+  // does not lift between them (joint: 1 runs on from the piece before, 2 into the next)
+  const inkLong = (a, b, cls) => {
+    const k = detail && Math.abs(a[1] - b[1]) < 0.05 ? sagPieces(Math.hypot(b[0] - a[0], b[2] - a[2])) : 1;
+    const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    for (let j = 0; j < k; j++) ink(at(j / k), at((j + 1) / k), cls, (j ? 1 : 0) + (j < k - 1 ? 2 : 0));
+  };
   // Near ring: the kit's roof pieces. An eave gets its units (and a domus its antefixes over the street, not a back house
   // in a yard: lot.back, step 8; not a house round a garden court either, step 9: seen from above along its eaves round
   // the court the row of plaques read as the teeth of a saw);
@@ -327,18 +347,22 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // eave edge itself the cover ends hide it every 60 cm and it reads as a dashed line).
   const eaveEdge = (a, b, inner, cls, t = tileA) => {
     if (!cls) return;
-    if (!wantEaves) { ink(a, b, cls); return; }
+    if (!wantEaves) { inkLong(a, b, cls); return; }
     eaveUnits(a, b, inner, cls, t);
     const fr = slopeFrame(a, b, inner);
     const z = fr.f.map((v) => -v), y = fr.n, x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
     const at = (p, dx, dy, dz) => [p[0] + x[0] * dx + y[0] * dy + z[0] * dz, p[1] + x[1] * dx + y[1] * dy + z[1] * dz, p[2] + x[2] * dx + y[2] * dy + z[2] * dz];
-    ink(at(a, 0, -0.155, 0.085), at(b, 0, -0.155, 0.085), cls);   // 12-21: along the foot of the arches, outside them: inside, it showed between them as a row of ticks
+    inkLong(at(a, 0, -0.155, 0.085), at(b, 0, -0.155, 0.085), cls);   // 12-21: along the foot of the arches, outside them: inside, it showed between them as a row of ticks
     // step 9: no pen arc over each cover end any more: under a pixel wide at normal size they broke into dots and read as
     // a saw blade along the eave (Mac review, step 7); the eave is the one plain line and the cover ends a soft row of
     // rounded ends (pieces/roofs.js)
   };
   const coverCol = roofBase.clone().multiplyScalar(0.99);
-  const covers = (a, b, r = COVER_R) => { if (detail) placeImbrexRun(pieces.imbrex, a, b, coverCol, r); };
+  const covers = (a, b, r = COVER_R) => {
+    if (!detail) return;
+    const k = Math.abs(a[1] - b[1]) < 0.05 ? sagPieces(Math.hypot(b[0] - a[0], b[2] - a[2])) : 1, at = (t) => a.map((v, i) => v + (b[i] - v) * t);
+    for (let j = 0; j < k; j++) placeImbrexRun(pieces.imbrex, at(j / k), at((j + 1) / k), coverCol, r);
+  };
 
   // ---- walls ------------------------------------------------------------------------------------------
   const wallOf = (i) => {
@@ -370,9 +394,15 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const top = eaveY - 0.05;
     // round 2: the wall's own colour, and how far under the eave each corner is: the wash (WALL_LOOK_MAIN) paints the shadow
     // there as pen hatching with a torn edge
-    const lo = eaveY - BAND - 0.01, a = w.at(0, lo), b = w.at(w.len, lo), c = w.at(w.len, top), d = w.at(0, top);
-    tri(a, b, c, w.out, wallCol, w.sh, MAT.band, [[0, top - lo], [w.len, top - lo], [w.len, 0]]);
-    tri(a, c, d, w.out, wallCol, w.sh, MAT.band, [[0, top - lo], [w.len, 0], [0, 0]]);
+    // round 4: near, in pieces that follow the eave's dips, a finger in front of the wall, which runs on up behind them
+    const lo = eaveY - BAND - 0.01, k = detail ? sagPieces(w.len) : 1, o = k > 1 ? 0.012 : 0;
+    if (k > 1) rect(w, 0, w.len, eaveY - BAND, eaveY - 0.3, wallCol);
+    for (let j = 0; j < k; j++) {
+      const s0 = (w.len * j) / k, s1 = (w.len * (j + 1)) / k;
+      const a = w.at(s0, lo, o), b = w.at(s1, lo, o), c = w.at(s1, top, o), d = w.at(s0, top, o);
+      tri(a, b, c, w.out, wallCol, w.sh, MAT.band, [[s0, top - lo], [s1, top - lo], [s1, 0]]);
+      tri(a, c, d, w.out, wallCol, w.sh, MAT.band, [[s0, top - lo], [s1, 0], [s0, 0]]);
+    }
   };
   // A wall rectangle with rectangular holes {s0, s1, y0, y1, depth, back} cut out of it, each hole a real
   // recess: its back `depth` behind the wall, four reveals, a fine ink line round the mouth.
@@ -467,7 +497,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
   // Rows of small windows on the upper floors; `skip` leaves one place free (for a balcony door).
   // Far: a painted quad, and a painted leaf beside it where a shutter stands open. Near: the window is
   // pushed onto `holes` (the caller cuts them out of its wall), with a stone sill and shutter leaves.
-  const HALF = WINDOW_W / 2;
+  const HALF = (WINDOW_W / 2) * (plainLot ? 0.86 + 0.26 * roomAt[2] : 1), highK = plainLot ? 0.86 + 0.2 * roomAt[3] : 1;   // round 4: each house its own windows
   // look3/facades: which windows are not the common one, from a stream of its own (a wall's other choices stay as they were).
   // A blocked window: Ostia's House of Diana had upper windows walled up about AD 180 (ostia-antica.org regio1/4/4-2.htm)
   const seedV = (((lot.seed ?? 1) >>> 0) ^ 0x71c93) >>> 0, topK = 0.7 + (seedV % 97) / 97 * 0.25, fillCol = plaster.clone().lerp(new THREE.Color(BRICK), 0.3);
@@ -485,7 +515,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const jit = openingJitter(...(([x, , z]) => [x, f, z])(w.at(mid, 0)), WINDOW_W, WINDOW_H);
         const kind = randV(), blocked = kind < 0.03, small = !blocked && kind < 0.13, miss = randV() < 0.05 || (bays > 2 && gone[k]);
         const fk = floors > 2 && f === floors - 1 ? topK : 1;
-        const hw = (HALF + jit[0] / 2) * (small ? 0.55 : 1), wh = (WINDOW_H + jit[1]) * (small ? 0.45 : fk);
+        const hw = (HALF + jit[0] / 2) * (small ? 0.55 : 1), wh = (WINDOW_H * highK + jit[1]) * (small ? 0.45 : fk);
         const yb = groundY + f * FLOOR_H + 0.8 + jit[2] + (small ? 0.55 : 0);   // step 6: a little lower, so the deeper eave band clears the top row
         // shutters: 45% of windows (more of the common ones, as the small, blocked and low ones have none), a pair or a single leaf, each on one of four hinge angles
         const has = randS() < SHUTTER_SHARE * 1.2 && !small && !blocked && fk > 0.92, pair = randS() < 0.6, firstSide = randS() < 0.5 ? -1 : 1;
@@ -575,7 +605,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       let any = false;
       for (let k = 0; k < bays; k++) {
         const open = rand() < p || (k === bays - 1 && !any);
-        const ow = clamp(Math.min(3.0, bayW - 0.8) * (0.9 + rand() * 0.1), 1.1, 3.0);
+        const ow = clamp(Math.min(3.0, bayW - 0.8) * (0.9 + rand() * 0.1) * (0.78 + 0.22 * roomAt[k % 5]), 1.1, 3.0);
         if (!open || ow > w.len - 0.5) continue;
         any = true;
         const mid = bayW * (k + 0.5);
@@ -687,7 +717,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       quad(w.at(0, yS), w.at(w.len, yS), w.at(w.len, yS, 0.1), w.at(0, yS, 0.1), [0, -1, 0], course.clone().multiplyScalar(0.8), 1);
       rect(w, 0, w.len, yS - 0.16, yS, courseShadow, LIFT * 0.5, 1);            // the shadow the course casts on the wall
       ink(w.at(0, yS + 0.2, 0.11), w.at(w.len, yS + 0.2, 0.11), detail ? 'fine' : 'ridge');
-      ink(w.at(0, yS - 0.01, 0.11), w.at(w.len, yS - 0.01, 0.11), 'side');
+      ink(w.at(0, yS - 0.01, 0.11), w.at(w.len, yS - 0.01, 0.11), 'ridge');
       features.push('course');
     } else {
       rect(w, 0, w.len, upperFrom, bandY, wallCol === baseCol ? baseCol : wallCol);
@@ -794,7 +824,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       if (w.len >= 3 && type !== 'domus') windows(w, 20, skip, holes, Math.max(1, nf), i !== sideBig);
       if (holes.length) holedRect(w, 0, w.len, yN, eaveY - BAND, wallCol, holes);
       else rect(w, 0, w.len, yN, eaveY - BAND, wallCol);
-      ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'side');     // where the neighbour's roof meets it
+      ink(w.at(0, yN + 0.02, 0.02), w.at(w.len, yN + 0.02, 0.02), 'ridge');     // where the neighbour's roof meets it
       continue;
     }
     if (i === street && w.len > 2.2 && !lot.monument) { streetWall(w); continue; }
@@ -1020,7 +1050,17 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         const span = Math.max(top.d, 0.1);
         const colourAt = (p) => t.eave.clone().lerp(t.ridge, clamp(p.d / span, 0, 1));
         const v3 = f.ring.map(up), cs = f.ring.map(colourAt), uvs = v3.map((p) => fr.uv(p));
-        for (let i = 1; i < m - 1; i++) tri(v3[0], v3[i], v3[i + 1], UP, [cs[0], cs[i], cs[i + 1]], 0, MAT.roof, [uvs[0], uvs[i], uvs[i + 1]]);
+        // round 4: near, its long level edges (the eave, the ridge) in pieces that can dip and rise, both slopes of a ridge at the
+        // same points, and the slope laid in triangles from its middle
+        const fine = !detail ? null : f.ring.flatMap((p, i) => {
+          const q = f.ring[(i + 1) % m], at = (t) => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, d: p.d + (q.d - p.d) * t });
+          return [p, ...(Math.abs(p.d - q.d) * k < 0.05 ? sagShares(Math.hypot(q.x - p.x, q.z - p.z)).map(at) : [])];
+        });
+        if (fine && fine.length > m) {
+          const mid = f.ring.reduce((s, p) => ({ x: s.x + p.x / m, z: s.z + p.z / m, d: s.d + p.d / m }), { x: 0, z: 0, d: 0 });
+          const V = fine.map(up), C = fine.map(colourAt), U = V.map((p) => fr.uv(p)), v0 = up(mid), c0 = colourAt(mid), u0 = fr.uv(v0);
+          for (let i = 0; i < V.length; i++) { const j = (i + 1) % V.length; tri(v0, V[i], V[j], UP, [c0, C[i], C[j]], 0, MAT.roof, [u0, U[i], U[j]]); }
+        } else for (let i = 1; i < m - 1; i++) tri(v3[0], v3[i], v3[i + 1], UP, [cs[0], cs[i], cs[i + 1]], 0, MAT.roof, [uvs[0], uvs[i], uvs[i + 1]]);
         for (let i = 0; i < m; i++) {
           const p = f.ring[i], q = f.ring[(i + 1) % m], a = v3[i], b = v3[(i + 1) % m];
           if (Math.hypot(q.x - p.x, q.z - p.z) < 0.02) continue;
@@ -1044,7 +1084,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
                 let ox = b[2] - a[2], oz = -(b[0] - a[0]);
                 const ol = Math.hypot(ox, oz) || 1;
                 if (ox * mx + oz * mz < 0) { ox = -ox; oz = -oz; }
-                const d = (COVER_R * 1.05) / ol;
+                const d = (COVER_R * 1.5) / ol;
                 ink([a[0] + ox * d, a[1] - 0.03, a[2] + oz * d], [b[0] + ox * d, b[1] - 0.03, b[2] + oz * d], 'side');
               } else ink(a, b, 'side');
             }
@@ -1182,7 +1222,9 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // low box (MAT.garden, ruv in metres from the bed's middle)
       const mu = (hole.ua + hole.ub) / 2, mv = (hole.va + hole.vb) / 2;
       const c = [[hole.ua + g, hole.va + g], [hole.ub - g, hole.va + g], [hole.ub - g, hole.vb - g], [hole.ua + g, hole.vb - g]];
-      const pts = c.map(([u, v]) => P(u, v, groundY + 0.1)), uv = c.map(([u, v]) => [u - mu, v - mv]);
+      // round 4: no two laid out alike: the crossing of its paths off the middle, or one path down it, or none
+      const gu = (hole.ub - hole.ua) * 0.34 * (roomAt[0] - 0.5) + (ridgeWay < 0.2 ? 60 : 0), gv = (hole.vb - hole.va) * 0.34 * (roomAt[1] - 0.5) + (ridgeWay < 0.1 || ridgeWay > 0.8 ? 60 : 0);
+      const pts = c.map(([u, v]) => P(u, v, groundY + 0.1)), uv = c.map(([u, v]) => [u - mu - gu, v - mv - gv]);
       tri(pts[0], pts[1], pts[2], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[1], uv[2]]);
       tri(pts[0], pts[2], pts[3], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[2], uv[3]]);
     } else if (o.fill) quad(P(hole.ua + g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.va + g, groundY + 0.1), P(hole.ub - g, hole.vb - g, groundY + 0.1), P(hole.ua + g, hole.vb - g, groundY + 0.1), UP, o.fill, 0.15);
@@ -1282,8 +1324,35 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       : type === 'warehouse' ? (w >= D ? 'gable' : 'cross')
         : lot.roof === 'hip' && corner ? 'hip'
           : lot.roof === 'hip' && D > w * 1.3 && rand() < 0.5 ? 'cross'   // gable end to the street
-            : 'gable';
+            : plainLot && ridgeWay < 0.24 && w <= 7.5 && D >= w * 0.8 ? 'cross'   // round 4: a narrow house now and then turns its gable to the street
+              : plainLot && ridgeWay > 0.78 ? 'hip' : 'gable';
     roofOn(roofRing, roofInfo, eaveY, mode);
+    // a room built up over the middle of the house, its walls standing out of the main roof
+    const RW = ub - ua - 3, RD = vb - va - 3;
+    if (quadLot && plainLot && (type === 'insula' || type === 'shop') && !features.includes('terrace') && !lot.balcony && roomOn < 0.24 && RW >= 3.4 && RD >= 3.4) {
+      const rw = clamp(RW * (0.4 + 0.4 * roomAt[0]), 3.2, 5.6), rd = clamp(RD * (0.4 + 0.4 * roomAt[1]), 3.2, 5);
+      const u0 = ua + 1.5 + (RW - rw) * roomAt[2], v0 = va + 1.5 + (RD - rd) * roomAt[3];
+      const yT = eaveY + Math.min(MAX_RISE, (pitch * Math.min(ub - ua, vb - va)) / 2) + 0.7 + 0.6 * roomAt[4];
+      const q = [P(u0, v0, 0), P(u0 + rw, v0, 0), P(u0 + rw, v0 + rd, 0), P(u0, v0 + rd, 0)].map((p) => [p[0], p[2]]), mx = (q[0][0] + q[2][0]) / 2, mz = (q[0][1] + q[2][1]) / 2;
+      const roomInfo = q.map((a, i) => {
+        const b = q[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
+        let nx = dz, nz = -dx;
+        if ((mx - a[0]) * nx + (mz - a[1]) * nz > 0) { nx = -nx; nz = -nz; }
+        const rwall = { i: -1, len, out: [nx, 0, nz], dir: [dx, 0, dz], sh: 0, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
+        wallCtx = rwall;
+        rect(rwall, 0, len, eaveY - 0.1, yT - 0.05, plaster);
+        if (len > 1.6) for (const t of len > 4.6 ? [0.3, 0.72] : [0.35 + 0.3 * roomAt[(i + 1) % 5]]) {
+          const s = len * t, y1 = yT - 0.42, y0b = y1 - 0.72;
+          pane(rwall, s - 0.3, s + 0.3, y0b, y1, window_);
+          if (detail) { const c = [rwall.at(s - 0.3, y0b, 0.05), rwall.at(s + 0.3, y0b, 0.05), rwall.at(s + 0.3, y1, 0.05), rwall.at(s - 0.3, y1, 0.05)]; for (let j = 0; j < 4; j++) ink(c[j], c[(j + 1) % 4], 'fine'); }
+        }
+        wallCtx = null;
+        ink([a[0], eaveY + 0.3, a[1]], [a[0], yT - 0.1, a[1]], 'corner');
+        return { exp: 'side', kind: i === 0 ? 'street' : i === 2 ? 'back' : 'side', tight: false, len };
+      });
+      roofOn(q, roomInfo, yT, roomAt[4] < 0.4 ? 'hip' : roomAt[4] < 0.6 ? 'lean' : 'gable');
+      features.push('room');
+    }
   }
 
   // Ink on the block corners: where two exposed walls meet. Eaves and ridges came with the roofs.
@@ -1292,7 +1361,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const sa = shared.has(i), sb = shared.has((i + n - 1) % n);
     if ((sa && sb) || ((sa || sb) && !detail)) continue;          // far, only the block corners
     const a = poly[i];
-    edges.push([a[0], groundY, a[1], a[0], eaveY - BAND, a[1], sa || sb ? 'side' : 'corner']);   // stops under the eave, so it never pokes through the roof
+    edges.push([a[0], groundY, a[1], a[0], eaveY - BAND, a[1], sa || sb ? 'side' : 'corner', 0]);   // stops under the eave, so it never pokes through the roof
   }
   return finish();
 

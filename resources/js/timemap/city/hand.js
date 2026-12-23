@@ -61,7 +61,7 @@ function vnoise(x, z, salt) {
   return ab + ((c + (d - c) * sx) - ab) * sz;
 }
 
-const D = [0, 0, 0];
+const D = [0, 0, 0], ROOFS = new Set([1]);   // MAT.roof (wash-material.js, not imported: this file stays plain numbers)
 /** The displacement at a point, into `out` ([dx, dy, dz]). groundY: the building's ground. */
 export function handField(x, y, z, groundY, out = [0, 0, 0]) {
   const s = S();
@@ -109,7 +109,7 @@ function fieldFor(P, groundY) {
  */
 export function bendBuilding(rec, groundY) {
   if (!S().on || !rec?.positions?.length) return rec;
-  const P = rec.positions, N = rec.normals, H = rec.heights, f = fieldFor(P, groundY), d = D;
+  const P = rec.positions, N = rec.normals, H = rec.heights, M = rec.mats, f = fieldFor(P, groundY), d = D;
   for (let i = 0; i < P.length; i += 3) {
     f(P[i], P[i + 1], P[i + 2], d);
     P[i] += d[0]; P[i + 1] += d[1]; P[i + 2] += d[2];
@@ -126,6 +126,7 @@ export function bendBuilding(rec, groundY) {
       const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
       if (l < 1e-9) continue;
       if (nx * N[i] + ny * N[i + 1] + nz * N[i + 2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      if (M && ROOFS.has(M[i / 3])) continue;   // round 4: a roof slope that dips keeps the normal it was laid with: it is one wash, and the shader tells slopes apart by it
       nx /= l; ny /= l; nz /= l;
       if (nx * N[i] + ny * N[i + 1] + nz * N[i + 2] > 0.9994) continue;
       for (let k = 0; k < 9; k += 3) { N[i + k] = nx; N[i + k + 1] = ny; N[i + k + 2] = nz; }
@@ -195,4 +196,48 @@ export function openingJitter(x, y, z, w, h) {
     (hash01(x, z, 17 + Math.round(y)) * 2 - 1) * 0.1 * h,
     (hash01(x, z, 19 + Math.round(y)) * 2 - 1) * 0.1,
   ];
+}
+
+// ---- round 4: no two neighbours alike ----------------------------------------------------------------------------------
+/** A seeded stream of a house's own, apart from the ones its other choices come from: () => 0..1. */
+export const ownStream = (seed, salt) => {
+  let s = (((seed ?? 1) >>> 0) ^ (Math.imul(salt, 2654435761) >>> 0)) >>> 0 || 1;
+  const next = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  next(); next();
+  return next;
+};
+
+const mix3 = (c, t, k) => { const o = c.clone(); o.r += (t[0] - o.r) * k; o.g += (t[1] - o.g) * k; o.b += (t[2] - o.b) * k; return o; };
+/**
+ * A tiled roof's age, by its house: as fired, weathered and brown, bleached pale, or laid anew and stronger in colour. A slate
+ * roof only goes lighter or darker. Linear colours in and out.
+ * @param {import('three').Color} c @param {number} r 0..1
+ */
+export function agedRoof(c, r) {
+  if (!S().on) return c;
+  if (c.b > c.r) return c.clone().multiplyScalar(0.82 + 0.36 * r);
+  if (r < 0.26) return mix3(c, [0.46, 0.235, 0.135], 0.38 + r);            // old: brown, some moss-grey in it
+  if (r < 0.46) return mix3(c, [0.88, 0.62, 0.42], 0.35 + (r - 0.26));     // bleached
+  if (r < 0.62) return mix3(c, [0.80, 0.27, 0.12], 0.32);                  // new tiles
+  return c.clone().multiplyScalar(0.92 + (r - 0.62) * 0.4);
+}
+
+/** How many straight pieces a long level edge of a near roof is laid in, so that it can dip and rise (bendBuilding). */
+export const sagPieces = (len) => (S().on && len > 5 ? Math.min(6, Math.ceil(len / 3.6)) : 1);
+/** The points between a and b (any arrays or {x, z, d} records are the caller's: this gives the shares 0..1). */
+export const sagShares = (len) => { const k = sagPieces(len); return Array.from({ length: k - 1 }, (_, i) => (i + 1) / k); };
+
+/**
+ * The covered walks along a street (plan.json, a row of columns under a lean-to roof): the plan gives them all one pitch, one
+ * height and one colour. Each gets its own, by its number: the slope of its roof, a hand's breadth of height, the age of its tiles.
+ */
+export function variedPortico(mon, seed) {
+  if (!S().on || !mon?.parts || !mon.parts.some((p) => p.t === 'cols') || !mon.parts.some((p) => p.roof === 'lean' && p.la > 15)) return mon;
+  const r = ownStream(seed, 61), rise = 0.78 + 0.6 * r(), dy = (r() - 0.5) * 0.7, k = r();
+  const tone = (hex) => {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], t = k < 0.35 ? [150, 108, 78] : k < 0.65 ? [226, 178, 128] : c, m = 0.45;
+    return `#${c.map((v, i) => Math.round(v + (t[i] - v) * m).toString(16).padStart(2, '0')).join('')}`;
+  };
+  return { ...mon, parts: mon.parts.map((p) => (p.t === 'cols' && p.y0 < 0.5 ? { ...p, y1: p.y1 + dy }
+    : p.roof === 'lean' && p.la > 15 ? { ...p, y0: p.y0 + dy, y1: p.y1 + dy, rise: p.rise * rise, over: (p.over ?? 0.3) * (1 + 0.6 * k), rc: p.rc ? tone(p.rc) : p.rc } : p)) };
 }

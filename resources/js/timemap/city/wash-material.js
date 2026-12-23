@@ -217,6 +217,7 @@ void main() {
   bool leaf = abs(vMat - 4.0) < 0.5;
   // foliage is shaded round, from its stored (smooth, ball-shaped) normals, not by facet: a drawn crown, not a gem
   if (leaf) fn = normalize(vHint);
+  if (abs(vMat - 1.0) < 0.5) fn = normalize(vHint);   // round 4: a slope that dips and rises is still one wash in one light
   bool tomb = vMat > 11.5 && vMat < 13.5;
   bool roundT = abs(vMat - 13.0) < 0.5;
   if (roundT) fn = normalize(vHint);   // a drum: its stored normals run round it

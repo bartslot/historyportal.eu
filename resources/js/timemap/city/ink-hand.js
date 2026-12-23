@@ -44,6 +44,7 @@ varying vec2 vHandSa;    // the stroke's true start on the screen, pixels from t
 varying vec2 vHandDir;   // its direction on the screen
 varying vec3 vHandEnds;  // where the pen comes down and lifts, pixels along from the start; z: the true length
 varying vec3 vHandLost;  // where the pen lifts in the light: centre (0..1), half the gap (0..1), on or off
+varying vec2 vHandJ;     // 1 where an end runs on into the next piece of the same line
 float handHash(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 `;
 
@@ -55,22 +56,25 @@ float handHash(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 export const HAND_VERT_MAIN = /* glsl */`
   float handKeep = 1.0;
   float handExtA = 0.0, handExtB = 0.0;
-  vHandSa = sa; vHandDir = dir; vHandEnds = vec3(0.0, len, len); vHandLost = vec3(0.5, 0.0, 0.0);
+  vHandJ = vec2(0.0); vHandSa = sa; vHandDir = dir; vHandEnds = vec3(0.0, len, len); vHandLost = vec3(0.5, 0.0, 0.0);
   if (dot(uInkHand, vec4(1.0)) > 0.0) {
     float hs = vSeed * 113.0 + 7.0;
     float r1 = handHash(hs), r2 = handHash(hs + 1.7), r3 = handHash(hs + 3.1), r4 = handHash(hs + 5.3), r5 = handHash(hs + 8.9), r6 = handHash(hs + 12.7);
-    float sil = step(1.25, aWeight);
-    float crease = step(0.85, aWeight) * (1.0 - sil);
+    float sil = step(1.25, wt);
+    float crease = step(0.85, wt) * (1.0 - sil);
     float inner = 1.0 - sil - crease;
     float dm = uMPerW > 0.0 ? 0.5 * (a.w + b.w) * uMPerW : 0.0;   // metres to the stroke's middle (the same for its four corners)
     // 1. weight follows meaning: the outline firmer, the crease and the interior lighter
-    width *= mix(1.0, sil * 1.0 + crease * 0.86 + inner * 0.94, uInkHand.x);
+    // round 4: a real hierarchy, as the target's: in the front of the picture the outline of a house (its eaves, its corners) is
+    // heavy, what is drawn on it clearly thinner; behind the middle of the view every line goes light
+    float corner = crease * step(1.0, wt);
+    width *= mix(1.0, sil * mix(0.82, 1.3, frontK) + (crease - corner) * mix(0.74, 0.95, frontK) + corner * mix(0.72, 1.5, frontK) + inner * mix(0.72, 0.84, frontK), uInkHand.x);
     // 4. density falls with distance: the interior goes first (from 80 m), then most creases (from 220 m), then some of
     //    the outline (from 500 m); each stroke has its own threshold, and fades out over a short band rather than popping
     if (uMPerW > 0.0) {
       float dropI = smoothstep(80.0, 240.0, dm);
-      float dropC = 0.6 * smoothstep(220.0, 700.0, dm);
-      float dropS = (aWeight >= 1.7 ? 0.2 : 0.5) * smoothstep(500.0, 1400.0, dm);   // the eaves and the landmarks' outline stay longest
+      float dropC = 0.85 * smoothstep(200.0, 620.0, dm);
+      float dropS = (wt >= 1.7 ? 0.35 : 0.7) * smoothstep(380.0, 1200.0, dm);   // the eaves and the landmarks' outline stay longest
       // the big shapes keep their line: a stroke long on the screen (a tower, a dome's drum, a palace's roofline) is not dropped
       float drop = (inner * dropI + crease * dropC + sil * dropS) * (1.0 - smoothstep(22.0, 60.0, len));
       handKeep = mix(1.0, smoothstep(drop - 0.12, drop + 0.12, r1), uInkHand.w);
@@ -81,12 +85,19 @@ export const HAND_VERT_MAIN = /* glsl */`
     //    about 15 % it stops a hair short of it, the rest meet; nearer the eye, the bigger the gesture
     float nearG = uMPerW > 0.0 ? 1.0 - smoothstep(40.0, 400.0, dm) : 0.0;
     float g = uInkHand.y * mix(0.35, 1.0, nearG) * smoothstep(20.0, 70.0, len) * (1.0 - 0.7 * inner);   // short strokes (a window's frame) meet
-    float overMax = mix(1.6, 4.2, sil) + 1.2 * crease;
+    float overMax = mix(1.6, 4.2, sil) + 1.2 * crease + 3.5 * frontK * (sil + crease);
     // (measured from the pen's round cap, half its width past the corner, where a meeting stroke ends)
     handExtA = 0.5 * width + g * (r2 < 0.5 ? overMax * (0.4 + 0.6 * r3) : (r2 > 0.85 ? -mix(1.0, 2.0, r3) - 0.5 * width : 0.0));
     handExtB = 0.5 * width + g * (r4 < 0.5 ? overMax * (0.4 + 0.6 * r5) : (r4 > 0.85 ? -mix(1.0, 2.0, r5) - 0.5 * width : 0.0));
     handExtA = max(handExtA, -0.2 * len); handExtB = max(handExtB, -0.2 * len);
+    // round 4: far off the pen no longer closes every shape: on two strokes in five it leaves off a third or half way before the end
+    if (uMPerW > 0.0 && r6 < 0.4) { float cut = -len * (0.2 + 0.35 * r3) * smoothstep(190.0, 420.0, dm); if (r2 < 0.5) handExtA = min(handExtA, cut); else handExtB = min(handExtB, cut); }
+    // a piece that runs on into the next one meets it exactly: no cap, no taper
+    bool jA = mod(joints, 2.0) > 0.5, jB = joints > 1.5;
+    if (jA) handExtA = -0.5;
+    if (jB) handExtB = -0.5;
     vHandEnds = vec3(-handExtA, len + handExtB, len);
+    vHandJ = vec2(jA ? 1.0 : 0.0, jB ? 1.0 : 0.0);
     // 3. lost in the light: a level stroke on a wall that faces both the eye and the sun (the wall's normal is the edge's
     //    level perpendicular, turned to the eye), and on some of the uprights a stretch, as the pen lifts in the highlights
     vec3 ew = s1 - s0;
@@ -101,7 +112,7 @@ export const HAND_VERT_MAIN = /* glsl */`
     // round 2: seldom, and as a pen lifted for a moment, not a fade: with two strokes in three losing a stretch a wall's
     // edges read as a dotted line (Cairo)
     float chance = level * lit * (inner * 0.1 + crease * 0.14 + sil * 0.08) + upright * (inner * 0.06 + crease * 0.08);
-    float on = step(r6 * 0.999, chance) * step(70.0, len) * uInkHand.z;
+    float on = (joints > 0.5 ? 0.0 : 1.0) * step(r6 * 0.999, chance) * step(70.0, len) * uInkHand.z;
     vHandLost = vec3(0.3 + 0.4 * r5, on * mix(0.02, 0.06, r4), on);
   }
 `;
@@ -114,6 +125,7 @@ varying vec2 vHandSa;
 varying vec2 vHandDir;
 varying vec3 vHandEnds;
 varying vec3 vHandLost;
+varying vec2 vHandJ;
 `;
 
 /**
@@ -126,7 +138,7 @@ export const HAND_FRAG_MAIN = /* glsl */`
   if (dot(uInkHand, vec4(1.0)) > 0.0) {
     float u = dot(gl_FragCoord.xy - 0.5 * uResolution - vHandSa, vHandDir);
     if (u < vHandEnds.x - 0.5 || u > vHandEnds.y + 0.5) discard;
-    handEndPx = min(u - vHandEnds.x, vHandEnds.y - u);
+    handEndPx = min(u - vHandEnds.x + 1e3 * vHandJ.x, vHandEnds.y - u + 1e3 * vHandJ.y);
     if (vHandLost.z > 0.0) {
       float tt = u / max(vHandEnds.z, 1.0);
       float gapPx = (abs(tt - vHandLost.x) - vHandLost.y) * max(vHandEnds.z, 1.0);   // pixels to the lifted stretch
