@@ -11,7 +11,7 @@ import { slopeFrame } from './pieces/roofs.js';
 //   box      a b la lb y0 y1 [turn] [win] [roof: flat|gable|gableb|hip|lean|pyramid] [rise] [rc] [over] [merlon] [plain]
 //   poly     pts [[a,b]..] y0 y1 [win] [merlon]            a block of any convex outline
 //   cyl      a b r [r1] [n] y0 y1 [win] [merlon]           a round or many-sided tower, r1 its top radius
-//   dome     a b r y0 h [n] [shape: round|pointed|bulb] [ribs] [half: turn] [rc]   half: a half dome, open side towards turn
+//   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
 //   cone     a b r y0 h [n]
 //   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
@@ -146,7 +146,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     },
     dome(o) {
       const n = o.n ?? 16, m = o.m ?? 5, pr = profile(o.shape ?? 'round', o.r, o.h, m);
-      const half = o.half !== undefined, f = half ? ((o.half + 90) * Math.PI) / 180 : 0, to = half ? f + Math.PI : TAU, k = half ? Math.ceil(n / 2) : n;
+      const half = o.half !== undefined, f0 = ((o.turn ?? 0) * Math.PI) / 180, f = half ? ((o.half + 90) * Math.PI) / 180 : f0, to = half ? f + Math.PI : f + TAU, k = half ? Math.ceil(n / 2) : n;
       const rings = pr.map(([r, y]) => circle(o.a, o.b, r, k, f, to).map((p) => P(p[0], p[1], o.y0 + y)));
       const ctr = P(o.a, o.b, o.y0);
       const N = half ? k : n;
@@ -158,6 +158,10 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
       const ribs = o.ribs ?? (detail ? 8 : 6);
       for (let r = 0; r < ribs; r++) { const j = Math.round((r * N) / ribs) % (half ? N + 1 : n); for (let i = 0; i < m; i++) S.ink(rings[i][j], rings[i + 1][j], o.ribs ? 'corner' : 'fine'); }
+      if (o.ribc) for (let r = 0; r < ribs; r++) {   // stone ribs laid over the shell (the cathedral of Florence)
+        const f = f0 + (r * TAU) / ribs, hw = (o.ribw ?? 1) / 2, L = pr.map(([q, y]) => [-1, 1].map((e) => { const a = Math.cos(f) * (q + 0.25) - Math.sin(f) * hw * e, b = Math.sin(f) * (q + 0.25) + Math.cos(f) * hw * e; return P(o.a + a, o.b + b, o.y0 + y + 0.1); }));
+        for (let i = 0; i < m; i++) { const hint = [L[i][0][0] - ctr[0], 0.5, L[i][0][2] - ctr[2]]; S.quad(L[i][0], L[i][1], L[i + 1][1], L[i + 1][0], hint, ink3(o.ribc), 0, MAT.stone); for (const e of [0, 1]) S.ink(L[i][e], L[i + 1][e], 'fine'); }
+      }
       // the outline of a dome changes with the eye: a pen line up every flank keeps it drawn from any side
       if (!o.ribs && detail) for (let j = 0; j < N; j++) S.ink(rings[0][j], rings[1][j], 'fine');
       S.loop(rings[0], 'side', !half);
@@ -263,7 +267,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       if (o.houses) {
         const H = o.houses, rows = [[1], [-1]], cols = H.c ?? ['#f3dfb8', '#efcfa6', '#f6ead0'];
         let n = 0;
-        for (const [sg] of rows) for (let s = H.from ?? 4; s + H.wide <= L - (H.from ?? 4) + 0.01; s += H.wide) {
+        for (const [sg] of rows) for (let s = H.from ?? H.from_ ?? 4; s + H.wide <= L - (H.from ?? H.from_ ?? 4) + 0.01; s += H.wide) {
           if (H.gap && Math.abs(s + H.wide / 2 - L / 2) < H.gap / 2) continue;
           const v = sg * (hw - H.deep / 2 + (H.out ?? 0)), a = o.a0 + ux * (s + H.wide / 2) - uz * v, b = o.b0 + uz * (s + H.wide / 2) + ux * v, y = deck(s + H.wide / 2);
           const h = H.h * (0.85 + 0.3 * (((n * 37) % 10) / 10));

@@ -121,7 +121,7 @@ def runs_of(co, fr):
     return out
 
 
-LOT_SCALE = [1.0, 1.0]   # another town's lots: how much wider and deeper than Rome's (plan-src `lot_scale`)
+LOT_SCALE = [1.0, 1.0, 1.0]   # another town's lots: how much wider and deeper than Rome's, and how many gaps between (plan-src `lot_scale`)
 
 
 def fill_blocks(land, street, rng, placed):
@@ -158,7 +158,7 @@ def fill_blocks(land, street, rng, placed):
                         w = float(rng.uniform(*wr)) * LOT_SCALE[0]
                         if s + w > Lr:
                             break
-                        if rng.random() < yard_p:
+                        if rng.random() < yard_p * LOT_SCALE[2]:
                             (_, _), (nx, ny) = tangent_normal(rl, s + w / 2)
                             q = rl.interpolate(s + w / 2)
                             blk_yards.append((q.x + nx * 8, q.y + ny * 8))

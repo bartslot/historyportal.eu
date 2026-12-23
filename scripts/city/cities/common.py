@@ -125,6 +125,20 @@ class City:
             self.tree(p.x + self.rng.uniform(-jitter, jitter), p.y + self.rng.uniform(-jitter, jitter), species, (h or 11) * self.rng.uniform(0.85, 1.15))
             d += step
 
+    def grove(self, area, step, species, h=None, jitter=3.0):
+        """Trees in loose rows over an open ground (a palm garden, an orchard)."""
+        for p in polys(area, 50):
+            x0, y0, x1, y1 = p.bounds
+            y = y0 + step / 2
+            while y < y1:
+                x = x0 + step / 2
+                while x < x1:
+                    q = Point(x + self.rng.uniform(-jitter, jitter), y + self.rng.uniform(-jitter, jitter))
+                    if p.contains(q):
+                        self.tree(q.x, q.y, species, (h or 11) * self.rng.uniform(0.8, 1.2))
+                    x += step
+                y += step
+
     def mark(self, name, at, bearing, parts, height, c=None, on=None, outline=None, grow=0.6, **more):
         """A monument of parts (resources/js/timemap/city/monuments.js) standing at `at` with its long axis on `bearing`."""
         g = outline if outline is not None else footprint(parts, at, bearing).buffer(grow, join_style=2)
@@ -163,6 +177,42 @@ class City:
             if within is None or g.intersects(within):
                 out.append((g, f['properties']))
         return out
+
+    def find(self, name, nth=0):
+        """A building of today by its name (a regular expression): ((x, y) of its middle, length, width, bearing of its length)."""
+        import re
+        hits = []
+        for g, p in self.features('bld'):
+            if p.get('names') and re.search(name, p['names'], re.I):
+                r = g.minimum_rotated_rectangle
+                c = list(r.exterior.coords)
+                e = sorted(((math.dist(c[i], c[i + 1]), math.degrees(math.atan2(c[i + 1][0] - c[i][0], c[i + 1][1] - c[i][1])) % 180) for i in (0, 1)), reverse=True)
+                hits.append((g.area, (r.centroid.x, r.centroid.y), e[0][0], e[1][0], e[0][1]))
+        if not hits:
+            raise SystemExit(f'{self.id}: no building named {name}')
+        hits.sort(reverse=True)
+        return hits[nth][1:]
+
+    def bridges(self, water, max_len=22, w=3.0, c='#f3e7d3', most=90, near=None, **kw):
+        """A small arched bridge wherever a street drawn so far crosses `water` in one short stretch."""
+        done, k = [], 0
+        # the raw lines of the open data: a canal's bridge is a few steps there, too short to count as a street of its own
+        for ln in (g for g, p in self.features('roads', near) if p.get('class') in ('pedestrian', 'footway', 'steps', 'residential', 'unclassified', 'living_street') and 'LineString' in g.geom_type):
+            for s in lines(ln.intersection(water), 2):
+                if s.length > max_len or k >= most or min(Point(q).distance(water.boundary) for q in (s.coords[0], s.coords[-1])) > 0.5 or max(Point(q).distance(water.boundary) for q in (s.coords[0], s.coords[-1])) > 0.5:
+                    continue
+                a, b = s.coords[0], s.coords[-1]
+                m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                if near is not None and not near.contains(Point(m)) or any(math.dist(m, q) < 13 for q in done):
+                    continue
+                L, brg = math.dist(a, b) + 5, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+                g = rect(*m, L, w, brg)
+                if any(g.intersects(t) for t in self.taken):
+                    continue
+                k += 1
+                done.append(m)
+                self.mark(f'Bridge {k}', m, brg, [dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, spans=1, y=kw.get('y', 2.6), low=0.3, pier=3.6, spring=-0.9, thick=0.45, parapet=kw.get('parapet', 0.8), foot=2)], 3, c=c, outline=g, on='low')
+        return k
 
     def osm_water(self, subtypes=('ocean', 'river', 'lake', 'canal', 'water', 'bay'), min_area=400):
         fr = self.frame
@@ -405,6 +455,18 @@ def colonnade(a0, b0, a1, b1, y1, n, c, r=0.45, y0=0.0, beam=0.9):
     return dict(t='cols', a0=a0, b0=b0, a1=a1, b1=b1, y0=y0, y1=y1, n=n, r=r, beam=beam, c=c)
 
 
+def church(L, W, h, c, rc, tower=None, aisle=0.0, apse=True, front=1, win=None, rise=None):
+    """A parish church L long and W wide over all, its front at +a; tower: (height, side, kind, share of L from the middle)."""
+    ai = aisle or W * 0.24
+    parts = basilica(L - (W * 0.3 if apse else 0), W - 2 * ai, h, ai, c, rc, win or dict(w=1.1, h=2.6, step=6, y=h - 3.6, shape='pointed'), apse, front, rise=rise)
+    if tower:
+        th, tb, kind, ta = tower
+        s = min(8.5, max(5, W * 0.24))
+        a, b = L * ta * front, tb * (W / 2 + s / 2)
+        parts.append(dict(t='box', a=a, b=b, la=s, lb=s, y0=0, y1=th, c=c, win=dict(w=1.2, h=3.4, step=s * 0.36, y=[th - 5]), **({'roof': 'pyramid', 'rise': s * (1.6 if kind == 'spire' else 0.45), 'rc': c if kind == 'spire' else rc, 'over': 0.2} if kind != 'flat' else {'merlon': 'square'})))
+    return parts
+
+
 def temple(L, W, h, c, rc, base=2.0, n=(6, 11), r=0.7):
     """A columned temple on steps, its front at +a."""
     a, b = L / 2 - r * 1.5, W / 2 - r * 1.5
@@ -414,3 +476,39 @@ def temple(L, W, h, c, rc, base=2.0, n=(6, 11), r=0.7):
             colonnade(a, -b, a, b, t, n[0], c, r, base), colonnade(-a, -b, -a, b, t, n[0], c, r, base),
             colonnade(-a, -b, a, -b, t, n[1], c, r, base), colonnade(-a, b, a, b, t, n[1], c, r, base),
             dict(t='box', la=L, lb=W, y0=t + 0.9, y1=t + 1.7, c=c, roof='gable', rise=W * 0.17, rc=rc, over=0.4)]
+
+
+def court_palace(L, W, h, nx, ny, t=14, c=None, merlon='step', win=None, a=0.0, b=0.0, **kw):
+    """A palace of nx by ny open courts: wings t deep round and between them, L along a and W along b."""
+    k = dict(y0=0, y1=h, merlon=merlon, **({'c': c} if c else {}), **({'win': win} if win else {}), **kw)
+    out = [dict(t='box', a=round(a - L / 2 + t / 2 + (L - t) * i / nx, 2), b=b, la=t, lb=W, **k) for i in range(nx + 1)]
+    ca = (L - t) / nx - t
+    for i in range(nx):
+        for j in range(ny + 1):
+            out.append(dict(t='box', a=round(a - L / 2 + t + ca / 2 + (L - t) * i / nx, 2), b=round(b - W / 2 + t / 2 + (W - t) * j / ny, 2), la=round(ca, 2), lb=t, **k))
+    return out
+
+
+def portico(L, side, c, rc, deep=5.0, h=5.6, step=3.6, r=0.42):
+    """A covered walk L long on a street side: columns towards the street (side 1: they stand at -b), a tiled lean-to roof."""
+    n = max(2, round(L / step))
+    s = side
+    return [colonnade(-L / 2, -s * (deep / 2 - 0.6), L / 2, -s * (deep / 2 - 0.6), h, n, c, r, 0.0, 0.7),
+            dict(t='box', la=L, lb=deep, turn=0 if s > 0 else 180, y0=h + 0.7, y1=h + 0.95, c=c, roof='lean', rise=1.7, rc=rc, over=0.35)]
+
+
+def _wall_line(self, name, ln, h, w, tower=None, merlon='big', seg=170, c=None, **kw):
+    """A town wall along a line, in stretches short enough to stand on their own ground."""
+    for li, l in enumerate(lines(ln, 12)):
+        l = l.simplify(1.2)
+        n = max(1, round(l.length / seg))
+        from shapely.ops import substring
+        for k in range(n):
+            s = substring(l, l.length * k / n, l.length * (k + 1) / n)
+            x, y = s.interpolate(0.5, normalized=True).coords[0]
+            pts = [[round(q - y, 2), round(p - x, 2)] for p, q in s.coords]
+            self.mark(f'{name} {li + 1}-{k + 1}', (x, y), 0, [dict(t='wall', pts=pts, h=h, w=w, merlon=merlon, **({'tower': tower} if tower else {}), **kw)], h, c=c, on='low',
+                      outline=s.buffer(max(w, (tower or {}).get('size', 0)) / 2 + 0.5, cap_style=2, join_style=2))
+
+
+City.wall_line = _wall_line

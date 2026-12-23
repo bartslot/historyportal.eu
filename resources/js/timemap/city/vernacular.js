@@ -395,10 +395,10 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   }
   if (X.funnel && plan && !lot.back) {
     // the flared chimney pot of Venice: a shaft on the wall top and an upturned cone
-    const u = 0.12 + spot[0] * 0.76, v = 0.12, y1 = top + ridgeUp * 0.35 + 2.2, p = at(u, v);
-    hut(u, v, 0.55, 0.55, roofBase, y1, wall);
+    const u = 0.12 + spot[0] * 0.76, v = 0.12, y1 = top + ridgeUp * 0.35 + 1.5, p = at(u, v);
+    hut(u, v, 0.5, 0.5, roofBase, y1, wall);
     const N = near ? 8 : 5, lo = [], hi = [];
-    for (let q = 0; q < N; q++) { const f = (q / N) * 2 * Math.PI; lo.push([p[0] + Math.cos(f) * 0.4, y1, p[1] + Math.sin(f) * 0.4]); hi.push([p[0] + Math.cos(f) * 0.95, y1 + 1.3, p[1] + Math.sin(f) * 0.95]); }
+    for (let q = 0; q < N; q++) { const f = (q / N) * 2 * Math.PI; lo.push([p[0] + Math.cos(f) * 0.32, y1, p[1] + Math.sin(f) * 0.32]); hi.push([p[0] + Math.cos(f) * 0.62, y1 + 0.95, p[1] + Math.sin(f) * 0.62]); }
     for (let q = 0; q < N; q++) { const q2 = (q + 1) % N; S.quad(lo[q], lo[q2], hi[q2], hi[q], [lo[q][0] + lo[q2][0] - 2 * p[0], -0.1, lo[q][2] + lo[q2][2] - 2 * p[1]], wall, q % 2 ? 0.2 : 0); if (near || q % 2 === 0) S.ink(lo[q], hi[q], 'fine'); }
     S.fan(hi, UP, LINE, 0.6); S.loop(hi, 'side'); S.loop(lo, 'fine');
     features.push('chimney');

@@ -24,6 +24,133 @@
    "accuracy": "Whole building as finished under Titus (opened 80 AD): four storeys, 188 x 156 m, 48 m high. Shown from 80 AD on, in every later year too, as Rome's icon (Bart 2026-12-19: Rome is always shown). The outer ring on the south side fell in the 1349 earthquake, so after 1349 this intact model is not right: a ruin model is still to find."
   },
   {
+   "id": "babylon-etemenanki",
+   "name": "The Tower of Babylon",
+   "lng": 44.4211,
+   "lat": 32.5364,
+   "bearing": -4.0,
+   "length_m": 100,
+   "from": -600,
+   "to": -480,
+   "city_look": {
+    "parts": [
+     {
+      "t": "box",
+      "la": 91.5,
+      "lb": 91.5,
+      "y0": 0,
+      "y1": 33,
+      "c": "#f3d9b0",
+      "pilasters": {
+       "step": 15,
+       "w": 6.0,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 78,
+      "lb": 78,
+      "y0": 33,
+      "y1": 51,
+      "c": "#f8e6c8",
+      "pilasters": {
+       "step": 15,
+       "w": 6.0,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 60,
+      "lb": 60,
+      "y0": 51,
+      "y1": 57,
+      "c": "#f3d9b0",
+      "pilasters": {
+       "step": 8.5,
+       "w": 3.4000000000000004,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 51,
+      "lb": 51,
+      "y0": 57,
+      "y1": 63,
+      "c": "#f8e6c8",
+      "pilasters": {
+       "step": 8.5,
+       "w": 3.4000000000000004,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 42,
+      "lb": 42,
+      "y0": 63,
+      "y1": 69,
+      "c": "#f3d9b0",
+      "pilasters": {
+       "step": 8.5,
+       "w": 3.4000000000000004,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 33,
+      "lb": 33,
+      "y0": 69,
+      "y1": 75,
+      "c": "#f8e6c8",
+      "pilasters": {
+       "step": 8.5,
+       "w": 3.4000000000000004,
+       "d": 0.9
+      }
+     },
+     {
+      "t": "box",
+      "la": 25,
+      "lb": 22,
+      "y0": 75,
+      "y1": 91,
+      "c": "#5b93c4",
+      "merlon": "step",
+      "pilasters": {
+       "step": 5,
+       "w": 1.6,
+       "d": 0.6
+      },
+      "win": {
+       "w": 3,
+       "h": 8,
+       "step": 30,
+       "y": 75.2,
+       "shape": "rect",
+       "c": "#5c4a3c"
+      }
+     }
+    ],
+    "heightScale": 1.25,
+    "c": "#f3d9b0"
+   },
+   "accuracy": "Etemenanki after the Esagila tablet; its height is argued over.",
+   "view": {
+    "center": [
+     44.4160292,
+     32.5349386
+    ],
+    "zoom": 18.95,
+    "pitch": 79,
+    "bearing": 77
+   },
+   "city": "babylon"
+  },
+  {
    "id": "baghdad-round-city",
    "name": "Round City of Baghdad",
    "lng": 44.335,
@@ -153,6 +280,896 @@
     "bearing": 52
    },
    "city": "baghdad"
+  },
+  {
+   "id": "constantinople-hagia-sophia",
+   "name": "Hagia Sophia",
+   "lng": 28.98,
+   "lat": 41.00852,
+   "bearing": 123,
+   "length_m": 80,
+   "from": 537,
+   "to": null,
+   "city_look": {
+    "parts": [
+     {
+      "t": "box",
+      "la": 74,
+      "lb": 70,
+      "y0": 0,
+      "y1": 21,
+      "c": "#f8ead2",
+      "rc": "#a8bccb",
+      "win": {
+       "w": 1.8,
+       "h": 3.6,
+       "step": 4.6,
+       "y": [
+        6,
+        14
+       ],
+       "shape": "round"
+      }
+     },
+     {
+      "t": "box",
+      "a": 0,
+      "la": 70,
+      "lb": 34,
+      "y0": 21,
+      "y1": 27,
+      "c": "#f8ead2",
+      "rc": "#a8bccb",
+      "win": {
+       "w": 1.6,
+       "h": 2.8,
+       "step": 5,
+       "y": 22.4
+      }
+     },
+     {
+      "t": "box",
+      "la": 40,
+      "lb": 40,
+      "y0": 21,
+      "y1": 41,
+      "c": "#fdf4e3",
+      "rc": "#a8bccb",
+      "faces": [
+       1,
+       3
+      ],
+      "win": {
+       "w": 2,
+       "h": 3.4,
+       "step": 5,
+       "y": [
+        27,
+        33
+       ]
+      }
+     },
+     {
+      "t": "dome",
+      "a": 17,
+      "r": 16.4,
+      "y0": 25,
+      "h": 14.5,
+      "n": 16,
+      "m": 5,
+      "half": 180,
+      "ribs": 5,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "dome",
+      "a": -17,
+      "r": 16.4,
+      "y0": 25,
+      "h": 14.5,
+      "n": 16,
+      "m": 5,
+      "half": 0,
+      "ribs": 5,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "cyl",
+      "r": 17.6,
+      "n": 20,
+      "y0": 41,
+      "y1": 45.4,
+      "c": "#fdf4e3",
+      "win": {
+       "w": 1.5,
+       "h": 3,
+       "step": 9,
+       "y": 41.7
+      }
+     },
+     {
+      "t": "dome",
+      "r": 17,
+      "y0": 45.4,
+      "h": 11.2,
+      "n": 20,
+      "m": 6,
+      "ribs": 10,
+      "c": "#a8bccb",
+      "finial": 3
+     },
+     {
+      "t": "box",
+      "a": -15.5,
+      "b": -27,
+      "la": 7,
+      "lb": 15,
+      "y0": 21,
+      "y1": 34,
+      "c": "#f8ead2",
+      "roof": "gableb",
+      "rise": 2.6,
+      "rc": "#a8bccb",
+      "over": 0.2
+     },
+     {
+      "t": "dome",
+      "a": -28,
+      "b": -13,
+      "r": 8,
+      "y0": 21,
+      "h": 8,
+      "n": 12,
+      "m": 4,
+      "ribs": 4,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "box",
+      "a": -15.5,
+      "b": 27,
+      "la": 7,
+      "lb": 15,
+      "y0": 21,
+      "y1": 34,
+      "c": "#f8ead2",
+      "roof": "gableb",
+      "rise": 2.6,
+      "rc": "#a8bccb",
+      "over": 0.2
+     },
+     {
+      "t": "dome",
+      "a": -28,
+      "b": 13,
+      "r": 8,
+      "y0": 21,
+      "h": 8,
+      "n": 12,
+      "m": 4,
+      "ribs": 4,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "box",
+      "a": 15.5,
+      "b": -27,
+      "la": 7,
+      "lb": 15,
+      "y0": 21,
+      "y1": 34,
+      "c": "#f8ead2",
+      "roof": "gableb",
+      "rise": 2.6,
+      "rc": "#a8bccb",
+      "over": 0.2
+     },
+     {
+      "t": "dome",
+      "a": 28,
+      "b": -13,
+      "r": 8,
+      "y0": 21,
+      "h": 8,
+      "n": 12,
+      "m": 4,
+      "ribs": 4,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "box",
+      "a": 15.5,
+      "b": 27,
+      "la": 7,
+      "lb": 15,
+      "y0": 21,
+      "y1": 34,
+      "c": "#f8ead2",
+      "roof": "gableb",
+      "rise": 2.6,
+      "rc": "#a8bccb",
+      "over": 0.2
+     },
+     {
+      "t": "dome",
+      "a": 28,
+      "b": 13,
+      "r": 8,
+      "y0": 21,
+      "h": 8,
+      "n": 12,
+      "m": 4,
+      "ribs": 4,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "cyl",
+      "a": 37,
+      "r": 7.5,
+      "n": 10,
+      "y0": 0,
+      "y1": 21,
+      "c": "#f8ead2",
+      "win": {
+       "w": 1.6,
+       "h": 4,
+       "step": 9,
+       "y": [
+        8,
+        14
+       ]
+      }
+     },
+     {
+      "t": "dome",
+      "a": 36,
+      "r": 7.5,
+      "y0": 21,
+      "h": 6.5,
+      "n": 12,
+      "m": 4,
+      "half": 180,
+      "ribs": 4,
+      "c": "#a8bccb"
+     },
+     {
+      "t": "box",
+      "a": -43,
+      "la": 13,
+      "lb": 66,
+      "y0": 0,
+      "y1": 14,
+      "c": "#f8ead2",
+      "roof": "gableb",
+      "rise": 3,
+      "rc": "#a8bccb",
+      "over": 0.3,
+      "win": {
+       "w": 2,
+       "h": 4,
+       "step": 6,
+       "y": [
+        1,
+        8
+       ]
+      }
+     }
+    ],
+    "heightScale": 1.25,
+    "c": "#f8ead2"
+   },
+   "accuracy": "",
+   "view": {
+    "center": [
+     28.9767961,
+     41.0081634
+    ],
+    "zoom": 19.35,
+    "pitch": 78.5,
+    "bearing": 95.4
+   },
+   "city": "constantinople"
+  },
+  {
+   "id": "florence-duomo",
+   "name": "The dome of Florence",
+   "lng": 11.256501,
+   "lat": 43.7731235,
+   "bearing": 91.5,
+   "length_m": 153,
+   "from": 1471,
+   "to": null,
+   "city_look": {
+    "parts": [
+     {
+      "t": "box",
+      "a": -33,
+      "la": 86,
+      "lb": 20,
+      "y0": 0,
+      "y1": 41,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "roof": "gable",
+      "rise": 4.5,
+      "rc": "#d98d66",
+      "win": {
+       "w": 3.4,
+       "h": 3.4,
+       "step": 19,
+       "y": 33,
+       "c": "#8a7a6c"
+      }
+     },
+     {
+      "t": "box",
+      "a": -33,
+      "b": 16,
+      "la": 86,
+      "lb": 12,
+      "turn": 0,
+      "y0": 0,
+      "y1": 26,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "rc": "#d98d66",
+      "win": {
+       "w": 2.2,
+       "h": 9,
+       "step": 17,
+       "y": 12,
+       "shape": "pointed",
+       "frame": "#b9c9b4"
+      }
+     },
+     {
+      "t": "box",
+      "a": -33,
+      "b": -16,
+      "la": 86,
+      "lb": 12,
+      "y0": 0,
+      "y1": 26,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "rc": "#d98d66",
+      "win": {
+       "w": 2.2,
+       "h": 9,
+       "step": 17,
+       "y": 12,
+       "shape": "pointed",
+       "frame": "#b9c9b4"
+      }
+     },
+     {
+      "t": "box",
+      "a": -76.6,
+      "la": 1.6,
+      "lb": 43,
+      "y0": 0,
+      "y1": 27,
+      "c": "#dfbf92",
+      "win": [
+       {
+        "w": 4,
+        "h": 8,
+        "step": 14,
+        "y": 0.1,
+        "shape": "pointed",
+        "c": "#7a5c44"
+       }
+      ]
+     },
+     {
+      "t": "box",
+      "a": -76.6,
+      "la": 1.6,
+      "lb": 20.6,
+      "y0": 27,
+      "y1": 42,
+      "c": "#dfbf92",
+      "win": {
+       "w": 5,
+       "h": 5,
+       "step": 20,
+       "y": 32
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "r": 29,
+      "n": 8,
+      "y0": 0,
+      "y1": 40,
+      "c": "#fbf5ea"
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "r": 27.4,
+      "n": 8,
+      "y0": 40,
+      "y1": 55,
+      "c": "#fbf5ea",
+      "win": {
+       "w": 5.4,
+       "h": 5.4,
+       "step": 30,
+       "y": 45.5,
+       "c": "#8a7a6c",
+       "frame": "#b9c9b4",
+       "fw": 0.8
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "r": 28.6,
+      "n": 8,
+      "y0": 55,
+      "y1": 56.4,
+      "c": "#dfbf92"
+     },
+     {
+      "t": "dome",
+      "a": 46,
+      "r": 27.6,
+      "y0": 56.4,
+      "h": 34,
+      "n": 8,
+      "m": 7,
+      "turn": 22.5,
+      "shape": "pointed",
+      "ribs": 8,
+      "ribc": "#fbf5ea",
+      "ribw": 1.7,
+      "c": "#d98d66"
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "r": 4.6,
+      "n": 8,
+      "y0": 88.4,
+      "y1": 101,
+      "c": "#fbf5ea",
+      "win": {
+       "w": 1.2,
+       "h": 7,
+       "step": 9,
+       "y": 91
+      }
+     },
+     {
+      "t": "cone",
+      "a": 46,
+      "r": 4.8,
+      "y0": 101,
+      "h": 9,
+      "n": 8,
+      "c": "#fbf5ea"
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "r": 1.1,
+      "n": 8,
+      "y0": 109.6,
+      "y1": 111.8,
+      "c": "#e3b95a"
+     },
+     {
+      "t": "cyl",
+      "a": 73,
+      "b": 0,
+      "r": 17,
+      "n": 10,
+      "y0": 0,
+      "y1": 23,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "win": {
+       "w": 1.8,
+       "h": 8,
+       "step": 14,
+       "y": 9,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 69.0,
+      "b": 0.0,
+      "r": 11.5,
+      "n": 10,
+      "y0": 23,
+      "y1": 34,
+      "c": "#fbf5ea",
+      "win": {
+       "w": 2,
+       "h": 2,
+       "step": 12,
+       "y": 28
+      }
+     },
+     {
+      "t": "dome",
+      "a": 69,
+      "b": 0.0,
+      "r": 11.8,
+      "y0": 34,
+      "h": 9,
+      "n": 10,
+      "m": 4,
+      "ribs": 5,
+      "c": "#d98d66"
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "b": 27,
+      "r": 17,
+      "n": 10,
+      "y0": 0,
+      "y1": 23,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "win": {
+       "w": 1.8,
+       "h": 8,
+       "step": 14,
+       "y": 9,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 46.0,
+      "b": 23.22,
+      "r": 11.5,
+      "n": 10,
+      "y0": 23,
+      "y1": 34,
+      "c": "#fbf5ea",
+      "win": {
+       "w": 2,
+       "h": 2,
+       "step": 12,
+       "y": 28
+      }
+     },
+     {
+      "t": "dome",
+      "a": 46,
+      "b": 23.22,
+      "r": 11.8,
+      "y0": 34,
+      "h": 9,
+      "n": 10,
+      "m": 4,
+      "ribs": 5,
+      "c": "#d98d66"
+     },
+     {
+      "t": "cyl",
+      "a": 46,
+      "b": -27,
+      "r": 17,
+      "n": 10,
+      "y0": 0,
+      "y1": 23,
+      "c": "#fbf5ea",
+      "bands": {
+       "step": 5.2,
+       "h": 0.8,
+       "c": "#b9c9b4"
+      },
+      "win": {
+       "w": 1.8,
+       "h": 8,
+       "step": 14,
+       "y": 9,
+       "shape": "pointed"
+      }
+     },
+     {
+      "t": "cyl",
+      "a": 46.0,
+      "b": -23.22,
+      "r": 11.5,
+      "n": 10,
+      "y0": 23,
+      "y1": 34,
+      "c": "#fbf5ea",
+      "win": {
+       "w": 2,
+       "h": 2,
+       "step": 12,
+       "y": 28
+      }
+     },
+     {
+      "t": "dome",
+      "a": 46,
+      "b": -23.22,
+      "r": 11.8,
+      "y0": 34,
+      "h": 9,
+      "n": 10,
+      "m": 4,
+      "ribs": 5,
+      "c": "#d98d66"
+     }
+    ],
+    "heightScale": 1.0,
+    "c": "#fbf5ea"
+   },
+   "accuracy": "",
+   "view": {
+    "center": [
+     11.2527666,
+     43.7679007
+    ],
+    "zoom": 18.85,
+    "pitch": 78,
+    "bearing": 31
+   },
+   "city": "florence"
+  },
+  {
+   "id": "venice-rialto",
+   "name": "The wooden Rialto bridge",
+   "lng": 12.33599,
+   "lat": 45.43802,
+   "bearing": -55.53709932171256,
+   "length_m": 64.52942224933241,
+   "from": 1444,
+   "to": 1524,
+   "city_look": {
+    "parts": [
+     {
+      "t": "bridge",
+      "a0": -32.264711124666206,
+      "b0": 0,
+      "a1": 32.264711124666206,
+      "b1": 0,
+      "w": 17,
+      "y": 8.2,
+      "low": 1.2,
+      "hump": 0.75,
+      "spans": 9,
+      "pier": 0.9,
+      "foot": 3,
+      "parapet": 0.9,
+      "thick": 0.5,
+      "shape": "beam",
+      "c": "#c39a6b",
+      "road": "#d9b98d",
+      "houses": {
+       "wide": 3.5,
+       "deep": 4.6,
+       "h": 3.3,
+       "from_": 3,
+       "gap": 13,
+       "c": [
+        "#d9b48a",
+        "#cfa679",
+        "#e2c29b"
+       ],
+       "roof": "gable",
+       "rise": 1.2,
+       "rc": "#b98764",
+       "rows": [
+        0.7
+       ],
+       "shape": "rect"
+      }
+     },
+     {
+      "t": "box",
+      "a": -5.6,
+      "b": -7.6,
+      "la": 0.7,
+      "lb": 0.7,
+      "y0": 6,
+      "y1": 15.5,
+      "c": "#a97f55"
+     },
+     {
+      "t": "box",
+      "a": -5.6,
+      "b": 7.6,
+      "la": 0.7,
+      "lb": 0.7,
+      "y0": 6,
+      "y1": 15.5,
+      "c": "#a97f55"
+     },
+     {
+      "t": "box",
+      "a": -5.6,
+      "la": 0.7,
+      "lb": 16,
+      "y0": 15,
+      "y1": 15.7,
+      "c": "#a97f55"
+     },
+     {
+      "t": "rope",
+      "a0": -5.6,
+      "b0": -7.6,
+      "y0": 15.5,
+      "a1": -0.33599999999999997,
+      "b1": -7.6,
+      "y1": 8.8
+     },
+     {
+      "t": "rope",
+      "a0": -5.6,
+      "b0": 7.6,
+      "y0": 15.5,
+      "a1": -0.33599999999999997,
+      "b1": 7.6,
+      "y1": 8.8
+     },
+     {
+      "t": "box",
+      "a": 5.6,
+      "b": -7.6,
+      "la": 0.7,
+      "lb": 0.7,
+      "y0": 6,
+      "y1": 15.5,
+      "c": "#a97f55"
+     },
+     {
+      "t": "box",
+      "a": 5.6,
+      "b": 7.6,
+      "la": 0.7,
+      "lb": 0.7,
+      "y0": 6,
+      "y1": 15.5,
+      "c": "#a97f55"
+     },
+     {
+      "t": "box",
+      "a": 5.6,
+      "la": 0.7,
+      "lb": 16,
+      "y0": 15,
+      "y1": 15.7,
+      "c": "#a97f55"
+     },
+     {
+      "t": "rope",
+      "a0": 5.6,
+      "b0": -7.6,
+      "y0": 15.5,
+      "a1": 0.33599999999999997,
+      "b1": -7.6,
+      "y1": 8.8
+     },
+     {
+      "t": "rope",
+      "a0": 5.6,
+      "b0": 7.6,
+      "y0": 15.5,
+      "a1": 0.33599999999999997,
+      "b1": 7.6,
+      "y1": 8.8
+     }
+    ],
+    "heightScale": 1.4,
+    "c": "#c39a6b"
+   },
+   "accuracy": "After Jacopo de' Barbari (1500) and Vittore Carpaccio (about 1496).",
+   "view": {
+    "center": [
+     12.33604,
+     45.43866
+    ],
+    "zoom": 19.3,
+    "pitch": 77,
+    "bearing": 183.2
+   },
+   "city": "venice"
+  },
+  {
+   "id": "venice-san-marco",
+   "name": "Saint Mark's",
+   "lng": 12.3390429,
+   "lat": 45.4340388,
+   "bearing": 162,
+   "length_m": 14,
+   "from": 1489,
+   "to": 1511,
+   "city_look": {
+    "parts": [
+     {
+      "t": "box",
+      "la": 12.8,
+      "lb": 12.8,
+      "y0": 0,
+      "y1": 50,
+      "c": "#eab496",
+      "pilasters": {
+       "step": 3.2,
+       "w": 0.9,
+       "d": 0.35
+      }
+     },
+     {
+      "t": "box",
+      "la": 13.8,
+      "lb": 13.8,
+      "y0": 50,
+      "y1": 51,
+      "c": "#fbf3e4"
+     },
+     {
+      "t": "box",
+      "la": 12.6,
+      "lb": 12.6,
+      "y0": 51,
+      "y1": 58.5,
+      "c": "#fbf3e4",
+      "win": {
+       "w": 1.7,
+       "h": 5,
+       "step": 2.6,
+       "y": 52
+      }
+     },
+     {
+      "t": "box",
+      "la": 13.6,
+      "lb": 13.6,
+      "y0": 58.5,
+      "y1": 59.3,
+      "c": "#fbf3e4",
+      "roof": "pyramid",
+      "rise": 5,
+      "rc": "#dd8f6c",
+      "over": 0.4
+     }
+    ],
+    "heightScale": 1.0,
+    "c": "#eab496"
+   },
+   "view": {
+    "center": [
+     12.3395,
+     45.43345
+    ],
+    "zoom": 18.4,
+    "pitch": 68,
+    "bearing": 5
+   },
+   "accuracy": "The campanile with the low roof it had between 1489 and 1513.",
+   "city": "venice"
   }
  ],
  "_note_cities": "Close-up packs per city: real elevation (terrain, Terrarium-encoded webp PMTiles from Mapzen Terrain Tiles on AWS) and the city's water (rivers as lines, river banks, lakes; OpenStreetMap via Overture 2026-12-16). Built by scripts/build-city-pack.py. Water is today's course: the Tiber's embankments date from 1876-1926.",
@@ -180,6 +1197,31 @@
    "reference": "/map-cities/rome/reference.json"
   },
   {
+   "id": "babylon",
+   "name": "Babylon",
+   "year": -570,
+   "bbox": [
+    44.3971,
+    32.5174,
+    44.4451,
+    32.5554
+   ],
+   "terrain": "/map-cities/babylon/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/babylon/water.geojson",
+   "plan": "/map-cities/babylon/plan.json",
+   "view": {
+    "center": [
+     44.4160292,
+     32.5349386
+    ],
+    "zoom": 18.95,
+    "pitch": 79,
+    "bearing": 77
+   },
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+  },
+  {
    "id": "baghdad",
    "name": "Baghdad",
    "year": 800,
@@ -202,6 +1244,271 @@
     "pitch": 77.5,
     "bearing": 52
    },
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+  },
+  {
+   "id": "constantinople",
+   "name": "Constantinople",
+   "year": 565,
+   "bbox": [
+    28.9565,
+    40.9918,
+    28.9985,
+    41.0248
+   ],
+   "terrain": "/map-cities/constantinople/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/constantinople/water.geojson",
+   "plan": "/map-cities/constantinople/plan.json",
+   "view": {
+    "center": [
+     28.9767961,
+     41.0081634
+    ],
+    "zoom": 19.35,
+    "pitch": 78.5,
+    "bearing": 95.4
+   },
+   "ships": [
+    {
+     "model": "dromon",
+     "at": [
+      28.9814284,
+      41.002512
+     ],
+     "bearing": 215
+    },
+    {
+     "model": "dromon",
+     "at": [
+      28.9841664,
+      41.0053156
+     ],
+     "bearing": 30
+    },
+    {
+     "model": "dromon",
+     "at": [
+      28.974643,
+      41.0005224
+     ],
+     "bearing": 262
+    },
+    {
+     "model": "dromon",
+     "at": [
+      28.9851187,
+      41.0120984
+     ],
+     "bearing": 340
+    },
+    {
+     "model": "dromon",
+     "at": [
+      28.9790476,
+      41.0164393
+     ],
+     "bearing": 300
+    }
+   ],
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+  },
+  {
+   "id": "florence",
+   "name": "Florence",
+   "year": 1480,
+   "bbox": [
+    11.234,
+    43.7551,
+    11.276,
+    43.7861
+   ],
+   "terrain": "/map-cities/florence/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/florence/water.geojson",
+   "plan": "/map-cities/florence/plan.json",
+   "view": {
+    "center": [
+     11.2527666,
+     43.7679007
+    ],
+    "zoom": 18.85,
+    "pitch": 78,
+    "bearing": 31
+   },
+   "ships": [
+    {
+     "model": "river-boat",
+     "at": [
+      11.2523436,
+      43.768154
+     ],
+     "bearing": 295
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      11.2539608,
+      43.7675933
+     ],
+     "bearing": 300
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      11.2513484,
+      43.7684976
+     ],
+     "bearing": 120
+    }
+   ],
+   "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
+  },
+  {
+   "id": "venice",
+   "name": "Venice",
+   "year": 1500,
+   "bbox": [
+    12.3158,
+    45.4216,
+    12.3578,
+    45.4506
+   ],
+   "terrain": "/map-cities/venice/terrain.pmtiles",
+   "terrain_maxzoom": 14,
+   "water": "/map-cities/venice/water.geojson",
+   "plan": "/map-cities/venice/plan.json",
+   "view": {
+    "center": [
+     12.33604,
+     45.43866
+    ],
+    "zoom": 19.3,
+    "pitch": 77,
+    "bearing": 183.2
+   },
+   "ships": [
+    {
+     "model": "gondola",
+     "at": [
+      12.33612,
+      45.43838
+     ],
+     "bearing": 150
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.33592,
+      45.43862
+     ],
+     "bearing": 330
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.33622,
+      45.43872
+     ],
+     "bearing": 160
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3357,
+      45.43905
+     ],
+     "bearing": 140
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3356,
+      45.4377
+     ],
+     "bearing": 215
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3352,
+      45.43725
+     ],
+     "bearing": 35
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3349,
+      45.4369
+     ],
+     "bearing": 210
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.33975,
+      45.43285
+     ],
+     "bearing": 80
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3404,
+      45.4329
+     ],
+     "bearing": 75
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3393,
+      45.43268
+     ],
+     "bearing": 260
+    },
+    {
+     "model": "gondola",
+     "at": [
+      12.3411,
+      45.433
+     ],
+     "bearing": 60
+    },
+    {
+     "model": "galley-lateen",
+     "at": [
+      12.3404,
+      45.43215
+     ],
+     "bearing": 70
+    },
+    {
+     "model": "galley-lateen",
+     "at": [
+      12.3428,
+      45.4317
+     ],
+     "bearing": 285
+    },
+    {
+     "model": "galley-lateen",
+     "at": [
+      12.338,
+      45.4317
+     ],
+     "bearing": 250
+    },
+    {
+     "model": "galley-lateen",
+     "at": [
+      12.3456,
+      45.4322
+     ],
+     "bearing": 95
+    }
+   ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)"
   }
  ]

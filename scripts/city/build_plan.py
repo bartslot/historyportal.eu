@@ -615,7 +615,7 @@ def main():
     fc, proj = load(src)
     SRC_PATH[:] = [src]
     seed = a.seed if a.seed is not None else int(fc.get('seed', 7))
-    cg.LOT_SCALE[:] = fc.get('lot_scale') or [1.0, 1.0]
+    cg.LOT_SCALE[:] = ((fc.get('lot_scale') or []) + [1.0, 1.0, 1.0][len(fc.get('lot_scale') or []):])
     b = build(fc, proj, seed)
     if fc.get('trees'):
         species_mix(b['trees'], fc['trees'], seed)
