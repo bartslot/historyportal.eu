@@ -44,6 +44,8 @@ export function* fieldsSteps(data, { garden, dirt, yard, green = 0.55 } = {}) {
         const ring = [];
         for (let t = 0; t <= 4; t++) ring.push(geo(-0.49 + (0.98 * t) / 4, v0 + g));
         for (let t = 4; t >= 0; t--) ring.push(geo(-0.49 + (0.98 * t) / 4, v1 - g));
+        // a plot that would run in among the houses of the town's edge is left out
+        if (ring.some(([lng, lat]) => field.at((lng - ox) * kx, -(lat - oy) * ky) < 6)) { v0 = v1; continue; }
         const line = (pts, kind) => features.push({ type: 'Feature', properties: { k: kind }, geometry: { type: 'LineString', coordinates: pts } });
         features.push({ type: 'Feature', properties: { c: tones[Math.floor(r * tones.length)] }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
         if (r > 0.25) line(ring.slice(5), 'rim');

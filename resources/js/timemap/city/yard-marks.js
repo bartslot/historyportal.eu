@@ -48,8 +48,9 @@ function sheet(size) {
 /**
  * A yard's marks: patches of a darker, damper earth and of thin grass, each with the crisp darker rim of a wash that dried;
  * tufts of grass, small stones with their shaded side, a few loose strokes of the pen. Clear between them.
+ * green: how much grass, 0 where nothing grows.
  */
-export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc', yard = '#eadcbd') {
+export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc', yard = '#eadcbd', green = 1) {
   const { data, dab, line } = sheet(size), ink = rgb(INK), earth = lerp(rgb(dirt), [168, 118, 68], 0.42), pale = lerp(rgb(yard), [255, 251, 240], 0.75);
   const grass = lerp(rgb(garden), [140, 158, 84], 0.55), leaf = [112, 128, 62];
   const field = (u, v, k) => closing(u, v, 3, k) * 0.55 + closing(u, v, 7, k + 1) * 0.3 + closing(u, v, 17, k + 2) * 0.15;
@@ -64,8 +65,7 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
       wash(p, 0.55, pale, 0.62);
       wash(e, 0.50, earth, 0.36);
       wash(e, 0.60, earth, 0.26);
-      wash(g, 0.52, grass, 0.56);
-      wash(g, 0.62, grass, 0.42);
+      if (green > 0) { wash(g, 0.52, grass, 0.56 * green); wash(g, 0.62, grass, 0.42 * green); }
     }
   }
   let n = 0;
@@ -74,7 +74,7 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
   for (n = 0; n < 420; n++) {
     if (n % 15 === 14) yield;
     const x = r(1) * size, y = r(2) * size, g = G[Math.floor(y) * size + Math.floor(x)];
-    if (r(3) > (g > 0.52 ? 0.66 : 0.06)) continue;
+    if (r(3) > (g > 0.52 ? 0.66 : 0.06) * green) continue;
     const blades = 3 + Math.floor(r(4) * 4), H = 5 + 5.5 * r(5);
     for (let b = 0; b < blades; b++) {
       const a = (b / (blades - 1) - 0.5) * 1.7 + (hash(n, b, 77) - 0.5) * 0.3, h = H * (0.7 + 0.5 * hash(n, b, 78));

@@ -492,7 +492,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (data.yards && data.origin) {
     const ring = townRings(data, 2, 15)[1];
     map.addSource('m0-bare', { type: 'geojson', data: feature({ type: 'Polygon', coordinates: [ring] }) });
-    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard), { pixelRatio: 2 });
+    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
     map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-bare-marks');
   }
@@ -646,7 +646,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // wash as an artist would touch them in last (they were one flat beige, and in the shade a hatched grey)
   try {
     if (data.yards && map.getSource('m0-yards')) {
-      image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard), { pixelRatio: 2 });
+      image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
       for (const k of ['yards', 'rough']) {
         if (!map.getSource(`m0-${k}`)) continue;
         map.addLayer({ id: `m0-${k}-marks`, source: `m0-${k}`, type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before);

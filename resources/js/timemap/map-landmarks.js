@@ -322,7 +322,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const sky = () => {
       try {
         map.setSky({
-          'sky-color': LOOK.SKY, 'horizon-color': LOOK.SKY_HORIZON, 'fog-color': horizon.userData.haze ?? LOOK.FAR_GROUND,
+          'sky-color': LOOK.SKY, 'horizon-color': horizon.userData.haze ?? LOOK.SKY_HORIZON, 'fog-color': horizon.userData.haze ?? LOOK.FAR_GROUND,
           'sky-horizon-blend': 0.85, 'horizon-fog-blend': 0.75, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0,
         });
       } catch (_) { /* a style without sky support: the page background shows */ }
