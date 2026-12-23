@@ -34,3 +34,22 @@
 1. Build mostly one-storey houses around small open patios. Wrap rooms around two to four sides. Add occasional upper rooms [1, 2].
 2. Face lanes with long blank stretches of limewash. Use narrow doors and sparse small windows. Skip repeated shutter bays and open shopfronts [2, 12].
 3. Break roofs into short, shallow pitches draining toward patios. Mix in small terraces. Alternate concave clay channels with convex covers. Avoid broad flat Roman tile pans [1, 3, 13].
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Parallel mosque roofs, square minaret and white patio houses suggest caliphal Córdoba, but the river barely registers, the bridge is out of sight and repeated roof shapes lack the reference’s hand-drawn variety.
+
+## The five most important changes
+
+1. **Make the Guadalquivir and Roman bridge legible.** Only thin green strips of water show beyond the roofs, with no identifiable bridge arches. Give the river a continuous blue-green surface with pale ripples and low, planted banks. South of the mosque, carry a stone deck across successive arches on thick piers. Let riverside roofs hide the near approach while leaving several spans visible.
+2. **Vary the house plans and lower the skyline.** Many roofs form near-identical rings around tiny rectangular patios. Several tall, narrow towers rise among them. Generate mostly single-storey houses with rooms on two, three or four sides of different-sized courts. Replace repeated domestic towers with occasional second-storey rooms and small flat terraces.
+3. **Tighten the lanes.** Broad sandy gaps surround strips of large polygonal paving. Move adjoining house walls together, leaving roughly 2–2.5 m for side lanes and 3 m for main routes. Add short dead ends into blocks. Surface lanes edge to edge with compacted gravel, small stones and scattered potsherds.
+4. **Plant inside courtyard walls.** Prominent cypresses and round trees stand beside open paths, while visible house patios look bare. Move cypresses behind house walls and add branching citrus trees with visible orange fruit in larger patios. Keep the mosque court open with a few scattered palms and other trees.
+5. **Give roof tiles and walls more hand-drawn detail.** Rounded tiles show up close, but many middle-distance roofs become flat pink planes with heavy straight outlines. Carry alternating curved covers and troughs farther into the distance, using warm terracotta washes, dark scalloped eaves and fine, uneven ink lines. Add faint ochre mottling to white walls and soften distant outlines.
+
+## Already right: keep
+
+- Long parallel gables and a square minaret rising clear of the mosque roofline.
+- Whitewashed street walls with broad blank stretches and small, widely spaced openings.

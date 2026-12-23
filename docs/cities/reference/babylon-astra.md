@@ -34,3 +34,22 @@
 1. Build flat earth roofs over palm beams and reeds. Expose beam ends sparingly. Omit pitched red tiles.
 2. Wrap mostly single-storey rooms around open yards. Face doors inward. Skip street-level shop bays.
 3. Build thick mud-brick street walls with small stepped offsets along oblique lanes. Use dusty earth finishes, sparse doors and few windows. Omit shutters.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Blue-topped Etemenanki, low courtyard houses and the Euphrates establish Babylon, but repeated vertical seams, uniform roof outlines and sparse planting weaken the hand-drawn look.
+
+## The five most important changes
+
+1. **Redraw Etemenanki’s masonry.** Tall vertical strips divide the lower stages, and the blue shrine looks ribbed. Keep six receding platforms plus the shrine. Suppress mesh seams, draw fine staggered horizontal brick courses, and give the shrine deep blue glazed faces, a dark doorway and a narrow pale cornice.
+2. **Change where the ink falls.** Heavy overlapping brown lines trace nearby roofs while many wall faces look airbrushed. Draw each shared roof edge once with a slightly uneven, tapered stroke. Use finer broken lines for plaster chips, short diagonal hatching on shaded returns and a light paper grain across the scene.
+3. **Vary the street fronts.** Long straight façades show repeated vertical joints and evenly spaced rows of dark marks. Where lanes cross the brick grid obliquely, step wall footprints back in small increments. Keep broad stretches of blank plaster between occasional recessed doors with timber lintels. Group exposed beam ends along selected roof edges.
+4. **Rebuild palm crowns and riverbank planting.** Most riverside palms have thin trunks and small star-shaped crowns, with little low foliage. Thicken trunks, texture them with overlapping leaf scars and extend arching fronds with long, narrow leaflets. Break up the row with irregular clumps of low, branching tamarisk along both banks.
+5. **Detail the bridge.** The crossing reads as a smooth tan ramp with low solid edges. Add transverse timber boards and spaced posts joined by narrow rails. Shape the visible pier ends as upstream-pointing wedges with horizontal baked-brick courses. Keep the bridge road beside the tower, separate from the northbound Processional Way.
+
+## Already right: keep
+
+- Mostly single-storey houses with flat earth roofs around open courts and occasional upper rooms.
+- Etemenanki left of the bridge road behind the long, towered enclosure wall.

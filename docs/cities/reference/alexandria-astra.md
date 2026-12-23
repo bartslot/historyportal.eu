@@ -29,3 +29,22 @@
 1. Give most houses flat terraces with low parapets. Keep shallow terracotta pitches occasional and break up adjoining ridges.
 2. Build two-storey blocks around rectangular open courts. Add occasional third storey, visible stairs and columns along inner walls.
 3. Mix pale limestone courses with plain plaster. Use recessed windows, sparse shutters and occasional shop openings. Leave stretches of solid wall between entrances.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Pale houses, mixed roofs and a broad avenue fit Roman Alexandria, but the harbour fades into a beige strip, the porticoes dominate the street and the ink work loses definition.
+
+## The five most important changes
+
+1. **Separate the Pharos from the distant shore.** The pale tower and its low platform blend into a straight tan band across the horizon. Give the tower a rocky base at the island’s eastern tip, with open water beside it. Darken the outlines between the square shaft, octagonal middle and round lantern. Model a small beacon fire beneath the summit statue without enlarging either for visibility. Show only a distant stretch of the Heptastadion at far left, separate from the tower.
+2. **Break up the porticoes.** Long, nearly continuous runs of red tile flank both sides of the avenue. Limit each run to a few bays, leave gaps at side lanes and expose house entrances between runs. Give the columns distinct bases and capitals, with shaded recesses behind them.
+3. **Restore colour and texture to the harbour.** The water grades from pale grey to muted blue, and the ships carry stiff, rectangular sails. Carry turquoise out to the island, add short horizontal ripple strokes and retain the dark sail outlines while giving the canvas a curved, wind-filled profile.
+4. **Open up planted courtyards.** Small palm crowns barely clear the roofs, and a rounded green canopy on the right hides most of its branches. Cut rectangular courts into several house blocks. Raise date palms above the parapets on ringed trunks and spread sycamore fig foliage in separate clusters over visible forked branches.
+5. **Redraw the paving and masonry.** Irregular polygonal stones and wavy edge lines cover the avenue, while most walls are blank cream planes. Lay large rectangular slabs in staggered rows with straight kerbs. Use fine, broken ink lines for joints, light ochre washes on limestone and darker hatching inside window reveals.
+
+## Already right: keep
+
+- Broad, straight avenue ending at the waterfront, with the lighthouse off its axis.
+- Mostly low, pale houses mixing flat parapeted terraces with shallow terracotta roofs.

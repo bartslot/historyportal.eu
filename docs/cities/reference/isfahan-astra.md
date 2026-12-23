@@ -36,3 +36,22 @@
 1. Build mostly flat, mud-covered roofs. Step heights between neighbours, add low parapets and occasional shallow vaults. Skip pitched red tiles and projecting eaves.
 2. Wrap one or two storeys around open private courts. Face large windows and arches inward. Leave court openings clear in roof mesh.
 3. Give streets tall, mostly blank earthen walls with recessed timber doors and few small openings. Omit repeated shuttered windows and shop bays on homes.
+
+---
+
+# Round 3 preview against this reference
+
+Score: 6/10 — Landmark placement and sandy field identify Maidan-i Shah, but plain turquoise façades, repetitive rooftops and heavy roof outlines lose much of the reference’s architectural and penwork detail.
+
+## The five most important changes
+
+1. **Give the Shah Mosque depth and tilework.** The entrance reads as a flat cyan slab with a grey arch. Recess the pointed opening behind stepped arch bands, add blue-and-white geometric borders and carry patterned blue tiles onto the dome and four minaret shafts. Keep the entrance square to the field and turn the sanctuary behind it about 45° to the viewer’s right.
+2. **Clear the polo ground.** Rows of tents and tables extend well onto the sand. Move trading stalls under the perimeter arcades and into covered bazaar lanes. Leave the riding surface open from end to end.
+3. **Break up the roofscape.** Low, flat rectangular blocks repeat almost to the horizon. Group adjoining one- and two-storey mud-brick rooms around open courts, step the parapets between neighbours and scatter small barrel vaults and shallow domes among the flat roofs. Keep slotted wind towers rare.
+4. **Vary the tree silhouettes.** The square’s trees form near-identical round clumps on straight trunks. Give the planes forked trunks, spreading branches and irregular olive crowns of varying widths. Keep them beside the channels. Add a few tall, narrow poplars along garden walls beyond the arcades.
+5. **Adjust ink weight and shading.** Distant roof edges form thick dark stripes, while walls and hills have broad, smooth shading. Thin and fade roof strokes with distance, reserve dark ink for near contours and use fine diagonal hatching inside arches and under eaves. Apply a light, grainy watercolour wash across plaster, sand and hills.
+
+## Already right: keep
+
+- Single pale Lotfollah dome on the left, Ali Qapu’s projecting columned terrace on the right and two pairs of Shah Mosque minarets at the far end.
+- Long sandy rectangle with narrow water channels along both sides, free of lawns and a modern fountain.
