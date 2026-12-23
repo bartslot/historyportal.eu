@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { buildFabric } from './city-fabric.js';
-import { buildStreetScene, buildStreetSceneSteps } from './city/street-scene.js';
+import { buildStreetScene, buildStreetSceneSteps, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
@@ -689,12 +689,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     scene.add(st.group);
     return st.group;
   };
-  // Where "fly to" lands: the hero camera among the roofs if the plan has one, else the lesson's view.
+  // Where "fly to" lands: the plan's start view among the roofs if it has one (startView), else the lesson's view.
   const streetView = (lm) => {
     if (lm?.view) return lm.view;
     const c = CITIES.find((o) => lm && lm.lng > o.bbox[0] && lm.lng < o.bbox[2] && lm.lat > o.bbox[1] && lm.lat < o.bbox[3]);
     const st = c && streets.get(c.id);
-    return (st && st !== 'pending' && (st.data.views?.hero || st.data.view)) || c?.view || null;
+    return (st && st !== 'pending' && startView(st.data)) || c?.view || null;
   };
 
   // The hills arrive after the terrain switches on: rebuild the houses on them when the map settles.
