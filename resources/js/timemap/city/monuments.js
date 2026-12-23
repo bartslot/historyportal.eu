@@ -17,7 +17,7 @@ import { slopeFrame } from './pieces/roofs.js';
 //   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
 //   wall     pts h w [merlon] [tower: {every, size, h, round}] [closed]   a town wall
-//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [paved: a stone's width, for a road with drawn joints] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
+//   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [planks: a board's width] [paved: a stone's width, for a road with drawn joints] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
@@ -327,6 +327,10 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           for (let s = (r % 2) * len * 0.5 + 0.6; s < L - 0.3; s += len) S.ink(Q(s, v, y(s)), Q(s, v + rw, y(s)), 'fine');
           if (r) for (let q = 0; q < M; q++) S.ink(Q((L * q) / M, v, y((L * q) / M)), Q((L * (q + 1)) / M, v, y((L * (q + 1)) / M)), 'fine');
         }
+      }
+      if (o.planks) {   // a deck of boards: their joints right across, a board here and there a little askew
+        const v = hw - 0.4;
+        for (let s = o.planks, i = 0; s < L - 0.2; s += o.planks, i++) { const k0 = ((i * 37) % 7) / 7 - 0.5, k1 = ((i * 53) % 9) / 9 - 0.5; S.ink(Q(s + k0 * 0.16, -v, deck(s) + 0.03), Q(s + k1 * 0.16, v, deck(s) + 0.03), 'fine'); }
       }
       if (gap >= 0) for (const e of [-1, 1]) {   // the two leaves, hinged at the opening's ends and hauled up
         const t = (o.leaves * Math.PI) / 180, l = span * 0.62, h = L / 2 + (e * span) / 2, v = hw - 1.2, y = deck(h), s2 = h - e * Math.cos(t) * l, y2 = y + Math.sin(t) * l;

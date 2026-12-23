@@ -53,6 +53,26 @@ C.mark('Custom house', d(46, 34), V, [dict(t='arcade', a0=-26, b0=-7, a1=26, b1=
 for k, (a, b) in enumerate(((118, -20), (196, 40), (236, -120), (300, 60), (210, 170), (150, -190), (330, -60))):
     C.mark(f'Cistern {k + 1}', d(a, b), V, [dict(t='cyl', r=8, n=14, y0=0, y1=2.4, c=CORAL), dict(t='dome', r=7.8, y0=2.4, h=5.4, n=14, m=5, ribs=7, c=PALE), dict(t='box', a=9, la=8, lb=4, y0=0, y1=3.4, c=CORAL, win=dict(w=1.6, h=2.4, step=9, y=0.1, shape='pointed'))], 8, c=PALE, on='low')
 
+# timber piers from the beach, where goods and people came ashore: one at the end of the main street, with a head across it, one
+# before the custom house and one before the palace (their number, place and form are ours: no plan or remains of them are known)
+PIER, PLANK, POST, piers = '#b08a60', '#dcc09a', '#7d5d42', {}
+def pier(name, b, reach, w, head=0):
+    out = LineString([d(60, b), d(-90, b)])
+    a0 = 60 - Point(*d(60, b)).distance(out.intersection(C.sea))   # the water's edge there
+    top, L = 1.7, reach + 7
+    deck = lambda a0, b0, a1, b1, w, n: dict(t='bridge', a0=a0, b0=b0, a1=a1, b1=b1, w=w, y=top, low=top - 0.05, flat=True, spans=n, pier=0.5, foot=3, parapet=0.14, thick=0.35, shape='beam', piles=3 if w < 7 else 4, c=PIER, road=PLANK, planks=0.7)
+    parts = [deck(-L / 2, 0, L / 2, 0, w, max(4, round(L / 5)))]
+    if head:
+        parts.append(deck(L / 2 + 2.6, -head / 2, L / 2 + 2.6, head / 2, 5.2, 4))
+    parts += [dict(t='box', a=-L / 2 - 0.5 - k * 0.9, la=0.9, lb=w - 0.6, y0=0, y1=round(top - 0.4 * (k + 1), 2), c=PLANK) for k in range(3)]   # steps up from the sand
+    parts += [dict(t='box', a=round(-L / 2 + 9 + k * 9, 1), b=s * (w / 2 + 0.1), la=0.42, lb=0.42, y0=0, y1=2.9, c=POST) for k in range(int((L - 10) / 9) + 1) for s in (-1, 1)]   # posts to tie up to
+    mid = a0 + 7 - L / 2
+    piers[name] = (a0, mid)
+    C.mark(name, d(mid, b), (IN + 180) % 360, parts, 3, c=PIER, on='low')
+pier('The long pier', -3, 38, 7, head=20)
+pier('The customs pier', 40, 26, 5.4)
+pier('The palace pier', -92, 30, 6)
+
 town = Polygon([d(16, -330), d(16, 300), d(300, 270), d(430, 60), d(420, -220), d(250, -340)]).intersection(isl.buffer(-15))
 C.street([d(20, -330), d(20, -110)], 'street', 9)
 C.street([d(14, -104), d(14, 300)], 'street', 9)
@@ -66,7 +86,11 @@ C.block(town, floors_min=1, floors_max=3, shops=False)
 C.lot_scale = [1.15, 1.05, 0.4]
 C.trees = {}
 sh = lambda a, b, r: dict(model='dhow', at=C.ll(d(-a, b)), bearing=round((V + r) % 360, 1))
-C.ships = [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
+out = (IN + 180) % 360
+tied = lambda name, b, off, a, r=0, model='dhow': dict(model=model, at=C.ll(d(piers[name][0] - a, b + off)), bearing=round((out + r) % 360, 1))
+C.ships = [tied('The long pier', -3, 9.2, 24), tied('The long pier', -3, -9.2, 22, 180), tied('The palace pier', -92, 8.6, 18, 180), tied('The palace pier', -92, -6, 14, 0, 'river-boat'),
+           tied('The customs pier', 40, 5.6, 12, 0, 'river-boat'), tied('The customs pier', 40, -5.6, 18, 180, 'river-boat'), tied('The customs pier', 40, 5.6, 21, 180, 'river-boat')]   # lying at the piers
+C.ships += [sh(26, -40, 70), sh(34, 12, 60), sh(30, 60, 75), sh(80, 80, 200), sh(120, -90, 150), sh(150, 30, 10), sh(210, 120, 240), sh(260, -60, 330), sh(380, 40, 80), sh(520, -160, 190)]
 ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the town view sees it
 for f, r, b in ((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300)):
     q = Point(ex + math.sin(math.radians(326)) * f + math.cos(math.radians(326)) * r, ey + math.cos(math.radians(326)) * f - math.sin(math.radians(326)) * r)

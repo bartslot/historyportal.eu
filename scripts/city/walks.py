@@ -185,7 +185,8 @@ def build(city):
     for k, m in enumerate([m for m in plan['landmarks'] if m.get('parts') and len(m.get('polygon') or []) >= 3]):   # as street-scene.js counts them
         for o in m['parts']:
             if o['t'] != 'bridge' or o['w'] < 5: continue
-            long, turn, (cx, cz) = o['a1'] - o['a0'], math.radians(m.get('bearing', 0)), local(m['center'])
+            long, turn, (cx, cz) = math.hypot(o['a1'] - o['a0'], o['b1'] - o['b0']), math.radians(m.get('bearing', 0)), local(m['center'])
+            ux, uz = (o['a1'] - o['a0']) / long, (o['b1'] - o['b0']) / long
             low, hw = o.get('low', 0.3), o['w'] / 2
             def deck(q):
                 t = min(max(q / long, 0), 1)
@@ -199,7 +200,9 @@ def build(city):
                     n = max(3, round((b - a) / 2.5))
                     way = [(a + (b - a) * q / n, v) for q in range(n + 1)]
                     way += [(q, -v) for q, _ in way[::-1]]
-                    at_ = lambda q, v: (cx + math.sin(turn) * (o['a0'] + q) + math.cos(turn) * v, cz - math.cos(turn) * (o['a0'] + q) + math.sin(turn) * v)
+                    def at_(q, v):
+                        a_, b_ = o['a0'] + ux * q - uz * v, o['b0'] + uz * q + ux * v
+                        return cx + math.sin(turn) * a_ + math.cos(turn) * b_, cz - math.cos(turn) * a_ + math.sin(turn) * b_
                     decks.append({'on': k, 'n': max(2, min(5, round((b - a) / rnd.uniform(14, 26)))), 'v': round(rnd.uniform(0.8, 1.2), 2),
                                   'p': [round(c * 10) for q, v in way for c in at_(q, v)], 'h': [round(deck(q) * 100) for q, _ in way]})
 
