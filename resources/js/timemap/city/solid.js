@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MAT } from './wash-material.js';
 import { openingJitter } from './hand.js';
 import { wallRuv } from './wash-look.js';
+import { grainUv } from './piece-look.js';
 
 // The triangle and ink collector behind every building that is not a Roman house: the vernacular houses (vernacular.js) and
 // the monuments made of parts (monuments.js). finish() hands back the record buildHouse gives (house-kit.js), so
@@ -45,7 +46,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     // last digits, which 8 bits rounded one way here and the other there, and the patterns laid along a wall jumped at its seams
     if (dot(n, hint) > 0.99999 && dot(hint, hint) < 1.00001) n = hint;
     const k = ink3(colour);
-    if (!uv && (mat === MAT.plaster || mat === MAT.stone)) [ua, ub, uc] = wallRuv(a, b, c, n) ?? [null, null, null];   // look/wash: the face's ends
+    if (!uv && (mat === MAT.plaster || mat === MAT.stone || mat === MAT.ashlar)) [ua, ub, uc] = wallRuv(a, b, c, n) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) {
       pos.push(p[0], p[1], p[2]);
       nor.push(n[0], n[1], n[2]);
@@ -57,7 +58,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     }
     tris++;
   };
-  const quad = (a, b, c, d, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
+  const quad = (a, b, c, d, hint, colour, shade = 0, mat = MAT.plaster, uv = mat === MAT.timber ? grainUv(a, b, c) : null) => {
     tri(a, b, c, hint, colour, shade, mat, uv && [uv[0], uv[1], uv[2]]);
     tri(a, c, d, hint, colour, shade, mat, uv && [uv[0], uv[2], uv[3]]);
   };
