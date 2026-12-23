@@ -109,11 +109,14 @@ function fieldFor(P, groundY) {
  */
 export function bendBuilding(rec, groundY) {
   if (!S().on || !rec?.positions?.length) return rec;
-  const P = rec.positions, N = rec.normals, f = fieldFor(P, groundY), d = D;
+  const P = rec.positions, N = rec.normals, H = rec.heights, f = fieldFor(P, groundY), d = D;
   for (let i = 0; i < P.length; i += 3) {
     f(P[i], P[i + 1], P[i + 2], d);
     P[i] += d[0]; P[i + 1] += d[1]; P[i + 2] += d[2];
+    if (H && H[i / 3] > 0) H[i / 3] = Math.max(0, H[i / 3] + d[1]);   // still metres over the ground: a string course painted by it runs on over the wall's pieces
   }
+  // (a face turned by under two degrees keeps the one it had, which all the pieces of a wall share: what the wash lays along
+  // a wall is measured by it, and jumped from piece to piece)
   // fresh face normals, so a slope that now folds a little shades a little differently on each side of the fold
   if (N) {
     for (let i = 0; i + 8 < P.length; i += 9) {
@@ -124,6 +127,7 @@ export function bendBuilding(rec, groundY) {
       if (l < 1e-9) continue;
       if (nx * N[i] + ny * N[i + 1] + nz * N[i + 2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
       nx /= l; ny /= l; nz /= l;
+      if (nx * N[i] + ny * N[i + 1] + nz * N[i + 2] > 0.9994) continue;
       for (let k = 0; k < 9; k += 3) { N[i + k] = nx; N[i + k + 1] = ny; N[i + k + 2] = nz; }
     }
   }

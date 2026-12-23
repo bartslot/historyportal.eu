@@ -83,7 +83,7 @@ void main() {
   // 12-21 (Ink Lab pen, InkDrawEngine.js: wobble 0.8-1.4 px): about a pixel of wander at every distance (was near only)
   // Astra round 5: on small buildings far off the wobble serrated the roofs: it now goes with the edge's length on screen
   // (0.2 px on a short one, about 0.9 px on a long one)
-  float wob = mix(0.2, 0.9, smoothstep(15.0, 120.0, len)) * mix(0.8, 1.0, nearK);
+  float wob = mix(0.15, 0.7, smoothstep(15.0, 120.0, len)) * mix(0.8, 1.0, nearK);
   float halfQ = width * 1.35 * 0.5 + wob + 1.0;   // room for the pen's swell (+35 %)
   float over = nearK * 1.6;
   vSeed = fract(sin(dot(s0.xz + s1.zx * 0.37 + s0.y, vec2(12.9898, 78.233))) * 43758.5453);
@@ -133,23 +133,23 @@ void main() {
   // the width jitters +-35 % (two waves, as its nW), the pen comes down firm and lifts lighter (startW 90 %, endW 55 %; which
   // end is the start is the stroke's own), the ends taper to a point, and a secondary stroke sometimes lifts off mid-way
   float nW = (sin(ph * 1.7 + vSeed * 6.283) + 0.5 * sin(ph * 4.3 + vSeed * 19.0)) / 1.5;
-  float pr = 1.0 + mix(0.1, 0.3, smoothstep(15.0, 120.0, vLenPx)) * nW;   // jitter +-10 % short, +-30 % long (Astra round 5)
+  float pr = 1.0 + mix(0.08, 0.2, smoothstep(15.0, 120.0, vLenPx)) * nW;   // jitter +-10 % short, +-30 % long (Astra round 5)
   float dirT = vSeed > 0.5 ? vT : 1.0 - vT;
   float prof = mix(0.95, vWt < 0.99 ? 0.62 : 0.82, smoothstep(0.0, 1.0, dirT));   // the silhouettes keep more of their weight (a roof sits on its wall)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
   if (uInkHand.y > 0.0) endPx = handEndPx;   // the pen's own ends (ink-hand.js)
-  float taper = mix(0.3, 1.0, smoothstep(0.0, 7.0, endPx));
+  float taper = mix(0.4, 1.0, smoothstep(0.0, clamp(vLenPx * 0.12, 1.0, 6.0), endPx));   // round 2: a short stroke hardly thins: a row of them read as dots
   float hw = max(0.35, vHalf * pr * prof * taper);
   float wander = vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
-  // a pen lift: on about a third of the secondary strokes, a short gap (5-7 % of their length) away from the ends, so
+  // a pen lift: on about one in eight of the longer secondary strokes, a short gap (5-7 % of their length) away from the ends, so
   // corners stay joined (Astra round 4: "randomly interrupt 4-7 % of secondary strokes, keep corners connected")
-  if (vWt < 0.99 && fract(vSeed * 7.31) < 0.35) {
+  if (vWt < 0.99 && fract(vSeed * 7.31) < 0.12 && vLenPx > 90.0) {
     float gc = fract(vSeed * 3.77) * 0.5 + 0.25;
-    if (abs(vT - gc) < 0.03 && endPx > 6.0) discard;
+    if (abs(vT - gc) < 0.02 && endPx > 6.0) discard;
   }
   float cov = 1.0 - smoothstep(hw - 0.55, hw + 0.55, abs(vAcross - wander));
-  float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0)) * handLose;
-  if (vWt < 0.4) a *= 0.6;   // the wall's own strokes (hair): a lighter hand
+  float a = uOpacity * vFade * cov * (0.86 + 0.14 * clamp(pr, 0.0, 1.0));
+  if (vWt < 0.4) a *= 0.8;   // the wall's own strokes (hair): a lighter hand
   if (a <= 0.003) discard;
   gl_FragColor = vec4(uInk, a);
   #include <colorspace_fragment>

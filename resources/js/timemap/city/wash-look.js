@@ -6,12 +6,14 @@ import * as THREE from 'three';
 //   gradient  the wash is uneven across a face: the pigment runs down and pools at one end of it, which goes deeper and a
 //             little richer in its own hue (each face its own way, from a key that is constant over the face);
 //   wetEdge   where the wash dried, its pigment gathered into a darker rim, a few pixels inside the face's edge, ragged;
-//   gaps      the brush left paper: a few dry-brush gaps of white inside a face, more of them near its edges, and the wash
-//             set a pixel or two off the pen: here it stops short of the ink line (a hair of paper), there it runs to it;
+//   gaps      the wash set a pixel or two off the pen: here it stops short of the ink line (a hair of paper), there it runs to it;
 //   hue       the hue shifts from face to face (warmer, cooler, a touch pinker or yellower) and drifts within a face.
 // The edges need to know where a face ends. A wall's triangles carry it in `ruv` (unused on plaster and stone until now):
 // metres from the face's left edge and to its right edge, along the wall (wallRuv below; house-kit.js and solid.js). The
 // bottom edge is the wall's foot (`height`), the top the eave band. A roof's eave is ruv.y = 0 already.
+//
+// Round 2: an upright wall is no longer washed this way at all (its soft gradients and white smears looked airbrushed). It is
+// painted by WALL_LOOK below instead: paper, with a few crisp-edged blotches on it. The rest here is for roofs and terraces.
 //
 // One toggle for the merge: WASH_LOOK.on = 0 turns all of it off (the shader skips the whole block), and each of the four
 // strengths tunes one part. All of it is in screen-size terms: an edge or a gap smaller than a few pixels fades to the
@@ -86,9 +88,9 @@ export const WASH_LOOK_MAIN = /* glsl */`
   #endif
   if (dot(uWashLook, vec4(1.0)) > 0.0 && !leaf && washOk) {
     bool isRoof = abs(vMat - 1.0) < 0.5;
-    bool isWall = (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && abs(fn.y) < 0.5;
+    bool isWall = !wl && (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && abs(fn.y) < 0.5;
     bool isFar = vMat > 8.5 && vMat < 10.5;
-    bool isTop = (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && fn.y > 0.5;   // a flat roof or a terrace
+    bool isTop = !wl && (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && fn.y > 0.5;   // a flat roof or a terrace
     if (isRoof || isWall || isFar || isTop) {
       vec3 N = normalize(vHint);
       vec2 nh = normalize(N.xz + 1e-5);
@@ -146,17 +148,142 @@ export const WASH_LOOK_MAIN = /* glsl */`
       vec3 paper = vec3(1.0, 0.972, 0.925);
       col = mix(col, paper, uWashLook.z * 0.8 * short_ * farOff);
 
-      // ---- dry-brush gaps of paper inside the face -------------------------------------------------------------
-      // stroke-shaped (long along the brush, which runs across a wall and along a roof's eave), few, mostly where
-      // the face is lit and near its edges, where the brush ran dry; each at least a few pixels or not at all
-      vec2 bq = vec2(alongW * 0.32, vWorld.y * 0.95) + key * 7.0;
-      float gsee = smoothstep(2.5, 7.0, 1.0 / max(length(fwidth(bq)), 1e-5));
-      float gn = vnoise(bq) * 0.7 + vnoise(bq * 2.6 + 3.3) * 0.3;
-      float nearEdge = 1.0 - smoothstep(0.0, 1.2, dE);
-      float thr = 0.76 - 0.1 * nearEdge - 0.05 * k4;
-      // only on walls: on a roof the gaps read as snow or droppings on the tiles
-      float gap = smoothstep(thr, thr + 0.09, gn) * gsee * (0.3 + 0.7 * lit) * (hasRuv ? 1.0 : 0.0);   // walls of some width only
-      col = mix(col, paper, uWashLook.z * 0.5 * gap * farOff);
     }
+  }
+`;
+
+// ---- round 2, the WALL ------------------------------------------------------------------------------------------------
+// As the look target paints a wall: pale paper with a fine tooth, two or three blotches of a deeper wash with ragged, dried
+// edges (more of them by the wall's ends, its foot and its eave), a double pen line with a pale band at the floors, and pen
+// hatching for the shade. No blur anywhere: every edge is a pixel or two wide whatever the distance.
+// Per town in detail-marks.js (DETAIL.wash): how much paper, how many blotches, their colour, the share of houses with bands.
+
+/** GLSL: functions, after hash and vnoise, before detailMarks. */
+export const WALL_LOOK_FN = /* glsl */`
+uniform vec4 uWall;       // paper (0..1 how far the wall's colour goes to paper), blotches (0..1), share of houses with string courses, metres per floor
+uniform vec3 uWallTint;   // what a blotch multiplies the wall by
+// A set of slanting pen strokes at p (metres along, up): x how much ink, y a number of the stroke's own (0..1). The strokes stay
+// 5 to 8 px apart at any distance: every second one goes as they crowd, so the ones that stay never move.
+vec2 penHatch(vec2 p, float slope, float gapPx) {
+  float c = p.x + slope * p.y;
+  float fc = max(length(vec2(dFdx(c), dFdy(c))), 1e-5);
+  float lvl = max(log2(fc * gapPx / 0.05), 0.0), l0 = floor(lvl);
+  float sp = 0.05 * exp2(l0);
+  c += sp * 0.45 * (vnoise(vec2(p.y / sp * 0.11, p.x / sp * 0.07)) - 0.5);      // a hand's strokes, not a ruler's
+  float i = floor(c / sp + 0.5);
+  float line = 1.0 - smoothstep(0.35, 1.05, abs(c - i * sp) / fc);
+  float odd = mod(i, 2.0) > 0.5 ? 1.0 - smoothstep(0.1, 0.5, lvl - l0) : 1.0;
+  return vec2(line * odd, hash(vec2(floor(i * exp2(l0) + 0.5), 7.7)));
+}
+// a drawn dark (a window, a door, a shop's mouth): the pen lays slanting strokes over it, closer at its head
+vec3 penGlass(vec3 c, vec2 p) {
+  vec2 h = penHatch(p, 0.8, 3.6);
+  return mix(c * vec3(1.0, 0.97, 0.94), vec3(0.045, 0.030, 0.022), 0.72 * h.x);
+}
+// the blotches' field: big soft shapes, and three finer noises that tear their edges, each only while it is a few pixels
+float blotchField(vec2 p, float mpp) {
+  float f = 0.60 * vnoise(p * vec2(0.17, 0.24)) + 0.26 * vnoise(p * vec2(0.55, 0.7) + 7.0);
+  f += 0.085 * mix(0.5, vnoise(p * 1.9 + 3.0), smoothstep(0.35, 0.12, mpp));
+  f += 0.04 * mix(0.5, vnoise(p * 5.3 + 1.0), smoothstep(0.12, 0.04, mpp));
+  f += 0.022 * mix(0.5, vnoise(p * 14.0), smoothstep(0.045, 0.016, mpp));
+  return f;
+}
+`;
+
+/** GLSL: the wall itself, in main() after the flat look (which bleached everything laid before it). Sets col when wl. */
+export const WALL_LOOK_MAIN = /* glsl */`
+  if (wl) {
+    bool flatTop = nUp > 0.5;                                                          // a terrace, a flat roof: the same paper and blotches, lying down
+    vec2 p = flatTop ? vWorld.xz : vec2(alongW, vWorld.y);
+    vec2 pk = p + (flatTop ? vec2(vWorld.y * 9.0, 0.0) : vec2(dot(vWorld.xz, normalize(vHint.xz + 1e-5)) * 3.7, 0.0));   // each wall its own piece of the pattern
+    if (vMat > 2.5 && vMat < 3.5) pk *= 0.5;                                           // the great stone buildings: blotches to their size
+    float mpp = max(max(length(dFdx(p)), length(dFdy(p))), 1e-5);
+    float lumW = dot(vColor, vec3(0.2126, 0.7152, 0.0722));
+    float pale = smoothstep(0.42, 0.62, lumW);                                         // brick, stone bands and the red walls keep their colour
+    vec3 paperW = vec3(1.0, 0.955, 0.865);
+    vec3 bare = mix(vColor, paperW, uWall.x * pale);
+    bool ends = !band && !flatTop && vRuv.x + vRuv.y > 0.05;
+    float dEnd = ends ? min(vRuv.x, vRuv.y) : 9.0;
+    float houseKey = hash(floor(vColor.rg * 255.0 + 0.5) + 3.0);
+    vec3 penC = vec3(0.045, 0.028, 0.018);
+
+    // the blotches
+    float bias = 0.075 * (1.0 - smoothstep(0.0, 2.4, dEnd)) + (flatTop ? 0.0 : 0.05 * (1.0 - smoothstep(0.0, 1.6, vHeight)));
+    if (band) bias += 0.09 * smoothstep(1.0, 0.3, vRuv.y);
+    float f = blotchField(pk, mpp) + bias;
+    float fwF = max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
+    float thr = mix(0.74, 0.585, uWall.y);
+    vec3 cW = bare;
+    float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
+    float seeB = 1.0 - smoothstep(500.0, 1300.0, dist);
+    for (int i = 0; i < 2; i++) {
+      float d = f - thr - (i == 0 ? -0.055 : 0.03);
+      float gp = d / fwF;                                                              // pixels in from the edge
+      float in_ = smoothstep(-0.6, 0.6, gp);
+      float rimP = in_ * (1.0 - smoothstep(0.8, 1.0 + clamp(0.05 / mpp, 1.2, 4.0), gp)) * (1.0 - lost);
+      float body = in_ * mix(1.0, smoothstep(0.0, 0.09, d), lost) * (0.8 + 0.4 * vnoise(pk * 2.7 + 9.0));
+      vec3 t = i == 0 ? mix(vec3(1.0), uWallTint, 0.32) : mix(vec3(1.0), uWallTint, 0.62);
+      cW *= mix(vec3(1.0), t, seeB * body);
+      cW *= mix(vec3(1.0), mix(vec3(1.0), uWallTint, 0.55) * 0.965, seeB * rimP * smoothstep(0.35, 0.6, vnoise(pk * 1.1 + 5.0)));
+    }
+    // the damp foot: a low wash with a torn top edge
+    if (!flatTop) {
+    float footT = 0.22 + 0.55 * vnoise(vec2(p.x * 0.7, 3.7)) + 0.18 * vnoise(vec2(p.x * 4.1, 9.1));
+    float footD = (footT - vHeight) / max(fwidth(footT - vHeight), 1e-5);
+    float foot = smoothstep(-0.6, 0.6, footD) * (1.0 - smoothstep(150.0, 320.0, dist));
+    cW *= mix(vec3(1.0), vec3(0.90, 0.83, 0.70), 0.55 * foot + 0.3 * foot * (1.0 - smoothstep(0.8, 3.0, footD)));
+    }
+
+    // light: the sunlit wall is paper; a wall turned away is one step down, still warm; a shadow cast on it a second
+    float air = 1.0 - 0.6 * airP;
+    vec3 lightW = mix(vec3(1.0), vec3(0.95, 0.915, 0.85), unlit * air);
+    lightW *= mix(vec3(1.0), vec3(0.90, 0.865, 0.82), clamp(vShade, 0.0, 1.0) * (1.0 - 0.45 * unlit) * air);
+    cW *= lightW;
+
+    float mFar = 1.0 - smoothstep(170.0, 300.0, dist);
+    // the string courses: a pale band between two pen lines at every floor, on some houses
+    float F = uWall.w, kF = floor(vHeight / F + 0.35);
+    if (ends && vMat < 0.5 && kF > 0.5 && houseKey < uWall.z) {
+      float y0 = kF * F + 0.04 + 0.03 * (vnoise(vec2(p.x * 0.6, kF)) - 0.5);
+      float fy = max(fwidth(vHeight), 1e-5);
+      float yb = (vHeight - y0) / fy, yt = (y0 + 0.24 - vHeight) / fy;                 // pixels over its foot, under its head
+      float inB = smoothstep(-0.5, 0.5, yb) * smoothstep(-0.5, 0.5, yt) * smoothstep(1.5, 3.0, 0.24 / fy);
+      cW = mix(cW, mix(bare, paperW, 0.55) * lightW, 0.9 * inB * mFar);
+      float shB = smoothstep(-0.10 / fy - 0.5, -0.10 / fy + 0.5, yb) * (1.0 - smoothstep(-0.5, 0.5, yb));
+      cW *= mix(vec3(1.0), vec3(0.80, 0.72, 0.62), 0.8 * shB * mFar);
+      float lift = smoothstep(0.24, 0.30, vnoise(vec2(p.x * 0.33, kF * 3.0 + houseKey * 40.0)));     // the pen lifts for a stretch
+      float ln = max(1.0 - smoothstep(0.45, 1.15, abs(yb)), 0.75 * lift * (1.0 - smoothstep(0.35, 1.0, abs(yt))) * smoothstep(2.0, 4.0, 0.24 / fy));
+      cW = mix(cW, penC, 0.82 * ln * mFar);
+    }
+
+    // what the hand adds: a rare bare patch, dressed corner stones (detail-marks.js)
+    if (ends && vMat < 0.5) cW = detailMarks(cW, vec2(alongW, vHeight), vRuv, dist, sh, smoothstep(0.32, 0.42, vColor.b));
+
+    // hatching. Under an eave: a thin grey wash with a torn edge and slanting strokes of uneven length over it
+    if (band) {
+      float dn = vRuv.y;                                                               // metres under the eave
+      float fd = max(fwidth(dn), 1e-5);
+      float edge = 0.34 + 0.22 * vnoise(vec2(p.x * 0.8, 2.0)) + 0.1 * vnoise(vec2(p.x * 3.7, 5.0));
+      float inS = smoothstep(-0.6, 0.6, (edge - dn) / fd);
+      cW *= mix(vec3(1.0), vec3(0.83, 0.765, 0.69), inS * 0.85);
+      vec2 h = penHatch(p, 0.8, 5.0);
+      float len = edge + 0.06 + 0.34 * h.y;
+      float on = smoothstep(-0.5, 0.5, (len - dn) / fd);
+      cW = mix(cW, penC, 0.62 * h.x * on * mFar * smoothstep(3.0, 7.0, 0.5 / fd));
+      cW *= mix(vec3(1.0), vec3(0.9, 0.87, 0.83), (1.0 - mFar) * inS);
+    } else if (ends && vShade > 0.45) {
+      // and over a wall in a cast shadow, in patches
+      vec2 h = penHatch(p, 0.8, 6.0);
+      float pat = smoothstep(0.54, 0.6, vnoise(pk * 0.3 + 3.0) + 0.12 * (h.y - 0.5));
+      pat *= step(fract((p.y - 0.8 * p.x) * 0.31 + h.y * 9.0), 0.55 + 0.4 * h.y);      // each stroke its own length, the pen lifted between
+      cW = mix(cW, penC, 0.32 * h.x * pat * smoothstep(0.45, 0.7, vShade) * mFar);
+    }
+
+    // the paper's tooth: grains some two or three pixels wide, fixed to the wall, a bigger grain taking over further off
+    float gl = log2(mpp * 2.1), g0 = floor(gl), gf = gl - g0;
+    vec2 ga = p / exp2(g0), gb = ga * 0.5;
+    float grain = mix(vnoise(ga) * 0.65 + vnoise(ga * 0.41 + 3.0) * 0.35, vnoise(gb) * 0.65 + vnoise(gb * 0.41 + 3.0) * 0.35, gf) - 0.5;
+    cW *= 1.0 + 0.11 * grain;
+    col = cW;
   }
 `;

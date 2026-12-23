@@ -64,7 +64,7 @@ describe('kit pieces', () => {
       const out = [];
       const lines = placeShutter(out, wall, 5, 3, 0.36, 1, angle, colour);
       expect(out.length).toBe(RECORD);
-      expect(lines.length).toBe(3);                                  // two battens and the board joint (step 8)
+      expect(lines.length).toBe(5);                                  // two battens and three board joints
       expect(-out[14]).toBeCloseTo(0.03 + outwards, 5);              // centre: metres out of the wall
       expect(Math.hypot(out[4], out[5], out[6])).toBeCloseTo(SHUTTER.h, 6);
     }
@@ -139,6 +139,9 @@ describe('house detail levels', () => {
       } else if ((h.mats[i] === MAT.plaster || h.mats[i] === MAT.stone) && Math.abs(h.normals[i * 3 + 1]) < 0.3) {
         // look/wash: an upright wall carries metres from its face's left end and to its right end (wash-look.js wallRuv)
         expect((u === 0 && v === 0) || (u >= -1e-6 && v >= -1e-6 && u + v > 0.04)).toBe(true);
+      } else if (h.mats[i] === MAT.band) {
+        // look army 2: the wall under an eave: metres along it, and metres under the eave (the wash hatches the shadow by that)
+        expect(u >= 0 && v >= 0 && v < 1.01).toBe(true);
       } else expect(u === 0 && v === 0).toBe(true);
     }
     expect(roofs).toBeGreaterThanOrEqual(12);

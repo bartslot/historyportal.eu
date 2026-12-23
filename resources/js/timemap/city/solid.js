@@ -40,11 +40,15 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     if (dot(n, hint) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; }
     const l = Math.hypot(...n);
     if (l < 1e-9) return;
+    n = n.map((v) => v / l);
+    // round 2: a face that lies square to its hint takes the hint itself for its normal. Worked out per triangle it differed in the
+    // last digits, which 8 bits rounded one way here and the other there, and the patterns laid along a wall jumped at its seams
+    if (dot(n, hint) > 0.99999 && dot(hint, hint) < 1.00001) n = hint;
     const k = ink3(colour);
     if (!uv && (mat === MAT.plaster || mat === MAT.stone)) [ua, ub, uc] = wallRuv(a, b, c, n) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) {
       pos.push(p[0], p[1], p[2]);
-      nor.push(n[0] / l, n[1] / l, n[2] / l);
+      nor.push(n[0], n[1], n[2]);
       col.push(k.r, k.g, k.b);
       hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - groundY));
       shd.push(shade);
@@ -81,6 +85,31 @@ export function wallFrame(a, b, inside, shade = 0) {
   let nx = dz, nz = -dx;
   if ((inside[0] - (a[0] + b[0]) / 2) * nx + (inside[1] - (a[1] + b[1]) / 2) * nz > 0) { nx = -nx; nz = -nz; }
   return { len, out: [nx, 0, nz], dir: [dx, 0, dz], sh: shade, at: (s, y, o = 0) => [a[0] + dx * s + nx * o, y, a[1] + dz * s + nz * o] };
+}
+
+/**
+ * A crack in old plaster, in wall space: a kinked hairline from (s, y) heading `dir` (radians, 0 along the wall, PI/2 up),
+ * sometimes with a fork. It starts where plaster cracks, at an opening's corner or the wall's edge, so the caller says where.
+ * @returns {number[][][]} pen strokes [[s, y], [s, y]]
+ */
+export function crackLines(rand, s, y, dir, size = 1) {
+  const out = [], k = 3 + Math.floor(rand() * 3);
+  let p = [s, y], fork = null;
+  for (let i = 0; i < k; i++) {
+    const a = dir + (i % 2 ? 1 : -1) * (0.25 + rand() * 0.65), l = size * (0.16 + rand() * 0.24), q = [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l];
+    out.push([p, q]);
+    if (i === 1) fork = [q, a];
+    p = q;
+  }
+  if (fork && rand() < 0.45) { const a = fork[1] + (rand() < 0.5 ? 1 : -1) * 1.1, l = size * (0.12 + rand() * 0.16); out.push([fork[0], [fork[0][0] + Math.cos(a) * l, fork[0][1] + Math.sin(a) * l]]); }
+  return out;
+}
+
+/** Rain off a sill between s0 and s1 at y: two to four short upright strokes, near its ends. */
+export function dripLines(rand, s0, s1, y) {
+  const out = [], left = rand() < 0.5, k = 2 + Math.floor(rand() * 3);
+  for (let i = 0; i < k; i++) { const s = left ? s0 + 0.05 + i * (0.06 + rand() * 0.05) : s1 - 0.05 - i * (0.06 + rand() * 0.05); out.push([[s, y - 0.03], [s + (rand() - 0.5) * 0.03, y - 0.15 - rand() * 0.5]]); }
+  return out;
 }
 
 /** The outline of an opening w wide and h high with its foot in the middle at (0, 0): [u, v] up the left, round the head, down the right. */
