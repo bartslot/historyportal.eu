@@ -3,7 +3,7 @@
 #bar{position:absolute;left:12px;top:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;gap:8px;align-items:center}
 button{font:inherit;padding:4px 10px}</style></head>
 <body><div id="m"></div>
-<div id="bar"><b>Year</b><input id="y" type="number" value="100" style="width:70px"> <button id="far">Far</button><button id="near">Fly to the Colosseum</button><span id="z"></span></div>
+<div id="bar"><b>Year</b><input id="y" type="number" value="100" style="width:70px"> <button id="far">Far</button><button id="near">Fly to the Colosseum</button><button id="appia">Fly to the Via Appia</button><span id="z"></span></div>
 <script type="module">
 // Preview only (not shipped): the real lesson map with the Colosseum layer. Drag with right mouse / ctrl to tilt.
 import { renderLessonMap } from '../../resources/js/lesson-map.js'
@@ -21,5 +21,8 @@ const hero = street && !/[?&]view=lesson\b/.test(location.search) ? street.views
 document.getElementById('near').onclick = () => street
   ? (map.setVerticalFieldOfView((hero || street.view).fov ?? 36.87), map.flyTo({ ...(hero || street.view), duration: 7000 }))
   : map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
+// the Via Appia at the third mile, by the tomb of Caecilia Metella, looking on along the road (plan.json views.appia)
+document.getElementById('appia').onclick = () => street?.views?.appia
+  && (map.setVerticalFieldOfView(street.views.appia.fov ?? 36.87), map.flyTo({ ...street.views.appia, duration: 8000 }))
 document.getElementById('far').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 6, pitch: 0, bearing: 0, duration: 4000 })
 </script></body></html>
