@@ -68,13 +68,13 @@ export const HAND_VERT_MAIN = /* glsl */`
     // round 4: a real hierarchy, as the target's: in the front of the picture the outline of a house (its eaves, its corners) is
     // heavy, what is drawn on it clearly thinner; behind the middle of the view every line goes light
     float corner = crease * step(1.0, wt);
-    width *= mix(1.0, sil * mix(0.82, 1.3, frontK) + (crease - corner) * mix(0.74, 0.95, frontK) + corner * mix(0.72, 1.5, frontK) + inner * mix(0.72, 0.84, frontK), uInkHand.x);
+    width *= mix(1.0, sil * mix(0.82, 1.3, frontK) + (crease - corner) * mix(0.74, 0.95, frontK) + corner * mix(0.72, landmark ? 1.05 : 1.5, frontK) + inner * mix(0.72, 0.84, frontK), uInkHand.x);
     // 4. density falls with distance: the interior goes first (from 80 m), then most creases (from 220 m), then some of
     //    the outline (from 500 m); each stroke has its own threshold, and fades out over a short band rather than popping
     if (uMPerW > 0.0) {
       float dropI = smoothstep(80.0, 240.0, dm);
-      float dropC = 0.85 * smoothstep(200.0, 620.0, dm);
-      float dropS = (wt >= 1.7 ? 0.35 : 0.7) * smoothstep(380.0, 1200.0, dm);   // the eaves and the landmarks' outline stay longest
+      float dropC = whole ? 0.6 * smoothstep(220.0, 700.0, dm) : 0.85 * smoothstep(200.0, 620.0, dm);
+      float dropS = (wt >= 1.7 ? 0.35 : 0.7) * (whole ? 0.7 : 1.0) * smoothstep(whole ? 500.0 : 380.0, whole ? 1400.0 : 1200.0, dm);   // the eaves and the landmarks' outline stay longest
       // the big shapes keep their line: a stroke long on the screen (a tower, a dome's drum, a palace's roofline) is not dropped
       float drop = (inner * dropI + crease * dropC + sil * dropS) * (1.0 - smoothstep(22.0, 60.0, len));
       handKeep = mix(1.0, smoothstep(drop - 0.12, drop + 0.12, r1), uInkHand.w);
@@ -85,13 +85,13 @@ export const HAND_VERT_MAIN = /* glsl */`
     //    about 15 % it stops a hair short of it, the rest meet; nearer the eye, the bigger the gesture
     float nearG = uMPerW > 0.0 ? 1.0 - smoothstep(40.0, 400.0, dm) : 0.0;
     float g = uInkHand.y * mix(0.35, 1.0, nearG) * smoothstep(20.0, 70.0, len) * (1.0 - 0.7 * inner);   // short strokes (a window's frame) meet
-    float overMax = mix(1.6, 4.2, sil) + 1.2 * crease + 3.5 * frontK * (sil + crease);
+    float overMax = mix(1.6, 4.2, sil) + 1.2 * crease + (landmark ? 0.0 : 3.5) * frontK * (sil + crease);
     // (measured from the pen's round cap, half its width past the corner, where a meeting stroke ends)
     handExtA = 0.5 * width + g * (r2 < 0.5 ? overMax * (0.4 + 0.6 * r3) : (r2 > 0.85 ? -mix(1.0, 2.0, r3) - 0.5 * width : 0.0));
     handExtB = 0.5 * width + g * (r4 < 0.5 ? overMax * (0.4 + 0.6 * r5) : (r4 > 0.85 ? -mix(1.0, 2.0, r5) - 0.5 * width : 0.0));
     handExtA = max(handExtA, -0.2 * len); handExtB = max(handExtB, -0.2 * len);
     // round 4: far off the pen no longer closes every shape: on two strokes in five it leaves off a third or half way before the end
-    if (uMPerW > 0.0 && r6 < 0.4) { float cut = -len * (0.2 + 0.35 * r3) * smoothstep(190.0, 420.0, dm); if (r2 < 0.5) handExtA = min(handExtA, cut); else handExtB = min(handExtB, cut); }
+    if (uMPerW > 0.0 && r6 < 0.4 && !whole) { float cut = -len * (0.2 + 0.35 * r3) * smoothstep(190.0, 420.0, dm); if (r2 < 0.5) handExtA = min(handExtA, cut); else handExtB = min(handExtB, cut); }
     // a piece that runs on into the next one meets it exactly: no cap, no taper
     bool jA = mod(joints, 2.0) > 0.5, jB = joints > 1.5;
     if (jA) handExtA = -0.5;

@@ -37,7 +37,7 @@ export const startView = (data) => data?.views?.start || data?.views?.hero || da
 
 export const NEAR_RADIUS = 100;
 /** Houses within this many metres of the EYE (and not behind it) get their eave units too. */
-export const EAVE_RADIUS = 72;
+export const EAVE_RADIUS = 56;   // round 4: was 72; beyond it a tile end is three pixels wide
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
 /** The focus lies at most this far in front of the eye, on the ground. */
@@ -186,7 +186,7 @@ const inkOf = (houses) => {
   for (const h of houses) {
     for (const e of h.edges) {
       out[i++] = e[0]; out[i++] = e[1]; out[i++] = e[2]; out[i++] = e[3]; out[i++] = e[4]; out[i++] = e[5];
-      out[i++] = (INK_WEIGHTS[e[6]] ?? 0.5) + 4 * (e[7] ?? 0);   // e[7]: which of its ends run on into the next piece of the same line (ink-lines.js)
+      out[i++] = (INK_WEIGHTS[e[6]] ?? 0.5) + 4 * (e[7] ?? 0) + (h.landmark ? 16 : 0);   // e[7]: which of its ends run on into the next piece of the same line (ink-lines.js)
     }
   }
   return out;
@@ -478,7 +478,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
   };
   // look army r1, shape (hand.js, LOOK.shape): every building leans, sags and settles a little, as a pen draws it
-  const build = (i, detail, eaves) => bendBuilding(buildRaw(i, detail, eaves), lots[i].groundY);
+  const build = (i, detail, eaves) => Object.assign(bendBuilding(buildRaw(i, detail, eaves), lots[i].groundY), { landmark: !!lots[i].lot.monument?.parts });   // landmark: its lines stay whole (ink-lines.js)
 
   const uniforms = opts.uniforms ?? createCityUniforms();
   // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
@@ -522,7 +522,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
-    for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
+    for (const t of [...tiles, ...backTiles, ...ringTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
@@ -561,7 +561,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!m.has(key)) m.set(key, []);
       m.get(key).push(i);
     });
-    foldSmall(byTile, (i) => houses[i].triangles, 1500);
+    foldSmall(byTile, (i) => houses[i].triangles, 5000);
     foldSmall(byBack, (i) => houses[i].triangles, 1500);
     for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
       for (const [key, ids] of m) {
@@ -649,11 +649,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }
-    foldSmall(byTile, (b) => b.triangles, 1200);
+    foldSmall(byTile, (b) => b.triangles, 3200);
     for (const [key, list] of byTile) {
       const g = packHouses(list);
       g.computeBoundingSphere();
       ringTriangles += g.userData.triangles;
+      g.userData.blocks = list.map((b) => ({ cx: b.cx, cz: b.cz, r: 12, triangles: b.triangles }));
       const mesh = new THREE.Mesh(g, nearMaterial);
       mesh.frustumCulled = false;
       mesh.name = `far-roofs-${key}`;
@@ -668,14 +669,15 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // Each tile draws through an index of the houses it shows: none of the near ring's (their wash and ink were thrown away
   // in the vertex shader, but still sent: about a fifth of the hero's triangles), and in a view along the ground none well
   // behind the eye or far off to the side. Refreshed when the ring refills, or the eye has moved HOUSE_STEP or turned.
-  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((20 * Math.PI) / 180), HOUSE_CONE = 0.47;
+  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((12 * Math.PI) / 180), HOUSE_CONE = 0.58;   // round 4: 55 degrees to either side, asked again every 12 (was 65 and 20)
   // round 4: beyond this many metres the pen has dropped a house's inner lines (ink-hand.js dropI), so they are not sent
-  const INNER_INK_M = 300;
+  const INNER_INK_M = 250;
   const houseView = { eye: null, forward: null, on: false };
-  const shows = (i, view) => {
-    if (flags[i]) return false;
+  const shows = (i, view) => !flags[i] && inView(lots[i], view);
+  /** Is what stands round (cx, cz), r metres across from its middle, in front of the eye? */
+  const inView = (l, view) => {
     if (!view) return true;
-    const l = lots[i], x = l.cx - view.eye[0], z = l.cz - view.eye[1];
+    const x = l.cx - view.eye[0], z = l.cz - view.eye[1];
     const ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
     if (ahead + l.r < -HOUSE_STEP) return false;
     return !(d > 80 && ahead + l.r + HOUSE_STEP < (d - l.r - HOUSE_STEP) * HOUSE_CONE);
@@ -712,6 +714,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       g.setDrawRange(0, n);
       g.userData.shown = n / 3;
       idx.needsUpdate = true;
+    }
+    // round 4: the blocks beyond the plan too
+    for (const t of ringTiles) {
+      const g = t.geometry, list = g.userData.blocks;
+      if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.userData.triangles * 3), 1));
+      const a = g.index.array;
+      let n = 0, v = 0;
+      for (const b of list) { const end = v + b.triangles * 3; if (inView(b, view)) for (; v < end; v++) a[n++] = v; v = end; }
+      g.setDrawRange(0, n);
+      g.userData.shown = n / 3;
+      g.index.needsUpdate = true;
     }
     if (farInk.mesh && any) {
       const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids;
@@ -945,7 +958,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   function fillFacing() {
     const e = uniforms.uEye.value, eye = [e.x, e.y, e.z];
     near.faceEye = eye;
-    const parts = near.list.map((h) => facingParts(h, eye));
+    const parts = near.list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
     const segs = inkOf(parts);
     near.edges = segs.length / 7;
     if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }
@@ -1023,7 +1036,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
   const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
-  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));

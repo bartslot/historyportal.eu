@@ -45,6 +45,12 @@ ${HAND_VERT_DECL}
 void main() {
   vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0;
   float joints = floor(aWeight * 0.25 + 0.01), wt = aWeight - 4.0 * joints;
+  // round 4: a landmark's lines run round it in many short pieces: with ends cut or pieces dropped far off they read as dashes
+  bool landmark = joints > 3.5, whole = landmark;
+  joints = mod(joints, 4.0);
+#ifndef HIDE_NEAR
+  whole = true;
+#endif
   vWt = wt; vJoin = vec3(0.0);
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
