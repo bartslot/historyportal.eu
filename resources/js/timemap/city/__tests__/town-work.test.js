@@ -1,0 +1,133 @@
+// @vitest-environment node
+// Bart, 2026-12: "please make it smooth when zooming in". The town's sums are done in a worker (town-worker.js); what is drawn
+// must stay the very same, and a worker that fails must cost nothing but the time it was meant to save.
+import { describe, it, expect, vi } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { buildStreetScene } from '../street-scene.js';
+import { townWork, GROUND_WORK } from '../town-work.js';
+import { buffersIn } from '../town-data.js';
+import { heightSampler, townHeights, lat2y, lon2x } from '../dem-heights.js';
+import { crew, nearFrom } from '../crew.js';
+import { planField, keepField } from '../plan-field.js';
+import { drain, PICTURES } from '../ground-style.js';
+
+/** What comes back over postMessage: a copy, its buffers handed over. */
+const posted = (v) => structuredClone(v, { transfer: [...buffersIn(v)] });
+/** Heights as the archive gives them: two zooms of tiles, a hill in them. */
+const hill = (origin) => [14, 13].map((zoom) => {
+  const n = 2 ** zoom, cx = Math.floor(lon2x(origin[0], n)), cy = Math.floor(lat2y(origin[1], n)), tiles = new Map(), size = 64;
+  for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
+    const h = new Float32Array(size * size);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) h[j * size + i] = 30 + 8 * Math.sin((x + i / size) * 5 * 2 ** (14 - zoom)) + 6 * Math.cos((y + j / size) * 4 * 2 ** (14 - zoom));
+    tiles.set(`${x}/${y}`, { h, size });
+  }
+  return { zoom, tiles };
+});
+/** Everything a scene would draw, as lines: names, kinds, every attribute and index, as far as it is drawn (what lies past the
+ *  draw range or the instance count is what an earlier ring left there). */
+const digest = (g) => {
+  const out = [], sum = (a, n) => { let s = 0; for (let i = 0; i < n; i++) s = (s + a[i] * ((i % 97) + 1)) % 1e9; return s.toFixed(3); };
+  g.traverse((o) => {
+    out.push(`${o.name}:${o.type}:${o.count ?? ''}:${o.visible}`);
+    const geo = o.geometry;
+    if (o.instanceMatrix) out.push(`matrix ${sum(o.instanceMatrix.array, 16 * o.count)}`);
+    if (!geo) return;
+    const instances = Math.min(o.count ?? Infinity, geo.instanceCount ?? Infinity);
+    for (const [k, a] of Object.entries(geo.attributes)) {
+      const d = a.data, n = a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute ? Math.min(a.count, instances) : a.count;
+      const flat = d ? Array.from({ length: n * a.itemSize }, (_, i) => a.getComponent((i / a.itemSize) | 0, i % a.itemSize)) : a.array;
+      out.push(`${o.name} ${k} ${a.itemSize} ${a.normalized} ${(d ?? a).array.constructor.name} ${n} ${sum(flat, n * a.itemSize)}`);
+    }
+    if (geo.index) { const n = Math.min(geo.index.count, geo.drawRange.count); out.push(`${o.name} index ${n} ${sum(geo.index.array, n)}`); }
+  });
+  return out;
+};
+const townOf = (id) => {
+  const f = `public/map-cities/${id}/plan.json`;
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+};
+const LAT0 = 41.8857, LNG0 = 12.4935, lots = [];
+for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
+  const lng = LNG0 + i * 0.00013, lat = LAT0 + j * 0.00022;
+  lots.push({ id: `l${i}.${j}`, floors: 2 + ((i + j) % 3), roof: ['gable', 'hip', 'lean'][(i + j) % 3], shops: i === 0, seed: 10 * i + j,
+    polygon: [[lng, lat], [lng + 0.00012, lat], [lng + 0.00012, lat + 0.0002], [lng, lat + 0.0002]], front: [lng + 0.00006, lat] });
+}
+const small = { origin: [LNG0, LAT0], lots, trees: [{ lng: LNG0 - 0.0003, lat: LAT0, species: 'pine', height_m: 12 }] };
+
+describe('a town worked out elsewhere', () => {
+  for (const [name, data] of [['a few houses', small], ['paris', townOf('paris')]]) {
+    it.skipIf(!data)(`is the very same scene: ${name}`, () => {
+      const parts = hill(data.origin), h = townHeights(data, heightSampler(parts)), common = { groundFar: h.groundFar, lowAt: h.lowAt, kit: { ready: true, get: () => null } };
+      const here = buildStreetScene(data, h.groundAt, common);
+      const { made, near } = townWork(JSON.parse(JSON.stringify(data)), { parts: structuredClone(parts) });
+      const asked = [];
+      const there = buildStreetScene(data, h.groundAt, { ...common, made: posted(made), near: (list, done) => { asked.push(...list); for (const [i, e] of list) done(i, e, posted(near(i, e))); return true; } });
+      expect(digest(there)).toEqual(digest(here));
+      const at = here.userData.local(data.lots[0].front ?? data.lots[0].polygon[0]);
+      for (const g of [here, there]) for (let k = 0; k < 400; k++) { g.userData.updateNear({ eye: at, forward: [1, 0], ahead: 20, enabled: true, budget: 1e6 }); if (!g.userData.nearPending) break; }
+      expect(asked.length).toBeGreaterThan(0);
+      expect(digest(there)).toEqual(digest(here));
+      expect(JSON.stringify(there.userData.stats())).toBe(JSON.stringify(here.userData.stats()));
+    });
+  }
+
+  it('a house made slim keeps its pen lines', () => {
+    const { near } = townWork(small, { parts: hill(small.origin) });
+    const h = near(0, true), kept = structuredClone(h);
+    expect(posted(h)).toEqual(kept);
+    expect(near(0, true)).toEqual(kept);   // and asked again, though the first was handed over
+    expect(kept.segs.length % 7).toBe(0);
+  });
+
+  it("the ground's sums come back as they were made", () => {
+    for (const [name, args] of [['hatch', []], ['yard', [64, '#d9e3bd', '#ecdcbc', '#eadcbd', 1]], ['wash', [64, { seed: 5 }]]]) {
+      const a = posted(GROUND_WORK.picture(null, { name, args })), b = drain(PICTURES[name](...args));
+      expect(a).toEqual(b);
+    }
+    const copy = { ...small, lots: [...small.lots] }, own = planField(small);
+    keepField(copy, posted(GROUND_WORK.field(small)));
+    const back = planField(copy);
+    expect(own.dist.length).toBeGreaterThan(0);       // still its own: a field lives on where it was made
+    for (const p of [[0, 0], [30, -12], [400, 250], [1e5, 0]]) expect(back.at(...p)).toBe(own.at(...p));
+    expect(back.toLngLat(10, 20)).toEqual(own.toLngLat(10, 20));
+  });
+});
+
+describe('asking the worker', () => {
+  const fake = (answer) => {
+    const w = { terminate: vi.fn(), postMessage: vi.fn((m) => { const r = answer(m); if (r) queueMicrotask(() => w.onmessage({ data: { id: m.id, ...r } })); }) };
+    return w;
+  };
+  it('answers by number, in any order', async () => {
+    const w = fake(() => null), c = crew({ make: () => w });
+    const a = c.ask('one'), b = c.ask('two');
+    w.onmessage({ data: { id: 2, result: 'B' } }); w.onmessage({ data: { id: 1, result: 'A' } });
+    expect(await Promise.all([a, b])).toEqual(['A', 'B']);
+    c.stop();
+  });
+  it('one refusal leaves the rest to it', async () => {
+    const c = crew({ make: () => fake((m) => (m.op === 'bad' ? { error: 'no' } : { result: 1 })) });
+    await expect(c.ask('bad')).rejects.toThrow('no');
+    expect(await c.ask('good')).toBe(1);
+    expect(c.works()).toBe(true);
+  });
+  it('a worker that cannot start, breaks or stays away is given up, and everybody told', async () => {
+    const none = crew({ make: () => { throw new Error('blocked'); } });
+    await expect(none.ask('x')).rejects.toThrow();
+    const w = fake(() => null), broken = crew({ make: () => w }), p = broken.ask('x');
+    w.onerror({ message: 'syntax' });
+    await expect(p).rejects.toThrow('syntax');
+    expect(w.terminate).toHaveBeenCalled();
+    await expect(broken.ask('y')).rejects.toThrow('no worker');
+    await expect(crew({ make: () => fake(() => null), patience: 5 }).ask('x')).rejects.toThrow('5 ms');
+  });
+  it('near houses: once refused, they are built on the page from then on', async () => {
+    const c = crew({ make: () => fake(({ i }) => (i === 1 ? { error: 'gone' } : { result: { i } })) }), arrived = vi.fn(), done = vi.fn(), near = nearFrom(c, 'plan', arrived);
+    expect(near([[0, true]], done)).toBe(true);
+    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(0, true, { i: 0 }));
+    expect(near([[1, true]], done)).toBe(true);
+    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(1, true, null));
+    expect(near([[2, true]], done)).toBe(false);
+    expect(arrived).toHaveBeenCalledTimes(2);
+  });
+});

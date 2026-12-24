@@ -438,7 +438,12 @@ export function hollow(at, x, z) {
  * @param {object|null} ground its style's ground (styles.js), null for Rome
  */
 export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null, water = null) {
-  const { kind, raised } = pavingOf(ground);
+  const d = yield* streetDataSteps(plan, local, heightAt, ground, water);
+  return d && streetMesh(d, uniforms, ground);
+}
+/** Its arrays alone (town-work.js works them out in a worker), and the mesh made of them. */
+export function* streetDataSteps(plan, local, heightAt, ground = null, water = null) {
+  const { raised } = pavingOf(ground);
   const f = yield* streetFieldSteps(plan, local, raised, water);
   if (!f) return null;
   yield;
@@ -464,6 +469,10 @@ export function* streetMeshSteps(plan, local, heightAt, uniforms, ground = null,
     }
     if (++n % 100 === 0) yield;
   }
+  return { f, position, uv, top, over, index };
+}
+export function streetMesh({ f, position, uv, top, over, index }, uniforms, ground = null) {
+  const { kind, raised } = pavingOf(ground);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));

@@ -6,9 +6,7 @@
 // (terrarium-decode.js), in a worker where there is one, never through a canvas: Brave's fingerprint protection nudged
 // pixels read back from a canvas, and one red value off by one put a spot 256 m off.
 import { PMTiles } from 'pmtiles';
-
-const lon2x = (lng, n) => ((lng + 180) / 360) * n;
-const lat2y = (lat, n) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+import { heightSampler, lat2y, lon2x } from './dem-heights.js';
 
 // One worker decodes every tile; without workers (tests, an old browser) the page decodes them itself.
 let worker = null, workerFailed = false, nextId = 1;
@@ -72,8 +70,8 @@ const tileOf = (archive, key, z, x, y, decodeFn) => {
   return t;
 };
 
-/** One zoom's tiles over the bbox, as a bilinear sampler (null outside them). */
-async function zoomSampler(archive, bbox, zoom, key, decodeFn, report) {
+/** One zoom's tiles over the bbox. */
+async function zoomTiles(archive, bbox, zoom, key, decodeFn, report) {
   const n = 2 ** zoom;
   const [x0, x1] = [Math.floor(lon2x(bbox[0], n)), Math.floor(lon2x(bbox[2], n))];
   const [y0, y1] = [Math.floor(lat2y(bbox[3], n)), Math.floor(lat2y(bbox[1], n))];
@@ -89,45 +87,7 @@ async function zoomSampler(archive, bbox, zoom, key, decodeFn, report) {
     }
   }
   await Promise.all(jobs);
-  const at = (px, py) => {
-    const tx = Math.floor(px), ty = Math.floor(py);
-    const t = tiles.get(`${tx}/${ty}`);
-    if (!t) return null;
-    const ix = Math.min(t.size - 1, Math.max(0, Math.floor((px - tx) * t.size)));
-    const iy = Math.min(t.size - 1, Math.max(0, Math.floor((py - ty) * t.size)));
-    const v = t.h[iy * t.size + ix];
-    return Number.isNaN(v) ? null : v;   // a pixel dropped as a spike (terrarium-decode.js dropSpikes) is missing
-  };
-  const s = tiles.values().next().value?.size || 256;
-  /** The lowest pixel of the 4 x 4 round the point: MapLibre drapes a tile as a mesh two pixels to a cell, so the ground
-   *  it draws at a point is a blend of the pixels that far round it, never lower than the lowest of them. */
-  const lowest = (lng, lat) => {
-    const px = Math.floor(lon2x(lng, n) * s - 0.5), py = Math.floor(lat2y(lat, n) * s - 0.5);
-    const tx = Math.floor(px / s), ty = Math.floor(py / s), ix = px - tx * s, iy = py - ty * s;
-    const t = tiles.get(`${tx}/${ty}`);
-    if (t && t.size === s && ix >= 1 && iy >= 1 && ix <= s - 3 && iy <= s - 3) {   // the usual case: all in one tile
-      let lo = Infinity;
-      for (let y = iy - 1; y <= iy + 2; y++) for (let x = ix - 1, r = y * s; x <= ix + 2; x++) { const v = t.h[r + x]; if (v < lo) lo = v; }   // NaN (a dropped spike) is never < lo
-      return lo === Infinity ? null : lo;
-    }
-    let lo = null;
-    for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) {
-      const h = at((px + dx + 0.5) / s, (py + dy + 0.5) / s);
-      if (h !== null && (lo === null || h < lo)) lo = h;
-    }
-    return lo;
-  };
-  const sample = (lng, lat) => {
-    // pixel centres, then bilinear between the four around the point
-    const px = lon2x(lng, n) * s - 0.5, py = lat2y(lat, n) * s - 0.5;
-    const fx = px - Math.floor(px), fy = py - Math.floor(py);
-    const g = (dx, dy) => at((Math.floor(px) + dx + 0.5) / s, (Math.floor(py) + dy + 0.5) / s);
-    const a = g(0, 0), b = g(1, 0), c = g(0, 1), d = g(1, 1);
-    if (a === null || b === null || c === null || d === null) return a ?? b ?? c ?? d;
-    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
-  };
-  sample.lowest = lowest;
-  return sample;
+  return { zoom, tiles };
 }
 
 /**
@@ -153,20 +113,10 @@ export async function loadDemSampler(url, bbox, zoom = 14, coarser = 8, { source
     dropped += n;
   };
   const key = typeof url === 'string' ? url : source?.getKey?.() ?? 'dem';
-  const samplers = await Promise.all(zooms.map((z) => zoomSampler(archive, bbox, z, key, decodeFn, report)));
-  const fine = samplers[0];
-  const sample = (lng, lat) => fine(lng, lat);
-  /** Where the archive's top zoom has no tile (a close patch that ends), the next coarser zoom's height: MapLibre drapes that
-   *  one there too. The Via Appia beyond the patch fell back to the Colosseum's height and sank 12-50 m into its ground. */
-  sample.coarser = (lng, lat) => {
-    for (const f of samplers) { const h = f(lng, lat); if (h !== null) return h; }
-    return null;
-  };
-  sample.low = (lng, lat) => {
-    let lo = null;
-    for (const f of samplers) { const h = f.lowest(lng, lat); if (h !== null && (lo === null || h < lo)) lo = h; }
-    return lo;
-  };
+  const parts = await Promise.all(zooms.map((z) => zoomTiles(archive, bbox, z, key, decodeFn, report)));
+  const sample = heightSampler(parts);
+  /** The tiles it reads (dem-heights.js), to send to a worker. */
+  sample.parts = parts;
   /** How many pixels were dropped as impossible (terrarium-decode.js dropSpikes): 0 on a clean decode. */
   sample.dropped = () => dropped;
   return sample;

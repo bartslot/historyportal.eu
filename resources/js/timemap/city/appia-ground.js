@@ -181,6 +181,8 @@ export function appiaShadows(data) {
   do r = steps.next(); while (!r.done);
   return r.value;
 }
+/** The shadows as another made them (town-worker.js), kept as if made here. */
+export function keepAppiaShadows(data, fc) { if (!shadowsOf.has(data)) shadowsOf.set(data, fc); }
 /** appiaShadows in steps (a yield every 120 tombs or trees). */
 export function* appiaShadowsSteps(data) {
   if (shadowsOf.has(data)) return shadowsOf.get(data);
@@ -221,8 +223,8 @@ export function* appiaShadowsSteps(data) {
  * @param {import('maplibre-gl').Map} map
  * @param {object} data plan.json with `appia`
  * @param {string} [before]
- * @param {(id: string, make: () => object, opts: object) => void} [image] adds a pattern image (ground-style.js: in a task
- *   of its own, later); without it the image is made and added now
+ * @param {(id: string, name: 'wash'|'basoli', args: Array, opts: object) => void} [image] adds a pattern image by its name
+ *   (ground-style.js PICTURES: later, or in a worker); without it the image is made and added now
  */
 export function addAppiaGround(map, data, before, image) {
   const ids = [], sources = [];
@@ -236,13 +238,13 @@ export function addAppiaGround(map, data, before, image) {
   };
   const layer = (l) => { map.addLayer(l, before); ids.push(l.id); };
   const fadeIn = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, o];
-  const addImage = image ?? ((id, make, o) => map.addImage(id, make(), o));
+  const addImage = image ?? ((id, name, args, o) => map.addImage(id, (name === 'wash' ? washPattern : basoliPattern)(...args), o));
   // the fields along the road washed unevenly (washPattern): three bands laid one in another along its line (appiaBands),
   // so the wash runs out to the sides, under everything of the road
   const out = appiaOutOfTown(data);
   try {
     if (out.length > 1) {
-      if (!map.hasImage('m0-appia-fieldwash')) addImage('m0-appia-fieldwash', () => (image ? washPatternSteps : washPattern)(512, { seed: 7211, patches: 3, grain: 160, strength: 0.9 }), { pixelRatio: 2 });
+      if (!map.hasImage('m0-appia-fieldwash')) addImage('m0-appia-fieldwash', 'wash', [512, { seed: 7211, patches: 3, grain: 160, strength: 0.9 }], { pixelRatio: 2 });
       const band = src('bands', appiaBands(data));
       layer({ id: 'm0-appia-fields-wash', source: band, type: 'fill', minzoom: 13.5, paint: { 'fill-pattern': 'm0-appia-fieldwash', 'fill-antialias': false,
         'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 15, 0.45] } });
@@ -256,13 +258,13 @@ export function addAppiaGround(map, data, before, image) {
   layer({ id: 'm0-appia-street-fill', source: street, type: 'fill', minzoom: 12.8, paint: { 'fill-color': FOOTWAY, 'fill-opacity': fadeIn(0.95) } });
   layer({ id: 'm0-appia-carriageway-fill', source: carriage, type: 'fill', minzoom: 12.8, paint: { 'fill-color': BASALT, 'fill-opacity': fadeIn(0.95) } });
   try {
-    if (!map.hasImage('m0-basoli')) addImage('m0-basoli', () => (image ? basoliPatternSteps() : basoliPattern()), { pixelRatio: 2 });
+    if (!map.hasImage('m0-basoli')) addImage('m0-basoli', 'basoli', [], { pixelRatio: 2 });
     layer({ id: 'm0-appia-basoli', source: carriage, type: 'fill', minzoom: 16.2, paint: { 'fill-pattern': 'm0-basoli', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.2, 0, 17.2, 1] } });
   } catch (_) { /* no pattern: the plain basalt stays */ }
   layer({ id: 'm0-appia-sidewalk-fill', source: side, type: 'fill', minzoom: 15, paint: { 'fill-color': FOOTWAY, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1] } });
   // the road's own wash, uneven over the stones and the footways alike (washPattern), finer than the fields'
   try {
-    if (!map.hasImage('m0-appia-roadwash')) addImage('m0-appia-roadwash', () => (image ? washPatternSteps : washPattern)(512, { seed: 9044, patches: 4, grain: 128, strength: 1.1 }), { pixelRatio: 2 });
+    if (!map.hasImage('m0-appia-roadwash')) addImage('m0-appia-roadwash', 'wash', [512, { seed: 9044, patches: 4, grain: 128, strength: 1.1 }], { pixelRatio: 2 });
     layer({ id: 'm0-appia-road-wash', source: street, type: 'fill', minzoom: 15, paint: { 'fill-pattern': 'm0-appia-roadwash', 'fill-antialias': false,
       'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 0.9] } });
   } catch (_) { /* no pattern: the plain road stays */ }
@@ -333,10 +335,11 @@ export function appiaWanted(on, view, line) {
  * @param {import('maplibre-gl').Map} events the map itself, for its move events and canvas
  * @param {object} data plan.json with `appia`
  * @param {() => string|undefined} before the layer to lay it under, asked each time it goes on
- * @param {(id: string, make: () => object, opts: object) => void} [image] see addAppiaGround
+ * @param {(id: string, name: string, args: Array, opts: object) => void} [image] see addAppiaGround
+ * @param {() => boolean} [ready] whether what it is cut from is in; until then it stays off (update() once it is)
  * @returns {{on: () => boolean, update: () => void, remove: () => void}}
  */
-export function addAppiaGroundNear(map, events, data, before, image) {
+export function addAppiaGroundNear(map, events, data, before, image, ready = () => true) {
   const line = data.appia?.line;
   let got = null, gone = false, last = 0;
   const take = () => {
@@ -350,7 +353,7 @@ export function addAppiaGroundNear(map, events, data, before, image) {
     const c = events.getCanvas?.(), { lng, lat } = events.getCenter();
     const halfDiagPx = c ? Math.hypot(c.clientWidth, c.clientHeight) / 2 : 960;
     const want = appiaWanted(!!got, { zoom: events.getZoom(), center: [lng, lat], pitch: events.getPitch(), halfDiagPx }, line);
-    if (want && !got) got = addAppiaGround(map, data, before(), image);
+    if (want && !got && ready()) got = addAppiaGround(map, data, before(), image);
     else if (!want && got) take();
   };
   // a look a few times a second while the map moves (a cheap sum over the road's 64 points), and once it stops

@@ -13,13 +13,14 @@ import { createPiecePool, place, RECORD } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
+import { geometryData, geometryFrom } from './town-data.js';
 import { planField } from './plan-field.js';
 import { cityIndex, wallClearance, hangCheck, mapLocal } from './no-overlap.js';
 import { styleOf } from './styles.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
-import { streetMeshSteps, STREET_FADE } from './street-mesh.js';
-import { shoreMeshSteps } from './shore-mesh.js';
+import { streetDataSteps, streetMesh, STREET_FADE } from './street-mesh.js';
+import { shoreDataSteps, shoreMesh } from './shore-mesh.js';
 import { bendBuilding, jitterLot, variedPortico } from './hand.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
@@ -187,12 +188,26 @@ const foldSmall = (m, size, least) => {
   }
 };
 
+/** The far tiles as one geometry, in their order (cull), copied as they are packed. */
+const joined = (list) => {
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(list[0].attributes)) {
+    const out = new a.array.constructor(list.reduce((n, t) => n + t.getAttribute(name).array.length, 0));
+    let i = 0;
+    for (const t of list) { const b = t.getAttribute(name).array; out.set(b, i); i += b.length; }
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
+  }
+  g.userData.triangles = list.reduce((n, t) => n + t.userData.triangles, 0);
+  return g;
+};
+
 const inkOf = (houses) => {
   let n = 0;
-  for (const h of houses) n += h.edges.length;
+  for (const h of houses) n += h.segs ? h.segs.length / 7 : h.edges.length;
   const out = new Float32Array(n * 7);
   let i = 0;
   for (const h of houses) {
+    if (h.segs) { out.set(h.segs, i); i += h.segs.length; continue; }
     for (const e of h.edges) {
       out[i++] = e[0]; out[i++] = e[1]; out[i++] = e[2]; out[i++] = e[3]; out[i++] = e[4]; out[i++] = e[5];
       out[i++] = (INK_WEIGHTS[e[6]] ?? 0.5) + 4 * (e[7] ?? 0) + (h.landmark ? 16 : 0);   // e[7]: which of its ends run on into the next piece of the same line (ink-lines.js)
@@ -200,6 +215,16 @@ const inkOf = (houses) => {
   }
   return out;
 };
+
+/**
+ * A near house as it is kept, and handed over by the worker that builds it (town-worker.js): its pen lines as inkOf writes them
+ * and its fittings as flat arrays, instead of some hundreds of little arrays a house.
+ */
+export function slimHouse(h) {
+  const { positions, normals, colors, heights, shades, mats, ruvs, triangles, windows, shutters, landmark } = h;
+  return { positions, normals, colors, heights, shades, mats, ruvs, triangles, windows, shutters, landmark, balcony: h.features.includes('balcony'),
+    sides: h.sides ? Float64Array.from(h.sides) : null, segs: inkOf([h]), pieces: Object.fromEntries(Object.entries(h.pieces).map(([k, l]) => [k, Float64Array.from(l)])) };
+}
 
 /**
  * Step 10: where nothing may be sown: within `bank` metres of the water (a river's area polygons, and its lines for a
@@ -278,7 +303,7 @@ const SIDE_POOLS = ['box', 'amphora', 'dolium', 'bowl'];
 export function facingParts(h, eye, slack = FACE_STEP) {
   const S = h.sides;
   const out = { ...h.pieces };
-  let edges = h.edges;
+  let edges = h.edges, segs = h.segs;
   if (S && S.length) {
     const keep = [];   // per mark: kept or not
     for (let m = 0; m < S.length; m += SIDE) {
@@ -305,7 +330,13 @@ export function facingParts(h, eye, slack = FACE_STEP) {
         for (const p of parts) for (const v of p) flat[i++] = v;
         out[name] = flat;
       }
-      edges = cut(h.edges, 4, h.edges.length).flat();
+      if (segs) {   // slimHouse: seven numbers a line
+        const parts = [segs.subarray(0, S[4] * 7)];
+        for (let m = 0, k = 0; m < S.length; m += SIDE, k++) if (keep[k]) parts.push(segs.subarray(S[m + 4] * 7, m + SIDE < S.length ? S[m + SIDE + 4] * 7 : segs.length));
+        segs = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+        let i = 0;
+        for (const p of parts) { segs.set(p, i); i += p.length; }
+      } else edges = cut(h.edges, 4, h.edges.length).flat();
     }
   }
   const ev = h.pieces.eave;
@@ -326,7 +357,7 @@ export function facingParts(h, eye, slack = FACE_STEP) {
     }
     out.eave = kept;
   }
-  return { pieces: out, edges };
+  return { pieces: out, edges, ...(segs ? { segs } : {}) };
 }
 
 /** Metres between the points along a house's outline where its ground is read (feet in buildStreetScene). */
@@ -366,6 +397,11 @@ export function outlinePoints(poly, kx, ky, step) {
  *   with it the walls reach on down to it where the terrain is drawn in depth (lot.deep)
  *   plants: the drawn plants made ahead (plants.js loadPlants), so none is grown here; plantsPending(): true while more of
  *   them are still to come into opts.plants (the steps then yield 'wait' at the plants)
+ *   keep: an object the steps lay their results in (town-work.js, in a worker): the lots, the far houses, the roofs beyond the
+ *   plan, the trees' places, the streets and the shore as plain arrays; made: such an object, from which the scene is set up
+ *   without working them out again; the scene is the same
+ *   near(list, done): has near houses built elsewhere (a worker): [[lot, eaves], ...], done(lot, eaves, slimHouse) for each;
+ *   false when it cannot, and they are built here
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), prepareNear(), local(), dispose()}
  */
 export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
@@ -435,8 +471,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const lows = lowAt ? ring.map((p) => lowAt(...p)).filter((h) => Number.isFinite(h)) : [];
     return { podium: groundY - lo, deep: lows.length ? Math.max(0, lo - (Math.min(...lows) - base)) : 0 };
   };
-  const lots = [];
-  for (const lot of [...(data.lots ?? []), ...halls, ...monuments]) {
+  const made = opts.made ?? null, keep = opts.keep ?? null;
+  const lots = made?.lots ?? [];
+  if (!made) for (const lot of [...(data.lots ?? []), ...halls, ...monuments]) {
     yield;
     const plain = lot.polygon.map(local), polygon = lot.monument?.parts ? plain : jitterLot(plain, lot);
     const m = lotMetrics({ ...lot, polygon: plain });
@@ -459,7 +496,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   }
   // look4/bridges (bart on Paris's bridge of houses, "that bridge looks aweful"): the houses on a bridge are houses of the town, raised by
   // the same rules, with a foot on the deck instead of the ground (common.py bridge_houses; y: metres over the bridge's own foot).
-  for (const host of lots.slice(-monuments.length || lots.length)) for (const [k, h] of (host.lot.monument?.houses ?? []).entries()) {
+  if (!made) for (const host of lots.slice(-monuments.length || lots.length)) for (const [k, h] of (host.lot.monument?.houses ?? []).entries()) {
     yield;
     const plain = h.polygon.map(local), lot = { ...h, id: `${host.lot.id}.${k}`, bridge: true, podium: -0.9 };
     const m = lotMetrics({ ...lot, polygon: plain });
@@ -472,7 +509,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // Bart 12-22 ("we can't have buildings inside of each other"): every building that stands, in one index (no-overlap.js):
   // the plan's landmarks, halls and lots (build_plan.py laid those out by the same rule) and the monuments drawn by code
   // (opts.monuments, the Colosseum). The town beyond the plan, the trees and what hangs on the walls give way to it.
-  const index = cityIndex(data, { monuments: opts.monuments });
+  // (a scene set up from `made` asks it only for a house built here after all)
+  let index_ = null;
+  const index = () => (index_ ??= cityIndex(data, { monuments: opts.monuments, far: made?.far?.blocks }));
   const tops = new Map(lots.map((l) => [l.lot.id, l.groundY + (l.lot.floors || 2) * FLOOR_H + 4.4]));
   // a balcony (1.3 m at most) or an awning on a wall hangs only above every building within its reach (lot.clear: wall ->
   // the height it must stay over; a landmark, a hall or a far block: never)
@@ -481,12 +520,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (k % 64 === 63) yield;
     if (l.lot.hall || l.lot.bridge) continue;
     const topOf = (it) => tops.get(it.id) ?? Infinity;
-    const clear = wallClearance(l.lot, index, topOf);
-    if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
+    if (!made) { const clear = wallClearance(l.lot, index(), topOf); if (clear) l.lot.clear = clear; }
+    if (l.lot.clear) l.lot.hang = (ring, y) => hangCheck(l.lot, index(), topOf)(ring, y);
   }
   // look3/facades: a party wall whose neighbour the plan left out (dropped beside a landmark or the river) is open to the eye
   // from the ground up: its `lower` is 0, so it gets its windows (vernacular.js)
-  if (style) for (const [k, l] of lots.entries()) {
+  if (style && !made) for (const [k, l] of lots.entries()) {
     if (k % 256 === 255) yield;
     const R = l.lot.polygon, n = R.length;
     for (const e of l.lot.shared ?? []) {
@@ -495,9 +534,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (len < 3) continue;
       let nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
       if (((a[0] + b[0]) / 2 - l.cx) * nx + ((a[1] + b[1]) / 2 - l.cz) * nz < 0) { nx = -nx; nz = -nz; }
-      if (![0.3, 0.5, 0.7].some((t) => index.at(a[0] + (b[0] - a[0]) * t + nx * 1.5, a[1] + (b[1] - a[1]) * t + nz * 1.5, (it) => it.id !== l.lot.id).length)) l.lot.lower = { ...l.lot.lower, [e]: 0 };
+      if (![0.3, 0.5, 0.7].some((t) => index().at(a[0] + (b[0] - a[0]) * t + nx * 1.5, a[1] + (b[1] - a[1]) * t + nz * 1.5, (it) => it.id !== l.lot.id).length)) l.lot.lower = { ...l.lot.lower, [e]: 0 };
     }
   }
+  if (keep) keep.lots = lots.map((l) => ({ ...l, lot: { ...l.lot, hang: undefined } }));
   const buildRaw = (i, detail, eaves) => {
     const l = lots[i];
     if (l.lot.monument?.parts) return buildMonument(variedPortico(l.lot.monument, l.lot.seed), l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
@@ -560,8 +600,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
     if (ringFar && !showRing && ringOn > RING_MERGE) {
-      if (!ringAll && ringBlocks.length) {
-        ringAll = new THREE.Mesh(packHouses(ringBlocks), nearMaterial);
+      if (!ringAll && ringTiles.length) {
+        ringAll = new THREE.Mesh(joined(ringTiles.map((t) => t.geometry)), nearMaterial);
         ringAll.frustumCulled = false;
         ringAll.name = 'far-roofs-all';
         group.add(ringAll);
@@ -599,35 +639,44 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
   if (lots.length) {
     const houses = [];
-    for (let i = 0; i < lots.length; i++) { houses.push(build(i, 0, false)); yield; }
-    farShrubs = houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
-    // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull()); the back houses in
-    // the yards in tiles of their own, bigger, which street views leave out (cull)
-    const byTile = new Map(), byBack = new Map();
-    lots.forEach((l, i) => {
-      const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
-      const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
-      if (!m.has(key)) m.set(key, []);
-      m.get(key).push(i);
-    });
-    foldSmall(byTile, (i) => houses[i].triangles, 5000);
-    foldSmall(byBack, (i) => houses[i].triangles, 1500);
-    for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
-      for (const [key, ids] of m) {
-        const g = packHouses(ids.map((i) => houses[i]), ids);
-        g.computeBoundingSphere();
-        // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
-        const starts = new Uint32Array(ids.length + 1);
-        ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
-        g.userData.ids = ids;
-        g.userData.starts = starts;
-        farTriangles += g.userData.triangles;
-        const mesh = new THREE.Mesh(g, farMaterial);
-        mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
-        mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
-        group.add(mesh);
-        list.push(mesh);
-        yield;
+    if (!made) for (let i = 0; i < lots.length; i++) { houses.push(build(i, 0, false)); yield; }
+    farShrubs = made?.shrubs ?? houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
+    if (keep) Object.assign(keep, { shrubs: farShrubs, tiles: [] });
+    // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull())
+    const addTile = (prefix, key, ids, starts, g) => {
+      const list = prefix === 'houses' ? tiles : backTiles;
+      // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
+      g.userData.ids = ids;
+      g.userData.starts = starts;
+      farTriangles += g.userData.triangles;
+      const mesh = new THREE.Mesh(g, farMaterial);
+      mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
+      mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
+      group.add(mesh);
+      list.push(mesh);
+      if (keep) keep.tiles.push({ prefix, key, ids, starts, g: geometryData(g) });
+    };
+    if (made) for (const t of made.tiles) { addTile(t.prefix, t.key, t.ids, t.starts, geometryFrom(t.g)); yield; }
+    else {
+      // the back houses in the yards in tiles of their own, bigger, which street views leave out (cull)
+      const byTile = new Map(), byBack = new Map();
+      lots.forEach((l, i) => {
+        const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
+        const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
+        if (!m.has(key)) m.set(key, []);
+        m.get(key).push(i);
+      });
+      foldSmall(byTile, (i) => houses[i].triangles, 5000);
+      foldSmall(byBack, (i) => houses[i].triangles, 1500);
+      for (const [m, prefix] of [[byTile, 'houses'], [byBack, 'back-houses']]) {
+        for (const [key, ids] of m) {
+          const g = packHouses(ids.map((i) => houses[i]), ids);
+          g.computeBoundingSphere();
+          const starts = new Uint32Array(ids.length + 1);
+          ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
+          addTile(prefix, key, ids, starts, g);
+          yield;
+        }
       }
     }
     vertexBytes = farTriangles * 3 * VERTEX_BYTES;
@@ -638,16 +687,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       for (const i of ids) for (let k = 0; k < houses[i].edges.length; k++) hids[e++] = i;
       return { segs, hids };
     };
-    const all = lots.map((_, i) => i);
-    const front = inkFor(all.filter((i) => !lots[i].lot.back));
+    const all = made ? null : lots.map((_, i) => i);
+    const front = made?.ink.front ?? inkFor(all.filter((i) => !lots[i].lot.back));
     yield;
-    const backs = inkFor(all.filter((i) => lots[i].lot.back));
+    const backs = made?.ink.backs ?? inkFor(all.filter((i) => lots[i].lot.back));
     yield;
     farEdges = front.segs.length / 7;
     // step 13: the front ink is compacted to the houses the far tiles draw (houseCull); a copy of all of it is kept
     farInk.all = front.segs.slice();
     farInk.hids = front.hids.slice();
     farInk.total = farEdges;
+    if (keep) keep.ink = { front, backs };
     const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
     yield;
     farInk.mesh = lines;
@@ -665,7 +715,22 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let ringTriangles = 0;
   const ringTiles = [];
   let ringBlocks = [], ringAll = null;
-  if (lots.length && opts.groundFar) {
+  const addRing = (key, blocks, g) => {
+    ringTriangles += g.userData.triangles;
+    g.userData.blocks = blocks;
+    const mesh = new THREE.Mesh(g, nearMaterial);
+    mesh.frustumCulled = false;
+    mesh.name = `far-roofs-${key}`;
+    group.add(mesh);
+    mesh.userData.edge = key.startsWith('edge-');
+    mesh.userData.dense = key.startsWith('dense-');
+    ringTiles.push(mesh);
+    if (keep) keep.far.tiles.push({ key, blocks, g: geometryData(g) });
+  };
+  if (made?.far) {
+    ringBlocks = made.far.blocks;
+    for (const t of made.far.tiles) { addRing(t.key, t.blocks, geometryFrom(t.g)); yield; }
+  } else if (lots.length && opts.groundFar && !made) {
     const kxl = kx, kyl = ky;
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
     for (const l of lots) { bx0 = Math.min(bx0, l.cx); bz0 = Math.min(bz0, l.cz); bx1 = Math.max(bx1, l.cx); bz1 = Math.max(bz1, l.cz); }
@@ -687,7 +752,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const blocks = yield* buildFarRoofsSteps(lots.filter((l) => !l.lot.monument?.parts).map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > low) ? null : h - base;
-    }, { keepOut, field, index, far: style?.far ?? null, dense: data.dense ? inRings(data.dense, local) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    }, { keepOut, field, index: index(), far: style?.far ?? null, dense: data.dense ? inRings(data.dense, local) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
     // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
@@ -697,20 +762,14 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }
-    ringBlocks = [...byTile.values()].flat();
+    // what the checks ask of a block (grounds), and the index if a scene set up from `keep` needs it
+    ringBlocks = [...byTile.values()].flat().map((b) => ({ cx: b.cx, cz: b.cz, g: b.g, foot: b.foot, deep: b.deep, corners: b.corners }));
+    if (keep) keep.far = { blocks: ringBlocks, tiles: [] };
     foldSmall(byTile, (b) => b.triangles, 3200);
     for (const [key, list] of byTile) {
       const g = packHouses(list);
       g.computeBoundingSphere();
-      ringTriangles += g.userData.triangles;
-      g.userData.blocks = list.map((b) => ({ cx: b.cx, cz: b.cz, r: 12, triangles: b.triangles }));
-      const mesh = new THREE.Mesh(g, nearMaterial);
-      mesh.frustumCulled = false;
-      mesh.name = `far-roofs-${key}`;
-      group.add(mesh);
-      mesh.userData.edge = key.startsWith('edge-');
-      mesh.userData.dense = key.startsWith('dense-');
-      ringTiles.push(mesh);
+      addRing(key, list.map((b) => ({ cx: b.cx, cz: b.cz, r: 12, triangles: b.triangles })), g);
       yield;
     }
   }
@@ -923,11 +982,20 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const key = `${i}:${eaves ? 1 : 0}`;
     let h = cache.get(key);
     if (!h) {
-      h = build(i, 1, eaves);
-      cache.set(key, h);
-      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      h = slimHouse(build(i, 1, eaves));
+      keepHouse(key, h);
     }
     return h;
+  };
+  const keepHouse = (key, h) => { cache.set(key, h); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); };
+  /** Have a ring's missing houses built by opts.near (a worker). false when it cannot: they are built here, as before. */
+  const asked = new Set();
+  const askNear = (ring) => {
+    if (!opts.near) return false;
+    const list = ring.filter(([i, eaves]) => { const key = `${i}:${eaves ? 1 : 0}`; return !cache.has(key) && !asked.has(key); });
+    if (list.length && !opts.near(list, (i, eaves, h) => { const key = `${i}:${eaves ? 1 : 0}`; asked.delete(key); if (h && !cache.has(key)) keepHouse(key, h); })) { asked.clear(); return false; }
+    for (const [i, eaves] of list) asked.add(`${i}:${eaves ? 1 : 0}`);
+    return true;
   };
   /**
    * Step 15: build the ring's houses for a view ahead of time, into the cache, until performance.now() passes `until`
@@ -937,7 +1005,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const prepareNear = ({ eye, forward, ahead = NEAR_AHEAD }, until = Infinity) => {
     if (!lots.length) return true;
     const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
-    for (const [i, eaves] of ringOf(eye, forward, f)) {
+    const ring = ringOf(eye, forward, f);
+    if (until < Infinity && askNear(ring)) return true;
+    for (const [i, eaves] of ring) {
       if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
       if (performance.now() > until) return false;
       nearHouse(i, eaves);
@@ -974,6 +1044,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const ring = ringOf(eye, forward, f);
     if (budget < Infinity) {
       const until = performance.now() + budget;
+      if (ring.some(([i, eaves]) => !cache.has(`${i}:${eaves ? 1 : 0}`)) && askNear(ring)) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
       for (const [i, eaves] of ring) {
         if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
         if (performance.now() > until) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
@@ -990,7 +1061,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       flags[i] = 255;
       near.windows += h.windows;
       near.shutters += h.shutters;
-      near.balconies += h.features.includes('balcony') ? 1 : 0;
+      near.balconies += h.balcony ? 1 : 0;
     }
     flagTex.needsUpdate = true;
     houseCull({ eye, forward });
@@ -1026,7 +1097,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // roofs of the halls (Mac step 9). The trees set by hand to frame a view always stand.
   const lotGrid = new Map();
   const LG = 40;
-  lots.forEach((l, i) => {
+  if (!made) lots.forEach((l, i) => {
     const xs = l.plain.map((p) => p[0]), zs = l.plain.map((p) => p[1]);
     for (let gx = Math.floor(Math.min(...xs) / LG); gx <= Math.floor(Math.max(...xs) / LG); gx++) {
       for (let gz = Math.floor(Math.min(...zs) / LG); gz <= Math.floor(Math.max(...zs) / LG); gz++) {
@@ -1053,20 +1124,21 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     }
     return false;
   };
-  const placed = [];
+  const placed = made?.placed ?? [];
   // the trees of the Via Appia (plan.json appia.trees_from on), kilometres out, are drawn where the map's ground has them
   // (no-overlap.js mapLocal: the flat metres put them 20-40 m off their shadows), and checked in the plan's metres as the rest
   const farFrom = data.appia?.trees_from ?? Infinity, farTo = data.appia?.trees_to ?? Infinity, onMap = Number.isFinite(farFrom) ? mapLocal(data.origin).to : null;
   let treeNo = 0;
-  for (const src of data.trees ?? []) {
+  if (!made) for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
     const t = { x, z, lng: src.lng, lat: src.lat, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set, sown: !!src.sown };
     if (treeNo++ >= farFrom && treeNo <= farTo) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
-    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index().at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
     if (placed.length % 16 === 0) yield;
   }
+  if (keep) keep.placed = placed;
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);
   for (const m of meshes) group.add(m);
   // the monuments of the Via Appia (plan.json tombs, tombs.js), each chunk drawn only while the eye is near it
@@ -1081,11 +1153,16 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const great = greatLocal ? buildGreat(data, (x, z) => groundAt(...greatLocal.from([x, z])) - base, uniforms, { pack: packHouses, inkOf, lowAt: lowAt ? (x, z) => { const h = lowAt(...greatLocal.from([x, z])); return Number.isFinite(h) ? h - base : NaN; } : null }) : null;
   if (great) group.add(great);
   // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
-  const streets = yield* streetMeshSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style ? style.ground ?? {} : null, opts.water ?? null);
+  const paving = style ? style.ground ?? {} : null;
+  const streetData = made ? made.streets : yield* streetDataSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, paving, opts.water ?? null);
+  if (keep) keep.streets = streetData;
+  const streets = streetData && streetMesh(streetData, uniforms, paving);
   if (streets) group.add(streets);
   yield;
   // the water, its quays and its banks close by (shore-mesh.js), over the map's own; Rome's river is out of sight of its plan
-  const shore = style && opts.water ? yield* shoreMeshSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style, opts.ships ?? []) : null;
+  const shoreData = made ? made.shore : style && opts.water ? yield* shoreDataSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, style, opts.ships ?? []) : null;
+  if (keep) keep.shore = shoreData;
+  const shore = shoreData && shoreMesh(shoreData, data, uniforms, style);
   if (shore) group.add(shore);
   yield;
   /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
@@ -1127,6 +1204,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     /** True while updateNear waits for its new ring's houses (its time budget ran out): ask for another frame. */
     nearPending: false,
     prepareNear,
+    /** One house in detail, built here (town-work.js). */
+    /** One of its near houses made anew, for another page's ring (town-work.js). */
+    makeNear: (i, eaves) => slimHouse(build(i, 1, eaves)),
     /** True while the Circus or the palaces are still being built (circus.js): ask for another frame. */
     greatPending: () => !!great?.userData.pending(),
     great,

@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
+import { sharePictures } from '../map/tile-pictures.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
+import { crew, nearFrom } from './city/crew.js';
+import { townHeights } from './city/dem-heights.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { addStreetGround, cutOnce } from './city/ground-style.js';
@@ -314,6 +317,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // ?lookTest=street: the city look (city/*.js). Its uniforms are shared by the houses, their ink, the kit
   // pieces and, in this mode, the landmark models, so everything stands in one light and one haze.
   const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
+  if (streetTest && !/[?&]ownpictures\b/.test(location.search)) try { sharePictures(map); } catch (e) { console.warn('[map-landmarks] every tile keeps its own pictures', e); }
   const cityUniforms = streetTest ? createCityUniforms() : null;
   // The landmarks never wait for the houses' ground: their own fade stays at 1.
   const landmarkLook = streetTest ? { uniforms: { ...cityUniforms, uFade: { value: 1 }, uRise: { value: 1 } } } : null;
@@ -445,8 +449,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (!waters.has(c.id)) waters.set(c.id, c.water ? fetch(`${location.origin}${c.water}`).then((r) => r.json()).catch(() => null) : null);
     return waters.get(c.id);
   };
+  // Bart, 2026-12: "please make it smooth when zooming in". The sums of a town and of its ground are done in two workers
+  // (city/town-worker.js) while the class flies; where there are none, or one fails, here between the frames as before.
+  // ?oneThread: without them, to compare.
+  const crewOf = () => (streetTest && typeof Worker !== 'undefined' && !/[?&]oneThread\b/.test(location.search) ? crew() : null);
+  const builders = crewOf(), painters = crewOf();
+  const filesOf = (c) => ({ plan: new URL(c.plan || c.street_m0, location.href).href, water: c.water ? new URL(c.water, location.href).href : null });
   const layStreet = (c, st) => {
-    st.removeGround ??= addStreetGround(map, st.data, beforeId, { city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
+    st.removeGround ??= addStreetGround(map, st.data, beforeId, { work: painters?.works() ? (what, args) => painters.ask('ground', { ...filesOf(c), what, args }) : null, city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
   };
   const keptCities = () => {
     const { lng, lat } = map.getCenter(), box = map.getCanvas();
@@ -593,7 +603,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     planOf(c).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: null };
+      const st = { data, files: filesOf(c), ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: null };
       streets.set(c.id, st);
       if (packs.has(c.id)) layStreet(c, st);
       map.triggerRepaint();
@@ -607,7 +617,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       st.demWait = true;
       loadPlants().then(() => { st.plantsIn = true; }, () => { st.plantsIn = true; });
       Promise.all([loadDemSampler(`${location.origin}${c.terrain}`, [Math.min(...lngs) - 0.019, Math.min(...lats) - 0.014, Math.max(...lngs) + 0.019, Math.max(...lats) + 0.014], c.terrain_maxzoom || 12), water])
-        .then(([dem, w]) => { st.water = w; st.dem = dem; st.within = st.bbox && ((lng, lat) => (lng > st.bbox[0] && lng < st.bbox[2] && lat > st.bbox[1] && lat < st.bbox[3] ? dem(lng, lat) : null));   // no roofs where the pack does not know land from sea
+        .then(([dem, w]) => { st.water = w; st.dem = dem; 
           st.demWait = false; st.grounded = false; st.retry = true; prebuild(st); map.triggerRepaint(); })
         .catch((e) => { st.demWait = false; map.triggerRepaint(); console.warn('[map-landmarks] street ground heights failed, using the drawn terrain', e); });
     }).catch(() => console.warn('[map-landmarks] street failed to load', c.id));
@@ -644,20 +654,24 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     map.triggerRepaint();
     return true;
   };
+  // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
+  const monumentRings = () => LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) }));
+  // the town's arrays from the worker, and then the scene set up from them; refused, the whole build is done here
   const prebuild = (st) => {
-    if (st.group || st.steps || !st.dem) return;
-    const base = st.dem(...st.data.origin) ?? 0;
-    // where the archive's top zoom has no tile, the next coarser zoom's height (dem-sampler.js coarser), not the origin's;
-    // the roofs beyond the plan (groundFar) keep st.dem itself, whose null there ends them
-    const at = st.dem.coarser ?? st.dem;
-    const groundAt = (lng, lat) => {
-      const h = at(lng, lat);
-      if (st.data.style) return h === null ? base : Math.max(0, h);   // its own water is drawn: low land is land
-      return h === null || h <= 0.5 ? base : h;
-    };
-    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar: st.within ?? st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, ships: st.ships ?? [], plants: plantsGrown(), plantsPending: () => !st.plantsIn,
-      // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
-      monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
+    if (st.group || st.steps || st.asked || !st.dem) return;
+    if (!builders?.works() || !st.dem.parts) { startSteps(st); return; }
+    st.asked = true;
+    const t0 = performance.now();
+    builders.ask('town', { ...st.files, parts: st.dem.parts, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }).then(
+      (made) => { st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
+      (e) => { console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
+  };
+  const startSteps = (st, made = null) => {
+    st.asked = false;
+    if (st.group || st.steps) return;
+    const { groundAt, groundFar, lowAt } = townHeights(st.data, st.dem, st.bbox);
+    st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar, lowAt, water: st.water ?? null, ships: st.ships ?? [], plants: plantsGrown(), plantsPending: () => !st.plantsIn,
+      made, near: st.near ?? null, monuments: monumentRings() });
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
     // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
     // again a frame later
@@ -705,6 +719,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (st.dem) {
       // the archive's heights: built ahead (prebuild), and finished here if the class came down faster than that
       prebuild(st);
+      if (!st.steps && !st.group) return null;   // the worker is at it: what it sends asks for a frame
       if (!sliceBuild(st, 3 * SLICE_MS)) { map.triggerRepaint(); return null; }
       return st.group;
     }
@@ -1098,6 +1113,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const headFor = (lm) => {
     ahead = CITIES.find((c) => lm.lng >= c.bbox[0] && lm.lng <= c.bbox[2] && lm.lat >= c.bbox[1] && lm.lat <= c.bbox[3])?.id ?? null;
     updateTerrain();
+    // and its houses: worked out while the class still looks at the world map, not from zoom 10 on
+    const c = CITIES.find((o) => o.id === ahead);
+    if (c && c.terrain && standsIn(c, year)) streetFor(c);
   };
 
   // A flight's middle goes to the height of the ground where it lands, known ahead from the elevation archive. The map itself
@@ -1237,6 +1255,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     },
     destroy() {
       endLevel?.();
+      builders?.stop(); painters?.stop();
       map.off('click', onClick);
       map.off('movestart', onTouch);
       map.off('mousemove', onMove);
