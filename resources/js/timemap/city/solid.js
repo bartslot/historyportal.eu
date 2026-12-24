@@ -88,7 +88,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     shades: new Float32Array(shd), mats: new Float32Array(mts), ruvs: new Float32Array(ruv), edges, triangles: tris,
     type: 'solid', openings: [], features: [], protrusions: [], windows: 0, shutters: 0, sides: null, pieces: emptyPieces(), ...more,
   });
-  return { groundY, yFoot, y0, tri, quad, fan, fanLong, ink, inkLong, loop, finish, count: () => tris };
+  return { groundY, yFoot, y0, tri, quad, fan, fanLong, ink, inkLong, loop, finish, count: () => tris, edges, lines: () => edges.length };
 }
 
 /**

@@ -17,7 +17,7 @@ import { geometryData, geometryFrom } from './town-data.js';
 import { planField } from './plan-field.js';
 import { cityIndex, wallClearance, hangCheck, mapLocal, jutRoom, besideOf, roofReach } from './no-overlap.js';
 import { styleOf } from './styles.js';
-import { GROUPS, FINE_M, sortSides, seenSides, groupSeen } from './house-sides.js';
+import { GROUPS, FINE_M, sortSides, seenSides, groupSeen, edgeSides } from './house-sides.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
 import { streetDataSteps, streetMesh, STREET_FADE } from './street-mesh.js';
@@ -638,7 +638,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (!showRing && eye.y < 1e5) for (const t of backTiles) { const c = t.geometry.boundingSphere.center; if (eye.y - c.y < BACK_FLAT * Math.hypot(eye.x - c.x, eye.z - c.z)) t.visible = false; }
     if (backInk) backInk.visible = !showRing && showBack && backTiles.some((t) => t.visible);
   };
-  const farInk = { mesh: null, all: null, hids: null, total: 0 };
+  const farInk = { mesh: null, all: null, hids: null, ways: null, total: 0 };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);
   const backTiles = [];
@@ -678,7 +678,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       foldSmall(byBack, (i) => houses[i].triangles, 1500);
       for (const [m, prefix] of [[byTile, 'houses'], [byBack, 'back-houses']]) {
         for (const [key, ids] of m) {
-          const sorted = ids.map((i) => sortSides(houses[i], !!lots[i].lot.monument || !!lots[i].lot.hall));
+          const sorted = ids.map((i) => sortSides(houses[i], !!lots[i].lot.monument || !!lots[i].lot.hall, !!style?.frame));
           const g = packHouses(sorted.map((q) => q.house), ids), ends = new Uint32Array(ids.length * GROUPS);
           g.computeBoundingSphere(); g.computeBoundingBox();
           const starts = new Uint32Array(ids.length + 1);
@@ -691,10 +691,13 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     vertexBytes = farTriangles * 3 * VERTEX_BYTES;
     const inkFor = (ids) => {
       const segs = inkOf(ids.map((i) => houses[i]));
-      const hids = new Uint16Array(segs.length / 7);
+      const hids = new Uint16Array(segs.length / 7), ways = new Uint32Array(segs.length / 7);   // ways: from which sides a line can be seen (house-sides.js)
       let e = 0;
-      for (const i of ids) for (let k = 0; k < houses[i].edges.length; k++) hids[e++] = i;
-      return { segs, hids };
+      for (const i of ids) {
+        ways.set(edgeSides(houses[i], lots[i].lot.polygon, !!lots[i].lot.monument || !!lots[i].lot.hall), e);
+        for (let k = 0; k < houses[i].edges.length; k++) hids[e++] = i;
+      }
+      return { segs, hids, ways };
     };
     const all = made ? null : lots.map((_, i) => i);
     const front = made?.ink.front ?? inkFor(all.filter((i) => !lots[i].lot.back));
@@ -705,6 +708,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // step 13: the front ink is compacted to the houses the far tiles draw (houseCull); a copy of all of it is kept
     farInk.all = front.segs.slice();
     farInk.hids = front.hids.slice();
+    farInk.ways = front.ways;
     farInk.total = farEdges;
     if (keep) keep.ink = { front, backs };
     const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
@@ -789,7 +793,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // behind the eye or far off to the side. Refreshed when the ring refills, or the eye has moved HOUSE_STEP or turned.
   const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((12 * Math.PI) / 180), HOUSE_CONE = 0.58;   // round 4: 55 degrees to either side, asked again every 12 (was 65 and 20)
   // round 4: beyond this many metres the pen has dropped a house's inner lines (ink-hand.js dropI), so they are not sent
-  const INNER_INK_M = 250;
+  const INNER_INK_M = 200;
   const houseView = { eye: null, forward: null, on: false };
   const shows = (i, view) => !flags[i] && inView(lots[i], view);
   /** Is what stands round (cx, cz), r metres across from its middle, in front of the eye? */
@@ -855,12 +859,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       g.index.needsUpdate = true;
     }
     if (farInk.mesh && any) {
-      const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids;
+      const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids, ways = farInk.ways;
       const buf = g.getAttribute('aStart').data, dst = buf.array, hdst = g.getAttribute('aHid').array;
       let n = 0;
       for (let e = 0; e < farInk.total; e++) {
         const see = shown[hid[e]];
-        if (!see || (see === 2 && src[e * 7 + 6] % 4 < 0.85)) continue;
+        if (!see || !(ways[e] & sides[hid[e]]) || (see === 2 && src[e * 7 + 6] % 4 < 0.85)) continue;
         for (let j = 0; j < 7; j++) dst[n * 7 + j] = src[e * 7 + j];
         hdst[n++] = hid[e];
       }

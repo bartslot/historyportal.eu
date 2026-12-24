@@ -150,7 +150,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const marks = detailOf(style), rc = seeded(((lot.seed ?? 1) ^ 0x7e11d) >>> 0);   // near: cracks and rain, their own stream
   const scratch = (w, lines, o) => { for (const [p, q] of lines) if (Math.min(p[0], q[0]) > -0.01 && Math.max(p[0], q[0]) < w.len + 0.01 && Math.min(p[1], q[1]) > groundY) S.ink(w.at(p[0], p[1], o + 0.03), w.at(q[0], q[1], o + 0.03), 'hair'); };
 
+  // round 6: near, where each wall's fittings and pen lines begin (house-kit.js mark): street-scene.js facingParts leaves out those of a
+  // wall the eye stands behind, as it does in Rome
+  const sides = near ? [] : null;
+  const mark = (w) => sides?.push(pieces.box.length, pieces.amphora?.length ?? 0, pieces.dolium?.length ?? 0, pieces.bowl?.length ?? 0, S.lines(), w ? w.out[0] : 0, w ? w.out[2] : 0, w ? w.at(0, 0)[0] : 0, w ? w.at(0, 0)[2] : 0);
   walls.forEach((w, i) => {
+    mark(w);
     const st = isStreet(i), jt = st ? jet : 0;
     const wallTop = tiled || courtTiled ? top : top + parapet;
     const eaved = free(i) && tiled && !topOf.get(i)?.some((g) => g.prof.length > 2);
@@ -211,6 +216,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (near && style.marks && !COURSES.on) courses(w, jt, wallTop, style.marks);
     if (near && style.patch && !jt && w.len > 3 && rp() < style.patch.share * 0.5) for (let q = 0; q < Math.max(1, w.len / 14); q++) barePatch(w, wallTop, style.patch.c);
   });
+
+  mark(null);
 
   /**
    * The wall's stuff in a few pen strokes, as the reference drawings have it: short runs of brick courses, stone beds with
@@ -866,5 +873,20 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
   }
 
-  return S.finish({ type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });
+  if (sides && !tiled) keepTops(sides, S.edges, top);
+  return S.finish({ sides, type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });
+}/** A parapet's top shows from behind too: its lines move out of their wall's part (sides) to the end of the walls, where all are kept. */
+function keepTops(sides, edges, top) {
+  const n = sides.length / 9, end = sides[(n - 1) * 9 + 4], tops = [], rest = [];
+  for (let m = 0; m < n - 1; m++) {
+    const from = sides[m * 9 + 4], to = sides[(m + 1) * 9 + 4];
+    sides[m * 9 + 4] = sides[4] + rest.length;
+    for (let k = from; k < to; k++) (Math.max(edges[k][1], edges[k][4]) > top - 0.05 ? tops : rest).push(edges[k]);
+  }
+  const first = sides[4];
+  sides[(n - 1) * 9 + 4] = first + rest.length;
+  [...rest, ...tops].forEach((e, k) => { edges[first + k] = e; });
+  if (first + rest.length + tops.length !== end) throw new Error('keepTops: lines lost');
 }
+
+

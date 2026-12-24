@@ -3056,10 +3056,10 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3473927,
-     48.8582475
+     2.3473659,
+     48.8581639
     ],
-    "zoom": 18.97,
+    "zoom": 18.77,
     "pitch": 73.5,
     "bearing": 192,
     "fov": 58
@@ -4384,10 +4384,10 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3473927,
-     48.8582475
+     2.3473659,
+     48.8581639
     ],
-    "zoom": 18.97,
+    "zoom": 18.77,
     "pitch": 73.5,
     "bearing": 192,
     "fov": 58
@@ -4483,7 +4483,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 41.4
+   "level": 40.6
   },
   {
    "id": "venice",
