@@ -25,7 +25,11 @@
                             <div class="absolute inset-x-0 bottom-0 p-4">
                                 <h4 class="text-base font-semibold leading-snug text-slate-100">{{ $seriesCard->title }}</h4>
                                 <p class="mt-1 text-xs text-slate-300">
-                                    {{ trans_choice(':count episode|:count episodes', $seriesCard->episodes->count(), ['count' => $seriesCard->episodes->count()]) }}
+                                    @php $seasonTotal = $seriesCard->episodes->pluck('season_number')->unique()->count(); @endphp
+                                    {{-- As a streaming service counts a show: its seasons once it has more than one, else its episodes. --}}
+                                    {{ $seasonTotal > 1
+                                        ? trans_choice(':count season|:count seasons', $seasonTotal, ['count' => $seasonTotal])
+                                        : trans_choice(':count episode|:count episodes', $seriesCard->episodes->count(), ['count' => $seriesCard->episodes->count()]) }}
                                 </p>
                             </div>
                         </a>

@@ -3486,5 +3486,10 @@
     "Series name": "Naam van de serie",
     "Take out": "Eruit halen",
     "What the series is about": "Waar de serie over gaat",
-    "now in :series": "nu in :series"
+    "now in :series": "nu in :series",
+    ":count season|:count seasons": ":count seizoen|:count seizoenen",
+    "Season": "Seizoen",
+    "Season :number": "Seizoen :number",
+    "New season": "Nieuw seizoen",
+    "Season :season, episode :number of :total": "Seizoen :season, aflevering :number van :total"
 }
