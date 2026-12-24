@@ -799,13 +799,13 @@
  },
  "view": {
   "center": [
-   56.4574165,
-   27.0940362
+   56.4572973,
+   27.0940865
   ],
-  "zoom": 19.32,
-  "pitch": 79,
-  "bearing": 246.9,
-  "fov": 52
+  "zoom": 19.42,
+  "pitch": 78.5,
+  "bearing": 152.9,
+  "fov": 54
  },
  "signs": [
   {
@@ -1018,13 +1018,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4574165,
-     27.0940362
+     56.4572973,
+     27.0940865
     ],
-    "zoom": 19.32,
-    "pitch": 79,
-    "bearing": 246.9,
-    "fov": 52
+    "zoom": 19.42,
+    "pitch": 78.5,
+    "bearing": 152.9,
+    "fov": 54
    }
   }
  ],
@@ -1481,6 +1481,48 @@
     0.85,
     0.85
    ]
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    56.4570079,
+    27.0944433
+   ],
+   "bearing": 260.9,
+   "size": [
+    1,
+    1,
+    1
+   ],
+   "dry": true
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    56.4569781,
+    27.0943437
+   ],
+   "bearing": 240.9,
+   "size": [
+    1.45,
+    1.2,
+    1.15
+   ],
+   "dry": true
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    56.457019,
+    27.0942354
+   ],
+   "bearing": 67.9,
+   "size": [
+    0.75,
+    0.85,
+    0.85
+   ],
+   "dry": true
   }
  ],
  "stands": [

@@ -349,13 +349,13 @@
    "accuracy": "Etemenanki after the Esagila tablet; its height is argued over.",
    "view": {
     "center": [
-     44.4160292,
-     32.5349386
+     44.416979,
+     32.534759
     ],
-    "zoom": 18.74,
+    "zoom": 19.24,
     "pitch": 79,
-    "bearing": 77,
-    "fov": 42.3
+    "bearing": 71,
+    "fov": 52
    },
    "city": "babylon"
   },
@@ -1408,13 +1408,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     -4.7790021,
-     37.8793992
+     -4.7792303,
+     37.8802403
     ],
-    "zoom": 18.22,
-    "pitch": 78,
+    "zoom": 19.2,
+    "pitch": 77,
     "bearing": 201,
-    "fov": 48
+    "fov": 52
    },
    "city": "cordoba"
   },
@@ -1997,13 +1997,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4574165,
-     27.0940362
+     56.4572973,
+     27.0940865
     ],
-    "zoom": 19.32,
-    "pitch": 79,
-    "bearing": 246.9,
-    "fov": 52
+    "zoom": 19.42,
+    "pitch": 78.5,
+    "bearing": 152.9,
+    "fov": 54
    },
    "city": "hormuz"
   },
@@ -3667,16 +3667,16 @@
    "plan": "/map-cities/babylon/plan.json",
    "view": {
     "center": [
-     44.4160292,
-     32.5349386
+     44.416979,
+     32.534759
     ],
-    "zoom": 18.74,
+    "zoom": 19.24,
     "pitch": 79,
-    "bearing": 77,
-    "fov": 42.3
+    "bearing": 71,
+    "fov": 52
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 31.9
+   "level": 30.8
   },
   {
    "id": "baghdad",
@@ -3912,13 +3912,13 @@
    "plan": "/map-cities/cordoba/plan.json",
    "view": {
     "center": [
-     -4.7790021,
-     37.8793992
+     -4.7792303,
+     37.8802403
     ],
-    "zoom": 18.22,
-    "pitch": 78,
+    "zoom": 19.2,
+    "pitch": 77,
     "bearing": 201,
-    "fov": 48
+    "fov": 52
    },
    "ships": [
     {
@@ -3939,7 +3939,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 111.8
+   "level": 115.5
   },
   {
    "id": "florence",
@@ -4014,13 +4014,13 @@
    "plan": "/map-cities/hormuz/plan.json",
    "view": {
     "center": [
-     56.4574165,
-     27.0940362
+     56.4572973,
+     27.0940865
     ],
-    "zoom": 19.32,
-    "pitch": 79,
-    "bearing": 246.9,
-    "fov": 52
+    "zoom": 19.42,
+    "pitch": 78.5,
+    "bearing": 152.9,
+    "fov": 54
    },
    "ships": [
     {
@@ -4475,10 +4475,52 @@
       0.85,
       0.85
      ]
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.4570079,
+      27.0944433
+     ],
+     "bearing": 260.9,
+     "size": [
+      1,
+      1,
+      1
+     ],
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.4569781,
+      27.0943437
+     ],
+     "bearing": 240.9,
+     "size": [
+      1.45,
+      1.2,
+      1.15
+     ],
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      56.457019,
+      27.0942354
+     ],
+     "bearing": 67.9,
+     "size": [
+      0.75,
+      0.85,
+      0.85
+     ],
+     "dry": true
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 3.0
+   "level": 3.1
   },
   {
    "id": "isfahan",

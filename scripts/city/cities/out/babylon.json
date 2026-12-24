@@ -216,13 +216,13 @@
  },
  "view": {
   "center": [
-   44.4160292,
-   32.5349386
+   44.416979,
+   32.534759
   ],
-  "zoom": 18.74,
+  "zoom": 19.24,
   "pitch": 79,
-  "bearing": 77,
-  "fov": 42.3
+  "bearing": 71,
+  "fov": 52
  },
  "signs": [
   {
@@ -348,13 +348,13 @@
    "accuracy": "Etemenanki after the Esagila tablet; its height is argued over.",
    "view": {
     "center": [
-     44.4160292,
-     32.5349386
+     44.416979,
+     32.534759
     ],
-    "zoom": 18.74,
+    "zoom": 19.24,
     "pitch": 79,
-    "bearing": 77,
-    "fov": 42.3
+    "bearing": 71,
+    "fov": 52
    }
   }
  ],

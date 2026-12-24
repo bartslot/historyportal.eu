@@ -109,7 +109,7 @@ def test_houses_stand_dry_and_ships_float(city):
         assert drowned == []
     cat = json.load(open(os.path.join(ROOT, 'resources', 'js', 'timemap', 'landmarks.json')))
     for s in next(c for c in cat['cities'] if c['id'] == city).get('ships', []):
-        assert wet.contains(Point(loc(s['at']))), s
+        assert wet.contains(Point(loc(s['at']))) != bool(s.get('dry')), s   # `dry`: drawn up on the sand, so off the water
 
 
 if __name__ == '__main__':

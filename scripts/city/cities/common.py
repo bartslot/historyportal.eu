@@ -428,6 +428,9 @@ class City:
         the other ships, turned a little where the water is narrow. One that fits nowhere near is left out."""
         out, free = [], self.water.intersection(self.frame).difference(unary_union([g.buffer(1.5) for g in self.taken]) if self.taken else Polygon())
         for s in self.ships:
+            if s.get('dry'):   # drawn up on the sand: it stays where it was put
+                out.append(s)
+                continue
             n = self.SHIP_M.get(s['model'], 20) * (s.get('size') or [1])[0]
             x, y = self.m(*s['at'])
             best = None

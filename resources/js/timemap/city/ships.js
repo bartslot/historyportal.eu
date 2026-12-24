@@ -151,9 +151,10 @@ export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
 
 /**
  * One ship on the water at [x, z] (local metres), its waterline at y; the record buildHouse gives. `size`: its length, beam and
- * height times the model's. `rig`: 'set' (default), 'furled', 'one' (the small sail up, the great one furled) or 'bare'.
+ * height times the model's. `rig`: 'set' (default), 'furled', 'one' (the small sail up, the great one furled) or 'bare'. `dry`: drawn up on
+ * the sand, so without the dark of the water round it.
  */
-export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig } = {}) {
+export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig, dry = false } = {}) {
   const S = createSolid(y, { skirt: 0 });
   const b = (bearing * Math.PI) / 180, fx = Math.sin(b), fz = -Math.cos(b);   // the bow's way
   const [sl, sb, sh] = size;
@@ -174,10 +175,10 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 
   }
   // the dark of the water round the hull, so the ship lies in it
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
-  S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
+  if (!dry) S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
   const floor = (shape.floor ??= hullSection(shape));
   if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
-  const flat = N - 2 + Math.max(0, floor.length - 2);
+  const flat = (dry ? 0 : N - 2) + Math.max(0, floor.length - 2);
   const ship = S.finish({ type: 'ship' });
   // a sail is one cloth under one light, not a field of facets
   const sums = {}, N3 = ship.normals;
@@ -207,7 +208,7 @@ export async function addShips(group, ships, levelAt = () => 0) {
     // rivers are drawn on the hills: the highest of bow, middle and stern, so no hull is under the painted water
     const b = ((s.bearing ?? 0) * Math.PI) / 180, r = shape.length * (s.size?.[0] ?? 1) * 0.35;
     const levels = [-r, 0, r].map((d) => levelAt(s.at[0] + (Math.sin(b) * d) / (111320 * Math.cos((s.at[1] * Math.PI) / 180)), s.at[1] + (Math.cos(b) * d) / 110574)).filter(Number.isFinite);
-    built.push(placeShip(shape, s.model, local(s.at), Math.max(0, ...levels) - baseElevation, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig }));
+    built.push(placeShip(shape, s.model, local(s.at), Math.max(0, ...levels) - baseElevation, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig, dry: s.dry }));
   }
   if (!built.length) return null;
   // no masonry on them: sails showed the town's stone courses and bare patches (the same shader, so nothing more to build)

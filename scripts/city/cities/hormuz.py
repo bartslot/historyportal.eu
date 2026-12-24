@@ -109,6 +109,8 @@ for k, (f, r, b) in enumerate(((300, 170, 300), (360, 150, 70), (380, 235, 285),
 C.ships.append(ship((56.45798, 27.09338), 25, SMALL, 'set'))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
 C.ships += [ship(a, b, *ROW(k % 3)) for k, (a, b) in enumerate((((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30)))]
+# and some lie drawn up on the sand, as in the picture
+C.ships += [dict(ship(C.ll(d(a, b)), V + r, *ROW(k)), dry=True) for k, (a, b, r) in enumerate(((18, -65, 118), (27, -58, 98), (31, -46, 285)))]
 print('ships', len(C.ships))
 C.eye(d(7, -84), 14, V + side * 10, pitch=78.5, fov=54, name='hero')   # over the beach: ships and piers on one side, the houses with their wind towers and the minaret on the other
 C.eye(d(-62, 14), 15, IN + 14, pitch=79, fov=52, name='pier')   # as from a masthead at the end of the long pier: ships on both sides, the beach, the custom house, the main street and the minaret
