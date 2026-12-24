@@ -14,8 +14,8 @@ export const PEOPLE_URL = '/map-cities/people';
 export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. */
 export const MOST = { near: 16, light: 100, flat: 600 };
-/** The share of the people drawn at `d` metres: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. */
-export const shareAt = (d) => Math.min(1, 55 / Math.max(d, 1));
+/** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
+export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
 const SHADE_M = 240;
 const LOOKS = 96, LIST_W = 1024;
@@ -353,7 +353,7 @@ export function inView(people, eye, up, forward, now) {
     whereIs(p, now, at);
     const dx = at[0] - eye[0], dz = at[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
     if (d > FAR_M || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
-    const share = shareAt(d);
+    const share = shareAt(d, up);
     if (p.rare < share) out.push({ p, d, grown: share < 1 ? Math.min(1, (share - p.rare) / (0.1 * share)) : 1 });
   }
   return out.sort((a, b) => a.d - b.d);

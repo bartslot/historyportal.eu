@@ -32,8 +32,8 @@ const SAND = '#e4c388', SEAT = '#f7efdf', RISER = '#dccdb2', MARBLE = '#fbf6ec',
 const TILE = '#efac7e', GOLD = '#e3b34e', BRONZE = '#a98a52', WATER = '#a9cbd0', PEPERINO = '#d9cdb8';
 
 // the seating's section: metres out from the arena's wall (for a stand DEPTH deep) and up. A step is a row of seats.
-const DEPTH = 32.5;
-const TIERS = [
+export const DEPTH = 32.5;
+export const TIERS = [
   { d0: 1.6, d1: 11.0, y0: 2.3, y1: 8.0, rows: 12 },     // ima cavea
   { d0: 12.4, d1: 21.0, y0: 9.8, y1: 15.4, rows: 11 },   // media
   { d0: 22.4, d1: 27.9, y0: 17.2, y1: 21.6, rows: 8 },   // summa

@@ -10,6 +10,7 @@ come from one list per town.
 | Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
 | What they wear | `resources/js/timemap/city/dress.js` |
 | Drawing them | `resources/js/timemap/city/people.js` |
+| The crowd on the seats of the Circus Maximus, up to 22,000 drawn figures (it held far more), the first rows in white for the senators | `resources/js/timemap/city/spectators.js` |
 
 For a new town: add its list to `dress.js`, run `python3 scripts/city/walks.py <city>`. Run it again whenever the plan changes.
 Rome is too wide for one sheet: `walks.py` `PARTS` gives it people round the Colosseum and where the Via Appia's view looks.

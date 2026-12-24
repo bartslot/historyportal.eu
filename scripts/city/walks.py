@@ -18,6 +18,7 @@ CITIES = os.path.join(ROOT, 'public', 'map-cities')
 CELL = 0.25
 KEEP_OFF = 0.55        # metres between the middle of a person and a wall
 WALKERS, STANDERS = 700, 320
+STRANDS = {'paris'}    # a bank one walks along: the strand by the Seine, where the boats land
 PAVED = {'venice'}     # paved up to the water, streets or not: people go along the quays too
 NEAR_M = 330           # round the places the class looks from there are more of them
 
@@ -72,6 +73,12 @@ def part(city, number, west_, north_, east_, south_, crowd):
             for f in land: fill(f['geometry'], 1)
             sheet = sheet if city in PAVED else ImageChops.logical_and(sheet, streets); pen = ImageDraw.Draw(sheet)
         if city in PAVED: quays = [[local(p) for p in f['geometry']['coordinates']] for f in sea if f['properties'].get('kind') == 'shore' and f['geometry']['type'] == 'LineString']
+        if city in STRANDS:
+            for g in [f['geometry'] for f in sea if f['properties'].get('kind') != 'land' and 'Polygon' in f['geometry']['type']]:
+                for part in [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']:
+                    line = [local(p) for p in part[0]]
+                    pen.line([((x - x0) / CELL, (z - z0) / CELL) for x, z in line], fill=1, width=round(16 / CELL))
+                    quays += [line] + [[local(p) for p in q] for q in part[1:]]
         for f in sea:
             if f['properties'].get('kind') != 'land': fill(f['geometry'], 0)
     for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
@@ -105,7 +112,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             width[i, j] = width[j, i] = float(pr.get('width_m') or 3)
     along = set()
     for q in quays:   # the way along the water, a few steps in from the edge
-        for d in (-1.7, 1.7):
+        for d in (-4.5, 4.5) if city in STRANDS else (-1.7, 1.7):
             c = LineString(q).simplify(0.6).offset_curve(d, join_style=1, quad_segs=2)
             for l in getattr(c, 'geoms', [c]):
                 pts = [l.interpolate(k * l.length / max(1, round(l.length / 12))).coords[0] for k in range(max(1, round(l.length / 12)) + 1)] if l.length > 24 else []
@@ -117,11 +124,13 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     width[i, j] = width[j, i] = 3.4
                     along |= {(i, j), (j, i)}
     # what the class looks at: down each view, from its eye on
-    looks = []
+    looks, first_look = [], []      # first_look: where a view opens on, and the ground from the picture's lower edge up to there
     for v in [plan['view'], *plan.get('views', {}).values()]:
         (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(v.get('pitch', 0))
         off = 470 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom']) * math.sin(tilt)   # the eye stands this far back
         first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                                                               # and sees the ground from here
+        foot = off / math.tan(tilt) * math.tan(max(0.05, tilt - math.radians(v.get('fov', 36.87)) / 2)) if tilt > 0.1 else off   # the ground at the picture's lower edge
+        first_look += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (foot * 1.12, (foot + off) / 2, off)]
         looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
     def pull(x, z):
         far = [(x - a) ** 2 + (z - b) ** 2 for a, b in looks]
@@ -137,6 +146,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         a, b = at[e[0]], at[e[1]]
         return math.dist(a, b) * min(12, width[e]) ** 1.3 * pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) * busy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ** 0.5 * (4 if e in along else 1)
     weights = [weight(e) for e in edges]
+    close = {q: sorted(range(len(edges)), key=lambda k: math.dist(at[edges[k][0]], q) + math.dist(at[edges[k][1]], q))[:8] for q in first_look}
 
     def side(line, d):
         s = line.offset_curve(-d, join_style=1, quad_segs=2)   # to the right in x east, z south, and back again on the other
@@ -184,6 +194,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
         else:
             e = rnd.choices(range(len(edges)), weights)[0]
             i, j = edges[e] if rnd.random() < 0.5 else edges[e][::-1]
+            if rnd.random() < 0.26:    # a street the class looks into is never empty
+                q = rnd.choice(first_look)
+                e = rnd.choice(close[q])
+                i, j = edges[e] if rnd.random() < 0.5 else edges[e][::-1]
             weights[e] *= 0.9          # a street where nobody can go is asked less and less; one that works gets its share back
             want, w = rnd.uniform(60, 190), width[i, j]
             way, long, begin = [i, j], math.dist(at[i], at[j]), rnd.random() * math.dist(at[i], at[j])   # they set out anywhere along it
@@ -260,7 +274,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
     LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
-        if hot and rnd.random() < 0.62:
+        if rnd.random() < 0.22:
+            x, z = rnd.choice(first_look)
+            return x + rnd.gauss(0, 16), z + rnd.gauss(0, 16)
+        if hot and rnd.random() < 0.6:
             (x, z), a, d = rnd.choice(hot), rnd.uniform(0, 2 * math.pi), abs(rnd.gauss(0, 5)) + 1.8
             return x + math.cos(a) * d, z + math.sin(a) * d
         if squares and rnd.random() < 0.3 * more:
@@ -281,10 +298,23 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not (3 <= i < room.shape[0] - 3 and 3 <= j < room.shape[1] - 3) or not 0.5 <= room[i, j] <= 1.1: return None
         gx, gz = room[i, j + 3] - room[i, j - 3], room[i + 3, j] - room[i - 3, j]
         return math.degrees(math.atan2(gx, gz)) if math.hypot(gx, gz) > 0.6 else None
+    def to_wall(x, z):
+        """The foot of the nearest wall, for who sells there; the spot itself where none is near."""
+        px, pz = x, z
+        for _ in range(24):
+            i, j = int((pz - z0) / CELL), int((px - x0) / CELL)
+            if not (3 <= i < room.shape[0] - 3 and 3 <= j < room.shape[1] - 3): break
+            if room[i, j] <= 0.85: return px, pz
+            gx, gz = room[i, j + 3] - room[i, j - 3], room[i + 3, j] - room[i - 3, j]
+            l = math.hypot(gx, gz)
+            if l < 0.2: break
+            px, pz = px - gx / l * 0.3, pz - gz / l * 0.3
+        return x, z
     while len(stands) < STANDERS * more * crowd and tries < 40000 and edges:
         tries += 1
         p = spot()
         if not p or not here(p): continue
+        if rnd.random() < 0.35: p = to_wall(*p)
         (x, z), knot, open_way = p, [], wall(*p)      # knot: x, z, the way they face, what they do
         if open_way is not None and rnd.random() < 0.75:
             u = math.radians(open_way)

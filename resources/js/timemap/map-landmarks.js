@@ -15,10 +15,11 @@ import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
 import { createHorizonHills, createClouds } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
-import { amphitheatreFootprint } from './city/no-overlap.js';
+import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
 import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
+import { addSpectators } from './city/spectators.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -484,6 +485,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const REAL_HILLS_ZOOM = 13.3;
   const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
   const RING_FAR_UNDER = 17;   // step 8: under this zoom (the mid and far views) the roofs beyond the plan show too
+  const SEATS_ZOOM = 15.6;     // the full seats of the Circus tell from further off
   const PEOPLE_ZOOM = 16.8;   // from here a person is a few pixels tall
   const RISE_FROM = 14.2, RISE_TO = 15.9;   // 3D houses grow out of the 2D plan between these zooms
   const CLEAR_UNDER = 16.2;                 // under this zoom the town is drawn over the terrain, not into it
@@ -641,12 +643,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     scene.add(st.group);
     addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) joins(f); });
     addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { if (f) { joins(f.holder); st.people = f; } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
+    st.spectators = addSpectators(st.group, st.data, st.heightAt);
+    if (st.spectators) joins(st.spectators.holder);
     map.triggerRepaint();
     return true;
   };
   const prebuild = (st) => {
     if (st.group || st.steps || !st.dem) return;
-    const base = st.dem(...st.data.origin) ?? 0;
+    const base = st.dem(...st.data.origin) ?? 0, plain = mapLocal(st.data.origin);
     // where the archive's top zoom has no tile, the next coarser zoom's height (dem-sampler.js coarser), not the origin's;
     // the roofs beyond the plan (groundFar) keep st.dem itself, whose null there ends them
     const at = st.dem.coarser ?? st.dem;
@@ -655,6 +659,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (st.data.style) return h === null ? base : Math.max(0, h);   // its own water is drawn: low land is land
       return h === null || h <= 0.5 ? base : h;
     };
+    st.heightAt = (x, z) => groundAt(...plain.from([x, z])) - base;   // in the scene's metres, as the Circus is built on it
     st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar: st.within ?? st.dem, lowAt: st.dem.low ?? null, water: st.water ?? null, ships: st.ships ?? [], plants: plantsGrown(), plantsPending: () => !st.plantsIn,
       // the buildings drawn by code among the houses (the Colosseum): nothing is built in them (no-overlap.js)
       monuments: LANDMARKS.filter((lm) => lm.city_look?.kind === 'amphitheatre').map((lm) => ({ id: lm.id, ring: amphitheatreFootprint(lm) })) });
@@ -899,6 +904,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
           if (seen && !calm) walkOn();
         }
+        if (st.spectators?.update({ now: peopleClock(), show: st.grounded && zoom >= SEATS_ZOOM }) && !calm) walkOn();
         if (group.userData.nearPending || group.userData.greatPending?.()) map.triggerRepaint();   // the ring's houses are still being built: another frame
         // flat roofs behind parapets carry three lines where a tiled roof has one: a thinner pen from high up, or the town is a dark plate
         const town = styleOf(st.data.style)?.far, thin = !town ? 1 : town.roof === 'flat' ? 0.4 : 0.6;
