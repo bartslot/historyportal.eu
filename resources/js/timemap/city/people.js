@@ -228,7 +228,11 @@ void main() {
     // the folds of the cloth, a few soft lines down it: without them a white wrap was a plain white shape
     if (cloth && vCut.y > 0.0) {
       float round_ = atan(vP.x, vP.z + 0.03), f = vnoise(vec2(round_ * 3.4, vP.y * 1.1 + 7.0));
-      col *= 1.0 - near * (0.3 * (1.0 - smoothstep(0.0, 0.05, abs(f - 0.5))) * smoothstep(0.0, 0.25, 1.36 - vP.y) + 0.1 * smoothstep(0.5, 0.75, f));
+      col *= 1.0 - near * 0.1 * smoothstep(0.5, 0.75, f);
+      // and some of them drawn with the pen, a line of one width that starts and stops; the paler the cloth, the more it needs them
+      float g = vnoise(vec2(round_ * 2.6 + 11.0, vP.y * 0.7)), line_ = min(1.0 - smoothstep(0.5, 1.3, abs(f - 0.5) / max(fwidth(f), 1e-4)) + 1.0 - smoothstep(0.5, 1.3, abs(g - 0.45) / max(fwidth(g), 1e-4)), 1.0);
+      line_ *= smoothstep(0.34, 0.46, vnoise(vec2(round_ * 2.0 + 5.0, vP.y * 3.1))) * smoothstep(0.0, 0.2, 1.36 - vP.y);
+      col = mix(col, uPen, near * line_ * mix(0.3, 0.62, smoothstep(0.25, 0.8, dot(col, vec3(0.2126, 0.7152, 0.0722)))));
     }
     float k = dot(n, uSunDir);
     // two washes: the light, and one over it where the body turns away, its edge a little loose
@@ -279,7 +283,10 @@ void main() {
   vec3 to = uEye - iAt.xyz; float far = length(to);
   vec2 side = normalize(vec2(to.z, -to.x) + vec2(1e-5));
   vQ = vec2(position.x * 0.5, position.y * 1.8);
-  vec3 p = iAt.xyz + vec3(side.x * vQ.x, vQ.y * uRise, side.y * vQ.x) * iLook.w;
+  // none stands quite straight; who stoops leans over and is lower
+  float tilt = (fract(float(look) * 0.7548 + float(clip) * 0.31) - 0.5) * 0.13, stoop = clip == 7 ? 1.0 : 0.0;
+  float qx = vQ.x + vQ.y * mix(tilt, 0.13 * mirror, stoop);
+  vec3 p = iAt.xyz + vec3(side.x * qx, vQ.y * uRise * mix(1.0, 0.84, stoop), side.y * qx) * iLook.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   vW = gl_Position.w;
   vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * min(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames), 0.5 * far), 1.0);
@@ -412,6 +419,8 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
   for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i ? 0.12 : 0), clip: Math.floor(rnd() * walkClips) });
   const s = walks.stands;
   for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(walks.acts?.[i / 3] === 0 ? 0.12 : 0), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
+  // under one great cloth nobody is seen to stoop: it became a low white stump. She waits instead
+  for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right
   people.forEach((p, i) => { p.phase = (i * 0.381966 + 0.15 * p.phase) % 1; p.mirror = i % 2 === 1; });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned

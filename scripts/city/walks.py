@@ -236,11 +236,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
     open_ = min(0.45, sum(q.area for q in squares) / 90000) if squares else 0
     if (city, number) in OPEN: open_ = 1
 
-    def bunches(n, length, abreast):
+    def bunches(n, length, abreast, sizes=(5, 6, 3, 1)):
         """n people along a round of so many metres, alone, in twos and threes, with open road between: [metres along it, metres aside] each."""
         groups, left = [], n
         while left > 0:
-            g = min(left, rnd.choices((1, 2, 3, 4), (5, 6, 3, 1))[0])
+            g = min(left, rnd.choices((1, 2, 3, 4), sizes)[0])
             groups.append(g); left -= g
         for _ in range(12):   # some follow close, some far; never through each other
             starts = sorted(rnd.uniform(0, length) for _ in groups)
@@ -255,7 +255,13 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 out += [round((s - back) % length * 10), round(aside * 10)]
         return out
 
-    more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
+    more = 1 + 0.4 * (open_ > 0.4)      # a great square swallows a crowd
+    lull_ = {}
+    def lull(x, z):
+        """How many of those who would stand here do: on open ground they come in clumps, with empty ground between."""
+        k = (int(x // 13), int(z // 13))
+        if k not in lull_: lull_[k] = random.Random(f'lull {city} {k}').choices((0, 0.15, 1), (5, 2, 3))[0]
+        return lull_[k] if any(q.contains(Point(x, z)) for q in squares) else max(lull_[k], 0.35)
     # first the stalls, the carts and the animals that wait, each with its keeper: the people go round them
     stalls, carts, waiting, trains = MARKET.get(city, (0, 0, 0, []))
     things, placed, keepers = [], [], []
@@ -319,7 +325,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
         stood.append((STALL, x, z)); thing(STALL, x, z, way); taken_by(x, z, way, 1.15, 0.72, 1.15)
         keepers.append((*turned(x, z, way, rnd.uniform(-0.3, 0.3), -0.82), math.degrees(way), rnd.choice((2, 3, 3, 1))))
-        for side_ in rnd.sample((-0.75, 0.05, 0.8), rnd.choice((0, 1, 1, 2, 2, 3))): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4))))
+        for side_ in rnd.sample((-0.75, 0.05, 0.8), rnd.choice((0, 1, 1, 2, 2, 3))): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4, 5))))
         rows.append((x, z, way)); n += 1
         if not square: put_.append((x, z))
         if rnd.random() < 0.25: rows = []        # the row ends
@@ -436,6 +442,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
         line, own_ = LineString(loop + loop[:1]), max(wide_, 0.2)
         if any(line.dwithin(l, o + own_ + 0.3) and line.intersection(l.buffer(o + own_ + 0.3, quad_segs=2)).length > (0 if train else 0.14 * length) for l, o in lanes): continue
         if train:
+            # close before a view one sees nothing but its back
+            if any(q and q[0] < 1.45 * e_[5] for e_ in eyes for p in loop[::3] for q in [from_eye(e_, *p)]): continue
             s, b_ = rnd.uniform(0, length), []
             for k, kind in enumerate(train):
                 back = 0.9 + sum(LONG[q] for q in train[:k]) + (LONG[CART] - LONG[HORSE] if kind == CART else 0)
@@ -445,7 +453,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
             continue
         people = max(1, min(6, round(length / rnd.uniform(28, 60) * min(1.5, 0.5 + w / 8))))
         wide = d > 0.95 and all(free(x, z, KEEP_OFF + 0.36) for x, z in loop)
-        go = {'n': people, 'f': bunches(people, length, wide), 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]}
+        if e is None: people = rnd.choice((1, 2, 2, 3, 4, 5))       # over a square they go in a few companies, not strung out evenly
+        go = {'n': people, 'f': bunches(people, length, wide, (2, 4, 4, 4) if e is None else (5, 6, 3, 1)), 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]}
         # where a view opens they must not go behind each other all the time: looked at every 17 s of the first six minutes
         if len(eyes) and any(from_eye(e, *p) and from_eye(e, *p)[0] < 110 for e in eyes for p in loop[::4]):
             own = goes(go)
@@ -487,7 +496,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     taken = STRtree([LineString([(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)]) for q in walks]) if walks else None
     for x, z, way, act in keepers: stands.append([round(x * 10), round(z * 10), round(way % 360)]); acts.append(act)
     placed, hot = [q[:2] for q in keepers], []       # the knots, and the spots that draw more
-    LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
+    LISTEN, TELL, HAGGLE, CALL, WAIT, STOOP = range(6)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
         if first_look and rnd.random() < 0.62:
@@ -529,7 +538,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     while len(stands) < STANDERS * more * crowd + len(keepers) * 0.5 and tries < 40000 and (edges or open_ == 1):
         tries += 1
         p = spot()
-        if not p or not here(p): continue
+        if not p or not here(p) or rnd.random() > lull(*p): continue
         if rnd.random() < 0.35: p = to_wall(*p)
         (x, z), knot, open_way = p, [], wall(*p)      # knot: x, z, the way they face, what they do
         if open_way is not None and rnd.random() < 0.75:
@@ -540,7 +549,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-14, 14), rnd.choice((LISTEN, WAIT, LISTEN))))
         else:
             n = rnd.choices((1, 2, 3, 4, 5), (2, 6, 5, 3, 2))[0]
-            if n == 1: knot.append((x, z, rnd.uniform(0, 360), WAIT))
+            if n == 1: knot.append((x, z, rnd.uniform(0, 360), rnd.choice((WAIT, WAIT, STOOP, LISTEN))))
             else:
                 turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.45, 3: 0.58, 4: 0.72, 5: 0.86}[n]
                 # who tells lifts both arms: with somebody right behind them that is one figure with four, so mostly in a larger ring, never by twos where a view opens

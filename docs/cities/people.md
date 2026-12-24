@@ -6,7 +6,7 @@ come from one list per town.
 
 | Step | File |
 |---|---|
-| Bodies: MakeHuman (CC0), two walks and five ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
+| Bodies: MakeHuman (CC0), two walks and six ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
 | Pack horses, mules and camels, carts, market stalls: the walking horse and camel of the voyage map with fewer corners, a cart and a stall laid out by code; in the same file as the bodies, so they cost no draw call more | `scripts/city/crowd/build_beasts.py`, called by `build_people.py` |
 | Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches; stalls in rows with who sells and who buys, animals that wait, animals and carts behind their driver (`MARKET`: how many of each, per town) | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
 | What they wear | `resources/js/timemap/city/dress.js` |
@@ -17,7 +17,7 @@ For a new town: add its list to `dress.js`, run `python3 scripts/city/walks.py <
 Rome is too wide for one sheet: `walks.py` `PARTS` gives it people round the Colosseum and where the Via Appia's view looks.
 The two builders need `pip install meshoptimizer numpy scipy shapely pillow`.
 
-About 700 people walk and 300 stand in a town (twice as many in Isfahan, for its great square), more of them round its views. That is what the streets can show, not a count
+About 700 people walk and 300 stand in a town (more in Isfahan, for its great square), more of them round its views. On open ground they stand in clumps, with empty ground between. That is what the streets can show, not a count
 of the people who lived there.
 
 ## Animals, carts and stalls: what is sure and what is our choice
