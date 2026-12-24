@@ -85,7 +85,8 @@ C.grove(Polygon([C.m(-4.7802, 37.8742), C.m(-4.7735, 37.8752), C.m(-4.7728, 37.8
 C.lot_scale = [1.35, 1.1, 0.4]
 C.trees = dict(orange=4, palm=3, cypress=3, olive=2)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((m[0] - 60, m[1] + 6), 250), ((m[0] + 66, m[1] - 20), 70))]
-C.eye(C.m(-4.778930, 37.880862), 17, 201, pitch=77, fov=52, name='hero')   # over the little square with its well, down the lane to the court and tower of the mosque
+C.eye(at(-L / 2 - 60, -W / 2 - 20), 24, 190, pitch=79, fov=50, name='hero')   # over the roofs to the mosque: its orange court, the tower, the ridges of the hall, the river's country behind
+C.eye(C.m(-4.778930, 37.880862), 17, 201, pitch=77, fov=52, name='well')   # over the little square with its well, down the lane to the court and tower of the mosque
 C.view((m[0] - 34, m[1] - 6), None, bearing=(br + 180 + 14) % 360, zoom=18.3, pitch=77, name='bridge')
 C.view(at(0, 0), None, bearing=170, zoom=16.6, pitch=60)
 C.sign('cordoba-mosque', 'The Great Mosque of Córdoba', (mx, my), B, [p for p in mq if p.get('roof') not in ('gable', 'pyramid')] + [dict(t='box', a=ho, b=round(-W / 2 + W / 6 * (k + 0.5), 1), la=hall, lb=round(W / 6, 1), y0=9, y1=11, c=PALE, roof='gable', rise=9, rc=TILE, tiled=False) for k in range(6)] + mt, 178, 987, None, c=STONE, tall=1.5)

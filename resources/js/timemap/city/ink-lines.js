@@ -109,9 +109,9 @@ void main() {
   vec2 off = nrm * position.y * halfQ + dir * (t > 0.5 ? reachB : -reachA);
   vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + reachA + reachB - width; vWob = wob;
   if (joints > 0.5) vJoin = vec3(mix(s0.xz, s1.xz, t), 1.0);
-  // the big shapes in the front of the picture: their eaves, ridges and corners (Astra, eight pictures of ten: "a broken outline")
+  // the big shapes in the front of the picture: their eaves and ridges, not the upright corners, where the wall's edge showed as a white crack (Astra, eight pictures of ten: "a broken outline")
   vec3 here = mix(s0, s1, t);
-  vBreak = vec3(here.xz * 0.5 + here.y * vec2(0.41, -0.29), landmark ? 0.0 : uInkHand.z * smoothstep(0.25, 0.7, frontK) * step(0.85, wt) * (joints > 0.5 ? 1.0 : smoothstep(60.0, 110.0, len)));
+  vBreak = vec3(here.xz * 0.5 + here.y * vec2(0.41, -0.29), landmark ? 0.0 : uInkHand.z * (1.0 - step(0.7, abs(s1.y - s0.y) / max(length(s1 - s0), 0.01))) * smoothstep(0.25, 0.7, frontK) * step(0.85, wt) * (joints > 0.5 ? 1.0 : smoothstep(60.0, 110.0, len)));
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
   // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
@@ -170,7 +170,8 @@ void main() {
   float hw = max(0.35, vHalf * pr * prof * taper);
   // the pen lifts for a metre or so and comes down again, thinning to the gap from both sides; by where in the world it is, so an
   // eave laid in pieces breaks where it likes and holds still. A stroke's own two ends stay: corners are joined
-  if (vBreak.z > 0.0 && (vJoin.z > 0.5 || endPx > 9.0)) {
+  // (round 18: its last metre and a half stays: in Baghdad a roof's two edges and its corner went at once, and roof and wall ran together)
+  if (vBreak.z > 0.0 && (vJoin.z > 0.5 || (endPx > 9.0 && min(vT, 1.0 - vT) * vLenW > 1.4))) {
     float up = 0.76 - place(vBreak.xy);
     if (up < 0.0 && vBreak.z > 0.5) discard;
     hw = max(0.35, hw * mix(1.0, smoothstep(-0.02, 0.16, up), vBreak.z));

@@ -72,7 +72,7 @@ export const STYLES = {
     court: { share: 0.85, min: 95, floor: '#f1e6d2', tree: 0.8, tiled: true },
     extras: { mashrabiya: 0.12, tower: 0.012, pots: 0.3 },
     far: { dense: 0.65, roof: 'tile', walls: ['#fdfaf2', '#faf3e4'], roofs: ['#dda27a', '#cf9a7c'] },
-    hills: { near: '#c0cdb0', far: '#d0ddd6', trees: 0.55, low: 'copses' },
+    hills: { near: '#c0cdb0', far: '#d0ddd6', trees: 0.55, low: 'copses', open: [205, 6] },
     ground: { fields: 0.55, earth: true, kind: 'gravel', paving: '#f6eede', worn: '#fcf7ec', dirt: '#ecdcb8', garden: '#c9dba6', yard: '#eddfbf' },
     banks: { beach: 4, green: 0.95, grass: '#b9c98b' },
     water: '#a3c0a8',

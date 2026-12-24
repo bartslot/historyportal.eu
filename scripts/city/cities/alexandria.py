@@ -119,11 +119,16 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
-C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-246, -390, 64, [0.85] * 3, 'bare'), (-244, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
+C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-261, -401, 14, [0.72] * 3, 'bare'), (-246, -390, 64, [0.85] * 3, 'bare'), (-244, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
 # their nets hung out to dry on poles
 def net(i, x, y, turn):
     parts = [dict(t='cyl', a=a, r=0.06, r1=0.04, n=5, y0=0, y1=1.6, c='#8a6646', pen='hair') for a in (-2.6, 0, 2.6)] + [dict(t='box', a=0, la=5.4, lb=0.06, y0=1.44, y1=1.5, c='#8a6646', pen='hair', marks=False, noCorner=True)]
-    parts += [dict(t='box', a=a, b=0.05, la=w, lb=0.05, y0=y0, y1=1.44, c=c, pen='hair', marks=False, noCorner=True) for a, w, y0, c in ((-1.75, 1.5, 0.6, '#bfa878'), (-0.55, 0.8, 0.85, '#a98f62'), (1.2, 2.1, 0.45, '#bfa878'))]
+    # open mesh, hanging deeper between the poles
+    sag = lambda a: 0.62 - 0.22 * math.sin(math.pi * ((a + 2.6) % 2.6) / 2.6)
+    for k in range(17):
+        a = -2.4 + k * 0.3
+        parts.append(dict(t='box', a=round(a, 2), b=0.04, la=0.035, lb=0.03, y0=round(sag(a), 2), y1=1.44, c='#9c8358', pen='hair', marks=False, noCorner=True))
+    parts += [dict(t='box', a=0, b=0.04, la=4.9, lb=0.03, y0=y, y1=y + 0.035, c='#9c8358', pen='hair', marks=False, noCorner=True) for y in (0.66, 0.92, 1.18)]
     C.mark(f'Nets drying {i}', V(x, y), turn, parts, 2, c=PALE, on='low')
 
 

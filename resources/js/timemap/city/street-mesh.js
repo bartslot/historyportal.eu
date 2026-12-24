@@ -380,22 +380,20 @@ void main() {
       col = mix(col, vec3(0.965, 0.885, 0.81), 0.25 + 0.6 * smoothstep(0.02, 0.09, fine));
     #else
       col = mix(uDirt, uBase, 0.35 + 0.5 * step(0.5, wash + 0.1 * (vn(p * 2.3) - 0.5)));
-      // out on a wide open ground (Isfahan's square) the paths people and horses trod: pale, winding, crossing, a broken line of
-      // the pen along their sides, hoof marks on them; and between them the sand in broad patches with a dried rim
+      // out on a wide open ground (Isfahan's square) the paths people and horses trod: pale, winding, crossing,
+      // hoof marks on them; and between them the sand in broad patches with a dried rim
       float open_ = step(3.9, f.y);
       if (open_ > 0.5) {
         vec2 bend = p + 9.0 * (vec2(vn(p * 0.045), vn(p * 0.045 + 50.0)) - 0.5) + 1.1 * (vec2(vn(p * 0.4 + 9.0), vn(p * 0.4 + 70.0)) - 0.5);
-        vec2 trod = vec2(0.0);
+        float trod = 0.0;
         for (int k = 0; k < 3; k++) {
           float g = vn(bend * (k == 0 ? 0.0115 : k == 1 ? 0.0135 : 0.019) + (k == 0 ? 12.0 : k == 1 ? 45.0 : 83.0)), slope = max(length(vec2(dFdx(g), dFdy(g))) / fine, 1e-4);
           float dm = abs(g - 0.5) / slope, half_ = (k == 0 ? 2.0 : 1.2) + 0.8 * (vn(p * 0.7 + float(k) * 9.0) - 0.5);   // metres from the middle of the path
-          trod.x = max(trod.x, under(dm, half_, fine));
-          trod.y = max(trod.y, line(abs(dm - half_), 0.035, fine) * step(0.42, vn(p * 0.33 + float(k) * 21.0)));
+          trod = max(trod, under(dm, half_, fine));
         }
         float bank = fbm(bend * 0.028 + 30.0), fb = max(length(vec2(dFdx(bank), dFdy(bank))), 1e-5), eb = (bank - 0.53) / fb;
         col = mix(col, uDirt * vec3(0.97, 0.93, 0.86), 0.55 * smoothstep(-0.6, 0.6, eb) + 0.3 * smoothstep(-0.6, 0.6, eb) * (1.0 - smoothstep(1.0, 3.0, eb)));
-        col = mix(col, mix(uWorn, paper, 0.45), 0.9 * trod.x);
-        inked = max(inked, trod.y * 0.5 * (1.0 - 0.45 * smoothstep(300.0, 700.0, air)));
+        col = mix(col, mix(uWorn, paper, 0.45), 0.9 * trod);
       }
     #endif
     // where the wheels and the feet went: two pale tracks along the street, torn at the edges

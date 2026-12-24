@@ -120,6 +120,12 @@ C.garden(rect(cx + 40, cy + 8, 250, 170, 80).difference(pool.buffer(5)).differen
 town = sq.buffer(215, join_style=2).difference(rect(cx + 40, cy + 8, 254, 174, 80))
 K = dict(residential=('street', 3.6), pedestrian=('street', 3.6), living_street=('street', 3.6), unclassified=('street', 3.6))
 C.osm_streets(town.difference(sq.buffer(16)), K, min_len=26, gap=8)
+# along the bazaar a lane with its people, and by it a walled garden with poplars, as in the picture (both a guess)
+C.street([at(a0 - 13, mid + 9.5), at(a0 - 70, mid + 10.5), at(a0 - 130, mid + 9.5), at(a0 - 205, mid + 13)], 'street', 5)
+plot = Polygon([at(a0 - 62, mid + 44), at(a0 - 62, mid + 74), at(a0 - 112, mid + 70), at(a0 - 112, mid + 41)])
+C.garden(plot, 'garden by the bazaar')
+for i in range(7):
+    C.tree(*at(a0 - 66 - i * 7 + C.rng2.uniform(-1, 1), mid + 46 + (i % 2) * 5), 'poplar', C.rng2.uniform(11, 15))
 C.quarters(town, 2900, w=2.8, tilt=8, dead_ends=0.45)
 C.add(town, kind='extent')
 C.block(town, floors_min=1, floors_max=2, shops=False)
@@ -181,7 +187,8 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2, mid), B, [dict(t='box', la=1.6, lb=1.6, y0=0, y1=0.5, c=PALE), dict(t='cyl', r=0.24, r1=0.14, n=8, y0=0.5, y1=7.6, c='#a97f55'), dict(t='cyl', r=0.14, r1=0.34, n=8, y0=7.6, y1=8.1, c='#d9a63c')], 8, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.eye(at(EA, EB), 7.5, B - 4, pitch=79.5, fov=46, name='hero')   # down a street of tents to the mosque, the palace gate and the Lotfollah dome on either side
+C.eye(at(a0 - 158, mid + 24), 25, B - 1, pitch=79.5, fov=34, name='hero')   # over the vaults of the bazaar to its gate, the square and the blue mosque at the end, as in the picture
+C.eye(at(EA, EB), 7.5, B - 4, pitch=79.5, fov=46, name='market')   # down a street of tents to the mosque, the palace gate and the Lotfollah dome on either side
 C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='channel')   # low beside the water channel and its planes
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)

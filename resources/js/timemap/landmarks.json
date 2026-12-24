@@ -1472,13 +1472,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     -4.7792303,
-     37.8802403
+     -4.7797719,
+     37.8794813
     ],
-    "zoom": 19.2,
-    "pitch": 77,
-    "bearing": 201,
-    "fov": 52
+    "zoom": 18.53,
+    "pitch": 79,
+    "bearing": 190,
+    "fov": 50
    },
    "city": "cordoba"
   },
@@ -2518,13 +2518,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6769406,
-     32.6581709
+     51.6765711,
+     32.6607403
     ],
-    "zoom": 20.37,
+    "zoom": 19.11,
     "pitch": 79.5,
-    "bearing": 165.0,
-    "fov": 46
+    "bearing": 168.0,
+    "fov": 34
    },
    "city": "isfahan"
   },
@@ -3712,6 +3712,21 @@
     {
      "model": "river-boat",
      "at": [
+      29.8826789,
+      31.2101235
+     ],
+     "bearing": 14,
+     "size": [
+      0.72,
+      0.72,
+      0.72
+     ],
+     "rig": "bare",
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
       29.8828365,
       31.210223
      ],
@@ -4051,13 +4066,13 @@
    "plan": "/map-cities/cordoba/plan.json",
    "view": {
     "center": [
-     -4.7792303,
-     37.8802403
+     -4.7797719,
+     37.8794813
     ],
-    "zoom": 19.2,
-    "pitch": 77,
-    "bearing": 201,
-    "fov": 52
+    "zoom": 18.53,
+    "pitch": 79,
+    "bearing": 190,
+    "fov": 50
    },
    "ships": [
     {
@@ -4078,7 +4093,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 115.5
+   "level": 113.1
   },
   {
    "id": "florence",
@@ -4679,16 +4694,16 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6769406,
-     32.6581709
+     51.6765711,
+     32.6607403
     ],
-    "zoom": 20.37,
+    "zoom": 19.11,
     "pitch": 79.5,
-    "bearing": 165.0,
-    "fov": 46
+    "bearing": 168.0,
+    "fov": 34
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 1572.2
+   "level": 1573.6
   },
   {
    "id": "paris",
