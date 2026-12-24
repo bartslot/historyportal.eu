@@ -4456,27 +4456,27 @@
      "bearing": 300
     },
     {
-     "model": "river-boat",
      "at": [
       2.3466577,
       48.8533845
      ],
+     "model": "river-boat",
      "bearing": 118
     },
     {
-     "model": "river-boat",
      "at": [
       2.3469131,
       48.853275
      ],
+     "model": "river-boat",
      "bearing": 35
     },
     {
-     "model": "river-barge-sail",
      "at": [
       2.3468605,
       48.85343
      ],
+     "model": "river-barge-sail",
      "bearing": 125
     }
    ],

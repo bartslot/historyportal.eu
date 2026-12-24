@@ -20,6 +20,8 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
                                         (court: 'peristyle' gives a domus there a garden court with columns;
                                         merge: true makes the lots inside ONE domus round a court that fills the block;
                                         balcony: 'big' gives an insula one big timber balcony, step 10)
+  Polygon     house      [floors, shops, front]  a house drawn by the source (common.py street_row): stands as given, the
+                                        invented lots are laid out round it
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
@@ -236,6 +238,7 @@ def build(fc, proj, seed, paved=True):
     # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
     # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
     late_marks, opened, clear, dense, late_roads = [], [], [], [], []
+    drawn = []      # houses the source drew itself (kind `house`)
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
@@ -274,6 +277,8 @@ def build(fc, proj, seed, paved=True):
                     dense.append(part)
                 elif kind == 'bare':
                     bare.append(part)
+                elif kind == 'house':
+                    drawn.append((shapely.geometry.polygon.orient(part, 1.0), pr))
                 elif kind == 'no_trees':
                     no_trees.append(part)
                 elif kind == 'landmark':
@@ -313,12 +318,16 @@ def build(fc, proj, seed, paved=True):
     blocked_geom = unary_union([street, sq.buffer(2), lm.buffer(2)])
 
     land = extent.difference(street.buffer(KERB)).difference(sq.buffer(KERB)).difference(gd).difference(kp).difference(lm.buffer(1))
-    placed = []
+    placed = [p for p, _ in drawn]
+    if drawn:
+        land = land.difference(unary_union(placed).buffer(0.02))
     bl, blk_yards = cg.fill_blocks(land, frontage, rng, placed)
     cg.jog_fronts(bl, seed)
     mains = [ln for k, _, ln in lines if k == 'main']
     near_main_geom = unary_union(mains) if mains else street
     lots = cg.finish_lots(bl, rng, lambda p: near_main_geom.distance(p), blocks=blocks)
+    lots[:0] = [dict(id=f'S{k + 1:03d}', ring=[(round(x, 3), round(y, 3)) for x, y in list(p.exterior.coords)[:-1]], type='insula', floors=int(pr['floors']), roof='gable',
+                     shops=bool(pr.get('shops')), front=proj.to_m(pr['front']), shared=[], h=int(pr['floors']) * 3.2 + cg.ROOF_H['gable'], court=None) for k, (p, pr) in enumerate(drawn)]
     cg.merge_courts(lots, blocks, land, street)
     cg.clean_rings(lots)
     cg.resolve_overlaps(lots)

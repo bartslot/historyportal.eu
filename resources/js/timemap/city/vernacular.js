@@ -1,6 +1,7 @@
 import { lotMetrics, seeded, PARTY_OVER } from './house-kit.js';
 import { MAT } from './wash-material.js';
 import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
+import { roofWalls, roofReach } from './no-overlap.js';
 import { slopeFrame, placeEaveUnits, placeImbrexRun, RIDGE_R, COVER_R } from './pieces/roofs.js';
 import { placeBalcony } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
@@ -69,7 +70,14 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const free = (i) => !shared.has(i);
   const clearAt = (i, y) => !lot.clear || lot.clear[i] === undefined || lot.clear[i] <= y;
   // a floor steps out over the street only where nothing stands within reach
-  const jet = style.jetty && floors > 1 && clearAt(street, groundY + 2) && (lot.clear?.[street] === undefined) && sw.len > 3 ? style.jetty : 0;
+  let out = (lot.jut ?? Infinity) - (style.roof.over ?? 0);   // no-overlap.js jutRoom
+  // and at a skew corner no further than the next house's own line (a hand's breadth over it does not show)
+  if (style.jetty && lot.beside?.length) for (const { a, n: m } of roofWalls(sign > 0 ? poly : [...poly].reverse(), lot.beside, roofReach(style))) for (const s of [0, sw.len]) {
+    const p = sw.at(s, 0), v = -(sw.out[0] * m[0] + sw.out[2] * m[1]);
+    if (v > 0.02) out = Math.min(out, ((p[0] - a[0]) * m[0] + (p[2] - a[1]) * m[1] + 0.12) / v);
+  }
+  const room = Math.min(style.jetty ?? 0, out / Math.max(1, floors - 1));
+  const jet = style.jetty && floors > 1 && clearAt(street, groundY + 2) && (lot.clear?.[street] === undefined) && sw.len > 3 && room > 0.1 ? room : 0;
   const jetty = jet * (floors - 1);
   // look army r1, shape (hand.js overK): each free eave overhangs by its own amount
   const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want * overK(lot.seed, i));
@@ -99,7 +107,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, gable === 'street' ? roof.over : low ? 0.15 : 0.22) }; });
       if (!edges.some((e) => e.eave)) edges = edges.map((e, i2) => ({ ...e, eave: lotEdge(i2) >= 0 }));
       if (!edges.some((e) => e.eave)) edges = edges.map((e) => ({ ...e, eave: true }));
-      return { part, edges, faces: roofFaces(part.pts, edges) };
+      return { part, edges, faces: roofFaces(part.pts, edges, null, lot.beside?.length ? roofWalls(part.pts, lot.beside, roofReach(style)) : null) };
     });
     // a steep roof over a deep lot would tower: never more than a storey and a half per 4 m of front
     const maxD = Math.max(...planParts.map((p) => p.faces.maxD), 0.1);

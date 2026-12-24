@@ -15,8 +15,9 @@ import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
 import { geometryData, geometryFrom } from './town-data.js';
 import { planField } from './plan-field.js';
-import { cityIndex, wallClearance, hangCheck, mapLocal } from './no-overlap.js';
+import { cityIndex, wallClearance, hangCheck, mapLocal, jutRoom, besideOf, roofReach } from './no-overlap.js';
 import { styleOf } from './styles.js';
+import { GROUPS, FINE_M, sortSides, seenSides, groupSeen } from './house-sides.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
 import { streetDataSteps, streetMesh, STREET_FADE } from './street-mesh.js';
@@ -521,6 +522,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (l.lot.hall || l.lot.bridge) continue;
     const topOf = (it) => tops.get(it.id) ?? Infinity;
     if (!made) { const clear = wallClearance(l.lot, index(), topOf); if (clear) l.lot.clear = clear; }
+    if (!made && style) { l.lot.jut = jutRoom(l.lot, lotMetrics(l.lot).street, index()); l.lot.beside = besideOf(l.lot, index(), roofReach(style)); }
     if (l.lot.clear) l.lot.hang = (ring, y) => hangCheck(l.lot, index(), topOf)(ring, y);
   }
   // look3/facades: a party wall whose neighbour the plan left out (dropped beside a landmark or the river) is open to the eye
@@ -646,20 +648,21 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     farShrubs = made?.shrubs ?? houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
     if (keep) Object.assign(keep, { shrubs: farShrubs, tiles: [] });
     // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull())
-    const addTile = (prefix, key, ids, starts, g) => {
+    const addTile = (prefix, key, ids, starts, ends, g) => {
       const list = prefix === 'houses' ? tiles : backTiles;
       // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
       g.userData.ids = ids;
       g.userData.starts = starts;
+      g.userData.ends = ends;   // round 6: per house, where each of its groups ends (house-sides.js)
       farTriangles += g.userData.triangles;
       const mesh = new THREE.Mesh(g, farMaterial);
       mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
       mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
       group.add(mesh);
       list.push(mesh);
-      if (keep) keep.tiles.push({ prefix, key, ids, starts, g: geometryData(g) });
+      if (keep) keep.tiles.push({ prefix, key, ids, starts, ends, g: geometryData(g) });
     };
-    if (made) for (const t of made.tiles) { addTile(t.prefix, t.key, t.ids, t.starts, geometryFrom(t.g)); yield; }
+    if (made) for (const t of made.tiles) { addTile(t.prefix, t.key, t.ids, t.starts, t.ends, geometryFrom(t.g)); yield; }
     else {
       // the back houses in the yards in tiles of their own, bigger, which street views leave out (cull)
       const byTile = new Map(), byBack = new Map();
@@ -673,11 +676,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       foldSmall(byBack, (i) => houses[i].triangles, 1500);
       for (const [m, prefix] of [[byTile, 'houses'], [byBack, 'back-houses']]) {
         for (const [key, ids] of m) {
-          const g = packHouses(ids.map((i) => houses[i]), ids);
+          const sorted = ids.map((i) => sortSides(houses[i], !!lots[i].lot.monument || !!lots[i].lot.hall));
+          const g = packHouses(sorted.map((q) => q.house), ids), ends = new Uint32Array(ids.length * GROUPS);
           g.computeBoundingSphere(); g.computeBoundingBox();
           const starts = new Uint32Array(ids.length + 1);
-          ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
-          addTile(prefix, key, ids, starts, g);
+          ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; sorted[k].ends.forEach((e, j) => { ends[k * GROUPS + j] = starts[k] + e * 3; }); });
+          addTile(prefix, key, ids, starts, ends, g);
           yield;
         }
       }
@@ -796,6 +800,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   };
   // step 15: what each house showed at the last cull; a tile (and the ink) is indexed again only where that changed
   const shown = new Uint8Array(lots.length), was = new Uint8Array(lots.length);
+  // round 6: which sides of each house the eye may see (house-sides.js), a bit a group; the timbers' distance is one bit more
+  const sides = new Uint32Array(lots.length), wasSides = new Uint32Array(lots.length);
   let culled = false;
   const houseCull = (view) => {
     houseView.eye = view?.eye ?? null;
@@ -803,15 +809,22 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     houseView.on = true;
     was.set(shown);
     for (let i = 0; i < lots.length; i++) shown[i] = !shows(i, view) ? 0 : view && !lots[i].lot.monument && Math.hypot(lots[i].cx - view.eye[0], lots[i].cz - view.eye[1]) - lots[i].r > INNER_INK_M ? 2 : 1;
+    wasSides.set(sides);
+    for (let i = 0; i < lots.length; i++) {
+      if (!shown[i]) continue;
+      if (!view) { sides[i] = 0xffffffff; continue; }
+      const dx = view.eye[0] - lots[i].cx, dz = view.eye[1] - lots[i].cz;
+      sides[i] = (seenSides(dx, dz, lots[i].r + HOUSE_STEP + 2) | (Math.hypot(dx, dz) < FINE_M ? 1 << 30 : 0)) >>> 0;
+    }
     const first = !culled;
     culled = true;
     let any = first;
     for (const t of [...tiles, ...backTiles]) {
-      const g = t.geometry, { ids, starts } = g.userData;
+      const g = t.geometry, { ids, starts, ends } = g.userData;
       if (!ids) continue;
-      if (!first && g.index && !ids.some((i) => shown[i] !== was[i])) continue;
+      if (!first && g.index && !ids.some((i) => shown[i] !== was[i] || (shown[i] && sides[i] !== wasSides[i]))) continue;
       any = true;
-      if (!first && g.index && !ids.some((i) => !shown[i] !== !was[i])) continue;   // only the pen's lines changed
+      if (!first && g.index && !ids.some((i) => !shown[i] !== !was[i] || (shown[i] && sides[i] !== wasSides[i]))) continue;   // only the pen's lines changed
       let idx = g.index;
       if (!idx) {
         idx = new THREE.BufferAttribute(new Uint32Array(starts[ids.length]), 1);
@@ -821,7 +834,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       let n = 0;
       for (let k = 0; k < ids.length; k++) {
         if (!shown[ids[k]]) continue;
-        for (let v = starts[k]; v < starts[k + 1]; v++) a[n++] = v;
+        const bits = sides[ids[k]], fine = bits >>> 30 & 1;
+        for (let j = 0, v = starts[k]; j < GROUPS; j++) { const e = ends[k * GROUPS + j]; if (groupSeen(bits, j, fine)) for (; v < e; v++) a[n++] = v; v = e; }
       }
       g.setDrawRange(0, n);
       g.userData.shown = n / 3;

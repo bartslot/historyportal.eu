@@ -54,10 +54,15 @@ for k, (lng, lat, r, h, cone) in enumerate(((2.34515, 48.85665, 6, 26, 15), (2.3
 C.mark('Clock tower of the Palais', C.m(2.34635, 48.85625), F, [dict(t='box', la=8.4, lb=8.4, y0=0, y1=33, c=STONE, win=dict(w=1.2, h=3, step=9, y=[14, 24], shape='pointed')), dict(t='box', la=9.6, lb=9.6, y0=33, y1=37, c=PALE, roof='pyramid', rise=10, rc=SLATE)], 47, c=STONE, on='low')
 
 # ---- the two Chatelets and the Louvre
-def castle(L, W, h, r, th, c=STONE, keep=None):
+def castle(L, W, h, r, th, c=STONE, keep=None, gate=None):
     p = court_palace(L, W, h, 1, 1, max(6, min(L, W) * 0.24), c, 'square', dict(w=1.1, h=2.2, step=8, y=h * 0.55, shape='pointed'))
     for sa in (-1, 1):
         for sb in (-1, 1):
+            if sb == gate:      # this side's towers stand close by its gate, not at the corners
+                R = r + 0.8
+                p += [dict(t='cyl', a=sa * (6.6 + R), b=sb * (W / 2 + 1.5), r=R, n=16, y0=0, y1=th - 2.2, c=c, win=dict(w=0.7, h=2, step=7, y=[7, 13], shape='rect')),
+                      dict(t='cyl', a=sa * (6.6 + R), b=sb * (W / 2 + 1.5), r=R + 0.55, n=16, y0=th - 2.2, y1=th + 0.8, c=c, merlon='square'), dict(t='cone', a=sa * (6.6 + R), b=sb * (W / 2 + 1.5), r=R - 0.1, y0=th + 0.8, h=r * 2.4, n=16, c=SLATE)]
+                continue
             p += [dict(t='cyl', a=sa * (L / 2 - 1), b=sb * (W / 2 - 1), r=r, n=12, y0=0, y1=th, c=c, win=dict(w=0.8, h=2, step=9, y=th * 0.6)), dict(t='cone', a=sa * (L / 2 - 1), b=sb * (W / 2 - 1), r=r + 0.6, y0=th, h=r * 2.3, n=12, c=SLATE)]
     if keep:
         p += [dict(t='cyl', r=keep[0], n=16, y0=0, y1=keep[1], c=PALE, merlon='square', win=dict(w=1, h=2.4, step=9, y=[12, 22])), dict(t='cone', r=keep[0] - 1.6, y0=keep[1], h=10, n=16, c=SLATE)]
@@ -67,11 +72,11 @@ def castle(L, W, h, r, th, c=STONE, keep=None):
 # its gate stands across the end of the Rue Saint-Denis, a tower on each side of it
 end, D = C.m(2.34722, 48.85785), 283
 gate = (end[0] - math.sin(math.radians(13)) * 21, end[1] - math.cos(math.radians(13)) * 21)
-C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24) + [q for s, f in ((1, 2), (-1, 0)) for q in (
+C.mark('Grand Chatelet', gate, D, castle(34, 32, 17, 4.6, 24, gate=1) + [q for s, f in ((1, 2), (-1, 0)) for q in (
     # the gate: a pointed way through with its grating half down, slits and a barred window over it, a gallery on small arches under the teeth
     dict(t='iwan', b=s * 16.5, la=13, lb=5, y0=0, y1=16.4, w=5.4, h=8.6, face=[f], frame=PALE, fw=0.7, oc='#4d4038', grate='#a98258', marks=False, c=STONE, win=[dict(n=2, w=0.55, h=1.9, y=3.4, step=9, edge=1.6, shape='rect'), dict(n=3, w=1.05, h=2.3, y=10.6, step=4, edge=1.4, shape='pointed', frame=PALE, fw=0.3)]),
     dict(t='box', b=s * 16.5, la=14.4, lb=6.4, y0=16.4, y1=19.4, c=STONE, merlon='square', win=dict(w=0.5, h=1.1, y=17.3, step=2.9, shape='rect')))], 34, c=STONE, on='low',
-       outline=footprint(castle(34, 32, 17, 4.6, 24) + [dict(t='box', b=s * 16.5, la=13, lb=5) for s in (1, -1)], gate, D).buffer(0.6, join_style=2))
+       outline=footprint(castle(34, 32, 17, 4.6, 24, gate=1) + [dict(t='box', b=s * 16.5, la=13, lb=5) for s in (1, -1)], gate, D).buffer(0.6, join_style=2))
 C.mark('Petit Chatelet', C.m(2.34636, 48.85215), F, castle(24, 22, 19, 4.6, 23), 33, c=STONE, on='low')
 C.mark('The Louvre', C.m(2.33830, 48.86010), F, castle(78, 72, 22, 6, 32, PALE, (7.8, 33)), 46, c=PALE, on='low')
 
@@ -143,10 +148,14 @@ ile = max((p for p in polys(C.frame.difference(C.river)) if p.contains(Point(nx,
 K = dict(residential=('street', 4.6), pedestrian=('street', 4.6), living_street=('street', 4.2), unclassified=('street', 4.4))
 C.street([C.m(2.34690, 48.85300), C.m(2.34790, 48.85460), C.m(2.34840, 48.85556)], 'main', 6.5)
 C.street([C.m(2.34636, 48.85195), C.m(2.34560, 48.85040), C.m(2.34480, 48.84900)], 'main', 7)
-C.street([C.m(2.34722, 48.85785), C.m(2.34800, 48.86000)], 'main', 7)
+DENIS = (C.m(2.34722, 48.85785), C.m(2.34800, 48.86000))
+C.street(list(DENIS), 'main', 8)     # one of the great arteries, narrow to our eyes [8]; no width found, 8 m is a guess
 C.street([C.m(2.34928, 48.85745), C.m(2.35040, 48.86010)], 'main', 7)
 C.osm_streets(town.difference(C.river.buffer(7)).difference(ile), K, min_len=30, gap=10)
+C.one_line(DENIS, 15)     # today's street runs a little askew of the old line: not a second street beside it
 C.quarters(town.difference(box(-520, 60, -205, 320)), 1900, w=3.4, tilt=9, dead_ends=0.15)
+# the Grand-Rue Saint-Denis, whose fronts carry the start view: narrow gabled houses, most of three storeys and a few of four or two [7, 8, 9]
+C.street_row(DENIS, 8, seed=11)
 ext = town.difference(C.river.buffer(4)).difference(C.river.buffer(15).difference(ile.buffer(6)))   # open banks on both shores, houses to the water only on the island
 ext = ext.difference(Polygon([C.m(2.3400, 48.8590), C.m(2.3438, 48.8561), C.m(2.3434, 48.8553), C.m(2.3400, 48.8570)]))
 C.add(ext, kind='extent')
@@ -162,7 +171,7 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-C.eye(C.m(2.34748, 48.85850), 44, 191, pitch=73.5, fov=46, name='hero')   # over the Rue Saint-Denis, to the Chatelet, the bridge of houses and the island
+C.eye(C.m(2.34763, 48.85882), 19, 196, pitch=76, fov=56, name='hero')   # just over the eaves of the Rue Saint-Denis, down its fronts to the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle behind
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)

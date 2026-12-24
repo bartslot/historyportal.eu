@@ -150,6 +150,54 @@ class City:
                  **({'c': c} if c else {}), **({'on': on} if on else {}), **more)
         return g
 
+    def one_line(self, line, near=12.0, turn=25.0):
+        """Drop what other streets run beside the straight street `line`, within `near` metres of it and less than `turn` degrees off
+        its bearing: the same street, drawn twice."""
+        own = LineString(line)
+        way = math.atan2(line[1][0] - line[0][0], line[1][1] - line[0][1])
+        out = []
+        for l, kind, w in self.streets:
+            if l.equals(own):
+                out.append((l, kind, w))
+                continue
+            co, run = list(l.coords), []
+            for a, b in zip(co, co[1:]):
+                off = abs((math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]) - way) + 90) % 180 - 90)
+                if off < turn and own.distance(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) < near:
+                    if len(run) > 1:
+                        out.append((LineString(run), kind, w))
+                    run = []
+                else:
+                    run = (run or [a]) + [b]
+            if len(run) > 1:
+                out.append((LineString(run), kind, w))
+        self.streets[:] = out
+
+    def street_row(self, line, w, wide=(4.6, 7.2), deep=(10, 13), floors=(3, 3, 3, 4, 2), side=(1, -1), gap=0.35, seed=1, skip=1.2, shops=0.75):
+        """Narrow houses side by side along a straight street drawn before (`line`: two points, `w` its width): the fronts on one line,
+        each its own width, depth and height, with a gap where another street, a square or a monument comes in. Drawn in the source
+        (build_plan.py kind `house`), because a start view stands or falls with them; the single houses are invented."""
+        (ax, ay), (bx, by) = line
+        L, rng = math.dist(*line), random.Random(seed)
+        u = ((bx - ax) / L, (by - ay) / L)
+        own = LineString(line)
+        shut = unary_union([l.difference(own.buffer(w / 2 + 0.05)).buffer(ww / 2 + gap, cap_style=2) for l, _, ww in self.streets] + [g.buffer(1.2) for g in self.taken] + [g.buffer(gap) for g in self.open])
+        n = 0
+        for sg in side:
+            s = rng.uniform(0, 1.5)
+            v = (u[1] * sg, -u[0] * sg)       # out from the street
+            pt = lambda a, d: (ax + u[0] * a + v[0] * d, ay + u[1] * a + v[1] * d)
+            while s < L - wide[0]:
+                wd, dp, d0 = rng.uniform(*wide), rng.uniform(*deep), w / 2 + gap
+                g = Polygon([pt(s, d0), pt(s + wd, d0), pt(s + wd, d0 + dp), pt(s, d0 + dp)])
+                if s + wd > L or g.intersects(shut):
+                    s += 0.6
+                    continue
+                self.add(g, kind='house', floors=rng.choice(floors), shops=rng.random() < shops, front=self.ll(pt(s + wd / 2, d0)))
+                n += 1
+                s += wd
+        return n
+
     def bridge_houses(self, at, bearing, part, row, ends=(0, 0), gaps=(), seed=1, pick=None):
         """Houses on a bridge, as lots of the town: street-scene.js raises them with the town's own rules (vernacular.js), standing
         on the deck. `row`: {deep, wide: (least, most), out: how far the backs reach past the bridge's side, set_back: (street side,
