@@ -100,7 +100,7 @@ C.add(town, kind='extent')
 C.block(LineString([C.m(31.261543, 30.051234), C.m(31.261554, 30.051130)]).buffer(3), floors_min=2, floors_max=2, shops=True)     # by the start view's eye: over a low roof, not along a bare wall
 C.block(way.buffer(30), floors_min=3, floors_max=4, shops=True)
 C.block(town, floors_min=2, floors_max=4, shops=False)
-C.lot_scale = [1.35, 1.15, 0.5]
+C.lot_scale = [1.0, 1.0, 0.5]
 C.trees = dict(palm=7, sycamore=3)
 C.keep(LineString([C.m(31.261376, 30.049981), C.m(31.261421, 30.050075)]).buffer(4))   # the fork stays open, so the street shows Qalawun's front
 h0 = way.interpolate(way.project(way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))) + 62)

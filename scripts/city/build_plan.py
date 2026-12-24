@@ -344,6 +344,11 @@ def build(fc, proj, seed, paved=True):
     for l in lots:
         r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
         l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
+    crossed = [k for k, l in enumerate(lots) if not Polygon(l['ring']).is_valid]   # an outline that crosses itself: no house has one, and nothing can be measured against it
+    for k in reversed(crossed):
+        del lots[k]
+    if crossed:
+        print(f'{len(crossed)} lots with a crossed outline left out')
     cg.find_shared(lots)
     cg.find_tight(lots)
     houses = unary_union([Polygon(l['ring']) for l in lots]) if lots else Polygon()

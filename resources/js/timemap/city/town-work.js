@@ -16,7 +16,8 @@ import { drain, PICTURES, townWashPixelsSteps } from './ground-style.js';
 const NO_PLANTS = { has: () => true, get: () => new THREE.BufferGeometry() };
 
 /**
- * A town's scene worked out: what buildStreetSceneSteps takes as opts.made, and near(i, eaves) for its houses close by.
+ * A town's scene worked out: what buildStreetSceneSteps takes as opts.made, near(i, eaves) for its houses close by, and great(k) for its
+ * Circus and palaces (circus.js make).
  * @param {object} data plan.json
  * @param {{parts: Array, bbox?: number[]|null, water?: object|null, ships?: Array, monuments?: Array}} given parts: the heights' tiles (dem-heights.js)
  */
@@ -25,8 +26,8 @@ export function townWork(data, { parts, bbox = null, water = null, ships = [], m
   const steps = buildStreetSceneSteps(data, groundAt, { groundFar, lowAt, water, ships, monuments, keep, plants: NO_PLANTS });
   let r;
   do r = steps.next(); while (!r.done);
-  const { makeNear } = r.value.userData;
-  return { made: keep, near: makeNear };
+  const { makeNear, great } = r.value.userData;
+  return { made: keep, near: makeNear, great: (k) => great.userData.make(k) };
 }
 
 /** The sums of a town's ground (ground-style.js), by name. each: (data, args, water) => a value that can be posted. */

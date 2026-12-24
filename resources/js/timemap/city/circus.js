@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { geometryData, geometryFrom } from './town-data.js';
 import { MAT, createWashMaterial, createCityUniforms } from './wash-material.js';
 import { createSolid, wallFrame, openingShape, dim, UP } from './solid.js';
 import { buildMonument } from './monuments.js';
@@ -357,9 +358,12 @@ const skylineParts = (parts) => parts.filter((p) => p.t === 'dome' || (p.t === '
  * @param {(x: number, z: number) => number} groundAt height at a point of the scene's metres, over its base
  * @param {(houses: Array) => THREE.BufferGeometry} pack street-scene.js packHouses
  * @param {(houses: Array) => Float32Array} inkOf the records' pen lines as buildInkGeometry takes them
+ * @param {(k: number) => Promise<object>} [ask] has the sums of its k-th chunk done elsewhere (a worker, which answers with userData.make(k)):
+ *   one big hall is a step of 11 to 25 ms here, in a frame of the flight
+ * @param {() => boolean} [busy] whether this frame has another long job
  * @returns {THREE.Group|null} userData: {show(), pending(), buildAll(), triangles(), grounds()}
  */
-export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pack, inkOf, lowAt = null, now = () => performance.now() } = {}) {
+export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pack, inkOf, ask = null, busy = () => false, lowAt = null, now = () => performance.now() } = {}) {
   if (!data.circus && !data.palaces?.length) return null;
   const local = mapLocal(data.origin).to, group = new THREE.Group(), material = createWashMaterial(uniforms);
   group.name = 'great';
@@ -395,17 +399,26 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
     group.add(part);
     chunks.push({ job: j, detail, part, built: false, gen: null, list: [], triangles: 0, edges: 0 });
   }
-  // a chunk's build, sliced: a record a step, then the wash's mesh, then the pen's
-  const build = function* (c) {
+  // a chunk's sums, sliced: a record a step, then the wash's vertices, then the pen's lines
+  const sums = function* (c) {
     const list = [];
     for (const rec of c.job.steps(c.detail)) { list.push(rec); yield; }
     const g = pack(list);
     g.computeBoundingSphere();
     yield;
-    const mesh = new THREE.Mesh(g, material);
+    return { g, segs: inkOf(list) };
+  };
+  // ... and its build: the sums from the town's worker (ask), or here when it cannot
+  const build = function* (c) {
+    let made = null;
+    if (ask) {
+      let done = false;
+      ask(chunks.indexOf(c)).then((d) => { made = d && { g: geometryFrom(d.g), segs: d.segs }; done = true; }, () => { ask = null; done = true; });
+      while (!done && ask) yield 'wait';
+    }
+    const { g, segs } = made ?? (yield* sums(c)), mesh = new THREE.Mesh(g, material);
     mesh.name = `${c.part.name}-wash`;
     mesh.frustumCulled = true;
-    const segs = inkOf(list);
     yield;
     const lines = createInkMesh(segs, uniforms);
     lines.name = `${c.part.name}-ink`;
@@ -446,17 +459,20 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
       }
     }
     pending = !!next;
-    if (!next) return;
+    if (!next || (budget < Infinity && busy())) return;   // the near houses are filled in this frame: one long job at a time
     next.gen ??= next === far ? skyline() : build(next);
     const t0 = now();
-    do if (next.gen.next().done) break; while (now() - t0 < budget);
+    let r;
+    do r = next.gen.next(); while (!r.done && r.value !== 'wait' && now() - t0 < budget);
   };
   const update = group.updateMatrixWorld.bind(group);
   group.updateMatrixWorld = (force) => { show(); update(force); };
   group.userData = {
     show, pending: () => pending,
+    /** The sums of the k-th chunk as plain arrays, for another page's ask. */
+    make: (k) => { const it = sums(chunks[k]); let r; do r = it.next(); while (!r.done); return { g: geometryData(r.value.g), segs: r.value.segs }; },
     /** Everything at once (tests, checks). */
-    buildAll: () => { for (const c of chunks) if (!c.built) { const g = c.gen ?? build(c); while (!g.next().done); } if (palaces.length && !far.built) { const g = skyline(); while (!g.next().done); } },
+    buildAll: () => { for (const c of chunks) if (!c.built) { ask = null; const g = build(c); c.gen = null; while (!g.next().done); } if (palaces.length && !far.built) { const g = skyline(); while (!g.next().done); } },
     chunks: () => chunks.map((c) => ({ name: c.part.name, built: c.built, shown: c.part.visible, triangles: c.triangles, edges: c.edges })),
     built: () => chunks.filter((c) => c.built).length,
     calls: () => chunks.reduce((s, c) => s + (c.part.visible ? 2 : 0), far.part.visible ? 1 : 0),

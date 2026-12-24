@@ -30,8 +30,16 @@ let stuff = null;          // the bodies, once for all towns
 
 /** Corners' normals in every frame, 0..255 (x, y, z). */
 export function bodyNormals(pos, tri, verts, frames) {
+  const it = bodyNormalsSteps(pos, tri, verts, frames);
+  let r;
+  do r = it.next(); while (!r.done);
+  return r.value;
+}
+/** ... a pause every few frames: a whole body took 10 ms at once. */
+function* bodyNormalsSteps(pos, tri, verts, frames) {
   const out = new Uint8Array(verts * frames * 4), n = new Float32Array(verts * 3);
   for (let f = 0; f < frames; f++) {
+    if (f && f % 24 === 0) yield;
     n.fill(0);
     const o = f * verts * 3;
     for (let i = 0; i < tri.length; i += 3) {
@@ -65,7 +73,10 @@ async function loadBodies() {
   for (const [n, [name, k]] of kinds.entries()) {
     const own_ = k.beast ? index.frames * 2 : frames, top = k.beast ? frames : 0, base = next[+!!k.beast];
     const pos = new Int16Array(bin, k.pos, k.verts * own_ * 3), tri = new Uint16Array(bin, k.tri, k.near * 3);
-    const own = bodyNormals(pos, tri, k.verts, own_);
+    const it = bodyNormalsSteps(pos, tri, k.verts, own_);
+    let own;
+    for (;;) { const r = it.next(); if (r.done) { own = r.value; break; } await pause(); }
+    await pause();
     for (let f = 0; f < own_; f++) {
       for (let v = 0; v < k.verts; v++) for (let j = 0; j < 3; j++) place[((top + f) * wide + base + v) * 4 + j] = THREE.DataUtils.toHalfFloat(pos[(f * k.verts + v) * 3 + j] * u);
       normal.set(own.subarray(f * k.verts * 4, (f + 1) * k.verts * 4), ((top + f) * wide + base) * 4);

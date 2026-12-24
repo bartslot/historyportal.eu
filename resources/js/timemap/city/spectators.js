@@ -109,7 +109,7 @@ void main() {
 }`;
 
 /**
- * Fill the seats of a town's circus (plan.json circus). Built the first time the Circus shows.
+ * Fill the seats of a town's circus (plan.json circus).  Built in the first free moment after the town (ready).
  * @param {THREE.Group} group the town (buildStreetScene)
  * @param {{circus?: object, origin: number[]}} data plan.json
  * @param {(x: number, z: number) => number} groundAt height at a point of the scene's metres, over its base, as circus.js is given it
@@ -144,15 +144,18 @@ export function addSpectators(group, data, groundAt) {
     seats = list.length;
     middle = circusFrame(data.circus, data.origin).at((data.circus.spina.a0 + data.circus.spina.a1) / 2, 0);
   };
+  // made in a task of its own while the class is still on its way: in the frame the Circus first showed it took 20 ms, and its
+  // shader was linked in that frame too
+  const ready = new Promise((r) => { setTimeout(() => { if (!mesh) build(); r(holder); }, 0); });
   const update = ({ now: t, show = true }) => {
     const on = show && great.userData.chunks().some((c) => c.shown && c.name.startsWith('circus'));
-    holder.visible = on;
-    if (!on) return 0;
+    holder.visible = on && holder.userData.linked !== false;   // (false: its shader is still being linked, map-landmarks.js joins)
+    if (!holder.visible) return 0;
     if (!mesh) build();
     const e = uniforms.uEye.value;
     now.value = t;
     mesh.geometry.instanceCount = Math.round(seats * shareAt(Math.hypot(e.x - middle[0], e.y, e.z - middle[1]) - 180));
     return mesh.geometry.instanceCount;
   };
-  return { holder, update };
+  return { holder, update, ready };
 }

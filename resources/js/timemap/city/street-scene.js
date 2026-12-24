@@ -88,6 +88,16 @@ export const FACE_STEP = 6;
 /** ... a wall's fittings are left out when the eye stands more than this behind the wall's plane (metres, plus FACE_STEP). */
 const FACE_MARGIN = 0.5;
 /** ... and the far houses (and their ink) further than this behind the eye at a refill are not submitted (metres). */
+/**
+ * How many metres behind the eye the cone of the houses drawn (houseCull, 55 degrees to either side) has to start for the
+ * picture's lower corners to lie in it: none in a view along the ground, more and more as it looks down.
+ * @param {number} up the eye over the ground, metres  @param {number} pitch radians, 0 straight down
+ * @param {number} tanHalf of half the vertical field of view  @param {number} aspect width over height
+ */
+export const seenBehind = (up, pitch, tanHalf, aspect) => {
+  const low = pitch - Math.atan(tanHalf);
+  return low > 1.2 ? 0 : Math.max(0, (up / Math.cos(low)) * tanHalf * aspect / 1.4 - up * Math.tan(low));
+};
 export const HOUSE_BEHIND = 60;
 
 /** Bytes per vertex of the packed house mesh. */
@@ -419,6 +429,7 @@ export function outlinePoints(poly, kx, ky, step) {
  *   keep: an object the steps lay their results in (town-work.js, in a worker): the lots, the far houses, the roofs beyond the
  *   plan, the trees' places, the streets and the shore as plain arrays; made: such an object, from which the scene is set up
  *   without working them out again; the scene is the same
+ *   great(k): has a chunk of the Circus and the palaces worked out elsewhere (circus.js ask);
  *   near(list, done): has near houses built elsewhere (a worker): [[lot, eaves], ...], done(lot, eaves, slimHouse) for each;
  *   false when it cannot, and they are built here
  * @returns {THREE.Group} userData: {uniforms, stats(), baseElevation, origin, updateNear(), prepareNear(), local(), dispose()}
@@ -825,7 +836,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   /** Is what stands round (cx, cz), r metres across from its middle, in front of the eye? */
   const inView = (l, view) => {
     if (!view) return true;
-    const x = l.cx - view.eye[0], z = l.cz - view.eye[1];
+    // (from a point `behind` the eye where the view looks down: the ground at the picture's lower edge lies under or behind the
+    // eye there, and its houses went while the pen of the yards' houses, which is not asked, stayed: frames without a house)
+    const b = view.behind ?? 0, x = l.cx - view.eye[0] + b * view.forward[0], z = l.cz - view.eye[1] + b * view.forward[1];
     const ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
     if (ahead + l.r < -HOUSE_STEP) return false;
     return !(d > 80 && ahead + l.r + HOUSE_STEP < (d - l.r - HOUSE_STEP) * HOUSE_CONE);
@@ -838,6 +851,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const houseCull = (view) => {
     houseView.eye = view?.eye ?? null;
     houseView.forward = view?.forward ?? null;
+    houseView.behind = view?.behind ?? 0;
     houseView.on = true;
     was.set(shown);
     for (let i = 0; i < lots.length; i++) shown[i] = !shows(i, view) ? 0 : view && !lots[i].lot.monument && Math.hypot(lots[i].cx - view.eye[0], lots[i].cz - view.eye[1]) - lots[i].r > INNER_INK_M ? 2 : 1;
@@ -904,7 +918,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const houseCullFor = (view) => {
     if (!view) { if (!houseView.on || houseView.eye) houseCull(null); return; }
     const e = houseView.eye, f = houseView.forward;
-    if (!e || Math.hypot(view.eye[0] - e[0], view.eye[1] - e[1]) >= HOUSE_STEP || view.forward[0] * f[0] + view.forward[1] * f[1] < HOUSE_TURN) houseCull(view);
+    if (!e || Math.hypot(view.eye[0] - e[0], view.eye[1] - e[1]) >= HOUSE_STEP || Math.abs((view.behind ?? 0) - houseView.behind) >= HOUSE_STEP / 2 || view.forward[0] * f[0] + view.forward[1] * f[1] < HOUSE_TURN) houseCull(view);
   };
 
   // ---- near ring -----------------------------------------------------------------------------------------
@@ -968,7 +982,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (thin && (i % 2 || (i % 4 && Math.hypot(tx - highEye[0], tz - highEye[2]) > HIGH_THIN * 1.6))) return;
       if (view) {
         const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
-        if (ahead < -TREE_BEHIND || d > TREE_FAR || (d > TREE_NEAR && ahead < d * TREE_CONE)) return;
+        if (ahead < -TREE_BEHIND - (view.behind ?? 0) || d > TREE_FAR || (d > TREE_NEAR && !view.behind && ahead < d * TREE_CONE)) return;
       }
       // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
       // not a wall of wood (and a third of the triangles); the trees set by hand always stand
@@ -1070,13 +1084,14 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   /**
    * Keep the near ring round the eye. Cheap when nothing moved; a refill rebuilds the ring's houses
    * (cached per house) and refills the piece pools.
-   * @param {{eye:[number,number], forward:[number,number], ahead?:number, enabled?:boolean, budget?:number}} view eye and unit view
-   *   direction on the ground in local metres [x, z]; ahead: how far in front of the eye the focus may lie; budget: the
+   * @param {{eye:[number,number], forward:[number,number], ahead?:number, behind?:number, enabled?:boolean, budget?:number}} view eye and unit view
+   *   direction on the ground in local metres [x, z]; ahead: how far in front of the eye the focus may lie; behind: how far behind it
+   *   the picture reaches (seenBehind); budget: the
    *   milliseconds a call may spend building the new ring's houses (step 15): the ring is refilled once they are all built,
    *   and until then the houses stay as they are drawn (the far mesh, or the last ring), a frame or a few
    * @returns {boolean} whether the ring was refilled
    */
-  const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true, budget = Infinity }) => {
+  const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, behind = 0, enabled = true, budget = Infinity }) => {
     const joined = applyKit();
     if (!enabled || !lots.length) {
       const e = uniforms.uEye.value, moved = e.y < 1e5 && (!highEye || Math.hypot(e.x - highEye[0], e.y - highEye[1], e.z - highEye[2]) > HIGH_STEP);
@@ -1089,7 +1104,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (joined) near.focus = null;
     const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
     if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) {
-      houseCullFor({ eye, forward });
+      houseCullFor({ eye, forward, behind });
       const e = uniforms.uEye.value;
       if (near.faceEye && Math.hypot(e.x - near.faceEye[0], e.y - near.faceEye[1], e.z - near.faceEye[2]) >= FACE_STEP) fillFacing();
       return false;
@@ -1097,10 +1112,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const ring = ringOf(eye, forward, f);
     if (budget < Infinity) {
       const until = performance.now() + budget;
-      if (ring.some(([i, eaves]) => !cache.has(`${i}:${eaves ? 1 : 0}`)) && askNear(ring)) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
+      if (ring.some(([i, eaves]) => !cache.has(`${i}:${eaves ? 1 : 0}`)) && askNear(ring)) { houseCullFor({ eye, forward, behind }); group.userData.nearPending = true; return false; }
       for (const [i, eaves] of ring) {
         if (cache.has(`${i}:${eaves ? 1 : 0}`)) continue;
-        if (performance.now() > until) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
+        if (performance.now() > until) { houseCullFor({ eye, forward, behind }); group.userData.nearPending = true; return false; }
         nearHouse(i, eaves);
       }
       // its fittings and pen lines a frame before it shows: with the rest of the refill they made one long frame
@@ -1109,7 +1124,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (near.ahead && near.ahead.key !== key) near.ahead = { stale: true };
       if (!near.ahead) {
         near.ahead = { key, ...facingOf(ring.map(([i, eaves]) => nearHouse(i, eaves))) };
-        houseCullFor({ eye, forward });
+        houseCullFor({ eye, forward, behind });
         group.userData.nearPending = true;
         return false;
       }
@@ -1129,9 +1144,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       near.balconies += h.balcony ? 1 : 0;
     }
     flagTex.needsUpdate = true;
-    houseCull({ eye, forward });
+    houseCull({ eye, forward, behind });
     near.houses = houses.length;
-    fillTrees({ eye, forward });
+    fillTrees({ eye, forward, behind });
     fillFarShrubs({ eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
@@ -1223,7 +1238,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   }
   // the Circus Maximus and the palaces of the Palatine (plan.json circus, palaces: circus.js), built and drawn only near them
   const greatLocal = data.circus || data.palaces ? mapLocal(data.origin) : null;
-  const great = greatLocal ? buildGreat(data, (x, z) => groundAt(...greatLocal.from([x, z])) - base, uniforms, { pack: packHouses, inkOf, lowAt: lowAt ? (x, z) => { const h = lowAt(...greatLocal.from([x, z])); return Number.isFinite(h) ? h - base : NaN; } : null }) : null;
+  const great = greatLocal ? buildGreat(data, (x, z) => groundAt(...greatLocal.from([x, z])) - base, uniforms, { pack: packHouses, inkOf, ask: opts.great ?? null, busy: () => !!near.ahead?.key, lowAt: lowAt ? (x, z) => { const h = lowAt(...greatLocal.from([x, z])); return Number.isFinite(h) ? h - base : NaN; } : null }) : null;
   if (great) group.add(great);
   // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
   const paving = style ? style.ground ?? {} : null;

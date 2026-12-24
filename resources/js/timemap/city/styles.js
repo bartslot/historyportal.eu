@@ -120,7 +120,7 @@ export const STYLES = {
     door: { shape: 'pointed', w: 1.5, h: 2.8, c: '#6b4a34', frame: '#dcb079' },
     shop: { shape: 'rect', w: 2.2, h: 2.3, c: '#6f5946', awning: ['#fbf3e2', '#e9dcc0', '#d9b27d', '#b9c2ae'], awnings: 0.8, share: 1 },
     court: { share: 0.7, min: 130, floor: '#efdcb4', tree: 0.3 },
-    extras: { windcatch: 0.6, mashrabiya: 0.85, mat: 0.45, pots: 0.4 }, oriels: 3, catcher: 1.9, jars: 2, merlons: 0.4,
+    extras: { windcatch: 0.75, mashrabiya: 0.85, mat: 0.6, pots: 0.4 }, oriels: 3, catcher: 2.7, jars: 2, merlons: 0.75,
     far: { dense: 0.6, roof: 'flat', walls: ['#f8ecd2', '#efdab2'], roofs: ['#f5e8cc', '#f0dfbd'] },
     hills: { near: '#e3d3ad', far: '#e6dcc6', low: 'palms' },
     ground: { fields: 0.25, grass: 0.2, shade: '#a58a70', shadow: [0.885, 0.815, 0.76], earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#e3d5a4', yard: '#e8d2a4' },

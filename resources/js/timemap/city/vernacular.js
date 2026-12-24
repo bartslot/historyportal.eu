@@ -1,4 +1,5 @@
 import { lotMetrics, seeded, PARTY_OVER } from './house-kit.js';
+import { SUN } from './palette.js';
 import { MAT } from './wash-material.js';
 import { splitConvex, roofFaces, wallProfile } from './roof-plan.js';
 import { pointIn, roofWalls, roofReach } from './no-overlap.js';
@@ -9,6 +10,9 @@ import { COURSES, detailOf } from './detail-marks.js';
 import { createSolid, crackLines, dripLines, paintOpening, emptyPieces, ink3, dim, UP } from './solid.js';
 import { overK, ownStream, agedRoof, sagPieces, sagShares } from './hand.js';
 import { clothUv } from './piece-look.js';
+
+// where the sun stands over the ground (x east, z south), and how long a shadow it throws for a metre of wall
+const SUN_AT = [Math.sin((SUN.azimuth * Math.PI) / 180), -Math.cos((SUN.azimuth * Math.PI) / 180)], SHADOW_K = 1 / Math.tan((SUN.altitude * Math.PI) / 180);
 
 // A house of any town but Rome, from the town's style profile (styles.js). The same lot in, the same record out as
 // buildHouse (house-kit.js), so the street scene packs, culls, inks and dresses it alike. Every choice is drawn before
@@ -630,6 +634,18 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (near) S.inkLong([inn[i][0], pt, inn[i][1]], [inn[j][0], pt, inn[j][1]], 'fine');
         if (near && roof.coping) coping(ring[i], ring[j], inn[i], inn[j], pt);
       }
+      // round 8: the parapet's shadow on the terrace, in wash and, near, the pen's hatching (a bare roof was the emptiest thing in Cairo's view)
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, a = inn[i], b = inn[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 2) continue;
+        let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+        if ((a[0] + b[0]) / 2 * nx + (a[1] + b[1]) / 2 * nz < c[0] * nx + c[1] * nz) { nx = -nx; nz = -nz; }   // outward
+        const facing = nx * SUN_AT[0] + nz * SUN_AT[1], far = Math.min(2.2, parapet * SHADOW_K * facing);
+        if (far < 0.25) continue;
+        const P = (s, d) => [a[0] + ((b[0] - a[0]) * s) / L - nx * d, top + 0.05, a[1] + ((b[1] - a[1]) * s) / L - nz * d];
+        S.quad(P(0, 0), P(L, 0), P(L, far), P(0, far), UP, dim(roofCol, 0.9), 0.55);
+        if (near) for (let s = 0.4; s < L - 0.3; s += 0.42) S.ink(P(s, 0.05), P(Math.min(L, s + far * 0.5), far * (0.7 + 0.3 * h[Math.round(s * 7) % 24])), 'fine');
+      }
     } else for (let i = 0; i < n; i++) { const w = walls[i]; S.quad(w.at(0, top), w.at(w.len, top), w.at(w.len, pt), w.at(0, pt), w.out.map((v) => -v), dim(wall, 0.9), 0.3); }
   }
 
@@ -701,6 +717,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const fw = wallOf(r.q[0], r.q[1], street, 1);
     if (fw.out[0] * sw.out[0] + fw.out[2] * sw.out[2] < 0) { fw.out = fw.out.map((v) => -v); const f0 = fw.at; fw.at = (s, y, o = 0) => f0(s, y, -o); }
     paintOpening(S, fw, w0 / 2, top + 0.05, { shape: style.door.shape, width: 0.9, height: 1.8, colour: style.window.c, door: true });
+  }
+  // round 8: what else stands on a terrace: a low wall that parts it, the hut over the stairs
+  if (!tiled && !courtOn && !small && !upper && n === 4) {
+    if (width > 7 && h[6] < 0.6) hut(0.36 + 0.28 * h[7], 0.5, 0.35, depth - 1.6, top, top + 0.6 + 0.5 * h[8], wall);
+    if (depth > 7 && h[10] < 0.7) hut(h[11] < 0.5 ? 0.17 : 0.83, 0.8, 1.9, 2.5, top, top + 1.9 + 0.5 * h[12], wall, { tc: roofCol });
   }
   if (X.windcatch && !tiled && !small) { windCatcher(0.18 + spot[0] * 0.64, courtOn ? 0.13 : 0.24 + spot[1] * 0.3, style.catcher ?? 2.2); features.push('windcatcher'); }
   if (X.badgir && !tiled && !small && !lot.back) {

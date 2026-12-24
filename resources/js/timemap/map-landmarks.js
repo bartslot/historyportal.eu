@@ -5,7 +5,7 @@ import { modelMatrix } from '../map/maplibre-compat.js';
 import { sharePictures } from '../map/tile-pictures.js';
 import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
-import { buildStreetScene, buildStreetSceneSteps, startView } from './city/street-scene.js';
+import { buildStreetScene, buildStreetSceneSteps, seenBehind, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
 import { askTown, crew, nearFrom } from './city/crew.js';
 import { townHeights } from './city/dem-heights.js';
@@ -639,7 +639,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // What joins a town that is already up (ships, people) stays hidden until its shaders are linked: drawn at once, that link
   // was one frame of up to half a second in the middle of the flight.
   const joining = [];
-  const joins = (holder) => { holder.visible = false; joining.push(holder); map.triggerRepaint(); };
+  const joins = (holder) => { holder.visible = false; holder.userData.linked = false; joining.push(holder); map.triggerRepaint(); };
   const sliceBuild = (st, ms) => {
     if (!st.steps) return true;
     const t0 = performance.now(), until = t0 + ms;
@@ -657,7 +657,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) joins(f); });
     addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { if (f) { joins(f.holder); st.people = f; } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
     st.spectators = addSpectators(st.group, st.data, st.heightAt);
-    if (st.spectators) joins(st.spectators.holder);
+    st.spectators?.ready.then((h) => { if (!ended) joins(h); });
     map.triggerRepaint();
     return true;
   };
@@ -670,7 +670,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.asked = true;
     const t0 = performance.now();
     askTown(builders, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
-      (made) => { st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
+      (made) => { st.great = (k) => builders.ask('great', { plan: st.files.plan, k }).finally(() => map.triggerRepaint()); st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
       (e) => { if (ended) return; console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
   };
   const startSteps = (st, made = null) => {
@@ -680,7 +680,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const base = st.dem(...st.data.origin) ?? 0, plain = mapLocal(st.data.origin);
     st.heightAt = (x, z) => groundAt(...plain.from([x, z])) - base;   // in the scene's metres, as the Circus is built on it
     st.steps = buildStreetSceneSteps(st.data, groundAt, { uniforms: st.uniforms, kit: cityKit, groundFar, lowAt, water: st.water ?? null, ships: st.ships ?? [], plants: plantsGrown(), plantsPending: () => !st.plantsIn,
-      made, near: st.near ?? null, monuments: monumentRings() });
+      made, near: st.near ?? null, great: st.great ?? null, monuments: monumentRings() });
     // in the browser's idle time between the frames (as much of it as there is, up to 12 ms when nothing moves), and at
     // least a slice of SLICE_MS every 100 ms while the map never idles; one that stopped to wait for the plants tries
     // again a frame later
@@ -703,7 +703,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const materials = new Set([...renderer.compile(group, camera, scene), ...renderer.compile(inkProto, camera, scene)]);
     // every program of a material: one worn by a mesh and by instanced pieces has two, and only the last is its current one
     const programs = () => [...materials].flatMap((m) => { const o = renderer.properties.get(m); return o?.programs ? [...o.programs.values()] : [o?.currentProgram]; }).filter(Boolean);
-    const warm = () => { for (const p of programs()) p.getUniforms?.(); done?.(); map.triggerRepaint(); };
+    // one program a task: a dozen in one go held a frame up for 50 ms on the way into the Circus
+    const warm = () => {
+      const all = programs();
+      const next = () => { const p = all.pop(); if (!p) { done?.(); map.triggerRepaint(); return; } if (!ended) p.getUniforms?.(); setTimeout(next, 0); };
+      next();
+    };
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
     let tries = 0;
     const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 200) warm(); else setTimeout(poll, 10); };
@@ -794,6 +799,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     renderingMode: '3d',
     onAdd(mapInstance, gl) {
       renderer = new THREE.WebGLRenderer({ canvas: mapInstance.getCanvas(), context: gl, antialias: true });
+      // reading every shader's log makes the browser wait for the graphics chip, a few ms a program in the frame it is first used;
+      // a shader that fails still says so in the console when it is drawn. &shaderlog=1 has the logs back
+      renderer.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]shaderlog/.test(location.search);
       renderer.autoClear = false;
       renderer.info.autoReset = false;   // one count for the whole layer: houses, pieces and landmarks
       if (streetTest && typeof window !== 'undefined') window.__cityRenderer = renderer;   // look-test debugging
@@ -886,7 +894,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         renderer.resetState();
       }
       if (joining.length) {
-        for (const h of joining.splice(0)) { const done = () => { h.visible = true; }; try { precompile(h, done); } catch (_) { done(); } }
+        for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
@@ -909,7 +917,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // The eye on the ground, in the plan's metres (x east, z south), and where it looks.
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
-        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8 };
+        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(centreM * Math.cos(pitch), pitch, tanHalf, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8 };
         // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
         // back from it by a length that halves with each zoom step)
         if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {

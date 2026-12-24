@@ -129,7 +129,7 @@ C.block(Polygon([ahead(*q) for q in ((6, -46), (6, 46), (62, 60), (62, -60))]), 
 C.block(Point(P0).buffer(46), floors_min=2, floors_max=2, shops=True)     # low at the bridge's foot: the river shows on both sides
 C.block(LineString([(pm[0], pm[1] - 200), pm, C.m(11.25390, 43.76935), C.m(11.25440, 43.77270)]).buffer(34), floors_min=3, floors_max=5, shops=True)
 C.block(ext, floors_min=2, floors_max=4, shops=False)
-C.lot_scale = [1.45, 1.15, 0.5]
+C.lot_scale = [1.22, 1.14, 0.5]
 C.trees = dict(cypress=5, olive=4, broadleaf=1)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] - 60, pm[1] + 22), 295), ((pm[0] + 70, pm[1] - 40), 300), ((pm[0] - 140, pm[1] + 60), 120))]
 b0 = math.radians(pb)

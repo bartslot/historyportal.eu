@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import fs from 'node:fs';
 import { buildGreat, circusFrame, arenaPlane, arenaHalf, circusSteps } from '../circus.js';
-import { buildStreetScene, packHouses } from '../street-scene.js';
+import { buildStreetScene, packHouses, seenBehind } from '../street-scene.js';
 import { createCityUniforms } from '../wash-material.js';
 import { buildFarRoofs } from '../far-roofs.js';
 import { mapLocal, planLocal } from '../no-overlap.js';
@@ -156,5 +156,36 @@ describe('the streets round the Circus (plan.json quarter)', () => {
       } });
     }
     expect(on).toBe(0);
+  });
+});
+
+describe('the great buildings worked out elsewhere', () => {
+  it('are the very same ones, and are built here when the worker is gone', async () => {
+    const at = (u) => u.uEye.value.set(...(([x, z]) => [x, 60, z])(frame.at(-200, 0)));
+    const drawn = (g) => { const out = []; g.traverse((o) => { if (o.geometry?.attributes.position?.count > 4) out.push(`${o.name} ${o.geometry.attributes.position.count} ${o.geometry.boundingSphere.radius.toFixed(3)}`); }); return out; };
+    const run = async (ask) => {
+      const u = createCityUniforms(), g = buildGreat(plan, ground, u, { pack: packHouses, inkOf, ask });
+      at(u);
+      for (let i = 0; i < 4000; i++) { g.userData.show(1e6); if (!g.userData.pending()) break; await null; }
+      expect(g.userData.pending()).toBe(false);
+      return g;
+    };
+    const [other] = make(), asked = [], here = await run(null);
+    const there = await run(async (k) => { asked.push(k); return other.userData.make(k); });
+    const alone = await run(async () => { throw new Error('gone'); });
+    expect(asked.length).toBeGreaterThan(1);
+    expect(drawn(here).length).toBeGreaterThan(1);
+    expect(drawn(there)).toEqual(drawn(here));
+    expect(drawn(alone)).toEqual(drawn(here));
+  }, 60000);
+});
+
+describe('a view that looks down', () => {
+  it('draws the houses at its lower edge too: they lie under and behind the eye', () => {
+    const t = Math.tan((18 * Math.PI) / 180);
+    expect(seenBehind(40, (70 * Math.PI) / 180, t, 1.78)).toBe(0);      // along the street: as before
+    const steep = seenBehind(200, (20 * Math.PI) / 180, t, 1.78), down = seenBehind(200, 0, t, 1.78);
+    expect(steep).toBeGreaterThan(50); expect(down).toBeGreaterThan(steep);
+    expect(down).toBeGreaterThan(200 * t);                              // straight down the picture reaches so far behind the eye
   });
 });

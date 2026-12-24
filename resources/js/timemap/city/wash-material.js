@@ -597,13 +597,15 @@ ${PIECE_LOOK_MAIN}
 ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the haze proper takes it
   // look5/drawn: glazed blue tiles keep their colour far off (Isfahan's mosque over its square)
   float glaze = (vMat > 2.5 && vMat < 3.5) || abs(vMat - 21.0) < 0.5 ? smoothstep(0.03, 0.14, col.b - col.r) : 0.0;
-  col = mix(col, uHazeCol, uPaint * 0.32 * airP * (1.0 - 0.75 * glaze));
+  // round 8: and what rises over every house (Florence's dome, a cathedral's roof) keeps its colour: there the eye should end
+  float great = max((vMat > 2.5 && vMat < 3.5 ? 0.55 : 0.0), (abs(vMat - 1.0) < 0.5 || (vMat > 2.5 && vMat < 3.5)) ? 0.8 * smoothstep(34.0, 48.0, vWorld.y) : 0.0);
+  col = mix(col, uHazeCol, uPaint * 0.32 * airP * (1.0 - 0.75 * glaze) * (1.0 - 0.6 * great));
   // look5/drawn: and from the second row of houses on every wash is let down with water, step by step, so the front of the picture
   // stands out of it (the great stone buildings half as much: they are what the eye is led to)
   float far5 = smoothstep(70.0, 520.0, dist * ${HAZE_M[0].toFixed(1)} / max(uHaze.x, 1.0));
-  col = mix(col, vec3(0.965, 0.915, 0.825), uPaint * 0.30 * far5 * (vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0) * (1.0 - 0.8 * glaze));
+  col = mix(col, vec3(0.965, 0.915, 0.825), uPaint * 0.30 * far5 * (1.0 - great) * (1.0 - 0.8 * glaze));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
-  haze *= (vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0) * (1.0 - 0.6 * glaze);   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
+  haze *= (1.0 - great) * (1.0 - 0.6 * glaze);   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
   col = mix(col, uHazeCol, haze * 0.85);
   // 12-21 (Astra round 6): the far town's pen over the haze, only a little lighter in it, so the town beyond the plan stays
   // drawn and fades out gradually instead of turning into pale boxes at the plan's edge

@@ -98,8 +98,8 @@ def on_bridge(rng, k):
     """What differs from house to house on a bridge: two to four storeys, the gable to the street and the river or the eaves, the pitch."""
     r, t = rng.random(), rng.random()
     floors = 2 if r < 0.24 else 3 if r < 0.8 else 4
-    ridge = 'side' if rng.random() < 0.6 else 'street'
-    return dict(floors=floors, look=dict(floorH=round(2.5 + 0.45 * t, 2), roof=dict(gable=ridge, pitch=[46, 54] if ridge == 'side' else [50, 60], hip=0.3 if ridge == 'side' else 0), jetty=0.3, base=dict(share=0.35), extras=dict(stack=0.7)))
+    ridge = 'side' if rng.random() < 0.88 else 'street'   # (12-24: four gables in ten made a heap of slopes of it, seen along the bridge from the gate)
+    return dict(floors=floors, look=dict(floorH=round(2.5 + 0.45 * t, 2), roof=dict(gable=ridge, pitch=[42, 48] if ridge == 'side' else [48, 54], hip=0.3 if ridge == 'side' else 0), jetty=0.3, base=dict(share=0.35), extras=dict(stack=0.7)))
 
 
 def bridge(name, a, b, n, w=17, houses=None, c=STONE, extra=0, wood=False):
@@ -109,7 +109,7 @@ def bridge(name, a, b, n, w=17, houses=None, c=STONE, extra=0, wood=False):
     more = {}
     if houses:
         part['kerb'] = 5.9     # metres of each side that the houses take, jetties and stalls with them (walks.py)
-        more['houses'] = C.bridge_houses(m, br, part, dict(deep=5.0, wide=(4.2, 7.4), out=0.07, set_back=(0.35, 0.5)), ends=(1.2, 1.2), gaps=houses(L), seed=len(name) * 7 + 5, pick=on_bridge)
+        more['houses'] = C.bridge_houses(m, br, part, dict(deep=5.0, wide=(5.4, 8.8), out=0.07, set_back=(0.35, 0.5)), ends=(1.2, 1.2), gaps=houses(L), seed=len(name) * 7 + 5, pick=on_bridge)
     C.mark(name, m, br, [part], 17 if houses else 9, c=c, on='low', outline=rect(*m, L, w + 1, br), **more)
     C.street([m, q], 'main', 8)
     return m, br, L
