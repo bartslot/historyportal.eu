@@ -34,7 +34,7 @@ export const pixelMetres = (z, y, size) => {
  * Defence in depth only (the decoder above is the fix): a pixel that stands more than `maxStep` metres off the middle
  * of its neighbours is not ground anybody could stand on (at zoom 14 about 67 m within one 7 m pixel). It is set to
  * NaN, missing, never clamped to a guess. A real step (the 48 m wall of a building in a surface model) stands between
- * its neighbours, so the median of the eight round it stays within the step.
+ * its neighbours, so the median of the eight round it stays within the step; the corner of one has the three beside it.
  * @param {Float32Array} h heights, row by row, changed in place
  * @param {number} size pixels across (square)
  * @returns {number} how many pixels were dropped
@@ -64,7 +64,12 @@ export function dropSpikes(h, size, maxStep = SPIKE_M) {
       if (v >= lo - maxStep && v <= hi + maxStep && hi - lo <= maxStep) continue;
       const s = Array.from(nb.subarray(0, n)).sort((a, b) => a - b);
       const med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
-      if (Math.abs(v - med) > maxStep) bad.push(y * size + x);
+      if (Math.abs(v - med) <= maxStep) continue;
+      // the corner of a cliff stands alone against five of the eight, but with the three on its own side: Florence's archive
+      // ends its hills in the level ground it is filled up with (terrain.py), 160 m down, and its corners were taken for spikes
+      let own = 0;
+      for (let k = 0; k < n; k++) if (Math.abs(v - nb[k]) <= maxStep) own++;
+      if (own < 3) bad.push(y * size + x);
     }
   }
   for (const i of bad) h[i] = NaN;
