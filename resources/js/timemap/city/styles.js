@@ -189,7 +189,7 @@ export const STYLES = {
   venice: {
     walls: ['#f3c3b2', '#efb5a4', '#f7d6c4', '#f5e3b8', '#f8e9cf'], wallsRare: ['#e3a08c', '#f1dd9e'], marks: BRICK, patch: { c: '#dd9a78', share: 0.75 },
     base: { c: '#f3e8d8', share: 0.35 },
-    floorH: 3.4, roof: tile(['#efb088', '#e9a47a', '#f4ba93'], { over: 0.35, pitch: [15, 20], hip: 0.55 }),
+    floorH: 3.4, roof: tile(['#efb088', '#e9a47a', '#f4ba93'], { over: 0.45, shade: 0.4, pitch: [15, 20], hip: 0.55 }),
     window: { shape: 'rect', w: 0.85, h: 1.55, bay: 2.7, c: '#6f7376', frame: '#fffaf1', blank: 0.12, ground: 'slit', shutters: { c: '#8a9a6c', share: 0.75 } },
     loggia: { shape: 'pointed', w: 0.95, h: 2.3, frame: '#fffaf1' },
     door: { shape: 'pointed', w: 1.5, h: 2.7, c: '#5f7470', frame: '#fffaf1' },

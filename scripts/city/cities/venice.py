@@ -96,6 +96,8 @@ C.street([R0, C.m(12.33655, 45.43768)], 'main', 9)
 # the Riva del Ferro and del Carbon: the wharf where iron and coal were landed, from the bridge along the east bank
 east = LineString([C.m(*p) for p in ((12.336039, 45.4379), (12.335859, 45.4377), (12.335646, 45.4375), (12.335447, 45.4373), (12.335279, 45.4372), (12.335160, 45.4371), (12.33500, 45.4370))])
 wharf = east.parallel_offset(5.2, 'left')
+# its edge is that line: the open data kept a landing step by the bridge, which ran out over the water as a loose piece of paving
+C.sea = C.sea.difference(east.buffer(6, single_sided=True)).union(east.buffer(-6, single_sided=True)).buffer(0.4).buffer(-0.8).buffer(0.4)
 C.street(wharf, 'main', 10)
 fx, fy = C.m(12.33676, 45.43812)
 C.mark('Fondaco dei Tedeschi', (fx, fy), rb + 180, court_palace(50, 42, 15, 1, 1, 12, PINK, 'step', dict(w=1.1, h=2.4, step=3.4, y=[1.4, 6, 10.4], shape='pointed', frame=STONE)), 17, c=PINK, on='low')

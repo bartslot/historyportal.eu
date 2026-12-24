@@ -322,7 +322,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
       float fd = max(fwidth(dn), 1e-5);
       float edge = 0.34 + 0.22 * vnoise(vec2(p.x * 0.8, 2.0)) + 0.1 * vnoise(vec2(p.x * 3.7, 5.0));
       float inS = smoothstep(-0.6, 0.6, (edge - dn) / fd);
-      cW *= mix(vec3(1.0), vec3(0.83, 0.765, 0.69), inS * 0.85);
+      cW *= mix(vec3(1.0), vec3(0.77, 0.70, 0.655), inS * 0.9);
       vec2 h = penHatch(p, 0.8, 5.0);
       // look3: groups of strokes, long and short, with the pen lifted between them (it ran on along the whole eave like a comb)
       float grp = vnoise(vec2(p.x * 0.42 + hK * 40.0, 8.0)) * 0.7 + vnoise(vec2(p.x * 1.3 + hK * 9.0, 2.0)) * 0.3;

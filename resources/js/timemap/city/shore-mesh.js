@@ -165,7 +165,7 @@ export function quayRibbon(out, shores, walled, yOf, { deck = 0.7, inland = 4, l
       const under = bridges.some((b) => inside(line[i], b));   // where a bridge comes ashore its road runs on: no kerb and no grass across it
       const p = line[i], q = normal[i], h = top[i] - water[i], at = (d, y) => [p[0] + q[0] * d, y, p[1] + q[1] * d];
       const row = [out.put(at(0, water[i] - 0.4), [along, -0.4], 1, h), out.put(at(0, top[i]), [along, h], 1, h), out.put(at(-0.12, top[i] + 0.02), [along, 0], 2, h), out.put(at(deck, top[i] + 0.02), [along, deck + 0.12], 2, h)];
-      if (was) { out.quad(was[0], row[0], row[1], was[1]); if (!crossed && !under) out.quad(was[2], row[2], row[3], was[3]); }
+      if (was) { out.quad(was[0], row[0], row[1], was[1]); if (deck < 1 || (!crossed && !under)) out.quad(was[2], row[2], row[3], was[3]); }
       was = row; crossed = under;
       posts.push({ p, q, water: water[i], top: top[i], along });
     }

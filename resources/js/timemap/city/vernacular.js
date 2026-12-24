@@ -113,7 +113,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   // round 2: under a tiled eave the top of the wall is its own piece, in the wall's colour, that knows how far under the eave it
   // lies: the wash hatches the overhang's shadow on it (wash-look.js WALL_LOOK_MAIN), near and far
   // (a deep eave hides the first of it from above, so its shadow reaches further down)
-  const deepBy = Math.max(0, (roof.over ?? 0) - 0.45), BAND = 1.0 + deepBy;
+  const deepBy = Math.max(0, (roof.over ?? 0) - 0.45) + (roof.shade ?? 0), BAND = 1.0 + deepBy;
   const wallUp = (w, ya, yb, o, c, eave) => {
     const y = eave && yb - ya > BAND + 0.3 ? yb - BAND : yb, cap = near && y === yb && yb - ya > 1.5 && sagPieces(w.len) > 1;
     wQuad(w, 0, w.len, ya, cap ? yb - 0.9 : y, o, c);
@@ -286,15 +286,18 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (b === doorBay && bays > 2) { paintOpening(S, w, s, groundY, { shape: D.shape, width: D.w, height: Math.min(D.h, F - 0.35), colour: D.c, frame: near ? D.frame : null, door: true, cls: 'frame' }); continue; }
         const ow = H.w * (0.76 + 0.26 * rh2(b)), h = Math.min(H.h * (0.86 + 0.14 * rh2(b + 5)), F - 0.35);   // round 4: no two shop mouths alike
         paintOpening(S, w, s + (H.w - ow) * 0.5 * (rh2(b + 9) - 0.5), groundY + (H.sill ?? 0), { shape: H.shape, width: ow, height: h, colour: H.c, frame: near ? D.frame : null, door: true, cls: 'frame' });
+        if (near) headShade(w, s + (H.w - ow) * 0.5 * (rh2(b + 9) - 0.5), ow, groundY + (H.sill ?? 0) + h, H.shape, h * 0.42, H.c);
         openings.push({ center: w.at(s, groundY + h / 2), normal: w.out, width: H.w, kind: 'shop' });
         // an awning on two poles over some of the mouths
         if (H.awning && ((b * 7 + (lot.seed ?? 1)) % 10) < (H.awnings ?? 0.5) * 10 && clearAt(w.i, groundY + 2) && lot.clear?.[w.i] === undefined) {
           const k = (lot.seed ?? 1) * 0.381966 + b * 0.77, r1 = k % 1, r2 = (k * 7.13) % 1, c = H.awning[(b + (lot.seed ?? 1)) % H.awning.length];
+          if (near) wQuad(w, Math.max(0.02, s - H.w / 2 - 0.12), Math.min(w.len - 0.02, s + H.w / 2 + 0.3), groundY + h - 0.45 - r1 * 0.3, groundY + h + 0.1 + r1 * 0.22, 0.012, mixShade(wall));   // the cloth's shade on the wall beside the mouth
           awning(w, s, groundY + h + 0.12 + r1 * 0.22, H.w / 2 + 0.02 + r2 * 0.14, 1.1 + r2 * 0.3, 0.5 + r1 * 0.28, c, (lot.seed ?? 1) + b * 3);
           features.push('awning');
         }
       } else if (w.len > D.w + 0.6) {
         paintOpening(S, w, doorS, groundY, { shape: D.shape, width: D.w, height: Math.min(D.h, F - 0.3), colour: D.c, frame: D.frame, frameW: 0.22, door: true, cls: 'frame' });
+        if (near) headShade(w, doorS, D.w, groundY + Math.min(D.h, F - 0.3), D.shape, 0.7, D.c);
         openings.push({ center: w.at(doorS, groundY + 1), normal: w.out, width: D.w, kind: 'door' });
         if (W.ground !== 'none') for (let s = 1.2; s < w.len - 1; s += W.bay) if (Math.abs(s - doorS) > D.w) W.ground === 'same' ? win(s, groundY + 1, 0) : paintOpening(S, w, s, groundY + 1.7, { shape: 'rect', width: 0.5, height: 0.7, colour: W.c, inked: !!near });
       }
@@ -394,6 +397,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
   }
   /** Cloth over a shop's mouth: it hangs in a belly between the wall and its front pole, a scalloped edge before it, two uneven poles. */
+  /** The dark under the head of a door or a shop's mouth: only where the head is straight, an arch's own shade is its narrowing. */
+  function headShade(w, s, width, top_, shape, deep, c) { if (shape === 'rect') wQuad(w, s - width / 2 + 0.05, s + width / 2 - 0.05, top_ - deep, top_ - 0.05, 0.058, dim(ink3(c), 0.66), MAT.opening); }
+  function mixShade(c) { return ink3(c).clone().multiply(ink3('#dcd2dc')); }
   function awning(w, s, ay, hw, o, dy, c, seed) {
     const nx = near ? 2 : 1, ny = near ? 3 : 1, sag = near ? 0.13 : 0, W = 2 * hw, uv = clothUv(W, seed), skew = ((seed * 0.29) % 1 - 0.5) * 0.12;
     const P = (i, j) => { const t = i / nx, v = j / ny; return w.at(s - hw + W * t, ay - dy * v + skew * (t - 0.5) * v - sag * Math.sin(Math.PI * Math.min(1, v * 0.96)) - (i > 0 && i < nx ? 0.07 * v : 0), 0.06 + (o - 0.06) * v); };
