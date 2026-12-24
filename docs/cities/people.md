@@ -7,7 +7,8 @@ come from one list per town.
 | Step | File |
 |---|---|
 | Bodies: MakeHuman (CC0), two walks and five ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
-| Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
+| Pack horses, mules and camels, carts, market stalls: the walking horse and camel of the voyage map with fewer corners, a cart and a stall laid out by code; in the same file as the bodies, so they cost no draw call more | `scripts/city/crowd/build_beasts.py`, called by `build_people.py` |
+| Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches; stalls in rows with who sells and who buys, animals that wait, animals and carts behind their driver (`MARKET`: how many of each, per town) | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
 | What they wear | `resources/js/timemap/city/dress.js` |
 | Drawing them | `resources/js/timemap/city/people.js` |
 | The crowd on the seats of the Circus Maximus, up to 22,000 drawn figures (it held far more), the first rows in white for the senators | `resources/js/timemap/city/spectators.js` |
@@ -18,6 +19,19 @@ The two builders need `pip install meshoptimizer numpy scipy shapely pillow`.
 
 About 700 people walk and 300 stand in a town (twice as many in Isfahan, for its great square), more of them round its views. That is what the streets can show, not a count
 of the people who lived there.
+
+## Animals, carts and stalls: what is sure and what is our choice
+
+The numbers per town are our choice everywhere, and so are the goods. The rest, to be checked before a lesson says it aloud:
+
+- **Rome**: carts were kept out of the city by day, except those of builders and a few others, so only one or two go; mules and horses carry the rest.
+- **Venice**: no animals and no carts: goods go by boat and on foot.
+- **Cairo, Baghdad, Isfahan**: camels and mules carry, no carts. Isfahan's great square had its tents and stalls.
+- **Hormuz**: horses, because the town shipped them to India.
+- **Paris, Florence, Constantinople, Carthage, Alexandria**: horse carts on the wide streets, mules elsewhere (our choice).
+- **Córdoba, Babylon**: mules stand for the donkeys of the time; we have no donkey.
+- The camel is one model for all towns; its load hides that it has the long hair of a colder land.
+- **Patterns in the cloth**: two stripes from the shoulders down on Roman tunics (clavi) are sure. Borders, rings and stripes elsewhere are our choice.
 
 ## What the dress is based on
 

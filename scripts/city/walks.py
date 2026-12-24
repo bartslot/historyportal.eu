@@ -27,13 +27,34 @@ NEAR_M = 330           # round the places the class looks from there are more of
 PARTS = {'rome': [(-560, -640, 660, 560, 0.65), (1700, 3580, 2420, 4400, 0.16), (-895, -545, -650, -345, 0.12)]}   # round the Colosseum; the Via Appia where its view looks; the Forum Romanum
 OPEN = {('rome', 2): 'Forum Romanum'}   # a part without streets: its paved open ground (plan.json open_ground), round what stands on it
 
+# what stands and goes among the people (docs/cities/people.md: why). KINDS as people.js numbers them.
+KINDS = STALL, CART, HORSE, MULE, CAMEL = range(5)
+HALF = {CART: (0.85, 1.2), HORSE: (0.45, 1.2), MULE: (0.38, 0.95), CAMEL: (0.55, 1.4)}      # half as wide, half as long, metres
+LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                                      # from the middle of one that goes to the next behind it
+#          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
+MARKET = {
+    'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
+    'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
+    'cordoba': (44, 0, 9, [[MULE]] * 9 + [[MULE, MULE]] * 3 + [[HORSE]] * 3),
+    'paris': (44, 6, 9, [[HORSE]] * 7 + [[HORSE, CART]] * 7 + [[MULE]] * 3),
+    'alexandria': (36, 3, 9, [[MULE]] * 8 + [[CAMEL]] * 2 + [[HORSE, CART]] * 3 + [[MULE, MULE]] * 2),
+    'cairo': (66, 0, 14, [[CAMEL]] * 5 + [[CAMEL, CAMEL]] * 4 + [[MULE]] * 8 + [[HORSE]] * 3),
+    'carthage': (34, 3, 8, [[MULE]] * 7 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
+    'baghdad': (52, 0, 12, [[CAMEL]] * 4 + [[CAMEL, CAMEL]] * 4 + [[MULE]] * 8 + [[HORSE]] * 3),
+    'babylon': (36, 0, 9, [[MULE]] * 10 + [[MULE, MULE]] * 3 + [[CAMEL]] * 2),
+    'isfahan': (70, 0, 14, [[CAMEL]] * 4 + [[CAMEL, CAMEL, CAMEL]] * 3 + [[HORSE]] * 6 + [[MULE]] * 6),
+    'venice': (36, 0, 0, []),
+    'florence': (38, 4, 7, [[MULE]] * 7 + [[HORSE]] * 4 + [[HORSE, CART]] * 3),
+    'hormuz': (32, 0, 12, [[HORSE]] * 4 + [[MULE]] * 4 + [[CAMEL]] * 2),
+}
+
 
 def build(city):
     parts = [part(city, k, *b) for k, b in enumerate(PARTS.get(city, [(-1e6, -1e6, 1e6, 1e6, 1)]))]
-    out = {'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']], 'acts': [v for o in parts for v in o['acts']]}
+    out = {'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']], 'acts': [v for o in parts for v in o['acts']], 'things': [v for o in parts for v in o['things']]}
     json.dump(out, open(os.path.join(CITIES, city, 'walks.json'), 'w'), separators=(',', ':'))
     walking, standing = sum(w['n'] for w in out['walks']), len(out['stands']) // 3
-    return f'{city}: {walking} walking on {len(out["walks"])} rounds, {sum(d["n"] for d in out["decks"])} on bridges, {standing} standing, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'
+    return f'{city}: {walking} walking on {len(out["walks"])} rounds, {sum(d["n"] for d in out["decks"])} on bridges, {standing} standing, {[out['things'][::4].count(k) for k in KINDS]} stalls, carts, horses, mules, camels stand, {[sum(w.get('b', [])[::2].count(k) for w in out['walks']) for k in KINDS]} go, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'
 
 
 def part(city, number, west_, north_, east_, south_, crowd):
@@ -194,9 +215,85 @@ def part(city, number, west_, north_, east_, south_, crowd):
         return out
 
     more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
-    walks, walking, tries = [], 0, 0
-    while walking < WALKERS * more * crowd and tries < 14000 and (edges or open_ == 1):
+    # first the stalls, the carts and the animals that wait, each with its keeper: the people go round them
+    stalls, carts, waiting, trains = MARKET.get(city, (0, 0, 0, []))
+    things, placed, keepers = [], [], []
+    def away(x, z):
+        """Which way the open ground lies from a spot, radians; None where no wall is near."""
+        i, j = int((z - z0) / CELL), int((x - x0) / CELL)
+        if not (4 <= i < room.shape[0] - 4 and 4 <= j < room.shape[1] - 4): return None
+        gx, gz = room[i, j + 4] - room[i, j - 4], room[i + 4, j] - room[i - 4, j]
+        return math.atan2(gx, gz) if math.hypot(gx, gz) > 0.9 else None
+    def anywhere(tight=30):
+        if first_look and rnd.random() < 0.45:
+            q, tight = rnd.choice(first_look), rnd.choice((7, tight))
+            return q[0] + rnd.gauss(0, tight), q[1] + rnd.gauss(0, tight)
+        if squares and (rnd.random() < 0.4 or not edges):
+            g = rnd.choices(squares, [q.area for q in squares])[0]
+            west, north, east, south = g.bounds
+            x, z = rnd.uniform(west, east), rnd.uniform(north, south)
+            return (x, z) if g.contains(Point(x, z)) and rnd.random() < pull(x, z) else None
+        if not edges: return None
+        i, j = edges[rnd.choices(range(len(edges)), weights)[0]]
+        t, w, a, b = rnd.random(), width[i, j], at[i], at[j]
+        o = rnd.choice((-1, 1)) * rnd.uniform(0.15, 0.45) * w / math.dist(a, b)
+        return a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) * o
+    turned = lambda x, z, way, side, ahead: (x + math.cos(way) * side + math.sin(way) * ahead, z - math.sin(way) * side + math.cos(way) * ahead)
+    clear = lambda x, z, way, hw, back, front, r=0.2: all(free(*turned(x, z, way, a, b), r) for a in np.linspace(-hw, hw, 4) for b in np.linspace(-back, front, 6))
+    def thing(kind, x, z, way): things.extend([kind, round(x * 10), round(z * 10), round(math.degrees(way) % 360)])
+    def taken_by(x, z, way, hw, back, front):
+        placed.append((*turned(x, z, way, 0, (front - back) / 2), math.hypot(hw, (front + back) / 2)))
+        pen.polygon([((p - x0) / CELL, (q - z0) / CELL) for p, q in (turned(x, z, way, a, b) for a, b in ((-hw, -back), (hw, -back), (hw, front), (-hw, front)))], fill=0)
+    def apart(x, z, r): return all(math.dist((x, z), p[:2]) > r + p[2] for p in placed)
+    n, tries, rows = 0, 0, []
+    while n < stalls * crowd and tries < 60000:
         tries += 1
+        # a stall draws the next: they stand in rows along a wall, or on a square
+        if rows and rnd.random() < 0.2:
+            x, z, way = rnd.choice(rows[-4:])
+            x, z = turned(x, z, way, rnd.choice((-1, 1)) * rnd.uniform(2.6, 3.4), rnd.uniform(-0.25, 0.25))
+            way += rnd.uniform(-0.07, 0.07)
+        else:
+            p = anywhere()
+            if not p or not here(p): continue
+            (x, z), way = p, away(*p)
+            if way is None:
+                if not any(q.contains(Point(p)) for q in squares) or not free(x, z, 3.5): continue
+                way = rnd.randrange(4) * math.pi / 2 + rnd.uniform(-0.2, 0.2)
+        near_ = any(math.dist((x, z), q) < 45 for q in first_look)      # the street the class looks into has its sellers, and is a tight squeeze
+        # room for who sells behind it, who buys before it, and a way past
+        if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
+        thing(STALL, x, z, way); taken_by(x, z, way, 1.15, 0.72, 1.15)
+        keepers.append((*turned(x, z, way, rnd.uniform(-0.3, 0.3), -0.82), math.degrees(way), rnd.choice((2, 3, 3, 1))))
+        for side_ in rnd.sample((-0.75, 0.05, 0.8), rnd.choice((0, 1, 1, 2, 2, 3))): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4))))
+        rows.append((x, z, way)); n += 1
+        if rnd.random() < 0.25: rows = []        # the row ends
+    kinds = [t[0] for t in trains if t[0] != CART] or [HORSE]
+    for k in [CART] * round(carts * crowd) + [rnd.choice(kinds) for _ in range(round(waiting * crowd))]:
+        for _ in range(9000):
+            p = anywhere(40)
+            if not p or not here(p): continue
+            (x, z), out_ = p, away(*p)
+            if out_ is None: continue
+            way = out_ + rnd.choice((-1, 1)) * math.pi / 2 + rnd.uniform(-0.12, 0.12)       # along the wall, as one leaves a cart
+            hw, back = HALF[k]
+            front = 3.6 if k == CART else back
+            over = lambda a, b: turned(x, z, out_, a, b)
+            if not apart(x, z, max(hw, front)) or not clear(x, z, way, hw + 0.1, back, front) or not all(free(*over(a, hw + b), 0.4) for a in (-1.5, 0, 1.5) for b in (1.0, 1.8, 2.6)): continue
+            thing(k, x, z, way)
+            if k == CART: thing(rnd.choice((HORSE, HORSE, MULE)), *turned(x, z, way, 0, 2.35), way)
+            taken_by(x, z, way, hw, back, front)
+            keepers.append((*turned(x, z, way, rnd.choice((-0.5, 0.5)) if k != CART else 0, front + 0.45), math.degrees(way) + rnd.uniform(-60, 60), 4))
+            break
+    room = distance_transform_edt(np.asarray(sheet)) * CELL
+    keepers = [q for q in keepers if free(q[0], q[1], 0.2)]
+    trains = [t for t in trains if rnd.random() < 1.5 * crowd] if crowd < 1 else list(trains)
+    walks, walking, tries, lanes, led = [], 0, 0, [], 0
+    while walking < WALKERS * more * crowd and tries < 14000 and (edges or open_ == 1):
+        tries += 1; led += 1
+        if trains and led > 500: trains, led = trains[1:], 0        # no street here is wide enough for this one
+        train = trains[0] if trains else None
+        wide_ = max(HALF[k][0] for k in train) if train else 0
         e = None
         if rnd.random() < open_:
             line, w = across(), 7
@@ -223,6 +320,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             begin = max(0, min(begin, line.length - want))
             line = LineString([line.interpolate(begin + k * min(want, line.length) / 40) for k in range(41)]).simplify(0.05)   # straight is straight, or the offset falls apart
         d = rnd.uniform(0.45, max(0.5, min(5.5, w / 2 - 0.7)))
+        if train: d = max(d, 2.3 if CART in train else 1.0 if train == [MULE] else 1.5)
         out, home = side(line, d), side(line, -d)
         if not out or not home: continue
         if math.dist(home[0], out[0]) < math.dist(home[-1], out[0]): home = home[::-1]
@@ -232,7 +330,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
         a, b = steps(out), steps(home)[::-1]
         # the longest stretch with nothing in the way on either side
         n = min(len(a), len(b))
-        ok = [free(*a[round(k * (len(a) - 1) / (n - 1))]) and free(*b[round(k * (len(b) - 1) / (n - 1))]) for k in range(n)]
+        berth = max(KEEP_OFF, wide_ + 0.3)
+        ok = [free(*a[round(k * (len(a) - 1) / (n - 1))], berth) and free(*b[round(k * (len(b) - 1) / (n - 1))], berth) for k in range(n)]
         best, k0 = (0, 0), None
         for k, good in enumerate(ok + [False]):
             if good and k0 is None: k0 = k
@@ -241,8 +340,26 @@ def part(city, number, west_, north_, east_, south_, crowd):
         lo, hi = best[1] / (n - 1), (best[1] + best[0] - 1) / (n - 1)
         cut = lambda c: c[round(lo * (len(c) - 1)):round(hi * (len(c) - 1)) + 1]
         loop = cut(a) + cut(b)[::-1]
-        if not all(free((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(loop, loop[1:])): continue   # nor a corner clipped between two steps
+        if train:       # an animal does not turn on its heel: round in a half circle at either end
+            def bend(p, q, before):
+                m, r, u = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.dist(p, q) / 2, math.atan2(p[1] - q[1], p[0] - q[0])
+                turn = 1 if math.cos(u + math.pi / 2) * (p[0] - before[0]) + math.sin(u + math.pi / 2) * (p[1] - before[1]) > 0 else -1
+                return [(m[0] + math.cos(u + turn * t * math.pi / 7) * r, m[1] + math.sin(u + turn * t * math.pi / 7) * r) for t in range(1, 7)]
+            a, b = cut(a), cut(b)[::-1]
+            loop = a + bend(a[-1], b[0], a[-2]) + b + bend(b[-1], a[0], b[-2])
+        if not all(free((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, berth - 0.1) and free(*p, berth - 0.1) for p, q in zip(loop, loop[1:] + loop[:1])): continue   # nor a corner clipped between two steps
         length = LineString(loop + loop[:1]).length
+        # nobody goes along in the lane of an animal; over it they may
+        line, own_ = LineString(loop + loop[:1]), max(wide_, 0.2)
+        if any(line.dwithin(l, o + own_ + 0.3) and line.intersection(l.buffer(o + own_ + 0.3, quad_segs=2)).length > (0 if train else 0.14 * length) for l, o in lanes): continue
+        if train:
+            s, b_ = rnd.uniform(0, length), []
+            for k, kind in enumerate(train):
+                back = 1.9 + sum(LONG[q] for q in train[:k]) + (LONG[CART] - LONG[HORSE] if kind == CART else 0)
+                b_ += [kind, round((s - back) % length * 10)]
+            walks.append({'n': 1, 'f': [round(s * 10), 0 if CART in train else 3], 'b': b_, 'v': round(rnd.uniform(0.85, 1.05), 2), 'p': [round(c * 10) for p in loop for c in p]})
+            lanes.append((line, wide_)); walking += 1; trains, led = trains[1:], 0
+            continue
         people = max(1, min(6, round(length / rnd.uniform(28, 60) * min(1.5, 0.5 + w / 8))))
         wide = d > 0.95 and all(free(x, z, KEEP_OFF + 0.36) for x, z in loop)
         walks.append({'n': people, 'f': bunches(people, length, wide), 'v': round(rnd.uniform(0.85, 1.3), 2), 'p': [round(c * 10) for p in loop for c in p]})
@@ -280,7 +397,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
     # wait alone. Knots draw knots: a spot where some stand gets more, the next stretch none.
     stands, acts, tries, weights = [], [], 0, [weight(e) for e in edges]
     taken = STRtree([LineString([(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)]) for q in walks]) if walks else None
-    placed, hot = [], []       # the knots, and the spots that draw more
+    for x, z, way, act in keepers: stands.append([round(x * 10), round(z * 10), round(way % 360)]); acts.append(act)
+    placed, hot = [q[:2] for q in keepers], []       # the knots, and the spots that draw more
     LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
@@ -320,7 +438,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if l < 0.2: break
             px, pz = px - gx / l * 0.3, pz - gz / l * 0.3
         return x, z
-    while len(stands) < STANDERS * more * crowd and tries < 40000 and (edges or open_ == 1):
+    while len(stands) < STANDERS * more * crowd + len(keepers) * 0.5 and tries < 40000 and (edges or open_ == 1):
         tries += 1
         p = spot()
         if not p or not here(p): continue
@@ -342,12 +460,12 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     a, d = math.radians(turn + (360 - gap) * k / n + rnd.uniform(-13, 13)), r * rnd.uniform(0.88, 1.22)
                     knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller else rnd.choice((LISTEN, LISTEN, WAIT, TELL))))
         mine = [(q[0], q[1]) for q in knot]
-        if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine): continue
+        if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine) or any(l.dwithin(Point(q), o + 0.35) for q in mine for l, o in lanes): continue
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
         for qx, qz, way, act in knot: stands.append([round(qx * 10), round(qz * 10), round(way % 360)]); acts.append(act)
         placed += mine
         if len(hot) < 26 * more * crowd: hot.append((x, z))
-    return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s], 'acts': acts}
+    return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s], 'acts': acts, 'things': things}
 
 
 if __name__ == '__main__':

@@ -20,6 +20,11 @@ def test_clear_of_the_houses(town):
         p = [(w['p'][i] / 10, w['p'][i + 1] / 10) for i in range(0, len(w['p']), 2)]
         spots += p + [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(p, p[1:])]
     spots += [(walks['stands'][i] / 10, walks['stands'][i + 1] / 10) for i in range(0, len(walks['stands']), 3)]
+    t = walks['things']         # and no stall, cart or animal stands in a house, nor in the way of who walks
+    things = [(t[i], t[i + 1] / 10, t[i + 2] / 10) for i in range(0, len(t), 4)]
+    spots += [(x, z) for _, x, z in things]
+    paths = STRtree([Point(s) for w in walks['walks'] for s in [(w['p'][i] / 10, w['p'][i + 1] / 10) for i in range(0, len(w['p']), 2)]])
+    assert not [(x, z) for k, x, z in things if len(paths.query(Point(x, z), 'dwithin', distance=0.4))]
     hit = {i for i in tree.query([Point(s) for s in spots], 'within')[0]}
     assert len(spots) > 5000
     assert not hit, [spots[i] for i in sorted(hit)[:5]]

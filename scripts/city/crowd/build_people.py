@@ -11,6 +11,7 @@ import gzip, io, json, re, sys, tarfile, urllib.request
 from pathlib import Path
 import numpy as np
 import meshoptimizer as mo
+from build_beasts import BEASTS
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'public/map-cities/people'
@@ -23,7 +24,7 @@ FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
 # what a person may put on besides the clothes every body of that kind has
-SLOTS = ['always', 'hair', 'longhair', 'beard', 'turban', 'cap', 'tallcap', 'hood', 'veil', 'mantle']
+SLOTS = ['always', 'hair', 'longhair', 'beard', 'turban', 'cap', 'tallcap', 'hood', 'veil', 'mantle', 'basket', 'load', 'goods']
 S = {n: i for i, n in enumerate(SLOTS)}
 
 
@@ -370,6 +371,8 @@ def person(src, clips, kind):
         q.loft(wound([(0.3, 1.2), (0.92, 1.14), (1.34, 0.97), (1.42, 0.8), (1.12, 0.64)], tilt=0.22), 'head', 'turban', cap=True)
         q.loft(wound([(0.55, 1.16), (1.02, 1.08), (1.2, 0.86), (1.14, 0.7)], 12, tilt=0.14), 'head', 'cap', cap=True)
         q.loft(wound([(0.42, 1.62), (0.8, 1.32), (1.12, 0.92), (1.1, 0.7)], 12, tilt=0.14), 'head', 'tallcap', cap=True)
+        # a flat basket of bread or fruit, carried on the head
+        q.loft(wound([(0.5, 1.6), (1.15, 1.5), (1.75, 1.42), (1.9, 1.3), (1.5, 1.14), (0.6, 1.1)], 10), 'belt', 'basket', cap=True)
         if sex == 'male':
             q.shell(posed, b.faces[only & (fore > 0.05) & (up < 0.3) & (up > -0.05) & (fc[:, 1] < chin + 0.27 * size)], 0.02, 34, 'hair', 'beard')
         q.shell(posed, b.faces[only & (up > np.interp(fore, [-1, 0.1, 0.4, 0.9], [-0.2, -0.1, 0.62, 0.92]))], 0.026, 70, 'head', 'hood')
@@ -414,6 +417,16 @@ KINDS = {
 }
 
 
+def simpler(v, tri, part, slot, keep=0.24):
+    """The far body: each part and slot on its own, a quarter of the triangles."""
+    far = []
+    for s in np.unique(slot):
+        for p in np.unique(part):
+            t = tri[(slot[tri[:, 0]] == s) & (part[tri[:, 0]] == p)]
+            if len(t): far.append(simplify(v, t, max(6, int(len(t) * keep))))
+    return np.concatenate(far).astype(np.uint16)
+
+
 def main():
     src = sources()
     clips = [clip(c, True) for c in WALKS] + [clip(c, False) for c in STANDS]
@@ -429,16 +442,20 @@ def main():
         q = person(src, clips, kind)
         pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
         part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
-        # the far body: each part and slot on its own, a third of the corners
-        far = []
-        for s in np.unique(slot):
-            for p in np.unique(part):
-                t = tri[(slot[tri[:, 0]] == s) & (part[tri[:, 0]] == p)]
-                if len(t): far.append(simplify(pos[0], t, max(6, int(len(t) * 0.24))))
-        far = np.concatenate(far).astype(np.uint16)
+        far = simpler(pos[0], tri, part, slot)
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
+                                'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
+        print(name, index['kinds'][name])
+    for name, (height, build) in BEASTS.items():      # one walk and one way to stand each
+        q = Person(FRAMES * 2)
+        round_m, secs = build(q, FRAMES)
+        pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
+        part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
+        far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.5)
+        index['kinds'][name] = {'beast': True, 'height_m': height, 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
+                                'round_m': [round(round_m, 3)], 'round_s': secs,
                                 'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
         print(name, index['kinds'][name])
     OUT.mkdir(parents=True, exist_ok=True)
