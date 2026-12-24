@@ -284,7 +284,7 @@ export function jutRoom(lot, street, index) {
 }
 
 /** How near two houses of a style must stand for their eaves to meet, metres (their overhang varies by a third: hand.js overK). */
-export const roofReach = (style) => 0.4 + 2.7 * (style?.roof?.over ?? 0.25);
+export const roofReach = (style) => 0.4 + 2.7 * Math.max(style?.roof?.over ?? 0.25, style?.roof?.verge ?? 0);
 
 /** The outlines of the buildings that stand within `reach` of a lot: what its roof must stay clear of (lot.beside). */
 export function besideOf(lot, index, reach = 0.9) {

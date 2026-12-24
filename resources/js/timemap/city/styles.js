@@ -10,7 +10,8 @@
 //                         steps: share of flat houses with an upper room, hip: share}
 //                         plain: small flat tiles in straight rows, not barrels
 //   jetty                metres every upper floor steps out over the street
-//   frame                {c, share}: timber framing on the upper floors
+//   frame                {c, share}: timber framing on the upper floors; beams: near, each timber a beam of its own
+//   roof.verge           metres a gable's roof stands out over the street
 //   hills                {near, far}: the washes of the hills on the horizon, whose heights are the real ones (skyline.js); foot: their foot, for a town that looks out over the sea; trees 0..1: how wooded; low: what stands along the edge of a plain, 'palms' | 'copses' | 'shore'; haze: what the far ground pales into (the sea's colour by the sea)
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //                        [shutters: {c, share}] two board leaves folded back beside each window
@@ -79,8 +80,8 @@ export const STYLES = {
   paris: {
     walls: ['#f5ead2', '#f1e2c4', '#f8f0de', '#ecdcc0'], wallsRare: ['#eecb9d', '#e2c8b0'],
     base: { c: '#e6dcc8', share: 0.75 },
-    floorH: 2.8, roof: tile(['#ee9e76', '#e8936a', '#f2aa83', '#eb986e', '#9fb1c8', '#e58f68', '#efa27b'], { plain: true, pitch: [48, 57], over: 0.25, gable: 'street', hip: 0 }),
-    jetty: 0.38, frame: { c: '#7d5a41', share: 1 },
+    floorH: 2.8, roof: tile(['#ee9e76', '#e8936a', '#f2aa83', '#eb986e', '#9fb1c8', '#e58f68', '#efa27b'], { plain: true, pitch: [48, 57], over: 0.25, verge: 0.42, gable: 'street', hip: 0 }),
+    jetty: 0.38, frame: { c: '#93694a', share: 1, beams: true },
     window: { shape: 'rect', w: 0.95, h: 1.25, bay: 2.3, c: '#7c7470', frame: '#8a664a', blank: 0.2, ground: 'none' },
     door: { shape: 'pointed', w: 1.1, h: 2.1, c: '#6c4b36', frame: '#d8c9ae' },
     shop: { shape: 'rect', w: 2.3, h: 1.9, c: '#75604e', awning: ['#a5b0a0', '#c98f7a', '#d9c69b'], share: 1 },

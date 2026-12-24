@@ -22,6 +22,7 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
                                         balcony: 'big' gives an insula one big timber balcony, step 10)
   Polygon     house      [floors, shops, front]  a house drawn by the source (common.py street_row): stands as given, the
                                         invented lots are laid out round it
+  LineString  gutter                    the open drain down the middle of a paved street, drawn in its paving (street-mesh.js)
   Polygon     extent                    optional: fill only inside it (default: 60 m around the streets)
   Point       view      [bearing, zoom, pitch, look_at [lng,lat]]   the camera of the lesson
   Point       tree      [species pine|cypress, height_m]   a tree set by hand; moved to the nearest open ground if it lands on a house
@@ -238,6 +239,7 @@ def build(fc, proj, seed, paved=True):
     # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
     # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
     late_marks, opened, clear, dense, late_roads = [], [], [], [], []
+    gutters = []
     drawn = []      # houses the source drew itself (kind `house`)
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
@@ -251,6 +253,8 @@ def build(fc, proj, seed, paved=True):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
         elif kind == 'road' and g.geom_type == 'LineString':
             late_roads.append(g)
+        elif kind == 'gutter' and g.geom_type == 'LineString':
+            gutters.append(g)
         elif kind == 'tree' and g.geom_type == 'Point':
             set_trees.append((g, pr))
         elif kind == 'view' and g.geom_type == 'Point':
@@ -584,7 +588,7 @@ def build(fc, proj, seed, paved=True):
         views[npr['name']] = dict(center=[round(v, 7) for v in proj.ll((ng.x, ng.y))], zoom=npr.get('zoom', 19.4), pitch=npr.get('pitch', 76), bearing=round(nb, 1))
         if npr.get('fov'):
             views[npr['name']]['fov'] = float(npr['fov'])
-    return dict(street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
+    return dict(gutters=gutters, street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
                 extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, dense=dense)
@@ -731,6 +735,7 @@ def main():
         'generated_by': 'scripts/city/build_plan.py',
         'street': G(poly_only(b['street'])),
         **({'street_ink': G(_lines_of(b['street_ink'], 0.8))} if b['street_ink'] is not None else {}),
+        **({'gutter': G(MultiLineString([list(l.coords) for l in b['gutters']]))} if b['gutters'] else {}),
         'worn': G(poly_only(b['worn'])),
         # step 9: the earth band along the wall feet only for a plan without footways (the map paints it only then)
         **({} if not b['sidewalk'].is_empty else {'dirt': G(poly_only(b['dirt'], 0.05))}),

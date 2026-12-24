@@ -94,6 +94,10 @@ class City:
             self.streets.append((l, kind, w))
         return ln
 
+    def gutter(self, pts):
+        """The open drain down the middle of a paved street."""
+        return self.add(LineString(pts), kind='gutter')
+
     def square(self, g, name='', garden=False):
         self.open.append(g)
         for p in polys(g):

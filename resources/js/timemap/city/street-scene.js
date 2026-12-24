@@ -536,7 +536,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (len < 3) continue;
       let nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
       if (((a[0] + b[0]) / 2 - l.cx) * nx + ((a[1] + b[1]) / 2 - l.cz) * nz < 0) { nx = -nx; nz = -nz; }
-      if (![0.3, 0.5, 0.7].some((t) => index().at(a[0] + (b[0] - a[0]) * t + nx * 1.5, a[1] + (b[1] - a[1]) * t + nz * 1.5, (it) => it.id !== l.lot.id).length)) l.lot.lower = { ...l.lot.lower, [e]: 0 };
+      const by = (t) => index().at(a[0] + (b[0] - a[0]) * t + nx * 1.5, a[1] + (b[1] - a[1]) * t + nz * 1.5, (it) => it.id !== l.lot.id).length > 0, stands = [0.3, 0.5, 0.7].map(by);
+      if (style.frame && (n > 4 || stands.includes(false) || !by(0.12) || !by(0.88))) (l.lot.partly ??= []).push(e);   // round 6: a shallower house next to it: the rest of the wall shows, as a blank sheet
+      if (!stands.includes(true)) l.lot.lower = { ...l.lot.lower, [e]: 0 };
     }
   }
   if (keep) keep.lots = lots.map((l) => ({ ...l, lot: { ...l.lot, hang: undefined } }));

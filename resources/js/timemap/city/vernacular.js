@@ -70,7 +70,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const free = (i) => !shared.has(i);
   const clearAt = (i, y) => !lot.clear || lot.clear[i] === undefined || lot.clear[i] <= y;
   // a floor steps out over the street only where nothing stands within reach
-  let out = (lot.jut ?? Infinity) - (style.roof.over ?? 0);   // no-overlap.js jutRoom
+  let out = (lot.jut ?? Infinity) - (style.roof.verge ?? style.roof.over ?? 0);   // no-overlap.js jutRoom
   // and at a skew corner no further than the next house's own line (a hand's breadth over it does not show)
   if (style.jetty && lot.beside?.length) for (const { a, n: m } of roofWalls(sign > 0 ? poly : [...poly].reverse(), lot.beside, roofReach(style))) for (const s of [0, sw.len]) {
     const p = sw.at(s, 0), v = -(sw.out[0] * m[0] + sw.out[2] * m[1]);
@@ -82,6 +82,15 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   // look army r1, shape (hand.js overK): each free eave overhangs by its own amount
   const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want * overK(lot.seed, i));
 
+  const vergeOut = tiled && gable === 'street' && !shared.has(street) ? over(street, roof.verge ?? roof.over ?? 0) : 0;   // the gable's roof stands out over the street
+  // round 6: right by the eye the timbers are beams of their own that stand proud of the plaster, with the pen round each, joists under
+  // every floor that steps out and boards along the gable; an instanced box each, no geometry
+  const heavy = near && opts.eaves !== false && style.frame?.beams;
+  /** A beam from p to q ([along the wall, up]), h high across its run, d thick, its back on the wall o out. */
+  const beam = (w, p, q, h, o, d = 0.11, c = ink3(style.frame.c)) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-6, u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], k = 0.92 + 0.16 * rp();
+    place(pieces.box, w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, o + d / 2), [w.dir[0] * u[0] * L, u[1] * L, w.dir[2] * u[0] * L], [-w.dir[0] * u[1] * h, u[0] * h, -w.dir[2] * u[1] * h], w.out.map((v) => v * d), { r: c.r * k, g: c.g * k, b: c.b * k });
+  };
   // ---- walls -----------------------------------------------------------------------------------------------
   const rh2 = (k) => h[(k * 7 + 3) % 24];
   const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat);
@@ -104,9 +113,16 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         }
         return free(q);
       };
-      let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, gable === 'street' ? roof.over : low ? 0.15 : 0.22) }; });
+      let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, gable === 'street' ? (q === street ? roof.verge : null) ?? roof.over : low ? 0.15 : 0.22) }; });
       if (!edges.some((e) => e.eave)) edges = edges.map((e, i2) => ({ ...e, eave: lotEdge(i2) >= 0 }));
       if (!edges.some((e) => e.eave)) edges = edges.map((e) => ({ ...e, eave: true }));
+      // round 6: a steep roof with one eave only would be a lean-to as high as the house: the wall across from it gets one too
+      if (!low && edges.filter((e) => e.eave).length === 1) {
+        const nrm = (e) => { const p = part.pts[e], q = part.pts[(e + 1) % k], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l, l]; };
+        const f = nrm(edges.findIndex((e) => e.eave));
+        const far = edges.map((_, e) => { const u = nrm(e); return u[2] < 1.5 ? 1 : u[0] * f[0] + u[1] * f[1]; }), best = far.indexOf(Math.min(...far));
+        if (far[best] < -0.3) edges = edges.map((e, j) => (j === best ? { ...e, eave: true } : e));
+      }
       return { part, edges, faces: roofFaces(part.pts, edges, null, lot.beside?.length ? roofWalls(part.pts, lot.beside, roofReach(style)) : null) };
     });
     // a steep roof over a deep lot would tower: never more than a storey and a half per 4 m of front
@@ -163,15 +179,19 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (line.length > 2) {
         S.fan(line.map(([s, y]) => w.at(s, y, o)), w.out, wall, w.sh);
         if (frameOn) gableTimber(w, o + 0.035, line, top);
+        // round 6: the room under the roof has its window (docs/cities/reference/paris-sources.md, 7), beside the middle post
+        const hi = Math.max(...line.map((p) => p[1])) - top, wide = Math.abs(line.at(-1)[0] - line[0][0]);
+        if (st && frameOn && hi > 2.6 && wide > 3.4 && h[20] < 0.8) paintOpening(S, { ...w, at: (a, b, c = 0) => w.at(a, b, c + o + 0.03) }, (line[0][0] + line.at(-1)[0]) / 2 + (h[21] < 0.5 ? -1 : 1) * Math.min(0.62, wide * 0.13), top + 0.42, { shape: 'rect', width: 0.72, height: Math.min(1.05, hi * 0.27), colour: WIN.c, frame: near ? WIN.frame : null, frameW: 0.1, inked: !!near, cls: 'fine' });
       }
       const [p, q] = [line[0], line.at(-1)];
+      if (line.length === 2 && frameOn && Math.max(p[1], q[1]) > top + 1.2) gableTimber(w, o + 0.035, line, top);
       if (Math.max(p[1], q[1]) > top + 0.05) S.quad(w.at(p[0], top, o), w.at(q[0], top, o), w.at(q[0], q[1], o), w.at(p[0], p[1], o), w.out, wall, w.sh);
     }
     if (free(i)) S.ink(w.at(0, groundY), w.at(0, wallTop), st || isStreet((i + n - 1) % n) ? 'corner' : 'fine');
     if (!tiled && !courtTiled) (near ? S.inkLong : S.ink)(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
     // look3/facades: a party wall over a lower neighbour (or one the plan left without its neighbour: lower 0) stood blank as a
     // sheet of card: over that neighbour's roof it has its windows too
-    if (!free(i)) { if (lot.lower?.[i] < floors && w.len > 3) openWall(w, false, 0, wallTop, lot.lower[i]); return; }
+    if (!free(i)) { if (lot.lower?.[i] < floors && w.len > 3) openWall(w, false, 0, wallTop, lot.lower[i]); else if (frameOn && floors > 1 && (near || lot.partly?.includes(i))) timber(w, 0, wallTop, !near); return; }
     if (bandsOn && w.len > 1.5) for (let y = groundY + style.bands.step; y < wallTop - 0.4; y += style.bands.step) {
       const f = Math.floor((y - groundY) / F); wQuad(w, 0, w.len, y, y + style.bands.h, 0.02 + jt * Math.min(f, floors - 1), style.bands.c);
     }
@@ -423,6 +443,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (w.len < 2) return;
     for (let f = 1; f < floors; f++) {
       const o = jt * f + L, ya = groundY + f * F, yb = Math.min(wallTop, ya + F), k = Math.max(2, Math.round(w.len / 1.8));
+      if (heavy && free(w.i)) {
+        const B = 0.24, bay = w.len / k, y0 = ya + 0.13, y1 = yb - 0.1;
+        beam(w, [0, y0], [w.len, y0], 0.28, o, 0.17);
+        if (f === floors - 1) beam(w, [0, y1], [w.len, y1], 0.22, o, 0.13);
+        for (let j = 0; j <= k; j++) { const s = Math.min(w.len - B / 2, Math.max(B / 2, j * bay)); beam(w, [s, ya + 0.27], [s, yb - (f === floors - 1 ? 0.2 : 0)], j % k ? B * 0.8 : B, o); }
+        for (const [s0, s1] of [[B, bay - B / 2], [w.len - B, w.len - bay + B / 2]]) beam(w, [s0, ya + 0.34], [s1, yb - 0.3], 0.2, o, 0.08);
+        // the joists' ends under a floor that steps out, and a bracket under each corner
+        if (jt) for (let s = 0.3; s < w.len - 0.1; s += 0.62) place(pieces.box, w.at(s, ya - 0.1, o - jt * 0.4), w.dir.map((v) => v * 0.17), [0, 0.19, 0], w.out.map((v) => v * (jt + 0.24)), dim(c, 0.86));
+        if (jt) for (const s of [0.16, w.len - 0.16]) { const r = [w.out[0] * 0.7, 0.7, w.out[2] * 0.7], n = [-w.out[0] * 0.7, 0.7, -w.out[2] * 0.7]; place(pieces.box, w.at(s, ya - 0.48, o - jt + 0.2), w.dir.map((v) => v * 0.17), n.map((v) => v * 0.18), r.map((v) => v * 0.8), dim(c, 0.92)); }
+        continue;
+      }
       const strip = (s0, s1, y0, y1) => wQuad(w, Math.max(0, s0), Math.min(w.len, s1), y0, y1, o, c, MAT.timber);
       strip(0, w.len, ya, ya + 0.22);
       if (f === floors - 1) strip(0, w.len, yb - 0.2, yb);
@@ -444,6 +475,15 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const peak = Math.max(...line.map((p) => p[1])) - y0;
     const from = line[0][0], len = line.at(-1)[0] - from;
     if (len < 3 || peak < 1.2) return;
+    if (heavy && free(w.i)) {
+      const k = 2 * Math.max(1, Math.round(len / 3.6)), verge = isStreet(w.i) && gable === 'street' ? vergeOut : 0;
+      beam(w, [from, y0 + 0.1], [from + len, y0 + 0.1], 0.26, o, 0.15);
+      for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (b[0] - a[0] > 0.3) beam(w, [a[0], a[1] - 0.16], [b[0], b[1] - 0.16], 0.26, o + Math.max(0, verge - 0.09), 0.08); }
+      for (let j = 1; j < k; j++) { const s = from + (len * j) / k; beam(w, [s, y0 + 0.22], [s, under(s) - 0.2], 0.2, o); }
+      const y = y0 + peak * 0.5, half = (len * 0.5 * (peak - (y - y0))) / peak, mid = line.reduce((m, p) => (p[1] > m[1] ? p : m))[0];
+      if (half > 0.5) beam(w, [mid - half + 0.1, y], [mid + half - 0.1, y], 0.2, o, 0.13);
+      return;
+    }
     quad(from, from + len, y0, y0, y0 + 0.2, y0 + 0.2);
     for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; if (b[0] - a[0] > 0.3) quad(a[0], b[0], Math.max(y0, a[1] - 0.3), Math.max(y0, b[1] - 0.3), a[1], b[1]); }
     const k = 2 * Math.max(1, Math.round(len / 3.6));

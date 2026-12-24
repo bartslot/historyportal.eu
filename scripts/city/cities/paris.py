@@ -31,7 +31,7 @@ nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=STONE, roof='gable', r
       dict(t='cyl', a=-8, r=2.2, n=8, y0=42, y1=52, c=LEAD), dict(t='cone', a=-8, r=2.5, y0=52, h=26, n=8, c=LEAD)]
 for s in (-1, 1):
     nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=STONE, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
-           dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=43, y1=68, c=STONE, win=dict(w=2.1, h=15, step=4.4, y=47, shape='pointed')), dict(t='box', a=54, b=s * 13.6, la=12.8, lb=13.6, y0=68, y1=69.4, c=PALE)]
+           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=STONE, win=dict(w=2.1, h=15, step=4.4, y=47, shape='pointed', c='#7f776c')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
     for k in range(9):                                # flying buttresses: a pier outside and the arch as two pen lines and a thin web
         a = 40 - k * 11
         nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=STONE), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=STONE), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]
@@ -149,9 +149,12 @@ K = dict(residential=('street', 4.6), pedestrian=('street', 4.6), living_street=
 C.street([C.m(2.34690, 48.85300), C.m(2.34790, 48.85460), C.m(2.34840, 48.85556)], 'main', 6.5)
 C.street([C.m(2.34636, 48.85195), C.m(2.34560, 48.85040), C.m(2.34480, 48.84900)], 'main', 7)
 DENIS = (C.m(2.34722, 48.85785), C.m(2.34800, 48.86000))
-C.street(list(DENIS), 'main', 8)     # one of the great arteries, narrow to our eyes [8]; no width found, 8 m is a guess
+C.street(list(DENIS), 'main', 8)     # one of the great arteries, narrow to our eyes [S4]; no width found, 8 m is a guess
 C.street([C.m(2.34928, 48.85745), C.m(2.35040, 48.86010)], 'main', 7)
 C.osm_streets(town.difference(C.river.buffer(7)).difference(ile), K, min_len=30, gap=10)
+# paved streets sank to a gutter down the middle [S1, S2], Saint-Denis paved first [S3]; that the other three had one too is a guess
+for l in (DENIS, [C.m(2.34690, 48.85300), C.m(2.34790, 48.85460), C.m(2.34840, 48.85556)], [C.m(2.34636, 48.85195), C.m(2.34560, 48.85040), C.m(2.34480, 48.84900)], [C.m(2.34928, 48.85745), C.m(2.35040, 48.86010)]):
+    C.gutter(l)
 C.one_line(DENIS, 15)     # today's street runs a little askew of the old line: not a second street beside it
 C.quarters(town.difference(box(-520, 60, -205, 320)), 1900, w=3.4, tilt=9, dead_ends=0.15)
 # the Grand-Rue Saint-Denis, whose fronts carry the start view: narrow gabled houses, most of three storeys and a few of four or two [7, 8, 9]
@@ -171,7 +174,7 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-C.eye(C.m(2.34763, 48.85882), 19, 196, pitch=76, fov=56, name='hero')   # just over the eaves of the Rue Saint-Denis, down its fronts to the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle behind
+C.eye(C.m(2.34757, 48.8588), 18.5, 192, pitch=73.5, fov=58, name='hero')   # just over the eaves of the Rue Saint-Denis, down its fronts to the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle behind
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)

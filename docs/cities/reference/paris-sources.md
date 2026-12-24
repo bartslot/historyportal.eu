@@ -65,6 +65,20 @@
 [B9] [Dictionnaire administratif et historique des rues de Paris, Petit-Pont](https://fr.wikisource.org/wiki/Dictionnaire_administratif_et_historique_des_rues_de_Paris_et_de_ses_monuments/Pont_(Petit)) ·
 [B10] [Wikipedia, Petit Pont](https://en.wikipedia.org/wiki/Petit_Pont)
 
+## The start view down the Rue Saint-Denis (round 6), and what we draw
+
+- **A paved street with a gutter down the middle, no footways.** Paved streets were hollowed in the middle for a gutter [S1, S2], and Saint-Denis is named as the first street paved [S3]. The gutter's width and the worn strips beside it are guesses.
+- **8 metres wide: a guess.** One source calls it a great artery that we would find narrow today [S4]; none we read gives metres.
+- **The street ends at the gate of the Grand Chatelet**, and the road ran on under the building [S5]. Two round towers close by the gate follow our reference picture, not a source: we found no plan of the gate of 1380.
+- **The single houses** (4.6 to 7.2 m wide, two to four storeys, gable to the street, a window in the gable for the room under the roof [7]) are invented.
+- **Notre-Dame's belfries** stand 1 m back from the front below them, a little slimmer than measured, so that two towers read from this side.
+
+[S1] [Paris ZigZag, paving and gutters](https://www.pariszigzag.fr/?p=259033) ·
+[S2] [Paris ZigZag, a medieval street with its middle gutter](https://www.pariszigzag.fr/?p=44969) ·
+[S3] Paris ZigZag, the importance of the rue Saint-Denis ·
+[S4] [Ville de Paris, traces of medieval Paris](https://www.paris.fr/pages/sur-les-traces-du-paris-medieval-3584) ·
+[S5] [Wikipedia, Grand Chatelet](https://en.wikipedia.org/wiki/Grand_Ch%C3%A2telet)
+
 ## How houses and roofs differ from Rome's
 
 In Paris, show timber bays with plaster between them, occasional upper floors projecting over the street and narrow triangular gables. In fourteenth-century Rome, brick and reused stone were common, with shops opening under porticoes and rooms above. An outside stair is plausible there. Both cities used fired clay tiles. For Paris, vary the steep gables with an occasional slate roof. The Roman sources establish tile use more firmly than a particular slope, so a fixed difference in pitch would be speculative. [7, 8, 9, 18, 19]
