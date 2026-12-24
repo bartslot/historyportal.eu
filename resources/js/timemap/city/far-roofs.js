@@ -132,7 +132,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const seed = gx * 7919 + gz * 104729 + lane * 31 + side * 17;
             // look5/drawn: narrow houses mostly, now and then a broad one; some stand back from the lane
             const hw_ = hash(seed, k, 5), hd_ = hash(seed, k, 6);
-            let w = 6 + 4.5 * hw_ + 8 * hw_ ** 5, dp = 7.5 + 5 * hd_ + (hw_ > 0.86 ? 3 : 0);
+            let w = 7 + 5.2 * hw_ + 8 * hw_ ** 5, dp = 7.5 + 5 * hd_ + (hw_ > 0.86 ? 3 : 0);
             const back = hash(seed, k, 24) < 0.3 ? 2.6 * hash(seed, k, 25) : 0;
             const uc = u + w / 2;
             u += w + (hash(seed, k, 16) < 0.25 ? 0.8 + 5 * hash(seed, k, 17) ** 2 : 0.15);
@@ -163,7 +163,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
             const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.12) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
             const close = opts.dense?.(cx, cz);   // (plan.json dense: where the crowded city stood, Rome's side to the Tiber: whole rows, few gaps)
-            const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.06 + 0.42 * f;           // (or the odd gap in a row)
+            const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.07 + 0.6 * f;           // (or the odd gap in a row)
             if (gone && !(close && hash(seed, k, 3) >= 0.08)) continue;
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
@@ -268,7 +268,9 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
       tri(P(u0, v0, y), P(u0, v1, y), P(u0, m, y + up), wall, MAT.outlineTri, Tw); tri(P(u1, v0, y), P(u1, v1, y), P(u1, m, y + up), wall, MAT.outlineTri, Tw);
     }
   };
-  if (w > 11.5 && dp > 9.5 && !look?.steep && kind < 0.62) {
+  // (from some 250 m off a plainer one: 14 triangles, where a court is a dot)
+  if (away > 0.36 && kind >= 0.5 && kind < 0.62) kind += 0.12;
+  if (away < 0.36 && w > 11.5 && dp > 9.5 && !look?.steep && kind < 0.62) {
     // four roofs that fall to a court
     const cu = hw * 0.36, cv = hd * 0.34, y = h - 0.1, yi = h + 0.2, up = Math.min(hw - cu, hd - cv) * 0.24, mu = (hw + cu) / 2, mv = (hd + cv) / 2;
     const ring = (u, v, yy) => [P(-u, -v, yy), P(u, -v, yy), P(u, v, yy), P(-u, v, yy)];

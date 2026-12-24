@@ -410,7 +410,7 @@ void main() {
       float g = fbm(bent * (k == 0 ? 0.17 : 0.29) + (k == 0 ? 90.0 : 140.0)) + 0.05 * (vn(p * 3.3) - 0.5), a = max(length(vec2(dFdx(g), dFdy(g))), 1e-5), e = (g - (k == 0 ? 0.545 : 0.60)) / a;
       float in5 = smoothstep(-0.6, 0.6, e) * (1.0 - smoothstep(0.06, 0.16, a)), rim5 = in5 * (1.0 - smoothstep(0.8, 2.4, e)) * step(0.35, vn(p * 0.6 + 33.0));
       vec3 t5 = k == 0 ? vec3(0.955, 0.895, 0.80) : vec3(0.93, 0.915, 0.945);
-      col *= mix(vec3(1.0), t5, in5 * (0.85 - 0.5 * smoothstep(0.02, 0.12, g - (k == 0 ? 0.545 : 0.60))) + 0.7 * rim5);
+      col *= mix(vec3(1.0), t5, 0.62 * in5 * (0.85 - 0.5 * smoothstep(0.02, 0.12, g - (k == 0 ? 0.545 : 0.60))) + 0.5 * rim5);
     }
   }
   // dirt where the walls meet the ground: a wash torn along its edge, darkest at the wall, and a few flecks of the brush

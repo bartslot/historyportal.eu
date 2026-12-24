@@ -193,9 +193,9 @@ export function* waterShadeSteps(data, water, bearing = 0) {
       if (!on || deep(p[0], p[1]) < 0.4) continue;
       k++;
       const r = (j) => hash(k, 7 + j, 5);
-      if (r(0) < 0.75) {
+      if (r(0) < 0.3) {   // round 5: fewer and longer (many short ones read as grey specks)
         const dark = r(1) < 0.55 ? 1 : 0, o = (r(2) - 0.5) * 5, u = (r(3) - 0.5) * 7;
-        lens([q[0] + across[0] * o + ahead[0] * u, q[1] + across[1] * o + ahead[1] * u], 2.4 + 6.5 * r(4) * r(4) + 1.5 * r(5), 0.6 + 0.8 * r(6), dark);
+        lens([q[0] + across[0] * o + ahead[0] * u, q[1] + across[1] * o + ahead[1] * u], 4.5 + 8 * r(4) * r(4) + 2 * r(5), 0.45 + 0.55 * r(6), dark);
       }
     }
     close();

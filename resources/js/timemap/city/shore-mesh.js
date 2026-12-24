@@ -378,9 +378,10 @@ void main() {
         // upright strokes, each its own length and weight, cut across by the water's own movement
         float sx = az / 1.15 + wave, id = floor(sx), k = h1(vec2(id, 5.0)), k2 = h1(vec2(id, 17.0));
         float wide = abs(fract(sx) - 0.5) * 1.15, body = under(wide, 0.18 + 0.36 * k, px) * step(0.34, k2);
-        float cut = step(0.38, vn(vec2(id * 3.1, q.y * (0.55 + 0.5 * k)))) * step(up, 0.45 + 0.6 * k);
+        // round 5: whole from the bank down, broken only where it ends (scattered bits read as grey specks)
+        float cut = step(up, 0.34 + 0.5 * k) * step(0.62 * smoothstep(0.16, 0.6, up), vn(vec2(id * 3.1, q.y * (0.3 + 0.25 * k))));
         vec3 tint = up > 0.72 ? uRoof : k2 > 0.8 ? vec3(0.45, 0.42, 0.40) : uWall;
-        if (H > 1.0) col = mix(col, col * 0.36 + tint * 0.58, body * cut * (0.80 - 0.35 * up));
+        if (H > 1.0) col = mix(col, col * 0.52 + tint * 0.42, body * cut * (0.72 - 0.5 * min(up, 1.0)));
       }
       // the painted shade of the houses: the water's own blue, deeper, its edge drawn out level
       float sh = f.y + 1.5 * (vn(q * vec2(0.22, 0.9)) - 0.5) + 0.8 * (vn(q * vec2(0.6, 2.3) + 3.0) - 0.5), dim = under(-sh, 0.0, fine);
@@ -389,8 +390,8 @@ void main() {
       // ripples: short level strokes in little groups; and glints, the paper left bare
       for (int k = 0; k < 2; k++) {
         if (k == 0 && air > 170.0) continue;                         // far off only the long ones
-        float kf = float(k); vec2 cell = k == 0 ? vec2(5.2, 1.7) : vec2(13.0, 4.1), g = q / cell + kf * 9.3, i = floor(g), o = (g - i - 0.5 - 0.4 * (h2(i + 5.0) - 0.5)) * cell;
-        float who = h1(i + 41.0 + kf * 60.0), L = cell.x * (0.16 + 0.20 * fract(who * 13.0)), s = o.x / L, bend = 0.10 * cell.y * sin(s * 3.6 + who * 20.0), press = max(0.0, 1.0 - s * s);
+        float kf = float(k); vec2 cell = k == 0 ? vec2(9.5, 1.9) : vec2(19.0, 4.1), g = q / cell + kf * 9.3, i = floor(g), o = (g - i - 0.5 - 0.4 * (h2(i + 5.0) - 0.5)) * cell;
+        float who = h1(i + 41.0 + kf * 60.0), L = cell.x * (0.16 + 0.22 * fract(who * 13.0)) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = 0.022 * cell.y * sin(s * 2.2 + who * 20.0), press = max(0.0, 1.0 - s * s);
         float calm = step(0.42, vn(i * 0.35 + kf * 7.0));
         inked = max(inked, step(who, 0.30) * calm * line(abs(o.y - bend), 0.035 * press, py) * step(abs(s), 1.0) * 0.62 * press * pen);
         inked = max(inked, step(who, 0.18) * calm * line(abs(o.y - bend - 0.32), 0.03 * press, py) * step(abs(s + 0.2), 0.7) * 0.5 * press * pen);

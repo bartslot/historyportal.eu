@@ -6,7 +6,7 @@ import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
 import { buildTombsSteps } from './tombs.js';
 import { buildGreat } from './circus.js';
-import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
+import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH, DRAWN_REACH, slimFor } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
 import { createPiecePool, place, RECORD } from './pieces/geometry.js';
@@ -870,7 +870,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const level = d < TREE_NEAR ? 0 : d < (t.sown ? SOWN_MID : TREE_MID) || (view && t.set && d < TREE_THIN) ? 1 : 2;
       const key = `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;   // each shape in sight is a draw call: where trees were sown, one shape does
       const k = Math.max(1, t.height_m || 10) * (thin ? 1.12 : 1);
-      const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
+      const a = i * 2.399963, c = Math.cos(a) * k * (t.slim ?? 1), sn = Math.sin(a) * k * (t.slim ?? 1);
       place(lists[key], [tx, t.y, tz], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
     });
     // a few trees at the middle distance join those drawn in full, where there are any: a call less for a few triangles more
@@ -1064,7 +1064,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (treeNo++ >= farFrom && treeNo <= farTo) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
-    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
+    if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) {
+      const sp = treeSpecies(t.species), h = t.height_m || 10;
+      if (DRAWN_REACH[sp]) t.slim = slimFor(sp, h, index.clearance(t.x, t.z, h * DRAWN_REACH[sp] + 0.2, (it) => !it.open));   // its crown stays off the roofs
+      placed.push(t);
+    }
     if (placed.length % 16 === 0) yield;
   }
   const { meshes, triangles: builtTreeTris } = createTreeMeshes(placed, uniforms);

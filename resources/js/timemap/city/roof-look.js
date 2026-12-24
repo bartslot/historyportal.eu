@@ -20,7 +20,7 @@ const f3 = (v) => v.toFixed(3);
 export const roofFn = ({ tileW, course, coverCourse }) => /* glsl */`
 uniform float uPx;
 uniform float uPlainTile;
-const float LOOK5_CALM = 1.0;   // look5/drawn: 0: every tile of a sunlit slope drawn
+const float LOOK5_CALM = 0.7;   // look5/drawn: 0: every tile of a sunlit slope drawn
 const vec2 RF_BARREL = vec2(${f3(tileW)}, ${f3(course)});
 const vec2 RF_PLAIN = vec2(0.34, 0.26);
 const vec3 RF_PEN = vec3(0.060, 0.030, 0.016);
