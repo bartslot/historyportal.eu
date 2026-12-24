@@ -931,7 +931,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.userData.showStreets?.(st.grounded ? zoom : 0);
         // the people in the streets, once one can make them out; they walk on while the map stands still
         if (st.people) {
-          const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
+          const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, seen: camera.projectionMatrix.elements, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
           if (seen && !calm) walkOn();
         }
         if (st.spectators?.update({ now: peopleClock(), show: st.grounded && zoom >= SEATS_ZOOM }) && !calm) walkOn();
