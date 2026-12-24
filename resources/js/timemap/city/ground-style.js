@@ -1,5 +1,6 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
+import { oneSource } from './one-source.js';
 import { planField, planFieldSteps } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
 import { fieldsSteps } from './country.js';
@@ -362,17 +363,27 @@ export const groundLayer = (layer) => (layer.minzoom > GROUND_TILE_ZOOM ? { ...l
 const WET_SHADE = '#3d7288';
 const washesOf = new WeakMap();   // a plan's painted washes, kept for when its ground is laid again
 
-/** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once. */
+/** What a town's ground fills in after the rest went up: apart, so its coming does not cut the whole ground again. */
+const LATER = new Set(['m0-fields', 'm0-shadows', 'm0-shadow_edge', 'm0-water-strokes']);
+/** The shared source each of the ground's own goes into (one-source.js). m0-edge-fade stays apart: its paint depends on
+ *  the zoom and the feature both, so its tiles cannot be cut once. */
+const groundGroup = (id) => (id === 'm0-edge-fade' ? null : LATER.has(id) ? 'm0-ground-later' : id.startsWith('m0-appia-') ? 'm0-ground-appia' : 'm0-ground');
+
+/** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once, and the shapes of the
+ *  ground in as few sources as can be (one-source.js). */
 function renamed(map, prefix) {
   const id = (v) => (typeof v === 'string' && v.startsWith('m0-') ? prefix + v.slice(3) : v);
   const paint = (p) => (p ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k.endsWith('-pattern') ? id(v) : v])) : p);
+  const shapes = oneSource({
+    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
+    addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
+  }, groundGroup);
   return {
+    ...shapes,
     name: id,
     getStyle: () => map.getStyle(),
     getLayer: (l) => map.getLayer(id(l)), removeLayer: (l) => map.removeLayer(id(l)),
-    getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
     hasImage: (l) => map.hasImage(id(l)), addImage: (l, ...a) => map.addImage(id(l), ...a), removeImage: (l) => map.removeImage(id(l)),
-    addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
   };
 }
 
@@ -387,7 +398,7 @@ function renamed(map, prefix) {
  */
 export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // every city its own layers and pictures: the ids below, written m0-*, become m0-<city>-* on the map
-  const map = opts.city ? renamed(realMap, `m0-${opts.city}-`) : realMap;
+  const map = renamed(realMap, opts.city ? `m0-${opts.city}-` : 'm0-');
   const G = opts.colours ?? {};
   const paving = G.paving ?? PAVING, pavingWorn = G.worn ?? PAVING_WORN, dirt = G.dirt ?? DIRT, garden = G.garden ?? GARDEN, yard = G.yard ?? YARD;
   const ids = [];
@@ -398,7 +409,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // they show from zoom 16 (the patterns) and 12.5 (the washes): each picture is made in a task of its own after this one,
   // or at once if the map asks for one first (styleimagemissing).
   let gone = false;
-  const realId = opts.city ? map.name : (v) => v;
+  const realId = map.name;
   // a job is a function; one that gives back steps (a generator) is run on in slices of SLICE_MS, a task each
   const later = [], SLICE_MS = 8;
   let running = false, cur = null;
