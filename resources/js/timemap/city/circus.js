@@ -21,6 +21,8 @@ export const SHOW_UP = 9;
 export const SHOW_FROM = 45;
 /** The near version within this many metres (the straight line to the building's edge, height and all). */
 export const NEAR_M = 110;
+/** Past that, to this far, the palaces stand on the skyline as one plain mesh. */
+const SKYLINE_M = 1500;
 /** Built this far ahead of showing. */
 const AHEAD_M = 120;
 /** At most this many milliseconds of building in a frame. */
@@ -120,8 +122,10 @@ export function* circusSteps(c, frame, groundAt, { detail = 1, lowAt = null } = 
   // ---- the stands -------------------------------------------------------------------------------------------------
   const F = (d) => d / DEPTH;
   for (const { side, run } of stations(c, detail ? 14.85 : 29.7)) {
-    let S = createSolid(plane(c.a0));
-    const flush = () => { const r = S.finish({ type: 'monument' }); S = createSolid(plane(c.a0)); return r; };
+    // (its heights count from under the lowest ground: the shader lays the courses of stone by them, and they stop at 0)
+    const y00 = Math.min(plane(c.a0), plane(76)) - 6;
+    let S = createSolid(y00);
+    const flush = () => { const r = S.finish({ type: 'monument' }); S = createSolid(y00); return r; };
     const pt = (st, d, y) => V(st.at(F(d)), plane(st.a) + y);
     for (let i = 1; i < run.length; i++) {
       const A = run[i - 1], B = run[i];
@@ -241,7 +245,7 @@ export function* circusSteps(c, frame, groundAt, { detail = 1, lowAt = null } = 
       const op = mid ? [{ w: 3.9, h: 6.4, step: 9, y: 0, n: 1 }] : [{ w: 3.5, h: 4.6, step: 9, y: 0, n: 1, c: '#7a6650' }, { w: 0.9, h: 1.3, step: 1.6, y: 6.1, n: 3, edge: 0.7 }];
       parts.push({ t: 'poly', pts: ring, y0: 0, y1: h, c: mid ? MARBLE : STONE, faces: [0, 2], win: op, noCorner: true });
       // a herm between two gates
-      const p = P(R - 0.5, u0); parts.push({ t: 'box', a: p[0], b: p[1], la: 0.7, lb: 0.7, y0: 0, y1: 5.4, c: MARBLE, marks: false });
+      const p = P(R - 0.5, u0); if (detail) parts.push({ t: 'box', a: p[0], b: p[1], la: 0.7, lb: 0.7, y0: 0, y1: 5.4, c: MARBLE, marks: false });
     }
     for (const s of [-1, 1]) parts.push({ t: 'box', a: c.a0 + 8, b: s * (hw + 8.5), la: 18, lb: 19, y0: 0, y1: 31, c: STONE, roof: 'hip', rise: 4.5, rc: TILE, win: [{ w: 4, h: 7, step: 8, y: 0, c: DARK }, { w: 1.8, h: 3, step: 4.6, y: [12, 18.5, 25], c: DARK }] });
     yield buildMonument({ bearing: c.bearing, parts, skirt: 3 }, plane(c.a0), { origin: frame.o, detail, podium: Math.max(0, plane(c.a0) - low([c.a0 - 2, 0])) });
@@ -309,7 +313,8 @@ function furniture(c, detail) {
     parts.push(box(0, 0, d + 0.8, A.width + 0.8, ph, ph + 0.9, MARBLE), box(0, 0, d - 0.6, A.width - 0.4, ph + 0.9, h, MARBLE, { marks: true }), box(0, 0, d + 0.3, A.width + 0.3, h - 0.6, h, MARBLE));
     for (const e of [-1, 1]) { for (const b of [-A.width / 2 + 0.7, -3.6, 3.6, A.width / 2 - 0.7]) parts.push(box(e * (d / 2 + 0.7), b, 1.5, 1.5, 0, 3.2, MARBLE), { t: 'cyl', a: e * (d / 2 + 0.7), b, r: 0.56, r1: 0.48, n: 10, y0: 3.2, y1: ph - 0.9, c: MARBLE }, box(e * (d / 2 + 0.7), b, 1.6, 1.6, ph - 0.9, ph, MARBLE));
       if (detail) parts.push(box(e * (d / 2 - 0.26), 0, 0.12, 11, h - 4.2, h - 1.4, '#f1e4c8')); }
-    for (let i = 0; i < 4; i++) { const b = -2.7 + i * 1.8; parts.push(box(-3.2, b, 2.6, 0.75, h + 1.5, h + 2.6, BRONZE), box(-4.5, b, 0.7, 0.5, h + 2.3, h + 3.9, BRONZE), box(-4.9, b, 1.0, 0.4, h + 3.5, h + 4.1, BRONZE), box(-4.2, b, 0.25, 0.55, h, h + 1.6, BRONZE), box(-2.1, b, 0.25, 0.55, h, h + 1.6, BRONZE)); }
+    if (!detail) parts.push(box(-3.4, 0, 3.2, 6.2, h + 0.9, h + 3.2, BRONZE));
+    else for (let i = 0; i < 4; i++) { const b = -2.7 + i * 1.8; parts.push(box(-3.2, b, 2.6, 0.75, h + 1.5, h + 2.6, BRONZE), box(-4.5, b, 0.7, 0.5, h + 2.3, h + 3.9, BRONZE), box(-4.9, b, 1.0, 0.4, h + 3.5, h + 4.1, BRONZE), box(-4.2, b, 0.25, 0.55, h, h + 1.6, BRONZE), box(-2.1, b, 0.25, 0.55, h, h + 1.6, BRONZE)); }
     parts.push(box(0.4, 0, 2, 2.4, h + 0.7, h + 2.2, BRONZE), box(0.4, 0, 0.8, 0.9, h + 2.2, h + 4.6, BRONZE));
     out.push([a, 0, parts]); }
   // the emperor's box, in the form of a temple in the seats under the palace; across from it the Sun's temple with the judges' stand
@@ -337,6 +342,9 @@ const farParts = (parts) => parts.map((p) => (p.t === 'cols' && p.n > 6 ? { ...p
 /** ... and its pen without the strokes too short to see there. */
 const sketch = (r) => { r.edges = r.edges.filter((e) => !(e[6] === 'fine' || e[6] === 'hair') || Math.hypot(e[3] - e[0], e[4] - e[1], e[5] - e[2]) > 1.7); return r; };
 
+/** A palace on the skyline, beyond where its far version shows: its bigger blocks and their roofs, no openings, no columns, no pen. */
+const skylineParts = (parts) => parts.filter((p) => p.t === 'dome' || (p.t === 'box' && p.y1 - p.y0 > 5 && p.la * p.lb > 60)).map((p) => (p.t === 'dome' ? { ...p, n: 10, m: 3 } : { ...p, win: null, marks: false, pilasters: null }));
+
 /**
  * The Circus and the palaces as a group for the street scene, in its metres.
  * @param {{circus?: object, palaces?: Array<object>, origin: number[]}} data plan.json
@@ -356,6 +364,20 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
   }
   const palaces = (data.palaces ?? []).map((p) => ({ p, ...palaceFoot(p, groundAt, local, lowAt), origin: local(p.center) }));
   if (palaces.length) jobs.push({ name: 'palaces', rings: palaces.map((q) => q.ring), top: 28, steps: function* (detail) { for (const q of palaces) { const r = buildMonument({ ...q.p, parts: detail ? q.p.parts : farParts(q.p.parts), skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail }); yield detail ? r : sketch(r); } } });
+  // (the skyline: one plain mesh, so the hill is not bare from the Colosseum's side; its pen would have faded out there anyway)
+  const far = { part: new THREE.Group(), built: false, triangles: 0 };
+  far.part.name = 'palaces-skyline';
+  far.part.visible = false;
+  group.add(far.part);
+  const skyline = function* () {
+    const list = [];
+    for (const q of palaces) { const parts = skylineParts(q.p.parts); if (parts.length) list.push(buildMonument({ ...q.p, parts, skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail: 0 })); yield; }
+    const g = pack(list), mesh = new THREE.Mesh(g, material);
+    g.computeBoundingSphere();
+    mesh.name = 'palaces-skyline-wash';
+    far.part.add(mesh);
+    Object.assign(far, { built: true, triangles: g.userData.triangles });
+  };
   const chunks = [];
   for (const j of jobs) for (const detail of [0, 1]) {
     const part = new THREE.Group();
@@ -397,15 +419,20 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
     let next = null;
     for (const j of jobs) {
       const d = dist(j, e.x, e.z), slant = Math.hypot(d, Math.max(0, e.y - j.top));
-      const [far, near] = chunks.filter((c) => c.job === j), on = d < reach, close = slant < NEAR_M;
-      if (!far.built && d < reach + AHEAD_M) next ??= far;
-      if (far.built && !near.built && slant < NEAR_M + AHEAD_M) next ??= near;
+      const [away, near] = chunks.filter((c) => c.job === j), on = d < reach, close = slant < NEAR_M;
+      if (!away.built && d < reach + AHEAD_M) next ??= away;
+      if (away.built && !near.built && slant < NEAR_M + AHEAD_M) next ??= near;
       near.part.visible = on && close && near.built;
-      far.part.visible = on && far.built && !near.part.visible;
+      away.part.visible = on && away.built && !near.part.visible;
+    }
+    if (palaces.length) {
+      const d = dist(jobs[jobs.length - 1], e.x, e.z), shown = chunks.some((c) => c.job.name === 'palaces' && c.part.visible);
+      if (!far.built && d < SKYLINE_M) next ??= far;
+      far.part.visible = far.built && !shown && d < SKYLINE_M;
     }
     pending = !!next;
     if (!next) return;
-    next.gen ??= build(next);
+    next.gen ??= next === far ? skyline() : build(next);
     const t0 = now();
     do if (next.gen.next().done) break; while (now() - t0 < budget);
   };
@@ -414,11 +441,11 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
   group.userData = {
     show, pending: () => pending,
     /** Everything at once (tests, checks). */
-    buildAll: () => { for (const c of chunks) if (!c.built) { const g = c.gen ?? build(c); while (!g.next().done); } },
+    buildAll: () => { for (const c of chunks) if (!c.built) { const g = c.gen ?? build(c); while (!g.next().done); } if (palaces.length && !far.built) { const g = skyline(); while (!g.next().done); } },
     chunks: () => chunks.map((c) => ({ name: c.part.name, built: c.built, shown: c.part.visible, triangles: c.triangles, edges: c.edges })),
     built: () => chunks.filter((c) => c.built).length,
-    calls: () => chunks.reduce((s, c) => s + (c.part.visible ? 2 : 0), 0),
-    triangles: () => chunks.reduce((s, c) => s + (c.part.visible ? c.triangles + c.edges * 2 : 0), 0),
+    calls: () => chunks.reduce((s, c) => s + (c.part.visible ? 2 : 0), far.part.visible ? 1 : 0),
+    triangles: () => chunks.reduce((s, c) => s + (c.part.visible ? c.triangles + c.edges * 2 : 0), far.part.visible ? far.triangles : 0),
     grounds: () => palaces.map((q) => ({ name: q.p.name, y: q.y, foot: q.y - 1.5 - q.podium, deep: q.deep, ring: q.ring, ground: q.pts.map((p) => groundAt(...p)) })),
   };
   return group;

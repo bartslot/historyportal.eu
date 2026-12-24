@@ -52,6 +52,8 @@ export const FAR_TILE_M = 800;
 export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
 export const RING_MERGE = 12;
+/** The rows that are there for plan.json `dense` alone are drawn along the ground only within this of a tile's middle. */
+const DENSE_M = 620;
 /** A tree of 15 m closer to the eye than this (metres) is drawn in full, within TREE_MID with fewer, bigger clumps, beyond as
  *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
 export const TREE_NEAR = 65;
@@ -520,6 +522,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
+    // (the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
+    if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > DENSE_M) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
@@ -655,7 +659,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
     // they doubled the triangles of the hero
     for (const b of blocks) {
-      const key = `${b.d < RING_EDGE_M ? 'edge-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      const key = `${b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }
@@ -669,6 +673,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       mesh.name = `far-roofs-${key}`;
       group.add(mesh);
       mesh.userData.edge = key.startsWith('edge-');
+      mesh.userData.dense = key.startsWith('dense-');
       ringTiles.push(mesh);
       yield;
     }

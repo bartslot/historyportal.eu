@@ -150,7 +150,7 @@ def palaces():
     P += [box(10, 44, 51, 82, 0, 22, PLASTER, roof='gable', rise=6, rc=TILE, win=[win(2.6, 6, 6.5, 12.5), win(3.2, 7, 7.5, 2, 'rect')]),
           box(12, 44, 84, 102, 0, 8.5, PLASTER, roof='hip', rise=3.2, rc=TILE2, win=win(2.2, 4, 5.5, 2)),
           box(12, 44, 33, 49, 0, 8.5, PLASTER, roof='hip', rise=3, rc=TILE2, win=win(2.2, 4, 5.5, 2))]
-    add('Domus Flavia', (-60, 60), ring_of(-107, 45, 21, 113), P, 30)
+    add('Domus Flavia', (-60, 60), [(-107, 21), (12.2, 21), (12.2, 32.2), (45, 32.2), (45, 111), (4.4, 111), (4.4, 113), (-107, 113)], P, 30)
 
     # the two halls behind the Cenatio, taken for the libraries by the temple of Apollo
     add('Libraries of Apollo', (62, 70), ring_of(56, 100, 56, 86),
@@ -163,7 +163,7 @@ def palaces():
     P += porch(-46, -30, 2, -30, 6.5, 0, 7.5, 13, -1) + porch(-46, 14, 2, 14, 6, 0, 7.5, 13, 1) + porch(-46, -30, -46, 14, 1.5, 0, 7.5, 12, 1)
     up = [win(1.6, 2.8, 4.8, 7.6), win(2.0, 3.6, 4.8, 1.4)]
     P += [box(4, 26, -47, -20, 0, 13, PLASTER, roof='hip', rise=4, rc=TILE, win=up), box(4, 26, -20, 6, 0, 16, PLASTER, roof='gable', rise=4.4, rc=TILE2, win=up),
-          box(4, 26, 6, 31, 0, 13, PLASTER, roof='hip', rise=4, rc=TILE, win=up),
+          box(12.8, 26, 6, 31, 0, 13, PLASTER, roof='hip', rise=4, rc=TILE, win=up),
           box(26, 52, -47, -26, 0, 12, PLASTER, roof='hip', rise=3.6, rc=TILE2, win=up), box(26, 52, 12, 31, 0, 12, PLASTER, roof='hip', rise=3.4, rc=TILE2, win=up),
           box(26, 52, -26, 12, 0, 8, PALE, win=win(1.8, 3.2, 5, 2.5), merlon=None), dict(t='dome', a=39, b=-7, r=8, y0=8, h=5.5, n=16, c=PALE),
           box(52, 86, -47, -25, 0, 11, PLASTER, roof='gable', rise=3.6, rc=TILE, win=up), box(52, 86, 12, 31, 0, 11, PLASTER, roof='gable', rise=3.4, rc=TILE, win=up),
@@ -178,8 +178,8 @@ def palaces():
     for (a1, b1), (a2, b2) in zip(arc, arc[1:]):
         P.append(dict(t='poly', pts=[[round(a1, 2), round(b1, 2)], [round(a2, 2), round(b2, 2)], [100, round(b2, 2)], [100, round(b1, 2)]], y0=0, y1=9.5, c=PLASTER, faces=[0], roofless=True,
                       win=[win(3.6, 6.2, 7.4, -9.6, n=1), win(3.2, 5.2, 7.4, -2.2, n=1), win(2.2, 3.6, 3.7, 4.8, n=2)]))
-    P += [box(100, 119, 38, 45, 0, 11, PLASTER, win=[win(2, 4, 5, -8), win(2, 3.4, 5, -1), win(1.6, 2.6, 4.5, 6)], roof='gable', rise=2, rc=TILE), box(100, 119, -57, -50, 0, 11, PLASTER, win=[win(2, 4, 5, -8), win(2, 3.4, 5, -1), win(1.6, 2.6, 4.5, 6)], roof='gable', rise=2, rc=TILE)]
-    add('Domus Augustana', (10, -10), [(-61, -48), (56, -48), (100, -48.5), (120, -57.5), (120, -49), (104, -6), (120, 38), (120, 45.5), (100, 45.5), (100, 31.5), (3, 31.5), (-61, 20.5)], P, 20)
+    P += [box(100, 119, 38, 45, 0, 11, PLASTER, win=[win(2, 4, 5, -8), win(2, 3.4, 5, -1), win(1.6, 2.6, 4.5, 6)], roof='gable', rise=2, rc=TILE), box(103, 119, -56.4, -49, 0, 11, PLASTER, win=[win(2, 4, 5, -8), win(2, 3.4, 5, -1), win(1.6, 2.6, 4.5, 6)], roof='gable', rise=2, rc=TILE)]
+    add('Domus Augustana', (10, -10), [(-61, -48), (56, -48), (100, -48.5), (102.5, -57), (120, -57), (120, -49), (104, -6), (120, 38), (120, 45.5), (100, 45.5), (100, 31.5), (12.5, 31.5), (12.5, 20.5), (-61, 20.5)], P, 20)
 
     # the stadium: a garden 160 x 48 m inside a portico of two storeys, the great exedra on its east side
     T2 = [win(2.4, 3.8, 4.4, 0.4), win(2.0, 3.0, 4.4, 6)]
@@ -198,13 +198,13 @@ def palaces():
     add('Stadium of the palace', (20, -74), [(-57, -99), (5, -99), (8, -112), (24, -117), (40, -112), (43, -99), (88, -98.5), (108.6, -86), (108.6, -62), (88, -49.6), (-57, -49.6)], P, 27)
 
     # the Severan wing: baths behind, and a palace on a platform raised on arches to the hill's level
-    P = [box(30, 60, -132, -103, 0, 13, BRICK, roof='gable', rise=4, rc=TILE, win=[win(3.2, 5, 7, 6.5), win(2, 3.2, 7, 1.5)]), box(30, 58, -168, -133, 0, 16, BRICK, roof='gableb', rise=4.6, rc=TILE2, win=[win(3.6, 6, 8, 8.5), win(2.2, 3.6, 8, 2)]),
+    P = [box(44, 60.5, -132, -103, 0, 13, BRICK, roof='gable', rise=4, rc=TILE, win=[win(3.2, 5, 7, 6.5), win(2, 3.2, 7, 1.5)]), box(30, 58, -168, -133, 0, 16, BRICK, roof='gableb', rise=4.6, rc=TILE2, win=[win(3.6, 6, 8, 8.5), win(2.2, 3.6, 8, 2)]),
          box(61, 88, -168, -103, 0, 11, BRICK, roof='gableb', rise=4, rc=TILE, win=[win(2.6, 4.2, 6, 5.5)])]
     A2 = [win(4.6, 8.2, 7.6, -20.5, edge=1.2), win(4.6, 8.0, 7.6, -10, edge=1.2)]
     P += [box(90, 122, -213, -104, 0, 0.6, BRICK, win=A2), box(122.1, 143, -142, -104, 0, -8, BRICK, win=[win(4.6, 8.6, 7.4, -19, edge=1.2)])]
     P += [box(92, 108, -208, -140, 0.6, 11.5, PLASTER, roof='gableb', rise=3.4, rc=TILE2, win=[win(1.8, 3.2, 5, 7), win(2.4, 4.4, 5, 1.4)]), box(92, 112, -138, -110, 0.6, 14.5, PLASTER, roof='hip', rise=4, rc=TILE, win=[win(1.8, 3.2, 5, 9.4), win(2.4, 4.8, 5, 1.6)])]
     P += porch(119.5, -211, 119.5, -140, 11.5, 0.6, 7.5, 18, 1)
-    add('Severan palace and baths', (60, -120), [(29, -169), (29, -102.5), (143.5, -102.5), (143.5, -142.5), (122.6, -142.5), (122.6, -213.5), (89.5, -213.5), (89.5, -169)], P, 19)
+    add('Severan palace and baths', (60, -120), [(29, -169), (29, -132.5), (43.6, -132.5), (43.6, -102.5), (143.5, -102.5), (143.5, -142.5), (122.6, -142.5), (122.6, -213.5), (89.5, -213.5), (89.5, -169)], P, 19)
 
     # Temple of Apollo, on the podium that still stands, its front to the Circus; the terrace before it
     P = temple(5.6, 44.4, 123.2, 22.4, 4.7, 14, 31.6, 6)
@@ -248,7 +248,7 @@ def palaces():
     # the shops and stores between the Circus's street and the hill, where Lanciani draws their walls
     rng = np.random.default_rng(210)
     for name, spans, v0, v1 in (('Insula under Sant\'Anastasia', [(-462, -392)], -116, -92), ('Shops by the Circus, west', [(-318, -262), (-256, -206)], -114, -92),
-                                ('Shops by the Circus, middle', [(-196, -150), (-146, -98)], -116, -92), ('Shops by the Circus, east', [(-92, -46), (-42, -6)], -116, -92)):
+                                ('Shops by the Circus, middle', [(-158, -98)], -115.5, -92), ('Shops by the Circus, east', [(-88, -46), (-42, -6)], -115.5, -92)):
         P = []
         for s0, s1 in spans:
             s = s0
@@ -266,9 +266,9 @@ def palaces():
 
 # ── open ground, roads, trees ──────────────────────────────────────────────────────────────────────────────────────
 # in lng/lat: the sites of buildings still to come, kept as open paved ground (no invented houses on a real monument's place)
-FORUM = [(12.48355, 41.89265), (12.48455, 41.89345), (12.48560, 41.89325), (12.48660, 41.89255), (12.48745, 41.89195), (12.48835, 41.89120), (12.48850, 41.89075),
-         (12.48790, 41.89062), (12.48640, 41.89105), (12.48540, 41.89110), (12.48470, 41.89085), (12.48395, 41.89135), (12.48340, 41.89190)]
-FORA = [(12.48400, 41.89640), (12.48500, 41.89655), (12.48620, 41.89595), (12.48720, 41.89505), (12.48790, 41.89400), (12.48830, 41.89290), (12.48860, 41.89215),
+FORUM = [(12.48355, 41.89265), (12.48455, 41.89345), (12.48560, 41.89325), (12.48660, 41.89255), (12.48745, 41.89195), (12.48785, 41.89130), (12.48790, 41.89085),
+         (12.48755, 41.89080), (12.48640, 41.89105), (12.48540, 41.89110), (12.48470, 41.89085), (12.48395, 41.89135), (12.48340, 41.89190)]
+FORA = [(12.48400, 41.89640), (12.48500, 41.89655), (12.48620, 41.89595), (12.48720, 41.89505), (12.48790, 41.89400), (12.48812, 41.89295), (12.48785, 41.89232),
         (12.48745, 41.89200), (12.48660, 41.89260), (12.48560, 41.89330), (12.48470, 41.89352), (12.48400, 41.89480), (12.48372, 41.89580)]
 CAPITOL = [(12.48180, 41.89262), (12.48232, 41.89290), (12.48305, 41.89222), (12.48298, 41.89170), (12.48240, 41.89150), (12.48172, 41.89205)]
 BOARIUM = [(12.48085, 41.88945), (12.48165, 41.88968), (12.48225, 41.88915), (12.48205, 41.88862), (12.48150, 41.88838), (12.48095, 41.88862)]
