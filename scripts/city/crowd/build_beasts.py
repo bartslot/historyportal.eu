@@ -135,7 +135,7 @@ def horse(q, frames):
 
 def camel(q, frames):
     pos, tri, round_m, secs = animal(q, 'camel', frames, 2.2, [0, 1], [2], {'body': 760, 'hair': 150})
-    load(q, pos, tri, frames, z=(-0.42, 0.42), sack=(0.24, 0.4, 0.46), out=0.2)
+    load(q, pos, tri, frames, z=(-0.42, 0.42), sack=(0.2, 0.3, 0.42), out=0.14)      # small enough that the legs and the neck show from behind
     return round_m, secs
 
 

@@ -18,8 +18,8 @@ OUT = ROOT / 'public/map-cities/people'
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/people-src')
 MPFB = 'https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/refs/heads/master'
 CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s/%s.bvh'
-# two ways to walk, then five to stand: listening, telling, haggling, calling out, waiting
-WALKS, STANDS = ['35_01', '08_01'], ['18_08', '19_08', '18_10', '13_27', '40_10']
+# two ways to walk, then six to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up
+WALKS, STANDS = ['35_01', '08_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01']
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
@@ -41,7 +41,7 @@ def sources():
                 want[n] = t.extractfile(m).read()
     for c in WALKS + STANDS:
         f = CACHE / f'{c}.bvh'
-        if not f.exists(): urllib.request.urlretrieve(CMU % (f'{int(c[:2]):03d}', c), f)
+        if not f.exists(): urllib.request.urlretrieve(CMU % (f'{int(c.split("_")[0]):03d}', c), f)
     return want
 
 

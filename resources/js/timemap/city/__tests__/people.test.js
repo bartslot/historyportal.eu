@@ -20,7 +20,7 @@ describe('the bodies', () => {
       let low = 9, high = -9;
       for (let v = 0; v < k.verts; v++) if (slot[v] === 0) { const y = pos[(f * k.verts + v) * 3 + 1] * index.unit_m; low = Math.min(low, y); high = Math.max(high, y); }
       expect(Math.abs(low)).toBeLessThan(0.03);
-      expect(high).toBeGreaterThan(k.height_m * 0.9);
+      expect(high).toBeGreaterThan(k.height_m * (!k.beast && f >= frames - index.frames ? 0.6 : 0.9));      // the last clip stoops
       expect(high).toBeLessThan(k.height_m * (k.beast ? 1.12 : 1.06));
     }
     for (const [at, n] of [[k.tri, k.near], [k.far_tri, k.far]]) expect(Math.max(...new Uint16Array(bin, at, n * 3))).toBeLessThan(k.verts);
@@ -70,7 +70,9 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
   });
   it('has knots of people that do different things, and walkers who go together', () => {
     expect(walks.acts).toHaveLength(walks.stands.length / 3);
-    expect(new Set(walks.acts).size).toBe(index.clips - index.walks);
+    // stooping came last: a town whose walks were made before it has the five others
+    expect(new Set(walks.acts).size).toBeGreaterThanOrEqual(index.clips - index.walks - 1);
+    expect(Math.max(...walks.acts)).toBeLessThan(index.clips - index.walks);
     let together = 0, all = 0;       // somebody else within two steps, beside them or, in a narrow lane, behind
     for (const { n, f } of [...walks.walks, ...walks.decks]) {
       expect(f).toHaveLength(n * 2);
