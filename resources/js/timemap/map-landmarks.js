@@ -455,6 +455,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // ?oneThread: without them, to compare.
   const crewOf = () => (streetTest && typeof Worker !== 'undefined' && !/[?&]oneThread\b/.test(location.search) ? crew() : null);
   const builders = crewOf(), painters = crewOf();
+  let ended = false;   // the map is being taken down
   const filesOf = (c) => ({ plan: new URL(c.plan || c.street_m0, location.href).href, water: c.water ? new URL(c.water, location.href).href : null });
   const layStreet = (c, st) => {
     st.removeGround ??= addStreetGround(map, st.data, beforeId, { work: painters?.works() ? (what, args) => painters.ask('ground', { ...filesOf(c), what, args }) : null, city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
@@ -665,7 +666,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const t0 = performance.now();
     askTown(builders, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
       (made) => { st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
-      (e) => { console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
+      (e) => { if (ended) return; console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
   };
   const startSteps = (st, made = null) => {
     st.asked = false;
@@ -1256,7 +1257,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     },
     destroy() {
       endLevel?.();
-      builders?.stop(); painters?.stop();
+      ended = true; builders?.stop(); painters?.stop();
       map.off('click', onClick);
       map.off('movestart', onTouch);
       map.off('mousemove', onMove);
