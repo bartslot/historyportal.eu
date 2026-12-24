@@ -210,7 +210,9 @@ export async function addShips(group, ships, levelAt = () => 0) {
     built.push(placeShip(shape, s.model, local(s.at), Math.max(0, ...levels) - baseElevation, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig }));
   }
   if (!built.length) return null;
-  const mesh = new THREE.Mesh(packHouses(built), createWashMaterial(uniforms));
+  // no masonry on them: sails showed the town's stone courses and bare patches (the same shader, so nothing more to build)
+  const none = () => ({ value: new THREE.Vector4(0, 0, 0, 0) });   // (its own start is 0, 0, 0, 1)
+  const mesh = new THREE.Mesh(packHouses(built), createWashMaterial({ ...uniforms, uDetail: none(), uCourse: none(), uPutlog: { value: 0 } }));
   mesh.name = 'ships';
   const segs = built.flatMap((h) => h.edges.map((e) => [e[0], e[1], e[2], e[3], e[4], e[5], INK_WEIGHTS[e[6]] ?? 0.4])).flat();
   const ink = createInkMesh(Float32Array.from(segs), uniforms);

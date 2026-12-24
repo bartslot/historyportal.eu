@@ -481,12 +481,12 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3247549,
-     33.3391252
+     44.3248376,
+     33.3390495
     ],
     "zoom": 19.07,
     "pitch": 79,
-    "bearing": 50,
+    "bearing": 53,
     "fov": 54
    },
    "city": "baghdad"
@@ -3696,12 +3696,12 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3247549,
-     33.3391252
+     44.3248376,
+     33.3390495
     ],
     "zoom": 19.07,
     "pitch": 79,
-    "bearing": 50,
+    "bearing": 53,
     "fov": 54
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",

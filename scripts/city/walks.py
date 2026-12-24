@@ -286,6 +286,13 @@ def part(city, number, west_, north_, east_, south_, crowd):
         placed.append((*turned(x, z, way, 0, (front - back) / 2), math.hypot(hw, (front + back) / 2)))
         pen.polygon([((p - x0) / CELL, (q - z0) / CELL) for p, q in (turned(x, z, way, a, b) for a, b in ((-hw, -back), (hw, -back), (hw, front), (-hw, front)))], fill=0)
     def apart(x, z, r): return all(math.dist((x, z), p[:2]) > r + p[2] for p in placed)
+    # nobody sells where people come off a bridge
+    mouths = []
+    for m in plan['landmarks']:
+        turn, (cx, cz) = math.radians(m.get('bearing', 0)), local(m['center'])
+        for o in m.get('parts') or []:
+            if o['t'] == 'bridge' and o['w'] >= 5:
+                mouths += [(cx + math.sin(turn) * a + math.cos(turn) * b, cz - math.cos(turn) * a + math.sin(turn) * b, o['w'] / 2 + 7) for a, b in ((o['a0'], o['b0']), (o['a1'], o['b1']))]
     n, tries, rows, put_, stood = 0, 0, [], [], []
     while n < stalls * crowd and tries < 60000:
         tries += 1
@@ -301,6 +308,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if way is None:
                 if not any(q.contains(Point(p)) for q in squares) or not free(x, z, 3.5): continue
                 way = rnd.randrange(4) * math.pi / 2 + rnd.uniform(-0.2, 0.2)
+        if any(math.dist((x, z), q[:2]) < q[2] for q in mouths): continue
         near_ = any(math.dist((x, z), q) < 45 for q in first_look)      # the street the class looks into has its sellers, and is a tight squeeze
         # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
         square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
