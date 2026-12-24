@@ -169,6 +169,10 @@ groups += [(b_, wide / 2 - s_) for b_, s_ in ((52, 34), (70, 42), (94, 33), (118
 for k, (a, b) in enumerate(groups):
     for j in range(5):
         stall(61 + k * 5 + j, a0 + a + C.rng2.gauss(0, 6.5), mid + b + C.rng2.gauss(0, 7.5))
+EA, EB = a0 + 222, bw - 40                             # where the start view stands: a street of tents from there to the mosque
+for i in range(9):
+    for s in (-1, 1):
+        stall(200 + i * 2 + (s > 0), EA + 17 + i * 9.5 + C.rng2.uniform(-1.5, 1.5) + (4 if s > 0 else 0), EB - i * 2.6 + s * (8.5 + C.rng2.uniform(0, 2.2)))
 for a in (a0 + 42, a1 - 42):
     for s in (-1, 1):
         C.mark(f'Polo goal {a > a0 + 99} {s}', at(a, mid + s * 3.7), B, [dict(t='cyl', r=0.75, r1=0.6, n=8, y0=0, y1=3.2, c=PALE)], 3.2, c=PALE, on='low')
@@ -177,7 +181,8 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2, mid), B, [dict(t='box', la=1.6, lb=1.6, y0=0, y1=0.5, c=PALE), dict(t='cyl', r=0.24, r1=0.14, n=8, y0=0.5, y1=7.6, c='#a97f55'), dict(t='cyl', r=0.14, r1=0.34, n=8, y0=7.6, y1=8.1, c='#d9a63c')], 8, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='hero')   # low beside the water channel and its planes, with the market on the left, to the mosque
+C.eye(at(EA, EB), 8, B - 4, pitch=79, fov=50, name='hero')   # down a street of tents to the mosque, the palace gate and the Lotfollah dome on either side
+C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='channel')   # low beside the water channel and its planes
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)
 C.sign('isfahan-shah-mosque', 'The Shah Mosque', mc, MB, sh, 130, 1630, None, c=MUD, tall=1.4)

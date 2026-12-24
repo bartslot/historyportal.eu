@@ -224,6 +224,11 @@ uniform vec3 uPale;
 uniform vec3 uWhite;
 uniform vec3 uLine;
 uniform vec3 uFar;
+uniform vec4 uClear;   // where the town keeps its sky open: compass degrees and how far to either side (0: nowhere), twice
+bool openSky(float x, float w) {
+  vec2 off = abs(mod(x - uClear.xz + 180.0, 360.0) - 180.0);
+  return (uClear.y > 0.0 && off.x < uClear.y + w) || (uClear.w > 0.0 && off.y < uClear.w + w);
+}
 varying vec2 vNdc;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -255,6 +260,7 @@ float clouds(vec2 q, out float lit, out float foot) {
       float W = k == 0 ? 8.0 + 15.0 * r2 : 7.0 + 9.0 * r2, H = k == 0 ? 2.2 + 3.8 * r3 * (0.5 + 0.5 * r2) : 0.7 + 0.8 * r3;
       W = min(W, H * (k == 0 ? 4.4 : 9.0));      // no wider than its billows reach each other: no row of loose puffs
       float x0 = (c + 0.25 + 0.5 * r4) * wide, y0 = k == 0 ? 1.5 + 2.8 * hash2(vec2(id, 71.0)) : 9.0 + 7.0 * r3, crest = 0.3 + 0.4 * hash2(vec2(id, 83.0));
+      if (openSky(x0, W * 0.5)) continue;   // behind a lighthouse or a dome the sky stays blue: white on white it was lost
       if (abs(q.x - x0) > W * 0.5 + H + 1.0 || q.y > y0 + H * 1.5 + 1.0 || q.y < y0 - 1.0) continue;
       for (int j = 0; j < 9; j++) {
         float jf = float(j), h = hash2(vec2(id, 100.0 + jf)), g = hash2(vec2(id, 130.0 + jf)), u = (jf + 0.5 + 0.7 * (h - 0.5)) / 9.0;
@@ -344,12 +350,14 @@ export function createClouds() {
     uWhite: { value: new THREE.Color(CLOUD_WHITE) },
     uFar: { value: new THREE.Color(SKY_HORIZON) },
     uLine: { value: new THREE.Color(CLOUD_LINE) },
+    uClear: { value: new THREE.Vector4() },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthTest: true, depthWrite: false }));
   mesh.frustumCulled = false;
   mesh.renderOrder = -11;
   mesh.name = 'clouds';
   mesh.userData.uniforms = uniforms;
+  mesh.userData.paint = (hills) => uniforms.uClear.value.set(...[...(hills?.open ?? []), 0, 0, 0, 0].slice(0, 4));
   return mesh;
 }
 

@@ -13,6 +13,7 @@
 //   frame                {c, share}: timber framing on the upper floors; beams: near, each timber a beam of its own
 //   roof.verge           metres a gable's roof stands out over the street
 //   hills                {near, far}: the washes of the hills on the horizon, whose heights are the real ones (skyline.js); foot: their foot, for a town that looks out over the sea; trees 0..1: how wooded; low: what stands along the edge of a plain, 'palms' | 'copses' | 'shore'; haze: what the far ground pales into (the sea's colour by the sea)
+//                        open: [degrees, to either side, ...]: no cloud there, so a lighthouse or a dome stands against the blue
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //                        [shutters: {c, share}] two board leaves folded back beside each window
 //   loggia               {shape, w, h, frame}: the lights of the best room's window (extras.loggia: which houses have one)
@@ -104,7 +105,7 @@ export const STYLES = {
     court: { share: 0.5, min: 170, floor: '#f4e7c9', tree: 0.5 },
     extras: { balcony: 0.12, mat: 0.2 },
     far: { dense: 0.75, roof: 'flat', walls: ['#fdf4df', '#f7e8c8'], roofs: ['#f7ead0', '#e79a72'] },
-    hills: { near: '#cfe1e0', far: '#dbe8e6', foot: '#cfe1e0', haze: '#bdd9dc' },
+    hills: { near: '#cfe1e0', far: '#dbe8e6', foot: '#cfe1e0', haze: '#bdd9dc', open: [33.6, 6, 319, 5] },
     ground: { fields: 0, grass: 0.4, slabs: true, rows: 22, paving: '#fdf6e6', worn: '#fffbf1', dirt: '#f0dfb8', garden: '#cfdcaa', yard: '#efe0bc' },
     clear: 4,
     banks: { beach: 9, green: 0.25, sand: '#f2dfb4' },
@@ -152,7 +153,7 @@ export const STYLES = {
     court: { share: 0.95, min: 85, floor: '#f6e8ca', tree: 0.75, open: [0.46, 0.6] },
     extras: { mat: 0.15, windcatch: 0.05, dome: 0.03, pots: 0.4, beams: 0.35 },
     far: { dense: 0.6, roof: 'flat', walls: ['#f5dfb8', '#efd0a0'], roofs: ['#f7e9cb', '#f3e2bf'] },
-    hills: { near: '#c9d0a2', far: '#ddd8c2', low: 'palms' },
+    hills: { near: '#c9d0a2', far: '#ddd8c2', low: 'palms', open: [54.5, 5] },
     ground: { fields: 0.5, earth: true, paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba' },
     banks: { beach: 4, green: 0.7, grass: '#bfcb86', sand: '#ecd3a4' },
     water: '#8fbdb6', wash: { lift: 0.2, sat: 1.15 },
@@ -182,7 +183,7 @@ export const STYLES = {
     court: { share: 0.9, min: 100, floor: '#efdcb6', tree: 0.7, pool: '#9cc7cf' },
     extras: { dome: 0.75, badgir: 0.06, loggia: 0.25 },
     far: { dense: 0.55, roof: 'flat', domes: true, walls: ['#efd3a4', '#e4c08b'], roofs: ['#ecd4a7', '#e7cb99'] },
-    hills: { near: '#d9c6a6', far: '#d8d3cf', haze: '#ecdfc6' }, clear: 1.8,
+    hills: { near: '#d9c6a6', far: '#d8d3cf', haze: '#ecdfc6', open: [166, 8] }, clear: 1.8,
     ground: { fields: 0.15, earth: true, paving: '#f2dfba', worn: '#f8ebcf', dirt: '#e8d0a0', garden: '#bfd298', yard: '#e7cf9f' },
     banks: { kind: 'quay', stone: '#efe0c2', inland: 3 },
     trees: { plane: 6, poplar: 5, cypress: 2 },
@@ -214,7 +215,7 @@ export const STYLES = {
     court: { share: 0.3, min: 300, floor: '#efe0c0', tree: 0.3 },
     extras: { tower: 0.06, loggia: 0.2, stack: 0.4 },
     far: { dense: 0.4, roof: 'tile', walls: ['#f0d39d', '#e9c78c'], roofs: ['#f0ae83', '#f3b78d'] },
-    hills: { near: '#bfcdb0', far: '#cddcd6', trees: 0.8 },
+    hills: { near: '#bfcdb0', far: '#cddcd6', trees: 0.8, open: [48, 11] },
     ground: { fields: 0.65, slabs: true, rows: 22, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
     // the right bank walled along the lungarni, the left not (docs/city-plans.md, banks)
     banks: { beach: 5, green: 0.75, grass: '#bccb8c', sand: '#ead8b4', stone: '#ead3a6', deck: 5, inland: 5, smooth: 16, walls: [{ line: [[11.2607, 43.7660], [11.25885, 43.76685], [11.25345, 43.76844], [11.2511, 43.76955], [11.24795, 43.77045], [11.2465, 43.7710]], r: 48 }] },

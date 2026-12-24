@@ -2517,13 +2517,13 @@
  },
  "view": {
   "center": [
-   29.9001919,
-   31.1991963
+   29.8826911,
+   31.2102362
   ],
-  "zoom": 19.51,
-  "pitch": 79.8,
-  "bearing": 326.2,
-  "fov": 32
+  "zoom": 19.79,
+  "pitch": 79.5,
+  "bearing": 32,
+  "fov": 54
  },
  "signs": [
   {
@@ -2783,13 +2783,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.9001919,
-     31.1991963
+     29.8826911,
+     31.2102362
     ],
-    "zoom": 19.51,
-    "pitch": 79.8,
-    "bearing": 326.2,
-    "fov": 32
+    "zoom": 19.79,
+    "pitch": 79.5,
+    "bearing": 32,
+    "fov": 54
    }
   }
  ],
@@ -2857,6 +2857,51 @@
     31.2061587
    ],
    "bearing": 330
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    29.8829415,
+    31.2105847
+   ],
+   "bearing": 70,
+   "size": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rig": "bare",
+   "dry": true
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    29.8831305,
+    31.211055
+   ],
+   "bearing": 52,
+   "size": [
+    0.62,
+    0.62,
+    0.62
+   ],
+   "rig": "bare",
+   "dry": true
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    29.8833301,
+    31.2113986
+   ],
+   "bearing": 78,
+   "size": [
+    0.7,
+    0.7,
+    0.7
+   ],
+   "rig": "bare",
+   "dry": true
   }
  ],
  "stands": [

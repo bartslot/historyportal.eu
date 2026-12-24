@@ -46,7 +46,7 @@ col = [dict(t='box', la=16 - 1.7 * k, lb=16 - 1.7 * k, y0=0.6 * k, y1=0.6 * k + 
 col += [dict(t='box', la=7, lb=7, y0=3, y1=8.5), dict(t='box', la=7.8, lb=7.8, y0=8.5, y1=9.2), dict(t='cyl', r=2.9, n=10, y0=9.2, y1=10), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=10, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
 jx, jy = C.m(28.97868, 41.00798)
 # the emperor on his horse, in bronze: the free models Rome's statues use (statues/build_statues.py)
-col += [dict(t='model', m='horse', a=0, b=0, y0=35.5, k=2.8, turn=0, c='#c9a36b'), dict(t='model', m='rider', a=-0.34, b=0, y0=39.62, k=2.8, turn=0, c='#c9a36b')]
+col += [dict(t='model', m='horse', a=0, b=0, y0=35.5, k=2.8, turn=0, c='#94713c'), dict(t='model', m='rider', a=-0.34, b=0, y0=39.62, k=2.8, turn=0, c='#94713c')]
 C.mark("Justinian's column", (jx, jy), 105, col, 42, c=PALE, on='low')
 MX, MY = C.m(28.97797, 41.00808)
 mil = [dict(t='arch', a0=-8.3, b0=q * 7.1, a1=8.3, b1=q * 7.1, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for q in (-1, 1)]

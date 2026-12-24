@@ -111,9 +111,10 @@ export const HAND_VERT_MAIN = /* glsl */`
     // how much of a stroke is lost, and how deep: the interior most, the outline least (it only thins)
     // round 2: seldom, and as a pen lifted for a moment, not a fade: with two strokes in three losing a stretch a wall's
     // edges read as a dotted line (Cairo)
-    float chance = level * lit * (inner * 0.1 + crease * 0.14 + sil * 0.08) + upright * (inner * 0.06 + crease * 0.08);
+    // round 16 (Astra, four towns: "too evenly finished"): twice as often and a longer lift, still one lift to a stroke
+    float chance = level * lit * (inner * 0.2 + crease * 0.24 + sil * 0.12) + upright * (inner * 0.08 + crease * 0.12);
     float on = (joints > 0.5 ? 0.0 : 1.0) * step(r6 * 0.999, chance) * step(70.0, len) * uInkHand.z;
-    vHandLost = vec3(0.3 + 0.4 * r5, on * mix(0.02, 0.06, r4), on);
+    vHandLost = vec3(0.3 + 0.4 * r5, on * mix(0.03, 0.10, r4), on);
   }
 `;
 

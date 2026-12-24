@@ -127,13 +127,15 @@ C.add(ext, kind='extent')
 ahead = lambda f, r: (P0[0] - math.sin(math.radians(pb)) * (66 - f) + math.cos(math.radians(pb)) * r, P0[1] - math.cos(math.radians(pb)) * (66 - f) - math.sin(math.radians(pb)) * r)
 C.block(Polygon([ahead(*q) for q in ((6, -46), (6, 46), (62, 60), (62, -60))]), floors_min=2, floors_max=2, shops=True, plain=True)     # a tall one by the eye was a plain wall across a third of the picture
 C.block(Point(P0).buffer(46), floors_min=2, floors_max=2, shops=True)     # low at the bridge's foot: the river shows on both sides
+C.block(LineString([(market[0] + 24, market[1] + 18), (dx - 20, dy - 40)]).buffer(34), floors_min=2, floors_max=2, shops=True)     # low between the Old Market and the cathedral, so the dome stands over them
 C.block(LineString([(pm[0], pm[1] - 200), pm, C.m(11.25390, 43.76935), C.m(11.25440, 43.77270)]).buffer(34), floors_min=3, floors_max=5, shops=True)
 C.block(ext, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.22, 1.14, 0.5]
 C.trees = dict(cypress=5, olive=4, broadleaf=1)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] - 60, pm[1] + 22), 295), ((pm[0] + 70, pm[1] - 40), 300), ((pm[0] - 140, pm[1] + 60), 120))]
 b0 = math.radians(pb)
-C.eye(ahead(0, -2), 27, pb - 0.5, pitch=80, fov=48, name='hero')   # over the street, down the bridge, to the dome
+C.eye((market[0] - 27, market[1] - 19), 16, 45, pitch=79.8, fov=60, name='hero')   # over the Old Market, with the dome and the bell tower over its houses
+C.eye(ahead(0, -2), 27, pb - 0.5, pitch=80, fov=48, name='bridge')   # over the street, down the bridge, to the dome
 C.view((10, 60), None, bearing=20, zoom=16.3, pitch=60)
 C.sign('florence-duomo', 'The dome of Florence', (dx - 6, dy), DB, duo, 153, 1471, None, c=WHITE, tall=1.0)
 C.stands = (1471, 1560)

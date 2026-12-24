@@ -20,6 +20,19 @@ C.source = dict(basis='surveys of 1866, descriptions, finds', certain='the Pharo
 STONE, PALE, WARM, TILE = '#fbf0d9', '#fffaf0', '#f3e0ba', '#e79a72'
 sea = unary_union([p for p in polys(C.osm_water()) if p.area > 90000])
 neck = Polygon([C.m(*p) for p in ((29.8835, 31.1930), (29.8905, 31.1965), (29.9005, 31.2005), (29.9030, 31.2030), (29.8925, 31.2100), (29.8868, 31.2098), (29.8790, 31.2050), (29.8700, 31.2012), (29.8740, 31.1960))])
+def lapped(ring, amp=13, wave=95):
+    """The edge as water lays it: this water lies over the town of today, and its ruled edge crossed the whole harbour."""
+    L, n = ring.length, max(8, round(ring.length / 14))
+    out = []
+    for i in range(n):
+        s, p, q = L * i / n, ring.interpolate(L * i / n), ring.interpolate((L * i / n + 1) % L)
+        k = amp * (math.sin(s * 2 * math.pi / wave) + 0.6 * math.sin(s * 2 * math.pi / (wave * 0.43) + 1.7) + 0.7 * math.sin(s * 2 * math.pi / (wave * 2.7)))
+        d = math.dist((p.x, p.y), (q.x, q.y)) or 1
+        out.append((p.x + (q.y - p.y) / d * k, p.y - (q.x - p.x) / d * k))
+    return Polygon(out).buffer(0)
+
+
+neck = neck.union(lapped(neck.buffer(40).exterior).intersection(sea)).buffer(0)
 D = 65.25
 h0, h1 = C.m(29.8915, 31.1955), C.m(29.8806, 31.2075)
 dyke = LineString([h0, h1]).buffer(17, cap_style=2)
@@ -87,9 +100,17 @@ C.block(LineString([at(-8, 0), at(-720, 0)]).buffer(40), floors_min=2, floors_ma
 C.block(town, floors_min=1, floors_max=3, shops=False)
 # the village on the island and the causeway to it
 isle = max((p for p in polys(C.frame.difference(C.sea)) if p.distance(Point(F)) < 60 or p.contains(Point(F))), key=lambda p: p.area)
-C.street([h0, h1], 'main', 14)
+C.street([h0, h1], 'main', 25)
 for s in (-1, 1):
-    C.wall_line('Causeway parapet', LineString([h0, h1]).parallel_offset(14, 'left' if s < 0 else 'right'), 3, 2, None, None, seg=260, c=PALE)
+    C.wall_line(f'Causeway parapet {(s + 3) // 2}', LineString([h0, h1]).parallel_offset(14, 'left' if s < 0 else 'right'), 3, 2, None, None, seg=260, c=PALE)
+# "a few seamen live near the tower" (Strabo 17.1.6): low houses along the shore of the island, their boats on the beach
+V = lambda x, y: (F[0] + x, F[1] + y)
+shore = [h1, V(-390, -560), V(-322, -480), V(-262, -372), V(-212, -262), V(-160, -176), V(-96, -112)]
+C.street(shore, 'street', 7)
+hamlet = LineString(shore[1:-1]).buffer(62).difference(C.sea.buffer(24)).difference(Point(F).buffer(125)).buffer(0)
+C.quarters(hamlet, 2600, w=3.2, tilt=14, dead_ends=0.3)
+C.add(hamlet, kind='extent')
+C.block(hamlet, floors_min=1, floors_max=1, shops=False)
 C.row([at(-13, b) for b in (-320, -10)], 26, 'palm', 12, 2)
 C.row([at(-13, b) for b in (14, 320)], 26, 'palm', 12, 2)
 C.garden(Polygon([at(CAN - 30, 60), at(CAN - 30, 118), at(CAN - 118, 118), at(CAN - 118, 60)]).buffer(-6), 'garden of the gymnasium')
@@ -97,8 +118,10 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
-C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='hero')   # over the harbour street, with the Pharos across the water
-C.eye((h0[0] + 0.68 * (h1[0] - h0[0]), h0[1] + 0.68 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
+C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-250, -388, 64, [0.85] * 3, 'bare'), (-247, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
+C.eye(V(-279, -437), 9.5, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
+C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
+C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
 C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104 and p.get('c') != ROCK], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
 C.stands = (20, 365)
