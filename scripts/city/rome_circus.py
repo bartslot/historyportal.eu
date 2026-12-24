@@ -256,8 +256,8 @@ def palaces():
                 t = math.pi * k / 6
                 x, y = round(c + 6 * math.cos(t), 2), round(-0.6 + 6 * math.sin(t), 2)
                 P.append(dict(t='cols', a0=x, b0=y, a1=x + 0.01, b1=y, y0=y0, y1=y0 + h, n=1, r=r, c=MARBLE, order=False))
-    P += [box(A0 - 0.5, A1 + 0.5, -6.2, 14.6, 28.9, 30, MARBLE, marks=False), box(A0, A1, -19, -9, 0, 0.7, MARBLE, marks=False), flat(A0 + 0.8, A1 - 0.8, -18.2, -9.8, 0.78, WATER)]
-    add('Septizodium', (9, -7.5), ring_of(A0 - 0.8, A1 + 0.8, -19.2, 14.9), P, 30, o=(928, 2607), bearing=218.0)
+    P += [box(A0 - 0.5, A1 + 0.5, -6.2, 14.6, 28.9, 30, MARBLE, marks=False), box(-10, A1, -19, -9, 0, 0.7, MARBLE, marks=False), flat(-9.2, A1 - 0.8, -18.2, -9.8, 0.78, WATER)]   # (the basin as far as the street bends in)
+    add('Septizodium', (9, -7.5), [(A0 - 0.8, -6.4), (-10.2, -6.4), (-10.2, -19.2), (A1 + 0.8, -19.2), (A1 + 0.8, 14.9), (A0 - 0.8, 14.9)], P, 30, o=(928, 2607), bearing=218.0)
 
     # the south-east side of the hill, where Lanciani draws walls: baths by the stadium, rooms along the terrace's edge, the arches that
     # brought the Aqua Claudia over from the Caelian, stores by the street under the hill. The plan is his, the heights are ours
@@ -373,6 +373,14 @@ def features(ll, back, to_m):
             placed.append((q, 'pine' if rng.random() < 0.55 else 'cypress', round(float(rng.uniform(9, 15)), 1)))
     later = unary_union(added).buffer(2.5)
     placed = [q for q in placed if not later.contains(q[0])]
+    # the sliver of a house left beside the Septizodium, and three trees by the Sacred Way that the blocks of the town beyond the plan
+    # used to stand on: drawn now, they would shift the number, and so the shape, of every tree of the town after them
+    sept = next(p for p in palaces() if p['name'] == 'Septizodium')
+    bare = [Polygon([at(sept['o'], sept['bearing'], a, b) for a, b in ring_of(-46, -40, -2, 4)])]
+    feat(dict(type='Polygon', coordinates=[[ll(*q)[:2] for q in bare[0].exterior.coords]]), kind='bare')
+    for lng, lat in ((12.488237, 41.891412), (12.488181, 41.891442), (12.488163, 41.891765)):
+        d = 0.00002
+        feat(dict(type='Polygon', coordinates=[[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]]), kind='bare')
     for p, s, h in trees:
         feat(dict(type='Point', coordinates=ll(*p)[:2]), kind='tree', after=True, species=s, height_m=float(h))
     for q, s, h in placed:

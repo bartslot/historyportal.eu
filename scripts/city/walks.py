@@ -76,12 +76,12 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if city in PAVED: quays = [[local(p) for p in f['geometry']['coordinates']] for f in sea if f['properties'].get('kind') == 'shore' and f['geometry']['type'] == 'LineString']
         for f in sea:
             if f['properties'].get('kind') != 'land': fill(f['geometry'], 0)
-    for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
     for m in plan.get('tombs', []):   # along the Via Appia
         (x, z), r = local(m['center']), max(m['size']) / 2 + 0.6
         if here((x, z)): pen.ellipse([(x - r - x0) / CELL, (z - r - z0) / CELL, (x + r - x0) / CELL, (z + r - z0) / CELL], fill=0)
     if plan.get('appia'):
         for k in ('street', 'sidewalk'): fill(plan['appia'][k], 1)
+    for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
     if (city, number) in OPEN:   # nothing but the open ground, and not what stands on it
         sheet = Image.new('1', size, 0); pen = ImageDraw.Draw(sheet)
         for o in plan['open_ground']:

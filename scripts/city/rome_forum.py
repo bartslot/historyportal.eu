@@ -212,6 +212,9 @@ def monuments(ll):
         y0, y1 = 7.6 + 27.6 * i / n, 7.6 + 27.6 * (i + 1) / n
         r = (1.85 - 0.19 * i / n) * 1.13
         P.append(dict(t='rope', a0=round(r * math.cos(t0), 2), b0=round(r * math.sin(t0), 2), y0=round(y0, 2), a1=round(r * math.cos(t1), 2), b1=round(r * math.sin(t1), 2), y1=round(y1, 2)))
+    for i in range(6):   # the shaft's sides, drawn: pale on pale it is lost from afar
+        t = math.radians(60 * i + 20)
+        P.append(dict(t='rope', a0=round(1.87 * math.cos(t), 2), b0=round(1.87 * math.sin(t), 2), y0=7.4, a1=round(1.68 * math.cos(t), 2), b1=round(1.68 * math.sin(t), 2), y1=35.6, cls='side'))
     add('Column and libraries of Trajan', FORA_O, FORA_B, P, 16, court=(-12, 12, -12, 12))
 
     # the Basilica Ulpia, its long side to the square, an apse at each end
