@@ -186,7 +186,9 @@ float ribbonOut(vec2 q, float px, float mpp) {
 vec3 ramp(float t, float species) {
   int o = int(species + 0.5) * 4;
   t = clamp(t, 0.0, 1.0) * 3.0;
-  return t < 1.0 ? mix(uRamp[o], uRamp[o + 1], t) : t < 2.0 ? mix(uRamp[o + 1], uRamp[o + 2], t - 1.0) : mix(uRamp[o + 2], uRamp[o + 3], t - 2.0);
+  // each plant its own green: one a little warmer and yellower, the next cooler (round 19)
+  vec3 own = vec3(1.0) + (fract(vPlant * 0.37) - 0.5) * vec3(0.20, 0.04, -0.12);
+  return own * (t < 1.0 ? mix(uRamp[o], uRamp[o + 1], t) : t < 2.0 ? mix(uRamp[o + 1], uRamp[o + 2], t - 1.0) : mix(uRamp[o + 2], uRamp[o + 3], t - 2.0));
 }
 // Hatching in the shade: long loose strokes that rise out of the dark foot of the crown, each as far as its own hand
 // took it. Laid across the plant as seen from where the eye stands (not by the way it looks), so turning the head moves

@@ -119,7 +119,7 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
-C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-261, -401, 14, [0.72] * 3, 'bare'), (-246, -390, 64, [0.85] * 3, 'bare'), (-244, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
+C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-254, -404, 20, [0.72] * 3, 'bare'), (-246, -390, 64, [0.85] * 3, 'bare'), (-244, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
 # their nets hung out to dry on poles
 def net(i, x, y, turn):
     parts = [dict(t='cyl', a=a, r=0.06, r1=0.04, n=5, y0=0, y1=1.6, c='#8a6646', pen='hair') for a in (-2.6, 0, 2.6)] + [dict(t='box', a=0, la=5.4, lb=0.06, y0=1.44, y1=1.5, c='#8a6646', pen='hair', marks=False, noCorner=True)]
@@ -134,6 +134,11 @@ def net(i, x, y, turn):
 
 for i, q in enumerate(((-250, -398, 40), (-256, -366, 24))):
     net(i + 1, *q)
+# a seaman's house with its walled yard, right before the start view (a guess, as all of the hamlet)
+yard = [dict(t='box', a=0, b=0, la=6.4, lb=5.2, y0=0, y1=3.1, c=WARM, win=dict(w=0.5, h=0.6, step=3.1, y=1.7, shape='rect'))]
+yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=3.1, y1=3.5, c=WARM, marks=False) for a, b, la, lb in ((0, 2.45, 6.4, 0.3), (0, -2.45, 6.4, 0.3), (3.05, 0, 0.3, 4.6), (-3.05, 0, 0.3, 4.6))]
+yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=0, y1=1.7, c=PALE) for a, b, la, lb in ((6.2, 2.4, 6, 0.4), (6.2, -2.4, 6, 0.4), (9.0, 0, 0.4, 4.4))]
+C.mark("Seaman's house", V(-267.5, -401.5), 32, yard, 4, c=WARM, on='low')
 C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land

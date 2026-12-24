@@ -114,7 +114,7 @@ export const LEAF_RAMPS = [
   ['#5d6a2f', '#86933f', '#adb658', '#d3d483'],   // plane
   ['#4f6a2e', '#76923e', '#9fb756', '#c8d77e'],   // lime
   ['#4c5527', '#6d7633', '#8f9645', '#b4b563'],   // oak
-  ['#66742f', '#91a043', '#b9c45d', '#dbe08a'],   // poplar, lighter than the cypress
+  ['#5d6a36', '#838f4c', '#a8ae68', '#cfd096'],   // poplar, lighter than the cypress
   ['#5b6650', '#7f8a6e', '#a3ad90', '#c8cfb4'],   // olive, silvery grey-green
   ['#2f4a22', '#4b6a30', '#6e8b42', '#98ac60'],   // orange tree, dark and glossy
   ['#a8461a', '#d06a22', '#ec8f2e', '#f8b85a'],   // oranges

@@ -246,7 +246,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
     if (ends && seeW > 0.0) {
       float sk = vRuv.x < vRuv.y ? 3.0 : 8.0, fx = max(length(vec2(dFdx(alongW), dFdy(alongW))), 1e-5);
       float rag = vnoise(vec2(p.y * 0.9, sk + hK * 20.0)) * 0.7 + vnoise(vec2(p.y * 4.1, sk * 2.0)) * 0.3;
-      float gapPx = clamp(0.11 / mpp, 1.3, 9.0) * (0.25 + 1.5 * rag) * smoothstep(0.42, 0.5, vnoise(vec2(p.y * 0.23 + wB * 40.0, sk)));
+      float gapPx = clamp(0.08 / mpp, 1.3, 4.5) * (0.25 + 1.5 * rag) * smoothstep(0.42, 0.5, vnoise(vec2(p.y * 0.23 + wB * 40.0, sk)));
       dpx = dEnd / fx - gapPx;
       in1 = mix(1.0, smoothstep(-0.6, 0.6, dpx), step(0.5, gapPx));
     }
@@ -265,7 +265,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
       // the pigment settles in the tooth of the sheet
       amt *= 1.0 + 0.9 * smoothstep(0.10, 0.03, mpp) * (vnoise(p * 17.0) - 0.5) + 0.5 * (vnoise(pk * 1.9 + 77.0) - 0.5);
       cW = mix(bare, bare * mix(vec3(1.0), tint1, amt), seeW);
-      cW = mix(cW, mix(paperW, vec3(1.0, 0.975, 0.925), 0.6), seeW * (1.0 - in1) * pale);
+      cW = mix(cW, mix(paperW, vec3(1.0, 0.975, 0.925), 0.25), 0.8 * seeW * (1.0 - in1) * pale);
     }
     float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
     float seeB = seen * in1 * (1.0 - smoothstep(400.0, 1000.0, dist));

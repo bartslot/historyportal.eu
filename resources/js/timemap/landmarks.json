@@ -2518,13 +2518,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6765711,
-     32.6607403
+     51.6766045,
+     32.660827
     ],
-    "zoom": 19.11,
+    "zoom": 19.32,
     "pitch": 79.5,
-    "bearing": 168.0,
-    "fov": 34
+    "bearing": 167.5,
+    "fov": 32
    },
    "city": "isfahan"
   },
@@ -3712,10 +3712,10 @@
     {
      "model": "river-boat",
      "at": [
-      29.8826789,
-      31.2101235
+      29.8827524,
+      31.2100963
      ],
-     "bearing": 14,
+     "bearing": 20,
      "size": [
       0.72,
       0.72,
@@ -4694,13 +4694,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6765711,
-     32.6607403
+     51.6766045,
+     32.660827
     ],
-    "zoom": 19.11,
+    "zoom": 19.32,
     "pitch": 79.5,
-    "bearing": 168.0,
-    "fov": 34
+    "bearing": 167.5,
+    "fov": 32
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
    "level": 1573.6

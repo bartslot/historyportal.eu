@@ -966,7 +966,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const key = `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;   // each shape in sight is a draw call: where trees were sown, one shape does
       const k = Math.max(1, t.height_m || 10) * (thin ? 1.12 : 1);
       const a = i * 2.399963, c = Math.cos(a) * k * (t.slim ?? 1), sn = Math.sin(a) * k * (t.slim ?? 1);
-      place(lists[key], [tx, t.y, tz], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
+      // no two alike (round 19): each a little wider one way than the other, and leaning its own way; never wider where a roof is near
+      const h1 = (i * 0.6180) % 1, h2 = (i * 0.3871 + 0.3) % 1, over = (t.slim ?? 1) < 1 ? 0.16 : 0.3, wx = 0.84 + over * h1, wz = 0.84 + over * h2;
+      place(lists[key], [tx, t.y, tz], [c * wx, 0, sn * wx], [(h1 - 0.5) * 0.12 * k, k, (h2 - 0.5) * 0.12 * k], [-sn * wz, 0, c * wz], WHITE);
     });
     // a few trees at the middle distance join those drawn in full, where there are any: a call less for a few triangles more
     if (sownTown) for (const sp of ['cypress', ...species]) { const full = lists[`${sp}-0-0`], mid = lists[`${sp}-0-1`]; if (full?.length && mid?.length && mid.length <= 14 * RECORD) full.push(...mid.splice(0)); }

@@ -130,7 +130,7 @@ export const STYLES = {
     trees: { palm: 6, sycamore: 4 },
   },
   carthage: {
-    walls: ['#fdf7ea', '#fbf1dd', '#fffbf2', '#f4d998', '#f8ebd0'], wallsRare: ['#efc878', '#f0cfae'], marks: PLASTER, patch: { c: '#e9c48c', share: 0.65 },
+    walls: ['#fdf7ea', '#f2c552', '#fffbf2', '#f6d374', '#f8ebd0'], wallsRare: ['#eebb4e', '#f0cfae'], marks: PLASTER, patch: { c: '#e9c48c', share: 0.65 },
     floorH: 3.0, roof: flat(['#f3e3c6', '#efdab6'], { parapet: [0.5, 1.0], steps: 0.5 }),
     window: { shape: 'rect', w: 0.7, h: 1.05, bay: 3.0, c: '#7d5a45', frame: '#efdfc4', blank: 0.45, ground: 'none' },
     door: { shape: 'rect', w: 1.2, h: 2.3, c: '#8b5b46', frame: '#e7c08f' },

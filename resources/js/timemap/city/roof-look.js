@@ -305,7 +305,9 @@ export const ROOF_FINISH = /* glsl */`
     col = roofCol * mix(vec3(1.0), cool ? vec3(0.88, 0.89, 0.92) : vec3(0.93, 0.86, 0.81), roofShade * unlit * (1.0 - 0.5 * airP));
     // round 18 (Astra: "unpainted paper gaps"): here and there the wash was never laid: a patch of a few metres with a dried edge, the
     // sheet's white in it and the pen's tiles still on it. By where in the world it is; close by only, far off it would be a speckle
-    float bareAt = vnoise(vWorld.xz * 0.27 + 5.3) * 0.74 + vnoise(vWorld.xz * 0.93 + 17.0) * 0.21 + vnoise(vWorld.xz * 3.9) * 0.05 - 0.665;
+    float bareAt = vnoise(vWorld.xz * 0.36 + 5.3) * 0.74 + vnoise(vWorld.xz * 0.93 + 17.0) * 0.21 + vnoise(vWorld.xz * 3.9) * 0.05 - 0.685;
+    // round 19: half the slopes were washed whole, with no patch at all (on every roof they read as weather, as melting snow)
+    bareAt -= 0.3 * step(hash(vec2(floor(fract(dot(normalize(vHint), vec3(3.7, 1.3, 5.1)) * 2.0 + 0.031) * 23.0), 8.0)), 0.5);
     float bareW = max(fwidth(bareAt), 1e-4), bareSee = (1.0 - smoothstep(110.0, 230.0, dist)) * smoothstep(0.35, 0.75, dot(col, vec3(0.5, 0.35, 0.15)) * 1.4);
     col *= 1.0 - 0.10 * bareSee * smoothstep(-0.035, -0.004, bareAt) * (1.0 - smoothstep(-bareW, bareW, bareAt));
     col = mix(col, vec3(0.985, 0.915, 0.80), 0.60 * bareSee * smoothstep(-bareW, bareW, bareAt));
