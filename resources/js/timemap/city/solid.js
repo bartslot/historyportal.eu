@@ -35,7 +35,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [], edges = [];
   const yFoot = groundY - skirt - podium, y0 = yFoot - deep;
   let tris = 0;
-  const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
+  const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null, round = null) => {   // round: (p) => the normal at a corner, for what turns (a dome)
     let n = cross(sub(b, a), sub(c, a));
     let [ua, ub, uc] = uv ?? [null, null, null];
     if (dot(n, hint) < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; }
@@ -49,7 +49,8 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     if (!uv && (mat === MAT.plaster || mat === MAT.stone || mat === MAT.ashlar)) [ua, ub, uc] = wallRuv(a, b, c, n) ?? [null, null, null];   // look/wash: the face's ends
     for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) {
       pos.push(p[0], p[1], p[2]);
-      nor.push(n[0], n[1], n[2]);
+      const q = round ? round(p) : n;
+      nor.push(q[0], q[1], q[2]);
       col.push(k.r, k.g, k.b);
       hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - groundY));
       shd.push(shade);
@@ -58,9 +59,9 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     }
     tris++;
   };
-  const quad = (a, b, c, d, hint, colour, shade = 0, mat = MAT.plaster, uv = mat === MAT.timber ? grainUv(a, b, c) : null) => {
-    tri(a, b, c, hint, colour, shade, mat, uv && [uv[0], uv[1], uv[2]]);
-    tri(a, c, d, hint, colour, shade, mat, uv && [uv[0], uv[2], uv[3]]);
+  const quad = (a, b, c, d, hint, colour, shade = 0, mat = MAT.plaster, uv = mat === MAT.timber ? grainUv(a, b, c) : null, round = null) => {
+    tri(a, b, c, hint, colour, shade, mat, uv && [uv[0], uv[1], uv[2]], round);
+    tri(a, c, d, hint, colour, shade, mat, uv && [uv[0], uv[2], uv[3]], round);
   };
   /** A fan over a convex ring of points. */
   const fan = (ring, hint, colour, shade = 0, mat = MAT.plaster, uvs = null) => {

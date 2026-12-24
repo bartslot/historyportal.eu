@@ -27,6 +27,12 @@ const toLine = (p, line) => {
   return best;
 };
 
+const inside = ([x, z], ring) => {
+  let is = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if ((ring[i][1] > z) !== (ring[j][1] > z) && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) is = !is;
+  return is;
+};
+
 /**
  * Where a town's bank is walled: a question to ask of a point of its shore (local metres).
  * @param {object} [banks] styles.js banks: {kind: 'quay' | 'bank', walls: [{line: [lng, lat][], r}]}: `kind` everywhere, and walls along the lines
@@ -138,7 +144,7 @@ function lists() {
  * The walls along the water: a face, an edge of long stones and `deck` metres of ground behind it, on the shores where walled() says so.
  * Their top is level with the ground a few steps inland, `least` metres over the water or more.
  */
-export function quayRibbon(out, shores, walled, yOf, { deck = 0.7, inland = 4, least = 0.9, most = 6 } = {}) {
+export function quayRibbon(out, shores, walled, yOf, { deck = 0.7, inland = 4, least = 0.9, most = 6, smooth = 3, bridges = [] } = {}) {
   const posts = [];
   for (const line of shores) {
     const n = line.length;
@@ -151,15 +157,16 @@ export function quayRibbon(out, shores, walled, yOf, { deck = 0.7, inland = 4, l
     const on = line.map((p) => walled(p[0], p[1]));
     const water = line.map((p, i) => yOf.water(p[0] - normal[i][0] * 6, p[1] - normal[i][1] * 6));
     let top = line.map((p, i) => Math.min(water[i] + most, Math.max(water[i] + least, yOf.land(p[0] + normal[i][0] * inland, p[1] + normal[i][1] * inland))));
-    for (let k = 0; k < 3; k++) top = top.map((v, i) => (top[Math.max(0, i - 1)] + v * 2 + top[Math.min(n - 1, i + 1)]) / 4);
-    let along = 0, was = null;
+    for (let k = 0; k < smooth; k++) top = top.map((v, i) => (top[Math.max(0, i - 1)] + v * 2 + top[Math.min(n - 1, i + 1)]) / 4);
+    let along = 0, was = null, crossed = false;
     for (let i = 0; i < n; i++) {
       if (i) along += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
       if (!on[i]) { was = null; continue; }
+      const under = bridges.some((b) => inside(line[i], b));   // where a bridge comes ashore its road runs on: no kerb and no grass across it
       const p = line[i], q = normal[i], h = top[i] - water[i], at = (d, y) => [p[0] + q[0] * d, y, p[1] + q[1] * d];
       const row = [out.put(at(0, water[i] - 0.4), [along, -0.4], 1, h), out.put(at(0, top[i]), [along, h], 1, h), out.put(at(-0.12, top[i] + 0.02), [along, 0], 2, h), out.put(at(deck, top[i] + 0.02), [along, deck + 0.12], 2, h)];
-      if (was) { out.quad(was[0], row[0], row[1], was[1]); out.quad(was[2], row[2], row[3], was[3]); }
-      was = row;
+      if (was) { out.quad(was[0], row[0], row[1], was[1]); if (deck < 1 || (!crossed && !under)) out.quad(was[2], row[2], row[3], was[3]); }
+      was = row; crossed = under;
       posts.push({ p, q, water: water[i], top: top[i], along });
     }
   }
@@ -445,7 +452,8 @@ export function* shoreDataSteps(plan, water, local, heightAt, style, ships = [])
   }
   yield;
   const sheet = out.index.splice(0);
-  const posts = quayRibbon(out, f.shores, walled, { water: level, land: at }, banks);
+  const bridges = (plan.landmarks ?? []).filter((l) => l.polygon && l.parts?.some((p) => p.t === 'bridge')).map((l) => l.polygon.map(local));
+  const posts = quayRibbon(out, f.shores, walled, { water: level, land: at }, { ...banks, bridges });
   yield;
   const poles = banks.poles ? mooringPoles(out, posts, f.sd, { ...(banks.poles === true ? {} : banks.poles), ships: ships.map((s) => [...local(s.at), s.bearing ?? 0]) }) : 0;
   return { f: { data: f.data, W: f.W, H: f.H, x0: f.x0, z0: f.z0, texel: f.texel }, poles, pos: new Float32Array(out.pos), uv: new Float32Array(out.uv),

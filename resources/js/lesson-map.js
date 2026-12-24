@@ -8,6 +8,7 @@
  *   const map = renderLessonMap(el, { qid: 'Q12544', year: 900, interactive: true })
  *   map.setYear(1200); map.destroy()
  */
+import { offTheHorizon } from './map/maplibre-compat.js'
 import maplibregl from './maplibre.js'
 import { mapLocale } from './map-locale.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -206,6 +207,7 @@ export function renderLessonMap (el, opts = {}) {
 
   const map = new maplibregl.Map({
     container: el,
+    transformCameraUpdate: offTheHorizon,   // or the page freezes when the view is tilted level
     interactive,
     locale: mapLocale(),
     // MapLibre 6 slices vector tiles past their maxzoom instead of overscaling them, which moves labels.

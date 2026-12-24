@@ -2,7 +2,7 @@
 // the paving that stops at the water, the fields (country.js) and the sown trees (scripts/city/plant.py).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { shoreMeshSteps, shoreFieldSteps, walledAt } from '../shore-mesh.js';
+import { quayRibbon, shoreMeshSteps, shoreFieldSteps, walledAt } from '../shore-mesh.js';
 import { streetFieldSteps, hollow } from '../street-mesh.js';
 import { STYLES } from '../styles.js';
 import { fieldsSteps } from '../country.js';
@@ -59,7 +59,9 @@ describe('the water of the towns', () => {
   });
 
   it('the paving stops at the water', () => {
-    const { plan, water, local } = town('venice');
+    const { plan: real, water, local } = town('venice');
+    // a slab laid out over the Grand Canal: the town's own paving keeps to its quays since round 6
+    const [x, y] = [12.3356, 45.4377], d = 0.00012, plan = { ...real, squares: { type: 'MultiPolygon', coordinates: [...(real.squares.type === 'Polygon' ? [real.squares.coordinates] : real.squares.coordinates), [[[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d], [x - d, y - d]]]] } };
     const [f] = run(shoreFieldSteps(plan, water, local));
     // metres of street out on the canal, read back from the field's patches (32 texels of half a metre)
     const wet = (t) => {
@@ -73,6 +75,14 @@ describe('the water of the towns', () => {
     expect(cut.patches.length).toBeGreaterThan(100);
     expect(wet(cut)).toBe(0);
     expect(wet(run(streetFieldSteps(plan, local, false))[0])).toBeGreaterThan(0);   // what it did before
+  });
+
+  it('a bridge\'s road runs ashore: no edge of stones or grass across it, the wall itself goes on', () => {
+    const lists = () => { const quads = []; let n = 0; const part = []; return { part, quads, put: (p, u, k) => { part.push(k); return n++; }, quad: (...q) => quads.push(part[q[0]]) }; };
+    const line = Object.assign([[0, 0], [4, 0], [8, 0], [12, 0], [16, 0]], { side: 1 }), yOf = { water: () => 0, land: () => 3 };
+    const count = (bridges) => { const out = lists(); quayRibbon(out, [line], () => true, yOf, { deck: 5, bridges }); return [1, 2].map((k) => out.quads.filter((q) => q === k).length); };
+    expect(count([])).toEqual([4, 4]);
+    expect(count([[[5, -9], [11, -9], [11, 9], [5, 9]]])).toEqual([4, 2]);
   });
 });
 

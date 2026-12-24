@@ -36,7 +36,7 @@ export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20, insula: 21 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20, tile: 21, insula: 22 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 // tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
 // round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
 // the pen runs down its silhouette
@@ -219,7 +219,7 @@ void main() {
   if (leaf) fn = normalize(vHint);
   if (abs(vMat - 1.0) < 0.5) fn = normalize(vHint);   // round 4: a slope that dips and rises is still one wash in one light
   bool tomb = vMat > 11.5 && vMat < 13.5;
-  bool roundT = abs(vMat - 13.0) < 0.5;
+  bool roundT = abs(vMat - 13.0) < 0.5 || (abs(vMat - 21.0) < 0.5 && vRuv.x > 188.0);   // and a glazed dome or shaft (tileUv kinds 2, 3)
   if (roundT) fn = normalize(vHint);   // a drum: its stored normals run round it
 
   float d = dot(fn, normalize(uSunDir));
@@ -251,7 +251,7 @@ ${roofField(MAT)}
   #endif
   // round 4, speed: a wall, a roof and a part are each painted whole from vColor at the end (WALL_LOOK_MAIN, ROOF_FINISH,
   // PIECE_LOOK_MAIN), so whatever the shared washes below lay on them is thrown away: some twenty noises a pixel. They skip it
-  bool own = roofOwn || wl || abs(vMat - 2.0) < 0.5 || (vMat > 14.5 && vMat < 18.5) || (vMat > 19.5 && vMat < 20.5) || abs(vMat - 11.0) < 0.5;   // (look6: a garden too: the flat look bleached its beds and paths to one teal sheet)
+  bool own = roofOwn || wl || abs(vMat - 2.0) < 0.5 || (vMat > 14.5 && vMat < 18.5) || (vMat > 19.5 && vMat < 21.5) || abs(vMat - 11.0) < 0.5;   // (look6: a garden too: the flat look bleached its beds and paths to one teal sheet)
   vec3 col = vColor;
   if (!own) col *= 1.0 + ${WASH.toFixed(3)} * drift(vWorld);
 
@@ -334,7 +334,7 @@ ${roofField(MAT)}
     farPen = 0.85 * pe * big;   // laid on after the haze (below): under it the far town's pen faded to nothing   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
-  if (abs(vMat - 21.0) < 0.5) {
+  if (abs(vMat - 22.0) < 0.5) {
     // the insulae round the Circus (far-roofs.js insulaRows): ruv counts bays across and floors up; a window to each, a shop at the foot
     vec2 c = floor(vRuv), f = fract(vRuv) - 0.5, fw = max(fwidth(vRuv), vec2(1e-4));
     float r = fract(sin(dot(c + floor(vWorld.xz / 40.0), vec2(12.9898, 78.233))) * 43758.5453), shop = step(vRuv.y, 1.0);
@@ -347,7 +347,7 @@ ${roofField(MAT)}
   }
 
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || abs(vMat - 21.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
+  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || abs(vMat - 22.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
   // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
   // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the
@@ -596,7 +596,7 @@ ${WALL_LOOK_MAIN}
 ${PIECE_LOOK_MAIN}
 ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the haze proper takes it
   // look5/drawn: glazed blue tiles keep their colour far off (Isfahan's mosque over its square)
-  float glaze = vMat > 2.5 && vMat < 3.5 ? smoothstep(0.03, 0.14, col.b - col.r) : 0.0;
+  float glaze = (vMat > 2.5 && vMat < 3.5) || abs(vMat - 21.0) < 0.5 ? smoothstep(0.03, 0.14, col.b - col.r) : 0.0;
   col = mix(col, uHazeCol, uPaint * 0.32 * airP * (1.0 - 0.75 * glaze));
   // look5/drawn: and from the second row of houses on every wash is let down with water, step by step, so the front of the picture
   // stands out of it (the great stone buildings half as much: they are what the eye is led to)

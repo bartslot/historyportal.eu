@@ -520,7 +520,7 @@ def footprint(parts, at, bearing):
     gs = []
     for p in parts:
         t = p['t']
-        if t in ('box', 'iwan', 'flat', 'stairs'):
+        if t in ('box', 'iwan', 'pishtaq', 'awning', 'flat', 'stairs'):
             tr = math.radians(p.get('turn', 0))
             la, lb = abs(p['la']) / 2, p['lb'] / 2
             g = Polygon([(p.get('a', 0) + i * la * math.cos(tr) - j * lb * math.sin(tr), p.get('b', 0) + i * la * math.sin(tr) + j * lb * math.cos(tr)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
@@ -559,9 +559,9 @@ def shifted(parts, a=0.0, b=0.0, y=0.0):
             for k in ('y', 'y0', 'y1'):
                 if k in q:
                     q[k] = round(q[k] + y, 2)
-        if a and 'a' not in p and p['t'] in ('box', 'iwan', 'cyl', 'dome', 'cone', 'stairs', 'flat'):
+        if a and 'a' not in p and p['t'] in ('box', 'iwan', 'pishtaq', 'cyl', 'dome', 'cone', 'stairs', 'flat'):
             q['a'] = a
-        if b and 'b' not in p and p['t'] in ('box', 'iwan', 'cyl', 'dome', 'cone', 'stairs', 'flat'):
+        if b and 'b' not in p and p['t'] in ('box', 'iwan', 'pishtaq', 'cyl', 'dome', 'cone', 'stairs', 'flat'):
             q['b'] = b
         if 'pts' in q:
             q['pts'] = [[u + a, v + b] for u, v in q['pts']]

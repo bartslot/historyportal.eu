@@ -63,3 +63,19 @@ export const modelMatrix = (lngLat, altitude = 0, globe = true) => {
     x, y, altitude * s, 1,
   ]
 }
+
+/** How near (degrees) the top edge of the screen may come to the horizon: pitch + fov / 2 = 90. */
+export const HORIZON_GAP = 0.05
+/**
+ * MapLibre's guard for `transformCameraUpdate`. With the top edge exactly on the horizon a corner of the screen meets
+ * the ground at infinity, and MapLibre 6 (`getVisibleUnwrappedCoordinates`) counts the copies of the world up to there
+ * for ever: tilting a town down with the mouse, in half degrees, froze the page for good (Mac check 5, 2026-12-24).
+ * The camera steps over that one angle; everything else stays as asked.
+ *
+ * @param {{pitch: number, fov: number}} tr the camera asked for
+ * @returns {{pitch?: number}} what to change of it
+ */
+export const offTheHorizon = ({ pitch, fov }) => {
+  const level = 90 - fov / 2, off = pitch - level
+  return Math.abs(off) < HORIZON_GAP ? { pitch: level + (off > 0 ? HORIZON_GAP : -HORIZON_GAP) } : {}
+}

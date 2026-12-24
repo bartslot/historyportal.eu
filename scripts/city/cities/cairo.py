@@ -97,6 +97,7 @@ K = dict(residential=('street', 3.8), pedestrian=('street', 3.8), living_street=
 C.osm_streets(town.difference(way.buffer(9)), K, min_len=26, gap=9)
 C.quarters(town, 2700, w=3.0, tilt=11, dead_ends=0.4)
 C.add(town, kind='extent')
+C.block(LineString([C.m(31.261543, 30.051234), C.m(31.261554, 30.051130)]).buffer(3), floors_min=2, floors_max=2, shops=True)     # by the start view's eye: over a low roof, not along a bare wall
 C.block(way.buffer(30), floors_min=3, floors_max=4, shops=True)
 C.block(town, floors_min=2, floors_max=4, shops=False)
 C.lot_scale = [1.35, 1.15, 0.5]
@@ -113,7 +114,7 @@ for f, l in ((62, 44), (70, -40), (96, 52), (118, -44), (150, 56)):          # w
         C.tree(gx + a, gy + b, sp, hh)
 h = way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))
 e = way.interpolate(way.project(h) + 62)
-C.eye((e.x + 40 * math.sin(math.radians(17)), e.y + 40 * math.cos(math.radians(17))), 18, 199, pitch=80, fov=46, name='hero')   # low over the street of the two palaces, past its wooden bay windows
+C.eye((e.x + 33 * math.sin(math.radians(17)) - 3 * math.cos(math.radians(17)), e.y + 33 * math.cos(math.radians(17)) + 3 * math.sin(math.radians(17))), 18, 199, pitch=80, fov=46, name='hero')   # low over the street of the two palaces, past its wooden bay windows
 C.view((40, 520), None, bearing=195, zoom=16.4, pitch=62)
 C.sign('cairo-qalawun', "Sultan Qalawun's minaret", (qx, qy), QB, qal, 68, 1285, None, c=STONE, tall=1.1)
 C.stands = (1326, 1420)
