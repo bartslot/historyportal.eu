@@ -162,6 +162,17 @@ export class StoryGameEngine {
   // ── Player hooks ──────────────────────────────────────────────────────────
 
   /**
+   * The editor's Play starts on the scene the teacher selected. When that is a branch option, the
+   * teacher has already said which way to go: take it, so the scene plays instead of the choice.
+   */
+  startAt (scene) {
+    const group = scene?.branch_group != null ? this._groups.get(scene.branch_group) : null
+    const option = group?.options.find(o => o.role === scene.branch_role)
+    if (!option || this._choices[group.id]) return
+    this._choices[group.id] = { role: option.role, label: option.label, optionIndex: option.index }
+  }
+
+  /**
    * Called at the top of _playScene. Returns:
    *   'hold' — engine showed the choice overlay; playback resumes via onAdvanceTo
    *   number — replacement index (skip a non-chosen option)

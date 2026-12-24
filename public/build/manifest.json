@@ -376,7 +376,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-CiB86uvx.js",
+    "file": "assets/index-CFn36aGL.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -491,7 +491,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-DTAtlYFw.js",
+    "file": "assets/lesson-player-CZZDnu8i.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -626,7 +626,7 @@
     ]
   },
   "resources/js/scene/StoryGameEngine.js": {
-    "file": "assets/StoryGameEngine-Byic7zgk.js",
+    "file": "assets/StoryGameEngine-MKknKGKK.js",
     "name": "StoryGameEngine",
     "src": "resources/js/scene/StoryGameEngine.js",
     "isDynamicEntry": true,
