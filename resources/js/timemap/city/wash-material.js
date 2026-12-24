@@ -146,6 +146,8 @@ void main() {
   vRuv = uv2;
 ${PIECE_VERT_MAIN}
   gl_Position = projectionMatrix * viewMatrix * wp;
+  // a painted window lies 5 cm off its wall: from half a kilometre the depth buffer cannot tell the two apart, and a palace lost its windows
+  if (abs(mat - 7.5) < 0.6) gl_Position.z -= 4e-6 * gl_Position.w;
   #ifdef VARIANTS
     if (abs(vid - iVariant) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // not this instance's crown: off screen
   #endif
