@@ -118,7 +118,7 @@ export function bayGeometry(width = 6.7, levels = STOREYS) {
 }
 
 /** Ink weights of the building's edge classes, in the units of palette.js INK_WEIGHTS. */
-const WEIGHT = { rim: INK_WEIGHTS.landmark * 1.5, course: INK_WEIGHTS.landmark, band: 1.0, arch: 1.35, column: 0.9, window: 1.2, seat: 0.7 };
+const WEIGHT = { rim: INK_WEIGHTS.landmark * 1.05, course: INK_WEIGHTS.landmark, band: 1.0, arch: 1.35, column: 0.9, window: 1.2, seat: 0.7 };
 
 /**
  * @param {{length_m?: number, width_m?: number, height_m?: number, bays?: number}} [size]
@@ -136,6 +136,7 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
   const group = new THREE.Group();
   group.name = 'amphitheatre';
 
+  const wob = (k) => { const v = Math.sin(k * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
   // the bays round the oval
   const records = [], segs = [];
   const frames = [];
@@ -157,7 +158,10 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
     for (const [u, v, cls] of edges) {
       const w = (e) => [f.o[0] + f.x[0] * e[0] + f.z[0] * e[2], e[1], f.o[2] + f.x[2] * e[0] + f.z[2] * e[2]];
       const A = w(u), B = w(v);
-      segs.push(A[0], A[1], A[2], B[0], B[1], B[2], WEIGHT[cls] ?? 1);
+      // look5: the crown is no machined edge: the pen presses and lifts along it, bay by bay, and its stones lie a hand off level
+      if (cls === 'rim') { A[1] += 0.5 * (wob(i) - 0.5); B[1] += 0.5 * (wob((i + 1) % n) - 0.5); if (xs < 0) [A[1], B[1]] = [B[1], A[1]]; }
+      const press = cls === 'rim' ? 0.6 + 0.8 * wob(i + 200) : cls === 'course' || cls === 'band' ? 0.72 + 0.5 * wob(i * 3 + Math.round(u[1]) * 17) : 1;
+      segs.push(A[0], A[1], A[2], B[0], B[1], B[2], (WEIGHT[cls] ?? 1) * press);
     }
   }
   const pool = createPiecePool(geometry, material, 'arcade.bay', n);
@@ -202,23 +206,30 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
     prev = cur;
   }
   for (let i = 0; i < n; i++) push(prev[i], prev[(i + 1) % n], [0, ARENA_Y, 0], sand, [0, 1, 0]);
-  const dark = grey(0.5);
+  // the attic's windows, one in every other bay: an upright opening under a lintel, dark with the pen's strokes over it
+  // (MAT.opening), its frame drawn in four loose lines, no two of a size (look5: they were all one square)
+  const openFrom = pos.length / 3, dark = grey(0.42);
   for (let i = 0; i < n; i += 2) {
-    const f = frames[i];
-    const y = levels[3] + (H - levels[3]) * 0.42, s2 = 0.75;
-    const w = (x, yy) => [f.o[0] + f.x[0] * x + f.z[0] * 0.06, yy, f.o[2] + f.x[2] * x + f.z[2] * 0.06];
-    const c = [w(-s2, y), w(s2, y), w(s2, y + 1.7), w(-s2, y + 1.7)];
+    const f = frames[i], r = (k) => wob(i * 7 + k) - 0.5;
+    const y = levels[3] + (H - levels[3]) * (0.40 + 0.03 * r(1)), hw = 0.86 + 0.16 * r(2), h2 = 2.5 + 0.5 * r(3), off = 0.3 * r(4);
+    const w = (x, yy, o = 0.06) => [f.o[0] + f.x[0] * (x + off) + f.z[0] * o, yy, f.o[2] + f.x[2] * (x + off) + f.z[2] * o];
+    const c = [w(-hw, y), w(hw, y), w(hw + 0.06 * r(5), y + h2), w(-hw, y + h2 + 0.12 * r(6))];
     push(c[0], c[1], c[2], dark, f.z);
     push(c[0], c[2], c[3], dark, f.z);
-    for (let k = 0; k < 4; k++) segs.push(...c[k], ...c[(k + 1) % 4], WEIGHT.window);
+    const line = (p, q, k) => segs.push(...p, ...q, k);
+    line(w(-hw - 0.45, y - 0.12, 0.1), w(hw + 0.4, y - 0.05, 0.1), 0.8);                 // the sill, past the opening
+    line(w(-hw - 0.4, y + h2 + 0.1, 0.1), w(hw + 0.5, y + h2 + 0.02, 0.1), 1.3);         // the lintel, the heavier
+    line(w(-hw - 0.35, y + h2 + 0.6, 0.1), w(hw + 0.4, y + h2 + 0.55, 0.1), 0.6);
+    line(w(-hw, y, 0.1), w(-hw, y + h2, 0.1), 0.9); line(w(hw, y, 0.1), w(hw, y + h2, 0.1), 0.6);
   }
+  const openTo = pos.length / 3;
   const g = new THREE.BufferGeometry();
   const count = pos.length / 3;
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   g.setAttribute('height', new THREE.BufferAttribute(new Float32Array(hgt), 1));
-  g.setAttribute('mat', new THREE.BufferAttribute(new Float32Array(count).fill(MAT.stone), 1));
+  g.setAttribute('mat', new THREE.BufferAttribute(new Float32Array(count).fill(MAT.stone).fill(MAT.opening, openFrom, openTo), 1));
   g.setAttribute('ruv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
   const bowl = new THREE.Mesh(g, material);
   bowl.name = 'bowl';

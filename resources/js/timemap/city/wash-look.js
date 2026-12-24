@@ -158,8 +158,12 @@ export const WASH_LOOK_MAIN = /* glsl */`
 // hatching for the shade. No blur anywhere: every edge is a pixel or two wide whatever the distance.
 // Per town in detail-marks.js (DETAIL.wash): how much paper, how many blotches, their colour, the share of houses with bands.
 
+/** look5/drawn: the first wash of a wall as a shape with edges (WALL_LOOK_MAIN); 0 turns it off. */
+export const LOOK5 = { wash: 1 };
+
 /** GLSL: functions, after hash and vnoise, before detailMarks. */
 export const WALL_LOOK_FN = /* glsl */`
+const float LOOK5_WASH = ${LOOK5.wash.toFixed(2)};
 uniform vec4 uWall;       // paper (0..1 how far the wall's colour goes to paper), blotches (0..1), share of houses with string courses, metres per floor
 uniform vec3 uWallTint;   // what a blotch multiplies the wall by
 // A set of slanting pen strokes at p (metres along, up): x how much ink, y a number of the stroke's own (0..1). The strokes stay
@@ -219,7 +223,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
     vec2 kv = vec2(plane * 0.31 + hK * 61.0, (flatTop ? 0.0 : atan(nW.y, nW.x) * 2.3) + hK * 29.0);
     if (facet) kv = vWorld.xz * 0.012 + hK * 61.0;
     float wA = smoothstep(0.2, 0.8, vnoise(kv)), wB = smoothstep(0.2, 0.8, vnoise(kv + 17.3)), wC = smoothstep(0.2, 0.8, vnoise(kv * 1.3 + 41.9));
-    float none = 1.0 - smoothstep(0.14, 0.18, wA), stain = facet ? 0.0 : smoothstep(0.72, 0.76, wA);   // none, or one large stain
+    float none = (1.0 - smoothstep(0.14, 0.18, wA)) * (ends && vRuv.x + vRuv.y > 11.0 ? 0.0 : 1.0), stain = facet ? 0.0 : smoothstep(0.72, 0.76, wA);   // none, or one large stain
     float size = stain > 0.5 ? 0.42 : wB < 0.25 ? 0.7 : wB < 0.55 ? 1.1 : wB < 0.8 ? 1.7 : 2.4;
     // seen at a sharp angle a blotch is only a smear down the wall: there it thins out to paper
     float facing = flatTop ? 1.0 : abs(dot(normalize(uEye - vWorld).xz, nW));
@@ -231,18 +235,50 @@ export const WALL_LOOK_MAIN = /* glsl */`
     float f = blotchField(pk * (flatTop ? 1.0 : size) + wC * 3.0, mpp) + bias * (0.3 + 1.2 * wB) - 0.3 * none * (flatTop ? 0.0 : 1.0) + 0.05 * (wC - 0.35) + 0.025 * stain;
     float fwF = max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
     float thr = mix(0.74, 0.585, uWall.y);
+    // look5/drawn: the first wash of a wall is a shape of its own, laid inside the pen: along some stretches of an edge it stops a
+    // few pixels short and the white of the sheet stays, along the others it runs to the line; its pigment gathered in a thin
+    // rim there, the middle of the wall dried paler, and in a place or two water ran back into it and pushed a torn ring
+    // of pigment out. Each wall has its own strength and hue of it, from bare paper to a full wash
+    float full1 = (1.0 - none) * (0.25 + 0.75 * wC) * (flatTop ? 0.45 : 1.0) * mix(0.35, 1.0, pale);
+    vec3 tint1 = mix(uWallTint, uWallTint * vec3(1.02, 0.94, 1.0), smoothstep(0.35, 0.75, hK));
+    float seeW = LOOK5_WASH * (1.0 - smoothstep(180.0, 420.0, dist));
+    float in1 = 1.0, dpx = 60.0;
+    if (ends && seeW > 0.0) {
+      float sk = vRuv.x < vRuv.y ? 3.0 : 8.0, fx = max(length(vec2(dFdx(alongW), dFdy(alongW))), 1e-5);
+      float rag = vnoise(vec2(p.y * 0.9, sk + hK * 20.0)) * 0.7 + vnoise(vec2(p.y * 4.1, sk * 2.0)) * 0.3;
+      float gapPx = clamp(0.11 / mpp, 1.3, 9.0) * (0.25 + 1.5 * rag) * smoothstep(0.42, 0.5, vnoise(vec2(p.y * 0.23 + wB * 40.0, sk)));
+      dpx = dEnd / fx - gapPx;
+      in1 = mix(1.0, smoothstep(-0.6, 0.6, dpx), step(0.5, gapPx));
+    }
+    float wide = clamp(1.1 / mpp, 12.0, 70.0);
+    float pool1 = 1.0 - smoothstep(0.0, wide, dpx);                                      // more pigment towards the ends
+    float rim1 = (1.0 - smoothstep(0.7, 1.4 + clamp(0.03 / mpp, 0.6, 2.2), dpx)) * step(-0.6, dpx);
+    float amt = full1 * (0.10 + 0.30 * pool1 + 0.42 * rim1);
     vec3 cW = bare;
+    if (seeW > 0.0) {
+      // the water that ran back: crisp torn rings, pale inside
+      float bn = vnoise(pk * 0.21 + 61.0) * 0.72 + vnoise(pk * 1.1 + 13.0) * 0.16;
+      if (mpp < 0.12) bn += 0.09 * (vnoise(pk * 4.3 + 7.0) - 0.5) + 0.035 * (vnoise(pk * 11.0) - 0.5);
+      float fb = max(length(vec2(dFdx(bn), dFdy(bn))), 1e-5), bp = (bn - 0.605) / fb;
+      float back = smoothstep(-0.6, 0.6, bp) * (1.0 - smoothstep(0.1, 0.3, fb)), backRim = back * (1.0 - smoothstep(0.9, 2.6, bp));
+      amt = mix(amt, amt * 0.12, back * seen) + full1 * 0.42 * backRim * seen;
+      // the pigment settles in the tooth of the sheet
+      amt *= 1.0 + 0.9 * smoothstep(0.10, 0.03, mpp) * (vnoise(p * 17.0) - 0.5) + 0.5 * (vnoise(pk * 1.9 + 77.0) - 0.5);
+      cW = mix(bare, bare * mix(vec3(1.0), tint1, amt), seeW);
+      cW = mix(cW, mix(paperW, vec3(1.0, 0.975, 0.925), 0.6), seeW * (1.0 - in1) * pale);
+    }
     float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
-    float seeB = seen * (1.0 - smoothstep(400.0, 1000.0, dist));
+    float seeB = seen * in1 * (1.0 - smoothstep(400.0, 1000.0, dist));
     if (seeB > 0.0 && f > thr - 0.055 - fwF) for (int i = 0; i < 2; i++) {
       float d = f - thr - (i == 0 ? -0.055 : 0.03);
       float gp = d / fwF;                                                              // pixels in from the edge
       float in_ = smoothstep(-0.6, 0.6, gp);
-      float rimP = in_ * (1.0 - smoothstep(0.8, 1.0 + clamp(0.05 / mpp, 1.2, 4.0), gp)) * (1.0 - lost);
+      float rimP = in_ * (1.0 - smoothstep(0.8, 1.0 + clamp(0.05 / mpp, 1.2, 4.0), gp)) * (1.0 - 0.75 * lost);
       float body = in_ * mix(1.0, smoothstep(0.0, 0.09, d), lost) * (0.8 + 0.4 * vnoise(pk * 2.7 + 9.0));
-      vec3 t = i == 0 ? mix(vec3(1.0), uWallTint, 0.32) : mix(vec3(1.0), uWallTint, 0.62);
+      body *= 1.0 - 0.45 * LOOK5_WASH * smoothstep(0.015, 0.085, d);                    // look5: a blotch dries paler in its middle
+      vec3 t = i == 0 ? mix(vec3(1.0), tint1, 0.36) : mix(vec3(1.0), uWallTint, 0.62);
       cW *= mix(vec3(1.0), t, seeB * body);
-      cW *= mix(vec3(1.0), mix(vec3(1.0), uWallTint, 0.55) * 0.965, seeB * rimP * smoothstep(0.35, 0.6, vnoise(pk * 1.1 + 5.0)));
+      cW *= mix(vec3(1.0), mix(vec3(1.0), uWallTint, 0.62) * 0.945, seeB * rimP * smoothstep(0.30, 0.45, vnoise(pk * 1.1 + 5.0)));
     }
     // the damp foot: a low wash with a torn top edge
     if (!flatTop) {

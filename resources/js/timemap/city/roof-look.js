@@ -20,6 +20,7 @@ const f3 = (v) => v.toFixed(3);
 export const roofFn = ({ tileW, course, coverCourse }) => /* glsl */`
 uniform float uPx;
 uniform float uPlainTile;
+const float LOOK5_CALM = 0.7;   // look5/drawn: 0: every tile of a sunlit slope drawn
 const vec2 RF_BARREL = vec2(${f3(tileW)}, ${f3(course)});
 const vec2 RF_PLAIN = vec2(0.34, 0.26);
 const vec3 RF_PEN = vec3(0.060, 0.030, 0.016);
@@ -53,7 +54,7 @@ vec3 rfClay(vec3 c, vec2 id, bool slate) {
 // wx: 0..1 how far a barrel roof has gone over to tiles twice the size. Round 4: the big tile is two small ones each way, their edges
 // on edges of the small ones, so going over is the pen leaving out every second row and column, a little more with each step back,
 // and the tones of four tiles running into one; nothing jumps and a neighbour's roof is never clearly of another size
-vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate, float wx) {
+vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate, float wx, float calm) {
   bool plain = uPlainTile > 0.5;
   vec2 size = (plain ? RF_PLAIN : RF_BARREL) * s;
   vec2 t = m / size, tx = dx / size, ty = dy / size;
@@ -111,19 +112,23 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     }
   }
   float big = smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
+  // look5/drawn: in the calm of a sunlit slope (rfRoof) the brush ran over many tiles at once and the pen set down only the odd
+  // lower end; where the calm stops is decided tile by tile
+  float rest = smoothstep(0.42, 0.58, calm + 0.42 * (hash(id + 81.0) - 0.5));
   vec3 one = rfClay(clay, id + key * 7.0, slate);
   if (wx > 0.0) one = mix(one, rfClay(clay, id2 + key * 7.0 + 31.0, slate), wx);
-  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0)), floor(id * s), key, slate);
+  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0) * (1.0 - 0.72 * rest)), floor(id * s), key, slate);
+  if (!slate) col = mix(col, mix(clay, RF_PAPER, 0.16), 0.55 * rest);
 
   // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
   float up = 1.0 - q.y;
   float under = 1.0 - smoothstep(-0.5, 0.5, (up - (plain ? 0.12 : 0.15) * (0.75 + 0.5 * hash(id + 3.7))) / gA);
   if (wx > 0.0) under = mix(under, 1.0 - smoothstep(-0.5, 0.5, (1.0 - q2.y - 0.15 * (0.75 + 0.5 * hash(id2 + 3.7))) / gA2), wx);
-  col = mix(col, col * (slate ? vec3(0.70, 0.72, 0.78) : vec3(0.80, 0.62, 0.52)), big * 0.8 * under);
+  col = mix(col, col * (slate ? vec3(0.70, 0.72, 0.78) : vec3(0.80, 0.62, 0.52)), big * 0.8 * under * (1.0 - 0.6 * rest));
   if (!plain) {
     float side = smoothstep(-0.5, 0.5, (q.x - 0.24 - 0.12 * (vnoise(vec2(q.y * 2.0 + id.y * 3.0, id.x * 5.0)) - 0.5)) / gx);
     if (wx > 0.0) side = mix(side, smoothstep(-0.5, 0.5, (q2.x - 0.24 - 0.12 * (vnoise(vec2(q2.y * 2.0 + id2.y * 3.0, id2.x * 5.0)) - 0.5)) / (0.5 * gx)), wx);
-    col = mix(col, col * vec3(0.88, 0.76, 0.68), big * 0.75 * side);
+    col = mix(col, col * vec3(0.88, 0.76, 0.68), big * 0.75 * side * (1.0 - 0.8 * rest));
   }
 
   // the pen: the lower ends (the rows) first, the joints between two columns lighter; each line has its own weight and
@@ -133,12 +138,12 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float smallJ = 1.0 - smoothstep(6.0, 15.0, wpx);               // (the joints by their own width: on a squeezed slope they carry the tiles)
   float below = q.y < 0.5 ? id.y : id.y + 1.0;                  // the line at the tile's foot, or the one at its head
   float rowN = vnoise(vec2(t.x * 0.75 + below * 17.0, below * 3.1 + key));
-  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small));
-  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx));
+  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small) - 0.30 * rest);
+  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx)) * (1.0 - 0.3 * rest);
   float arc = rfLine(min(q.y, up) / gA, hwR) * keepR;
   float side2 = q.x < 0.0 ? id.x : id.x + 1.0;
   float colN = vnoise(vec2((t.y + side2 * 11.0) * 0.8, side2 * 2.7 + key));
-  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ));
+  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ) - 0.42 * rest);
   float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
   float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
   arc *= 1.0 - wx * oddR; joint *= 1.0 - wx * oddJ;
@@ -150,7 +155,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     if (h < 0.08) {
       float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
       col = mix(col, RF_PEN, see * 0.7 * rfLine(abs(q.y - cy) / gy, U * 0.4) * step(h < 0.04 ? -0.5 : 0.0, q.x));
-    } else if (!plain && h > 0.45) {
+    } else if (!plain && h > 0.45 && rest < 0.5) {
       float n = 7.0, sy = q.y * n + q.x * 1.6, si = floor(sy);
       float st = rfLine((0.5 - abs(fract(sy) - 0.5)) / (gy * n), U * 0.32) * step(0.27 + 0.10 * hash(id + si), q.x) * step(si, 2.0 + 4.0 * h) * step(q.y, 0.82);
       col = mix(col, RF_PEN, see * 0.55 * st);
@@ -196,9 +201,14 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   if (slate && !plain) return clay;                                // lead (a dome or a spire south of the slate): a wash, no tiles
   float near = smoothstep(3.2, 7.0, px);
   vec3 col = clay;
+  // look5/drawn: where the slope lies in the sun, away from its eave, the drawing rests in large ragged patches; the shaded
+  // slopes, the eaves and the ridges keep their tiles
+  float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
+  float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
+  float calm = LOOK5_CALM * (0.35 + 0.65 * litR) * smoothstep(0.5, 1.8, m.y) * smoothstep(0.36, 0.60, restN);
   if (near > 0.0) {
-    vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx);
-    if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0), wx);
+    vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx, calm);
+    if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0, calm), wx);
     col = mix(col, a, near);
   }
   if (near < 1.0) {

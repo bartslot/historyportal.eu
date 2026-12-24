@@ -681,8 +681,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (wetShade) {
     const layer = (id, source, type, filter, paint) => { map.addLayer({ id, source, type, minzoom: 14.5, filter, paint }, before); ids.push(id); };
     // the wash's dried rim on the water, a hair darker and crisp, then the strokes that break the shade up
-    layer('m0-shadow_edge-wet', 'm0-shadow_edge', 'line', ['==', ['get', 'wet'], 1], { 'line-color': '#4f6a86', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.3], 'line-width': paintEdge(0.2) });
-    layer('m0-water-strokes-dark', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 1], { 'fill-color': WET_SHADE, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.34] });
+    layer('m0-shadow_edge-wet', 'm0-shadow_edge', 'line', ['==', ['get', 'wet'], 1], { 'line-color': '#4f6a86', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.2], 'line-width': paintEdge(0.2) });
+    layer('m0-water-strokes-dark', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 1], { 'fill-color': WET_SHADE, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.22] });
     layer('m0-water-strokes-light', 'm0-water-strokes', 'fill', ['==', ['get', 'dark'], 0], { 'fill-color': opts.waterColour ?? '#8cc0b8', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, 0.85] });
     const lay = (r) => {
       if (gone) return;

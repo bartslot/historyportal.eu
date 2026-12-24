@@ -42,6 +42,14 @@ export function extraSpecies(trees = []) {
 /** How far a tree's crown reaches out, as a share of its height (none of it may stand under a roof). */
 export const CROWN_REACH = { pine: 0.2, cypress: 0.08, palm: 0.2, plane: 0.2, lime: 0.16, oak: 0.22, poplar: 0.06, olive: 0.2, orange: 0.18, fig: 0.26, tamarisk: 0.18 };
 
+/**
+ * How far the drawn crown really reaches (foliage.js, its 95th percentile): about twice CROWN_REACH, so palms and figs grew through
+ * the roofs beside them. Pines and cypresses are left out: a pine's crown stands over the roofs, a cypress is slim.
+ */
+export const DRAWN_REACH = { palm: 0.36, plane: 0.44, lime: 0.31, oak: 0.55, poplar: 0.13, olive: 0.53, orange: 0.48, fig: 0.7, tamarisk: 0.48 };
+/** How wide a tree may grow (1: in full) with so much room to the nearest building; never under 0.45, a thread of a tree. */
+export const slimFor = (species, height, room) => Math.max(0.45, Math.min(1, (room - 0.2) / (height * (DRAWN_REACH[species] ?? 0) || 1)));
+
 const round = (kind) => (seed, level) => roundTreeGeometry(kind, seed, level);
 const MAKERS = {
   pine: pineGeometry, cypress: cypressGeometry, bush: bushGeometry, palm: palmGeometry, poplar: poplarGeometry, tamarisk: tamariskGeometry,

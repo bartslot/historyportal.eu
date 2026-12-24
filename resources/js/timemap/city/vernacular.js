@@ -317,6 +317,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       }
     }
     const cols = Array.from({ length: Math.max(0, bays) }, () => [(rv() - 0.5) * 0.36 * W.bay + shift * 0.3, rv() < (bays > 2 ? 0.13 : 0)]);
+    let bare = 0;   // round 5: windows left out one after another; a long wall never leaves out two (a blank wall read as a box)
+    const fill = w.len > 9 && (W.blank ?? 0) < 0.45;
     for (let f = Math.max(1, from); f < floors; f++) {
       const fk = floorK(f), o = jt * f, y = groundY + f * F + (W.high ? F - W.h - 0.7 : Math.max(0.6, (F - W.h * fk) * 0.52));
       if (y + W.h * fk > wallTop) break;
@@ -334,7 +336,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       for (let b = 0; b < bays; b++) {
         const s0 = 0.35 + ((w.len - 0.7) * (b + 0.5)) / bays, r = rw(), v = rv(), ds = (rv() - 0.5) * 0.1;
         const s = Math.max(W.w * 0.7 + 0.25, Math.min(w.len - W.w * 0.7 - 0.25, s0 + cols[b][0] + ds));
-        if (r < W.blank || cols[b][1] || (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2))) continue;
+        if (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2)) { bare = 0; continue; }
+        if ((r < W.blank || (cols[b][1] && !(fill && b % (bays - 1) === 0))) && !(fill && bare > 0)) { bare++; continue; }
+        bare = 0;
         if (v < 0.09 && !W.high) { paintOpening(S, { ...w, at: (p, q, c = 0) => w.at(p, q, c + o) }, s, y + W.h * 0.42, { shape: 'rect', width: W.w * 0.55, height: W.h * 0.36, colour: W.c, frame: near ? W.frame : null, frameW: 0.08, inked: !!near }); continue; }   // a small one, high up
         win(s, y, o, 1, leaves && v > 0.8, fk);
       }

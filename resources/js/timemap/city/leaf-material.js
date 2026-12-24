@@ -41,7 +41,7 @@ varying float vW;
 varying vec2 vFrom;      // metres from the plant's foot, across the view and up: the paper the crown is painted and hatched on
 varying float vPlant;    // its own part of that paper
 varying float vSty;      // how its row is drawn (LEAF_STYLE)
-varying float vUnit;     // metres to a unit along a ribbon (foliage.js limb: 40 to the plant's height)
+varying float vUnit;     // metres to a unit along a ribbon (foliage.js limb: 40 to the plant's height); of a ring its share of ink
 void main() {
   float sty = uStyle[int(aTone.z + 0.5)];
   vSty = sty;
@@ -68,6 +68,9 @@ void main() {
   // the pen: firm close by, finer on a small far tree
   float pen = uPx * mix(0.45, 1.6, smoothstep(40.0, 420.0, s * (sty > 1.5 ? 4.0 : 1.0) / mpp / uPx));
   if (sty > 1.5 && kind < 3.5) pen *= 0.8;        // a finer line round the leaves of a bush
+  // look5/drawn: and finer still round a leaf only a few pixels wide, or a small far bush closes up into a black blot
+  bool small5 = kind < 0.5 && (sty > 1.5 || aTone.z > 14.5);   // (bushes and the tamarisk; the pines and cypresses keep their line)
+  if (small5) pen *= mix(0.12, 1.0, smoothstep(1.2, 3.4, r / max(mpp * uPx, 1e-4)));
   // Only the clumps on the outline carry ink: one that looks at the eye would draw its own contour inside the crown. It
   // thins away as a clump turns to the eye, so nothing pops. A bush keeps some, as its leaves are drawn one by one.
   if (kind < 0.5) {
@@ -105,6 +108,7 @@ void main() {
   float sun = kind > 3.5 ? 0.3 : dot(n, uSunDir);
   vTone = vec3(aTone.x + 0.16 * (sun - 0.3), aTone.y, aTone.z);
   vPen = pen;
+  if (kind < 0.5) vUnit = small5 ? smoothstep(0.08, 0.42, pen / max(uPx, 1e-4)) : 1.0;      // (a clump's ring: how much of it is ink)
   gl_Position = PV * vec4(p, 1.0);
   vW = gl_Position.w;
 }`;
@@ -232,6 +236,7 @@ void main() {
     float w = vPen * (0.15 + 1.6 * hand) * smoothstep(0.17, 0.28, hand);
     float sd = (length(vQ) - scallop(vQ, seed, vSty)) * R / mpp - w;
     a = clamp(0.5 - sd, 0.0, 1.0) * step(-w - 1.3, sd);          // a ring, not a disc: no dark through the seams of the wash
+    col = mix(ramp(0.3, vTone.z), uInk, vUnit);   // look5: a ring thinner than a pixel is leaf, not ink
   } else if (kind > 3.5 && kind < 4.5) {
     float w = vPen * (0.45 + 0.7 * hand) * mix(0.6, 1.0, smoothstep(1.0, 5.0, R / mpp));
     a = clamp(0.5 - (ribbonOut(vQ, R / mpp, mpp) - (abs(vSty - 5.0) < 0.5 ? max(0.6 * w, 0.5) * smoothstep(0.8, 3.0, R / mpp) : abs(vSty - 6.0) < 0.5 ? 0.6 * w : w)), 0.0, 1.0);

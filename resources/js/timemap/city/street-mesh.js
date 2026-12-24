@@ -315,7 +315,10 @@ void main() {
 
   if (walk) {
     // the raised walk: a row of long kerb stones, their backs lit, then worn slabs in rows along it
-    float d = -kerb, row = d < 0.42 ? 0.0 : 1.0 + floor((d - 0.42) / 0.62);
+    // (look5: a mason's row, not a ruler's: it wanders a hand's breadth every few metres, a slab stands out of it here and there)
+    float d = -kerb;
+    d += smoothstep(0.42, 0.9, d) * (0.30 * (vn(p * 0.42 + 71.0) - 0.5) + 0.13 * (vn(p * 1.9 + 15.0) - 0.5));
+    float row = d < 0.42 ? 0.0 : 1.0 + floor((d - 0.42) / 0.62);
     vec2 q = p + n * d;                              // the nearest point on the kerb: a stone is the same all across its row
     float size = row < 0.5 ? 1.35 : 0.95;
     vec4 s = stonesAlong((q + row * vec2(13.7, 5.1)) / size, vec2(-n.y, n.x));
@@ -399,6 +402,17 @@ void main() {
     #endif
   }
 
+  // look5/drawn: a wash or two over the stones, as the brush ran over them and not stone by stone: thin, warm or cool, each with
+  // the rim it dried to and paler inside, and bare paper left between
+  {
+    vec2 bent = p + 1.4 * vec2(vn(p * 0.5 + 3.0), vn(p * 0.5 + 19.0));
+    for (int k = 0; k < 2; k++) {
+      float g = fbm(bent * (k == 0 ? 0.17 : 0.29) + (k == 0 ? 90.0 : 140.0)) + 0.05 * (vn(p * 3.3) - 0.5), a = max(length(vec2(dFdx(g), dFdy(g))), 1e-5), e = (g - (k == 0 ? 0.545 : 0.60)) / a;
+      float in5 = smoothstep(-0.6, 0.6, e) * (1.0 - smoothstep(0.06, 0.16, a)), rim5 = in5 * (1.0 - smoothstep(0.8, 2.4, e)) * step(0.35, vn(p * 0.6 + 33.0));
+      vec3 t5 = k == 0 ? vec3(0.955, 0.895, 0.80) : vec3(0.93, 0.915, 0.945);
+      col *= mix(vec3(1.0), t5, 0.62 * in5 * (0.85 - 0.5 * smoothstep(0.02, 0.12, g - (k == 0 ? 0.545 : 0.60))) + 0.5 * rim5);
+    }
+  }
   // dirt where the walls meet the ground: a wash torn along its edge, darkest at the wall, and a few flecks of the brush
   float foot = f.w + 0.55 * (fbm(p * 1.1 + 60.0) - 0.5) + 0.16 * (vn(p * 6.0 + 2.0) - 0.5);
   float rim = f.w < 1.99 ? 1.0 : 0.0;

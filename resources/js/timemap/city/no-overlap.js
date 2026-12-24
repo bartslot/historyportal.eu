@@ -197,6 +197,20 @@ export class FootprintIndex {
     return this.near([x, z, x, z]).filter((it) => (!filter || filter(it)) && pointIn(it.ring, x, z));
   }
 
+  /** How far a point stands from the nearest entry, metres: 0 in one, `reach` where none is so near. */
+  clearance(x, z, reach, filter = null) {
+    let d = reach;
+    for (const { ring } of this.near([x, z, x, z], reach).filter((it) => !filter || filter(it))) {
+      if (pointIn(ring, x, z)) return 0;
+      for (let i = 0; i < ring.length; i++) {
+        const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], dx = bx - ax, dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+      }
+    }
+    return d;
+  }
+
   /**
    * The rule at a generator: the first of `candidates` (rings, the wanted one first, then smaller ones) that overlaps
    * nothing placed is placed and returned; null when none fits (the candidate is not built). Entries that rank after
