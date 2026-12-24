@@ -1,7 +1,8 @@
 // The trees of the other cities in the street scene (2026-12-22): fillTrees/applyKit take each tree's species from the
 // plan; Rome, which names only pines and cypresses, draws byte for byte as before (fixtures/rome-trees-baseline.json was
 // recorded from the scene before the species came in; its views again on 2026-12-24, when the Palatine's 66 trees joined:
-// the town's own kept their places and numbers).
+// the town's own kept their places and numbers; and that day once more, when the far town was sown anew: a few trees give way to
+// other blocks of it, far-roofs.js).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

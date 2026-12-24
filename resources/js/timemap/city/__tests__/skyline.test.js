@@ -22,7 +22,7 @@ describe('the skyline', () => {
 
 describe('shadows on the water', () => {
   const m = 1 / 111320, square = (x0, y0, x1, y1) => [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(([x, y]) => [x * m, y * m])];
-  const data = { origin: [0, 0], shadows: { type: 'MultiPolygon', coordinates: [square(-30, 0, -10, 20), square(-10, 0, 40, 20)] },
+  const data = { origin: [0, 0], shadows: { type: 'MultiPolygon', coordinates: [square(-30, 0, -10, 20), square(-10, 0, 40, 20), square(60, -36, 70, -30), square(60, 44, 70, 50)] },   // (the last two: open water round the edge)
     shadow_edge: { type: 'MultiLineString', coordinates: [square(-30, 0, 40, 20)[0]] } };
   const water = { features: [{ properties: { kind: 'area' }, geometry: { type: 'Polygon', coordinates: square(0, -40, 90, 60) } }] };
   it('wobbles the edge on the water and leaves the ground\'s as it is', () => {
