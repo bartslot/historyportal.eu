@@ -25,6 +25,7 @@ import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
 import { pacer } from './city/pace.js';
+import { warmHills } from './city/warm-hills.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -530,6 +531,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   if (!streetTest) map.on('move', onWay);
   if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended
   updateTerrain();
+  const coolHills = streetTest ? warmHills(map, () => !terrainOn && CITIES.some((c) => c.terrain && standsIn(c, year))) : null;
 
   // ── The city's houses (city-fabric.js) ──────────────────────────────────────
   // A pack may carry generated houses. One still marked `preview` (a look test on today's
@@ -1296,6 +1298,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('move', updateTerrain);
       map.off('move', onWay);
       map.off('moveend', arrived);
+      coolHills?.();
       try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}

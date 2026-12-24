@@ -929,6 +929,6 @@ function keepTops(sides, edges, top) {
   if (first + rest.length + tops.length !== end) throw new Error('keepTops: lines lost');
 }
 
-const TIP_M = 0.95;   // how far the tip of an eave may stand out from the corner of its walls, metres
+const TIP_M = 0.6;   // how far the tip of an eave may stand out from the corner of its walls, metres
 
 

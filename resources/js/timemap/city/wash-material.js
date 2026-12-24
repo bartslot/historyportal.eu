@@ -159,6 +159,7 @@ const FRAG = /* glsl */`
 uniform float uMPerW;
 uniform vec2 uHaze;
 uniform float uFade;
+uniform float uFadeFlip;
 uniform vec3 uSunDir;
 uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
@@ -210,7 +211,8 @@ const float POOL_TONE_ROOF = ${PIGMENT_POOL.toneRoof.toFixed(3)};
 const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 ${roofFn({ tileW: TILE_W, course: FIELD_COURSE, coverCourse: TILE_COURSE })}
 void main() {
-  if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
+  float drop = hash(floor(gl_FragCoord.xy));
+  if (uFadeFlip > 0.5 ? drop < 1.0 - uFade : drop >= uFade) discard;   // flipped: the far sign (amphitheatre.js invertFade)
 
   vec3 fn = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (dot(fn, vHint) < 0.0) fn = -fn;
@@ -626,6 +628,7 @@ ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the h
  */
 export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
   uniforms.uWashLook ??= { value: washLookUniform() };
+  uniforms.uFadeFlip ??= { value: 0 };
   const m = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: VERT,

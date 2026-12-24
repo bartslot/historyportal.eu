@@ -265,13 +265,12 @@ export function buildAmphitheatre(size = {}, uniforms = createCityUniforms()) {
 /**
  * The far icon's wash fades out on the pixels the building's wash fades in on: both drop a pixel by the same screen hash
  * and uFade, so with the icon's uFade at s and the building's at 1 - s each pixel of the crossing is one or the other.
+ * One uniform, not a shader of its own: a Mac's graphics chip builds the wash's shader at its first draw (0.75 s), and so the sign
+ * has done that for the building, and the town, before the flight.
  * (The pens keep the same pixels as the wash and also cross by their opacity.)
  */
 export const invertFade = (material) => {
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;', 'if (hash(floor(gl_FragCoord.xy)) < 1.0 - uFade) discard;');
-  };
-  material.customProgramCacheKey = () => 'far-icon-fade';
+  material.uniforms = { ...material.uniforms, uFadeFlip: { value: 1 } };
   return material;
 };
 
