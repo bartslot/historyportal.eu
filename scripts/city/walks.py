@@ -283,7 +283,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         placed.append((*turned(x, z, way, 0, (front - back) / 2), math.hypot(hw, (front + back) / 2)))
         pen.polygon([((p - x0) / CELL, (q - z0) / CELL) for p, q in (turned(x, z, way, a, b) for a, b in ((-hw, -back), (hw, -back), (hw, front), (-hw, front)))], fill=0)
     def apart(x, z, r): return all(math.dist((x, z), p[:2]) > r + p[2] for p in placed)
-    n, tries, rows = 0, 0, []
+    n, tries, rows, put_ = 0, 0, [], []
     while n < stalls * crowd and tries < 60000:
         tries += 1
         # a stall draws the next: they stand in rows along a wall, or on a square
@@ -299,12 +299,16 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 if not any(q.contains(Point(p)) for q in squares) or not free(x, z, 3.5): continue
                 way = rnd.randrange(4) * math.pi / 2 + rnd.uniform(-0.2, 0.2)
         near_ = any(math.dist((x, z), q) < 45 for q in first_look)      # the street the class looks into has its sellers, and is a tight squeeze
+        # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
+        square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
+        if not square and (free(*turned(x, z, way, 0, -1.9), 0.75) or sum(math.dist((x, z), q[:2]) < 30 for q in put_) >= (8 if stalls > 50 else 4)): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
         thing(STALL, x, z, way); taken_by(x, z, way, 1.15, 0.72, 1.15)
         keepers.append((*turned(x, z, way, rnd.uniform(-0.3, 0.3), -0.82), math.degrees(way), rnd.choice((2, 3, 3, 1))))
         for side_ in rnd.sample((-0.75, 0.05, 0.8), rnd.choice((0, 1, 1, 2, 2, 3))): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4))))
         rows.append((x, z, way)); n += 1
+        if not square: put_.append((x, z))
         if rnd.random() < 0.25: rows = []        # the row ends
     kinds = [t[0] for t in trains if t[0] != CART] or [HORSE]
     for k in [CART] * round(carts * crowd) + [rnd.choice(kinds) for _ in range(round(waiting * crowd))]:
