@@ -274,6 +274,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
         forced = None
         court = None
         balcony = None
+        plain = False
         if blocks:
             c = Polygon(lot['ring']).representative_point()
             tag = None
@@ -293,6 +294,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                         sh = props['shops']
                         shops = bool(rng.random() < sh) if isinstance(sh, (int, float)) and not isinstance(sh, bool) else bool(sh)
                     forced = props.get('type')
+                    plain = bool(props.get('plain'))
                     court = props.get('court')
                     break
             if tag:
@@ -314,6 +316,7 @@ def finish_lots(bl, rng, near_main, prefix='B', start=0, blocks=()):
                          floors=floors, roof=roof, shops=shops, front=((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2),
                          shared=[], h=floors * 3.2 + ROOF_H[roof], court=court if kind == 'domus' else None,
                          **({'balcony': balcony} if balcony and kind == 'insula' else {}),
+                         **({'plain': True} if plain else {}),
                          **({'jog': lot['jog']} if lot.get('jog') else {})))
     return lots
 

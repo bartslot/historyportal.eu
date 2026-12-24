@@ -16,7 +16,7 @@ seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Feature
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
   Polygon     landmark  [name, height_m]  a monument drawn separately; no houses, throws a shadow
-  Polygon     block     [floors_min, floors_max, shops, type, court]   overrides the houses whose centre falls inside
+  Polygon     block     [floors_min, floors_max, shops, type, court, plain (no tower: it would stand before a view)]   overrides the houses whose centre falls inside
                                         (court: 'peristyle' gives a domus there a garden court with columns;
                                         merge: true makes the lots inside ONE domus round a court that fills the block;
                                         balcony: 'big' gives an insula one big timber balcony, step 10)
@@ -741,7 +741,7 @@ def main():
         # high up the plan's ground fades into the country instead of ending in a straight edge
         'edge_fade': [dict(key=k, fade=f, geometry=G(poly_only(g, 0.5))) for k, f, g in b['edge_bands'] if not g.is_empty],
         'lots': [dict(id=l['id'], polygon=[proj.ll(p, 7) for p in l['ring']], type=l['type'], floors=l['floors'], roof=l['roof'], **({'shops': True} if l['shops'] else {}),
-                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {}), **({'balcony': l['balcony']} if l.get('balcony') else {}), **({'balcony_at': proj.ll(l['balcony_at'])} if l.get('balcony_at') else {})) for l in b['lots']],
+                      seed=cg.seed_of(l['id']), front=proj.ll(l['front']), shared=l['shared'], **({'tight': l['tight']} if l.get('tight') else {}), **({'pins': l['pins']} if l.get('pins') else {}), **({'plain': True} if l.get('plain') else {}), **({'court': l['court']} if l.get('court') else {}), **({'lower': l['lower']} if l.get('lower') else {}), **({'back': True} if l.get('back') else {}), **({'balcony': l['balcony']} if l.get('balcony') else {}), **({'balcony_at': proj.ll(l['balcony_at'])} if l.get('balcony_at') else {})) for l in b['lots']],
         'shadows': G(cg.split_cells(b['shadow'])),
         'shadow_edge': G(_lines_of(b['shadow'].boundary, 0.2)),
         'wall_shade': b['wall'],

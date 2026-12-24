@@ -216,7 +216,7 @@ export const STYLES = {
     hills: { near: '#bfcdb0', far: '#cddcd6', trees: 0.8 },
     ground: { fields: 0.65, slabs: true, rows: 22, paving: '#efe5d2', worn: '#f8f1e3', dirt: '#e6d5b0', garden: '#c2d2a0', yard: '#e6d6b2' },
     // the right bank walled along the lungarni, the left not (docs/city-plans.md, banks)
-    banks: { beach: 5, green: 0.75, grass: '#bccb8c', sand: '#ead8b4', stone: '#ead3a6', deck: 5, inland: 5, walls: [{ line: [[11.2607, 43.7660], [11.25885, 43.76685], [11.25345, 43.76844], [11.2511, 43.76955], [11.24795, 43.77045], [11.2465, 43.7710]], r: 48 }] },
+    banks: { beach: 5, green: 0.75, grass: '#bccb8c', sand: '#ead8b4', stone: '#ead3a6', deck: 5, inland: 5, smooth: 16, walls: [{ line: [[11.2607, 43.7660], [11.25885, 43.76685], [11.25345, 43.76844], [11.2511, 43.76955], [11.24795, 43.77045], [11.2465, 43.7710]], r: 48 }] },
     water: '#9cc3b8',
     trees: { cypress: 5, olive: 4, broadleaf: 1 },
   },

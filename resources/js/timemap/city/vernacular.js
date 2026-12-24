@@ -42,6 +42,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const courtTree = rand() < (style.court?.tree ?? 0), courtK = (style.court?.open?.[0] ?? 0.34) + rand() * ((style.court?.open?.[1] ?? 0.44) - (style.court?.open?.[0] ?? 0.34));
   const X = {};
   for (const k of ['windcatch', 'badgir', 'funnel', 'stack', 'mashrabiya', 'balcony', 'altana', 'dormer', 'dome', 'mat', 'tower', 'loggia', 'saw', 'beams', 'cistern', 'pots']) X[k] = has(k);
+  if (lot.plain) X.tower = false;   // plan-src `plain`: a tower here would stand before the town's first view
   const doorAt = 0.25 + rand() * 0.5, spot = [rand(), rand(), rand(), rand()], awn = [rand(), rand()], hv = (rand() - 0.5) * 0.7;
   const rw = seeded(((lot.seed ?? 1) ^ 0x3c1d7) >>> 0);     // windows left blank: their own stream
   const rp = seeded(((lot.seed ?? 1) ^ 0x5b2e9) >>> 0);     // the near house's extra pen strokes: theirs, so near and far keep the same windows
