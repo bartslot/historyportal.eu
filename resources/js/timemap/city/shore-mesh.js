@@ -373,15 +373,18 @@ void main() {
         vec2 land = p + way * t;
         float el = (uEye.y - vP.y) / max(dist, 1.0), az = atan(way.y, way.x) * dist, H = 0.0, back = 1.5;
         for (int i = 0; i < 5; i++) { float o = i == 0 ? 1.2 : i == 1 ? 3.0 : i == 2 ? 6.0 : i == 3 ? 10.0 : 18.0, hh = field(land + way * o).z; if (hh > 1.0) { H = hh; back = o; break; } }
-        float wave = 0.55 * (vn(vec2(q.x * 0.22, q.y * 1.5)) - 0.5) * (1.0 + 0.012 * dist);
+        // looked down on, the water shows its own colour and little of the bank (round 6: the mirrored towers of Paris lay on the
+        // river from above as rows of dark and brown dashes): the strokes stay whole there, and thin out to nothing
+        float down = smoothstep(0.16, 0.42, el);
+        float wave = mix(0.55 * (vn(vec2(q.x * 0.22, q.y * 1.5)) - 0.5) * (1.0 + 0.012 * dist), 0.7 * (vn(vec2(q.x * 0.1, q.y * 0.35)) - 0.5), down);
         float y = (t + back) * el, up = y / max(H, 0.1);
         // upright strokes, each its own length and weight, cut across by the water's own movement
         float sx = az / 1.15 + wave, id = floor(sx), k = h1(vec2(id, 5.0)), k2 = h1(vec2(id, 17.0));
         float wide = abs(fract(sx) - 0.5) * 1.15, body = under(wide, 0.18 + 0.36 * k, px) * step(0.34, k2);
         // round 5: whole from the bank down, broken only where it ends (scattered bits read as grey specks)
         float cut = step(up, 0.34 + 0.5 * k) * step(0.62 * smoothstep(0.16, 0.6, up), vn(vec2(id * 3.1, q.y * (0.3 + 0.25 * k))));
-        vec3 tint = up > 0.72 ? uRoof : k2 > 0.8 ? vec3(0.45, 0.42, 0.40) : uWall;
-        if (H > 1.0) col = mix(col, col * 0.52 + tint * 0.42, body * cut * (0.72 - 0.5 * min(up, 1.0)));
+        vec3 tint = up > 0.72 && down < 0.5 ? uRoof : k2 > 0.8 ? vec3(0.45, 0.42, 0.40) : uWall;
+        if (H > 1.0) col = mix(col, col * 0.52 + tint * 0.42, body * cut * (0.72 - 0.5 * min(up, 1.0)) * (1.0 - 0.45 * down) * (1.0 - smoothstep(0.5, 0.95, el)));
       }
       // the painted shade of the houses: the water's own blue, deeper, its edge drawn out level
       float sh = f.y + 1.5 * (vn(q * vec2(0.22, 0.9)) - 0.5) + 0.8 * (vn(q * vec2(0.6, 2.3) + 3.0) - 0.5), dim = under(-sh, 0.0, fine);

@@ -97,7 +97,7 @@ export function mainWay(rings) {
 
 /**
  * The distances round a town's streets, in patches of 16 m packed into one texture; steps (a generator), as the town's build.
- * Red: to the kerb, over half on the carriageway. Green: to the street's edge, over half inside. Blue: to a painted
+ * Red: to the kerb, over half on the carriageway; without a raised walk to the gutter down the street, where the plan has one. Green: to the street's edge, over half inside. Blue: to a painted
  * shadow's edge, over half in it. Alpha: to the nearest wall, none at 0.
  * water: the town's water.geojson; the paving stops at it (its verge would hang out over the canal).
  * @returns {Generator<undefined, {data: Uint8Array, width: number, height: number, patches: Array<{x: number, z: number, u: number, v: number, quads: number[]}>, way: number}|null>}
@@ -134,6 +134,11 @@ export function* streetFieldSteps(plan, local, raised, water = null) {
     yield;
     kerb = new Uint8Array(W * H).fill(255);
     yield* splat(kerb, W, H, [...C, ...Q], reach, true, inner(road));
+  }
+  // no raised walk, so no kerb: its channel holds the way to the gutter down the middle of the paved streets (plan.gutter)
+  if (!raised && plan.gutter) {
+    kerb = new Uint8Array(W * H).fill(255);
+    yield* splat(kerb, W, H, T(linesOf(plan.gutter).map((l) => l.map(local))), reach, false, null);
   }
   if (water) {
     const wet = new Uint8Array(W * H);
@@ -183,7 +188,7 @@ export function* streetFieldSteps(plan, local, raised, water = null) {
     }
     if (n % 30 === 29) yield;
   }
-  return { data, width, height, patches, x0, z0, way: mainWay([...street, ...squares]) };
+  return { data, width, height, patches, x0, z0, gutter: !raised && !!plan.gutter, way: mainWay([...street, ...squares]) };
 }
 
 const VERT = /* glsl */`
@@ -379,6 +384,16 @@ void main() {
       float track = step(1.5, f.y + ragged * 1.6);
       col = mix(col, uWorn, track * 0.55);
     #endif
+    #ifdef GUTTER
+      // a gutter down the middle, laid with its own row of longer stones and wet at the bottom, and on both sides of it the strip
+      // where the wheels ran: worn pale, its edge a broken stroke. Neither runs by a ruler
+      float g0 = f.x + 0.16 * (vn(p * 0.45 + 9.0) - 0.5) + 0.07 * (vn(p * 2.3 + 41.0) - 0.5), inG = under(g0, 0.3, fine) * step(0.0, f.y);
+      col = mix(col, col * vec3(0.80, 0.775, 0.765), inG);
+      col = mix(col, col * vec3(0.80, 0.80, 0.86), under(g0 + 0.1 * (vn(p * 3.1 + 5.0) - 0.5), 0.13, fine) * step(0.0, f.y));
+      float rutG = abs(f.x + 0.45 * (fbm(p * 0.5 + 8.0) - 0.5) + 0.1 * (vn(p * 4.0) - 0.5) - 0.95), drawnG = step(0.0, f.y) * step(f.x, 3.0);
+      col = mix(col, col * vec3(0.90, 0.865, 0.82), drawnG * under(rutG, 0.17, fine) * step(0.3, vn(p * 0.55 + 27.0)));
+      float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y);
+    #endif
     float gap = step(0.13, s.w) * step(0.24, vn(p * 1.6 + 23.0));
     #if KIND < 4
       inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), fine) * (KIND == 3 ? 0.34 : 0.5) * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, fine * (KIND == 3 ? 5.0 : 1.0)));
@@ -393,6 +408,9 @@ void main() {
       vec2 sc = vec2(2.3, 0.55), sq = w / sc, si = floor(sq), sf = (sq - si - 0.5) * sc;
       float sl = h1(si + 71.0);
       inked = max(inked, step(0.86, sl) * line(abs(sf.y + 0.05 * sin(sf.x * 3.0 + sl * 9.0) + (sl - 0.85)), 0.009, fine) * step(abs(sf.x), 0.3 + 0.6 * fract(sl * 13.0)) * 0.4 * pen * pen * step(0.35, vn(p * 4.0)));
+    #endif
+    #ifdef GUTTER
+      inked = max(inked * (1.0 - 0.75 * under(rutG, 0.17, fine) * drawnG), gutterInk);
     #endif
     #ifdef RAISED
       // the kerb's own shadow on the road, and the damp strip along it, torn along its edge
@@ -420,6 +438,10 @@ void main() {
   float rim = f.w < 1.99 ? 1.0 : 0.0;
   col = mix(col, col * (KIND == 1 ? vec3(0.955, 0.92, 0.86) : vec3(0.915, 0.85, 0.745)), rim * under(foot, 0.5, 0.04));
   col = mix(col, col * (KIND == 1 ? vec3(0.93, 0.895, 0.85) : vec3(0.85, 0.785, 0.70)), rim * under(foot, 0.2, 0.04));
+  #if KIND == 2
+    // under tall houses the foot of a wall is dark: a narrow cool shade that ends crisply
+    col = mix(col, col * vec3(0.74, 0.715, 0.75), rim * under(f.w + 0.10 * (vn(p * 2.6 + 14.0) - 0.5) + 0.05 * (vn(p * 9.0) - 0.5), 0.26, fine));
+  #endif
   // where no wall stands along it, the street ends in a loose, broken line
   inked = max(inked, (1.0 - smoothstep(1.2, 1.9, f.w)) < 0.5 ? line(edge + wob, 0.022, fine) * step(0.35, vn(p * 0.8 + 50.0)) * 0.6 : 0.0);
   col = mix(col, uDirt * 0.9, rim * under(foot, 1.0, 0.05) * step(0.80, vn(p * 5.0 + 80.0)) * 0.6);
@@ -505,7 +527,7 @@ export function streetMesh({ f, position, uv, top, over, index }, uniforms, grou
       uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uBase: { value: seen(ground?.paving ?? '#fbf3e6') }, uWorn: { value: seen(ground?.worn ?? '#fff8ef') }, uDirt: { value: seen(ground?.dirt ?? '#ecdcbc') },
       uWay: { value: new THREE.Vector2(Math.cos(f.way), Math.sin(f.way)) } },
     vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: raised,   // raised: the pen of a wall's foot goes no further than the walk
-    defines: { KIND: kind, KERB: KERB_M.toFixed(3), ...(raised ? { RAISED: '' } : {}) },
+    defines: { KIND: kind, KERB: KERB_M.toFixed(3), ...(raised ? { RAISED: '' } : {}), ...(f.gutter ? { GUTTER: '' } : {}) },
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'streets';

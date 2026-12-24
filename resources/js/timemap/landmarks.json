@@ -2553,8 +2553,8 @@
       "t": "box",
       "a": 54,
       "b": -13.6,
-      "la": 11.6,
-      "lb": 12.4,
+      "la": 10.6,
+      "lb": 11.4,
       "y0": 43,
       "y1": 68,
       "c": "#f3e6cc",
@@ -2563,15 +2563,16 @@
        "h": 15,
        "step": 4.4,
        "y": 47,
-       "shape": "pointed"
+       "shape": "pointed",
+       "c": "#7f776c"
       }
      },
      {
       "t": "box",
       "a": 54,
       "b": -13.6,
-      "la": 12.8,
-      "lb": 13.6,
+      "la": 11.6,
+      "lb": 12.4,
       "y0": 68,
       "y1": 69.4,
       "c": "#fbf3e2"
@@ -2788,8 +2789,8 @@
       "t": "box",
       "a": 54,
       "b": 13.6,
-      "la": 11.6,
-      "lb": 12.4,
+      "la": 10.6,
+      "lb": 11.4,
       "y0": 43,
       "y1": 68,
       "c": "#f3e6cc",
@@ -2798,15 +2799,16 @@
        "h": 15,
        "step": 4.4,
        "y": 47,
-       "shape": "pointed"
+       "shape": "pointed",
+       "c": "#7f776c"
       }
      },
      {
       "t": "box",
       "a": 54,
       "b": 13.6,
-      "la": 12.8,
-      "lb": 13.6,
+      "la": 11.6,
+      "lb": 12.4,
       "y0": 68,
       "y1": 69.4,
       "c": "#fbf3e2"
@@ -3054,13 +3056,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.347093,
-     48.8571813
+     2.3473659,
+     48.8581639
     ],
-    "zoom": 18.1,
+    "zoom": 18.77,
     "pitch": 73.5,
-    "bearing": 191,
-    "fov": 46
+    "bearing": 192,
+    "fov": 58
    },
    "city": "paris"
   },
@@ -4382,13 +4384,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.347093,
-     48.8571813
+     2.3473659,
+     48.8581639
     ],
-    "zoom": 18.1,
+    "zoom": 18.77,
     "pitch": 73.5,
-    "bearing": 191,
-    "fov": 46
+    "bearing": 192,
+    "fov": 58
    },
    "ships": [
     {
@@ -4456,32 +4458,32 @@
      "bearing": 300
     },
     {
-     "model": "river-boat",
      "at": [
       2.3466577,
       48.8533845
      ],
+     "model": "river-boat",
      "bearing": 118
     },
     {
-     "model": "river-boat",
      "at": [
       2.3469131,
       48.853275
      ],
+     "model": "river-boat",
      "bearing": 35
     },
     {
-     "model": "river-barge-sail",
      "at": [
       2.3468605,
       48.85343
      ],
+     "model": "river-barge-sail",
      "bearing": 125
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 34.2
+   "level": 40.6
   },
   {
    "id": "venice",

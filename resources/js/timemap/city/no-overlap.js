@@ -256,6 +256,66 @@ export function wallClearance(lot, index, topOf, reach = HANG_REACH) {
   return any ? clear : null;
 }
 
+// Roofs of neighbours never run through one another (Bart 12-24: roofs "run into each other"). Footprints kept apart did not see to
+// that: in a lane both sides stepped their floors out until the roofs met in the middle, and an eave stood out over a neighbour at a
+// skew corner. Two rules, for every town built by vernacular.js: a front steps out only as far as the lane in front of it has room for
+// both sides (jutRoom), and a roof ends at the line between its house and the next (roofWalls).
+
+/** The air two jettied fronts leave between their eaves, metres. */
+export const LANE_AIR = 0.7;
+/** The furthest a front with its eave is ever looked for across a lane, metres. */
+const LANE_REACH = 4.8;
+/**
+ * How far the street wall of a lot, its floors and its eave together, may stand out: half of what the lane in front leaves, less
+ * LANE_AIR; Infinity where nothing stands within reach, 0 where the wall is a party wall.
+ * @param {{id:string, polygon:number[][], shared?:number[]}} lot local metres  @param {number} street the index of its street wall
+ */
+export function jutRoom(lot, street, index) {
+  if (lot.shared?.includes(street)) return 0;
+  const poly = lot.polygon, a = poly[street], b = poly[(street + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (L < 1) return 0;
+  const s = Math.sign(ringArea(poly)) || 1, dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, ox = dz * s, oz = -dx * s, e = Math.min(0.1, L / 8);
+  const strip = (r) => [[a[0] + dx * e, a[1] + dz * e], [b[0] - dx * e, b[1] - dz * e], [b[0] - dx * e + ox * r, b[1] - dz * e + oz * r], [a[0] + dx * e + ox * r, a[1] + dz * e + oz * r]];
+  const hit = (r) => index.hits(strip(r), TOL, (it) => it.id !== lot.id && !it.open).length > 0;
+  if (!hit(LANE_REACH)) return Infinity;
+  let lo = 0, hi = LANE_REACH;
+  while (hi - lo > 0.15) { const m = (lo + hi) / 2; if (hit(m)) hi = m; else lo = m; }
+  return Math.max(0, (lo - LANE_AIR) / 2);
+}
+
+/** How near two houses of a style must stand for their eaves to meet, metres (their overhang varies by a third: hand.js overK). */
+export const roofReach = (style) => 0.4 + 2.7 * Math.max(style?.roof?.over ?? 0.25, style?.roof?.verge ?? 0);
+
+/** The outlines of the buildings that stand within `reach` of a lot: what its roof must stay clear of (lot.beside). */
+export function besideOf(lot, index, reach = 0.9) {
+  const r = normRing(lot.polygon);
+  return index.near(bboxOf(r), reach).filter((it) => it.id !== lot.id && !it.open).map((it) => it.ring);
+}
+
+/**
+ * The lines a roof over the convex ring `pts` may not cross: for each neighbour closer than `reach` the line half way between the two,
+ * along an edge of the one or the other (two convex outlines that do not overlap always have one).
+ * @param {number[][]} pts positive convex ring  @param {number[][][]} rings the neighbours (besideOf)
+ * @returns {Array<{a:number[], n:number[], edge:number}>} n points into the ring (roof-plan.js roofFaces `walls`)
+ */
+export function roofWalls(pts, rings, reach = 0.9) {
+  const out = [], n = pts.length;
+  const lines = (r) => r.map((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l < 0.3 ? null : { a: p, n: [-(q[1] - p[1]) / l, (q[0] - p[0]) / l] }; });
+  const least = (r, { a, n: m }) => Math.min(...r.map((p) => (p[0] - a[0]) * m[0] + (p[1] - a[1]) * m[1]));
+  for (const ring of rings) for (const part of convexParts(ring)) {
+    let best = null;
+    for (const l of lines(pts)) if (l) { const gap = least(part, { a: l.a, n: [-l.n[0], -l.n[1]] }); if (!best || gap > best.gap) best = { gap, a: l.a, n: l.n, own: true }; }
+    for (const l of lines(part)) if (l) { const m = [-l.n[0], -l.n[1]], gap = least(pts, { a: l.a, n: m }); if (!best || gap > best.gap) best = { gap, a: l.a, n: m, own: false }; }
+    if (!best || best.gap > reach || best.gap < -0.5) continue;
+    const move = (best.own ? -1 : 1) * Math.max(0, best.gap) / 2, a = [best.a[0] + best.n[0] * move, best.a[1] + best.n[1] * move];
+    // the edge of the roof this line cuts back: the one that faces it most squarely
+    let edge = 0, face = -2;
+    lines(pts).forEach((l, i) => { const c = l ? l.n[0] * best.n[0] + l.n[1] * best.n[1] : -2; if (c > face) { face = c; edge = i % n; } });
+    out.push({ a, n: best.n, edge });
+  }
+  return out;
+}
+
 /** For lot.hang (house-kit.js): a piece hung on the lot's wall (its footprint ring, its lowest point y) is clear of
  * every building of the index but the lot itself, or stands above it (topOf). */
 export function hangCheck(lot, index, topOf) {
