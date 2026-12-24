@@ -280,6 +280,7 @@ vec4 courses(vec2 p, vec2 s, float loose) {
   float a = c + loose * (h1(vec2(c, row)) - 0.5), b = c + 1.0 + loose * (h1(vec2(c + 1.0, row)) - 0.5);
   if (x < a) { b = a; c -= 1.0; a = c + loose * (h1(vec2(c, row)) - 0.5); } else if (x > b) { a = b; c += 1.0; b = c + 1.0 + loose * (h1(vec2(c + 1.0, row)) - 0.5); }
   float side = min(x - a, b - x) * s.x, ends = min(y, s.y - y);
+  seam = side < ends ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
   return vec4(min(side, ends), c, row, side < ends ? h1(vec2(c + step(b - x, x - a), row) + 31.0) : h1(vec2(floor(x), row + step(s.y * 0.5, y)) + 77.0));
 }
 // bricks on their side, in herringbone
@@ -425,7 +426,15 @@ void main() {
     float rest = smoothstep(0.47, 0.60, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
     float gap = step(0.13 + 0.62 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
     #if KIND < 4
-      inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), fine) * (KIND == 3 ? 0.34 : 0.5) * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, fine * (KIND == 3 ? 5.0 : 1.0)));
+      // how much ground a pixel spans square to this very joint: one that ran level over the picture was thinner than a pixel is
+      // high there and broke up into dots (Florence's market)
+      float to = fine;
+      #if KIND == 0
+        to = max(length(vec2(dot(dFdx(p), seam), dot(dFdy(p), seam))), 0.001);
+      #elif KIND < 3
+        to = max(length(vec2(dot(dFdx(w), seam), dot(dFdy(w), seam))), 0.001);
+      #endif
+      inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), to) * (KIND == 3 ? 0.34 : 0.5) * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, max(fine, 0.6 * to) * (KIND == 3 ? 5.0 : 1.0)));
     #else
       // small stones and short dry strokes
       vec4 g = stones(p / (KIND == 4 ? 0.42 : 1.15), 1.0);

@@ -40,6 +40,7 @@ varying float vLenPx;    // its length on screen
 varying float vSeed;
 varying float vWob;      // how far the line may wander, pixels
 varying vec3 vJoin;      // a line laid in pieces: where in the world (x, z), and 1
+varying vec3 vBreak;     // round 17, the broken outline: where in the world the pen is (on a plane), and how freely it lifts there
 varying float vWt;       // the edge class's weight (INK_WEIGHTS): under 1, a secondary stroke the pen may lift off
 ${HAND_VERT_DECL}
 void main() {
@@ -51,7 +52,7 @@ void main() {
 #ifndef HIDE_NEAR
   whole = true;
 #endif
-  vWt = wt; vJoin = vec3(0.0);
+  vWt = wt; vJoin = vec3(0.0); vBreak = vec3(0.0);
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   #endif
@@ -108,6 +109,9 @@ void main() {
   vec2 off = nrm * position.y * halfQ + dir * (t > 0.5 ? reachB : -reachA);
   vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + reachA + reachB - width; vWob = wob;
   if (joints > 0.5) vJoin = vec3(mix(s0.xz, s1.xz, t), 1.0);
+  // the big shapes in the front of the picture: their eaves, ridges and corners (Astra, eight pictures of ten: "a broken outline")
+  vec3 here = mix(s0, s1, t);
+  vBreak = vec3(here.xz * 0.5 + here.y * vec2(0.41, -0.29), landmark ? 0.0 : uInkHand.z * smoothstep(0.25, 0.7, frontK) * step(0.85, wt) * (joints > 0.5 ? 1.0 : smoothstep(60.0, 110.0, len)));
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
   // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
@@ -138,8 +142,14 @@ varying float vSeed;
 varying float vWob;
 varying float vWt;
 varying vec3 vJoin;
+varying vec3 vBreak;
 ${HAND_FRAG_DECL}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float place(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
   ${HAND_FRAG_MAIN}
@@ -158,6 +168,13 @@ void main() {
   if (uInkHand.y > 0.0) endPx = handEndPx;   // the pen's own ends (ink-hand.js)
   float taper = mix(0.4, 1.0, smoothstep(0.0, clamp(vLenPx * 0.12, 1.0, 6.0), endPx));   // round 2: a short stroke hardly thins: a row of them read as dots
   float hw = max(0.35, vHalf * pr * prof * taper);
+  // the pen lifts for a metre or so and comes down again, thinning to the gap from both sides; by where in the world it is, so an
+  // eave laid in pieces breaks where it likes and holds still. A stroke's own two ends stay: corners are joined
+  if (vBreak.z > 0.0 && (vJoin.z > 0.5 || endPx > 9.0)) {
+    float up = 0.76 - place(vBreak.xy);
+    if (up < 0.0 && vBreak.z > 0.5) discard;
+    hw = max(0.35, hw * mix(1.0, smoothstep(-0.02, 0.16, up), vBreak.z));
+  }
   float wander = vJoin.z > 0.5 ? vWob * (0.5 * sin(vJoin.x * 0.71) + 0.5 * sin(vJoin.y * 0.83 + 2.0) + 0.25 * sin(vJoin.x * 1.9 - vJoin.y * 2.3)) : vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
   // a pen lift: on about one in eight of the longer secondary strokes, a short gap (5-7 % of their length) away from the ends, so
   // corners stay joined (Astra round 4: "randomly interrupt 4-7 % of secondary strokes, keep corners connected")

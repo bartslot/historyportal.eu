@@ -7,6 +7,7 @@ Heptastadion, the causeway that has since silted up into the neck of the modern 
 here. The Caesareum with its two obelisks (now in London and New York) stood near today's Ramleh station; the hill of Pan is
 Kom el-Dikka; the Serapeum stood where "Pompey's Pillar" stands (that column is later, 298). Houses are invented by rule."""
 import math
+import random
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -14,6 +15,7 @@ from shapely.ops import unary_union
 from common import City, basilica, circle, colonnade, court_palace, polys, portico, rect, temple
 
 C = City('alexandria', 'Alexandria', 100, (29.8960, 31.2010), pad=(0.0345, 0.0245), seed=53)
+C.rng2 = random.Random(100)
 C.terrain = dict(smooth_m=110, level=5, keep=0.55)
 C.credits = 'Plan after Mahmud el-Falaki (1866), the Pharos after H. Thiersch (1909); houses invented. Coast © OpenStreetMap contributors, Overture Maps. Ground: Mapzen Terrain Tiles.'
 C.source = dict(basis='surveys of 1866, descriptions, finds', certain='the Pharos, the causeway, direction of the streets', invented='houses, forms of most buildings')
@@ -36,6 +38,7 @@ neck = neck.union(lapped(neck.buffer(40).exterior).intersection(sea)).buffer(0)
 D = 65.25
 h0, h1 = C.m(29.8915, 31.1955), C.m(29.8806, 31.2075)
 dyke = LineString([h0, h1]).buffer(17, cap_style=2)
+C.terrain['low'] = [[C.ll(c) for c in LineString([h0, h1]).buffer(40, cap_style=2).exterior.coords]]   # the causeway: the hump of today's ground stood over half its paving
 C.sea = unary_union([sea, neck]).difference(dyke).buffer(3).buffer(-3)
 C.sea = unary_union([p for p in polys(C.sea) if p.area > 90000]).buffer(0)
 
@@ -118,8 +121,22 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
-C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-250, -388, 64, [0.85] * 3, 'bare'), (-247, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
-C.eye(V(-268, -418), 9.5, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
+C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-246, -390, 64, [0.85] * 3, 'bare'), (-244, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
+# their gear on the sand: nets hung out on poles, jars and baskets
+def gear(i, x, y, turn, net=True):
+    r, parts = C.rng2, []
+    if net:
+        parts = [dict(t='cyl', a=a, r=0.07, r1=0.05, n=5, y0=0, y1=1.9, c='#8a6646', pen='hair') for a in (-2.6, 0, 2.6)] + [dict(t='box', a=0, la=5.4, lb=0.06, y0=1.72, y1=1.8, c='#8a6646', pen='hair', marks=False, noCorner=True)]
+        parts += [dict(t='box', a=a, b=0.05, la=w, lb=0.05, y0=y0, y1=1.72, c=c, pen='hair', marks=False, noCorner=True) for a, w, y0, c in ((-1.75, 1.5, 0.7, '#d9c7a0'), (-0.55, 0.8, 0.95, '#cdb98f'), (1.2, 2.1, 0.55, '#d9c7a0'))]
+    for _ in range(r.randint(4, 6)):
+        a, b = r.uniform(-2.6, 2.6), r.uniform(0.9, 2.2) * (1 if net else r.choice((-1, 1)))
+        parts.append(dict(t='cyl', a=round(a, 2), b=round(b, 2), r=round(r.uniform(0.22, 0.36), 2), r1=0.18, n=7, y0=0, y1=round(r.uniform(0.35, 0.75), 2), pen='hair', c=r.choice(['#c98f62', '#d8b27c', '#a9774f'])))
+    C.mark(f'Fishing gear {i}', V(x, y), turn, parts, 2, c=PALE, on='low')
+
+
+for i, q in enumerate(((-250, -398, 40, True), (-243, -379, 118, False), (-256, -366, 24, True), (-238, -340, 60, False), (-245, -409, 80, False))):
+    gear(i + 1, *q)
+C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)

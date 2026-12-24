@@ -280,10 +280,10 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8828907,
-     31.2103628
+     29.8828456,
+     31.2103008
     ],
-    "zoom": 19.79,
+    "zoom": 20.04,
     "pitch": 79.5,
     "bearing": 32,
     "fov": 54
@@ -882,13 +882,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3252114,
-     36.8471923
+     10.3252554,
+     36.847317
     ],
-    "zoom": 18.87,
-    "pitch": 78,
-    "bearing": 169.6,
-    "fov": 48
+    "zoom": 18.52,
+    "pitch": 79,
+    "bearing": 165.6,
+    "fov": 46
    },
    "city": "carthage"
   },
@@ -2518,13 +2518,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6769425,
-     32.6581648
+     51.6769406,
+     32.6581709
     ],
-    "zoom": 20.21,
-    "pitch": 79,
+    "zoom": 20.37,
+    "pitch": 79.5,
     "bearing": 165.0,
-    "fov": 50
+    "fov": 46
    },
    "city": "isfahan"
   },
@@ -3636,10 +3636,10 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.8828907,
-     31.2103628
+     29.8828456,
+     31.2103008
     ],
-    "zoom": 19.79,
+    "zoom": 20.04,
     "pitch": 79.5,
     "bearing": 32,
     "fov": 54
@@ -3712,8 +3712,8 @@
     {
      "model": "river-boat",
      "at": [
-      29.8827944,
-      31.210241
+      29.8828365,
+      31.210223
      ],
      "bearing": 64,
      "size": [
@@ -3727,7 +3727,7 @@
     {
      "model": "river-boat",
      "at": [
-      29.882826,
+      29.8828575,
       31.2103948
      ],
      "bearing": 84,
@@ -3786,7 +3786,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.2
+   "level": 2.1
   },
   {
    "id": "babylon",
@@ -3893,13 +3893,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3252114,
-     36.8471923
+     10.3252554,
+     36.847317
     ],
-    "zoom": 18.87,
-    "pitch": 78,
-    "bearing": 169.6,
-    "fov": 48
+    "zoom": 18.52,
+    "pitch": 79,
+    "bearing": 165.6,
+    "fov": 46
    },
    "ships": [
     {
@@ -3968,7 +3968,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 5.6
+   "level": 5.8
   },
   {
    "id": "constantinople",
@@ -4679,13 +4679,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6769425,
-     32.6581648
+     51.6769406,
+     32.6581709
     ],
-    "zoom": 20.21,
-    "pitch": 79,
+    "zoom": 20.37,
+    "pitch": 79.5,
     "bearing": 165.0,
-    "fov": 50
+    "fov": 46
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
    "level": 1572.2

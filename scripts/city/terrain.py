@@ -100,6 +100,9 @@ def build(city):
         bed = np.maximum(LAND_MIN, h - t.get('bank_m', 3.0))
         k = np.clip(gaussian_filter(r.astype(float), 5 / mpp) * 2, 0, 1)
         h = h * (1 - k) + bed * k
+    for ring in t.get('low', []):                                            # [[lng, lat], ...]: built up out of the water, level and low
+        k = mask(shape(dict(type='Polygon', coordinates=[ring])), ox, oy, W, Ht, ZC)
+        h = np.where(k & (h > 0), LAND_MIN, h)
     h = np.round(h * 8) / 8
     tiles = {}
     level = h
