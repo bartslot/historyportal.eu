@@ -5,7 +5,7 @@ Build `9c00c3ebc` against `cfde8dcb8` (check 10), on the same Mac. Headless and 
 | Question | Answer |
 |---|---|
 | The town's first picture (the stop at zoom 19) | Gone. It was 434 to 494 ms on the cities page |
-| Longest stop in flight, first visit | 0.14 to 0.32 s, once 0.34 (last build: 0.3 to 1.0 s) |
+| Longest stop in flight, first visit | 0.17 to 0.34 s (last build: 0.3 to 1.0 s) |
 | The draw into the corner pixel | One frame of **0.83 to 1.17 s** while the map stands still. One pixel changes, for one frame |
 | Slow laptop | Rome's town **1.3 to 4.5 s before landing**, on the cities page 0.3 to 0.7 s after. Was 8 s after |
 | Click to first movement | 0.14 to 0.15 s; first visit **0.70 to 0.76 s** |
@@ -77,7 +77,7 @@ Slowest frame from zoom 15.5 on, ms; 0 = no frame over 45. Three flights each, o
 | Circus, Chromium | 51 52 0 (58 52 68) | 0 0 0 (88 47 54) | 109 and 96 |
 | Circus, Brave | 48 0 62 (48 43 62) | 0 0 0 (45 46 60) | 60 and 60 |
 
-- Close to the ground it is better: 10 of 12 flights without a frame over 45, last build 6 of 12.
+- Close to the ground it is better: 10 of 12 flights without a frame over 45, last build 5 of 12.
 - **The work has moved up, not away.** In Rome there are now pauses of 66 to 108 ms between zoom 11 and 15.5, where the last build had none over 45. The town also stands in the picture about 2 s longer, which costs frames a second.
 - The town and people come in earlier: people 3.4 s before landing (was 2.3 to 2.9).
 
