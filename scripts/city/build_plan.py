@@ -11,6 +11,7 @@ plan-src.geojson is a FeatureCollection in lng/lat. Optional collection-level me
 seed, credits, source (object), sun is fixed (azimuth 315, altitude 50). Features, by properties.kind:
   LineString  main | street | alley     width_m (defaults 7 / 4.5 / 2.5)    streets; `main` also gets a worn band
   Polygon     square                    paved open space (gets paving, no houses)
+  Polygon     bare                      a late clearing: the house or tree that ended up in it goes, nothing else moves
   Polygon     no_trees                  no tree is sown here (a palace quay)
   Polygon     garden                    pale green wash, no houses, trees
   Polygon     keep_out                  nothing is built here (river, hill, ruins)
@@ -230,7 +231,7 @@ def build(fc, proj, seed, paved=True):
     rng = np.random.default_rng(seed)
     to_m = lambda g: shapely.transform(g, lambda a: a * np.array([proj.kx, proj.ky]))  # noqa: E731
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
-    named, set_trees, look_gardens, no_trees = [], [], [], []
+    named, set_trees, look_gardens, no_trees, bare = [], [], [], [], []
     appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
     # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
     # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
@@ -271,6 +272,8 @@ def build(fc, proj, seed, paved=True):
                     opened.append((part, pr))
                 elif kind == 'dense':
                     dense.append(part)
+                elif kind == 'bare':
+                    bare.append(part)
                 elif kind == 'no_trees':
                     no_trees.append(part)
                 elif kind == 'landmark':
@@ -428,7 +431,7 @@ def build(fc, proj, seed, paved=True):
     marks += late_marks
     sites = [(p, pr) for p, pr in opened if pr.get('site')]   # a real building's place kept open: no invented house on it
     n_site = len(lots)
-    lots[:] = [l for l in lots if not any(p.intersection(Polygon(l['ring'])).area > 0.5 for p, _ in sites)]
+    lots[:] = [l for l in lots if not any(p.intersection(Polygon(l['ring'])).area > 0.5 for p in [q for q, _ in sites] + bare)]
     nidx, nrep = no.enforce(lots, marks)
     if nrep or len(lots) != n_site:
         for l in lots:
@@ -447,10 +450,10 @@ def build(fc, proj, seed, paved=True):
     late_names = {pr.get('name', '') for _, pr in late_marks}
     for k, t in enumerate(trees):
         hit = late_trees and not t.get('set') and no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)
-        if hit and hit[1] in late_names:
+        if hit and hit[1] in late_names and not any(p.contains(Point(t['x'], t['y'])) for p in bare):
             trees[k] = late_trees.pop(0)
     n_tree = len(trees)
-    trees[:] = [t for t in trees if t.get('set') or not no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
+    trees[:] = [t for t in trees if t.get('set') or not (no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names) or any(p.contains(Point(t['x'], t['y'])) for p in bare))]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
     if len(trees) != n_tree:
         print(f'no-overlap: {n_tree - len(trees)} trees stood in a building, left out', file=sys.stderr)
     # the Via Appia (appia.py): its road, tombs and trees, after everything of the town, from a random stream of its own
@@ -755,7 +758,7 @@ def main():
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
         **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}),
         **({'circus': fc['circus']} if fc.get('circus') else {}),
-        **({'palaces': [dict(name=pr['name'], center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
+        **({'palaces': [dict(name=pr['name'], **({'part': pr['part']} if pr.get('part') else {}), center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),
         'source': fc.get('source', {}),

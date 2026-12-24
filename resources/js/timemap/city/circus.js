@@ -337,10 +337,10 @@ export function palaceFoot(p, groundAt, local, lowAt = null) {
   return { ring, pts, y, podium: y - lo, deep: Math.min(40, Math.max(0, lo - drape)) };
 }
 
-/** A palace from afar: every other column of a long row, stouter. */
-const farParts = (parts) => parts.map((p) => (p.t === 'cols' && p.n > 6 ? { ...p, n: Math.ceil(p.n / 2), r: (p.r ?? 0.45) * 1.25 } : p));
+/** A palace from afar: every other column of a long row (one in three of a very long one), stouter. */
+const farParts = (parts) => parts.map((p) => (p.t === 'cols' && p.n > 6 ? { ...p, n: Math.ceil(p.n / (p.n > 24 ? 3 : 2)), r: (p.r ?? 0.45) * (p.n > 24 ? 1.5 : 1.25) } : p));
 /** ... and its pen without the strokes too short to see there. */
-const sketch = (r) => { r.edges = r.edges.filter((e) => !(e[6] === 'fine' || e[6] === 'hair') || Math.hypot(e[3] - e[0], e[4] - e[1], e[5] - e[2]) > 1.7); return r; };
+const sketch = (r) => { r.edges = r.edges.filter((e) => Math.hypot(e[3] - e[0], e[4] - e[1], e[5] - e[2]) > (e[6] === 'fine' || e[6] === 'hair' ? 3.2 : 1.8)); return r; };
 
 /** A palace on the skyline, beyond where its far version shows: its bigger blocks and their roofs, no openings, no columns, no pen. */
 const skylineParts = (parts) => parts.filter((p) => p.t === 'dome' || (p.t === 'box' && p.y1 - p.y0 > 5 && p.la * p.lb > 60)).map((p) => (p.t === 'dome' ? { ...p, n: 10, m: 3 } : { ...p, win: null, marks: false, pilasters: null }));
@@ -363,20 +363,23 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
     jobs.push({ name: 'circus', ring: data.circus.outline.map(local), top: 28, steps: (detail) => circusSteps(data.circus, frame, groundAt, { detail, lowAt }) });
   }
   const palaces = (data.palaces ?? []).map((p) => ({ p, ...palaceFoot(p, groundAt, local, lowAt), origin: local(p.center) }));
-  if (palaces.length) jobs.push({ name: 'palaces', rings: palaces.map((q) => q.ring), top: 28, steps: function* (detail) { for (const q of palaces) { const r = buildMonument({ ...q.p, parts: detail ? q.p.parts : farParts(q.p.parts), skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail }); yield detail ? r : sketch(r); } } });
+  // the palaces, then the fora (rome_forum.py, part: 'fora'): each its own chunks, so the one is not built for the other
+  palaces.sort((p, q) => (p.p.part ? 1 : 0) - (q.p.part ? 1 : 0));
+  const parted = ['palaces', 'fora'].map((name) => ({ name, list: palaces.filter((q) => (q.p.part ?? 'palaces') === name) })).filter((g) => g.list.length);
+  for (const { name, list } of parted) jobs.push({ name, rings: list.map((q) => q.ring), top: 28, skyline: true, steps: function* (detail) { for (const q of list) { const r = buildMonument({ ...q.p, parts: detail ? q.p.parts : farParts(q.p.parts), skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail }); yield detail ? r : sketch(r); } } });
   // (the skyline: one plain mesh, so the hill is not bare from the Colosseum's side; its pen would have faded out there anyway)
-  const far = { part: new THREE.Group(), built: false, triangles: 0 };
+  const far = { part: new THREE.Group(), built: false, triangles: 0, ends: {}, mesh: null };
   far.part.name = 'palaces-skyline';
   far.part.visible = false;
   group.add(far.part);
   const skyline = function* () {
-    const list = [];
-    for (const q of palaces) { const parts = skylineParts(q.p.parts); if (parts.length) list.push(buildMonument({ ...q.p, parts, skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail: 0 })); yield; }
+    const list = [], tris = (l) => l.reduce((s, h) => s + h.triangles, 0);
+    for (const q of palaces) { const parts = skylineParts(q.p.parts); if (parts.length) { list.push(buildMonument({ ...q.p, parts, skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail: 0 })); far.ends[q.p.part ?? 'palaces'] = tris(list); } yield; }
     const g = pack(list), mesh = new THREE.Mesh(g, material);
     g.computeBoundingSphere();
     mesh.name = 'palaces-skyline-wash';
     far.part.add(mesh);
-    Object.assign(far, { built: true, triangles: g.userData.triangles });
+    Object.assign(far, { built: true, triangles: g.userData.triangles, mesh });
   };
   const chunks = [];
   for (const j of jobs) for (const detail of [0, 1]) {
@@ -425,10 +428,16 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
       near.part.visible = on && close && near.built;
       away.part.visible = on && away.built && !near.part.visible;
     }
-    if (palaces.length) {
-      const d = dist(jobs[jobs.length - 1], e.x, e.z), shown = chunks.some((c) => c.job.name === 'palaces' && c.part.visible);
-      if (!far.built && d < SKYLINE_M) next ??= far;
-      far.part.visible = far.built && !shown && d < SKYLINE_M;
+    if (parted.length) {
+      // those not shown themselves, one stretch of the one mesh (the palaces lie first in it, then the fora)
+      const on = jobs.filter((j) => j.skyline && dist(j, e.x, e.z) < SKYLINE_M), bare = on.filter((j) => !chunks.some((c) => c.job === j && c.part.visible));
+      if (!far.built && on.length) next ??= far;
+      far.part.visible = far.built && bare.length > 0;
+      if (far.part.visible) {
+        const from = bare[0].name === 'fora' ? far.ends.palaces ?? 0 : 0, to = far.ends[bare[bare.length - 1].name] ?? 0;
+        far.mesh.geometry.setDrawRange(from * 3, (to - from) * 3);
+        far.triangles = to - from;
+      }
     }
     pending = !!next;
     if (!next) return;

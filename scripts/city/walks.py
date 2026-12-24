@@ -24,7 +24,8 @@ NEAR_M = 330           # round the places the class looks from there are more of
 
 
 # a town too wide for one sheet: the parts where people go, each (west, north, east, south, share of the crowd) in metres from its origin
-PARTS = {'rome': [(-560, -640, 660, 560, 0.65), (1700, 3580, 2420, 4400, 0.16)]}   # round the Colosseum; the Via Appia where its view looks
+PARTS = {'rome': [(-560, -640, 660, 560, 0.65), (1700, 3580, 2420, 4400, 0.16), (-895, -545, -650, -345, 0.12)]}   # round the Colosseum; the Via Appia where its view looks; the Forum Romanum
+OPEN = {('rome', 2): 'Forum Romanum'}   # a part without streets: its paved open ground (plan.json open_ground), round what stands on it
 
 
 def build(city):
@@ -46,6 +47,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     # what one may walk on, drawn on a sheet of a quarter metre a square: how far every spot is from a wall, a tree or water
     src_lines = [[local(p) for p in f['geometry']['coordinates']] for f in src if f['geometry']['type'] == 'LineString']
     xs, zs = [p[0] for l in src_lines for p in l if here(p)], [p[1] for l in src_lines for p in l if here(p)]
+    if (city, number) in OPEN: xs, zs = [west_, east_], [north_, south_]
     x0, z0 = min(xs) - 15, min(zs) - 15
     size = (int((max(xs) + 15 - x0) / CELL) + 1, int((max(zs) + 15 - z0) / CELL) + 1)
     sheet = Image.new('1', size, 0)
@@ -81,12 +83,17 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     quays += [line] + [[local(p) for p in q] for q in part[1:]]
         for f in sea:
             if f['properties'].get('kind') != 'land': fill(f['geometry'], 0)
-    for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
     for m in plan.get('tombs', []):   # along the Via Appia
         (x, z), r = local(m['center']), max(m['size']) / 2 + 0.6
         if here((x, z)): pen.ellipse([(x - r - x0) / CELL, (z - r - z0) / CELL, (x + r - x0) / CELL, (z + r - z0) / CELL], fill=0)
     if plan.get('appia'):
         for k in ('street', 'sidewalk'): fill(plan['appia'][k], 1)
+    for ring in [l['polygon'] for l in plan['lots']] + [m['polygon'] for m in plan['landmarks'] if m.get('polygon')]: fill({'type': 'Polygon', 'coordinates': [ring]}, 0)
+    if (city, number) in OPEN:   # nothing but the open ground, and not what stands on it
+        sheet = Image.new('1', size, 0); pen = ImageDraw.Draw(sheet)
+        for o in plan['open_ground']:
+            if o['name'] == OPEN[city, number]: fill(o['geometry'], 1)
+        for m in plan['palaces']: fill({'type': 'Polygon', 'coordinates': [m['polygon']]}, 0)
     for t in plan['trees']:
         x, z = local((t['lng'], t['lat']))
         x, z, r = (x - x0) / CELL, (z - z0) / CELL, 0.5 / CELL
@@ -100,7 +107,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     net, width = defaultdict(set), {}
     key = lambda p: (round(p[0] * 2), round(p[1] * 2))
     at = {}
-    for f in src:
+    for f in [] if (city, number) in OPEN else src:
         g, pr = f['geometry'], f['properties']
         if g['type'] != 'LineString' or pr.get('kind') not in ('main', 'street', 'alley'): continue
         pts = [local(p) for p in g['coordinates']]
@@ -125,7 +132,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     along |= {(i, j), (j, i)}
     # what the class looks at: down each view, from its eye on
     looks, first_look = [], []      # first_look: where a view opens on, and the ground from the picture's lower edge up to there
-    for v in [plan['view'], *plan.get('views', {}).values()]:
+    for v in [plan['view'], *(v for k, v in plan.get('views', {}).items() if k != 'forum' or (city, number) in OPEN)]:
         (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(v.get('pitch', 0))
         off = 470 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom']) * math.sin(tilt)   # the eye stands this far back
         first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                                                               # and sees the ground from here
@@ -139,6 +146,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     mood = {}
     def busy(x, z):
         k = (int(x // 38), int(z // 38))
+        if (city, number) in OPEN: return 1.2
         if k not in mood: mood[k] = random.Random(f'{city} {k}').choices((0.04, 0.5, 1.2, 3), (4, 3, 3, 2))[0]
         return max(mood[k], 0.35) if any((x - a) ** 2 + (z - b) ** 2 < 45 ** 2 for a, b in looks) else mood[k]
     edges = [(i, j) for (i, j) in width if i < j]
@@ -153,6 +161,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         return list(s.coords) if s.geom_type == 'LineString' and s.length > line.length * 0.6 else None
 
     sq = plan.get('squares') or {}
+    if (city, number) in OPEN: sq = next(o['geometry'] for o in plan['open_ground'] if o['name'] == OPEN[city, number])
     squares = [Polygon([local(p) for p in q[0]]).buffer(0) for q in ([sq['coordinates']] if sq.get('type') == 'Polygon' else sq.get('coordinates', [])) if q and len(q[0]) > 3]
     def across():
         """A way over a square, from anywhere on it to anywhere else."""
@@ -160,9 +169,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
         west, north, east, south = g.bounds
         a, b = ((rnd.uniform(west, east), rnd.uniform(north, south)) for _ in range(2))
         far = math.dist(a, b)
-        if not 24 < far < 170 or not g.contains(Point(a)) or not g.contains(Point(b)) or rnd.random() > pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2): return None
+        if not 24 < far < 170 or (city, number) in OPEN and not (here(a) and here(b)) or not g.contains(Point(a)) or not g.contains(Point(b)) or rnd.random() > pull((a[0] + b[0]) / 2, (a[1] + b[1]) / 2): return None
         return LineString([a, b])
     open_ = min(0.45, sum(q.area for q in squares) / 90000) if squares else 0
+    if (city, number) in OPEN: open_ = 1
 
     def bunches(n, length, abreast):
         """n people along a round of so many metres, alone, in twos and threes, with open road between: [metres along it, metres aside] each."""
@@ -185,7 +195,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
 
     more = 1 + 0.9 * (open_ > 0.4)      # a great square swallows a crowd
     walks, walking, tries = [], 0, 0
-    while walking < WALKERS * more * crowd and tries < 14000 and edges:
+    while walking < WALKERS * more * crowd and tries < 14000 and (edges or open_ == 1):
         tries += 1
         e = None
         if rnd.random() < open_:
@@ -274,13 +284,13 @@ def part(city, number, west_, north_, east_, south_, crowd):
     LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
-        if rnd.random() < 0.22:
+        if first_look and rnd.random() < 0.22:
             x, z = rnd.choice(first_look)
             return x + rnd.gauss(0, 16), z + rnd.gauss(0, 16)
-        if hot and rnd.random() < 0.6:
+        if hot and rnd.random() < (0.6 if edges else 0.3):
             (x, z), a, d = rnd.choice(hot), rnd.uniform(0, 2 * math.pi), abs(rnd.gauss(0, 5)) + 1.8
             return x + math.cos(a) * d, z + math.sin(a) * d
-        if squares and rnd.random() < 0.3 * more:
+        if squares and (rnd.random() < 0.3 * more or open_ == 1):
             s = rnd.choices(squares, [g.area for g in squares])[0]
             west, north, east, south = s.bounds
             x, z = rnd.uniform(west, east), rnd.uniform(north, south)
@@ -310,7 +320,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if l < 0.2: break
             px, pz = px - gx / l * 0.3, pz - gz / l * 0.3
         return x, z
-    while len(stands) < STANDERS * more * crowd and tries < 40000 and edges:
+    while len(stands) < STANDERS * more * crowd and tries < 40000 and (edges or open_ == 1):
         tries += 1
         p = spot()
         if not p or not here(p): continue

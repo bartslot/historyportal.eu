@@ -114,20 +114,21 @@ Forma Urbis (`reference.webp`); [OSM] today's ruins, OpenStreetMap through Overt
 |---|---|---|---|
 | Domus Flavia, Domus Augustana, stadium | outlines of the rooms and courts off [L]; the stadium 160 x 48 m, two storeys of portico, the exedra | [L]; [Palace of Domitian](https://en.wikipedia.org/wiki/Palace_of_Domitian) | A for the plan (5-10 m), heights C but the throne hall: about 30 m [Flavian Palace](https://en.wikipedia.org/wiki/Flavian_Palace) |
 | Severan wing | baths and a palace on brick arches, up to the hill's level | [L]; [Domus Severiana](https://en.wikipedia.org/wiki/Domus_Severiana); no source gives figures | plan A, the rest C |
-| Septizodium (203) | 95 x 14 m, 30 m high, three storeys of columns, three apses, facing who comes up the Via Appia | [ancientromelive.org](https://ancientromelive.org/septizodium/); place [L]; [FU] has its inscription | B |
+| Septizodium (203) | 93 m long, 30 m high, 21 m deep and 34 m with the basin before it; three storeys of columns round three half-round hollows, facing who comes up the Via Appia. (Until 2026-12-24 it was 14 m deep: too thin) | 93-95 m, about 34.1 m with the basin, 29.87 m high: Iacopi and Tedone, as cited in [this paper](https://www.academia.edu/167681); place and the 21 m [L]; [FU] has its inscription. [Thomas](https://durham-repository.worktribe.com/OutputFile/1667123) argues for about 150 m and seven hollows | size B, disputed; the storeys' heights C |
+| south-east side: baths by the stadium, rooms along the terrace, arches of the Aqua Claudia, stores under the hill | four plain ranges where [L] draws walls | [L] | plan A (5-10 m), what they were and their heights C |
 | temple of Apollo | 38.8 x 22.4 m, podium 4.7 m, columns 14 m, six across the front, facing the Circus | [Temple of Apollo Palatinus](https://en.wikipedia.org/wiki/Temple_of_Apollo_Palatinus); its facing is disputed | B |
 | Domus Tiberiana, temple of the Great Mother, terrace of the Vigna Barberini | the outline off [L]; blocks and porticoes inside it | [L] | plan A, the rest C |
 | shops by the Circus | a row of houses where [L] draws walls | [L] | C |
 | trees, the gardens between | by rule | none | C |
 
-**Kept open, nothing is built there yet:** the Forum Romanum, the imperial fora, the Capitoline precinct (plan.json `open_ground`,
-`site: true`: paved ground, no invented house on it), and the Forum Boarium and Forum Holitorium. Their outlines are approximate.
+**Kept open:** the ground round the Forum, the imperial fora and the Capitoline temple (plan.json `open_ground`, `site: true`: paved,
+no invented house on it; what stands on it is the next chapter), and the Forum Boarium and Forum Holitorium, where nothing is built yet.
 Between the hills and the river the town is close now (`dense`), as it was, but every house of it is invented; the theatres, porticoes
 and temples of the Campus Martius, the bridges and the Tiber's quays are not built. In a lesson say so.
 
-**What it costs.** Each of the two (the Circus, the palaces) is one wash and one pen mesh, in a far and a near version, built in slices
-of 6 ms once the eye comes near (`circus.js` `SHOW_M`, `SHOW_UP`, `NEAR_M`). From the Colosseum's side the palaces are one plain
-mesh on the skyline (about 2,000 triangles). `views.circus` looks from 265 m over the Aventine across the whole Circus
+**What it costs.** Each of the three (the Circus, the palaces, the fora) is one wash and one pen mesh, in a far and a near version, built in slices
+of 6 ms once the eye comes near (`circus.js` `SHOW_M`, `SHOW_UP`, `NEAR_M`). From the Colosseum's side the palaces and
+the fora are one plain mesh on the skyline (about 2,000 triangles). `views.circus` looks from 265 m over the Aventine across the whole Circus
 ("Fly to the Circus Maximus" in `tmp-review/colosseum/index.html`). In views from high up the trees over 620 m off thin to one in two,
 the back houses go where the eye sees them flat, and only the ring tiles in view are sent (`street-scene.js` `HIGH_THIN`, `BACK_FLAT`).
 
@@ -136,6 +137,68 @@ horizon, and MapLibre (`getVisibleUnwrappedCoordinates`) counts copies of the wo
 
 Checks: `python3 -m pytest scripts/city/test_rome_circus.py` (size, the ruins, empty sites, no palace in another) and
 `npx vitest run resources/js/timemap/city/__tests__/circus.test.js` (size, ground, the town's cost, empty sites).
+
+---
+
+## The Forum, the imperial fora and the Capitoline
+
+`scripts/city/rome_forum.py` holds every figure; `rome_circus.py` adds its buildings to its own (plan.json `palaces`, `part: 'fora'`),
+and `circus.js` builds them from the same parts, as a far and a near chunk of their own. Shown: about AD 210. The arch of Septimius
+Severus (203) stands; left out because they came later: the Basilica of Maxentius and the round "temple of Romulus" (about 307-312),
+the columns on the rostra (303), the column of Phocas (608). **A** measured or traced on remains, **B** given by a source, **C** our
+reconstruction. **Everything not named in "Source" is C**: colours, roofs, windows, the height of most porticoes, all statues' forms.
+
+Place: Lanciani's map [L] with today's ruins [OSM] laid over it. Where a ruin stands the building follows it: the middle of Trajan's
+column, the arch of Severus and the Golden Milestone lie within 1 m of today's, the Curia, the Carcer and the hall of the markets
+within 3, the Tabularium within 4 (`test_rome_forum.py`). The imperial fora share one direction, 139.2 degrees, read off the standing columns.
+
+| The imperial fora | Drawn as | Source | Sure |
+|---|---|---|---|
+| Forum of Trajan | a square of about 90 x 85 m between porticoes, half-round courts behind them, an arch to the south-east, the emperor on his horse where [OSM] marks the statue's place | [ancientromelive](https://ancientromelive.org/forum-traiani-forum-of-trajan/), [Wikipedia](https://en.wikipedia.org/wiki/Forum_Traiani) (they give 116 x 95 and 120 x 91), [Encyclopaedia Romana](https://penelope.uchicago.edu/encyclopaedia_romana/imperialfora/trajan/square.html), which calls the arch presumed | plan B, arch C, heights C |
+| Basilica Ulpia | 124 x 55 m, nave 25 m, an apse at each end, gilded roof, three porches with bronze chariots | [Encyclopaedia Romana](https://penelope.uchicago.edu/encyclopaedia_romana/imperialfora/trajan/basilica.html) (gilded bronze tiles, the chariots); nave and length ancientromelive | plan B, heights C |
+| Column of Trajan | 38 m, shaft 3.7 m thick, his gilt statue on top, a drawn band for the carving; a library on each side | ancientromelive | A, the libraries' heights C |
+| Temple of the deified Trajan | eight columns of 17.7 m across the front, 43 x 40 m, behind the column | [Veleia](https://ojs.ehu.eus/index.php/Veleia/article/download/19540/18192). **Whether it stood here at all is disputed** (Meneghini) | C |
+| Markets of Trajan | a half circle of shops in two steps up the hill, the great hall above | [Grande Emiciclo](https://www.cervantesvirtual.com/bib/portal/simulacraromae/roma/mtraiano/mt_def/Grande_Emiciclo.htm), [Grande Aula](https://www.cervantesvirtual.com/bib/portal/simulacraromae/roma/mtraiano/mt_def/Grande_Aula.htm) (32 x 8 m, three storeys) | A, simplified: the real one has three storeys and many more rooms |
+| Forum of Caesar | porticoes round a long square, the temple of Venus Genetrix with eight columns, shops to the south-west | [Wikipedia](https://en.wikipedia.org/wiki/Forum_of_Caesar) (160 x 75 m), [its temple](https://en.wikipedia.org/wiki/Temple_of_Venus_Genetrix); **ours is about 109 x 61 m, the part [L] draws** | B, heights C |
+| Forum of Augustus | 125 x 90 m and its two half rounds, the temple of Mars with eight columns of 17.8 m, the fire wall 33 m high behind it | [ancientromelive](https://ancientromelive.org/?p=192) (wall nearly 36 m, elsewhere 30) | A for the plan, wall B |
+| Forum of Nerva | 118 x 39 m, the walls' columns standing free, the temple of Minerva with six | [Wikipedia](https://en.wikipedia.org/wiki/Forum_of_Nerva) (131 x 45 m with its walls) | B |
+| Temple of Peace | a garden with long water channels, porticoes, the hall of the goddess in the middle of the far side | [ancientromelive](https://ancientromelive.org/?p=194), [Fogagnolo 2010](https://iris.uniroma1.it/retrieve/e3835325-e28b-15e8-e053-a505fe0a3de9/Fogagnolo_Templus-pacis_2010.pdf) (square 110 x 105 m; ours 95 x 120) | place B, number of channels and all heights C |
+
+| The Forum Romanum | Drawn as | Source | Sure |
+|---|---|---|---|
+| Basilica Julia | 101 x 49 m, nave 82 x 17, two storeys of arches | [ancientromelive](https://ancientromelive.org/basilica-iulia-basilica-julia/) | A, heights C |
+| Basilica Aemilia | 92 x 27 m, before it the shops and a two-storeyed portico | [Wikipedia](https://en.wikipedia.org/wiki/Basilica_Aemilia) (nearly 100 x 30) | A, heights C |
+| Curia | 28.5 x 25 m, 20.5 m to the eaves. The standing one is of about 300 on the same plan; in 210 it was Domitian's | [Wikipedia](https://en.wikipedia.org/wiki/Curia_Julia); its walls [OSM] | place A, look B |
+| Arch of Septimius Severus | 23 m wide, 20.9 m high, three ways through, a chariot with six horses | [Wikipedia](https://en.wikipedia.org/wiki/Arch_of_Septimius_Severus) (23 m high, 25 wide) | A |
+| Temple of Saturn | 40 x 22.5 m, six columns of 11 m, facing north-east | [ancientromelive](https://ancientromelive.org/temple-of-saturn-saturnus-aedes/) | A |
+| Temple of Castor | 8 x 11 columns, podium 6.6 m; 32 x 49.5 m with its steps | [Wikipedia](https://en.wikipedia.org/wiki/Temple_of_Castor_and_Pollux) | A |
+| Temple of the deified Julius | 27 x 25 m on a podium of 5.5 m, the speakers' platform with ships' beaks before it | [Wikipedia](https://en.wikipedia.org/wiki/Temple_of_Caesar) | plan A, front B |
+| Temple of Antoninus and Faustina | six columns of 17 m across the front | [Wikipedia](https://en.wikipedia.org/wiki/Temple_of_Antoninus_and_Faustina) | A |
+| Temple of Concord; of Vespasian; Portico of the Harmonious Gods | 45 x 24 m hall with a narrower porch; 22 x 33 m, six columns; twelve gods' portico as a plain one | [Concord](https://en.wikipedia.org/wiki/Temple_of_Concord), [Vespasian](https://en.wikipedia.org/wiki/Temple_of_Vespasian_and_Titus); [L] | A, heights C |
+| Tabularium | 72 x 44 m, a blind wall, an arcade over it, a colonnade on top | [Wikipedia](https://en.wikipedia.org/wiki/Tabularium); its walls under the Palazzo Senatorio [OSM] | place A; **the top storey is C** (disputed) |
+| Temple of Vesta, House of the Vestals, Regia | a round temple of 15 m with 18 columns (the source has 20), gilt roof; ranges round a long court with three pools | [Vesta](https://en.wikipedia.org/wiki/Temple_of_Vesta), [House](https://en.wikipedia.org/wiki/House_of_the_Vestals), [L] | plan A, heights and gilding C |
+| Rostra, Golden Milestone, Carcer | platform with bronze beaks; a gilt column; a plain stone house | [L], [OSM] | place A, form C |
+| Arch of Augustus | three ways through, 11.6 m wide, between the temples of the deified Julius and of Castor | no measure found; [OSM] marks a piece of it 30 m further east | C |
+| Horse of Septimius Severus | a gilt rider on a base in the middle of the square | that he had one in the Forum is told by Herodian (from memory, not looked up); its spot is ours | C |
+| Hall of Domitian | 32 x 32 m, 27 m high, a porch to the north | [BTU Cottbus](https://www.b-tu.de/en/dfg-graduiertenkolleg-1913/research/research-projects/west-hall-domitian) (24 x 32 m for the hall) | place A, height C |
+| Stores of pepper and of Vespasian on the Sacred Way | long brick halls | [Van Deman 1923](https://penelope.uchicago.edu/Thayer/E/Journals/AJA/27/4/Neronian_Sacra_Via*.html); [L] shows the later basilica on the first | place B, form C |
+
+| The Capitoline | Drawn as | Source | Sure |
+|---|---|---|---|
+| Temple of Jupiter Optimus Maximus | Domitian's: a platform of about 59 x 64 m, on it a temple with six columns of up to 21 m, gilt roof, chariot on the gable, facing south-south-east | [DAI, Roemische Mitteilungen](https://publications.dainst.org/journals/rm/article/view/3668/7359), [Wikipedia](https://en.wikipedia.org/wiki/Area_Capitolina), [Musei Capitolini](https://www.museicapitolini.org/sites/default/files/f_file/Il%20Muro%20Romano%20e%20il%20podio%20di%20fondazione%20del%20Tempio%20di%20Giove%20MODIFICATO_2021_bis.pdf) | size B, place B (about 15 m either way: Lanciani's sheet does not reach it), heights C |
+
+**Not built:** the temples of Juno Moneta and Veiovis and the rest of the Capitoline, the temple of the deified Augustus, the
+small shrines, statues and columns round the Forum, the arch of Tiberius. In a lesson say so.
+
+**The ground is today's.** The excavated Forum lies metres under the streets round it, and that step is in `terrain.pmtiles`. The
+floor of each open square is laid over nearly all the ground in it (`court` in `rome_forum.py`), so some outer walls stand on a foot
+several metres high, and here and there the slope still comes up inside a portico.
+
+**People** walk in the Forum (`walks.py` `PARTS`, `OPEN`): it has no streets of the plan, so they go to and fro over its paved ground,
+round what stands on it. `views.forum` looks from 36 m over the temple of the deified Julius up the square ("Fly to the Forum").
+
+Checks: `python3 -m pytest scripts/city/test_rome_forum.py` and `circus.test.js`. After a change: `rome_lanciani_trace.py`,
+`build_plan.py rome`, `walks.py rome`.
 
 ---
 
