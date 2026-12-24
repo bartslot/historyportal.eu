@@ -35,7 +35,10 @@ The numbers per town are our choice everywhere, and so are the goods. The rest, 
 
 ## What lies on the stalls
 
-Read on 24 December 2026. A heap is a colour with many small things drawn in it, so it says "fruit", not one sort. No aubergines in
+A stall sells one of four things: fruit in crates, bread, pots or rolls of cloth. Which of them a town has is our choice (`TRADE` in
+`dress.js`).
+
+Read on 24 December 2026. A crate is a colour with many small things drawn in it, so it says "fruit", not one sort. No aubergines in
 Rome, and no peppers, tomatoes or maize anywhere. That something was eaten does not say it lay on a stall in the street: that is
 our choice, except where the source names a shop or a street cry.
 

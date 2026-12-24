@@ -184,26 +184,33 @@ def cart(q, frames):
 
 
 def stall(q, frames):
-    """A table under a cloth on four poles; who sells stands at -Z, who buys at +Z."""
+    """A table under a cloth on four poles; who sells stands at -Z, who buys at +Z. Four sorts of goods, one or two of them laid
+    out (dress.js): crates (load), pots (goods), rolls of cloth (bolts), bread (loaves). So few corners that afar it stays whole:
+    thinned out, every heap became the same cone."""
     F = frames * 2
     still(q, F, box((-0.95, 0.95), (0.74, 0.82), (-0.36, 0.42)), 'belt')
     for x in (-0.88, 0.88):
         still(q, F, box((x - 0.04, x + 0.04), (0, 0.76), (-0.3, 0.36)), 'belt')
-        for z, h in ((-0.62, 2.35), (0.78, 2.02)): still(q, F, box((x * 1.12 - 0.03, x * 1.12 + 0.03), (0, h), (z - 0.03, z + 0.03)), 'hair')      # a colour of their own, lighter than the table
+        for z, h in ((-0.62, 2.35), (0.78, 2.02)):      # a pole: three sides
+            t = np.arange(3) / 3 * 2 * np.pi
+            v = np.array([[x * 1.12 + np.sin(k) * 0.04, y, z + np.cos(k) * 0.04] for y in (0, h) for k in t])
+            still(q, F, (v, np.array([c for j in range(3) for c in ((j, (j + 1) % 3, 3 + (j + 1) % 3), (j, 3 + (j + 1) % 3, 3 + j))])), 'hair')      # a colour of their own, lighter than the table
     # the cloth, sagging between its poles, its front edge hanging
-    n, m = 7, [(-0.72, 2.4, 0), (-0.05, 2.2, 0.07), (0.62, 2.1, 0.04), (0.86, 2.04, 0), (0.9, 1.82, 0)]
+    n, m = 5, [(-0.72, 2.4, 0), (0.0, 2.17, 0.06), (0.86, 2.04, 0), (0.9, 1.82, 0)]
     xs = np.linspace(-1.08, 1.08, n)
     top = np.array([[x, y - sag - 0.09 * (1 - abs(2 * abs((x / 1.08 + 1) / 2) - 1)), z] for z, y, sag in m for x in xs])
     v = np.concatenate([top, top - [0, 0.02, 0.0]])
     cells = [(k * n + j, k * n + j + 1, (k + 1) * n + j, (k + 1) * n + j + 1) for k in range(len(m) - 1) for j in range(n - 1)]
     tri = [q_ for a, b, c, d in cells for q_ in ((a, c, d), (a, d, b))] + [tuple(x + len(top) for x in q_) for a, b, c, d in cells for q_ in ((a, d, c), (a, b, d))]
     still(q, F, (v, np.array(tri)), 'head')
-    heap = ((1, -1), (0.92, -0.2), (0.4, 0.8))
-    for x, z, part in ((-0.7, 0.18, 'legs'), (-0.32, 0.2, 'tunic'), (0.08, 0.17, 'mantle'), (0.46, 0.2, 'legs'), (0.76, 0.0, 'tunic'), (-0.5, -0.16, 'mantle'), (0.2, -0.18, 'tunic')): still(q, F, lump((x, 0.92, z), (0.17, 0.1, 0.16), 7, heap), part, 'load')
-    jar = ((0.5, -1), (1, -0.1), (0.8, 0.5), (0.36, 0.75), (0.5, 1))
-    for x, z, h in ((-0.72, 0.14, 0.17), (-0.36, 0.06, 0.22), (0.62, 0.12, 0.2), (0.3, -0.05, 0.15)): still(q, F, lump((x, 0.82 + h, z), (0.12, h, 0.12), 7, jar), 'skin', 'goods')
-    still(q, F, box((-0.14, 0.2), (0.82, 1.02), (0.0, 0.3)), 'tunic', 'goods')
-    for x, z in ((-0.62, 0.72), (0.05, 0.8), (0.6, 0.7)): still(q, F, lump((x, 0.2, z), (0.24, 0.2, 0.24), 8, ((0.7, -1), (1, 0.7), (0.85, 0.8), (0.3, 1.25))), 'mantle')
+    # crates of fruit side by side, tipped to the front: their tops are drawn full of small things (people.js)
+    def tipped(v): return np.stack([v[:, 0], v[:, 1] + (0.3 - v[:, 2]) * 0.34, v[:, 2]], 1)
+    for k, part in enumerate(('legs', 'tunic', 'legs', 'mantle', 'tunic', 'legs')): still(q, F, box((-0.92 + k * 0.31, -0.65 + k * 0.31), (0.82, 0.94), (-0.26, 0.38), tipped), part, 'load')
+    pot = ((0.5, -1), (1, 0.05), (0.4, 0.8))
+    for x, z, r, h in ((-0.6, 0.1, 0.17, 0.24), (0.02, 0.14, 0.14, 0.17), (0.56, 0.08, 0.17, 0.27)): still(q, F, lump((x, 0.82 + h, z), (r, h, r), 5, pot), 'skin', 'goods')
+    for x, y, part in ((-0.66, 0, 'tunic'), (-0.36, 0, 'legs'), (-0.5, 1, 'mantle'), (0.2, 0, 'legs'), (0.5, 0, 'tunic'), (0.36, 1, 'legs')): still(q, F, box((x - 0.13, x + 0.13), (0.83 + y * 0.2, 1.02 + y * 0.2), (-0.3, 0.4)), part, 'bolts')
+    for x, z in ((-0.68, 0.18), (-0.28, 0.02), (0.1, 0.2), (0.46, 0.0), (0.76, 0.2)): still(q, F, lump((x, 0.9, z), (0.18, 0.08, 0.18), 5, ((1, -1), (0.75, 0.9))), 'shoes', 'loaves')
+    for x, z in ((-0.5, 0.74), (0.45, 0.76)): still(q, F, lump((x, 0.2, z), (0.24, 0.2, 0.24), 6, ((0.7, -1), (1, 0.8))), 'shoes')
     return 1.0, [1, 1]
 
 
