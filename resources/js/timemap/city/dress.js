@@ -152,7 +152,7 @@ const AWNING = { default: ['#f1e6d0', '#e3d3b4', '#d8c39a', '#b9705a', '#7f9fb5'
 export function beastLooks(city, rnd, parts, slots) {
   const pick = (list) => list[Math.floor(rnd() * list.length)], out = [];
   const add = (kind, body, size, on, dye, pattern = 0, trim = '#f6efe0') => out.push({ kind, body, size, grown: true, pattern, trim, worn: slots.reduce((b, s, k) => (s === 'always' || on.includes(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n] ?? dye.belt) });
-  for (const [kind, c] of Object.entries(COATS)) for (let i = 0; i < 6; i++) add(kind, c.body, c.size * (0.95 + 0.1 * rnd()), ['hair', ...(rnd() < c.load ? ['load'] : [])], { skin: pick(c.coat), hair: pick(c.mane), tunic: pick(BACK), mantle: pick(SACK), belt: '#6b4a34' });
+  for (const [kind, c] of Object.entries(COATS)) for (let i = 0; i < 6; i++) add(kind, c.body, c.size * (0.95 + 0.1 * rnd()), ['hair', 'goods', ...(rnd() < c.load ? ['load'] : [])], { skin: pick(c.coat), hair: pick(c.mane), tunic: pick(BACK), mantle: pick(SACK), belt: '#6b4a34' });
   for (let i = 0; i < 5; i++) add('cart', 'cart', 1, [['load'], ['goods'], ['load'], ['goods'], []][i], { belt: pick(WOOD), tunic: pick(['#d9bf7c', '#cdb06a', '#b9a878']), mantle: pick(SACK) });
   const awning = AWNING[city] ?? AWNING.default;
   const ware = (WARES[city] ?? WARES.rome).map((w) => WARE[w]), trade = TRADE[city] ?? TRADE.default;

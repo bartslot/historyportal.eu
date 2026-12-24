@@ -139,15 +139,18 @@ def camel(q, frames):
     return round_m, secs
 
 
-def load(q, pos, tri, frames, z, sack, out):
-    """A cloth over the back and a bale on either side of it, going up and down with the back."""
+def load(q, pos, tri, frames, z, sack, out, ahead=0.0):
+    """A cloth over the back (goods: every one has it) and a bale on either side of it (load), going up and down with the back."""
     p0 = pos[frames]
+    # over the legs, not the middle of the whole animal: with the neck counted in, the bales hung at the throat
+    feet = p0[p0[:, 1] < 0.08 * p0[:, 1].max(), 2]
+    z = (z[0] + (feet.min() + feet.max()) / 2 + ahead, z[1] + (feet.min() + feet.max()) / 2 + ahead)
     c = p0[tri].mean(1)
     top = p0[tri][(c[:, 2] > z[0]) & (c[:, 2] < z[1])][..., 1].max()
     leg = top * 0.62
     cloth = tri[(c[:, 2] > z[0]) & (c[:, 2] < z[1]) & (c[:, 1] > leg)]
     ids = np.unique(cloth)
-    q.shell(pos, cloth, 0.03, 90, 'tunic', 'load')
+    q.shell(pos, cloth, 0.03, 90, 'tunic', 'goods')
     wide = np.abs(p0[ids, 0] - p0[ids, 0].mean()).max()
     go = pos[:, ids].mean(1) - p0[ids].mean(0)
     for s in (-1, 1):
