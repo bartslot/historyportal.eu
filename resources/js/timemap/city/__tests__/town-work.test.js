@@ -7,7 +7,7 @@ import { buildStreetScene } from '../street-scene.js';
 import { townWork, GROUND_WORK } from '../town-work.js';
 import { buffersIn } from '../town-data.js';
 import { heightSampler, townHeights, lat2y, lon2x } from '../dem-heights.js';
-import { crew, nearFrom } from '../crew.js';
+import { askTown, crew, nearFrom } from '../crew.js';
 import { planField, keepField } from '../plan-field.js';
 import { drain, PICTURES } from '../ground-style.js';
 
@@ -129,5 +129,18 @@ describe('asking the worker', () => {
     await vi.waitFor(() => expect(done).toHaveBeenCalledWith(1, true, null));
     expect(near([[2, true]], done)).toBe(false);
     expect(arrived).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the heights go ahead of the town', () => {
+  it('in small lots, every zoom in its order, an empty one too', async () => {
+    const seen = [], hands = { ask: vi.fn(async (op, g) => { seen.push([op, g.zoom, g.tiles?.length]); return op; }) };
+    const parts = [{ zoom: 15, tiles: new Map() }, { zoom: 14, tiles: new Map(Array.from({ length: 14 }, (_, i) => [`${i}/0`, { h: new Float32Array(4), size: 2 }])) }, { zoom: 13, tiles: new Map([['0/0', {}]]) }];
+    expect(await askTown(hands, { plan: 'p', bbox: null }, parts, (f) => queueMicrotask(f))).toBe('town');
+    expect(seen).toEqual([['heights', 15, 0], ['heights', 14, 6], ['heights', 14, 6], ['heights', 14, 2], ['heights', 13, 1], ['town', undefined, undefined]]);
+  });
+  it('and a refused lot is not an unheard error: the town is refused', async () => {
+    const hands = { ask: vi.fn(() => Promise.reject(new Error('gone'))) };
+    await expect(askTown(hands, { plan: 'p' }, [{ zoom: 1, tiles: new Map() }], (f) => queueMicrotask(f))).rejects.toThrow('gone');
   });
 });

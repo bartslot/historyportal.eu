@@ -992,7 +992,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const asked = new Set();
   const askNear = (ring) => {
     if (!opts.near) return false;
-    const list = ring.filter(([i, eaves]) => { const key = `${i}:${eaves ? 1 : 0}`; return !cache.has(key) && !asked.has(key); });
+    const list = ring.filter(([i, eaves]) => {
+      const key = `${i}:${eaves ? 1 : 0}`, h = cache.get(key);
+      if (h) { cache.delete(key); cache.set(key, h); }   // the last to go: the ring still waits for its other houses
+      return !h && !asked.has(key);
+    });
     if (list.length && !opts.near(list, (i, eaves, h) => { const key = `${i}:${eaves ? 1 : 0}`; asked.delete(key); if (h && !cache.has(key)) keepHouse(key, h); })) { asked.clear(); return false; }
     for (const [i, eaves] of list) asked.add(`${i}:${eaves ? 1 : 0}`);
     return true;

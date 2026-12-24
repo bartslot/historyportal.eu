@@ -3,10 +3,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
 import { modelMatrix } from '../map/maplibre-compat.js';
 import { sharePictures } from '../map/tile-pictures.js';
+import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
-import { crew, nearFrom } from './city/crew.js';
+import { askTown, crew, nearFrom } from './city/crew.js';
 import { townHeights } from './city/dem-heights.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
@@ -317,7 +318,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // ?lookTest=street: the city look (city/*.js). Its uniforms are shared by the houses, their ink, the kit
   // pieces and, in this mode, the landmark models, so everything stands in one light and one haze.
   const streetTest = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search);
-  if (streetTest && !/[?&]ownpictures\b/.test(location.search)) try { sharePictures(map); } catch (e) { console.warn('[map-landmarks] every tile keeps its own pictures', e); }
+  if (streetTest && !/[?&]ownpictures\b/.test(location.search)) try { sharePictures(map); rememberTerrainCoords(map); } catch (e) { console.warn('[map-landmarks] the map works as it does without help', e); }
   const cityUniforms = streetTest ? createCityUniforms() : null;
   // The landmarks never wait for the houses' ground: their own fade stays at 1.
   const landmarkLook = streetTest ? { uniforms: { ...cityUniforms, uFade: { value: 1 }, uRise: { value: 1 } } } : null;
@@ -662,7 +663,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (!builders?.works() || !st.dem.parts) { startSteps(st); return; }
     st.asked = true;
     const t0 = performance.now();
-    builders.ask('town', { ...st.files, parts: st.dem.parts, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }).then(
+    askTown(builders, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
       (made) => { st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
       (e) => { console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
   };

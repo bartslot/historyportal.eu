@@ -52,6 +52,27 @@ export function crew({ make = start, patience = PATIENCE_MS } = {}) {
   };
 }
 
+/** Height tiles sent at once: a message copies them, 256 KB each. */
+const TILES_AT_ONCE = 6;
+/**
+ * A town asked of a crew (town-worker.js town), its heights sent ahead a few tiles at a time: a town's 80 tiles in one
+ * message were 20 MB copied in the middle of the flight.
+ * @param {ReturnType<typeof crew>} hands @param {object} given {plan, water, bbox, ships, monuments}
+ * @param {Array<{zoom: number, tiles: Map}>} parts dem-sampler.js sample.parts
+ * @param {(f: () => void) => void} [next] when the next few go
+ */
+export async function askTown(hands, given, parts, next = (f) => setTimeout(f, 0)) {
+  for (const { zoom, tiles } of parts) {
+    const all = [...tiles];
+    for (let i = 0; i < all.length || i === 0; i += TILES_AT_ONCE) {
+      const sent = hands.ask('heights', { plan: given.plan, zoom, tiles: all.slice(i, i + TILES_AT_ONCE) });
+      sent.catch(() => {});   // the town's own refusal tells it
+      await new Promise(next);
+    }
+  }
+  return hands.ask('town', given);
+}
+
 /**
  * Houses close by, built by a crew that has worked out their town: buildStreetScene's opts.near.
  * @param {ReturnType<typeof crew>} hands @param {string} plan the town's plan.json, as the worker knows it
