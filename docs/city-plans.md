@@ -78,6 +78,22 @@ water. The fields round a town (`country.js`, `ground.fields`) are invented too.
 
 ---
 
+## Houses on a bridge, and what each rests on
+
+`City.bridge_houses` (common.py) deals out lots along a bridge part; `C.mark(..., houses=...)` stores them on the landmark and
+the town's own house rules (`vernacular.js`) build them, so they have the roofs, frames, chimneys and shops of the street.
+The bridge part's `kerb` is the width they take on each side: `walks.py` keeps people off it.
+
+| bridge | what we draw | known | a guess |
+|---|---|---|---|
+| Paris, Pont au Change 1380 | stone, two rows of houses with shops, two to four storeys, a few gaps | stone, houses, money changers | each house, heights, gaps |
+| Paris, Petit-Pont 1380 | stone, houses | stone, standing between the floods of 1376 and 1393 | that it had houses again by 1380 |
+| Paris, Pont Saint-Michel 1380 | a building site, no houses | built 1379-1387 | how far the work had got |
+| Florence, Ponte Vecchio 1480 | one-storey shops in four blocks, an open square, battlements to the river | all of these | roofs, widths, colours |
+| Venice, Rialto 1500 | timber, two long shop roofs, a lifting part in the middle | all of these | one line or steps in the roof, tiles, stalls |
+
+Sources: the bridge sections of `docs/cities/reference/{paris,florence,venice}-sources.md`.
+
 # Adding a city to the town view
 
 A city goes through three steps: a **reference picture** laid on the map, a **2D top-down plan** drawn over it, and

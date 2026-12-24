@@ -115,7 +115,7 @@ bridge('Pont au Change', (2.34655, 48.85615), (2.34722, 48.85722), 8, houses=lam
 
 
 def building_site(name, a, b, n, w=13):
-    """The new stone bridge in its second or third year: two arches closed from the south bank, then piers of falling height in their
+    """The new stone bridge in its second or third year: one arch closed at the south bank, then piers of falling height in their
     timber staging. How far the work was in 1380 is not known; only its first and last year are."""
     p, q = C.span(C.m(*a), C.m(*b), C.river)
     m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q)

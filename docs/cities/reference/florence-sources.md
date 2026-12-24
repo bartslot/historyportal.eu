@@ -52,3 +52,9 @@
 ## How houses and roofs differ from Rome's
 
 Florence’s street edge here has stone bases, plastered upper walls and timber projections. Some wealthier medieval Roman houses opened onto porticoes made with reused ancient columns and lintels. Neither treatment was universal. Both cities used pitched clay-tile roofs. Florence’s projecting wooden eaves and closely spaced ridges are useful cues here. The evidence gives no reliable citywide difference in roof pitch for 1480. [2, 5, 6, 22, 23]
+
+## The Ponte Vecchio in 1480, and what we draw
+
+- **Known:** one-storey shops built as rows, in four blocks round an open square at the middle; shops about 8 braccia deep and a street of 16 on a bridge of 32; square battlements on the river side; the fronts to the river flush with the bridge. The city owned the shops until 1495. [Smarthistory, Ponte Vecchio](https://smarthistory.org/ponte-vecchio-florence), which cites Villani for the sizes.
+- **Later, so left out:** the back rooms on struts over the water, and Vasari's corridor (1565).
+- **A guess:** the shape of the roofs, the width of each shop, their colours and awnings, the small windows on the river.

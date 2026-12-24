@@ -46,3 +46,8 @@
 ## How houses and roofs differ from Rome's
 
 Both cities used brick, plaster and roof tiles. In Rome a surviving medieval house might open through a columned porch onto a dry street. Wealthier late fifteenth-century fronts could imitate blocks of dressed stone in stucco. At Rialto, put shop openings on the street and boat entrances on the canal, with groups of pointed windows on some upper floors. Above the tiles, Venice’s conspicuous flared chimney pots give the clearest local distinction. The sources do not establish a consistent difference in roof pitch. [6–9,16–18]
+
+## The Rialto bridge in 1500, and what we draw
+
+- **Known:** a timber bridge of two ramps with a part in the middle that could be drawn up; wooden shops were added along it in the repair of 1458. [Agazzi, The Medieval Rialto, ch. 2](https://edizionicafoscari.unive.it/media/pdf/books/978-88-6969-670-1/978-88-6969-670-1-ch-02_pS2mLAY.pdf). Carpaccio's painting of 1494 and de' Barbari's print of 1500 show the two long shop roofs [1].
+- **A guess:** whether each roof climbed in one line or in steps, the tiles, the boards and the cloths of the stalls, the size of the lifting part.
