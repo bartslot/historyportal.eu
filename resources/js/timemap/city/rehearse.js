@@ -6,11 +6,12 @@ import * as THREE from 'three';
 
 /**
  * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene
- * @returns {(roots: THREE.Object3D[]) => number} draws what of these was not drawn before; how many things that were
+ * @returns {(roots: THREE.Object3D[], most?: number) => number} draws what of these was not drawn before, at the most so many
+ *   at once (all 45 things of a town in one go held the map for a second); how many things that were
  */
 export function rehearsal(renderer, scene) {
   const known = new WeakSet(), camera = new THREE.Camera(), was = new THREE.Vector4();
-  return (roots) => {
+  return (roots, most = Infinity) => {
     const fresh = [], put = [];
     const waits = (o) => o.userData.linked === false;   // its shaders are not linked yet: drawn now, that link would stop the map
     const look = (o) => {
@@ -20,6 +21,7 @@ export function rehearsal(renderer, scene) {
     };
     roots.forEach(look);
     if (!fresh.length) return 0;
+    fresh.splice(most);
     const drawn = new Set();
     for (const o of fresh) for (let p = o; p && p !== scene; p = p.parent) drawn.add(p);
     const show = (o) => {

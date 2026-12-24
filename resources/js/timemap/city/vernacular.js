@@ -163,7 +163,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
 
   // round 6: near, where each wall's fittings and pen lines begin (house-kit.js mark): street-scene.js facingParts leaves out those of a
   // wall the eye stands behind, as it does in Rome
-  const sides = near ? [] : null;
+  const sides = near ? [] : null, poles = [];
   const mark = (w) => sides?.push(pieces.box.length, pieces.amphora?.length ?? 0, pieces.dolium?.length ?? 0, pieces.bowl?.length ?? 0, S.lines(), w ? w.out[0] : 0, w ? w.out[2] : 0, w ? w.at(0, 0)[0] : 0, w ? w.at(0, 0)[2] : 0);
   walls.forEach((w, i) => {
     mark(w);
@@ -230,6 +230,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   });
 
   mark(null);
+  for (const [f, h] of poles) pole(f, h, 0.075);   // out here they show from behind their wall too: its awning does (Venice)
 
   /**
    * The wall's stuff in a few pen strokes, as the reference drawings have it: short runs of brick courses, stone beds with
@@ -457,7 +458,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     for (const e of [0, nx]) for (let j = 0; j < ny; j++) S.ink(P(e, j), P(e, j + 1), 'fine');
     for (const e of [0, 1]) {
       const h = P(e * nx, ny), f = w.at(s - hw + W * e + ((seed * (e + 2) * 0.37) % 1 - 0.5) * 0.16, groundY, o + ((seed * (e + 1) * 0.53) % 1 - 0.5) * 0.12);
-      if (near) pole(f, h, 0.075); else S.ink(h, f, 'fine');
+      if (near) poles.push([f, h]); else S.ink(h, f, 'fine');
     }
   }
   /** A pole from its foot to its head, t thick. */
