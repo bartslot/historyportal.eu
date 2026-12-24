@@ -92,6 +92,32 @@ export function slack(tris, sag = 0.035) {
   return out;
 }
 
+/**
+ * The oars of a boat drawn up on the sand, laid in it: afloat they hang beside the hull with the blade in the water, and ashore that
+ * blade stood in the air. An oar: a loose piece that goes well under the boat, and what it touches. Returns a corner's place, by its key.
+ */
+export function oarsIn(pos, part, high = 0.5) {
+  const boss = new Map(), top = (k) => { while (boss.get(k) !== k) k = boss.get(k); return k; }, at = new Map(), own = new Map(), out = new Map();
+  part.forEach((name, f) => {
+    if (name !== 'hull') return;
+    const keys = [0, 3, 6].map((j) => { const v = Array.from(pos.slice(f * 9 + j, f * 9 + j + 3)), k = cornerKey(...v); if (!boss.has(k)) boss.set(k, k); at.set(k, v); return k; });
+    boss.set(top(keys[1]), top(keys[0])); boss.set(top(keys[2]), top(keys[0]));
+  });
+  for (const k of at.keys()) { const t = top(k); if (!own.has(t)) own.set(t, []); own.get(t).push(k); }
+  const box = (keys) => [0, 1, 2].map((j) => { const l = keys.map((k) => at.get(k)[j]); return [Math.min(...l), Math.max(...l)]; });
+  const pieces = [...own.values()].map((keys) => ({ keys, box: box(keys) })).sort((a, b) => b.keys.length - a.keys.length), [hull, ...loose] = pieces;
+  if (!hull) return out;
+  for (const blade of loose.filter((q) => q.box[1][0] < hull.box[1][0] - 0.5)) {
+    const thin = (q) => q.box[0][1] - q.box[0][0] < 0.2;
+    const oar = [blade, ...loose.filter((q) => q !== blade && thin(q) && q.box.every(([lo, hi], j) => lo < blade.box[j][1] + 0.05 && hi > blade.box[j][0] - 0.05))].flatMap((q) => q.keys);
+    const pts = oar.map((k) => at.get(k)), low = pts.reduce((m, p) => (p[1] < m[1] ? p : m)), up = pts.reduce((m, p) => (p[1] > m[1] ? p : m));
+    const l = Math.hypot(up[1] - low[1], up[2] - low[2]) || 1, a = [(up[1] - low[1]) / l, (up[2] - low[2]) / l], mid = box(oar).map(([lo, hi]) => (lo + hi) / 2), side = Math.sign(mid[2]) * 0.32;
+    // its length along the boat, the blade flat
+    for (const k of oar) { const d = at.get(k).map((v, j) => v - mid[j]); out.set(k, [-(d[1] * a[0] + d[2] * a[1]), high + d[1] * a[1] - d[2] * a[0], side + d[0]]); }
+  }
+  return out;
+}
+
 /** The planks of a hull: where level cuts go through its skin, six numbers a line. */
 export function strakes(pos, part, levels) {
   const out = [];
@@ -166,17 +192,18 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 
     return [x + px * sl * fx - pz * sb * fz, y + py * sh, z + px * sl * fz + pz * sb * fx];
   };
   const colour = (part) => { const list = (part === 'hull' && BRIGHT[model]) || PAINT[part]; return list[k % list.length]; };
-  const t = shape.tris;
+  const t = shape.tris, oars = dry ? (shape.oars ??= oarsIn(shape.tris, shape.part)) : null;
+  const put = (v) => oars?.get(cornerKey(...v)) ?? v;
   for (let i = 0, f = 0; i < t.length; i += 9, f++) {
-    const c = [0, 3, 6].map((j) => { const v = [t[i + j], t[i + j + 1], t[i + j + 2]]; return shape.part[f] === 'sail' ? clothAt(shape.sails, rig, v) : v; });
+    const c = [0, 3, 6].map((j) => { const v = [t[i + j], t[i + j + 1], t[i + j + 2]]; return shape.part[f] === 'sail' ? clothAt(shape.sails, rig, v) : put(v); });
     if (c.includes(null)) continue;
     const [p, q, r] = c.map((v) => at(...v));
     const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-    S.tri(p, q, r, [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], colour(shape.part[f]));
+    S.tri(p, q, r, [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], colour(oars?.has(cornerKey(t[i], t[i + 1], t[i + 2])) ? 'deck' : shape.part[f]));
   }
   const e = shape.edges;
-  for (let i = 0; i < e.length; i += 6) if (e[i + 1] > 0 || e[i + 4] > 0) {
-    const [p, q] = [0, 3].map((j) => { const v = [e[i + j], e[i + j + 1], e[i + j + 2]]; return shape.edgePart[i / 6] === 'sail' ? clothAt(shape.sails, rig, v) : v; });
+  for (let i = 0; i < e.length; i += 6) if (dry || e[i + 1] > 0 || e[i + 4] > 0) {
+    const [p, q] = [0, 3].map((j) => { const v = [e[i + j], e[i + j + 1], e[i + j + 2]]; return shape.edgePart[i / 6] === 'sail' ? clothAt(shape.sails, rig, v) : put(v); });
     if (p && q) S.ink(at(...p), at(...q), shape.length > 30 && shape.edgePart[i / 6] !== 'plank' ? 'side' : 'fine');
   }
   // the dark of the water round the hull, so the ship lies in it

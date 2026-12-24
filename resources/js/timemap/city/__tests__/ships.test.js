@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clothAt, sailsOf, slack, strakes } from '../ships.js';
+import { clothAt, oarsIn, sailsOf, slack, strakes } from '../ships.js';
 
 // a lateen sail of two triangles on a yard from (0, 0) up to (10, 10), its loose corner at (12, 1); the yard is a spar
 const pos = [0, 0, 0, 10, 10, 0, 6, 0.5, 0, 6, 0.5, 0, 10, 10, 0, 12, 1, 0], sails = sailsOf(pos, ['sail', 'sail'], [0, 0, 0.1, 10, 10, 0.1]);
@@ -33,5 +33,14 @@ describe('the lines of a ship', () => {
     expect(strakes(wall, ['hull'], [1])).toHaveLength(6);
     expect(strakes(wall, ['hull'], [3])).toHaveLength(0);
     expect(strakes(wall, ['sail'], [1])).toHaveLength(0);
+  });
+  it('lays the oars in a boat on the sand, their length along it, and leaves the boat', () => {
+    const box = [0, 0, 0, 6, 0, 0, 0, 1, 1], blade = [2, -1.4, 1.9, 2.5, -1.4, 1.9, 2.2, 0.4, 1.4], shaft = [2.2, -0.1, 1.6, 2.28, -0.1, 1.6, 2.24, 3, 0.7];
+    const pos_ = [...box, ...box.map((v, j) => (j % 3 === 0 ? 6 - v : v)), ...blade, ...shaft], laid = oarsIn(pos_, ['hull', 'hull', 'hull', 'hull']), pts = [...laid.values()];
+    expect(pts).toHaveLength(6);
+    const wide = (j) => Math.max(...pts.map((p) => p[j])) - Math.min(...pts.map((p) => p[j]));
+    expect(wide(0)).toBeGreaterThan(4);
+    expect(wide(1)).toBeLessThan(0.5);
+    expect(Math.min(...pts.map((p) => p[1]))).toBeGreaterThan(0.2);
   });
 });
