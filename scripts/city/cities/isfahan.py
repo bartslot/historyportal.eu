@@ -173,14 +173,6 @@ EA, EB = a0 + 222, bw - 40                             # where the start view st
 for i in range(9):
     for s in (-1, 1):
         stall(200 + i * 2 + (s > 0), EA + 17 + i * 9.5 + C.rng2.uniform(-1.5, 1.5) + (4 if s > 0 else 0), EB - i * 2.6 + s * (8.5 + C.rng2.uniform(0, 2.2)))
-def spread(i, a, b):
-    """Goods on a cloth on the sand, and nothing over them."""
-    if all(Point(*at(a, b)).distance(g) > 2.6 for g in C.taken):
-        C.mark(f'Cloth on the sand {i}', at(a, b), B + C.rng2.uniform(-40, 40), goods(C.rng2, C.rng2.uniform(2.2, 3.4), C.rng2.uniform(1.6, 2.2)), 1.4, c=PALE, on='low')
-
-
-for i, (a, b) in enumerate(((13, -5), (17, 3.5), (21, -2.4), (25, 5.2), (28, 0.6), (19, 10.5), (31, -4.2), (37, 2.6), (15, -10))):
-    spread(i + 1, EA + a, EB + b)
 for a in (a0 + 42, a1 - 42):
     for s in (-1, 1):
         C.mark(f'Polo goal {a > a0 + 99} {s}', at(a, mid + s * 3.7), B, [dict(t='cyl', r=0.75, r1=0.6, n=8, y0=0, y1=3.2, c=PALE)], 3.2, c=PALE, on='low')

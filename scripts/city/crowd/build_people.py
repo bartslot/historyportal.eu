@@ -372,7 +372,7 @@ def person(src, clips, kind):
         q.loft(wound([(0.55, 1.16), (1.02, 1.08), (1.2, 0.86), (1.14, 0.7)], 12, tilt=0.14), 'head', 'cap', cap=True)
         q.loft(wound([(0.42, 1.62), (0.8, 1.32), (1.12, 0.92), (1.1, 0.7)], 12, tilt=0.14), 'head', 'tallcap', cap=True)
         # a deep basket on the head with a bundle in light cloth in it: flat and brown it was a hat
-        q.loft(wound([(0.45, 1.98), (1.1, 1.88), (1.3, 1.66)], 10), 'tunic', 'basket', cap=True)
+        q.loft(wound([(0.5, 2.2), (0.95, 2.08), (1.34, 1.68)], 10), 'mantle', 'basket', cap=True)
         q.loft(wound([(1.5, 1.7), (1.42, 1.4), (1.0, 1.1)], 10), 'skin', 'basket')
         if sex == 'male':
             q.shell(posed, b.faces[only & (fore > 0.05) & (up < 0.3) & (up > -0.05) & (fc[:, 1] < chin + 0.27 * size)], 0.02, 34, 'hair', 'beard')
