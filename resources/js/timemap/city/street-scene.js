@@ -49,8 +49,10 @@ const CACHE_MAX = 600;
 export const TILE_M = 300;
 /** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
 export const FAR_TILE_M = 800;
-/** The rows round the Circus (plan.json quarter) in smaller ones: the Forum sees one corner of them. */
-const QUARTER_TILE_M = 400;
+/** The rows round the Circus (plan.json quarter) in tiles this wide, set off so that the Forum sees all it does in one of them. */
+const QUARTER_TILE_M = 600, QUARTER_AT = [1250, 990];
+/** And from low over the ground (the Forum) only as far as this: behind the first rows on the slope the rest is hidden. */
+const QUARTER_LOW_M = 480;
 /** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
 export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
@@ -600,7 +602,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // (nor a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze)
     if (showRing) for (const t of ringTiles) if (t.geometry.userData.triangles < 800 && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > 1200) t.visible = false;
     // (the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
-    if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > DENSE_M) t.visible = false;
+    if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > (t.userData.quarter && uniforms.uEye.value.y < 90 ? QUARTER_LOW_M : DENSE_M)) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
@@ -729,6 +731,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     group.add(mesh);
     mesh.userData.edge = key.startsWith('edge-');
     mesh.userData.dense = key.startsWith('dense-');
+    mesh.userData.quarter = key.startsWith('dense-q');
     ringTiles.push(mesh);
     if (keep) keep.far.tiles.push({ key, blocks, g: geometryData(g) });
   };
@@ -765,7 +768,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
     // they doubled the triangles of the hero
     for (const b of blocks) {
-      const wide = b.quarter ? QUARTER_TILE_M : FAR_TILE_M, key = `${b.quarter ? 'dense-q' : b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor(b.cx / wide)},${Math.floor(b.cz / wide)}`;
+      const wide = b.quarter ? QUARTER_TILE_M : FAR_TILE_M, [ox, oz] = b.quarter ? QUARTER_AT : [0, 0], key = `${b.quarter ? 'dense-q' : b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor((b.cx + ox) / wide)},${Math.floor((b.cz + oz) / wide)}`;
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }

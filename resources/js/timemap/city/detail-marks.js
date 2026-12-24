@@ -21,7 +21,7 @@ export const LOOK_DETAIL = { on: 1 };
 const D = (crack, patch, streak, quoin, putlog, kind, bare, wash) => ({ crack, patch, streak, quoin, putlog, kind, bare, wash });
 const OCHRE = [0.95, 0.76, 0.46], ROSE = [0.93, 0.72, 0.62], CLAY = [0.93, 0.76, 0.54];
 export const DETAIL = {
-  rome: D(0.3, 0.05, 0.22, 0, 0.03, 0, '#d9946c', [0.78, 0.88, 0.7, OCHRE]),
+  rome: D(0.3, 0.09, 0.22, 0.34, 0.03, 0, '#dfae8c', [0.78, 0.88, 0.7, OCHRE]),
   venice: D(0.25, 0.12, 0.2, 0.02, 0, 0, '#d98a66', [0.42, 0.7, 0.2, ROSE]),
   constantinople: D(0.25, 0.05, 0.2, 0.1, 0.05, 0, '#dc9a78', [0.55, 0.7, 0.3, OCHRE]),
   cordoba: D(0.2, 0.04, 0.15, 0.03, 0.03, 1, '#e6cfa8', [0.7, 0.45, 0.1, OCHRE]),
@@ -174,7 +174,8 @@ vec3 detailMarks(vec3 col, vec2 q, vec2 wr, float dist, float sh, float pl) {
     float hp = hash(id + 61.3);
     bool foot = k < 0.5;
     if (hp < uDetail.z) {
-      float rx = 0.5 + 0.9 * hash(id + 3.7), ry = 0.35 + 0.6 * hash(id + 5.9);
+      float wide = step(0.3, uDetail2.y);                   // look6: in Rome (the most of them) some are the better part of a floor high
+      float rx = 0.5 + (0.9 + 0.8 * wide) * hash(id + 3.7), ry = 0.35 + (0.6 + 0.35 * wide) * hash(id + 5.9);
       vec2 c = vec2((cx + 0.5) * cw + (cw - 2.0 * rx - 1.0) * (hash(id + 8.3) - 0.5), foot ? 0.1 + ry * 0.5 : yk + 0.3 * (hash(id + 1.1) - 0.5));
       vec2 d2 = q - c;
       float tn = 1.6 * (hash(id + 14.2) - 0.5);

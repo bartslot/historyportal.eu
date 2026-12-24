@@ -36,7 +36,7 @@ const slate = (c) => { const k = new THREE.Color(c); return k.b > k.r * 1.1; };
 
 // a beam or a post by its colour: brown wood is drawn as boards, the rest as dressed stone in courses (piece-look.js)
 const woody = (c) => { const k = new THREE.Color(c); return k.r > k.b * 3 && 0.21 * k.r + 0.72 * k.g + 0.07 * k.b < 0.38; };
-// green ground: a garden, drawn with its paths, beds and basins (wash-material.js MAT.garden; ruv over 500: a great one, its middle at 1000)
+// green ground: a garden, drawn with its paths, beds and basins (wash-material.js MAT.garden; ruv over 150: a great one, its middle at 300: over 511 it does not fit the packed attribute)
 const planted = (c) => { const k = new THREE.Color(c); return k.g > k.r * 1.02 && k.g > k.b * 1.3; };
 const stuff = (c) => (woody(c) ? MAT.timber : MAT.ashlar);
 
@@ -127,7 +127,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), o.pen ?? 'side');
     }
     if (!o.open && mat === MAT.timber && n === 4) S.quad(...top, UP, dim(c, 1.05), 0, mat);
-    else if (!o.open && planted(o.c)) S.fan(top, UP, o.c, 0, MAT.garden, ring.map((p) => [1000 + p[0] - ctr[0], 1000 + p[1] - ctr[1]]));
+    else if (!o.open && planted(o.c)) S.fan(top, UP, o.c, 0, MAT.garden, ring.map((p) => [300 + p[0] - ctr[0], 300 + p[1] - ctr[1]]));
     else if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
   };
   const rect = (a, b, la, lb, turn = 0, grow = 0) => {
@@ -483,8 +483,8 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
     },
     flat(o) {
-      const g = planted(o.c) && Math.min(o.la, o.lb) > 8, x = 1000 + o.la / 2, z = 1000 + o.lb / 2;
-      S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, g ? MAT.garden : MAT.stone, g ? [[2000 - x, 2000 - z], [x, 2000 - z], [x, z], [2000 - x, z]] : null); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
+      const g = planted(o.c) && Math.min(o.la, o.lb) > 8, x = 300 + o.la / 2, z = 300 + o.lb / 2;
+      S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, g ? MAT.garden : MAT.stone, g ? [[600 - x, 600 - z], [x, 600 - z], [x, z], [600 - x, z]] : null); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
     iwan(o) {

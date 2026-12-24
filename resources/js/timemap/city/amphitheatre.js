@@ -17,7 +17,7 @@ import { STONE, SAND, INK, INK_WEIGHTS } from './palette.js';
 export const STOREYS = [0, 10.5, 22.3, 33.9, 48];
 const ARCH_SEGMENTS = 6;
 const RECESS = 1.5;          // depth of the arch passages
-const DARK = 0.17;           // the passages, as a share of the stone colour in LINEAR light (step 6: about 45 % in sRGB, the target's dark mouths)
+const DARK = 0.085;           // the passages, as a share of the stone colour in LINEAR light (look6: about 32 % in sRGB; at 45 % the arcades read as grey discs)
 const REVEAL = 0.55;
 
 /** `n` points at equal steps of arc length round an ellipse with half axes `a` (along z) and `b` (along x). */
@@ -275,7 +275,7 @@ export const invertFade = (material) => {
   return material;
 };
 
-const FAR_DARK = '#a68a6c';     // a step lighter than palette OPENING: at a few pixels a mouth darker than this reads as a hole in the map
+const FAR_DARK = '#8c7058';     // about palette OPENING (look6: a step lighter, the arcades were lost from the street)
 
 /** The bold outline of a far icon: back faces pushed out a few pixels on screen, for any mesh with outward normals. */
 export function farOutlineMaterial(uniforms) {

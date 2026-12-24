@@ -251,7 +251,7 @@ ${roofField(MAT)}
   #endif
   // round 4, speed: a wall, a roof and a part are each painted whole from vColor at the end (WALL_LOOK_MAIN, ROOF_FINISH,
   // PIECE_LOOK_MAIN), so whatever the shared washes below lay on them is thrown away: some twenty noises a pixel. They skip it
-  bool own = roofOwn || wl || abs(vMat - 2.0) < 0.5 || (vMat > 14.5 && vMat < 18.5) || (vMat > 19.5 && vMat < 20.5);
+  bool own = roofOwn || wl || abs(vMat - 2.0) < 0.5 || (vMat > 14.5 && vMat < 18.5) || (vMat > 19.5 && vMat < 20.5) || abs(vMat - 11.0) < 0.5;   // (look6: a garden too: the flat look bleached its beds and paths to one teal sheet)
   vec3 col = vColor;
   if (!own) col *= 1.0 + ${WASH.toFixed(3)} * drift(vWorld);
 
@@ -290,10 +290,10 @@ ${roofField(MAT)}
     // every path edge and round the basin. Lines sized with screen derivatives.
     vec2 m = vRuv;
     float pathW = 0.55, basinAt = 0.0;
-    bool great = vRuv.x > 500.0;   // look6: a palace's garden court (monuments.js planted): beds of some 13 by 17 m, a basin where every other path crosses
+    bool great = vRuv.x > 150.0;   // look6: a palace's garden court (monuments.js planted): beds of some 13 by 17 m, a basin where every other path crosses
     if (great) {
-      vec2 q = vRuv - 1000.0 + 0.5 * (vec2(vnoise(vRuv * 0.21), vnoise(vRuv * 0.19 + 7.0)) - 0.5), s = vec2(17.0, 13.0), c = floor(q / s + 0.5);
-      m = q - c * s; pathW = 0.95; basinAt = mod(c.x + c.y, 2.0) < 0.5 ? 0.0 : 50.0;
+      vec2 q = vRuv - 300.0 + 0.5 * (vec2(vnoise(vRuv * 0.21), vnoise(vRuv * 0.19 + 7.0)) - 0.5), s = vec2(17.0, 13.0), c = floor(q / s + 0.5);
+      m = q - c * s; pathW = 1.2; basinAt = mod(c.x + c.y, 2.0) < 0.5 ? 0.0 : 50.0;
     }
     float onPath = max(1.0 - step(pathW, abs(m.x)), 1.0 - step(pathW, abs(m.y)));
     float r = length(m) / (great ? 2.1 : 1.0) + basinAt;
@@ -301,14 +301,15 @@ ${roofField(MAT)}
     vec3 gravel = vec3(0.86, 0.79, 0.64);
     vec3 water = vec3(0.55, 0.66, 0.70);
     float clump = vnoise(m * 0.55) * 0.65 + vnoise(m * 1.9 + 4.0) * 0.35;
+    col *= great ? vec3(0.96, 0.92, 0.70) : vec3(1.0, 0.95, 0.68);   // a courtyard's bed: the olive of the crowns over it (it read as a pool of water)
     vec3 bed = col * mix(0.9, 1.07, clump);
     bed = mix(bed, col * vec3(0.74, 0.84, 0.64), 0.7 * smoothstep(0.7, 0.82, vnoise(m * 1.4 + 9.0)));   // a few darker plants in the bed
     // look6: the beds were one flat sheet: patches of darker and yellower green, each with its own edge, and tufts of the pen
-    float patch_ = vnoise(vRuv * 0.42 + 3.0) * 0.7 + vnoise(vRuv * 1.5) * 0.3, pa = max(fwidth(patch_), 1e-4);
-    bed = mix(bed, bed * vec3(0.90, 0.95, 0.74), smoothstep(-pa, pa, patch_ - 0.50));
-    bed = mix(bed, bed * vec3(0.82, 0.90, 0.72), smoothstep(-pa, pa, patch_ - 0.64));
-    vec2 tq = vRuv / (great ? 1.7 : 0.62), tc = floor(tq), tf = fract(tq) - 0.5 - 0.3 * (vec2(vnoise(tc * 1.7), vnoise(tc * 2.3 + 5.0)) - 0.5);
-    float tuft = abs(tf.y + 0.10 - 0.55 * abs(tf.x)) / max(fwidth(tq.y), 1e-4), tuftOn = step(0.42, vnoise(tc * 0.83 + 2.0)) * step(abs(tf.x), 0.24) * (1.0 - smoothstep(0.05, 0.22, fwidth(tq.y)));
+    float ps = great ? 0.3 : 1.0, patch_ = vnoise(vRuv * 0.42 * ps + 3.0) * 0.7 + vnoise(vRuv * 1.5 * ps) * 0.3, pa = max(fwidth(patch_), 1e-4);
+    bed = mix(bed, bed * vec3(0.80, 0.86, 0.66), smoothstep(-pa, pa, patch_ - 0.50));
+    bed = mix(bed, bed * vec3(0.72, 0.80, 0.64), smoothstep(-pa, pa, patch_ - 0.62));
+    vec2 tq = vRuv / (great ? 1.7 : 0.95), tc = floor(tq), tf = fract(tq) - 0.5 - 0.3 * (vec2(vnoise(tc * 1.7), vnoise(tc * 2.3 + 5.0)) - 0.5);
+    float tuft = abs(tf.y + 0.10 - 0.55 * abs(tf.x)) / max(fwidth(tq.y), 1e-4), tuftOn = step(0.42, vnoise(tc * 0.83 + 2.0)) * step(abs(tf.x), 0.24) * (1.0 - smoothstep(0.12, 0.34, fwidth(tq.y)));
     bed = mix(bed, vec3(0.28, 0.30, 0.16), 0.5 * tuftOn * (1.0 - smoothstep(0.5, 1.3, tuft)));
     float edgeD = min(abs(abs(m.x) - pathW), abs(abs(m.y) - pathW));
     float hedge = (1.0 - onPath) * (1.0 - smoothstep(0.0, 0.3, min(abs(m.x) - pathW, abs(m.y) - pathW)));
@@ -319,6 +320,7 @@ ${roofField(MAT)}
     float pen = (1.0 - smoothstep(0.4, 1.2, edgeD / fwm)) * (1.0 - step(1.15, r) * 0.0) * (1.0 - basin);
     pen = max(pen, 1.0 - smoothstep(0.4, 1.2, min(abs(r - 0.85), abs(r - 1.15)) * (great ? 2.1 : 1.0) / fwm));
     col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(great ? 500.0 : 60.0, great ? 1100.0 : 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
+    col *= mix(vec3(1.0), vec3(0.72, 0.70, 0.80), clamp(vShade, 0.0, 1.0));   // a roof's shadow over it
   }
 
   float farPen = 0.0;

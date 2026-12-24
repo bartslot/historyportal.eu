@@ -1223,8 +1223,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       // low box (MAT.garden, ruv in metres from the bed's middle)
       const mu = (hole.ua + hole.ub) / 2, mv = (hole.va + hole.vb) / 2;
       const c = [[hole.ua + g, hole.va + g], [hole.ub - g, hole.va + g], [hole.ub - g, hole.vb - g], [hole.ua + g, hole.vb - g]];
-      // round 4: no two laid out alike: the crossing of its paths off the middle, or one path down it, or none
-      const gu = (hole.ub - hole.ua) * 0.34 * (roomAt[0] - 0.5) + (ridgeWay < 0.2 ? 60 : 0), gv = (hole.vb - hole.va) * 0.34 * (roomAt[1] - 0.5) + (ridgeWay < 0.1 || ridgeWay > 0.8 ? 60 : 0);
+      // round 4: no two laid out alike: the crossing of its paths off the middle, or one path down it
+      const gu = (hole.ub - hole.ua) * 0.34 * (roomAt[0] - 0.5) + (ridgeWay < 0.2 ? 60 : 0), gv = (hole.vb - hole.va) * 0.34 * (roomAt[1] - 0.5) + (ridgeWay > 0.8 ? 60 : 0);   // (look6: never without any: a bare bed read as a green sheet)
       const pts = c.map(([u, v]) => P(u, v, groundY + 0.1)), uv = c.map(([u, v]) => [u - mu - gu, v - mv - gv]);
       tri(pts[0], pts[1], pts[2], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[1], uv[2]]);
       tri(pts[0], pts[2], pts[3], UP, o.fill, 0.15, MAT.garden, [uv[0], uv[2], uv[3]]);

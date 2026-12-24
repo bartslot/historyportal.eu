@@ -3,11 +3,10 @@
 The bronze horses, riders, drivers and statues of the monuments (monuments.js part 'model'), from free models, cut down to a few hundred
 triangles each and written as whole centimetres to resources/js/timemap/city/statues.json.
 
-    python3 scripts/city/statues/build_statues.py <folder with the two repositories>   (needs numpy and DracoPy)
+    python3 scripts/city/statues/build_statues.py <folder with the repository>   (needs numpy)
 
-The folder holds shallow clones of
+The folder holds a shallow clone of
   github.com/tilakpatell/tilakverse-assets  quaternius/farm-animals (Horse.obj) and quaternius/universal-animation-library (UAL1.glb): CC0 1.0, by Quaternius
-  github.com/joonlab/museum-models          models/*.glb: 3D scans of plaster casts by Statens Museum for Kunst (SMK Open), Public Domain Mark 1.0
 Frame: x the way it looks, y up from its foot, z to its right. Our own: the emperor's seat (the library has no rider: a sitting figure whose
 thighs are opened), the skirts of the tunics, the wings and the car of the chariot.
 """
@@ -18,7 +17,6 @@ import os
 import struct
 import sys
 
-import DracoPy
 import numpy as np
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'resources', 'js', 'timemap', 'city', 'statues.json')
@@ -228,9 +226,9 @@ def wings():
     return join(*out)
 
 
-def car():
-    """The triumphal car: a rounded front as high as the driver's hip, a floor and two wheels of eight spokes."""
-    n = 6
+def car(d=1):
+    """The triumphal car: a rounded front as high as the driver's hip, a floor and two wheels with spokes (far: one skin and two rims)."""
+    n = 6 if d else 4
     a = -math.pi / 2 + math.pi * np.arange(n + 1) / n
     V, F = [], []
     ring = lambda k, y: np.c_[0.15 + np.cos(a) * 0.62 * k, np.full(n + 1, y), np.sin(a) * 0.62 * k]  # noqa: E731
@@ -239,14 +237,14 @@ def car():
     V = np.vstack(V + [np.array([(-0.75, 0.55, -0.62), (-0.75, 0.55, 0.62), (-0.75, 1.0, -0.66), (-0.75, 1.0, 0.66)])])
     m = n + 1
     for i in range(n):
-        for lo, hi in ((0, 1), (1, 2), (2, 3)):
+        for lo, hi in ((0, 1), (1, 2), (2, 3)) if d else ((0, 1),):
             F += [(lo * m + i, hi * m + i, lo * m + i + 1), (lo * m + i + 1, hi * m + i, hi * m + i + 1)]
     F += [(4 * m, 0, 4 * m + 2), (0, m, 4 * m + 2), (n, 4 * m + 1, 4 * m + 3), (n, 4 * m + 3, m + n)]
     F += [(4 * m, 4 * m + 1, i) for i in range(1)] + [(4 * m + 1, i, i + 1) for i in range(n)]
     F += [(p, r, q) for p, q, r in F]
     parts = [(V, np.array(F))]
     for s in (-1, 1):
-        k, W, G = 10, [], []
+        k, W, G = 10 if d else 7, [], []
         for r in (0.62, 0.5, 0.1):
             for i in range(k):
                 t = 2 * math.pi * i / k
@@ -254,9 +252,9 @@ def car():
         for i in range(k):
             j = (i + 1) % k
             G += [(i, j, k + i), (j, k + j, k + i)]
-            if i % 2 == 0:
+            if d and i % 2 == 0:
                 G += [(k + i, 2 * k + i, 2 * k + j)]
-        G += [(2 * k + i, 2 * k + (i + 1) % k, 2 * k) for i in range(1, k - 1)]
+        G += [(2 * k + i, 2 * k + (i + 1) % k, 2 * k) for i in range(1, k - 1)] if d else []
         parts.append((np.array(W), np.array(G + [(a_, c_, b_) for a_, b_, c_ in G])))
     return join(*parts)
 
@@ -288,20 +286,6 @@ def pack(V, F, deg=42, most=70):
     return dict(p=q.reshape(-1).tolist(), f=F.reshape(-1).tolist(), e=creases(q.astype(float), F, deg, most))
 
 
-def scan(path, height, n, yaw=0.0):
-    b = open(path, 'rb').read()
-    j, binary = glb(path)
-    p = j['meshes'][0]['primitives'][0]['extensions']['KHR_draco_mesh_compression']
-    v = j['bufferViews'][p['bufferView']]
-    m = DracoPy.decode(binary[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])
-    V, F = facing(np.asarray(m.points, float)), np.asarray(m.faces, int)
-    V = V @ rot((0, 1, 0), yaw).T
-    V, F = weld(V, F, 0.012 * np.ptp(V[:, 1]))
-    V, F = cut(V, F, n)
-    V = V - [V[:, 0].mean(), V[:, 1].min(), V[:, 2].mean()]
-    return V * height / V[:, 1].max(), F
-
-
 def main(folder):
     q = os.path.join(folder, 'tilakverse-assets', 'quaternius')
     fig = Figure(os.path.join(q, 'universal-animation-library', 'Unreal-Godot', 'UAL1.glb'))
@@ -326,9 +310,9 @@ def main(folder):
         out['models'][name] = dict(pack(*make(1)), far=pack(*make(0), deg=60, most=14))
         print(name, len(out['models'][name]['f']) // 3, len(out['models'][name]['far']['f']) // 3)
 
-    add('horse', lambda d: cut(H, np.array(F), 380 if d else 150))
+    add('horse', lambda d: cut(H, np.array(F), 380 if d else 104))
     man = lambda clip, at, n, turn=None: (lambda v, f: (facing(v), f))(*cut(*fig.pose(clip, at, turn), n))  # noqa: E731
-    add('driver', lambda d: join(man('Idle_Torch_Loop', 0.4, 270 if d else 110), skirt(0.55, 1.08, 0.3, 0.17, 9 if d else 5), cloak(0.35, 1.5, 0.75, 0.42, -0.35, -0.13)))
+    add('driver', lambda d: join(man('Idle_Torch_Loop', 0.4, 270 if d else 84), skirt(0.55, 1.08, 0.3, 0.17, 9 if d else 5), cloak(0.35, 1.5, 0.75, 0.42, -0.35, -0.13)))
     open_ = {'thigh_l': rot((0, 0, 1), 38) @ rot((1, 0, 0), 38), 'thigh_r': rot((0, 0, 1), -38) @ rot((1, 0, 0), 38), 'calf_l': rot((1, 0, 0), 24), 'calf_r': rot((1, 0, 0), 24)}
     names = {k.lower(): k for k in fig.names if k}
     turn = {names[k] if k in names else k: v for k, v in open_.items()}
@@ -340,11 +324,8 @@ def main(folder):
 
     add('rider', rider)
     add('victory', lambda d: join(man('Idle_Torch_Loop', 0.4, 210 if d else 80), skirt(0.02, 1.1, 0.34, 0.16, 9 if d else 5), wings()))
-    s = os.path.join(folder, 'museum-models', 'models')
-    add('apollo', lambda d: scan(os.path.join(s, 'apollo-belvedere.glb'), 2.24, 420 if d else 130))
-    add('hercules', lambda d: scan(os.path.join(s, 'lansdowne-heracles.glb'), 1.94, 420 if d else 130))
-    add('car', lambda d: car())
-    out['credits'] = 'Bronzes: horse and figures by Quaternius (CC0 1.0); Apollo Belvedere and Lansdowne Heracles after scans of casts by Statens Museum for Kunst, SMK Open (public domain)'
+    add('car', lambda d: car(d))
+    out['credits'] = 'Bronzes: horse and figures by Quaternius (CC0 1.0)'
     json.dump(out, open(OUT, 'w'), separators=(',', ':'))
     print(os.path.getsize(OUT))
 

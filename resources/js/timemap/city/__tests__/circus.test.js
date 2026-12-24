@@ -83,7 +83,7 @@ describe('what the town pays', () => {
     expect(n).toBeGreaterThan(30);
     // the Circus, the palaces and the fora, each its wash and its pen; `views.circus` as a whole keeps to 600,000
     expect(g.userData.calls()).toBe(6);
-    expect(g.userData.triangles()).toBeLessThan(92000);
+    expect(g.userData.triangles()).toBeLessThan(97000);   // (92,000 until look6: the bronzes and the teams from real models cost 8,000 more, taken off the houses round it)
     const mid = frame.at(-420, -14);
     u.uEye.value.set(mid[0], 0, mid[1]);
     g.userData.show(1e5); g.userData.show(1e5); g.userData.show(1e5);
@@ -136,5 +136,25 @@ describe('the ground kept open', () => {
   it('sows whole rows where the town stood close', () => {
     const c = [[0, 0], [100, 0], [100, 100], [0, 100]];
     expect(buildFarRoofs(c, () => 0, { reach: 500, dense: () => true }).length).toBeGreaterThan(buildFarRoofs(c, () => 0, { reach: 500 }).length * 1.3);
+  });
+});
+
+describe('the streets round the Circus (plan.json quarter)', () => {
+  it('are lined with insulae turned with their lanes, and none stands in a lane', { timeout: 120000 }, () => {
+    const to = planLocal(plan.origin), lanes = plan.quarter.lanes.coordinates.map((l) => l.map(to)), widths = plan.quarter.widths;
+    const rings = plan.quarter.area.coordinates.map((p) => (Array.isArray(p[0][0]) ? p[0] : p).map(to));
+    const within = (x, z) => rings.some((r) => inside(r, x, z));
+    expect(widths.length).toBe(lanes.length);
+    const blocks = buildFarRoofs([[0, 0], [40, 0], [0, 40]], () => 0, { quarter: { lanes, widths, inside: within } }).filter((b) => b.quarter);
+    expect(blocks.length).toBeGreaterThan(700);
+    let on = 0;
+    for (const b of blocks) {
+      expect(b.positions.every(Number.isFinite)).toBe(true);
+      lanes.forEach((l, k) => { for (let i = 1; i < l.length; i++) {
+        const [px, pz] = l[i - 1], dx = l[i][0] - px, dz = l[i][1] - pz, t = Math.max(0, Math.min(1, ((b.cx - px) * dx + (b.cz - pz) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(b.cx - px - t * dx, b.cz - pz - t * dz) < widths[k] / 2) { on++; return; }
+      } });
+    }
+    expect(on).toBe(0);
   });
 });

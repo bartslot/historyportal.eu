@@ -273,7 +273,7 @@ function furniture(c, detail) {
   };
   // before the starting gates the teams of the four colours, white, red, blue and green, standing for the start (standing only: none runs)
   const COLOURS = ['#f6f1e4', '#c8553d', '#6f93bd', '#7fa066'], COATS = ['#a9724a', '#8a5a3c', '#c79a6b', '#75513c'];
-  for (let i = 0; i < 8; i++) { const w = arenaHalf(c, c.a0 + 26); out.push([c.a0 + 27 + 1.6 * Math.sin(i * 2.4), (i - 3.5) * ((2 * w - 10) / 8), team(0, 0, 0.05, 1.15, COATS.slice(i % 3), COLOURS[i % 4], 0)]); }
+  for (let i = 0; i < 4; i++) { const w = arenaHalf(c, c.a0 + 26); out.push([c.a0 + 27 + 1.6 * Math.sin(i * 2.4), (i - 1.5) * ((2 * w - 10) / 5), team(0, 0, 0.05, 1.15, COATS.slice(i % 3), COLOURS[i % 4], 0)]); }
   const box = (a, b, la, lb, y0, y1, col = MARBLE, o = {}) => ({ t: 'box', a, b, la, lb, y0, y1, c: col, marks: false, ...o });
   for (let i = 0; i < n; i++) {   // the barrier: a low wall with basins of water in it
     const parts = [box(0, 0, seg + 0.02, W, 0, top, MARBLE)];

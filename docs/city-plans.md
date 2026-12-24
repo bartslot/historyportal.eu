@@ -121,14 +121,33 @@ Forma Urbis (`reference.webp`); [OSM] today's ruins, OpenStreetMap through Overt
 | shops by the Circus | a row of houses where [L] draws walls | [L] | C |
 | trees, the gardens between | by rule | none | C |
 
+### The streets round the Circus
+
+`scripts/city/rome_quarter.py` lays the lanes (plan.json `quarter`), `far-roofs.js` `insulaRows` sets the insulae along both sides.
+
+| What | Drawn as | Source | Sure |
+|---|---|---|---|
+| the two paved streets along the Circus, the one to the Septizodium, the line to the Porta Capena, the Via Appia | on their lines, as before | [L] | A (5-10 m) |
+| Vicus Tuscus, Clivus Victoriae | 6 m wide, bending as he draws them; west of his sheet's edge the Tuscus runs on by our guess | [L], sheet 29 | A on the sheet, C beyond it |
+| every other lane: on the Aventine's side, in the Velabrum, by the Porta Capena, on the north slope of the Capitol | by rule: long bending lanes some 40 m apart, short ones across, a broader one every 105 to 165 m | none: **invented** | C |
+| every house there | insulae of two to five floors, shops at the foot, shoulder to shoulder | that Rome was full of such houses, with shops below and Trajan's limit of 60 feet (17.75 m): [Insula](https://en.wikipedia.org/wiki/Insula_(building)). One still stands on the Capitol's west slope, second century, four floors kept of at least five: [Insula dell'Ara Coeli](https://en.wikipedia.org/wiki/Insula_dell%27Ara_Coeli). Which stood where is **invented** | C |
+| four teams before the starting gates, in white, red, blue and green | standing | the four colours are known from memory, not looked up; their place is ours | C |
+| fields between the town and the hills | painted in the sky's layer, at no place | none | C |
+
+Lanciani's other sheets could not be opened here: he may draw more streets on the Aventine than we use. The real temples of the
+Aventine and by the Tiber (Hercules, Portunus) are still not built. In a lesson say so.
+
 **Kept open:** the ground round the Forum, the imperial fora and the Capitoline temple (plan.json `open_ground`, `site: true`: paved,
 no invented house on it; what stands on it is the next chapter), and the Forum Boarium and Forum Holitorium, where nothing is built yet.
 Between the hills and the river the town is close now (`dense`), as it was, but every house of it is invented; the theatres, porticoes
 and temples of the Campus Martius, the bridges and the Tiber's quays are not built. In a lesson say so.
 
+**The bronzes** (horses, riders, drivers, Victories, the cars; `monuments.js` part `model`) are cut down by script from free models
+(`scripts/city/statues/build_statues.py`; `docs/credits.md`). They show that a statue stood there, not what it looked like: every pose is ours.
+
 **What it costs.** Each of the three (the Circus, the palaces, the fora) is one wash and one pen mesh, in a far and a near version, built in slices
 of 6 ms once the eye comes near (`circus.js` `SHOW_M`, `SHOW_UP`, `NEAR_M`). From the Colosseum's side the palaces and
-the fora are one plain mesh on the skyline (about 2,000 triangles). `views.circus` looks from 265 m over the Aventine across the whole Circus
+the fora are one plain mesh on the skyline (about 2,000 triangles). `views.circus` looks over the Aventine across the whole Circus, tilted 75.5 degrees so that the hills and the sky stand over it
 ("Fly to the Circus Maximus" in `tmp-review/colosseum/index.html`). In views from high up the trees over 620 m off thin to one in two,
 the back houses go where the eye sees them flat, and only the ring tiles in view are sent (`street-scene.js` `HIGH_THIN`, `BACK_FLAT`).
 

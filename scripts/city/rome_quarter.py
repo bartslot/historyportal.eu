@@ -89,9 +89,9 @@ def features(ll, back, to_m, taken, cpx):
         (C((-700, 88), (-700, 330), (170, 330), (170, 0), (0, 0), (0, 88)), circus, 128.2),
         # the Velabrum, between the Palatine, the Forum, the Capitol and the cattle market: along the Vicus Tuscus
         (Polygon([M(p) for p in ((330, 1330), (190, 1180), (-60, 960), (-200, 1000), (-200, 1130), (-420, 1290), (-420, 1760), (-250, 1960), (60, 2140), (330, 1800))]).buffer(0), np.array(M((110, 1440))), 217.0),
-        # the valley by the Porta Capena and the foot of the Caelian
-        # the foot and the north top of the Capitol, over the Tabularium (an insula of five floors still stands at its foot: Santa Rita, second century)
+        # the foot and the north top of the Capitol, over the Tabularium (one insula of the second century still stands at its foot: docs/city-plans.md)
         (Polygon([to_m(p) for p in ((12.4803, 41.8931), (12.4822, 41.8926), (12.4850, 41.8926), (12.4856, 41.8936), (12.4848, 41.8948), (12.4838, 41.8972), (12.4816, 41.8978), (12.4798, 41.8960))]).buffer(0), np.array(to_m((12.4825, 41.8945))), 339.0),
+        # the valley by the Porta Capena and the foot of the Caelian
         (C((78, -330), (78, 60), (170, 60), (170, 330), (430, 330), (430, -330)), circus + 1.0, 158.0),
     ]
     rng = np.random.default_rng(SEED)

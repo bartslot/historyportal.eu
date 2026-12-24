@@ -250,7 +250,7 @@ function* insulaRows(quarter, groundY, o, out) {
         const floors = Math.min(5, 2 + Math.floor(r(45) * 2.6) + (w * dp > 170 ? 1 : 0));
         // roofs of many ages: a fresh red one here and there, bleached and mossy ones between
         const age = r(51), tone = age < 0.16 ? OLD_ROOF : age < 0.3 ? FRESH_ROOF : null;
-        const blk = farBlock(cx, cz, g, X, Z, w, dp, 0, r(46), r(47), r(48), tone ? 0.7 : r(49) * 1.5 - 0.3, o.plaster, tone ? [tone] : o.roofs, ft.podium, ft.deep, null, 0.04, 0.9, r(50) < 0.62 && r(52) < 0.45 ? 0.62 + 0.38 * r(50) : r(50), floors);   // (fewer courts: 26 triangles to a plain roof's 14)
+        const blk = farBlock(cx, cz, g, X, Z, w, dp, 0, r(46), r(47), r(48), tone ? 0.7 : r(49) * 1.5 - 0.3, o.plaster, tone ? [tone] : o.roofs, ft.podium, ft.deep, null, 0.04, 0.9, r(50) < 0.62 && r(52) < 0.85 ? 0.62 + 0.38 * r(50) : r(50), floors);   // (fewer courts: 26 triangles to a plain roof's 14)
         blk.d = o.distTo(cx, cz);
         blk.quarter = true;
         o.index.add('far', `far${out.length}`, corners);

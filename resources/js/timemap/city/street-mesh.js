@@ -337,7 +337,7 @@ void main() {
     vec2 w = vec2(dot(p, uWay), dot(p, vec2(-uWay.y, uWay.x)));
     #if KIND == 0
       vec2 b = p + (vec2(vn(p * 0.9), vn(p * 0.9 + 31.0)) - 0.5) * 0.35;
-      size = 0.98; s = stones(b / size, 0.86); joint = 0.0135;
+      size = 0.80; s = stones(b / size, 0.86); joint = 0.0135;
     #elif KIND == 1
       size = 1.0; s = courses(w + (vn(p * 0.8) - 0.5) * 0.07, vec2(1.25, 0.72), 0.5); joint = 0.012;
     #elif KIND == 2
@@ -356,6 +356,8 @@ void main() {
       col = mix(col, own, t < 0.5 ? 0.12 : t < 0.8 ? 0.5 : 0.95);
       // the wash of a stone stops short of its joint here and there: a rim of paper
       col = mix(col, paper, 0.7 * step(0.5, t) * under(s.x * size, 0.03 + 0.07 * vn(p * 4.0 + t * 20.0), fine));
+      // look6: down the street the washes thin out to paper, stone by stone, as the target pales towards the Colosseum
+      col = mix(col, paper, 0.75 * smoothstep(30.0, 130.0, air + 26.0 * (t - 0.5)));
     #elif KIND == 1 || KIND == 2
       col = mix(col, t2 < 0.5 ? uDirt : vec3(0.88, 0.865, 0.85), t < 0.45 ? 0.05 : t < 0.8 ? 0.28 : 0.6);
     #elif KIND == 3
