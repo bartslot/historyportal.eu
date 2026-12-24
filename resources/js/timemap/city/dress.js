@@ -83,6 +83,8 @@ export const DRESS = {
   ] },
 };
 
+/** What heaps over the rim of a basket: linen, greens, figs, onions. */
+const BUNDLE = ['#efe3c8', '#8a9a5c', '#b9705a', '#d8b878'];
 const HAIR = ['#33261f', '#46342a', '#5a4334', '#2c2320', '#8d8680'];
 
 /**
@@ -110,6 +112,7 @@ export function looksOf(city, rnd, count, parts, slots) {
     if (['hood', 'veil'].some((h) => on.has(h))) { on.delete('hair'); on.delete('longhair'); }
     if (on.has('turban')) on.delete('hair');
     if (on.has('tallcap')) on.delete('basket');
+    if (on.has('basket')) on.delete('mantle');       // its dye is for what lies in the basket
     // nobody goes with a bald crown because no chance fell: a man has his hair, a woman hers
     if (p.body !== 'wrap' && !['hair', 'longhair', 'turban', 'hood', 'veil'].some((h) => on.has(h))) on.add(p.body === 'gown' ? 'longhair' : 'hair');
     const skin = pick(town.skin), tunic = pick(p.tunic ?? p.mantle), legs = pick(p.legs ?? ['bare']);
@@ -117,6 +120,7 @@ export function looksOf(city, rnd, count, parts, slots) {
       skin, tunic, hair: pick(p.hair ?? HAIR), mantle: pick(p.mantle ?? [tunic]), head: pick(p.head ?? UNDYED),
       legs: legs === 'bare' ? skin : legs, belt: p.belt === 'none' ? tunic : pick(p.belt ?? LEATHER), shoes: pick(LEATHER),
     };
+    if (on.has('basket')) dye.mantle = pick(BUNDLE);
     let at_ = rnd(), pattern = 0;
     for (const [k, chance] of Object.entries(p.pattern ?? {})) { if (at_ < chance) { pattern = PATTERNS.indexOf(k); break; } at_ -= chance; }
     return { body: p.body, basket: on.has('basket'), pattern, trim: pick(p.trim ?? [tunic]), grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };

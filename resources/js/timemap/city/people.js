@@ -398,29 +398,31 @@ export const KINDS = ['stall', 'cart', 'horse', 'mule', 'camel'];
 export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1) {
   const dressed = looks.filter((l) => !l.kind).length;
   // a round over a bridge brings the deck's height with it, above the ground its landmark stands on (footOf)
-  const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, f, b, on, h }) => {
+  const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, f, b, on, h, carry }) => {
     const pts = [];
     for (let i = 0; i < p.length; i += 2) pts.push([p[i] / 10, p[i + 1] / 10]);
     const far = [0];
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    return { b: b ?? [], deck: !!h, pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f };
+    return { b: b ?? [], deck: !!h, pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f, carry };
   });
   const people = [];
   const last = [];           // the looks of the four before
   // the same garment in the same colour, or a second one with a basket on the head: twins, whatever else they wear
   const cloth = (l) => l.colours[l.body === 'wrap' ? 3 : 2], alike = (a, b) => (a.basket && b.basket) || (a.body === b.body && cloth(a) === cloth(b));
-  /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. */
-  const own = (child = 0) => {
+  /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. `carries`: one with a basket. */
+  const own = (child = 0, carries = false) => {
     let look = Math.floor(rnd() * dressed);
-    const small = rnd() < child, fits = (l) => !last.some((o) => alike(looks[o], looks[l])) && !(small && looks[l].grown);
+    const small = rnd() < child, fits = (l) => !last.some((o) => alike(looks[o], looks[l])) && !(small && looks[l].grown) && (!carries || looks[l].basket);
     for (let k = 0; k < dressed && !fits(look); k++) look = (look + 1) % dressed;
+    if (carries && !looks[look].basket) look = Math.max(0, looks.findIndex((l, k) => l.basket && k !== last.at(-1)));      // the one before had one too
     last.push(look); if (last.length > 4) last.shift();
     return { look, size: small ? 0.64 + 0.16 * rnd() : 0.92 + 0.15 * rnd(), broad: small ? 0 : 0.26 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
   };
   // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
-  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i ? 0.12 : 0), clip: Math.floor(rnd() * walkClips) });
-  const s = walks.stands;
-  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(walks.acts?.[i / 3] === 0 ? 0.12 : 0), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
+  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) });
+  const s = walks.stands, who = new Map();
+  for (let i = 0; i < (walks.who?.length ?? 0); i += 2) who.set(walks.who[i], walks.who[i + 1]);      // walks.py: 1 a child, 2 one who carries
+  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
   // under one great cloth nobody is seen to stoop: it became a low white stump. She waits instead
   for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right

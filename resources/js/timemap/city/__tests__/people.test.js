@@ -139,3 +139,12 @@ describe('the crowd in view', () => {
     expect(MOST.near * (near * 2 + 2) + MOST.light * (light * 2 + 2) + MOST.flat * 4).toBeLessThan(150000);
   });
 });
+
+it('gives who carries a basket and who is a child, where walks.py says so', () => {
+  const looks = looksOf('alexandria', seeded(7), 96, index.parts, index.slots);
+  const walks = { walks: [{ n: 2, carry: 1, v: 1, f: [0, 0, 50, 0], p: [0, 0, 100, 0, 100, 100] }], stands: [0, 0, 0, 20, 0, 0, 40, 0, 0], acts: [4, 0, 4], who: [1, 1, 2, 2], things: [] };
+  const people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
+  expect(people.slice(0, 2).every((p) => looks[p.look].basket)).toBe(true);
+  expect(people[3].size).toBeLessThan(0.85);
+  expect(looks[people[4].look].basket).toBe(true);
+});
