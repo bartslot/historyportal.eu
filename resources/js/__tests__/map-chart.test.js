@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CHART, ISLET_KM2, LAKE_KM2, chartLayers, chartSources, chartImages, chartTunerControls, detailCoastLayers, COARSE_COAST_LAYERS } from '../map-chart.js';
+import { CHART, ISLET_KM2, LAKE_KM2, chartLayers, chartSources, chartImages, chartTunerControls, detailCoastLayers, COARSE_COAST_LAYERS, HIDDEN_BY_DETAIL, coarseHandover, detailFullZoom } from '../map-chart.js';
 
 const PUBLIC = resolve(__dirname, '../../../public');
 const ids = (layers) => layers.map((l) => l.id);
@@ -107,5 +107,19 @@ describe('map-chart: the watercolour sea chart', () => {
         // sea over the smoothed land sits ABOVE the land wash, the real land under it
         expect(all.indexOf(detail.find((d) => d.layer.id === 'detail-water').before)).toBeGreaterThan(all.indexOf('chart-wash-land'));
         expect(detail.find((d) => d.layer.id === 'detail-land').before).toBe('chart-wash-land');
+    });
+
+    it('stops only what the full close-up plate hides: all of it under the opaque sea, or faded to nothing', () => {
+        const under = ids(chartLayers().under);
+        const detail = detailCoastLayers(CHART, { source: 'chart-detail', minzoom: 7 });
+        const sea = detail.find((d) => d.layer.id === 'detail-sea');
+        expect(sea.layer.paint['fill-opacity'].slice(-2)).toEqual([detailFullZoom(7), 1]);
+        for (const id of HIDDEN_BY_DETAIL) {
+            const gone = coarseHandover(CHART, 7)[id]?.['raster-opacity'].slice(-2);
+            if (gone) expect(gone).toEqual([detailFullZoom(7), 0]);
+            else expect(under.indexOf(id)).toBeLessThan(under.indexOf(sea.before));
+            expect(under).toContain(id);
+        }
+        expect(HIDDEN_BY_DETAIL).not.toContain('land');
     });
 });

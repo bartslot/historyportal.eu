@@ -390,6 +390,8 @@ const LATER = new Set(['m0-fields', 'm0-shadows', 'm0-shadow_edge', 'm0-water-st
  *  the zoom and the feature both, so its tiles cannot be cut once. */
 const groundGroup = (id) => (id === 'm0-edge-fade' ? null : LATER.has(id) ? 'm0-ground-later' : id.startsWith('m0-appia-') ? 'm0-ground-appia' : 'm0-ground');
 
+/** Under this zoom the ground comes over in small parts: its first layers show from 12.5. Closer in it comes at once. */
+const PARTS_UNDER_ZOOM = 12;
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once, and the shapes of the
  *  ground in as few sources as can be (one-source.js). */
 function renamed(map, prefix) {
@@ -398,7 +400,7 @@ function renamed(map, prefix) {
   const shapes = oneSource({
     getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
     addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
-  }, groundGroup);
+  }, groundGroup, { inParts: () => (map.getZoom?.() ?? 99) < PARTS_UNDER_ZOOM });
   return {
     ...shapes,
     name: id,

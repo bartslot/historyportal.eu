@@ -47,6 +47,20 @@ export function layIcon (out, src, rect) {
   for (let y = 0; y < src.height; y++) out.data.set(src.data.subarray(y * w, (y + 1) * w), ((rect.y + 1 + y) * out.width + rect.x + 1) * 4)
 }
 
+/** Pictures ready to go up: with the border of a pattern, their colours multiplied by their alpha as the GPU wants them. */
+const ready = new WeakMap()          // RGBAImage -> { width, height, data }
+export function readyPattern (src) {
+  let r = ready.get(src)
+  if (!r) {
+    r = { width: src.width + 2, height: src.height + 2, data: new Uint8Array((src.width + 2) * (src.height + 2) * 4) }
+    layPattern(r, src, { x: 0, y: 0 })
+    const d = r.data
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a === 255) continue; d[i] = Math.round(d[i] * a / 255); d[i + 1] = Math.round(d[i + 1] * a / 255); d[i + 2] = Math.round(d[i + 2] * a / 255) }
+    ready.set(src, r)
+  }
+  return r
+}
+
 /** The tile gives its shared texture back; one that nobody uses waits its turn to be deleted. */
 function release (reg, entry) {
   if (--entry.uses > 0) return
@@ -64,17 +78,20 @@ function share (tile, context, upload) {
   const atlas = tile.imageAtlas
   const manager = managerOf.get(context)
   const known = manager && sources.get(manager)
-  const big = known && atlas.image && !atlas.haveRenderCallbacks?.length
-    ? picturesIn(atlas).filter((p) => known.has(`${p.id}@${p.version}`)) : []
+  const all = known && atlas.image && !atlas.haveRenderCallbacks?.length ? picturesIn(atlas) : []
+  const big = all.filter((p) => known.has(`${p.id}@${p.version}`))
   if (!big.length) { upload(); return }
   let reg = registries.get(context)
   if (!reg) registries.set(context, reg = { textures: new Map(), idle: [] })
   const key = atlasKey(atlas)
   let entry = reg.textures.get(key)
   if (!entry) {
-    for (const p of big) p.lay(atlas.image, known.get(`${p.id}@${p.version}`), p.rect)
+    const patterns = big.length === all.length && big.every((p) => p.lay === layPattern)
+    if (patterns) atlas.image = { width: atlas.image.width, height: atlas.image.height, data: null }   // an empty texture, filled below
+    else for (const p of big) p.lay(atlas.image, known.get(`${p.id}@${p.version}`), p.rect)
     upload()
     const texture = tile.imageAtlasTexture
+    if (patterns) for (const p of big) texture.update(readyPattern(known.get(`${p.id}@${p.version}`)), { premultiply: false }, { x: p.rect.x, y: p.rect.y })
     entry = { key, texture, uses: 0, destroy: texture.destroy.bind(texture) }
     reg.textures.set(key, entry)
     texture.destroy = () => {}          // a tile that goes does not take it along: Tile.unloadVectorData is followed by release
