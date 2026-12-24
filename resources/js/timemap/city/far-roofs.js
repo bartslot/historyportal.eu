@@ -121,7 +121,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
       const ux = Math.cos(a), uz = Math.sin(a);
       const spV = 30 + 10 * hash(gx, gz, 12), spU = 50 + 30 * hash(gx, gz, 13);
       const offV = hash(gx, gz, 14) * spV, offU = hash(gx, gz, 15) * spU;
-      const R = H * 1.42;
+      const R = H * 1.42, bendAt = 6.283 * hash(gx, gz, 26);
       for (let lane = Math.floor((-R - offV) / spV); lane * spV + offV <= R; lane++) {
         const vLane = lane * spV + offV;
         for (const side of [-1, 1]) {
@@ -130,18 +130,23 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
           while (u < R) {
             k++;
             const seed = gx * 7919 + gz * 104729 + lane * 31 + side * 17;
-            let w = 8 + 6 * hash(seed, k, 5), dp = 9 + 4 * hash(seed, k, 6);
+            // look5/drawn: narrow houses mostly, now and then a broad one; some stand back from the lane
+            const hw_ = hash(seed, k, 5), hd_ = hash(seed, k, 6);
+            let w = 6 + 4.5 * hw_ + 8 * hw_ ** 5, dp = 7.5 + 5 * hd_ + (hw_ > 0.86 ? 3 : 0);
+            const back = hash(seed, k, 24) < 0.3 ? 2.6 * hash(seed, k, 25) : 0;
             const uc = u + w / 2;
-            u += w + (hash(seed, k, 16) < 0.25 ? 0.8 + 2.5 * hash(seed, k, 17) : 0.15);
+            u += w + (hash(seed, k, 16) < 0.25 ? 0.8 + 5 * hash(seed, k, 17) ** 2 : 0.15);
             // a cross lane: leave it open
             const cu = ((uc - offU) % spU + spU) % spU;
             if (cu < 3.5 + w / 2 || cu > spU - 3.5 - w / 2) continue;
             const at = (ww, dq) => {
-              const vc = vLane + side * (2.6 + dq / 2);
-              const x = dcx + ux * uc - uz * vc, z = dcz + uz * uc + ux * vc;
-              return { w: ww, dp: dq, cx: x, cz: z, corners: [[-ww / 2, -dq / 2], [ww / 2, -dq / 2], [ww / 2, dq / 2], [-ww / 2, dq / 2]].map(([p, q]) => [x + ux * p - uz * q, z + uz * p + ux * q]) };
+              // (look5: no lane is a ruled line: it bends some metres to and fro, and its houses turn with it)
+              const bend = 5.5 * Math.sin(uc / 34 + bendAt), turn = Math.atan((5.5 / 34) * Math.cos(uc / 34 + bendAt)), c = Math.cos(turn), s = Math.sin(turn);
+              const o = side * (2.6 + back + dq / 2), U = uc - s * o, V = vLane + bend + c * o, X = ux * c - uz * s, Z = uz * c + ux * s;
+              const x = dcx + ux * U - uz * V, z = dcz + uz * U + ux * V;
+              return { w: ww, dp: dq, X, Z, cx: x, cz: z, corners: [[-ww / 2, -dq / 2], [ww / 2, -dq / 2], [ww / 2, dq / 2], [-ww / 2, dq / 2]].map(([p, q]) => [x + X * p - Z * q, z + Z * p + X * q]) };
             };
-            let { cx, cz, corners } = at(w, dp);
+            let { cx, cz, corners, X, Z } = at(w, dp);
             // the footprint inside the district square (the seams between two districts read as their streets)
             if (corners.some(([px, pz]) => Math.abs(px - dcx) > H - 2 || Math.abs(pz - dcz) > H - 2)) continue;
             const d = distTo(cx, cz);
@@ -166,7 +171,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             // blocks met). Shallower, then narrower too, its front kept on its lane; else none
             const fit = [at(w, dp), at(w, dp * 0.8), at(w * 0.85, dp * 0.65)].find((v) => !index.overlaps(v.corners, undefined, inWay));
             if (!fit) continue;
-            ({ w, dp, cx, cz, corners } = fit);
+            ({ w, dp, cx, cz, corners, X, Z } = fit);
             const g = groundY(cx, cz);
             if (g === null || !Number.isFinite(g)) continue;
             // step 14: the walls down to the lowest ground round the block (they stood on its middle, 1.5 m under it), and
@@ -177,7 +182,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const lows = opts.lowY ? [[cx, cz], ...ring].map(([px, pz]) => opts.lowY(px, pz)).filter(Number.isFinite) : [];
             // step 15: within PODIUM_MAX / DEEP_MAX (house-kit.js clampFeet)
             const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
-            const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look, Math.min(1, d / 700), hash(seed, k, 23));
+            const blk = farBlock(cx, cz, g, X, Z, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look, Math.min(1, d / 700), hash(seed, k, 23), hash(seed, k, 27));
             blk.d = d;
             blk.extra = gone;   // there for opts.dense alone (street-scene.js draws those only near them or from high up)
             index.add('far', `far${out.length}`, corners);
@@ -190,13 +195,17 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   return out;
 }
 
-/** One block: plain walls under a hipped roof, 14 triangles, its faces inked by the wash (MAT.outline). */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null, away = 0, pick = 1) {
+/**
+ * One block: plain walls and a roof, some 14 triangles, its faces inked by the wash (MAT.outline). Look5/drawn: they were all one
+ * box under one hipped roof, which seen from above read as a pattern pasted over and over. `kind` (0..1) picks: hipped, gabled along
+ * the lane or towards it, one slope only, four roofs round a court (a broad house), or a high part with a lower one built on.
+ */
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null, away = 0, pick = 1, kind = 0) {
   const foot = -SKIRT - podium;   // the plain foot under the block's middle; `deep` further down (negative heights, as in house-kit.js)
-  const h = 3.2 * (1 + Math.floor(rh * 2.4)), rise = (2.4 + 1.2 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
+  const h = 3.2 * (1 + Math.floor(rh * 2.4)) + 1.1 * (((kind * 7.3) % 1) - 0.5), rise = Math.min(w, dp) * (0.2 + 0.09 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
   const pale = 0.12 + 0.58 * away;
   const wall = plaster[Math.floor(rw * plaster.length)].clone().lerp(FAR_PAPER, pale);
-  const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.94 + 0.1 * rs).lerp(FAR_PAPER, pale * 0.8);
+  const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.86 + 0.2 * rs).lerp(FAR_PAPER, pale * 0.8);
   // which lines the pen still draws: all of them by the plan, then the roof's, then its eave alone
   const penWall = pick > away * 2.6, penRoof = pick > away * 1.3 - 0.15;
   const NONE = [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5]], eave = (uv) => uv.map(([u, v]) => [0.5, v * 0.5]);
@@ -213,7 +222,7 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
     const l = Math.hypot(...n) || 1;
     [p, q, r].forEach((t, k) => { pos.push(...t); nor.push(n[0] / l, n[1] / l, n[2] / l); col.push(c.r, c.g, c.b); hgt.push(deep > 0 && t[1] < g + foot - 1e-4 ? t[1] - g - foot : Math.max(0, t[1] - g)); mts.push(mat); uvs.push(...uv[k]); });
   };
-  const hw = w / 2, hd = dp / 2, e = 0.4;
+  const hw = w / 2, hd = dp / 2;
   const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
   for (let i = 0; i < 4; i++) {
     const [p, q] = [c4[i], c4[(i + 1) % 4]];
@@ -242,14 +251,57 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
     }
     return finish();
   }
-  const r0 = P(-hw + hd, 0, h + rise), r1 = P(hw - hd, 0, h + rise);
-  const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
-  const dim = roof.clone().multiplyScalar(0.95);
-  const all = [[0, 0], [1, 0], [1, 1]], all2 = [[0, 0], [1, 1], [0, 1]];
+  const e = 0.4, dim = roof.clone().multiplyScalar(0.95), all = [[0, 0], [1, 0], [1, 1]], all2 = [[0, 0], [1, 1], [0, 1]];
   const Q = penRoof ? all : eave(all), Q2 = penRoof ? all2 : eave(all2), T = penRoof ? [[1, 0], [0, 1], [0, 0]] : [[1 / 3, 1 / 3], [1 / 3, 1 / 3], [1 / 3, 1 / 3]];
-  tri(E[0], E[1], r1, roof, MAT.outline, Q); tri(E[0], r1, r0, roof, MAT.outline, Q2);
-  tri(E[2], E[3], r0, dim, MAT.outline, Q); tri(E[2], r0, r1, dim, MAT.outline, Q2);
-  tri(E[1], E[2], r1, dim, MAT.outlineTri, T);
-  tri(E[3], E[0], r0, roof, MAT.outlineTri, T);
+  const Tw = penWall ? [[1, 0], [0, 1], [0, 0]] : [[1 / 3, 1 / 3], [1 / 3, 1 / 3], [1 / 3, 1 / 3]];
+  const slope = (a, b, c, d, colour) => { tri(a, b, c, colour, MAT.outline, Q); tri(a, c, d, colour, MAT.outline, Q2); };
+  // two slopes over a part of the house, its ridge along u (or, turned, along v): the ends are wall
+  const gable = (u0, u1, v0, v1, y, up, turned) => {
+    const m = turned ? (u0 + u1) / 2 : (v0 + v1) / 2, k = 0.25;
+    if (turned) {
+      const a = P(m, v0 - k, y + up), b = P(m, v1 + k, y + up);
+      slope(P(u0 - e, v1 + k, y - 0.1), P(u0 - e, v0 - k, y - 0.1), a, b, roof); slope(P(u1 + e, v0 - k, y - 0.1), P(u1 + e, v1 + k, y - 0.1), b, a, dim);
+      tri(P(u0, v0, y), P(u1, v0, y), P(m, v0, y + up), wall, MAT.outlineTri, Tw); tri(P(u0, v1, y), P(u1, v1, y), P(m, v1, y + up), wall, MAT.outlineTri, Tw);
+    } else {
+      const a = P(u0 - k, m, y + up), b = P(u1 + k, m, y + up);
+      slope(P(u0 - k, v0 - e, y - 0.1), P(u1 + k, v0 - e, y - 0.1), b, a, roof); slope(P(u1 + k, v1 + e, y - 0.1), P(u0 - k, v1 + e, y - 0.1), a, b, dim);
+      tri(P(u0, v0, y), P(u0, v1, y), P(u0, m, y + up), wall, MAT.outlineTri, Tw); tri(P(u1, v0, y), P(u1, v1, y), P(u1, m, y + up), wall, MAT.outlineTri, Tw);
+    }
+  };
+  if (w > 11.5 && dp > 9.5 && !look?.steep && kind < 0.62) {
+    // four roofs that fall to a court
+    const cu = hw * 0.36, cv = hd * 0.34, y = h - 0.1, yi = h + 0.2, up = Math.min(hw - cu, hd - cv) * 0.24, mu = (hw + cu) / 2, mv = (hd + cv) / 2;
+    const ring = (u, v, yy) => [P(-u, -v, yy), P(u, -v, yy), P(u, v, yy), P(-u, v, yy)];
+    const O = ring(hw + e, hd + e, y), M = ring(mu, mv, y + up), I = ring(cu, cv, yi);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; slope(O[i], O[j], M[j], M[i], i % 2 ? dim : roof); slope(I[j], I[i], M[i], M[j], i % 2 ? roof : dim); }
+    slope(...ring(cu, cv, yi - 0.05), wall.clone().multiplyScalar(0.8));
+    return finish();
+  }
+  if (kind < 0.34) { gable(-hw, hw, -hd, hd, h, rise, false); return finish(); }
+  if (kind < 0.5) { gable(-hw, hw, -hd, hd, h, Math.min(rise, hw * 0.75), true); return finish(); }
+  if (kind < 0.62) {
+    // a high part, and against its end a lower one under a roof of one slope
+    const cut = hw * (0.1 + 0.5 * rr), up = 2.6 + 0.8 * rs, y = h + up, c5 = [[-hw, -hd], [cut, -hd], [cut, hd], [-hw, hd]], low = h + Math.min(up - 0.5, (hw - cut) * 0.4);
+    for (let i = 0; i < 4; i++) {
+      const [p, q] = [c5[i], c5[(i + 1) % 4]];
+      tri(P(p[0], p[1], h - 0.6), P(q[0], q[1], h - 0.6), P(q[0], q[1], y), wall, MAT.outline, penWall ? all : NONE); tri(P(p[0], p[1], h - 0.6), P(q[0], q[1], y), P(p[0], p[1], y), wall, MAT.outline, penWall ? all2 : NONE);
+    }
+    gable(-hw, cut, -hd, hd, y, Math.min(rise, 2.4 * (look?.steep ? 1.9 : 1)), rs > 0.5);
+    slope(P(hw + e, -hd - 0.2, h - 0.1), P(hw + e, hd + 0.2, h - 0.1), P(cut, hd + 0.2, low), P(cut, -hd - 0.2, low), roof);
+    return finish();
+  }
+  if (kind < 0.7) {
+    // one slope from a higher back wall
+    const up = Math.min(2.2, dp * 0.2);
+    slope(P(-hw - 0.2, -hd - e, h - 0.1), P(hw + 0.2, -hd - e, h - 0.1), P(hw + 0.2, hd, h + up), P(-hw - 0.2, hd, h + up), roof);
+    slope(P(hw, hd, h), P(-hw, hd, h), P(-hw, hd, h + up), P(hw, hd, h + up), wall);
+    tri(P(-hw, -hd, h), P(-hw, hd, h), P(-hw, hd, h + up), wall, MAT.outlineTri, Tw); tri(P(hw, -hd, h), P(hw, hd, h), P(hw, hd, h + up), wall, MAT.outlineTri, Tw);
+    return finish();
+  }
+  // hipped, its ridge along the longer side
+  const E = [P(-hw - e, -hd - e, h - 0.1), P(hw + e, -hd - e, h - 0.1), P(hw + e, hd + e, h - 0.1), P(-hw - e, hd + e, h - 0.1)];
+  const long = hw >= hd, k = Math.abs(hw - hd) + 0.5, r0 = long ? P(-k, 0, h + rise) : P(0, k, h + rise), r1 = long ? P(k, 0, h + rise) : P(0, -k, h + rise);
+  const [A, B, C, D] = long ? E : [E[3], E[0], E[1], E[2]];   // A to B and C to D: the long eaves; r0 by A and D, r1 by B and C
+  slope(A, B, r1, r0, roof); slope(C, D, r0, r1, dim); tri(B, C, r1, dim, MAT.outlineTri, T); tri(D, A, r0, roof, MAT.outlineTri, T);
   return finish();
 }

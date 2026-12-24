@@ -56,7 +56,8 @@ describe('roofs beyond the plan', () => {
       const d = hullDistance(hull, h.cx, h.cz);
       expect(d).toBeGreaterThanOrEqual(14);
       expect(d).toBeLessThanOrEqual(FAR_REACH);
-      expect(h.triangles).toBe(14);
+      expect(h.triangles).toBeGreaterThanOrEqual(13);   // look5: a hip, a gable, a lean-to, a court or two parts
+      expect(h.triangles).toBeLessThanOrEqual(26);
       expect(h.positions.length).toBe(h.triangles * 9);
     }
     expect(buildFarRoofs(centres, () => null).length).toBe(0);

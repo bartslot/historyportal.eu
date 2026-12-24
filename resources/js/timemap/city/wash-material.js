@@ -570,6 +570,10 @@ ${WALL_LOOK_MAIN}
 ${PIECE_LOOK_MAIN}
 ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the haze proper takes it
   col = mix(col, uHazeCol, uPaint * 0.32 * airP);
+  // look5/drawn: and from the second row of houses on every wash is let down with water, step by step, so the front of the picture
+  // stands out of it (the great stone buildings half as much: they are what the eye is led to)
+  float far5 = smoothstep(70.0, 520.0, dist * ${HAZE_M[0].toFixed(1)} / max(uHaze.x, 1.0));
+  col = mix(col, vec3(0.965, 0.915, 0.825), uPaint * 0.30 * far5 * (vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   haze *= vMat > 2.5 && vMat < 3.5 ? 0.45 : 1.0;   // the great stone buildings stand out of the haze: the Pharos over its bay, the Citadel over Cairo
   col = mix(col, uHazeCol, haze * 0.85);

@@ -290,22 +290,35 @@ void main() {
   float bloom = around(q * vec2(0.15, 0.30) + vec2(0.0, 2.0), 54.0) * 0.6 + around(q * vec2(0.5, 0.8) + vec2(0.0, 9.0), 180.0) * 0.4;
   float grain = around(q * 4.0, 1440.0) * 0.35 + around(q * 9.0, 3240.0) * 0.3 + around(q * 17.0, 6120.0) * 0.35 - 0.5;
   float tooth = vnoise(gl_FragCoord.xy * 0.42) * 0.55 + vnoise(gl_FragCoord.xy * 0.19 + 7.0) * 0.45 - 0.5;   // fixed to the sheet
-  float deep = smoothstep(1.0, 11.0, el) * 0.50 + 1.2 * (bloom - 0.50) + 0.55 * grain + 0.9 * tooth * smoothstep(0.5, 4.0, el);
+  // look5/drawn: three washes one over the other, each a shape of its own with the edge it dried to; here and there that edge was
+  // wetted again and lets go, and low down the first one leaves streaks of bare paper
+  float shape = bloom + 0.10 * (around(q * vec2(1.3, 2.6) + 31.0, 468.0) - 0.5) + 0.045 * (around(q * vec2(4.0, 6.0) + 3.0, 1440.0) - 0.5);
+  float keepE = smoothstep(0.40, 0.56, around(q * vec2(0.3, 0.5) + 40.0, 108.0));
+  float aw = max(fwidth(shape), 1e-4), high = smoothstep(0.5, 9.0, el), deep = 0.16 * high;
+  float rims = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float at = (i == 0 ? 0.40 : i == 1 ? 0.515 : 0.62) + 0.10 * (1.0 - high), e = shape - at;
+    float crisp = smoothstep(-aw, aw, e), wetE = smoothstep(-0.05, 0.07, e);
+    deep += (i == 0 ? 0.26 : 0.21) * mix(wetE, crisp, 0.25 + 0.75 * keepE) * (1.0 - 0.35 * smoothstep(0.02, 0.12, e));
+    rims += crisp * (1.0 - smoothstep(1.2 * aw, 3.4 * aw, e)) * keepE;
+  }
+  deep = deep * mix(0.45, 1.25, high) + (0.30 * grain + 0.55 * tooth) * smoothstep(0.5, 4.0, el) + 0.10 * rims * high;
   vec3 col = mix(mix(uFar, uPale, smoothstep(0.0, 3.6, el)), uBlue, clamp(deep, 0.0, 1.0));
-  // where a second wash was laid over the first: a crisp edge, as it dried
-  float wet = bloom + 0.05 * grain, aw = max(fwidth(wet), 1e-4), over_ = smoothstep(-aw, aw, wet - 0.60);
-  col = mix(col, uBlue, 0.22 * over_ * smoothstep(3.0, 7.0, el));
   float foot, lit;
   float edge = 0.42 * (billow(q * 0.85) - 0.45) + 0.16 * (billow(q * 2.1 + 5.0) - 0.45) + 0.05 * (around(q * 7.0, 2520.0) - 0.5);
   float d = clouds(q, lit, foot);
   d += edge * smoothstep(-0.05, 0.25, foot);
   // the edge is crisp on top and lets go at the foot, where the cloud thins into the air
-  float in_ = clamp(0.5 - d / px, 0.0, 1.0) * smoothstep(0.02, 0.17, foot + 0.55 * (around(q * vec2(0.35, 0.9) + 30.0, 126.0) - 0.5) + 0.2 * (bloom - 0.5));
-  // inside: the paper; two thin blue-grey washes on the side away from the light and under the billows, the first bled out wet
-  float away = -lit + 0.9 * (edge + 0.02) + 0.5 * (bloom - 0.5) + 0.35 * (1.0 - smoothstep(0.0, 0.5, foot)), au = max(fwidth(away), 1e-4);
-  float deepIn = smoothstep(-0.03, -0.30, d);
-  vec3 white = mix(uWhite, uShade, (0.16 * smoothstep(-au, au * 2.0, away + 0.04) + 0.14 * smoothstep(-0.10, 0.55, away)) * deepIn);
-  white = mix(white, uShade * vec3(0.97, 0.98, 1.0), 0.40 * smoothstep(-au, au * 2.0, away - 0.42) * deepIn);
+  // (look5: the foot too is an edge: long level bites of the sky into the white, not a fade)
+  float under_ = foot - 0.09 + 0.26 * (around(q * vec2(0.45, 1.6) + 30.0, 162.0) - 0.5) + 0.10 * (around(q * vec2(1.9, 5.0) + 12.0, 684.0) - 0.5) + 0.15 * (bloom - 0.5);
+  float uw = max(fwidth(under_), 1e-4);
+  float in_ = clamp(0.5 - d / px, 0.0, 1.0) * smoothstep(-uw, uw, under_);
+  // inside: the paper; thin blue-grey washes on the side away from the light and under the billows, flat, each with its own edge
+  float away = -lit + 0.9 * (edge + 0.02) + 0.5 * (bloom - 0.5) + 0.35 * (1.0 - smoothstep(0.0, 0.5, foot)) + 0.16 * (around(q * vec2(3.0, 5.0) + 8.0, 1080.0) - 0.5), au = max(fwidth(away), 1e-4);
+  float deepIn = smoothstep(0.0, -1.6 * px, d + 0.10 + 0.12 * (around(q * 1.7 + 50.0, 612.0) - 0.5));
+  float s1 = smoothstep(-au, au, away - 0.06), s2 = smoothstep(-au, au, away - 0.40);
+  vec3 white = mix(uWhite, uShade, (0.34 * s1 * (1.0 - 0.45 * smoothstep(0.06, 0.32, away)) + 0.12 * s1 * (1.0 - smoothstep(1.5 * au, 4.0 * au, away - 0.06))) * deepIn);
+  white = mix(white, uShade * vec3(0.96, 0.975, 1.0), (0.42 * s2 + 0.15 * s2 * (1.0 - smoothstep(1.5 * au, 4.0 * au, away - 0.40))) * deepIn);
   // the sky's pigment dries in a thin line against the white
   float out_ = d / px;
   col *= 1.0 - (1.0 - uLine) * (1.0 - smoothstep(0.7, 2.4, out_)) * (0.25 + 0.75 * bloom) * smoothstep(0.02, 0.30, foot);

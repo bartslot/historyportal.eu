@@ -510,7 +510,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const uniforms = opts.uniforms ?? createCityUniforms();
   // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
   Object.assign(uniforms, {
-    uInkAir: { value: new THREE.Vector3(120, 800, style ? 1 : 0) },
+    uInkAir: { value: new THREE.Vector3(120, 800, style ? 1 : 0.75) },
     uPlainTile: { value: style?.roof?.plain ? 1 : 0 },
     uFlat: { value: new THREE.Vector2(style?.wash?.lift ?? PAPER_WASH.lift, style?.wash?.sat ?? PAPER_WASH.sat) },
     ...detailUniforms(style),
