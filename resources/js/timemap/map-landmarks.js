@@ -912,9 +912,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
-      if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {
+      if (coming?.group && zoom < RISE_FROM) {   // in a flight one thing a frame: together they were a pause of a tenth of a second
         rehearse ??= rehearsal(renderer, scene);
-        if (rehearse([coming.group, horizon])) map.triggerRepaint();
+        if (rehearse([coming.group, horizon], map.isMoving() ? 1 : 3)) map.triggerRepaint();
         renderer.resetState();
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
@@ -1280,12 +1280,19 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const d = hit(e.point);
     if (d && map.getZoom() < FLY_ZOOM - 0.5) flyTo(d.lm);
   };
+  let over = null, resting = 0;
   const onMove = (e) => {
     const d = !flying && movable() && map.getZoom() < FLY_ZOOM - 0.5 ? hit(e.point) : null;
     map.getCanvas().style.cursor = d ? 'pointer' : '';
     // a hover fetches the town's plan ahead, so the click usually finds it in
     const town = d && planToWaitFor(d.lm);
     if (town) planOf(town);
+    // and one that rests on a sign has the town worked out, before the click
+    const at = d && cityOf(d.lm), id = at?.id ?? null;
+    if (id === over) return;
+    clearTimeout(resting);
+    over = id;
+    if (at?.terrain && builders?.works()) resting = setTimeout(() => { if (!ended && !flying) streetFor(inMind = at); }, 200);
   };
   map.on('click', onClick);
   map.on('mousemove', onMove);
@@ -1308,7 +1315,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     },
     destroy() {
       endLevel?.();
-      ended = true; builders?.stop(); painters?.stop();
+      ended = true; clearTimeout(resting); builders?.stop(); painters?.stop();
       map.off('click', onClick);
       map.off('movestart', onTouch);
       map.off('mousemove', onMove);

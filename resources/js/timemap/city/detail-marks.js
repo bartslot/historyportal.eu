@@ -186,6 +186,8 @@ vec3 detailMarks(vec3 col, vec2 q, vec2 wr, float dist, float sh, float pl) {
       float see = near * smoothstep(3.0, 8.0, rx / mpp);
       if (r < 1.2 && see > 0.0) {
         float inside = 1.0 - smoothstep(-0.6, 0.6, (r - 1.0) / fr);
+        // too far to tell a brick, a bare patch was one red blot (by the Colosseum it read as a stain): there it is a thin wash
+        see *= mix(0.22, 1.0, smoothstep(1.4, 3.0, (uDetail2.z < 0.5 ? 0.13 : uDetail2.z < 1.5 ? 0.3 : 0.15) / mpp));
         // the stuff: courses of brick (or stone, or mud brick), each its own firing, the joints in a fine pen
         float ch = uDetail2.z < 0.5 ? 0.13 : uDetail2.z < 1.5 ? 0.3 : 0.15;
         float bl = uDetail2.z < 0.5 ? 0.34 : uDetail2.z < 1.5 ? 0.62 : 0.42;

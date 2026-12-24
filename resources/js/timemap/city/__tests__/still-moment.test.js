@@ -57,3 +57,17 @@ it('near lines and inside rings answer as walking every edge does', () => {
     expect(near(x, z)).toBe(segs.some(([a, b, w]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w; }));
   }
 });
+
+it('a rehearsal draws each thing once, a few at a time, and leaves the scene as it was', async () => {
+  const THREE = await import('three'), { rehearsal } = await import('../rehearse.js');
+  const scene = new THREE.Scene(), town = new THREE.Group(), waits = new THREE.Group(), mesh = () => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+  town.visible = false; waits.userData.linked = false;
+  const things = [mesh(), mesh(), mesh()];
+  things[1].visible = false;
+  waits.add(mesh()); town.add(...things, waits); scene.add(town);
+  const drawn = [], renderer = { getViewport: (v) => v.set(0, 0, 9, 9), setViewport: vi.fn(), render: (s) => s.traverseVisible((o) => { if (o.isMesh && o.layers.isEnabled(0)) drawn.push(o); }) };
+  const go = rehearsal(renderer, scene);
+  expect([go([town], 2), go([town], 2), go([town], 2)]).toEqual([2, 1, 0]);
+  expect(drawn).toEqual(things);
+  expect([town.visible, things[1].visible, things[0].frustumCulled, things.every((o) => o.layers.isEnabled(0))]).toEqual([false, false, true, true]);
+});
