@@ -24,6 +24,7 @@ const BRIGHT = { 'galley-square-sail': ['#a5623c', '#8f4f36', '#b57f48', '#7d523
 /** Where the town does not say: no two hulls from one yard are quite alike. */
 const LIKE = [[1, 1, 1], [0.93, 1.04, 0.95], [0.98, 0.94, 1.03], [0.9, 0.97, 0.92], [1.02, 1.03, 0.98]];
 const RIPPLE = '#5a9cae';
+const SHADOW = '#c2a57c';   // of a boat on the sand
 const EDGE_ANGLE = 38;
 
 const shapes = new Map();   // model -> Promise<{tris: Float32Array, part: string[], edges: Float32Array, length, width}>
@@ -152,13 +153,18 @@ export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
 /**
  * One ship on the water at [x, z] (local metres), its waterline at y; the record buildHouse gives. `size`: its length, beam and
  * height times the model's. `rig`: 'set' (default), 'furled', 'one' (the small sail up, the great one furled) or 'bare'. `dry`: drawn up on
- * the sand, so without the dark of the water round it.
+ * the sand: it leans over, and casts a shadow there.
  */
 export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig, dry = false } = {}) {
   const S = createSolid(y, { skirt: 0 });
   const b = (bearing * Math.PI) / 180, fx = Math.sin(b), fz = -Math.cos(b);   // the bow's way
   const [sl, sb, sh] = size;
-  const at = (px, py, pz) => [x + px * sl * fx - pz * sb * fz, y + py * sh, z + px * sl * fz + pz * sb * fx];
+  // drawn up, a boat lies over on one side of its keel
+  const lean = dry ? 0.2 * (k % 2 ? -1 : 1) : 0, cl = Math.cos(lean), sn = Math.sin(lean);
+  const at = (px, py0, pz0, flat = !dry) => {
+    const py = flat ? py0 : py0 * cl + pz0 * sn, pz = flat ? pz0 : pz0 * cl - py0 * sn;
+    return [x + px * sl * fx - pz * sb * fz, y + py * sh, z + px * sl * fz + pz * sb * fx];
+  };
   const colour = (part) => { const list = (part === 'hull' && BRIGHT[model]) || PAINT[part]; return list[k % list.length]; };
   const t = shape.tris;
   for (let i = 0, f = 0; i < t.length; i += 9, f++) {
@@ -175,10 +181,11 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 
   }
   // the dark of the water round the hull, so the ship lies in it
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
-  if (!dry) S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W)), [0, 1, 0], RIPPLE);
+  // (on the sand: its shadow, to the side it leans to)
+  S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W * (dry ? 1.25 : 1) + (dry ? Math.sign(lean) * -0.4 : 0), true)), [0, 1, 0], dry ? SHADOW : RIPPLE);
   const floor = (shape.floor ??= hullSection(shape));
   if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
-  const flat = (dry ? 0 : N - 2) + Math.max(0, floor.length - 2);
+  const flat = N - 2 + Math.max(0, floor.length - 2);
   const ship = S.finish({ type: 'ship' });
   // a sail is one cloth under one light, not a field of facets
   const sums = {}, N3 = ship.normals;

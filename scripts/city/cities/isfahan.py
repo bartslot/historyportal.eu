@@ -165,6 +165,7 @@ def stall(i, a, b):
 for i in range(60):
     stall(i + 1, a0 + 60 + C.rng.random() * (a1 - a0 - 130), mid + C.rng.choice([-1, 1]) * (wide / 2 - 24 - abs(C.rng.gauss(0, 6))))
 groups = [(at_, side) for at_, side in ((140, 38), (148, 6), (166, -22), (182, 30), (205, -4), (222, -38), (238, 26), (262, 2), (290, -30), (330, 22))]
+groups += [(b_, wide / 2 - s_) for b_, s_ in ((52, 34), (70, 42), (94, 33), (118, 44))]   # and some where the start view looks
 for k, (a, b) in enumerate(groups):
     for j in range(5):
         stall(61 + k * 5 + j, a0 + a + C.rng2.gauss(0, 6.5), mid + b + C.rng2.gauss(0, 7.5))
@@ -176,7 +177,7 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2, mid), B, [dict(t='box', la=1.6, lb=1.6, y0=0, y1=0.5, c=PALE), dict(t='cyl', r=0.24, r1=0.14, n=8, y0=0.5, y1=7.6, c='#a97f55'), dict(t='cyl', r=0.14, r1=0.34, n=8, y0=7.6, y1=8.1, c='#d9a63c')], 8, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.eye(at(a0 + 72, mid + 52), 21, B - 1, pitch=80, fov=32, name='hero')   # over the shops at the north end: the channel and its planes lead down to the mosque (80: the map tilts no further)
+C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='hero')   # low beside the water channel and its planes, with the market on the left, to the mosque
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)
 C.sign('isfahan-shah-mosque', 'The Shah Mosque', mc, MB, sh, 130, 1630, None, c=MUD, tall=1.4)

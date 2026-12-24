@@ -29,12 +29,17 @@ C.sea = unary_union([p for p in polys(C.sea) if p.area > 90000]).buffer(0)
 # ---- the Pharos
 F = C.m(29.88542, 31.21375)
 pw = dict(w=1.6, h=2.8, step=6, y=[14, 26, 38], shape='rect')
-ROCK, LIGHT, DEEP = '#cdb58e', '#f3dfb6', '#ecd2a2'
+ROCK, LIGHT, DEEP = '#c4a679', '#eecb90', '#e3bb7e'   # stronger than the houses: it stands two kilometres off and has to hold against the sky
 pha = [dict(t='cyl', a=4, b=-6, r=88, r1=76, n=13, y0=0, y1=2.2, c=ROCK), dict(t='cyl', a=34, b=30, r=44, r1=34, n=9, y0=0, y1=4, c=ROCK), dict(t='box', la=104, lb=104, y0=0, y1=7, c=WARM, merlon='square'), dict(t='box', la=31, lb=31, y0=7, y1=61, c=LIGHT, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=DEEP, merlon='square'),
        dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=LIGHT, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=DEEP),
        dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=LIGHT)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
 pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='cyl', r=0.9, n=6, y0=110, y1=115.4, c='#c9a35c')]
 pha += [dict(t='stairs', a=0, b=0, la=0.1, lb=0.1, y0=0, y1=0.1)][:0]
+# a dark course under each storey's edge, and the corners in the shade: the pen has faded out at this distance
+EDGE = '#8a6646'
+pha += [dict(t='box', la=q, lb=q, y0=y, y1=y + 1.5, c=EDGE) for q, y in ((105, 6), (32.4, 60.6))]
+pha += [dict(t='box', a=i * 15.4, b=j * 15.4, la=1.5, lb=1.5, y0=7, y1=60.6, c=EDGE) for i in (-1, 1) for j in (-1, 1)]
+pha += [dict(t='cyl', r=10.1, n=8, y0=89.6, y1=91, c=EDGE)]
 C.mark('The Pharos', F, D - 90, pha, 115, c=PALE, on='high')
 
 # ---- the harbour front: the Caesareum and its obelisks
@@ -92,7 +97,8 @@ C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(70, 40, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(46, 150, 65), sh(44, -120, 245), sh(900, -220, 330)]
-C.eye(at(-262, -1), 27, cb % 360 - 7, pitch=80, fov=36, name='hero')
+C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='hero')   # over the harbour street, with the Pharos across the water
+C.eye((h0[0] + 0.68 * (h1[0] - h0[0]), h0[1] + 0.68 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
 C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104 and p.get('c') != ROCK], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
 C.stands = (20, 365)

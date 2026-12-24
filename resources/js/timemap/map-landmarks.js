@@ -1086,7 +1086,17 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         }
 
         // The sign: the far icon, on top (the layer is the map's last), through its own depth only.
-        if (share > 0) {
+        // On a computer's first visit its shader (the whole town's, so the town is ready for it) stopped the opening of the page for a
+        // second: it is linked beside the page first, and drawn for the first time only while the map stands still.
+        if (far && far.userData.linked === undefined) {
+          far.userData.linked = false;
+          const done = () => { far.userData.linked = true; };
+          try { precompile(far, done); } catch (_) { done(); }
+          renderer.resetState();
+        }
+        if (far?.userData.linked && !far.userData.seen && map.isMoving()) map.once('moveend', () => map.triggerRepaint());
+        if (share > 0 && far.userData.linked && (far.userData.seen || !map.isMoving())) {
+          far.userData.seen = true;
           const t = smoothstep(FAR_MORPH[0], FAR_MORPH[1], zoom);
           const own = 90 - map.getPitch();
           const lifted = Math.min(own, FAR_ELEV);
