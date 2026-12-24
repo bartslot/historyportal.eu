@@ -632,15 +632,17 @@ export function renderLessonMap (el, opts = {}) {
   // The timeline's city rows at the playhead, by city key (map-annotations.js cityKey): { opacity, ring }.
   let cityValues = {}
   // The timeline lists one row per focus city: tell it when the cities change.
-  const citiesChanged = (added = []) => {
-    try { window.dispatchEvent(new CustomEvent('lessonmap:cities-changed', { detail: { added } })) } catch (_) {}
+  const citiesChanged = (added = []) => window.dispatchEvent(new CustomEvent('lessonmap:cities-changed', { detail: { added } }))
+  const focusCities = () => annotations.map(sanitizeFocus).filter(Boolean).map((a) => ({ key: cityKey(a), label: a.historical || a.label }))
+  // The same scene's cities after an edit: one that was not there before is announced as added.
+  const editCities = (next) => {
+    const before = new Set(focusCities().map((c) => c.key))
+    annotations = Array.isArray(next) ? next : []
+    citiesChanged(focusCities().map((c) => c.key).filter((k) => !before.has(k)))
   }
-  const keysOf = (list) => (Array.isArray(list) ? list : []).map(sanitizeFocus).filter(Boolean).map(cityKey).filter(Boolean)
   // A pin dropped on the map is an add on this scene too.
   const onAnnotationsEdited = (next) => {
-    const before = new Set(keysOf(annotations))
-    annotations = Array.isArray(next) ? next : []
-    citiesChanged(keysOf(annotations).filter((k) => !before.has(k)))
+    editCities(next)
     if (typeof onAnnotationsChange === 'function') onAnnotationsChange(next)
   }
   const labelLayers = ['city-labels', 'hcity-label']
@@ -690,7 +692,8 @@ export function renderLessonMap (el, opts = {}) {
   }
 
   map.on('load', () => {
-    anno = renderAnnotations(map, annotations, { editable, onChange: onAnnotationsEdited, onFocusNames, cityValues })
+    anno = renderAnnotations(map, annotations, { editable, onChange: onAnnotationsEdited, onFocusNames })
+    for (const [key, values] of Object.entries(cityValues)) anno.setCityValues(key, values)   // keyed before the map loaded
     paintLateLayers() // the focus-city layers only exist now
     citiesChanged()   // the timeline lists a row per city
   })
@@ -854,11 +857,9 @@ export function renderLessonMap (el, opts = {}) {
     focusPoints: () => (annotations || []).map((a) => [Number(a?.lng), Number(a?.lat)]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)),
     flyToPolity: fitToPolity,
     /** The focus cities as timeline objects: [{ key, label }] (Bart 12-19: animate the city). */
-    focusCities: () => (annotations || []).map(sanitizeFocus).filter(Boolean)
-      .map((a) => ({ key: cityKey(a), label: a.historical || a.label })).filter((c) => c.key),
+    focusCities,
     /** The timeline's city row at the playhead: { opacity, ring } for the city at `key`. */
-    setCityValues: (key, values = {}) => {
-      if (!key) return
+    setCityValues: (key, values) => {
       cityValues[key] = { ...cityValues[key], ...values }
       anno?.setCityValues(key, values)
     },
@@ -874,10 +875,8 @@ export function renderLessonMap (el, opts = {}) {
      * added, so the timeline can fade it in at the playhead (Bart 12-19).
      */
     setAnnotations: (a) => {
-      const before = new Set(keysOf(annotations))
-      annotations = Array.isArray(a) ? a : []
-      anno?.update(annotations)
-      citiesChanged(keysOf(annotations).filter((k) => !before.has(k)))
+      anno?.update(a)
+      editCities(a)
     },
     setPolity: (id) => setPolity(id),
     /** Colour the voyage fog-of-war paints undiscovered world in. */
@@ -955,9 +954,9 @@ export function renderLessonMap (el, opts = {}) {
       }
       annotations = Array.isArray(o.annotations) ? o.annotations : []
       // Another scene's cities start at rest until its own timeline says otherwise.
-      for (const key of Object.keys(cityValues)) cityValues[key] = { ...CITY_REST }
+      for (const key of Object.keys(cityValues)) anno?.setCityValues(key, CITY_REST)
+      cityValues = {}
       anno?.update(annotations)
-      for (const key of Object.keys(cityValues)) delete cityValues[key]
       citiesChanged()
       layerToggles = { cities: o.showCities === true, borders: o.showBorders === true }
       // This scene's territory look, with its timeline back at rest until the playhead says otherwise.

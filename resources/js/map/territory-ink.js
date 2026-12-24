@@ -117,17 +117,14 @@ const BAND = [[30, 0.3], [18, 0.4], [8, 0.7]]
  * (lng 0, lat 0) is on screen.
  */
 export const HATCH_GAP = 3.4   // css px between lines at the start of a zoom level (every other one still fading in)
-const HATCH_DIAGONAL = Math.SQRT1_2
 
 /** A steady number 0..1 per line of the ground: the same line keeps its weight at every zoom. */
 const lineNoise = (k, level, salt) => {
   // The line's own name: k / 2^level reduced, so line 6 at level 3 and line 3 at level 2 are one line.
   let m = k; let e = level
   while (m !== 0 && m % 2 === 0) { m /= 2; e -= 1 }
-  let h = (Math.imul(m | 0, 0x27d4eb2d) ^ Math.imul(e | 0, 0x165667b1) ^ Math.imul(salt, 0x9e3779b1)) >>> 0
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+  if (k === 0) e = 0   // the line through the anchor is the same line at every level
+  return hash(m, e * 4 + salt)
 }
 
 export function hatchLines ({ width, height, ox, oy, zoom, ratio = 1 }) {
@@ -150,7 +147,7 @@ export function hatchLines ({ width, height, ox, oy, zoom, ratio = 1 }) {
     // Broken as a hand breaks a line: a long stroke, a gap, a shorter one; fixed in px, anchored to the ground.
     const dash = [(10 + a * 14) * ratio, (2 + b * 5) * ratio, (5 + d * 8) * ratio, (2 + a * 4) * ratio]
     const period = dash.reduce((sum, v) => sum + v, 0)
-    const along = ((x0 - ox) - (c - x0 - oy)) * HATCH_DIAGONAL
+    const along = ((x0 - ox) - (c - x0 - oy)) * Math.SQRT1_2
     lines.push({
       x0, y0: c - x0, x1, y1: c - x1,
       alpha: (0.55 + b * 0.45) * fade,
@@ -327,8 +324,7 @@ const makeQuad = (gl) => {
 export function createTerritoryInk (map, source) {
   const canvas = document.createElement('canvas')   // drawn here, then laid into the map by the layer below
   const mask = document.createElement('canvas')
-  const inkLayer = document.createElement('canvas')   // the border, drawn opaque, then laid down at its alpha
-  const hatchLayer = document.createElement('canvas')   // the hatching, before it is cut to the band
+  const inkLayer = document.createElement('canvas')   // scratch: the hatching before it is cut to the band, then the border before it is laid down at its alpha
   let drewSomething = false
   // The shape a year change starts from (territory-morph.js), and the parts drawn last.
   const MORPH_MS = 900
@@ -364,7 +360,7 @@ export function createTerritoryInk (map, source) {
   const size = () => {
     const ratio = (map.getPixelRatio ? map.getPixelRatio() : 0) || window.devicePixelRatio || 1
     const w = map.getCanvas().clientWidth; const h = map.getCanvas().clientHeight
-    for (const c of [canvas, mask, inkLayer, hatchLayer]) {
+    for (const c of [canvas, mask, inkLayer]) {
       if (c.width !== Math.round(w * ratio) || c.height !== Math.round(h * ratio)) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio) }
     }
     return { ratio, w, h }
@@ -467,22 +463,24 @@ export function createTerritoryInk (map, source) {
       }
       mctx.restore()
       // Paint the hatching through the mask: pen lines that sit on the ground and glide with it (hatchLines above).
-      const hctx = hatchLayer.getContext('2d')
+      const hctx = inkLayer.getContext('2d')
+      hctx.save()   // the border uses this canvas next and expects its own alpha and dash offset
       hctx.setTransform(1, 0, 0, 1, 0, 0)
-      hctx.clearRect(0, 0, hatchLayer.width, hatchLayer.height)
+      hctx.clearRect(0, 0, inkLayer.width, inkLayer.height)
       hctx.strokeStyle = look.fill_color
       hctx.lineCap = 'round'
       const anchor = map.project([0, 0])
-      for (const l of hatchLines({ width: hatchLayer.width, height: hatchLayer.height, ox: anchor.x * ratio, oy: anchor.y * ratio, zoom, ratio })) {
+      for (const l of hatchLines({ width: inkLayer.width, height: inkLayer.height, ox: anchor.x * ratio, oy: anchor.y * ratio, zoom, ratio })) {
         hctx.globalAlpha = l.alpha
         hctx.lineWidth = l.width
         hctx.setLineDash(l.dash)
         hctx.lineDashOffset = l.offset
         hctx.beginPath(); hctx.moveTo(l.x0, l.y0); hctx.lineTo(l.x1, l.y1); hctx.stroke()
       }
+      hctx.restore()
       mctx.globalAlpha = 1
       mctx.globalCompositeOperation = 'source-in'
-      mctx.drawImage(hatchLayer, 0, 0)
+      mctx.drawImage(inkLayer, 0, 0)
       // While the border draws on, its etching comes up with it rather than waiting fully drawn ahead of the pen.
       ctx.globalAlpha = Math.min(1, look.fill_strength * 2.5) * anim.fill * (Number.isFinite(anim.draw) ? anim.draw : 1)
       ctx.drawImage(mask, 0, 0)

@@ -71,7 +71,7 @@ const PING_REACH = 26
 export const cityKey = (a) => {
   const lng = Number(a?.lng); const lat = Number(a?.lat)
   if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
-  const r = (v) => String(Math.round(v * 1000) / 1000 + 0)
+  const r = (v) => Math.round(v * 1000) / 1000
   return `${r(lng)}_${r(lat)}`
 }
 
@@ -169,7 +169,7 @@ function buildFocusData (annotations) {
  * @param {{ editable?: boolean, onChange?: ((annotations: Array<object>) => void) | null, onFocusNames?: ((names: string[]) => void) | null }} [options]
  * @returns {{ update: Function, beginAddFocus: Function, getFocusNames: Function, destroy: Function }}
  */
-export function renderAnnotations (map, annotations, { editable = false, onChange = null, onFocusNames = null, cityValues = {} } = {}) {
+export function renderAnnotations (map, annotations, { editable = false, onChange = null, onFocusNames = null } = {}) {
   // Working copy — never mutate the caller's array in place.
   let current = Array.isArray(annotations) ? annotations.slice() : []
   let focusNames = []
@@ -238,14 +238,7 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
     focusNames = names
     const src = map.getSource(FOCUS_SRC)
     if (src) src.setData(collection)
-    for (const key of Object.keys(cityValues)) paintCity(key)
     emitFocusNames()
-  }
-
-  // A city's timeline values onto its feature. `cityValues` is the host's, so values set before the map loaded land too.
-  const paintCity = (key) => {
-    if (!map.getSource(FOCUS_SRC)) return
-    try { map.setFeatureState({ source: FOCUS_SRC, id: key }, { ...CITY_REST, ...cityValues[key] }) } catch (_) {}
   }
 
   render()
@@ -281,10 +274,8 @@ export function renderAnnotations (map, annotations, { editable = false, onChang
     },
 
     /** The timeline's values for the city at `key` ({ opacity, ring }), put on the map now. */
-    setCityValues (key, values = {}) {
-      if (!key) return
-      cityValues[key] = { ...cityValues[key], ...values }
-      paintCity(key)
+    setCityValues (key, values) {
+      try { map.setFeatureState({ source: FOCUS_SRC, id: key }, values) } catch (_) {}
     },
 
     /** Current focus display names (each focus item's `label`), in render order. */

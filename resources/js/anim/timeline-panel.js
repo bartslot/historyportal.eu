@@ -395,7 +395,7 @@ export const animationTimeline = (config = {}) => ({
     // The map block's focus cities came, went or loaded: their rows follow, and a city just added fades in at the playhead.
     window.addEventListener('lessonmap:cities-changed', (event) => {
       if (!this.$el?.isConnected || config.sceneKind !== 'map') return
-      this.fadeInCities(event.detail?.added ?? [])
+      this.fadeInCities(event.detail.added)
       this.refreshObjects()
       this.applyFrame()
     })
@@ -558,13 +558,11 @@ export const animationTimeline = (config = {}) => ({
       .map((target) => ({ target, kind: 'camera', label: 'Camera' }))
     // A voyage leg's crossing is a clip, under the camera that frames it (Bart 2026-11-21).
     const crossing = this.isVoyageLeg ? [{ target: 'sail', kind: 'sail', icon: 'voyage', label: config.sailLabel ?? 'Crossing' }] : []
-    // The map block: its year, and its territory's area and border (Bart 2026-11-23).
-    const territory = config.sceneKind === 'map' ? territoryObjects(config.objectLabels?.mapBlock) : []
-    // Its focus cities, one row each, under it (Bart 2026-12-19).
-    const cities = config.sceneKind === 'map' ? cityObjects() : []
+    // The map block: its year, its territory's area and border (Bart 2026-11-23), and its focus cities (Bart 2026-12-19).
+    const mapBlock = config.sceneKind === 'map' ? [...territoryObjects(config.objectLabels?.mapBlock), ...cityObjects()] : []
     // The Choices layer (scene-links.js): it fades in when the scene is over, so its clip sits at the end (Bart 2026-11-24).
     const choices = window.__objScene?.choices ? [{ target: 'choices', kind: 'choices', icon: 'choices', label: config.objectLabels?.choices ?? 'Choices' }] : []
-    const listed = [...choices, ...cameras, ...territory, ...cities, ...crossing, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
+    const listed = [...choices, ...cameras, ...mapBlock, ...crossing, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
       // the back-most, so the last row; a background that moves wears the video glyph (Bart, 2026-11-23)
       ...backgroundObjects(config.objectLabels?.background).map((o) => (this.videoLoop ? { ...o, icon: 'video' } : o))]
     this.objects = [...listed.filter(isPinnedObject), ...listed.filter((o) => !isPinnedObject(o))]
@@ -1483,15 +1481,15 @@ export const animationTimeline = (config = {}) => ({
    * already has keys (removed and added again) keeps them.
    */
   fadeInCities (keys) {
-    const fresh = (keys ?? []).filter((key) => !this.tracks.some((t) => t.target === `city:${key}`))
+    const fresh = keys.filter((key) => !this.tracks.some((t) => t.target === `city:${key}`))
     if (!fresh.length) return
-    const at = Math.round(Math.max(0, Math.min(this.time, this.duration - CITY_FADE_S)) * 1000) / 1000
+    const at = Math.max(0, Math.min(this.time, this.duration - CITY_FADE_S))
     window.dispatchEvent(new CustomEvent('scene:edit-step'))
     this.tracks = [...this.tracks, ...fresh.map((key) => ({
       target: `city:${key}`,
       property: 'opacity',
       base: 1,
-      keyframes: [{ time: at, value: 0, easing: 'easeOutCubic' }, { time: Math.round((at + CITY_FADE_S) * 1000) / 1000, value: 1 }],
+      keyframes: [{ time: +at.toFixed(3), value: 0, easing: 'easeOutCubic' }, { time: +(at + CITY_FADE_S).toFixed(3), value: 1 }],
     }))]
     this.save()
     this.announce()

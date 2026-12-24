@@ -30,14 +30,13 @@ export const GROUP_LABEL_KEYS = {
   year: 'Year',
 }
 
-const APPEARANCE = new Set(['blur', 'opacity', 'color', 'colorOpacity', 'tint', 'tint_opacity', 'reveal', 'revealWords'])
+const APPEARANCE = new Set(['blur', 'opacity', 'color', 'colorOpacity', 'tint', 'tint_opacity', 'reveal', 'revealWords', 'ring'])
 const CAMERA_VIEW = new Set(['heading', 'tilt'])
 
 /** Which group a property sits in. A registry `group` (a tail, an arrow) wins: it is one shape. */
 const groupIdOf = (kind, property) => {
   if (kind === 'camera') return CAMERA_VIEW.has(property.key) ? 'view' : 'position'
   if (kind === 'terr') return property.key === 'year' ? 'year' : 'territory'
-  if (kind === 'city') return 'appearance'
   if (property.group) return property.group
   return APPEARANCE.has(property.key) ? 'appearance' : 'transform'
 }
@@ -60,7 +59,7 @@ export const groupsFor = (kind) => {
 export const sectionKey = (target, groupId) => `${target}#${groupId}`
 
 /** Properties stored as a 0..1 fraction (or a multiplier of 1) that the teacher reads as a percent. */
-const AS_PERCENT = new Set(['opacity', 'colorOpacity', 'tint_opacity', 'scale', 'reveal', 'revealWords'])
+const AS_PERCENT = new Set(['opacity', 'colorOpacity', 'tint_opacity', 'scale', 'reveal', 'revealWords', 'ring'])
 
 /**
  * How a property's stored number is SHOWN and stepped.
@@ -72,7 +71,7 @@ const AS_PERCENT = new Set(['opacity', 'colorOpacity', 'tint_opacity', 'scale', 
 export const displayOf = (kind, key, { baseM = null } = {}) => {
   // A 3D layer's size as its height in metres (Bart 11-17: "170 is 1 meter 70"): baseM is the picture's own height
   if (kind === 's25' && key === 'scale' && baseM > 0) return { scale: baseM, unit: 'm', step: 0.05, decimals: 2 }
-  if (AS_PERCENT.has(key) || (kind === 'city' && key === 'ring')) return { scale: 100, unit: '%', step: 1, decimals: 2 }
+  if (AS_PERCENT.has(key)) return { scale: 100, unit: '%', step: 1, decimals: 2 }
   const registry = propertyFor(kind, key)
   if (kind === 'camera') return { scale: 1, unit: registry?.unit ?? '', step: key === 'zoom' ? 0.1 : 0.01, decimals: 3 }
   if (kind === 'dio') return { scale: 1, unit: '', step: 1, decimals: 2 }
