@@ -126,12 +126,13 @@ varying float vW;
 varying float vPart;
 varying vec3 vTrim;
 varying float vMirror;
+varying float vStuff;       // a crate full of small things
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
   // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
-  vMirror = step(63.5, iLook.y);
+  vMirror = step(63.5, iLook.y); vStuff = 0.0;
   int body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), corner = gl_VertexID;
   vPen = corner >= uLongest ? 1.0 : 0.0;
   if (vPen > 0.5) corner -= uLongest;
@@ -157,6 +158,7 @@ void main() {
   p.y *= uRise;
   vN = n;
   vCol = texelFetch(uLooks, ivec2(part, look), 0).rgb;
+  vStuff = body == STALL && slot == CRATES ? 1.0 : 0.0;
   vCol *= vCol;              // stored as the square root of the linear colour, for the darks
   vTrim = texelFetch(uLooks, ivec2(9, look), 0).rgb; vTrim *= vTrim;
   vCut = vec2(floor(texelFetch(uLooks, ivec2(8, look), 0).b * 255.0 + 0.5), body == STALL ? -1.0 : body == 0 ? 0.5 : 0.1);
@@ -192,6 +194,7 @@ varying float vPen;
 varying vec3 vTrim;
 varying vec2 vCut;
 varying float vMirror;
+varying float vStuff;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -212,7 +215,7 @@ void main() {
       col = mix(col, vTrim, band);
     }
     // what lies in a heap on a stall is many small things, not one large one
-    if (vCut.y < 0.0 && (vPart > 1.5 && vPart < 2.5 || vPart > 4.5 && vPart < 5.5)) {
+    if (vCut.y < 0.0 && vStuff > 0.5) {
       vec2 q = (vP.xz + vec2(0.3, 0.7) * vP.y) * 17.0, c = floor(q), f = fract(q) - 0.5;
       f += 0.3 * (vec2(hash(c), hash(c + 7.0)) - 0.5);
       col = mix(col * (0.86 + 0.28 * hash(c + 3.0)), col * 0.55, near * smoothstep(0.34, 0.5, length(f)));
@@ -510,7 +513,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const solid = (name) => {
     const { list, runs, longest } = { near, light }[name], g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 3), 3));   // three counts the corners by it
-    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1 }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
+    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1, CRATES: index.slots.indexOf('load') }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
   };
   const quad = (pts) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const sets = { near: solid('near'), light: solid('light'),
