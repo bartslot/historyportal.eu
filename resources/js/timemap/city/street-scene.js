@@ -674,7 +674,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         if (!m.has(key)) m.set(key, []);
         m.get(key).push(i);
       });
-      foldSmall(byTile, (i) => houses[i].triangles, 5000);
+      foldSmall(byTile, (i) => houses[i].triangles, 60000);   // round 6: 5000 before; which houses are drawn is asked house by house (houseCull), so a bigger tile costs nothing but saves a call
       foldSmall(byBack, (i) => houses[i].triangles, 1500);
       for (const [m, prefix] of [[byTile, 'houses'], [byBack, 'back-houses']]) {
         for (const [key, ids] of m) {
@@ -778,7 +778,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // what the checks ask of a block (grounds), and the index if a scene set up from `keep` needs it
     ringBlocks = [...byTile.values()].flat().map((b) => ({ cx: b.cx, cz: b.cz, g: b.g, foot: b.foot, deep: b.deep, corners: b.corners }));
     if (keep) keep.far = { blocks: ringBlocks, tiles: [] };
-    foldSmall(byTile, (b) => b.triangles, 3200);
+    foldSmall(byTile, (b) => b.triangles, 12000);
     for (const [key, list] of byTile) {
       const g = packHouses(list);
       g.computeBoundingSphere(); g.computeBoundingBox();
