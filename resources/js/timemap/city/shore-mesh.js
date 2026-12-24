@@ -411,6 +411,11 @@ void main() {
  * @param {(x: number, z: number) => number} heightAt the ground, local metres @param {object} uniforms the town's @param {object} style its profile (styles.js)
  */
 export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, ships = []) {
+  const d = yield* shoreDataSteps(plan, water, local, heightAt, style, ships);
+  return d && shoreMesh(d, plan, uniforms, style);
+}
+/** Its arrays alone (town-work.js works them out in a worker), and the mesh made of them. */
+export function* shoreDataSteps(plan, water, local, heightAt, style, ships = []) {
   const banks = style.banks ?? {}, walled = walledAt(banks, local);
   const f = yield* shoreFieldSteps(plan, water, local, walled);
   if (!f) return null;
@@ -439,13 +444,17 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, s
   const posts = quayRibbon(out, f.shores, walled, { water: level, land: at }, banks);
   yield;
   const poles = banks.poles ? mooringPoles(out, posts, f.sd, { ...(banks.poles === true ? {} : banks.poles), ships: ships.map((s) => [...local(s.at), s.bearing ?? 0]) }) : 0;
+  return { f: { data: f.data, W: f.W, H: f.H, x0: f.x0, z0: f.z0, texel: f.texel }, poles, pos: new Float32Array(out.pos), uv: new Float32Array(out.uv),
+    part: new Uint8Array(out.part), high: new Float32Array(out.high), sheet: new Uint32Array(sheet), solids: new Uint32Array(out.index) };
+}
+export function shoreMesh({ f, poles, pos, uv, part, high, sheet, solids }, plan, uniforms, style) {
+  const banks = style.banks ?? {};
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.pos), 3));
-  g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(out.uv), 2));
-  g.setAttribute('aPart', new THREE.BufferAttribute(new Uint8Array(out.part), 1));
-  g.setAttribute('aHigh', new THREE.BufferAttribute(new Float32Array(out.high), 1));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sheet), 1));
-  yield;
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
+  g.setAttribute('aHigh', new THREE.BufferAttribute(high, 1));
+  g.setIndex(new THREE.BufferAttribute(sheet, 1));
   const tex = new THREE.DataTexture(f.data, f.W, f.H, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -467,11 +476,11 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, s
   mesh.name = 'shore';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
-  mesh.userData = { triangles: (sheet.length + out.index.length) / 3, calls: 1, poles, dispose: () => tex.dispose() };
-  if (out.index.length) {     // the walls and the poles stand in the round, so they are a mesh of their own over the same points
+  mesh.userData = { triangles: (sheet.length + solids.length) / 3, calls: 1, poles, dispose: () => tex.dispose() };
+  if (solids.length) {     // the walls and the poles stand in the round, so they are a mesh of their own over the same points
     const w = new THREE.BufferGeometry(), solid = material.clone();
     for (const [k, a] of Object.entries(g.attributes)) w.setAttribute(k, a);
-    w.setIndex(new THREE.BufferAttribute(new Uint32Array(out.index), 1));
+    w.setIndex(new THREE.BufferAttribute(solids, 1));
     solid.uniforms = material.uniforms; solid.transparent = true; solid.blending = THREE.NormalBlending; solid.depthWrite = true;
     const walls = new THREE.Mesh(w, solid);
     walls.name = 'quays'; walls.frustumCulled = false; walls.renderOrder = 0.45;   // after the houses, before the streets, which run over the banks

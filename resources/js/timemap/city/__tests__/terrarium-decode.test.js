@@ -75,6 +75,16 @@ describe('the spike guard (defence in depth)', () => {
     }
   });
 
+  it('a cliff keeps its corner, one lone pixel and a pair of them do not', () => {
+    const size = 16, flat = () => new Float32Array(size * size).fill(77);
+    const h = flat();
+    for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) h[y * size + x] = 238;   // Florence, 12/2176/1492: hills that end in a level fill
+    expect(dropSpikes(h, size, 88)).toBe(0);
+    const one = flat(), two = flat();
+    one[5 * size + 5] = 333; two[5 * size + 5] = 333; two[5 * size + 6] = 333;
+    expect([dropSpikes(one, size, 88), dropSpikes(two, size, 88)]).toEqual([1, 2]);
+  });
+
   it('a sampler over farbled tiles reads the town\'s ground as over clean ones (a dropped pixel is missing, not a height)', async () => {
     const bbox = [12.485, 41.882, 12.503, 41.894];
     const plain = (bytes, at) => decodeTerrarium(bytes, { ...at, wasm });

@@ -1,0 +1,40 @@
+// What a town asks of a worker (town-worker.js), as plain functions, so that the tests and a page without workers can run them:
+// the parts of its build that are only sums. None of it touches the map or the page.
+//
+// Bart, 2026-12: "please make it smooth when zooming in". All this was done in slices between the frames of the flight: about a
+// second of the seven on a fast Mac, and four on a school laptop, where the town was not even up on landing.
+import * as THREE from 'three';
+import { buildStreetSceneSteps } from './street-scene.js';
+import { heightSampler, townHeights } from './dem-heights.js';
+import { planField, fieldData } from './plan-field.js';
+import { waterShadeSteps } from './water-shade.js';
+import { fieldsSteps } from './country.js';
+import { appiaShadows } from './appia-ground.js';
+import { drain, PICTURES, townWashPixelsSteps } from './ground-style.js';
+
+/** The plants are grown by a worker of their own (plants.js): a scene that is built for its arrays has room for any. */
+const NO_PLANTS = { has: () => true, get: () => new THREE.BufferGeometry() };
+
+/**
+ * A town's scene worked out: what buildStreetSceneSteps takes as opts.made, and near(i, eaves) for its houses close by.
+ * @param {object} data plan.json
+ * @param {{parts: Array, bbox?: number[]|null, water?: object|null, ships?: Array, monuments?: Array}} given parts: the heights' tiles (dem-heights.js)
+ */
+export function townWork(data, { parts, bbox = null, water = null, ships = [], monuments = [] }) {
+  const { groundAt, groundFar, lowAt } = townHeights(data, heightSampler(parts), bbox), keep = {};
+  const steps = buildStreetSceneSteps(data, groundAt, { groundFar, lowAt, water, ships, monuments, keep, plants: NO_PLANTS });
+  let r;
+  do r = steps.next(); while (!r.done);
+  const { makeNear } = r.value.userData;
+  return { made: keep, near: makeNear };
+}
+
+/** The sums of a town's ground (ground-style.js), by name. each: (data, args, water) => a value that can be posted. */
+export const GROUND_WORK = {
+  picture: (_, { name, args }) => drain(PICTURES[name](...args)),
+  washes: (data, { roof }) => drain(townWashPixelsSteps(data, roof)),
+  fields: (data, look) => drain(fieldsSteps(data, look)),
+  field: (data) => fieldData(planField(data)),
+  shadows: (data) => appiaShadows(data),
+  wet: (data, { bearing }, water) => (water ? drain(waterShadeSteps(data, water, bearing)) : null),
+};

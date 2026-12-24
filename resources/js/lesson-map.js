@@ -14,7 +14,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { renderAnnotations, focusLabelLayout } from './map-annotations.js'
 import { stopLabelLayout, stopLabelPaint, ensureStopDot, STOP_LABEL } from './map-place-label.js'
 import { mapTextProjector } from './map-text-projector.js'
-import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer, COARSE_COAST_LAYERS, detailCoastLayers, coarseHandover } from './map-chart.js'
+import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer, COARSE_COAST_LAYERS, detailCoastLayers, HIDDEN_BY_DETAIL, detailFullZoom, coarseHandover } from './map-chart.js'
 import { detailCoastAvailable, detailCoastSource, DETAIL_SOURCE, DETAIL_ZOOM, DETAIL_MAX_ZOOM } from './map-detail-coast.js'
 import { mapGone } from './map-alive.js'
 import { boxView, openingView, labelsView } from './map-view.js'
@@ -543,6 +543,7 @@ export function renderLessonMap (el, opts = {}) {
         for (const [id, paint] of Object.entries(coarseHandover(chartCfg, DETAIL_ZOOM))) {
           if (map.getLayer(id)) for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k, v)
         }
+        for (const id of HIDDEN_BY_DETAIL) if (map.getLayer(id)) map.setLayerZoomRange(id, map.getLayer(id).minzoom ?? 0, detailFullZoom(DETAIL_ZOOM))
         detailCoast = true
         map.setMaxZoom(maxZoomFor())
       } catch (e) { console.warn('[lesson-map] detailed coast left out', e) }

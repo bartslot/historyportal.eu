@@ -128,6 +128,15 @@ export function* planFieldSteps(data, opts = {}) {
   }
   const dist = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) dist[i] = Math.sqrt(sq[i]) * cell;
+  const field = fieldFrom({ x0, z0, cell, w, h, dist, pad, ox, oy });
+  if (cache.has(key)) return cache.get(key);   // made meanwhile, at once, by someone who could not wait
+  cache.set(key, field);
+  return field;
+}
+
+/** A field from its numbers. */
+function fieldFrom({ x0, z0, cell, w, h, dist, pad, ox, oy }) {
+  const kx = 111320 * Math.cos((oy * Math.PI) / 180), ky = 110574;
   const at = (x, z) => {
     const fx = (x - x0) / cell - 0.5, fz = (z - z0) / cell - 0.5;
     const ix = Math.floor(fx), iz = Math.floor(fz);
@@ -135,12 +144,16 @@ export function* planFieldSteps(data, opts = {}) {
     const tx = fx - ix, tz = fz - iz, o = iz * w + ix;
     return (dist[o] * (1 - tx) + dist[o + 1] * tx) * (1 - tz) + (dist[o + w] * (1 - tx) + dist[o + w + 1] * tx) * tz;
   };
-  const field = {
-    x0, z0, cell, w, h, dist, at,
+  return {
+    x0, z0, cell, w, h, dist, pad, ox, oy, at,
     inside: (x, z) => at(x, z) < cell * 0.5,
     toLngLat: (x, z) => [ox + x / kx, oy - z / ky],
   };
-  if (cache.has(key)) return cache.get(key);   // made meanwhile, at once, by someone who could not wait
-  cache.set(key, field);
-  return field;
+}
+/** A field's numbers alone, to be posted (town-work.js); its own array is copied, for the field lives on. */
+export const fieldData = ({ x0, z0, cell, w, h, dist, pad, ox, oy }) => ({ x0, z0, cell, w, h, dist: dist.slice(), pad, ox, oy });
+/** The plan's field as another worked it out, kept as if made here. */
+export function keepField(data, numbers) {
+  const key = data.lots ?? data;
+  if (!cache.has(key)) cache.set(key, fieldFrom(numbers));
 }

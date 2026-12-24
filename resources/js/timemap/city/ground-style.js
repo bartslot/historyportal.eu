@@ -1,11 +1,11 @@
 // The M0 street's ground, drawn by MapLibre so it drapes on the hills for free: paving, a worn band
 // down the middle, earth along the wall feet, then the painted shadows (one sun, baked offline).
 import { oneSource } from './one-source.js';
-import { planField, planFieldSteps } from './plan-field.js';
+import { keepField, planFieldSteps } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
 import { fieldsSteps } from './country.js';
 import { yardMarksSteps, kitchenBedsSteps, treeShade } from './yard-marks.js';
-import { addAppiaGroundNear, appiaShadowsSteps, appiaBands } from './appia-ground.js';
+import { addAppiaGroundNear, appiaShadowsSteps, appiaBands, basoliPatternSteps, keepAppiaShadows, washPatternSteps } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF, PAINT_LIGHT } from './palette.js';
 
 const hex = (c) => (typeof c === 'string' ? c : `#${c.getHexString()}`);
@@ -275,6 +275,27 @@ export function townWashImages(data, roofColour = ROOF[0]) {
 /** townWashImages in steps (a yield every few dozen rows). */
 export function* townWashImagesSteps(data, roofColour = ROOF[0]) {
   if (typeof document === 'undefined') return null;
+  return yield* washImagesSteps(yield* townWashPixelsSteps(data, roofColour));
+}
+/** The washes' pixels as pictures with an address, a yield after each. */
+function* washImagesSteps(washes) {
+  const out = [];
+  for (const { width, height, data, corners } of washes) {
+    const cv = document.createElement('canvas');
+    cv.width = width; cv.height = height;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(width, height);
+    img.data.set(data);
+    ctx.putImageData(img, 0, 0);
+    yield;
+    out.push({ url: cv.toDataURL('image/png'), corners });
+    yield;
+  }
+  return out;
+}
+/** The two washes as plain pixels, without a canvas (town-worker.js): {width, height, data, corners} each. */
+export function* townWashPixelsSteps(data, roofColour = ROOF[0]) {
   const f = yield* planFieldSteps(data);
   // 12-23: a pixel every two of the field's cells (16 m): the fades run over 420-750 m, and the two pictures, 506 x 531 at
   // a cell each, took some 50 ms to premultiply and upload in the frame they came in (headless), and as long to encode
@@ -294,11 +315,7 @@ export function* townWashImagesSteps(data, roofColour = ROOF[0]) {
   const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const out = [];
   for (const [colour, peak, reach] of [[FAR_GROUND, 0.76, 750], [hex(roofColour), 0.46, 420]]) {
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return null;
-    const img = ctx.createImageData(w, h);
+    const px = new Uint8ClampedArray(w * h * 4);
     const [r, g, b] = rgb(colour);
     for (let j = 0; j < h; j++) {
       if (j % 48 === 47) yield;
@@ -307,17 +324,21 @@ export function* townWashImagesSteps(data, roofColour = ROOF[0]) {
         const wob = 1 + 0.35 * (vn(x / 420, z / 420, 3) - 0.5) + 0.15 * (vn(x / 140, z / 140, 4) - 0.5);
         const t = 1 - sstep(-30, reach * wob, f.at(x, z));
         const o = (j * w + i) * 4;
-        img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b;
-        img.data[o + 3] = Math.round(255 * peak * Math.pow(t, 1.3));
+        px[o] = r; px[o + 1] = g; px[o + 2] = b;
+        px[o + 3] = Math.round(255 * peak * Math.pow(t, 1.3));
       }
     }
-    ctx.putImageData(img, 0, 0);
-    yield;
     const x1 = x0 + w * cell, z1 = z0 + h * cell;
-    out.push({ url: cv.toDataURL('image/png'), corners: [f.toLngLat(x0, z0), f.toLngLat(x1, z0), f.toLngLat(x1, z1), f.toLngLat(x0, z1)] });
+    out.push({ width: w, height: h, data: px, corners: [f.toLngLat(x0, z0), f.toLngLat(x1, z0), f.toLngLat(x1, z1), f.toLngLat(x0, z1)] });
   }
   return out;
 }
+
+/** The ground's repeating pictures by name, so that a worker can be asked for one (town-work.js). */
+export const PICTURES = {
+  paving: pavingPatternSteps, earth: earthPatternSteps, slabs: function* (...a) { return slabPattern(...a); },
+  yard: yardMarksSteps, beds: kitchenBedsSteps, hatch: function* () { return hatchPattern(); }, basoli: basoliPatternSteps, wash: washPatternSteps,
+};
 
 /**
  * The map's one resolver of missing pictures (setMissingStyleImageResolver), shared by the towns on it: each adds its own
@@ -369,6 +390,8 @@ const LATER = new Set(['m0-fields', 'm0-shadows', 'm0-shadow_edge', 'm0-water-st
  *  the zoom and the feature both, so its tiles cannot be cut once. */
 const groundGroup = (id) => (id === 'm0-edge-fade' ? null : LATER.has(id) ? 'm0-ground-later' : id.startsWith('m0-appia-') ? 'm0-ground-appia' : 'm0-ground');
 
+/** Under this zoom the ground comes over in small parts: its first layers show from 12.5. Closer in it comes at once. */
+const PARTS_UNDER_ZOOM = 12;
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once, and the shapes of the
  *  ground in as few sources as can be (one-source.js). */
 function renamed(map, prefix) {
@@ -377,7 +400,7 @@ function renamed(map, prefix) {
   const shapes = oneSource({
     getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
     addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
-  }, groundGroup);
+  }, groundGroup, { inParts: () => (map.getZoom?.() ?? 99) < PARTS_UNDER_ZOOM });
   return {
     ...shapes,
     name: id,
@@ -393,7 +416,8 @@ function renamed(map, prefix) {
  * @param {string} [beforeId]
  * @param {{referenceUrl?: string, show?: boolean}} [opts] referenceUrl: reference.json of the city (an old plan laid
  *   on the map at its real position); drawn at 0.6 opacity under the plan, only when show is true (?ref=1). The file
- *   may be absent: a 404 is ignored quietly.
+ *   may be absent: a 404 is ignored quietly. work: (what, args) => Promise of town-work.js GROUND_WORK[what], done elsewhere;
+ *   without it, or when it is refused, the same is made here in slices between the frames.
  * @returns {() => void} remove
  */
 export function addStreetGround(realMap, data, beforeId, opts = {}) {
@@ -425,19 +449,25 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     if (!gone && (cur || later.length)) setTimeout(run, 0); else running = false;
   };
   const schedule = () => { if (!running && later.length) { running = true; setTimeout(run, 0); } };
+  // something made elsewhere if it can be, here in steps if not, and used in a task of its own
+  const made = (what, args, here, use) => {
+    const local = () => { if (!gone) { later.push(function* () { use(yield* here()); }); schedule(); } };
+    if (!opts.work) { local(); return; }
+    opts.work(what, args).then((r) => { if (!gone) { later.push(() => { const u = use(r); return u && typeof u.next === 'function' ? u : null; }); schedule(); } }, local);
+  };
   const pending = new Map();   // real image id -> { steps(): its steps, started once, finish(img), done: a promise of it }
-  const image = (id, make, o) => {
+  const image = (id, name, args, o) => {
     if (map.hasImage(id) || pending.has(realId(id))) return;
     let it = null, settle;
     const e = {
-      steps: () => { if (!it) { const r = make(); it = r && typeof r.next === 'function' ? r : (function* () { return r; })(); } return it; },
-      finish: (img) => { pending.delete(realId(id)); if (!gone && img && !map.hasImage(id)) map.addImage(id, img, o); settle(); },
+      steps: () => (it ??= PICTURES[name](...args)),
+      finish: (img) => { if (!pending.delete(realId(id))) return; if (!gone && img && !map.hasImage(id)) map.addImage(id, img, o); settle(); },
       done: new Promise((r) => { settle = r; }),
     };
     e.job = function* () { const s = e.steps(); let r; while (!(r = s.next()).done) yield; e.finish(r.value); };
     pending.set(realId(id), e);
-    later.push(e.job);
-    schedule();
+    const local = () => { if (!gone && pending.has(realId(id))) { later.push(e.job); schedule(); } };
+    if (opts.work) opts.work('picture', { name, args }).then((img) => { if (!gone) { later.push(() => { e.finish(img); }); schedule(); } }, local); else local();
   };
   // asked for one before its turn (a tile at zoom 16 and over): it goes first, and the map waits for it
   // (MapLibre 6: a styleimagemissing listener can no longer answer the request in hand)
@@ -476,10 +506,9 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // left the plan's concave sides bare.
   const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
   const anchorWash = () => shade || ids.find((id) => map.getLayer(id)) || before;   // where it would have gone, had it gone up first
-  if (data.origin) later.unshift(function* () {
-    let washes = washesOf.get(data) ?? null;   // painted once per plan, kept for when its ground is laid again
-    if (!washes && !gone) { washes = yield* townWashImagesSteps(data, G.roof ?? ROOF[0]); if (washes) washesOf.set(data, washes); }
+  const layWashes = (washes) => {
     if (!washes || gone) return;
+    washesOf.set(data, washes);   // painted once per plan, kept for when its ground is laid again
     const [paper, roofwash] = washes, under = anchorWash();
     for (const [key, img, opacity] of [
       ['paper', paper, ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1, 16, 1, 17.5, G.paved ? 0.12 : 0.62]],
@@ -492,7 +521,10 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
         paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, under);
       ids.push(`${src}-fill`);
     }
-  });
+  };
+  const roof = G.roof ?? ROOF[0];
+  if (data.origin && washesOf.has(data)) later.unshift(() => { layWashes(washesOf.get(data)); });
+  else if (data.origin && typeof document !== 'undefined') made('washes', { roof }, () => townWashImagesSteps(data, roof), (w) => (w?.[0]?.url || !w ? layWashes(w) : (function* () { layWashes(yield* washImagesSteps(w)); })()));
   // the block interiors no house took (step 6): trodden yards, the bigger ones kitchen gardens
   // step 9: from high up (the far view, zoom 14.5) they are only a breath of colour: at full strength they made a pale
   // plate under the plan whose straight outer edge (the plan's extent) showed against the country round it
@@ -503,7 +535,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (data.yards && data.origin) {
     const ring = townRings(data, 2, 15)[1];
     map.addSource('m0-bare', { type: 'geojson', data: feature({ type: 'Polygon', coordinates: [ring] }) });
-    image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
+    image('m0-yard-marks', 'yard', [512, garden, dirt, yard, G.grass ?? 1], { pixelRatio: 2 });
     map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-bare-marks');
   }
@@ -514,7 +546,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addLayer({ id: 'm0-fields-fill', source: 'm0-fields', type: 'fill', minzoom: 14.5, filter: ['has', 'c'], paint: { 'fill-color': ['get', 'c'], 'fill-opacity': show(0.8), 'fill-antialias': false } }, from);
     map.addLayer({ id: 'm0-fields-line', source: 'm0-fields', type: 'line', minzoom: 14.5, filter: ['!', ['has', 'c']], paint: { 'line-color': ['match', ['get', 'k'], 'rim', '#8b8a5e', INK], 'line-opacity': show(0.42), 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 19, 1.1] } }, from);
     ids.push('m0-fields-fill', 'm0-fields-line');
-    later.push(function* () { const f = yield* fieldsSteps(data, { garden, dirt: hex(dirt), yard, green: G.fields }); if (!gone) map.getSource('m0-fields')?.setData(f); });
+    const look = { garden, dirt: hex(dirt), yard, green: G.fields };
+    made('fields', look, () => fieldsSteps(data, look), (f) => { if (!gone) map.getSource('m0-fields')?.setData(f); });
   }
   const yardFade = (o) => ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.0, o * 0.2, 15.8, o];
   add('yards', { type: 'fill', paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } });
@@ -525,7 +558,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   add('yard_gardens', [{ type: 'fill', paint: { 'fill-color': garden, 'fill-opacity': yardFade(0.5), 'fill-antialias': false } }, feather(0.3)]);
   // step 9: over them, from the mid view in, their beds (gardenPattern), fading out again close to the ground
   try {
-    if (data.yard_gardens) image('m0-beds', () => kitchenBedsSteps(512, garden, G.garden_deep ?? (G.garden ? G.garden : GARDEN_DEEP), yard), { pixelRatio: 2 });
+    if (data.yard_gardens) image('m0-beds', 'beds', [512, garden, G.garden_deep ?? (G.garden ? G.garden : GARDEN_DEEP), yard], { pixelRatio: 2 });
     if (map.getSource('m0-yard_gardens')) {
       map.addLayer({ id: 'm0-yard_gardens-beds', source: 'm0-yard_gardens', type: 'fill', minzoom: 16.6, paint: { 'fill-pattern': 'm0-beds',
         'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.6, 0, 17.4, 0.95], 'fill-antialias': false } }, before);   // step 10: from 16.6 (the stripes read as a grid in the mid view)
@@ -590,7 +623,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : G.slabs ? (function* () { return slabPattern(512, paving, G.rows); })() : pavingPatternSteps(512, G.kind === 'setts' ? 38 : 20, paving)), { pixelRatio: 2 });
+    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.slabs ? ['slabs', [512, paving, G.rows]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-stones', source: 'm0-open', type: 'fill', minzoom: 16.4, filter: ['==', ['get', 'look'], 'paved'], paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before); ids.push('m0-open-stones'); }
     for (const key of ['street', 'squares']) {
@@ -658,10 +691,13 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
       if (r) map.getSource('m0-water-strokes')?.setData(r.strokes);
     };
     const v = data.views?.start ?? data.views?.hero ?? data.view;
-    opts.water.catch(() => null).then((w) => { if (!gone) { later.push(function* () { lay(w ? yield* waterShadeSteps(data, w, v?.bearing ?? 0) : null); }); schedule(); } });
+    opts.water.catch(() => null).then((w) => { if (gone) return;
+      if (!w) { lay(null); return; }
+      made('wet', { bearing: v?.bearing ?? 0 }, () => waterShadeSteps(data, w, v?.bearing ?? 0), lay);
+    });
   }
   if (data.shadows) {   // 12-21: the shadow wash lighter, and hatched over it in pen (from the street views; far it would be grain)
-    image('m0-hatch', () => hatchPattern(), { pixelRatio: 2 });
+    image('m0-hatch', 'hatch', [], { pixelRatio: 2 });
     map.addLayer({ id: 'm0-shadows-hatch', source: 'm0-shadows', type: 'fill', minzoom: 16, ...(wetShade ? { filter: ['!=', ['get', 'wet'], 1] } : {}), paint: { 'fill-pattern': 'm0-hatch',
       'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, SHADOW_HATCH], 'fill-antialias': false } }, before);
     ids.push('m0-shadows-hatch');
@@ -671,7 +707,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   try {
     if (data.yards && map.getSource('m0-yards')) {
       if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-marks', source: 'm0-open', type: 'fill', minzoom: 16, filter: ['==', ['get', 'look'], 'garden'], paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before); ids.push('m0-open-marks'); }
-      image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
+      image('m0-yard-marks', 'yard', [512, garden, dirt, yard, G.grass ?? 1], { pixelRatio: 2 });
       for (const k of ['yards', 'rough']) {
         if (!map.getSource(`m0-${k}`)) continue;
         map.addLayer({ id: `m0-${k}-marks`, source: `m0-${k}`, type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before);
@@ -681,8 +717,13 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   } catch (_) { /* no pattern: the plain yards stay */ }
   // the Via Appia out of town (plan.json appia: its basalt road, footways, kerbs; the shadows of its tombs and trees), on
   // the map only while the view is near the road (appia-ground.js addAppiaGroundNear), under the 2D plan's lots
-  const appia = data.appia ? addAppiaGroundNear(map, realMap, data, () => (map.getLayer('m0-lots-fill') ? 'm0-lots-fill' : before), image) : null;
-  if (data.appia) later.push(() => (gone ? null : appiaShadowsSteps(data)), () => { if (!gone) appiaBands(data); });   // made ahead, for the first time it goes on
+  let field = !opts.work;   // the plan's field, which the road's fields are cut from: made elsewhere first, not in the frame that needs it
+  const appia = data.appia ? addAppiaGroundNear(map, realMap, data, () => (map.getLayer('m0-lots-fill') ? 'm0-lots-fill' : before), image, () => field) : null;
+  if (data.appia) {   // made ahead, for the first time it goes on
+    if (opts.work) made('field', null, () => planFieldSteps(data), (f) => { if (f && !f.at) keepField(data, f); field = true; if (!gone) later.push(() => { appiaBands(data); }, () => appia.update()); });
+    else later.push(() => { appiaBands(data); });
+    made('shadows', null, () => appiaShadowsSteps(data), (fc) => { keepAppiaShadows(data, fc); });
+  }
   // The 2D town plan: block outlines in ink with a plaster wash, as on a drawn city plan. It is what the
   // class sees from zoom 13, and the 3D houses rise out of it from 14.3 (map-landmarks.js), so it fades
   // as they stand up.
