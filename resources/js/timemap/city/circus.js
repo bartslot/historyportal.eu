@@ -311,7 +311,7 @@ function furniture(c, detail) {
   { const A = c.arch, h = A.height, d = A.depth, a = c.half - d / 2 - 2, parts = [], ph = h * 0.7;
     for (const [b0, b1, w, hs] of [[-A.width / 2, -3.7, 2.9, 5.2], [-3.7, 3.7, 4.9, 8.0], [3.7, A.width / 2, 2.9, 5.2]]) parts.push({ t: 'arch', a0: 0, b0, a1: 0, b1, y1: ph, w, hs, d, c: MARBLE });
     parts.push(box(0, 0, d + 0.8, A.width + 0.8, ph, ph + 0.9, MARBLE), box(0, 0, d - 0.6, A.width - 0.4, ph + 0.9, h, MARBLE, { marks: true }), box(0, 0, d + 0.3, A.width + 0.3, h - 0.6, h, MARBLE));
-    for (const e of [-1, 1]) { for (const b of [-A.width / 2 + 0.7, -3.6, 3.6, A.width / 2 - 0.7]) parts.push(box(e * (d / 2 + 0.7), b, 1.5, 1.5, 0, 3.2, MARBLE), { t: 'cyl', a: e * (d / 2 + 0.7), b, r: 0.56, r1: 0.48, n: 10, y0: 3.2, y1: ph - 0.9, c: MARBLE }, box(e * (d / 2 + 0.7), b, 1.6, 1.6, ph - 0.9, ph, MARBLE));
+    for (const e of [-1, 1]) { for (const b of [-A.width / 2 + 0.7, -3.6, 3.6, A.width / 2 - 0.7]) parts.push(box(e * (d / 2 + 0.7), b, 1.5, 1.5, 0, 3.2, MARBLE), { t: 'cyl', a: e * (d / 2 + 0.7), b, r: 0.62, r1: 0.54, n: 8, y0: 3.2, y1: ph - 0.9, c: MARBLE }, box(e * (d / 2 + 0.7), b, 1.6, 1.6, ph - 0.9, ph, MARBLE));
       if (detail) parts.push(box(e * (d / 2 - 0.26), 0, 0.12, 11, h - 4.2, h - 1.4, '#f1e4c8')); }
     if (!detail) parts.push(box(-3.4, 0, 3.2, 6.2, h + 0.9, h + 3.2, BRONZE));
     else for (let i = 0; i < 4; i++) { const b = -2.7 + i * 1.8; parts.push(box(-3.2, b, 2.6, 0.75, h + 1.5, h + 2.6, BRONZE), box(-4.5, b, 0.7, 0.5, h + 2.3, h + 3.9, BRONZE), box(-4.9, b, 1.0, 0.4, h + 3.5, h + 4.1, BRONZE), box(-4.2, b, 0.25, 0.55, h, h + 1.6, BRONZE), box(-2.1, b, 0.25, 0.55, h, h + 1.6, BRONZE)); }

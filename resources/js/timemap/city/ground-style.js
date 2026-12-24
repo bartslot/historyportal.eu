@@ -551,7 +551,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })) } });
     const on = (k) => ['==', ['get', 'look'], k], lay = (id, type, filter, paint, minzoom = 12.8) => { map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type, minzoom, filter, paint }, before); ids.push(`m0-open-${id}`); };
     // the crowded city between the hills and the river (plan.json dense): trodden town ground under its houses, not fields
-    if (data.dense) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); ids.push('m0-dense-fill'); }
+    if (data.dense) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
     lay('garden', 'fill', on('garden'), { 'fill-color': garden, 'fill-opacity': yardFade(0.7), 'fill-antialias': false });
     lay('garden-edge', 'line', on('garden'), feather(0.3).paint);
     lay('paved', 'fill', on('paved'), { 'fill-color': hex(paving), 'fill-opacity': fadeIn(0.96) });
