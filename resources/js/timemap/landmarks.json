@@ -481,13 +481,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.324172,
-     33.3390747
+     44.3247549,
+     33.3391252
     ],
-    "zoom": 18.71,
-    "pitch": 78.5,
-    "bearing": 51,
-    "fov": 44
+    "zoom": 19.07,
+    "pitch": 79,
+    "bearing": 50,
+    "fov": 54
    },
    "city": "baghdad"
   },
@@ -818,13 +818,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.325254,
-     36.8473214
+     10.3252114,
+     36.8471923
     ],
-    "zoom": 18.51,
-    "pitch": 77.5,
-    "bearing": 165.6,
-    "fov": 42
+    "zoom": 18.87,
+    "pitch": 78,
+    "bearing": 169.6,
+    "fov": 48
    },
    "city": "carthage"
   },
@@ -1997,13 +1997,13 @@
    "accuracy": "The form of the mosque is a guess; travellers describe its tall minaret.",
    "view": {
     "center": [
-     56.4575038,
-     27.0938863
+     56.4574165,
+     27.0940362
     ],
-    "zoom": 18.96,
-    "pitch": 74,
-    "bearing": 225,
-    "fov": 46
+    "zoom": 19.32,
+    "pitch": 79,
+    "bearing": 246.9,
+    "fov": 52
    },
    "city": "hormuz"
   },
@@ -3696,16 +3696,16 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.324172,
-     33.3390747
+     44.3247549,
+     33.3391252
     ],
-    "zoom": 18.71,
-    "pitch": 78.5,
-    "bearing": 51,
-    "fov": 44
+    "zoom": 19.07,
+    "pitch": 79,
+    "bearing": 50,
+    "fov": 54
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 38.0
+   "level": 35.6
   },
   {
    "id": "cairo",
@@ -3754,13 +3754,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.325254,
-     36.8473214
+     10.3252114,
+     36.8471923
     ],
-    "zoom": 18.51,
-    "pitch": 77.5,
-    "bearing": 165.6,
-    "fov": 42
+    "zoom": 18.87,
+    "pitch": 78,
+    "bearing": 169.6,
+    "fov": 48
    },
    "ships": [
     {
@@ -3829,7 +3829,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 5.8
+   "level": 5.6
   },
   {
    "id": "constantinople",
@@ -4014,13 +4014,13 @@
    "plan": "/map-cities/hormuz/plan.json",
    "view": {
     "center": [
-     56.4575038,
-     27.0938863
+     56.4574165,
+     27.0940362
     ],
-    "zoom": 18.96,
-    "pitch": 74,
-    "bearing": 225,
-    "fov": 46
+    "zoom": 19.32,
+    "pitch": 79,
+    "bearing": 246.9,
+    "fov": 52
    },
    "ships": [
     {
@@ -4478,7 +4478,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.1
+   "level": 3.0
   },
   {
    "id": "isfahan",

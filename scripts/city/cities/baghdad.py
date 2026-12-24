@@ -93,6 +93,7 @@ def way(d, turn=24):
 ax = [way(700, 17), way(480, 20), way(300), way(150), way(0)]
 C.street(ax, 'main', 15)
 C.street([pol(1332, 225), pol(1296, 225)], 'main', 10)
+C.square(circle(*way(3), 13), 'Before the bridge')   # the street widens where people wait to cross
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
 C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=2.75, spring=0.2, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
@@ -117,7 +118,7 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
     C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.eye(way(165), 27, 51, pitch=78.5, fov=44, name='hero')   # over the shop street, to the gate and its moat
+C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

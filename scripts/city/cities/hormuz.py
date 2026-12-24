@@ -110,8 +110,8 @@ C.ships.append(ship((56.45798, 27.09338), 25, SMALL, 'set'))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
 C.ships += [ship(a, b, *ROW(k % 3)) for k, (a, b) in enumerate((((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30)))]
 print('ships', len(C.ships))
-C.eye(C.m(56.4583, 27.0946), 32, 225, pitch=74, fov=46, name='hero')   # from over the anchorage: ships, boats, beach and custom house, with the minaret behind; the middle holds them all, so a phone shows them too
-C.eye(C.m(56.45765, 27.09240), 30, 326, pitch=76, fov=46, name='town')   # over a lane, past the minaret to the palace and the strait
+C.eye(d(-62, 14), 15, IN + 14, pitch=79, fov=52, name='hero')   # as from a masthead at the end of the long pier: ships on both sides, the beach, the custom house, the main street and the minaret
+C.eye(C.m(56.45765, 27.09240), 19, 326, pitch=79, fov=52, name='town')   # over a lane between wind towers, past the minaret to the strait
 C.view(d(16, 0), None, bearing=(IN + side * 48) % 360, zoom=18.8, pitch=78, name='harbour')
 C.view(d(120, 0), None, bearing=IN, zoom=16.4, pitch=62)
 C.sign('hormuz-minaret', 'The island city of Hormuz', d(128, 66), QB, mo, 70, 1300, 1622, c=PALE, tall=1.2, note='The form of the mosque is a guess; travellers describe its tall minaret.')

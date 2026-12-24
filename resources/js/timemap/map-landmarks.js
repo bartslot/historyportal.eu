@@ -912,9 +912,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
-      if (coming?.group && zoom < RISE_FROM) {   // in a flight one thing a frame: together they were a pause of a tenth of a second
+      if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {   // never in a flight: even one thing a frame piles up on the graphics chip, one stop of 0.6 s
         rehearse ??= rehearsal(renderer, scene);
-        if (rehearse([coming.group, horizon], map.isMoving() ? 1 : 3)) map.triggerRepaint();
+        if (rehearse([coming.group, horizon], 3)) map.triggerRepaint();
         renderer.resetState();
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
