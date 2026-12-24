@@ -70,7 +70,7 @@ void main() {
   if (sty > 1.5 && kind < 3.5) pen *= 0.8;        // a finer line round the leaves of a bush
   // look5/drawn: and finer still round a leaf only a few pixels wide, or a small far bush closes up into a black blot
   bool small5 = kind < 0.5 && (sty > 1.5 || aTone.z > 14.5);   // (bushes and the tamarisk; the pines and cypresses keep their line)
-  if (small5) pen *= mix(0.12, 1.0, smoothstep(1.2, 6.5, r / max(mpp * uPx, 1e-4)));
+  if (small5) pen *= mix(0.12, 1.0, smoothstep(1.2, 3.4, r / max(mpp * uPx, 1e-4)));
   // Only the clumps on the outline carry ink: one that looks at the eye would draw its own contour inside the crown. It
   // thins away as a clump turns to the eye, so nothing pops. A bush keeps some, as its leaves are drawn one by one.
   if (kind < 0.5) {

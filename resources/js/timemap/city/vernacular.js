@@ -318,7 +318,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
     const cols = Array.from({ length: Math.max(0, bays) }, () => [(rv() - 0.5) * 0.36 * W.bay + shift * 0.3, rv() < (bays > 2 ? 0.13 : 0)]);
     let bare = 0;   // round 5: windows left out one after another; a long wall never leaves out two (a blank wall read as a box)
-    const fill = w.len > 7 && (W.blank ?? 0) < 0.45;
+    const fill = w.len > 9 && (W.blank ?? 0) < 0.45;
     for (let f = Math.max(1, from); f < floors; f++) {
       const fk = floorK(f), o = jt * f, y = groundY + f * F + (W.high ? F - W.h - 0.7 : Math.max(0.6, (F - W.h * fk) * 0.52));
       if (y + W.h * fk > wallTop) break;
