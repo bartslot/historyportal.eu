@@ -27,6 +27,16 @@ const vec3 RF_PAPER = vec3(1.0, 0.86, 0.68);
 float rfLine(float dpx, float hw) { return 1.0 - smoothstep(hw - 0.5, hw + 0.5, dpx); }
 
 // one tile's own firing: a flat tone, and tiles of a kind lie together here and there (a repair, a bleached stretch)
+// round 4: a stretch of a slope laid again, a dozen tiles or so in a block: newer and stronger in colour, or older and pale
+vec3 rfPatch(vec3 c, vec2 id, float key, bool slate) {
+  vec2 b = floor((id + vec2(3.0 * hash(vec2(floor(id.y / 5.0), key)), 0.0)) / vec2(7.0, 5.0));
+  float h = hash(b + key * 3.1 + 7.0);
+  if (h > 0.13) return c;
+  vec2 e = id - b * vec2(7.0, 5.0);
+  if (hash(id * 1.3 + 2.0) < 0.22 || e.y > 2.0 + 3.0 * hash(b + 1.0)) return c;     // its edge is ragged, tile by tile
+  if (slate) return c * (h < 0.07 ? 1.22 : 0.80);
+  return h < 0.055 ? c * vec3(1.05, 0.80, 0.66) : (h < 0.10 ? mix(c, RF_PAPER, 0.34) : c * vec3(0.80, 0.72, 0.68));
+}
 vec3 rfClay(vec3 c, vec2 id, bool slate) {
   float k = hash(id + 13.7) + 0.5 * (vnoise(id * vec2(0.21, 0.29) + 5.0) - 0.5);
   float j = hash(id + 44.9);
@@ -40,7 +50,10 @@ vec3 rfClay(vec3 c, vec2 id, bool slate) {
 
 // the tiles at one scale s (1 = true size, 2 = the inker's coarser tile farther off): colour in, drawn roof out
 // m: metres along the eave and up the slope; dx, dy: its change per pixel; U: the pen's unit in pixels
-vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate) {
+// wx: 0..1 how far a barrel roof has gone over to tiles twice the size. Round 4: the big tile is two small ones each way, their edges
+// on edges of the small ones, so going over is the pen leaving out every second row and column, a little more with each step back,
+// and the tones of four tiles running into one; nothing jumps and a neighbour's roof is never clearly of another size
+vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate, float wx) {
   bool plain = uPlainTile > 0.5;
   vec2 size = (plain ? RF_PLAIN : RF_BARREL) * s;
   vec2 t = m / size, tx = dx / size, ty = dy / size;
@@ -51,6 +64,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float gx = max(length(vec2(tx.x, ty.x)), 1e-5), gy = max(length(vec2(tx.y, ty.y)), 1e-5);
   float wpx = 1.0 / (gx * U), hpx = 1.0 / (gy * U);            // a tile on the screen, in pen units
   vec2 id, q; float gA, lipIn;
+  vec2 id2 = vec2(0.0), q2 = vec2(0.0); float gA2 = 1.0, oddR = 0.0, oddJ = 0.0;
   if (plain) {
     // small flat tiles, staggered, each with a lower edge of its own height
     float row = floor(t.y);
@@ -79,16 +93,36 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     // ran up the whole tile, a row of dots along the joint: it may reach no further than a tenth of the tile
     gA = min(gA, max(gy, 0.10));
     lipIn = lip;
+    if (wx > 0.0) {
+      // the big tile this pixel lies in: columns 2k and 2k + 1, rows 2n and 2n + 1
+      float X = (t.x + 0.5) * 0.5, C = floor(X), x2 = X - C - 0.5;
+      float R2 = sqrt(max(0.012, 1.0 - 4.0 * x2 * x2));
+      float y2 = t.y * 0.5 + 0.10 * (hash(vec2(C, 8.1 + key)) - 0.5) - 0.20 * (1.0 - R2);
+      // the small rows follow the big one's edge as they go over to it
+      float yw = mix(y, 2.0 * y2, wx), rw = floor(yw);
+      id = vec2(c, rw); q = vec2(x, yw - rw);
+      id2 = vec2(C, floor(y2)); q2 = vec2(x2, y2 - id2.y);
+      float d2 = clamp(0.8 * x2 / R2, -2.5, 2.5);
+      gA2 = min(max(length(vec2(0.5 * (tx.y - d2 * tx.x), 0.5 * (ty.y - d2 * ty.x))), 1e-5), max(0.5 * gy, 0.10));
+      gA = mix(gA, 2.0 * gA2, wx);
+      oddR = abs(mod(q.y < 0.5 ? rw : rw + 1.0, 2.0));                      // the line nearest is one the big tiles leave out
+      oddJ = abs(mod(x < 0.0 ? c : c + 1.0, 2.0));
+      wpx *= 1.0 + wx; hpx *= 1.0 + wx;
+    }
   }
   float big = smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
-  vec3 col = mix(clay, rfClay(clay, id + key * 7.0, slate), mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0));
+  vec3 one = rfClay(clay, id + key * 7.0, slate);
+  if (wx > 0.0) one = mix(one, rfClay(clay, id2 + key * 7.0 + 31.0, slate), wx);
+  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0)), floor(id * s), key, slate);
 
   // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
   float up = 1.0 - q.y;
   float under = 1.0 - smoothstep(-0.5, 0.5, (up - (plain ? 0.12 : 0.15) * (0.75 + 0.5 * hash(id + 3.7))) / gA);
+  if (wx > 0.0) under = mix(under, 1.0 - smoothstep(-0.5, 0.5, (1.0 - q2.y - 0.15 * (0.75 + 0.5 * hash(id2 + 3.7))) / gA2), wx);
   col = mix(col, col * (slate ? vec3(0.70, 0.72, 0.78) : vec3(0.80, 0.62, 0.52)), big * 0.8 * under);
   if (!plain) {
     float side = smoothstep(-0.5, 0.5, (q.x - 0.24 - 0.12 * (vnoise(vec2(q.y * 2.0 + id.y * 3.0, id.x * 5.0)) - 0.5)) / gx);
+    if (wx > 0.0) side = mix(side, smoothstep(-0.5, 0.5, (q2.x - 0.24 - 0.12 * (vnoise(vec2(q2.y * 2.0 + id2.y * 3.0, id2.x * 5.0)) - 0.5)) / (0.5 * gx)), wx);
     col = mix(col, col * vec3(0.88, 0.76, 0.68), big * 0.75 * side);
   }
 
@@ -107,10 +141,11 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ));
   float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
   float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
+  arc *= 1.0 - wx * oddR; joint *= 1.0 - wx * oddJ;
   col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
 
   // close by, a crack across one tile in a dozen, and short strokes of the pen down the shaded side of some
-  if (min(wpx, hpx) > 22.0) {
+  if (min(wpx, hpx) > 22.0 && wx < 0.5) {
     float h = hash(id + 51.3), see = smoothstep(22.0, 34.0, min(wpx, hpx));
     if (h < 0.08) {
       float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
@@ -142,8 +177,7 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   // metres to a pixel square to the eye: how far off the roof is, whatever its slope (without an eye: along its less squeezed way)
   float eyeM = distance(uEye, vWorld);
   float mpp = max(eyeM < 1e5 ? eyeM * length(dFdx(normalize(vWorld - uEye))) : min(length(dx), length(dy)), 1e-5);
-  // the size of the drawn tile is chosen for the slope as a whole, from the middle of its eave: a slope is drawn with one
-  // tile all over, and changes to the next size at once (a blend showed two grids on top of each other)
+  // the size of the drawn tile is chosen for the slope as a whole, from the middle of its eave: a slope is drawn with one tile all over
   vec3 Sv = normalize(vec3(0.0, 1.0, 0.0) - N * N.y), Eu = cross(Sv, N);
   if (dot(vec2(dot(Eu, dFdx(vWorld)), dot(Eu, dFdy(vWorld))), vec2(dx.x, dy.x)) < 0.0) Eu = -Eu;
   vec3 foot = vWorld - Eu * m.x - Sv * m.y;
@@ -155,14 +189,16 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   base *= slate ? vec3(1.0) : (plain ? vec3(1.07, 1.09, 1.10) : vec3(1.13, 1.18, 1.20));             // the wash as bright as the target's: the pen and the burnt tiles take the rest
   float w0 = (plain ? RF_PLAIN.x : RF_BARREL.x) / (mpp * U);     // a true tile, in pen units
   vec3 clay = rfPools(base, m, key, U, slate ? vec3(0.84, 0.87, 0.92) : vec3(0.95, 0.82, 0.73), slate ? vec3(0.86, 0.89, 0.93) : RF_PAPER, 0.30);
-  float lv = clamp(log2((plain ? 12.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + 0.5, 0.0, plain ? 2.0 : 1.0);
-  float l0 = floor(lv);
-  float px = w0 * exp2(l0);                                       // the drawn tile, in pen units
+  float lv = clamp(log2((plain ? 12.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + (plain ? 0.0 : 0.45), 0.0, plain ? 2.0 : 1.0);
+  // round 4: between two sizes the roof goes over gradually (rfTiles wx; small flat tiles: the two sizes one over the other)
+  float l0 = plain ? floor(lv) : 0.0, wx = plain ? smoothstep(0.3, 0.7, lv - l0) : smoothstep(0.1, 0.95, lv);
+  float px = w0 * exp2(l0 + wx);                                       // the drawn tile, in pen units
   if (slate && !plain) return clay;                                // lead (a dome or a spire south of the slate): a wash, no tiles
   float near = smoothstep(3.2, 7.0, px);
   vec3 col = clay;
   if (near > 0.0) {
-    vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate);
+    vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx);
+    if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0), wx);
     col = mix(col, a, near);
   }
   if (near < 1.0) {

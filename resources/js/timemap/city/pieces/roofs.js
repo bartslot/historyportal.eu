@@ -26,17 +26,17 @@ export function eaveUnitGeometry() {
   // 12-21: as wide and as round as the tiles of the field above it, its crown a hair under the roof plane, so the last
   // course runs on over the eave and its edge is a row of arches (it was a thin cover end lying on top of the field)
   const drop = TILE_ROUND + 0.004, z0 = -0.1, z1 = 0.08;
-  const pts = arc(1, 4).map(([x, y]) => [x * TILE_W * 0.47, y * TILE_ROUND - drop]);
-  for (let i = 0; i < 4; i++) {
+  const pts = arc(1, 3).map(([x, y]) => [x * TILE_W * 0.47, y * TILE_ROUND - drop]);
+  for (let i = 0; i < 3; i++) {
     const [a, b] = [pts[i], pts[i + 1]];
     const out = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + drop, 0];
     s.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], out, 1.0);
   }
   // step 13: the open end is a dark hollow under a light rim, as the target draws the mouths of the covers along an eave (it
   // was a flat lid as light as the tile): a fan from the middle of its foot, darkest there; the light rim is the crown above
-  // it (seen from over the roofs, the end is a strip a few pixels high: lighter at its rim, it read as tile) (4 triangles, was 3)
+  // it (seen from over the roofs, the end is a strip a few pixels high: lighter at its rim, it read as tile) (round 4: three facets, as the mouth is a few pixels wide; 11 triangles, was 14)
   const foot = [0, -drop + 0.012, z1];
-  for (let i = 0; i < 4; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 3 ? 0.3 : 0.38], [[0, RUV_Q], [0, RUV_Q], [0, RUV_Q]]);
+  for (let i = 0; i < 3; i++) s.tri(foot, [pts[i][0], pts[i][1], z1], [pts[i + 1][0], pts[i + 1][1], z1], [0, 0, 1], [0.12, i === 0 ? 0.3 : 0.38, i === 2 ? 0.3 : 0.38], [[0, RUV_Q], [0, RUV_Q], [0, RUV_Q]]);
   // the pans between two columns, slanted back under the roof's edge, so no wall and none of the eave's pen line shows through between the arches
   const h = TILE_W / 2;
   s.quad([-h, -drop, z1 + 0.01], [h, -drop, z1 + 0.01], [h, -0.004, -0.06], [-h, -0.004, -0.06], [0, 1, 1], 0.92);

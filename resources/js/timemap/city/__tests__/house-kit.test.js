@@ -147,13 +147,13 @@ describe('house kit', () => {
     expect(-eave[2]).toBeLessThanOrEqual(OVERHANG * 1.12 + 1e-6);
   });
 
-  it('reaches 1.5 m below the ground and the eave sits floors x 3.2 above it', () => {
+  it('reaches 1.5 m below the ground and the eave sits floors x 3.2 above it, up to a metre more', () => {
     const h = buildHouse(lot({ floors: 4 }), 20, []);
     let min = Infinity;
     for (let i = 1; i < h.positions.length; i += 3) min = Math.min(min, h.positions[i]);
     expect(min).toBeCloseTo(18.5, 3);
     const eave = h.edges.find((e) => e[6] === 'eave');
-    expect(eave[1]).toBeLessThanOrEqual(20 + 4 * 3.2);            // the overhang dips a little below the wall top
+    expect(eave[1]).toBeLessThanOrEqual(20 + 4 * 3.2 + 0.95);     // round 4: each house stands a little taller than its floors; the overhang dips a little below the wall top
     expect(eave[1]).toBeGreaterThan(20 + 4 * 3.2 - 0.25);
   });
 

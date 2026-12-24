@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAT } from './wash-material.js';
-import { openingJitter } from './hand.js';
+import { openingJitter, sagPieces, sagShares } from './hand.js';
 import { wallRuv } from './wash-look.js';
 import { grainUv } from './piece-look.js';
 
@@ -66,14 +66,29 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
   const fan = (ring, hint, colour, shade = 0, mat = MAT.plaster, uvs = null) => {
     for (let i = 1; i < ring.length - 1; i++) tri(ring[0], ring[i], ring[i + 1], hint, colour, shade, mat, uvs && [uvs[0], uvs[i], uvs[i + 1]]);
   };
-  const ink = (a, b, cls = 'side') => { edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls]); };
+  const ink = (a, b, cls = 'side', joint = 0) => { edges.push([a[0], a[1], a[2], b[0], b[1], b[2], cls, joint]); };
+  /** A long level line of a near house, in pieces that dip and rise (hand.js sagPieces); the pen does not lift between them. */
+  const inkLong = (a, b, cls = 'side') => {
+    const k = Math.abs(a[1] - b[1]) < 0.06 ? sagPieces(Math.hypot(b[0] - a[0], b[2] - a[2])) : 1, at = (t) => a.map((v, i) => v + (b[i] - v) * t);
+    for (let j = 0; j < k; j++) ink(at(j / k), at((j + 1) / k), cls, (j ? 1 : 0) + (j < k - 1 ? 2 : 0));
+  };
+  /** A fan over a convex ring whose long level edges are laid in such pieces, from its middle; uv: the wash's metres of a point. */
+  const fanLong = (ring, hint, colour, shade = 0, mat = MAT.plaster, uv = null) => {
+    const m = ring.length, R = ring.flatMap((p, i) => {
+      const q = ring[(i + 1) % m];
+      return [p, ...(Math.abs(p[1] - q[1]) < 0.06 ? sagShares(Math.hypot(q[0] - p[0], q[2] - p[2])).map((t) => p.map((v, k) => v + (q[k] - v) * t)) : [])];
+    });
+    if (R.length === m) { fan(ring, hint, colour, shade, mat, uv && ring.map(uv)); return; }
+    const mid = ring.reduce((s, p) => s.map((v, k) => v + p[k] / m), [0, 0, 0]);
+    for (let i = 0; i < R.length; i++) { const q = R[(i + 1) % R.length]; tri(mid, R[i], q, hint, colour, shade, mat, uv && [uv(mid), uv(R[i]), uv(q)]); }
+  };
   const loop = (ring, cls, closed = true) => { for (let i = 0; i < ring.length - (closed ? 0 : 1); i++) ink(ring[i], ring[(i + 1) % ring.length], cls); };
   const finish = (more = {}) => ({
     positions: new Float32Array(pos), normals: new Float32Array(nor), colors: new Float32Array(col), heights: new Float32Array(hgt),
     shades: new Float32Array(shd), mats: new Float32Array(mts), ruvs: new Float32Array(ruv), edges, triangles: tris,
     type: 'solid', openings: [], features: [], protrusions: [], windows: 0, shutters: 0, sides: null, pieces: emptyPieces(), ...more,
   });
-  return { groundY, yFoot, y0, tri, quad, fan, ink, loop, finish, count: () => tris };
+  return { groundY, yFoot, y0, tri, quad, fan, fanLong, ink, inkLong, loop, finish, count: () => tris };
 }
 
 /**

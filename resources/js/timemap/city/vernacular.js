@@ -6,7 +6,7 @@ import { placeBalcony } from './pieces/facades.js';
 import { place } from './pieces/geometry.js';
 import { COURSES, detailOf } from './detail-marks.js';
 import { createSolid, crackLines, dripLines, paintOpening, emptyPieces, ink3, dim, UP } from './solid.js';
-import { overK } from './hand.js';
+import { overK, ownStream, agedRoof, sagPieces, sagShares } from './hand.js';
 import { clothUv } from './piece-look.js';
 
 // A house of any town but Rome, from the town's style profile (styles.js). The same lot in, the same record out as
@@ -31,10 +31,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const shutOn = ((lot.seed ?? 1) * 0.618) % 1 < (style.window.shutters?.share ?? 0);
   const roof = style.roof;
   const tiled = roof.kind === 'tile' || rand() < (roof.tiled ?? 0);
-  const roofCol = dim(pick(tiled && roof.tc ? roof.tc : roof.c), 0.94 + rand() * 0.1);
-  const pitchDeg = (roof.pitch?.[0] ?? 16) + rand() * ((roof.pitch?.[1] ?? 22) - (roof.pitch?.[0] ?? 16));
+  const roofPick = dim(pick(tiled && roof.tc ? roof.tc : roof.c), 0.94 + rand() * 0.1);
+  const roofCol = tiled ? agedRoof(roofPick, ownStream(lot.seed, 29)()) : roofPick;
+  const pitchPlain = (roof.pitch?.[0] ?? 16) + rand() * ((roof.pitch?.[1] ?? 22) - (roof.pitch?.[0] ?? 16));
   const hip = rand() < (roof.hip ?? 0.2) || lot.roof === 'hip';
-  const parapet = (roof.parapet?.[0] ?? 0.6) + rand() * ((roof.parapet?.[1] ?? 1) - (roof.parapet?.[0] ?? 0.6));
+  const parapet = ((roof.parapet?.[0] ?? 0.6) + rand() * ((roof.parapet?.[1] ?? 1) - (roof.parapet?.[0] ?? 0.6))) * (0.62 + 0.75 * ownStream(lot.seed, 31)());   // round 4: low ones and high ones
   const upper = !tiled && rand() < (roof.steps ?? 0);
   const upperSide = rand(), upperSize = 0.32 + rand() * 0.22;
   const courtOn = style.court && rand() < style.court.share && area >= style.court.min && n === 4 && Math.min(width, depth) >= 8 && !lot.back && (lot.podium ?? 0) < 2.5;
@@ -45,9 +46,15 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const rw = seeded(((lot.seed ?? 1) ^ 0x3c1d7) >>> 0);     // windows left blank: their own stream
   const rp = seeded(((lot.seed ?? 1) ^ 0x5b2e9) >>> 0);     // the near house's extra pen strokes: theirs, so near and far keep the same windows
 
+  // round 4: neighbours differ (hand.js ownStream): the height of the walls, the pitch, the age of the tiles, the size and spacing of the
+  // windows, the parapet, where the court lies in the house and what grows in it, a room built up over the roof
+  const rh = ownStream(lot.seed, 23), h = Array.from({ length: 24 }, () => rh()), low = (roof.pitch?.[1] ?? 22) <= 30;
+  const lift = h[0] ** 1.2 * (floors > 1 ? 0.8 : 0.4) * (style.roof.plain ? 1.3 : 1);
+  const WIN = { ...style.window, w: style.window.w * (0.84 + 0.3 * h[1]), h: style.window.h * (0.86 + 0.24 * h[2]), bay: style.window.bay * (0.86 + 0.36 * h[3]) };
   const S = createSolid(groundY, { podium: lot.podium ?? 0, deep: Math.max(0, lot.deep ?? 0) });
   const pieces = emptyPieces(), openings = [], features = [];
-  const top = groundY + floors * F + (floors > 1 ? hv : hv * 0.4);
+  const pitchDeg = pitchPlain + (low ? 4.5 : 9) * (h[4] - 0.45), gable = !low && roof.gable === 'street' && h[5] < 0.34 && (lot.floors | 0) > 1 ? 'side' : roof.gable;   // a steep-roofed town: most gables to the street, one house in three its eaves
+  const top = groundY + floors * F + (floors > 1 ? hv : hv * 0.4) + lift;
   const base = baseOn ? dim(style.base.c, tint) : wall;
   let sign = 0;
   for (let i = 0; i < n; i++) sign += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
@@ -68,6 +75,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const over = (i, want) => (!free(i) ? Math.min(want, 0) : lot.clear?.[i] !== undefined ? Math.min(want, PARTY_OVER) : want * overK(lot.seed, i));
 
   // ---- walls -----------------------------------------------------------------------------------------------
+  const rh2 = (k) => h[(k * 7 + 3) % 24];
   const wQuad = (w, s0, s1, ya, yb, o, c, mat = MAT.plaster) => S.quad(w.at(s0, ya, o), w.at(s1, ya, o), w.at(s1, yb, o), w.at(s0, yb, o), w.out, c, w.sh, mat);
   const isStreet = (i) => i === street;
   const topOf = new Map();     // per wall: the profile of its top (gables)
@@ -83,12 +91,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (q < 0) return false;
         if (n === 4 && k === 4) {
           const across = (q - street + 4) % 2 === 0;           // the street wall and the one behind it
-          if (roof.gable === 'street') return !across;
+          if (gable === 'street') return !across;
           return across || (hip && free(q));
         }
         return free(q);
       };
-      let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, roof.gable === 'street' ? roof.over : 0.15) }; });
+      let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, gable === 'street' ? roof.over : low ? 0.15 : 0.22) }; });
       if (!edges.some((e) => e.eave)) edges = edges.map((e, i2) => ({ ...e, eave: lotEdge(i2) >= 0 }));
       if (!edges.some((e) => e.eave)) edges = edges.map((e) => ({ ...e, eave: true }));
       return { part, edges, faces: roofFaces(part.pts, edges) };
@@ -106,9 +114,14 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   // (a deep eave hides the first of it from above, so its shadow reaches further down)
   const deepBy = Math.max(0, (roof.over ?? 0) - 0.45), BAND = 1.0 + deepBy;
   const wallUp = (w, ya, yb, o, c, eave) => {
-    const y = eave && yb - ya > BAND + 0.3 ? yb - BAND : yb;
-    wQuad(w, 0, w.len, ya, y, o, c);
-    if (y < yb) S.quad(w.at(0, y, o), w.at(w.len, y, o), w.at(w.len, yb, o), w.at(0, yb, o), w.out, c, w.sh, MAT.band, [[0, 1], [w.len, 1], [w.len, -deepBy], [0, -deepBy]]);
+    const y = eave && yb - ya > BAND + 0.3 ? yb - BAND : yb, cap = near && y === yb && yb - ya > 1.5 && sagPieces(w.len) > 1;
+    wQuad(w, 0, w.len, ya, cap ? yb - 0.9 : y, o, c);
+    // round 4: near, the top of a long wall in pieces that dip and rise with its eave (or its parapet), a finger in front of the wall,
+    // which runs on up behind them
+    const k = near ? sagPieces(w.len) : 1, q = k > 1 ? o + 0.012 : o;
+    if (k > 1) wQuad(w, 0, w.len, y < yb ? y : Math.max(ya, yb - 0.9), yb - 0.3, o, c);
+    if (y < yb) for (let j = 0; j < k; j++) { const s0 = (w.len * j) / k, s1 = (w.len * (j + 1)) / k; S.quad(w.at(s0, y, q), w.at(s1, y, q), w.at(s1, yb, q), w.at(s0, yb, q), w.out, c, w.sh, MAT.band, [[s0, 1], [s1, 1], [s1, -deepBy], [s0, -deepBy]]); }
+    else if (k > 1) for (let j = 0; j < k; j++) wQuad(w, (w.len * j) / k, (w.len * (j + 1)) / k, yb - 0.9, yb, q, c);
   };
   const marks = detailOf(style), rc = seeded(((lot.seed ?? 1) ^ 0x7e11d) >>> 0);   // near: cracks and rain, their own stream
   const scratch = (w, lines, o) => { for (const [p, q] of lines) if (Math.min(p[0], q[0]) > -0.01 && Math.max(p[0], q[0]) < w.len + 0.01 && Math.min(p[1], q[1]) > groundY) S.ink(w.at(p[0], p[1], o + 0.03), w.at(q[0], q[1], o + 0.03), 'hair'); };
@@ -147,7 +160,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (Math.max(p[1], q[1]) > top + 0.05) S.quad(w.at(p[0], top, o), w.at(q[0], top, o), w.at(q[0], q[1], o), w.at(p[0], p[1], o), w.out, wall, w.sh);
     }
     if (free(i)) S.ink(w.at(0, groundY), w.at(0, wallTop), st || isStreet((i + n - 1) % n) ? 'corner' : 'fine');
-    if (!tiled && !courtTiled) S.ink(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
+    if (!tiled && !courtTiled) (near ? S.inkLong : S.ink)(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
     // look3/facades: a party wall over a lower neighbour (or one the plan left without its neighbour: lower 0) stood blank as a
     // sheet of card: over that neighbour's roof it has its windows too
     if (!free(i)) { if (lot.lower?.[i] < floors && w.len > 3) openWall(w, false, 0, wallTop, lot.lower[i]); return; }
@@ -218,9 +231,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const rv = seeded((((lot.seed ?? 1) ^ 0x6b3f1) + w.i * 7919) >>> 0), rf = seeded(((lot.seed ?? 1) ^ 0x2d9a7) >>> 0);
     const tall = 1 + Math.floor(rf() * 2.2), tallK = 1.05 + rf() * 0.13, lowK = 0.66 + rf() * 0.24, shift = (rf() - 0.5) * 0.35;
     const floorK = (f) => (floors < 3 ? 1 : f === tall ? tallK : f === floors - 1 ? lowK : 0.94);
-    const W = style.window, D = style.door, H = style.shop, fr = near ? W.frame : null, L = style.loggia, leaves = W.shutters && shutOn;
+    const W = WIN, D = style.door, H = style.shop, fr = near ? W.frame : null, L = style.loggia, leaves = W.shutters && shutOn;
     const win = (s, y, o, k = 1, shut = false, kh = k) => {
-      const W = kh === k ? style.window : { ...style.window, h: (style.window.h * kh) / k };
+      const W = kh === k ? WIN : { ...WIN, h: (WIN.h * kh) / k };
       const shape = near || W.shape !== 'horseshoe' ? W.shape : 'round';
       const lw = { ...w, at: (a, b, c = 0) => w.at(a, b, c + o) };
       paintOpening(S, lw, s, y, { shape, width: W.w * k, height: W.h * k, colour: W.c, frame: fr, frameW: 0.13, inked: !!near, cls: 'fine' });
@@ -269,8 +282,8 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (bays) for (let b = 0; b < bays; b++) {
         const s = 0.3 + ((w.len - 0.6) * (b + 0.5)) / bays;
         if (b === doorBay && bays > 2) { paintOpening(S, w, s, groundY, { shape: D.shape, width: D.w, height: Math.min(D.h, F - 0.35), colour: D.c, frame: near ? D.frame : null, door: true, cls: 'frame' }); continue; }
-        const h = Math.min(H.h, F - 0.35);
-        paintOpening(S, w, s, groundY + (H.sill ?? 0), { shape: H.shape, width: H.w, height: h, colour: H.c, frame: near ? D.frame : null, door: true, cls: 'frame' });
+        const ow = H.w * (0.76 + 0.26 * rh2(b)), h = Math.min(H.h * (0.86 + 0.14 * rh2(b + 5)), F - 0.35);   // round 4: no two shop mouths alike
+        paintOpening(S, w, s + (H.w - ow) * 0.5 * (rh2(b + 9) - 0.5), groundY + (H.sill ?? 0), { shape: H.shape, width: ow, height: h, colour: H.c, frame: near ? D.frame : null, door: true, cls: 'frame' });
         openings.push({ center: w.at(s, groundY + h / 2), normal: w.out, width: H.w, kind: 'shop' });
         // an awning on two poles over some of the mouths
         if (H.awning && ((b * 7 + (lot.seed ?? 1)) % 10) < (H.awnings ?? 0.5) * 10 && clearAt(w.i, groundY + 2) && lot.clear?.[w.i] === undefined) {
@@ -430,6 +443,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
   }
 
+  /** The top of a parapet between its outer edge a-b and its inner a2-b2, near in the pieces its edges are laid in. */
+  function lip(a, b, a2, b2, y) {
+    const k = near ? sagPieces(Math.hypot(b[0] - a[0], b[1] - a[1])) : 1, at = (p, q, t) => [p[0] + (q[0] - p[0]) * t, y, p[1] + (q[1] - p[1]) * t];
+    for (let j = 0; j < k; j++) S.quad(at(a, b, j / k), at(a, b, (j + 1) / k), at(a2, b2, (j + 1) / k), at(a2, b2, j / k), UP, dim(wall, 1.03));
+  }
+
   /** The joints of a coping, across the top of a parapet. */
   function coping(a, b, a2, b2, y) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.floor(L / roof.coping);
@@ -457,7 +476,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         const e0 = Math.max(0, (flat.length ? flat : own).reduce((best, k) => (best < 0 || run(k) > run(best) ? k : best), -1));
         const a = pts[e0], b = pts[(e0 + 1) % pts.length], inner = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length, s[2] + p[2] / pts.length], [0, 0, 0]);
         const fr = slopeFrame(a, b, inner);
-        S.fan(pts, UP, tf, 0, MAT.roof, pts.map((p) => fr.uv(p)));
+        if (near) S.fanLong(pts, UP, tf, 0, MAT.roof, fr.uv); else S.fan(pts, UP, tf, 0, MAT.roof, pts.map((p) => fr.uv(p)));
         pts.forEach((p, k) => {
           const q = pts[(k + 1) % pts.length], l = labels[k];
           const outline = l.startsWith('P');
@@ -465,7 +484,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
             const lotE = part.src[Number(l.slice(1))];
             if (lotE < 0) return;
             const eave = k === e0;
-            S.ink(p, q, eave && free(lotE) ? (lotE === street ? 'eave' : 'side') : 'side');
+            (near ? S.inkLong : S.ink)(p, q, eave && free(lotE) ? (lotE === street ? 'eave' : 'side') : 'side');
             if (eave && free(lotE)) {
               if (wantEaves) placeEaveUnits(pieces.eave, p, q, inner, dim(tf, 1.03));
               // the shaded underside of the overhang
@@ -476,13 +495,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
             }
           } else if (near) {
             // near, a ridge or a hip is a run of cover tiles, each its own piece, with the pen down both its sides (roof-look.js)
-            if (+l.slice(1) > face.edge) placeImbrexRun(pieces.imbrex, p, q, tf, Math.abs(p[1] - q[1]) < 0.05 ? RIDGE_R : COVER_R);
+            if (+l.slice(1) > face.edge) { const flat = Math.abs(p[1] - q[1]) < 0.05, k = flat ? sagPieces(Math.hypot(q[0] - p[0], q[2] - p[2])) : 1, at = (t) => p.map((v, i) => v + (q[i] - v) * t); for (let j = 0; j < k; j++) placeImbrexRun(pieces.imbrex, at(j / k), at((j + 1) / k), tf, flat ? RIDGE_R : COVER_R); }
           } else S.ink(p, q, 'ridge');
         });
       }
     }
   } else if (courtOn) {
-    const c = [cx, cz], inner = poly.map((p) => scaleTo(p, c, courtK));
+    // round 4: the court lies off the middle, never towards the street (what stands on the roof there needs its width), and is longer one way than the other
+    const wing = (1 - courtK) / 2, du = X.badgir || X.dome ? 0 : (h[6] - 0.5) * 0.7 * wing * width, dv = X.badgir || X.dome ? 0 : h[7] * 0.4 * wing * depth;
+    const c = [cx, cz], kU = courtK * (0.88 + 0.24 * h[8]), kV = courtK * (1.12 - 0.24 * h[8]);
+    const inner = poly.map((p) => { const x = p[0] - cx, z = p[1] - cz, u = x * sw.dir[0] + z * sw.dir[2], v = -(x * sw.out[0] + z * sw.out[2]), U = u * kU + du, V = v * kV + dv; return [cx + sw.dir[0] * U - sw.out[0] * V, cz + sw.dir[2] * U - sw.out[2] * V]; });
+    const ic = inner.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]);
     const hy = top, wy = tiled ? top - Math.min(1.6, (1 - courtK) * Math.min(width, depth) * 0.5 * 0.3) : top;
     const inW = inner.map((p, i) => wallOf(p, inner[(i + 1) % n], i, -sign));
     // the eaves' corner: where the two overhangs meet, one point for both slopes (each wall's own left a crack down the hip)
@@ -502,9 +525,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         S.quad(A, B, C, Dd, UP, roofCol);
         // the outer parapet's lip and inner face
         const q = 1 - (roof.lip ?? 0.5) / Math.max(3, Math.min(width, depth) / 2), pt = top + parapet, a = scaleTo(poly[i], c, q), b = scaleTo(poly[j], c, q);
-        S.quad([poly[i][0], pt, poly[i][1]], [poly[j][0], pt, poly[j][1]], [b[0], pt, b[1]], [a[0], pt, a[1]], UP, dim(wall, 1.03));
+        lip(poly[i], poly[j], a, b, pt);
         S.quad([a[0], hy, a[1]], [b[0], hy, b[1]], [b[0], pt, b[1]], [a[0], pt, a[1]], [c[0] - (a[0] + b[0]) / 2, 0, c[1] - (a[1] + b[1]) / 2], dim(wall, 0.9), 0.3);
-        if (near) { S.ink([a[0], pt, a[1]], [b[0], pt, b[1]], 'fine'); if (roof.coping) coping(poly[i], poly[j], a, b, pt); }
+        if (near) { S.inkLong([a[0], pt, a[1]], [b[0], pt, b[1]], 'fine'); if (roof.coping) coping(poly[i], poly[j], a, b, pt); }
         S.ink([C[0], wy + 0.5, C[2]], [Dd[0], wy + 0.5, Dd[2]], 'frame'); }
       // the court's own walls, with a gallery of openings
       const w = inW[i], ct = tiled ? wy : wy + 0.5;
@@ -513,8 +536,17 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (near && w.len > 2) for (let f = 0; f < floors; f++) { const k = Math.max(1, Math.floor(w.len / 2.1)); for (let b = 0; b < k; b++) paintOpening(S, w, (w.len * (b + 0.5)) / k, groundY + f * F + 0.15, { shape: style.door.shape, width: 1.2, height: Math.min(2.3, F - 0.8), colour: style.window.c, door: true, cls: 'fine' }); }
     }
     S.fan(inner.map((p) => [p[0], groundY + 0.06, p[1]]), UP, style.court.floor, 0.4);
-    if (style.court.pool) S.fan(poly.map((p) => scaleTo(p, c, courtK * 0.35)).map((p) => [p[0], groundY + 0.09, p[1]]), UP, style.court.pool, 0.1);
-    else if (courtTree) { const k = 0.7 + spot[3] * 0.5; place(pieces.smallTree, [cx, groundY, cz], [k, 0, 0], [0, k, 0], [0, 0, k], WHITE); }
+    if (style.court.pool) S.fan(inner.map((p) => scaleTo(p, ic, 0.26 + 0.2 * h[9])).map((p) => [p[0], groundY + 0.09, p[1]]), UP, style.court.pool, 0.1);
+    const inCourt = (a, b) => [ic[0] + (inner[0][0] - ic[0]) * a + (inner[1][0] - ic[0]) * b, ic[1] + (inner[0][1] - ic[1]) * a + (inner[1][1] - ic[1]) * b];
+    if (courtTree && !(style.court.pool && h[10] < 0.5)) {
+      const k = 0.55 + spot[3] * 0.75, off = style.court.pool ? 0.6 : 0.42, p = inCourt((h[11] - 0.5) * 2 * off, (h[12] < 0.5 ? -1 : 1) * off * (0.5 + 0.5 * h[13]));
+      place(pieces.smallTree, [p[0], groundY, p[1]], [k, 0, 0], [0, k * (0.85 + 0.4 * h[14]), 0], [0, 0, k], WHITE);
+    }
+    // a bush or two in its corners, in some courts none
+    for (let i = 0, m = h[15] < 0.4 ? 0 : h[15] < 0.75 ? 1 : 3; i < m && (style.court.tree ?? 0) > 0.2; i++) {
+      const a = ((i * 2 + (h[16] < 0.5 ? 1 : 3)) * Math.PI) / 4, p = inCourt(Math.cos(a) * 0.62, Math.sin(a) * 0.62), w2 = 0.9 + 0.8 * h[17 + i];
+      place(pieces[h[18 + i] < 0.5 ? 'bushA' : 'bushB'], [p[0], groundY - 0.05, p[1]], [w2, 0, 0], [0, w2 * 0.6, 0], [0, 0, w2], WHITE);
+    }
     features.push('court');
   } else {
     // a flat roof behind its parapet
@@ -526,9 +558,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       const c = [cx, cz], k = 1 - (roof.lip ?? 0.5) / Math.max(3, Math.min(width, depth) / 2), inn = ring.map((p) => scaleTo(p, c, k));
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        S.quad([ring[i][0], pt, ring[i][1]], [ring[j][0], pt, ring[j][1]], [inn[j][0], pt, inn[j][1]], [inn[i][0], pt, inn[i][1]], UP, dim(wall, 1.03));
+        lip(ring[i], ring[j], inn[i], inn[j], pt);
         S.quad([inn[i][0], top, inn[i][1]], [inn[j][0], top, inn[j][1]], [inn[j][0], pt, inn[j][1]], [inn[i][0], pt, inn[i][1]], [c[0] - (inn[i][0] + inn[j][0]) / 2, 0, c[1] - (inn[i][1] + inn[j][1]) / 2], dim(wall, 0.9), 0.3);
-        if (near) S.ink([inn[i][0], pt, inn[i][1]], [inn[j][0], pt, inn[j][1]], 'fine');
+        if (near) S.inkLong([inn[i][0], pt, inn[i][1]], [inn[j][0], pt, inn[j][1]], 'fine');
         if (near && roof.coping) coping(ring[i], ring[j], inn[i], inn[j], pt);
       }
     } else for (let i = 0; i < n; i++) { const w = walls[i]; S.quad(w.at(0, top), w.at(w.len, top), w.at(w.len, pt), w.at(0, pt), w.out.map((v) => -v), dim(wall, 0.9), 0.3); }
@@ -544,11 +576,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const h = [yb, yb, yb, yb];
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4, mx = (q[i][0] + q[j][0]) / 2 - p[0], mz = (q[i][1] + q[j][1]) / 2 - p[1];
-      S.quad([q[i][0], ya, q[i][1]], [q[j][0], ya, q[j][1]], [q[j][0], h[j], q[j][1]], [q[i][0], h[i], q[i][1]], [mx, 0, mz], c, i === 1 || i === 2 ? 0.25 : 0, o.mat ?? MAT.plaster);
+      (near ? S.fanLong : S.fan)([[q[i][0], ya, q[i][1]], [q[j][0], ya, q[j][1]], [q[j][0], h[j], q[j][1]], [q[i][0], h[i], q[i][1]]], [mx, 0, mz], c, i === 1 || i === 2 ? 0.25 : 0, o.mat ?? MAT.plaster);
       S.ink([q[i][0], ya, q[i][1]], [q[i][0], h[i], q[i][1]], 'fine');
-      S.ink([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'corner');
+      (near ? S.inkLong : S.ink)([q[i][0], h[i], q[i][1]], [q[j][0], h[j], q[j][1]], 'corner');
     }
-    if (!o.open) S.fan(q.map((r, i) => [r[0], h[i], r[1]]), UP, o.tc ?? dim(c, 1.04), 0, o.roof ? MAT.roof : MAT.plaster);
+    if (!o.open) (near ? S.fanLong : S.fan)(q.map((r, i) => [r[0], h[i], r[1]]), UP, o.tc ?? dim(c, 1.04), 0, o.roof ? MAT.roof : MAT.plaster);
     return { p, q };
   };
   const square = (p, a, y, b = a) => [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
@@ -641,8 +673,9 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
     features.push('chimney');
   }
-  if (X.stack && plan) {
-    const v = 0.35 + spot[1] * 0.3;
+  // round 4: a chimney or two, each its own thickness, height and place
+  if (X.stack && plan) for (let nth = 0; nth < (h[19] < 0.3 && width > 6.5 ? 2 : 1); nth++) {
+    const v = nth ? 0.72 : 0.24 + h[20] * 0.5, fat = nth ? 1 : 0.95 + 0.6 * h[21];
     // by a side wall, but always over the house itself: on a skew lot 9% in from the corner of its box hung in the air
     const over = (s) => [[-0.6, -0.8], [0.6, -0.8], [0.6, 0.8], [-0.6, 0.8]].every(([a, b]) => {
       const c = at(s, v), x = c[0] + dir[0] * a + inn[0] * b, z = c[1] + dir[1] * a + inn[1] * b;
@@ -650,18 +683,23 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > z) !== (poly[j][1] > z) && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) hit = !hit;
       return hit;
     });
-    let side = spot[0] < 0.5 ? 0.17 : 0.83;
+    let side = (spot[0] < 0.5) !== (nth === 1) ? 0.12 + 0.14 * h[22] : 0.88 - 0.14 * h[22];
     for (let k = 0; k < 6 && !over(side); k++) side += (0.5 - side) * 0.3;
-    const h = top + ridgeUp + 0.9 + spot[2] * 0.8;
-    const p = at(side, v), seed = 1 + ((lot.seed ?? 1) % 50), c = dim(style.extras.stackC ?? '#ecc9a4', 0.96 + spot[3] * 0.06), ta = 0.38 + spot[1] * 0.12, tb = 0.55 + spot[3] * 0.25;
-    shell(p, square(p, ta, roofBase, tb), square(p, ta, h, tb), c, { seed });
+    const tall = h[23]; {
+    const h = top + ridgeUp + 0.35 + (nth ? 1 - tall : tall) * 1.15;
+    const p = at(side, v), seed = 1 + ((lot.seed ?? 1) % 50), c = dim(style.extras.stackC ?? '#ecc9a4', 0.96 + spot[3] * 0.06), ta = (0.38 + spot[1] * 0.12) * fat, tb = (0.55 + spot[3] * 0.25) * fat;
+    shell(p, square(p, ta, roofBase, tb), square(p, ta, h, tb), c, { seed, cls: 'frame' });
     if (near) {   // the head: a slab that stands out all round, the pots on it
       const k = h + 0.2, o = square(p, ta + 0.11, h, tb + 0.11), o2 = square(p, ta + 0.11, k, tb + 0.11);
       shell(p, o, o2, dim(c, 1.03), { mat: MAT.plaster, cls: 'frame' }); S.loop(o, 'fine'); S.fan(o2, UP, dim(c, 1.02));
       for (const d of spot[2] < 0.35 ? [0] : [-0.3, 0.3]) { const q = [p[0] + inn[0] * d, p[1] + inn[1] * d], lo = square(q, 0.17, k), hi = square(q, 0.14, k + 0.3 + spot[1] * 0.2); shell(q, lo, hi, ink3('#cf8460'), { seed: 7, v0: 5, cls: 'fine' }); S.fan(hi, UP, '#57453a', 0.6); }
     } else S.fan(square(p, ta, h, tb), UP, '#7c6757', 0.4);
+    }
     features.push('chimney');
   }
+  if (X.dormer && plan && !courtOn) dormers();
+  if (plan && low && !X.tower && !X.altana && !small && !lot.back && h[9] < (style.roof.plain ? 0 : 0.2) && Math.min(width, depth) > 7.5) roofRoom();
+  if (style.merlons && !tiled && near && h[9] < style.merlons) merlons();
   if (X.altana && plan && !lot.back && !small) {
     // a roof terrace: a deck of boards on beams, its posts standing in the roof, a railing round it
     const y = top + ridgeUp + 0.5, w0 = Math.min(4.2, width - 1.2), d0 = Math.min(2.8, depth * 0.5), c = ink3('#b98a5c'), a = w0 / 2, b = d0 / 2, p = at(0.5, 0.5);
@@ -684,7 +722,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
     features.push('tower');
   }
-  if (X.dormer && plan && roof.gable !== 'street' && !small) hut(0.5, 0.18, 1.4, 2, top, top + 1.9, wall, { tc: roofCol });
+  
   if (X.mat && !features.includes('windcatcher') && !tiled && !small) {
     // a reed mat on four poles; on a house round a court it stands on the strip along the street
     const strip = (depth * (1 - courtK)) / 2, c = ink3('#dcc089'), y = top + 2.2, p = at(0.3 + spot[2] * 0.4, courtOn ? (1 - courtK) / 4 : 0.28);
@@ -700,6 +738,80 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const k = 0.9 - 0.12 * (m % 3), p = sw.at(sw.len - 0.7 - m * 0.62, groundY, m % 3 === 1 ? 0.8 : 0.45);
     place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], { r: 1.12, g: 1.5, b: 1.7 });   // pale clay (the piece's own colour is a dark red)
     for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); }
+  }
+
+  /** A room built up over the middle of a tiled roof, under a small hipped or ridged roof of its own. */
+  function roofRoom() {
+    const w0 = Math.min(5.4, Math.max(3, (width - 3) * (0.42 + 0.4 * h[10]))), d0 = Math.min(4.8, Math.max(3, (depth - 3) * (0.42 + 0.4 * h[11])));
+    const u = 0.5 + (h[12] - 0.5) * Math.max(0, 1 - (w0 + 3) / width), v = 0.5 + (h[13] - 0.5) * Math.max(0, 1 - (d0 + 3) / depth), yT = top + ridgeUp + 0.75 + 0.7 * h[14];
+    const p = at(u, v), q = square(p, w0 / 2, yT, d0 / 2);
+    if (q.some((r) => !inside(r[0], r[2], 0.6))) return;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], w = wallOf([a[0], a[2]], [b[0], b[2]], -1, 1);
+      if ((p[0] - a[0]) * w.out[0] + (p[1] - a[2]) * w.out[2] > 0) { w.out = w.out.map((x) => -x); const f0 = w.at; w.at = (s, y, o = 0) => f0(s, y, -o); }
+      S.quad(w.at(0, top - 0.1), w.at(w.len, top - 0.1), w.at(w.len, yT), w.at(0, yT), w.out, wall, 0);
+      S.ink(w.at(0, top + 0.3), w.at(0, yT), 'corner');
+      for (const t of w.len > 4.2 ? [0.3, 0.7] : [0.5]) paintOpening(S, w, w.len * t, yT - 1.15, { shape: style.window.shape === 'horseshoe' && !near ? 'round' : style.window.shape, width: 0.62, height: 0.8, colour: style.window.c, inked: !!near });
+    }
+    const r2 = q.map((a) => [a[0], a[2]]), sg = (r2[1][0] - r2[0][0]) * (r2[2][1] - r2[1][1]) - (r2[1][1] - r2[0][1]) * (r2[2][0] - r2[1][0]), pts0 = sg < 0 ? r2.reverse() : r2;
+    const long = Math.hypot(pts0[1][0] - pts0[0][0], pts0[1][1] - pts0[0][1]) >= Math.hypot(pts0[2][0] - pts0[1][0], pts0[2][1] - pts0[1][1]) ? 0 : 1, hipT = h[15] < 0.6, o = Math.min(0.5, roof.over ?? 0.4);
+    const f4 = roofFaces(pts0, pts0.map((_, i) => ({ eave: hipT || i % 2 === long, over: hipT || i % 2 === long ? o : 0.12 }))), t2 = Math.min(tan, 0.45);
+    for (const f of f4.faces) {
+      const P3 = f.ring.map((k) => [k.x, yT + k.d * t2 + 0.02, k.z]), e = Math.max(0, f.ring.findIndex((k) => k.label === `P${f.edge}`)), fr = slopeFrame(P3[e], P3[(e + 1) % P3.length], P3.reduce((s, k) => s.map((x, i) => x + k[i] / P3.length), [0, 0, 0]));
+      S.fan(P3, UP, dim(tf, 0.94 + 0.12 * h[16]), 0, MAT.roof, P3.map(fr.uv));
+      P3.forEach((a, k) => { const b = P3[(k + 1) % P3.length], l = f.ring[k].label; if (l[0] === 'P') S.ink(a, b, 'side'); else if (!near) S.ink(a, b, 'ridge'); else if (+l.slice(1) > f.edge) placeImbrexRun(pieces.imbrex, a, b, tf, COVER_R); });
+      if (wantEaves) placeEaveUnits(pieces.eave, P3[e], P3[(e + 1) % P3.length], P3.reduce((s, k) => s.map((x, i) => x + k[i] / P3.length), [0, 0, 0]), dim(tf, 1.03));
+    }
+    if (!hipT) pts0.forEach((a, i) => { if (i % 2 === long) return; const prof = wallProfile(pts0, i, f4), b = pts0[(i + 1) % 4], n3 = [(a[0] + b[0]) / 2 - p[0], 0, (a[1] + b[1]) / 2 - p[1]]; S.fan(prof.map(({ t, d }) => [a[0] + (b[0] - a[0]) * t, yT + d * t2, a[1] + (b[1] - a[1]) * t]), n3, wall); });
+    features.push('room');
+  }
+  /** Is a point inside the lot, by m metres? */
+  function inside(x, z, m) { return walls.every((w) => (x - w.at(0, 0)[0]) * w.out[0] + (z - w.at(0, 0)[2]) * w.out[2] < -m) || n > 4; }
+  /**
+   * Dormers on a steep roof (Paris): a window under a small gable, its front standing on the slope over the eave, its ridge running
+   * back into the roof. One or two, on the side of the roof where there is room, each its own size.
+   */
+  function dormers() {
+    let left = h[10] < 0.35 ? 2 : 1;
+    for (const { part, faces } of planParts) for (const f of faces.faces) {
+      if (!left) return;
+      const e = part.src[f.edge], w = e >= 0 ? walls[e] : null, maxD = Math.max(...f.ring.map((p) => p.d));
+      if (!w || (gable === 'street' && e === street) || w.len < 4.4) continue;
+      const half = 0.62 + 0.22 * h[11 + left], hw = 0.95 + 0.35 * h[13 + left], up = half * 1.15, d0 = Math.max(0.7, maxD * (0.16 + 0.2 * h[15])), back = (hw + up) / tan;
+      if (d0 + back > maxD - 0.25) continue;
+      const s = w.len * (left === 2 ? 0.3 : 0.45 + 0.25 * h[17]), oj = e === street ? jetty : 0, y0 = top + d0 * tan;
+      const P = (a, y, d) => w.at(s + a, y, oj * (1 - d / maxD) - d), wood = ink3(style.frame?.c ?? '#8a664a'), slate = h[18] < 0.4 ? ink3('#8fa3bd') : tf, o = 0.16;
+      if (Math.min(s, w.len - s) < half + 0.8) continue;
+      left--;
+      S.quad(P(-half, y0 - 0.5, d0), P(half, y0 - 0.5, d0), P(half, y0 + hw, d0), P(-half, y0 + hw, d0), w.out, wall, w.sh);
+      S.tri(P(-half, y0 + hw, d0), P(half, y0 + hw, d0), P(0, y0 + hw + up, d0), w.out, wall, w.sh);
+      paintOpening(S, { ...w, at: (a, y, q = 0) => P(a - s, y, d0 - q) }, s, y0 + 0.12, { shape: 'rect', width: half * 1.15, height: hw - 0.25, colour: style.window.c, frame: near ? style.window.frame : null, frameW: 0.1, inked: !!near });
+      for (const g of [-1, 1]) {
+        S.tri(P(g * half, y0 - 0.02, d0), P(g * half, y0 + hw, d0), P(g * half, y0 + hw, d0 + hw / tan), w.dir.map((v) => v * g), dim(wall, 0.92), 0.2);
+        const k = (up + 0.02) / half, A = P(g * (half + o), y0 + hw - o * k, d0 - 0.22), B = P(0, y0 + hw + up, d0 - 0.22), C = P(0, y0 + hw + up, d0 + back), E = P(g * (half + o), y0 + hw - o * k, d0 + (hw - o * k) / tan), fr = slopeFrame(A, E, B);
+        S.quad(A, B, C, E, [w.dir[0] * g, 0.6, w.dir[2] * g], slate, 0, MAT.roof, [A, B, C, E].map(fr.uv));
+        S.ink(A, B, 'side'); S.ink(A, E, 'corner'); S.ink(P(g * half, y0, d0), P(g * half, y0 + hw - 0.1, d0), 'frame'); if (near) S.ink(C, E, 'fine');
+        if (near && frameOn) S.quad(P(g * half, y0 - 0.3, d0 - 0.02), P(g * (half - 0.13), y0 - 0.3, d0 - 0.02), P(g * (half - 0.13), y0 + hw, d0 - 0.02), P(g * half, y0 + hw, d0 - 0.02), w.out, wood, w.sh, MAT.timber);
+      }
+      S.ink(P(0, y0 + hw + up, d0 - 0.22), P(0, y0 + hw + up, d0 + back), 'corner');
+      features.push('dormer');
+    }
+  }
+  /** Square teeth along the street wall's parapet, and along the wall beside it (the Cairo reference's rooftops). */
+  function merlons() {
+    const pt = top + parapet;
+    for (const w of [sw, walls[(street + 1) % n]]) {
+      if (!free(w.i) || w.len < 4) continue;
+      const o = w === sw ? jetty : 0, k = Math.round(w.len / (0.95 + 0.25 * h[11])), p = w.len / k;
+      for (let j = 0; j < k; j++) {
+        if (h[(j * 5 + 1) % 24] < 0.06) continue;       // one lost here and there
+        const s = p * (j + 0.5), a = s - p * 0.29, b = s + p * 0.29, y = pt + 0.42 + 0.12 * h[(j * 3) % 24], t = -0.3, A = (u, v, q) => w.at(u, v, q + o);
+        S.quad(A(a, pt, 0), A(b, pt, 0), A(b, y, 0), A(a, y, 0), w.out, wall, w.sh); S.quad(A(a, pt, t), A(b, pt, t), A(b, y, t), A(a, y, t), w.out.map((v) => -v), wall, 0.25);
+        S.quad(A(a, y, 0), A(b, y, 0), A(b, y, t), A(a, y, t), UP, dim(wall, 1.03));
+        for (const [u, g] of [[a, -1], [b, 1]]) S.quad(A(u, pt, 0), A(u, pt, t), A(u, y, t), A(u, y, 0), w.dir.map((v) => v * g), dim(wall, 0.95), 0.1);
+        S.loop([A(a, pt, 0), A(a, y, 0), A(b, y, 0), A(b, pt, 0)], 'frame', false); S.ink(A(a, y, t), A(b, y, t), 'fine'); S.ink(A(b, y, 0), A(b, y, t), 'fine');
+      }
+    }
   }
 
   return S.finish({ type: lot.type ?? 'house', openings, features, windows: openings.filter((o) => o.kind === 'window').length, pieces, top: top + ridgeUp });

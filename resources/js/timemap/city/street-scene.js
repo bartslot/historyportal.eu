@@ -20,7 +20,7 @@ import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
 import { streetMeshSteps, STREET_FADE } from './street-mesh.js';
 import { shoreMeshSteps } from './shore-mesh.js';
-import { bendBuilding, jitterLot } from './hand.js';
+import { bendBuilding, jitterLot, variedPortico } from './hand.js';
 
 // The generated district as a three.js group: every house of the plan in one far mesh (detail 0), and a
 // NEAR RING round the eye in which the same houses are rebuilt in detail 1 (recessed windows) and dressed
@@ -38,7 +38,7 @@ export const startView = (data) => data?.views?.start || data?.views?.hero || da
 
 export const NEAR_RADIUS = 100;
 /** Houses within this many metres of the EYE (and not behind it) get their eave units too. */
-export const EAVE_RADIUS = 72;
+export const EAVE_RADIUS = 56;   // round 4: was 72; beyond it a tile end is three pixels wide
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
 /** The focus lies at most this far in front of the eye, on the ground. */
@@ -169,6 +169,24 @@ export function packHouses(houses, ids = null) {
   return g;
 }
 
+/**
+ * Round 4: a tile of only a few triangles costs a whole draw call: it goes in with the tile nearest to it.
+ * @param {Map<string, Array>} m tile key -> what stands in it; changed in place
+ * @param {(item: any) => number} size triangles of an item  @param {number} least triangles a tile must have to stand alone
+ */
+const foldSmall = (m, size, least) => {
+  const at = (key) => key.replace('edge-', '').split(',').map(Number), edge = (key) => key.startsWith('edge-');
+  for (const [key, list] of [...m].sort((a, b) => a[1].length - b[1].length)) {
+    if (list.reduce((n, x) => n + size(x), 0) >= least) continue;
+    const [x, z] = at(key);
+    let best = null, bd = 2.5;
+    for (const k of m.keys()) { if (k === key || edge(k) !== edge(key)) continue; const [u, v] = at(k), d = Math.hypot(u - x, v - z); if (d < bd) { bd = d; best = k; } }
+    if (!best) continue;
+    m.get(best).push(...list);
+    m.delete(key);
+  }
+};
+
 const inkOf = (houses) => {
   let n = 0;
   for (const h of houses) n += h.edges.length;
@@ -177,7 +195,7 @@ const inkOf = (houses) => {
   for (const h of houses) {
     for (const e of h.edges) {
       out[i++] = e[0]; out[i++] = e[1]; out[i++] = e[2]; out[i++] = e[3]; out[i++] = e[4]; out[i++] = e[5];
-      out[i++] = INK_WEIGHTS[e[6]] ?? 0.5;
+      out[i++] = (INK_WEIGHTS[e[6]] ?? 0.5) + 4 * (e[7] ?? 0) + (h.landmark ? 16 : 0);   // e[7]: which of its ends run on into the next piece of the same line (ink-lines.js)
     }
   }
   return out;
@@ -455,7 +473,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // the plan's landmarks, halls and lots (build_plan.py laid those out by the same rule) and the monuments drawn by code
   // (opts.monuments, the Colosseum). The town beyond the plan, the trees and what hangs on the walls give way to it.
   const index = cityIndex(data, { monuments: opts.monuments });
-  const tops = new Map(lots.map((l) => [l.lot.id, l.groundY + (l.lot.floors || 2) * FLOOR_H + 3.5]));
+  const tops = new Map(lots.map((l) => [l.lot.id, l.groundY + (l.lot.floors || 2) * FLOOR_H + 4.4]));
   // a balcony (1.3 m at most) or an awning on a wall hangs only above every building within its reach (lot.clear: wall ->
   // the height it must stay over; a landmark, a hall or a far block: never)
   yield;
@@ -482,12 +500,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   }
   const buildRaw = (i, detail, eaves) => {
     const l = lots[i];
-    if (l.lot.monument?.parts) return buildMonument(l.lot.monument, l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
+    if (l.lot.monument?.parts) return buildMonument(variedPortico(l.lot.monument, l.lot.seed), l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
     if (style && !l.lot.hall) return buildVernacular(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves }, l.style ?? style);
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
   };
   // look army r1, shape (hand.js, LOOK.shape): every building leans, sags and settles a little, as a pen draws it
-  const build = (i, detail, eaves) => bendBuilding(buildRaw(i, detail, eaves), lots[i].groundY);
+  const build = (i, detail, eaves) => Object.assign(bendBuilding(buildRaw(i, detail, eaves), lots[i].groundY), { landmark: !!lots[i].lot.monument?.parts });   // landmark: its lines stay whole (ink-lines.js)
 
   const uniforms = opts.uniforms ?? createCityUniforms();
   // the town's own look, in uniforms of its own: the rest are shared by every town on the map, and a town is built only once
@@ -531,7 +549,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
     }
-    for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
+    for (const t of [...tiles, ...backTiles, ...ringTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
     // (nor a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze)
@@ -592,6 +610,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!m.has(key)) m.set(key, []);
       m.get(key).push(i);
     });
+    foldSmall(byTile, (i) => houses[i].triangles, 5000);
+    foldSmall(byBack, (i) => houses[i].triangles, 1500);
     for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
       for (const [key, ids] of m) {
         const g = packHouses(ids.map((i) => houses[i]), ids);
@@ -678,10 +698,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       byTile.get(key).push(b);
     }
     ringBlocks = [...byTile.values()].flat();
+    foldSmall(byTile, (b) => b.triangles, 3200);
     for (const [key, list] of byTile) {
       const g = packHouses(list);
       g.computeBoundingSphere();
       ringTriangles += g.userData.triangles;
+      g.userData.blocks = list.map((b) => ({ cx: b.cx, cz: b.cz, r: 12, triangles: b.triangles }));
       const mesh = new THREE.Mesh(g, nearMaterial);
       mesh.frustumCulled = false;
       mesh.name = `far-roofs-${key}`;
@@ -697,12 +719,15 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // Each tile draws through an index of the houses it shows: none of the near ring's (their wash and ink were thrown away
   // in the vertex shader, but still sent: about a fifth of the hero's triangles), and in a view along the ground none well
   // behind the eye or far off to the side. Refreshed when the ring refills, or the eye has moved HOUSE_STEP or turned.
-  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((20 * Math.PI) / 180), HOUSE_CONE = 0.42;
+  const HOUSE_STEP = 20, HOUSE_TURN = Math.cos((12 * Math.PI) / 180), HOUSE_CONE = 0.58;   // round 4: 55 degrees to either side, asked again every 12 (was 65 and 20)
+  // round 4: beyond this many metres the pen has dropped a house's inner lines (ink-hand.js dropI), so they are not sent
+  const INNER_INK_M = 250;
   const houseView = { eye: null, forward: null, on: false };
-  const shows = (i, view) => {
-    if (flags[i]) return false;
+  const shows = (i, view) => !flags[i] && inView(lots[i], view);
+  /** Is what stands round (cx, cz), r metres across from its middle, in front of the eye? */
+  const inView = (l, view) => {
     if (!view) return true;
-    const l = lots[i], x = l.cx - view.eye[0], z = l.cz - view.eye[1];
+    const x = l.cx - view.eye[0], z = l.cz - view.eye[1];
     const ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
     if (ahead + l.r < -HOUSE_STEP) return false;
     return !(d > 80 && ahead + l.r + HOUSE_STEP < (d - l.r - HOUSE_STEP) * HOUSE_CONE);
@@ -715,7 +740,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     houseView.forward = view?.forward ?? null;
     houseView.on = true;
     was.set(shown);
-    for (let i = 0; i < lots.length; i++) shown[i] = shows(i, view) ? 1 : 0;
+    for (let i = 0; i < lots.length; i++) shown[i] = !shows(i, view) ? 0 : view && !lots[i].lot.monument && Math.hypot(lots[i].cx - view.eye[0], lots[i].cz - view.eye[1]) - lots[i].r > INNER_INK_M ? 2 : 1;
     const first = !culled;
     culled = true;
     let any = first;
@@ -724,6 +749,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!ids) continue;
       if (!first && g.index && !ids.some((i) => shown[i] !== was[i])) continue;
       any = true;
+      if (!first && g.index && !ids.some((i) => !shown[i] !== !was[i])) continue;   // only the pen's lines changed
       let idx = g.index;
       if (!idx) {
         idx = new THREE.BufferAttribute(new Uint32Array(starts[ids.length]), 1);
@@ -739,12 +765,24 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       g.userData.shown = n / 3;
       idx.needsUpdate = true;
     }
+    // round 4: the blocks beyond the plan too
+    for (const t of ringTiles) {
+      const g = t.geometry, list = g.userData.blocks;
+      if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.userData.triangles * 3), 1));
+      const a = g.index.array;
+      let n = 0, v = 0;
+      for (const b of list) { const end = v + b.triangles * 3; if (inView(b, view)) for (; v < end; v++) a[n++] = v; v = end; }
+      g.setDrawRange(0, n);
+      g.userData.shown = n / 3;
+      g.index.needsUpdate = true;
+    }
     if (farInk.mesh && any) {
       const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids;
       const buf = g.getAttribute('aStart').data, dst = buf.array, hdst = g.getAttribute('aHid').array;
       let n = 0;
       for (let e = 0; e < farInk.total; e++) {
-        if (!shown[hid[e]]) continue;
+        const see = shown[hid[e]];
+        if (!see || (see === 2 && src[e * 7 + 6] % 4 < 0.85)) continue;
         for (let j = 0; j < 7; j++) dst[n * 7 + j] = src[e * 7 + j];
         hdst[n++] = hid[e];
       }
@@ -977,7 +1015,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   function fillFacing() {
     const e = uniforms.uEye.value, eye = [e.x, e.y, e.z];
     near.faceEye = eye;
-    const parts = near.list.map((h) => facingParts(h, eye));
+    const parts = near.list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
     const segs = inkOf(parts);
     near.edges = segs.length / 7;
     if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }

@@ -86,7 +86,7 @@ export const WASH_LOOK_MAIN = /* glsl */`
   #else
   bool washOk = vColor.g <= vColor.r * 1.02;
   #endif
-  if (dot(uWashLook, vec4(1.0)) > 0.0 && !leaf && washOk) {
+  if (dot(uWashLook, vec4(1.0)) > 0.0 && !leaf && !own && washOk) {
     bool isRoof = abs(vMat - 1.0) < 0.5;
     bool isWall = !wl && (vMat < 0.5 || abs(vMat - 3.0) < 0.5) && abs(fn.y) < 0.5;
     bool isFar = vMat > 8.5 && vMat < 10.5;
@@ -183,9 +183,11 @@ vec3 penGlass(vec3 c, vec2 p) {
 // the blotches' field: big soft shapes, and three finer noises that tear their edges, each only while it is a few pixels
 float blotchField(vec2 p, float mpp) {
   float f = 0.60 * vnoise(p * vec2(0.17, 0.24)) + 0.26 * vnoise(p * vec2(0.55, 0.7) + 7.0);
-  f += 0.085 * mix(0.5, vnoise(p * 1.9 + 3.0), smoothstep(0.35, 0.12, mpp));
-  f += 0.04 * mix(0.5, vnoise(p * 5.3 + 1.0), smoothstep(0.12, 0.04, mpp));
-  f += 0.022 * mix(0.5, vnoise(p * 14.0), smoothstep(0.045, 0.016, mpp));
+  // (each finer noise is asked for only where it shows)
+  f += 0.0735;
+  if (mpp < 0.35) f += 0.085 * smoothstep(0.35, 0.12, mpp) * (vnoise(p * 1.9 + 3.0) - 0.5);
+  if (mpp < 0.12) f += 0.04 * smoothstep(0.12, 0.04, mpp) * (vnoise(p * 5.3 + 1.0) - 0.5);
+  if (mpp < 0.045) f += 0.022 * smoothstep(0.045, 0.016, mpp) * (vnoise(p * 14.0) - 0.5);
   return f;
 }
 `;
@@ -232,7 +234,7 @@ export const WALL_LOOK_MAIN = /* glsl */`
     vec3 cW = bare;
     float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
     float seeB = seen * (1.0 - smoothstep(400.0, 1000.0, dist));
-    for (int i = 0; i < 2; i++) {
+    if (seeB > 0.0 && f > thr - 0.055 - fwF) for (int i = 0; i < 2; i++) {
       float d = f - thr - (i == 0 ? -0.055 : 0.03);
       float gp = d / fwF;                                                              // pixels in from the edge
       float in_ = smoothstep(-0.6, 0.6, gp);

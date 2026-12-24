@@ -20,6 +20,7 @@
 //   court                {share, min, floor, tree}: a court in lots over min m2
 //   extras               {name: share of houses}: windcatch, badgir, funnel, stack, mashrabiya, balcony, altana, dormer, dome,
 //                         spouts, mat, tower, loggia, saw, beams, cistern, pots
+//   merlons              share of flat houses with square teeth on the parapet over the street
 //   far                  the houses beyond the plan (far-roofs.js): {roof: 'flat' | 'tile', walls, roofs}
 //   marks                {kind: 'brick' | 'stone' | 'plaster', h, len, joint, per}: a few pen strokes of the wall's stuff, one per `per` m2
 //   water                the colour of its river or sea on the map (the coast's blue without)
@@ -83,7 +84,7 @@ export const STYLES = {
     window: { shape: 'rect', w: 0.95, h: 1.25, bay: 2.3, c: '#7c7470', frame: '#8a664a', blank: 0.2, ground: 'none' },
     door: { shape: 'pointed', w: 1.1, h: 2.1, c: '#6c4b36', frame: '#d8c9ae' },
     shop: { shape: 'rect', w: 2.3, h: 1.9, c: '#75604e', awning: ['#a5b0a0', '#c98f7a', '#d9c69b'], share: 1 },
-    extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.35 },
+    extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.6 },
     far: { dense: 0.45, roof: 'tile', steep: true, walls: ['#f5ead2', '#ecdcc0'], roofs: ['#eb9b74', '#9fb1c8', '#e48f69'] },
     hills: { near: '#c4d1ae', far: '#d3ded3', trees: 0.5, low: 'copses' },
     ground: { fields: 0.65, kind: 'setts', paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
@@ -118,7 +119,7 @@ export const STYLES = {
     door: { shape: 'pointed', w: 1.5, h: 2.8, c: '#6b4a34', frame: '#dcb079' },
     shop: { shape: 'rect', w: 2.2, h: 2.3, c: '#6f5946', awning: ['#fbf3e2', '#e9dcc0', '#d9b27d', '#b9c2ae'], awnings: 0.8, share: 1 },
     court: { share: 0.7, min: 130, floor: '#efdcb4', tree: 0.3 },
-    extras: { windcatch: 0.6, mashrabiya: 0.85, mat: 0.45, pots: 0.4 }, oriels: 3, catcher: 3, jars: 2,
+    extras: { windcatch: 0.6, mashrabiya: 0.85, mat: 0.45, pots: 0.4 }, oriels: 3, catcher: 3, jars: 2, merlons: 0.4,
     far: { dense: 0.6, roof: 'flat', walls: ['#f8ecd2', '#efdab2'], roofs: ['#f5e8cc', '#f0dfbd'] },
     hills: { near: '#e3d3ad', far: '#e6dcc6', low: 'palms' },
     ground: { fields: 0.25, earth: true, paving: '#f1e2c1', worn: '#f8edd4', dirt: '#e9d3a3', garden: '#c7d49c', yard: '#e8d2a4' },

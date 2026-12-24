@@ -16,7 +16,7 @@ import { HAND_FRAG_DECL, HAND_FRAG_MAIN, HAND_VERT_DECL, HAND_VERT_MAIN, INK_HAN
 const VERT = /* glsl */`
 attribute vec3 aStart;
 attribute vec3 aEnd;
-attribute float aWeight;
+attribute float aWeight;   // the class's weight, and over it 4 x (1: it runs on from the piece before, 2: into the next)
 #ifdef HIDE_NEAR
 attribute float aHid;      // index of the house an edge belongs to
 uniform sampler2D uNearFlags;
@@ -39,10 +39,19 @@ varying float vLenW;     // the edge's length in metres (the pen's pressure and 
 varying float vLenPx;    // its length on screen
 varying float vSeed;
 varying float vWob;      // how far the line may wander, pixels
+varying vec3 vJoin;      // a line laid in pieces: where in the world (x, z), and 1
 varying float vWt;       // the edge class's weight (INK_WEIGHTS): under 1, a secondary stroke the pen may lift off
 ${HAND_VERT_DECL}
 void main() {
-  vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0; vWt = aWeight;
+  vAcross = 0.0; vHalf = 1.0; vT = 0.0; vLenW = 1.0; vLenPx = 1.0; vSeed = 0.0; vWob = 0.0;
+  float joints = floor(aWeight * 0.25 + 0.01), wt = aWeight - 4.0 * joints;
+  // round 4: a landmark's lines run round it in many short pieces: with ends cut or pieces dropped far off they read as dashes
+  bool landmark = joints > 3.5, whole = landmark;
+  joints = mod(joints, 4.0);
+#ifndef HIDE_NEAR
+  whole = true;
+#endif
+  vWt = wt; vJoin = vec3(0.0);
   #ifdef HIDE_NEAR
     if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   #endif
@@ -73,7 +82,7 @@ void main() {
   float w = p.w;
   // a firmer pen in front of the focus, as the target's, and a finer one behind it (step 10: capped at 1.15 in front, it was
   // 1.5 and the near corners swelled to 5-6 px; behind, it thins faster, so far windows stay crisp instead of blots)
-  float width = aWeight * uPx * clamp(pow(uCenterW / w, w > uCenterW ? 0.85 : 0.6), 0.3, 1.15);
+  float width = wt * uPx * clamp(pow(uCenterW / w, w > uCenterW ? 0.85 : 0.6), 0.3, 1.15);
   float air = uMPerW > 0.0 ? uInkAir.z * smoothstep(uInkAir.x, uInkAir.y, w * uMPerW) : 0.0;
   width *= 1.0 - 0.4 * air;
   // step 8: a drawn line, not a ruled one: the quad is a little wider than the pen, and the fragment lays the stroke in it
@@ -83,17 +92,22 @@ void main() {
   // 12-21 (Ink Lab pen, InkDrawEngine.js: wobble 0.8-1.4 px): about a pixel of wander at every distance (was near only)
   // Astra round 5: on small buildings far off the wobble serrated the roofs: it now goes with the edge's length on screen
   // (0.2 px on a short one, about 0.9 px on a long one)
-  float wob = mix(0.15, 0.7, smoothstep(15.0, 120.0, len)) * mix(0.8, 1.0, nearK);
-  float halfQ = width * 1.35 * 0.5 + wob + 1.0;   // room for the pen's swell (+35 %)
+  // round 4: how near the front of the picture it is, whatever the town's scale: against the distance of the view's middle
+  float frontK = 1.0 - smoothstep(0.55, 1.45, w / max(uCenterW, 1.0));
+  if (uMPerW > 0.0) frontK = max(frontK, 1.0 - smoothstep(18.0, 55.0, w * uMPerW));
+  float lenFull = joints > 0.5 ? 200.0 : len;   // a piece of a long line is drawn as the long line
+  float wob = mix(0.15, 0.7, smoothstep(15.0, 120.0, lenFull)) * mix(0.8, 1.0, nearK) + 0.7 * frontK * smoothstep(60.0, 220.0, lenFull) * step(0.9, wt);
+  float halfQ;
   float over = nearK * 1.6;
   vSeed = fract(sin(dot(s0.xz + s1.zx * 0.37 + s0.y, vec2(12.9898, 78.233))) * 43758.5453);
   // look army "ink" (ink-hand.js): weight by meaning, the pen's own ends, lost edges in the light, fewer lines far off
   ${HAND_VERT_MAIN}
   float reachA = uInkHand.y > 0.0 ? max(0.0, handExtA) + 1.0 : width * 0.5 + over;
   float reachB = uInkHand.y > 0.0 ? max(0.0, handExtB) + 1.0 : width * 0.5 + over;
-  halfQ = width * 1.35 * 0.5 + wob + 1.0;
+  halfQ = width * 1.5 * 0.5 + wob + 1.0;   // room for the pen's swell (+50 %)
   vec2 off = nrm * position.y * halfQ + dir * (t > 0.5 ? reachB : -reachA);
   vAcross = position.y * halfQ; vHalf = width * 0.5; vT = t; vLenW = length(s1 - s0); vLenPx = len + reachA + reachB - width; vWob = wob;
+  if (joints > 0.5) vJoin = vec3(mix(s0.xz, s1.xz, t), 1.0);
   vec2 ndc = p.xy / p.w + off * 2.0 / uResolution;
   // Along a view ray clip z = k * w + c (c from the matrix below), so depth = k + c / w, and standing
   // uDepthBias * w nearer changes the depth by c * uDepthBias / w.
@@ -123,6 +137,7 @@ varying float vLenPx;
 varying float vSeed;
 varying float vWob;
 varying float vWt;
+varying vec3 vJoin;
 ${HAND_FRAG_DECL}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -133,14 +148,17 @@ void main() {
   // the width jitters +-35 % (two waves, as its nW), the pen comes down firm and lifts lighter (startW 90 %, endW 55 %; which
   // end is the start is the stroke's own), the ends taper to a point, and a secondary stroke sometimes lifts off mid-way
   float nW = (sin(ph * 1.7 + vSeed * 6.283) + 0.5 * sin(ph * 4.3 + vSeed * 19.0)) / 1.5;
-  float pr = 1.0 + mix(0.08, 0.2, smoothstep(15.0, 120.0, vLenPx)) * nW;   // jitter +-10 % short, +-30 % long (Astra round 5)
+  // round 4: a line laid in pieces (a long eave that dips): pressure and wander go by where in the world it is, so they run on
+  if (vJoin.z > 0.5) nW = (sin(vJoin.x * 0.93 + 1.3) * 0.6 + sin(vJoin.y * 1.07 + 4.0) * 0.6 + 0.5 * sin(vJoin.x * 2.3 + vJoin.y * 2.9)) / 1.5;
+  float pr = 1.0 + mix(0.08, vWt > 0.99 ? 0.38 : 0.22, smoothstep(15.0, 120.0, vJoin.z > 0.5 ? 200.0 : vLenPx)) * nW;   // jitter +-10 % short, +-30 % long (Astra round 5)
   float dirT = vSeed > 0.5 ? vT : 1.0 - vT;
-  float prof = mix(0.95, vWt < 0.99 ? 0.62 : 0.82, smoothstep(0.0, 1.0, dirT));   // the silhouettes keep more of their weight (a roof sits on its wall)
+  float prof = mix(0.95, vWt < 0.99 ? 0.62 : 0.82, smoothstep(0.0, 1.0, dirT));
+  if (vJoin.z > 0.5) prof = 0.92;   // the silhouettes keep more of their weight (a roof sits on its wall)
   float endPx = min(vT, 1.0 - vT) * vLenPx;
   if (uInkHand.y > 0.0) endPx = handEndPx;   // the pen's own ends (ink-hand.js)
   float taper = mix(0.4, 1.0, smoothstep(0.0, clamp(vLenPx * 0.12, 1.0, 6.0), endPx));   // round 2: a short stroke hardly thins: a row of them read as dots
   float hw = max(0.35, vHalf * pr * prof * taper);
-  float wander = vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
+  float wander = vJoin.z > 0.5 ? vWob * (0.5 * sin(vJoin.x * 0.71) + 0.5 * sin(vJoin.y * 0.83 + 2.0) + 0.25 * sin(vJoin.x * 1.9 - vJoin.y * 2.3)) : vWob * (0.7 * sin(ph * 0.8 + vSeed * 31.0) + 0.3 * sin(ph * 2.3 + vSeed * 7.0));
   // a pen lift: on about one in eight of the longer secondary strokes, a short gap (5-7 % of their length) away from the ends, so
   // corners stay joined (Astra round 4: "randomly interrupt 4-7 % of secondary strokes, keep corners connected")
   if (vWt < 0.99 && fract(vSeed * 7.31) < 0.12 && vLenPx > 90.0) {
