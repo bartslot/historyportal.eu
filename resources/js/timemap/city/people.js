@@ -142,7 +142,8 @@ void main() {
   uint packed_ = texelFetch(uList, ivec2(corner & 1023, corner >> 10), 0).r;
   int v = int(packed_ & 65535u), part = int((packed_ >> 16) & 15u), slot = int(packed_ >> 20);
   vPart = float(part); vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vec3(0.0); vW = 1.0;
-  if (((worn >> slot) & 1) == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // a stall's poles are thin: a pen line on both sides made them black beams
+  if (((worn >> slot) & 1) == 0 || (vPen > 0.5 && body == STALL && part == 1)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0, f1 = mod(f0 + 1.0, uFrames);
   int row = int(run.z + 0.5) + int(mod(iLook.y + 0.01, 8.0)) * int(uFrames + 0.5);
   vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
@@ -274,9 +275,14 @@ void main() {
   vSkin = dye(0, look); vGown = dye(2, look); vOver = dye(3, look);
   vTop = (worn & 496) != 0 ? dye(4, look) : dye(1, look);           // turban, cap, hood or veil, else the hair
   vMantle = (worn & 512) != 0 ? 1.0 : 0.0;
-  // the arms: they swing with the step; one stands with a hand out, one with both before the belt, one with a hand up
-  float swing = sin(iLook.x / uFrames * 6.2832), sways = 0.03 * swing;
-  vArms = walks > 0.5 ? vec4(-0.25 - 0.09 * swing, 0.86, 0.25 - 0.09 * swing, 0.86) : clip == 3 ? vec4(-0.24, 0.88, 0.36, 1.12 + sways) : clip == 4 ? vec4(-0.38, 1.16 - sways, 0.34, 1.1 + sways) : clip == 5 ? vec4(-0.24, 0.88, 0.32, 1.52 + sways) : clip == 6 ? vec4(-0.05, 1.0, 0.07, 1.02) : vec4(-0.24, 0.88, 0.04, 1.04 + sways);
+  // the arms hang along the body and swing a little with the step; one in five of those who stand points or lifts a hand, one in four holds them before the belt
+  float swing = sin(iLook.x / uFrames * 6.2832), sways = 0.03 * swing, own = fract(float(look) * 0.6180 + float(clip) * 0.37);
+  vArms = vec4(-0.2, 0.84, 0.2, 0.84);
+  if (walks > 0.5) vArms += vec4(-0.05 * swing, 0.03 * abs(swing), -0.05 * swing, 0.03 * abs(swing));
+  else if (own < 0.1) vArms.zw = vec2(0.36, 1.12 + sways);
+  else if (own < 0.2) vArms.zw = vec2(0.28, 1.46 + sways);
+  else if (own < 0.45) vArms = vec4(-0.05, 1.0, 0.07, 1.02);
+  else if (own < 0.6) vArms.zw = vec2(0.05, 1.04 + sways);
   if (mirror < 0.0) vArms = vec4(-vArms.z, vArms.w, -vArms.x, vArms.y);
   vLean = body == 3 ? 0.0 : mirror;                                 // a woman under one great cloth shows no arms
   vHow = vec4(body == 0 ? 0.52 : 0.1, walks * sin(iLook.x / uFrames * 6.2832) * 0.13, dot(side, uSunDir.xz) > 0.0 ? -1.0 : 1.0, length((b.xy / b.w - a.xy / a.w) * uResolution) * 0.5);
@@ -309,7 +315,7 @@ void main() {
   float gown = max(abs(vQ.x) - wide * sqrt(clamp((1.44 - y) / 0.14, 0.0, 1.0)), max(hem - y, y - 1.44));
   float legs = min(limb(vQ, vec2(-0.07, hem + 0.05), vec2(-0.07 + vHow.y, 0.05), 0.055), limb(vQ, vec2(0.07, hem + 0.05), vec2(0.07 - vHow.y, 0.05), 0.055));
   // an arm: from the shoulder to the elbow, a little out, and on to the hand
-  vec2 l = vec2(-0.165, 1.33), r = vec2(0.165, 1.33), le = mix(l, vArms.xy, 0.5) + vec2(-0.06, -0.05), re = mix(r, vArms.zw, 0.5) + vec2(0.06, -0.05);
+  vec2 l = vec2(-0.155, 1.33), r = vec2(0.155, 1.33), le = mix(l, vArms.xy, 0.5) + vec2(-0.02 - 0.05 * step(-0.15, vArms.x), -0.03), re = mix(r, vArms.zw, 0.5) + vec2(0.02 + 0.05 * step(vArms.z, 0.15), -0.03);
   float arms = vLean == 0.0 ? 1.0 : min(min(limb(vQ, l, le, 0.05), limb(vQ, le, vArms.xy, 0.042)), min(limb(vQ, r, re, 0.05), limb(vQ, re, vArms.zw, 0.042)));
   float hands = vLean == 0.0 ? 1.0 : min(length(vQ - vArms.xy), length(vQ - vArms.zw)) - 0.055;
   float px = 1.8 / max(vHow.w, 1.0);                                  // a pixel, in metres
@@ -425,14 +431,21 @@ export function whereIs(p, t, out) {
 /**
  * Who is drawn for this eye, the nearest first: those ahead of it, and of those further off only a share (shareAt). Who is
  * left out is each one's own (p.rare), so nobody comes and goes while the view stands still; as one nears they grow into sight.
+ * @param {number[]|null} seen the picture's matrix, local metres to the screen: who stands outside the picture is left out. Without it
+ *   the full bodies went to the crowd just under its lower edge, and the first people one saw were flat figures
  * @returns {Array<{p: Object, d: number, grown: number}>}
  */
-export function inView(people, eye, up, forward, now) {
+export function inView(people, eye, up, forward, now, seen = null) {
+  const EDGE_M = 3, m = seen, wide = m && EDGE_M * Math.hypot(m[0], m[4], m[8]), high = m && EDGE_M * Math.hypot(m[1], m[5], m[9]);   // their shadows, and an awning
   const out = [], at = [0, 0, 0, 0];
   for (const p of people) {
     whereIs(p, now, at);
     const dx = at[0] - eye[0], dz = at[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
     if (d > (p.beast ? BEAST_M : FAR_M) || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
+    if (m) {
+      const x = at[0], y = at[1] + 0.9, z = at[2], w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w <= 0 || Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > w + wide || Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > w + high) continue;
+    }
     if (p.beast) { out.push({ p, d, grown: Math.min(1, (BEAST_M - d) / 20) }); continue; }
     const share = shareAt(d, up);
     if (p.rare < share) out.push({ p, d, grown: share < 1 ? Math.min(1, (share - p.rare) / (0.1 * share)) : 1 });
@@ -489,7 +502,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const solid = (name) => {
     const { list, runs, longest } = { near, light }[name], g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 3), 3));   // three counts the corners by it
-    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, defines: { KINDS: runs.length, OVER_M }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
+    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1 }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
   };
   const quad = (pts) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const sets = { near: solid('near'), light: solid('light'),
@@ -509,11 +522,11 @@ export async function addPeople(group, city, levelAt = () => 0) {
     return o;
   };
   /** Everyone's place at `now` (seconds), for this eye. Returns how many are drawn. */
-  const update = ({ eye, up = 0, forward, now, show = true, dpr = 1 }) => {
+  const update = ({ eye, up = 0, forward, seen = null, now, show = true, dpr = 1 }) => {
     for (const s of Object.values(sets)) s.n = 0;
     penPx.near.value = 0.95 * dpr; penPx.light.value = 0.75 * dpr;
     let beasts = 0;
-    for (const { p, d, grown } of show ? inView(people, eye, up, forward, now) : []) {
+    for (const { p, d, grown } of show ? inView(people, eye, up, forward, now, seen) : []) {
       const set = d < NEAR_M && sets.near.n < MOST.near ? sets.near : p.beast || (d < LIGHT_M && sets.light.n - beasts < MOST.light - MOST.beasts) ? sets.light : sets.flat;
       if (set.n >= set.most || (p.beast && set === sets.light && beasts >= MOST.beasts)) continue;
       if (p.beast && set === sets.light) beasts++;

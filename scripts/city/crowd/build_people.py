@@ -454,7 +454,7 @@ def main():
         round_m, secs = build(q, FRAMES)
         pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
         part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
-        far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.4, [PARTS.index('belt'), PARTS.index('head')] if name == 'stall' else ())   # a stall without its poles is a cloth that hangs in the air
+        far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.4, [PARTS.index(p) for p in ('belt', 'hair', 'head')] if name == 'stall' else ())   # a stall without its poles is a cloth that hangs in the air
         index['kinds'][name] = {'beast': True, 'height_m': height, 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(round_m, 3)], 'round_s': secs,
                                 'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}

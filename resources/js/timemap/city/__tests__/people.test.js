@@ -123,6 +123,14 @@ describe('the crowd in view', () => {
     expect(shareAt(20)).toBe(1);
     expect(shareAt(300)).toBeLessThan(0.2);
   });
+  it('leaves out who stands outside the picture', () => {
+    // a picture that looks straight down on 40 by 40 metres round the origin
+    const m = [1 / 20, 0, 0, 0, 0, 0, 0, 0, 0, 1 / 20, 0, 0, 0, 0, 0, 1], at = [0, 0, 0, 0];
+    const all = inView(people, [-100, 0], 60, [1, 0], 40), seen = inView(people, [-100, 0], 60, [1, 0], 40, m);
+    expect(seen.length).toBeLessThan(all.length);
+    for (const { p } of seen) { whereIs(p, 40, at); expect(Math.max(Math.abs(at[0]), Math.abs(at[2]))).toBeLessThanOrEqual(23); }
+    for (const { p } of all) { whereIs(p, 40, at); if (Math.max(Math.abs(at[0]), Math.abs(at[2])) < 20) expect(seen.some((o) => o.p === p)).toBe(true); }
+  });
   it('stays under 150,000 triangles, line and shadow included', () => {
     const [near, light] = ['near', 'far'].map((k) => Math.max(...Object.values(index.kinds).map((b) => b[k])));
     expect(MOST.beasts).toBeLessThan(MOST.light);

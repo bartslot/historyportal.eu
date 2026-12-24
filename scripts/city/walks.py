@@ -449,16 +449,18 @@ def part(city, number, west_, north_, east_, south_, crowd):
             knot.append((x, z, open_way + rnd.uniform(-20, 20), rnd.choice((HAGGLE, CALL, TELL, WAIT))))
             for k in range(rnd.choices((0, 1, 2, 3), (2, 5, 4, 1))[0]):
                 a, d = u + (0, 0.75, -0.7)[k] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.95, 1.25)
-                knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-14, 14), rnd.choice((HAGGLE, LISTEN, WAIT, LISTEN))))
+                knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-14, 14), rnd.choice((LISTEN, WAIT, LISTEN))))
         else:
             n = rnd.choices((1, 2, 3, 4, 5), (2, 6, 5, 3, 2))[0]
             if n == 1: knot.append((x, z, rnd.uniform(0, 360), WAIT))
             else:
                 turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.45, 3: 0.58, 4: 0.72, 5: 0.86}[n]
+                # who tells lifts both arms: with somebody right behind them that is one figure with four, so mostly in a larger ring, never by twos where a view opens
+                lively = rnd.random() < (0.55 if n > 2 else 0 if any(math.dist(p, q) < 45 for q in first_look) else 0.25)
                 gap = rnd.uniform(0, 70) if n > 2 else 0       # the ring stands open on one side
                 for k in range(n):
                     a, d = math.radians(turn + (360 - gap) * k / n + rnd.uniform(-13, 13)), r * rnd.uniform(0.88, 1.22)
-                    knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller else rnd.choice((LISTEN, LISTEN, WAIT, TELL))))
+                    knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller and lively else rnd.choice((LISTEN, LISTEN, WAIT))))
         mine = [(q[0], q[1]) for q in knot]
         if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine) or any(l.dwithin(Point(q), o + 0.35) for q in mine for l, o in lanes): continue
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue

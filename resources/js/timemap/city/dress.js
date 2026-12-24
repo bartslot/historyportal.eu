@@ -141,6 +141,6 @@ export function beastLooks(city, rnd, parts, slots) {
   for (const [kind, c] of Object.entries(COATS)) for (let i = 0; i < 6; i++) add(kind, c.body, c.size * (0.95 + 0.1 * rnd()), ['hair', ...(rnd() < c.load ? ['load'] : [])], { skin: pick(c.coat), hair: pick(c.mane), tunic: pick(BACK), mantle: pick(SACK), belt: '#6b4a34' });
   for (let i = 0; i < 5; i++) add('cart', 'cart', 1, [['load'], ['goods'], ['load'], ['goods'], []][i], { belt: pick(WOOD), tunic: pick(['#d9bf7c', '#cdb06a', '#b9a878']), mantle: pick(SACK) });
   const awning = AWNING[city] ?? AWNING.default;
-  for (let i = 0; i < 12; i++) add('stall', 'stall', 1, i % 4 === 3 ? ['load', 'goods'] : [i % 2 ? 'goods' : 'load'], { belt: pick(WOOD), head: awning[i % awning.length], legs: pick(FRUIT), tunic: pick(FRUIT), mantle: pick(SACK) }, i % 3 ? 0 : 4);
+  for (let i = 0; i < 12; i++) add('stall', 'stall', 1, i % 4 === 3 ? ['load', 'goods'] : [i % 2 ? 'goods' : 'load'], { belt: pick(WOOD), hair: pick(['#b8966c', '#c4a47c', '#a98a62']), head: awning[i % awning.length], legs: pick(FRUIT), tunic: pick(FRUIT), mantle: pick(SACK) }, i % 3 ? 0 : 4);
   return out;
 }

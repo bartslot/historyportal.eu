@@ -189,7 +189,7 @@ def stall(q, frames):
     still(q, F, box((-0.95, 0.95), (0.74, 0.82), (-0.36, 0.42)), 'belt')
     for x in (-0.88, 0.88):
         still(q, F, box((x - 0.04, x + 0.04), (0, 0.76), (-0.3, 0.36)), 'belt')
-        for z, h in ((-0.62, 2.35), (0.78, 2.02)): still(q, F, box((x * 1.12 - 0.045, x * 1.12 + 0.045), (0, h), (z - 0.045, z + 0.045)), 'belt')
+        for z, h in ((-0.62, 2.35), (0.78, 2.02)): still(q, F, box((x * 1.12 - 0.03, x * 1.12 + 0.03), (0, h), (z - 0.03, z + 0.03)), 'hair')      # a colour of their own, lighter than the table
     # the cloth, sagging between its poles, its front edge hanging
     n, m = 7, [(-0.72, 2.4, 0), (-0.05, 2.2, 0.07), (0.62, 2.1, 0.04), (0.86, 2.04, 0), (0.9, 1.82, 0)]
     xs = np.linspace(-1.08, 1.08, n)
