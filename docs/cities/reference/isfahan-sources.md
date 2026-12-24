@@ -18,6 +18,9 @@
 14. [ʿĀlī Qāpū](https://www.iranicaonline.org/articles/ali-qapu-a-five-storied-building-overlooking-the-maydan-e-sah-of-isfahan/) — Encyclopaedia Iranica. Restoration evidence and written accounts put the eighteen-column terrace probably in 1643–44.
 15. [Masjid-i Shaykh Lutfallah](https://www.archnet.org/sites/1623?media_content_id=122451) — Archnet. Describes the single domed chamber set obliquely behind the east entrance.
 16. [I tetti di Roma, specchio della città che cambia](https://www.cnr.it/it/news/5251/i-tetti-di-roma-specchio-della-citta-che-cambia) — Consiglio Nazionale delle Ricerche. Identifies sloping fired-clay roofs as a centuries-old form on Roman civic and religious buildings.
+17. [Persia and the Persian Question, vol. 2, annotated copy](https://qdl.qa/en/archive/81055/vdc_100157213846.0x0000c5) — George Curzon, 1892, Qatar Digital Library. Sums up the travellers: the mast for the archers in the middle of the square, 25 feet high, a gold cup or an apple or melon on it; two marble columns as polo goals; by day the square "all but filled with booths or tents balanced on poles", cleared for great occasions.
+18. [Isfahan, Meidan Emam](https://mail.romeartlover.it/Isfahan3.html) — Quotes Jean-Baptiste Tavernier, who was there between the 1630s and 1660s: "In the midst of the Piazza stands a kind of a May-Pole, or Mast of a Ship", where people shot at birds, and at a gold cup when the king came.
+19. [Isfahan vii. Safavid Period](https://www.iranicaonline.org/articles/isfahan-vii-safavid-period/) — Encyclopaedia Iranica. The square was enlarged in 1509 for polo, *qabāq-bāzi* (this shooting at a mark on a pole) and other games.
 
 ## What we know
 
@@ -27,12 +30,16 @@
 - **Ground and trees.** Della Valle describes sand for riding. Chardin later places plane trees beside the perimeter watercourse, with paving along it. Poplars occur along garden walls in a separate study of Isfahan. [1, 6, 10]
 - **Square.** Two storeys of shops enclosed a long rectangle. Looking south from the bazaar end, the single Lotfollah dome is on the left. Ali Qapu on the right probably already had its projecting roof on eighteen wooden columns. [2, 12, 14, 15]
 - **Shah Mosque.** By 1650 the south entrance and sanctuary were in place. Each has two cylindrical minarets. The bulbous blue-tiled sanctuary dome rises about 52 m and spans about 25 m. [13]
+- **The tall pole on the square** is the *qabaq* pole for mounted archers. We draw it 8 m high after Curzon's 25 feet; until December 2026 it stood 26 m high in the model, without a source. [17, 18, 19]
+- **Tents.** Traders' tents filled much of the square by day and went away for games. [17]
 
 ## What is a guess
 
 - **Houses and walls.** The precise street, bends, packed earth surface, shared walls, parapet heights and mix of one and two storeys are reconstructed. Coste’s map postdates the scene by 190 years. The excavated palace offers no sample of these homes. [3, 5, 7]
 - **Roofs.** Mostly flat surfaces, a scattering of exposed vaults and one slotted wind tower are choices for this view. No count for this district in 1650 emerged. [7, 8, 9]
 - **Trees and water.** A row of poplars by a nearby garden and a small channel beside it fit the wider city. Their exact positions and the gaps between plane trees are uncertain. [3, 6, 10]
+- **Tents.** Their number, their places and the striped cloth are ours. So are the paths trodden in the sand. [17]
+- **Tiles.** The bands of writing on the mosque stand where they are, but the strokes are a drawing of writing: they cannot be read. The scrolls are not copied from the real tiles.
 - **Monuments.** The exhibition model and southward elevation help place the buildings. Neither establishes the exact overlap of roofs, towers and trees from this street. [2, 4, 13]
 
 ## Conflicts with the brief

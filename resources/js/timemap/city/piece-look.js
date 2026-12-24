@@ -10,6 +10,7 @@
 //               1..2 down the scalloped edge that hangs in front
 //   rail 18     a railing on a quad: ruv.x metres along, y 0..1 up it. Posts, rails, balusters; the rest is not there
 //   ashlar 19   the stone of a monument: the wall's own paper and wash (MAT.stone) and over it its courses in a light pen
+//   tile 21     glazed tile (Isfahan): scrolls and rosettes, a band of writing, a shaft's lattice. ruv: tileUv
 //   corbels 20  the row of small arches under a parapet that stands out. ruv: x in arches, y 0..1 up it
 // Every line is sized by screen derivatives and fades before it would crowd.
 
@@ -22,6 +23,13 @@ export function grainUv(a, b, c) {
 
 /** ruv of a cloth w metres wide, sewn by `seed` (plain or striped); part 0: the slope, 1: the scalloped edge in front. */
 export const clothUv = (w, seed = 1, part = 0, kind = Math.floor(((seed ?? 1) * 0.618034) % 1 * 5)) => [[kind * 8, part], [kind * 8 + w, part], [kind * 8 + w, part + 1], [kind * 8, part + 1]];
+
+/**
+ * ruv of glazed tile on a face from x0 to x1 (metres along it) and y0 to y1. kind 0: a field of scrolls and rosettes, 1: a band of
+ * writing (y 0..1 up it, x in heights of the band), 2: a minaret's lattice of glazed brick, 3: a dome's
+ * great scrolls, 4: no glaze, a vault of plain brick in rings.
+ */
+export const tileUv = (kind, x0, x1, y0, y1) => [[kind * 96 + x0, y0], [kind * 96 + x1, y0], [kind * 96 + x1, y1], [kind * 96 + x0, y1]];
 
 /** Vertex shader: declarations, and the block at the end of main(). */
 export const PIECE_VERT_DECL = /* glsl */`
@@ -222,6 +230,82 @@ vec3 pkCorbel(vec3 c, vec2 q) {
   for (int i = 0; i < 2; i++) o = mix(o, PK_PEN, 0.8 * (1.0 - smoothstep(0.4, 1.2, abs(q.y - (i == 0 ? 0.78 : 0.95)) / fq.y)) * smoothstep(3.0, 7.0, 0.2 / fq.y));
   return o;
 }
+// glazed tile, drawn as a pen and a small brush would: pale scrolls and rosettes left out of the blue, whole at any distance because
+// the pattern doubles its size before it would crowd. p in cells; pl a pixel in cells; x: how much pale, y: how much pen, z: the flower
+vec3 pkScroll(vec2 p, float pl) {
+  float row = floor(p.y);
+  vec2 g = vec2(p.x + 0.5 * mod(row, 2.0), p.y), id = floor(g), f = fract(g) - 0.5;
+  float h = hash(id + 3.0), w = max(0.03, 0.42 * pl);
+  float r = length(f), a = r > 1e-3 ? atan(f.y, f.x) : 0.0, pet = 0.13 + 0.035 * cos(6.0 * a + h * 6.0);
+  float v1 = f.y - 0.36 * sin(6.2832 * g.x + 1.6), v2 = f.y + 0.36 * sin(6.2832 * g.x + 1.6);
+  float vine = max(1.0 - smoothstep(w, w + pl, abs(v1) * 0.45), (1.0 - smoothstep(w, w + pl, abs(v2) * 0.45)) * 0.8) * step(0.17, r) * step(0.16, vnoise(p * 2.3 + 5.0));
+  vec2 lf = abs(f) - vec2(0.36, 0.22);
+  float leaf = 1.0 - smoothstep(0.065, 0.065 + pl, length(vec2(lf.x * 0.8 + lf.y * 0.5, lf.y * 1.5)));
+  float flower = 1.0 - smoothstep(pet, pet + pl, r);
+  float pen = (1.0 - smoothstep(0.6 * pl, 1.3 * pl, abs(r - pet))) + (1.0 - smoothstep(0.05, 0.05 + pl, r));
+  return vec3(max(max(vine, leaf), flower), clamp(pen, 0.0, 1.0), flower);
+}
+// writing: tall uprights that lean and stop at their own heights over a running, looping line, with dots. x in heights of the band
+float pkScript(vec2 q, vec2 fq, float k) {
+  float sp = 0.17 * k, i = floor(q.x / sp), out_ = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    float n = i + float(j), h = hash(vec2(n, 4.0)), h2 = hash(vec2(n, 9.0)), top = h < 0.22 ? 0.42 : 0.56 + 0.32 * h2;
+    float x = (n + 0.5 + 0.3 * (h2 - 0.5)) * sp + 0.10 * k * (q.y - 0.4) * (h - 0.3);
+    out_ = max(out_, (1.0 - smoothstep(0.022 * k, 0.022 * k + fq.x, abs(q.x - x))) * step(0.24, q.y) * step(q.y, top));
+  }
+  float bowl = 0.27 + 0.075 * sin(q.x / sp * 2.1) + 0.05 * sin(q.x / sp * 0.9 + 2.0);
+  out_ = max(out_, (1.0 - smoothstep(0.035, 0.035 + fq.y, abs(q.y - bowl))) * step(0.2, vnoise(vec2(q.x / sp * 0.8, 3.0))));
+  float up = 0.70 + 0.07 * sin(q.x / sp * 1.3 + 1.0);
+  return max(out_, (1.0 - smoothstep(0.022, 0.022 + fq.y, abs(q.y - up))) * step(0.62, vnoise(vec2(q.x / sp * 0.6, 8.0))));
+}
+vec3 pkTile(vec3 c, vec2 r, float un) {
+  float kind = floor((r.x + 4.0) / 96.0);
+  vec2 q = vec2(r.x - kind * 96.0, r.y), fq = max(fwidth(q), vec2(1e-5));
+  float mpp = max(fq.x, fq.y);
+  bool blue = c.b > c.r;
+  vec3 pale = blue ? vec3(0.93, 0.925, 0.86) : vec3(0.985, 0.955, 0.88), deep = blue ? c * vec3(0.30, 0.42, 0.62) : vec3(0.10, 0.22, 0.46);
+  vec3 o = c;
+  if (kind > 0.5 && kind < 1.5) {
+    float k = exp2(clamp(ceil(log2(fq.x * 4.2 / 0.17)), 0.0, 3.0));
+    float in_ = min(q.y, 1.0 - q.y);
+    o = mix(c, pale, 0.94 * pkScript(q, fq, k) * step(0.13, in_));
+    o = mix(o, pale, smoothstep(0.5 * fq.y, -0.5 * fq.y, abs(in_ - 0.075) - max(0.03, 0.4 * fq.y)));
+    o = mix(o, PK_PEN, 0.8 * (1.0 - smoothstep(0.5, 1.3, in_ / fq.y)));
+  } else if (kind > 1.5 && kind < 2.5) {
+    float lv = max(ceil(log2(mpp * 4.5 / 0.62)), 0.0), s = 0.62 * exp2(lv), u = (q.x + q.y * 0.8) / s, v = (q.x - q.y * 0.8) / s, pl = mpp * 1.2 / s;
+    float a = abs(fract(u) - 0.5), b = abs(fract(v) - 0.5), w = max(0.13, 0.5 * pl);
+    float la = 1.0 - smoothstep(w, w + pl, a), lb = 1.0 - smoothstep(w, w + pl, b);
+    o = mix(o, deep, 0.85 * la); o = mix(o, pale, 0.9 * lb);
+    o = mix(o, deep, 0.9 * (1.0 - smoothstep(0.13, 0.13 + pl, length(vec2(fract(u), fract(v)) - 0.5 - 0.5 * step(0.5, vec2(fract(u), fract(v))) + 0.25))));
+  } else if (kind > 3.5) {
+    // brick laid in rings: the pen keeps to stretches of them, a few short uprights between, more where it turns from the sun
+    float lv = max(ceil(log2(fq.y * 6.0 / 0.26)), 0.0), sp = 0.26 * exp2(lv), y = q.y + 0.05 * (vnoise(q * vec2(0.6, 0.3)) - 0.5), i = floor(y / sp + 0.5);
+    float ring = pkLine(y - i * sp, fq.y), bx = q.x / (sp * 2.0) + 0.5 * mod(floor(y / sp), 2.0), up = pkLine((fract(bx) - 0.5) * sp * 2.0, fq.x);
+    float zone = 0.6 * vnoise(q * 0.35 + 3.0) + 0.4 * vnoise(q * 1.1 + 9.0) + 0.22 * (un - 0.5);
+    o = pkWash(o, q * 0.5, mpp, 1.0);
+    o = mix(o, PK_PEN, 0.5 * step(0.52, zone) * max(ring * step(0.25, vnoise(vec2(q.x * 0.9, i * 3.1))), up * 0.8 * step(0.6, zone)));
+  } else {
+    float unit = kind > 2.5 ? 2.6 : 1.5, lv = max(log2(mpp * 11.0 / unit), 0.0), l0 = floor(lv), s = unit * exp2(l0), t = smoothstep(0.55, 0.95, lv - l0);
+    vec3 a = pkScroll(q / s, mpp / s), b = pkScroll(q / (2.0 * s) + 0.37, mpp / (2.0 * s)), m = mix(a, b, t);
+    // under the scrolls the field is not one blue: cartouches of a deeper one
+    float cart = vnoise(q / (s * 2.6) + 4.0);
+    o = mix(o, mix(o, deep, 0.55), smoothstep(-0.6, 0.6, (cart - 0.56) / max(fwidth(cart), 1e-5)));
+    o = mix(o, blue ? pale : c * vec3(0.62, 0.52, 0.42), (kind > 2.5 ? 0.72 : 0.62) * m.x * mix(1.0, 0.62, smoothstep(0.5, 2.0, lv)));
+    o = mix(o, blue ? vec3(0.86, 0.66, 0.30) : deep, 0.4 * m.z * step(0.5, hash(floor(q / s))));
+    o = mix(o, blue ? deep * 0.6 : PK_PEN, 0.75 * m.y * mix(1.0, 0.4, smoothstep(0.5, 2.0, lv)));
+  }
+  // glazed wet over wet: two goes of the wash, and a patch of light where the glaze shines
+  o = pkWash(o, q * 0.35 + kind * 7.0, mpp, 0.9);
+  float shine = vnoise(q * 0.16 + 21.0 + kind);
+  o = mix(o, pale, 0.30 * smoothstep(-0.7, 0.7, (shine - 0.64) / max(fwidth(shine), 1e-5)));
+  if (kind > 1.5) {   // a dome, a shaft: the side away from the sun a second glaze with a crisp edge, and the pen down its outline
+    float turn = un + 0.10 * (vnoise(q * 0.5 + 3.0) - 0.5);
+    o *= mix(vec3(1.0), blue ? vec3(0.74, 0.79, 0.88) : vec3(0.86, 0.79, 0.70), smoothstep(-0.7, 0.7, (turn - 0.42) / max(fwidth(turn), 1e-5)));
+    float face_ = abs(dot(normalize(vHint), normalize(uEye - vWorld))), ff = max(fwidth(face_), 1e-3);
+    o = mix(o, PK_PEN, 0.88 * (1.0 - smoothstep(max(1.2 * ff, 0.05), max(2.2 * ff, 0.05 + ff), face_)));
+  }
+  return o;
+}
 // the courses of a big stone wall in a light pen: whole near its ends and in drifts, lifted off between; p metres along and up it
 vec3 pkAshlar(vec3 c, vec2 p, float seed, float dist) {
   float fx = max(fwidth(p.x), 1e-5), fy = max(fwidth(p.y), 1e-5);
@@ -246,7 +330,7 @@ vec3 pkAshlar(vec3 c, vec2 p, float seed, float dist) {
 export const PIECE_LOOK_MAIN = /* glsl */`
   if (vPart > 0.5 && abs(fn.y) < 0.5) col = pkAshlar(col, vec2(alongW, vHeight), dot(vHint.xz, vec2(3.1, 7.7)), dist);
   bool pkW = abs(vMat - 2.0) < 0.5;
-  if (pkW || (vMat > 14.5 && vMat < 20.5)) {
+  if (pkW || (vMat > 14.5 && vMat < 21.5)) {
     vec3 c = vColor;
     float un = clamp(unlit, 0.0, 1.0) * (1.0 - 0.6 * airP);
     float mppP = max(max(length(dFdx(vWorld)), length(dFdy(vWorld))), 1e-5);
@@ -258,6 +342,7 @@ export const PIECE_LOOK_MAIN = /* glsl */`
     else if (vMat < 16.5) c = pkBrick(c, vRuv, un);
     else if (vMat < 17.5) c = pkCloth(c, vRuv, step(dot(uEye - vWorld, vHint), 0.0));
     else if (vMat < 18.5) c = pkRail(c, vRuv);
+    else if (vMat > 20.5) c = pkTile(c, vRuv, un);
     else if (vMat > 19.5) c = pkCorbel(mix(c, vec3(1.0, 0.955, 0.865), 0.7 * uWall.x), vRuv);
     // light: the wall's three values, a little stronger, and on the side away from the sun slanting strokes over them
     c *= mix(vec3(1.0), vMat > 15.5 && vMat < 16.5 && c.g > c.r * 0.7 ? vec3(0.90, 0.84, 0.75) : vec3(0.84, 0.77, 0.71), un);

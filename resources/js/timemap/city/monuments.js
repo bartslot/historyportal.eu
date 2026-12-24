@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MAT } from './wash-material.js';
 import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
-import { clothUv } from './piece-look.js';
+import { clothUv, tileUv } from './piece-look.js';
 
 // Monuments made of parts. A city's plan says what stands where as a list of parts (plan.json landmarks with
 // build: 'parts'), so a new church, mosque, ziggurat, gate, bridge or town wall is data, not code; the same list
@@ -14,7 +14,10 @@ import { clothUv } from './piece-look.js';
 //   poly     pts [[a,b]..] y0 y1 [win] [merlon]            a block of any convex outline
 //   cyl      a b r [r1] [n] y0 y1 [win] [merlon]           a round or many-sided tower, r1 its top radius
 //   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
+//            [tile: glazed] [courses: a vault of brick laid in rings]
 //   cone     a b r y0 h [n]
+//   pishtaq  a b la lb y0 y1 w h d [c] [vc]   a Persian portal, its front towards -a: a tiled face round a pointed recess d deep, w wide and h high,
+//            a band of writing round the face, the recess closed by rows of little arches (muqarnas), a door at its back
 //   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
 //   arch     a0 b0 a1 b1 y1 w hs [d] [shape] [oc]     a wall with one real opening through it: w wide, springing at hs, d thick
 //   cols     a0 b0 a1 b1 y0 y1 n [r] [beam]                a row of columns under a beam
@@ -22,7 +25,9 @@ import { clothUv } from './piece-look.js';
 //   bridge   a0 b0 a1 b1 w y [spans] [rise] [foot] [parapet] [low] [piles: posts per row, for a timber bridge] [planks: a board's width] [paved: a stone's width, for a road with drawn joints] [leaves: degrees, the middle span is a drawbridge standing open]  arches between piers; low: the deck's height at its ends
 //   gallery  a0 b0 a1 b1 d y0 y1 yt [yt1] [bow] [rise] [rc] [bays] [cloth] [street]  a long roof on posts over a row of stalls, boarded to the waist: floor y0 to y1 along it (bow: higher in between), eaves at yt to yt1
 //   stairs   a b la lb y0 y1 [n]                           rises along a
+//   awning   a b la lb y [turn] [c] [kind: clothUv's]            a trader's roof: a cloth over a ridge on thin poles, its ends hanging
 //   flat     a b la lb y                                   a paved terrace top
+// glazed tile, on a box, a cyl or a dome: tile: true (its own field, a lattice on a cyl; 'scrolls' there: as a dome); frieze: [{y h [c] [kind]}]: bands of writing round a box or a cyl
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
 // win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
 
@@ -99,14 +104,21 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     S.quad(A(0, -h * 0.9, 0.03), A(w.len, -h * 0.9, 0.03), A(w.len, 0, 0.03), A(0, 0, 0.03), w.out, dim(c, 0.72), 0.5, MAT.stone);
     S.ink(A(-d, 0, d), A(w.len + d, 0, d), 'fine'); S.ink(A(-d, h, d), A(w.len + d, h, d), 'fine');
   };
+  /** A tiled band (writing, or `kind`) along a wall. x0: where the writing starts, so it runs on round a tower. */
+  const frieze = (w, f, x0 = 0) => {
+    const A = (s, y) => w.at(s, groundY + y, 0.1);
+    S.quad(A(0, f.y), A(w.len, f.y), A(w.len, f.y + f.h), A(0, f.y + f.h), w.out, f.c ?? '#2c5fa8', 0, MAT.tile, f.kind == null || f.kind === 1 ? tileUv(1, x0 / f.h, (x0 + w.len) / f.h, 0, 1) : tileUv(f.kind, x0, x0 + w.len, 0, f.h));
+    S.ink(A(0, f.y), A(w.len, f.y), 'fine'); S.ink(A(0, f.y + f.h), A(w.len, f.y + f.h), 'fine');
+  };
   const block = (ring, y0, y1, c, o = {}) => {
     const n = ring.length, w0 = foot(y0);
     const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
-    const top = ring.map((p) => P(p[0], p[1], y1)), mat = o.mat ?? stuff(c), plain = mat !== MAT.ashlar || o.marks === false || o.roofless || o.noCorner;
+    const top = ring.map((p) => P(p[0], p[1], y1)), mat = o.mat ?? (o.tile ? MAT.tile : stuff(c)), plain = mat !== MAT.ashlar || o.marks === false || o.roofless || o.noCorner;
     const wins = [].concat(o.win ?? []), out = plain ? 0 : standsOut({ ...o, y0 }, Math.min(o.la ?? 0, o.lb ?? 0) / 2);
     for (let i = 0; i < n; i++) {
       const w = wallFrame(P2(...ring[i]), P2(...ring[(i + 1) % n]), inside);
-      S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, mat);
+      S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, mat, ...(o.tile ? [tileUv(0, 0, w.len, w0, y1)] : []));
+      for (const f of o.frieze ?? []) if (detail || f.h > 1.5) frieze(w, f);
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
       if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), o.pen ?? 'fine');
       if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1, o.hole);
@@ -183,12 +195,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const seam = o.along == null ? null : Math.round((((o.along - turn) % TAU) + TAU) % TAU / (TAU / n)) % n, half = Math.round(n / 2);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, w = wallFrame(P2(...lo[i]), P2(...lo[j]), c0), off = seam == null ? n : (i - seam + n) % n;
-        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, seam != null && (off < n / 6 || off >= n - n / 6) ? 0.55 : 0, stuff(o.c));
+        S.quad(P(lo[i][0], lo[i][1], w0), P(lo[j][0], lo[j][1], w0), P(hi[j][0], hi[j][1], o.y1), P(hi[i][0], hi[i][1], o.y1), w.out, o.c, seam != null && (off < n / 6 || off >= n - n / 6) ? 0.55 : 0, o.tile ? MAT.tile : stuff(o.c), ...(o.tile ? [tileUv(o.tile === 'scrolls' ? 3 : 2, i * w.len, (i + 1) * w.len, w0, o.y1), (p) => { const x = p[0] - c0[0], z = p[2] - c0[1], l = Math.hypot(x, z) || 1; return [x / l, 0, z / l]; }] : []));
+        for (const f of o.frieze ?? []) if (detail || f.h > 1.5) frieze(w, f, i * w.len);
         if (out) corbels(w, o.y0 - out * 1.2, o.y0, -out, 0, dim(o.c, 0.98), Math.max(0.6, w.len / Math.max(1, Math.round(w.len / 0.8))));
         if (crown) { corbels(w, o.y1 - 2.3, o.y1 - 1.2, 0.02, 0.42, o.c, w.len / Math.max(1, Math.round(w.len / 1.2))); S.quad(w.at(-0.1, groundY + o.y1 - 1.2, 0.42), w.at(w.len + 0.1, groundY + o.y1 - 1.2, 0.42), w.at(w.len + 0.1, groundY + o.y1, 0.42), w.at(-0.1, groundY + o.y1, 0.42), w.out, o.c, 0, MAT.ashlar); S.ink(w.at(-0.1, groundY + o.y1 - 1.2, 0.42), w.at(w.len + 0.1, groundY + o.y1 - 1.2, 0.42), 'fine'); }
         if (seam != null && [1, half - 1, half + 1, n - 1].includes(off)) S.ink(P(lo[i][0], lo[i][1], w0), P(hi[i][0], hi[i][1], o.y1), 'corner');
         else if (n <= 8) S.ink(P(lo[i][0], lo[i][1], o.y0), P(hi[i][0], hi[i][1], o.y1), 'fine');
-        S.ink(P(hi[i][0], hi[i][1], o.y1), P(hi[j][0], hi[j][1], o.y1), 'side');
+        S.ink(P(hi[i][0], hi[i][1], o.y1), P(hi[j][0], hi[j][1], o.y1), o.pen ?? 'side');
         if (o.y0 > 0.01) S.ink(P(lo[i][0], lo[i][1], o.y0), P(lo[j][0], lo[j][1], o.y0), 'fine');
         if (o.win && (o.every ? i % o.every === 0 : true)) windows(w, o.win, o.y1);
         if (o.merlon) merlons(wallFrame(P2(...hi[i]), P2(...hi[j]), c0), groundY + o.y1, o.merlon === true ? 'square' : o.merlon, dim(o.c, 1.02), 0.4);
@@ -200,7 +213,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const half = o.half !== undefined, f0 = ((o.turn ?? 0) * Math.PI) / 180, f = half ? ((o.half + 90) * Math.PI) / 180 : f0, to = half ? f + Math.PI : f + TAU, k = half ? Math.ceil(n / 2) : n;
       const rings = pr.map(([r, y]) => circle(o.a, o.b, r, k, f, to).map((p) => P(p[0], p[1], o.y0 + y)));
       const ctr = P(o.a, o.b, o.y0);
-      const N = half ? k : n;
+      const N = half ? k : n, turnOut = (p) => { const x = p[0] - ctr[0], y = Math.max(0, (p[1] - ctr[1]) * (o.r / o.h) * 0.9), z = p[2] - ctr[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
       for (let i = 0; i < m; i++) for (let j = 0; j < N; j++) {
         const q = half ? j + 1 : (j + 1) % n, a = rings[i][j], b = rings[i][q], c = rings[i + 1][q], d = rings[i + 1][j];
         const hint = [(a[0] + b[0]) / 2 - ctr[0], (pr[i][1] + 0.01) * 0.6, (a[2] + b[2]) / 2 - ctr[2]];
@@ -208,7 +221,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         if (clay(col)) {   // look2/roofs: a tiled dome (Florence) is penned tile by tile, as every roof
           const fr = slopeFrame(a, b, [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2, (c[2] + d[2]) / 2]), up = pr[i][1] * 1.2;
           S.fan([a, b, c, d], hint, col, 0, MAT.roof, [a, b, c, d].map((p) => { const t = fr.uv(p); return [t[0] + j * fr.len, t[1] + up]; }));
-        } else S.quad(a, b, c, d, hint, col, 0, MAT.stone);
+        } else if (o.tile) S.quad(a, b, c, d, hint, col, 0, MAT.tile, tileUv(3, (j * 60) / n, ((j + 1) * 60) / n, pr[i][1] + 0.3 * o.r * (i / m), pr[i + 1][1] + 0.3 * o.r * ((i + 1) / m)), turnOut);
+        else if (o.courses) S.quad(a, b, c, d, hint, col, 0, MAT.tile, tileUv(4, (j / n) * TAU * o.r, ((j + 1) / n) * TAU * o.r, (i / m) * 1.4 * o.r, ((i + 1) / m) * 1.4 * o.r), turnOut);   
+        else S.quad(a, b, c, d, hint, col, 0, MAT.stone);
       }
       const ribs = o.ribs ?? (detail ? 8 : 6);
       for (let r = 0; r < ribs; r++) { const j = Math.round((r * N) / ribs) % (half ? N + 1 : n); for (let i = 0; i < m; i++) S.ink(rings[i][j], rings[i + 1][j], o.ribs ? 'corner' : 'fine'); }
@@ -217,13 +232,14 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (let i = 0; i < m; i++) { const hint = [L[i][0][0] - ctr[0], 0.5, L[i][0][2] - ctr[2]]; S.quad(L[i][0], L[i][1], L[i + 1][1], L[i + 1][0], hint, ink3(o.ribc), 0, MAT.stone); for (const e of [0, 1]) S.ink(L[i][e], L[i + 1][e], 'fine'); }
       }
       // the outline of a dome changes with the eye: a pen line up every flank keeps it drawn from any side
-      if (!o.ribs && detail) for (let j = 0; j < N; j++) S.ink(rings[0][j], rings[1][j], 'fine');
+      if (!o.ribs && !o.tile && !o.courses && detail) for (let j = 0; j < N; j++) S.ink(rings[0][j], rings[1][j], 'fine');
       S.loop(rings[0], 'side', !half);
       if (o.finial) { const t = P(o.a, o.b, o.y0 + o.h), u = P(o.a, o.b, o.y0 + o.h + o.finial); S.ink(t, u, 'landmark'); }
     },
     cone(o) {
       const n = o.n ?? 12, lo = circle(o.a, o.b, o.r, n).map((p) => P(p[0], p[1], o.y0)), t = P(o.a, o.b, o.y0 + o.h), c0 = P(o.a, o.b, o.y0);
       for (let i = 0; i < n; i++) { const a = lo[i], b = lo[(i + 1) % n]; const hint = [(a[0] + b[0]) / 2 - c0[0], 0.3 * o.r, (a[2] + b[2]) / 2 - c0[2]];
+        if (o.cloth != null) { const x = o.cloth * 8 + ((i * 1.3) % 6), l = 1.25; S.tri(a, b, t, hint, o.c, 0, MAT.cloth, [[x, 0.98], [x + l, 0.98], [x + l / 2, 0]]); S.ink(a, t, 'fine'); S.ink(a, b, 'fine'); const f = (p) => [p[0], p[1] - 0.32, p[2]]; S.quad(a, b, f(b), f(a), [hint[0], 0, hint[2]], o.c, 0, MAT.cloth, [[x, 1], [x + l, 1], [x + l, 2], [x, 2]]); continue; }
         if (o.r > 2 && (clay(o.c) || slate(o.c))) { const fr = slopeFrame(a, b, t); S.fan([a, b, t], hint, o.c, 0, MAT.roof, [a, b, t].map((p) => { const q = fr.uv(p); return [q[0] + i * fr.len, q[1]]; })); }   // look2/roofs: a tower's cap in tile or slate
         else S.tri(a, b, t, hint, o.c, 0, MAT.stone); S.ink(a, b, 'side'); if (n <= 8 || i % 3 === 0) S.ink(a, t, 'fine'); }
     },
@@ -283,6 +299,65 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           run -= L;
         }
       }
+    },
+    pishtaq(o) {
+      const { a, b, la, lb, y0, y1, w: W, h: H, d } = o, r = W / 2, c = o.c, rise = Math.min(r * 1.73, H * 0.62), hs = H - rise, m = detail ? 8 : 4, front = a - la / 2;
+      const deepC = o.oc ?? '#2c5fa8', cream = '#f6ead0';
+      const jamb = (lb - W) / 2, body = o.bc ?? '#f0d6a8';
+      for (const e of [-1, 1]) make.box({ a, b: b + e * (W / 2 + jamb / 2), la, lb: jamb, y0, y1, c: body, marks: false, open: true, noCorner: true });
+      make.box({ a: front + d + (la - d) / 2 + 0.05, b, la: la - d - 0.1, lb: W, y0, y1, c: body, marks: false, open: true, noCorner: true });
+      S.fan(rect(a, b, la, lb).map((p) => P(p[0], p[1], y1)), UP, dim(body, 1.03), 0, MAT.stone);
+      S.loop(rect(a, b, la, lb).map((p) => P(p[0], p[1], y1)), 'side');
+      const out = [-fa[0], 0, -fa[1]], F = (u, y, l = 0.08) => P(front - l, b + u, y);   // u: metres right of its middle, as one looks at it from +a: the drawing is the same both ways
+      const face = (u0, u1, v0, v1, col, kind, uv, l) => S.quad(F(u0, v0, l), F(u1, v0, l), F(u1, v1, l), F(u0, v1, l), out, col, 0, MAT.tile, uv ?? tileUv(kind, u0 + 40, u1 + 40, v0, v1));
+      // the pointed line of the opening, left foot to right foot: [u, y]
+      const line = [];
+      for (let i = 0; i <= m; i++) { const t = (i / m) * (Math.PI / 3); line.push([r - 2 * r * Math.cos(t), hs + (Math.sin(t) / Math.sin(Math.PI / 3)) * rise]); }
+      for (let i = m - 1; i >= 0; i--) line.push([-line[i][0], line[i][1]]);
+      const bw = Math.max(1.6, Math.min(3, lb * 0.075)), edge = lb / 2, in0 = edge - bw, thin = 0.5, in1 = in0 - thin, top = y1 - bw - 0.6, w0 = foot(y0);
+      // the field between the frame and the opening
+      face(-in1, -r, w0, hs, c, 0); face(r, in1, w0, hs, c, 0);
+      for (let i = 0; i + 1 < line.length; i++) { const [u0, v0] = line[i], [u1, v1] = line[i + 1]; S.quad(F(u0, v0), F(u1, v1), F(u1, top), F(u0, top), out, c, 0, MAT.tile, [[u0 + 40, v0], [u1 + 40, v1], [u1 + 40, top], [u0 + 40, top]]); }
+      for (const e of [-1, 1]) if (in1 > r) face(Math.min(e * r, e * in1), Math.max(e * r, e * in1), hs, top, c, 0);
+      // a pale fillet, the band of writing round it, a pale edge
+      for (const e of [-1, 1]) {
+        const [p, q] = e < 0 ? [-in0, -in1] : [in1, in0]; face(p, q, w0, top + thin, cream, 0, null, 0.1);
+        const [s, t] = e < 0 ? [-edge, -in0] : [in0, edge], n = (y1 - w0) / bw;
+        S.quad(F(s, w0), F(t, w0), F(t, y1), F(s, y1), out, deepC, 0, MAT.tile, [[96, 0], [96, 1], [96 + n, 1], [96 + n, 0]]);
+        for (const u of [e * in0, e * in1, e * edge]) S.ink(F(u, y0, 0.12), F(u, u === e * edge ? y1 : top, 0.12), u === e * edge ? 'corner' : 'fine');
+      }
+      face(-in0, in0, top, top + thin, cream, 0, null, 0.1);
+      face(-in0, in0, y1 - bw - 0.1, y1, deepC, 1, tileUv(1, 0, (2 * in0) / bw, 0, 1));
+      S.ink(F(-in0, y1 - bw - 0.1, 0.12), F(in0, y1 - bw - 0.1, 0.12), 'fine'); S.ink(F(-in1, top, 0.12), F(in1, top, 0.12), 'fine');
+      // round the opening a rope of turquoise, its two edges in pen
+      const rw = Math.max(0.35, W * 0.045), rope = [[-r, w0], ...line, [r, w0]], outer = rope.map(([u, v], i) => { const t = i / (rope.length - 1), k = Math.abs(u) / r; return [u * (1 + rw / r), v + (i === 0 || i === rope.length - 1 ? 0 : rw * (1.25 - k * 0.9)) + 0 * t]; });
+      for (let i = 0; i + 1 < rope.length; i++) { S.quad(F(...rope[i], 0.16), F(...rope[i + 1], 0.16), F(...outer[i + 1], 0.16), F(...outer[i], 0.16), out, o.rope ?? '#7ec8d2', 0, MAT.stone); S.ink(F(...rope[i], 0.2), F(...rope[i + 1], 0.2), 'side'); S.ink(F(...outer[i], 0.2), F(...outer[i + 1], 0.2), 'fine'); }
+      // the recess: half an oval on the ground, closed by the vault. Q: height, and how far round from the left jamb (0..1)
+      const k = detail ? 8 : 4, half = (y) => { if (y <= hs) return r; const s = Math.min(1, (y - hs) / rise) * Math.sin(Math.PI / 3); return Math.max(0, r * (2 * Math.sqrt(Math.max(0, 1 - s * s)) - 1)); };
+      const Q = (y, t) => { const R = half(y), g = t * Math.PI; return P(front + 0.02 + d * (R / r) * Math.sin(g), b - R * Math.cos(g), y); };
+      const hint = (t) => { const g = t * Math.PI, x = -Math.sin(g), z = Math.cos(g); return [fa[0] * x + fb[0] * z, 0, fa[1] * x + fb[1] * z]; };
+      const tiers = [w0, hs * 0.52, hs * 0.60, hs], vault = detail ? 6 : 3;
+      for (let i = 1; i <= vault; i++) tiers.push(hs + rise * Math.sin((i / vault) * Math.PI / 2) * 0.999);
+      for (let i = 0; i + 1 < tiers.length; i++) {
+        const v0 = tiers[i], v1 = tiers[i + 1], up = i >= 3, wide = Math.PI * r * 0.8 / k;
+        for (let j = 0; j < k; j++) {
+          const t0 = j / k, t1 = (j + 1) / k, col = up ? ((i + j) % 2 ? o.vc ?? '#5f9ed0' : deepC) : i === 1 ? deepC : c, sh = up ? 0.35 + 0.35 * ((i - 3) / vault) : 0.42;
+          S.quad(Q(v0, t0), Q(v0, t1), Q(v1, t1), Q(v1, t0), hint((t0 + t1) / 2), col, sh, MAT.tile, i === 1 ? tileUv(1, (j * wide) / (v1 - v0), ((j + 1) * wide) / (v1 - v0), 0, 1) : tileUv(0, j * wide, (j + 1) * wide, v0, v1));
+          if (up) {   // each tier a row of little pointed arches
+            const mid = (y, t) => Q(y, t), pk = v0 + (v1 - v0) * 0.85;
+            S.ink(mid(v0, t0), mid(pk, (t0 + t1) / 2), 'fine'); S.ink(mid(pk, (t0 + t1) / 2), mid(v0, t1), 'fine');
+          } else if (j) S.ink(Q(v0, t0), Q(v1, t0), 'fine');
+          S.ink(Q(v0, t0), Q(v0, t1), i === 3 ? 'side' : 'fine');
+        }
+      }
+      if (y0 < 0.01) S.quad(F(-r, 0.4, 0), F(r, 0.4, 0), P(front + d, b + r, 0.4), P(front + d, b - r, 0.4), UP, cream, 0.4, MAT.stone);   // its floor, or the yards' grass grew in it
+      // the door at the back
+      const dw = Math.min(3.2, r * 0.5), dh = Math.min(hs * 0.46, dw * 1.9), D = (u, y, l) => P(front + d * 0.985 - l, b + u, y), dl = [];
+      for (const [u, v] of line) dl.push([(u / r) * dw * 0.62, v <= hs ? dh * 0.6 : dh * 0.6 + ((v - hs) / rise) * dh * 0.4]);
+      const dr = [[-dw * 0.62, y0], ...dl, [dw * 0.62, y0]];
+      S.fan([[0, y0], ...dr.map(([u, v]) => [u * 1.35, v * 1.12])].map(([u, v]) => D(u, v, 0.25)), out, cream, 0.3, MAT.stone);
+      S.fan([[0, y0], ...dr].map(([u, v]) => D(u, v, 0.4)), out, '#6b4a34', 0.4, MAT.opening);
+      S.loop(dr.map(([u, v]) => D(u, v, 0.45)), 'fine', false);
     },
     arch(o) {
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, h = (o.d ?? 2) / 2, r = o.w / 2, m = 10, w0 = foot(0);
@@ -478,6 +553,18 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
     },
     flat(o) { S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, MAT.stone); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
+    awning(o) {
+      const R = rect(o.a, o.b, o.la, o.lb, o.turn), y = o.y, up = o.rise ?? 0.55, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], m0 = mid(R[0], R[3]), m1 = mid(R[1], R[2]);
+      const t = P(m0[0], m0[1], y + up), u = P(m1[0], m1[1], y + up);
+      for (const [p, q, sg] of [[R[0], R[1], -1], [R[3], R[2], 1]]) {
+        const e0 = P(p[0], p[1], y), e1 = P(q[0], q[1], y), a0 = P2(p[0], p[1]), c0 = P2(o.a, o.b), w = wallFrame(a0, P2(q[0], q[1]), c0), uv = clothUv(o.la, 1, 0, o.kind ?? 0), ed = clothUv(o.la, 1, 1, o.kind ?? 0);
+        S.quad(t, u, e1, e0, UP, o.c, 0, MAT.cloth, uv);
+        S.quad(e0, e1, P(q[0], q[1], y - 0.34), P(p[0], p[1], y - 0.34), w.out, o.c, 0, MAT.cloth, ed);
+        S.ink(e0, t, 'fine'); S.ink(e1, u, 'fine');
+        for (const [v, x] of [[p, 0.12], [q, w.len - 0.12]]) { const h = 0.045; S.quad(w.at(x - h, S.y0), w.at(x + h, S.y0), w.at(x + h, groundY + y), w.at(x - h, groundY + y), w.out, '#8a6040', 0, MAT.timber); S.ink(w.at(x, groundY), w.at(x, groundY + y), 'fine'); }
+      }
+      S.ink(t, u, 'side');
+    },
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
     iwan(o) {

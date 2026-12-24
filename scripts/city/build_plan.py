@@ -752,7 +752,7 @@ def main():
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=pr.get('at') or proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
                            polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}), **({'open': True} if pr.get('open') else {}),
-                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c', 'houses') if pr.get(k) is not None and pr.get('build') != 'near'})
+                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c', 'houses', 'wet') if pr.get(k) is not None and pr.get('build') != 'near'})
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         # (rome_circus.py) the open ground: {look: 'paved' | 'garden', name, geometry}; clear, dense: far-roofs.js; circus, palaces: circus.js
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
