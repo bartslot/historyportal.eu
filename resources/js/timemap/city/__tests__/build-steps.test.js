@@ -70,9 +70,18 @@ describe('the town built in steps (step 15)', () => {
     // no time at all: nothing built, the ring stays as it was (empty) and the far houses draw on
     expect(b.userData.updateNear({ ...view, budget: -1 })).toBe(false);
     expect(b.userData.stats().nearHouses).toBe(0);
-    // built ahead (prepareNear), then filled at once
+    // built ahead (prepareNear), then its lines and fittings one frame, and filled in the next
     expect(b.userData.prepareNear(view)).toBe(true);
+    expect(b.userData.updateNear({ ...view, budget: -1 })).toBe(false);
+    expect(b.userData.nearPending).toBe(true);
     expect(b.userData.updateNear({ ...view, budget: -1 })).toBe(true);
+    expect(b.userData.nearPending).toBe(false);
     expect(digest(b)).toBe(digest(a));
+  });
+  it('a ring that changes every frame (a quick flight) still fills, one frame late', () => {
+    const b = buildStreetScene(data, ground), at = (x) => ({ eye: [x, 10], forward: [1, 0], ahead: 20, budget: -1 });
+    for (const x of [20, 60, 100]) b.userData.prepareNear(at(x));
+    expect(b.userData.updateNear(at(20))).toBe(false);
+    expect(b.userData.updateNear(at(60))).toBe(true);
   });
 });

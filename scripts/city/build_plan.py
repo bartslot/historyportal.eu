@@ -554,6 +554,11 @@ def build(fc, proj, seed, paved=True):
         # where a house, a wall or a garden stands along it; a line that ran on into the open read as a loose end
         stands = unary_union([houses, lm, gd]).difference(sq)
         paint = street.union(street.buffer(4, join_style=1).buffer(-4, join_style=1).difference(unary_union([houses.buffer(0.3), lm.buffer(0.3), gd, kp, sq]))).buffer(0).simplify(0.1)
+        # and so is a corner between houses that no yard or garden took: it lay in the yards' large flagstones beside the street's own
+        # small stones, out of focus from close by (Venice's wharf, Florence's river front; 12-24)
+        taken = unary_union([houses.buffer(0.3), lm.buffer(0.3), gd, kp, sq, yards, yard_gardens] + ([sea_g.buffer(0.5)] if sea_g is not None else []))
+        nook = street.buffer(9, join_style=1).difference(taken).difference(street).buffer(-0.5, join_style=2).buffer(0.55, join_style=2).difference(taken)
+        paint = unary_union([paint] + [g for g in cg.polys(nook).geoms if g.area < 260 and g.distance(street) < 0.2]).buffer(0.05).buffer(-0.05).simplify(0.1)
         carriage = unary_union([carriage, paint.difference(street.buffer(0.05)).buffer(1.2).intersection(paint)]).buffer(0)
         sidewalk = paint.difference(carriage.buffer(0.01)).difference(sq).buffer(0).simplify(0.05)
         street_ink = paint.boundary.intersection(stands.buffer(2.2))

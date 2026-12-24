@@ -17,7 +17,7 @@ import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
-import { createHorizonHills, createClouds, createFarPlain } from './city/horizon.js';
+import { createHorizonHills, createClouds, createFarPlain, plainDepth } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
@@ -944,7 +944,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           hu.uBearing.value = bearing;
           hu.uTanHalf.value.set(tanHalf * (w / h), tanHalf);    // the map's vertical field of view (36.87 degrees unless a view narrows it)
           hu.uShow.value = Math.max(smoothstep(16, 17.5, zoom), smoothstep(1.24, 1.3, pitch) * smoothstep(15.7, 16.1, zoom));   // look6: whole in a wide view that looks along the land too (the Circus, zoom 16.25 at 75.5 degrees)
-          if (part.name === 'far-plain') { hu.uShow.value *= smoothstep(130, 200, centreM * Math.cos(pitch)); part.visible = st.data.city === 'rome' && hu.uShow.value > 0.01; }
+          if (part.name === 'far-plain') { const up = centreM * Math.cos(pitch); hu.uDeep.value = plainDepth(up); hu.uShow.value *= smoothstep(130, 200, up); part.visible = st.data.city === 'rome' && hu.uShow.value > 0.01; }
         }
         horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 15.7;
         // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.

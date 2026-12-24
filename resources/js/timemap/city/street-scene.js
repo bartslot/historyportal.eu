@@ -138,6 +138,21 @@ export function hallParts(polygon, local, SHRINK = 0.56) {
   return [{ polygon: inner, shared: [], core: true, lift: Math.max(1, Math.ceil(rise / 3.2)) }, ...wings].map((p) => ({ ...p, lift: p.lift ?? Math.max(1, Math.ceil(rise / 3.2)) }));
 }
 
+/** A house's vertex values as the graphics card gets them, in whole numbers. */
+const packedOf = (h) => {
+  const c = h.triangles * 3, normal = new Int8Array(c * 3), color = new Uint8Array(c * 3), shade = new Uint8Array(c), mat = new Uint8Array(c), ruv = new Int16Array(c * 2);
+  for (let i = 0; i < c * 3; i++) {
+    normal[i] = Math.round(h.normals[i] * 127);
+    color[i] = Math.round(clamp01(h.colors[i]) * 255);
+  }
+  for (let i = 0; i < c; i++) {
+    shade[i] = Math.round(clamp01(h.shades[i]) * 255);
+    mat[i] = h.mats[i];
+  }
+  for (let i = 0; i < c * 2; i++) ruv[i] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i] * RUV_Q)));
+  return { normal, color, shade, mat, ruv };
+};
+
 export function packHouses(houses, ids = null) {
   let n = 0;
   for (const h of houses) n += h.triangles * 3;
@@ -146,20 +161,15 @@ export function packHouses(houses, ids = null) {
   const hid = ids ? new Uint16Array(n) : null;
   let v = 0;
   houses.forEach((h, k) => {
-    const c = h.triangles * 3;
+    const c = h.triangles * 3, q = h.packed ?? packedOf(h);
     position.set(h.positions, v * 3);
     height.set(h.heights, v);
-    for (let i = 0; i < c * 3; i++) {
-      normal[v * 3 + i] = Math.round(h.normals[i] * 127);
-      color[v * 3 + i] = Math.round(clamp01(h.colors[i]) * 255);
-    }
-    for (let i = 0; i < c; i++) {
-      shade[v + i] = Math.round(clamp01(h.shades[i]) * 255);
-      mat[v + i] = h.mats[i];
-      ruv[(v + i) * 2] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i * 2] * RUV_Q)));
-      ruv[(v + i) * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i * 2 + 1] * RUV_Q)));
-      if (hid) hid[v + i] = ids[k];
-    }
+    normal.set(q.normal, v * 3);
+    color.set(q.color, v * 3);
+    shade.set(q.shade, v);
+    mat.set(q.mat, v);
+    ruv.set(q.ruv, v * 2);
+    if (hid) hid.fill(ids[k], v, v + c);
     v += c;
   });
   const g = new THREE.BufferGeometry();
@@ -203,6 +213,9 @@ const joined = (list) => {
     g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
   }
   g.userData.triangles = list.reduce((n, t) => n + t.userData.triangles, 0);
+  // three.js wants a sphere to sort by, and measured every corner of the whole edge of the town for it in the frame it first
+  // showed (20 ms, at zoom 17.2 on the way into Rome): the tiles have theirs
+  if (list.every((t) => t.boundingSphere)) g.boundingSphere = list.reduce((s, t) => s.union(t.boundingSphere), list[0].boundingSphere.clone());
   return g;
 };
 
@@ -223,11 +236,12 @@ const inkOf = (houses) => {
 
 /**
  * A near house as it is kept, and handed over by the worker that builds it (town-worker.js): its pen lines as inkOf writes them
- * and its fittings as flat arrays, instead of some hundreds of little arrays a house.
+ * and its fittings as flat arrays, instead of some hundreds of little arrays a house, and its vertices ready packed: packing a
+ * whole ring as it came into view took 25 ms of one frame.
  */
 export function slimHouse(h) {
-  const { positions, normals, colors, heights, shades, mats, ruvs, triangles, windows, shutters, landmark } = h;
-  return { positions, normals, colors, heights, shades, mats, ruvs, triangles, windows, shutters, landmark, balcony: h.features.includes('balcony'),
+  const { positions, heights, triangles, windows, shutters, landmark } = h;
+  return { positions, heights, packed: packedOf(h), triangles, windows, shutters, landmark, balcony: h.features.includes('balcony'),
     sides: h.sides ? Float64Array.from(h.sides) : null, segs: inkOf([h]), pieces: Object.fromEntries(Object.entries(h.pieces).map(([k, l]) => [k, Float64Array.from(l)])) };
 }
 
@@ -611,11 +625,16 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
     if (ringFar && !showRing && ringOn > RING_MERGE) {
-      if (!ringAll && ringTiles.length) {
-        ringAll = new THREE.Mesh(joined(ringTiles.map((t) => t.geometry)), nearMaterial);
-        ringAll.frustumCulled = false;
-        ringAll.name = 'far-roofs-all';
-        group.add(ringAll);
+      if (!ringAll && !ringJoining && ringTiles.length) {
+        // (put together between two frames, never in one: on the way down into Rome it held the picture for a moment; the tiles
+        // draw on until then)
+        ringJoining = setTimeout(() => {
+          ringAll = new THREE.Mesh(joined(ringTiles.map((t) => t.geometry)), nearMaterial);
+          ringAll.frustumCulled = false;
+          ringAll.visible = false;
+          ringAll.name = 'far-roofs-all';
+          group.add(ringAll);
+        }, 0);
       }
       if (ringAll) {
         // only the tiles in view of the one mesh: its blocks lie in the tiles' order, so an index over their stretches does it
@@ -731,7 +750,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // ---- beyond the plan: roofs to the horizon (far-roofs.js), where the ground is known -----------------------
   let ringTriangles = 0;
   const ringTiles = [];
-  let ringBlocks = [], ringAll = null;
+  let ringBlocks = [], ringAll = null, ringJoining = 0;
   const addRing = (key, blocks, g) => {
     ringTriangles += g.userData.triangles;
     g.userData.blocks = blocks;
@@ -987,7 +1006,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return true;
   };
   const cache = new Map();   // "index:eaves" -> built house
-  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null };
+  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null, ahead: null };
   const clearNear = () => {
     if (near.mesh) { group.remove(near.mesh); near.mesh.geometry.dispose(); near.mesh = null; }
     if (near.ink) { group.remove(near.ink); near.ink.geometry.dispose(); near.ink.material.dispose(); near.ink = null; }
@@ -1084,7 +1103,19 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         if (performance.now() > until) { houseCullFor({ eye, forward }); group.userData.nearPending = true; return false; }
         nearHouse(i, eaves);
       }
+      // its fittings and pen lines a frame before it shows: with the rest of the refill they made one long frame
+      // (one frame, no more: in a quick flight the ring is another one every frame, and is then filled as it is)
+      const key = ring.map(([i, eaves]) => `${i}:${eaves ? 1 : 0}`).join();
+      if (near.ahead && near.ahead.key !== key) near.ahead = { stale: true };
+      if (!near.ahead) {
+        near.ahead = { key, ...facingOf(ring.map(([i, eaves]) => nearHouse(i, eaves))) };
+        houseCullFor({ eye, forward });
+        group.userData.nearPending = true;
+        return false;
+      }
     }
+    const facing = near.ahead?.key ? near.ahead : null;
+    near.ahead = null;
     group.userData.nearPending = false;
     clearNear();
     near.focus = f;
@@ -1104,6 +1135,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     fillFarShrubs({ eye, forward });
     if (!houses.length) return true;
     const g = packHouses(houses);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(f[0], uniforms.uEye.value.y, f[1]), NEAR_RADIUS * 2);   // (to sort by: never culled; see joined)
     near.triangles = g.userData.triangles;
     near.mesh = new THREE.Mesh(g, nearMaterial);
     near.mesh.frustumCulled = false;
@@ -1113,15 +1145,18 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     near.ink = createInkMesh([], uniforms);
     near.ink.name = 'ink-near';
     group.add(near.ink);
-    fillFacing();
+    fillFacing(budget < Infinity ? facing : null);
     return true;
   };
   // step 13: the ring's fittings, eave units and ink that face the eye (facingParts), again each time it moves FACE_STEP
-  function fillFacing() {
+  function facingOf(list) {
     const e = uniforms.uEye.value, eye = [e.x, e.y, e.z];
+    const parts = list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
+    return { eye, parts, segs: inkOf(parts) };
+  }
+  function fillFacing(made = null) {
+    const { eye, parts, segs } = made ?? facingOf(near.list);
     near.faceEye = eye;
-    const parts = near.list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
-    const segs = inkOf(parts);
     near.edges = segs.length / 7;
     if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }
     for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []));
@@ -1261,6 +1296,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
     }),
     dispose() {
+      clearTimeout(ringJoining);
       clearNear();
       for (const p of [...Object.values(pools), ...Object.values(farPools)]) p.dispose();
       for (const t of Object.values(treePools)) t.dispose();

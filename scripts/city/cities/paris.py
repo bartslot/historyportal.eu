@@ -174,7 +174,7 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-C.eye(C.m(2.34757, 48.8588), 21.3, 192, pitch=73.5, fov=58, name='hero')   # 18.5 m over the street here, which lies 2.8 m higher than where the eye looks; just over the eaves of the Rue Saint-Denis, down its fronts to the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle behind
+C.eye(C.m(2.347481, 48.858418), 40, 192, pitch=70, fov=54, name='hero')   # over the roofs of the Rue Saint-Denis, high enough that the gate of the Chatelet, the bridge, the river and the palace on the island all show behind them (12-24: from half as high the front roofs hid them)
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)

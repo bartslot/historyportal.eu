@@ -141,7 +141,7 @@ for k, (f, m, off, turn) in enumerate(((16, 'gondola', 3, 0), (24, 'gondola', 2.
     q, n = east.interpolate(f), east.interpolate(f + 1)
     b = math.atan2(n.x - q.x, n.y - q.y)
     C.ships.append(dict(model=m, at=C.ll((q.x + math.cos(b) * off, q.y - math.sin(b) * off)), bearing=round((math.degrees(b) + turn) % 360, 1)))
-C.eye(C.m(12.33542, 45.43728), 11, 41, pitch=79, fov=52, name='hero')   # along the shops of the east wharf, to the open bridge
+C.eye(C.m(12.335258, 45.437269), 13.1, 50, pitch=80, fov=56, name='hero')   # from the edge of the water along the shops of the east wharf, to the open bridge; the bell tower whole in the frame
 C.view(C.m(12.33604, 45.43848), rm, zoom=19.6, pitch=77.5, name='canal')
 C.view(C.m(12.33950, 45.43345), None, bearing=5, zoom=18.4, pitch=68, name='sanmarco')
 C.view(C.m(12.33800, 45.43560), None, bearing=150, zoom=16.2, pitch=60)

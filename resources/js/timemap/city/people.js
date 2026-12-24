@@ -375,8 +375,12 @@ export async function addPeople(group, city, levelAt = () => 0) {
   const rnd = seeded([...city].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) | 0);
   const looks = looksOf(city, rnd, LOOKS, index.parts, index.slots);
   if (!looks.length) return null;
+  // (between two frames, not at the end of whichever one the bodies came in)
+  const breath = () => new Promise((r) => setTimeout(r, 0));
+  await breath();
   const feet = new Map(group.userData.grounds().lots.map((l) => [l.id, l.y]));
   const people = peopleOf(walks, looks, rnd, (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks);
+  await breath();
 
   const dyes = new Uint8Array(9 * looks.length * 4), c = new THREE.Color();
   looks.forEach((l, i) => {

@@ -114,6 +114,18 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     S.quad(A(0, f.y), A(w.len, f.y), A(w.len, f.y + f.h), A(0, f.y + f.h), w.out, f.c ?? '#2c5fa8', 0, MAT.tile, f.kind == null || f.kind === 1 ? tileUv(1, x0 / f.h, (x0 + w.len) / f.h, 0, 1) : tileUv(f.kind, x0, x0 + w.len, 0, f.h));
     S.ink(A(0, f.y), A(w.len, f.y), 'fine'); S.ink(A(0, f.y + f.h), A(w.len, f.y + f.h), 'fine');
   };
+  /** The slabs of a stone floor (four corners, level): rows across its short side, the joints of each row out of step with the last. */
+  const slabs = (q) => {
+    const dist = (p, r) => Math.hypot(r[0] - p[0], r[2] - p[2]), [a, b, d, e] = dist(q[0], q[1]) >= dist(q[1], q[2]) ? q : [q[1], q[2], q[3], q[0]];
+    const long = dist(a, b), wide = dist(b, d);
+    if (wide < 2 || long * wide > 900) return;
+    const rows = Math.min(8, Math.max(2, Math.round(wide / 1.5))), cols = Math.min(14, Math.max(2, Math.round(long / 2.4)));
+    const at = (u, v) => [0, 1, 2].map((i) => (a[i] + (b[i] - a[i]) * u) * (1 - v) + (e[i] + (d[i] - e[i]) * u) * v + (i === 1 ? 0.02 : 0));
+    for (let r = 0; r < rows; r++) {
+      if (r) S.ink(at(0, r / rows), at(1, r / rows), 'fine');
+      for (let k = 1; k < cols; k++) { const u = (k + (r % 2 ? 0.28 : -0.2)) / cols; S.ink(at(u, r / rows), at(u, (r + 1) / rows), 'fine'); }
+    }
+  };
   const block = (ring, y0, y1, c, o = {}) => {
     const n = ring.length, w0 = foot(y0);
     const ctr = ring.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]), inside = P2(...ctr);
@@ -140,7 +152,12 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     }
     if (!o.open && mat === MAT.timber && n === 4) S.quad(...top, UP, dim(c, 1.05), 0, mat);
     else if (!o.open && planted(o.c)) S.fan(top, UP, o.c, 0, MAT.garden, ring.map((p) => [300 + p[0] - ctr[0], 300 + p[1] - ctr[1]]));
-    else if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
+    else if (!o.open) {
+      // a bare stone top (a platform, an arch, a statue's base): a tone under the walls' own, and its slabs in fine pen
+      const bare = !o.rc && (o.roof ?? 'flat') === 'flat' && mat === MAT.ashlar;
+      S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, bare ? 0.9 : 1.03), 0, MAT.stone);
+      if (bare && detail && n === 4) slabs(top);
+    }
   };
   const rect = (a, b, la, lb, turn = 0, grow = 0) => {
     const t = (turn * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);

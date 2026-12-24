@@ -89,6 +89,7 @@ export function createPiecePool(geometry, material, name, capacity = 256) {
     mesh.frustumCulled = false;
     mesh.name = name;
     mesh.count = 0;
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);   // to sort by; never culled: three.js would go by every placement for it
     holder.add(mesh);
   };
   make(capacity);
@@ -110,6 +111,7 @@ export function createPiecePool(geometry, material, name, capacity = 256) {
           c[i * 3] = l[k + 16]; c[i * 3 + 1] = l[k + 17]; c[i * 3 + 2] = l[k + 18];
         }
       }
+      if (n) mesh.boundingSphere.center.set(m[12], m[13], m[14]);
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;

@@ -360,7 +360,7 @@ def monuments(ll):
     add('Stores of Vespasian (Horrea Vespasiani)', (704, 1321), 110.5, P, 13, 0.6)
 
     # ---- the square itself: the emperor's horse (Herodian saw a great bronze of Severus in the Forum; where is ours) -------------
-    add('Horse of Septimius Severus', (238, 1004), 128.0, rider(0, 0, 3.0, 1.7, BRONZE), 11, 0.5)
+    add('Horse of Septimius Severus', (238, 1004), 218.0, rider(0, 0, 3.0, 1.7, BRONZE), 11, 0.5)
 
     # ---- the Capitoline ------------------------------------------------------------------------------------------------
     o, B = (-345.0, 1030.0), 154.0

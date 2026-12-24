@@ -361,6 +361,7 @@ uniform float uHorizon;
 uniform float uBearing;
 uniform vec2 uTanHalf;
 uniform float uShow;
+uniform float uDeep;     // the row of fields at which the town begins (plainDepth)
 uniform vec3 uNear;
 uniform vec3 uFoot;
 uniform vec3 uInk;
@@ -392,9 +393,13 @@ void main() {
   c = mix(c, uInk, 0.30 * hedge * smoothstep(0.3, 2.0, el));
   float air = 1.0 - smoothstep(0.0, 3.4, el);                                    // the air over the plain, to the hills' foot
   c = mix(c, mix(uNear, uFoot, 0.55), 0.10 + 0.72 * air);
-  gl_FragColor = vec4(c, uShow * smoothstep(-0.05, 0.02, el) * smoothstep(-0.03, 0.03, 10.4 + 1.8 * r2 - lie));
+  gl_FragColor = vec4(c, uShow * smoothstep(-0.05, 0.02, el) * smoothstep(-0.03, 0.03, uDeep - 0.9 * r2 - lie));
   #include <colorspace_fragment>
 }`;
+
+/** How far down the picture the fields may come, in rows, for an eye `height` metres up: to TOWN_M from it and no nearer, or they lie over the town. */
+const TOWN_M = 3600;
+export const plainDepth = (height) => Math.log(Math.max(0.12, (Math.atan(height / TOWN_M) * 180) / Math.PI) / 0.12) / 0.34;
 
 /** The country under the hills for a view from high up: uShow 0 leaves it out. One draw call, two triangles. */
 export function createFarPlain() {
@@ -402,7 +407,7 @@ export function createFarPlain() {
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const uniforms = {
-    uHorizon: { value: 0 }, uBearing: { value: 0 }, uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uShow: { value: 0 },
+    uHorizon: { value: 0 }, uBearing: { value: 0 }, uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uShow: { value: 0 }, uDeep: { value: 10 },
     uNear: { value: new THREE.Color(HILL_NEAR) }, uFoot: { value: new THREE.Color(SKY_HORIZON) }, uInk: { value: new THREE.Color(INK) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: PLAIN_FRAG, transparent: true, depthTest: false, depthWrite: false }));
