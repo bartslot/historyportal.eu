@@ -103,7 +103,7 @@ isle = max((p for p in polys(C.frame.difference(C.sea)) if p.distance(Point(F)) 
 C.street([h0, h1], 'main', 25)
 for s in (-1, 1):
     C.wall_line(f'Causeway parapet {(s + 3) // 2}', LineString([h0, h1]).parallel_offset(14, 'left' if s < 0 else 'right'), 3, 2, None, None, seg=260, c=PALE)
-# "a few seamen live near the tower" (Strabo 17.1.6): low houses along the shore of the island, their boats on the beach
+# "a few seamen live near the tower" (Strabo 17.1.6); how many houses, and where, is a guess: low houses along the shore of the island, their boats on the beach
 V = lambda x, y: (F[0] + x, F[1] + y)
 shore = [h1, V(-390, -560), V(-322, -480), V(-262, -372), V(-212, -262), V(-160, -176), V(-96, -112)]
 C.street(shore, 'street', 7)
@@ -119,7 +119,7 @@ C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
 C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
 C.ships += [dict(model='river-boat', at=C.ll(V(x, y)), bearing=b, size=z, rig=r, dry=True) for x, y, b, z, r in ((-250, -388, 64, [0.85] * 3, 'bare'), (-247, -371, 84, [0.7] * 3, 'bare'), (-236, -350, 70, [0.8] * 3, 'bare'), (-218, -298, 52, [0.62] * 3, 'bare'), (-199, -260, 78, [0.7] * 3, 'bare'))]
-C.eye(V(-279, -437), 9.5, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
+C.eye(V(-268, -418), 9.5, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)

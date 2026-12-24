@@ -280,8 +280,8 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8826911,
-     31.2102362
+     29.8828907,
+     31.2103628
     ],
     "zoom": 19.79,
     "pitch": 79.5,
@@ -3636,8 +3636,8 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.8826911,
-     31.2102362
+     29.8828907,
+     31.2103628
     ],
     "zoom": 19.79,
     "pitch": 79.5,
@@ -3712,6 +3712,36 @@
     {
      "model": "river-boat",
      "at": [
+      29.8827944,
+      31.210241
+     ],
+     "bearing": 64,
+     "size": [
+      0.85,
+      0.85,
+      0.85
+     ],
+     "rig": "bare",
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      29.882826,
+      31.2103948
+     ],
+     "bearing": 84,
+     "size": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rig": "bare",
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
       29.8829415,
       31.2105847
      ],
@@ -3756,7 +3786,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.6
+   "level": 2.2
   },
   {
    "id": "babylon",
