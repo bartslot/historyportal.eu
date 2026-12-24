@@ -305,7 +305,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BHFvajju.js",
+    "file": "assets/app-CrU5T62b.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -376,7 +376,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-4ci5mknj.js",
+    "file": "assets/index-fVr9ELAb.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -426,7 +426,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-DFN934_p.js",
+    "file": "assets/cutout-dialog-B5b-iNJe.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -477,7 +477,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-9pMgOiE1.js",
+    "file": "assets/lesson-map-DHSGrpUh.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -491,7 +491,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-BnBy3Eut.js",
+    "file": "assets/lesson-player-CMk3IPQM.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -662,7 +662,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BWvDPjCJ.js",
+    "file": "assets/index-aNEshmjZ.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -795,7 +795,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-DOK5VQs9.js",
+    "file": "assets/recorder-Bpacy6pQ.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -850,7 +850,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-BVhie6z9.js",
+    "file": "assets/voyage-tour-BCxoUK3t.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
