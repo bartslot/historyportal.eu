@@ -264,6 +264,9 @@ def palaces():
     return out
 
 
+# the palaces with a garden in their court: trees may stand in them (resources/js/timemap/city/no-overlap.js cityIndex)
+GARDEN_COURTS = ('Domus Flavia', 'Stadium of the palace', 'Domus Tiberiana', 'Terrace of the Vigna Barberini')
+
 # ── open ground, roads, trees ──────────────────────────────────────────────────────────────────────────────────────
 # in lng/lat: the sites of buildings still to come, kept as open paved ground (no invented houses on a real monument's place)
 FORUM = [(12.48355, 41.89265), (12.48455, 41.89345), (12.48560, 41.89325), (12.48660, 41.89255), (12.48745, 41.89195), (12.48785, 41.89130), (12.48790, 41.89085),
@@ -296,7 +299,7 @@ def features(ll, back, to_m):
         g = Polygon([M(at(p['o'], p['bearing'], *q)) for q in p['outline']])
         assert g.is_valid, p['name']
         marks.append(g)
-        feat(back(g), kind='landmark', late=True, name=p['name'], height_m=float(p['height']), build='near', parts=p['parts'], bearing=p['bearing'],
+        feat(back(g), kind='landmark', late=True, name=p['name'], height_m=float(p['height']), build='near', **({'open': True} if p['name'] in GARDEN_COURTS else {}), parts=p['parts'], bearing=p['bearing'],
              at=ll(*p['o'])[:2], stand=ll(*at(p['o'], p['bearing'], *p['stand']))[:2])
     # open ground: paved where the later buildings will stand, green on the hill
     built = unary_union(marks)

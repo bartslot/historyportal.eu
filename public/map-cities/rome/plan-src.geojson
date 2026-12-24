@@ -10523,6 +10523,7 @@
     "name": "Domus Flavia",
     "height_m": 30.0,
     "build": "near",
+    "open": true,
     "parts": [
      {
       "t": "box",
@@ -12492,6 +12493,7 @@
     "name": "Stadium of the palace",
     "height_m": 27.0,
     "build": "near",
+    "open": true,
     "parts": [
      {
       "t": "box",
@@ -13729,6 +13731,7 @@
     "name": "Domus Tiberiana",
     "height_m": 14.0,
     "build": "near",
+    "open": true,
     "parts": [
      {
       "t": "box",
@@ -14118,6 +14121,7 @@
     "name": "Terrace of the Vigna Barberini",
     "height_m": 9.0,
     "build": "near",
+    "open": true,
     "parts": [
      {
       "t": "poly",

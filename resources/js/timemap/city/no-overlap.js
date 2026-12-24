@@ -289,7 +289,7 @@ export const lotSource = (lot) => (lot.back ? 'back' : lot.hall ? 'hall' : Strin
 
 /**
  * Every building of a plan in one index, in local metres of its origin: the landmarks (a walled ground, one a hall
- * stands in or that holds a square or garden, marked open), the halls, the lots, and `monuments` (lng/lat rings of
+ * stands in or that holds a square or garden, or one the plan calls open for the garden in its court, marked open), the halls, the lots, and `monuments` (lng/lat rings of
  * buildings drawn by code, e.g. amphitheatreFootprint of the Colosseum).
  * @param {object} plan plan.json
  * @param {{monuments?: Array<{id:string, ring:number[][]}>, far?: Array<{corners:number[][]}>}} [opts]
@@ -310,7 +310,7 @@ export function cityIndex(plan, opts = {}) {
     const area = Math.abs(ringArea(ring));
     const holdsHall = halls.some((h) => { const c = h.reduce((s, p) => [s[0] + p[0] / h.length, s[1] + p[1] / h.length], [0, 0]); return pointIn(ring, c[0], c[1]); });
     const openShare = openRings.reduce((s, o) => s + intersectionArea(o, ring), 0) / (area || 1);
-    index.add('landmark', l.name, ring, { open: holdsHall || openShare > 0.2 });
+    index.add('landmark', l.name, ring, { open: !!l.open || holdsHall || openShare > 0.2 });
   }
   for (const lot of plan.lots ?? []) index.add(lotSource(lot), lot.id, lot.polygon.map(local), { court: !!lot.court });
   // the monuments of the Via Appia (plan.json tombs): buildings, a tree or a far block gives way to them
