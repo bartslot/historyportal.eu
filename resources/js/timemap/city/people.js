@@ -106,7 +106,7 @@ precision highp float;
 precision highp sampler2D;
 precision highp usampler2D;
 attribute vec4 iAt;        // x, y, z, the way they face
-attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 8 x body, look + how much broader or slimmer, height
+attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 8 x body + 64 where it is mirrored, look + how much broader or slimmer, height
 uniform usampler2D uList;  // the corners of every triangle of every body: corner, part, slot
 uniform vec3 uRuns[KINDS]; // where a body's begin, how many, and the first row of its frames
 uniform int uLongest;
@@ -125,12 +125,14 @@ varying vec3 vP;
 varying float vW;
 varying float vPart;
 varying vec3 vTrim;
+varying float vMirror;
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
   // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
-  int body = int(iLook.y * 0.125 + 0.01), corner = gl_VertexID;
+  vMirror = step(63.5, iLook.y);
+  int body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), corner = gl_VertexID;
   vPen = corner >= uLongest ? 1.0 : 0.0;
   if (vPen > 0.5) corner -= uLongest;
   vec3 run = uRuns[body];
@@ -145,6 +147,7 @@ void main() {
   int row = int(run.z + 0.5) + int(mod(iLook.y + 0.01, 8.0)) * int(uFrames + 0.5);
   vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
   vec3 n = normalize(mix(texelFetch(uNormal, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(v, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
+  if (vMirror > 0.5) { p.x = -p.x; n.x = -n.x; }   // left for right: twice as many poses
   p.xz *= 1.0 + iLook.z - float(look);      // no two are equally broad
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
@@ -187,13 +190,15 @@ varying float vPart;
 varying float vPen;
 varying vec3 vTrim;
 varying vec2 vCut;
+varying float vMirror;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
+  bool front = gl_FrontFacing != (vMirror > 0.5);
   vec3 col = uPen;
-  if (vPen > 0.5) { if (gl_FrontFacing) discard; }
+  if (vPen > 0.5) { if (front) discard; }
   else {
-    vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+    vec3 n = normalize(front ? vN : -vN);
     col = vCol;
     float near = uMPerW > 0.0 ? 1.0 - smoothstep(30.0, 70.0, vW * uMPerW) : 1.0, cut = vCut.x;
     bool cloth = vPart > 1.5 && vPart < 4.5;
@@ -214,12 +219,12 @@ void main() {
     // two washes: the light, and one over it where the body turns away, its edge a little loose
     float shade = 1.0 - smoothstep(-0.02, 0.16, k + 0.16 * (vnoise(vP.xy * 9.0 + vP.z * 5.0) - 0.5));
     vec3 dark = col * vec3(0.66, 0.6, 0.62);
-    col = mix(col, dark, shade * (gl_FrontFacing ? 0.85 : 1.0));
-    if (!gl_FrontFacing) col *= 0.72;
+    col = mix(col, dark, shade * (front ? 0.85 : 1.0));
+    if (!front) col *= 0.72;
     col *= 1.0 + 0.14 * (vnoise(vP.xy * 5.0 + 3.0 + vP.z * 4.0) - 0.5);      // the wash is not even
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(lum), col, uFlat.y);
-    col += (1.0 - col) * uFlat.x * 0.7 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
+    col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
   }
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
@@ -248,14 +253,17 @@ varying vec3 vOver;
 varying vec4 vHow;         // hem, step, the side in shade, height in pixels
 varying float vMantle;
 varying float vW;
+varying vec4 vArms;         // the two hands
+varying float vLean;        // which way they turn; 0: no arms
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
-  int look = int(iLook.z + 0.5), body = int(iLook.y * 0.125 + 0.01);
+  int look = int(iLook.z + 0.5), body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), clip = int(mod(iLook.y + 0.01, 8.0));
+  float mirror = iLook.y > 63.5 ? -1.0 : 1.0;
   vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
   int worn = int(w8.x) + 256 * int(w8.y);
   vec3 to = uEye - iAt.xyz; float far = length(to);
   vec2 side = normalize(vec2(to.z, -to.x) + vec2(1e-5));
-  vQ = vec2(position.x * 0.42, position.y * 1.8);
+  vQ = vec2(position.x * 0.5, position.y * 1.8);
   vec3 p = iAt.xyz + vec3(side.x * vQ.x, vQ.y * uRise, side.y * vQ.x) * iLook.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   vW = gl_Position.w;
@@ -266,6 +274,11 @@ void main() {
   vSkin = dye(0, look); vGown = dye(2, look); vOver = dye(3, look);
   vTop = (worn & 496) != 0 ? dye(4, look) : dye(1, look);           // turban, cap, hood or veil, else the hair
   vMantle = (worn & 512) != 0 ? 1.0 : 0.0;
+  // the arms: they swing with the step; one stands with a hand out, one with both before the belt, one with a hand up
+  float swing = sin(iLook.x / uFrames * 6.2832), sways = 0.03 * swing;
+  vArms = walks > 0.5 ? vec4(-0.25 - 0.09 * swing, 0.86, 0.25 - 0.09 * swing, 0.86) : clip == 3 ? vec4(-0.24, 0.88, 0.36, 1.12 + sways) : clip == 4 ? vec4(-0.38, 1.16 - sways, 0.34, 1.1 + sways) : clip == 5 ? vec4(-0.24, 0.88, 0.32, 1.52 + sways) : clip == 6 ? vec4(-0.05, 1.0, 0.07, 1.02) : vec4(-0.24, 0.88, 0.04, 1.04 + sways);
+  if (mirror < 0.0) vArms = vec4(-vArms.z, vArms.w, -vArms.x, vArms.y);
+  vLean = body == 3 ? 0.0 : mirror;                                 // a woman under one great cloth shows no arms
   vHow = vec4(body == 0 ? 0.52 : 0.1, walks * sin(iLook.x / uFrames * 6.2832) * 0.13, dot(side, uSunDir.xz) > 0.0 ? -1.0 : 1.0, length((b.xy / b.w - a.xy / a.w) * uResolution) * 0.5);
 }`;
 const FLAT_FRAG = /* glsl */`
@@ -283,22 +296,33 @@ varying vec3 vOver;
 varying vec4 vHow;
 varying float vMantle;
 varying float vW;
+varying vec4 vArms;
+varying float vLean;
 float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)) - r; }
 void main() {
   float hem = vHow.x, y = vQ.y;
   // how far outside each shape, in metres
   float head = length((vQ - vec2(0.0, 1.55)) * vec2(1.15, 1.0)) - 0.125;
   float t = clamp((y - hem) / (1.38 - hem), 0.0, 1.0);
-  float gown = max(abs(vQ.x) - mix(0.23, 0.2, t) * sqrt(clamp((1.44 - y) / 0.16, 0.0, 1.0)), max(hem - y, y - 1.44));
+  float wide = t > 0.55 ? mix(0.125, 0.185, smoothstep(0.55, 0.95, t)) : mix(hem < 0.3 ? 0.215 : 0.185, 0.125, smoothstep(0.0, 0.55, t));
+  if (vLean == 0.0) wide = mix(0.23, 0.17, t);
+  float gown = max(abs(vQ.x) - wide * sqrt(clamp((1.44 - y) / 0.14, 0.0, 1.0)), max(hem - y, y - 1.44));
   float legs = min(limb(vQ, vec2(-0.07, hem + 0.05), vec2(-0.07 + vHow.y, 0.05), 0.055), limb(vQ, vec2(0.07, hem + 0.05), vec2(0.07 - vHow.y, 0.05), 0.055));
-  float d = min(head, min(gown, legs));
+  // an arm: from the shoulder to the elbow, a little out, and on to the hand
+  vec2 l = vec2(-0.165, 1.33), r = vec2(0.165, 1.33), le = mix(l, vArms.xy, 0.5) + vec2(-0.06, -0.05), re = mix(r, vArms.zw, 0.5) + vec2(0.06, -0.05);
+  float arms = vLean == 0.0 ? 1.0 : min(min(limb(vQ, l, le, 0.05), limb(vQ, le, vArms.xy, 0.042)), min(limb(vQ, r, re, 0.05), limb(vQ, re, vArms.zw, 0.042)));
+  float hands = vLean == 0.0 ? 1.0 : min(length(vQ - vArms.xy), length(vQ - vArms.zw)) - 0.055;
+  float px = 1.8 / max(vHow.w, 1.0);                                  // a pixel, in metres
+  float d = min(head, min(gown, min(legs, min(arms, hands))));
   if (d > 0.0) discard;
-  vec3 col = gown <= 0.0 ? (vMantle > 0.5 && vQ.x * 0.9 + y > 1.0 - 0.45 * (1.4 - y) ? vOver : vGown) : head <= 0.0 && y > 1.56 ? vTop : vSkin;
+  bool over = vMantle > 0.5 && vQ.x * vLean * 0.9 + y > 1.0 - 0.45 * (1.4 - y);
+  vec3 col = hands <= 0.0 ? vSkin : arms <= 0.0 || gown <= 0.0 ? (over ? vOver : vGown) : head <= 0.0 && (y > 1.56 || vQ.x * vLean < -0.06) ? vTop : vSkin;
+  // the arm before the body, by its own line, where it is large enough to see
+  if (arms <= 0.0 && gown < 0.0) col = mix(col, col * 0.62, smoothstep(-0.9 * px, -0.2 * px, arms) * smoothstep(24.0, 44.0, vHow.w));
   col = mix(col, col * vec3(0.66, 0.6, 0.62), 0.8 * step(0.05, vQ.x * vHow.z));
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
-  col += (1.0 - col) * uFlat.x * 0.7 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  float px = 1.8 / max(vHow.w, 1.0);                                  // a pixel, in metres
+  col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
   col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.2, 0.9, smoothstep(7.0, 26.0, vHow.w)));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
@@ -332,7 +356,7 @@ void main() {
   float a = 1.0 - smoothstep(w - 0.16, w, abs(vQ.x));
   a *= 1.0 - smoothstep(0.86, 1.0, abs(vQ.y));
   if (a < 0.02) discard;
-  gl_FragColor = vec4(uTint, a * mix(0.62, 0.4, smoothstep(-0.95, -0.45, vQ.y)));   // darkest under the feet: they stand on it
+  gl_FragColor = vec4(uTint, a * mix(0.8, 0.4, smoothstep(-0.95, -0.5, vQ.y)));   // darkest under the feet: they stand on it
   #include <colorspace_fragment>
 }`;
 
@@ -353,19 +377,21 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
     return { b: b ?? [], deck: !!h, pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f };
   });
   const people = [];
-  let last = -1;
+  const last = [];           // the looks of the four before
   /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. */
   const own = (child = 0) => {
     let look = Math.floor(rnd() * dressed);
-    const small = rnd() < child, fits = (l) => l !== last && !(small && looks[l].grown);
+    const small = rnd() < child, fits = (l) => !last.includes(l) && !(small && looks[l].grown);
     for (let k = 0; k < dressed && !fits(look); k++) look = (look + 1) % dressed;
-    last = look;
+    last.push(look); if (last.length > 4) last.shift();
     return { look, size: small ? 0.64 + 0.16 * rnd() : 0.92 + 0.15 * rnd(), broad: small ? 0 : 0.26 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
   };
   // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
   for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i ? 0.12 : 0), clip: Math.floor(rnd() * walkClips) });
   const s = walks.stands;
   for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(walks.acts?.[i / 3] === 0 ? 0.12 : 0), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
+  // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right
+  people.forEach((p, i) => { p.phase = (i * 0.381966 + 0.15 * p.phase) % 1; p.mirror = i % 2 === 1; });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   // what goes on a round goes with its driver: metres along it, as the people
   const thing = (kind, more) => {
@@ -496,7 +522,7 @@ export async function addPeople(group, city, levelAt = () => 0) {
       const body = bodies[looks[p.look].body], tall = p.size * grown;
       const round = p.round ? (now * p.round.v) / (body.round_m[p.clip] * p.size) : (now * p.pace) / body.round_s[p.clip];
       const over = p.round?.deck ? 0 : overAt(p4[0], p4[2]);
-      put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 8 * body.n, p.look + p.broad, tall);
+      put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 8 * body.n + (p.mirror ? 64 : 0), p.look + p.broad, tall);
       if (d < SHADE_M) put(sets.shade, p4, SHADE[p.beast] ?? 0.27, over * OVER_M, 0, p.beast ? (tall * body.height_m) / 1.7 : tall);
     }
     for (const s of Object.values(sets)) {

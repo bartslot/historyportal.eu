@@ -417,13 +417,14 @@ KINDS = {
 }
 
 
-def simpler(v, tri, part, slot, keep=0.24):
-    """The far body: each part and slot on its own, a quarter of the triangles."""
+def simpler(v, tri, part, slot, keep=0.24, whole=()):
+    """The far body: each part and slot on its own, a quarter of the triangles; the parts of `whole` as they are."""
     far = []
     for s in np.unique(slot):
         for p in np.unique(part):
             t = tri[(slot[tri[:, 0]] == s) & (part[tri[:, 0]] == p)]
-            if len(t): far.append(simplify(v, t, max(6, int(len(t) * keep))))
+            if len(t) and p in whole: far.append(t)
+            elif len(t): far.append(simplify(v, t, max(6, int(len(t) * keep))))
     return np.concatenate(far).astype(np.uint16)
 
 
@@ -453,7 +454,7 @@ def main():
         round_m, secs = build(q, FRAMES)
         pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
         part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
-        far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.5)
+        far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.4, [PARTS.index('belt'), PARTS.index('head')] if name == 'stall' else ())   # a stall without its poles is a cloth that hangs in the air
         index['kinds'][name] = {'beast': True, 'height_m': height, 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(round_m, 3)], 'round_s': secs,
                                 'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
