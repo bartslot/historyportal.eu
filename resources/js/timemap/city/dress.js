@@ -126,7 +126,7 @@ export function looksOf(city, rnd, count, parts, slots) {
 // The animals, carts and stalls among them. A coat, the cloth on its back, the load; a stall's awning with its stripes, its goods.
 const BACK = ['#a4574b', '#b98e66', '#5f7f99', '#8f7a4c', '#7a5a4c'], SACK = ['#d8c39a', '#c9a57c', '#e3d3b4', '#b8a07c'], WOOD = ['#8a6a4c', '#7a573d', '#9a7a58'];
 const COATS = {
-  horse: { body: 'horse', size: 1, load: 0.45, coat: ['#8a5a3c', '#6b4630', '#a87a52', '#b9b0a4', '#4f3a2e', '#9a6844'], mane: ['#2c2320', '#3a2a20', '#6f665c'] },
+  horse: { body: 'horse', size: 1, load: 0.8, coat: ['#a06a44', '#8f5c3c', '#b98a5c', '#c4bcb0', '#84583e', '#ab7650'], mane: ['#2c2320', '#3a2a20'] },
   mule: { body: 'horse', size: 0.78, load: 0.9, coat: ['#9a8a78', '#7d6a58', '#8f8278', '#6b5a4c'], mane: ['#3a302a', '#4a3e36'] },
   camel: { body: 'camel', size: 1, load: 0.85, coat: ['#c79a68', '#b98a58', '#d4ae80', '#a87c50'], mane: ['#8a6440', '#9a744c'] },
 };

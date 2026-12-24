@@ -305,7 +305,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
         square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
         if not square and (free(*turned(x, z, way, 0, -1.9), 0.75) or sum(math.dist((x, z), q[:2]) < 30 for q in put_) >= (8 if stalls > 50 else 4)): continue
-        if any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], 2.5, 2.4, 0.9) for q in stood): continue      # one awning before the other
+        if any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], 2.6, 2.4, 0.1) for q in stood): continue      # one awning before the other
         if halved(x, z, 2.4) or halved(*turned(x, z, way, 1, 0), 2.4) or halved(*turned(x, z, way, -1, 0), 2.4): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
@@ -325,6 +325,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
             way = out_ + rnd.choice((-1, 1)) * math.pi / 2 + rnd.uniform(-0.12, 0.12)       # along the wall, as one leaves a cart
             hw, back = HALF[k]
             front = 3.6 if k == CART else back
+            # not right at the picture's lower edge, where only its back shows, nor seen from straight behind or before
+            if any(q and q[0] < 90 and (q[0] < 1.3 * e[5] or abs(math.sin(way) * e[3] + math.cos(way) * e[4]) > 0.75) for e in eyes for q in [from_eye(e, x, z)]): continue
             over = lambda a, b: turned(x, z, out_, a, b)
             if not apart(x, z, max(hw, front)) or not clear(x, z, way, hw + 0.1, back, front) or not all(free(*over(a, hw + b), 0.4) for a in (-1.5, 0, 1.5) for b in (1.0, 1.8, 2.6)): continue
             thing(k, x, z, way)
@@ -358,7 +360,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             a, b, c, d = d0[:, :, None], l0[:, :, None], d1[:, None], l1[:, None]
             with np.errstate(divide='ignore', invalid='ignore'):
                 near, far = np.minimum(a, c), np.maximum(a, c)
-                hit = in0[:, :, None] & in1[:, None] & (np.abs(b / a - d / c) * far < 0.44) & (e[2] - (e[2] - 1.7) * far / near > 0.6)
+                hit = in0[:, :, None] & in1[:, None] & (np.abs(b / a - d / c) * far < 0.44) & (e[2] - (e[2] - 1.7) * far / near > np.where(far < 45, 0.3, 0.6))
             if in0.sum() > 3: worst = max(worst, hit.any(2).sum() / in0.sum())
         return worst
     walks, walking, tries, lanes, led, on_screen = [], 0, 0, [], 0, []
@@ -439,7 +441,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         # where a view opens they must not go behind each other all the time: looked at every 17 s of the first six minutes
         if len(eyes) and any(from_eye(e, *p) and from_eye(e, *p)[0] < 110 for e in eyes for p in loop[::4]):
             own = goes(go)
-            if on_screen and hides(own, on_screen) > 0.24: continue
+            if on_screen and hides(own, on_screen) > 0.26: continue
             on_screen.append(own)
         walks.append(go); walking += people
         if e is not None: weights[e] /= 0.93
@@ -480,7 +482,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
-        if first_look and rnd.random() < 0.4:
+        if first_look and rnd.random() < 0.62:
             (x, z), wide_ = rnd.choice(first_look), rnd.choice((2.5, 12))
             return x + rnd.gauss(0, wide_), z + rnd.gauss(0, wide_)
         if hot and rnd.random() < (0.6 if edges else 0.3):
@@ -544,9 +546,15 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
         if any(halved(*q) for q in mine): continue
         if any(in_line(a, b) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
+        # nor where those who walk are before or behind them half the time
+        if on_screen and any(q and q[0] < 60 for e in eyes for q in [from_eye(e, *p)]) and hides(np.repeat(np.array(mine)[None], len(CLOCK), 0), on_screen) > 0.45: continue
         for qx, qz, way, act in knot: stands.append([round(qx * 10), round(qz * 10), round(way % 360)]); acts.append(act)
         placed += mine
         if len(hot) < 26 * more * crowd: hot.append((x, z))
+    # who lifts both arms with somebody right before or behind them is one figure with four
+    for k, act in enumerate(acts):
+        a = (stands[k][0] / 10, stands[k][1] / 10)
+        if act in (TELL, CALL) and any(j != k and math.dist(a, b) < 9 and in_line(a, b, 1.1, over=0.1) for j, b in enumerate((q[0] / 10, q[1] / 10) for q in stands)): acts[k] = WAIT
     return {'walks': walks, 'decks': decks, 'stands': [v for s in stands for v in s], 'acts': acts, 'things': things}
 
 

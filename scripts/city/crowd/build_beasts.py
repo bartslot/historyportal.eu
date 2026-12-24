@@ -206,10 +206,10 @@ def stall(q, frames):
     # crates of fruit side by side, tipped to the front: their tops are drawn full of small things (people.js)
     def tipped(v): return np.stack([v[:, 0], v[:, 1] + (0.3 - v[:, 2]) * 0.34, v[:, 2]], 1)
     for k, part in enumerate(('legs', 'tunic', 'legs', 'mantle', 'tunic', 'legs')): still(q, F, box((-0.92 + k * 0.31, -0.65 + k * 0.31), (0.82, 0.94), (-0.26, 0.38), tipped), part, 'load')
-    pot = ((0.5, -1), (1, 0.05), (0.4, 0.8))
+    pot = ((0.45, -1), (1, -0.1), (0.78, 0.45), (0.36, 0.68), (0.52, 1))      # a belly, a neck and a lip: with two rings they were cones
     for x, z, r, h in ((-0.6, 0.1, 0.17, 0.24), (0.02, 0.14, 0.14, 0.17), (0.56, 0.08, 0.17, 0.27)): still(q, F, lump((x, 0.82 + h, z), (r, h, r), 5, pot), 'skin', 'goods')
-    for x, y, part in ((-0.66, 0, 'tunic'), (-0.36, 0, 'legs'), (-0.5, 1, 'mantle'), (0.2, 0, 'legs'), (0.5, 0, 'tunic'), (0.36, 1, 'legs')): still(q, F, box((x - 0.13, x + 0.13), (0.83 + y * 0.2, 1.02 + y * 0.2), (-0.3, 0.4)), part, 'bolts')
-    for x, z in ((-0.68, 0.18), (-0.28, 0.02), (0.1, 0.2), (0.46, 0.0), (0.76, 0.2)): still(q, F, lump((x, 0.9, z), (0.18, 0.08, 0.18), 5, ((1, -1), (0.75, 0.9))), 'shoes', 'loaves')
+    for x, y, part in ((-0.66, 0, 'tunic'), (-0.36, 0, 'legs'), (-0.5, 1, 'mantle'), (0.2, 0, 'legs'), (0.5, 0, 'tunic')): still(q, F, box((x - 0.13, x + 0.13), (0.83 + y * 0.2, 1.02 + y * 0.2), (-0.3, 0.4)), part, 'bolts')
+    for x, z in ((-0.68, 0.18), (-0.28, 0.02), (0.14, 0.2), (0.6, 0.06)): still(q, F, lump((x, 0.9, z), (0.18, 0.08, 0.18), 5, ((1, -1), (0.75, 0.9))), 'shoes', 'loaves')
     for x, z in ((-0.5, 0.74), (0.45, 0.76)): still(q, F, lump((x, 0.2, z), (0.24, 0.2, 0.24), 6, ((0.7, -1), (1, 0.8))), 'shoes')
     return 1.0, [1, 1]
 
