@@ -159,7 +159,7 @@ void main() {
   vCol = texelFetch(uLooks, ivec2(part, look), 0).rgb;
   vCol *= vCol;              // stored as the square root of the linear colour, for the darks
   vTrim = texelFetch(uLooks, ivec2(9, look), 0).rgb; vTrim *= vTrim;
-  vCut = vec2(floor(texelFetch(uLooks, ivec2(8, look), 0).b * 255.0 + 0.5), body == 0 ? 0.5 : 0.1);
+  vCut = vec2(floor(texelFetch(uLooks, ivec2(8, look), 0).b * 255.0 + 0.5), body == STALL ? -1.0 : body == 0 ? 0.5 : 0.1);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p, 1.0);
   vW = gl_Position.w;
   // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet
@@ -204,12 +204,18 @@ void main() {
     float near = uMPerW > 0.0 ? 1.0 - smoothstep(30.0, 70.0, vW * uMPerW) : 1.0, cut = vCut.x;
     bool cloth = vPart > 1.5 && vPart < 4.5;
     if (vPart > 1.5 && vPart < 2.5 || cut > 3.5 && cloth) {
-      float up = vP.y - vCut.y, band = 0.0;
+      float up = vP.y - abs(vCut.y), band = 0.0;
       if (cut > 0.5 && cut < 1.5) band = step(0.03, up) * step(up, 0.1);                                      // a border above the hem
       else if (cut > 1.5 && cut < 2.5) band = step(0.075, abs(vP.x)) * step(abs(vP.x), 0.115);                // two stripes from the shoulders down
       else if (cut > 2.5 && cut < 3.5) band = step(0.62, fract(vP.y * 6.5));                                  // stripes round
       else if (cut > 3.5) band = step(0.5, fract(vP.x * 2.3 + 0.25));                                         // stripes down: an awning, a mantle
       col = mix(col, vTrim, band);
+    }
+    // what lies in a heap on a stall is many small things, not one large one
+    if (vCut.y < 0.0 && (vPart > 1.5 && vPart < 2.5 || vPart > 4.5 && vPart < 5.5)) {
+      vec2 q = (vP.xz + vec2(0.3, 0.7) * vP.y) * 17.0, c = floor(q), f = fract(q) - 0.5;
+      f += 0.3 * (vec2(hash(c), hash(c + 7.0)) - 0.5);
+      col = mix(col * (0.86 + 0.28 * hash(c + 3.0)), col * 0.55, near * smoothstep(0.34, 0.5, length(f)));
     }
     // the folds of the cloth, a few soft lines down it: without them a white wrap was a plain white shape
     if (cloth && vCut.y > 0.0) {
@@ -384,10 +390,12 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
   });
   const people = [];
   const last = [];           // the looks of the four before
+  // the same garment in the same colour, or a second one with a basket on the head: twins, whatever else they wear
+  const cloth = (l) => l.colours[l.body === 'wrap' ? 3 : 2], alike = (a, b) => (a.basket && b.basket) || (a.body === b.body && cloth(a) === cloth(b));
   /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. */
   const own = (child = 0) => {
     let look = Math.floor(rnd() * dressed);
-    const small = rnd() < child, fits = (l) => !last.includes(l) && !(small && looks[l].grown);
+    const small = rnd() < child, fits = (l) => !last.some((o) => alike(looks[o], looks[l])) && !(small && looks[l].grown);
     for (let k = 0; k < dressed && !fits(look); k++) look = (look + 1) % dressed;
     last.push(look); if (last.length > 4) last.shift();
     return { look, size: small ? 0.64 + 0.16 * rnd() : 0.92 + 0.15 * rnd(), broad: small ? 0 : 0.26 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };

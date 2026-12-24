@@ -67,9 +67,9 @@ export const DRESS = {
     { body: 'wrap', share: 30, mantle: WHITE },
   ] },
   venice: { skin: ['#efc6a6', '#e4b592', '#d6a27c'], people: [
-    { body: 'robe', share: 26, wear: { cap: 1, hair: 1 }, tunic: ['#3d3a40', '#46424a', '#3d3a40', '#8c3038', '#5a4a6a'], head: ['#2f2d32', '#38353c', '#8c3038'], belt: 'none' },
-    { body: 'short', share: 36, wear: { basket: 0.06, cap: 0.75, hair: 1 }, tunic: ['#b0453d', '#e2b95c', '#6f8f5c', '#f3ead6', '#5f7f99', '#7a573d'], head: ['#a4302e', '#2f2d32', '#a4302e'], legs: ['#a4302e', '#3f5f7a', '#f1e6d0', '#5f7a4c', '#3d3a40'], pattern: { stripes: 0.12, hem: 0.12 }, trim: ['#f1e6d0', '#d6a94f'] },
-    { body: 'gown', share: 38, wear: { longhair: 0.55, veil: 0.45, mantle: 0.12 }, tunic: ['#b0453d', '#d69a3f', '#5f7d6e', '#6f5f8c', '#e6cf9c', '#8c5a44'], head: ['#fbf8f0', '#fbf8f0', '#4a464e'], hair: ['#b98a4c', '#8a5a34', '#5a3c28'], mantle: ['#4a464e'], pattern: { hem: 0.4 }, trim: ['#d6a94f', '#f3ead6', '#4a464e'] },
+    { body: 'robe', share: 18, wear: { cap: 1, hair: 1 }, tunic: ['#46424a', '#b0353a', '#8c3038', '#5a5f8c', '#7a4a6a'], head: ['#2f2d32', '#8c3038', '#a4302e'], belt: 'none' },
+    { body: 'short', share: 42, wear: { basket: 0.06, cap: 0.75, hair: 1 }, tunic: ['#b0453d', '#e2b95c', '#6f8f5c', '#f3ead6', '#5f7f99', '#7a573d'], head: ['#a4302e', '#2f2d32', '#a4302e'], legs: ['#a4302e', '#3f5f7a', '#f1e6d0', '#5f7a4c', '#c9a057'], pattern: { stripes: 0.2, hem: 0.12 }, trim: ['#f1e6d0', '#d6a94f'] },
+    { body: 'gown', share: 40, wear: { longhair: 0.55, veil: 0.45, mantle: 0.12 }, tunic: ['#b0453d', '#d69a3f', '#5f7d6e', '#6f5f8c', '#e6cf9c', '#8c5a44'], head: ['#fbf8f0', '#fbf8f0', '#4a464e'], hair: ['#b98a4c', '#8a5a34', '#5a3c28'], mantle: ['#4a464e'], pattern: { hem: 0.4 }, trim: ['#d6a94f', '#f3ead6', '#4a464e'] },
   ] },
   florence: { skin: ['#efc6a6', '#e4b592', '#d6a27c'], people: [
     { body: 'robe', share: 24, wear: { cap: 1, hair: 1 }, tunic: ['#b5342e', '#b5342e', '#c25a50', '#4a444c', '#8a4a5c'], head: ['#b5342e', '#b5342e', '#3a363c'], belt: 'none' },
@@ -119,7 +119,7 @@ export function looksOf(city, rnd, count, parts, slots) {
     };
     let at_ = rnd(), pattern = 0;
     for (const [k, chance] of Object.entries(p.pattern ?? {})) { if (at_ < chance) { pattern = PATTERNS.indexOf(k); break; } at_ -= chance; }
-    return { body: p.body, pattern, trim: pick(p.trim ?? [tunic]), grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
+    return { body: p.body, basket: on.has('basket'), pattern, trim: pick(p.trim ?? [tunic]), grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
   });
 }
 
@@ -130,7 +130,15 @@ const COATS = {
   mule: { body: 'horse', size: 0.78, load: 0.9, coat: ['#9a8a78', '#7d6a58', '#8f8278', '#6b5a4c'], mane: ['#3a302a', '#4a3e36'] },
   camel: { body: 'camel', size: 1, load: 0.85, coat: ['#c79a68', '#b98a58', '#d4ae80', '#a87c50'], mane: ['#8a6440', '#9a744c'] },
 };
-const FRUIT = ['#c96f3f', '#d9a03c', '#8f9c4c', '#a4473f', '#c9b36a', '#7a4a5c', '#d98a5c', '#6f8a4c'];
+/** What lies in heaps on the stalls, by its colour. docs/cities/people.md says what is sure for which town. No aubergines in Rome, no peppers anywhere: those are American. */
+const WARE = { fig: '#7d6b5a', greenfig: '#a3a35c', grape: '#a9b46a', darkgrape: '#5f4a5a', pomegranate: '#cf7a55', pear: '#cdb85c', apple: '#c98a4c', redapple: '#bd5a45', date: '#8a5a38', quince: '#dcbc58', melon: '#c9b878', orange: '#dd9440', lime: '#b5b850', peach: '#e0a070', onion: '#c99a6c', turnip: '#e6d8c4', greens: '#7f9a58', bread: '#c99a5c', apricot: '#e0a04c' };
+const WARES = {
+  rome: ['greenfig', 'grape', 'pomegranate', 'pear', 'apple', 'fig', 'bread'], constantinople: ['grape', 'pear', 'apple', 'greenfig', 'bread'], cordoba: ['greenfig', 'grape', 'pomegranate', 'melon', 'quince', 'peach'],
+  paris: ['redapple', 'pear', 'turnip', 'onion', 'greens', 'bread'], alexandria: ['date', 'fig', 'pomegranate', 'apple', 'date'], cairo: ['date', 'quince', 'apple', 'pear', 'orange', 'greens'], carthage: ['grape', 'pomegranate', 'greenfig', 'bread'],
+  baghdad: ['apple', 'quince', 'peach', 'lime', 'orange', 'date'], babylon: ['date', 'onion', 'fig', 'pomegranate', 'greens', 'date'], isfahan: ['melon', 'grape', 'pomegranate', 'melon', 'date', 'apricot'],
+  venice: ['pear', 'greens', 'turnip', 'greenfig', 'bread'], florence: ['greenfig', 'pear', 'apple', 'greens', 'onion', 'peach'], hormuz: ['date', 'bread', 'date', 'pomegranate'],
+};
+const WICKER = ['#b08a58', '#c09660', '#a27c4e'], CLAY = ['#c98a5c', '#b9774e', '#d2a276'];
 /** The colours of the awnings and their stripes, where a town has its own. */
 const AWNING = { default: ['#f1e6d0', '#e3d3b4', '#d8c39a', '#b9705a', '#7f9fb5', '#c9a057'], cairo: ['#f1e6d0', '#5f7f99', '#b9705a', '#d9b27c', '#8a9470', '#e3d3b4'], isfahan: ['#f6efe0', '#6f9f96', '#b9584c', '#d9b255', '#8a9ac0'], venice: ['#f1e6d0', '#b0453d', '#d69a3f', '#e3d3b4'], florence: ['#f1e6d0', '#b5342e', '#d6a94f', '#5f7a4c'], paris: ['#e6dcc8', '#a4574b', '#6f7a4c', '#c9b08c', '#5f7f99'] };
 
@@ -141,6 +149,7 @@ export function beastLooks(city, rnd, parts, slots) {
   for (const [kind, c] of Object.entries(COATS)) for (let i = 0; i < 6; i++) add(kind, c.body, c.size * (0.95 + 0.1 * rnd()), ['hair', ...(rnd() < c.load ? ['load'] : [])], { skin: pick(c.coat), hair: pick(c.mane), tunic: pick(BACK), mantle: pick(SACK), belt: '#6b4a34' });
   for (let i = 0; i < 5; i++) add('cart', 'cart', 1, [['load'], ['goods'], ['load'], ['goods'], []][i], { belt: pick(WOOD), tunic: pick(['#d9bf7c', '#cdb06a', '#b9a878']), mantle: pick(SACK) });
   const awning = AWNING[city] ?? AWNING.default;
-  for (let i = 0; i < 12; i++) add('stall', 'stall', 1, i % 4 === 3 ? ['load', 'goods'] : [i % 2 ? 'goods' : 'load'], { belt: pick(WOOD), hair: pick(['#b8966c', '#c4a47c', '#a98a62']), head: awning[i % awning.length], legs: pick(FRUIT), tunic: pick(FRUIT), mantle: pick(SACK) }, i % 3 ? 0 : 4);
+  const ware = (WARES[city] ?? WARES.rome).map((w) => WARE[w]);
+  for (let i = 0; i < 12; i++) add('stall', 'stall', 1, i % 4 === 3 ? ['load', 'goods'] : [i % 2 ? 'goods' : 'load'], { belt: pick(WOOD), hair: pick(['#b8966c', '#c4a47c', '#a98a62']), head: awning[i % awning.length], legs: ware[i % ware.length], tunic: ware[(i + 1 + (i % 2)) % ware.length], skin: pick(CLAY), mantle: pick(WICKER) }, i % 3 ? 0 : 4);
   return out;
 }
