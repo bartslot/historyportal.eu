@@ -43,8 +43,8 @@ export const VERGE = 0.2;         // how far a roof stands out over an exposed g
 /** Over a party wall or a close neighbour the roof still reaches this far, so the narrow gap (ambitus) between two
  *  houses is roofed over instead of showing as a pale slit of wall between their roofs. */
 export const PARTY_OVER = 0.25;
-export const PITCH_MIN = Math.tan((14 * Math.PI) / 180);   // roof rise per metre of run
-export const PITCH_MAX = Math.tan((25 * Math.PI) / 180);
+export const PITCH_MIN = Math.tan((15 * Math.PI) / 180);   // roof rise per metre of run
+export const PITCH_MAX = Math.tan((22 * Math.PI) / 180);
 export const SKIRT = 1.5;        // walls reach this far below the ground point, so a slope never shows a gap
 /**
  * Step 15 (Bart 12-21, "we still have the tower houses"): the most a wall may reach under its house's ground. Rome's
@@ -605,7 +605,8 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       let any = false;
       for (let k = 0; k < bays; k++) {
         const open = rand() < p || (k === bays - 1 && !any);
-        const ow = clamp(Math.min(3.0, bayW - 0.8) * (0.9 + rand() * 0.1) * (0.78 + 0.22 * roomAt[k % 5]), 1.1, 3.0);
+        const full = Math.min(3.0, bayW - 0.8) * (0.9 + rand() * 0.1);
+        const ow = clamp(Math.max(full * (0.78 + 0.22 * roomAt[k % 5]), Math.min(full, 2.42)), 1.1, 3.0);
         if (!open || ow > w.len - 0.5) continue;
         any = true;
         const mid = bayW * (k + 0.5);

@@ -112,9 +112,17 @@ describe('house detail levels', () => {
       expect(near.windows).toBe(far.windows);
       expect(near.shutters).toBe(far.shutters);
       expect(near.triangles).toBeGreaterThanOrEqual(far.triangles);
-      // the roof is the same triangles in both
-      const roof = (h) => Array.from(h.mats).filter((m) => m === MAT.roof).length;
-      expect(roof(near)).toBe(roof(far));
+      // the roof is the same surface in both (round 4: near, its long edges are split so they can sag)
+      const roof = (h) => {
+        let area = 0;
+        for (let v = 0; v < h.mats.length; v += 3) {
+          if (h.mats[v] !== MAT.roof) continue;
+          const [ax, , az, bx, , bz, cx, , cz] = h.positions.slice(v * 3, v * 3 + 9);
+          area += Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
+        }
+        return area;
+      };
+      expect(Math.abs(roof(near) / roof(far) - 1)).toBeLessThan(0.01);
       expect(Object.values(far.pieces).every((p) => p.length === 0)).toBe(true);
       expect(near.pieces.eave.length).toBeGreaterThan(0);
       expect(near.pieces.imbrex.length).toBeGreaterThan(0);
