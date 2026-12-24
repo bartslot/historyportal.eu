@@ -210,6 +210,17 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if far > 130: continue
             if abs(l0 / near - l1 / far) * far < wide and e[2] - (e[2] - tall) * (far - deep) / (near + deep) > over: return True
         return False
+    trunks = [local((t['lng'], t['lat'])) for t in plan['trees']]
+    trunks = [t for t in trunks if any(q and q[0] < 120 for e in eyes for q in [from_eye(e, *t)])]
+    def crowned(x, z):
+        """A trunk behind them ends on their head."""
+        for e in eyes:
+            p = from_eye(e, x, z)
+            if not p or p[0] > 70: continue
+            for t in trunks:
+                q = from_eye(e, *t)
+                if q and q[0] > p[0] and abs(p[1] / p[0] - q[1] / q[0]) * p[0] < 0.45 and 1.2 < e[2] * (1 - p[0] / q[0]) < 2.2: return True
+        return False
     def pull(x, z):
         far = [(x - a) ** 2 + (z - b) ** 2 for a, b in looks]
         return 0.12 + sum(math.exp(-2 * d / NEAR_M ** 2) for d in far) + 9 * sum(math.exp(-2 * d / 75 ** 2) for d in far)
@@ -319,6 +330,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not l.get('shops') or city == 'rome': continue      # (there few have one, and higher up)
         ring = [local(p) for p in l['polygon']]
         fronts += [LineString(w).buffer(1.9, cap_style=2) for k, w in enumerate(zip(ring, ring[1:] + ring[:1])) if k not in l.get('shared', []) and math.dist(*w) > 3]
+    hung = STRtree([g.buffer(-0.25) for g in fronts])            # 1.6 m deep, and lower than a head at its edge
+    def under(x, z): return len(hung.query(Point(x, z), 'intersects')) and any(q and q[0] < 70 for e in eyes for q in [from_eye(e, x, z)])
     shades, cloths = STRtree(fronts), [g.centroid.coords[0] for g in fronts]
     cloths = [c for c in cloths if any(math.dist(c, q) < 60 for q in first_look)]
     def edge(x, z):
@@ -342,13 +355,17 @@ def part(city, number, west_, north_, east_, south_, crowd):
             good = min([room[i, j], 12] + [math.dist((x, z), q[1:3]) for q in stood]) - 0.12 * abs(o) - 0.1 * (d - e[5])
             if good > best[0]: best = (good, (x, z, math.atan2(e[0] - x, e[1] - z) + rnd.choice((-1, 1)) * rnd.uniform(0.7, 1.1)))
         return best[1]
+    def cut(x, z, way):
+        """From some view a roof or the corner of a house takes a part of the stall away."""
+        corners = [turned(x, z, way, a, b) for a in (-1.5, 1.5) for b in (-0.8, 1.2)]
+        return any(halved(*c, 2.4) for c in corners) or any(len({seen(e, *c, 1.8) for c in corners}) > 1 for e in eyes if from_eye(e, x, z) and from_eye(e, x, z)[0] < 90)
     def set_up(x, z, way, buyers):
         stood.append((STALL, x, z)); thing(STALL, x, z, way); taken_by(x, z, way, 1.15, 0.72, 1.15)
         keepers.append((*turned(x, z, way, rnd.uniform(-0.3, 0.3), -0.82), math.degrees(way), rnd.choice((2, 3, 3, 1))))
         for side_ in rnd.sample((-0.75, 0.05, 0.8, 1.75, -1.7), buyers): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3) - 0.25 * (abs(side_) > 1)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4, 5) if abs(side_) < 1 else (0, 4))))
     for k in views_:
         p = staged(k)
-        if p and not halved(p[0], p[1], 2.4) and not awnings(*p[:2]) and clear(*p, 1.15, 1.3, 2.4): set_up(*p, 5); n += 1
+        if p and not cut(*p) and not awnings(*p[:2]) and clear(*p, 1.15, 1.3, 2.4): set_up(*p, 5); n += 1
     while n < stalls * crowd and tries < 60000:
         tries += 1
         short = [k for k in views_ if sum(close_to(k, *q[1:3]) for q in stood) < LEAST] if tries < 9000 else []
@@ -375,7 +392,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if awnings(x, z) or edge(x, z): continue
         if near_ and tries > 4500 * bool(short) and len(shades.query(Polygon([turned(x, z, way, a, b) for a, b in ((-1.2, -0.85), (1.2, -0.85), (1.2, 1.2), (-1.2, 1.2))]), 'intersects')): continue
         if near_ and not short and any(math.dist((x, z), c) < 7 and in_line((x, z), c, 2.4, 2.4, 0.1, 0.9) for c in cloths): continue
-        if halved(x, z, 2.4) or halved(*turned(x, z, way, 1, 0), 2.4) or halved(*turned(x, z, way, -1, 0), 2.4): continue
+        if halved(x, z, 2.4) or cut(x, z, way): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
         set_up(x, z, way, rnd.choice((0, 1, 1, 2, 2, 3)))
@@ -400,7 +417,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
             thing(k, x, z, way)
             if k == CART: thing(rnd.choice((HORSE, HORSE, MULE)), *turned(x, z, way, 0, 2.35), way)
             taken_by(x, z, way, hw, back, front)
-            keepers.append((*turned(x, z, way, rnd.choice((-0.5, 0.5)) if k != CART else 0, front + 0.45), math.degrees(way) + rnd.uniform(-60, 60), 4))
+            # beside or before its head, where neither hides the other
+            head, side_ = turned(x, z, way, 0, front - 0.15), rnd.choice((-1, 1))
+            stand_ = [turned(x, z, way, a * side_, b) for a, b in ((0.5, front + 0.45), (-0.5, front + 0.45), (1.0, front - 0.1), (-1.0, front - 0.1), (0, front + 1.1))]
+            by = next((p for p in stand_ if k == CART or not in_line(p, head, 0.75, 1.7, 0.1) and not in_line(p, (x, z), 0.8, 1.7, 0.1)), stand_[0])
+            keepers.append((*by, math.degrees(math.atan2(head[0] - by[0], head[1] - by[1])) if k != CART else math.degrees(way) + rnd.uniform(-60, 60), 4))
             break
     room = distance_transform_edt(np.asarray(sheet)) * CELL
     apart_, keepers = keepers, []
@@ -416,16 +437,17 @@ def part(city, number, west_, north_, east_, south_, crowd):
             o = rnd.uniform(-1, 1) * half_
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             hits += 2 * half_ * (here((x, z)) and free(x, z) and seen(e, x, z))
-        ask.append(min(40, hits / 250 * 70 / 20) if len(looks_of[k]) > 7 else 0)
+        ask.append(min(40, hits / 250 * 70 / 24) if len(looks_of[k]) > 7 else 0)
     # their corners are kept free of the walks: in a narrow street the rounds took every foot of it and nobody could stand
     kept = [[] for _ in eyes]
     for k, a in enumerate(ask):
-        for _ in range(900):
-            if len(kept[k]) >= min(9, a / 3.5): break
-            (x, z), g = rnd.choice(looks_of[k]) if looks_of[k] else (0, 0), rnd.choice((3, 9))
+        for _ in range(2500):      # two or three knots together, and quiet ground to the next
+            if len(kept[k]) + sum(close_to(k, *q) for l in kept[:k] for q in l) >= min(9, a / 3.5): break      # two views down one street share them
+            m = len(kept[k]) % 3
+            (x, z), g = kept[k][-m] if m else rnd.choice(looks_of[k]) if looks_of[k] else (0, 0), 3 if m else rnd.choice((3, 9))
             x, z = x + rnd.gauss(0, g), z + rnd.gauss(0, g)
             i, j = int((z - z0) / CELL), int((x - x0) / CELL)
-            if here((x, z)) and free(x, z, 1.35) and (room[i, j] < 2.3 or room[i, j] > 5) and close_to(k, x, z) and seen(eyes[k], x, z) and not halved(x, z) and all(math.dist((x, z), q) > 4.8 for l in kept for q in l): kept[k].append((x, z))
+            if here((x, z)) and free(x, z, 1.35) and (room[i, j] < 2.3 or room[i, j] > 5) and close_to(k, x, z) and seen(eyes[k], x, z) and not halved(x, z) and all(math.dist((x, z), q) > 3.6 for l in kept for q in l) and (len(kept[k]) % 3 == 0 and all(math.dist((x, z), q) > 12 for l in kept for q in l) or len(kept[k]) % 3 and math.dist((x, z), kept[k][-(len(kept[k]) % 3)]) < 6): kept[k].append((x, z))
     whole = room
     for x, z in (q for l in kept for q in l):
         c, r_ = ((x - x0) / CELL, (z - z0) / CELL), 1.15 / CELL
@@ -549,7 +571,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if on_screen and hides(own, on_screen) > 0.26: continue
             # behind a low roof they are heads that sit on it
             parts = [p for p in loop[::3] if any(q and q[0] < 60 for e_ in eyes for q in [from_eye(e_, *p)])]
-            if sum(halved(*p) for p in parts) > 0.15 * len(parts): continue
+            if sum(halved(*p) for p in parts) > 0.15 * len(parts) or any(under(*p) for p in parts): continue
             on_screen.append(own)
         walks.append(go); walking += people
         if e is not None: weights[e] /= 0.93
@@ -635,7 +657,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         there = bool(short) and tries < 9000 and (len(stands) >= enough or rnd.random() < 0.4)
         if there:
             k = rnd.choice(short)
-            p, g = (rnd.choice(kept[k]), 0.25) if kept[k] and rnd.random() < 0.6 else (rnd.choice(looks_of[k]), rnd.choice((2.5, 8)))
+            p, g = (rnd.choice(kept[k]), rnd.choice((0.25, 0.25, 2.2))) if kept[k] and rnd.random() < 0.9 else (rnd.choice(looks_of[k]), rnd.choice((2.5, 8)))
             p = (p[0] + rnd.gauss(0, g), p[1] + rnd.gauss(0, g))
         else: p = spot()
         if not p or not here(p) or not there and rnd.random() > lull(*p): continue
@@ -661,7 +683,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         mine = [(q[0], q[1]) for q in knot]
         if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine) or any(l.dwithin(Point(q), o + 0.35) for q in mine for l, o in lanes): continue
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
-        if any(halved(*q) for q in mine): continue
+        if any(halved(*q) or under(*q) or crowned(*q) for q in mine): continue
         if any(in_line(a, b) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
         # two knots side by side are one dark lump, and so is a knot others walk past: at most six within a few steps
         middle = (sum(q[0] for q in mine) / len(mine), sum(q[1] for q in mine) / len(mine))
@@ -679,20 +701,21 @@ def part(city, number, west_, north_, east_, south_, crowd):
         a = (stands[k][0] / 10, stands[k][1] / 10)
         if act in (TELL, CALL) and any(j != k and math.dist(a, b) < 9 and in_line(a, b, 1.1, over=0.1) for j, b in enumerate((q[0] / 10, q[1] / 10) for q in stands)): acts[k] = WAIT
         # nor with both arms out straight before or behind the body, as from a pole: that gesture is for who stands sideways
-        elif act in (TELL, HAGGLE, CALL):
+        # and who bends down there has no neck: one sees a back with a head beside it
+        elif act in (TELL, HAGGLE, CALL, STOOP):
             way = math.radians(stands[k][2])
             for e in eyes:
                 q, (dx, dz) = from_eye(e, *a), (a[0] - e[0], a[1] - e[1])
-                if q and q[0] < 80 and abs(math.sin(way) * dx + math.cos(way) * dz) > 0.6 * math.hypot(dx, dz): acts[k] = rnd.choice((WAIT, LISTEN)); break
+                if q and q[0] < 80 and (act == STOOP or abs(math.sin(way) * dx + math.cos(way) * dz) > 0.5 * math.hypot(dx, dz)): acts[k] = WAIT if act == STOOP else rnd.choice((WAIT, LISTEN)); break
     who = []
-    if not number: beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye)
+    if not number: beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things)
     return {'walks': walks, 'decks': decks, 'who': who, 'stands': [v for s in stands for v in s], 'acts': acts, 'things': things}
 
 
 CHILD, CARRIES = 1, 2      # `who`: [the how manieth of those who stand, what they are, ...] for people.js
 
 
-def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye):
+def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things):
     """Where boats lie drawn up on the sand (landmarks.json ships with `dry`): somebody bent over the side, somebody with a basket, a
     family that looks on, and carriers from one boat to the next."""
     town = next((c for c in json.load(open(os.path.join(ROOT, 'resources/js/timemap/landmarks.json')))['cities'] if c['id'] == city), {})
@@ -738,11 +761,18 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
     paved = [p for p in paved if p.intersects(near)]
     for e in eyes:                             # and the sand before the boats, from where a view looks at them: two that talk, a mother and child, one who carries
         if not any(q and q[0] < 90 for b in boats for q in [from_eye(e, *b[:2])]): continue
-        done = []
+        done, foot = [], max(1, e[5])
+        for _ in range(400):                   # in front a donkey with who leads it, seen from the side
+            d, o = foot * rnd.uniform(1.4, 2.1), rnd.uniform(-0.6, 0.2)
+            o *= math.hypot(d, e[2]) * e[6]
+            c, m = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o), math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.1, 1.5)
+            by = (c[0] + math.sin(m) * 1.75, c[1] + math.cos(m) * 1.75)
+            if any(g.distance(Point(q)) < 1.5 for g in paved for q in (c, by)) or not ok(c) or not ok(by) or any(math.dist(c, t) < 2.4 for t in taken) or any(l.distance(Point(c)) < 1.5 for l in rounds): continue
+            if put([(*by, m + math.pi, WAIT, 0)]): things.extend([MULE, round(c[0] * 10), round(c[1] * 10), round(math.degrees(m) % 360)]); done.append(c); break
         for _ in range(1500):
-            if len(done) > 4: break
-            d = max(1, e[5]) * 1.35 + rnd.uniform(0, 30)
-            o, m = rnd.uniform(-0.65, 0.65) * math.hypot(d, e[2]) * e[6], rnd.uniform(0, 2 * math.pi)
+            if len(done) > 5: break
+            d = foot * rnd.uniform(1.3, 2.2) if len(done) < 3 else foot * 1.35 + rnd.uniform(0, 30)
+            o, m = rnd.uniform(-0.75, 0.65) * math.hypot(d, e[2]) * e[6], rnd.uniform(0, 2 * math.pi)
             c = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o)
             if any(math.dist(c, q) < 7.5 for q in done) or any(g.distance(Point(c)) < 1 for g in paved): continue
             p, q = ((c[0] + math.sin(m) * t, c[1] + math.cos(m) * t) for t in (0.62, -0.62))

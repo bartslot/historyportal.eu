@@ -304,6 +304,15 @@ def fall(points, levels, N, pad, folds=0.0, hang=0.97):
     return np.stack([np.stack([ring(C[f, k], R[f, k], levels[k], N) for k in range(len(levels))]) for f in range(F)])
 
 
+def calmer(poses, share):
+    """The same gestures, smaller: with both arms straight out somebody in a street was a scarecrow."""
+    out = [dict(p) for p in poses]
+    for n in [f'{s}{b}' for s in ('Left', 'Right') for b in ('Shoulder', 'Arm', 'ForeArm')]:
+        u, _, vt = np.linalg.svd(np.mean([p[n] for p in poses], 0))
+        for p in out: p[n] = slerpish(u @ vt, p[n], share)
+    return out
+
+
 def shorter(poses, share):
     """The same walk with smaller steps, as one takes in a long robe."""
     out = [dict(p) for p in poses]
@@ -316,7 +325,7 @@ def shorter(poses, share):
 def person(src, clips, kind):
     sex, height = kind['sex'], kind['height']
     b = Body(src, sex, height)
-    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
+    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else calmer(poses, 0.55) if c - len(WALKS) < 4 else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
     posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
     fb = b.bone[b.faces]
