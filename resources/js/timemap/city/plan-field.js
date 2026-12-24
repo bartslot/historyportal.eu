@@ -98,6 +98,8 @@ export function* planFieldSteps(data, opts = {}) {
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
     for (const poly of polys) shapes.push(poly.map((r) => r.map(loc)));
   }
+  // the open ground round Rome's great buildings (plan.json open_ground)
+  for (const o of data.open_ground ?? []) for (const poly of o.geometry?.type === 'MultiPolygon' ? o.geometry.coordinates : o.geometry ? [o.geometry.coordinates] : []) shapes.push(poly.map((r) => r.map(loc)));
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const s of shapes) for (const p of s[0] ?? []) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); }
   if (!Number.isFinite(x0)) { x0 = -250; z0 = -250; x1 = 250; z1 = 250; }

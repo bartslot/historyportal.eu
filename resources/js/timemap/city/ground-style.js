@@ -545,6 +545,18 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // step 12: the ground the plan keeps free (scarps, unknown ground: plan.json rough) grown over, in the gardens' wash and
   // as softly edged; bare, the pale paper showed through as a white patch among the yards (Mac step 10, mid view)
   add('rough', [{ type: 'fill', paint: { 'fill-color': garden, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, feather(0.3)]);
+  // the open ground round Rome's great buildings (plan.json open_ground, rome_circus.py): the Palatine's gardens; the Forum, the
+  // imperial fora and the Capitoline precinct paved, kept free of invented houses until they are built
+  if (data.open_ground?.length && !map.getSource('m0-open')) {
+    map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })) } });
+    const on = (k) => ['==', ['get', 'look'], k], lay = (id, type, filter, paint, minzoom = 12.8) => { map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type, minzoom, filter, paint }, before); ids.push(`m0-open-${id}`); };
+    // the crowded city between the hills and the river (plan.json dense): trodden town ground under its houses, not fields
+    if (data.dense) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
+    lay('garden', 'fill', on('garden'), { 'fill-color': garden, 'fill-opacity': yardFade(0.7), 'fill-antialias': false });
+    lay('garden-edge', 'line', on('garden'), feather(0.3).paint);
+    lay('paved', 'fill', on('paved'), { 'fill-color': hex(paving), 'fill-opacity': fadeIn(0.96) });
+    lay('paved-ink', 'line', on('paved'), { 'line-color': INK, 'line-opacity': fadeIn(0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 17, 1] });
+  }
   // step 12: the roads out of town, the plan's streets carried on past its edge to the farms and hamlets round it
   // (plan.json roads); without them the outer houses stood in the fields cut off from the city (Mac step 10). A dusty
   // track about 6 m wide with a faint pen line along each side, under the far roofs
@@ -569,6 +581,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   try {
     image('m0-paving', () => (G.earth ? earthPatternSteps(512, dirt, paving) : G.slabs ? (function* () { return slabPattern(512, paving, G.rows); })() : pavingPatternSteps(512, G.kind === 'setts' ? 38 : 20, paving)), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
+    if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-stones', source: 'm0-open', type: 'fill', minzoom: 16.4, filter: ['==', ['get', 'look'], 'paved'], paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before); ids.push('m0-open-stones'); }
     for (const key of ['street', 'squares']) {
       if (!map.getSource(`m0-${key}`)) continue;
       map.addLayer({ id: `m0-${key}-stones`, source: `m0-${key}`, type: 'fill', minzoom: 16.4, paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before);
@@ -646,6 +659,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // wash as an artist would touch them in last (they were one flat beige, and in the shade a hatched grey)
   try {
     if (data.yards && map.getSource('m0-yards')) {
+      if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-marks', source: 'm0-open', type: 'fill', minzoom: 16, filter: ['==', ['get', 'look'], 'garden'], paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, before); ids.push('m0-open-marks'); }
       image('m0-yard-marks', () => yardMarksSteps(512, garden, dirt, yard, G.grass ?? 1), { pixelRatio: 2 });
       for (const k of ['yards', 'rough']) {
         if (!map.getSource(`m0-${k}`)) continue;
@@ -695,7 +709,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['open', 'dense', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come

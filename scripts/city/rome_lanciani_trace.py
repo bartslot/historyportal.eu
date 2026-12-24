@@ -25,6 +25,7 @@ from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import citygen as cg  # noqa: E402
+import rome_circus  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 DIR = os.path.join(ROOT, 'public', 'map-cities', 'rome')
@@ -574,6 +575,15 @@ FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'appi
                                                    'pitch': APPIA_VIEW['pitch'], 'fov': APPIA_VIEW['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**APPIA_VIEW)}})
 
+# The Circus Maximus, the palaces of the Palatine, the Septizodium and the open ground round them (rome_circus.py): laid over the
+# finished plan, so not one house, tree or street of it moves but those they stand on.
+FEATURES += rome_circus.features(ll, lambda g: {'type': g.geom_type, 'coordinates': PROJ.geom_ll(g)['coordinates']} if g.geom_type != 'Point' else {'type': 'Point', 'coordinates': PROJ.ll((g.x, g.y))}, PROJ.to_m)
+_ce, _cn = rome_circus.view_eye(ll, PROJ.to_m, COLOSSEUM)
+CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=16.5, pitch=71.0, fov=40.0)   # (never pitch + fov / 2 = 90: MapLibre hangs, docs/city-plans.md)
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'circus', 'bearing': CIRCUS_VIEW['bearing'], 'zoom': CIRCUS_VIEW['zoom'],
+                                                   'pitch': CIRCUS_VIEW['pitch'], 'fov': CIRCUS_VIEW['fov']},
+                 'geometry': {'type': 'Point', 'coordinates': hero_view(**CIRCUS_VIEW)}})
+
 SOURCE = {
     'reference': 'Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in '
                  'public/map-cities/rome/reference.webp and georeferenced in reference.json (affine on 11 standing buildings, about 3 m RMS).',
@@ -642,7 +652,7 @@ def main():
     ap.add_argument('--overlay')
     ap.add_argument('--out', default=os.path.join(DIR, 'plan-src.geojson'))
     a = ap.parse_args()
-    fc = {'type': 'FeatureCollection', 'name': 'rome', 'lat0': LAT0, 'seed': 7, 'credits': CREDITS, 'source': SOURCE, 'features': FEATURES}
+    fc = {'type': 'FeatureCollection', 'name': 'rome', 'lat0': LAT0, 'seed': 7, 'credits': CREDITS, 'source': SOURCE, 'circus': rome_circus.circus_json(ll), 'features': FEATURES}
     with open(a.out, 'w') as fh:
         json.dump(fc, fh, indent=1)
     kinds = {}

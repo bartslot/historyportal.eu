@@ -72,6 +72,7 @@ const DISTRICT = 160;
  *   scene's base, or null where it is not known (no block is sown there)
  * @param {{reach?: number, keepOut?: (x: number, z: number) => boolean, field?: ReturnType<import('./plan-field.js').planField>, lowY?: (x: number, z: number) => number|null, index?: import('./no-overlap.js').FootprintIndex}} [opts]
  *   index: the buildings already standing (no-overlap.js); the blocks are added to it as they are sown
+ *   dense: whether the town stands close at a local point (no neighbourhood left out)
  *   lowY: the lowest the drawn ground may be at a local point (coarser tiles), relative to the scene's base
  *   field: the plan's distance field (plan-field.js); without it the distance to the hull of `centres`
  * @returns {Array<{positions:Float32Array, normals:Float32Array, colors:Float32Array, heights:Float32Array,
@@ -156,8 +157,9 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const f = d / reach;
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
             const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.12) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
-            if (nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut)) continue;
-            if (hash(seed, k, 3) < 0.06 + 0.42 * f) continue;           // the odd gap in a row
+            const close = opts.dense?.(cx, cz);   // (plan.json dense: where the crowded city stood, Rome's side to the Tiber: whole rows, few gaps)
+            const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.06 + 0.42 * f;           // (or the odd gap in a row)
+            if (gone && !(close && hash(seed, k, 3) >= 0.08)) continue;
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
             // Colosseum: opts.index) or in a block sown before it (back to back between two close lanes, 13 m deep
@@ -177,6 +179,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
             const blk = farBlock(cx, cz, g, ux, uz, w, dp, hash(seed, k, 7), hash(seed, k, 8), hash(seed, k, 9), hash(seed, k, 10), hash(seed, k, 11), plaster, roofs, ft.podium, ft.deep, look, Math.min(1, d / 700), hash(seed, k, 23));
             blk.d = d;
+            blk.extra = gone;   // there for opts.dense alone (street-scene.js draws those only near them or from high up)
             index.add('far', `far${out.length}`, corners);
             out.push(blk);
           }

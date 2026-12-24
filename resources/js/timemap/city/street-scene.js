@@ -5,6 +5,7 @@ import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-ma
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
 import { createTreeMeshes } from './trees.js';
 import { buildTombsSteps } from './tombs.js';
+import { buildGreat } from './circus.js';
 import { PLANT_SEEDS, plantList, makePlant, treeSpecies, extraSpecies, growPlants, plantPending, CROWN_REACH } from './plants.js';
 import { createLeafMaterial } from './leaf-material.js';
 import { INK_WEIGHTS, PAPER_WASH } from './palette.js';
@@ -51,6 +52,8 @@ export const FAR_TILE_M = 800;
 export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
 export const RING_MERGE = 12;
+/** The rows that are there for plan.json `dense` alone are drawn along the ground only within this of a tile's middle. */
+const DENSE_M = 620;
 /** A tree of 15 m closer to the eye than this (metres) is drawn in full, within TREE_MID with fewer, bigger clumps, beyond as
  *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
 export const TREE_NEAR = 65;
@@ -67,6 +70,12 @@ const TREE_CONE = 0.26;
 export const TREE_FAR = 510;
 /** ... and past this many metres only one tree in three (but every tree set by hand). */
 export const TREE_THIN = 260;
+/** In a view from high up: past this many metres from the eye one tree in two that is not set by hand stands, a little bigger, and no
+ *  shrub of a court is drawn; counted again once the eye has moved HIGH_STEP. */
+export const HIGH_THIN = 620;
+const HIGH_STEP = 120;
+/** The back houses in the yards show from high up where the eye looks down on them by more than this slope (24 degrees). */
+const BACK_FLAT = 0.45;
 
 /** Step 13: the near ring's fittings and its ink are sorted again for what faces the eye once it has moved this far (m). */
 export const FACE_STEP = 6;
@@ -228,6 +237,12 @@ export function waterKeepOut(water, local, box, bank = 22) {
     }
     return rings.length > 0 && inside(x, z);
   };
+}
+
+/** Whether a local point lies in a GeoJSON polygon's outer rings. */
+export function inRings(geometry, local) {
+  const rings = (geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates]).map((p) => p[0].map(local));
+  return (x, z) => rings.some((r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; });
 }
 
 /** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
@@ -507,6 +522,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
+    // (nor a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze)
+    if (showRing) for (const t of ringTiles) if (t.geometry.userData.triangles < 800 && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > 1200) t.visible = false;
+    // (the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
+    if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > DENSE_M) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
@@ -517,12 +536,30 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         ringAll.name = 'far-roofs-all';
         group.add(ringAll);
       }
-      if (ringAll) { for (const t of ringTiles) t.visible = false; ringAll.visible = true; }
+      if (ringAll) {
+        // only the tiles in view of the one mesh: its blocks lie in the tiles' order, so an index over their stretches does it
+        const key = ringTiles.map((t) => (t.visible ? 1 : 0)).join('');
+        if (key !== ringAll.userData.key) {
+          ringAll.userData.key = key;
+          const g = ringAll.geometry;
+          if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.getAttribute('position').count), 1));
+          let n = 0, at = 0;
+          for (const t of ringTiles) { const c = t.geometry.getAttribute('position').count; if (t.visible) for (let v = at; v < at + c; v++) g.index.array[n++] = v; at += c; }
+          g.setDrawRange(0, n);
+          g.userData.shown = n / 3;
+          g.index.needsUpdate = true;
+        }
+        for (const t of ringTiles) t.visible = false;
+        ringAll.visible = true;
+      }
     } else if (ringAll) ringAll.visible = false;
     // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
     // fronts, and the near ring draws the ones close to the eye
     if (showRing || !showBack) for (const t of backTiles) t.visible = false;
-    if (backInk) backInk.visible = !showRing && showBack;
+    // (and from high up far off, seen at a flat angle: the fronts stand before them there too)
+    const eye = uniforms.uEye.value;
+    if (!showRing && eye.y < 1e5) for (const t of backTiles) { const c = t.geometry.boundingSphere.center; if (eye.y - c.y < BACK_FLAT * Math.hypot(eye.x - c.x, eye.z - c.z)) t.visible = false; }
+    if (backInk) backInk.visible = !showRing && showBack && backTiles.some((t) => t.visible);
   };
   const farInk = { mesh: null, all: null, hids: null, total: 0 };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
@@ -618,17 +655,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const blocks = yield* buildFarRoofsSteps(lots.filter((l) => !l.lot.monument?.parts).map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > low) ? null : h - base;
-    }, { keepOut, field, index, far: style?.far ?? null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
-    ringBlocks = blocks;
+    }, { keepOut, field, index, far: style?.far ?? null, dense: data.dense ? inRings(data.dense, local) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
     // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
     // they doubled the triangles of the hero
     for (const b of blocks) {
-      const key = `${b.d < RING_EDGE_M ? 'edge-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      const key = `${b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }
+    ringBlocks = [...byTile.values()].flat();
     for (const [key, list] of byTile) {
       const g = packHouses(list);
       g.computeBoundingSphere();
@@ -638,6 +675,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       mesh.name = `far-roofs-${key}`;
       group.add(mesh);
       mesh.userData.edge = key.startsWith('edge-');
+      mesh.userData.dense = key.startsWith('dense-');
       ringTiles.push(mesh);
       yield;
     }
@@ -741,9 +779,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const farPools = { bush: plantPool(plants.get('bush-far'), 'bush-far'), smallTree: plantPool(plants.get('small-tree-far'), 'small-tree-far') };
   for (const p of Object.values(farPools)) group.add(p.object);
   // view: as in fillTrees; a view along the ground sees no court far behind it or past the thinning of the trees
+  let highEye = null;   // where the eye stood when a view from high up was last filled
   const fillFarShrubs = (view = null) => {
     const shown = farShrubs.filter((_, i) => {
       if (flags[i]) return false;
+      if (!view && highEye && Math.hypot(lots[i].cx - highEye[0], highEye[1], lots[i].cz - highEye[2]) > HIGH_THIN) return false;
       const x = lots[i].cx - (view?.eye[0] ?? 0), z = lots[i].cz - (view?.eye[1] ?? 0);
       return !view || (x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND && Math.hypot(x, z) < TREE_THIN);
     });
@@ -766,6 +806,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       // the Via Appia's trees stand in a view only (like its tombs, out of sight from the town): the whole road's
       // trees drawn far would add ~90k triangles to every view without a near ring
       if (!view && t.at) return;
+      const thin = !view && !t.set && highEye && Math.hypot(tx - highEye[0], t.y - highEye[1], tz - highEye[2]) > HIGH_THIN;
+      if (thin && (i % 2 || (i % 4 && Math.hypot(tx - highEye[0], tz - highEye[2]) > HIGH_THIN * 1.6))) return;
       if (view) {
         const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
         if (ahead < -TREE_BEHIND || d > TREE_FAR || (d > TREE_NEAR && ahead < d * TREE_CONE)) return;
@@ -777,7 +819,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const d = view ? Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
       const level = d < TREE_NEAR ? 0 : d < (t.sown ? SOWN_MID : TREE_MID) || (view && t.set && d < TREE_THIN) ? 1 : 2;
       const key = `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;   // each shape in sight is a draw call: where trees were sown, one shape does
-      const k = Math.max(1, t.height_m || 10);
+      const k = Math.max(1, t.height_m || 10) * (thin ? 1.12 : 1);
       const a = i * 2.399963, c = Math.cos(a) * k, sn = Math.sin(a) * k;
       place(lists[key], [tx, t.y, tz], [c, 0, sn], [0, k, 0], [-sn, 0, c], WHITE);
     });
@@ -864,7 +906,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, enabled = true, budget = Infinity }) => {
     const joined = applyKit();
     if (!enabled || !lots.length) {
-      if (near.focus) { clearNear(); fillTrees(); fillFarShrubs(); }
+      const e = uniforms.uEye.value, moved = e.y < 1e5 && (!highEye || Math.hypot(e.x - highEye[0], e.y - highEye[1], e.z - highEye[2]) > HIGH_STEP);
+      if (moved) highEye = [e.x, e.y, e.z];
+      if (near.focus) clearNear(), fillTrees(), fillFarShrubs();
+      else if (moved) { fillTrees(); fillFarShrubs(); }
       houseCullFor(null);
       return false;
     }
@@ -961,12 +1006,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const placed = [];
   // the trees of the Via Appia (plan.json appia.trees_from on), kilometres out, are drawn where the map's ground has them
   // (no-overlap.js mapLocal: the flat metres put them 20-40 m off their shadows), and checked in the plan's metres as the rest
-  const farFrom = data.appia?.trees_from ?? Infinity, onMap = Number.isFinite(farFrom) ? mapLocal(data.origin).to : null;
+  const farFrom = data.appia?.trees_from ?? Infinity, farTo = data.appia?.trees_to ?? Infinity, onMap = Number.isFinite(farFrom) ? mapLocal(data.origin).to : null;
   let treeNo = 0;
   for (const src of data.trees ?? []) {
     const [x, z] = local([src.lng, src.lat]);
     const t = { x, z, lng: src.lng, lat: src.lat, y: groundAt(src.lng, src.lat) - base, species: src.species, height_m: src.height_m, variant: src.variant, set: !!src.set, sown: !!src.sown };
-    if (treeNo++ >= farFrom) t.at = onMap([src.lng, src.lat]);
+    if (treeNo++ >= farFrom && treeNo <= farTo) t.at = onMap([src.lng, src.lat]);
     // and none whose trunk stands in a building of the index (a hall, a landmark that is no walled ground, the Colosseum,
     // a block of the town beyond the plan: no-overlap.js)
     if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index.at(t.x, t.z, (it) => !it.open).length)) placed.push(t);
@@ -981,6 +1026,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     group.add(tombGroup);
     yield;
   }
+  // the Circus Maximus and the palaces of the Palatine (plan.json circus, palaces: circus.js), built and drawn only near them
+  const greatLocal = data.circus || data.palaces ? mapLocal(data.origin) : null;
+  const great = greatLocal ? buildGreat(data, (x, z) => groundAt(...greatLocal.from([x, z])) - base, uniforms, { pack: packHouses, inkOf, lowAt: lowAt ? (x, z) => { const h = lowAt(...greatLocal.from([x, z])); return Number.isFinite(h) ? h - base : NaN; } : null }) : null;
+  if (great) group.add(great);
   // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
   const streets = yield* streetMeshSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, uniforms, style ? style.ground ?? {} : null, opts.water ?? null);
   if (streets) group.add(streets);
@@ -998,7 +1047,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
 
   const farShown = () => [...tiles, ...backTiles].reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
   const ringMeshes = () => (ringAll ? [...ringTiles, ringAll] : ringTiles);
-  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.triangles : 0), 0);
+  const ringShown = () => ringMeshes().reduce((s, t) => s + (t.visible ? t.geometry.userData.shown ?? t.geometry.userData.triangles : 0), 0);
   /** What is submitted right now. Trees: the triangles of the crowns that show. */
   const stats = () => {
     const pieces = Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.count]));
@@ -1028,6 +1077,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     /** True while updateNear waits for its new ring's houses (its time budget ran out): ask for another frame. */
     nearPending: false,
     prepareNear,
+    /** True while the Circus or the palaces are still being built (circus.js): ask for another frame. */
+    greatPending: () => !!great?.userData.pending(),
+    great,
     cull,
     showStreets,
     /** How far over the ground the drawn street lies at a spot: more on a raised walk, 0 off it (people.js). */
@@ -1037,6 +1089,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       lots: lots.map((l) => ({ id: l.lot.id, polygon: l.lot.polygon, y: l.groundY, foot: l.groundY - SKIRT - (l.lot.podium ?? 0), deep: l.lot.deep ?? 0, hall: !!l.lot.hall, court: !!l.lot.court })),
       trees: placed.map((t) => ({ x: t.x, z: t.z, y: t.y, lng: t.lng, lat: t.lat })),
       tombs: tombGroup?.userData.grounds() ?? [],
+      palaces: great?.userData.grounds() ?? [],
       far: ringBlocks.map((b) => ({ cx: b.cx, cz: b.cz, y: b.g, foot: b.foot, deep: b.deep, corners: b.corners })),
     }),
     dispose() {

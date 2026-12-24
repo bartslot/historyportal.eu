@@ -232,6 +232,9 @@ def build(fc, proj, seed, paved=True):
     lines, squares, gardens, keep, marks, blocks, extents, view = [], [], [], [], [], [], [], None
     named, set_trees, look_gardens, no_trees = [], [], [], []
     appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
+    # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
+    # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
+    late_marks, opened, clear, dense, late_roads = [], [], [], [], []
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
@@ -242,6 +245,8 @@ def build(fc, proj, seed, paved=True):
         elif kind in WIDTH and g.geom_type in ('LineString', 'MultiLineString'):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
+        elif kind == 'road' and g.geom_type == 'LineString':
+            late_roads.append(g)
         elif kind == 'tree' and g.geom_type == 'Point':
             set_trees.append((g, pr))
         elif kind == 'view' and g.geom_type == 'Point':
@@ -261,11 +266,15 @@ def build(fc, proj, seed, paved=True):
                 elif kind == 'keep_out':
                     keep.append(part)
                 elif kind == 'clear':
-                    CLEAR.append(part)
+                    clear.append(part)
+                elif kind == 'open':
+                    opened.append((part, pr))
+                elif kind == 'dense':
+                    dense.append(part)
                 elif kind == 'no_trees':
                     no_trees.append(part)
                 elif kind == 'landmark':
-                    marks.append((part, pr))
+                    (late_marks if pr.get('late') else marks).append((part, pr))
                 elif kind == 'block':
                     if pr.get('split_from'):
                         pr = dict(pr, split_from=proj.to_m(pr['split_from']))
@@ -334,7 +343,7 @@ def build(fc, proj, seed, paved=True):
         open_ground = extent.difference(houses.buffer(2.2)).difference(street.buffer(0.8)).difference(lm.buffer(2)).buffer(0)
         courts = [Polygon(l['ring']) for l in lots if l.get('court')]
         for i, (pt, pr) in enumerate(set_trees):
-            if pr.get('late'):
+            if pr.get('late') or pr.get('after'):
                 continue
             # court: true stands the tree in the garden of the court house it falls in (the middle of its court)
             host = next((c for c in courts if c.contains(pt)), None) if pr.get('court') else None
@@ -398,7 +407,7 @@ def build(fc, proj, seed, paved=True):
         late_set = [(pt, pr) for pt, pr in set_trees if pr.get('late_at') or pr.get('late')]
         trees[:] = [t for t in trees if t.get('set') or not lr.buffer(1.0).contains(Point(t['x'], t['y']))]
         set_list = [t for t in trees if t.get('set')]
-        for (pt, pr), t in zip([sp for sp in set_trees if not sp[1].get('late')], set_list):
+        for (pt, pr), t in zip([sp for sp in set_trees if not (sp[1].get('late') or sp[1].get('after'))], set_list):
             if pr.get('late_at'):
                 to = Point(*proj.to_m(pr['late_at']))
                 host = next((c for c in late_rings if c.contains(to)), None)
@@ -416,8 +425,12 @@ def build(fc, proj, seed, paved=True):
     # (scripts/city/no_overlap.py): landmarks > halls > lots > courts > back houses, a lot that overlaps one before it is cut
     # back or dropped, nothing else moves; then no tree stands in a building (the gardens of the terrace and the precinct
     # had planted 114 inside the Temple of Claudius and the Baths of Trajan). A set tree keeps its place (it was put there).
+    marks += late_marks
+    sites = [(p, pr) for p, pr in opened if pr.get('site')]   # a real building's place kept open: no invented house on it
+    n_site = len(lots)
+    lots[:] = [l for l in lots if not any(p.intersection(Polygon(l['ring'])).area > 0.5 for p, _ in sites)]
     nidx, nrep = no.enforce(lots, marks)
-    if nrep:
+    if nrep or len(lots) != n_site:
         for l in lots:
             r = [(lng * proj.kx, lat * proj.ky) for lng, lat in (proj.ll(p, 7) for p in l['ring'])]
             l['ring'] = [p for k, p in enumerate(r) if p != r[k - 1]]
@@ -427,6 +440,15 @@ def build(fc, proj, seed, paved=True):
         for src, lid, what, hits in nrep:
             print(f'no-overlap: {src} {lid} {what} ({", ".join(f"{s} {i} {a:.2f} m2" for s, i, a in hits)})', file=sys.stderr)
     open_names = no.enclosures(marks, unary_union([sq, gd]))
+    late_trees = [dict(x=pt.x, y=pt.y, species=tree_species(pr.get('species')), height_m=round(float(pr.get('height_m', 12.0)), 1), variant=i % 3, r=3.0, set=True)
+                  for i, (pt, pr) in enumerate(p for p in set_trees if p[1].get('after'))]
+    # a tree a late building stands on gives its number to one of the late trees: the map turns and shapes each tree by its number,
+    # so without it every tree of the town would change
+    late_names = {pr.get('name', '') for _, pr in late_marks}
+    for k, t in enumerate(trees):
+        hit = late_trees and not t.get('set') and no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)
+        if hit and hit[1] in late_names:
+            trees[k] = late_trees.pop(0)
     n_tree = len(trees)
     trees[:] = [t for t in trees if t.get('set') or not no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names)]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
     if len(trees) != n_tree:
@@ -452,7 +474,13 @@ def build(fc, proj, seed, paved=True):
         area = lambda dry: unary_union([to_m(shape(f['geometry'])).buffer(0) for f in json.load(open(wpath)).get('features', []) if 'Polygon' in f['geometry']['type'] and (f['properties'].get('kind') == 'land') == dry])
         sea_g = area(False).difference(area(True))
         water_g = unary_union(wparts).buffer(0) if wparts else None
-    roads = outer_roads(lines, extent, houses, water_g) if not extent.is_empty else []
+    clear_g = unary_union(clear + [p for p, _ in late_marks]) if clear or late_marks else None
+    roads = outer_roads(lines, extent, houses, water_g if clear_g is None else clear_g.union(water_g or Polygon())) if not extent.is_empty else []
+    roads += late_roads
+    # the open ground lies under and round the plan's own streets, houses and gardens, never on them
+    if opened:
+        own = unary_union([street, sq, gd, houses.buffer(0.5)] + [p for p, _ in marks[:len(marks) - len(late_marks)]])
+        opened = [(p.difference(own).buffer(-0.4, join_style=2).buffer(0.4, join_style=2).simplify(0.2), pr) for p, pr in opened]
     edge_bands = []
     if not extent.is_empty:
         cuts = [extent.buffer(-d) for d in (22.0, 45.0, 70.0)]
@@ -465,13 +493,17 @@ def build(fc, proj, seed, paved=True):
         yards = yards.intersection(cuts[2]).buffer(0) if not yards.is_empty else yards
         yard_gardens = yard_gardens.intersection(cuts[2]).buffer(0) if not yard_gardens.is_empty else yard_gardens
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
-    shadow = cg.make_shadows(lots, trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g) if (lots or landmarks) else MultiPolygon()
+    if late_marks:   # their shadows fall on the open ground too (make_shadows keeps to the streets and the houses)
+        houses = unary_union([houses] + [p for p, _ in late_marks] + [p for p, _ in opened])
+    shadow = cg.make_shadows(lots, trees + late_trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
         # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB
         ap['trees_from'] = len(trees)
         for t in ap['trees']:
             trees.append(dict(t, variant=len(trees) % 3))
+        ap['trees_to'] = len(trees)
+    trees += late_trees   # last, so no other tree's number moves
     if fc.get('loose_shade') and not shadow.is_empty:   # on bare sand a shadow's straight edge reads as a grey plate: a brush's edge
         shadow = cg.polys(wobble(shadow, *fc['loose_shade']).difference(unary_union([cg.Polygon(l['ring']) for l in lots])).simplify(0.2))
     wall = cg.wall_shade(lots, shadow)
@@ -543,10 +575,8 @@ def build(fc, proj, seed, paved=True):
     return dict(street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
-                extent=extent, c=c, bearing=bearing, appia=ap)
+                extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, dense=dense)
 
-
-CLEAR = []   # ground the town beyond the plan (far-roofs.js) keeps free too
 
 
 def species_mix(trees, mix, seed):
@@ -644,7 +674,7 @@ def appia_json(ap, G, proj):
     """plan.json `appia`: the road out of town (appia.py), drawn by ground-style.js as the town's streets are."""
     return dict(name='Via Appia', width_m=ap['width'], line=[proj.ll(p) for p in ap['line'].coords],
                 street=G(poly_only(ap['street'], 0.2)), carriageway=G(poly_only(ap['carriage'], 0.2)),
-                sidewalk=G(poly_only(ap['sidewalk'], 0.2)), kerb=G(_lines_of(ap['kerb'], 0.4)), trees_from=ap['trees_from'])
+                sidewalk=G(poly_only(ap['sidewalk'], 0.2)), kerb=G(_lines_of(ap['kerb'], 0.4)), trees_from=ap['trees_from'], trees_to=ap['trees_to'])
 
 
 def tombs_json(ap, proj):
@@ -718,9 +748,14 @@ def main():
         'views': b['views'],
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=pr.get('at') or proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
-                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}),
-                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c') if pr.get(k) is not None})
+                           polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}), **({'open': True} if pr.get('open') else {}),
+                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c') if pr.get(k) is not None and pr.get('build') != 'near'})
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
+        # (rome_circus.py) the open ground: {look: 'paved' | 'garden', name, geometry}; clear, dense: far-roofs.js; circus, palaces: circus.js
+        **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
+        **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}),
+        **({'circus': fc['circus']} if fc.get('circus') else {}),
+        **({'palaces': [dict(name=pr['name'], center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),
         'source': fc.get('source', {}),

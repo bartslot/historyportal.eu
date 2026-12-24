@@ -78,6 +78,65 @@ water. The fields round a town (`country.js`, `ground.fields`) are invented too.
 
 ---
 
+## The Circus Maximus and the Palatine, and what each rests on
+
+Bart, 2026-12-23: "in the screenshot of rome. I cant see the circus maximus". `scripts/city/rome_circus.py` holds every figure and
+adds the features to Rome's `plan-src.geojson` (through `rome_lanciani_trace.py`; then `build_plan.py rome`);
+`resources/js/timemap/city/circus.js` builds them: the Circus from plan.json `circus`, the palaces from `palaces` (lists of parts, as
+the other towns' monuments). State shown: about AD 210, the Circus as Trajan rebuilt it (finished by 103). Sure: **A** measured or
+traced on remains, **B** given by a source, **C** our reconstruction.
+
+Sources: [PA] Platner and Ashby 1929, as quoted by [ancientromelive.org](https://ancientromelive.org/circus-maximus/); [Z] the panels on
+the site, [Zetema / Roma Capitale](https://www.zetema.it/wp-content/uploads/2016/11/4.-CIRCO-MASSIMO-PANNELLI.pdf); [L] Lanciani's
+Forma Urbis (`reference.webp`); [OSM] today's ruins, OpenStreetMap through Overture 2026-12-16.0 (ODbL); [UC]
+[Encyclopaedia Romana](https://penelope.uchicago.edu/encyclopaedia_romana/circusmaximus/circusmaximus.html) (Dionysius; Trajan's coin);
+[FU] [Stanford Forma Urbis, fragment 8](https://formaurbis.stanford.edu/fragment_8bde.html).
+
+| The Circus | Drawn as | Source | Sure |
+|---|---|---|---|
+| place, axis | bearing 128.2 degrees; the curve's centre at pixel 728.8, 2810.7 | [L]; the outer edge of the curve's ruins [OSM] lies 0.6 to 3.8 m from ours, 1.6 m on average | A |
+| length, width | 600 m; 152 m | 600 m [PA] [Z]; 151 m between the two streets on [L]; [Z] and [FU] say about 140 m, Wikipedia 118 (arena and seats) to 150 | A at the curve, B at the gates (nothing of them is seen today) |
+| arena | 75 m wide at the gates, 84 at the start of the barrier, 87 at the curve | [PA] | B |
+| barrier | 344 m long, 9 m wide, 7 m to the Aventine side of the axis; water basins in it | length [PA]; place, width [L]; basins (euripus) [UC] | B, its width C |
+| obelisk | Augustus's alone, 23.7 m, where [L] marks it. Constantius's second came in 357 and is left out | [Flaminio obelisk](https://en.wikipedia.org/wiki/Flaminio_Obelisk), now on the Piazza del Popolo | B |
+| turning posts | three gilt cones on a half-round base at each end | [UC] | B, size C |
+| lap counters | seven eggs, seven dolphins, each on a beam on four columns | [Z], mosaics and reliefs; the form is ours | B, place C |
+| other things on the barrier | Cybele on her lion, three small shrines, four columns with a Victory | on coins and mosaics; which stood where is ours | C |
+| starting gates | twelve, six each side of a wider middle way, on a slanting curve, a tower at each end | twelve on a slightly oblique line [Z] [PA]; height 8.6 m, the towers 31 m, the tiled roof: ours | B, heights C |
+| arch | Titus's (81), in the curve: 17 m wide, 21 m high, three ways through, four columns a side, bronze chariot | 17 m, over 20 m, columns about 10 m [Z] | A for its place, B for the form, the depth of 15 m C |
+| seats | three tiers with walks between, a colonnade on top; 28 m high | three zones and portico [Z]; 28 m [PA] | B, the rows (31) and the wedges C |
+| outside | arches on the street, over them two storeys of wall with small windows, thin pilasters; a pier every 4.95 m | [Z]; the pier's step off [L] | B, storey heights C |
+| emperor's box | a temple front in the seats on the Palatine side | [Z] (Augustus's *pulvinar*) | B, place and size C |
+| temple of the Sun | in the seats on the Aventine side, with the judges' stand | [Z] | B, place and size C |
+| the arena's slope | one plane along the axis, laid just clear of the terrain (it is that of today; the ancient floor lies metres under it) | `terrain.pmtiles` | C |
+
+| The Palatine | Drawn as | Source | Sure |
+|---|---|---|---|
+| Domus Flavia, Domus Augustana, stadium | outlines of the rooms and courts off [L]; the stadium 160 x 48 m, two storeys of portico, the exedra | [L]; [Palace of Domitian](https://en.wikipedia.org/wiki/Palace_of_Domitian) | A for the plan (5-10 m), heights C but the throne hall: about 30 m [Flavian Palace](https://en.wikipedia.org/wiki/Flavian_Palace) |
+| Severan wing | baths and a palace on brick arches, up to the hill's level | [L]; [Domus Severiana](https://en.wikipedia.org/wiki/Domus_Severiana); no source gives figures | plan A, the rest C |
+| Septizodium (203) | 95 x 14 m, 30 m high, three storeys of columns, three apses, facing who comes up the Via Appia | [ancientromelive.org](https://ancientromelive.org/septizodium/); place [L]; [FU] has its inscription | B |
+| temple of Apollo | 38.8 x 22.4 m, podium 4.7 m, columns 14 m, six across the front, facing the Circus | [Temple of Apollo Palatinus](https://en.wikipedia.org/wiki/Temple_of_Apollo_Palatinus); its facing is disputed | B |
+| Domus Tiberiana, temple of the Great Mother, terrace of the Vigna Barberini | the outline off [L]; blocks and porticoes inside it | [L] | plan A, the rest C |
+| shops by the Circus | a row of houses where [L] draws walls | [L] | C |
+| trees, the gardens between | by rule | none | C |
+
+**Kept open, nothing is built there yet:** the Forum Romanum, the imperial fora, the Capitoline precinct (plan.json `open_ground`,
+`site: true`: paved ground, no invented house on it), and the Forum Boarium and Forum Holitorium. Their outlines are approximate.
+Between the hills and the river the town is close now (`dense`), as it was, but every house of it is invented; the theatres, porticoes
+and temples of the Campus Martius, the bridges and the Tiber's quays are not built. In a lesson say so.
+
+**What it costs.** Each of the two (the Circus, the palaces) is one wash and one pen mesh, in a far and a near version, built in slices
+of 6 ms once the eye comes near (`circus.js` `SHOW_M`, `SHOW_UP`, `NEAR_M`). From the Colosseum's side the palaces are one plain
+mesh on the skyline (about 2,000 triangles). `views.circus` looks from 265 m over the Aventine across the whole Circus
+("Fly to the Circus Maximus" in `tmp-review/colosseum/index.html`). In views from high up the trees over 620 m off thin to one in two,
+the back houses go where the eye sees them flat, and only the ring tiles in view are sent (`street-scene.js` `HIGH_THIN`, `BACK_FLAT`).
+
+**Never give a view a pitch and a field of view with pitch + fov / 2 = 90** (70 and 40): the top of the picture then lies exactly on the
+horizon, and MapLibre (`getVisibleUnwrappedCoordinates`) counts copies of the world until the tab dies. Found here on 2026-12-24.
+
+Checks: `python3 -m pytest scripts/city/test_rome_circus.py` (size, the ruins, empty sites, no palace in another) and
+`npx vitest run resources/js/timemap/city/__tests__/circus.test.js` (size, ground, the town's cost, empty sites).
+
 # Adding a city to the town view
 
 A city goes through three steps: a **reference picture** laid on the map, a **2D top-down plan** drawn over it, and

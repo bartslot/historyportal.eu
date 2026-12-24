@@ -899,7 +899,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
           if (seen && !calm) walkOn();
         }
-        if (group.userData.nearPending) map.triggerRepaint();   // the ring's houses are still being built: another frame
+        if (group.userData.nearPending || group.userData.greatPending?.()) map.triggerRepaint();   // the ring's houses are still being built: another frame
         // flat roofs behind parapets carry three lines where a tiled roof has one: a thinner pen from high up, or the town is a dark plate
         const town = styleOf(st.data.style)?.far, thin = !town ? 1 : town.roof === 'flat' ? 0.4 : 0.6;
         const pen = thin + (1 - thin) * smoothstep(15.6, 17.6, zoom);

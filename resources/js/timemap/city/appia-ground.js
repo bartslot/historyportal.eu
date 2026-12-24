@@ -202,7 +202,7 @@ export function* appiaShadowsSteps(data) {
     const top = t.form === 'tower' && t.top === 'pyramid' ? t.size[0] * 0.5 : t.cone ?? 0;
     sweep(tombFootprint(t, local), (t.height_m ?? 6) + top);
   }
-  for (const t of (data.trees ?? []).slice(data.appia?.trees_from ?? Infinity)) {
+  for (const t of (data.trees ?? []).slice(data.appia?.trees_from ?? Infinity, data.appia?.trees_to)) {
     if (++k % 120 === 0) yield;
     const [x, z] = local([t.lng, t.lat]), h = t.height_m ?? 12, o = h * SHADOW_K;
     if (t.species === 'cypress') sweep(circle(x, z, 1.4, 8), h * 0.95);
