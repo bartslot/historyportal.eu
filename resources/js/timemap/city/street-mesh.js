@@ -420,7 +420,10 @@ void main() {
       col = mix(col, col * vec3(0.90, 0.865, 0.82), drawnG * under(rutG, 0.17, fine) * step(0.3, vn(p * 0.55 + 27.0)));
       float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y);
     #endif
-    float gap = step(0.13, s.w) * step(0.24, vn(p * 1.6 + 23.0));
+    // round 11 (Astra: every stone outlined, to the edge of the street): the pen lays stones along the kerb and in clumps, and
+    // rests between them: there only the odd joint is drawn, and the wash tells the rest
+    float rest = smoothstep(0.47, 0.60, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
+    float gap = step(0.13 + 0.62 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
     #if KIND < 4
       inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), fine) * (KIND == 3 ? 0.34 : 0.5) * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, fine * (KIND == 3 ? 5.0 : 1.0)));
     #else

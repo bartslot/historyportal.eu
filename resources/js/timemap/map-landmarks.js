@@ -25,7 +25,8 @@ import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
 import { pacer } from './city/pace.js';
-import { warmHills } from './city/warm-hills.js';
+import { warmHills, townInMind } from './city/warm-hills.js';
+import { rehearsal } from './city/rehearse.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -531,7 +532,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   if (!streetTest) map.on('move', onWay);
   if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended
   updateTerrain();
-  const coolHills = streetTest ? warmHills(map, () => !terrainOn && CITIES.some((c) => c.terrain && standsIn(c, year))) : null;
+  // while the map stands still before the first flight: the hills' shaders, then the town this map is about, worked out and drawn once
+  let inMind = null;
+  const standing = () => CITIES.filter((c) => c.terrain && standsIn(c, year));
+  const coolHills = streetTest ? warmHills(map, () => !terrainOn && standing().length > 0, () => {
+    if (ended || flying || map.isMoving() || !builders?.works()) return;
+    inMind = townInMind(map.getCenter(), standing());
+    if (inMind) streetFor(inMind);
+  }) : null;
 
   // ── The city's houses (city-fabric.js) ──────────────────────────────────────
   // A pack may carry generated houses. One still marked `preview` (a look test on today's
@@ -790,6 +798,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
+  let rehearse = null;
 
   // The people walk by the clock. A map that stands still is drawn 30 times a second for them, no more; for a class that
   // asked for less motion they stand where they are.
@@ -892,7 +901,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // step 15: the town built ahead is compiled ahead too (the shaders' link cost a frame of 0.7 s as the houses rose),
       // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
       // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
-      if (st && compiledFor !== scene.children.length) {
+      const early = !st && inMind ? streets.get(inMind.id) : null, coming = st ?? (early === 'pending' ? null : early);
+      if (coming && compiledFor !== scene.children.length) {
         compiledFor = scene.children.length;
         const fresh = scene.children.filter((n) => n.userData.linked === false), done = () => fresh.forEach((n) => { n.userData.linked = true; });
         try { precompile(scene, done); } catch (_) { done(); }   // the town, the horizon, the landmarks
@@ -900,6 +910,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       }
       if (joining.length) {
         for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
+        renderer.resetState();
+      }
+      if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {
+        rehearse ??= rehearsal(renderer, scene);
+        if (rehearse([coming.group, horizon])) map.triggerRepaint();
         renderer.resetState();
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
@@ -1232,27 +1247,32 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       }
       map.on('moveend', landed);
     };
+    const setOffFor = () => {
+      const town = planToWaitFor(lm);
+      if (!town) { go(streetTest ? streetView(lm) : null); return; }
+      // The town's plan is not in yet (a first click): wait for it a moment (PLAN_WAIT_MS), else set off toward the landmark at
+      // once and turn toward the plan's start view when it comes in, in the time the flight had left (a flight that has
+      // landed by then, with the map untouched since, flies on from where it stopped).
+      let setOff = 0;
+      flyOnPlan(planOf(town), startView, {
+        go: (view) => { setOff = performance.now(); go(view ?? town.view ?? null); },
+        retarget: (view) => {
+          if (flight !== me || touched !== mine) return;
+          const left = Math.max(2500, STREET_MS - (performance.now() - setOff));
+          if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
+          else lock();
+          map.flyTo(aim = viewCamera(view, left));
+          holdLevel(view, left, () => flight === me && touched === mine);
+          again = 0;
+          map.on('moveend', landed);
+          easeFov(view.fov ?? DEFAULT_FOV, Math.min(1500, left), () => flight === me);
+        },
+      });
+    };
     lock();
-    const town = planToWaitFor(lm);
-    if (!town) { go(streetTest ? streetView(lm) : null); return; }
-    // The town's plan is not in yet (a first click): wait for it a moment (PLAN_WAIT_MS), else set off toward the landmark at
-    // once and turn toward the plan's start view when it comes in, in the time the flight had left (a flight that has
-    // landed by then, with the map untouched since, flies on from where it stopped).
-    let setOff = 0;
-    flyOnPlan(planOf(town), startView, {
-      go: (view) => { setOff = performance.now(); go(view ?? town.view ?? null); },
-      retarget: (view) => {
-        if (flight !== me || touched !== mine) return;
-        const left = Math.max(2500, STREET_MS - (performance.now() - setOff));
-        if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
-        else lock();
-        map.flyTo(aim = viewCamera(view, left));
-        holdLevel(view, left, () => flight === me && touched === mine);
-        again = 0;
-        map.on('moveend', landed);
-        easeFov(view.fov ?? DEFAULT_FOV, Math.min(1500, left), () => flight === me);
-      },
-    });
+    // off before the map ever came to rest: the hills' shaders are made first, or the flight stops for them halfway
+    const hills = coolHills?.soon();
+    if (hills) hills.then(() => { if (flight === me) setOffFor(); }); else setOffFor();
   };
 
   const onClick = (e) => {
@@ -1298,7 +1318,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('move', updateTerrain);
       map.off('move', onWay);
       map.off('moveend', arrived);
-      coolHills?.();
+      coolHills?.off();
       try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}

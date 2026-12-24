@@ -1,3 +1,4 @@
+import { nearLines } from './near.js';
 import * as THREE from 'three';
 import { PLASTER, ROOF } from './palette.js';
 import { MAT } from './wash-material.js';
@@ -207,16 +208,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
  */
 function* insulaRows(quarter, groundY, o, out) {
   const { lanes, widths = [], inside, keepOut } = quarter, half = lanes.map((_, i) => (widths[i] ?? 4.6) / 2);
-  const boxes = lanes.map((l) => [Math.min(...l.map((p) => p[0])), Math.min(...l.map((p) => p[1])), Math.max(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1]))]);
-  const onLane = (x, z) => lanes.some((l, k) => {
-    const b = boxes[k], r = half[k] - 0.1;
-    if (x < b[0] - r || z < b[1] - r || x > b[2] + r || z > b[3] + r) return false;
-    for (let i = 1; i < l.length; i++) {
-      const p = l[i - 1], dx = l[i][0] - p[0], dz = l[i][1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(x - p[0] - t * dx, z - p[1] - t * dz) < r) return true;
-    }
-    return false;
-  });
+  const onLane = nearLines(lanes.flatMap((l, k) => l.slice(1).map((q, i) => [l[i], q, half[k] - 0.1])));
   for (let li = 0; li < lanes.length; li++) {
     yield;
     const l = lanes[li], at = [0];

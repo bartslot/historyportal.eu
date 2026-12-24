@@ -1,0 +1,59 @@
+// What is done while the map stands still before the first flight, and the questions a town asks of every house (near.js).
+import { describe, it, expect, vi } from 'vitest';
+import { warmHills, townInMind } from '../warm-hills.js';
+import { nearLines, insideRings } from '../near.js';
+
+const mapOf = () => {
+  const on = {};
+  const map = {
+    moving: false, terrain: null, sources: new Set(),
+    on: (e, f) => { (on[e] ??= new Set()).add(f); }, once: (e, f) => { (on[e] ??= new Set()).add(f); }, off: (e, f) => { on[e]?.delete(f); },
+    say: (e) => [...(on[e] ?? [])].forEach((f) => f()), heard: () => Object.values(on).reduce((n, s) => n + s.size, 0),
+    isMoving: () => map.moving, setTerrain: (t) => { map.terrain = t; }, getTerrain: () => map.terrain, addSource: (id) => map.sources.add(id), removeSource: (id) => map.sources.delete(id), triggerRepaint: vi.fn(),
+  };
+  return map;
+};
+
+describe('the flat hills', () => {
+  it('come on when the map rests, go off again, and leave nothing behind', () => {
+    const map = mapOf(), done = vi.fn(), w = warmHills(map, () => true, done);
+    map.say('idle');
+    expect(map.terrain).toBeTruthy();
+    map.say('idle');
+    expect([map.terrain, map.sources.size, map.heard(), done.mock.calls.length]).toEqual([null, 0, 0, 1]);
+    expect(w.soon()).toBe(null);
+  });
+  it('are brought forward for a flight that leaves before the map rests', async () => {
+    const map = mapOf(), w = warmHills(map, () => true), wait = w.soon();
+    expect(map.terrain).toBeTruthy();
+    map.say('render'); map.say('render');
+    await wait;
+    expect([map.terrain, map.heard()]).toEqual([null, 0]);
+  });
+  it('do not hold up a flight on a map without towns', () => {
+    const map = mapOf();
+    expect(warmHills(map, () => false).soon()).toBe(null);
+  });
+});
+
+it('a map is about the town at its middle, and about none when two lie as near', () => {
+  const rome = { bbox: [12.4, 41.8, 12.6, 42] }, florence = { bbox: [11.2, 43.7, 11.3, 43.8] };
+  expect(townInMind({ lng: 12.5, lat: 41.9 }, [florence, rome])).toBe(rome);
+  expect(townInMind({ lng: 11.9, lat: 42.85 }, [florence, rome])).toBe(null);
+  expect(townInMind({ lng: 0, lat: 0 }, [])).toBe(null);
+});
+
+it('near lines and inside rings answer as walking every edge does', () => {
+  let s = 7;
+  const r = (n) => { s = (s * 16807) % 2147483647; return (s / 2147483647 - 0.5) * n; };
+  const rings = [0, 1, 2].map((k) => Array.from({ length: 60 }, (_, i) => { const a = i / 60 * 6.283, d = 120 + 40 * k + r(60); return [60 * k + d * Math.cos(a), d * Math.sin(a)]; }));
+  const segs = Array.from({ length: 40 }, () => { const a = [r(900), r(900)]; return [a, [a[0] + r(200), a[1] + r(200)], 4 + Math.abs(r(30))]; });
+  const inside = insideRings(rings), near = nearLines(segs);
+  for (let i = 0; i < 4000; i++) {
+    const x = r(1100), z = r(1100);
+    let c = false;
+    for (const q of rings) for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < ((q[j][0] - q[i][0]) * (z - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c;
+    expect(inside(x, z)).toBe(c);
+    expect(near(x, z)).toBe(segs.some(([a, b, w]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w; }));
+  }
+});

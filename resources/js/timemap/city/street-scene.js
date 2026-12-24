@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { insideRings, nearLines } from './near.js';
 import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './house-kit.js';
 import { detailUniforms } from './detail-marks.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
@@ -259,14 +260,13 @@ export function slimHouse(h) {
 
 /**
  * Step 10: where nothing may be sown: within `bank` metres of the water (a river's area polygons, and its lines for a
- * stream too narrow to have one). A grid of 100 m cells keeps each question to the few edges near the point.
+ * stream too narrow to have one).
  * @param {{features: Array}} water GeoJSON (kind 'area' polygons, kind 'river' lines)
  * @param {(p: number[]) => number[]} local lng/lat -> local metres [x, z]
  * @param {number[]} box [x0, z0, x1, z1] local metres: only water in here is looked at
  * @returns {((x: number, z: number) => boolean)|null}
  */
 export function waterKeepOut(water, local, box, bank = 22) {
-  const CELL = 100;
   const rings = [], segs = [];
   const inBox = (p) => p[0] > box[0] - 500 && p[0] < box[2] + 500 && p[1] > box[1] - 500 && p[1] < box[3] + 500;
   for (const f of water?.features ?? []) {
@@ -280,43 +280,14 @@ export function waterKeepOut(water, local, box, bank = 22) {
   }
   for (const r of rings) for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length], bank]);
   if (!segs.length) return null;
-  const grid = new Map();
-  for (const sg of segs) {
-    const [a, b, w] = sg;
-    for (let gx = Math.floor((Math.min(a[0], b[0]) - w) / CELL); gx <= Math.floor((Math.max(a[0], b[0]) + w) / CELL); gx++) {
-      for (let gz = Math.floor((Math.min(a[1], b[1]) - w) / CELL); gz <= Math.floor((Math.max(a[1], b[1]) + w) / CELL); gz++) {
-        const k = `${gx},${gz}`;
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push(sg);
-      }
-    }
-  }
-  const boxes = rings.map((r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))]);
-  const inside = (x, z) => {
-    let c = false;
-    for (let k = 0; k < rings.length; k++) {
-      const r = rings[k], bb = boxes[k];
-      if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
-      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
-      }
-    }
-    return c;
-  };
-  return (x, z) => {
-    for (const [a, b, w] of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w) return true;
-    }
-    return rings.length > 0 && inside(x, z);
-  };
+  const near = nearLines(segs), inside = insideRings(rings);
+  return (x, z) => near(x, z) || inside(x, z);
 }
 
 /** Whether a local point lies in a GeoJSON polygon's outer rings. */
 export function inRings(geometry, local) {
-  const rings = (geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates]).map((p) => p[0].map(local));
-  return (x, z) => rings.some((r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; });
+  const rings = (geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates]).map((p) => insideRings([p[0].map(local)]));
+  return (x, z) => rings.some((r) => r(x, z));
 }
 
 /** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
