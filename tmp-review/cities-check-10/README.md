@@ -162,4 +162,4 @@ Still there:
 - Cairo 37/40: the palm over the bay windows.
 - Console: `Image "chart-sea-grain" could not be loaded` (new build only, also in check 9).
 
-Better: the arms hang naturally, the stall poles are thin and light, more people stand in full near the eye, and the squeezed sand at the Forum is nearly gone. No black pixels in 38 views of six places.
+Better: the arms hang naturally, the stall poles are thin and light, more people stand in full near the eye, and the squeezed sand at the Forum is nearly gone. No black pixels in 37 views of six places.
