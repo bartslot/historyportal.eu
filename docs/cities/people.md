@@ -76,3 +76,5 @@ lesson says it aloud. The shares (how many men in turbans, how many women in a g
 | Venice 1500 | Long dark robes for citizens and nobles (the source speaks of the later 1500s, [Daily life, Venice](https://www.ancient-history-sites.com/venetian/daily-life/clothing/)) | Only some of the robes are drawn dark, so that a crowd does not turn black: the rest is red, blue and plum. Red and black caps, bright hose for boatmen |
 | Florence 1480 | Red wool gowns and red caps for leading citizens, brown doublets, hose, women's gowns in red, green and lavender, linen caps and veils ([FIT](https://fashionhistory.fitnyc.edu/1480-1489/)) | - |
 | Hormuz 1500 | Very white, long, fine cotton shirts, with silk or scarlet wound round the waist (Duarte Barbosa, [Gutenberg 38253](https://www.gutenberg.org/files/38253/38253-h/38253-h.htm)) | Turbans, women's dress |
+
+One in six of the men in a short tunic has a sack over the shoulder, in every town; Rome's and Alexandria's felt caps, hoods and baskets are a share we chose, so that a street is not all bare heads.

@@ -406,17 +406,17 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
     return { b: b ?? [], deck: !!h, pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f, carry };
   });
   const people = [];
-  const last = [];           // the looks of the four before
+  const last = [];           // the looks of the five before
   // the same garment in the same colour, or a second one with a basket on the head: twins, whatever else they wear
-  const cloth = (l) => l.colours[l.body === 'wrap' ? 3 : 2], alike = (a, b) => (a.basket && b.basket) || (a.body === b.body && cloth(a) === cloth(b));
+  const cloth = (l) => l.colours[l.body === 'wrap' ? 3 : 2], alike = (a, b) => (a.basket && b.basket) || cloth(a) === cloth(b);
   /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. `carries`: one with a basket. */
   const own = (child = 0, carries = false) => {
     let look = Math.floor(rnd() * dressed);
     const small = rnd() < child, fits = (l) => !last.some((o) => alike(looks[o], looks[l])) && !(small && looks[l].grown) && (!carries || looks[l].basket);
     for (let k = 0; k < dressed && !fits(look); k++) look = (look + 1) % dressed;
     if (carries && !looks[look].basket) look = Math.max(0, looks.findIndex((l, k) => l.basket && k !== last.at(-1)));      // the one before had one too
-    last.push(look); if (last.length > 4) last.shift();
-    return { look, size: small ? 0.64 + 0.16 * rnd() : 0.92 + 0.15 * rnd(), broad: small ? 0 : 0.26 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
+    last.push(look); if (last.length > 5) last.shift();
+    return { look, size: small ? 0.6 + 0.2 * rnd() : 0.88 + 0.12 * (rnd() + rnd()), broad: small ? 0 : 0.36 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
   };
   // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
   for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) });

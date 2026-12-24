@@ -570,8 +570,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 own = goes(go)
             if on_screen and hides(own, on_screen) > 0.26: continue
             # behind a low roof they are heads that sit on it
+            if any(len(hung.query(LineString([p, r_]), 'dwithin', distance=0.55 if wide else 0.3)) and any(q and q[0] < 70 for e_ in eyes for q in [from_eye(e_, *p)]) for p, r_ in zip(loop, loop[1:] + loop[:1])): continue
             parts = [p for p in loop[::3] if any(q and q[0] < 60 for e_ in eyes for q in [from_eye(e_, *p)])]
-            if sum(halved(*p) for p in parts) > 0.15 * len(parts) or any(under(*p) for p in parts): continue
+            if sum(halved(*p) for p in parts) > 0.15 * len(parts): continue
             on_screen.append(own)
         walks.append(go); walking += people
         if e is not None: weights[e] /= 0.93
@@ -673,7 +674,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             n = rnd.choices((1, 2, 3, 4, 5), (2, 6, 5, 3, 2))[0]
             if n == 1: knot.append((x, z, rnd.uniform(0, 360), rnd.choice((WAIT, WAIT, STOOP, LISTEN))))
             else:
-                turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.45, 3: 0.58, 4: 0.72, 5: 0.86}[n]
+                turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.52, 3: 0.7, 4: 0.88, 5: 1.05}[n]
                 # who tells lifts both arms: with somebody right behind them that is one figure with four, so mostly in a larger ring, never by twos where a view opens
                 lively = rnd.random() < (0.55 if n > 2 else 0 if any(math.dist(p, q) < 45 for q in first_look) else 0.25)
                 gap = rnd.uniform(0, 70) if n > 2 else 0       # the ring stands open on one side
@@ -682,9 +683,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller and lively else (LISTEN, WAIT)[(k + k // 2) % 2]))
         mine = [(q[0], q[1]) for q in knot]
         if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine) or any(l.dwithin(Point(q), o + 0.35) for q in mine for l, o in lanes): continue
-        if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
+        if any(math.dist(a, b) < 0.78 for k, a in enumerate(mine) for b in mine[:k]): continue
         if any(halved(*q) or under(*q) or crowned(*q) for q in mine): continue
-        if any(in_line(a, b) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
+        if any(in_line(a, b, 0.52) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
         # two knots side by side are one dark lump, and so is a knot others walk past: at most six within a few steps
         middle = (sum(q[0] for q in mine) / len(mine), sum(q[1] for q in mine) / len(mine))
         if any(q and q[0] < 110 for e in eyes for q in [from_eye(e, *p)]):
@@ -708,14 +709,14 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 q, (dx, dz) = from_eye(e, *a), (a[0] - e[0], a[1] - e[1])
                 if q and q[0] < 80 and (act == STOOP or abs(math.sin(way) * dx + math.cos(way) * dz) > 0.5 * math.hypot(dx, dz)): acts[k] = WAIT if act == STOOP else rnd.choice((WAIT, LISTEN)); break
     who = []
-    if not number: beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things)
+    if not number: beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things, in_line)
     return {'walks': walks, 'decks': decks, 'who': who, 'stands': [v for s in stands for v in s], 'acts': acts, 'things': things}
 
 
 CHILD, CARRIES = 1, 2      # `who`: [the how manieth of those who stand, what they are, ...] for people.js
 
 
-def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things):
+def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things, in_line):
     """Where boats lie drawn up on the sand (landmarks.json ships with `dry`): somebody bent over the side, somebody with a basket, a
     family that looks on, and carriers from one boat to the next."""
     town = next((c for c in json.load(open(os.path.join(ROOT, 'resources/js/timemap/landmarks.json')))['cities'] if c['id'] == city), {})
@@ -738,18 +739,19 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
             and all(math.dist(p, t) > 1 for t in trees) and all(h.distance(q) > (1.35 if h is own else off) for h in hulls)
     def put(people, own=None):
         if not all(ok(p[:2], own) for p in people) or any(math.dist(p[:2], t) < 1.2 for p in people for t in taken) or any(l.distance(Point(p[:2])) < 0.7 for p in people for l in rounds): return False
+        if any(math.dist(p[:2], t) < 14 and in_line(p[:2], t) for p in people for t in taken) or any(in_line(p[:2], t, 1.5) for p in people for t in mules): return False
         for x, z, way, act, is_ in people:
             if is_: who.extend([len(stands), is_])
             stands.append([round(x * 10), round(z * 10), round(math.degrees(way) % 360)]); acts.append(act); taken.append((x, z))
         return True
-    LISTEN, WAIT, STOOP = 0, 4, 5
+    mules, LISTEN, WAIT, STOOP = [], 0, 4, 5
     to_ = lambda p, q: math.atan2(q[0] - p[0], q[1] - p[1])
     for (x, z, b), hull in zip(boats, hulls):
         ahead, right = (math.sin(b), -math.cos(b)), (math.cos(b), math.sin(b))
         spot = lambda a, s: (x + ahead[0] * a + right[0] * s, z + ahead[1] * a + right[1] * s)
         for s in rnd.sample((-1, 1), 2):       # one bent over the side, one who waits with the basket
             a = rnd.uniform(-1.4, 0.6)
-            p, q = spot(a, s * 1.5), spot(a + 1.1, s * 2.1)
+            p, q = spot(a, s * 2.35), spot(a + 1.2, s * 2.7)
             if put([(*p, to_(p, spot(a, 0)), STOOP, 0), (*q, to_(q, p), WAIT, CARRIES)], hull): break
         for _ in range(60):                    # a family that looks on
             m, d = rnd.uniform(0, 2 * math.pi), rnd.uniform(4.6, 8.5)
@@ -768,7 +770,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
             c, m = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o), math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.1, 1.5)
             by = (c[0] + math.sin(m) * 1.75, c[1] + math.cos(m) * 1.75)
             if any(g.distance(Point(q)) < 1.5 for g in paved for q in (c, by)) or not ok(c) or not ok(by) or any(math.dist(c, t) < 2.4 for t in taken) or any(l.distance(Point(c)) < 1.5 for l in rounds): continue
-            if put([(*by, m + math.pi, WAIT, 0)]): things.extend([MULE, round(c[0] * 10), round(c[1] * 10), round(math.degrees(m) % 360)]); done.append(c); break
+            if put([(*by, m + math.pi, WAIT, 0)]): things.extend([MULE, round(c[0] * 10), round(c[1] * 10), round(math.degrees(m) % 360)]); mules.append(c); done.append(c); break
         for _ in range(1500):
             if len(done) > 5: break
             d = foot * rnd.uniform(1.3, 2.2) if len(done) < 3 else foot * 1.35 + rnd.uniform(0, 30)
@@ -787,7 +789,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
             out = [(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n) for k in range(n + 1)]
             w = (math.cos(u) * 0.55, -math.sin(u) * 0.55)
             loop = [(c[0] + w[0], c[1] + w[1]) for c in out] + [(c[0] - w[0], c[1] - w[1]) for c in out[::-1]]
-            if far > 60 or not all(ok(c) and all(math.dist(c, t) > 1 for t in taken) for c in loop): continue
+            if far > 60 or not all(ok(c) and all(math.dist(c, t) > 1 for t in taken) and all(math.dist(c, t) > 4 for t in mules) for c in loop): continue
             walks.append({'n': 2, 'carry': 1, 'f': [round(rnd.uniform(0, far) * 10), 0, round(rnd.uniform(far, 2 * far) * 10), 0], 'v': round(rnd.uniform(0.85, 1.05), 2), 'p': [round(v * 10) for c in loop for v in c]})
             break
 

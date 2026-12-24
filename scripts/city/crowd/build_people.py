@@ -24,7 +24,7 @@ FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
 # what a person may put on besides the clothes every body of that kind has
-SLOTS = ['always', 'hair', 'longhair', 'beard', 'turban', 'cap', 'tallcap', 'hood', 'veil', 'mantle', 'basket', 'load', 'goods', 'bolts', 'loaves']
+SLOTS = ['always', 'hair', 'longhair', 'beard', 'turban', 'cap', 'tallcap', 'hood', 'veil', 'mantle', 'basket', 'load', 'goods', 'bolts', 'loaves', 'sack']
 S = {n: i for i, n in enumerate(SLOTS)}
 
 
@@ -382,7 +382,7 @@ def person(src, clips, kind):
         q.loft(wound([(0.42, 1.62), (0.8, 1.32), (1.12, 0.92), (1.1, 0.7)], 12, tilt=0.14), 'head', 'tallcap', cap=True)
         # a deep basket on the head with a bundle in light cloth in it: flat and brown it was a hat
         q.loft(wound([(0.5, 2.2), (0.95, 2.08), (1.34, 1.68)], 10), 'mantle', 'basket', cap=True)
-        q.loft(wound([(1.5, 1.7), (1.42, 1.4), (1.0, 1.1)], 10), 'skin', 'basket')
+        q.loft(wound([(1.5, 1.7), (1.42, 1.4), (1.0, 1.1)], 10), 'shoes', 'basket')
         if sex == 'male':
             q.shell(posed, b.faces[only & (fore > 0.05) & (up < 0.3) & (up > -0.05) & (fc[:, 1] < chin + 0.27 * size)], 0.02, 34, 'hair', 'beard')
         q.shell(posed, b.faces[only & (up > np.interp(fore, [-1, 0.1, 0.4, 0.9], [-0.2, -0.1, 0.62, 0.92]))], 0.026, 70, 'head', 'hood')
@@ -396,6 +396,10 @@ def person(src, clips, kind):
             cape[:, 0] = cape[:, 0] * 0.55 + neck[:, 1] * 0.45
             whole = np.concatenate([neck, cape], 1)
             q.loft(whole, 'head', slot) if slot == 'hood' else q.loft(whole[:, :, 2:13], 'head', slot, shut=False)
+        # a full sack over one shoulder, half down the back
+        blade = posed[:, np.unique(b.faces[most('LeftShoulder', 'LeftArm')])].mean(1)
+        lump = np.array([[(np.sin(t) * w, y, np.cos(t) * w * 0.8) for t in np.arange(7) / 7 * 2 * np.pi] for w, y in ((0.045, 0.2), (0.1, 0.15), (0.17, -0.05), (0.18, -0.26), (0.08, -0.4))])
+        q.loft(smooth_round(blade.reshape(-1, FRAMES, 3).transpose(1, 0, 2)).transpose(1, 0, 2).reshape(-1, 3)[:, None, None] + lump[None] + np.array([-0.03, 0.1, -0.2]) * H / 1.7, 'mantle', 'sack', cap=True)
         # a mantle over the shoulders and down the back
         low = 0.17 * H if kind['clothes'] == 'long' else 0.27 * H
         arms = np.unique(b.faces[most(*side('Arm'))])
