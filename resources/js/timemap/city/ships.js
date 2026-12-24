@@ -20,7 +20,7 @@ const PAINT = {
   rope: ['#7d6650'],
 };
 /** Venice in 1500: gondolas were painted in every colour; the law that made them black came later in that century. */
-const BRIGHT = { gondola: ['#8c3b34', '#4f6f86', '#5d4636', '#7d7a43', '#9c5a35'] };
+const BRIGHT = { 'galley-square-sail': ['#a5623c', '#8f4f36', '#b57f48', '#7d5236'], gondola: ['#8c3b34', '#4f6f86', '#5d4636', '#7d7a43', '#9c5a35'] };
 /** Where the town does not say: no two hulls from one yard are quite alike. */
 const LIKE = [[1, 1, 1], [0.93, 1.04, 0.95], [0.98, 0.94, 1.03], [0.9, 0.97, 0.92], [1.02, 1.03, 0.98]];
 const RIPPLE = '#5a9cae';
@@ -67,6 +67,41 @@ export function clothAt(sails, rig, p) {
   return on.map((v, j) => v + (p[j] - v) * 0.075);
 }
 
+/** A rope hangs: its triangles cut short along it and let down in the middle. `tris`: nine numbers each, one loose piece after another. */
+export function slack(tris, sag = 0.035) {
+  const boss = tris.map((_, i) => i), top = (i) => { while (boss[i] !== i) i = boss[i] = boss[boss[i]]; return i; }, seen = new Map();
+  tris.forEach((t, i) => [0, 3, 6].forEach((j) => { const k = cornerKey(t[j], t[j + 1], t[j + 2]); if (seen.has(k)) boss[top(i)] = top(seen.get(k)); else seen.set(k, i); }));
+  const pieces = new Map();
+  tris.forEach((t, i) => { const k = top(i); if (!pieces.has(k)) pieces.set(k, []); pieces.get(k).push(t); });
+  const out = [];
+  for (const own of pieces.values()) {
+    const pts = own.flatMap((t) => [t.slice(0, 3), t.slice(3, 6), t.slice(6, 9)]), reach = (p) => pts.reduce((m, q) => (Math.hypot(...q.map((v, j) => v - p[j])) > Math.hypot(...m.map((v, j) => v - p[j])) ? q : m), pts[0]);
+    const a = reach(pts[0]), b = reach(a), d = b.map((v, j) => v - a[j]), long = Math.hypot(...d), flat = Math.hypot(d[0], d[2]);
+    const wide = Math.max(...pts.map((p) => toLine(p, a, b)));
+    if (long < 3 || wide > long * 0.06 || flat < long * 0.12) { out.push(...own); continue; }      // a block, a net, or a rope straight down
+    const drop = (p) => { const t = Math.min(1, Math.max(0, p.reduce((n, v, j) => n + (v - a[j]) * d[j], 0) / long ** 2)); return [p[0], p[1] - 4 * t * (1 - t) * sag * flat, p[2]]; };
+    const cut = (t) => {
+      const c = [t.slice(0, 3), t.slice(3, 6), t.slice(6, 9)], l = c.map((p, j) => Math.hypot(...p.map((v, k) => v - c[(j + 1) % 3][k]))), j = l.indexOf(Math.max(...l));
+      if (l[j] <= long / 7) { out.push(c.flatMap(drop)); return; }
+      const [p, q, r] = [c[j], c[(j + 1) % 3], c[(j + 2) % 3]], m = p.map((v, k) => (v + q[k]) / 2);
+      cut([...p, ...m, ...r]); cut([...m, ...q, ...r]);
+    };
+    own.forEach(cut);
+  }
+  return out;
+}
+
+/** The planks of a hull: where level cuts go through its skin, six numbers a line. */
+export function strakes(pos, part, levels) {
+  const out = [];
+  for (let f = 0; f < part.length; f++) if (part[f] === 'hull') for (const y of levels) {
+    const c = [0, 3, 6].map((j) => pos.slice(f * 9 + j, f * 9 + j + 3)), hit = [];
+    for (let j = 0; j < 3; j++) { const a = c[j], b = c[(j + 1) % 3]; if ((a[1] > y) !== (b[1] > y)) { const t = (y - a[1]) / (b[1] - a[1]); hit.push(a.map((v, k) => v + (b[k] - v) * t)); } }
+    if (hit.length === 2 && Math.hypot(...hit[0].map((v, k) => v - hit[1][k])) > 0.15) out.push(...hit[0], ...hit[1]);
+  }
+  return out;
+}
+
 /** A ship's triangles in metres, each with its part, and the edges worth a line. */
 export function shipShape(scene) {
   scene.updateMatrixWorld(true);
@@ -77,14 +112,19 @@ export function shipShape(scene) {
     if (!o.isMesh) return;
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
     const name = Object.keys(PAINT).find((k) => String(o.material?.name || o.name).toLowerCase().includes(k)) ?? 'hull';
-    const p = g.attributes.position.array;
+    const p = name === 'rope' ? slack(Array.from({ length: g.attributes.position.count / 3 }, (_, i) => Array.from(g.attributes.position.array.slice(i * 9, i * 9 + 9)))).flat() : g.attributes.position.array;
     for (let i = 0; i < p.length; i++) pos.push(p[i]);
     for (let i = 0; i < p.length / 9; i++) part.push(name);
     if (name === 'rope') return;
     const e = new THREE.EdgesGeometry(g, EDGE_ANGLE).attributes.position.array;
     for (let i = 0; i < e.length; i += 6) if (Math.hypot(e[i] - e[i + 3], e[i + 1] - e[i + 4], e[i + 2] - e[i + 5]) >= least) { for (let j = 0; j < 6; j++) edges.push(e[i + j]); edgePart.push(name); }
   });
-  return { tris: Float32Array.from(pos), part, edges: Float32Array.from(edges), edgePart, sails: sailsOf(pos, part, edges.filter((_, i) => edgePart[Math.floor(i / 6)] === 'hull')), length: size.x, width: size.z, mid: (box.min.x + box.max.x) / 2 };
+  const spars = edges.filter((_, i) => edgePart[Math.floor(i / 6)] === 'hull');
+  // the hull's own lines: without them a round hull was one flat shape
+  const lines = size.x > 9 ? strakes(pos, part, [0.035, 0.065].map((k) => k * size.x)) : [];
+  for (const v of lines) edges.push(v);
+  for (let i = 0; i < lines.length; i += 6) edgePart.push('plank');
+  return { tris: Float32Array.from(pos), part, edges: Float32Array.from(edges), edgePart, sails: sailsOf(pos, part, spars), length: size.x, width: size.z, mid: (box.min.x + box.max.x) / 2 };
 }
 
 const shapeOf = (model) => {
@@ -130,7 +170,7 @@ export function placeShip(shape, model, [x, z], y, bearing, k = 0, { size = [1, 
   const e = shape.edges;
   for (let i = 0; i < e.length; i += 6) if (e[i + 1] > 0 || e[i + 4] > 0) {
     const [p, q] = [0, 3].map((j) => { const v = [e[i + j], e[i + j + 1], e[i + j + 2]]; return shape.edgePart[i / 6] === 'sail' ? clothAt(shape.sails, rig, v) : v; });
-    if (p && q) S.ink(at(...p), at(...q), 'fine');
+    if (p && q) S.ink(at(...p), at(...q), shape.length > 30 && shape.edgePart[i / 6] !== 'plank' ? 'side' : 'fine');
   }
   // the dark of the water round the hull, so the ship lies in it
   const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
