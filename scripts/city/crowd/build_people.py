@@ -392,7 +392,11 @@ def person(src, clips, kind):
         arms = np.unique(b.faces[most(*side('Arm'))])
         under = skirt.reshape(len(posed), -1, 3)
         filled = np.concatenate([under[:, :-16] * (1 - t) + under[:, 16:] * t for t in np.linspace(0, 1, 6)], 1)   # the robe it hangs over
-        back = fall(np.concatenate([posed[:, np.concatenate([trunk, arms])], filled], 1), [sh + 0.055, sh - 0.02, sh - 0.22, belt, (belt + low) / 2, low], 18, [0.02, 0.035, 0.045, 0.045, 0.045, 0.045], folds=0.03)
+        # an arm that is lifted comes out from under it: hung over both elbows the cloth was a barrel down to the knees
+        held = posed[:, arms].copy()
+        spine = posed[:, trunk][:, :, 0].mean(1)[:, None]
+        held[:, :, 0] = spine + np.clip(held[:, :, 0] - spine, -0.27, 0.27)
+        back = fall(np.concatenate([posed[:, trunk], held, filled], 1), [sh + 0.055, sh - 0.02, sh - 0.22, belt, (belt + low) / 2, low], 18, [0.02, 0.035, 0.045, 0.045, 0.045, 0.045], folds=0.03, hang=0.93)
         q.loft(back[:, :, 3:16], 'mantle', 'mantle', shut=False)
     else:
         # one great cloth over all, from the head to the feet, held shut with a hand inside it

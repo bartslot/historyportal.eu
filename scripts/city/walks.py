@@ -303,7 +303,27 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for o in m.get('parts') or []:
             if o['t'] == 'bridge' and o['w'] >= 5:
                 mouths += [(cx + math.sin(turn) * a + math.cos(turn) * b, cz - math.cos(turn) * a + math.sin(turn) * b, o['w'] / 2 + 7) for a, b in ((o['a0'], o['b0']), (o['a1'], o['b1']))]
-    n, tries, rows, put_, stood = 0, 0, [], [], []
+    # the market roofs the plan has of its own (Carthage) are stalls like these
+    stood = [(STALL, *local(m['center'])) for m in plan['landmarks'] if any(o['t'] == 'box' and 1.8 < o.get('y0', 0) < 3.5 and max(o['la'], o['lb']) < 7 for o in m.get('parts') or [])]
+    def awnings(x, z, wide=2.7):
+        """One awning before the other, from where a view opens."""
+        return any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], wide, 2.4, 0.1, 0.9) for q in stood)
+    # over a shop hangs an awning of its own (vernacular.js, up to 1.4 m deep): no stall under it where a view opens
+    fronts = []
+    for l in plan['lots']:
+        if not l.get('shops'): continue
+        ring = [local(p) for p in l['polygon']]
+        fronts += [LineString(w).buffer(1.9, cap_style=2) for k, w in enumerate(zip(ring, ring[1:] + ring[:1])) if k not in l.get('shared', []) and math.dist(*w) > 3]
+    shades, cloths = STRtree(fronts), [g.centroid.coords[0] for g in fronts]
+    cloths = [c for c in cloths if any(math.dist(c, q) < 60 for q in first_look)]
+    def edge(x, z):
+        """At the lower edge of a picture: of a stall there one sees the awning and nothing under it."""
+        for e in eyes:
+            dx, dz = x - e[0], z - e[1]
+            ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
+            if 0.55 * e[5] < ahead < 1.15 * e[5] and abs(aside) < math.hypot(ahead, e[2]) * e[6] + 1.5: return True
+        return False
+    n, tries, rows, put_ = 0, 0, [], []
     while n < stalls * crowd and tries < 60000:
         tries += 1
         # a stall draws the next: they stand in rows along a wall, or on a square
@@ -322,8 +342,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
         near_ = any(math.dist((x, z), q) < 45 for q in first_look)      # the street the class looks into has its sellers, and is a tight squeeze
         # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
         square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
-        if not square and (free(*turned(x, z, way, 0, -1.9), 0.75) or sum(math.dist((x, z), q[:2]) < 30 for q in put_) >= (8 if stalls > 50 else 4)): continue
-        if any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], 2.7, 2.4, 0.1, 0.9) for q in stood): continue      # one awning before the other
+        if not square and (free(*turned(x, z, way, 0, -3.1 if near_ else -1.9), 0.75) or sum(math.dist((x, z), q[:2]) < 30 for q in put_) >= (8 if stalls > 50 else 4)): continue
+        if awnings(x, z) or edge(x, z): continue
+        if near_ and len(shades.query(Polygon([turned(x, z, way, a, b) for a, b in ((-1.2, -0.85), (1.2, -0.85), (1.2, 1.2), (-1.2, 1.2))]), 'intersects')): continue
+        if near_ and any(math.dist((x, z), c) < 7 and in_line((x, z), c, 2.4, 2.4, 0.1, 0.9) for c in cloths): continue
         if halved(x, z, 2.4) or halved(*turned(x, z, way, 1, 0), 2.4) or halved(*turned(x, z, way, -1, 0), 2.4): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
@@ -345,6 +367,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             front = 3.6 if k == CART else back
             # not right at the picture's lower edge, where only its back shows, nor seen from straight behind or before
             if any(q and q[0] < 90 and (q[0] < 1.3 * e[5] or abs(math.sin(way) * e[3] + math.cos(way) * e[4]) > 0.75) for e in eyes for q in [from_eye(e, x, z)]): continue
+            if awnings(*turned(x, z, way, 0, 1.2 if k == CART else 0), 4.2 if k == CART else 2.6): continue      # nor before or behind a stall: it stood in it
             over = lambda a, b: turned(x, z, out_, a, b)
             if not apart(x, z, max(hw, front)) or not clear(x, z, way, hw + 0.1, back, front) or not all(free(*over(a, hw + b), 0.4) for a in (-1.5, 0, 1.5) for b in (1.0, 1.8, 2.6)): continue
             thing(k, x, z, way)
@@ -362,10 +385,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
         """Where everybody of a round is at each moment of CLOCK: moments x people x 2."""
         p = np.array(w['p'], float).reshape(-1, 2) / 10
         p = np.concatenate([p, p[:1]]); far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
-        s = (np.array(w['f'][::2])[None] / 10 + CLOCK[:, None] * w['v']) % far[-1]
+        begin, aside = np.array(w['f'][::2] + w.get('b', [])[1::2]), np.array(w['f'][1::2] + [0] * (len(w.get('b', [])) // 2))      # its animals too
+        s = (begin[None] / 10 + CLOCK[:, None] * w['v']) % far[-1]
         at_, on = np.stack([np.interp(s, far, p[:, k]) for k in (0, 1)], -1), np.stack([np.interp((s + 0.5) % far[-1], far, p[:, k]) for k in (0, 1)], -1)
         u = on - at_; u /= np.maximum(np.hypot(u[..., 0], u[..., 1]), 1e-6)[..., None]
-        side_ = np.array(w['f'][1::2])[None] / 10
+        side_ = aside[None] / 10
         return at_ + np.stack([u[..., 1] * side_, -u[..., 0] * side_], -1)
     def hides(own, others):
         """The share of the moments somebody of `own` is seen with another right before or behind them."""
@@ -454,7 +478,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
             for k, kind in enumerate(train):
                 back = 0.9 + sum(LONG[q] for q in train[:k]) + (LONG[CART] - LONG[HORSE] if kind == CART else 0)
                 b_ += [kind, round((s - back) % length * 10)]
+            # the driver goes on the side where they hide the animal least
             walks.append({'n': 1, 'f': [round(s * 10), 8], 'b': b_, 'v': round(rnd.uniform(0.85, 1.05), 2), 'p': [round(c * 10) for p in loop for c in p]})
+            walks[-1]['f'][1] = min((8, -8), key=lambda o: hides(goes({**walks[-1], 'f': [round(s * 10), o]}), []))
             on_screen.append(goes(walks[-1])); lanes.append((line, wide_)); walking += 1; trains, led = trains[1:], 0
             continue
         people = max(1, min(6, round(length / rnd.uniform(28, 60) * min(1.5, 0.5 + w / 8))))
@@ -573,6 +599,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
         if any(halved(*q) for q in mine): continue
         if any(in_line(a, b) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
+        # two knots side by side are one dark lump, and so is a knot others walk past: at most six within a few steps
+        middle = (sum(q[0] for q in mine) / len(mine), sum(q[1] for q in mine) / len(mine))
+        if any(q and q[0] < 110 for e in eyes for q in [from_eye(e, *p)]):
+            if len(mine) + sum(math.dist(middle, o) < 4.2 for o in placed) > 6: continue
+            if on_screen and len(mine) > 2 and np.percentile(sum((np.hypot(*(o - np.array(middle)).transpose(2, 0, 1)) < 2.6).sum(1) for o in on_screen), 85) > 6 - len(mine): continue
         # nor where those who walk are before or behind them half the time
         if on_screen and any(q and q[0] < 60 for e in eyes for q in [from_eye(e, *p)]) and hides(np.repeat(np.array(mine)[None], len(CLOCK), 0), on_screen) > 0.45: continue
         for qx, qz, way, act in knot: stands.append([round(qx * 10), round(qz * 10), round(way % 360)]); acts.append(act)

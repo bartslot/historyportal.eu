@@ -17,7 +17,7 @@ For a new town: add its list to `dress.js`, run `python3 scripts/city/walks.py <
 Rome is too wide for one sheet: `walks.py` `PARTS` gives it people round the Colosseum and where the Via Appia's view looks.
 The two builders need `pip install meshoptimizer numpy scipy shapely pillow`.
 
-About 700 people walk and 300 stand in a town (more in Isfahan, for its great square), more of them round its views. On open ground they stand in clumps, with empty ground between. That is what the streets can show, not a count
+About 700 people walk and 300 stand in a town (more in Isfahan, for its great square), more of them round its views. On open ground they stand in clumps, with empty ground between. Where a view opens, at most six stand together, and no stall, cart or waiting animal is right before or behind an awning or a market roof. That is what the streets can show, not a count
 of the people who lived there.
 
 ## Animals, carts and stalls: what is sure and what is our choice

@@ -28,3 +28,6 @@ def test_clear_of_the_houses(town):
     hit = {i for i in tree.query([Point(s) for s in spots], 'within')[0]}
     assert len(spots) > 5000
     assert not hit, [spots[i] for i in sorted(hit)[:5]]
+    # nor does a cart, an animal or a stall stand under a market roof of the plan
+    roofs = STRtree([Polygon([((x - lng0) * kx, -(y - lat0) * ky) for x, y in m['polygon']]).buffer(0.3) for m in plan['landmarks'] if m.get('polygon') and any(o['t'] == 'box' and o.get('y0', 0) > 1.8 for o in m.get('parts') or [])])
+    assert not len(roofs.query([Point(x, z) for _, x, z in things], 'within')[0])
