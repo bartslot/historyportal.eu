@@ -40,7 +40,7 @@
       "lb": 31,
       "y0": 7,
       "y1": 61,
-      "c": "#f3dfb6",
+      "c": "#eecb90",
       "win": {
        "w": 1.6,
        "h": 2.8,
@@ -59,7 +59,7 @@
       "lb": 33,
       "y0": 61,
       "y1": 63,
-      "c": "#ecd2a2",
+      "c": "#e3bb7e",
       "merlon": "square"
      },
      {
@@ -68,7 +68,7 @@
       "n": 8,
       "y0": 63,
       "y1": 91,
-      "c": "#f3dfb6",
+      "c": "#eecb90",
       "win": {
        "w": 1.3,
        "h": 2.6,
@@ -86,7 +86,7 @@
       "n": 8,
       "y0": 91,
       "y1": 92.4,
-      "c": "#ecd2a2"
+      "c": "#e3bb7e"
      },
      {
       "t": "cyl",
@@ -94,7 +94,7 @@
       "n": 12,
       "y0": 92.4,
       "y1": 99,
-      "c": "#f3dfb6"
+      "c": "#eecb90"
      },
      {
       "t": "cyl",
@@ -208,6 +208,70 @@
       "y0": 110,
       "y1": 115.4,
       "c": "#c9a35c"
+     },
+     {
+      "t": "box",
+      "la": 105,
+      "lb": 105,
+      "y0": 6,
+      "y1": 7.5,
+      "c": "#8a6646"
+     },
+     {
+      "t": "box",
+      "la": 32.4,
+      "lb": 32.4,
+      "y0": 60.6,
+      "y1": 62.1,
+      "c": "#8a6646"
+     },
+     {
+      "t": "box",
+      "a": -15.4,
+      "b": -15.4,
+      "la": 1.5,
+      "lb": 1.5,
+      "y0": 7,
+      "y1": 60.6,
+      "c": "#8a6646"
+     },
+     {
+      "t": "box",
+      "a": -15.4,
+      "b": 15.4,
+      "la": 1.5,
+      "lb": 1.5,
+      "y0": 7,
+      "y1": 60.6,
+      "c": "#8a6646"
+     },
+     {
+      "t": "box",
+      "a": 15.4,
+      "b": -15.4,
+      "la": 1.5,
+      "lb": 1.5,
+      "y0": 7,
+      "y1": 60.6,
+      "c": "#8a6646"
+     },
+     {
+      "t": "box",
+      "a": 15.4,
+      "b": 15.4,
+      "la": 1.5,
+      "lb": 1.5,
+      "y0": 7,
+      "y1": 60.6,
+      "c": "#8a6646"
+     },
+     {
+      "t": "cyl",
+      "r": 10.1,
+      "n": 8,
+      "y0": 89.6,
+      "y1": 91,
+      "c": "#8a6646"
      }
     ],
     "heightScale": 1.0,
@@ -216,13 +280,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.9004962,
-     31.198622
+     29.9001919,
+     31.1991963
     ],
-    "zoom": 18.86,
-    "pitch": 80,
-    "bearing": 328.2,
-    "fov": 36
+    "zoom": 19.51,
+    "pitch": 79.8,
+    "bearing": 326.2,
+    "fov": 32
    },
    "city": "alexandria"
   },
@@ -2454,13 +2518,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6767111,
-     32.6587898
+     51.6763392,
+     32.6597756
     ],
-    "zoom": 19.38,
-    "pitch": 80,
-    "bearing": 168.0,
-    "fov": 32
+    "zoom": 20.02,
+    "pitch": 79,
+    "bearing": 167.5,
+    "fov": 46
    },
    "city": "isfahan"
   },
@@ -3199,13 +3263,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.347169,
-     48.8574458
+     2.3472872,
+     48.8579947
     ],
-    "zoom": 18.25,
-    "pitch": 70,
-    "bearing": 192,
-    "fov": 54
+    "zoom": 18.79,
+    "pitch": 79,
+    "bearing": 193,
+    "fov": 52
    },
    "city": "paris"
   },
@@ -3572,22 +3636,22 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.9004962,
-     31.198622
+     29.9001919,
+     31.1991963
     ],
-    "zoom": 18.86,
-    "pitch": 80,
-    "bearing": 328.2,
-    "fov": 36
+    "zoom": 19.51,
+    "pitch": 79.8,
+    "bearing": 326.2,
+    "fov": 32
    },
    "ships": [
     {
      "model": "galley-square-sail",
      "at": [
-      29.9001792,
-      31.2004674
+      29.8997694,
+      31.2009228
      ],
-     "bearing": 240
+     "bearing": 300
     },
     {
      "model": "galley-square-sail",
@@ -3624,16 +3688,16 @@
     {
      "model": "galley-square-sail",
      "at": [
-      29.9009631,
-      31.2011262
+      29.9007626,
+      31.201098
      ],
-     "bearing": 50
+     "bearing": 65
     },
     {
      "model": "galley-square-sail",
      "at": [
-      29.8987638,
-      31.1998773
+      29.8985367,
+      31.2001148
      ],
      "bearing": 245
     },
@@ -3647,7 +3711,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 10.5
+   "level": 10.1
   },
   {
    "id": "babylon",
@@ -4540,16 +4604,16 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6767111,
-     32.6587898
+     51.6763392,
+     32.6597756
     ],
-    "zoom": 19.38,
-    "pitch": 80,
-    "bearing": 168.0,
-    "fov": 32
+    "zoom": 20.02,
+    "pitch": 79,
+    "bearing": 167.5,
+    "fov": 46
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 1573.0
+   "level": 1573.6
   },
   {
    "id": "paris",
@@ -4569,13 +4633,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.347169,
-     48.8574458
+     2.3472872,
+     48.8579947
     ],
-    "zoom": 18.25,
-    "pitch": 70,
-    "bearing": 192,
-    "fov": 54
+    "zoom": 18.79,
+    "pitch": 79,
+    "bearing": 193,
+    "fov": 52
    },
    "ships": [
     {
@@ -4668,7 +4732,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 35.9
+   "level": 39.4
   },
   {
    "id": "venice",

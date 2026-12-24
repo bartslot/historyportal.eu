@@ -96,7 +96,7 @@ C.garden(Polygon([at(CAN - 30, 60), at(CAN - 30, 118), at(CAN - 118, 118), at(CA
 C.lot_scale = [1.4, 1.15, 0.5]
 C.trees = dict(palm=6, sycamore=2, broadleaf=1)
 sh = lambda a, b, brg, m='galley-square-sail': dict(model=m, at=C.ll(at(a, b)), bearing=brg)
-C.ships = [sh(70, 40, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(46, 150, 65), sh(44, -120, 245), sh(900, -220, 330)]
+C.ships = [sh(150, 24, 300), sh(160, -60, 60), sh(240, 90, 330), sh(420, -120, 120), sh(620, 60, 20), sh(128, 118, 65), sh(118, -120, 245), sh(900, -220, 330)]
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='hero')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.68 * (h1[0] - h0[0]), h0[1] + 0.68 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
