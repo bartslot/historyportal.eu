@@ -548,6 +548,9 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       sphere.copy(t.geometry.boundingSphere);
       sphere.radius += 5;
       t.visible = [0, 1, 2, 3].every((k) => frustum.planes[k].distanceToPoint(sphere.center) >= -sphere.radius);
+      // (and its box, tighter than its sphere: a flat tile's sphere reaches 100 m under and over the town)
+      const bb = t.geometry.boundingBox;
+      if (t.visible && bb) t.visible = [0, 1, 2, 3].every((k) => { const { normal: n, constant } = frustum.planes[k]; return n.x * (n.x > 0 ? bb.max.x : bb.min.x) + n.y * (n.y > 0 ? bb.max.y : bb.min.y) + n.z * (n.z > 0 ? bb.max.z : bb.min.z) + constant >= -5; });
     }
     for (const t of [...tiles, ...backTiles, ...ringTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
@@ -615,7 +618,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     for (const [m, list, prefix] of [[byTile, tiles, 'houses'], [byBack, backTiles, 'back-houses']]) {
       for (const [key, ids] of m) {
         const g = packHouses(ids.map((i) => houses[i]), ids);
-        g.computeBoundingSphere();
+        g.computeBoundingSphere(); g.computeBoundingBox();
         // step 13: where each house's vertices start, for the index that leaves out the ring's houses and those behind the eye
         const starts = new Uint32Array(ids.length + 1);
         ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; });
@@ -701,7 +704,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     foldSmall(byTile, (b) => b.triangles, 3200);
     for (const [key, list] of byTile) {
       const g = packHouses(list);
-      g.computeBoundingSphere();
+      g.computeBoundingSphere(); g.computeBoundingBox();
       ringTriangles += g.userData.triangles;
       g.userData.blocks = list.map((b) => ({ cx: b.cx, cz: b.cz, r: 12, triangles: b.triangles }));
       const mesh = new THREE.Mesh(g, nearMaterial);
