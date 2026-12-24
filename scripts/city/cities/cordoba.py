@@ -72,6 +72,11 @@ C.wall_line('River wall', line.simplify(9), 10, 4, dict(every=44, size=9, h=13),
 town = Point(60, 40).buffer(430).intersection(near).difference(C.river.buffer(23)).difference(rect(*at(20, W / 2 + 92), 176, 156, B))
 K = dict(residential=('street', 3.6), pedestrian=('street', 3.6), living_street=('street', 3.4), unclassified=('street', 3.6), footway=('alley', 2.4), service=('alley', 2.4))
 C.osm_streets(town, K, min_len=26, gap=8)
+# where three lanes meet: a well and an orange tree, as in the picture (ours: no source names a well here)
+wx, wy = C.m(-4.7790425, 37.8806576)
+C.square(Point(wx, wy).buffer(5.4), 'Square with a well')
+C.mark('Well', (wx, wy), B, [dict(t='cyl', r=0.85, n=10, y0=0, y1=0.95, c=STONE)] + [dict(t='box', b=q * 0.95, la=0.16, lb=0.16, y0=0, y1=2.3, c='#8a6844') for q in (-1, 1)] + [dict(t='box', la=0.18, lb=2.3, y0=2.3, y1=2.48, c='#8a6844')], 2.5, c=STONE, on='low')
+C.tree(wx - 2.4, wy + 1.6, 'orange', 5)
 C.quarters(town, 2600, w=2.8, tilt=10, dead_ends=0.45)
 C.add(town, kind='extent')
 C.block(rect(mx, my, L + 60, W + 60, B), floors_min=1, floors_max=2, shops=True)
@@ -80,7 +85,7 @@ C.grove(Polygon([C.m(-4.7802, 37.8742), C.m(-4.7735, 37.8752), C.m(-4.7728, 37.8
 C.lot_scale = [1.35, 1.1, 0.4]
 C.trees = dict(orange=4, palm=3, cypress=3, olive=2)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((m[0] - 60, m[1] + 6), 250), ((m[0] + 66, m[1] - 20), 70))]
-C.eye((mx + 105, my + 190), 34, 201, pitch=78, fov=48, name='hero')   # from the north-east: the lanes, the mosque right, river and bridge behind
+C.eye(C.m(-4.778892, 37.880924), 17, 198, pitch=77, fov=52, name='hero')   # over the little square with its well, down the lane to the court and tower of the mosque
 C.view((m[0] - 34, m[1] - 6), None, bearing=(br + 180 + 14) % 360, zoom=18.3, pitch=77, name='bridge')
 C.view(at(0, 0), None, bearing=170, zoom=16.6, pitch=60)
 C.sign('cordoba-mosque', 'The Great Mosque of Córdoba', (mx, my), B, [p for p in mq if p.get('roof') not in ('gable', 'pyramid')] + [dict(t='box', a=ho, b=round(-W / 2 + W / 6 * (k + 0.5), 1), la=hall, lb=round(W / 6, 1), y0=9, y1=11, c=PALE, roof='gable', rise=9, rc=TILE, tiled=False) for k in range(6)] + mt, 178, 987, None, c=STONE, tall=1.5)
