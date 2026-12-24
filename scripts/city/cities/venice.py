@@ -76,8 +76,14 @@ C.mark('Bakers row by the Molo', ((dx - 100), (dy + 6)), PB + 92, [dict(t='box',
 R0, R1 = C.span(C.m(12.33632, 45.43786), C.m(12.33566, 45.43818), wat, 3)   # from bank to bank
 rm, rb = ((R0[0] + R1[0]) / 2, (R0[1] + R1[1]) / 2), math.degrees(math.atan2(R1[0] - R0[0], R1[1] - R0[1]))
 RL = math.dist(R0, R1) + 2
-ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, c=WOOD, road='#d9b98d',
-            houses=dict(wide=3.3, deep=4.8, h=3.3, out=0.35, from_=1.5, gap=8.5, c=['#d9b48a', '#cfa679', '#e2c29b'], roof='gable', rise=1.5, rc=TILE, rows=[0.7], shape='rect'))]
+ria = [dict(t='bridge', a0=-RL / 2, b0=0, a1=RL / 2, b1=0, w=17, y=8.2, low=1.2, hump=0.75, spans=5, leaves=52, pier=0.9, foot=3, parapet=0.9, thick=0.5, shape='beam', piles=5, kerb=6.3, c=WOOD, road='#d9b98d')]
+# the shops, added in 1458: a row along each side of both ramps, each under one long tiled roof that climbs with the ramp (Carpaccio, de' Barbari)
+rdeck = lambda s: 1.2 + 7.0 * math.sin(math.pi * min(max(s / RL, 0), 1)) ** 0.75
+for e in (-1, 1):
+    for side in (-1, 1):
+        s0, s1 = 1.3, RL * 0.4 - 0.9
+        ria.append(dict(t='gallery', a0=round(e * (s0 - RL / 2), 2), b0=side * 5.95, a1=round(e * (s1 - RL / 2), 2), b1=side * 5.95, d=4.7, y0=round(rdeck(s0), 2), y1=round(rdeck(s1), 2),
+                        bow=round(rdeck((s0 + s1) / 2) - (rdeck(s0) + rdeck(s1)) / 2, 2), yt=round(rdeck(s0) + 3.3, 2), yt1=round(rdeck(s1) + 3.1, 2), rise=1.4, rc=['#efb088', '#e9a47a'][(e * side + 1) // 2], over=0.5, street=-side * e, seed=14 + side + e * 7, c=WOOD, cloth=['#faf3e4', '#f4ead2', '#efdcb8', '#cf8a78']))
 for a in (-5.6, 5.6):
     for b in (-7.6, 7.6):
         ria.append(dict(t='box', a=a, b=b, la=0.7, lb=0.7, y0=6, y1=15.5, c='#a97f55'))

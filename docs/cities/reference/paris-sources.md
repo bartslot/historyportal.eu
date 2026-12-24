@@ -47,6 +47,24 @@
 - At 35 m the eye is well above ordinary three- and four-storey houses. With a 15° downward tilt the centre ray reaches level ground about 131 m away. A tower 69 m tall at 500 m rises about 4° above horizontal, requiring at least 38° of centred vertical field to fit its top. Allow slightly more for the spire and sky. Roofs occupy most of the foreground, with little street surface visible. [7, 10, 12]
 - Uniform five-storey rows, constant overhangs, plentiful slate and continuous tree planting would overstate the evidence. [2, 7, 8, 9]
 
+## The bridges in 1380, and what we draw
+
+- **Pont au Change (Grand-Pont): stone, with houses.** Rebuilt after the floods of 1280 and 1296, a little upstream and at a slant; both sources give stone and houses [B1, B2]. One popular page calls the medieval bridges in general sturdy timber works [B3]; we follow the two that treat this bridge. Money changers kept shops on it [B4, B5]. Nobody we read describes the single houses of 1380. The heights we use (two to four storeys, most three) lean on a general line about three- and four-storey bridge houses with shops below, which names no year [B6].
+- **Pont Saint-Michel: a building site.** Decided in 1378, built from 1379 to 1387 [B2, B7, B8]. So in 1380 there were no houses on it, and no finished bridge. How far the work had got is not known: one arch closed, piers of falling height and the timber centring are our picture of it.
+- **Petit-Pont: stone.** It stood in 1380 between two floods: lost in 1376 and again in 1393 [B9, B10]. That houses were back on it by 1380 is a guess.
+- **Guesses on all of them:** plot widths, the timber patterns, which roofs turn their gable to the river, the gaps in the rows. The backs stand flush with the bridge: we found no source for rooms on struts over the water in 1380, so none are drawn.
+
+[B1] [Centre des monuments nationaux, dossier on the Conciergerie and its bridges](https://www.monuments-nationaux.fr/var/cmn_inter/storage/original/application/4f1aa51e33b91525a58bf9371cee42b4.pdf) ·
+[B2] [Paris, atlas historique, 15](https://www.paris-atlas-historique.fr/15.html) ·
+[B3] [Come to Paris, Ponts de Paris](https://www.cometoparis.com/fre/decouvrir-paris/petites-histoires/ponts-de-paris-s1066) ·
+[B4] [Histoires de Paris, maisons sur les ponts](https://www.histoires-de-paris.fr/maisons-ponts/) ·
+[B5] [Wikipedia, Pont au Change](https://en.wikipedia.org/wiki/Pont_au_Change) ·
+[B6] [Vox Gallia, ponts parisiens habites](https://editions-voxgallia.fr/ponts-parisiens-habites-seine-rue-de-paris/) ·
+[B7] [Wikipedia, Pont Saint-Michel](https://en.wikipedia.org/wiki/Pont_Saint-Michel) ·
+[B8] [AFGC, Pont Saint-Michel](https://www.afgc.asso.fr/history-heritage/pont-saint-michel-a-paris/) ·
+[B9] [Dictionnaire administratif et historique des rues de Paris, Petit-Pont](https://fr.wikisource.org/wiki/Dictionnaire_administratif_et_historique_des_rues_de_Paris_et_de_ses_monuments/Pont_(Petit)) ·
+[B10] [Wikipedia, Petit Pont](https://en.wikipedia.org/wiki/Petit_Pont)
+
 ## How houses and roofs differ from Rome's
 
 In Paris, show timber bays with plaster between them, occasional upper floors projecting over the street and narrow triangular gables. In fourteenth-century Rome, brick and reused stone were common, with shops opening under porticoes and rooms above. An outside stair is plausible there. Both cities used fired clay tiles. For Paris, vary the steep gables with an occasional slate roof. The Roman sources establish tile use more firmly than a particular slope, so a fixed difference in pitch would be speculative. [7, 8, 9, 18, 19]

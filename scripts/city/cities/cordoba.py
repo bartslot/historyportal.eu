@@ -31,15 +31,20 @@ mq += [dict(t='box', a=ho, b=round(-W / 2 + 2 + aw * (k + 0.5), 2), la=hall - 3,
 mq += [dict(t='box', a=ho + hall / 2 - 7, b=-W / 2 + 2 + aw * 7.5 + s, la=9, lb=9, y0=10, y1=14, c=PALE, roof='pyramid', rise=3, rc=TILE, over=0.2, win=dict(w=0.9, h=1.8, step=2.4, y=11.2, shape='horseshoe')) for s in (-10, 0, 10)]
 mq += [dict(t='box', a=ho - 4, b=-W / 2 + 2 + aw * 7.5, la=10, lb=9, y0=10, y1=14.5, c=PALE, roof='pyramid', rise=3, rc=TILE, over=0.2, win=dict(w=0.9, h=1.8, step=2.4, y=11.6, shape='horseshoe'))]
 ca = -L / 2 + court / 2
-mq += [dict(t='box', a=ca, b=s * (W / 2 - 4), la=court, lb=8, y0=0, y1=9, c=STONE, merlon='step', rc=TILE, win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)) for s in (-1, 1)]
-mq += [dict(t='box', a=-L / 2 + 4, la=8, lb=W - 16, y0=0, y1=9, c=STONE, merlon='step', rc=TILE, win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)),
+# the galleries round the court: low tiled ridges behind the teeth, like the hall's
+mq += [dict(t='box', a=ca + 3, b=s * (W / 2 - 4), la=court - 8, lb=5.6, y0=8.8, y1=9.3, c=PALE, roof='gable', rise=1.5, rc=TILE, over=0.1) for s in (-1, 1)]
+mq += [dict(t='box', a=-L / 2 + 4, b=s * (W / 4 + 1), la=5.6, lb=W / 2 - 22, y0=8.8, y1=9.3, c=PALE, roof='gableb', rise=1.5, rc=TILE, over=0.1) for s in (-1, 1)]
+mq += [dict(t='box', a=ca, b=s * (W / 2 - 4), la=court, lb=8, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)) for s in (-1, 1)]
+mq += [dict(t='box', a=-L / 2 + 4, la=8, lb=W - 16, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)),
        dict(t='arcade', a0=ho - hall / 2 - 0.8, b0=-W / 2 + 9, a1=ho - hall / 2 - 0.8, b1=W / 2 - 9, y0=0, y1=9, bays=17, d=1.4, shape='horseshoe', oh=6.6, frame=RED, c=PALE)]
 mt = minaret(47, 8.6, PALE, -L / 2 + 5, 4, 'square')
 mt[0]['bands'] = dict(step=6.4, h=0.7, c='#e6b48e')
 # its ground, the court left open (a slit in the side keeps it one outline), so the orange trees can stand in it
 poly = lambda a0, a1, b0, b1: Polygon([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)])
 plan = poly(-L / 2 - 1, L / 2 + 2, -W / 2 - 2, W / 2 + 2).difference(poly(-L / 2 + 9, ho - hall / 2 - 2, -W / 2 + 9, W / 2 - 9)).difference(poly(ca - 0.4, ca + 0.4, -W / 2 - 3, 0))
-C.mark('Great Mosque', (mx, my), B, mq + mt, 48, c=STONE, on='low', outline=plan)
+# on the ground at its middle: the hill drops 10 m along it, and from its lowest corner the street buried the court's walls
+C.mark('Great Mosque', (mx, my), B, mq + mt, 48, c=STONE, outline=plan)
+C.add(poly(-L / 2 + 9, ho - hall / 2 - 2, -W / 2 + 9, W / 2 - 9), kind='keep_out')   # no houses in the court
 for i in range(3):                                    # the orange court, set trees
     for j in range(9):
         p = at(-L / 2 + 18 + i * 14, -W / 2 + 18 + j * (W - 36) / 8)
@@ -57,7 +62,7 @@ C.mark('Tower at the far end', (b1[0] + u[0] * 14, b1[1] + u[1] * 14), br, [dict
 C.street([(b0[0] - u[0] * 20, b0[1] - u[1] * 20), (b0[0] - u[0] * 30, b0[1] - u[1] * 30), at(L / 2 + 9, -W / 2 - 9)], 'street', 7)
 
 # ---- the Alcazar and the walls
-C.mark('Alcazar of the caliphs', at(24, W / 2 + 92), B, court_palace(150, 132, 11, 2, 2, 14, PALE, 'step', dict(w=1.4, h=2.6, step=6, y=5.5, shape='horseshoe')) + [dict(t='box', a=sa * 70, b=sb * 61, la=17, lb=17, y0=0, y1=17, c=STONE, merlon='step') for sa in (-1, 1) for sb in (-1, 1)], 18, c=PALE, on='low')
+C.mark('Alcazar of the caliphs', at(24, W / 2 + 92), B, court_palace(150, 132, 11, 2, 2, 14, PALE, 'step', dict(w=1.4, h=2.6, step=6, y=5.5, shape='horseshoe')) + [dict(t='box', a=sa * 70, b=sb * 61, la=17, lb=17, y0=0, y1=17, c=STONE, merlon='step') for sa in (-1, 1) for sb in (-1, 1)], 18, c=PALE)
 bank = C.river.buffer(16).boundary
 near = max(polys(C.frame.difference(C.river.buffer(1)).intersection(Point(mx, my).buffer(700))), key=lambda p: p.contains(Point(mx, my)) * p.area)
 line = bank.intersection(near.buffer(-4)).difference(Point(b0).buffer(26)).intersection(box(-560, -700, 640, 700))

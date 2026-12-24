@@ -731,6 +731,7 @@ def main():
         'squares': G(poly_only(b['squares'])),
         **({'roads': G(MultiLineString([list(r.coords) for r in b['roads']]))} if b['roads'] else {}),   # step 12: country roads out of the plan
         'gardens': G(poly_only(b['gardens'])),
+        **({'clear': G(unary_union(CLEAR))} if CLEAR else {}),
         'yards': G(poly_only(b['yards'], 0.3)),
         **({} if b['rough'].is_empty else {'rough': G(poly_only(b['rough'], 0.5))}),   # step 12: the keep_out ground, grown over
         'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
@@ -749,7 +750,7 @@ def main():
         'origin': b['origin'],
         'landmarks': [dict(name=pr.get('name', ''), center=pr.get('at') or proj.ll((p.centroid.x, p.centroid.y)), height_m=h,
                            polygon=[proj.ll(c) for c in p.exterior.coords], **({'build': pr['build']} if pr.get('build') else {}), **({'open': True} if pr.get('open') else {}),
-                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c') if pr.get(k) is not None and pr.get('build') != 'near'})
+                           **{k: pr[k] for k in ('parts', 'bearing', 'on', 'c', 'houses') if pr.get(k) is not None and pr.get('build') != 'near'})
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         # (rome_circus.py) the open ground: {look: 'paved' | 'garden', name, geometry}; clear, dense: far-roofs.js; circus, palaces: circus.js
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),

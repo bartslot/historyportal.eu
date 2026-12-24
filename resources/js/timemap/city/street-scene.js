@@ -439,6 +439,18 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       r: Math.max(...plain.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
     });
   }
+  // look4/bridges (bart on Paris's bridge of houses, "that bridge looks aweful"): the houses on a bridge are houses of the town, raised by
+  // the same rules, with a foot on the deck instead of the ground (common.py bridge_houses; y: metres over the bridge's own foot).
+  for (const host of lots.slice(-monuments.length || lots.length)) for (const [k, h] of (host.lot.monument?.houses ?? []).entries()) {
+    yield;
+    const plain = h.polygon.map(local), lot = { ...h, id: `${host.lot.id}.${k}`, bridge: true, podium: -0.9 };
+    const m = lotMetrics({ ...lot, polygon: plain });
+    lots.push({
+      lot: { ...lot, polygon: plain, front: local(h.front) }, groundY: host.groundY + h.y, plain, cx: m.cx, cz: m.cz,
+      style: h.look && style ? Object.fromEntries(Object.entries({ ...style, ...h.look }).map(([key, v]) => [key, v && style[key] && typeof v === 'object' && !Array.isArray(v) ? { ...style[key], ...v } : v])) : null,
+      r: Math.max(...plain.map((p) => Math.hypot(p[0] - m.cx, p[1] - m.cz))),
+    });
+  }
   // Bart 12-22 ("we can't have buildings inside of each other"): every building that stands, in one index (no-overlap.js):
   // the plan's landmarks, halls and lots (build_plan.py laid those out by the same rule) and the monuments drawn by code
   // (opts.monuments, the Colosseum). The town beyond the plan, the trees and what hangs on the walls give way to it.
@@ -449,7 +461,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   yield;
   for (const [k, l] of lots.entries()) {
     if (k % 64 === 63) yield;
-    if (l.lot.hall) continue;
+    if (l.lot.hall || l.lot.bridge) continue;
     const topOf = (it) => tops.get(it.id) ?? Infinity;
     const clear = wallClearance(l.lot, index, topOf);
     if (clear) { l.lot.clear = clear; l.lot.hang = hangCheck(l.lot, index, topOf); }
@@ -460,7 +472,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     if (k % 256 === 255) yield;
     const R = l.lot.polygon, n = R.length;
     for (const e of l.lot.shared ?? []) {
-      if (l.lot.hall || l.lot.lower?.[e] !== undefined) continue;
+      if (l.lot.hall || l.lot.bridge || l.lot.lower?.[e] !== undefined) continue;
       const a = R[e], b = R[(e + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 3) continue;
       let nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
@@ -471,7 +483,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const buildRaw = (i, detail, eaves) => {
     const l = lots[i];
     if (l.lot.monument?.parts) return buildMonument(l.lot.monument, l.groundY, { podium: l.lot.podium, deep: l.lot.deep, origin: local(l.lot.monument.center), detail });
-    if (style && !l.lot.hall) return buildVernacular(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves }, style);
+    if (style && !l.lot.hall) return buildVernacular(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves }, l.style ?? style);
     return buildHouse(l.lot, l.groundY, l.shade, seeded(l.lot.seed ?? 1), { detail, eaves });
   };
   // look army r1, shape (hand.js, LOOK.shape): every building leans, sags and settles a little, as a pen draws it

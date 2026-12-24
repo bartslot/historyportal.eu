@@ -150,6 +150,48 @@ class City:
                  **({'c': c} if c else {}), **({'on': on} if on else {}), **more)
         return g
 
+    def bridge_houses(self, at, bearing, part, row, ends=(0, 0), gaps=(), seed=1, pick=None):
+        """Houses on a bridge, as lots of the town: street-scene.js raises them with the town's own rules (vernacular.js), standing
+        on the deck. `row`: {deep, wide: (least, most), out: how far the backs reach past the bridge's side, set_back: (street side,
+        water side), the most a house stands back}. `gaps`: (from, to[, side]) metres along the bridge
+        kept open, on both sides or on one (1: right of the bearing, -1: left). pick(rng, k) gives each house what differs: floors, look (style keys it overrides), shops.
+        They belong to the bridge's landmark (C.mark(..., houses=...)), so no plot of the town is laid out for them."""
+        L, hw = part['a1'] - part['a0'], part['w'] / 2
+        low, rng = part.get('low', 0.3), random.Random(seed)
+
+        def deck(s):
+            t = min(max(s / L, 0), 1)
+            return low + (part['y'] - low) * (min(1, min(s, L - s) / (L * 0.12)) if part.get('flat') else math.sin(math.pi * t) ** part.get('hump', 0.6))
+        out, k = [], 0
+        for sg in (1, -1):
+            runs, a = [], ends[0]
+            for g0, g1 in sorted(g[:2] for g in gaps if len(g) == 2 or g[2] == sg):
+                runs.append((a, g0))
+                a = g1
+            runs.append((a, L - ends[1]))
+            for r0, r1 in runs:
+                cut, room = [], r1 - r0
+                while sum(cut) < room - row['wide'][0] * 0.5:
+                    cut.append(rng.uniform(*row['wide']))
+                f, s, line = room / sum(cut), r0, []
+                for w in cut:
+                    w *= f
+                    sb = row.get('set_back', (0, 0))
+                    inn, back = sg * (hw + row.get('out', 0) - row['deep'] + rng.random() ** 2 * sb[0]), sg * (hw + row.get('out', 0) - (sb[1] if rng.random() < 0.25 else 0))
+                    line.append(dict(s0=s, s1=s + w, inn=inn, back=back, y=min(deck(s), deck(s + w)) * 0.35 + deck(s + w / 2) * 0.65, **pick(rng, k)))
+                    s += w
+                    k += 1
+                for i, h in enumerate(line):
+                    # edges: 0 the street, 1 the next house's side, 2 the water, 3 the side before
+                    pt = lambda q, v: self.ll(_xy(at, bearing, part['a0'] + q, v))
+                    ring = [pt(h['s0'], h['inn']), pt(h['s1'], h['inn']), pt(h['s1'], h['back']), pt(h['s0'], h['back'])]
+                    near = {1: line[i + 1] if i + 1 < len(line) else None, 3: line[i - 1] if i else None}
+                    top = lambda q: q['y'] + q['floors'] * q.get('look', {}).get('floorH', 3)
+                    lower = {e: max(0, math.floor((top(q) - h['y']) / h.get('look', {}).get('floorH', 3) + 0.4)) for e, q in near.items() if q and top(q) < top(h) - 1.6}
+                    out.append(dict(polygon=ring, front=pt((h['s0'] + h['s1']) / 2, h['inn']), y=round(h['y'], 2), floors=h['floors'], seed=rng.randrange(1, 10 ** 6), type='house',
+                                    shared=[e for e, q in near.items() if q] + h.get('blind', []), shops=h.get('shops', True), **({'lower': lower} if lower else {}), **({'look': h['look']} if h.get('look') else {})))
+        return out
+
     def sign(self, sid, name, at, bearing, parts, length, frm, to=None, c=None, view=None, tall=1.25, note='', from_zoom=None):
         """The city's marker on the map: a few parts, drawn small far out; clicking it flies to `view`."""
         self.signs.append(dict(id=sid, name=name, lng=self.ll(at)[0], lat=self.ll(at)[1], bearing=bearing, length_m=length,

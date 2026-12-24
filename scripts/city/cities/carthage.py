@@ -63,6 +63,7 @@ for k in range(8):                                    # 160 sheds round the basi
         sheds(f'Ship sheds {k + 1}', R + 2, R + 36, a, b, 10, True)
 for k, (a, b) in enumerate(((HB + 14, HB + 166), (HB + 194, HB + 346))):
     sheds(f'Island sheds {k + 1}', RI - 32, RI - 3, a, b, 8, False)
+C.add(circle(hx, hy, R + 38), kind='clear')   # no far house on the island or among the sheds
 C.mark("The Admiral's house", (hx, hy), HB, [dict(t='cyl', r=16, n=8, y0=0, y1=10, c=WHITE, win=dict(w=1.4, h=2.4, step=5, y=[2, 6], shape='rect')), dict(t='cyl', r=9, n=8, y0=10, y1=17, c=PALE, win=dict(w=1.2, h=2.2, step=5, y=12, shape='rect')), dict(t='cyl', r=9.8, n=8, y0=17, y1=18.4, c=WHITE, merlon='step')], 19, c=WHITE, on='zero')
 wall = LineString([d(R + 44, HB + 14 + (332) * i / 36) for i in range(37)])
 C.wall_line('Harbour wall', wall, 8, 3, None, 'step', seg=180, c=OCHRE)
