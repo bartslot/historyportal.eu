@@ -164,9 +164,10 @@ void main() {
   vCut = vec2(floor(texelFetch(uLooks, ivec2(8, look), 0).b * 255.0 + 0.5), body == STALL ? -1.0 : body == 0 ? 0.5 : 0.1);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p, 1.0);
   vW = gl_Position.w;
-  // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet
+  // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet. The higher up the
+  // body the less of it: the ground behind a head is far off anyway, and brought near whole they showed through the awning over them
   vec3 to = uEye - iAt.xyz - p; float far = length(to); vTo = to;
-  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * min(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames), 0.5 * far), 1.0);
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * clamp(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames) - max(p.y, 0.0), 0.15, 0.5 * far), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   if (vPen > 0.5) {
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
@@ -225,6 +226,7 @@ void main() {
     }
     // dark legs under the coat: from behind a horse in one colour was an egg
     if (vStuff > 1.5 && vPart < 0.5) col *= mix(0.42, 1.0, smoothstep(0.5, 0.78, vP.y + 0.08 * vnoise(vP.xz * 9.0)));
+    float folds = uMPerW > 0.0 ? 1.0 - smoothstep(60.0, 120.0, vW * uMPerW) : 1.0;
     // the folds of the cloth, a few soft lines down it: without them a white wrap was a plain white shape
     if (cloth && vCut.y > 0.0) {
       float round_ = atan(vP.x, vP.z + 0.03), f = vnoise(vec2(round_ * 3.4, vP.y * 1.1 + 7.0));
@@ -232,7 +234,7 @@ void main() {
       // and some of them drawn with the pen, a line of one width that starts and stops; the paler the cloth, the more it needs them
       float g = vnoise(vec2(round_ * 2.6 + 11.0, vP.y * 0.7)), line_ = min(1.0 - smoothstep(0.5, 1.3, abs(f - 0.5) / max(fwidth(f), 1e-4)) + 1.0 - smoothstep(0.5, 1.3, abs(g - 0.45) / max(fwidth(g), 1e-4)), 1.0);
       line_ *= smoothstep(0.34, 0.46, vnoise(vec2(round_ * 2.0 + 5.0, vP.y * 3.1))) * smoothstep(0.0, 0.2, 1.36 - vP.y);
-      col = mix(col, uPen, near * line_ * mix(0.3, 0.62, smoothstep(0.25, 0.8, dot(col, vec3(0.2126, 0.7152, 0.0722)))));
+      col = mix(col, uPen, folds * line_ * mix(0.35, 0.66, smoothstep(0.15, 0.5, dot(col, vec3(0.2126, 0.7152, 0.0722)))));
     }
     float k = dot(n, uSunDir);
     // two washes: the light, and one over it where the body turns away, its edge a little loose
@@ -289,7 +291,7 @@ void main() {
   vec3 p = iAt.xyz + vec3(side.x * qx, vQ.y * uRise * mix(1.0, 0.84, stoop), side.y * qx) * iLook.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   vW = gl_Position.w;
-  vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * min(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames), 0.5 * far), 1.0);
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * clamp(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames) - (p.y - iAt.y), 0.15, 0.5 * far), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   vec4 a = projectionMatrix * modelViewMatrix * vec4(iAt.xyz, 1.0), b = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + vec3(0.0, 1.8 * iLook.w, 0.0), 1.0);
   float walks = mod(floor(iLook.y + 0.01), 8.0) < uWalks ? 1.0 : 0.0;

@@ -42,15 +42,12 @@ he += [dict(t='box', a=8, la=22, lb=22, y0=19, y1=26, c=STONE), dict(t='cyl', a=
 C.mark('Hagia Eirene', C.m(28.98105, 41.00975), 131, he, 38, c=STONE, on='low')
 
 # ---- the Augustaion, Justinian's column with the rider, the Milion
-horse = [dict(t='box', y0=1.5, y1=3.3, la=3.4, lb=1.5), dict(t='box', a=2, y0=2.8, y1=5, la=0.9, lb=0.8), dict(t='box', a=2.6, y0=4.4, y1=5.2, la=1.3, lb=0.7)]
-horse += [dict(t='box', a=a, b=b, y0=0, y1=1.6, la=0.5, lb=0.45) for a in (-1.4, 1.4) for b in (-0.5, 0.5)] + [dict(t='box', a=-1.9, y0=1, y1=3, la=0.4, lb=0.4)]
-horse += [dict(t='box', a=-0.2, y0=3.2, y1=5.6, la=1, lb=1.3), dict(t='box', a=-0.2, b=0.95, y0=1.9, y1=3.6, la=0.7, lb=0.4), dict(t='box', a=-0.2, b=-0.95, y0=1.9, y1=3.6, la=0.7, lb=0.4),
-          dict(t='cyl', a=-0.2, r=0.45, n=7, y0=5.6, y1=6.5), dict(t='cone', a=-0.2, r=0.7, y0=6.4, h=1.3, n=7), dict(t='box', a=0.5, b=1, y0=5, y1=5.5, la=1.6, lb=0.45), dict(t='box', a=1.2, b=1, y0=5.4, y1=6.8, la=0.4, lb=0.4)]   # the raised right hand, the plumed helmet
 col = [dict(t='box', la=16 - 1.7 * k, lb=16 - 1.7 * k, y0=0.6 * k, y1=0.6 * k + 0.6) for k in range(5)]   # seven steps in the sources, five drawn
 col += [dict(t='box', la=7, lb=7, y0=3, y1=8.5), dict(t='box', la=7.8, lb=7.8, y0=8.5, y1=9.2), dict(t='cyl', r=2.9, n=10, y0=9.2, y1=10), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=10, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
-from common import shifted
 jx, jy = C.m(28.97868, 41.00798)
-C.mark("Justinian's column", (jx, jy), 105, col + [dict(p, c='#c9a36b') for p in shifted([dict(p, **{k: v * 1.25 for k, v in p.items() if k in ('a', 'b', 'la', 'lb', 'y0', 'y1', 'r', 'h')}) for p in horse], y=35.5)], 42, c=PALE, on='low')
+# the emperor on his horse, in bronze: the free models Rome's statues use (statues/build_statues.py)
+col += [dict(t='model', m='horse', a=0, b=0, y0=35.5, k=2.8, turn=0, c='#c9a36b'), dict(t='model', m='rider', a=-0.34, b=0, y0=39.62, k=2.8, turn=0, c='#c9a36b')]
+C.mark("Justinian's column", (jx, jy), 105, col, 42, c=PALE, on='low')
 MX, MY = C.m(28.97797, 41.00808)
 mil = [dict(t='arch', a0=-8.3, b0=q * 7.1, a1=8.3, b1=q * 7.1, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for q in (-1, 1)]
 mil += [dict(t='arch', a0=s * 7.1, b0=-5.9, a1=s * 7.1, b1=5.9, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for s in (-1, 1)]
