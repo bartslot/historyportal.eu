@@ -95,11 +95,11 @@ C.mark('House of the pillars', (gx + 52, gy + 6), F, [dict(t='arcade', a0=8, b0=
 
 # ---- the bridges, streets of houses over the water
 def on_bridge(rng, k):
-    """What differs from house to house on a bridge: two to four storeys, the gable to the street and the river or the eaves, the pitch."""
+    """What differs from house to house on a bridge: three storeys, now and then two, the gable to the street and the river or the eaves, the pitch."""
     r, t = rng.random(), rng.random()
-    floors = 2 if r < 0.24 else 3 if r < 0.8 else 4
+    floors = 2 if r < 0.12 else 3   # one height, nearly: the ends of high and low roofs behind each other made the heap
     ridge = 'side' if rng.random() < 0.88 else 'street'   # (12-24: four gables in ten made a heap of slopes of it, seen along the bridge from the gate)
-    return dict(floors=floors, look=dict(floorH=round(2.5 + 0.45 * t, 2), roof=dict(gable=ridge, pitch=[42, 48] if ridge == 'side' else [48, 54], hip=0.3 if ridge == 'side' else 0), jetty=0.3, base=dict(share=0.35), extras=dict(stack=0.7)))
+    return dict(floors=floors, look=dict(floorH=round(2.6 + 0.2 * t, 2), roof=dict(gable=ridge, pitch=[44, 47] if ridge == 'side' else [48, 54], hip=0.3 if ridge == 'side' else 0), jetty=0.3, base=dict(share=0.35), extras=dict(stack=0.7)))
 
 
 def bridge(name, a, b, n, w=17, houses=None, c=STONE, extra=0, wood=False):

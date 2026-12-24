@@ -710,8 +710,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       next();
     };
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
-    let tries = 0;
-    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 200) warm(); else setTimeout(poll, 10); };
+    let tries = 0;   // 10 s: a first visit translates every shader, and asking a program that is not ready stops the picture until it is
+    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 1000) warm(); else setTimeout(poll, 10); };
     setTimeout(poll, 10);
   };
   // Step 15: the near ring's first houses built ahead while the class comes down to it, between the frames
@@ -1025,12 +1025,21 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // a monument of parts stands among the houses of its town (street-scene.js); from afar it is only its sign
         const parts = !!lm.city_look?.parts;
         const far = fabricDrawn ? null : farFor(lm);
-        const share = far ? (parts ? 1 : farShare(zoom)) : 0;
+        let share = far ? (parts ? 1 : farShare(zoom)) : 0;
         drawn.push({ lm, x: at.x, y: at.y, r: Math.max(px * 0.55, 14) });
 
         // The building itself: its real model, scaled up while it is smaller than the sign.
         const group = share < 1 && !parts ? ensure(lm) : null;
-        if (group) {
+        // ... once its shaders are linked: on a computer's first visit the Colosseum's stopped the picture for 0.8 s. Its sign
+        // stays until then
+        if (group && group.userData.linked === undefined) {
+          group.userData.linked = false;
+          const done = () => { group.userData.linked = true; };
+          try { precompile(group, done); } catch (_) { done(); }
+          renderer.resetState();
+        }
+        if (group && !group.userData.linked && far) share = 1;
+        if (group?.userData.linked) {
           scene.children.forEach((c) => { if (c.isGroup) c.visible = c === group; });
           group.scale.setScalar(k);
           group.updateMatrixWorld(true);

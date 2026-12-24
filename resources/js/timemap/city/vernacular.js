@@ -119,6 +119,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         return free(q);
       };
       let edges = part.pts.map((_, e) => { const q = lotEdge(e), ev = eaveSide(e); return { eave: ev, over: q < 0 ? 0 : ev ? over(q, roof.over) : over(q, gable === 'street' ? (q === street ? roof.verge : null) ?? roof.over : low ? 0.15 : 0.22) }; });
+      // at a sharp corner two eaves meet far out: the tip of a roof stuck out of the wall behind it, over the street. Not over TIP_M
+      part.pts.forEach((p, e) => {
+        const n = part.pts.length, a = part.pts[(e + n - 1) % n], b = part.pts[(e + 1) % n], u = [a[0] - p[0], a[1] - p[1]], w = [b[0] - p[0], b[1] - p[1]];
+        const half = Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(...u) * Math.hypot(...w) || 1)))) / 2;
+        for (const g of [edges[(e + n - 1) % n], edges[e]]) if (g.over > TIP_M * Math.sin(half)) g.over = TIP_M * Math.sin(half);
+      });
       if (!edges.some((e) => e.eave)) edges = edges.map((e, i2) => ({ ...e, eave: lotEdge(i2) >= 0 }));
       if (!edges.some((e) => e.eave)) edges = edges.map((e) => ({ ...e, eave: true }));
       // round 6: a steep roof with one eave only would be a lean-to as high as the house: the wall across from it gets one too
@@ -922,5 +928,7 @@ function keepTops(sides, edges, top) {
   [...rest, ...tops].forEach((e, k) => { edges[first + k] = e; });
   if (first + rest.length + tops.length !== end) throw new Error('keepTops: lines lost');
 }
+
+const TIP_M = 0.95;   // how far the tip of an eave may stand out from the corner of its walls, metres
 
 

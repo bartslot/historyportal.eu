@@ -69,6 +69,8 @@ const SOWN_MID = 85;
 export { PLANT_SEEDS };
 /** With the near ring on (a view along the ground), trees more than this far behind the eye are not submitted. */
 export const TREE_BEHIND = 40;
+/** A tree sown in a yard has so many metres to the nearest house, and is drawn no narrower than this share of its own width. */
+const YARD_ROOM = 3.4, SLIM_LEAST = 0.6;
 /** ... and, past TREE_NEAR, those further to the side than this (the cosine: 75 degrees). The ring refills on a turn of about
  *  33 degrees, so a view up to 80 degrees wide never sees one missing. */
 const TREE_CONE = 0.26;
@@ -1221,8 +1223,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // a block of the town beyond the plan: no-overlap.js)
     if (t.set || (!underRoof(t.x, t.z, (t.height_m || 10) * CROWN_REACH[treeSpecies(t.species)]) && !index().at(t.x, t.z, (it) => !it.open).length)) {
       const sp = treeSpecies(t.species), h = t.height_m || 10;
-      if (DRAWN_REACH[sp]) t.slim = slimFor(sp, h, index().clearance(t.x, t.z, h * DRAWN_REACH[sp] + 0.2, (it) => !it.open));   // its crown stays off the roofs
-      placed.push(t);
+      const room = DRAWN_REACH[sp] ? index().clearance(t.x, t.z, Math.max(YARD_ROOM, h * DRAWN_REACH[sp] + 0.2), (it) => !it.open) : Infinity;
+      if (DRAWN_REACH[sp]) t.slim = slimFor(sp, h, room);   // its crown stays off the roofs
+      // squeezed between two houses it is no tree any more but a green wall that climbs the roofs: none sown there
+      if (!t.sown || (room >= YARD_ROOM && !(t.slim < SLIM_LEAST))) placed.push(t);
     }
     if (placed.length % 16 === 0) yield;
   }
