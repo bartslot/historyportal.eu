@@ -708,8 +708,8 @@
    "accuracy": "",
    "view": {
     "center": [
-     31.2614523,
-     30.0503775
+     31.2614013,
+     30.0503249
     ],
     "zoom": 19.08,
     "pitch": 80,
@@ -3723,8 +3723,8 @@
    "plan": "/map-cities/cairo/plan.json",
    "view": {
     "center": [
-     31.2614523,
-     30.0503775
+     31.2614013,
+     30.0503249
     ],
     "zoom": 19.08,
     "pitch": 80,
@@ -3732,7 +3732,7 @@
     "fov": 46
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 28.1
+   "level": 27.9
   },
   {
    "id": "carthage",

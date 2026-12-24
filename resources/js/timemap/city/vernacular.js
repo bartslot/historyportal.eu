@@ -164,6 +164,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (!tiled && !courtTiled) (near ? S.inkLong : S.ink)(w.at(0, wallTop, jt * (floors - 1)), w.at(w.len, wallTop, jt * (floors - 1)), st ? 'side' : 'corner');
     // look3/facades: a party wall over a lower neighbour (or one the plan left without its neighbour: lower 0) stood blank as a
     // sheet of card: over that neighbour's roof it has its windows too
+    if (near && !tiled && !courtTiled && free(i) && w.len > 2) S.inkLong(w.at(0, top, jt * (floors - 1) + 0.02), w.at(w.len, top, jt * (floors - 1) + 0.02), 'fine');   // where the parapet stands on the roof
     if (!free(i)) { if (lot.lower?.[i] < floors && w.len > 3) openWall(w, false, 0, wallTop, lot.lower[i]); return; }
     if (bandsOn && w.len > 1.5) for (let y = groundY + style.bands.step; y < wallTop - 0.4; y += style.bands.step) {
       const f = Math.floor((y - groundY) / F); wQuad(w, 0, w.len, y, y + style.bands.h, 0.02 + jt * Math.min(f, floors - 1), style.bands.c);
@@ -321,7 +322,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     let bare = 0;   // round 5: windows left out one after another; a long wall never leaves out two (a blank wall read as a box)
     const fill = w.len > 9 && (W.blank ?? 0) < 0.45;
     for (let f = Math.max(1, from); f < floors; f++) {
-      const fk = floorK(f), o = jt * f, y = groundY + f * F + (W.high ? F - W.h - 0.7 : Math.max(0.6, (F - W.h * fk) * 0.52));
+      const fk = floorK(f), o = jt * f, y = groundY + f * F + (W.high ? F - W.h - 0.7 : Math.max(0.6, (F - W.h * fk) * 0.52)) + (!tiled && !W.high && f === floors - 1 ? lift * 0.7 : 0);   // a flat roof lifted by a metre and its parapet left a bare band over the last windows
       if (y + W.h * fk > wallTop) break;
       if (f === logF && L) {   // the lights in the middle, a plain window at each end where there is room
         const k = w.len > 11 ? 4 : w.len > 8 ? 3 : 2, half = (k * (L.w + 0.2)) / 2 + 0.4;
@@ -603,7 +604,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
    */
   const windCatcher = (u, v, z) => {
     const r = (j) => ((lot.seed ?? 1) * 0.618 + j * 0.377) % 1, boards = r(1) < 0.72, p = at(u, v);
-    const most = Math.min(width, depth) * 0.42, w0 = Math.min(most, z * (0.62 + 0.36 * r(2))), d0 = Math.min(most, z * (0.6 + 0.3 * r(3))), lo = top + 1.35 + 0.5 * r(4), hi = lo + d0 * (0.28 + 0.16 * r(5));
+    const most = Math.min(width, depth) * 0.42, w0 = Math.min(most, z * (0.62 + 0.36 * r(2))), d0 = Math.min(most, z * (0.6 + 0.3 * r(3))), lo = top + 0.7 + 0.35 * r(4), hi = lo + d0 * (0.5 + 0.2 * r(5));   // a wedge: low at the back, the lid rising steeply to the wind (cairo-sources.md 17)
     const f = [sw.out, sw.out.map((q) => -q), sw.dir, sw.dir.map((q) => -q)].reduce((a, b) => (b[2] < a[2] ? b : a)), e = [-f[2], 0, f[0]];   // f: the side that looks north
     const Q = (a, y, b) => [p[0] + e[0] * a + f[0] * b, y, p[1] + e[2] * a + f[2] * b], a = w0 / 2, b = d0 / 2, back = f.map((q) => -q);
     const c = boards ? ink3(['#b8804f', '#ab7246', '#c28d5d'][Math.floor(r(6) * 3)]) : dim(wall, 0.98), wood = ink3('#b07a4b'), mat = boards ? MAT.timber : MAT.plaster, tl = boards ? (h0, h1) => [[0, 0], [0, d0], [h1, d0], [h0, 0]] : () => undefined;
@@ -624,7 +625,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const T = (q) => [q[0], q[1] - 0.12, q[2]];
     for (let i = 0; i < 4; i++) { const q = R[i], h = R[(i + 1) % 4]; if (near || i !== 2) S.quad(T(q), T(h), h, q, [f, e, back, e.map((x) => -x)][i], dim(wood, 0.82), 0.2, MAT.timber); S.ink(q, h, 'corner'); }
     if (near) for (const h of [-1, 1]) {   // a strut on either side, under the lid
-      const q = [Q(h * (a + 0.03), top + 0.95, b - 0.12), Q(h * (a + 0.03), top + 1.1, b - 0.12), Q(h * (a + 0.03), yf - 0.1, b + fr - 0.06), Q(h * (a + 0.03), yf - 0.24, b + fr - 0.06)];
+      const q = [Q(h * (a + 0.03), top + 0.75, b - 0.12), Q(h * (a + 0.03), top + 0.9, b - 0.12), Q(h * (a + 0.03), yf - 0.1, b + fr - 0.06), Q(h * (a + 0.03), yf - 0.24, b + fr - 0.06)];
       S.quad(...q, e.map((x) => x * h), dim(wood, 0.9), 0, MAT.timber); S.loop(q, 'fine'); S.ink(T(R[0]), T(R[1]), 'fine');
     }
   };

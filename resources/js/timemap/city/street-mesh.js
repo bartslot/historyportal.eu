@@ -229,6 +229,7 @@ uniform vec3 uInk;
 uniform vec3 uBase;
 uniform vec3 uWorn;
 uniform vec3 uDirt;
+uniform vec3 uShade;    // what a shadow leaves of the ground's colour: violet as a rule, warm over sand (styles.js ground.shadow)
 uniform vec2 uWay;
 varying vec3 vP;
 varying vec2 vUv;
@@ -451,7 +452,7 @@ void main() {
   // a painted shadow: a flat lavender glaze, its edge stepped and crisp, a shade darker where the wash dried along it
   float sh = f.z + 0.10 * (vn(p * 1.3 + 12.0) - 0.5) + 0.05 * (vn(p * 6.1) - 0.5);
   float in_ = under(-sh, 0.0, fine);
-  col = mix(col, col * vec3(0.815, 0.795, 0.855) * (1.0 + 0.05 * (step(0.5, wash) - 0.5)), in_);
+  col = mix(col, col * uShade * (1.0 + 0.05 * (step(0.5, wash) - 0.5)), in_);
   col = mix(col, col * vec3(0.89, 0.88, 0.92), in_ * under(sh, 0.05 + 0.05 * vn(p * 2.0), fine) * pen);
   // the paper's grain
   col *= 1.0 + 0.035 * (vn(p * 38.0) - 0.5) * (1.0 - smoothstep(0.01, 0.05, fine));
@@ -525,7 +526,7 @@ export function streetMesh({ f, position, uv, top, over, index }, uniforms, grou
   const seen = (hex) => { const c = new THREE.Color(hex).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); };
   const material = new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uField: { value: tex }, uFieldSize: { value: new THREE.Vector2(f.width, f.height) }, uStreet: { value: 1 },
-      uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uBase: { value: seen(ground?.paving ?? '#fbf3e6') }, uWorn: { value: seen(ground?.worn ?? '#fff8ef') }, uDirt: { value: seen(ground?.dirt ?? '#ecdcbc') },
+      uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uBase: { value: seen(ground?.paving ?? '#fbf3e6') }, uWorn: { value: seen(ground?.worn ?? '#fff8ef') }, uDirt: { value: seen(ground?.dirt ?? '#ecdcbc') }, uShade: { value: new THREE.Vector3(...(ground?.shadow ?? [0.815, 0.795, 0.855])) },
       uWay: { value: new THREE.Vector2(Math.cos(f.way), Math.sin(f.way)) } },
     vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: raised,   // raised: the pen of a wall's foot goes no further than the walk
     defines: { KIND: kind, KERB: KERB_M.toFixed(3), ...(raised ? { RAISED: '' } : {}) },
