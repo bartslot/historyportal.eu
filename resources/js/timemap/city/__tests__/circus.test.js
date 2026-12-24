@@ -74,21 +74,48 @@ describe('what the town pays', () => {
     for (const v of ['hero', 'start']) {
       const [x, z] = to(plan.views[v].center);
       // the eye stands about 20 m up and up to 60 m behind the centre
-      for (const d of [0, 60]) { u.uEye.value.set(x + d, 20, z + d); g.userData.show(1e4); g.userData.show(1e4); expect(g.userData.calls()).toBe(1); expect(g.userData.triangles()).toBeLessThan(3000); expect(g.userData.built()).toBe(0); }
+      for (const d of [0, 60]) { u.uEye.value.set(x + d, 20, z + d); g.userData.show(1e4); g.userData.show(1e4); expect(g.userData.calls()).toBe(1); expect(g.userData.triangles()).toBeLessThan(3000); expect(g.userData.triangles()).toBeGreaterThan(1000); expect(g.userData.built()).toBe(0); }
     }
     const at = frame.at(-260, 500);
     u.uEye.value.set(at[0], 270, at[1]);
     let n = 0;
     do { g.userData.show(0); n++; } while (g.userData.pending() && n < 500);
     expect(n).toBeGreaterThan(30);
-    expect(g.userData.calls()).toBe(4);
-    expect(g.userData.triangles()).toBeLessThan(65000);
+    // the Circus, the palaces and the fora, each its wash and its pen; `views.circus` as a whole keeps to 600,000
+    expect(g.userData.calls()).toBe(6);
+    expect(g.userData.triangles()).toBeLessThan(92000);
     const mid = frame.at(-420, -14);
     u.uEye.value.set(mid[0], 0, mid[1]);
     g.userData.show(1e5); g.userData.show(1e5); g.userData.show(1e5);
     expect(g.userData.chunks().filter((c) => c.shown).map((c) => c.name)).toContain('circus-near');
     g.traverse((o) => { if (o.isMesh && o.name.endsWith('-wash')) { const p = o.geometry.getAttribute('position').array; for (let i = 0; i < p.length; i += 97) expect(Number.isFinite(p[i])).toBe(true); } });
     expect(new THREE.Box3().setFromObject(g).isEmpty()).toBe(false);
+  });
+});
+
+describe('the fora', () => {
+  const fora = plan.palaces.filter((p) => p.part === 'fora');
+  it('are chunks of their own: standing in the Forum builds them near, and leaves the Circus alone', () => {
+    const [g, u] = make(), [x, z] = planLocal(plan.origin)(fora.find((p) => p.name === 'Curia').center);
+    expect(fora.length).toBe(35);
+    u.uEye.value.set(x, 20, z);
+    for (let i = 0; i < 6; i++) g.userData.show(1e5);
+    const shown = g.userData.chunks().filter((c) => c.shown).map((c) => c.name);
+    expect(shown).toContain('fora-near');
+    expect(shown).not.toContain('fora-far');
+    expect(shown.some((n) => n.startsWith('circus'))).toBe(false);
+  });
+  it('keep a plain shape on the skyline where only the palaces are shown, and the other way round', () => {
+    const [g, u] = make(), [x, z] = planLocal(plan.origin)(plan.palaces.find((p) => p.name === 'Septizodium').center);
+    u.uEye.value.set(x, 5, z + 200);
+    for (let i = 0; i < 8; i++) g.userData.show(1e5);
+    const shown = g.userData.chunks().filter((c) => c.shown).map((c) => c.name);
+    expect(shown.some((n) => n.startsWith('palaces'))).toBe(true);
+    expect(shown.some((n) => n.startsWith('fora'))).toBe(false);
+    const sky = g.getObjectByName('palaces-skyline-wash');
+    expect(sky.parent.visible).toBe(true);
+    expect(sky.geometry.drawRange.start).toBeGreaterThan(0);
+    expect(sky.geometry.drawRange.start + sky.geometry.drawRange.count).toBe(sky.geometry.index?.count ?? sky.geometry.getAttribute('position').count);
   });
 });
 

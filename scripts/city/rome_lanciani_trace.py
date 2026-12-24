@@ -583,6 +583,12 @@ CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=1
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'circus', 'bearing': CIRCUS_VIEW['bearing'], 'zoom': CIRCUS_VIEW['zoom'],
                                                    'pitch': CIRCUS_VIEW['pitch'], 'fov': CIRCUS_VIEW['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**CIRCUS_VIEW)}})
+# The Forum Romanum from 36 m over the Sacred Way to the Capitoline (rome_circus.py FORUM_EYE)
+_fe, _cm2 = PROJ.to_m(ll(*rome_circus.FORUM_EYE)), PROJ.to_m(COLOSSEUM)
+FORUM_VIEW = dict(east=_fe[0] - _cm2[0], north=_fe[1] - _cm2[1], bearing=rome_circus.FORUM_BEARING, zoom=18.75, pitch=74.0, fov=44.0)
+FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'forum', 'bearing': FORUM_VIEW['bearing'], 'zoom': FORUM_VIEW['zoom'],
+                                                   'pitch': FORUM_VIEW['pitch'], 'fov': FORUM_VIEW['fov']},
+                 'geometry': {'type': 'Point', 'coordinates': hero_view(**FORUM_VIEW)}})
 
 SOURCE = {
     'reference': 'Rodolfo Lanciani, Forma Urbis Romae (1893-1901), sheets 22, 23, 29, 30, 35 and 36 (public domain), as joined in '

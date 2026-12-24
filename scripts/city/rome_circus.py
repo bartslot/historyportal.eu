@@ -236,14 +236,37 @@ def palaces():
         P += porch(round(a1, 2), round(b1, 2), round(a2, 2), round(b2, 2), 6, 0.6, 6.5, max(6, int(L / 5)), side)
     add('Terrace of the Vigna Barberini', (ca, cb), q, P, 9)
 
-    # Septizodium: three storeys of columns before a wall with three apses, towards who comes up the Via Appia
-    P = [box(-46, 46, 3, 7, 0, 29, MARBLE, win=[win(9.5, 8.6, 26, 0.8), win(9, 7.4, 26, 11.2), win(8.6, 6.8, 26, 20.6)], marks=False)]
-    for y0, h in ((0.8, 9.0), (11.2, 8.0), (20.6, 7.0)):
-        P += [box(-47.5, 47.5, -6.5, 4, y0 - 0.8 if y0 > 1 else 0, y0, MARBLE, marks=False),
-              dict(t='cols', a0=-46.5, b0=-5.4, a1=46.5, b1=-5.4, y0=y0, y1=y0 + h, n=27, r=round(h / 20, 2), c=MARBLE, beam=1.2),
-              dict(t='cols', a0=-46.5, b0=-1, a1=46.5, b1=-1, y0=y0, y1=y0 + h, n=9, r=round(h / 20, 2), c=MARBLE, order=False)]
-    P += [box(-47.5, 47.5, -6.5, 7, 28.8, 30, MARBLE, marks=False)]
-    add('Septizodium', (0, -14), ring_of(-48, 48, -7, 7.5), P, 30, o=(928, 2607), bearing=218.0)
+    # Septizodium: three storeys of columns before a wall with three hollow half rounds, towards who comes up the Via Appia (front: b-).
+    # 93 m long and 21 m deep as Lanciani draws it, a basin before it (34.1 m deep in all, Iacopi and Tedone)
+    P = []
+    A0, A1, C, R0, LV = -38.0, 55.0, (-12.0, 9.0, 30.0), 8.4, ((0.8, 9.0), (11.2, 8.0), (20.6, 7.0))
+    tall = [win(2.6, 4.6, 5, [2.4, 12.6, 21.8])]
+    for a0, a1 in ((A0, C[0] - R0), (C[0] + R0, C[1] - R0), (C[1] + R0, C[2] - R0), (C[2] + R0, A1)):
+        P.append(box(a0, a1, -0.6, 14.6, 0, 29, MARBLE, win=tall))
+    for c in C:
+        for k in range(6):
+            t0, t1 = math.pi * k / 6, math.pi * (k + 1) / 6
+            q = [(c + R0 * math.cos(t), -0.6 + R0 * math.sin(t)) for t in (t0, t1)]
+            P.append(dict(t='poly', pts=[[round(q[0][0], 2), round(q[0][1], 2)], [round(q[1][0], 2), round(q[1][1], 2)], [round(q[1][0], 2), 14.6], [round(q[0][0], 2), 14.6]], y0=0, y1=29, c=MARBLE, faces=[0], noCorner=True, win=[win(2, 4.6, 5, [2.4, 12.6, 21.8], n=1)]))
+    for y0, h in LV:
+        r = round(h / 20, 2)
+        P += [box(A0 - 0.5, A1 + 0.5, -6.2, -0.4, y0 - 0.8 if y0 > 1 else 0, y0, MARBLE, marks=False), dict(t='cols', a0=A0 + 0.6, b0=-5.2, a1=A1 - 0.6, b1=-5.2, y0=y0, y1=y0 + h, n=26, r=r, c=MARBLE, beam=1.2)]
+        for c in C:   # the columns follow the hollows
+            for k in range(1, 6):
+                t = math.pi * k / 6
+                x, y = round(c + 6 * math.cos(t), 2), round(-0.6 + 6 * math.sin(t), 2)
+                P.append(dict(t='cols', a0=x, b0=y, a1=x + 0.01, b1=y, y0=y0, y1=y0 + h, n=1, r=r, c=MARBLE, order=False))
+    P += [box(A0 - 0.5, A1 + 0.5, -6.2, 14.6, 28.9, 30, MARBLE, marks=False), box(A0, A1, -19, -9, 0, 0.7, MARBLE, marks=False), flat(A0 + 0.8, A1 - 0.8, -18.2, -9.8, 0.78, WATER)]
+    add('Septizodium', (9, -7.5), ring_of(A0 - 0.8, A1 + 0.8, -19.2, 14.9), P, 30, o=(928, 2607), bearing=218.0)
+
+    # the south-east side of the hill, where Lanciani draws walls: baths by the stadium, rooms along the terrace's edge, the arches that
+    # brought the Aqua Claudia over from the Caelian, stores by the street under the hill. The plan is his, the heights are ours
+    B2 = [win(1.8, 3, 5, 1.2), win(1.3, 2, 5, 6.2)]
+    add('Baths by the stadium', (0, 0), ring_of(-21.5, 21.5, -11.5, 11.5), [box(-21, 21, -11, -1, 0, 9.5, BRICK, roof='gable', rise=3, rc=TILE, win=B2), box(-21, -4, 0, 11, 0, 8.4, PLASTER, roof='hip', rise=3, rc=TILE2, win=B2), box(3, 21, 0, 11, 0, 9.4, BRICK, roof='gableb', rise=3, rc=TILE, win=B2)], 13, o=(806, 1928), bearing=115.0)
+    T3 = [win(3.4, 5.4, 5.2, 0.4)]
+    add('Rooms along the east terrace', (0, 0), ring_of(-41.5, 41.5, -6.5, 6.5), [box(-41, -3, -6, 1.5, 0, 7.5, BRICK, roof='lean', rise=1.8, rc=TILE, win=T3), box(-3, 41, -2, 6, 0, 8.8, BRICK, roof='lean', rise=1.8, rc=TILE2, win=T3)], 11, o=(954, 2020), bearing=200.0)
+    add('Aqua Claudia, arches on the Palatine', (0, 0), ring_of(-28.5, 23.5, -1.9, 1.9), [box(-28, 23, -1.5, 1.5, 0, 20, BRICK, win=[win(4.2, 14, 6.9, 0.2, edge=1.2)])], 20, o=(982, 2256), bearing=105.0)
+    add('Stores under the hill', (0, 0), ring_of(-28.5, 28.5, -8.5, 8.5), [box(-28, 28, -8, 8, 0, 8.6, BRICK, roof='gable', rise=3.2, rc=TILE, win=[win(2.6, 3.4, 5.2, 0.3), win(1, 1.4, 5.2, 5.6, 'rect')])], 12, o=(925, 2455), bearing=178.0)
 
     # the shops and stores between the Circus's street and the hill, where Lanciani draws their walls
     rng = np.random.default_rng(210)
@@ -265,10 +288,13 @@ def palaces():
 
 
 # the palaces with a garden in their court: trees may stand in them (resources/js/timemap/city/no-overlap.js cityIndex)
+# built after the hill's trees were set out: those that stood there go, no other moves
+LATER = ('Baths by the stadium', 'Rooms along the east terrace', 'Aqua Claudia, arches on the Palatine', 'Stores under the hill')
 GARDEN_COURTS = ('Domus Flavia', 'Stadium of the palace', 'Domus Tiberiana', 'Terrace of the Vigna Barberini')
 
 # ── open ground, roads, trees ──────────────────────────────────────────────────────────────────────────────────────
-# in lng/lat: the sites of buildings still to come, kept as open paved ground (no invented houses on a real monument's place)
+# in lng/lat: the ground round the great buildings (rome_forum.py builds those of the fora and the Capitoline), kept open and paved: no
+# invented house on a real monument's place. Nothing is built yet on the Forum Boarium and the Forum Holitorium
 FORUM = [(12.48355, 41.89265), (12.48455, 41.89345), (12.48560, 41.89325), (12.48660, 41.89255), (12.48745, 41.89195), (12.48785, 41.89130), (12.48790, 41.89085),
          (12.48755, 41.89080), (12.48640, 41.89105), (12.48540, 41.89110), (12.48470, 41.89085), (12.48395, 41.89135), (12.48340, 41.89190)]
 FORA = [(12.48400, 41.89640), (12.48500, 41.89655), (12.48620, 41.89595), (12.48720, 41.89505), (12.48790, 41.89400), (12.48812, 41.89295), (12.48785, 41.89232),
@@ -294,19 +320,23 @@ def features(ll, back, to_m):
     M = lambda px: to_m(ll(*px))  # noqa: E731
     circ = Polygon([M(cpx(*p)) for p in circus_outline()])
     feat(back(circ), kind='landmark', late=True, name='Circus Maximus', height_m=CIRCUS['height'], build='circus')
-    marks = [circ]
-    for p in palaces():
+    marks, added = [circ], []
+    import rome_forum
+    fora_sites = {'Forum Romanum': [], 'Imperial fora': [], 'Temple of Jupiter on the Capitoline': []}
+    for p in palaces() + rome_forum.monuments(ll):
         g = Polygon([M(at(p['o'], p['bearing'], *q)) for q in p['outline']])
         assert g.is_valid, p['name']
-        marks.append(g)
-        feat(back(g), kind='landmark', late=True, name=p['name'], height_m=float(p['height']), build='near', **({'open': True} if p['name'] in GARDEN_COURTS else {}), parts=p['parts'], bearing=p['bearing'],
+        (added if p['name'] in LATER or p.get('part') == 'fora' else marks).append(g)
+        if p.get('part') == 'fora':
+            fora_sites['Temple of Jupiter on the Capitoline' if 'Jupiter' in p['name'] else 'Imperial fora' if p['o'] == rome_forum.FORA_O or p['bearing'] == rome_forum.FORA_B + 90 or 'Markets' in p['name'] else 'Forum Romanum'].append(g.buffer(2.5, join_style=2))
+        feat(back(g), kind='landmark', late=True, name=p['name'], height_m=float(p['height']), build='near', **({'open': True} if p['name'] in GARDEN_COURTS else {}), parts=p['parts'], bearing=p['bearing'], **({'part': p['part']} if p.get('part') else {}),
              at=ll(*p['o'])[:2], stand=ll(*at(p['o'], p['bearing'], *p['stand']))[:2])
-    # open ground: paved where the later buildings will stand, green on the hill
+    # open ground: paved round the great buildings, green on the hill
     built = unary_union(marks)
     opened = {'Forum Romanum': FORUM, 'Imperial fora': FORA, 'Temple of Jupiter on the Capitoline': CAPITOL, 'Forum Boarium': BOARIUM, 'Forum Holitorium': HOLITORIUM}
     fora = []
     for name, pts in opened.items():
-        g = poly(pts)
+        g = unary_union([poly(pts)] + fora_sites.get(name, []))
         for f in fora:
             g = g.difference(f.buffer(0.5))
         fora.append(g)
@@ -341,11 +371,17 @@ def features(ll, back, to_m):
         q = Point(rng.uniform(x0, x1), rng.uniform(y0, y1))
         if free.contains(q) and all(q.distance(o) > 13 for o, _, _ in placed):
             placed.append((q, 'pine' if rng.random() < 0.55 else 'cypress', round(float(rng.uniform(9, 15)), 1)))
+    later = unary_union(added).buffer(2.5)
+    placed = [q for q in placed if not later.contains(q[0])]
     for p, s, h in trees:
         feat(dict(type='Point', coordinates=ll(*p)[:2]), kind='tree', after=True, species=s, height_m=float(h))
     for q, s, h in placed:
         feat(back(q), kind='tree', after=True, species=s, height_m=h)
     return out
+
+
+# The Forum from over the temple of the deified Julius, along the square to the Capitoline: the eye by the Sacred Way
+FORUM_EYE, FORUM_BEARING = (437.0, 1086.0), 302.0
 
 
 def circus_json(ll):

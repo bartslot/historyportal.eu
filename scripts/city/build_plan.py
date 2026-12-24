@@ -755,7 +755,7 @@ def main():
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
         **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}),
         **({'circus': fc['circus']} if fc.get('circus') else {}),
-        **({'palaces': [dict(name=pr['name'], center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
+        **({'palaces': [dict(name=pr['name'], **({'part': pr['part']} if pr.get('part') else {}), center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),
         'sun': dict(azimuth=315, altitude=50),
         'source': fc.get('source', {}),
