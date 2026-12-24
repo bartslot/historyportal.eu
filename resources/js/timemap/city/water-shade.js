@@ -190,7 +190,7 @@ export function* waterShadeSteps(data, water, bearing = 0) {
       const on = at(p[0], p[1]), q = warp(p);
       if (was !== null && on !== was) { run.push(q); close(); run = []; }
       run.push(q); was = on;
-      if (!on || deep(p[0], p[1]) < 0.4) continue;
+      if (!on || deep(p[0], p[1]) < 0.9) continue;
       k++;
       const r = (j) => hash(k, 7 + j, 5);
       if (r(0) < 0.3) {   // round 5: fewer and longer (many short ones read as grey specks)

@@ -163,7 +163,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const nb = 0.7 * vnoise(cx / 260, cz / 260, 21) + 0.3 * vnoise(cx / 90, cz / 90, 22);
             const cut = (0.38 + 0.42 * f) * (1 - (look?.dense ?? 0.12) * (1 - 0.55 * Math.min(1, f * 1.6)));   // dense: a great city filled its walls (0 = Rome's loose edge)
             const close = opts.dense?.(cx, cz);   // (plan.json dense: where the crowded city stood, Rome's side to the Tiber: whole rows, few gaps)
-            const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.07 + 0.6 * f;           // (or the odd gap in a row)
+            const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.07 + 0.95 * f;           // (or the odd gap in a row)
             if (gone && !(close && hash(seed, k, 3) >= 0.08)) continue;
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
