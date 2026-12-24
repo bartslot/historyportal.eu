@@ -46,7 +46,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   const foot = (y) => (y <= 0.01 ? S.y0 - groundY : y);
   const base = mon.c ?? '#efe0c4';
 
-  const windows = (w, win, y1) => {
+  const windows = (w, win, y1, hole) => {
     if (!win) return;
     for (const o of Array.isArray(win) ? win : [win]) {
       const edge = o.edge ?? o.w * 0.8, room = w.len - 2 * edge;
@@ -54,7 +54,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const k = o.n ?? Math.max(1, Math.floor(room / o.step + 0.35));
       for (const y of Array.isArray(o.y) ? o.y : [o.y]) {
         if (y + o.h > y1 + 0.01) continue;
-        for (let i = 0; i < k; i++) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: o.c ?? DARK, frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
+        for (let i = 0; i < k; i++) if (!hole || y > hole[1] || Math.abs(edge + (room * (i + 0.5)) / k - w.len / 2) > hole[0] + o.w / 2) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: o.c ?? DARK, frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
       }
     }
   };
@@ -109,7 +109,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       S.quad(w.at(0, groundY + w0), w.at(w.len, groundY + w0), w.at(w.len, groundY + y1), w.at(0, groundY + y1), w.out, c, 0, mat);
       if (!o.noCorner) S.ink(w.at(0, groundY + y0), w.at(0, groundY + y1), 'corner');
       if (y0 > 0.01) S.ink(w.at(0, groundY + y0), w.at(w.len, groundY + y0), o.pen ?? 'fine');
-      if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1);
+      if (!o.faces || o.faces.includes(i)) windows(w, o.win, y1, o.hole);
       if (out) corbels(w, y0 - out * 1.3, y0, -out, 0, dim(c, 0.98), Math.min(2, Math.max(0.8, out)));
       if (detail && !plain && w.len > 4 && y1 - y0 > 6) {
         // a cornice under the top, a string course under the first tall row of windows
@@ -480,7 +480,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
     iwan(o) {
-      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, faces: o.face ?? [1] });
+      block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, faces: o.face ?? [1], hole: [(o.w ?? 0) / 2 + (o.fw ?? 0.9), (o.h ?? (o.y1 - o.y0) * 0.82) + (o.fw ?? 0.9)] });   // hole: no window in the opening
       const r = rect(o.a, o.b, o.la, o.lb, o.turn), c0 = P2(o.a, o.b);
       for (const f of o.face ?? [1]) {
         const w = wallFrame(P2(...r[f]), P2(...r[(f + 1) % 4]), c0), H = o.y1 - o.y0;

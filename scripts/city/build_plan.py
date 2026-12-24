@@ -697,6 +697,7 @@ def main():
         'squares': G(poly_only(b['squares'])),
         **({'roads': G(MultiLineString([list(r.coords) for r in b['roads']]))} if b['roads'] else {}),   # step 12: country roads out of the plan
         'gardens': G(poly_only(b['gardens'])),
+        **({'clear': G(unary_union(CLEAR))} if CLEAR else {}),
         'yards': G(poly_only(b['yards'], 0.3)),
         **({} if b['rough'].is_empty else {'rough': G(poly_only(b['rough'], 0.5))}),   # step 12: the keep_out ground, grown over
         'yard_gardens': G(poly_only(b['yard_gardens'], 0.5)),
