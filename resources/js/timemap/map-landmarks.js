@@ -24,6 +24,7 @@ import { loadKit, creditLine } from './city/kit.js';
 import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
+import { pacer } from './city/pace.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -703,15 +704,17 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const materials = new Set([...renderer.compile(group, camera, scene), ...renderer.compile(inkProto, camera, scene)]);
     // every program of a material: one worn by a mesh and by instanced pieces has two, and only the last is its current one
     const programs = () => [...materials].flatMap((m) => { const o = renderer.properties.get(m); return o?.programs ? [...o.programs.values()] : [o?.currentProgram]; }).filter(Boolean);
-    // one program a task: a dozen in one go held a frame up for 50 ms on the way into the Circus
-    const warm = () => {
-      const all = programs();
-      const next = () => { const p = all.pop(); if (!p) { done?.(); map.triggerRepaint(); return; } if (!ended) p.getUniforms?.(); setTimeout(next, 0); };
-      next();
+    // a few programs a task: a dozen in one go held a frame up for 50 ms on the way into the Circus
+    const warm = async () => {
+      const rest = pacer();
+      for (const p of programs()) { if (ended) return; p.getUniforms?.(); await rest(); }
+      done?.();
+      map.triggerRepaint();
     };
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) { setTimeout(warm, 0); return; }
-    let tries = 0;   // 10 s: a first visit translates every shader, and asking a program that is not ready stops the picture until it is
-    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || ++tries > 1000) warm(); else setTimeout(poll, 10); };
+    // a first visit translates every shader, and asking a program that is not ready stops the picture until it is: up to 10 s
+    const until = performance.now() + 10000;
+    const poll = () => { if (programs().every((p) => p.isReady?.() !== false) || performance.now() > until) warm(); else setTimeout(poll, 10); };
     setTimeout(poll, 10);
   };
   // Step 15: the near ring's first houses built ahead while the class comes down to it, between the frames

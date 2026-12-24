@@ -352,9 +352,9 @@ def features(ll, back, to_m, taken=()):
     feat(back(unary_union([band, front]).buffer(0)), kind='open', look='paved', name='Streets round the Circus Maximus')
     # the Clivus Argentarius, out of the Forum between the Capitoline and Caesar's forum, on to the Porta Fontinalis and the
     # Via Lata (docs/city-plans.md, the Forum Romanum). Its line is ours, drawn along today's street of that name
-    clivus = [(12.48462, 41.89322), (12.48450, 41.89355), (12.48432, 41.89383), (12.48410, 41.89420), (12.48372, 41.89470), (12.48322, 41.89520), (12.48270, 41.89570), (12.48235, 41.89640)]
+    clivus = [(12.48470, 41.89352), (12.48400, 41.89480), (12.48372, 41.89580)]   # along the west side of the fora (FORA); its paving runs on under the first houses, so no bare strip is left before them
     kx = 111320 * math.cos(math.radians(41.894)) / 110574
-    strip = LineString([((x - 0.0001) * kx, y) for x, y in clivus]).buffer(11 / 110574, cap_style='flat')   # to the foot of the houses under the hill
+    strip = LineString([(x * kx, y) for x, y in clivus]).buffer(12 / 110574, cap_style='flat')
     strip = Polygon([(x / kx, y) for x, y in strip.exterior.coords])
     feat(dict(type='Polygon', coordinates=[[list(q) for q in strip.exterior.coords]]), kind='open', look='paved', name='Clivus Argentarius')
     for g in [hill, band, front] + fora:

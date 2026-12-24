@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pacer } from './pace.js';
 import { INK, SHADOW_TINT } from './palette.js';
 import { beastLooks, looksOf } from './dress.js';
 import { hollow } from './street-mesh.js';
@@ -35,11 +36,11 @@ export function bodyNormals(pos, tri, verts, frames) {
   do r = it.next(); while (!r.done);
   return r.value;
 }
-/** ... a pause every few frames: a whole body took 10 ms at once. */
+/** ... a step every few frames: a whole body took 10 ms at once. */
 function* bodyNormalsSteps(pos, tri, verts, frames) {
   const out = new Uint8Array(verts * frames * 4), n = new Float32Array(verts * 3);
   for (let f = 0; f < frames; f++) {
-    if (f && f % 24 === 0) yield;
+    if (f && f % 8 === 0) yield;
     n.fill(0);
     const o = f * verts * 3;
     for (let i = 0; i < tri.length; i += 3) {
@@ -57,8 +58,6 @@ function* bodyNormalsSteps(pos, tri, verts, frames) {
   return out;
 }
 
-const pause = () => new Promise((r) => { setTimeout(r, 0); });
-
 async function loadBodies() {
   const [index, bin] = await Promise.all([
     fetch(`${PEOPLE_URL}/people.json`).then((r) => { if (!r.ok) throw new Error(`people.json ${r.status}`); return r.json(); }),
@@ -68,6 +67,7 @@ async function loadBodies() {
   // all corners side by side, a row a frame; the animals and things, with one way to go and one to stand, in rows of their own below
   const across = (beast) => kinds.reduce((n, [, k]) => n + (!!k.beast === beast ? k.verts : 0), 0), wide = Math.max(across(false), across(true)), rows = frames + index.frames * 2;
   const place = new Uint16Array(wide * rows * 4), normal = new Uint8Array(wide * rows * 4);
+  const rest = pacer();
   const corners = { near: [], light: [] };                           // per body: which corner, its part and slot, packed
   const next = [0, 0], tops = [];
   for (const [n, [name, k]] of kinds.entries()) {
@@ -75,8 +75,8 @@ async function loadBodies() {
     const pos = new Int16Array(bin, k.pos, k.verts * own_ * 3), tri = new Uint16Array(bin, k.tri, k.near * 3);
     const it = bodyNormalsSteps(pos, tri, k.verts, own_);
     let own;
-    for (;;) { const r = it.next(); if (r.done) { own = r.value; break; } await pause(); }
-    await pause();
+    for (;;) { const r = it.next(); if (r.done) { own = r.value; break; } await rest(); }
+    await rest();
     for (let f = 0; f < own_; f++) {
       for (let v = 0; v < k.verts; v++) for (let j = 0; j < 3; j++) place[((top + f) * wide + base + v) * 4 + j] = THREE.DataUtils.toHalfFloat(pos[(f * k.verts + v) * 3 + j] * u);
       normal.set(own.subarray(f * k.verts * 4, (f + 1) * k.verts * 4), ((top + f) * wide + base) * 4);
@@ -87,7 +87,7 @@ async function loadBodies() {
     bodies[name] = { ...k, n };
     tops.push(top);
     next[+!!k.beast] += k.verts;
-    await pause();
+    await rest();
   }
   const tex = (data, w, h, format, type) => { const t = new THREE.DataTexture(data, w, h, format, type); t.needsUpdate = true; return t; };
   const listOf = (lists) => {
