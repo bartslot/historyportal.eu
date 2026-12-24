@@ -127,9 +127,12 @@ and temples of the Campus Martius, the bridges and the Tiber's quays are not bui
 
 **What it costs.** Each of the two (the Circus, the palaces) is one wash and one pen mesh, in a far and a near version, built in slices
 of 6 ms once the eye comes near (`circus.js` `SHOW_M`, `SHOW_UP`, `NEAR_M`). From the Colosseum's side the palaces are one plain
-mesh on the skyline (about 2,000 triangles). `views.circus` looks from 278 m over the Aventine across the whole Circus
+mesh on the skyline (about 2,000 triangles). `views.circus` looks from 265 m over the Aventine across the whole Circus
 ("Fly to the Circus Maximus" in `tmp-review/colosseum/index.html`). In views from high up the trees over 620 m off thin to one in two,
 the back houses go where the eye sees them flat, and only the ring tiles in view are sent (`street-scene.js` `HIGH_THIN`, `BACK_FLAT`).
+
+**Never give a view a pitch and a field of view with pitch + fov / 2 = 90** (70 and 40): the top of the picture then lies exactly on the
+horizon, and MapLibre (`getVisibleUnwrappedCoordinates`) counts copies of the world until the tab dies. Found here on 2026-12-24.
 
 Checks: `python3 -m pytest scripts/city/test_rome_circus.py` (size, the ruins, empty sites, no palace in another) and
 `npx vitest run resources/js/timemap/city/__tests__/circus.test.js` (size, ground, the town's cost, empty sites).

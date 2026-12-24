@@ -579,7 +579,7 @@ FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'appi
 # finished plan, so not one house, tree or street of it moves but those they stand on.
 FEATURES += rome_circus.features(ll, lambda g: {'type': g.geom_type, 'coordinates': PROJ.geom_ll(g)['coordinates']} if g.geom_type != 'Point' else {'type': 'Point', 'coordinates': PROJ.ll((g.x, g.y))}, PROJ.to_m)
 _ce, _cn = rome_circus.view_eye(ll, PROJ.to_m, COLOSSEUM)
-CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=16.5, pitch=70.0, fov=40.0)
+CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=16.5, pitch=71.0, fov=40.0)   # (never pitch + fov / 2 = 90: MapLibre hangs, docs/city-plans.md)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'circus', 'bearing': CIRCUS_VIEW['bearing'], 'zoom': CIRCUS_VIEW['zoom'],
                                                    'pitch': CIRCUS_VIEW['pitch'], 'fov': CIRCUS_VIEW['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**CIRCUS_VIEW)}})

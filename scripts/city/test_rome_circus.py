@@ -85,3 +85,9 @@ def test_the_parts_stay_on_their_outline():
                 a, b, x, y = q['a'], q['b'], q['la'] / 2, q['lb'] / 2
                 box = Polygon([(a - x, b - y), (a + x, b - y), (a + x, b + y), (a - x, b + y)])
                 assert box.difference(g).area < 0.05 * box.area, (p['name'], q)
+
+
+def test_no_view_ends_on_the_horizon():
+    """pitch + fov / 2 = 90 hangs MapLibre (docs/city-plans.md)."""
+    for name, v in PLAN['views'].items():
+        assert abs(v['pitch'] + v.get('fov', 36.87) / 2 - 90) > 0.3, name

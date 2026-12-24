@@ -17619,14 +17619,14 @@
     "name": "circus",
     "bearing": 41.0,
     "zoom": 16.5,
-    "pitch": 70.0,
+    "pitch": 71.0,
     "fov": 40.0
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     12.4877619,
-     41.8879553
+     12.4877993,
+     41.8879876
     ]
    }
   }

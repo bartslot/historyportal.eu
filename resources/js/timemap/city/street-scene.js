@@ -522,6 +522,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
     if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
     if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
+    // (nor a tile with a handful of houses at the very end of the town: a call for a few specks in the haze)
+    if (showRing) for (const t of ringTiles) if (t.geometry.userData.triangles < 60) t.visible = false;
     // (the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
     if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > DENSE_M) t.visible = false;
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
