@@ -461,7 +461,8 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   // slopes, the eaves and the ridges keep their tiles
   float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
   float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
-  float calm = LOOK5_CALM * (0.35 + 0.65 * litR) * smoothstep(0.5, 1.8, m.y) * smoothstep(0.36, 0.60, restN);
+  // round 12 (Astra, twice): Paris's small flat tiles crowd more than Rome's, so there the pen rests longer, and in the shade too
+  float calm = (plain ? mix(0.62, 0.95, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.33, 0.50, restN) : smoothstep(0.36, 0.60, restN));
   if (near > 0.0) {
     vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx, calm);
     if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0, calm), wx);
@@ -672,6 +673,8 @@ vec3 detailMarks(vec3 col, vec2 q, vec2 wr, float dist, float sh, float pl) {
       float see = near * smoothstep(3.0, 8.0, rx / mpp);
       if (r < 1.2 && see > 0.0) {
         float inside = 1.0 - smoothstep(-0.6, 0.6, (r - 1.0) / fr);
+        // too far to tell a brick, a bare patch was one red blot (by the Colosseum it read as a stain): there it is a thin wash
+        see *= mix(0.22, 1.0, smoothstep(1.4, 3.0, (uDetail2.z < 0.5 ? 0.13 : uDetail2.z < 1.5 ? 0.3 : 0.15) / mpp));
         // the stuff: courses of brick (or stone, or mud brick), each its own firing, the joints in a fine pen
         float ch = uDetail2.z < 0.5 ? 0.13 : uDetail2.z < 1.5 ? 0.3 : 0.15;
         float bl = uDetail2.z < 0.5 ? 0.34 : uDetail2.z < 1.5 ? 0.62 : 0.42;
