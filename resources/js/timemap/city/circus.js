@@ -266,6 +266,14 @@ export function* circusSteps(c, frame, groundAt, { detail = 1, lowAt = null } = 
 function furniture(c, detail) {
   const out = [], s = c.spina, W = s.width, top = 1.5;
   const L = s.a1 - s.a0, n = 8, seg = L / n;
+  // four horses abreast and the car behind them, looking down the arena (-a: up it, as the arch's looks)
+  const team = (a, b, y, k, horses, c, turn = 180) => {
+    const f = turn ? -1 : 1, M = (m, u, v, up, q = k, col = c) => ({ t: 'model', lite: true, m, a: a + f * u * k, b: b + v * k, y0: y + up * k, k: q, turn, c: col });
+    return [M('car', -1.45, 0, 0, k * 0.85), M('driver', -1.5, 0, 0.5, k * 0.95), ...[0, 1, 2, 3].map((i) => M('horse', 0.35 + 0.12 * (i % 2), (i - 1.5) * 0.86, 0, k, Array.isArray(horses) ? horses[i % horses.length] : horses))];
+  };
+  // before the starting gates the teams of the four colours, white, red, blue and green, standing for the start (standing only: none runs)
+  const COLOURS = ['#f6f1e4', '#c8553d', '#6f93bd', '#7fa066'], COATS = ['#a9724a', '#8a5a3c', '#c79a6b', '#75513c'];
+  for (let i = 0; i < 8; i++) { const w = arenaHalf(c, c.a0 + 26); out.push([c.a0 + 27 + 1.6 * Math.sin(i * 2.4), (i - 3.5) * ((2 * w - 10) / 8), team(0, 0, 0.05, 1.15, COATS.slice(i % 3), COLOURS[i % 4], 0)]); }
   const box = (a, b, la, lb, y0, y1, col = MARBLE, o = {}) => ({ t: 'box', a, b, la, lb, y0, y1, c: col, marks: false, ...o });
   for (let i = 0; i < n; i++) {   // the barrier: a low wall with basins of water in it
     const parts = [box(0, 0, seg + 0.02, W, 0, top, MARBLE)];
@@ -304,7 +312,7 @@ function furniture(c, detail) {
   // small shrines and statues on columns
   const shrine = [box(0, 0, 5.2, 4.2, top, top + 0.8, MARBLE), box(-0.6, 0, 3.4, 3.4, top + 0.8, top + 4.6, MARBLE), { t: 'cols', a0: 2.1, b0: -1.5, a1: 2.1, b1: 1.5, y0: top + 0.8, y1: top + 4.6, n: 2, r: 0.24, c: MARBLE }, box(0, 0, 5.2, 4.2, top + 4.6, top + 5.1, MARBLE, { roof: 'gable', rise: 1.2, rc: TILE, gc: MARBLE, over: 0.2 })];
   out.push([-332, s.b, shrine], [-126, s.b, shrine, 180], [-44, s.b, shrine]);
-  const pillar = [box(0, 0, 1.8, 1.8, top, top + 1.4, MARBLE), { t: 'cyl', a: 0, b: 0, r: 0.45, r1: 0.38, n: 10, y0: top + 1.4, y1: top + 9.4, c: MARBLE }, box(0, 0, 1.3, 1.3, top + 9.4, top + 9.9, MARBLE), box(0, 0, 0.6, 0.7, top + 9.9, top + 11.6, BRONZE), box(-0.3, 0, 0.2, 2.2, top + 10.8, top + 11.8, BRONZE)];
+  const pillar = [box(0, 0, 1.8, 1.8, top, top + 1.4, MARBLE), { t: 'cyl', a: 0, b: 0, r: 0.45, r1: 0.38, n: 10, y0: top + 1.4, y1: top + 9.4, c: MARBLE }, box(0, 0, 1.3, 1.3, top + 9.4, top + 9.9, MARBLE), { t: 'model', m: 'victory', a: 0, b: 0, y0: top + 9.9, k: 1.25, c: BRONZE }];
   out.push([-262, s.b, pillar], [-150, s.b, pillar], [-102, s.b, pillar], [-28, s.b, pillar]);
 
   // the arch of Titus in the curve: three ways through, four columns before each face, a bronze chariot on top
@@ -313,9 +321,7 @@ function furniture(c, detail) {
     parts.push(box(0, 0, d + 0.8, A.width + 0.8, ph, ph + 0.9, MARBLE), box(0, 0, d - 0.6, A.width - 0.4, ph + 0.9, h, MARBLE, { marks: true }), box(0, 0, d + 0.3, A.width + 0.3, h - 0.6, h, MARBLE));
     for (const e of [-1, 1]) { for (const b of [-A.width / 2 + 0.7, -3.6, 3.6, A.width / 2 - 0.7]) parts.push(box(e * (d / 2 + 0.7), b, 1.5, 1.5, 0, 3.2, MARBLE), { t: 'cyl', a: e * (d / 2 + 0.7), b, r: 0.62, r1: 0.54, n: 8, y0: 3.2, y1: ph - 0.9, c: MARBLE }, box(e * (d / 2 + 0.7), b, 1.6, 1.6, ph - 0.9, ph, MARBLE));
       if (detail) parts.push(box(e * (d / 2 - 0.26), 0, 0.12, 11, h - 4.2, h - 1.4, '#f1e4c8')); }
-    if (!detail) parts.push(box(-3.4, 0, 3.2, 6.2, h + 0.9, h + 3.2, BRONZE));
-    else for (let i = 0; i < 4; i++) { const b = -2.7 + i * 1.8; parts.push(box(-3.2, b, 2.6, 0.75, h + 1.5, h + 2.6, BRONZE), box(-4.5, b, 0.7, 0.5, h + 2.3, h + 3.9, BRONZE), box(-4.9, b, 1.0, 0.4, h + 3.5, h + 4.1, BRONZE), box(-4.2, b, 0.25, 0.55, h, h + 1.6, BRONZE), box(-2.1, b, 0.25, 0.55, h, h + 1.6, BRONZE)); }
-    parts.push(box(0.4, 0, 2, 2.4, h + 0.7, h + 2.2, BRONZE), box(0.4, 0, 0.8, 0.9, h + 2.2, h + 4.6, BRONZE));
+    parts.push(box(-2.4, 0, 8.4, 7.6, h, h + 0.5, MARBLE), ...team(-2.4, 0, h + 0.5, 1.75, BRONZE, BRONZE));
     out.push([a, 0, parts]); }
   // the emperor's box, in the form of a temple in the seats under the palace; across from it the Sun's temple with the judges' stand
   const box2 = (w, front) => {

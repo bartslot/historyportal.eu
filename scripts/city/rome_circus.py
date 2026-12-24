@@ -117,7 +117,7 @@ def turned(parts, deg, a, b):
             if x in p:
                 u, v = p[x], p[y]
                 p[x], p[y] = round(a + u * math.cos(t) - v * math.sin(t), 2), round(b + u * math.sin(t) + v * math.cos(t), 2)
-        if p['t'] in ('box', 'stairs', 'flat'):
+        if p['t'] in ('box', 'stairs', 'flat', 'model'):
             p['turn'] = p.get('turn', 0) + deg
         out.append(p)
     return out
@@ -307,8 +307,9 @@ CROWDED = [(12.4712, 41.8985), (12.4790, 41.9010), (12.4870, 41.9000), (12.4885,
            (12.4850, 41.8868), (12.4885, 41.8862), (12.4925, 41.8853), (12.4938, 41.8838), (12.4905, 41.8815), (12.4850, 41.8800), (12.4775, 41.8785), (12.4735, 41.8820), (12.4700, 41.8870), (12.4695, 41.8930)]
 
 
-def features(ll, back, to_m):
-    """The features rome_lanciani_trace.py adds. ll: pixel -> [lng, lat]; back: metres -> GeoJSON; to_m: lng/lat -> metres."""
+def features(ll, back, to_m, taken=()):
+    """The features rome_lanciani_trace.py adds. ll: pixel -> [lng, lat]; back: metres -> GeoJSON; to_m: lng/lat -> metres.
+    taken: ground of the plan (metres) no lane of ours crosses."""
     out = []
 
     def feat(geom, **pr):
@@ -358,8 +359,10 @@ def features(ll, back, to_m):
     # (the two streets along the Circus are the paved band above; these carry them on to the street under the Caelian and the Via Appia)
     road('Street from the Circus to the Septizodium', 'paving', [cpx(83 * math.sin(t), -83 * math.cos(t)) for t in (0.75, 0.95)] + [(985, 2590)])
     road('Street from the Circus to the Porta Capena', 'line', [cpx(83 * math.sin(t), -83 * math.cos(t)) for t in (1.7, 1.55)] + [(960, 2790)])
-    road('Vicus Tuscus', 'line', [(238, 1190), (180, 1310), (110, 1440), (20, 1590), (-90, 1700), (-170, 1790)])
     road('Clivus Palatinus', 'paving', [(838, 1430), (790, 1500), (755, 1600), (735, 1700)])
+    # the lanes the rows of insulae round the Circus stand along, the Vicus Tuscus among them
+    import rome_quarter
+    out.extend(rome_quarter.features(ll, back, to_m, unary_union([hill, band, front, *fora, *taken]), cpx))
     # trees on the hill and in the palace gardens: ours, as every tree is
     rng = np.random.default_rng(211)
     trees = [(ppx(a, b), s, h) for a, b, s, h in ((-24, -63, 'cypress', 11), (-24, -86, 'cypress', 11), (0, -64, 'pine', 12), (8, -84, 'cypress', 12), (34, -64, 'cypress', 11), (50, -84, 'pine', 11), (66, -65, 'cypress', 12),
@@ -397,8 +400,8 @@ def circus_json(ll):
     return dict(CIRCUS, origin=ll(*CIRCUS_O)[:2], outline=[ll(*cpx(*p))[:2] for p in circus_outline()])
 
 
-# The view over the whole Circus from above the Aventine to the palaces: the eye 500 m south-west of its axis (metres of the Circus's frame).
-VIEW_EYE, VIEW_BEARING = (-262.0, 500.0), 41.0
+# The view over the whole Circus from above the Aventine to the palaces: the eye 512 m south-west of its axis (metres of the Circus's frame).
+VIEW_EYE, VIEW_BEARING = (-262.0, 512.0), 41.0
 
 
 def view_eye(ll, to_m, colosseum):

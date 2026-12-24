@@ -17,7 +17,7 @@ import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
-import { createHorizonHills, createClouds } from './city/horizon.js';
+import { createHorizonHills, createClouds, createFarPlain } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
@@ -328,6 +328,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     horizon.name = 'horizon';
     horizon.add(createClouds());
     horizon.add(createHorizonHills());
+    horizon.add(createFarPlain());
     horizon.visible = false;
     scene.add(horizon);
     // A pale wash of sky over the roofs, running to paper at the horizon, and the far ground lost in haze.
@@ -942,9 +943,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;
           hu.uTanHalf.value.set(tanHalf * (w / h), tanHalf);    // the map's vertical field of view (36.87 degrees unless a view narrows it)
-          hu.uShow.value = smoothstep(16, 17.5, zoom);
+          hu.uShow.value = Math.max(smoothstep(16, 17.5, zoom), smoothstep(1.24, 1.3, pitch) * smoothstep(15.7, 16.1, zoom));   // look6: whole in a wide view that looks along the land too (the Circus, zoom 16.25 at 75.5 degrees)
+          if (part.name === 'far-plain') { hu.uShow.value *= smoothstep(130, 200, centreM * Math.cos(pitch)); part.visible = st.data.city === 'rome' && hu.uShow.value > 0.01; }
         }
-        horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 16;
+        horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 15.7;
         // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
         const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
         // Each house grows from its own ground (uRise in the shaders): a scale on the whole group pressed the hills flat

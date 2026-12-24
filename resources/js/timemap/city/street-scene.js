@@ -49,6 +49,8 @@ const CACHE_MAX = 600;
 export const TILE_M = 300;
 /** The roofs beyond the plan (far-roofs.js) are cut into tiles this wide. */
 export const FAR_TILE_M = 800;
+/** The rows round the Circus (plan.json quarter) in smaller ones: the Forum sees one corner of them. */
+const QUARTER_TILE_M = 400;
 /** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
 export const RING_EDGE_M = 170;
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
@@ -749,19 +751,21 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const keepOut = wetOrClear && roads ? (x, z) => wetOrClear(x, z) || roads(x, z) : wetOrClear ?? roads;
     yield;
     const field = data.origin ? planField(data) : null;
+    // the crowded streets round the Circus Maximus (plan.json quarter): rows of insulae along drawn lanes
+    const quarter = data.quarter ? { lanes: data.quarter.lanes.coordinates.map((l) => l.map(local)), widths: data.quarter.widths, inside: inRings(data.quarter.area, local), keepOut: wet } : null;
     yield;
     // land at sea level is land where the pack draws the town's own water (Alexandria, Venice); else it may be the sea
     const low = style && opts.water ? -30 : 0.5;
     const blocks = yield* buildFarRoofsSteps(lots.filter((l) => !l.lot.monument?.parts).map((l) => [l.cx, l.cz]), (x, z) => {
       const h = opts.groundFar(lng0 + x / kxl, lat0 - z / kyl);
       return h === null || !(h > low) ? null : h - base;
-    }, { keepOut, field, index: index(), far: style?.far ?? null, dense: data.dense ? inRings(data.dense, local) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
+    }, { keepOut, field, quarter, index: index(), far: style?.far ?? null, dense: data.dense ? inRings(data.dense, local) : null, lowY: lowAt ? (x, z) => { const h = lowAt(lng0 + x / kxl, lat0 - z / kyl); return Number.isFinite(h) ? h - base : null; } : null });
     const byTile = new Map();
     // step 11: the blocks close round the plan (which close the gap between it and the town round it from high up) in
     // tiles of their own, left out of views along the ground: there the plan's own houses stand in front of them, and
     // they doubled the triangles of the hero
     for (const b of blocks) {
-      const key = `${b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor(b.cx / FAR_TILE_M)},${Math.floor(b.cz / FAR_TILE_M)}`;
+      const wide = b.quarter ? QUARTER_TILE_M : FAR_TILE_M, key = `${b.quarter ? 'dense-q' : b.d < RING_EDGE_M ? 'edge-' : b.extra ? 'dense-' : ''}${Math.floor(b.cx / wide)},${Math.floor(b.cz / wide)}`;
       if (!byTile.has(key)) byTile.set(key, []);
       byTile.get(key).push(b);
     }

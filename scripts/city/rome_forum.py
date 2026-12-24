@@ -24,7 +24,7 @@ from shapely.ops import unary_union
 
 from rome_circus import (DARK, GREEN, MARBLE, PALE, PAVED, PLASTER, BRICK, STONE, TILE, TILE2, WATER, at, box, flat, frame, porch, win)
 
-BRONZE, GILT = '#a98a52', '#e6bb62'
+BRONZE, GILT = '#b8864e', '#e6bb62'
 FORA_O, FORA_B = (71.0, 193.0), 139.2        # Trajan's column (OpenStreetMap); the axis of all the imperial fora, off the columns that stand
 
 
@@ -117,24 +117,24 @@ def arch3(W, d, h, ph, mid, side, wm, attic=True):
     return ps
 
 
+def figure(m, a, b, y, k, c=BRONZE, turn=0):
+    """A bronze of the class's statues.json (scripts/city/statues/build_statues.py): k times life size, looking along a, or turned."""
+    return dict(t='model', m=m, a=round(a, 2), b=round(b, 2), y0=round(y, 2), k=round(k, 2), turn=turn, c=c)
+
+
 def chariot(a, b, y, s=1.0, team=4, c=BRONZE):
-    """Horses abreast and a chariot behind them, looking along a."""
-    ps = [box(a - 2.6 * s, a - 1.0 * s, b - 0.9 * s, b + 0.9 * s, y + 0.5 * s, y + 1.7 * s, c, marks=False), box(a - 2.0 * s, a - 1.4 * s, b - 0.35 * s, b + 0.35 * s, y + 1.7 * s, y + 3.6 * s, c, marks=False)]
-    for i in range(team):
-        z = b + (i - (team - 1) / 2) * 1.25 * s
-        ps += [box(a - 0.6 * s, a + 1.6 * s, z - 0.35 * s, z + 0.35 * s, y + 1.2 * s, y + 2.1 * s, c, marks=False), box(a + 1.4 * s, a + 2.2 * s, z - 0.22 * s, z + 0.22 * s, y + 1.9 * s, y + 3.2 * s, c, marks=False),
-               box(a - 0.5 * s, a - 0.2 * s, z - 0.25 * s, z + 0.25 * s, y, y + 1.3 * s, c, marks=False), box(a + 1.2 * s, a + 1.5 * s, z - 0.25 * s, z + 0.25 * s, y, y + 1.3 * s, c, marks=False)]
-    return ps
+    """Horses abreast and the car behind them with its driver, looking along a, on a low plinth."""
+    k = 1.42 * s
+    ps = [box(a - 2.9 * s, a + 2.5 * s, b - (0.62 * team + 0.3) * s, b + (0.62 * team + 0.3) * s, y, y + 0.35 * s, MARBLE, marks=False, noCorner=True),
+          figure('car', a - 1.9 * s, b, y + 0.35 * s, k * 0.9, c), dict(lite=True, **figure('driver', a - 1.95 * s, b, y + (0.35 + 0.72) * s, k * 0.95, c))]
+    return ps + [dict(lite=True, **figure('horse', a + (0.3 + 0.16 * (i % 2)) * s, b + (i - (team - 1) / 2) * 1.2 * s, y + 0.35 * s, k * (1 - 0.03 * (i % 2)), c)) for i in range(team)]
 
 
 def rider(a, b, base, s=1.0, c=GILT):
     """An emperor on his horse on a stone base, looking along a."""
-    B = lambda x0, x1, z, y0, y1: box(a + x0 * s, a + x1 * s, b - z * s, b + z * s, round(base + y0 * s, 2), round(base + y1 * s, 2), c, marks=False, noCorner=True)  # noqa: E731
-    R = lambda x, r, r1, y0, y1, t='cyl', **k: dict(t=t, a=round(a + x * s, 2), b=b, r=round(r * s, 2), n=8, y0=round(base + y0 * s, 2), c=c, **(dict(r1=round(r1 * s, 2), y1=round(base + y1 * s, 2)) if t == 'cyl' else dict(h=round((y1 - y0) * s, 2), m=3, ribs=0.1)))  # noqa: E731
-    legs = [box(a + x * s, a + (x + 0.24) * s, b + z * s - 0.13 * s, b + z * s + 0.13 * s, base, round(base + 1.5 * s, 2), c, marks=False, noCorner=True) for x in (-1.3, 0.8) for z in (-0.28, 0.28)]
-    return [box(a - 2.6 * s, a + 2.6 * s, b - 1.4 * s, b + 1.4 * s, 0, base, MARBLE), *legs, B(-1.3, 1.05, 0.4, 1.4, 2.2), R(-0.95, 0.5, 0.42, 1.5, 2.25), R(0.85, 0.5, 0.34, 1.45, 2.4),
-            B(0.95, 1.45, 0.2, 2.2, 2.9), B(1.2, 1.65, 0.17, 2.7, 3.4), B(1.5, 2.15, 0.15, 2.95, 3.3), B(-1.65, -1.4, 0.09, 1.1, 2.1),   # neck, head, tail
-            B(-0.35, 0.05, 0.5, 1.5, 2.45), R(-0.15, 0.3, 0.36, 2.3, 3.45), R(-0.15, 0.2, 0, 3.5, 4.0, 'dome'), box(a, a + 0.8 * s, b + 0.3 * s, b + 0.44 * s, round(base + 3.05 * s, 2), round(base + 3.2 * s, 2), c, marks=False, noCorner=True)]
+    k = 1.5 * s
+    return [box(a - 2.6 * s, a + 2.6 * s, b - 1.4 * s, b + 1.4 * s, 0, base, MARBLE), box(a - 2.8 * s, a + 2.8 * s, b - 1.6 * s, b + 1.6 * s, base - 0.35, base, MARBLE, marks=False, noCorner=True),
+            figure('horse', a, b, base, k, c), figure('rider', a - 0.12 * k, b, base + 1.47 * k, k, c)]
 
 
 # ── the ground ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -205,7 +205,7 @@ def monuments(ll):
          box(-13.5, 13.5, -43.5, -15, 0.6, 14, PLASTER, roof='gableb', rise=4.6, rc=TILE, win=[win(1.8, 3.2, 4.4, 9)]), box(-13.5, 13.5, 15, 43.5, 0.6, 14, PLASTER, roof='gableb', rise=4.6, rc=TILE, win=[win(1.8, 3.2, 4.4, 9)])]
     P += [cols(-12.5, -12.5, 12.5, -12.5, 0.6, 8, 8, 0.45, beam=1.1), cols(-12.5, 12.5, 12.5, 12.5, 0.6, 8, 8, 0.45, beam=1.1)]
     P += [box(-3, 3, -3, 3, 0.6, 6.2, MARBLE), box(-3.4, 3.4, -3.4, 3.4, 5.7, 6.2, MARBLE, marks=False), dict(t='cyl', a=0, b=0, r=2.3, n=12, y0=6.2, y1=7.4, c=MARBLE), dict(t='cyl', a=0, b=0, r=1.85, r1=1.66, n=12, y0=7.4, y1=35.6, c=MARBLE),
-          box(-2.5, 2.5, -2.5, 2.5, 35.6, 36.9, MARBLE, marks=False), dict(t='cyl', a=0, b=0, r=1.5, n=10, y0=36.9, y1=38.6, c=MARBLE), box(-0.6, 0.6, -0.75, 0.75, 38.6, 42, GILT, marks=False), box(-0.35, 0.35, -0.35, 0.35, 42, 43, GILT, marks=False)]
+          box(-2.5, 2.5, -2.5, 2.5, 35.6, 36.9, MARBLE, marks=False), dict(t='cyl', a=0, b=0, r=1.5, n=10, y0=36.9, y1=38.6, c=MARBLE), figure('driver', 0, 0, 38.6, 2.4, GILT)]
     n = 23 * 6
     for i in range(n):   # the band of carved scenes, 23 turns
         t0, t1 = 2 * math.pi * i / 6, 2 * math.pi * (i + 1) / 6
@@ -308,7 +308,7 @@ def monuments(ll):
     add('Arch of Septimius Severus', (155, 901), 126.0, P, 21, 0.5)
     P = [box(-5.5, 5.5, -12, 12, 0, 3.2, MARBLE), box(5.2, 5.5, -12, 12, 3.2, 4.1, MARBLE, marks=False)] + [dict(t='poly', pts=[[round(-5.5 + 9.2 * math.cos(math.radians(t)), 2), round(9.2 * math.sin(math.radians(t)), 2)] for t in range(90, 271, 18)], y0=0, y1=3.0, c=MARBLE, marks=False)]
     for b in (-9, -5.4, -1.8, 1.8, 5.4, 9):   # the bronze beaks of ships on its front
-        P.append(box(5.5, 7.0, b - 0.3, b + 0.3, 1.2, 2.0, BRONZE, marks=False))
+        P.append(box(5.5, 7.0, b - 0.3, b + 0.3, 1.2, 2.0, '#cfa66a', marks=False))
     add('Rostra', (149, 957), 118.0, P, 4, 0.5)
     add('Golden Milestone', (92, 962), 118.0, [dict(t='cyl', a=0, b=0, r=1.4, n=12, y0=0, y1=0.7, c=MARBLE), dict(t='cyl', a=0, b=0, r=0.58, n=10, y0=0.7, y1=3.8, c=GILT)], 4, 0.5)
 
@@ -325,7 +325,7 @@ def monuments(ll):
     P = [box(0, 28.5, -12.6, 12.6, 0, 20.5, PLASTER, roof='gable', rise=5.2, rc=TILE, gc=PLASTER, win=win(2.4, 4.4, 7.4, 12.2, 'rect')), box(28.4, 30.2, -12.6, -10.2, 0, 20.5, PLASTER), box(28.4, 30.2, 10.2, 12.6, 0, 20.5, PLASTER), box(28.4, 28.7, -2, 2, 1.4, 8, BRONZE, marks=False), box(28.5, 33, -8, 8, 0, 1.3, MARBLE)]
     add('Curia', fpx(300.6, 121.2), SW, P, 26, 0.5)
     P = temple(0, 27, 25, 5.5, 12, 14, 6, 0, stairs=0.2, rows=2) + [box(27.4, 32.4, -12, 12, 0, 3.5, MARBLE)]
-    P = [p for p in P if p['t'] != 'stairs'] + [box(32.4, 33.4, b - 0.3, b + 0.3, 1.2, 2, BRONZE, marks=False) for b in (-9, -4.5, 0, 4.5, 9)]
+    P = [p for p in P if p['t'] != 'stairs'] + [box(32.4, 33.4, b - 0.3, b + 0.3, 1.2, 2, '#cfa66a', marks=False) for b in (-9, -4.5, 0, 4.5, 9)]
     add('Temple of the deified Julius', (417, 1110), 304.0, P, 24, 0.6)
     add('Arch of Augustus', (360.5, 1122), 292.0, arch3(11.6, 3.0, 12.4, 8.6, (3.8, 4.8), (2.0, 3.6), 5.0) + chariot(0, 0, 12.6, 1.0, 4, GILT), 13, 0.5)
     add('Temple of Castor and Pollux', (297, 1212), 24.7, temple(0, 39, 31, 6.6, 14.8, 28, 8, 11, stairs=5, rows=3), 31, 0.5)
@@ -360,12 +360,13 @@ def monuments(ll):
     add('Stores of Vespasian (Horrea Vespasiani)', (704, 1321), 110.5, P, 13, 0.6)
 
     # ---- the square itself: the emperor's horse (Herodian saw a great bronze of Severus in the Forum; where is ours) -------------
-    add('Horse of Septimius Severus', (238, 1004), 298.0, rider(0, 0, 3.0, 1.7, BRONZE), 11, 0.5)
+    add('Horse of Septimius Severus', (238, 1004), 128.0, rider(0, 0, 3.0, 1.7, BRONZE), 11, 0.5)
 
     # ---- the Capitoline ------------------------------------------------------------------------------------------------
     o, B = (-345.0, 1030.0), 154.0
     P = [box(-32, 32, -29.5, 29.5, 0, 2.4, STONE)] + [dict(p, **{k: round(p[k] + 2.4, 2) for k in ('y0', 'y1') if k in p}) for p in temple(-28, 20, 33, 3.6, 20.5, 2, 6, 7, rows=3, stairs=8, rc=GILT)]
-    P += chariot(18, 0, 38, 1.5, 4, GILT)
+    # the chariot on its gable: on a base that rides the ridge (its beam at 29.4 m, the gable 6.6 m over that)
+    P += [box(15.6, 21.2, -2.6, 2.6, 34.2, 36.5, MARBLE, marks=False, noCorner=True)] + chariot(18.4, 0, 36.4, 1.25, 4, GILT)
     add('Temple of Jupiter Optimus Maximus', o, B, P, 20, 0.7)
     return out
 

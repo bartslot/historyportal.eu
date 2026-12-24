@@ -36,7 +36,7 @@ export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20, insula: 21 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 // tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
 // round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
 // the pen runs down its silhouette
@@ -289,15 +289,27 @@ ${roofField(MAT)}
     // four beds between are a wash of mixed greens with darker clumps, edged with low clipped box; the pen along
     // every path edge and round the basin. Lines sized with screen derivatives.
     vec2 m = vRuv;
-    float pathW = 0.55;
+    float pathW = 0.55, basinAt = 0.0;
+    bool great = vRuv.x > 500.0;   // look6: a palace's garden court (monuments.js planted): beds of some 13 by 17 m, a basin where every other path crosses
+    if (great) {
+      vec2 q = vRuv - 1000.0 + 0.5 * (vec2(vnoise(vRuv * 0.21), vnoise(vRuv * 0.19 + 7.0)) - 0.5), s = vec2(17.0, 13.0), c = floor(q / s + 0.5);
+      m = q - c * s; pathW = 0.95; basinAt = mod(c.x + c.y, 2.0) < 0.5 ? 0.0 : 50.0;
+    }
     float onPath = max(1.0 - step(pathW, abs(m.x)), 1.0 - step(pathW, abs(m.y)));
-    float r = length(m);
+    float r = length(m) / (great ? 2.1 : 1.0) + basinAt;
     float basin = 1.0 - step(0.85, r), rim = step(0.85, r) * (1.0 - step(1.15, r));
     vec3 gravel = vec3(0.86, 0.79, 0.64);
     vec3 water = vec3(0.55, 0.66, 0.70);
     float clump = vnoise(m * 0.55) * 0.65 + vnoise(m * 1.9 + 4.0) * 0.35;
     vec3 bed = col * mix(0.9, 1.07, clump);
     bed = mix(bed, col * vec3(0.74, 0.84, 0.64), 0.7 * smoothstep(0.7, 0.82, vnoise(m * 1.4 + 9.0)));   // a few darker plants in the bed
+    // look6: the beds were one flat sheet: patches of darker and yellower green, each with its own edge, and tufts of the pen
+    float patch_ = vnoise(vRuv * 0.42 + 3.0) * 0.7 + vnoise(vRuv * 1.5) * 0.3, pa = max(fwidth(patch_), 1e-4);
+    bed = mix(bed, bed * vec3(0.90, 0.95, 0.74), smoothstep(-pa, pa, patch_ - 0.50));
+    bed = mix(bed, bed * vec3(0.82, 0.90, 0.72), smoothstep(-pa, pa, patch_ - 0.64));
+    vec2 tq = vRuv / (great ? 1.7 : 0.62), tc = floor(tq), tf = fract(tq) - 0.5 - 0.3 * (vec2(vnoise(tc * 1.7), vnoise(tc * 2.3 + 5.0)) - 0.5);
+    float tuft = abs(tf.y + 0.10 - 0.55 * abs(tf.x)) / max(fwidth(tq.y), 1e-4), tuftOn = step(0.42, vnoise(tc * 0.83 + 2.0)) * step(abs(tf.x), 0.24) * (1.0 - smoothstep(0.05, 0.22, fwidth(tq.y)));
+    bed = mix(bed, vec3(0.28, 0.30, 0.16), 0.5 * tuftOn * (1.0 - smoothstep(0.5, 1.3, tuft)));
     float edgeD = min(abs(abs(m.x) - pathW), abs(abs(m.y) - pathW));
     float hedge = (1.0 - onPath) * (1.0 - smoothstep(0.0, 0.3, min(abs(m.x) - pathW, abs(m.y) - pathW)));
     bed = mix(bed, col * vec3(0.58, 0.70, 0.47), 0.8 * hedge);
@@ -305,8 +317,8 @@ ${roofField(MAT)}
     g = mix(g, water, basin);
     float fwm = max(length(fwidth(m)), 1e-4);
     float pen = (1.0 - smoothstep(0.4, 1.2, edgeD / fwm)) * (1.0 - step(1.15, r) * 0.0) * (1.0 - basin);
-    pen = max(pen, 1.0 - smoothstep(0.4, 1.2, min(abs(r - 0.85), abs(r - 1.15)) / fwm));
-    col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(60.0, 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
+    pen = max(pen, 1.0 - smoothstep(0.4, 1.2, min(abs(r - 0.85), abs(r - 1.15)) * (great ? 2.1 : 1.0) / fwm));
+    col = mix(g, vec3(0.25, 0.22, 0.14), 0.6 * pen * (1.0 - smoothstep(great ? 500.0 : 60.0, great ? 1100.0 : 160.0, uMPerW > 0.0 ? vW * uMPerW : 1e4)));
   }
 
   float farPen = 0.0;
@@ -320,8 +332,20 @@ ${roofField(MAT)}
     farPen = 0.85 * pe * big;   // laid on after the haze (below): under it the far town's pen faded to nothing   // 12-21 flat look: lighter (0.75 of a darker pen): from the mid view the town beyond read as a wire net (Astra)
   }
 
+  if (abs(vMat - 21.0) < 0.5) {
+    // the insulae round the Circus (far-roofs.js insulaRows): ruv counts bays across and floors up; a window to each, a shop at the foot
+    vec2 c = floor(vRuv), f = fract(vRuv) - 0.5, fw = max(fwidth(vRuv), vec2(1e-4));
+    float r = fract(sin(dot(c + floor(vWorld.xz / 40.0), vec2(12.9898, 78.233))) * 43758.5453), shop = step(vRuv.y, 1.0);
+    vec2 half_ = mix(vec2(0.17, 0.24), vec2(0.33, 0.34), shop), q = abs(f - vec2(0.10 * (r - 0.5), mix(0.04, -0.12, shop))) - half_;
+    vec2 e = q / fw;
+    float in_ = clamp(0.5 - max(e.x, e.y), 0.0, 1.0) * step(0.0, vRuv.y) * step(mix(0.12, 0.2, shop), r), small = smoothstep(2.0, 5.0, 1.0 / max(fw.x, fw.y));
+    col = mix(col, mix(vec3(0.36, 0.28, 0.22), vec3(0.55, 0.42, 0.33), r), in_ * mix(0.45, 0.8, small));
+    float side_ = min(vRuv.x / fw.x, 1e3), floor_ = abs(vRuv.y - 1.0) / fw.y;
+    farPen = 0.8 * max(1.0 - smoothstep(0.55, 1.35, side_), 0.55 * (1.0 - smoothstep(0.4, 1.1, floor_))) * small;
+  }
+
   col *= 1.0 - ${POOL.toFixed(2)} * (1.0 - min(1.0, vHeight / 4.0));
-  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
+  bool wall = (vMat < 0.5 || band || abs(vMat - 9.0) < 0.5 || abs(vMat - 21.0) < 0.5 || tomb) && abs(fn.y) < 0.5;
   float dist = uMPerW > 0.0 ? vW * uMPerW : 1e4;
   // step 10: the wall's direction from its stored normal, not the screen-derivative one: that one jitters by a few
   // thousandths from pixel to pixel, which times world coordinates of hundreds of metres moved the position along the

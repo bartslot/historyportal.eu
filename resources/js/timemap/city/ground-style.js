@@ -592,10 +592,17 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // the open ground round Rome's great buildings (plan.json open_ground, rome_circus.py): the Palatine's gardens; the Forum, the
   // imperial fora and the Capitoline precinct paved, kept free of invented houses until they are built
   if (data.open_ground?.length && !map.getSource('m0-open')) {
-    map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })) } });
+    map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: [...data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })), ...quarterGround(data.quarter)] } });
     const on = (k) => ['==', ['get', 'look'], k], lay = (id, type, filter, paint, minzoom = 12.8) => { map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type, minzoom, filter, paint }, before); ids.push(`m0-open-${id}`); };
     // the crowded city between the hills and the river (plan.json dense): trodden town ground under its houses, not fields
     if (data.dense) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
+    if (data.quarter) {   // look6: the crowded streets round the Circus: the shade of their courts, and the paved lanes between the rows
+      const W = (add) => ['interpolate', ['exponential', 2], ['zoom'], 12.8, ['*', 0.122, ['+', add, ['get', 'w']]], 19, ['*', 9, ['+', add, ['get', 'w']]]], round = { 'line-cap': 'round', 'line-join': 'round' };
+      lay('quarter', 'fill', on('quarter'), { 'fill-color': '#d9bf98', 'fill-opacity': yardFade(0.8), 'fill-antialias': false });
+      for (const [id, colour, opacity, width] of [['lane-ink', INK, 0.4, W(0.9)], ['lane', hex(paving), 0.98, W(0)]]) {
+        map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type: 'line', minzoom: 12.8, filter: on('lane'), layout: round, paint: { 'line-color': colour, 'line-opacity': fadeIn(opacity), 'line-width': width } }, before); ids.push(`m0-open-${id}`);
+      }
+    }
     lay('garden', 'fill', on('garden'), { 'fill-color': garden, 'fill-opacity': yardFade(0.7), 'fill-antialias': false });
     lay('garden-edge', 'line', on('garden'), feather(0.3).paint);
     lay('paved', 'fill', on('paved'), { 'fill-color': hex(paving), 'fill-opacity': fadeIn(0.96) });
@@ -766,4 +773,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come
   };
+}
+
+/** The ground of plan.json quarter as features: its courts, and its lanes gathered by width. */
+function quarterGround(q) {
+  if (!q) return [];
+  const by = new Map();
+  q.lanes.coordinates.forEach((l, i) => { const w = q.widths?.[i] ?? 4.6; if (!by.has(w)) by.set(w, []); by.get(w).push(l); });
+  return [{ type: 'Feature', properties: { look: 'quarter' }, geometry: q.area }, ...[...by].map(([w, coordinates]) => ({ type: 'Feature', properties: { look: 'lane', w }, geometry: { type: 'MultiLineString', coordinates } }))];
 }

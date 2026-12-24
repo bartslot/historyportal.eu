@@ -577,9 +577,10 @@ FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'appi
 
 # The Circus Maximus, the palaces of the Palatine, the Septizodium and the open ground round them (rome_circus.py): laid over the
 # finished plan, so not one house, tree or street of it moves but those they stand on.
-FEATURES += rome_circus.features(ll, lambda g: {'type': g.geom_type, 'coordinates': PROJ.geom_ll(g)['coordinates']} if g.geom_type != 'Point' else {'type': 'Point', 'coordinates': PROJ.ll((g.x, g.y))}, PROJ.to_m)
+FEATURES += rome_circus.features(ll, lambda g: {'type': g.geom_type, 'coordinates': PROJ.geom_ll(g)['coordinates']} if g.geom_type != 'Point' else {'type': 'Point', 'coordinates': PROJ.ll((g.x, g.y))}, PROJ.to_m,
+                                  taken=[poly(EXTENT)] + [LineString([PROJ.to_m(p) for p in f['geometry']['coordinates']]).buffer(26) for f in FEATURES if f['properties'].get('type') == 'appia'])
 _ce, _cn = rome_circus.view_eye(ll, PROJ.to_m, COLOSSEUM)
-CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=16.5, pitch=71.0, fov=40.0)   # (never pitch + fov / 2 = 90: MapLibre hangs, docs/city-plans.md)
+CIRCUS_VIEW = dict(east=_ce, north=_cn, bearing=rome_circus.VIEW_BEARING, zoom=16.25, pitch=75.5, fov=40.0)   # look6: 242 m up and tilted 4.5 degrees further, so the hills and a strip of sky stand over the town (never pitch + fov / 2 = 90: MapLibre hangs, docs/city-plans.md)
 FEATURES.append({'type': 'Feature', 'properties': {'kind': 'view', 'name': 'circus', 'bearing': CIRCUS_VIEW['bearing'], 'zoom': CIRCUS_VIEW['zoom'],
                                                    'pitch': CIRCUS_VIEW['pitch'], 'fov': CIRCUS_VIEW['fov']},
                  'geometry': {'type': 'Point', 'coordinates': hero_view(**CIRCUS_VIEW)}})

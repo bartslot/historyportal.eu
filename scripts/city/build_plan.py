@@ -235,7 +235,7 @@ def build(fc, proj, seed, paved=True):
     appias, tomb_feats = [], []     # the Via Appia (appia.py): laid after the town
     # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
     # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
-    late_marks, opened, clear, dense, late_roads = [], [], [], [], []
+    late_marks, opened, clear, dense, late_roads, quarter, lanes = [], [], [], [], [], [], []
     for f in fc['features']:
         pr, kind = f.get('properties') or {}, (f.get('properties') or {}).get('kind')
         g = to_m(shape(f['geometry']))
@@ -247,7 +247,10 @@ def build(fc, proj, seed, paved=True):
             for part in (g.geoms if hasattr(g, 'geoms') else [g]):
                 lines.append((kind, float(pr.get('width_m', WIDTH[kind])), part))
         elif kind == 'road' and g.geom_type == 'LineString':
-            late_roads.append(g)
+            if pr.get('quarter'):
+                lanes.append((float(pr.get('width_m', 4.6)), g))
+            else:
+                late_roads.append(g)
         elif kind == 'tree' and g.geom_type == 'Point':
             set_trees.append((g, pr))
         elif kind == 'view' and g.geom_type == 'Point':
@@ -272,6 +275,8 @@ def build(fc, proj, seed, paved=True):
                     opened.append((part, pr))
                 elif kind == 'dense':
                     dense.append(part)
+                elif kind == 'quarter':
+                    quarter.append(part)
                 elif kind == 'bare':
                     bare.append(part)
                 elif kind == 'no_trees':
@@ -578,7 +583,7 @@ def build(fc, proj, seed, paved=True):
     return dict(street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
-                extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, dense=dense)
+                extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, dense=dense, quarter=quarter, lanes=lanes)
 
 
 
@@ -757,6 +762,8 @@ def main():
         # (rome_circus.py) the open ground: {look: 'paved' | 'garden', name, geometry}; clear, dense: far-roofs.js; circus, palaces: circus.js
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
         **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}),
+        # (rome_quarter.py) rows of insulae along these lanes in this ground, in place of the loose quarters beyond the plan
+        **({'quarter': dict(area=G(poly_only(unary_union(b['quarter']))), lanes=G(MultiLineString([list(r.coords) for _, r in b['lanes']])), widths=[w for w, _ in b['lanes']])} if b['quarter'] else {}),
         **({'circus': fc['circus']} if fc.get('circus') else {}),
         **({'palaces': [dict(name=pr['name'], **({'part': pr['part']} if pr.get('part') else {}), center=pr['at'], bearing=pr['bearing'], stand=pr['stand'], height_m=float(pr['height_m']), polygon=[proj.ll(c) for c in p.exterior.coords][:-1], parts=pr['parts']) for p, pr in b['marks'] if pr.get('build') == 'near']} if any(pr.get('build') == 'near' for _, pr in b['marks']) else {}),
         **({'appia': appia_json(b['appia'], G, proj), 'tombs': tombs_json(b['appia'], proj)} if b.get('appia') else {}),

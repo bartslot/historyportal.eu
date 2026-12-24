@@ -3,6 +3,7 @@ import { MAT } from './wash-material.js';
 import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
 import { clothUv } from './piece-look.js';
+import statues from './statues.json';
 
 // Monuments made of parts. A city's plan says what stands where as a list of parts (plan.json landmarks with
 // build: 'parts'), so a new church, mosque, ziggurat, gate, bridge or town wall is data, not code; the same list
@@ -23,6 +24,7 @@ import { clothUv } from './piece-look.js';
 //   gallery  a0 b0 a1 b1 d y0 y1 yt [yt1] [bow] [rise] [rc] [bays] [cloth] [street]  a long roof on posts over a row of stalls, boarded to the waist: floor y0 to y1 along it (bow: higher in between), eaves at yt to yt1
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   flat     a b la lb y                                   a paved terrace top
+//   model    m a b y0 [k: times life size] [turn] [lite: the coarser one close by too]          a bronze of statues.json, looking along a (free models: scripts/city/statues)
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
 // win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
 
@@ -34,6 +36,8 @@ const slate = (c) => { const k = new THREE.Color(c); return k.b > k.r * 1.1; };
 
 // a beam or a post by its colour: brown wood is drawn as boards, the rest as dressed stone in courses (piece-look.js)
 const woody = (c) => { const k = new THREE.Color(c); return k.r > k.b * 3 && 0.21 * k.r + 0.72 * k.g + 0.07 * k.b < 0.38; };
+// green ground: a garden, drawn with its paths, beds and basins (wash-material.js MAT.garden; ruv over 500: a great one, its middle at 1000)
+const planted = (c) => { const k = new THREE.Color(c); return k.g > k.r * 1.02 && k.g > k.b * 1.3; };
 const stuff = (c) => (woody(c) ? MAT.timber : MAT.ashlar);
 
 export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0, 0], detail = 1 } = {}) {
@@ -123,6 +127,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       S.ink(w.at(0, groundY + y1), w.at(w.len, groundY + y1), o.pen ?? 'side');
     }
     if (!o.open && mat === MAT.timber && n === 4) S.quad(...top, UP, dim(c, 1.05), 0, mat);
+    else if (!o.open && planted(o.c)) S.fan(top, UP, o.c, 0, MAT.garden, ring.map((p) => [1000 + p[0] - ctr[0], 1000 + p[1] - ctr[1]]));
     else if (!o.open) S.fan(top, UP, o.rc && (o.roof ?? 'flat') === 'flat' ? o.rc : dim(c, 1.03), 0, MAT.stone);
   };
   const rect = (a, b, la, lb, turn = 0, grow = 0) => {
@@ -477,7 +482,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         S.ink(P(a0, o.b - h, y), P(a0, o.b + h, y), 'fine');
       }
     },
-    flat(o) { S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, MAT.stone); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
+    flat(o) {
+      const g = planted(o.c) && Math.min(o.la, o.lb) > 8, x = 1000 + o.la / 2, z = 1000 + o.lb / 2;
+      S.fan(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), UP, o.c, 0, g ? MAT.garden : MAT.stone, g ? [[2000 - x, 2000 - z], [x, 2000 - z], [x, z], [2000 - x, z]] : null); if (o.inked !== false) S.loop(rect(o.a, o.b, o.la, o.lb, o.turn).map((p) => P(p[0], p[1], o.y)), 'fine'); },
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
     iwan(o) {
@@ -496,6 +503,17 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
     },
   };
+  make.model = (o) => {
+    const M = statues.models[o.m], m = detail && !o.lite ? M : M.far, k = (o.k ?? 1) / 100, t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);
+    const v = (i) => { const x = m.p[i * 3] * k, z = m.p[i * 3 + 2] * k; return P(o.a + x * ct - z * st, o.b + x * st + z * ct, o.y0 + m.p[i * 3 + 1] * k); };
+    for (let i = 0; i < m.f.length; i += 3) {
+      const a = v(m.f[i]), b = v(m.f[i + 1]), c = v(m.f[i + 2]);
+      // its own face, not a hint: the light on a bronze is the whole of its drawing (from the north-west and above, as the plan's sun)
+      const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])], l = Math.hypot(...n) || 1;
+      S.tri(a, b, c, n, dim(o.c, 0.8 + 0.34 * Math.max(0, (-0.45 * n[0] + 0.77 * n[1] - 0.45 * n[2]) / l)), 0, MAT.stone);
+    }
+    for (let i = 0; i < m.e.length; i += 2) S.ink(v(m.e[i]), v(m.e[i + 1]), 'hair');
+  };
   for (const part of mon.parts ?? []) {
     const f = make[part.t];
     if (!f) { console.warn('[city] unknown part', part.t, 'in', mon.name); continue; }
@@ -505,4 +523,4 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
 }
 
 /** The parts a monument may be made of (for scripts/city checks). */
-export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan'];
+export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model'];

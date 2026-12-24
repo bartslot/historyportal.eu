@@ -352,3 +352,63 @@ export function createClouds() {
   mesh.userData.uniforms = uniforms;
   return mesh;
 }
+
+// Look6: the country between the last houses and the hills, seen from high over a town (Rome's Circus view, 240 m up): there the
+// map's own haze lay as a flat cream and ochre band right across. Fields in thin washes with dried edges, rows of trees and hedges in
+// broken pen, closer together and paler the further off. Over the map's ground, under every house; nothing of it is a real field.
+const PLAIN_FRAG = /* glsl */`
+uniform float uHorizon;
+uniform float uBearing;
+uniform vec2 uTanHalf;
+uniform float uShow;
+uniform vec3 uNear;
+uniform vec3 uFoot;
+uniform vec3 uInk;
+varying vec2 vNdc;
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0;
+  float el = -degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));   // degrees under the horizon
+  if (el < -0.05 || el > 8.0) discard;
+  // rows of fields: each about 1.4 times as near as the last, their borders bending
+  float lie = log(max(el, 0.12) / 0.12) / 0.34 + 0.9 * (vnoise(vec2(az * 0.16, 3.0)) - 0.5) + 0.5 * (vnoise(vec2(az * 0.6, el * 0.8)) - 0.5);
+  float row = floor(lie), fr = fract(lie), afr = max(fwidth(lie), 1e-4);
+  float wide = 0.9 + 0.42 * row, u = az / wide + hash2(vec2(row, 7.0)) * 9.0 + 0.45 * (fr - 0.5) * (hash2(vec2(row, 2.0)) - 0.5), cell = floor(u), fu = fract(u), afu = max(fwidth(u), 1e-4);
+  float r = hash2(vec2(cell, row)), r2 = hash2(vec2(cell + 31.0, row));
+  vec3 c = r < 0.38 ? vec3(0.845, 0.870, 0.735) : r < 0.66 ? vec3(0.945, 0.895, 0.760) : r < 0.84 ? vec3(0.900, 0.900, 0.800) : vec3(0.800, 0.840, 0.700);
+  c *= 1.0 + 0.05 * (vnoise(vec2(az * 3.0, el * 9.0)) - 0.5);
+  float edge = min(min(fr, 1.0 - fr) / afr, min(fu, 1.0 - fu) / afu);
+  c *= 1.0 - 0.05 * (1.0 - smoothstep(1.0, 3.5, edge));                          // where the wash dried
+  float hedge = (1.0 - smoothstep(0.4, 1.3, min(fr / afr, fu / afu))) * smoothstep(0.42, 0.55, vnoise(vec2(az * 1.7 + row, row * 3.0)));
+  // trees along some of the borders: a row of small domes on their line
+  float un = u * (5.0 + floor(4.0 * r2)), dome = fr / afr - (1.2 + 2.6 * min(1.0, el / 3.0)) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(un) - 1.0, 2.0))) * step(0.25, hash2(vec2(floor(un), row)));
+  float wood = step(0.55, r2) * (1.0 - smoothstep(-0.5, 0.5, dome));
+  c = mix(c, vec3(0.62, 0.69, 0.52), 0.8 * wood);
+  c = mix(c, uInk, 0.30 * hedge * smoothstep(0.3, 2.0, el));
+  float air = 1.0 - smoothstep(0.0, 3.4, el);                                    // the air over the plain, to the hills' foot
+  c = mix(c, mix(uNear, uFoot, 0.55), 0.10 + 0.72 * air);
+  gl_FragColor = vec4(c, uShow * smoothstep(-0.05, 0.02, el) * smoothstep(-0.03, 0.03, 10.4 + 1.8 * r2 - lie));
+  #include <colorspace_fragment>
+}`;
+
+/** The country under the hills for a view from high up: uShow 0 leaves it out. One draw call, two triangles. */
+export function createFarPlain() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const uniforms = {
+    uHorizon: { value: 0 }, uBearing: { value: 0 }, uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uShow: { value: 0 },
+    uNear: { value: new THREE.Color(HILL_NEAR) }, uFoot: { value: new THREE.Color(SKY_HORIZON) }, uInk: { value: new THREE.Color(INK) },
+  };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: PLAIN_FRAG, transparent: true, depthTest: false, depthWrite: false }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -9;
+  mesh.name = 'far-plain';
+  mesh.userData.uniforms = uniforms;
+  return mesh;
+}

@@ -15,6 +15,8 @@ import { FootprintIndex, rank } from './no-overlap.js';
 /** What the far town pales into: warm paper. */
 const FAR_PAPER = new THREE.Color('#f3e8d3');
 
+const OLD_ROOF = new THREE.Color('#cfa58a'), FRESH_ROOF = new THREE.Color('#d9774f');
+
 /** Blocks are sown this far beyond the district's hull, in metres. */
 export const FAR_REACH = 1200;
 const CELL = 30;
@@ -107,6 +109,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
   // the footprints already standing (no-overlap.js cityIndex): a block gives way to all of them and to the blocks before it
   const index = opts.index ?? new FootprintIndex();
   const inWay = (it) => rank(it.source) <= rank('far');
+  if (opts.quarter) yield* insulaRows(opts.quarter, groundY, { ...opts, index, inWay, plaster, roofs, distTo }, out);
   for (let gx = Math.floor((x0 - reach) / DISTRICT); gx <= Math.ceil((x1 + reach) / DISTRICT); gx++) {
     for (let gz = Math.floor((z0 - reach) / DISTRICT); gz <= Math.ceil((z1 + reach) / DISTRICT); gz++) {
       const dcx = (gx + 0.5) * DISTRICT, dcz = (gz + 0.5) * DISTRICT;
@@ -165,6 +168,7 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
             const close = opts.dense?.(cx, cz);   // (plan.json dense: where the crowded city stood, Rome's side to the Tiber: whole rows, few gaps)
             const gone = nb < (f < 0.15 ? cut * (f / 0.15) ** 2 : cut) || hash(seed, k, 3) < 0.07 + 0.95 * f;           // (or the odd gap in a row)
             if (gone && !(close && hash(seed, k, 3) >= 0.08)) continue;
+            if (opts.quarter?.inside(cx, cz)) continue;   // (its rows stand already: insulaRows)
             if (opts.keepOut && (opts.keepOut(cx, cz) || corners.some(([px, pz]) => opts.keepOut(px, pz)))) continue;
             // the rule (no-overlap.js): no block in a building already standing (the plan's houses, halls, landmarks, the
             // Colosseum: opts.index) or in a block sown before it (back to back between two close lanes, 13 m deep
@@ -196,13 +200,74 @@ export function* buildFarRoofsSteps(centres, groundY, opts = {}) {
 }
 
 /**
+ * Look6/rome: the crowded streets round the Circus Maximus (plan.json quarter, scripts/city/rome_quarter.py): insulae shoulder to
+ * shoulder along both sides of every lane, three to five floors high, each turned with its lane, a corner house where two meet.
+ * They stood as loose boxes on bare sand (Mac check 4), where the city was at its fullest.
+ * @param {{lanes: number[][][], widths?: number[], inside: (x:number, z:number) => boolean, keepOut?: (x:number, z:number) => boolean}} quarter lanes in local metres
+ */
+function* insulaRows(quarter, groundY, o, out) {
+  const { lanes, widths = [], inside, keepOut } = quarter, half = lanes.map((_, i) => (widths[i] ?? 4.6) / 2);
+  const boxes = lanes.map((l) => [Math.min(...l.map((p) => p[0])), Math.min(...l.map((p) => p[1])), Math.max(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1]))]);
+  const onLane = (x, z) => lanes.some((l, k) => {
+    const b = boxes[k], r = half[k] - 0.1;
+    if (x < b[0] - r || z < b[1] - r || x > b[2] + r || z > b[3] + r) return false;
+    for (let i = 1; i < l.length; i++) {
+      const p = l[i - 1], dx = l[i][0] - p[0], dz = l[i][1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - p[0] - t * dx, z - p[1] - t * dz) < r) return true;
+    }
+    return false;
+  });
+  for (let li = 0; li < lanes.length; li++) {
+    yield;
+    const l = lanes[li], at = [0];
+    for (let i = 1; i < l.length; i++) at.push(at[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]));
+    const L = at.at(-1);
+    const point = (s) => { let i = 1; while (i < l.length - 1 && at[i] < s) i++; const t = (s - at[i - 1]) / (at[i] - at[i - 1] || 1); return [l[i - 1][0] + (l[i][0] - l[i - 1][0]) * t, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * t]; };
+    for (const side of [-1, 1]) {
+      let s = 0.4 * hash(li, side, 40);
+      for (let k = 0; s < L - 4; k++) {
+        const seed = li * 7919 + side * 31, r = (n) => hash(seed, k, n);
+        const w0 = 9 + 13 * r(41) ** 1.4, d0 = 12 + 5.5 * r(42), gap = r(43) < 0.05 ? 3.5 : 0.12;
+        let set = null;
+        for (const [fw, fd] of [[1, 1], [1, 0.78], [0.72, 1], [0.72, 0.7], [0.5, 0.62]]) {
+          const w = w0 * fw, dp = d0 * fd;
+          if (s + w > L + 3) continue;
+          const p = point(s), q = point(Math.min(L, s + w)), len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, X = (q[0] - p[0]) / len, Z = (q[1] - p[1]) / len;
+          const off = side * (half[li] + 0.15 + 0.7 * r(44) ** 2 + dp / 2), cx = p[0] + X * w / 2 - Z * off, cz = p[1] + Z * w / 2 + X * off;
+          const corners = [[-w / 2, -dp / 2], [w / 2, -dp / 2], [w / 2, dp / 2], [-w / 2, dp / 2]].map(([u, v]) => [cx + X * u - Z * v, cz + Z * u + X * v]);
+          const ring = corners.flatMap((c, i) => { const n = corners[(i + 1) % 4]; return [c, [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2]]; });
+          if (!inside(cx, cz) || [[cx, cz], ...ring].some(([x, z]) => onLane(x, z) || keepOut?.(x, z)) || o.index.overlaps(corners, undefined, o.inWay)) continue;
+          set = { w, dp, cx, cz, X, Z, corners, ring };
+          break;
+        }
+        if (!set) { s += 3; continue; }
+        s += set.w + gap;
+        const { w, dp, cx, cz, X, Z, corners, ring } = set, g = groundY(cx, cz);
+        if (g === null || !Number.isFinite(g)) continue;
+        const lo = Math.min(g, ...ring.map(([x, z]) => groundY(x, z)).filter(Number.isFinite));
+        const lows = o.lowY ? [[cx, cz], ...ring].map(([x, z]) => o.lowY(x, z)).filter(Number.isFinite) : [];
+        const ft = clampFeet(g - lo, lows.length ? Math.max(0, lo - Math.min(...lows)) : 0, 'far roof');
+        const floors = Math.min(5, 2 + Math.floor(r(45) * 2.6) + (w * dp > 170 ? 1 : 0));
+        // roofs of many ages: a fresh red one here and there, bleached and mossy ones between
+        const age = r(51), tone = age < 0.16 ? OLD_ROOF : age < 0.3 ? FRESH_ROOF : null;
+        const blk = farBlock(cx, cz, g, X, Z, w, dp, 0, r(46), r(47), r(48), tone ? 0.7 : r(49) * 1.5 - 0.3, o.plaster, tone ? [tone] : o.roofs, ft.podium, ft.deep, null, 0.04, 0.9, r(50) < 0.62 && r(52) < 0.45 ? 0.62 + 0.38 * r(50) : r(50), floors);   // (fewer courts: 26 triangles to a plain roof's 14)
+        blk.d = o.distTo(cx, cz);
+        blk.quarter = true;
+        o.index.add('far', `far${out.length}`, corners);
+        out.push(blk);
+      }
+    }
+  }
+}
+
+/**
  * One block: plain walls and a roof, some 14 triangles, its faces inked by the wash (MAT.outline). Look5/drawn: they were all one
  * box under one hipped roof, which seen from above read as a pattern pasted over and over. `kind` (0..1) picks: hipped, gabled along
  * the lane or towards it, one slope only, four roofs round a court (a broad house), or a high part with a lower one built on.
  */
-function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null, away = 0, pick = 1, kind = 0) {
+function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, podium = 0, deep = 0, look = null, away = 0, pick = 1, kind = 0, floors = 0) {
   const foot = -SKIRT - podium;   // the plain foot under the block's middle; `deep` further down (negative heights, as in house-kit.js)
-  const h = 3.2 * (1 + Math.floor(rh * 2.4)) + 1.1 * (((kind * 7.3) % 1) - 0.5), rise = Math.min(w, dp) * (0.2 + 0.09 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
+  const h = floors ? 3.1 * floors + 0.5 : 3.2 * (1 + Math.floor(rh * 2.4)) + 1.1 * (((kind * 7.3) % 1) - 0.5), rise = Math.min(w, dp) * (0.2 + 0.09 * rr) * (look?.steep ? 1.9 : 1);   // step 6: lower walls, more roof
   const pale = 0.12 + 0.58 * away;
   const wall = plaster[Math.floor(rw * plaster.length)].clone().lerp(FAR_PAPER, pale);
   const roof = roofs[Math.floor(rc * roofs.length)].clone().multiplyScalar(0.86 + 0.2 * rs).lerp(FAR_PAPER, pale * 0.8);
@@ -226,6 +291,11 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
   const c4 = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
   for (let i = 0; i < 4; i++) {
     const [p, q] = [c4[i], c4[(i + 1) % 4]];
+    if (floors) {   // an insula's wall: whole bays across, floors up (wash-material.js pens its windows, and shops at its foot)
+      const n = Math.max(2, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3.1)), v = (y) => y / 3.1, a = P(p[0], p[1], foot - deep), b = P(q[0], q[1], foot - deep), c = P(q[0], q[1], h), d = P(p[0], p[1], h), lo = v(foot - deep), hi = v(h);
+      tri(a, b, c, wall, MAT.insula, [[0, lo], [n, lo], [n, hi]]); tri(a, c, d, wall, MAT.insula, [[0, lo], [n, hi], [0, hi]]);
+      continue;
+    }
     tri(P(p[0], p[1], foot - deep), P(q[0], q[1], foot - deep), P(q[0], q[1], h), wall, MAT.outline, penWall ? [[0, 0], [1, 0], [1, 1]] : NONE);
     tri(P(p[0], p[1], foot - deep), P(q[0], q[1], h), P(p[0], p[1], h), wall, MAT.outline, penWall ? [[0, 0], [1, 1], [0, 1]] : NONE);
   }
