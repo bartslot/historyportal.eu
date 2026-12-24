@@ -152,14 +152,52 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     width[i, j] = width[j, i] = 3.4
                     along |= {(i, j), (j, i)}
     # what the class looks at: down each view, from its eye on
-    looks, first_look = [], []      # first_look: where a view opens on, and the ground from the picture's lower edge up to there
+    looks, eyes = [], []
     for v in [plan['view'], *(v for k, v in plan.get('views', {}).items() if k != 'forum' or (city, number) in OPEN)]:
         (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(v.get('pitch', 0))
-        off = 470 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom']) * math.sin(tilt)   # the eye stands this far back
-        first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                                                               # and sees the ground from here
-        foot = off / math.tan(tilt) * math.tan(max(0.05, tilt - math.radians(v.get('fov', 36.87)) / 2)) if tilt > 0.1 else off   # the ground at the picture's lower edge
-        first_look += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (foot * 1.12, (foot + off) / 2, off)]
+        half = math.tan(math.radians(v.get('fov', 36.87)) / 2)
+        far = 360 / half * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom'])      # the eye from the middle of the picture; views are made for a map 720 pixels high
+        off, up = far * math.sin(tilt), far * math.cos(tilt)
+        first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                       # and sees the ground from here
+        foot = up * math.tan(max(0.05, tilt - math.atan(half)))                                  # the ground at the picture's lower edge
+        eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9))
         looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
+    built = [(Polygon([local(p) for p in l['polygon']]), l.get('floors', 2) * 3.2 + 1.5) for l in plan['lots']] + [(Polygon([local(p) for p in m['polygon']]), 9) for m in plan['landmarks'] if m.get('polygon')]
+    built = [(p if p.is_valid else p.buffer(0), h) for p, h in built]
+    houses = STRtree([p for p, _ in built])
+    def from_eye(e, x, z):
+        """How far ahead of an eye a spot lies and how far aside, None outside its picture."""
+        dx, dz = x - e[0], z - e[1]
+        ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
+        return (ahead, aside) if ahead > max(1, e[5]) and abs(aside) < math.hypot(ahead, e[2]) * e[6] else None
+    def seen(e, x, z):
+        """No house before it: every one on the way must stay under the line to somebody's chest."""
+        way = LineString([(e[0], e[1]), (x, z)])
+        for k in houses.query(way, 'intersects'):
+            p, h = built[k]
+            t = way.project(Point(x, z)) - way.intersection(p).distance(Point(x, z))
+            if e[2] + (1.2 - e[2]) * t / max(way.length, 0.1) < h: return False
+        return True
+    # where a view opens on: ground one really sees from there, the nearer the more of it. Chosen without the roofs, Paris had its people under the eaves and an empty street
+    first_look = []
+    for e in eyes:
+        spots, tries = [], 0
+        while len(spots) < 16 and tries < 1500:
+            tries += 1
+            d = max(1, e[5]) * 1.04 + 95 * rnd.random() ** 1.6
+            o = rnd.uniform(-0.92, 0.92) * math.hypot(d, e[2]) * e[6]
+            x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
+            if here((x, z)) and free(x, z, 0.8) and seen(e, x, z): spots.append((x, z))
+        first_look += spots
+    def in_line(a, b):
+        """Two people of whom one hides the other from where a view opens."""
+        for e in eyes:
+            p, q = from_eye(e, *a), from_eye(e, *b)
+            if not p or not q: continue
+            (near, l0), (far, l1) = sorted((p, q))
+            if far > 130: continue
+            if abs(l0 / near - l1 / far) * far < 0.44 and e[2] - (e[2] - 1.7) * far / near > 0.5: return True
+        return False
     def pull(x, z):
         far = [(x - a) ** 2 + (z - b) ** 2 for a, b in looks]
         return 0.12 + sum(math.exp(-2 * d / NEAR_M ** 2) for d in far) + 9 * sum(math.exp(-2 * d / 75 ** 2) for d in far)
@@ -209,7 +247,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for g, s in zip(groups, starts):
             for k in range(g):
                 row, two = k // 2, abreast and (k % 2 or k + 1 < g)
-                back = row * 1.15 + rnd.uniform(-0.22, 0.22) if abreast else k * 1.0 + rnd.uniform(0, 0.25)
+                back = row * 1.6 + rnd.uniform(-0.22, 0.22) if abreast else k * 1.35 + rnd.uniform(0, 0.25)
                 aside = (0.36 if k % 2 else -0.36) if two else rnd.uniform(-0.15, 0.15) if abreast else 0
                 out += [round((s - back) % length * 10), round(aside * 10)]
         return out
@@ -226,7 +264,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         return math.atan2(gx, gz) if math.hypot(gx, gz) > 0.9 else None
     def anywhere(tight=30):
         if first_look and rnd.random() < 0.45:
-            q, tight = rnd.choice(first_look), rnd.choice((7, tight))
+            q, tight = rnd.choice(first_look), rnd.choice((3, 7, tight))
             return q[0] + rnd.gauss(0, tight), q[1] + rnd.gauss(0, tight)
         if squares and (rnd.random() < 0.4 or not edges):
             g = rnd.choices(squares, [q.area for q in squares])[0]
@@ -286,7 +324,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
             keepers.append((*turned(x, z, way, rnd.choice((-0.5, 0.5)) if k != CART else 0, front + 0.45), math.degrees(way) + rnd.uniform(-60, 60), 4))
             break
     room = distance_transform_edt(np.asarray(sheet)) * CELL
-    keepers = [q for q in keepers if free(q[0], q[1], 0.2)]
+    apart_, keepers = keepers, []
+    for q in apart_:
+        if free(q[0], q[1], 0.2) and not any(math.dist(q[:2], o[:2]) < 12 and in_line(q[:2], o[:2]) for o in keepers): keepers.append(q)
     trains = [t for t in trains if rnd.random() < 1.5 * crowd] if crowd < 1 else list(trains)
     walks, walking, tries, lanes, led = [], 0, 0, [], 0
     while walking < WALKERS * more * crowd and tries < 14000 and (edges or open_ == 1):
@@ -402,9 +442,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
     LISTEN, TELL, HAGGLE, CALL, WAIT = range(5)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
-        if first_look and rnd.random() < 0.22:
-            x, z = rnd.choice(first_look)
-            return x + rnd.gauss(0, 16), z + rnd.gauss(0, 16)
+        if first_look and rnd.random() < 0.2:
+            (x, z), wide_ = rnd.choice(first_look), rnd.choice((2.5, 12))
+            return x + rnd.gauss(0, wide_), z + rnd.gauss(0, wide_)
         if hot and rnd.random() < (0.6 if edges else 0.3):
             (x, z), a, d = rnd.choice(hot), rnd.uniform(0, 2 * math.pi), abs(rnd.gauss(0, 5)) + 1.8
             return x + math.cos(a) * d, z + math.sin(a) * d
@@ -460,10 +500,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 gap = rnd.uniform(0, 70) if n > 2 else 0       # the ring stands open on one side
                 for k in range(n):
                     a, d = math.radians(turn + (360 - gap) * k / n + rnd.uniform(-13, 13)), r * rnd.uniform(0.88, 1.22)
-                    knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller and lively else rnd.choice((LISTEN, LISTEN, WAIT))))
+                    knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-22, 22), rnd.choice((TELL, HAGGLE)) if k == teller and lively else (LISTEN, WAIT)[(k + k // 2) % 2]))
         mine = [(q[0], q[1]) for q in knot]
         if not all(free(*q, 0.45) for q in mine) or any(math.dist(q, o) < 1.3 for q in mine for o in placed) or any(near_walk(*q, 0.62) for q in mine) or any(l.dwithin(Point(q), o + 0.35) for q in mine for l, o in lanes): continue
         if any(math.dist(a, b) < 0.62 for k, a in enumerate(mine) for b in mine[:k]): continue
+        if any(in_line(a, b) for k, a in enumerate(mine) for b in [*mine[:k], *(o for o in placed if math.dist(a, o) < 12)]): continue
         for qx, qz, way, act in knot: stands.append([round(qx * 10), round(qz * 10), round(way % 360)]); acts.append(act)
         placed += mine
         if len(hot) < 26 * more * crowd: hot.append((x, z))

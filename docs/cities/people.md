@@ -33,6 +33,26 @@ The numbers per town are our choice everywhere, and so are the goods. The rest, 
 - The camel is one model for all towns; its load hides that it has the long hair of a colder land.
 - **Patterns in the cloth**: two stripes from the shoulders down on Roman tunics (clavi) are sure. Borders, rings and stripes elsewhere are our choice.
 
+## What lies on the stalls
+
+Read on 24 December 2026. A heap is a colour with many small things drawn in it, so it says "fruit", not one sort. No aubergines in
+Rome, and no peppers, tomatoes or maize anywhere. That something was eaten does not say it lay on a stall in the street: that is
+our choice, except where the source names a shop or a street cry.
+
+| Town | Sure | Our choice |
+|---|---|---|
+| Rome | Figs, grapes, pomegranates, apples, pears, quinces ([Wikipedia](https://en.wikipedia.org/wiki/Food_in_ancient_Rome)) | Bread |
+| Paris | Cried in the streets in the 13th century: apples, pears, onions, turnips, greens, bread ([Paris Food History](https://parisfoodhistory.blogspot.com/2018/01/what-cries-of-paris-tell-us-about.html)) | That it was the same in 1380 |
+| Córdoba | Figs, grapes, pomegranates, melons, quinces, peaches in the Calendar of Córdoba, 10th century ([Filaha](https://filaha.org/calendar_of_cordoba_english_translation_revised%20_arib.html)) | |
+| Cairo | Apples, quinces and pears from the Levant, sour oranges ([Rawi](https://rawi-publishing.com/articles/medieval_cairo_food)) | Dates, greens. No source found for figs, grapes or pomegranates here, so none are named |
+| Alexandria | Dates most of all; figs, pomegranates, apples less ([Rawi](https://rawi-publishing.com/articles/graeco-roman?lang=en), for Egypt) | |
+| Baghdad | A tale's fruit shop: apples, quinces, peaches, limes, oranges ([ckbk](https://app.ckbk.com/reference/deli98836f03s001ss012e002/grocery-shopping-in-medieval-baghdad)); it is later than the year 800 | Dates |
+| Babylon | Dates, pomegranates, figs, onions ([Facts and Details](https://factsanddetails.com/world/cat56/sub363/item1521.html), for Mesopotamia) | Greens |
+| Isfahan | Melons of many sorts, grapes, dates, pomegranates, in Chardin's words ([Iranica](https://www.iranicaonline.org/articles/fruit-)) | Apricots |
+| Florence | Figs, pears, apples, peaches, onions, cabbages, from a list of 1305 ([Lochac](https://aneala.lochac.sca.org/arts/food-and-drink/food-in-15th-century-florence)) | That it was the same in 1480 |
+| Carthage | Vine and pomegranate on the Tunisian coast early on ([Springer](https://link.springer.com/content/pdf/10.1007/s00334-023-00980-8.pdf)) | Figs, bread |
+| Constantinople, Venice, Hormuz | No source with the sorts of fruit found. Hormuz had bread, fish and meat in plenty and no trees ([Yule's Cathay](https://dsr.nii.ac.jp/toyobunko/III-2-F-b-2/V-1/page/0330.html.en)) | All of it |
+
 ## What the dress is based on
 
 Read on 23 December 2026. "Sure" is said by the source. "Our choice" is a guess that fits, and should be checked before a
@@ -50,6 +70,6 @@ lesson says it aloud. The shares (how many men in turbans, how many women in a g
 | Baghdad 800 | Workers' tunics to the knee, wool; black robes for officials at court ([Abbasid studies](https://www.abbasidstudies.org/abbasids/clothing/)) | Turbans and tall caps in the street, women in a great cloth |
 | Babylon -570 | A linen tunic to the feet, a wool one over it, a white mantle, long hair under a cap (Herodotus 1.195, a century later) | Women's dress |
 | Isfahan 1650 | Fitted robe with a flaring skirt to the calf, bright broad sashes, turbans first white and later coloured ([Iranica](https://www.iranicaonline.org/articles/clothing-x/)). The white cloth for women is given there for the century before | The skirt ends at the knee on our body |
-| Venice 1500 | Long dark robes for citizens and nobles (the source speaks of the later 1500s, [Daily life, Venice](https://www.ancient-history-sites.com/venetian/daily-life/clothing/)) | Red and black caps, bright hose for boatmen |
+| Venice 1500 | Long dark robes for citizens and nobles (the source speaks of the later 1500s, [Daily life, Venice](https://www.ancient-history-sites.com/venetian/daily-life/clothing/)) | Only some of the robes are drawn dark, so that a crowd does not turn black: the rest is red, blue and plum. Red and black caps, bright hose for boatmen |
 | Florence 1480 | Red wool gowns and red caps for leading citizens, brown doublets, hose, women's gowns in red, green and lavender, linen caps and veils ([FIT](https://fashionhistory.fitnyc.edu/1480-1489/)) | - |
 | Hormuz 1500 | Very white, long, fine cotton shirts, with silk or scarlet wound round the waist (Duarte Barbosa, [Gutenberg 38253](https://www.gutenberg.org/files/38253/38253-h/38253-h.htm)) | Turbans, women's dress |
