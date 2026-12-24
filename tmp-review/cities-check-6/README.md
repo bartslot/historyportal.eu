@@ -55,7 +55,7 @@ Last build → this build. Three rounds, two repeat flights a round, nothing els
 | Forum, Brave | 7.3 → 7.6 | 59.2 → 59.2 | 3.0 → 2.7 | 83 → 77 | 60.1 → 59.9 | 0.0 → 0.7 | 41 → 52 |
 
 - **Paris:** 1.42 million triangles → 0.91. Leaving out hidden walls works. The start view moved as well, so part of the gain may be the view.
-  At zoom 16.3 the slowest frame is now 68 to 78 ms; the 226 to 239 ms of check 5 did not come back in either build.
+  At zoom 16.3 the slowest frame is now 68 to 84 ms; the 226 to 239 ms of check 5 did not come back in either build.
 - **Rome, new:** one frame of 84 to 103 ms at zoom 17.3 to 17.9, in all six first flights. The last build did not have it there. The Circus has one of
   89 to 107 ms in all six too (last build 65 to 73). My guess is the new quarter of houses round the Circus; I did not trace it.
 
