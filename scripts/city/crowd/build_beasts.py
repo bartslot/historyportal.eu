@@ -213,7 +213,9 @@ def stall(q, frames):
     for x, z, r, h in ((-0.6, 0.1, 0.17, 0.24), (0.02, 0.14, 0.14, 0.17), (0.56, 0.08, 0.17, 0.27)): still(q, F, lump((x, 0.82 + h, z), (r, h, r), 5, pot), 'skin', 'goods')
     for x, y, part in ((-0.66, 0, 'tunic'), (-0.36, 0, 'legs'), (-0.5, 1, 'mantle'), (0.2, 0, 'legs'), (0.5, 0, 'tunic')): still(q, F, box((x - 0.13, x + 0.13), (0.83 + y * 0.2, 1.02 + y * 0.2), (-0.3, 0.4)), part, 'bolts')
     for x, z in ((-0.68, 0.18), (-0.28, 0.02), (0.14, 0.2), (0.6, 0.06)): still(q, F, lump((x, 0.9, z), (0.18, 0.08, 0.18), 5, ((1, -1), (0.75, 0.9))), 'shoes', 'loaves')
-    for x, z in ((-0.5, 0.74), (0.45, 0.76)): still(q, F, lump((x, 0.2, z), (0.24, 0.2, 0.24), 6, ((0.7, -1), (1, 0.8))), 'shoes')
+    for x, z in ((-0.5, 0.74), (0.45, 0.76)):       # two round baskets before it, heaped with the same
+        still(q, F, lump((x, 0.17, z), (0.23, 0.17, 0.23), 9, ((0.72, -1), (1, 1)), cap=False), 'shoes')
+        still(q, F, (np.array([[x + np.sin(t) * 0.225, 0.325, z + np.cos(t) * 0.225] for t in np.arange(9) / 9 * 2 * np.pi] + [[x, 0.44, z]]), np.array([(9, j, (j + 1) % 9) for j in range(9)])), 'legs')
     return 1.0, [1, 1]
 
 

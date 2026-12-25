@@ -12,6 +12,7 @@ from PIL import Image, ImageChops, ImageDraw
 from scipy.ndimage import distance_transform_edt
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
+from register import level
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 CITIES = os.path.join(ROOT, 'public', 'map-cities')
@@ -164,8 +165,20 @@ def part(city, number, west_, north_, east_, south_, crowd):
         off, up = far * math.sin(tilt), far * math.cos(tilt)
         first = max(40, 0.9 * off / math.tan(tilt)) if tilt > 0.1 else off                       # and sees the ground from here
         foot = up * math.tan(max(0.05, tilt - math.atan(half)))                                  # the ground at the picture's lower edge
+        if up < 60:              # on a slope that edge lies nearer or further than on the flat
+            ground = lambda d: level(city, lng0 + (x + math.sin(b) * (d - off)) / kx, lat0 - (z - math.cos(b) * (d - off)) / ky)
+            here_, flat_ = ground(off), foot
+            foot = next((d for d in np.arange(0.6 * flat_, 1.7 * flat_, 0.5) if (up + here_ - ground(d)) * flat_ <= up * d), flat_)
+            if os.environ.get('SAY'): print(city, 'edge', round(flat_), round(foot), file=sys.stderr)
         eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9))
         looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
+    # the strip under each picture's lower edge stays empty: who stands there is a head without a body
+    for e in eyes:
+        x, z, up, s_, c_, foot, wide = e
+        a, b = edge_strip(e)
+        if not b: continue
+        pen.polygon([((x + s_ * d - c_ * o * math.hypot(d, up) * wide * 1.05 - x0) / CELL, (z + c_ * d + s_ * o * math.hypot(d, up) * wide * 1.05 - z0) / CELL) for d, o in ((a, -1), (a, 1), (b, 1), (b, -1))], fill=0)
+    room = distance_transform_edt(np.asarray(sheet)) * CELL
     built = [(Polygon([local(p) for p in l['polygon']]), l.get('floors', 2) * 3.2 + 1.5) for l in plan['lots']] + [(Polygon([local(p) for p in m['polygon']]), 9) for m in plan['landmarks'] if m.get('polygon')]
     built = [(p if p.is_valid else p.buffer(0), h) for p, h in built]
     houses = STRtree([p for p, _ in built])
@@ -188,7 +201,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         spots, tries = [], 0
         while len(spots) < 16 and tries < 1500:
             tries += 1
-            d = max(1, e[5]) * 1.04 + 95 * rnd.random() ** 1.6
+            d = max(1, e[5]) * 1.1 + 95 * rnd.random() ** 1.6
             o = rnd.uniform(-0.92, 0.92) * math.hypot(d, e[2]) * e[6]
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             if here((x, z)) and free(x, z, 0.8) and seen(e, x, z): spots.append((x, z))
@@ -331,7 +344,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         ring = [local(p) for p in l['polygon']]
         fronts += [LineString(w).buffer(1.9, cap_style=2) for k, w in enumerate(zip(ring, ring[1:] + ring[:1])) if k not in l.get('shared', []) and math.dist(*w) > 3]
     hung = STRtree([g.buffer(-0.25) for g in fronts])            # 1.6 m deep, and lower than a head at its edge
-    def under(x, z): return len(hung.query(Point(x, z), 'intersects')) and any(q and q[0] < 70 for e in eyes for q in [from_eye(e, x, z)])
+    def under(x, z): return len(hung.query(Point(x, z), 'dwithin', distance=0.8)) and any(q and q[0] < 70 for e in eyes for q in [from_eye(e, x, z)])
     shades, cloths = STRtree(fronts), [g.centroid.coords[0] for g in fronts]
     cloths = [c for c in cloths if any(math.dist(c, q) < 60 for q in first_look)]
     def edge(x, z):
@@ -716,6 +729,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
 CHILD, CARRIES = 1, 2      # `who`: [the how manieth of those who stand, what they are, ...] for people.js
 
 
+def edge_strip(e):
+    """From where to where, ahead of an eye, somebody would be cut off by its picture's lower edge: up to a camel or a loaded head."""
+    return (e[5] * max(0.3, 1 - 4.2 / e[2]), e[5] * 1.07) if e[5] >= 1 and e[2] <= 60 else (0, 0)
+
+
 def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things, in_line):
     """Where boats lie drawn up on the sand (landmarks.json ships with `dry`): somebody bent over the side, somebody with a basket, a
     family that looks on, and carriers from one boat to the next."""
@@ -733,9 +751,15 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
     hulls = [LineString([(x - math.sin(b) * 3.2, z + math.cos(b) * 3.2), (x + math.sin(b) * 3.2, z - math.cos(b) * 3.2)]) for x, z, b in boats]
     taken = [(stands[k][0] / 10, stands[k][1] / 10) for k in range(len(stands))]
     rounds = [LineString([(w['p'][i] / 10, w['p'][i + 1] / 10) for i in range(0, len(w['p']), 2)]) for w in walks]
+    def cut_off(p):                            # in the strip under a picture's lower edge, see edge_strip
+        for e in eyes:
+            d, o = (p[0] - e[0]) * e[3] + (p[1] - e[1]) * e[4], (p[1] - e[1]) * e[3] - (p[0] - e[0]) * e[4]
+            a, b = edge_strip(e)
+            if a < d < b and abs(o) < math.hypot(d, e[2]) * e[6] * 1.05: return True
+        return False
     def ok(p, own=None, off=1.9):
         q = Point(p)
-        return (not land or any(g.contains(q.buffer(1)) for g in land)) and not any(g.distance(q) < 1.2 for g in sea) and not len(houses.query(q, 'dwithin', distance=0.9)) \
+        return not cut_off(p) and (not land or any(g.contains(q.buffer(1)) for g in land)) and not any(g.distance(q) < 1.2 for g in sea) and not len(houses.query(q, 'dwithin', distance=0.9)) \
             and all(math.dist(p, t) > 1 for t in trees) and all(h.distance(q) > (1.35 if h is own else off) for h in hulls)
     def put(people, own=None):
         if not all(ok(p[:2], own) for p in people) or any(math.dist(p[:2], t) < 1.2 for p in people for t in taken) or any(l.distance(Point(p[:2])) < 0.7 for p in people for l in rounds): return False
@@ -765,7 +789,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
         if not any(q and q[0] < 90 for b in boats for q in [from_eye(e, *b[:2])]): continue
         done, foot = [], max(1, e[5])
         for _ in range(400):                   # in front a donkey with who leads it, seen from the side
-            d, o = foot * rnd.uniform(1.4, 2.1), rnd.uniform(-0.6, 0.2)
+            d, o = foot * rnd.uniform(1.6, 2.2), rnd.uniform(-0.6, 0.2)
             o *= math.hypot(d, e[2]) * e[6]
             c, m = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o), math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.1, 1.5)
             by = (c[0] + math.sin(m) * 1.75, c[1] + math.cos(m) * 1.75)

@@ -18,7 +18,7 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 /** Animals, carts and stalls have no flat figure: they keep their light body this far, and shrink out of sight at the end of it. */
 export const BEAST_M = 280;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. Of the light bodies `beasts` are kept for the animals, carts and stalls. */
-export const MOST = { near: 13, light: 100, beasts: 36, flat: 600 };
+export const MOST = { near: 13, light: 97, beasts: 36, flat: 600 };
 /** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
 export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
