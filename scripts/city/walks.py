@@ -19,7 +19,7 @@ CITIES = os.path.join(ROOT, 'public', 'map-cities')
 CELL = 0.25
 KEEP_OFF = 0.55        # metres between the middle of a person and a wall
 WALKERS, STANDERS = 700, 320
-APART = 4.6      # metres of empty ground between two knots where a view opens
+APART = 6.5      # metres of empty ground between two knots where a view opens
 STRANDS = {'paris'}    # a bank one walks along: the strand by the Seine, where the boats land
 PAVED = {'venice'}     # paved up to the water, streets or not: people go along the quays too
 NEAR_M = 330           # round the places the class looks from there are more of them
@@ -180,7 +180,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if not b: continue
         pen.polygon([((x + s_ * d - c_ * o * math.hypot(d, up) * wide * 1.05 - x0) / CELL, (z + c_ * d + s_ * o * math.hypot(d, up) * wide * 1.05 - z0) / CELL) for d, o in ((a, -1), (a, 1), (b, 1), (b, -1))], fill=0)
     room = distance_transform_edt(np.asarray(sheet)) * CELL
-    built = [(Polygon([local(p) for p in l['polygon']]), l.get('floors', 2) * 3.2 + 1.5) for l in plan['lots']] + [(Polygon([local(p) for p in m['polygon']]), 9) for m in plan['landmarks'] if m.get('polygon')]
+    def tall(m):
+        """How high a landmark stands, by its parts: a tent hides less than a palace."""
+        tops = [o['y1'] if 'y1' in o else o.get('y0', 0) + o['h'] if 'h' in o else o.get('y', 0) for o in m.get('parts') or []]
+        return max(tops) if tops and max(tops) > 1 else 9
+    built = [(Polygon([local(p) for p in l['polygon']]), l.get('floors', 2) * 3.2 + 1.5) for l in plan['lots']] + [(Polygon([local(p) for p in m['polygon']]), tall(m)) for m in plan['landmarks'] if m.get('polygon')]
     built = [(p if p.is_valid else p.buffer(0), h) for p, h in built]
     houses = STRtree([p for p, _ in built])
     def from_eye(e, x, z):
@@ -213,7 +217,15 @@ def part(city, number, west_, north_, east_, south_, crowd):
         q = from_eye(eyes[k], x, z)
         return bool(q) and q[0] < max(1, eyes[k][5]) + 70
     def halved(x, z, high=1.6):
-        """From some view a roof cuts it in two."""
+        """From some view a roof, the corner of a house or the picture's own side cuts it in two."""
+        for e in eyes:
+            dx, dz = x - e[0], z - e[1]
+            ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
+            if not max(1, e[5]) < ahead < 90: continue
+            if abs(abs(aside) - math.hypot(ahead, e[2]) * e[6]) < 0.6: return True
+            if abs(aside) < math.hypot(ahead, e[2]) * e[6]:
+                l, r = ((x - e[4] * o, z + e[3] * o) for o in (-0.55, 0.55))
+                if len({seen(e, *l, high), seen(e, x, z, high), seen(e, *r, high)}) > 1: return True
         return any(from_eye(e, x, z) and from_eye(e, x, z)[0] < 130 and seen(e, x, z, 0.1) != seen(e, x, z, high) for e in eyes)
     def in_line(a, b, wide=0.44, tall=1.7, over=0.5, deep=0):
         """Two people (or stalls) of whom one hides the other from where a view opens."""
@@ -306,7 +318,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         gx, gz = room[i, j + 4] - room[i, j - 4], room[i + 4, j] - room[i - 4, j]
         return math.atan2(gx, gz) if math.hypot(gx, gz) > 0.9 else None
     def anywhere(tight=30):
-        if first_look and rnd.random() < 0.45:
+        if first_look and rnd.random() < 0.15:
             q, tight = rnd.choice(first_look), rnd.choice((3, 7, tight))
             return q[0] + rnd.gauss(0, tight), q[1] + rnd.gauss(0, tight)
         if squares and (rnd.random() < 0.4 or not edges):
@@ -353,10 +365,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for e in eyes:
             dx, dz = x - e[0], z - e[1]
             ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
-            if 0.55 * e[5] < ahead < 1.15 * e[5] and abs(aside) < math.hypot(ahead, e[2]) * e[6] + 1.5: return True
+            if min(0.55, 0.94 - 5.5 / e[7]) * e[5] < ahead < 1.13 * e[5] + 1.5 and abs(aside) < math.hypot(ahead, e[2]) * e[6] + 1.5: return True
         return False
     n, tries, rows, put_ = 0, 0, [], []
-    LEAST, views_ = 3, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
+    LEAST, views_ = 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
     def staged(k):
         """The middle of the open ground in a picture: a sale there, or everybody stands along the edge round nothing."""
         e, best = eyes[k], (0, None)
@@ -379,7 +391,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for side_ in rnd.sample((-0.75, 0.05, 0.8, 1.75, -1.7), buyers): keepers.append((*turned(x, z, way, side_, 1.5 + rnd.uniform(0, 0.3) - 0.25 * (abs(side_) > 1)), math.degrees(way) + 180 - side_ * 14, rnd.choice((2, 0, 4, 5) if abs(side_) < 1 else (0, 4))))
     for k in views_:
         p = staged(k)
-        if p and not cut(*p) and not awnings(*p[:2]) and clear(*p, 1.15, 1.3, 2.4): set_up(*p, 5); n += 1
+        if p and not cut(*p) and not awnings(*p[:2]) and clear(*p, 1.15, 1.3, 2.4): set_up(*p, 2); n += 1
     kinds = [t[0] for t in trains if t[0] != CART] or [HORSE]
     def left(k, x, z, way):
         """A cart with what draws it, or an animal, left waiting, with who minds it."""
@@ -435,7 +447,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if halved(x, z, 2.4) or cut(x, z, way): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
-        set_up(x, z, way, rnd.choice((0, 1, 1, 2, 2, 3)))
+        set_up(x, z, way, rnd.choice((0, 1, 1, 1, 2)))
         rows.append((x, z, way)); n += 1
         if not square: put_.append((x, z))
         if rnd.random() < 0.25: rows = []        # the row ends
@@ -459,7 +471,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
     apart_, keepers = keepers, []
     for q in apart_:
         if free(q[0], q[1], 0.2) and not any(math.dist(q[:2], o[:2]) < 12 and in_line(q[:2], o[:2]) for o in keepers): keepers.append(q)
-    # and in the front of every picture some life: one to every 20 square metres one sees there, forty at the most
+    # and in the front of every picture some life: one to every 45 square metres one sees there, twenty at the most. Fewer, each with its own
+    # outline: forty were a crowd in which no one was anybody
     ask = []
     for k, e in enumerate(eyes):
         f, hits = max(1, e[5]), 0
@@ -469,7 +482,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             o = rnd.uniform(-1, 1) * half_
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             hits += 2 * half_ * (here((x, z)) and free(x, z) and seen(e, x, z))
-        ask.append(min(40, hits / 250 * 70 / 24) if len(looks_of[k]) > 7 else 0)
+        ask.append(min(20, hits / 250 * 70 / 45) if len(looks_of[k]) > 7 else 0)
     # their corners are kept free of the walks: in a narrow street the rounds took every foot of it and nobody could stand
     kept = [[] for _ in eyes]
     # on a square the very front of the picture is a small part of the ground, and by chance alone nobody stood in it: two corners there come first
@@ -484,7 +497,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if here((x, z)) and free(x, z, 4) and seen(e, x, z) and all(math.dist((x, z), q) > 9 for q in fore): kept[k].append((x, z)); fore.append((x, z))
     for k, a in enumerate(ask):
         for _ in range(2500):      # a knot, and quiet ground to the next
-            if len(kept[k]) + sum(close_to(k, *q) for l in kept[:k] for q in l) >= min(13, a / 3): break      # two views down one street share them
+            if len(kept[k]) + sum(close_to(k, *q) for l in kept[:k] for q in l) >= min(8, a / 2.4): break      # two views down one street share them
             m = len(kept[k]) % 3
             (x, z), g = kept[k][-m] if m else rnd.choice(looks_of[k]) if looks_of[k] else (0, 0), 6 if m else rnd.choice((3, 9))
             x, z = x + rnd.gauss(0, g), z + rnd.gauss(0, g)
@@ -535,7 +548,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         else:
             e = rnd.choices(range(len(edges)), weights)[0]
             i, j = edges[e] if rnd.random() < 0.5 else edges[e][::-1]
-            if rnd.random() < 0.45:    # a street the class looks into is never empty
+            if rnd.random() < 0.2:    # a street the class looks into is never empty
                 q = rnd.choice(first_look)
                 e = rnd.choice(close[q])
                 i, j = edges[e] if rnd.random() < 0.5 else edges[e][::-1]
@@ -610,7 +623,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 people = 2 if wide else 1
                 go = {**go, 'n': people, 'f': bunches(people, length, True, (0, 1, 0, 0)) if wide else go['f'][:2]}
                 own = goes(go)
-            if on_screen and hides(own, on_screen) > 0.26: continue
+            if on_screen and hides(own, on_screen) > 0.17: continue
             # behind a low roof they are heads that sit on it
             if any(len(hung.query(LineString([p, r_]), 'dwithin', distance=0.55 if wide else 0.3)) and any(q and q[0] < 70 for e_ in eyes for q in [from_eye(e_, *p)]) for p, r_ in zip(loop, loop[1:] + loop[:1])): continue
             parts = [p for p in loop[::3] if any(q and q[0] < 60 for e_ in eyes for q in [from_eye(e_, *p)])]
@@ -656,7 +669,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     LISTEN, TELL, HAGGLE, CALL, WAIT, STOOP = range(6)      # build_people.py STANDS
     near_walk = lambda x, z, r: taken is not None and len(taken.query(Point(x, z), 'dwithin', distance=r))
     def spot():
-        if first_look and rnd.random() < 0.62:
+        if first_look and rnd.random() < 0.15:
             (x, z), wide_ = rnd.choice(first_look), rnd.choice((2.5, 12))
             return x + rnd.gauss(0, wide_), z + rnd.gauss(0, wide_)
         if hot and rnd.random() < (0.6 if edges else 0.3):
@@ -715,12 +728,15 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 a, d = u + (0, 0.75, -0.7)[k] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.95, 1.25)
                 knot.append((x + math.sin(a) * d, z + math.cos(a) * d, math.degrees(a) + 180 + rnd.uniform(-14, 14), rnd.choice((LISTEN, WAIT, LISTEN))))
         else:
-            n = rnd.choices((1, 2, 3, 4, 5), (1, 4, 7, 6, 4))[0]
+            n = rnd.choices((1, 2, 3, 4, 5), (1, 8, 6, 2, 1))[0]
             if n == 1: knot.append((x, z, rnd.uniform(0, 360), rnd.choice((WAIT, WAIT, STOOP, LISTEN))))
             else:
-                turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.52, 3: 0.7, 4: 0.88, 5: 1.05}[n]
+                turn, teller, r = rnd.uniform(0, 360), rnd.randrange(n), {2: 0.62, 3: 0.7, 4: 0.88, 5: 1.05}[n]
                 # who tells lifts both arms: with somebody right behind them that is one figure with four, so mostly in a larger ring, never by twos where a view opens
-                lively = rnd.random() < (0.55 if n > 2 else 0 if any(math.dist(p, q) < 45 for q in first_look) else 0.25)
+                view = next((e for e in eyes for q in [from_eye(e, x, z)] if q and q[0] < 90), None)
+                # two where a view opens stand side by side in the picture, and one of them has something to tell with the hands: a pose one can read
+                if n == 2 and view: turn = math.degrees(math.atan2(-view[4], view[3])) + rnd.uniform(-22, 22) + rnd.choice((0, 180))
+                lively = rnd.random() < (0.55 if n > 2 else 0.75 if view else 0.25)
                 gap = rnd.uniform(0, 70) if n > 2 else 0       # the ring stands open on one side
                 for k in range(n):
                     a, d = math.radians(turn + (360 - gap) * k / n + rnd.uniform(-13, 13)), r * rnd.uniform(0.88, 1.22)

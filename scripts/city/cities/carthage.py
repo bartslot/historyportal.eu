@@ -96,7 +96,7 @@ sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
 # its market: cloth on four posts, a lane kept free down the middle to the harbour gate
 ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
-for i in range(15):
+for i in range(4):      # (the full stalls are walks.py's: more of these were empty stands beside them)
     a, b = C.rng.uniform(-28, 28), C.rng.choice([-1, 1]) * C.rng.uniform(8, 28)
     p = Point(foot[0] - 20 + ux * a + uy * b, foot[1] + 34 + uy * a - ux * b)
     if not sq.buffer(-4).contains(p) or p.distance(Point(hx, hy)) < R + 56 or any(p.distance(g) < 5 for g in C.taken):
