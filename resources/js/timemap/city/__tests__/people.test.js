@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import catalogue from '../../landmarks.json';
 import { DRESS, PATTERNS, beastLooks, looksOf } from '../dress.js';
-import { FAR_M, KINDS, MOST, bodyNormals, inView, peopleOf, shareAt, whereIs } from '../people.js';
+import { FAR_M, KINDS, MOST, bodyNormals, inView, peopleOf, placesOf, shareAt, whereIs } from '../people.js';
 
 const root = resolve(import.meta.dirname, '../../../../../public/map-cities');
 const index = JSON.parse(readFileSync(resolve(root, 'people/people.json'), 'utf8'));
-const raw = readFileSync(resolve(root, 'people/people.bin'));
+const raw = gunzipSync(readFileSync(resolve(root, 'people/people.bin')));
 const bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
 const cities = catalogue.cities.filter((c) => c.id !== 'rome' && c.plan);
 const clipsOf = (k) => (k.beast ? 2 : index.clips);
@@ -15,7 +16,7 @@ const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 214748364
 
 describe('the bodies', () => {
   it('have their joints saved for every frame, inside the body they belong to: the flat figures are drawn by them', () => {
-    const raw = readFileSync(resolve(root, 'people/people.bin')), many = index.joints.length, frames = index.frames * index.clips;
+    const many = index.joints.length, frames = index.frames * index.clips;
     for (const k of Object.values(index.kinds).filter((b) => !b.beast)) {
       const at = new Int16Array(raw.buffer.slice(raw.byteOffset + k.joints, raw.byteOffset + k.joints + many * frames * 6));
       for (let f = 0; f < frames; f++) {
@@ -27,19 +28,19 @@ describe('the bodies', () => {
     }
   });
   it.each(Object.entries(index.kinds))('%s stands on the ground at its own height in every frame', (_, k) => {
-    const frames = index.frames * clipsOf(k), pos = new Int16Array(bin, k.pos, k.verts * frames * 3), slot = new Uint8Array(bin, k.slot, k.verts);
+    const frames = index.frames * clipsOf(k), pos = placesOf(bin, k, frames), slot = new Uint8Array(bin, k.slot, k.verts);
     for (let f = 0; f < frames; f++) {
       let low = 9, high = -9;
       for (let v = 0; v < k.verts; v++) if (slot[v] === 0) { const y = pos[(f * k.verts + v) * 3 + 1] * index.unit_m; low = Math.min(low, y); high = Math.max(high, y); }
       expect(Math.abs(low)).toBeLessThan(0.03);
-      expect(high).toBeGreaterThan(k.height_m * (!k.beast && f >= frames - index.frames ? 0.6 : 0.9));      // the last clip stoops
+      expect(high).toBeGreaterThan(k.height_m * (!k.beast && Math.floor(f / index.frames) === index.walks + 5 ? 0.6 : 0.9));      // that one stoops
       expect(high).toBeLessThan(k.height_m * (k.beast ? 1.12 : 1.06));
     }
     for (const [at, n] of [[k.tri, k.near], [k.far_tri, k.far]]) expect(Math.max(...new Uint16Array(bin, at, n * 3))).toBeLessThan(k.verts);
   });
   it('close their round: the last frame leads into the first', () => {
     for (const k of Object.values(index.kinds)) {
-      const n = k.verts * 3, pos = new Int16Array(bin, k.pos, n * index.frames * clipsOf(k));
+      const n = k.verts * 3, pos = placesOf(bin, k, index.frames * clipsOf(k));
       const gap = (a, b) => { let m = 0; for (let i = 0; i < n; i++) m += Math.abs(pos[a * n + i] - pos[b * n + i]); return m / n; };
       for (let c = 0; c < index.frames * clipsOf(k); c += index.frames) {
         const steps = Array.from({ length: index.frames - 1 }, (_, i) => gap(c + i, c + i + 1));
@@ -48,7 +49,7 @@ describe('the bodies', () => {
     }
   });
   it('have outward normals', () => {
-    const k = index.kinds.short, pos = new Int16Array(bin, k.pos, k.verts * 3), n = bodyNormals(pos, new Uint16Array(bin, k.tri, k.near * 3), k.verts, 1);
+    const k = index.kinds.short, pos = placesOf(bin, k, index.frames * index.clips), n = bodyNormals(pos, new Uint16Array(bin, k.tri, k.near * 3), k.verts, 1);
     let out = 0, all = 0;
     for (let v = 0; v < k.verts; v++) { const x = pos[v * 3], z = pos[v * 3 + 2]; if (Math.hypot(x, z) < 300) continue; all++; if (x * (n[v * 4] - 127.5) + z * (n[v * 4 + 2] - 127.5) > 0) out++; }
     expect(out / all).toBeGreaterThan(0.75);
@@ -68,7 +69,7 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
   it('has its market, each thing with a look of its own, and nobody inside it', () => {
     const looks = [...looksOf(id, seeded(7), 96, index.parts, index.slots), ...beastLooks(id, seeded(5), index.parts, index.slots)];
     for (const l of looks) expect(index.kinds[l.body]).toBeTruthy();
-    const people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks), things = people.filter((p) => p.beast);
+    const people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips), things = people.filter((p) => p.beast);
     expect(things).toHaveLength(walks.things.length / 4 + walks.walks.reduce((n, w) => n + (w.b?.length ?? 0) / 2, 0));
     for (const p of things) { expect(looks[p.look].kind).toBe(p.beast); expect(KINDS).toContain(p.beast); }
     for (const p of people) if (!p.beast) expect(looks[p.look].kind).toBeUndefined();
@@ -83,7 +84,7 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
   it('has knots of people that do different things, and walkers who go together', () => {
     expect(walks.acts).toHaveLength(walks.stands.length / 3);
     // stooping came last: a town whose walks were made before it has the five others
-    expect(new Set(walks.acts).size).toBeGreaterThanOrEqual(index.clips - index.walks - 1);
+    expect(new Set(walks.acts).size).toBeGreaterThanOrEqual(5);
     expect(Math.max(...walks.acts)).toBeLessThan(index.clips - index.walks);
     let together = 0, all = 0;       // somebody else within two steps, beside them or, in a narrow lane, behind
     for (const { n, f } of [...walks.walks, ...walks.decks]) {
@@ -92,17 +93,18 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
     }
     expect(together / all).toBeGreaterThan(0.4);
     expect(together / all).toBeLessThan(0.9);
-    const people = peopleOf(walks, looksOf(id, seeded(7), 96, index.parts, index.slots), seeded(3), undefined, undefined, index.walks);
+    const people = peopleOf(walks, looksOf(id, seeded(7), 96, index.parts, index.slots), seeded(3), undefined, undefined, index.walks, index.clips);
     people.forEach((p, i) => { if (i) expect(p.look).not.toBe(people[i - 1].look); expect(p.clip).toBeLessThan(index.clips); });
+    expect(new Set(people.filter((p) => !p.round).map((p) => p.clip)).size).toBeGreaterThanOrEqual(8);      // and four more that people.js puts among them
   });
   it('has hardly anybody who looks like the one beside them', () => {
-    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks).filter((p) => !p.round);
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips).filter((p) => !p.round);
     let twins = 0, pairs = 0;
     people.forEach((p, i) => { for (const o of people.slice(0, i)) if (Math.hypot(p.x - o.x, p.z - o.z) < 8) { pairs++; if (p.look === o.look) twins++; } });
     expect(twins / Math.max(1, pairs)).toBeLessThan(0.005);
   });
   it('has people who go round their walks without a jump', () => {
-    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips);
     expect(people.length).toBeGreaterThan(300);
     const a = [0, 0, 0, 0], b = [0, 0, 0, 0];
     for (const p of people.filter((_, i) => i % 9 === 0)) for (const t of [0, 33.3, 171]) {
@@ -135,7 +137,7 @@ it('every town with people has a file to go by', () => {
 
 describe('the crowd in view', () => {
   const walks = JSON.parse(readFileSync(resolve(root, 'rome', 'walks.json'), 'utf8'));
-  const looks = looksOf('rome', seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
+  const looks = looksOf('rome', seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips);
   it('comes nearest first and thins out down the street', () => {
     const seen = inView(people, [0, 0], 14, [-1, 0], 40);
     expect(seen.length).toBeGreaterThan(30);
@@ -161,7 +163,7 @@ describe('the crowd in view', () => {
 it('gives who carries a basket and who is a child, where walks.py says so', () => {
   const looks = looksOf('alexandria', seeded(7), 96, index.parts, index.slots);
   const walks = { walks: [{ n: 2, carry: 1, v: 1, f: [0, 0, 50, 0], p: [0, 0, 100, 0, 100, 100] }], stands: [0, 0, 0, 20, 0, 0, 40, 0, 0], acts: [4, 0, 4], who: [1, 1, 2, 2], things: [] };
-  const people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
+  const people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips);
   expect(people.slice(0, 2).every((p) => looks[p.look].basket)).toBe(true);
   expect(people[3].size).toBeLessThan(0.85);
   expect(looks[people[4].look].basket).toBe(true);

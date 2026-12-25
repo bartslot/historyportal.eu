@@ -18,7 +18,7 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 /** Animals, carts and stalls have no flat figure: they keep their light body this far, and shrink out of sight at the end of it. */
 export const BEAST_M = 280;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. Of the light bodies `beasts` are kept for the animals, carts and stalls. */
-export const MOST = { near: 13, light: 97, beasts: 36, flat: 600 };
+export const MOST = { near: 13, light: 96, beasts: 36, flat: 600 };
 /** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
 export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
@@ -28,6 +28,22 @@ const SHADE = { stall: 1.05, cart: 0.8, horse: 0.6, mule: 0.5, camel: 0.65 };
 const OVER_M = 0.05, LOOKS = 96, LIST_W = 1024;
 
 let stuff = null;          // the bodies, once for all towns
+
+/** people.bin as it lies on the server, gzipped by the script itself: not every server packs a .bin. (One that says so has it unpacked already.) */
+export async function unpacked(buffer) {
+  const b = new Uint8Array(buffer, 0, 2);
+  return b[0] === 0x1f && b[1] === 0x8b ? new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buffer;
+}
+/** A body's corners in every frame (frames x verts x 3), out of the steps they are saved as (build_people.py folded). */
+export function placesOf(bin, k, frames) {
+  const n = k.verts, all = n * frames * 3, b = new Uint8Array(bin, k.pos, all * 2), out = new Int16Array(all);
+  for (let f = 0, i = 0; f < frames; f++) for (let j = 0; j < 3; j++) for (let v = 0, step = 0; v < n; v++, i++) {
+    step += b[i] | (b[all + i] << 8);
+    const o = (f * n + v) * 3 + j;
+    out[o] = step + (f ? out[o - n * 3] : 0);
+  }
+  return out;
+}
 
 /** Corners' normals in every frame, 0..255 (x, y, z). */
 export function bodyNormals(pos, tri, verts, frames) {
@@ -61,7 +77,7 @@ function* bodyNormalsSteps(pos, tri, verts, frames) {
 async function loadBodies() {
   const [index, bin] = await Promise.all([
     fetch(`${PEOPLE_URL}/people.json`).then((r) => { if (!r.ok) throw new Error(`people.json ${r.status}`); return r.json(); }),
-    fetch(`${PEOPLE_URL}/people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer(); }),
+    fetch(`${PEOPLE_URL}/people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer().then(unpacked); }),
   ]);
   const frames = index.frames * index.clips, kinds = Object.entries(index.kinds), bodies = {}, u = index.unit_m;
   // all corners side by side, a row a frame; the animals and things, with one way to go and one to stand, in rows of their own below
@@ -72,7 +88,7 @@ async function loadBodies() {
   const next = [0, 0], tops = [];
   for (const [n, [name, k]] of kinds.entries()) {
     const own_ = k.beast ? index.frames * 2 : frames, top = k.beast ? frames : 0, base = next[+!!k.beast];
-    const pos = new Int16Array(bin, k.pos, k.verts * own_ * 3), tri = new Uint16Array(bin, k.tri, k.near * 3);
+    const pos = placesOf(bin, k, own_), tri = new Uint16Array(bin, k.tri, k.near * 3);
     const it = bodyNormalsSteps(pos, tri, k.verts, own_);
     let own;
     for (;;) { const r = it.next(); if (r.done) { own = r.value; break; } await rest(); }
@@ -107,12 +123,16 @@ async function loadBodies() {
   return { index, bodies, joints: tex(joints, people_.length * many, frames, THREE.RGBAFormat, THREE.HalfFloatType), place: tex(place, wide, rows, THREE.RGBAFormat, THREE.HalfFloatType), normal: tex(normal, wide, rows, THREE.RGBAFormat, THREE.UnsignedByteType), near: listOf(corners.near), light: listOf(corners.light) };
 }
 
+// how far the body is turned at the waist, at this height (metres of a grown body): the hips stay over the feet, the shoulders and the head look aside
+const WAIST = /* glsl */`
+float waist(int code, float y) { return (float((code >> 8) & 15) - 8.0) * 0.05 * smoothstep(0.75, 1.45, y); }
+`;
 const VERT = /* glsl */`
 precision highp float;
 precision highp sampler2D;
 precision highp usampler2D;
 attribute vec4 iAt;        // x, y, z, the way they face
-attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 8 x body + 64 where it is mirrored, look + how much broader or slimmer, height
+attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 16 x body + 128 where it is mirrored + 256 x how far they turn at the waist (0..15, 8: not), look + how much broader or slimmer, height
 uniform usampler2D uList;  // the corners of every triangle of every body: corner, part, slot
 uniform vec3 uRuns[KINDS]; // where a body's begin, how many, and the first row of its frames
 uniform int uLongest;
@@ -124,6 +144,7 @@ uniform float uRise;
 uniform vec3 uEye;
 uniform vec2 uResolution;
 uniform float uPenPx;
+uniform float uLimb;       // metres an arm's line comes forward: less for the light body, whose arms are flatter
 varying float vPen;
 varying vec3 vCol;
 varying vec3 vN;
@@ -134,12 +155,14 @@ varying vec3 vTrim;
 varying vec3 vTo;
 varying float vStuff;       // 1: a crate full of small things, 2: a horse or a mule
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
+${WAIST}
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
   // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
-  bool mirror = iLook.y > 63.5; vStuff = 0.0;
-  int body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), corner = gl_VertexID;
+  int code = int(iLook.y + 0.5), clip = code & 15, body = (code >> 4) & 7;
+  bool mirror = (code & 128) != 0; vStuff = 0.0;
+  int corner = gl_VertexID;
   vPen = corner >= uLongest ? 1.0 : 0.0;
   if (vPen > 0.5) corner -= uLongest;
   vec3 run = uRuns[body];
@@ -147,16 +170,19 @@ void main() {
   if (corner >= int(run.y)) { vPart = 0.0; vCol = vN = vP = vTo = vec3(0.0); vW = 1.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   corner += int(run.x);
   uint packed_ = texelFetch(uList, ivec2(corner & 1023, corner >> 10), 0).r;
-  int v = int(packed_ & 65535u), part = int((packed_ >> 16) & 15u), slot = int(packed_ >> 20);
+  int v = int(packed_ & 65535u), part = int((packed_ >> 16) & 15u), slot = int((packed_ >> 20) & 15u);
+  bool limb = (packed_ >> 24) != 0u;
   vPart = float(part); vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vTo = vec3(0.0); vW = 1.0;
   // a stall's poles are thin: a pen line on both sides made them black beams
   if (((worn >> slot) & 1) == 0 || (vPen > 0.5 && body == STALL && part == 1)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0, f1 = mod(f0 + 1.0, uFrames);
-  int row = int(run.z + 0.5) + int(mod(iLook.y + 0.01, 8.0)) * int(uFrames + 0.5);
+  int row = int(run.z + 0.5) + clip * int(uFrames + 0.5);
   vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
   vec3 n = normalize(mix(texelFetch(uNormal, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(v, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
   if (mirror) { p.x = -p.x; n.x = -n.x; }   // left for right: twice as many poses
   p.xz *= 1.0 + iLook.z - float(look);      // no two are equally broad
+  float w = waist(code, p.y / iLook.w), cw = cos(w), sw = sin(w);
+  p.xz = mat2(cw, -sw, sw, cw) * p.xz; n.xz = mat2(cw, -sw, sw, cw) * n.xz;
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
@@ -173,7 +199,7 @@ void main() {
   // as near the eye as the drawn streets are taken, and a hair more (street-mesh.js): else the paving hid their feet. The higher up the
   // body the less of it: the ground behind a head is far off anyway, and brought near whole they showed through the awning over them
   vec3 to = uEye - iAt.xyz - p; float far = length(to); vTo = to;
-  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * clamp(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames) - max(p.y, 0.0), 0.15, 0.5 * far), 1.0);
+  vec4 near = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + to / far * clamp(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames) - max(p.y, 0.0), 0.15, 0.5 * far) + (limb && vPen > 0.5 ? to / far * uLimb * (part == 0 ? 0.25 : 1.0) : vec3(0.0)), 1.0);   // an arm's line shows before the body, not only round the figure
   gl_Position.z = near.z / near.w * gl_Position.w;
   if (vPen > 0.5) {
     vec4 q = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + p + n * 0.05, 1.0);
@@ -293,16 +319,17 @@ varying vec4 vWicker;       // w: height in pixels
 varying vec4 vLegs;         // w: the pattern of the cloth (dress.js PATTERNS)
 varying vec4 vTrim;         // w: the hem of the mantle
 flat varying int vWorn;     // 1 a mantle, 2 a basket, 4 a sack, 8 under one great cloth without arms, 16 a hood, 32 a veil, 64 and 128 the one hand and the other behind the body
+${WAIST}
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
-  int look = int(iLook.z + 0.5), body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), clip = int(mod(iLook.y + 0.01, 8.0));
-  float mirror = iLook.y > 63.5 ? -1.0 : 1.0;
+  int look = int(iLook.z + 0.5), code = int(iLook.y + 0.5), clip = code & 15, body = (code >> 4) & 7;
+  float mirror = (code & 128) != 0 ? -1.0 : 1.0;
   vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
   int worn = int(w8.x) + 256 * int(w8.y);
   vec3 to = uEye - iAt.xyz; float far = length(to);
   vec2 here = normalize(to.xz + vec2(1e-5)), side = vec2(here.y, -here.x);
   float c = cos(iAt.w), s = sin(iAt.w), broad = 1.0 + iLook.z - float(look);
-  vec2 across = vec2(c, -s) * mirror, ahead = vec2(s, c);
+  vec2 across = vec2(c, -s), ahead = vec2(s, c);
   // their own left and ahead, on the picture and towards the eye
   vec2 toX = vec2(dot(across, side), dot(ahead, side)) * broad, toD = vec2(dot(across, here), dot(ahead, here));
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0;
@@ -310,6 +337,9 @@ void main() {
   vec2 at[JOINTS]; float deep[JOINTS];
   for (int k = 0; k < JOINTS; k++) {
     vec3 j = mix(texelFetch(uJoints, ivec2(body * JOINTS + k, r0), 0).xyz, texelFetch(uJoints, ivec2(body * JOINTS + k, r1), 0).xyz, t);
+    j.x *= mirror;
+    float w = waist(code, j.y), cw = cos(w), sw = sin(w);
+    j.xz = mat2(cw, -sw, sw, cw) * j.xz;
     at[k] = vec2(dot(j.xz, toX), j.y); deep[k] = dot(j.xz, toD);
   }
   vHead = vec4(at[0], at[1]); vHips = vec4(at[2], mix(at[3], at[1], 0.35)); vShould = vec4(at[3], at[4]); vElbow = vec4(at[5], at[6]); vHand = vec4(at[7], at[8]); vFoot = vec4(at[9], at[10]);
@@ -454,8 +484,11 @@ const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.im
 /** The kinds of animals and things, by the number walks.json gives them (walks.py KINDS). */
 export const KINDS = ['stall', 'cart', 'horse', 'mule', 'camel'];
 
+/** What somebody may do instead of what walks.py has them do (LISTEN, TELL, HAGGLE, CALL, WAIT), by build_people.py STANDS. */
+const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]];
+
 /** Everyone in a town, and the animals, carts and stalls among them: who they are and which way they go. Local metres; no graphics. `looks`: the people's, then beastLooks. */
-export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1) {
+export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1, clips = 0) {
   const dressed = looks.filter((l) => !l.kind).length;
   // a round over a bridge brings the deck's height with it, above the ground its landmark stands on (footOf)
   const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, f, b, on, h, carry }) => {
@@ -511,6 +544,13 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
   for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right
   people.forEach((p, i) => { p.phase = (i * 0.381966 + 0.15 * p.phase) % 1; p.mirror = i % 2 === 1; });
+  // and each turns a little their own way at the waist, those who stand; now and then one points, shades the eyes, holds something out or is busy with the hands
+  people.forEach((p, i) => {
+    if (p.round) return;
+    p.turn = Math.floor(((i * 0.7548776662) % 1) * 16);
+    const other = INSTEAD[p.clip - walkClips], k = (i * 0.5698402910) % 1;
+    if (other && clips > walkClips + 6) p.clip = walkClips + other[Math.floor(k * other.length)];
+  });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   // what goes on a round goes with its driver: metres along it, as the people
   const thing = (kind, more) => {
@@ -589,7 +629,7 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   await breath();
   const feet = new Map(group.userData.grounds().lots.map((l) => [l.id, l.y]));
   const groundAt = (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation;
-  const people = peopleOf(walks, looks, rnd, groundAt, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks);
+  const people = peopleOf(walks, looks, rnd, groundAt, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks, index.clips);
   await breath();
 
   const dyes = new Uint8Array(10 * looks.length * 4), c = new THREE.Color();
@@ -616,7 +656,7 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   const solid = (name) => {
     const { list, runs, longest } = { near, light }[name], g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 3), 3));   // three counts the corners by it
-    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name] }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1, HORSE: bodies.horse?.n ?? -1, CRATES: index.slots.indexOf('load') }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
+    return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name], uLimb: { value: name === 'near' ? 0.045 : 0.01 } }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1, HORSE: bodies.horse?.n ?? -1, CRATES: index.slots.indexOf('load') }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
   };
   const quad = (pts) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const sets = { near: solid('near'), light: solid('light'),
@@ -650,7 +690,7 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
       const body = bodies[looks[p.look].body], tall = p.size * grown;
       const round = p.round ? (now * p.round.v) / (body.round_m[p.clip] * p.size) : (now * p.pace) / body.round_s[p.clip];
       const over = p.round?.deck ? 0 : overAt(p4[0], p4[2]);
-      put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 8 * body.n + (p.mirror ? 64 : 0), p.look + p.broad, tall);
+      put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 16 * body.n + (p.mirror ? 128 : 0) + 256 * (p.turn ?? 8), p.look + p.broad, tall);
       if (d < SHADE_M) put(sets.shade, p4, SHADE[p.beast] ?? 0.27, over * OVER_M, 0, p.beast ? (tall * body.height_m) / 1.7 : tall);
     }
     // where the light bodies end: at LIGHT_M, or nearer in a crowd that has used them up

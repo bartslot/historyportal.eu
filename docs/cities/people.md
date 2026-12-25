@@ -6,7 +6,7 @@ come from one list per town.
 
 | Step | File |
 |---|---|
-| Bodies: MakeHuman (CC0), two walks and six ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
+| Bodies: MakeHuman (CC0), three walks and ten ways to stand from the CMU motion capture library (free for all uses; the clips are named in `WALKS` and `STANDS`), clothes laid round them by code | `scripts/city/crowd/build_people.py` -> `public/map-cities/people/` |
 | Pack horses, mules and camels, carts, market stalls: the walking horse and camel of the voyage map with fewer corners, a cart and a stall laid out by code; in the same file as the bodies, so they cost no draw call more | `scripts/city/crowd/build_beasts.py`, called by `build_people.py` |
 | Where they go: rounds along the streets, clear of walls, trees and water; walkers alone, in twos and threes with open road between; knots of two to five that talk, sellers at a wall with their buyers, some who wait; busy corners and empty stretches; stalls in rows with who sells and who buys, animals that wait, animals and carts behind their driver (`MARKET`: how many of each, per town) | `scripts/city/walks.py <city>` -> `public/map-cities/<city>/walks.json` |
 | What they wear | `resources/js/timemap/city/dress.js` |
@@ -84,3 +84,5 @@ The strip right under the lower edge of every opening picture stays empty (`edge
 Beyond the light bodies people are flat drawn figures. Those are drawn by the joints of their own body in the same moment (`JOINTS` in `build_people.py`, `FLAT_VERT` in `people.js`), seen from where the class is, with their own mantle, hood, basket, sack and stripes. So nobody changes pose where the one turns into the other. A new clip or body needs no change to them.
 
 Who wears what where: every wash of a list in `dress.js` has its turn before one comes back, each a little lighter or warmer than the last, and `peopleOf` gives each person, out of ten looks, the one least like the people within 12 m or so. The women under one great cloth (Cairo, Baghdad, Isfahan, Hormuz, Córdoba) have a second cloth over the head at times and a coloured gown where the cloth falls open; those gowns and the coloured cloths are our choice, no source was found for them.
+
+`walks.py` still gives six ways to stand; `people.js` (`INSTEAD`) puts one of the four others in their place now and then, and turns everybody who stands a little at the waist. `people.bin` is gzipped by the script and holds steps from frame to frame, not places (`folded`, read by `placesOf`), so it is some 2 MB with thirteen clips.

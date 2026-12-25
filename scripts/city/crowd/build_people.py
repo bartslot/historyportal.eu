@@ -18,8 +18,10 @@ OUT = ROOT / 'public/map-cities/people'
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/people-src')
 MPFB = 'https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/refs/heads/master'
 CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s/%s.bvh'
-# two ways to walk, then six to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up
-WALKS, STANDS = ['35_01', '08_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01']
+# three ways to walk, then ten to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up (walks.py
+# gives these six), and four that people.js puts in their stead now and then: a hand at the brow, pointing, holding something out, busy hands
+WALKS, STANDS = ['35_01', '08_01', '07_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01', '13_09', '15_08', '79_14', '62_08']
+CALM = [0.55, 0.55, 0.55, 0.55, 1, 1, 0.9, 0.8, 1, 1]      # how much of the arms' gestures is left
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
@@ -240,16 +242,16 @@ class Person:
     """Corners in every frame, each with its part (what it is dyed with) and slot (what must be worn for it to show)."""
     def __init__(self, frames): self.pos, self.part, self.slot, self.tri, self.n, self.F = [], [], [], [], 0, frames
 
-    def add(self, pos, tri, part, slot='always'):
+    def add(self, pos, tri, part, slot='always', limb=False):
         used, t = np.unique(tri, return_inverse=True)
         self.pos.append(pos[:, used]); self.tri.append(t.reshape(-1, 3) + self.n)
-        self.part += [P[part]] * len(used); self.slot += [S[slot]] * len(used); self.n += len(used)
+        self.part += [P[part]] * len(used); self.slot += [S[slot] + (16 if limb else 0)] * len(used); self.n += len(used)
 
-    def shell(self, posed, faces, out, target, part, slot='always'):
-        """Some of the body's skin, this much wider."""
+    def shell(self, posed, faces, out, target, part, slot='always', limb=False):
+        """Some of the body's skin, this much wider. `limb`: an arm, whose pen line shows before the body too (people.js)."""
         t = simplify(posed[0], faces, target)
         if out: posed = np.stack([p + normals(p, faces) * out for p in posed])
-        self.add(posed, t, part, slot)
+        self.add(posed, t, part, slot, limb)
 
     def loft(self, rings, part, slot='always', shut=True, cap=False):
         """rings: frames x levels x round x 3, from the top down, counter-clockwise seen from above."""
@@ -330,7 +332,7 @@ def shorter(poses, share):
 def person(src, clips, kind):
     sex, height = kind['sex'], kind['height']
     b = Body(src, sex, height)
-    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else calmer(poses, 0.55) if c - len(WALKS) < 4 else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
+    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else calmer(poses, CALM[c - len(WALKS)]), rest) for c, (poses, rest, _, _) in enumerate(clips)]
     posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
     q.joints = np.concatenate([g[2] for g in got])
@@ -344,8 +346,8 @@ def person(src, clips, kind):
     q.shell(posed, b.faces[head], 0, 210, 'skin')
     if kind['clothes'] != 'wrap':
         for s in ('Left', 'Right'):
-            q.shell(posed, b.faces[most(f'{s}Hand')], 0, 34, 'skin')
-            q.shell(posed, b.faces[most(f'{s}Arm', f'{s}ForeArm', f'{s}Shoulder')], 0.018 * H / 1.7, 64, 'tunic')
+            q.shell(posed, b.faces[most(f'{s}Hand')], 0, 34, 'skin', limb=True)
+            q.shell(posed, b.faces[most(f'{s}Arm', f'{s}ForeArm', f'{s}Shoulder')], 0.018 * H / 1.7, 64, 'tunic', limb=True)
         q.shell(posed, b.faces[most('Spine', 'Spine1', 'Spine2', 'Hips', *side('Shoulder'))], 0.016, 130, 'tunic')
     for s in ('Left', 'Right'):
         q.shell(posed, b.faces[most(f'{s}Foot', f'{s}ToeBase')], 0.006, 30, 'shoes')
@@ -453,8 +455,16 @@ def simpler(v, tri, part, slot, keep=0.24, whole=()):
         for p in np.unique(part):
             t = tri[(slot[tri[:, 0]] == s) & (part[tri[:, 0]] == p)]
             if len(t) and p in whole: far.append(t)
-            elif len(t): far.append(simplify(v, t, max(6, int(len(t) * keep))))
+            elif len(t): far.append(simplify(v, t, max(6, int(len(t) * (0.42 if s > 15 else keep)))))      # an arm with less was a torn rag
     return np.concatenate(far).astype(np.uint16)
+
+
+def folded(pos):
+    """Places as they pack best: what changed since the frame before and from the corner before, x y z apart, the low bytes before the high."""
+    a = np.round(pos / 0.0005).astype(np.int16)
+    d = a.copy(); d[1:] -= a[:-1]
+    d = d.transpose(0, 2, 1); e = d.copy(); e[:, :, 1:] -= d[:, :, :-1]
+    return np.frombuffer(e.astype('<i2').tobytes(), np.uint8).reshape(-1, 2).T.copy()
 
 
 def main():
@@ -476,7 +486,7 @@ def main():
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
-                                'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot), 'joints': put(np.round(q.joints / 0.0005).astype(np.int16))}
+                                'pos': put(folded(pos)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot), 'joints': put(np.round(q.joints / 0.0005).astype(np.int16))}
         print(name, index['kinds'][name])
     for name, (height, build) in BEASTS.items():      # one walk and one way to stand each
         q = Person(FRAMES * 2)
@@ -486,12 +496,12 @@ def main():
         far = simpler(pos[FRAMES], tri, part, slot, 0.36 if name in ('horse', 'camel') else 0.4, list(range(len(PARTS))) if name == 'stall' else ())   # a stall without its poles is a cloth that hangs in the air
         index['kinds'][name] = {'beast': True, 'height_m': height, 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(round_m, 3)], 'round_s': secs,
-                                'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
+                                'pos': put(folded(pos)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
         print(name, index['kinds'][name])
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / 'people.bin').write_bytes(b''.join(blob))
+    (OUT / 'people.bin').write_bytes(gzip.compress(b''.join(blob), 9, mtime=0))
     (OUT / 'people.json').write_text(json.dumps(index, separators=(',', ':')) + '\n')
-    print('people.bin', at, 'bytes,', len(gzip.compress(b''.join(blob))), 'gzipped')
+    print('people.bin', at, 'bytes,', (OUT / 'people.bin').stat().st_size, 'gzipped')
 
 
 if __name__ == '__main__': main()
