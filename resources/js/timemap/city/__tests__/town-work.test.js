@@ -149,6 +149,19 @@ describe('asking the worker', () => {
     await expect(broken.ask('y')).rejects.toThrow('no worker');
     await expect(crew({ make: () => fake(() => null), patience: 5 }).ask('x')).rejects.toThrow('5 ms');
   });
+  it('one that rests lets its worker go, not while something is asked, and starts another when needed', async () => {
+    const made = [], c = crew({ make: () => { const w = fake((m) => (m.op === 'slow' ? null : { result: made.length })); made.push(w); return w; } });
+    expect(c.rest()).toBe(false);
+    expect(await c.ask('a')).toBe(1);
+    const slow = c.ask('slow');
+    expect(c.rest()).toBe(false);
+    made[0].onmessage({ data: { id: 2, result: 'done' } });
+    expect(await slow).toBe('done');
+    expect(c.rest()).toBe(true);
+    expect(made[0].terminate).toHaveBeenCalled();
+    expect(c.works()).toBe(true);
+    expect(await c.ask('b')).toBe(2);
+  });
   it('near houses: once refused, they are built on the page from then on', async () => {
     const c = crew({ make: () => fake(({ i }) => (i === 1 ? { error: 'gone' } : { result: { i } })) }), arrived = vi.fn(), done = vi.fn(), near = nearFrom(c, 'plan', arrived);
     expect(near([[0, true]], done)).toBe(true);

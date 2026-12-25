@@ -3,6 +3,7 @@ import { MAT } from './wash-material.js';
 import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
 import { clothUv, tileUv } from './piece-look.js';
+import { hash01 } from './hand.js';
 import statues from './statues.json';
 
 // Monuments made of parts. A city's plan says what stands where as a list of parts (plan.json landmarks with
@@ -33,7 +34,7 @@ import statues from './statues.json';
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
 // win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
 
-const DARK = '#8a6f58';
+const DARK = '#8a6f58', LIT = new THREE.Color('#e2c79c');
 const TAU = Math.PI * 2;
 // what a cap is covered with, read off its colour: terracotta tiles, or slate (roof-look.js pens both)
 const clay = (c) => { const k = new THREE.Color(c); return k.g < k.r * 0.6; };
@@ -55,6 +56,12 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   const foot = (y) => (y <= 0.01 ? S.y0 - groundY : y);
   const base = mon.c ?? '#efe0c4';
 
+  /** The dark of an opening in a row: no two the same wash, one in four or five much thinner (a room with light in it). Every arch of a harbour or a
+   *  mosque had the very same dark, and that is what gave the rows away (Astra, Mac checks 33 and 34). */
+  const depth = (c, w, s, y) => {
+    const [x, , z] = w.at(s, 0), r = hash01(x, z, 31 + Math.round(y)), light = hash01(z, x, 37 + Math.round(y)) > 0.78 ? 0.6 : 0.2 * r;
+    return dim(c, 0.76 + 0.4 * r).lerp(LIT, light);
+  };
   const windows = (w, win, y1, hole) => {
     if (!win) return;
     for (const o of Array.isArray(win) ? win : [win]) {
@@ -63,7 +70,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const k = o.n ?? Math.max(1, Math.floor(room / o.step + 0.35));
       for (const y of Array.isArray(o.y) ? o.y : [o.y]) {
         if (y + o.h > y1 + 0.01) continue;
-        for (let i = 0; i < k; i++) if (!hole || y > hole[1] || Math.abs(edge + (room * (i + 0.5)) / k - w.len / 2) > hole[0] + o.w / 2) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: o.c ?? DARK, frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
+        for (let i = 0; i < k; i++) if (!hole || y > hole[1] || Math.abs(edge + (room * (i + 0.5)) / k - w.len / 2) > hole[0] + o.w / 2) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: depth(o.c ?? DARK, w, edge + (room * (i + 0.5)) / k, y), frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
       }
     }
   };
@@ -114,16 +121,20 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     S.quad(A(0, f.y), A(w.len, f.y), A(w.len, f.y + f.h), A(0, f.y + f.h), w.out, f.c ?? '#2c5fa8', 0, MAT.tile, f.kind == null || f.kind === 1 ? tileUv(1, x0 / f.h, (x0 + w.len) / f.h, 0, 1) : tileUv(f.kind, x0, x0 + w.len, 0, f.h));
     S.ink(A(0, f.y), A(w.len, f.y), 'fine'); S.ink(A(0, f.y + f.h), A(w.len, f.y + f.h), 'fine');
   };
-  /** The slabs of a stone floor (four corners, level): rows across its short side, the joints of each row out of step with the last. */
+  /** The slabs of a stone floor (four corners, level): rows across its short side, the joints of each row out of step with the last. Only in
+   *  patches: with every joint drawn a long flat top seen along the ground was a dark grid (Constantinople's baths, Mac check 34). */
   const slabs = (q) => {
     const dist = (p, r) => Math.hypot(r[0] - p[0], r[2] - p[2]), [a, b, d, e] = dist(q[0], q[1]) >= dist(q[1], q[2]) ? q : [q[1], q[2], q[3], q[0]];
     const long = dist(a, b), wide = dist(b, d);
     if (wide < 2 || long * wide > 900) return;
     const rows = Math.min(8, Math.max(2, Math.round(wide / 1.5))), cols = Math.min(14, Math.max(2, Math.round(long / 2.4)));
     const at = (u, v) => [0, 1, 2].map((i) => (a[i] + (b[i] - a[i]) * u) * (1 - v) + (e[i] + (d[i] - e[i]) * u) * v + (i === 1 ? 0.02 : 0));
-    for (let r = 0; r < rows; r++) {
-      if (r) S.ink(at(0, r / rows), at(1, r / rows), 'fine');
-      for (let k = 1; k < cols; k++) { const u = (k + (r % 2 ? 0.28 : -0.2)) / cols; S.ink(at(u, r / rows), at(u, (r + 1) / rows), 'fine'); }
+    const drawn = (r, k) => Math.sin(k * 0.9 + a[0] * 0.7) + Math.sin(r * 1.3 + k * 0.35 + a[2] * 0.9) > 0.45;
+    const joint = (r, k) => Math.min(1, Math.max(0, (k + (r % 2 ? 0.28 : -0.2)) / cols));
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+      if (!drawn(r, k)) continue;
+      if (r) S.ink(at(joint(r, k), r / rows), at(joint(r, k + 1), r / rows), 'hair');
+      if (k) S.ink(at(joint(r, k), r / rows), at(joint(r, k), (r + 1) / rows), 'hair');
     }
   };
   const block = (ring, y0, y1, c, o = {}) => {

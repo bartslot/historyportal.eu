@@ -12,7 +12,7 @@ const start = () => new Worker(new URL('./town-worker.js', import.meta.url), { t
 
 /**
  * @param {{make?: () => Worker, patience?: number}} [opts] make: another worker (tests)
- * @returns {{ask: (op: string, given?: object, moved?: Transferable[]) => Promise<any>, works: () => boolean, stop: () => void}}
+ * @returns {{ask: (op: string, given?: object, moved?: Transferable[]) => Promise<any>, works: () => boolean, rest: () => boolean, stop: () => void}}
  */
 export function crew({ make = start, patience = PATIENCE_MS } = {}) {
   const waiting = new Map();
@@ -51,6 +51,8 @@ export function crew({ make = start, patience = PATIENCE_MS } = {}) {
       });
     },
     works: () => !given_up,
+    /** Nothing more to do for now: the worker goes, and what it held with it; the next thing asked starts another. */
+    rest: () => { if (waiting.size || !worker) return false; worker.terminate(); worker = null; return true; },
     stop: () => giveUp(new Error('stopped')),
   };
 }

@@ -5,6 +5,7 @@
 //   heights {plan, zoom, tiles}: some of the ground's height tiles, kept for:
 //   town   {plan, water, bbox, ships, monuments, share, count}: the scene's arrays, or a share of them, once count tiles are in; long lists go
 //          ahead as {id, piece} (town-data.js inPieces)            near {plan, i, eaves}: a house of that town
+//   forget {plan}: that town is no longer on the map
 //   ships  {plan, ships, origin, base}: ships.js shipsWork, of a town asked for with `fleet`
 //   great  {plan, k}: a chunk of its Circus and palaces
 import { townWork, GROUND_WORK } from './town-work.js';
@@ -54,6 +55,7 @@ const OPS = {
     if (!levelAt) throw new Error('no heights for the ships');
     return shipsWork(ships, { local: planLocal(origin).local, base, levelAt });
   },
+  forget: ({ plan }) => { towns.delete(plan); files.delete(plan); return true; },
   near: async ({ plan, i, eaves }) => towns.get(plan).near(i, eaves),
   great: async ({ plan, k }) => towns.get(plan).great(k),
 };

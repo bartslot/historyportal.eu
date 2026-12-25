@@ -525,7 +525,27 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     }
     leave(keep);   // after the terrain has let go of its hills
   };
-  const arrived = () => { if (!map.isMoving()) ahead = null; };   // (a change of lens in flight is a moveend too)
+  // Every town that was once flown to stayed on the graphics chip and in memory, a few hundred MB each: a class that saw them all had a
+  // page of several GB. The one on the map and the one before it stay (back and forth is quick), the others go, and are built again when asked.
+  const TOWNS_KEPT = 2, visited = [];
+  const letGo = () => {
+    const here = cityInView();
+    if (!streetTest || ended || flying || !here || map.isMoving()) return;
+    if (visited.includes(here.id)) visited.splice(visited.indexOf(here.id), 1);
+    visited.unshift(here.id);
+    if (!streets.get(here.id)?.group) { setTimeout(letGo, 3000); return; }   // first the one we are in
+    for (const [id, st] of streets) {
+      if (visited.indexOf(id) >= 0 && visited.indexOf(id) < TOWNS_KEPT) continue;
+      if (st === 'pending' || !st.group || st.people === undefined || inMind?.id === id && !visited.includes(id)) continue;   // still coming in
+      streets.delete(id);
+      st.removeGround?.();
+      scene.remove(st.group);
+      st.group.userData.dispose();
+      builders?.ask('forget', { plan: st.files.plan }).catch(() => {});
+    }
+    visited.length = Math.min(visited.length, TOWNS_KEPT);
+  };
+  const arrived = () => { if (!map.isMoving()) setTimeout(letGo, 1500); if (!map.isMoving()) ahead = null; };   // (a change of lens in flight is a moveend too)
   map.on('moveend', arrived);
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
@@ -689,8 +709,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.group.visible = false;
     st.group.userData.linked = false;
     scene.add(st.group);
-    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat), st.fleet).then((f) => { if (f) joins(f); });
-    addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { if (f) { joins(f.holder); st.people = f; } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
+    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat), st.fleet).then((f) => { if (f) joins(f); }).finally(() => setTimeout(() => { for (const m of masons) m.rest(); }, 1000));   // four of them held some hundred MB each for nothing
+    addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { st.people = f ?? null; if (f) joins(f.holder); }).catch((e) => { st.people = null; console.warn('[map-landmarks] nobody in the streets', e); });
     st.spectators = addSpectators(st.group, st.data, st.heightAt);
     st.spectators?.ready.then((h) => { if (!ended) joins(h); });
     map.triggerRepaint();
