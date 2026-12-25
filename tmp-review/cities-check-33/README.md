@@ -81,7 +81,7 @@ So about one point of the drop is the question. Another point in three towns may
 | Rome | 6 | roof tiles 20/23; stiff walkers 62/51; Colosseum arches 69/14 |
 | Venice | 6 | windows, chimneys, tiles 75/40; bridge beams tangle 48/43; water strokes 45/70 |
 
-**People are now named in ten of the 13 towns.** Close up: muddy limbs, straight legs, no gesture. Fewer figures with clearer outlines would do more than extra ones.
+**People are now named in 11 of the 13 towns.** Close up: muddy limbs, straight legs, no gesture. Fewer figures with clearer outlines would do more than extra ones.
 
 ## My own look
 
