@@ -79,7 +79,7 @@ uniform float uPutlog;    // share of putlog holes in a stone tower
 // height (vHeight is stretched on a wall that runs on down a slope, and drew stones three times too tall); hgt: about how far over
 // the wall's foot; dEnd: metres to the wall's nearer end; wk: a number
 // of the wall's own; stone: 1 on a stone wall (drawn in large parts of it, fading out into bare paper between), 0 on plaster (a few
-// runs only); full: 1 on a coloured stone ground floor (Florence, Cairo), drawn nearly all over.
+// runs only); full: 1 on a coloured stone ground floor (Florence, Cairo), drawn most of the way, with places left out.
 // Every second course goes as they crowd under 5 px, and past two such steps all of it.
 vec3 courseWork(vec3 col, vec2 q, float hgt, float dEnd, float wk, float stone, float full, float dist, vec3 pen) {
   float str = stone > 0.5 ? uCourse.w : smoothstep(0.02, 0.1, uCourse.z - wk);
@@ -100,7 +100,7 @@ vec3 courseWork(vec3 col, vec2 q, float hgt, float dEnd, float wk, float stone, 
     float run = vnoise(vec2(q.x * 0.85 / exp2(l0) + wk * 7.0, r * 7.31));
     float corner = 1.0 - smoothstep(0.0, 0.2 + (stone > 0.5 ? 2.3 : 1.3) * vnoise(vec2(r * 0.41, wk * 71.0 + (q.x > 0.0 ? 3.0 : 0.0))), dEnd);
     float foot = 1.0 - smoothstep(0.0, 0.1 + 1.3 * vnoise(vec2(q.x * 0.33, wk * 19.0)), hgt);
-    float p = stone > 0.5 ? mix(1.9 * big - 0.52 + 0.4 * max(corner, foot), 0.55 + 0.75 * big, full) : max(max(0.7 * corner, 0.66 * foot), 1.0 * smoothstep(0.7, 0.92, big));
+    float p = stone > 0.5 ? mix(1.9 * big - 0.52 + 0.4 * max(corner, foot), 0.26 + 0.95 * big, full) : max(max(0.7 * corner, 0.66 * foot), 1.0 * smoothstep(0.7, 0.92, big));
     float d = p + 0.85 * (run - 0.5);
     if (i == 0) P.x = smoothstep(0.52, 0.6, d); else P.y = smoothstep(0.55, 0.62, d);
   }

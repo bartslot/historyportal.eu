@@ -545,13 +545,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3248814,
-     33.3393002
+     44.3247059,
+     33.3397907
     ],
-    "zoom": 18.49,
-    "pitch": 78.5,
-    "bearing": 53,
-    "fov": 46
+    "zoom": 18.23,
+    "pitch": 79,
+    "bearing": 30,
+    "fov": 52
    },
    "city": "baghdad"
   },
@@ -1841,13 +1841,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2532865,
-     43.7682581
+     11.2534361,
+     43.768461
     ],
-    "zoom": 18.7,
-    "pitch": 79.8,
+    "zoom": 18.76,
+    "pitch": 80.4,
     "bearing": 27.9,
-    "fov": 44
+    "fov": 40
    },
    "city": "florence"
   },
@@ -3263,13 +3263,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3471334,
-     48.857566
+     2.3471611,
+     48.8574306
     ],
-    "zoom": 18.1,
-    "pitch": 79,
-    "bearing": 193,
-    "fov": 50
+    "zoom": 18.32,
+    "pitch": 80,
+    "bearing": 191,
+    "fov": 40
    },
    "city": "paris"
   },
@@ -3850,13 +3850,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3248814,
-     33.3393002
+     44.3247059,
+     33.3397907
     ],
-    "zoom": 18.49,
-    "pitch": 78.5,
-    "bearing": 53,
-    "fov": 46
+    "zoom": 18.23,
+    "pitch": 79,
+    "bearing": 30,
+    "fov": 52
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
    "level": 38.1
@@ -4113,13 +4113,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2532865,
-     43.7682581
+     11.2534361,
+     43.768461
     ],
-    "zoom": 18.7,
-    "pitch": 79.8,
+    "zoom": 18.76,
+    "pitch": 80.4,
     "bearing": 27.9,
-    "fov": 44
+    "fov": 40
    },
    "ships": [
     {
@@ -4148,7 +4148,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 46.9
+   "level": 52.2
   },
   {
    "id": "hormuz",
@@ -4723,13 +4723,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3471334,
-     48.857566
+     2.3471611,
+     48.8574306
     ],
-    "zoom": 18.1,
-    "pitch": 79,
-    "bearing": 193,
-    "fov": 50
+    "zoom": 18.32,
+    "pitch": 80,
+    "bearing": 191,
+    "fov": 40
    },
    "ships": [
     {
@@ -4822,7 +4822,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 36.6
+   "level": 35.9
   },
   {
    "id": "venice",

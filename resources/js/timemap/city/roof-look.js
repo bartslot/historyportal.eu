@@ -49,6 +49,14 @@ vec3 rfClay(vec3 c, vec2 id, bool slate) {
   return c;
 }
 
+// round 18 (Astra: "unpainted paper gaps"): here and there the wash was never laid: a patch of a few metres with a dried edge and
+// the sheet's white in it; above 0 inside it. By where in the world it is.
+// round 19: half the slopes were washed whole, with no patch at all (on every roof they read as weather, as melting snow)
+float rfBare() {
+  float n = vnoise(vWorld.xz * 0.36 + 5.3) * 0.74 + vnoise(vWorld.xz * 0.93 + 17.0) * 0.21 + vnoise(vWorld.xz * 3.9) * 0.05 - 0.685;
+  return n - 0.3 * step(hash(vec2(floor(fract(dot(normalize(vHint), vec3(3.7, 1.3, 5.1)) * 2.0 + 0.031) * 23.0), 8.0)), 0.5);
+}
+
 // the tiles at one scale s (1 = true size, 2 = the inker's coarser tile farther off): colour in, drawn roof out
 // m: metres along the eave and up the slope; dx, dy: its change per pixel; U: the pen's unit in pixels
 // wx: 0..1 how far a barrel roof has gone over to tiles twice the size. Round 4: the big tile is two small ones each way, their edges
@@ -125,7 +133,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float rest = smoothstep(0.42, 0.58, calm + 0.42 * (hash(id + 81.0) - 0.5));
   vec3 one = rfClay(clay, id + key * 7.0, slate);
   if (wx > 0.0) one = mix(one, rfClay(clay, id2 + key * 7.0 + 31.0, slate), wx);
-  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0) * (1.0 - 0.72 * rest)), floor(id * s), key, slate);
+  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0) * (1.0 - 0.45 * rest)), floor(id * s), key, slate);
   if (!slate) col = mix(col, mix(clay, RF_PAPER, 0.16), 0.55 * rest);
 
   // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
@@ -149,16 +157,16 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float smallJ = 1.0 - smoothstep(6.0, 15.0, wpx);               // (the joints by their own width: on a squeezed slope they carry the tiles)
   float below = q.y < 0.5 ? id.y : id.y + 1.0;                  // the line at the tile's foot, or the one at its head
   float rowN = vnoise(vec2(t.x * 0.75 + below * 17.0, below * 3.1 + key));
-  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small) - 0.30 * rest);
-  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx)) * (1.0 - 0.3 * rest);
+  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small) - 0.52 * rest);
+  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx)) * (1.0 - 0.45 * rest);
   float arc = rfLine(min(q.y, up) / gA, hwR) * keepR;
   float side2 = q.x < 0.0 ? id.x : id.x + 1.0;
   float colN = vnoise(vec2((t.y + side2 * 11.0) * 0.8, side2 * 2.7 + key));
-  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ) - 0.42 * rest);
+  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ) - 0.66 * rest);
   float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
   float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
   arc *= 1.0 - wx * oddR; joint *= 1.0 - wx * oddJ;
-  col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
+  col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * (1.0 - 0.35 * rest) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
 
   // close by, a crack across one tile in a dozen, and short strokes of the pen down the shaded side of some
   if (min(wpx, hpx) > 22.0 && wx < 0.5) {
@@ -224,7 +232,10 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
   float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
   // round 12 (Astra, twice): Paris's small flat tiles crowd more than Rome's, so there the pen rests longer, and in the shade too
-  float calm = (plain ? mix(0.62, 0.95, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.33, 0.50, restN) : smoothstep(0.36, 0.60, restN));
+  float calm = (plain ? mix(0.62, 0.95, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.42, 0.56, restN) : smoothstep(0.36, 0.60, restN));
+  // round 26 (Astra: all is drawn equally clear): the pen lifts too where the brush did, in the bare patches and a little round them;
+  // inside, one line in five or so stays, and every tile is still told by its own tone
+  calm = max(calm, 0.51 * smoothstep(-0.05, 0.01, rfBare()));   // (0.51: some tiles in there keep their pen; with none a patch is a hole)
   if (near > 0.0) {
     vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx, calm);
     if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0, calm), wx);
@@ -321,14 +332,10 @@ export const ROOF_FINISH = /* glsl */`
   if (roofOwn) {
     bool cool = roofCol.b > roofCol.r;
     col = roofCol * mix(vec3(1.0), cool ? vec3(0.88, 0.89, 0.92) : vec3(0.93, 0.86, 0.81), roofShade * unlit * (1.0 - 0.5 * airP));
-    // round 18 (Astra: "unpainted paper gaps"): here and there the wash was never laid: a patch of a few metres with a dried edge, the
-    // sheet's white in it and the pen's tiles still on it. By where in the world it is; close by only, far off it would be a speckle
-    float bareAt = vnoise(vWorld.xz * 0.36 + 5.3) * 0.74 + vnoise(vWorld.xz * 0.93 + 17.0) * 0.21 + vnoise(vWorld.xz * 3.9) * 0.05 - 0.685;
-    // round 19: half the slopes were washed whole, with no patch at all (on every roof they read as weather, as melting snow)
-    bareAt -= 0.3 * step(hash(vec2(floor(fract(dot(normalize(vHint), vec3(3.7, 1.3, 5.1)) * 2.0 + 0.031) * 23.0), 8.0)), 0.5);
+    float bareAt = rfBare();
     float bareW = max(fwidth(bareAt), 1e-4), bareSee = (1.0 - smoothstep(110.0, 230.0, dist)) * smoothstep(0.35, 0.75, dot(col, vec3(0.5, 0.35, 0.15)) * 1.4);
     col *= 1.0 - 0.10 * bareSee * smoothstep(-0.035, -0.004, bareAt) * (1.0 - smoothstep(-bareW, bareW, bareAt));
-    col = mix(col, vec3(0.985, 0.915, 0.80), 0.60 * bareSee * smoothstep(-bareW, bareW, bareAt));
+    col = mix(col, vec3(0.985, 0.915, 0.80), 0.46 * bareSee * smoothstep(-bareW, bareW, bareAt));
     col *= mix(vec3(1.0), PL_CAST, clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP));
   }
 `;

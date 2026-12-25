@@ -421,7 +421,7 @@ void main() {
     #endif
     // round 11 (Astra: every stone outlined, to the edge of the street): the pen lays stones along the kerb and in clumps, and
     // rests between them: there only the odd joint is drawn, and the wash tells the rest
-    float rest = smoothstep(0.47, 0.60, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
+    float rest = smoothstep(0.42, 0.54, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
     // round 21: and the further off, the more of the joints are left out, whole patches first: a hand draws the paving at its feet
     // (and what is left there is light: a lone dark dash that comes and goes reads as a scratch, not as a joint; Mac, check 21)
     float gone = smoothstep(26.0, 110.0, air + 60.0 * (fbm(p * 0.11 + 23.0) - 0.5));
