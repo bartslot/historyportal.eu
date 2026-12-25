@@ -152,7 +152,7 @@ def shoreside(d, off, seg):
 
 
 # wall to wall along the paving, some set back a little, the boats behind them
-for i, (seg, d, la, lb, h, tiled, yard, back) in enumerate(((1, 99, 7, 5.4, 3.1, True, 5, 0), (1, 111.5, 6.4, 5.0, 3.3, False, 4.5, 0.6), (2, 1.5, 7.2, 5.4, 3.0, True, 4.5, 0.2), (2, 14, 6.4, 5.2, 3.5, False, 5, 0.5), (2, 27, 7, 5.4, 3.1, True, 5, 0), (2, 44, 6.4, 5, 3.3, False, 4, 0.8), (2, 56, 7, 5.4, 3.0, True, 5, 0.2), (2, 74, 6.4, 5.2, 3.4, False, 5, 0))):
+for i, (seg, d, la, lb, h, tiled, yard, back) in enumerate(((2, 99, 7, 5.4, 3.1, True, 5, 0), (2, 111.5, 6.4, 5.0, 3.3, False, 4.5, 0.6), (3, 1.5, 7.2, 5.4, 3.0, True, 4.5, 0.2), (3, 14, 6.4, 5.2, 3.5, False, 5, 0.5), (3, 27, 7, 5.4, 3.1, True, 5, 0), (3, 44, 6.4, 5, 3.3, False, 4, 0.8), (3, 56, 7, 5.4, 3.0, True, 5, 0.2), (3, 74, 6.4, 5.2, 3.4, False, 5, 0))):
     x, y, b = shoreside(d, 3.9 + lb / 2 + back, seg)
     seaman(i + 1, x, y, b, la, lb, h, tiled, yard)
 C.eye(V(-279, -404), 12, 33, pitch=79.6, fov=47, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right

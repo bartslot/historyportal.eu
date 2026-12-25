@@ -280,12 +280,12 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8828209,
-     31.2105095
+     29.8828639,
+     31.2105922
     ],
-    "zoom": 19.79,
+    "zoom": 19.67,
     "pitch": 79.6,
-    "bearing": 34,
+    "bearing": 33,
     "fov": 47
    },
    "city": "alexandria"
@@ -545,10 +545,10 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3368492,
-     33.3489917
+     44.3366984,
+     33.3488965
     ],
-    "zoom": 19.18,
+    "zoom": 19.1,
     "pitch": 79.5,
     "bearing": 225.5,
     "fov": 46
@@ -3263,13 +3263,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3472872,
-     48.8579947
+     2.3471334,
+     48.857566
     ],
-    "zoom": 18.79,
+    "zoom": 18.1,
     "pitch": 79,
     "bearing": 193,
-    "fov": 52
+    "fov": 50
    },
    "city": "paris"
   },
@@ -3636,12 +3636,12 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.8828209,
-     31.2105095
+     29.8828639,
+     31.2105922
     ],
-    "zoom": 19.79,
+    "zoom": 19.67,
     "pitch": 79.6,
-    "bearing": 34,
+    "bearing": 33,
     "fov": 47
    },
    "ships": [
@@ -3801,7 +3801,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.4
+   "level": 2.5
   },
   {
    "id": "babylon",
@@ -3850,10 +3850,10 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3368492,
-     33.3489917
+     44.3366984,
+     33.3488965
     ],
-    "zoom": 19.18,
+    "zoom": 19.1,
     "pitch": 79.5,
     "bearing": 225.5,
     "fov": 46
@@ -4723,13 +4723,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3472872,
-     48.8579947
+     2.3471334,
+     48.857566
     ],
-    "zoom": 18.79,
+    "zoom": 18.1,
     "pitch": 79,
     "bearing": 193,
-    "fov": 52
+    "fov": 50
    },
    "ships": [
     {
@@ -4822,7 +4822,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 39.4
+   "level": 36.6
   },
   {
    "id": "venice",
