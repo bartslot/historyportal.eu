@@ -68,8 +68,10 @@ parts += [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win
 parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
           dict(t='box', la=40, lb=40, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
           dict(t='cyl', r=17.5, n=20, y0=25, y1=30, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
-          dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e', finial=1),
-          dict(t='box', y0=44.4, y1=46, la=3.4, lb=0.9, c='#8a6a45'), dict(t='box', a=1.4, y0=45.6, y1=47.4, la=0.9, lb=0.6, c='#8a6a45'), dict(t='box', a=-0.2, y0=46, y1=48.4, la=0.7, lb=0.7, c='#8a6a45')]
+          dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e'),
+          # the horseman on top, with his lance: the tale has him turn by himself, so he stands sideways to the road from the Kufa Gate, where one sees what he is
+          dict(t='cyl', r=1.5, n=10, y0=43.6, y1=44.6, c='#6fae7e'), dict(t='model', m='horse', a=0, b=0, y0=44.6, k=2.6, turn=90, c='#8a6a45'), dict(t='model', m='rider', a=0, b=-0.32, y0=48.43, k=2.6, turn=90, c='#8a6a45'),
+          dict(t='cyl', r=0.1, r1=0.02, n=5, a=-0.9, b=0.7, y0=46.4, y1=55, c='#8a6a45')]
 C.mark('Golden Gate palace', (0, 0), 45, parts, 42, c=BRICK, on='low')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),
       dict(t='box', a=-24, b=-46, la=36, lb=8, y0=0, y1=11), dict(t='box', a=-24, b=46, la=36, lb=8, y0=0, y1=11),

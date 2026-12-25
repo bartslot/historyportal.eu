@@ -419,7 +419,7 @@ def person(src, clips, kind):
         q.loft(back[:, :, 3:16], 'mantle', 'mantle', shut=False)
     else:
         # one great cloth over all, from the head to the feet, held shut with a hand inside it
-        q.shell(posed, b.faces[only & (up > np.interp(fore, [-1, 0.1, 0.45, 0.9], [-0.2, -0.1, 0.62, 0.9]))], 0.026, 90, 'mantle')
+        q.shell(posed, b.faces[only & (up > np.interp(fore, [-1, 0.1, 0.45, 0.9], [-0.2, -0.1, 0.56, 0.86]))], 0.026, 90, 'head')
         still = posed.copy()
         arms = b.w[:, [i for i, n in enumerate(b.names) if re.search('Arm|Hand|Shoulder', n)]].sum(1)[None, :, None]
         for c in range(len(clips)): still[c * FRAMES:(c + 1) * FRAMES] = 0.25 * posed[c * FRAMES:(c + 1) * FRAMES] + 0.75 * posed[c * FRAMES:(c + 1) * FRAMES].mean(0)
@@ -429,7 +429,12 @@ def person(src, clips, kind):
         upper = np.unique(b.faces[most('Spine', 'Spine1', 'Spine2', 'Neck', 'Hips', *side('Shoulder'), *side('Arm'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
         cloth = fall(np.concatenate([still[:, upper]], 1), [sh + 0.05, sh - 0.03, sh - 0.2, 0.62 * H, 0.45 * H, 0.27 * H, 0.14 * H, hem], 18, [0.03, 0.035, 0.05, 0.05, 0.04, 0.035, 0.035, 0.035], folds=0.06, hang=0.985)
         cloth[:, 0] = cloth[:, 0] * 0.5 + neck[:, 1] * 0.5
-        q.loft(np.concatenate([neck, cloth], 1), 'mantle')
+        # in two pieces, so that she is no pillar of one colour: what lies over the head and shoulders, and the cloth below, which
+        # falls open from the hand down over the gown
+        q.loft(np.concatenate([neck, cloth[:, :2]], 1), 'head')
+        q.loft(cloth[:, 1:4], 'mantle')
+        q.loft(cloth[:, 3:][:, :, 2:17], 'mantle', shut=False)
+        q.loft(cloth[:, 3:][:, :, [16, 17, 0, 1, 2]] * [0.97, 1, 0.97], 'tunic', shut=False)
     return q
 
 

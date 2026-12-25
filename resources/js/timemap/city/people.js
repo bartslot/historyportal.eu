@@ -331,8 +331,8 @@ void main() {
   gl_Position.z = near.z / near.w * gl_Position.w;
   vTop = vec4((worn & 496) != 0 ? dye(4, look) : dye(1, look), smoothstep(0.25, 0.55, fract(float(look) * 0.7548 + float(clip) * 0.569)));   // turban, cap, hood or veil, else the hair
   vOver = vec4(dye(3, look), dot(side, uSunDir.xz) > 0.0 ? -1.0 : 1.0);
-  vGown = vec4(wrap ? vOver.rgb : dye(2, look), body == 0 ? 0.42 : 0.08);
-  if (wrap) vTop.rgb = vOver.rgb;
+  vGown = vec4(dye(2, look), body == 0 ? 0.42 : 0.08);
+  if (wrap) vTop.rgb = dye(4, look);
   vWicker = vec4(dye(7, look), length((b.xy / b.w - a.xy / a.w) * uResolution) * 0.5);
 }`;
 const FLAT_FRAG = /* glsl */`
@@ -366,10 +366,10 @@ void main() {
   float head = length((q - vHead.xy) * vec2(1.25, 1.0)) - 0.13;
   // the trunk, from the hips to the neck whichever way they lean, and from the hips down the cloth, out over both feet
   vec2 along = up / long_, o = q - hips;
-  float t = dot(o, along) / long_, wide = (wrap ? 0.19 : mix(0.135, 0.18, smoothstep(0.15, 0.75, t))) * slim * sqrt(clamp((1.06 - t) / 0.24, 0.0, 1.0));
+  float t = dot(o, along) / long_, wide = (wrap ? mix(0.18, 0.15, t) : mix(0.135, 0.18, smoothstep(0.15, 0.75, t))) * slim * sqrt(clamp((1.06 - t) / (wrap ? 0.45 : 0.24), 0.0, 1.0));
   float trunk = max(abs(o.x * along.y - o.y * along.x) - wide, max(-t, t - 1.06) * long_);
   float k = clamp((hips.y + 0.08 - q.y) / max(hips.y + 0.08 - hem, 0.1), 0.0, 1.0), step_ = abs(vFoot.x - vFoot.z) * 0.5;
-  float skirt = max(abs(q.x - mix(hips.x, mix(hips.x, 0.5 * (vFoot.x + vFoot.z), 0.6), k)) - mix(0.15 * slim, max((hem < 0.3 ? 0.21 : 0.2) * slim, (hem < 0.3 ? 0.75 : 0.45) * step_ + 0.1), k), max(hem - q.y, q.y - hips.y - 0.08));
+  float skirt = max(abs(q.x - mix(hips.x, mix(hips.x, 0.5 * (vFoot.x + vFoot.z), 0.6), k)) - mix((wrap ? 0.18 : 0.15) * slim, max((wrap ? 0.24 : hem < 0.3 ? 0.21 : 0.2) * slim, (hem < 0.3 ? 0.75 : 0.45) * step_ + 0.1), k), max(hem - q.y, q.y - hips.y - 0.08));
   float gown = min(trunk, skirt);
   vec2 hipL = vec2(mix(hips.x, vFoot.x, 0.35), hem + 0.1), hipR = vec2(mix(hips.x, vFoot.z, 0.35), hem + 0.1);
   float legs = min(limb(q, hipL, vec2(vFoot.x, max(vFoot.y - 0.03, 0.05)), 0.055), limb(q, hipR, vec2(vFoot.z, max(vFoot.w - 0.03, 0.05)), 0.055));
@@ -397,11 +397,11 @@ void main() {
   float round_ = asin(clamp(o.x / max(t > 0.0 ? wide : 0.2, 0.05), -1.0, 1.0)) - vQ.z, from = cos(round_);
   bool over = (vWorn & 1) != 0 && from < 0.62 && q.y > vTrim.w, clothed = arms <= 0.0 || on;
   // the cloth's own pattern: a border above the hem, two stripes from the shoulders down, stripes round
-  vec3 cloth = vGown.rgb;
+  vec3 cloth = wrap && (from < 0.78 || q.y > hips.y + 0.05) ? vOver.rgb : vGown.rgb;
   float beside = abs(sin(round_)) * (t > 0.0 ? wide : 0.2);
   if (arms > 0.0 && (vLegs.w > 0.5 && vLegs.w < 1.5 && q.y < hem + 0.11 || vLegs.w > 1.5 && vLegs.w < 2.5 && beside > 0.07 && beside < 0.115) || vLegs.w > 2.5 && vLegs.w < 3.5 && fract(q.y * 6.5) > 0.62) cloth = vTrim.rgb;
   // a hood lies round the neck, a veil down over the shoulders
-  bool draped = (vWorn & 48) != 0 && clothed && t > ((vWorn & 16) != 0 ? 0.8 : ahead > 0.3 && abs(o.x) < 0.09 ? 2.0 : 0.55);
+  bool draped = (vWorn & 56) != 0 && clothed && t > (wrap ? 0.72 : (vWorn & 16) != 0 ? 0.8 : ahead > 0.3 && abs(o.x) < 0.09 ? 2.0 : 0.55);
   float face = cos(asin(clamp((q.x - vHead.x) / 0.115, -1.0, 1.0)) - vQ.z);
   vec3 col = basket <= 0.0 ? vWicker.rgb : bundle <= 0.0 || sack <= 0.0 ? vOver.rgb : hands <= 0.0 ? vSkin.rgb : draped ? vTop.rgb : arms <= 0.0 ? cloth
     : head <= 0.0 ? (q.y < vHead.y + 0.045 && face > 0.3 ? vSkin.rgb : vTop.rgb) : on ? (over ? vOver.rgb : cloth) : cape <= 0.0 ? vOver.rgb : q.y < 0.1 ? vWicker.rgb : vLegs.rgb;
@@ -466,23 +466,47 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
     return { b: b ?? [], deck: !!h, pts, far, length: far[pts.length], y: h ? h.map((c) => footOf(on) + c / 100) : pts.map(([x, z]) => groundAt(x, z)), n, v, f, carry };
   });
   const people = [];
-  const last = [];           // the looks of the five before
-  // the same garment in the same colour, or a second one with a basket on the head: twins, whatever else they wear
-  const cloth = (l) => l.colours[l.body === 'wrap' ? 3 : 2], alike = (a, b) => (a.basket && b.basket) || cloth(a) === cloth(b);
-  /** A person's own: their dress, never that of the one beside them; how tall, how broad; now and then a child. `carries`: one with a basket. */
-  const own = (child = 0, carries = false) => {
-    let look = Math.floor(rnd() * dressed);
-    const small = rnd() < child, fits = (l) => !last.some((o) => alike(looks[o], looks[l])) && !(small && looks[l].grown) && (!carries || looks[l].basket);
-    for (let k = 0; k < dressed && !fits(look); k++) look = (look + 1) % dressed;
-    if (carries && !looks[look].basket) look = Math.max(0, looks.findIndex((l, k) => l.basket && k !== last.at(-1)));      // the one before had one too
+  // who is like whom: the same body in nearly the same cloth is a twin, whatever else they wear, and a second basket on the head beside a first
+  const rgb = looks.map((l) => l.colours.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255)));
+  const near = (a, b, k) => Math.max(0, 1 - 4 * Math.hypot(...rgb[a][k].map((v, j) => v - rgb[b][k][j])));
+  const COVER = { wrap: [[3, 1], [4, 0.4]] }, PLAIN = [[2, 1], [4, 0.3], [5, 0.15]];
+  const like = new Map();
+  const alike = (a, b) => {
+    const key = a < b ? a * 4096 + b : b * 4096 + a;
+    let n = like.get(key);
+    if (n === undefined) {
+      const A = looks[a], B = looks[b], same = A.body === B.body;
+      n = (a === b ? 3 : 0) + (A.basket && B.basket ? 2 : 0) + (same ? 1 : 0.5) * (COVER[A.body] ?? PLAIN).reduce((s, [k, w]) => s + w * near(a, b, k), 0) + (same && A.worn === B.worn ? 0.3 : 0) - (A.pattern !== B.pattern ? 0.2 : 0);
+      like.set(key, n);
+    }
+    return n;
+  };
+  const last = [], used = new Uint16Array(looks.length), about = new Map();      // the looks of the five before, how often each is worn, who stands in which square of 12 m
+  const TRIES = 10;
+  /** A person's own: of ten looks the one least like the people round about, and least worn so far; how tall, how broad; now and then a child. `carries`: one with a basket. */
+  const own = (x, z, child = 0, carries = false) => {
+    const small = rnd() < child, i = Math.floor(x / 12), j = Math.floor(z / 12), beside = [];
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const l of about.get(`${a},${b}`) ?? []) beside.push(l);
+    let look = -1, best = Infinity;
+    for (let k = 0, n = 0; n < TRIES && k < 8 * TRIES; k++) {
+      const l = Math.floor(rnd() * dressed);
+      if (l === last.at(-1) || (small && looks[l].grown) || (carries && !looks[l].basket)) continue;
+      n++;
+      const s = last.reduce((t, o) => t + alike(o, l), 0) + beside.reduce((t, o) => t + alike(o, l), 0) + 0.7 * used[l];
+      if (s < best) { best = s; look = l; }
+    }
+    if (look < 0) look = Math.max(0, looks.findIndex((l, k) => (!carries || l.basket) && !(small && l.grown) && !l.kind && k !== last.at(-1)));
     last.push(look); if (last.length > 5) last.shift();
+    used[look]++;
+    const square = `${i},${j}`;
+    if (about.has(square)) about.get(square).push(look); else about.set(square, [look]);
     return { look, size: small ? 0.6 + 0.2 * rnd() : 0.88 + 0.12 * (rnd() + rnd()), broad: small ? 0 : 0.36 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
   };
   // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
-  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) });
+  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(...r.pts[0], i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) });
   const s = walks.stands, who = new Map();
   for (let i = 0; i < (walks.who?.length ?? 0); i += 2) who.set(walks.who[i], walks.who[i + 1]);      // walks.py: 1 a child, 2 one who carries
-  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
+  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(s[i] / 10, s[i + 1] / 10, who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
   // under one great cloth nobody is seen to stoop: it became a low white stump. She waits instead
   for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right

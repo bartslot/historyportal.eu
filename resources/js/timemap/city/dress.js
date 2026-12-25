@@ -3,6 +3,7 @@
 //   body    short (a man in a tunic to the knee) | robe (a man, to the ankle) | gown (a woman) | wrap (a woman under one great cloth)
 //   share   how many of a hundred
 //   wear    what is put on besides, each with its chance: hair longhair beard turban cap tallcap hood veil mantle, and a basket on the head
+//   wrap    the mantle is the great cloth, head what lies over head and shoulders (none: the same cloth), tunic the gown where it falls open
 //   pattern woven or sewn into the tunic, each with its chance (PATTERNS), in one of the colours of `trim`
 //   tunic, mantle, head, legs, belt, shoes   the washes to choose from; belt 'none': the cloth hangs loose; legs 'bare'
 const UNDYED = ['#f3ead6', '#ece0c6', '#e6d6b8'];
@@ -29,7 +30,7 @@ export const DRESS = {
     { body: 'robe', share: 10, wear: { turban: 1, beard: 0.9, mantle: 0.6 }, tunic: WHITE, head: WHITE, mantle: ['#5f7d6e', '#a4574b', '#d9b566'] },
     { body: 'short', share: 24, wear: { basket: 0.1, hair: 1, beard: 0.5, cap: 0.25 }, tunic: [...UNDYED, ...EARTH], legs: ['bare', '#e6d6b8'], head: ['#c9a57c', '#b9584c'] },
     { body: 'gown', share: 20, wear: { veil: 1 }, tunic: ['#b9584c', '#5f8f8a', '#d6a94f', '#7f8fb0', '#f3ecdc'], head: ['#fbf8f0', '#e7cfa0', '#8fa9b8'], pattern: { hem: 0.35, rings: 0.12 }, trim: ['#d6a94f', '#f3ecdc'] },
-    { body: 'wrap', share: 12, mantle: [...WHITE, '#d8c7a6'], pattern: { stripes: 0.1 }, trim: ['#b98e66', '#8fa9b8'] },
+    { body: 'wrap', share: 12, tunic: ['#b9584c', '#5f8f8a', '#d6a94f', '#7f8fb0'], mantle: [...WHITE, '#d8c7a6'], pattern: { stripes: 0.1 }, trim: ['#b98e66', '#8fa9b8'] },
   ] },
   paris: { skin: ['#f0c8aa', '#e8bb9a', '#dfae8c'], people: [
     { body: 'short', share: 42, wear: { basket: 0.05, hood: 0.6, hair: 1, cap: 0.2, beard: 0.25 }, tunic: ['#8a5f4a', '#5f7f99', '#7f8f5c', '#b05a4a', '#c9a57c', '#8d8478'], head: ['#a4473f', '#4f6f8a', '#6f7a4c', '#7a6a5c'], legs: ['#6a6259', '#a4473f', '#4f6f8a', '#8c7a50'] },
@@ -44,7 +45,7 @@ export const DRESS = {
   cairo: { skin: ['#d9a47c', '#c78d64', '#ad7650', '#8f5f42'], people: [
     { body: 'robe', share: 52, wear: { basket: 0.04, turban: 0.92, cap: 0.08, beard: 0.85, mantle: 0.25 }, tunic: [...WHITE, '#7f9fb5', '#c9a57c', '#a9b48a', '#d9b27c'], head: WHITE, mantle: ['#6f5a48', '#5f7f99', '#e6d6b8'], pattern: { stripes: 0.2, hem: 0.12 }, trim: ['#5f7f99', '#8c5a44', '#d9b27c', '#6f5a48'] },
     { body: 'short', share: 20, wear: { basket: 0.2, turban: 0.55, cap: 0.45, beard: 0.5 }, tunic: [...UNDYED, '#8fa9b8', '#b98e66'], head: UNDYED, legs: ['#f3ead6', 'bare'], pattern: { stripes: 0.2 }, trim: ['#5f7f99', '#b98e66'] },
-    { body: 'wrap', share: 28, mantle: ['#f3ecdc', '#e3d3b4', '#7f9fb5', '#4f6278', '#5a5560', '#d8c7a6', '#a9846a', '#f1e6d0'], pattern: { stripes: 0.25 }, trim: ['#5f7f99', '#4a5a74', '#f3ecdc'] },
+    { body: 'wrap', share: 28, tunic: ['#c98a6a', '#a4574b', '#d9b27c', '#7f9fb5', '#a9b48a', '#f1e6d0'], head: [null, '#fbf8f0', null, '#e7cfa0', '#f3ecdc'], mantle: ['#f3ecdc', '#e3d3b4', '#7f9fb5', '#c9a57c', '#6f7f8c', '#d8c7a6', '#a9846a', '#f1e6d0', '#a9b48a'], pattern: { stripes: 0.25 }, trim: ['#5f7f99', '#4a5a74', '#f3ecdc'] },
   ] },
   carthage: { skin: ['#dba47c', '#cc9269', '#b57d56'], people: [
     { body: 'robe', share: 38, wear: { hair: 1, beard: 0.8, tallcap: 0.18, cap: 0.4 }, tunic: [...WHITE, '#c96f55', '#a85a6c', '#e3c48e'], head: ['#a85a6c', '#f3ead6', '#c98a5c'], belt: 'none', pattern: { hem: 0.45 }, trim: ['#8d4a6c', '#c96f55', '#d6a94f'] },
@@ -54,7 +55,7 @@ export const DRESS = {
   baghdad: { skin: ['#dba47c', '#c98f66', '#b37a54', '#8f5f42'], people: [
     { body: 'robe', share: 48, wear: { turban: 0.6, tallcap: 0.4, beard: 0.95, mantle: 0.4 }, tunic: [...WHITE, '#c9a57c', '#a9b48a', '#b9695a', '#8fa9b8'], head: [...WHITE, '#4a4540'], mantle: ['#4a4540', '#8c5a44', '#5f7d86'], pattern: { stripes: 0.2, hem: 0.15 }, trim: ['#8c5a44', '#5f7d86', '#d9b27c'] },
     { body: 'short', share: 24, wear: { basket: 0.18, turban: 0.5, cap: 0.5, beard: 0.7 }, tunic: [...UNDYED, ...EARTH], head: UNDYED, legs: ['bare', '#e6d6b8'], pattern: { stripes: 0.15 }, trim: ['#8c5a44', '#5f7d86'] },
-    { body: 'wrap', share: 28, mantle: ['#f3ecdc', '#6f6a76', '#7f8fa0', '#d8c7a6', '#8a5f5a'], pattern: { stripes: 0.2 }, trim: ['#f3ecdc', '#5f6f84'] },
+    { body: 'wrap', share: 28, tunic: ['#b9695a', '#d9b27c', '#8fa9b8', '#a9b48a', '#f3ead6'], head: [null, '#fbf8f0', null, '#e7cfa0'], mantle: ['#f3ecdc', '#6f6a76', '#7f8fa0', '#d8c7a6', '#8a5f5a', '#b98e66', '#8f9a78'], pattern: { stripes: 0.2 }, trim: ['#f3ecdc', '#5f6f84'] },
   ] },
   babylon: { skin: ['#d9a47c', '#c78d64', '#ad7650'], people: [
     { body: 'robe', share: 40, wear: { longhair: 1, beard: 1, cap: 0.7, mantle: 0.6 }, tunic: ['#f3ead6', '#b9584c', '#d6a052', '#6f8fa8', '#e6d6b8'], head: ['#c96f55', '#f3ead6', '#c9a057'], mantle: WHITE, pattern: { hem: 0.55, rings: 0.2 }, trim: ['#b9584c', '#d6a052', '#4f6f8a'] },
@@ -64,7 +65,7 @@ export const DRESS = {
   isfahan: { skin: ['#e2b28c', '#d49e76', '#bf875f'], people: [
     { body: 'short', share: 56, wear: { basket: 0.07, turban: 0.9, cap: 0.1, beard: 0.55, mantle: 0.12 }, tunic: ['#c96f55', '#6f9f96', '#d9b255', '#8a9ac0', '#c98aa0', '#e9dcc0', '#94a86a'], head: ['#fbf8f0', '#fbf8f0', '#e7d3ae', '#d9b8a0', '#b9c8b0'], legs: ['#a4473f', '#5f7d6e', '#d6b25c', '#7a5a78'], belt: ['#d9a03c', '#b0503f', '#4f8a8c', '#f1e6d0'], mantle: ['#8c4f46', '#5f7d6e'], pattern: { hem: 0.2, stripes: 0.12 }, trim: ['#d6b25c', '#f1e6d0', '#7a4a48'] },
     { body: 'robe', share: 14, wear: { turban: 1, beard: 1, mantle: 0.7 }, tunic: WHITE, head: WHITE, mantle: ['#8a6a4c', '#6f7f8c', '#7a4a48'] },
-    { body: 'wrap', share: 30, mantle: WHITE },
+    { body: 'wrap', share: 30, tunic: ['#c96f55', '#6f9f96', '#d9b255', '#8a9ac0', '#c98aa0', '#94a86a'], mantle: WHITE },
   ] },
   venice: { skin: ['#efc6a6', '#e4b592', '#d6a27c'], people: [
     { body: 'robe', share: 18, wear: { cap: 1, hair: 1 }, tunic: ['#46424a', '#b0353a', '#8c3038', '#5a5f8c', '#7a4a6a', '#a8763c', '#5f6f5a'], head: ['#2f2d32', '#8c3038', '#a4302e'], belt: 'none' },
@@ -79,7 +80,7 @@ export const DRESS = {
   hormuz: { skin: ['#d49e76', '#bd845c', '#9c6a48', '#7c5038'], people: [
     { body: 'robe', share: 54, wear: { turban: 0.9, cap: 0.1, beard: 0.85 }, tunic: [...WHITE, ...WHITE, '#f1e2c0'], head: [...WHITE, '#e7cfa0', '#c98a7a'], belt: ['#b0403a', '#c9762f', '#4f7a8c', '#7a4a6c', '#d6a03c'], pattern: { stripes: 0.12, hem: 0.1 }, trim: ['#c98a7a', '#7f9fb5', '#d6a03c'] },
     { body: 'short', share: 22, wear: { basket: 0.2, turban: 0.6, cap: 0.4, beard: 0.4 }, tunic: [...UNDYED, '#8fa9b8'], head: UNDYED, legs: ['bare', '#f3ead6'], belt: ['#b0403a', '#4f7a8c'], pattern: { stripes: 0.25 }, trim: ['#b0403a', '#4f7a8c'] },
-    { body: 'wrap', share: 24, mantle: [...WHITE, '#7f9fb5', '#4f5f7a'], pattern: { stripes: 0.2 }, trim: ['#b0403a', '#f3ecdc'] },
+    { body: 'wrap', share: 24, tunic: ['#b0403a', '#c9762f', '#4f7a8c', '#d6a03c', '#7a4a6c'], head: [null, '#fbf8f0', null, '#e7cfa0'], mantle: ['#fbf8f0', '#c98a7a', '#f3ecdc', '#7f9fb5', '#d8b878', '#f6f0e2', '#a9846a', '#8f9a88'], pattern: { stripes: 0.2 }, trim: ['#b0403a', '#f3ecdc'] },
   ] },
 };
 
@@ -99,7 +100,18 @@ const HAIR = ['#33261f', '#46342a', '#5a4334', '#2c2320', '#8d8680'];
 export function looksOf(city, rnd, count, parts, slots) {
   const town = DRESS[city];
   if (!town) return [];
-  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  // every wash of a list has its turn, in an order of chance, before one comes back; and no two went through the same bath of dye
+  const turns = new Map(), c = [0, 0, 0];
+  const pick = (list) => {
+    let left = turns.get(list);
+    if (!left?.length) { left = list.map((v) => [rnd(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); turns.set(list, left); }
+    return left.pop();
+  };
+  const bath = (hex) => {
+    const n = parseInt(hex.slice(1), 16), light = 1 + 0.14 * (rnd() - 0.55), warm = 0.06 * (rnd() - 0.5);
+    c[0] = ((n >> 16) & 255) * light * (1 + warm); c[1] = ((n >> 8) & 255) * light; c[2] = (n & 255) * light * (1 - warm);
+    return `#${c.map((v) => Math.min(255, Math.round(v)).toString(16).padStart(2, '0')).join('')}`;
+  };
   const all = town.people.reduce((s, p) => s + p.share, 0);
   return Array.from({ length: count }, (_, i) => {
     let at = ((i + 0.5) / count) * all, p = town.people[0];
@@ -115,9 +127,9 @@ export function looksOf(city, rnd, count, parts, slots) {
     if (on.has('basket')) on.delete('mantle');       // its dye is for what lies in the basket
     // nobody goes with a bald crown because no chance fell: a man has his hair, a woman hers
     if (p.body !== 'wrap' && !['hair', 'longhair', 'turban', 'hood', 'veil'].some((h) => on.has(h))) on.add(p.body === 'gown' ? 'longhair' : 'hair');
-    const skin = pick(town.skin), tunic = pick(p.tunic ?? p.mantle), legs = pick(p.legs ?? ['bare']);
+    const skin = pick(town.skin), tunic = bath(pick(p.tunic ?? p.mantle)), mantle = p.mantle ? bath(pick(p.mantle)) : tunic, legs = pick(p.legs ?? ['bare']);
     const dye = {
-      skin, tunic, hair: pick(p.hair ?? HAIR), mantle: pick(p.mantle ?? [tunic]), head: pick(p.head ?? UNDYED),
+      skin, tunic, hair: pick(p.hair ?? HAIR), mantle, head: (p.head || p.body !== 'wrap' ? pick(p.head ?? UNDYED) : null) ?? mantle,
       legs: legs === 'bare' ? skin : legs, belt: p.belt === 'none' ? tunic : pick(p.belt ?? LEATHER), shoes: pick(LEATHER),
     };
     if (on.has('basket')) dye.mantle = pick(BUNDLE);

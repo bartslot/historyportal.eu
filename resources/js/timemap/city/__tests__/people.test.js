@@ -95,6 +95,12 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
     const people = peopleOf(walks, looksOf(id, seeded(7), 96, index.parts, index.slots), seeded(3), undefined, undefined, index.walks);
     people.forEach((p, i) => { if (i) expect(p.look).not.toBe(people[i - 1].look); expect(p.clip).toBeLessThan(index.clips); });
   });
+  it('has hardly anybody who looks like the one beside them', () => {
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks).filter((p) => !p.round);
+    let twins = 0, pairs = 0;
+    people.forEach((p, i) => { for (const o of people.slice(0, i)) if (Math.hypot(p.x - o.x, p.z - o.z) < 8) { pairs++; if (p.look === o.look) twins++; } });
+    expect(twins / Math.max(1, pairs)).toBeLessThan(0.005);
+  });
   it('has people who go round their walks without a jump', () => {
     const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks);
     expect(people.length).toBeGreaterThan(300);
