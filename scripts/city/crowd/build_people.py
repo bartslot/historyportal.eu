@@ -21,6 +21,8 @@ CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s
 # three ways to walk, then ten to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up (walks.py
 # gives these six), and four that people.js puts in their stead now and then: a hand at the brow, pointing, holding something out, busy hands
 WALKS, STANDS = ['35_01', '08_01', '07_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01', '13_09', '15_08', '79_14', '62_08']
+UP = np.radians(4)
+BOWED = [0.2, 0.2, 0.2, 0.35, 0.2, 0.8, 0.2, 0.2, 0.4, 0.4]      # how much of a bent head is left (looking_up): only who stoops looks down
 CALM = [0.55, 0.55, 0.55, 0.55, 1, 1, 0.9, 0.8, 1, 1]      # how much of the arms' gestures is left
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
@@ -290,6 +292,22 @@ def smooth_round(x, k=1):
     return x
 
 
+def aslant(rings, share=0.2):
+    """Long cloth out to one side towards its hem, over the leg that stands free, another way in every clip: hung straight down on
+    both sides it was a post."""
+    F, K, N, _ = rings.shape
+    a = np.arange(N) / N * 2 * np.pi
+    out = rings.copy()
+    for f in range(F):
+        c = f // FRAMES
+        if c < len(WALKS): continue
+        side = (1 if c % 2 else -1) * (1.15 + 0.35 * np.sin(2.4 * c))
+        wide = 1 + share * np.linspace(0, 1, K)[:, None] ** 1.3 * np.maximum(0, np.cos(a - side)) ** 1.5
+        middle = rings[f].mean(1, keepdims=True)
+        out[f][:, :, [0, 2]] = (middle + (rings[f] - middle) * wide[:, :, None])[:, :, [0, 2]]
+    return out
+
+
 def fall(points, levels, N, pad, folds=0.0, hang=0.97):
     """Cloth let fall round the points (frames x n x 3) from the first level down: never narrower than what it hangs from."""
     F = len(points)
@@ -320,6 +338,20 @@ def calmer(poses, share):
     return out
 
 
+def looking_up(poses, share):
+    """The same movement with the face up: a head bent further than 4 degrees keeps `share` of what is over, the neck goes along.
+    Seen from above, as the class sees them, somebody who looks down has no face."""
+    out = [dict(p) for p in poses]
+    for p in out:
+        for n in ('Neck1', 'Head'):
+            f = p[n] @ np.array([0, 0, 1.0])
+            down = np.arcsin(np.clip(-f[1], -1, 1))
+            if down <= UP or np.hypot(f[0], f[2]) < 0.05: continue
+            to, flat = UP + share * (down - UP), f[[0, 2]] / np.hypot(f[0], f[2])
+            p[n] = turn_to(f, np.array([flat[0] * np.cos(to), -np.sin(to), flat[1] * np.cos(to)])) @ p[n]
+    return out
+
+
 def shorter(poses, share):
     """The same walk with smaller steps, as one takes in a long robe."""
     out = [dict(p) for p in poses]
@@ -332,7 +364,7 @@ def shorter(poses, share):
 def person(src, clips, kind):
     sex, height = kind['sex'], kind['height']
     b = Body(src, sex, height)
-    got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else calmer(poses, CALM[c - len(WALKS)]), rest) for c, (poses, rest, _, _) in enumerate(clips)]
+    got = [b.pose(looking_up(shorter(poses, kind['step']), 0.2) if c < len(WALKS) else looking_up(calmer(poses, CALM[c - len(WALKS)]), BOWED[c - len(WALKS)]), rest) for c, (poses, rest, _, _) in enumerate(clips)]
     posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
     q.joints = np.concatenate([g[2] for g in got])
@@ -359,6 +391,7 @@ def person(src, clips, kind):
         n = 5 if kind['clothes'] == 'long' else 4
         levels = [belt + 0.015, belt - 0.02] + list(np.linspace(belt - 0.12, hem, n))
         skirt = fall(posed[:, trunk], levels, 16, [0.022, 0.02] + [0.03] * n, folds=0.07, hang=1.0 if sex == 'female' else 0.985)
+        if kind['clothes'] == 'long': skirt = aslant(skirt, 0.32)
         q.loft(skirt, 'tunic')
         q.loft(fall(posed[:, trunk], [belt + 0.022, belt - 0.022], 12, 0.03, hang=0), 'belt')
     # ---- on the head: the head's own skin a little wider, or a round of cloth wound about it
@@ -431,6 +464,7 @@ def person(src, clips, kind):
         upper = np.unique(b.faces[most('Spine', 'Spine1', 'Spine2', 'Neck', 'Hips', *side('Shoulder'), *side('Arm'), *side('ForeArm'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
         # over both bent arms, whose elbows push it out, and from there down it falls in again
         cloth = fall(still[:, upper], [sh + 0.05, sh - 0.03, sh - 0.2, 0.62 * H, 0.45 * H, 0.27 * H, 0.1 * H], 18, [0.03, 0.03, 0.03, 0.03, 0.035, 0.035, 0.035], folds=0.11, hang=[0, 0.97, 0.97, 0.9, 0.8, 0.95, 1.0])
+        cloth = aslant(cloth, 0.3)
         cloth[:, 0] = cloth[:, 0] * 0.5 + neck[:, 1] * 0.5
         # in pieces, so that she is no pillar of one colour: what lies over the head and shoulders; the cloth below, which falls open
         # aslant from the hand down; and the gown in the opening and under the hem, with the feet
@@ -499,7 +533,7 @@ def main():
         q = person(src, clips, kind)
         pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
         part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
-        far = simpler(pos[0], tri, part, slot)
+        far = simpler(pos[0], tri, part, slot, whole=[PARTS.index('belt')])      # half a belt was two red specks
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
