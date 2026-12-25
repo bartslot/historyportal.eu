@@ -1630,6 +1630,7 @@
         photo: @js(\App\Support\UiIcon::svg('layer-picture', ['class' => 'h-4 w-4'])),
         solid: @js(\App\Support\UiIcon::svg('layer-solid', ['class' => 'h-4 w-4'])),
         map: @js(\App\Support\UiIcon::svg('layer-map', ['class' => 'h-4 w-4'])),
+        pin: @js(\App\Support\UiIcon::svg('pin', ['class' => 'h-4 w-4'])),   // a focus city on a map block
         person: @js(\App\Support\UiIcon::svg('layer-person', ['class' => 'h-4 w-4'])),
         cloud: @js(\App\Support\UiIcon::svg('layer-sky', ['class' => 'h-4 w-4'])),
         vfx: @js(\App\Support\UiIcon::svg('layer-effect', ['class' => 'h-4 w-4'])),
