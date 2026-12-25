@@ -24,6 +24,28 @@ export function geometryFrom(d) {
   return g;
 }
 
+/** Lists longer than this are posted in pieces: a message is unpacked in one go, and Paris's 3700 plots stopped the picture for a twentieth
+ *  of a second (what is in arrays of numbers is handed over, and costs nothing). */
+const PIECE = 300;
+const LONG = [['lots'], ['far', 'blocks']];
+/** @returns {{rest: object, pieces: Array<{at: number, items: Array}>}} a town's arrays with its long lists taken out, and those in pieces */
+export function inPieces(made) {
+  const pieces = [];
+  let rest = made;
+  LONG.forEach(([k, deeper], at) => {
+    const list = deeper ? rest?.[k]?.[deeper] : rest?.[k];
+    if (!Array.isArray(list) || list.length <= PIECE) return;
+    for (let i = 0; i < list.length; i += PIECE) pieces.push({ at, items: list.slice(i, i + PIECE) });
+    rest = { ...rest, [k]: deeper ? { ...rest[k], [deeper]: [] } : [] };
+  });
+  return { rest, pieces };
+}
+/** And together again. */
+export function fromPieces(rest, pieces) {
+  for (const { at, items } of pieces) { const [k, deeper] = LONG[at], list = deeper ? rest[k][deeper] : rest[k]; for (const x of items) list.push(x); }
+  return rest;
+}
+
 /** Every buffer in a value, once: what postMessage may hand over instead of copy. */
 export function buffersIn(value, out = new Set()) {
   if (ArrayBuffer.isView(value)) out.add(value.buffer);

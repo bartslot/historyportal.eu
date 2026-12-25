@@ -430,6 +430,12 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
   return r.value;
 }
 
+/** A scene's own metres round its origin (x east, z south). */
+export function planLocal([lng0, lat0]) {
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
+  return { kx, ky, local: ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky] };
+}
+
 /**
  * Step 15 (Bart 12-21: "theres a big lag when zooming in", "can you please make it smooth when zooming in?"): the same
  * build in small steps. It yields after each piece of work (a house, a tile, a district of the roofs beyond the plan;
@@ -440,9 +446,7 @@ export function buildStreetScene(data, groundAt = () => 0, opts = {}) {
  */
 export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const [lng0, lat0] = data.origin;
-  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
-  const ky = 110574;
-  const local = ([lng, lat]) => [(lng - lng0) * kx, -(lat - lat0) * ky];
+  const { kx, ky, local } = planLocal(data.origin);
   const base = groundAt(lng0, lat0);
   // another town than Rome: its houses come from its style profile (styles.js), its monuments are lists of parts in the plan
   const style = styleOf(data.style);
@@ -855,6 +859,18 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // round 6: which sides of each house the eye may see (house-sides.js), a bit a group; the timbers' distance is one bit more
   const sides = new Uint32Array(lots.length), wasSides = new Uint32Array(lots.length);
   let culled = false;
+  /** Only the first n values of an attribute go to the graphics chip again. */
+  const renew = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; };
+  let corners = new Uint32Array(0);   // room to list a tile's corners in
+  const roomFor = () => { const most = Math.max(0, ...[...tiles, ...backTiles].map((t) => t.geometry.userData.starts?.[t.geometry.userData.ids.length] ?? 0), ...ringTiles.map((t) => t.geometry.userData.triangles * 3)); if (corners.length < most) corners = new Uint32Array(most); };
+  /** The first n of those are what this mesh draws; its own list has room for half as many again, at most for all. */
+  const listed = (g, n, most) => {
+    if (!g.index || g.index.array.length < n) g.setIndex(new THREE.BufferAttribute(new Uint32Array(Math.min(most, Math.ceil(n * 1.5))), 1));
+    g.index.array.set(corners.subarray(0, n));
+    renew(g.index, n);
+    g.setDrawRange(0, n);
+    g.userData.shown = n / 3;
+  };
   const houseCull = (view) => {
     houseView.eye = view?.eye ?? null;
     houseView.forward = view?.forward ?? null;
@@ -870,7 +886,16 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       sides[i] = (seenSides(dx, dz, lots[i].r + HOUSE_STEP + 2) | (Math.hypot(dx, dz) < FINE_M ? 1 << 30 : 0)) >>> 0;
     }
     const first = !culled;
+    // all of it, and never asked for less: as the meshes came, in their own order. Listed corner by corner Paris took 14 MB more, and all
+    // its pen lines a second time, in the very frame the town first showed
+    if (first && !view) {
+      for (const t of [...tiles, ...backTiles]) if (t.geometry.userData.ids) t.geometry.userData.shown = t.geometry.userData.starts[t.geometry.userData.ids.length] / 3;
+      for (const t of ringTiles) t.geometry.userData.shown = t.geometry.userData.triangles;
+      farInk.shown = farInk.total;
+      return;
+    }
     culled = true;
+    roomFor();
     let any = first;
     for (const t of [...tiles, ...backTiles]) {
       const g = t.geometry, { ids, starts, ends } = g.userData;
@@ -878,32 +903,22 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!first && g.index && !ids.some((i) => shown[i] !== was[i] || (shown[i] && sides[i] !== wasSides[i]))) continue;
       any = true;
       if (!first && g.index && !ids.some((i) => !shown[i] !== !was[i] || (shown[i] && sides[i] !== wasSides[i]))) continue;   // only the pen's lines changed
-      let idx = g.index;
-      if (!idx) {
-        idx = new THREE.BufferAttribute(new Uint32Array(starts[ids.length]), 1);
-        g.setIndex(idx);
-      }
-      const a = idx.array;
+      const a = corners;
       let n = 0;
       for (let k = 0; k < ids.length; k++) {
         if (!shown[ids[k]]) continue;
         const bits = sides[ids[k]], fine = bits >>> 30 & 1;
         for (let j = 0, v = starts[k]; j < GROUPS; j++) { const e = ends[k * GROUPS + j]; if (groupSeen(bits, j, fine)) for (; v < e; v++) a[n++] = v; v = e; }
       }
-      g.setDrawRange(0, n);
-      g.userData.shown = n / 3;
-      idx.needsUpdate = true;
+      listed(g, n, starts[ids.length]);
     }
     // round 4: the blocks beyond the plan too
     for (const t of ringTiles) {
       const g = t.geometry, list = g.userData.blocks;
-      if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.userData.triangles * 3), 1));
-      const a = g.index.array;
+      const a = corners;
       let n = 0, v = 0;
       for (const b of list) { const end = v + b.triangles * 3; if (inView(b, view)) for (; v < end; v++) a[n++] = v; v = end; }
-      g.setDrawRange(0, n);
-      g.userData.shown = n / 3;
-      g.index.needsUpdate = true;
+      listed(g, n, g.userData.triangles * 3);
     }
     if (farInk.mesh && any) {
       const g = farInk.mesh.geometry, src = farInk.all, hid = farInk.hids, ways = farInk.ways;
@@ -916,8 +931,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         hdst[n++] = hid[e];
       }
       g.instanceCount = n;
-      buf.needsUpdate = true;
-      g.getAttribute('aHid').needsUpdate = true;
+      renew(buf, n * 7);
+      renew(g.getAttribute('aHid'), n);
       farInk.shown = n;
     }
   };

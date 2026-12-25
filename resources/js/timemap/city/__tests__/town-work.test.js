@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildStreetScene } from '../street-scene.js';
 import { townWork, GROUND_WORK } from '../town-work.js';
-import { buffersIn, joinShares } from '../town-data.js';
+import { buffersIn, fromPieces, inPieces, joinShares } from '../town-data.js';
 import { heightSampler, townHeights, lat2y, lon2x } from '../dem-heights.js';
 import { askShares, askTown, crew, masonsFor, nearFrom, sharesFor } from '../crew.js';
 import { planField, keepField } from '../plan-field.js';
@@ -160,7 +160,31 @@ describe('asking the worker', () => {
   });
 });
 
+describe('long lists in pieces', () => {
+  const town = (n) => ({ lots: Array.from({ length: n }, (_, i) => ({ i })), far: { blocks: Array.from({ length: 2 * n }, (_, i) => i), tiles: ['t'] }, tiles: [], inked: [] });
+  it('come out as they went in, and a short list or a share without any stays whole', () => {
+    const big = town(700), { rest, pieces } = inPieces(big);
+    expect([rest.lots.length, rest.far.blocks.length, pieces.length]).toEqual([0, 0, 3 + 5]);
+    expect(big.lots.length).toBe(700);   // the worker still builds houses from its own
+    expect(fromPieces(structuredClone(rest), structuredClone(pieces))).toEqual(town(700));
+    expect(inPieces(town(20)).pieces).toEqual([]);
+    expect(inPieces({ tiles: [] })).toEqual({ rest: { tiles: [] }, pieces: [] });
+  });
+  it('and the page puts them together before it answers', async () => {
+    const { rest, pieces } = inPieces(town(700)), w = { terminate() {}, postMessage: ({ id }) => queueMicrotask(() => { for (const piece of pieces) w.onmessage({ data: { id, piece } }); w.onmessage({ data: { id, result: rest } }); }) };
+    expect(await crew({ make: () => w }).ask('town')).toEqual(town(700));
+  });
+});
+
 describe('the heights go ahead of the town', () => {
+  it('to one worker, who hands them on: the others are told how many to wait for', async () => {
+    const hand = () => ({ works: () => true, asked: [], ask(op, given) { this.asked.push([op, given.tiles?.length ?? given.ports?.length ?? given.count]); return Promise.resolve({ tiles: [], inked: [], shrubs: [] }); } });
+    const [a, b, c] = [hand(), hand(), hand()], tiles = new Map(Array.from({ length: 8 }, (_, i) => [`${i}/0`, {}]));
+    await askShares(a, [b, c], { plan: 'p' }, [{ zoom: 14, tiles }], (f) => queueMicrotask(f));
+    expect(a.asked).toEqual([['mates', 2], ['heights', 6], ['heights', 2], ['town', undefined]]);
+    expect(b.asked).toEqual([['listen', undefined], ['town', 8]]);
+    expect(c.asked).toEqual(b.asked);
+  });
   it('in small lots, every zoom in its order, an empty one too', async () => {
     const seen = [], hands = { ask: vi.fn(async (op, g) => { seen.push([op, g.zoom, g.tiles?.length]); return op; }) };
     const parts = [{ zoom: 15, tiles: new Map() }, { zoom: 14, tiles: new Map(Array.from({ length: 14 }, (_, i) => [`${i}/0`, { h: new Float32Array(4), size: 2 }])) }, { zoom: 13, tiles: new Map([['0/0', {}]]) }];

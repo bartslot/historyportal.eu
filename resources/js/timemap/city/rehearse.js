@@ -78,6 +78,7 @@ export function rehearsal(renderer, scene) {
  * Sends a town's meshes to the graphics chip a few at a time, before it is shown. three.js sends a mesh when it is first drawn: Paris
  * went up in one frame, 393 buffers and 118 MB, and the flight stopped for a tenth of a second (Mac, check 28). Each geometry is drawn
  * once by itself, three corners of it into one pixel, with one plain material that is linked long before: no shader is made for it.
+ * The pictures its materials read (the ground's, the crowd's movements) go the same way.
  * @param {THREE.WebGLRenderer} renderer
  * @returns {{warm: () => void, send: (root: THREE.Object3D, bytes?: number) => boolean}} warm: link the plain material, while the
  *   map stands still; send: some of what was not sent before, about so many bytes (always at least one mesh); true when all of it was
@@ -102,17 +103,20 @@ export function sender(renderer) {
       scene.clear();
     }
   };
-  const weight = (g) => [g.index, ...Object.values(g.attributes)].reduce((sum, a) => sum + ((a?.isInterleavedBufferAttribute ? a.data.array : a?.array)?.byteLength ?? 0), 0);
+  const picturesOf = (o) => [o.material].flat().flatMap((m) => Object.values(m?.uniforms ?? {}).map((u) => u?.value)).filter((t) => t?.isTexture && t.image?.data);
+  const weight = (g) => g.isTexture ? g.image.data.byteLength : [g.index, ...Object.values(g.attributes)].reduce((sum, a) => sum + ((a?.isInterleavedBufferAttribute ? a.data.array : a?.array)?.byteLength ?? 0), 0);
   return {
     warm() { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); draw([g]); g.dispose(); },
     send(root, bytes = SEND_BYTES) {
       const found = new Set();
-      root.traverse((o) => { if (o.geometry && !gone.has(o.geometry)) found.add(o.geometry); });
+      root.traverse((o) => { if (o.geometry) for (const x of [o.geometry, ...picturesOf(o)]) if (!gone.has(x)) found.add(x); });
       const waiting = [...found];
       if (!waiting.length) return true;
       const now = [];
       for (let sum = 0; waiting.length && (!now.length || sum + weight(waiting[0]) <= bytes);) { sum += weight(waiting[0]); now.push(waiting.shift()); }
-      draw(now);
+      const geometries = now.filter((x) => !x.isTexture);
+      if (geometries.length) draw(geometries);
+      for (const t of now) if (t.isTexture) renderer.initTexture(t);
       now.forEach((g) => gone.add(g));
       return !waiting.length;
     },

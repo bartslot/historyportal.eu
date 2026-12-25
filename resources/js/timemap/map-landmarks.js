@@ -7,7 +7,7 @@ import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps, seenBehind, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
-import { askShares, crew, masonsFor, nearFrom } from './city/crew.js';
+import { askShares, crew, fleetHand, masonsFor, nearFrom } from './city/crew.js';
 import { townHeights } from './city/dem-heights.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
@@ -673,8 +673,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const later = (fn, wait) => (typeof requestIdleCallback === 'function' && !wait ? requestIdleCallback(fn, { timeout: 100 }) : setTimeout(fn, wait));
   // What joins a town that is already up (ships, people) stays hidden until its shaders are linked: drawn at once, that link
   // was one frame of up to half a second in the middle of the flight.
-  const joining = [];
-  const joins = (holder) => { holder.visible = false; holder.userData.linked = false; joining.push(holder); map.triggerRepaint(); };
+  const joining = [], arriving = [];   // arriving: linked or not, their meshes and pictures still go to the graphics chip
+  const joins = (holder) => { holder.visible = false; holder.userData.linked = holder.userData.sent = false; joining.push(holder); map.triggerRepaint(); };
   const sliceBuild = (st, ms) => {
     if (!st.steps) return true;
     const t0 = performance.now(), until = t0 + ms;
@@ -689,7 +689,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.group.visible = false;
     st.group.userData.linked = false;
     scene.add(st.group);
-    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat)).then((f) => { if (f) joins(f); });
+    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat), st.fleet).then((f) => { if (f) joins(f); });
     addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { if (f) { joins(f.holder); st.people = f; } }).catch((e) => console.warn('[map-landmarks] nobody in the streets', e));
     st.spectators = addSpectators(st.group, st.data, st.heightAt);
     st.spectators?.ready.then((h) => { if (!ended) joins(h); });
@@ -705,7 +705,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.asked = true;
     const t0 = performance.now();
     askShares(builders, masons, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
-      (made) => { st.great = (k) => builders.ask('great', { plan: st.files.plan, k }).finally(() => map.triggerRepaint()); st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
+      (made) => { st.fleet = (base) => fleetHand(builders, masons).ask('ships', { plan: st.files.plan, ships: st.ships, origin: st.data.origin, base }); st.great = (k) => builders.ask('great', { plan: st.files.plan, k }).finally(() => map.triggerRepaint()); st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
       (e) => { if (ended) return; console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
   };
   const startSteps = (st, made = null) => {
@@ -934,7 +934,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         renderer.resetState();
       }
       if (joining.length) {
-        for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
+        for (const h of joining.splice(0)) { arriving.push(h); const done = () => { h.userData.linked = true; h.visible = h.userData.sent; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
       if (primer && !primed && !coming && toLink.due(primer)) {
@@ -957,6 +957,12 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (coming?.group && !coming.group.userData.sent) {
         renderer.resetState();
         coming.group.userData.sent = (shipper ??= sender(renderer)).send(coming.group);
+        renderer.resetState();
+        map.triggerRepaint();
+      } else if (arriving.length) {   // then the ships and the people
+        const h = arriving[0];
+        renderer.resetState();
+        if ((shipper ??= sender(renderer)).send(h)) { arriving.shift(); h.userData.sent = true; h.visible = h.userData.linked; }
         renderer.resetState();
         map.triggerRepaint();
       }

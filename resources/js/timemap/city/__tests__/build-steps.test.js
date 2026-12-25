@@ -17,7 +17,8 @@ const data = { origin: [LNG0, LAT0], lots, trees: [{ lng: LNG0 - 0.0003, lat: LA
 const groundFar = (lng, lat) => ground(lng, lat);
 const lowAt = (lng, lat) => ground(lng, lat) - 5;
 
-/** Everything a scene would draw, as one string: names, kinds and every attribute and index. */
+/** Everything a scene would draw, as one string: names, kinds and every attribute and index, as far as it is drawn (what lies past the
+ *  draw range is what an earlier view left there). */
 const digest = (g) => {
   const out = [];
   g.traverse((o) => {
@@ -25,7 +26,7 @@ const digest = (g) => {
     const geo = o.geometry;
     if (!geo) return;
     for (const [k, a] of Object.entries(geo.attributes)) out.push(k, a.array.length, Array.prototype.reduce.call(a.array, (s, v, i) => (s + v * ((i % 97) + 1)) % 1e9, 0).toFixed(3));
-    if (geo.index) out.push('index', geo.index.array.length, geo.drawRange.count);
+    if (geo.index) { const n = Math.min(geo.index.count, geo.drawRange.count); out.push('index', n, geo.index.array.subarray(0, n).reduce((s, v, i) => (s + v * ((i % 97) + 1)) % 1e9, 0)); }
   });
   return out.join('|');
 };

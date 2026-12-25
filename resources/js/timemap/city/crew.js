@@ -3,7 +3,7 @@
  * the promise is refused and the one who asked does the work here, in slices between the frames, as it was before.
  */
 
-import { joinShares } from './town-data.js';
+import { fromPieces, joinShares } from './town-data.js';
 
 /** Longer than this for one answer and the worker is given up (a school laptop takes some five seconds for a whole town). */
 export const PATIENCE_MS = 30000;
@@ -12,7 +12,7 @@ const start = () => new Worker(new URL('./town-worker.js', import.meta.url), { t
 
 /**
  * @param {{make?: () => Worker, patience?: number}} [opts] make: another worker (tests)
- * @returns {{ask: (op: string, given?: object) => Promise<any>, works: () => boolean, stop: () => void}}
+ * @returns {{ask: (op: string, given?: object, moved?: Transferable[]) => Promise<any>, works: () => boolean, stop: () => void}}
  */
 export function crew({ make = start, patience = PATIENCE_MS } = {}) {
   const waiting = new Map();
@@ -31,22 +31,23 @@ export function crew({ make = start, patience = PATIENCE_MS } = {}) {
       worker.onmessage = ({ data }) => {
         const w = waiting.get(data.id);
         if (!w) return;
+        if (data.piece) { w.pieces.push(data.piece); return; }
         waiting.delete(data.id);
         clearTimeout(w.timer);
-        if (data.error) w.reject(new Error(data.error)); else w.resolve(data.result);
+        if (data.error) w.reject(new Error(data.error)); else w.resolve(w.pieces.length ? fromPieces(data.result, w.pieces) : data.result);
       };
       worker.onerror = (e) => giveUp(new Error(e?.message || 'the worker would not start'));
       worker.onmessageerror = () => giveUp(new Error('an answer of the worker could not be read'));
     } catch (e) { giveUp(e); }
   };
   return {
-    ask(op, given = {}) {
+    ask(op, given = {}, moved = []) {
       begin();
       if (!worker) return Promise.reject(new Error('no worker'));
       const id = next++;
       return new Promise((resolve, reject) => {
-        waiting.set(id, { resolve, reject, timer: setTimeout(() => giveUp(new Error(`the worker took over ${patience} ms for ${op}`)), patience) });
-        try { worker.postMessage({ id, op, ...given }); } catch (e) { clearTimeout(waiting.get(id).timer); waiting.delete(id); reject(e); }
+        waiting.set(id, { resolve, reject, pieces: [], timer: setTimeout(() => giveUp(new Error(`the worker took over ${patience} ms for ${op}`)), patience) });
+        try { worker.postMessage({ id, op, ...given }, moved); } catch (e) { clearTimeout(waiting.get(id).timer); waiting.delete(id); reject(e); }
       });
     },
     works: () => !given_up,
@@ -82,15 +83,23 @@ export const masonsFor = (cores = globalThis.navigator?.hardwareConcurrency ?? 4
  *  takes as long as the ground, and as long as all the rest. */
 export const sharesFor = (masons) => (masons < 4 ? ['rest', ...Array.from({ length: masons }, (_, k) => [k, masons])] : ['stand', 'ground', ...Array.from({ length: masons - 1 }, (_, k) => [k, masons - 1])]);
 
+/** Who works out the ships (town-worker.js ships): one that has nothing to do once the town stands. */
+export const fleetHand = (hands, masons) => (masons.length && masons.every((m) => m.works()) ? masons[0] : hands);
+
 /**
  * A town asked of several crews at once: Paris's houses took one worker three to five seconds, and the town stood there only when the
  * flight had landed (Mac, check 32).
+ * The heights go to the first alone, who hands them on: five times 20 MB copied by the page itself showed in the flight (check 33).
  * @param {ReturnType<typeof crew>} hands is asked for the houses close by later
  * @param {Array<ReturnType<typeof crew>>} masons do a share each; none: hands does it all
  */
 export async function askShares(hands, masons, given, parts, next) {
-  if (!masons.length || !masons.every((m) => m.works())) return askTown(hands, given, parts, next);
-  const made = await Promise.all(sharesFor(masons.length).map((share, k) => askTown(k ? masons[k - 1] : hands, { ...given, share }, parts, next)));
+  if (fleetHand(hands, masons) === hands) return askTown(hands, { ...given, fleet: true }, parts, next);
+  const { plan } = given, [first, ...others] = sharesFor(masons.length), count = parts.reduce((n, p) => n + p.tiles.size, 0);
+  const lines = masons.map(() => new MessageChannel());
+  const told = [hands.ask('mates', { plan, ports: lines.map((l) => l.port1) }, lines.map((l) => l.port1)), ...masons.map((m, k) => m.ask('listen', { plan, port: lines[k].port2 }, [lines[k].port2]))];
+  for (const t of told) t.catch(() => {});   // the town's own refusal tells it
+  const made = await Promise.all([askTown(hands, { ...given, share: first }, parts, next), ...masons.map((m, k) => m.ask('town', { ...given, share: others[k], count, fleet: k === 0 }))]);
   return joinShares(made[0], made.slice(1));
 }
 
