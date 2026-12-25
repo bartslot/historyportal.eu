@@ -2146,6 +2146,12 @@ html[data-inspector-w] aside[data-resizable-drawer] {
     border: 1px solid rgba(243, 234, 214, 0.15);   /* flat: the same hairline as the territory tag */
 }
 
+/* The lesson map keeps its credit bottom-right (bottom-left holds the voyage cards): the card opens leftward. */
+.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+    left: auto;
+    right: 0;
+}
+
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner a {
     color: rgba(243, 234, 214, 0.95);
 }
