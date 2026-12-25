@@ -78,3 +78,5 @@ lesson says it aloud. The shares (how many men in turbans, how many women in a g
 | Hormuz 1500 | Very white, long, fine cotton shirts, with silk or scarlet wound round the waist (Duarte Barbosa, [Gutenberg 38253](https://www.gutenberg.org/files/38253/38253-h/38253-h.htm)) | Turbans, women's dress |
 
 One in six of the men in a short tunic has a sack over the shoulder, in every town; Rome's and Alexandria's felt caps, hoods and baskets are a share we chose, so that a street is not all bare heads.
+
+The strip right under the lower edge of every opening picture stays empty (`edge_strip` in `scripts/city/walks.py`): somebody there would be a head without a body. The edge is worked out over the town's own hills, so run the script again when a view moves.
