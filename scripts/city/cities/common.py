@@ -274,7 +274,7 @@ class City:
         b, d = math.radians(bearing), height * math.tan(math.radians(pitch))
         far, lat = height / math.cos(math.radians(pitch)), self.ll(at)[1]
         zoom = math.log2(360 / math.tan(math.radians(fov / 2)) * 78271.517 * math.cos(math.radians(lat)) / far)
-        return self.view((at[0] + math.sin(b) * d, at[1] + math.cos(b) * d), None, zoom=round(zoom, 2), pitch=pitch, bearing=bearing, name=name, fov=fov, wide=1)
+        return self.view((at[0] + math.sin(b) * d, at[1] + math.cos(b) * d), None, zoom=round(zoom, 2), pitch=min(pitch, 80), bearing=bearing, name=name, fov=fov, wide=1)   # the map tips no further than 80 (lesson-map.js maxPitch)
 
     # ---- open data
     def features(self, name, within=None):
