@@ -131,8 +131,8 @@ vec3 stance(int code, vec3 p) {
   int k = (code >> 8) & 15;
   if (k == 8) return p;
   float leg = (k & 1) == 0 ? 1.0 : -1.0, high = smoothstep(0.95, 1.35, p.y), w = waist(code, p.y), c = cos(w), s = sin(w);
-  p.y -= leg * 0.13 * clamp(p.x, -0.35, 0.35) * high;
-  p.x += leg * (0.06 * smoothstep(0.1, 0.9, p.y) * (1.0 - high) + 0.015 * high - 0.05 * smoothstep(1.3, 1.6, p.y));
+  p.y -= leg * 0.17 * clamp(p.x, -0.35, 0.35) * high;
+  p.x += leg * (0.085 * smoothstep(0.1, 0.9, p.y) * (1.0 - high) + 0.015 * high - 0.05 * smoothstep(1.3, 1.6, p.y));
   p.xz = mat2(c, -s, s, c) * p.xz;
   return p;
 }
@@ -500,7 +500,13 @@ export const KINDS = ['stall', 'cart', 'horse', 'mule', 'camel'];
 const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]], ALONE = [4, 0, 6];
 
 /** Everyone in a town, and the animals, carts and stalls among them: who they are and which way they go. Local metres; no graphics. `looks`: the people's, then beastLooks. */
-export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1, clips = 0) {
+export function peopleOf(...given) {
+  const steps = peopleSteps(...given);
+  let step; do step = steps.next(); while (!step.done);
+  return step.value;
+}
+/** The same in pieces of a millisecond or two: in one go a thousand people took 20 ms out of the flight to their town. */
+export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1, clips = 0) {
   const dressed = looks.filter((l) => !l.kind).length;
   // a round over a bridge brings the deck's height with it, above the ground its landmark stands on (footOf)
   const rounds = [...walks.walks, ...(walks.decks ?? [])].map(({ n, v, p, f, b, on, h, carry }) => {
@@ -548,10 +554,12 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
     return { look, size: small ? 0.6 + 0.2 * rnd() : 0.88 + 0.12 * (rnd() + rnd()), broad: small ? 0 : 0.36 * (rnd() - 0.42), phase: rnd(), pace: 0.8 + 0.45 * rnd() };
   };
   // `f`: metres along the round and aside of each, people who go together lie close (walks.py bunches)
-  for (const r of rounds) for (let i = 0; i < r.n; i++) people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(...r.pts[0], i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) });
+  const PIECE = 60;
+  for (const r of rounds) for (let i = 0; i < r.n; i++) { if (people.length % PIECE === 0) yield; people.push({ round: r, from: r.f ? r.f[i * 2] / 10 : ((i + 0.25 + 0.5 * rnd()) / r.n) * r.length, aside: r.f ? r.f[i * 2 + 1] / 10 : 0, ...own(...r.pts[0], i && !r.carry ? 0.12 : 0, !!r.carry), clip: Math.floor(rnd() * walkClips) }); }
   const s = walks.stands, who = new Map();
   for (let i = 0; i < (walks.who?.length ?? 0); i += 2) who.set(walks.who[i], walks.who[i + 1]);      // walks.py: 1 a child, 2 one who carries
-  for (let i = 0; i < s.length; i += 3) people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(s[i] / 10, s[i + 1] / 10, who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) });
+  for (let i = 0; i < s.length; i += 3) { if (people.length % PIECE === 0) yield; people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(s[i] / 10, s[i + 1] / 10, who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) }); }
+  yield;
   // under one great cloth nobody is seen to stoop: it became a low white stump. She waits instead
   for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right
@@ -567,6 +575,8 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
     const alone = !company.some((o) => o !== p && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2);
     const other = alone && p.clip !== walkClips + 3 ? ALONE : INSTEAD[p.clip - walkClips], k = (i * 0.5698402910) % 1;
     if (other && clips > walkClips + 6) p.clip = walkClips + other[Math.floor(k * other.length)];
+    // an arm up before a hood or a veil leaves no face at all: they wait, or hold something out
+    if (looks[p.look].covered && clips > walkClips + 6) p.clip = { [walkClips + 6]: walkClips + 4, [walkClips + 3]: walkClips + 8 }[p.clip] ?? p.clip;
   });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   // what goes on a round goes with its driver: metres along it, as the people
@@ -646,8 +656,9 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   await breath();
   const feet = new Map(group.userData.grounds().lots.map((l) => [l.id, l.y]));
   const groundAt = (x, z) => Math.max(0, levelAt(origin[0] + x / kx, origin[1] - z / ky) ?? baseElevation) - baseElevation;
-  const people = peopleOf(walks, looks, rnd, groundAt, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks, index.clips);
-  await breath();
+  const steps = peopleSteps(walks, looks, rnd, groundAt, (k) => feet.get(`P${k + 1}`) ?? 0, index.walks, index.clips);
+  let step; do { step = steps.next(); await breath(); } while (!step.done);
+  const people = step.value;
 
   const dyes = new Uint8Array(10 * looks.length * 4), c = new THREE.Color();
   looks.forEach((l, i) => {

@@ -97,6 +97,10 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
     people.forEach((p, i) => { if (i) expect(p.look).not.toBe(people[i - 1].look); expect(p.clip).toBeLessThan(index.clips); });
     expect(new Set(people.filter((p) => !p.round).map((p) => p.clip)).size).toBeGreaterThanOrEqual(8);      // and four more that people.js puts among them
   });
+  it('has nobody with an arm up before a hood or a veil', () => {
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips);
+    expect(people.filter((p) => looks[p.look].covered && [3, 6].includes(p.clip - index.walks))).toEqual([]);
+  });
   it('has hardly anybody who looks like the one beside them', () => {
     const looks = looksOf(id, seeded(7), 96, index.parts, index.slots), people = peopleOf(walks, looks, seeded(3), undefined, undefined, index.walks, index.clips).filter((p) => !p.round);
     let twins = 0, pairs = 0;

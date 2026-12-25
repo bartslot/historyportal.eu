@@ -95,7 +95,7 @@ const HAIR = ['#33261f', '#46342a', '#5a4334', '#2c2320', '#8d8680'];
  * @param {number} count
  * @param {string[]} parts people.json's parts (skin hair tunic mantle head legs belt shoes)
  * @param {string[]} slots people.json's slots
- * @returns {Array<{body: string, grown: boolean, worn: number, colours: string[]}>} worn: one bit per slot; grown: no child's dress
+ * @returns {Array<{body: string, grown: boolean, covered: boolean, worn: number, colours: string[]}>} worn: one bit per slot; grown: no child's dress; covered: cloth round the face
  */
 export function looksOf(city, rnd, count, parts, slots) {
   const town = DRESS[city];
@@ -137,7 +137,7 @@ export function looksOf(city, rnd, count, parts, slots) {
     else if (p.body === 'short' && !on.has('mantle') && !on.has('hood') && rnd() < 0.17) { on.add('sack'); dye.mantle = pick(SACK); }
     let at_ = rnd(), pattern = 0;
     for (const [k, chance] of Object.entries(p.pattern ?? {})) { if (at_ < chance) { pattern = PATTERNS.indexOf(k); break; } at_ -= chance; }
-    return { body: p.body, basket: on.has('basket'), pattern, trim: pick(p.trim ?? [tunic]), grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
+    return { body: p.body, basket: on.has('basket'), pattern, trim: pick(p.trim ?? [tunic]), covered: p.body === 'wrap' || on.has('hood') || on.has('veil'), grown: p.body === 'wrap' || on.has('beard') || on.has('turban'), worn: slots.reduce((b, s, k) => (on.has(s) ? b | (1 << k) : b), 0), colours: parts.map((n) => dye[n]) };
   });
 }
 
