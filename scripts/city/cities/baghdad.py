@@ -65,7 +65,7 @@ b = 30
 half_p = 100
 parts = [dict(t='box', b=s * 92, la=200, lb=16, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
 parts += [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
-parts += [dict(t='iwan', a=88, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
+parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
           dict(t='box', la=40, lb=40, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
           dict(t='cyl', r=17.5, n=20, y0=25, y1=30, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
           dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e', finial=1),
@@ -97,7 +97,7 @@ C.square(circle(*way(3), 13), 'Before the bridge')   # the street widens where p
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
 C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=1.7, spring=0.2, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
-sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1900, a) for a in range(243, 206, -3)])
+sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1800, a) for a in range(243, 206, -3)])
 ring = Polygon([pol(1204, a) for a in range(205, 246, 2)] + [pol(856, a) for a in range(245, 204, -2)])
 C.street(arc(1194, 198, 252), 'street', 6)
 C.street(arc(1030, 199, 251), 'street', 5)
@@ -108,7 +108,20 @@ C.quarters(sector, 2600, w=4.2, tilt=14, dead_ends=0.3)
 C.add(unary_union([sector, ring]), kind='extent')
 C.block(LineString(ax).buffer(26), floors_min=1, floors_max=1, shops=True)
 C.block(unary_union([sector, ring]), floors_min=1, floors_max=1, shops=False)
-C.add(circle(0, 0, 838), kind='clear')
+# the open middle on the side of the Khorasan Gate: the road to the palace, and round it the offices of state and the houses of the
+# caliph's younger sons and servants (Le Strange, chapter 2); that they stood here, and how, is a guess
+C.street([pol(840, 45), pol(168, 45)], 'main', 16)
+C.square(rect(*pol(137, 45), 66, 176, 45), 'Before the palace')
+offices = Polygon([pol(178, a) for a in range(10, 81, 5)] + [pol(470, a) for a in range(76, 13, -3)])
+C.quarters(offices, 3000, w=4.6, tilt=4, dead_ends=0.2)
+C.add(offices, kind='extent')
+C.block(offices, floors_min=1, floors_max=1, shops=False)
+for r in range(190, 460, 22):
+    for s in (-1, 1):
+        if (r // 22 + s) % 3:
+            x, y = pol(r, 45)
+            C.tree(x + s * 10 * math.cos(math.radians(45)), y - s * 10 * math.sin(math.radians(45)), 'palm', 11 + r % 3)
+C.add(circle(0, 0, 838).difference(offices), kind='clear')
 C.add(Polygon(circle(0, 0, R_OUT + 26, 120).exterior, [circle(0, 0, R_MAIN - 14, 120).exterior.coords]), kind='clear')
 for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -1), (1405, -1), (1385, 1), (1450, 1), (1700, 1), (1725, 1)):
     x, y = way(d - 1352)
@@ -118,7 +131,8 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
     C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
+C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='gate')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
+C.eye(pol(330, 46), 17, 225.5, pitch=79.5, fov=46, name='hero')   # down the road to the palace: the green dome with its horseman
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

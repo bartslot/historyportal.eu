@@ -59,7 +59,7 @@ def sow(plan, water, rule, seed=5):
     wet = unary_union(parts) if parts else Polygon()
     off = prep(unary_union([paved, wet.buffer(3)]))
     v = plan.get('views', {}).get('start') or plan.get('views', {}).get('hero') or plan['view']
-    d = 0.5 * 941 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(v['center'][1])) / (512 * 2 ** v['zoom'])
+    d = 360 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(v['center'][1])) / (512 * 2 ** v['zoom'])   # views are made for a map 720 pixels high
     b, (cx, cy) = math.radians(v['bearing']), loc(v['center'])
     fx, fy, back = math.sin(b), math.cos(b), d * math.sin(math.radians(v['pitch']))
     ex, ey = cx - fx * back, cy - fy * back
@@ -68,6 +68,12 @@ def sow(plan, water, rule, seed=5):
     note = lambda x, y: cells.setdefault((int(x // 10), int(y // 10)), []).append((x, y))
     for t in plan['trees']:
         note(*loc((t['lng'], t['lat'])))
+    lined = []                                            # the trees near that eye, by the way they lie from it
+    for t in plan['trees']:
+        x, y = loc((t['lng'], t['lat']))
+        a = (x - ex) * fx + (y - ey) * fy
+        if a > 0 and math.hypot(x - ex, y - ey) < 110:
+            lined.append(math.atan2((x - ex) * fy - (y - ey) * fx, a))
 
     def plant(x, y, sp, gap=GAP):
         h = round(rng.uniform(*HEIGHT[sp]), 1)
@@ -75,9 +81,16 @@ def sow(plan, water, rule, seed=5):
         ahead_m, side_m = (x - ex) * fx + (y - ey) * fy, abs((x - ex) * fy - (y - ey) * fx)
         if (ahead_m < OPEN[0] and side_m < OPEN[1]) or math.hypot(x - ex, y - ey) < NEAR_EYE or near(x, y, gap) or off.contains(p):
             return False
+        # nor right behind or before another close to the start view's eye: a palm behind a cypress read as growing out of it
+        if ahead_m > 0 and math.hypot(x - ex, y - ey) < 110:
+            turn = math.atan2((x - ex) * fy - (y - ey) * fx, ahead_m)
+            if any(abs(turn - o) < 0.045 for o in lined):
+                return False
         crown = p.buffer(h * REACH[sp] + 0.35)
         if any(solid[i].intersects(crown) for i in tree.query(crown)):
             return False
+        if ahead_m > 0 and math.hypot(x - ex, y - ey) < 110:
+            lined.append(math.atan2((x - ex) * fy - (y - ey) * fx, ahead_m))
         note(x, y)
         out.append(dict(lng=round(ox + x / kx, 6), lat=round(oy + y / ky, 6), species=sp, height_m=h, variant=rng.randrange(3), sown=1))
         return True

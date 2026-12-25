@@ -208,7 +208,7 @@ void main() {
   else {
     vec3 n = normalize(front ? vN : -vN);
     col = vCol;
-    float near = uMPerW > 0.0 ? 1.0 - smoothstep(30.0, 70.0, vW * uMPerW) : 1.0, cut = vCut.x;
+    float near = uMPerW > 0.0 ? 1.0 - smoothstep(24.0, 55.0, vW * uMPerW) : 1.0, cut = vCut.x;
     bool cloth = vPart > 1.5 && vPart < 4.5;
     if (vPart > 1.5 && vPart < 2.5 || cut > 3.5 && cloth) {
       float up = vP.y - abs(vCut.y), band = 0.0;
@@ -226,7 +226,7 @@ void main() {
     }
     // dark legs under the coat: from behind a horse in one colour was an egg
     if (vStuff > 1.5 && vPart < 0.5) col *= mix(0.42, 1.0, smoothstep(0.5, 0.78, vP.y + 0.08 * vnoise(vP.xz * 9.0)));
-    float folds = uMPerW > 0.0 ? 1.0 - smoothstep(60.0, 120.0, vW * uMPerW) : 1.0;
+    float folds = uMPerW > 0.0 ? 1.0 - smoothstep(38.0, 75.0, vW * uMPerW) : 1.0;
     // the folds of the cloth, a few soft lines down it: without them a white wrap was a plain white shape
     if (cloth && vCut.y > 0.0) {
       float round_ = atan(vP.x, vP.z + 0.03), f = vnoise(vec2(round_ * 3.4, vP.y * 1.1 + 7.0));
@@ -247,6 +247,9 @@ void main() {
     col = mix(vec3(lum), col, uFlat.y);
     col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
   }
+  // round 21 (Astra, four towns: small people as clear as the near ones): further off the pen presses less and the wash is thinner
+  float off = uMPerW > 0.0 ? smoothstep(35.0, 100.0, vW * uMPerW) : 0.0;
+  col = mix(col, vPen > 0.5 ? mix(vCol, uPen, 0.35) : uHazeCol, off * (vPen > 0.5 ? 0.6 : 0.16));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
   #include <colorspace_fragment>
@@ -276,6 +279,7 @@ varying float vMantle;
 varying float vW;
 varying vec4 vArms;         // the two hands
 varying float vLean;        // which way they turn; 0: no arms
+varying float vPress;       // how hard the pen presses: on one in three not at all, a dab of wash
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
   int look = int(iLook.z + 0.5), body = int(mod(iLook.y, 64.0) * 0.125 + 0.01), clip = int(mod(iLook.y + 0.01, 8.0));
@@ -308,6 +312,7 @@ void main() {
   else if (own < 0.6) vArms.zw = vec2(0.05, 1.04 + sways);
   if (mirror < 0.0) vArms = vec4(-vArms.z, vArms.w, -vArms.x, vArms.y);
   vLean = body == 3 ? 0.0 : mirror;                                 // a woman under one great cloth shows no arms
+  vPress = smoothstep(0.25, 0.55, fract(float(look) * 0.7548 + float(clip) * 0.569));
   vHow = vec4(body == 0 ? 0.52 : 0.1, walks * sin(iLook.x / uFrames * 6.2832) * 0.13, dot(side, uSunDir.xz) > 0.0 ? -1.0 : 1.0, length((b.xy / b.w - a.xy / a.w) * uResolution) * 0.5);
 }`;
 const FLAT_FRAG = /* glsl */`
@@ -327,6 +332,7 @@ varying float vMantle;
 varying float vW;
 varying vec4 vArms;
 varying float vLean;
+varying float vPress;
 float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)) - r; }
 void main() {
   float hem = vHow.x, y = vQ.y;
@@ -352,7 +358,8 @@ void main() {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.2, 0.9, smoothstep(7.0, 26.0, vHow.w)));
+  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.12, 0.8, smoothstep(12.0, 40.0, vHow.w)) * vPress);
+  col = mix(col, uHazeCol, 0.16 + 0.16 * smoothstep(100.0, 240.0, uMPerW > 0.0 ? vW * uMPerW : 0.0));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
   #include <colorspace_fragment>

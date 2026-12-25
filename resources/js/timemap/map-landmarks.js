@@ -944,12 +944,16 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (primer && !primed && !map.isMoving() && zoom < RISE_FROM) {
         rehearse ??= rehearsal(renderer, scene);
         gate ??= chipGate(gl);
+        // with the drawing state the town itself is drawn in: a Mac makes a shader once for every way of blending, and with the map's own
+        // the walls' great shader was made a second time that nothing uses, a stop of half a second (Mac, check 20)
+        renderer.resetState();
         if (primer.userData.linked && gate.free()) { if (rehearse([primer, horizon], 1)) gate.set(); else { primed = true; if (typeof window !== 'undefined') window.__primed = Math.round(performance.now()); }   // look-test debugging
           renderer.resetState(); }
         if (!primed) map.triggerRepaint();
       }
       if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {   // never in a flight: even one thing a frame piles up on the graphics chip, one stop of 0.6 s
         rehearse ??= rehearsal(renderer, scene);
+        renderer.resetState();
         if (rehearse([coming.group, horizon], 3)) map.triggerRepaint();
         renderer.resetState();
       }

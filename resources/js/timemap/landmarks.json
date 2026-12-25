@@ -280,13 +280,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8826873,
-     31.2103359
+     29.8828209,
+     31.2105095
     ],
-    "zoom": 20.03,
-    "pitch": 79.5,
-    "bearing": 33.5,
-    "fov": 49
+    "zoom": 19.79,
+    "pitch": 79.6,
+    "bearing": 34,
+    "fov": 47
    },
    "city": "alexandria"
   },
@@ -545,13 +545,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3248376,
-     33.3390495
+     44.3368492,
+     33.3489917
     ],
-    "zoom": 19.07,
-    "pitch": 79,
-    "bearing": 53,
-    "fov": 54
+    "zoom": 19.18,
+    "pitch": 79.5,
+    "bearing": 225.5,
+    "fov": 46
    },
    "city": "baghdad"
   },
@@ -1841,13 +1841,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2530675,
-     43.767958
+     11.2532865,
+     43.7682581
     ],
-    "zoom": 19.25,
+    "zoom": 18.7,
     "pitch": 79.8,
     "bearing": 27.9,
-    "fov": 41
+    "fov": 44
    },
    "city": "florence"
   },
@@ -3636,13 +3636,13 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.8826873,
-     31.2103359
+     29.8828209,
+     31.2105095
     ],
-    "zoom": 20.03,
-    "pitch": 79.5,
-    "bearing": 33.5,
-    "fov": 49
+    "zoom": 19.79,
+    "pitch": 79.6,
+    "bearing": 34,
+    "fov": 47
    },
    "ships": [
     {
@@ -3801,7 +3801,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.6
+   "level": 2.4
   },
   {
    "id": "babylon",
@@ -3850,16 +3850,16 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3248376,
-     33.3390495
+     44.3368492,
+     33.3489917
     ],
-    "zoom": 19.07,
-    "pitch": 79,
-    "bearing": 53,
-    "fov": 54
+    "zoom": 19.18,
+    "pitch": 79.5,
+    "bearing": 225.5,
+    "fov": 46
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 35.6
+   "level": 38.2
   },
   {
    "id": "cairo",
@@ -4113,13 +4113,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2530675,
-     43.767958
+     11.2532865,
+     43.7682581
     ],
-    "zoom": 19.25,
+    "zoom": 18.7,
     "pitch": 79.8,
     "bearing": 27.9,
-    "fov": 41
+    "fov": 44
    },
    "ships": [
     {
@@ -4148,7 +4148,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 46.5
+   "level": 46.9
   },
   {
    "id": "hormuz",

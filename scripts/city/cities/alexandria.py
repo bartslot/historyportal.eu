@@ -132,14 +132,23 @@ def net(i, x, y, turn):
     C.mark(f'Nets drying {i}', V(x, y), turn, parts, 2, c=PALE, on='low')
 
 
-for i, q in enumerate(((-250, -398, 40), (-256, -366, 24))):
+for i, q in enumerate(((-250, -398, 40), (-240, -347, 24))):
     net(i + 1, *q)
-# a seaman's house with its walled yard, right before the start view (a guess, as all of the hamlet)
-yard = [dict(t='box', a=0, b=0, la=6.4, lb=5.2, y0=0, y1=3.1, c=WARM, win=dict(w=0.5, h=0.6, step=3.1, y=1.7, shape='rect'))]
-yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=3.1, y1=3.5, c=WARM, marks=False) for a, b, la, lb in ((0, 2.45, 6.4, 0.3), (0, -2.45, 6.4, 0.3), (3.05, 0, 0.3, 4.6), (-3.05, 0, 0.3, 4.6))]
-yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=0, y1=1.7, c=PALE) for a, b, la, lb in ((6.2, 2.4, 6, 0.4), (6.2, -2.4, 6, 0.4), (9.0, 0, 0.4, 4.4))]
-C.mark("Seaman's house", V(-267.5, -401.5), 32, yard, 4, c=WARM, on='low')
-C.eye(V(-287, -418), 9, 33.5, pitch=79.5, fov=49, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right
+# seamen's houses with their walled yards on the shore side of the street (a guess, as all of the hamlet)
+def seaman(i, x, y, turn, la=6.4, lb=5.2, h=3.1, tiled=False, yard=6):
+    parts = [dict(t='box', a=0, b=0, la=la, lb=lb, y0=0, y1=h, c=WARM, win=dict(w=0.5, h=0.6, step=3.1, y=1.7, shape='rect'), **(dict(roof='gable', rise=1.2, rc=TILE, over=0.35) if tiled else {}))]
+    if not tiled:
+        parts += [dict(t='box', a=a, b=b, la=p, lb=q, y0=h, y1=h + 0.4, c=WARM, marks=False) for a, b, p, q in ((0, lb / 2 - 0.15, la, 0.3), (0, 0.15 - lb / 2, la, 0.3), (la / 2 - 0.15, 0, 0.3, lb - 0.6), (0.15 - la / 2, 0, 0.3, lb - 0.6))]
+    m = la / 2 + yard / 2
+    parts += [dict(t='box', a=a, b=b, la=p, lb=q, y0=0, y1=1.7, c=PALE) for a, b, p, q in ((m, lb / 2 - 0.2, yard, 0.4), (m, 0.2 - lb / 2, yard, 0.4), (la / 2 + yard - 0.2, 0, 0.4, lb - 0.8))]
+    C.mark(f"Seaman's house {i}", V(x, y), turn, parts, 4, c=WARM, on='low')
+
+
+seaman(1, -259.5, -386, 30, 7, 5.4, 3.1, True, 6)
+seaman(2, -247.5, -360.5, 25, 6.6, 5.4, 3.2, False, 5)
+seaman(3, -237, -336, 24, 7, 5.4, 3.2, True, 7)
+seaman(4, -225, -310, 24, 6.4, 5, 3.4, False, 5)
+C.eye(V(-281, -408), 11, 34, pitch=79.6, fov=47, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right
 C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='beach')   # by their boats
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land

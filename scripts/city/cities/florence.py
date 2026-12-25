@@ -135,7 +135,7 @@ C.trees = dict(cypress=5, olive=4, broadleaf=1)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] - 60, pm[1] + 22), 295), ((pm[0] + 70, pm[1] - 40), 300), ((pm[0] - 140, pm[1] + 60), 120))]
 b0 = math.radians(pb)
 C.eye((market[0] - 27, market[1] - 19), 16, 45, pitch=79.8, fov=60, name='market')   # over the Old Market, with the dome and the bell tower over its houses
-C.eye(ahead(15, -1), 15.5, pb - 0.5, pitch=79.8, fov=41, name='hero')   # low over the street, down the bridge of shops, to the dome: as in the picture
+C.eye(ahead(22, -1), 21, pb - 0.5, pitch=79.8, fov=44, name='hero')   # over the last roofs before the river, down the bridge of shops, to the dome: as in the picture
 C.view((10, 60), None, bearing=20, zoom=16.3, pitch=60)
 C.sign('florence-duomo', 'The dome of Florence', (dx - 6, dy), DB, duo, 153, 1471, None, c=WHITE, tall=1.0)
 C.stands = (1471, 1560)

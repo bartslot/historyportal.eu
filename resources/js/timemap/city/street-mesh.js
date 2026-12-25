@@ -304,7 +304,7 @@ void main() {
   float kerb = f.x + wob, edge = f.y + ${VERGE.toFixed(2)};
   if (edge + wob < 0.0) discard;
   float air = uMPerW > 0.0 ? vW * uMPerW : length(uEye - vP);
-  float pen = 1.0 - 0.45 * smoothstep(35.0, 110.0, air) - 0.55 * smoothstep(110.0, 420.0, air);   // the joints thin out with the distance
+  float pen = 1.0 - 0.55 * smoothstep(28.0, 90.0, air) - 0.45 * smoothstep(90.0, 300.0, air);   // the joints thin out with the distance
   vec3 paper = vec3(0.992, 0.972, 0.93), ink = uInk, col;
   float inked = 0.0, wash = fbm(p * 0.35);
   bool walk = false;
@@ -422,7 +422,9 @@ void main() {
     // round 11 (Astra: every stone outlined, to the edge of the street): the pen lays stones along the kerb and in clumps, and
     // rests between them: there only the odd joint is drawn, and the wash tells the rest
     float rest = smoothstep(0.47, 0.60, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
-    float gap = step(0.13 + 0.62 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
+    // round 21: and the further off, the more of the joints are left out, whole patches first: a hand draws the paving at its feet
+    rest = max(rest, smoothstep(26.0, 110.0, air + 60.0 * (fbm(p * 0.11 + 23.0) - 0.5)));
+    float gap = step(0.13 + 0.70 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
     #if KIND < 4
       // how much ground a pixel spans square to this very joint: one that ran level over the picture was thinner than a pixel is
       // high there and broke up into dots (Florence's market)
