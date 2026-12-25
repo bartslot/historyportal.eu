@@ -16,7 +16,7 @@ import { wordSpans, snapTime, wordAt, sentenceAt } from './narration-clock.js'
 import { storedNarrationStart } from './narration-start.js'
 import { loopRestarts, videoLengthLabel, probeVideoLength } from './video-clip.js'
 import { setLoopsPaused, seekLoops } from '../scene/picture-loop.js'
-import { textObjects, artObjects, balloonObjects, dioramaObjects, stage25dObjects, backgroundObjects, territoryObjects, readObjectProperty, writeObjectProperty, setObjectHidden, canHide } from './scene-objects.js'
+import { textObjects, artObjects, balloonObjects, dioramaObjects, stage25dObjects, backgroundObjects, territoryObjects, cityObjects, readObjectProperty, writeObjectProperty, setObjectHidden, canHide } from './scene-objects.js'
 import { createSaveQueue } from './save-queue.js'
 import { introCameraTracks, isIntroCamera } from './scene-animation.js'
 import { applyTextPreset, PRESET_PROPERTIES, EXIT_PRESETS } from './text-presets.js'
@@ -41,6 +41,9 @@ import {
 } from './timeline-view.js'
 import { labelColumn } from './timeline-label-column.js'
 import { groupsFor, sectionKey, displayOf, toShown, fromShown, nudged, summaryTimes } from './timeline-groups.js'
+
+/** A focus city added to a map block fades in over this long (Bart 12-19: "opacity 0 > 100 in .3s"). */
+const CITY_FADE_S = 0.3
 
 /** Figma's Bézier easing presets, by our easing.js names. 'hold' is Figma's Hold: a cut. */
 const EASING_PRESETS = [
@@ -389,6 +392,14 @@ export const animationTimeline = (config = {}) => ({
     window.addEventListener('stage25d-synced', () => { this.adoptStage25d(); this.refreshObjects(); this.applyFrame() })
     this.adoptStage25d()
 
+    // The map block's focus cities came, went or loaded: their rows follow, and a city just added fades in at the playhead.
+    window.addEventListener('lessonmap:cities-changed', (event) => {
+      if (!this.$el?.isConnected || config.sceneKind !== 'map') return
+      this.fadeInCities(event.detail.added)
+      this.refreshObjects()
+      this.applyFrame()
+    })
+
     for (const event of ['scene-objects-changed', 'objscene-changed', 'stage25d-edited', 'scene-choices']) {
       window.addEventListener(event, () => { this.refreshObjects(); this.canvasTick++ })   // a diorama path changed: its rows re-read
     }
@@ -547,11 +558,11 @@ export const animationTimeline = (config = {}) => ({
       .map((target) => ({ target, kind: 'camera', label: 'Camera' }))
     // A voyage leg's crossing is a clip, under the camera that frames it (Bart 2026-11-21).
     const crossing = this.isVoyageLeg ? [{ target: 'sail', kind: 'sail', icon: 'voyage', label: config.sailLabel ?? 'Crossing' }] : []
-    // The map block: its year, and its territory's area and border (Bart 2026-11-23).
-    const territory = config.sceneKind === 'map' ? territoryObjects(config.objectLabels?.mapBlock) : []
+    // The map block: its year, its territory's area and border (Bart 2026-11-23), and its focus cities (Bart 2026-12-19).
+    const mapBlock = config.sceneKind === 'map' ? [...territoryObjects(config.objectLabels?.mapBlock), ...cityObjects()] : []
     // The Choices layer (scene-links.js): it fades in when the scene is over, so its clip sits at the end (Bart 2026-11-24).
     const choices = window.__objScene?.choices ? [{ target: 'choices', kind: 'choices', icon: 'choices', label: config.objectLabels?.choices ?? 'Choices' }] : []
-    const listed = [...choices, ...cameras, ...territory, ...crossing, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
+    const listed = [...choices, ...cameras, ...mapBlock, ...crossing, ...balloonObjects(), ...artObjects(), ...textObjects(), ...dioramaObjects(), ...stage25dObjects(),
       // the back-most, so the last row; a background that moves wears the video glyph (Bart, 2026-11-23)
       ...backgroundObjects(config.objectLabels?.background).map((o) => (this.videoLoop ? { ...o, icon: 'video' } : o))]
     this.objects = [...listed.filter(isPinnedObject), ...listed.filter((o) => !isPinnedObject(o))]
@@ -1461,6 +1472,27 @@ export const animationTimeline = (config = {}) => ({
     this.save()
     this.announce()
     playStretch(done.from, done.to, this.reducedMotion)
+  },
+
+  /**
+   * Cities just added to the map block appear where the playhead is, and stay for the rest of the block (Bart 12-19:
+   * "they should be animated visibly on where the timeline is at the moment of adding. Always fade them in a little
+   * bit, opacity 0 > 100 in .3s"). Two keys on the city's Opacity row, the teacher's to move from then on. A city that
+   * already has keys (removed and added again) keeps them.
+   */
+  fadeInCities (keys) {
+    const fresh = keys.filter((key) => !this.tracks.some((t) => t.target === `city:${key}`))
+    if (!fresh.length) return
+    const at = Math.max(0, Math.min(this.time, this.duration - CITY_FADE_S))
+    window.dispatchEvent(new CustomEvent('scene:edit-step'))
+    this.tracks = [...this.tracks, ...fresh.map((key) => ({
+      target: `city:${key}`,
+      property: 'opacity',
+      base: 1,
+      keyframes: [{ time: +at.toFixed(3), value: 0, easing: 'easeOutCubic' }, { time: +(at + CITY_FADE_S).toFixed(3), value: 1 }],
+    }))]
+    this.save()
+    this.announce()
   },
 
   /**
