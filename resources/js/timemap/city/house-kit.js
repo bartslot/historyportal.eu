@@ -506,6 +506,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
     const bays = clamp(Math.floor(w.len / WINDOW_BAY), 1, 6);
     const bayW = w.len / bays;
     let done = 0;
+    const cracks = [], open = (q) => holes.some((h) => q[0] > h.s0 - 0.12 && q[0] < h.s1 + 0.12 && q[1] > h.y0 - 0.2 && q[1] < h.y1 + 0.12);
     for (let f = from; f < floors; f++) {
       for (let k = 0; k < bays && done < cap; k++) {
         if (skip && [].concat(skip).some((q) => q.f === f && q.k === k)) continue;
@@ -557,7 +558,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
           if (randC() < DETAIL.rome.crack) {
             const e = randC() < 0.5 ? -1 : 1, up = randC() < 0.45;
             for (const [p, q] of crackLines(randC, mid + e * (hw + 0.14), up ? yb + wh + 0.2 : yb - 0.14, up ? Math.PI / 2 - e * 0.5 : -Math.PI / 2 + e * 0.5, 1.25))
-              if (q[0] > 0.05 && q[0] < w.len - 0.05 && q[1] < eaveY - 0.1) ink(w.at(p[0], p[1], 0.02), w.at(q[0], q[1], 0.02), 'hair');
+              if (q[0] > 0.05 && q[0] < w.len - 0.05 && q[1] < eaveY - 0.1) cracks.push([p, q]);
           }
           for (const [side, angle] of dressed ? leaves : []) {
             leafBoxes++;
@@ -572,6 +573,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         }
       }
     }
+    for (const [p, q] of cracks) if (!open(p) && !open(q)) ink(w.at(p[0], p[1], 0.02), w.at(q[0], q[1], 0.02), 'hair');   // (a crack ran on over the next window; Mac, check 28)
     return bays;
   };
   const sillCol = stone.clone().lerp(plaster, 0.35).multiplyScalar(1.1);

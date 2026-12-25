@@ -256,7 +256,8 @@ float line(float d, float w, float px) { return 1.0 - smoothstep(max(w, 0.5 * px
 float under(float d, float e, float px) { return 1.0 - smoothstep(e - 0.5 * px, e + 0.5 * px, d); }
 
 // a floor of irregular many-sided stones: x the distance to the nearest joint, y z the stone's own place, w the joint's own number
-vec2 seam;   // which way the nearest joint faces
+vec2 seam;     // which way the nearest joint faces
+vec2 across;   // the stone on its other side
 vec4 stones(vec2 p, float loose) {
   vec2 n = floor(p), f = p - n, mg = vec2(0.0), mr = vec2(0.0);
   float md = 8.0;
@@ -268,7 +269,7 @@ vec4 stones(vec2 p, float loose) {
   md = 8.0; float who = 0.0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 g = mg + vec2(float(i), float(j)), r = g + 0.5 + loose * (h2(n + g) - 0.5) - f, e = r - mr;
-    if (dot(e, e) > 1e-5) { float d = dot(0.5 * (mr + r), normalize(e)); if (d < md) { md = d; seam = normalize(e); who = h1(n + g + n + mg + 91.0); } }
+    if (dot(e, e) > 1e-5) { float d = dot(0.5 * (mr + r), normalize(e)); if (d < md) { md = d; seam = normalize(e); across = n + g; who = h1(n + g + n + mg + 91.0); } }
   }
   return vec4(md, n + mg, who);
 }
@@ -281,6 +282,12 @@ vec4 courses(vec2 p, vec2 s, float loose) {
   if (x < a) { b = a; c -= 1.0; a = c + loose * (h1(vec2(c, row)) - 0.5); } else if (x > b) { a = b; c += 1.0; b = c + 1.0 + loose * (h1(vec2(c + 1.0, row)) - 0.5); }
   float side = min(x - a, b - x) * s.x, ends = min(y, s.y - y);
   seam = side < ends ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  if (side < ends) across = vec2(c + (b - x < x - a ? 1.0 : -1.0), row);
+  else {
+    float r2 = row + (y > s.y * 0.5 ? 1.0 : -1.0), x2 = p.x / s.x + h1(vec2(r2, 5.0)) * 3.0, c2 = floor(x2);
+    if (x2 < c2 + loose * (h1(vec2(c2, r2)) - 0.5)) c2 -= 1.0; else if (x2 > c2 + 1.0 + loose * (h1(vec2(c2 + 1.0, r2)) - 0.5)) c2 += 1.0;
+    across = vec2(c2, r2);
+  }
   return vec4(min(side, ends), c, row, side < ends ? h1(vec2(c + step(b - x, x - a), row) + 31.0) : h1(vec2(floor(x), row + step(s.y * 0.5, y)) + 77.0));
 }
 // bricks on their side, in herringbone
@@ -290,6 +297,13 @@ vec4 herring(vec2 p, float b) {
   vec4 d = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y); vec2 id = i;
   if (k < 0.5) d.y = 9.0; else if (k < 1.5) { d.x = 9.0; id.x -= 1.0; } else if (k < 2.5) { d.z = 9.0; id.y -= 1.0; } else d.w = 9.0;
   return vec4(min(min(d.x, d.y), min(d.z, d.w)) * b, id, h1(id + 13.0));
+}
+
+// round 29 (Astra: the paving falls apart into loose strokes): the pen draws whole stones, in patches, and leaves the ground between
+// them empty. Told stone by stone, so that a joint is there when a stone on either side of it is. at: the stone's place in metres
+float laid(vec2 at, float air) {
+  float far = smoothstep(26.0, 110.0, air + 60.0 * (fbm(at * 0.11 + 23.0) - 0.5));
+  return step(mix(0.50, 0.70, far), 0.68 * vn(at * 0.27 + 71.0) + 0.32 * vn(at * 0.8 + 11.0));
 }
 
 void main() {
@@ -428,6 +442,11 @@ void main() {
     rest = max(rest, gone); pen *= 1.0 - 0.6 * gone;
     // (off there a joint is drawn whole or not at all: half of one reads as a scratch as well; Mac, check 22)
     float gap = step(0.13 + 0.70 * rest, s.w) * max(step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0)), step(0.35, gone));
+    #if KIND == 0 || KIND == 2
+      gap = max(laid(s.yz * size, air), laid(across * size, air)) * step(0.18, vn(p * 1.6 + 23.0));
+    #elif KIND == 1
+      gap = max(laid(vec2(s.y - 3.0 * h1(vec2(s.z, 5.0)), s.z) * vec2(1.25, 0.72), air), laid(vec2(across.x - 3.0 * h1(vec2(across.y, 5.0)), across.y) * vec2(1.25, 0.72), air)) * step(0.18, vn(p * 1.6 + 23.0));
+    #endif
     #if KIND < 4
       // how much ground a pixel spans square to this very joint: one that ran level over the picture was thinner than a pixel is
       // high there and broke up into dots (Florence's market)

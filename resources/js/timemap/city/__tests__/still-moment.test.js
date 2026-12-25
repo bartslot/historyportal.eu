@@ -102,3 +102,17 @@ it('a town that joins the scene while the primer has its turn is still linked, a
   scene.children.push(thing(undefined));
   expect(list.due()).toEqual([]);       // a landmark's model joined: the scene is gone through again
 });
+
+it('a town goes to the graphics chip in parts, each mesh once, and its drawing ranges come back', async () => {
+  const THREE = await import('three'), { sender } = await import('../rehearse.js');
+  const shape = (n) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+  const town = new THREE.Group(), shared = shape(50), lines = new THREE.InstancedBufferGeometry().setAttribute('position', shared.attributes.position);
+  lines.instanceCount = 7; shared.setDrawRange(6, 30);
+  for (const g of [shared, shared, shape(100), lines, shape(400)]) town.add(new THREE.Mesh(g));
+  const turns = [], renderer = { getViewport: (v) => v.set(0, 0, 9, 9), setViewport: vi.fn(), render: (s) => turns.push(s.children.map((m) => [m.geometry.drawRange.count, m.geometry.instanceCount])) };
+  const { send } = sender(renderer);
+  expect([send(town, 2000), send(town, 2000), send(town, 2000), send(town, 2000)]).toEqual([false, false, true, true]);
+  expect(turns.map((t) => t.length)).toEqual([2, 1, 1]);
+  expect(turns.flat().every(([n]) => n === 3)).toBe(true);
+  expect([shared.drawRange.start, shared.drawRange.count, lines.instanceCount]).toEqual([6, 30, 7]);
+});

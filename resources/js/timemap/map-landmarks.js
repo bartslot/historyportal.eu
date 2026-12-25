@@ -26,7 +26,7 @@ import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
 import { pacer } from './city/pace.js';
 import { warmHills, townInMind } from './city/warm-hills.js';
-import { rehearsal, chipGate, linkList } from './city/rehearse.js';
+import { rehearsal, chipGate, linkList, sender } from './city/rehearse.js';
 import { primerSteps, primerPeople } from './city/primer.js';
 import * as LOOK from './city/palette.js';
 
@@ -821,7 +821,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
-  let rehearse = null, gate = null;
+  let rehearse = null, gate = null, shipper = null;
 
   // The people walk by the clock. A map that stands still is drawn 30 times a second for them, no more; for a class that
   // asked for less motion they stand where they are.
@@ -943,6 +943,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       }
       if (primer && !primed && !map.isMoving() && zoom < RISE_FROM) {
         rehearse ??= rehearsal(renderer, scene);
+        if (!shipper) { shipper = sender(renderer); shipper.warm(); }
         gate ??= chipGate(gl);
         // with the drawing state the town itself is drawn in: a Mac makes a shader once for every way of blending, and with the map's own
         // the walls' great shader was made a second time that nothing uses, a stop of half a second (Mac, check 20)
@@ -951,7 +952,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           renderer.resetState(); }
         if (!primed) map.triggerRepaint();
       }
-      if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {   // never in a flight: even one thing a frame piles up on the graphics chip, one stop of 0.6 s
+      // the town goes to the graphics chip in parts, in a flight too: whole, it stopped the flight for a tenth of a second (Paris)
+      if (coming?.group && !coming.group.userData.sent) {
+        renderer.resetState();
+        coming.group.userData.sent = (shipper ??= sender(renderer)).send(coming.group);
+        renderer.resetState();
+        map.triggerRepaint();
+      }
+      if (coming?.group?.userData.sent && zoom < RISE_FROM && !map.isMoving()) {   // never in a flight: even one thing a frame piles up on the graphics chip, one stop of 0.6 s
         rehearse ??= rehearsal(renderer, scene);
         renderer.resetState();
         if (rehearse([coming.group, horizon], 3)) map.triggerRepaint();
@@ -959,7 +967,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       }
       // the town's build also takes a slice of each frame the map draws (the idle time between them is scarce in a flight)
       if (st && st.steps && zoom < RISE_FROM) sliceBuild(st, SLICE_MS);
-      const built = st && zoom >= RISE_FROM ? streetGroup(st) : null, group = built?.userData.linked === false ? null : built;   // shown once its shaders are linked
+      const built = st && zoom >= RISE_FROM ? streetGroup(st) : null, group = built?.userData.linked === false || built?.userData.sent === false ? null : built;   // shown once its shaders are linked and its meshes sent
       if (group) {
         scene.children.forEach((n) => { if (n.isGroup && n !== horizon) n.visible = n === group; });
         group.updateMatrixWorld(true);

@@ -367,7 +367,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         if (on && s > 0.7 && s < w.len - 0.7 && !(door && Math.abs(s - w.len * at) < dw + 0.6)) paintOpening(S, w, s, groundY + F * 0.5, { shape: 'rect', width: 0.5, height: 0.62, colour: W.c, inked: !!near });
       }
     }
-    const cols = Array.from({ length: Math.max(0, bays) }, () => [(rv() - 0.5) * 0.36 * W.bay + shift * 0.3, rv() < (bays > 2 ? 0.13 : 0)]);
+    const cols = Array.from({ length: Math.max(0, bays) }, () => [(rv() - 0.5) * (leaves ? 0.12 : 0.36) * W.bay + shift * 0.3, rv() < (bays > 2 ? 0.13 : 0)]);
     let bare = 0;   // round 5: windows left out one after another; a long wall never leaves out two (a blank wall read as a box)
     const fill = w.len > 9 && (W.blank ?? 0) < 0.45;
     for (let f = Math.max(1, from); f < floors; f++) {
@@ -388,7 +388,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         const s0 = 0.35 + ((w.len - 0.7) * (b + 0.5)) / bays, r = rw(), v = rv(), d = rv() - 0.5;
         // round 28 (Astra: windows in even rows): each sits a little aside, up or down and is a little larger or smaller, one in ten
         // more is left out and one in three is only its opening. In a timber frame they keep to their rails and posts
-        const own = (n) => (v * n) % 1, ds = d * (frameOn ? 0.1 : 0.2 * W.bay), dy = frameOn || W.high ? 0 : (own(37.3) - 0.5) * 0.34, dk = frameOn || leaves ? 1 : 0.9 + 0.2 * own(61.7);
+        const own = (n) => (v * n) % 1, ds = d * (frameOn ? 0.1 : (leaves ? 0.05 : 0.2) * W.bay), dy = frameOn || W.high ? 0 : (own(37.3) - 0.5) * 0.34, dk = frameOn || leaves ? 1 : 0.9 + 0.2 * own(61.7);
         const s = Math.max(W.w * 0.7 + 0.25, Math.min(w.len - W.w * 0.7 - 0.25, s0 + cols[b][0] + ds));
         if (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2)) { bare = 0; continue; }
         if ((r < W.blank || own(91.9) < 0.1 || (cols[b][1] && !(fill && b % (bays - 1) === 0))) && !(fill && bare > 0)) { bare++; continue; }

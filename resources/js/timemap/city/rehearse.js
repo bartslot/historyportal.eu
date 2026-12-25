@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const SEND_BYTES = 8e6;   // a frame, to the graphics chip
+
 // A Mac makes a big shader ready only when something is first drawn with it, whatever the browser says about it being linked: the
 // town's first picture stopped the flight for up to half a second. So what has joined the scene is drawn once while the map stands
 // still, before the flight, into a single pixel in the corner: the graphics chip makes everything ready, and nobody sees it.
@@ -69,6 +71,51 @@ export function rehearsal(renderer, scene) {
     }
     fresh.forEach((o) => known.add(o));
     return fresh.length;
+  };
+}
+
+/**
+ * Sends a town's meshes to the graphics chip a few at a time, before it is shown. three.js sends a mesh when it is first drawn: Paris
+ * went up in one frame, 393 buffers and 118 MB, and the flight stopped for a tenth of a second (Mac, check 28). Each geometry is drawn
+ * once by itself, three corners of it into one pixel, with one plain material that is linked long before: no shader is made for it.
+ * @param {THREE.WebGLRenderer} renderer
+ * @returns {{warm: () => void, send: (root: THREE.Object3D, bytes?: number) => boolean}} warm: link the plain material, while the
+ *   map stands still; send: some of what was not sent before, about so many bytes (always at least one mesh); true when all of it was
+ */
+export function sender(renderer) {
+  const gone = new WeakSet(), scene = new THREE.Scene(), camera = new THREE.Camera(), was = new THREE.Vector4();
+  const plain = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  const draw = (geometries) => {
+    const ranges = geometries.map((g) => [g, g.drawRange.start, g.drawRange.count, g.instanceCount]);
+    for (const g of geometries) {
+      const m = new THREE.Mesh(g, plain);
+      m.frustumCulled = false; m.matrixAutoUpdate = false;
+      g.setDrawRange(0, 3);
+      if (g.isInstancedBufferGeometry) g.instanceCount = 0;
+      scene.add(m);
+    }
+    renderer.getViewport(was);
+    renderer.setViewport(0, 0, 1, 1);
+    try { renderer.render(scene, camera); } finally {
+      renderer.setViewport(was);
+      for (const [g, start, count, instances] of ranges) { g.setDrawRange(start, count); if (g.isInstancedBufferGeometry) g.instanceCount = instances; }
+      scene.clear();
+    }
+  };
+  const weight = (g) => [g.index, ...Object.values(g.attributes)].reduce((sum, a) => sum + ((a?.isInterleavedBufferAttribute ? a.data.array : a?.array)?.byteLength ?? 0), 0);
+  return {
+    warm() { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); draw([g]); g.dispose(); },
+    send(root, bytes = SEND_BYTES) {
+      const found = new Set();
+      root.traverse((o) => { if (o.geometry && !gone.has(o.geometry)) found.add(o.geometry); });
+      const waiting = [...found];
+      if (!waiting.length) return true;
+      const now = [];
+      for (let sum = 0; waiting.length && (!now.length || sum + weight(waiting[0]) <= bytes);) { sum += weight(waiting[0]); now.push(waiting.shift()); }
+      draw(now);
+      now.forEach((g) => gone.add(g));
+      return !waiting.length;
+    },
   };
 }
 

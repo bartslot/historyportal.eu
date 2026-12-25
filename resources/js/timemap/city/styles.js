@@ -88,7 +88,7 @@ export const STYLES = {
     shop: { shape: 'rect', w: 2.3, h: 1.9, c: '#75604e', awning: ['#a5b0a0', '#c98f7a', '#d9c69b'], share: 1 },
     extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.6 },
     far: { dense: 0.45, roof: 'tile', steep: true, walls: ['#f5ead2', '#ecdcc0'], roofs: ['#eb9b74', '#9fb1c8', '#e48f69'] },
-    hills: { near: '#c4d1ae', far: '#d3ded3', trees: 0.5, low: 'copses' },
+    hills: { near: '#c4d1ae', far: '#d3ded3', trees: 0.5, low: 'copses', open: [197.7, 10] },
     ground: { fields: 0.65, kind: 'setts', paving: '#e9e0cf', worn: '#f3ecdf', dirt: '#ddcfb2', garden: '#bfd3a0', yard: '#dccfae' },
     // two stretches of quay, the rest open bank (docs/city-plans.md, banks)
     banks: { beach: 6, green: 0.8, grass: '#b5c98a', sand: '#e6d6b2', stone: '#efe2c8', deck: 5, inland: 5, walls: [{ line: [[2.3466, 48.85745], [2.3440, 48.8583], [2.3412, 48.8591]], r: 42 }, { line: [[2.3436, 48.8540], [2.3418, 48.8552], [2.3402, 48.8563]], r: 42 }] },
