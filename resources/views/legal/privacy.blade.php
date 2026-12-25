@@ -1,7 +1,7 @@
 <x-legal-page
     title="Privacy policy"
     description="What History Portal collects about teachers and students, why, who processes it, and how to have it deleted."
-    updated="12 October 2026"
+    updated="20 December 2026"
 >
     <p>
         History Portal is made by The Learning Portal in the Netherlands. This page says what we
@@ -74,6 +74,29 @@
     <p>
         Some of these companies are based outside the European Union. Where data leaves the EU, it is
         covered by the EU-US Data Privacy Framework or the European Commission's standard contractual clauses.
+    </p>
+
+    <h2>Social accounts you connect</h2>
+    <p>
+        You can connect YouTube, TikTok, Instagram or Vimeo in Settings to share your lessons there. When you do,
+        we store the account's name and ID and the access key that service gives us, encrypted. We use it only to
+        upload the videos you choose to share and to show which account you are posting as. We do not read your
+        other videos, your followers or your messages. If you connect YouTube, that Google account can also be
+        used to sign in.
+    </p>
+    <p>
+        Sharing to YouTube uses the YouTube API Services. By using it you agree to the
+        <a href="https://www.youtube.com/t/terms" rel="noreferrer">YouTube Terms of Service</a>, and Google handles
+        your data under the <a href="https://policies.google.com/privacy" rel="noreferrer">Google Privacy Policy</a>.
+    </p>
+    <p>
+        Press Disconnect in Settings and we delete the stored access key at once. You can also remove our access
+        from the other side: for Google and YouTube on your
+        <a href="https://myaccount.google.com/permissions" rel="noreferrer">Google account permissions page</a>,
+        and in the app settings of TikTok, Instagram or Vimeo.
+    </p>
+    <p>
+        A Spotify podcast you set up is a public feed: anyone with its address can see the episodes you add to it.
     </p>
 
     <h2>Cookies and storage</h2>

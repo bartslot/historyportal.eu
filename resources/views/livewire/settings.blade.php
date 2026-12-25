@@ -105,4 +105,6 @@
             </div>
         </div>
     </section>
+
+    <livewire:social-accounts />
 </div>

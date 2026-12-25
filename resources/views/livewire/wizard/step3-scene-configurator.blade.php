@@ -1584,6 +1584,11 @@
     {{-- Bottom CTA removed: the Play button (top toolbar) opens the player, and the back
          arrow (top-left) exits to the dashboard. --}}
 
+    {{-- Publish > Share to social media: its own dialog, opened from the Publish menu. Owners only, like publishing. --}}
+    @if (auth()->user()?->canManage($lesson) && ! auth()->user()->isGuestDemo())
+        <livewire:wizard.social-publish :lesson="$lesson" :key="'social-publish-'.$lesson->id" />
+    @endif
+
     {{-- An imported lesson's notes (Twine), once. --}}
     @if (! empty($lesson->import_report))
         <livewire:wizard.import-notes :lesson="$lesson" :key="'import-notes-'.$lesson->id" />
@@ -2892,6 +2897,13 @@
                         class="flex w-full items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-slate-950 transition hover:brightness-110">
                     <x-ui.icon name="publish" class="h-4 w-4" stroke-width="2" />
                     {{ __('Publish now') }}
+                </button>
+                {{-- Share to social media (App\Livewire\Wizard\SocialPublish): a short, the whole lesson or its audio,
+                     to TikTok, Instagram, YouTube, Vimeo, Spotify and Skool. --}}
+                <button type="button" @click="open = false; Livewire.dispatch('social:open')" data-share-social
+                        class="mt-2 flex w-full items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-700">
+                    <x-ui.icon name="share-social" class="h-4 w-4" />
+                    {{ __('Share to social media') }}
                 </button>
                 <div class="mt-2 border-t border-slate-700/50 pt-2">
                     <span class="mb-1 block text-2xs font-semibold uppercase tracking-wider text-panel-hint">{{ __('Schedule for later') }}</span>

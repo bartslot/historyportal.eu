@@ -17,6 +17,12 @@
             </div>
         @endif
 
+        @if (\App\Services\Auth\GoogleSignIn::isSetUp())
+            <x-auth.google-button />
+            <p class="mt-2 text-center text-xs text-slate-400">{{ __('No account yet? Continue with Google to make one.') }}</p>
+            <div class="divider my-5 text-xs text-slate-500">{{ __('or with your email') }}</div>
+        @endif
+
         <form method="POST" action="{{ route('login') }}" class="space-y-5">
             @csrf
 

@@ -260,6 +260,22 @@ Route::post('/logout', [LoginController::class, 'logout'])
 // Named `settings.index` so the nav's existing "Account Settings" link activates automatically.
 Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])->get('/settings', \App\Livewire\Settings::class)->name('settings.index');
 
+// Sign in, or create an account, with Google. Outside the guest group: a guest trying the demo is signed in,
+// and signing in with Google turns that guest into a real account that keeps its lesson.
+Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleLoginController::class, 'redirect'])
+    ->middleware('throttle:20,1')->name('auth.google');
+Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleLoginController::class, 'callback'])
+    ->middleware('throttle:20,1')->name('auth.google.callback');
+
+// Share to social media (Publish menu): connect a teacher's TikTok, Instagram, YouTube or Vimeo account
+// (App\Services\Social\SocialOAuth), and the podcast feed a teacher hands to Spotify once.
+Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])->prefix('social')->name('social.')->group(function () {
+    Route::get('/{platform}/connect', [\App\Http\Controllers\Social\SocialConnectController::class, 'redirect'])->name('connect');
+    Route::get('/{platform}/callback', [\App\Http\Controllers\Social\SocialConnectController::class, 'callback'])->name('callback');
+});
+Route::get('/podcast/{token}.xml', \App\Http\Controllers\Social\PodcastFeedController::class)
+    ->where('token', '[A-Za-z0-9]{32,64}')->middleware('throttle:60,1')->name('social.podcast');
+
 // Help centre — how the app works, for any signed-in user. Shares its copy with the welcome tour
 // (App\Support\HelpGuide), and holds the button that replays that tour.
 // PUBLIC, deliberately. An invitation email points a teacher at the help centre before they have
