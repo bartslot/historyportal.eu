@@ -17,12 +17,6 @@
             :graph="Seo::articleGraph($article)"
             type="article"
         />
-        {{-- The fixed header would cover a heading reached through its anchor. --}}
-        <style>
-            .article-body :where(h2, h3) { scroll-margin-top: 6rem; }
-            .article-body > :first-child { margin-top: 0; }
-            .article-body img { width: 100%; border-radius: 0.75rem; }
-        </style>
     </x-slot:head>
 
     <x-landing.header />

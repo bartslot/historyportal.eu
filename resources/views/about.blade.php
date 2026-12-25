@@ -1,5 +1,8 @@
 @php
     use App\Support\Seo;
+
+    // Doubles as the search description and the opening of the page.
+    $intro = __('History Portal turns a history lesson into a story your class plays on the board. A narrator tells it, the drawn pictures keep changing, and every few minutes the story stops so the class can answer, choose or play.');
 @endphp
 
 <x-layouts.landing :title="__('About')" theme="light">
@@ -7,15 +10,9 @@
         <x-seo
             page="about"
             :title="__('Why we make History Portal')"
-            :description="__('History Portal turns a history lesson into a story your class plays on the board. A narrator tells it, the drawn pictures keep changing, and every few minutes the story stops so the class can answer, choose or play.')"
+            :description="$intro"
             :graph="Seo::withFaq()"
         />
-        {{-- The fixed header would cover a heading reached through its anchor. --}}
-        <style>
-            .article-body :where(h2, h3) { scroll-margin-top: 6rem; }
-            .article-body > :first-child { margin-top: 0; }
-            .article-body img { width: 100%; border-radius: 0.75rem; }
-        </style>
     </x-slot:head>
 
     <x-landing.header />
@@ -51,9 +48,9 @@
             <h1 class="font-history text-4xl font-light leading-tight tracking-tight sm:text-6xl">{{ __('Why we make History Portal') }}</h1>
         </header>
 
-        <div id="how-it-works" class="mt-12 scroll-mt-28" aria-label="{{ __('How it works') }}">
+        <section id="how-it-works" class="mt-12 scroll-mt-28" aria-label="{{ __('How it works') }}">
             <x-landing.product-tour inline />
-        </div>
+        </section>
 
         <div class="mt-14 grid gap-10 lg:grid-cols-[13rem_minmax(0,40rem)_13rem] lg:justify-center">
             <div>
@@ -68,7 +65,7 @@
             </div>
 
             <article class="article-body min-w-0">
-                <p>{{ __('History Portal turns a history lesson into a story your class plays on the board. A narrator tells it, the drawn pictures keep changing, and every few minutes the story stops so the class can answer, choose or play. You build one in under an hour, or take one of ours and make it your own.') }}</p>
+                <p>{{ $intro }} {{ __('You build one in under an hour, or take one of ours and make it your own.') }}</p>
 
                 <h2 id="about-why">{{ $sections['about-why'] }}</h2>
                 <p>{{ __('It is a slideshow with a voice over it. The class copies the dates and has forgotten them by the bell.') }}</p>
