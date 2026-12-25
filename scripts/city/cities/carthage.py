@@ -133,7 +133,7 @@ for i in range(-14, 15):
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
 C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
-C.eye(mid(.78), 27, BB, pitch=79, fov=46, name='hero')   # over the street down from the Byrsa: the market at its foot, the round harbour behind
+C.eye(mid(.85), 25, BB, pitch=78.7, fov=46, name='hero')   # over the street down from the Byrsa: the market at its foot, the round harbour behind
 C.eye(d(R + 142, BB + 180), 22, BB + 4, pitch=78, fov=48, name='market')   # over the market before the harbour gate; from here one looks over the wall, onto the water of the round harbour
 C.eye(d(R + 40, BB + 178), 30, BB + 180, pitch=80, fov=46, name='byrsa')
 C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)

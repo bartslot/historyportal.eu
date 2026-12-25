@@ -192,8 +192,8 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2, mid), B, [dict(t='box', la=1.6, lb=1.6, y0=0, y1=0.5, c=PALE), dict(t='cyl', r=0.24, r1=0.14, n=8, y0=0.5, y1=7.6, c='#a97f55'), dict(t='cyl', r=0.14, r1=0.34, n=8, y0=7.6, y1=8.1, c='#d9a63c')], 8, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.eye(at(a0 - 140, mid + 30), 30, B - 2.5, pitch=78.5, fov=34, name='hero')   # over the vaults of the bazaar to its gate, the square and the blue mosque at the end, as in the picture
-C.eye(at(EA, EB), 7.5, B - 4, pitch=79.5, fov=46, name='market')   # down a street of tents to the mosque, the palace gate and the Lotfollah dome on either side
+C.eye(at(EA + 8, EB), 11.5, B - 6, pitch=80.3, fov=43, name='hero')   # among the tents of the square: the blue mosque at its end, the palace gate with its columns on the right
+C.eye(at(a0 - 140, mid + 30), 30, B - 2.5, pitch=78.5, fov=34, name='bazaar')   # over the vaults of the bazaar to its gate, the square and the blue mosque at the end, as in the picture
 C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='channel')   # low beside the water channel and its planes
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')
 C.view(at((a0 + a1) / 2, mid), None, bearing=B, zoom=16.2, pitch=60)

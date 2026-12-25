@@ -117,6 +117,11 @@ market = C.m(11.25405, 43.77145)
 old = rect(*market, 200, 200, 91)
 C.osm_streets(town.difference(old).difference(C.river.buffer(9)), K, min_len=26, gap=9, skip=("Lungarno degli Acciaiuoli", "Piazzale degli Uffizi", "Lungarno Anna Maria Luisa de' Medici"))
 C.square(rect(*market, 58, 44, 91), 'Mercato Vecchio')
+# the market's column with Donatello's Abundance on it (about 1430, https://en.wikipedia.org/wiki/Colonna_dell%27Abbondanza,_Florence); its height and exact spot here are a guess
+C.mark('Steps of the column', (market[0] + 3, market[1] - 3), 0, [dict(t='box', la=3.4, lb=3.4, y0=0, y1=0.4, c=PALE), dict(t='box', la=2.6, lb=2.6, y0=0.4, y1=0.8, c=PALE)], 0.8, c=PALE, on='low')
+C.mark('Column of Abundance', (market[0] + 3, market[1] - 3), 0, [dict(t='box', la=1.7, lb=1.7, y0=0.8, y1=2.2, c=PALE), dict(t='cyl', r=0.52, r1=0.44, n=10, y0=2.2, y1=9.4, c='#d9c6b0'), dict(t='box', la=1.3, lb=1.3, y0=9.4, y1=9.9, c=PALE),
+       dict(t='cyl', r=0.44, r1=0.2, n=8, y0=9.9, y1=11.6, c=STONE, pen='hair', marks=False), dict(t='cyl', b=0.36, r=0.09, r1=0.17, n=6, y0=10.8, y1=11.5, c=BROWN, pen='hair', marks=False), dict(t='cyl', r=0.17, r1=0.15, n=8, y0=11.6, y1=12, c=STONE, pen='hair', marks=False)],
+       12, c=PALE, on='low', outline=rect(market[0] + 3, market[1] - 3, 1.1, 1.1, 0))   # a robed woman with a horn of plenty on her arm; thin outline: a thin shadow
 for (x, y), e in ((P0, -1), (P1, 1)):                     # the paving runs on to the bridge's own stones
     C.square(rect(x + e * math.sin(math.radians(pb)) * 7, y + e * math.cos(math.radians(pb)) * 7, 15, 13 if e > 0 else 30, pb), 'Ponte Vecchio head')
 C.street([pm, (P1[0] + 4, P1[1] + 9), C.m(11.25390, 43.76935), C.m(11.25415, 43.77090), C.m(11.25440, 43.77270)], 'main', 7)
@@ -134,8 +139,8 @@ C.lot_scale = [1.22, 1.14, 0.5]
 C.trees = dict(cypress=5, olive=4, broadleaf=1)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((pm[0] - 60, pm[1] + 22), 295), ((pm[0] + 70, pm[1] - 40), 300), ((pm[0] - 140, pm[1] + 60), 120))]
 b0 = math.radians(pb)
-C.eye((market[0] - 27, market[1] - 19), 16, 45, pitch=79.8, fov=60, name='market')   # over the Old Market, with the dome and the bell tower over its houses
-C.eye(ahead(40, -1), 21, pb - 0.5, pitch=80.4, fov=40, name='hero')   # over the last roofs before the river, down the bridge of shops, to the dome: as in the picture
+C.eye((market[0] - 27, market[1] - 19), 14, 50, pitch=82.8, fov=56, name='hero')   # over the Old Market and its column, with the whole dome and the bell tower over the roofs
+C.eye(ahead(40, -1), 21, pb - 0.5, pitch=80.4, fov=40, name='bridge')   # over the last roofs before the river, down the bridge of shops, to the dome
 C.view((10, 60), None, bearing=20, zoom=16.3, pitch=60)
 C.sign('florence-duomo', 'The dome of Florence', (dx - 6, dy), DB, duo, 153, 1471, None, c=WHITE, tall=1.0)
 C.stands = (1471, 1560)
