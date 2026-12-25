@@ -80,3 +80,5 @@ lesson says it aloud. The shares (how many men in turbans, how many women in a g
 One in six of the men in a short tunic has a sack over the shoulder, in every town; Rome's and Alexandria's felt caps, hoods and baskets are a share we chose, so that a street is not all bare heads.
 
 The strip right under the lower edge of every opening picture stays empty (`edge_strip` in `scripts/city/walks.py`): somebody there would be a head without a body. The edge is worked out over the town's own hills, so run the script again when a view moves.
+
+Beyond the light bodies people are flat drawn figures. Those are drawn by the joints of their own body in the same moment (`JOINTS` in `build_people.py`, `FLAT_VERT` in `people.js`), seen from where the class is, with their own mantle, hood, basket, sack and stripes. So nobody changes pose where the one turns into the other. A new clip or body needs no change to them.

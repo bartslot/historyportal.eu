@@ -14,6 +14,18 @@ const clipsOf = (k) => (k.beast ? 2 : index.clips);
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
 describe('the bodies', () => {
+  it('have their joints saved for every frame, inside the body they belong to: the flat figures are drawn by them', () => {
+    const raw = readFileSync(resolve(root, 'people/people.bin')), many = index.joints.length, frames = index.frames * index.clips;
+    for (const k of Object.values(index.kinds).filter((b) => !b.beast)) {
+      const at = new Int16Array(raw.buffer.slice(raw.byteOffset + k.joints, raw.byteOffset + k.joints + many * frames * 6));
+      for (let f = 0; f < frames; f++) {
+        const y = (n) => at[(f * many + index.joints.indexOf(n)) * 3 + 1] * index.unit_m;
+        expect(y('Head')).toBeLessThan(k.height_m);
+        expect(y('Hips')).toBeGreaterThan(0.4 * k.height_m);
+        expect(Math.min(y('LeftFoot'), y('RightFoot'))).toBeLessThan(0.2);
+      }
+    }
+  });
   it.each(Object.entries(index.kinds))('%s stands on the ground at its own height in every frame', (_, k) => {
     const frames = index.frames * clipsOf(k), pos = new Int16Array(bin, k.pos, k.verts * frames * 3), slot = new Uint8Array(bin, k.slot, k.verts);
     for (let f = 0; f < frames; f++) {

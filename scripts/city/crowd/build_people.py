@@ -23,6 +23,8 @@ WALKS, STANDS = ['35_01', '08_01'], ['18_08', '19_08', '18_10', '13_27', '40_10'
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
+# the places the flat figure further off is drawn by (people.js FLAT_VERT): the middle of the head, then where the bones meet
+JOINTS = ['Head', 'Neck', 'Hips', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot']
 # what a person may put on besides the clothes every body of that kind has
 SLOTS = ['always', 'hair', 'longhair', 'beard', 'turban', 'cap', 'tallcap', 'hood', 'veil', 'mantle', 'basket', 'load', 'goods', 'bolts', 'loaves', 'sack']
 S = {n: i for i, n in enumerate(SLOTS)}
@@ -195,7 +197,7 @@ class Body:
 
     def pose(self, poses, rest):
         """Every corner of the body in every pose, its lowest foot on the ground."""
-        out, heads = [], []
+        out, heads, joints = [], [], []
         order = []
         while len(order) < len(self.names): order += [n for n in self.names if n not in order and (self.parent[n] in order or self.parent[n] not in self.names)]
         for turn in poses:
@@ -211,8 +213,11 @@ class Body:
             feet = posed[np.char.endswith(self.bone, 'Foot') | np.char.endswith(self.bone, 'ToeBase')]
             drop = feet[:, 1].min()
             posed[:, 1] -= drop
+            spot = lambda n: T[n] - np.array([0, drop, 0])
+            of = lambda n: posed[self.bone == n].mean(0)
+            joints.append([of('Head')] + [of(n) if n.endswith('Hand') else spot(n) for n in JOINTS[1:]])
             out.append(posed); heads.append((R['Head'], T['Head'] - R['Head'] @ self.head['Head'] - np.array([0, drop, 0])))
-        return np.array(out), heads
+        return np.array(out), heads, np.array(joints)
 
 
 # ---------------------------------------------------------------- the drawing's own meshes
@@ -328,6 +333,7 @@ def person(src, clips, kind):
     got = [b.pose(shorter(poses, kind['step']) if c < len(WALKS) else calmer(poses, 0.55) if c - len(WALKS) < 4 else poses, rest) for c, (poses, rest, _, _) in enumerate(clips)]
     posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
+    q.joints = np.concatenate([g[2] for g in got])
     fb = b.bone[b.faces]
     is_ = lambda *n: np.all(np.isin(fb, n), 1)
     most = lambda *n: np.isin(fb, n).sum(1) >= 2
@@ -449,7 +455,7 @@ def simpler(v, tri, part, slot, keep=0.24, whole=()):
 def main():
     src = sources()
     clips = [clip(c, True) for c in WALKS] + [clip(c, False) for c in STANDS]
-    blob, index = [], {'frames': FRAMES, 'walks': len(WALKS), 'clips': len(clips), 'parts': PARTS, 'slots': SLOTS, 'unit_m': 0.0005, 'kinds': {},
+    blob, index = [], {'frames': FRAMES, 'walks': len(WALKS), 'clips': len(clips), 'parts': PARTS, 'slots': SLOTS, 'joints': JOINTS, 'unit_m': 0.0005, 'kinds': {},
                        'credits': 'People: bodies by MakeHuman (CC0), movement from mocap.cs.cmu.edu (CMU Graphics Lab, NSF EIA-0196217)'}
     at = 0
     def put(a):
@@ -465,7 +471,7 @@ def main():
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
-                                'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot)}
+                                'pos': put(np.round(pos / 0.0005).astype(np.int16)), 'tri': put(tri), 'far_tri': put(far), 'part': put(part), 'slot': put(slot), 'joints': put(np.round(q.joints / 0.0005).astype(np.int16))}
         print(name, index['kinds'][name])
     for name, (height, build) in BEASTS.items():      # one walk and one way to stand each
         q = Person(FRAMES * 2)
