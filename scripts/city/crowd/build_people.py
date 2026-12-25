@@ -21,7 +21,7 @@ CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s
 # three ways to walk, then ten to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up (walks.py
 # gives these six), and four that people.js puts in their stead now and then: a hand at the brow, pointing, holding something out, busy hands
 WALKS, STANDS = ['35_01', '08_01', '07_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01', '13_09', '15_08', '79_14', '62_08']
-UP = np.radians(4)
+UP = np.radians(-3)
 BOWED = [0.2, 0.2, 0.2, 0.35, 0.2, 0.8, 0.2, 0.2, 0.4, 0.4]      # how much of a bent head is left (looking_up): only who stoops looks down
 CALM = [0.55, 0.55, 0.55, 0.55, 1, 1, 0.9, 0.8, 1, 1]      # how much of the arms' gestures is left
 FRAMES = 16                       # per clip
@@ -339,7 +339,7 @@ def calmer(poses, share):
 
 
 def looking_up(poses, share):
-    """The same movement with the face up: a head bent further than 4 degrees keeps `share` of what is over, the neck goes along.
+    """The same movement with the face up: a head bent further than UP keeps `share` of what is over, the neck goes along.
     Seen from above, as the class sees them, somebody who looks down has no face."""
     out = [dict(p) for p in poses]
     for p in out:
@@ -464,7 +464,7 @@ def person(src, clips, kind):
         upper = np.unique(b.faces[most('Spine', 'Spine1', 'Spine2', 'Neck', 'Hips', *side('Shoulder'), *side('Arm'), *side('ForeArm'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
         # over both bent arms, whose elbows push it out, and from there down it falls in again
         cloth = fall(still[:, upper], [sh + 0.05, sh - 0.03, sh - 0.2, 0.62 * H, 0.45 * H, 0.27 * H, 0.1 * H], 18, [0.03, 0.03, 0.03, 0.03, 0.035, 0.035, 0.035], folds=0.11, hang=[0, 0.97, 0.97, 0.9, 0.8, 0.95, 1.0])
-        cloth = aslant(cloth, 0.3)
+        cloth = aslant(cloth, 0.45)
         cloth[:, 0] = cloth[:, 0] * 0.5 + neck[:, 1] * 0.5
         # in pieces, so that she is no pillar of one colour: what lies over the head and shoulders; the cloth below, which falls open
         # aslant from the hand down; and the gown in the opening and under the hem, with the feet
