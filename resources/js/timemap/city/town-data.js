@@ -31,3 +31,22 @@ export function buffersIn(value, out = new Set()) {
   else if (value && typeof value === 'object') for (const v of Object.values(value)) buffersIn(v, out);
   return out;
 }
+
+/** The pen lines of the tiles, each on its own, as two lists: the fronts' and the yards'. */
+export const inkTogether = (inked) => {
+  const list = (back) => {
+    const from = inked.filter((t) => (t.prefix === 'back-houses') === back), n = from.reduce((s, t) => s + t.hids.length, 0);
+    const segs = new Float32Array(n * 7), hids = new Float32Array(n), ways = new Uint32Array(n);
+    let e = 0;
+    for (const t of from) { segs.set(t.segs, e * 7); hids.set(t.hids, e); ways.set(t.ways, e); e += t.hids.length; }
+    return { segs, hids, ways };
+  };
+  return { front: list(false), backs: list(true) };
+};
+
+/** One town of what several worked out (town-work.js share): all but the houses, and what each of the others made. */
+export function joinShares({ inked, ...rest }, others) {
+  const all = [{ ...rest, inked }, ...others.filter((o) => o.tiles)], by = (a, b) => a.at - b.at, shrubs = [], ground = others.find((o) => !o.tiles);
+  for (const o of all) o.shrubs.forEach((s, i) => { shrubs[i] = s; });
+  return { ...rest, ...ground, shrubs, tiles: all.flatMap((o) => o.tiles).sort(by), ink: inkTogether(all.flatMap((o) => o.inked).sort(by)) };
+}

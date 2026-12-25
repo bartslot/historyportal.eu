@@ -3,6 +3,8 @@
  * the promise is refused and the one who asked does the work here, in slices between the frames, as it was before.
  */
 
+import { joinShares } from './town-data.js';
+
 /** Longer than this for one answer and the worker is given up (a school laptop takes some five seconds for a whole town). */
 export const PATIENCE_MS = 30000;
 
@@ -71,6 +73,25 @@ export async function askTown(hands, given, parts, next = (f) => setTimeout(f, 0
     }
   }
   return hands.ask('town', given);
+}
+
+/** How many help the one that works a town out: a school laptop has four cores, and the map wants its own. */
+export const masonsFor = (cores = globalThis.navigator?.hardwareConcurrency ?? 4) => (cores >= 10 ? 4 : Math.max(0, Math.min(3, Math.floor(cores / 2) - 1)));
+
+/** Who does what (town-work.js share), the first for the one that is asked for the houses close by later. In Paris a third of the houses
+ *  takes as long as the ground, and as long as all the rest. */
+export const sharesFor = (masons) => (masons < 4 ? ['rest', ...Array.from({ length: masons }, (_, k) => [k, masons])] : ['stand', 'ground', ...Array.from({ length: masons - 1 }, (_, k) => [k, masons - 1])]);
+
+/**
+ * A town asked of several crews at once: Paris's houses took one worker three to five seconds, and the town stood there only when the
+ * flight had landed (Mac, check 32).
+ * @param {ReturnType<typeof crew>} hands is asked for the houses close by later
+ * @param {Array<ReturnType<typeof crew>>} masons do a share each; none: hands does it all
+ */
+export async function askShares(hands, masons, given, parts, next) {
+  if (!masons.length || !masons.every((m) => m.works())) return askTown(hands, given, parts, next);
+  const made = await Promise.all(sharesFor(masons.length).map((share, k) => askTown(k ? masons[k - 1] : hands, { ...given, share }, parts, next)));
+  return joinShares(made[0], made.slice(1));
 }
 
 /**

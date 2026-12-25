@@ -7,7 +7,7 @@ import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
 import { buildStreetScene, buildStreetSceneSteps, seenBehind, startView } from './city/street-scene.js';
 import { groundDrawn } from './city/ground-drawn.js';
-import { askTown, crew, nearFrom } from './city/crew.js';
+import { askShares, crew, masonsFor, nearFrom } from './city/crew.js';
 import { townHeights } from './city/dem-heights.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
@@ -460,7 +460,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // (city/town-worker.js) while the class flies; where there are none, or one fails, here between the frames as before.
   // ?oneThread: without them, to compare.
   const crewOf = () => (streetTest && typeof Worker !== 'undefined' && !/[?&]oneThread\b/.test(location.search) ? crew() : null);
-  const builders = crewOf(), painters = crewOf();
+  const builders = crewOf(), painters = crewOf(), masons = builders ? Array.from({ length: masonsFor() }, crewOf) : [];   // masons: a town's houses, shared between them
   let ended = false;   // the map is being taken down
   const filesOf = (c) => ({ plan: new URL(c.plan || c.street_m0, location.href).href, water: c.water ? new URL(c.water, location.href).href : null });
   const layStreet = (c, st) => {
@@ -637,6 +637,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     const got = streets.get(c.id);
     if (got) return got === 'pending' ? null : got;
     streets.set(c.id, 'pending');
+    for (const hands of [builders, ...masons]) hands?.ask('load', filesOf(c)).catch(() => {});   // each reads the plan while the heights are on their way
     // step 15: the buildings the kit builds by code among the houses (the Colosseum) are built now, while the class is far
     // out, so their shaders are compiled ahead with the town's (precompile) instead of in the frame they first show
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
@@ -703,7 +704,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (!builders?.works() || !st.dem.parts) { startSteps(st); return; }
     st.asked = true;
     const t0 = performance.now();
-    askTown(builders, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
+    askShares(builders, masons, { ...st.files, bbox: st.bbox, ships: st.ships ?? [], monuments: monumentRings() }, st.dem.parts).then(
       (made) => { st.great = (k) => builders.ask('great', { plan: st.files.plan, k }).finally(() => map.triggerRepaint()); st.near = nearFrom(builders, st.files.plan, () => map.triggerRepaint()); startSteps(st, made); st.workMs = Math.round(performance.now() - t0); },
       (e) => { if (ended) return; console.warn('[map-landmarks] the town is built on the page', e); startSteps(st); });
   };
@@ -1373,7 +1374,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     },
     destroy() {
       endLevel?.();
-      ended = true; clearTimeout(resting); builders?.stop(); painters?.stop();
+      ended = true; clearTimeout(resting); builders?.stop(); painters?.stop(); masons.forEach((m) => m.stop());
       map.off('click', onClick);
       map.off('movestart', onTouch);
       map.off('mousemove', onMove);

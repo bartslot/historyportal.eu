@@ -5,9 +5,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildStreetScene } from '../street-scene.js';
 import { townWork, GROUND_WORK } from '../town-work.js';
-import { buffersIn } from '../town-data.js';
+import { buffersIn, joinShares } from '../town-data.js';
 import { heightSampler, townHeights, lat2y, lon2x } from '../dem-heights.js';
-import { askTown, crew, nearFrom } from '../crew.js';
+import { askShares, askTown, crew, masonsFor, nearFrom, sharesFor } from '../crew.js';
 import { planField, keepField } from '../plan-field.js';
 import { drain, PICTURES } from '../ground-style.js';
 
@@ -54,6 +54,14 @@ for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
 }
 const small = { origin: [LNG0, LAT0], lots, trees: [{ lng: LNG0 - 0.0003, lat: LAT0, species: 'pine', height_m: 12 }] };
 
+/** Where two values differ; arrays of numbers byte by byte (vitest takes minutes over a hundred megabytes). */
+const unlike = (a, b, at = '') => {
+  if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) return a.constructor === b.constructor && Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0 ? [] : [at];
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b) ? [] : [at];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => unlike(a[k], b[k], `${at}.${k}`)).slice(0, 5);
+};
+const lotsOf = (data) => buildStreetScene(data, () => 0, {}).userData.stats().houses;
+
 describe('a town worked out elsewhere', () => {
   for (const [name, data] of [['a few houses', small], ['paris', townOf('paris')]]) {
     it.skipIf(!data)(`is the very same scene: ${name}`, () => {
@@ -70,6 +78,26 @@ describe('a town worked out elsewhere', () => {
       expect(JSON.stringify(there.userData.stats())).toBe(JSON.stringify(here.userData.stats()));
     });
   }
+
+  for (const [name, data, n] of [['a few houses', small, 2], ['paris', townOf('paris'), 4]]) {
+    it.skipIf(!data)(`is the very same town when ${n + 1} work on it: ${name}`, () => {
+      const parts = hill(data.origin), part = (share) => posted(townWork(data, { parts, share }).made);
+      const [rest, ...shares] = sharesFor(n).map(part);
+      expect(shares.reduce((k, s) => k + (s.shrubs?.filter(Boolean).length ?? 0), 0)).toBe(lotsOf(data));   // every house once
+      expect(unlike(joinShares(rest, shares), posted(townWork(data, { parts }).made))).toEqual([]);
+    });
+  }
+
+  it('asks the crews for a share each, and one alone for all of it', async () => {
+    const hand = (name, works = true) => ({ works: () => works, asked: [], ask(op, given) { if (op === 'town') this.asked.push(given.share); return Promise.resolve(op === 'town' ? { name, tiles: [], inked: [], shrubs: [] } : true); } });
+    const now = (f) => queueMicrotask(f), a = hand('a'), b = hand('b'), c = hand('c');
+    expect((await askShares(a, [b, c], { plan: 'p' }, [], now)).name).toBe('a');
+    expect([a.asked, b.asked, c.asked]).toEqual([['rest'], [[0, 2]], [[1, 2]]]);
+    const d = hand('d');
+    await askShares(d, [hand('gone', false)], { plan: 'p' }, [], now);
+    expect(d.asked).toEqual([undefined]);
+    expect([2, 4, 8, 11].map((n) => masonsFor(n))).toEqual([0, 1, 3, 4]);
+  });
 
   it('a house made slim keeps its pen lines', () => {
     const { near } = townWork(small, { parts: hill(small.origin) });

@@ -271,7 +271,7 @@ describe('street scene', () => {
     expect(g.userData.baseElevation).toBe(30);
     // packed: 30 bytes a vertex, house index on every vertex and every edge
     const geo = g.getObjectByName('houses').geometry;
-    expect(VERTEX_BYTES).toBe(30);
+    expect(VERTEX_BYTES).toBe(32);
     expect(geo.attributes.hid.count).toBe(geo.attributes.position.count);
     expect(ink.geometry.attributes.aHid.count).toBe(ink.geometry.instanceCount);
     g.userData.dispose();

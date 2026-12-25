@@ -2,7 +2,7 @@
 // without a copy. It fetches the plan and the water itself, so the page does not have to copy them.
 //   load   {plan, water}: fetch them ahead            ground {plan, water, what, args}: GROUND_WORK[what]
 //   heights {plan, zoom, tiles}: some of the ground's height tiles, kept for:
-//   town   {plan, water, bbox, ships, monuments}: the scene's arrays            near {plan, i, eaves}: a house of that town
+//   town   {plan, water, bbox, ships, monuments, share}: the scene's arrays, or a share of them            near {plan, i, eaves}: a house of that town
 //   great  {plan, k}: a chunk of its Circus and palaces
 import { townWork, GROUND_WORK } from './town-work.js';
 import { buffersIn } from './town-data.js';
@@ -31,7 +31,7 @@ const OPS = {
     const parts = [...heights.get(plan)].map(([zoom, tiles]) => ({ zoom, tiles }));   // finest first, as they were sent
     heights.delete(plan);
     const data = await json(plan), t = townWork(data, { ...given, parts, water: water ? await json(water).catch(() => null) : null });
-    towns.set(plan, t);
+    if (t.near) towns.set(plan, t); else files.delete(plan);   // one that built a share of the houses is not asked about this town again
     return t.made;
   },
   near: async ({ plan, i, eaves }) => towns.get(plan).near(i, eaves),

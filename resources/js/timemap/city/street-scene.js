@@ -14,7 +14,7 @@ import { createPiecePool, place, RECORD } from './pieces/geometry.js';
 import { eaveUnitGeometry, imbrexGeometry, antefixGeometry } from './pieces/roofs.js';
 import { boxGeometry } from './pieces/facades.js';
 import { buildFarRoofsSteps, FAR_REACH } from './far-roofs.js';
-import { geometryData, geometryFrom } from './town-data.js';
+import { geometryData, geometryFrom, inkTogether } from './town-data.js';
 import { planField } from './plan-field.js';
 import { cityIndex, wallClearance, hangCheck, mapLocal, jutRoom, besideOf, roofReach } from './no-overlap.js';
 import { styleOf } from './styles.js';
@@ -104,7 +104,7 @@ export const seenBehind = (up, pitch, tanHalf, aspect) => {
 export const HOUSE_BEHIND = 60;
 
 /** Bytes per vertex of the packed house mesh. */
-export const VERTEX_BYTES = 12 + 3 + 3 + 4 + 1 + 1 + 4 + 2;
+export const VERTEX_BYTES = 12 + 4 + 4 + 4 + 4 + 4;
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -216,6 +216,16 @@ const foldSmall = (m, size, least) => {
     m.get(best).push(...list);
     m.delete(key);
   }
+};
+
+/** Things in n heaps of about the same weight, the heaviest given out first; in each heap they keep their order. */
+export const shareOut = (list, n, weight) => {
+  const heaps = Array.from({ length: n }, () => ({ sum: 0, items: [] }));
+  for (const [k, x] of [...list.entries()].sort((a, b) => weight(b[1]) - weight(a[1]) || a[0] - b[0])) {
+    const h = heaps.reduce((a, b) => (b.sum < a.sum ? b : a));
+    h.sum += weight(x); h.items.push([k, x]);
+  }
+  return heaps.map((h) => h.items.sort((a, b) => a[0] - b[0]).map(([, x]) => x));
 };
 
 /** The far tiles as one geometry, in their order (cull), copied as they are packed. */
@@ -436,6 +446,17 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const base = groundAt(lng0, lat0);
   // another town than Rome: its houses come from its style profile (styles.js), its monuments are lists of parts in the plan
   const style = styleOf(data.style);
+  // share: this worker's part of the town (town-work.js SHARES): [k, n] of its house tiles, 'ground' its streets and banks, 'rest' all
+  // but its houses, 'stand' all but both
+  const share = opts.share ?? null, paving = style ? style.ground ?? {} : null;
+  /** The streets and the water's banks close by, as arrays. */
+  const groundSteps = function* () {
+    const at = (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base;
+    const streets = yield* streetDataSteps(data, local, at, paving, opts.water ?? null);
+    yield;
+    return { streets, shore: style && opts.water ? yield* shoreDataSteps(data, opts.water, local, at, style, opts.ships ?? []) : null };
+  };
+  if (share === 'ground') { Object.assign(opts.keep, yield* groundSteps()); return null; }
   const monuments = (data.landmarks ?? []).filter((l) => l.parts?.length && l.polygon?.length >= 3)
     .map((l, k) => ({ id: `P${k + 1}`, monument: l, hall: true, polygon: l.polygon, floors: Math.max(1, Math.round((l.height_m || 10) / FLOOR_H)), seed: 104729 + k * 31 }));
 
@@ -659,8 +680,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
   if (lots.length) {
     const houses = [];
-    if (!made) for (let i = 0; i < lots.length; i++) { houses.push(build(i, 0, false)); yield; }
-    farShrubs = made?.shrubs ?? houses.map((h) => ({ bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree }));
+    farShrubs = made?.shrubs ?? [];
     if (keep) Object.assign(keep, { shrubs: farShrubs, tiles: [] });
     // one mesh per tile of the town, each with the sphere that holds it (culled by hand in cull())
     const addTile = (prefix, key, ids, starts, ends, g) => {
@@ -677,31 +697,6 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       list.push(mesh);
       if (keep) keep.tiles.push({ prefix, key, ids, starts, ends, g: geometryData(g) });
     };
-    if (made) for (const t of made.tiles) { addTile(t.prefix, t.key, t.ids, t.starts, t.ends, geometryFrom(t.g)); yield; }
-    else {
-      // the back houses in the yards in tiles of their own, bigger, which street views leave out (cull)
-      const byTile = new Map(), byBack = new Map();
-      lots.forEach((l, i) => {
-        const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
-        const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
-        if (!m.has(key)) m.set(key, []);
-        m.get(key).push(i);
-      });
-      foldSmall(byTile, (i) => houses[i].triangles, 60000);   // round 6: 5000 before; which houses are drawn is asked house by house (houseCull), so a bigger tile costs nothing but saves a call
-      foldSmall(byBack, (i) => houses[i].triangles, 1500);
-      for (const [m, prefix] of [[byTile, 'houses'], [byBack, 'back-houses']]) {
-        for (const [key, ids] of m) {
-          const sorted = ids.map((i) => sortSides(houses[i], !!lots[i].lot.monument || !!lots[i].lot.hall, !!style?.frame));
-          const g = packHouses(sorted.map((q) => q.house), ids), ends = new Uint32Array(ids.length * GROUPS);
-          g.computeBoundingSphere(); g.computeBoundingBox();
-          const starts = new Uint32Array(ids.length + 1);
-          ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; sorted[k].ends.forEach((e, j) => { ends[k * GROUPS + j] = starts[k] + e * 3; }); });
-          addTile(prefix, key, ids, starts, ends, g);
-          yield;
-        }
-      }
-    }
-    vertexBytes = farTriangles * 3 * VERTEX_BYTES;
     const inkFor = (ids) => {
       const segs = inkOf(ids.map((i) => houses[i]));
       const hids = new Float32Array(segs.length / 7), ways = new Uint32Array(segs.length / 7);   // ways: from which sides a line can be seen (house-sides.js)
@@ -712,10 +707,44 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       }
       return { segs, hids, ways };
     };
-    const all = made ? null : lots.map((_, i) => i);
-    const front = made?.ink.front ?? inkFor(all.filter((i) => !lots[i].lot.back));
-    yield;
-    const backs = made?.ink.backs ?? inkFor(all.filter((i) => lots[i].lot.back));
+    const inked = [];   // per tile, in their order: its pen lines
+    if (made) for (const t of made.tiles) { addTile(t.prefix, t.key, t.ids, t.starts, t.ends, geometryFrom(t.g)); yield; }
+    else {
+      // the back houses in the yards in tiles of their own, bigger, which street views leave out (cull)
+      const byTile = new Map(), byBack = new Map();
+      lots.forEach((l, i) => {
+        const back = !!l.lot.back, T = back ? FAR_TILE_M : TILE_M, m = back ? byBack : byTile;
+        const key = `${Math.floor(l.cx / T)},${Math.floor(l.cz / T)}`;
+        if (!m.has(key)) m.set(key, []);
+        m.get(key).push(i);
+      });
+      // (told by the number of houses, some 300 triangles each: the tiles are the same for whoever builds a share of them)
+      foldSmall(byTile, () => 1, 200);   // round 6: 5000 triangles before; which houses are drawn is asked house by house (houseCull), so a bigger tile costs nothing but saves a call
+      foldSmall(byBack, () => 1, 5);
+      const all = [[byTile, 'houses'], [byBack, 'back-houses']].flatMap(([m, prefix]) => [...m].map(([key, ids]) => ({ key, ids, prefix })));
+      const mine = Array.isArray(share) ? shareOut(all, share[1], (t) => t.ids.length)[share[0]] : share ? [] : all;
+      for (const { key, ids, prefix } of mine) {
+          for (const i of ids) {
+            const h = houses[i] = build(i, 0, false);
+            farShrubs[i] = { bush: [...h.pieces.bushA, ...h.pieces.bushB], smallTree: h.pieces.smallTree };
+            yield;
+          }
+          const sorted = ids.map((i) => sortSides(houses[i], !!lots[i].lot.monument || !!lots[i].lot.hall, !!style?.frame));
+          const g = packHouses(sorted.map((q) => q.house), ids), ends = new Uint32Array(ids.length * GROUPS);
+          g.computeBoundingSphere(); g.computeBoundingBox();
+          const starts = new Uint32Array(ids.length + 1);
+          ids.forEach((i, k) => { starts[k + 1] = starts[k] + houses[i].triangles * 3; sorted[k].ends.forEach((e, j) => { ends[k * GROUPS + j] = starts[k] + e * 3; }); });
+          addTile(prefix, key, ids, starts, ends, g);
+          yield;
+          inked.push({ at: all.findIndex((t) => t.key === key && t.prefix === prefix), prefix, ...inkFor(ids) });
+          for (const i of ids) houses[i] = null;
+          yield;
+      }
+      if (keep) { keep.tiles.forEach((t, k) => { t.at = inked[k].at; }); keep.inked = inked; }
+      if (Array.isArray(share)) return null;
+    }
+    vertexBytes = farTriangles * 3 * VERTEX_BYTES;
+    const { front, backs } = made?.ink ?? inkTogether(inked);
     yield;
     farEdges = front.segs.length / 7;
     // step 13: the front ink is compacted to the houses the far tiles draw (houseCull); a copy of all of it is kept
@@ -723,7 +752,6 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     farInk.hids = front.hids.slice();
     farInk.ways = front.ways;
     farInk.total = farEdges;
-    if (keep) keep.ink = { front, backs };
     const lines = createInkMesh(front.segs, uniforms, { hids: front.hids });
     yield;
     farInk.mesh = lines;
@@ -1224,15 +1252,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const great = greatLocal ? buildGreat(data, (x, z) => groundAt(...greatLocal.from([x, z])) - base, uniforms, { pack: packHouses, inkOf, ask: opts.great ?? null, busy: () => !!near.ahead?.key, lowAt: lowAt ? (x, z) => { const h = lowAt(...greatLocal.from([x, z])); return Number.isFinite(h) ? h - base : NaN; } : null }) : null;
   if (great) group.add(great);
   // the streets close by: crisp stones, a raised kerb in Rome (street-mesh.js), over the map's own paving
-  const paving = style ? style.ground ?? {} : null;
-  const streetData = made ? made.streets : yield* streetDataSteps(data, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, paving, opts.water ?? null);
-  if (keep) keep.streets = streetData;
+  // and the water, its quays and its banks close by (shore-mesh.js), over the map's own; Rome's river is out of sight of its plan
+  const { streets: streetData, shore: shoreData } = made ?? (share === 'stand' ? { streets: null, shore: null } : yield* groundSteps());
+  if (keep) Object.assign(keep, { streets: streetData, shore: shoreData });
   const streets = streetData && streetMesh(streetData, uniforms, paving);
   if (streets) group.add(streets);
   yield;
-  // the water, its quays and its banks close by (shore-mesh.js), over the map's own; Rome's river is out of sight of its plan
-  const shoreData = made ? made.shore : style && opts.water ? yield* shoreDataSteps(data, opts.water, local, (x, z) => groundAt(lng0 + x / kx, lat0 - z / ky) - base, style, opts.ships ?? []) : null;
-  if (keep) keep.shore = shoreData;
   const shore = shoreData && shoreMesh(shoreData, data, uniforms, style);
   if (shore) group.add(shore);
   yield;
