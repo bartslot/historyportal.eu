@@ -406,3 +406,22 @@ describe('StoryGameEngine without class meters (choices alone)', () => {
     expect(engine.state.meters).toEqual({})
   })
 })
+
+describe('StoryGameEngine.startAt (editor Play on a branch option)', () => {
+  it('plays the selected option instead of holding for the choice', () => {
+    const { engine } = makeEngine()
+    const scenes = buildScenes()
+    expect(engine.beforePlay(3, scenes[3])).toBe('hold')
+    const { engine: fresh } = makeEngine()
+    fresh.startAt(scenes[3])
+    expect(fresh.beforePlay(3, scenes[3])).toBeNull()
+    expect(fresh.beforePlay(2, scenes[2])).toBe(4)
+  })
+
+  it('leaves a plain scene and a question alone', () => {
+    const { engine } = makeEngine()
+    const scenes = buildScenes()
+    engine.startAt(scenes[0]); engine.startAt(scenes[1])
+    expect(engine.beforePlay(2, scenes[2])).toBe('hold')
+  })
+})
