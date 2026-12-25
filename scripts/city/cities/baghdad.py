@@ -71,7 +71,7 @@ parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], 
           dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e'),
           # the horseman on top, with his lance: the tale has him turn by himself, so he stands sideways to the road from the Kufa Gate, where one sees what he is
           dict(t='cyl', r=1.5, n=10, y0=43.6, y1=44.6, c='#6fae7e'), dict(t='model', m='horse', a=0, b=0, y0=44.6, k=2.6, turn=90, c='#8a6a45'), dict(t='model', m='rider', a=0, b=-0.32, y0=48.43, k=2.6, turn=90, c='#8a6a45'),
-          dict(t='cyl', r=0.1, r1=0.02, n=5, a=-0.9, b=0.7, y0=46.4, y1=55, c='#8a6a45')]
+          dict(t='rope', a0=-0.8, b0=-1.6, y0=48.6, a1=-0.8, b1=4.2, y1=53)]
 C.mark('Golden Gate palace', (0, 0), 45, parts, 42, c=BRICK, on='low')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),
       dict(t='box', a=-24, b=-46, la=36, lb=8, y0=0, y1=11), dict(t='box', a=-24, b=46, la=36, lb=8, y0=0, y1=11),
@@ -134,7 +134,8 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='gate')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
-C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='hero')   # down the road to the palace: the green dome with its horseman
+C.eye(way(110), 30, 53, pitch=78.5, fov=46, name='hero')   # over the suburb to the water, the bridge and the gate in the round wall, as in the picture
+C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

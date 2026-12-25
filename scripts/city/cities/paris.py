@@ -22,20 +22,21 @@ C.river = unary_union([p for p in polys(C.osm_water(subtypes=('river',))) if p.a
 
 (nx, ny), NL, NW, NB = C.find('^Cathédrale Notre-Dame de Paris')
 F = NB + 180 if NB < 180 and math.sin(math.radians(NB)) > 0 else NB          # +a towards the west front
-nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=STONE, roof='gable', rise=10.5, rc=LEAD, over=0.4, win=dict(w=2.6, h=8, step=6, y=22, shape='pointed')),
-      dict(t='box', a=-6, b=11.6, la=100, lb=10, y0=0, y1=20, c=STONE, roof='flat', rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')), dict(t='box', a=-6, b=-11.6, la=100, lb=10, y0=0, y1=20, c=STONE, rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')),
-      dict(t='box', a=-6, b=19.5, la=98, lb=6, y0=0, y1=10.5, c=STONE, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')), dict(t='box', a=-6, b=-19.5, la=98, lb=6, y0=0, y1=10.5, c=STONE, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')),
-      dict(t='box', a=-8, la=14, lb=48, y0=0, y1=33, c=STONE, roof='gableb', rise=10.5, rc=LEAD, over=0.2, win=dict(w=9, h=9, step=30, y=20, frame=PALE, fw=0.8)),
-      dict(t='cyl', a=-56, r=6.8, n=12, y0=0, y1=33, c=STONE, win=dict(w=1.8, h=8, step=9, y=22, shape='pointed')), dict(t='cone', a=-56, r=7.2, y0=33, h=10.5, n=12, c=LEAD),
-      dict(t='cyl', a=-56, r=16, n=14, y0=0, y1=20, c=STONE, win=dict(w=2, h=5, step=9, y=12, shape='pointed')), dict(t='cyl', a=-56, r=22, n=14, y0=0, y1=10.5, c=STONE, win=dict(w=2.4, h=5.4, step=9, y=3, shape='pointed')),
+OLD = '#e3cfa8'                                     # its stone a tone deeper than the town's: over 700 m the air takes the rest
+nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=OLD, roof='gable', rise=10.5, rc=LEAD, over=0.4, win=dict(w=2.6, h=8, step=6, y=22, shape='pointed')),
+      dict(t='box', a=-6, b=11.6, la=100, lb=10, y0=0, y1=20, c=OLD, roof='flat', rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')), dict(t='box', a=-6, b=-11.6, la=100, lb=10, y0=0, y1=20, c=OLD, rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')),
+      dict(t='box', a=-6, b=19.5, la=98, lb=6, y0=0, y1=10.5, c=OLD, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')), dict(t='box', a=-6, b=-19.5, la=98, lb=6, y0=0, y1=10.5, c=OLD, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')),
+      dict(t='box', a=-8, la=14, lb=48, y0=0, y1=33, c=OLD, roof='gableb', rise=10.5, rc=LEAD, over=0.2, win=dict(w=9, h=9, step=30, y=20, frame=PALE, fw=0.8)),
+      dict(t='cyl', a=-56, r=6.8, n=12, y0=0, y1=33, c=OLD, win=dict(w=1.8, h=8, step=9, y=22, shape='pointed')), dict(t='cone', a=-56, r=7.2, y0=33, h=10.5, n=12, c=LEAD),
+      dict(t='cyl', a=-56, r=16, n=14, y0=0, y1=20, c=OLD, win=dict(w=2, h=5, step=9, y=12, shape='pointed')), dict(t='cyl', a=-56, r=22, n=14, y0=0, y1=10.5, c=OLD, win=dict(w=2.4, h=5.4, step=9, y=3, shape='pointed')),
       dict(t='cyl', a=-8, r=2.2, n=8, y0=42, y1=52, c=LEAD), dict(t='cone', a=-8, r=2.5, y0=52, h=26, n=8, c=LEAD)]
 for s in (-1, 1):
-    nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=STONE, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
-           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=STONE, win=dict(w=2.7, h=17, step=4.6, y=46.5, shape='pointed', c='#4d463f')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
+    nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=OLD, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
+           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=OLD, win=dict(w=2.7, h=17, step=4.6, y=46.5, shape='pointed', c='#332d28')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
     for k in range(9):                                # flying buttresses: a pier outside and the arch as two pen lines and a thin web
         a = 40 - k * 11
-        nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=STONE), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=STONE), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]
-nd += [dict(t='box', a=54, la=12.6, lb=13.4, y0=0, y1=43, c=STONE, win=[dict(w=4.4, h=8, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=9.6, h=9.6, step=20, y=21.5, frame=PALE, fw=0.9)]),
+        nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=OLD), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=OLD), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]
+nd += [dict(t='box', a=54, la=12.6, lb=13.4, y0=0, y1=43, c=OLD, win=[dict(w=4.4, h=8, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=9.6, h=9.6, step=20, y=21.5, frame=PALE, fw=0.9)]),
        dict(t='arcade', a0=61.4, b0=-20.6, a1=61.4, b1=20.6, y0=33.5, y1=43, bays=18, d=1, shape='pointed', oh=7, c=PALE), dict(t='arcade', a0=61, b0=-20.6, a1=61, b1=20.6, y0=14, y1=18.6, bays=28, d=0.7, shape='pointed', oh=3.8, c=PALE)]
 C.mark('Notre-Dame', (nx, ny), F, nd, 78, c=STONE, on='low')
 u = (math.sin(math.radians(F)), math.cos(math.radians(F)))

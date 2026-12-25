@@ -414,10 +414,10 @@ void main() {
       // where the wheels ran: worn pale, its edge a broken stroke. Neither runs by a ruler
       float g0 = f.x + 0.16 * (vn(p * 0.45 + 9.0) - 0.5) + 0.07 * (vn(p * 2.3 + 41.0) - 0.5), inG = under(g0, 0.3, fine) * step(0.0, f.y);
       col = mix(col, col * vec3(0.87, 0.85, 0.84), inG);
-      col = mix(col, col * vec3(0.80, 0.80, 0.86), under(g0 + 0.1 * (vn(p * 3.1 + 5.0) - 0.5), 0.13, fine) * step(0.0, f.y) * (1.0 - smoothstep(18.0, 60.0, air)));
+      col = mix(col, col * vec3(0.90, 0.90, 0.94), under(g0 + 0.1 * (vn(p * 3.1 + 5.0) - 0.5), 0.13, fine) * step(0.0, f.y) * (1.0 - smoothstep(18.0, 60.0, air)));
       float rutG = abs(f.x + 0.45 * (fbm(p * 0.5 + 8.0) - 0.5) + 0.1 * (vn(p * 4.0) - 0.5) - 0.95), drawnG = step(0.0, f.y) * step(f.x, 3.0);
       col = mix(col, mix(uWorn, paper, 0.4), 0.42 * drawnG * under(rutG, 0.17, fine) * step(0.3, vn(p * 0.55 + 27.0)));
-      float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y) * (1.0 - 0.7 * smoothstep(16.0, 55.0, air));   // far off its two lines close up to one dark band
+      float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y) * (1.0 - 0.85 * smoothstep(12.0, 40.0, air));   // far off its two lines close up to one dark band
     #endif
     // round 11 (Astra: every stone outlined, to the edge of the street): the pen lays stones along the kerb and in clumps, and
     // rests between them: there only the odd joint is drawn, and the wash tells the rest
@@ -484,7 +484,7 @@ void main() {
     col = mix(col, col * vec3(0.80, 0.775, 0.80), rim * under(f.w + 0.10 * (vn(p * 2.6 + 14.0) - 0.5) + 0.05 * (vn(p * 9.0) - 0.5), 0.26, fine));
   #endif
   // where no wall stands along it, the street ends in a loose, broken line
-  inked = max(inked, (1.0 - smoothstep(1.2, 1.9, f.w)) < 0.5 ? line(edge + wob, 0.022, fine) * step(0.35, vn(p * 0.8 + 50.0)) * 0.6 : 0.0);
+  inked = max(inked, (1.0 - smoothstep(1.2, 1.9, f.w)) < 0.5 ? line(edge + wob, 0.022, fine) * step(0.35, vn(p * 0.8 + 50.0)) * (KIND >= 4 ? 0.0 : 0.6) : 0.0);   // (bare earth ends in its colour only)
   col = mix(col, uDirt * 0.9, rim * under(foot, 1.0, 0.05) * step(0.80, vn(p * 5.0 + 80.0)) * 0.6);
 
   col = mix(col, ink, inked);

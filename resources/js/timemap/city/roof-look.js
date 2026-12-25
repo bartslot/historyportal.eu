@@ -69,6 +69,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float gx = max(length(vec2(tx.x, ty.x)), 1e-5), gy = max(length(vec2(tx.y, ty.y)), 1e-5);
   float wpx = 1.0 / (gx * U), hpx = 1.0 / (gy * U);            // a tile on the screen, in pen units
   vec2 id, q; float gA, lipIn;
+  float head = 1.0;                                            // where the tile ends under the one above, in tiles
   vec2 id2 = vec2(0.0), q2 = vec2(0.0); float gA2 = 1.0, oddR = 0.0, oddJ = 0.0;
   if (plain) {
     // small flat tiles, staggered, each with a lower edge of its own height
@@ -94,6 +95,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     else if (y - r - 1.0 > slipUp) { r += 1.0; slip = slipUp; }
     id = vec2(c, r);
     q = vec2(x, y - r - slip);
+    if (wx <= 0.0) head = 1.0 + rfSlip(vec2(c, r + 1.0)) - slip;
     float dl = clamp(0.8 * x / r2, -2.5, 2.5);
     gA = max(length(vec2(tx.y - dl * tx.x, ty.y - dl * ty.x)), 1e-5);
     // beside a joint the arc turns upright; on a squeezed slope that sliver is thinner than a pixel and its distance estimate
@@ -127,7 +129,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   if (!slate) col = mix(col, mix(clay, RF_PAPER, 0.16), 0.55 * rest);
 
   // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
-  float up = 1.0 - q.y;
+  float up = head - q.y;
   float under = 1.0 - smoothstep(-0.5, 0.5, (up - (plain ? 0.12 : 0.15) * (0.75 + 0.5 * hash(id + 3.7))) / gA);
   if (wx > 0.0) under = mix(under, 1.0 - smoothstep(-0.5, 0.5, (1.0 - q2.y - 0.15 * (0.75 + 0.5 * hash(id2 + 3.7))) / gA2), wx);
   col = mix(col, col * (slate ? vec3(0.70, 0.72, 0.78) : vec3(0.80, 0.62, 0.52)), big * 0.8 * under * (1.0 - 0.6 * rest));
@@ -136,6 +138,9 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     if (wx > 0.0) side = mix(side, smoothstep(-0.5, 0.5, (q2.x - 0.24 - 0.12 * (vnoise(vec2(q2.y * 2.0 + id2.y * 3.0, id2.x * 5.0)) - 0.5)) / (0.5 * gx)), wx);
     col = mix(col, col * vec3(0.88, 0.76, 0.68), big * 0.75 * side * (1.0 - 0.8 * rest));
   }
+
+  // where a tile slid down, the pale crust of mortar it lay on shows above it
+  if (q.y > 1.0 && head > 1.12) col = mix(col, mix(clay, RF_PAPER * vec3(0.90, 0.84, 0.76), 0.55) * mix(1.0, 0.82, under), big);
 
   // the pen: the lower ends (the rows) first, the joints between two columns lighter; each line has its own weight and
   // now and then lifts off, more often the smaller the tile
@@ -162,12 +167,12 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
       float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
       col = mix(col, RF_PEN, see * 0.7 * rfLine(abs(q.y - cy) / gy, U * 0.4) * step(h < 0.04 ? -0.5 : 0.0, q.x));
     } else if (!plain && rest < 0.5 && max(h - 0.010, hash(floor(id * vec2(0.5, 1.0)) + key + 13.7)) > 0.983) {
-      // the tile is gone, or two side by side: the bed it lay on, dark or a pale crust of old mortar, its edge crumbled, and the
-      // shade of the tile above
-      float crumb = vnoise(vec2(q.x * 5.0 + id.x * 5.0, q.y * 4.0 + id.y * 7.0)), pale = step(0.45, hash(floor(id * vec2(0.5, 1.0)) + 5.3));
-      vec3 bed = mix(clay * vec3(0.76, 0.63, 0.56), RF_PAPER * vec3(0.90, 0.84, 0.76), mix(0.45 * step(0.62, crumb), 0.45 + 0.4 * step(0.45, crumb), pale));
+      // the tile is gone, or two side by side: the pale crust of mortar it lay on, crumbled to the clay below, and a thin
+      // shade of the tile above (a dark bed read as a speck from any distance; Mac, check 24)
+      float crumb = vnoise(vec2(q.x * 5.0 + id.x * 5.0, q.y * 4.0 + id.y * 7.0));
+      vec3 bed = mix(clay * vec3(0.76, 0.63, 0.56), RF_PAPER * vec3(0.90, 0.84, 0.76), 0.55 + 0.35 * step(0.45, crumb));
       float hole = step(0.10 * crumb, q.y) * step(q.y, 1.04 - 0.16 * crumb);
-      col = mix(col, bed * mix(1.0, 0.70, step(up, 0.22 + 0.20 * crumb)), see * hole * (1.0 - max(arc, joint)));
+      col = mix(col, bed * mix(1.0, 0.80, step(up, 0.10 + 0.12 * crumb)), see * hole * (1.0 - max(arc, joint)));
     } else if (!plain && h > 0.45 && rest < 0.5) {
       float n = 7.0, sy = q.y * n + q.x * 1.6, si = floor(sy);
       float st = rfLine((0.5 - abs(fract(sy) - 0.5)) / (gy * n), U * 0.32) * step(0.27 + 0.10 * hash(id + si), q.x) * step(si, 2.0 + 4.0 * h) * step(q.y, 0.82);
