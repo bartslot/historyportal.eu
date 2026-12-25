@@ -38,7 +38,40 @@ RULES = {
     'babylon': dict(yard=dict(palm=8, tamarisk=2), seen=0.6, rest=0.06, bank=(dict(palm=3, tamarisk=2), 14)),
 }
 NEAR_EYE, SEEN, GAP = 24, 320, 5.0
+TALL = 0.4             # and none as high as this share of its distance: Alexandria's palm, 26 m off, took a third of the picture
+BEHIND = 0.045        # radians: two trees nearer than 110 m that lie closer than this from the eye read as one
 OPEN = (130, 17)      # the first view's own street: this far ahead and to each side no tree is sown into it
+
+
+def start_eye(plan):
+    """Where the start view is seen from: metres east and north of the plan's origin, the way it looks, and the metres of a degree."""
+    ox, oy = plan['origin']
+    kx, ky = 111320 * math.cos(math.radians(oy)), 110574
+    v = plan.get('views', {}).get('start') or plan.get('views', {}).get('hero') or plan['view']
+    d = 360 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(v['center'][1])) / (512 * 2 ** v['zoom'])   # views are made for a map 720 pixels high
+    b, back = math.radians(v['bearing']), d * math.sin(math.radians(v['pitch']))
+    fx, fy = math.sin(b), math.cos(b)
+    return (v['center'][0] - ox) * kx - fx * back, (v['center'][1] - oy) * ky - fy * back, fx, fy, kx, ky
+
+
+def clear_view(plan, by_hand):
+    """The plan's trees without those its streets and yards were given that spoil the start view: one right before the eye (a palm
+    over a third of Alexandria's picture) and one behind another. Trees set by hand (their places: by_hand) stay."""
+    ex, ey, fx, fy, kx, ky = start_eye(plan)
+    ox, oy = plan['origin']
+    seen, out = [], []
+    for t in plan['trees']:
+        x, y = (t['lng'] - ox) * kx - ex, (t['lat'] - oy) * ky - ey
+        a, r = x * fx + y * fy, math.hypot(x, y)
+        seen.append((r if a > 0 else math.inf, math.atan2(x * fy - y * fx, a), t))
+    kept = []
+    for r, turn, t in sorted(seen, key=lambda q: q[0]):
+        hand = (round(t['lng'], 5), round(t['lat'], 5)) in by_hand
+        if r < 110 and not hand and (r < NEAR_EYE or t.get('height_m', 8) > TALL * r or any(abs(turn - o) < BEHIND for o in kept)):
+            out.append(id(t))
+        elif r < 110:
+            kept.append(turn)
+    return [t for t in plan['trees'] if id(t) not in out]
 
 
 def pick(rng, w):
@@ -58,11 +91,7 @@ def sow(plan, water, rule, seed=5):
     parts = [Polygon([loc(p) for p in r[0]], [[loc(p) for p in h] for h in r[1:]]).buffer(0) for f in water['features'] if f['properties'].get('kind') == 'area' for r in rings(f['geometry'])]
     wet = unary_union(parts) if parts else Polygon()
     off = prep(unary_union([paved, wet.buffer(3)]))
-    v = plan.get('views', {}).get('start') or plan.get('views', {}).get('hero') or plan['view']
-    d = 360 / math.tan(math.radians(v.get('fov', 36.87)) / 2) * 40075016 * math.cos(math.radians(v['center'][1])) / (512 * 2 ** v['zoom'])   # views are made for a map 720 pixels high
-    b, (cx, cy) = math.radians(v['bearing']), loc(v['center'])
-    fx, fy, back = math.sin(b), math.cos(b), d * math.sin(math.radians(v['pitch']))
-    ex, ey = cx - fx * back, cy - fy * back
+    ex, ey, fx, fy, *_ = start_eye(plan)
     rng, out, cells = random.Random(seed), [], {}
     near = lambda x, y, r: any(math.hypot(x - a, y - c) < r for i in (-1, 0, 1) for j in (-1, 0, 1) for a, c in cells.get((int(x // 10) + i, int(y // 10) + j), ()))
     note = lambda x, y: cells.setdefault((int(x // 10), int(y // 10)), []).append((x, y))
@@ -79,12 +108,12 @@ def sow(plan, water, rule, seed=5):
         h = round(rng.uniform(*HEIGHT[sp]), 1)
         p = Point(x, y)
         ahead_m, side_m = (x - ex) * fx + (y - ey) * fy, abs((x - ex) * fy - (y - ey) * fx)
-        if (ahead_m < OPEN[0] and side_m < OPEN[1]) or math.hypot(x - ex, y - ey) < NEAR_EYE or near(x, y, gap) or off.contains(p):
+        if (ahead_m < OPEN[0] and side_m < OPEN[1]) or math.hypot(x - ex, y - ey) < max(NEAR_EYE, h / TALL if ahead_m > 0 else 0) or near(x, y, gap) or off.contains(p):
             return False
         # nor right behind or before another close to the start view's eye: a palm behind a cypress read as growing out of it
         if ahead_m > 0 and math.hypot(x - ex, y - ey) < 110:
             turn = math.atan2((x - ex) * fy - (y - ey) * fx, ahead_m)
-            if any(abs(turn - o) < 0.045 for o in lined):
+            if any(abs(turn - o) < BEHIND for o in lined):
                 return False
         crown = p.buffer(h * REACH[sp] + 0.35)
         if any(solid[i].intersects(crown) for i in tree.query(crown)):
@@ -145,6 +174,8 @@ def build(city):
     path = os.path.join(base, 'plan.json')
     plan = json.load(open(path, encoding='utf-8'))
     plan['trees'] = [t for t in plan['trees'] if not t.get('sown')]
+    src = json.load(open(os.path.join(base, 'plan-src.geojson'), encoding='utf-8'))
+    plan['trees'] = clear_view(plan, {tuple(round(c, 5) for c in f['geometry']['coordinates'][:2]) for f in src['features'] if f['properties'].get('kind') == 'tree'})
     new = sow(plan, json.load(open(os.path.join(base, 'water.geojson'), encoding='utf-8')), RULES[city])
     before = len(plan['trees'])
     plan['trees'] += new

@@ -413,11 +413,11 @@ void main() {
       // a gutter down the middle, laid with its own row of longer stones and wet at the bottom, and on both sides of it the strip
       // where the wheels ran: worn pale, its edge a broken stroke. Neither runs by a ruler
       float g0 = f.x + 0.16 * (vn(p * 0.45 + 9.0) - 0.5) + 0.07 * (vn(p * 2.3 + 41.0) - 0.5), inG = under(g0, 0.3, fine) * step(0.0, f.y);
-      col = mix(col, col * vec3(0.80, 0.775, 0.765), inG);
-      col = mix(col, col * vec3(0.80, 0.80, 0.86), under(g0 + 0.1 * (vn(p * 3.1 + 5.0) - 0.5), 0.13, fine) * step(0.0, f.y));
+      col = mix(col, col * vec3(0.87, 0.85, 0.84), inG);
+      col = mix(col, col * vec3(0.80, 0.80, 0.86), under(g0 + 0.1 * (vn(p * 3.1 + 5.0) - 0.5), 0.13, fine) * step(0.0, f.y) * (1.0 - smoothstep(18.0, 60.0, air)));
       float rutG = abs(f.x + 0.45 * (fbm(p * 0.5 + 8.0) - 0.5) + 0.1 * (vn(p * 4.0) - 0.5) - 0.95), drawnG = step(0.0, f.y) * step(f.x, 3.0);
-      col = mix(col, col * vec3(0.90, 0.865, 0.82), drawnG * under(rutG, 0.17, fine) * step(0.3, vn(p * 0.55 + 27.0)));
-      float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y);
+      col = mix(col, mix(uWorn, paper, 0.4), 0.42 * drawnG * under(rutG, 0.17, fine) * step(0.3, vn(p * 0.55 + 27.0)));
+      float gutterInk = max(line(abs(g0 - 0.3), 0.014, fine) * step(0.22, vn(p * 1.2 + 61.0)) * 0.8, line(abs(rutG - 0.17), 0.009, fine) * step(0.56, vn(p * 0.9 + 37.0)) * 0.55 * drawnG) * pen * step(0.0, f.y) * (1.0 - 0.7 * smoothstep(16.0, 55.0, air));   // far off its two lines close up to one dark band
     #endif
     // round 11 (Astra: every stone outlined, to the edge of the street): the pen lays stones along the kerb and in clumps, and
     // rests between them: there only the odd joint is drawn, and the wash tells the rest
@@ -426,7 +426,8 @@ void main() {
     // (and what is left there is light: a lone dark dash that comes and goes reads as a scratch, not as a joint; Mac, check 21)
     float gone = smoothstep(26.0, 110.0, air + 60.0 * (fbm(p * 0.11 + 23.0) - 0.5));
     rest = max(rest, gone); pen *= 1.0 - 0.6 * gone;
-    float gap = step(0.13 + 0.70 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
+    // (off there a joint is drawn whole or not at all: half of one reads as a scratch as well; Mac, check 22)
+    float gap = step(0.13 + 0.70 * rest, s.w) * max(step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0)), step(0.35, gone));
     #if KIND < 4
       // how much ground a pixel spans square to this very joint: one that ran level over the picture was thinner than a pixel is
       // high there and broke up into dots (Florence's market)
@@ -476,11 +477,11 @@ void main() {
   // dirt where the walls meet the ground: a wash torn along its edge, darkest at the wall, and a few flecks of the brush
   float foot = f.w + 0.55 * (fbm(p * 1.1 + 60.0) - 0.5) + 0.16 * (vn(p * 6.0 + 2.0) - 0.5);
   float rim = f.w < 1.99 ? 1.0 : 0.0;
-  col = mix(col, col * (KIND == 1 ? vec3(0.955, 0.92, 0.86) : vec3(0.915, 0.85, 0.745)), rim * under(foot, 0.5, 0.04));
-  col = mix(col, col * (KIND == 1 ? vec3(0.93, 0.895, 0.85) : vec3(0.85, 0.785, 0.70)), rim * under(foot, 0.2, 0.04));
+  col = mix(col, col * (KIND == 1 || KIND == 2 ? vec3(0.955, 0.92, 0.86) : vec3(0.915, 0.85, 0.745)), rim * under(foot, 0.5, 0.04));
+  col = mix(col, col * (KIND == 1 || KIND == 2 ? vec3(0.93, 0.895, 0.85) : vec3(0.85, 0.785, 0.70)), rim * under(foot, 0.2, 0.04));
   #if KIND == 2
     // under tall houses the foot of a wall is dark: a narrow cool shade that ends crisply
-    col = mix(col, col * vec3(0.74, 0.715, 0.75), rim * under(f.w + 0.10 * (vn(p * 2.6 + 14.0) - 0.5) + 0.05 * (vn(p * 9.0) - 0.5), 0.26, fine));
+    col = mix(col, col * vec3(0.80, 0.775, 0.80), rim * under(f.w + 0.10 * (vn(p * 2.6 + 14.0) - 0.5) + 0.05 * (vn(p * 9.0) - 0.5), 0.26, fine));
   #endif
   // where no wall stands along it, the street ends in a loose, broken line
   inked = max(inked, (1.0 - smoothstep(1.2, 1.9, f.w)) < 0.5 ? line(edge + wob, 0.022, fine) * step(0.35, vn(p * 0.8 + 50.0)) * 0.6 : 0.0);

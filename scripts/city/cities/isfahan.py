@@ -125,9 +125,9 @@ C.street([at(a0 - 13, mid + 9.5), at(a0 - 70, mid + 10.5), at(a0 - 130, mid + 9.
 plot = Polygon([at(a0 - 64, mid + 16), at(a0 - 64, mid + 40), at(a0 - 134, mid + 40), at(a0 - 134, mid + 16)])
 C.square(plot, 'garden by the bazaar', garden=True)
 C.wall_line('Garden wall', plot.exterior, 2.7, 0.6, None, None, seg=24)
-for a, b, h in ((-72, 21, 13), (-83, 30, 11), (-93, 20.5, 15), (-107, 27, 12), (-120, 20, 14)):
+for a, b, h in ((-69, 36.5, 14), (-81, 37.5, 11), (-92, 37.5, 13), (-124, 37, 12)):
     C.tree(*at(a0 + a, mid + b), 'poplar', h)
-for a, b, h in ((-78, 35, 6), (-101, 35, 5), (-114, 34, 6.5), (-127, 30, 5)):
+for a, b, h in ((-71, 21, 5), (-85, 22, 6), (-99, 21, 5), (-76, 31, 5.5), (-112, 26, 5.5)):
     C.tree(*at(a0 + a, mid + b), 'orange', h)
 for i in range(5):       # a rill of water along its wall
     C.mark(f'Garden rill {i + 1}', at(a0 - 71 - i * 14, mid + 14.3), B, [dict(t='box', b=q * 0.75, la=14, lb=0.4, y0=0, y1=0.4, c=PALE, pen='hair', marks=False) for q in (-1, 1)] + [dict(t='flat', la=14, lb=1.2, y=0.3, c='#6fb3c4', inked=False)], 1, c=PALE, on='high', grow=0.1, wet=True)
@@ -192,7 +192,7 @@ for a in (a0 + 42, a1 - 42):
 C.mark('Mast of the archers', at((a0 + a1) / 2, mid), B, [dict(t='box', la=1.6, lb=1.6, y0=0, y1=0.5, c=PALE), dict(t='cyl', r=0.24, r1=0.14, n=8, y0=0.5, y1=7.6, c='#a97f55'), dict(t='cyl', r=0.14, r1=0.34, n=8, y0=7.6, y1=8.1, c='#d9a63c')], 8, c=PALE, on='low')
 C.lot_scale = [1.5, 1.25, 0.4]
 C.trees = dict(plane=6, poplar=5, cypress=2)
-C.eye(at(a0 - 156, mid + 20), 23, B - 1.5, pitch=79.5, fov=32, name='hero')   # over the vaults of the bazaar to its gate, the square and the blue mosque at the end, as in the picture
+C.eye(at(a0 - 130, mid + 21), 24, B - 1.5, pitch=79.5, fov=32, name='hero')   # over the vaults of the bazaar to its gate, the square and the blue mosque at the end, as in the picture
 C.eye(at(EA, EB), 7.5, B - 4, pitch=79.5, fov=46, name='market')   # down a street of tents to the mosque, the palace gate and the Lotfollah dome on either side
 C.eye(at(a0 + 26, bw - 20), 10, B - 1.5, pitch=79, fov=46, name='channel')   # low beside the water channel and its planes
 C.view(at(a0 + 250, mid), None, bearing=B, zoom=18.5, pitch=78.5, name='square')

@@ -6,10 +6,12 @@ import { nearLines, insideRings } from '../near.js';
 const mapOf = () => {
   const on = {};
   const map = {
-    moving: false, terrain: null, sources: new Set(),
+    moving: false, terrain: null, sources: new Set(), layers: [], seen: [],
     on: (e, f) => { (on[e] ??= new Set()).add(f); }, once: (e, f) => { (on[e] ??= new Set()).add(f); }, off: (e, f) => { on[e]?.delete(f); },
     say: (e) => [...(on[e] ?? [])].forEach((f) => f()), heard: () => Object.values(on).reduce((n, s) => n + s.size, 0),
-    isMoving: () => map.moving, setTerrain: (t) => { map.terrain = t; }, getTerrain: () => map.terrain, addSource: (id) => map.sources.add(id), removeSource: (id) => map.sources.delete(id), triggerRepaint: vi.fn(),
+    isMoving: () => map.moving, setTerrain: (t) => { map.terrain = t; }, getTerrain: () => map.terrain, addSource: (id) => map.sources.add(id), getSource: (id) => map.sources.has(id), removeSource: (id) => map.sources.delete(id), isSourceLoaded: () => true,
+    addLayer: (l) => { map.layers.push(l); map.seen.push(`${l.type}${map.terrain ? '+' : ''}`); }, getLayer: (id) => map.layers.some((l) => l.id === id), removeLayer: () => map.layers.pop(), getLayersOrder: () => ['paper'],
+    listImages: () => ['chart-tuft-0-1'], getCenter: () => ({ lng: 12, lat: 42 }), triggerRepaint: vi.fn(),
   };
   return map;
 };
@@ -20,8 +22,22 @@ describe('the flat hills', () => {
     map.say('idle');
     expect(map.terrain).toBeTruthy();
     map.say('idle');
-    expect([map.terrain, map.sources.size, map.heard(), done.mock.calls.length]).toEqual([null, 0, 0, 1]);
+    let most = 0;
+    for (let i = 0; i < 80; i++) { map.say('render'); most = Math.max(most, map.layers.length); }
+    expect([map.terrain, map.sources.size, map.layers.length, map.heard(), done.mock.calls.length]).toEqual([null, 0, 0, 0, 1]);
+    expect(most).toBe(1);   // one layer at a time: each makes its shaders in a frame of its own
+    const kinds = ['symbol', 'fill', 'line', 'line', 'fill', 'line', 'fill', 'hillshade'];
+    expect(map.seen).toEqual([...kinds.map((k) => `${k}+`), ...kinds]);
     expect(w.soon()).toBe(null);
+  });
+  it('make way for a flight that leaves while the layers are being drawn', () => {
+    for (const go of [(w, map) => map.say('movestart'), (w) => w.soon()]) {
+      const map = mapOf(), w = warmHills(map, () => true);
+      map.say('idle'); map.say('idle'); map.say('render');
+      expect(map.layers.length).toBe(1);
+      go(w, map);
+      expect([map.terrain, map.sources.size, map.layers.length, map.heard()]).toEqual([null, 0, 0, 0]);
+    }
   });
   it('are brought forward for a flight that leaves before the map rests', async () => {
     const map = mapOf(), w = warmHills(map, () => true), wait = w.soon();

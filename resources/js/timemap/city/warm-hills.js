@@ -2,7 +2,10 @@
  * On a computer's first visit the picture stopped for about a second at zoom 10: as the hills switch on, MapLibre makes every
  * shader of the visible layers again, for a map with terrain, all in that one frame. So the hills are switched on once while
  * the map stands still before the flight, flat (one tile, sea level all over), and off again: nothing moves, and the shaders are there.
+ * With them on, and once more without, the kinds of layer that only come on closer by are drawn too (warm-layers.js).
  */
+import { warmLayers } from './warm-layers.js';
+
 const FLAT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQkAAAjAwEU3un8reHAJBmsK3pIAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgAJMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAyAASTAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADADHAnGpB4FDLHHvAAAAAElFTkSuQmCC';
 const SOURCE = 'warm-hills', MOST_MS = 4000;
 
@@ -14,25 +17,36 @@ const SOURCE = 'warm-hills', MOST_MS = 4000;
  *   to rest; null when there is nothing to wait for
  */
 export function warmHills(map, free, done) {
-  let state = 'waiting', timer = null, frames = 0;   // waiting, on, over
+  let state = 'waiting', timer = null, frames = 0, stopLayers = null;   // waiting, on, layers, over
   const then = [];
+  const hillsOff = () => {
+    try {
+      if (map.getTerrain?.()?.source === SOURCE) map.setTerrain(null);
+      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+    } catch (_) { /* the map is going */ }
+  };
   const off = () => {
     if (state === 'over') return;
     const was = state;
     state = 'over';
     clearTimeout(timer);
     map.off('idle', begin);
-    map.off('idle', off);
+    map.off('idle', layers);
     map.off('movestart', off);
     map.off('render', drawn);
-    try {
-      if (was === 'on' && map.getTerrain?.()?.source === SOURCE) map.setTerrain(null);
-      if (was === 'on') map.removeSource(SOURCE);
-    } catch (_) { /* the map is going */ }
+    stopLayers?.();
+    if (was !== 'waiting') hillsOff();
     then.splice(0).forEach((f) => f());
     done?.();
   };
   const drawn = () => { if (++frames > 1) off(); };   // the first frame with them has made the shaders
+  // the map rests with the hills on: the layers of closer by, with the hills and then without
+  const layers = () => {
+    clearTimeout(timer);
+    map.off('idle', layers);
+    state = 'layers';
+    stopLayers = warmLayers(map, FLAT, hillsOff, off);
+  };
   const begin = () => {
     if (state !== 'waiting') return;
     if (!free() || map.isMoving()) { off(); return; }
@@ -42,7 +56,7 @@ export function warmHills(map, free, done) {
       map.setTerrain({ source: SOURCE, exaggeration: 1 });
     } catch (_) { off(); return; }
     timer = setTimeout(off, MOST_MS);
-    map.on('idle', off);        // drawn with them once
+    map.on('idle', layers);
     map.on('movestart', off);
   };
   map.once('idle', begin);
@@ -50,6 +64,7 @@ export function warmHills(map, free, done) {
     off,
     soon() {
       if (state === 'waiting') begin();
+      if (state === 'layers') off();
       if (state !== 'on') return null;
       map.on('render', drawn);
       map.triggerRepaint();

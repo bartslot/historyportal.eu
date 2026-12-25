@@ -54,6 +54,10 @@ vec3 rfClay(vec3 c, vec2 id, bool slate) {
 // wx: 0..1 how far a barrel roof has gone over to tiles twice the size. Round 4: the big tile is two small ones each way, their edges
 // on edges of the small ones, so going over is the pen leaving out every second row and column, a little more with each step back,
 // and the tones of four tiles running into one; nothing jumps and a neighbour's roof is never clearly of another size
+float rfSlip(vec2 id) {
+  return 0.10 * (hash(id + 71.3) - 0.5) - 0.34 * step(0.967, hash(id + 17.9));
+}
+
 vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, bool slate, float wx, float calm) {
   bool plain = uPlainTile > 0.5;
   vec2 size = (plain ? RF_PLAIN : RF_BARREL) * s;
@@ -84,8 +88,10 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     float lip = 0.20 * (1.0 - r2);
     float y = t.y + 0.18 * (hash(vec2(c, 3.1 + key)) - 0.5) - lip;
     float r = floor(y);
-    float slip = 0.10 * (hash(vec2(c, r) + 71.3) - 0.5);      // this tile lies a little out of its row
-    if (y - r < slip) r -= 1.0;
+    // each tile lies a little out of its row, and one in thirty has slid a good way down over the one below
+    float slip = rfSlip(vec2(c, r)), slipUp = rfSlip(vec2(c, r + 1.0));
+    if (y - r < slip) { r -= 1.0; slip = rfSlip(vec2(c, r)); }
+    else if (y - r - 1.0 > slipUp) { r += 1.0; slip = slipUp; }
     id = vec2(c, r);
     q = vec2(x, y - r - slip);
     float dl = clamp(0.8 * x / r2, -2.5, 2.5);
@@ -155,6 +161,10 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     if (h < 0.08) {
       float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
       col = mix(col, RF_PEN, see * 0.7 * rfLine(abs(q.y - cy) / gy, U * 0.4) * step(h < 0.04 ? -0.5 : 0.0, q.x));
+    } else if (!plain && h > 0.985 && rest < 0.5) {
+      // the tile is gone: the dark bed it lay on, a pale crumb of mortar, and the shade of the tile above
+      vec3 bed = mix(clay * vec3(0.68, 0.56, 0.50), RF_PAPER * 0.80, 0.45 * step(0.62, vnoise(vec2(q.x * 5.0 + id.x * 3.0, q.y * 4.0 + id.y * 7.0))));
+      col = mix(col, bed * mix(1.0, 0.62, step(up, 0.34 + 0.12 * q.x)), see * (1.0 - max(arc, joint)));
     } else if (!plain && h > 0.45 && rest < 0.5) {
       float n = 7.0, sy = q.y * n + q.x * 1.6, si = floor(sy);
       float st = rfLine((0.5 - abs(fract(sy) - 0.5)) / (gy * n), U * 0.32) * step(0.27 + 0.10 * hash(id + si), q.x) * step(si, 2.0 + 4.0 * h) * step(q.y, 0.82);
