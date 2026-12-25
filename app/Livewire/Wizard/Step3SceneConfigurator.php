@@ -2702,6 +2702,9 @@ class Step3SceneConfigurator extends Component
                 // A vector arrow: its start (x, y) and its end, bend, width and head (SceneArrow::KEYS).
                 'arw' => ['x', 'y', ...SceneArrow::KEYS],
                 'bal' => SpeechBalloons::TIMELINE_PROPERTIES,
+                // The map block's territory (map/territory-look.js) and each focus city on it (map-annotations.js).
+                'terr' => ['fill', 'border', 'draw', 'year'],
+                'city' => ['opacity', 'ring'],
                 default => [],
             };
 
