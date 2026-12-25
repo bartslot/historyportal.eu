@@ -2541,13 +2541,13 @@
  },
  "view": {
   "center": [
-   29.8828456,
-   31.2103008
+   29.8826873,
+   31.2103359
   ],
-  "zoom": 20.04,
+  "zoom": 20.03,
   "pitch": 79.5,
-  "bearing": 32,
-  "fov": 54
+  "bearing": 33.5,
+  "fov": 49
  },
  "signs": [
   {
@@ -2807,13 +2807,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8828456,
-     31.2103008
+     29.8826873,
+     31.2103359
     ],
-    "zoom": 20.04,
+    "zoom": 20.03,
     "pitch": 79.5,
-    "bearing": 32,
-    "fov": 54
+    "bearing": 33.5,
+    "fov": 49
    }
   }
  ],

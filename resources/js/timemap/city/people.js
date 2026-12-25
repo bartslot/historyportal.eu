@@ -487,10 +487,11 @@ export function inView(people, eye, up, forward, now, seen = null) {
  * @param {THREE.Group} group the town (buildStreetScene)
  * @param {string} city
  * @param {(lng: number, lat: number) => number|null} levelAt metres of elevation
+ * @param {object|null} given its walks, where they are not the town's own file
  * @returns {Promise<{update(o: {eye: number[], up: number, forward: number[], now: number, show: boolean, dpr: number}): number, holder: THREE.Group}|null>} up: how high the eye stands
  */
-export async function addPeople(group, city, levelAt = () => 0) {
-  const walks = await fetch(`/map-cities/${city}/walks.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+export async function addPeople(group, city, levelAt = () => 0, given = null) {
+  const walks = given ?? await fetch(`/map-cities/${city}/walks.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!walks) return null;
   const { index, bodies, place, normal, near, light } = await (stuff ??= loadBodies().catch((e) => { stuff = null; throw e; }));
   const { uniforms, baseElevation, origin } = group.userData;

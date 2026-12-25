@@ -435,7 +435,7 @@ export function poplarGeometry(seed = 0, level = 0) {
   const far = level > 0, sketch = level > 1;
   const rand = seeded(3301 + seed * 61);
   const B = plantBuilder();
-  const W = 0.1 + 0.014 * rand(), balls = [];
+  const W = 0.068 + 0.012 * rand(), balls = [];
   for (let i = 0; i < 9; i++) {
     const h = i / 8, w = W * Math.pow(Math.sin(Math.PI * (0.12 + 0.86 * Math.pow(h, 0.8))), 0.7), a = rand() * 6.283;
     balls.push({ c: [Math.cos(a) * w * 0.2, 0.24 + 0.66 * h, Math.sin(a) * w * 0.2], r: [w, 0.1, w] });

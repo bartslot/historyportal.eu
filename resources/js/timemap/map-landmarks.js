@@ -26,7 +26,8 @@ import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
 import { pacer } from './city/pace.js';
 import { warmHills, townInMind } from './city/warm-hills.js';
-import { rehearsal } from './city/rehearse.js';
+import { rehearsal, chipGate } from './city/rehearse.js';
+import { primerSteps, primerPeople } from './city/primer.js';
 import * as LOOK from './city/palette.js';
 
 // Famous buildings on the lesson map (Bart 2026-12-19: "if we zoom in, we will eventually see 3D
@@ -539,7 +540,29 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (ended || flying || map.isMoving() || !builders?.works()) return;
     inMind = townInMind(map.getCenter(), standing());
     if (inMind) streetFor(inMind);
+    prime();
   }) : null;
+  // and one of everything a town is drawn with (city/primer.js): a town that came in late made its shaders in one stop before the landing
+  let primer = null, primed = false;
+  const prime = () => {
+    if (primer || !standing().length) return;
+    let plantsIn = false;
+    loadPlants().then(() => { plantsIn = true; }, () => { plantsIn = true; });
+    const towns = standing().filter((c) => c.plan || c.street_m0).map((c) => c.id);
+    const steps = primerSteps(towns, { uniforms: ownUniforms(), kit: cityKit, plants: plantsGrown(), plantsPending: () => !plantsIn });
+    const run = () => {
+      if (ended) return;
+      if (flying || map.isMoving()) { setTimeout(run, 500); return; }   // a flight has the frames to itself
+      const until = performance.now() + SLICE_MS;
+      let r;
+      try { do { r = steps.next(); } while (!r.done && r.value !== 'wait' && performance.now() < until); } catch (e) { console.warn('[map-landmarks] no shaders ahead', e); return; }
+      if (!r.done) { later(run, r.value === 'wait' ? 30 : 0); return; }
+      const group = r.value;
+      const ready = () => { if (ended) return; group.userData.linked = false; primer = group; scene.add(group); map.triggerRepaint(); };
+      primerPeople(group, towns[0]).then(ready, ready);
+    };
+    later(run, 0);
+  };
 
   // ── The city's houses (city-fabric.js) ──────────────────────────────────────
   // A pack may carry generated houses. One still marked `preview` (a look test on today's
@@ -798,7 +821,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
 
   // Where each landmark was drawn in the last frame: centre and radius in CSS pixels, for clicks.
   let drawn = [];
-  let rehearse = null;
+  let rehearse = null, gate = null;
 
   // The people walk by the clock. A map that stands still is drawn 30 times a second for them, no more; for a class that
   // asked for less motion they stand where they are.
@@ -911,6 +934,19 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (joining.length) {
         for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
+      }
+      if (primer && !primed && !coming && compiledFor !== scene.children.length) {
+        compiledFor = scene.children.length;
+        const done = () => { primer.userData.linked = true; };
+        try { precompile(primer, done); } catch (_) { done(); }
+        renderer.resetState();
+      }
+      if (primer && !primed && !map.isMoving() && zoom < RISE_FROM) {
+        rehearse ??= rehearsal(renderer, scene);
+        gate ??= chipGate(gl);
+        if (primer.userData.linked && gate.free()) { if (rehearse([primer, horizon], 1)) gate.set(); else { primed = true; if (typeof window !== 'undefined') window.__primed = Math.round(performance.now()); }   // look-test debugging
+          renderer.resetState(); }
+        if (!primed) map.triggerRepaint();
       }
       if (coming?.group && zoom < RISE_FROM && !map.isMoving()) {   // never in a flight: even one thing a frame piles up on the graphics chip, one stop of 0.6 s
         rehearse ??= rehearsal(renderer, scene);

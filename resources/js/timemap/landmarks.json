@@ -280,13 +280,13 @@
    "accuracy": "After Thiersch (1909); its height is an estimate.",
    "view": {
     "center": [
-     29.8828456,
-     31.2103008
+     29.8826873,
+     31.2103359
     ],
-    "zoom": 20.04,
+    "zoom": 20.03,
     "pitch": 79.5,
-    "bearing": 32,
-    "fov": 54
+    "bearing": 33.5,
+    "fov": 49
    },
    "city": "alexandria"
   },
@@ -1841,13 +1841,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     11.2544963,
-     43.7718468
+     11.2530675,
+     43.767958
     ],
-    "zoom": 18.57,
+    "zoom": 19.25,
     "pitch": 79.8,
-    "bearing": 45,
-    "fov": 60
+    "bearing": 27.9,
+    "fov": 41
    },
    "city": "florence"
   },
@@ -3636,13 +3636,13 @@
    "plan": "/map-cities/alexandria/plan.json",
    "view": {
     "center": [
-     29.8828456,
-     31.2103008
+     29.8826873,
+     31.2103359
     ],
-    "zoom": 20.04,
+    "zoom": 20.03,
     "pitch": 79.5,
-    "bearing": 32,
-    "fov": 54
+    "bearing": 33.5,
+    "fov": 49
    },
    "ships": [
     {
@@ -3801,7 +3801,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 2.1
+   "level": 2.6
   },
   {
    "id": "babylon",
@@ -4113,13 +4113,13 @@
    "plan": "/map-cities/florence/plan.json",
    "view": {
     "center": [
-     11.2544963,
-     43.7718468
+     11.2530675,
+     43.767958
     ],
-    "zoom": 18.57,
+    "zoom": 19.25,
     "pitch": 79.8,
-    "bearing": 45,
-    "fov": 60
+    "bearing": 27.9,
+    "fov": 41
    },
    "ships": [
     {
@@ -4148,7 +4148,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 64.2
+   "level": 46.5
   },
   {
    "id": "hormuz",

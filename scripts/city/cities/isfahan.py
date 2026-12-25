@@ -130,7 +130,7 @@ for a, b, h in ((-72, 21, 13), (-83, 30, 11), (-93, 20.5, 15), (-107, 27, 12), (
 for a, b, h in ((-78, 35, 6), (-101, 35, 5), (-114, 34, 6.5), (-127, 30, 5)):
     C.tree(*at(a0 + a, mid + b), 'orange', h)
 for i in range(5):       # a rill of water along its wall
-    C.mark(f'Garden rill {i + 1}', at(a0 - 71 - i * 14, mid + 14.3), B, [dict(t='box', b=q * 0.75, la=14, lb=0.4, y0=0, y1=0.4, c=PALE) for q in (-1, 1)] + [dict(t='flat', la=14, lb=1.2, y=0.3, c='#6fb3c4', inked=False)], 1, c=PALE, on='high', grow=0.1, wet=True)
+    C.mark(f'Garden rill {i + 1}', at(a0 - 71 - i * 14, mid + 14.3), B, [dict(t='box', b=q * 0.75, la=14, lb=0.4, y0=0, y1=0.4, c=PALE, pen='hair', marks=False) for q in (-1, 1)] + [dict(t='flat', la=14, lb=1.2, y=0.3, c='#6fb3c4', inked=False)], 1, c=PALE, on='high', grow=0.1, wet=True)
 C.quarters(town, 2900, w=2.8, tilt=8, dead_ends=0.45)
 C.add(town, kind='extent')
 C.block(town, floors_min=1, floors_max=2, shops=False)

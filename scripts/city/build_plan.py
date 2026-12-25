@@ -477,8 +477,17 @@ def build(fc, proj, seed, paved=True):
             trees[k] = late_trees.pop(0)
     n_tree = len(trees)
     trees[:] = [t for t in trees if t.get('set') or not (no.tree_blocked(nidx, t['x'], t['y'], r=0.7, open_names=open_names) or any(p.contains(Point(t['x'], t['y'])) for p in bare))]   # (0.7: the 0.6 m trunk and the rounding of plan.json)
+    # no tree in another: a row set outside the town is brought to its edge, and stood there as one clump of hundreds; a set tree goes first
+    cells, stands = {}, set()
+    for i in sorted(range(len(trees)), key=lambda i: not trees[i].get('set')):
+        t = trees[i]
+        cx_, cy_ = int(t['x'] // 3), int(t['y'] // 3)
+        if all(math.hypot(t['x'] - q['x'], t['y'] - q['y']) >= (2.5 if q['species'] == t['species'] else 3) for a in (-1, 0, 1) for b in (-1, 0, 1) for q in cells.get((cx_ + a, cy_ + b), ())):
+            cells.setdefault((cx_, cy_), []).append(t)
+            stands.add(i)
+    trees[:] = [t for i, t in enumerate(trees) if i in stands]
     if len(trees) != n_tree:
-        print(f'no-overlap: {n_tree - len(trees)} trees stood in a building, left out', file=sys.stderr)
+        print(f'no-overlap: {n_tree - len(trees)} trees stood in a building or in another tree, left out', file=sys.stderr)
     # the Via Appia (appia.py): its road, tombs and trees, after everything of the town, from a random stream of its own
     ap = appia.build(appias, tomb_feats, street, houses, marks, np.random.default_rng(seed + 909)) if appias else None
     left_over = no.check(lots, marks)

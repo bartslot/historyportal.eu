@@ -96,13 +96,13 @@ sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
 # its market: cloth on four posts, a lane kept free down the middle to the harbour gate
 ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
-for i in range(26):
+for i in range(15):
     a, b = C.rng.uniform(-28, 28), C.rng.choice([-1, 1]) * C.rng.uniform(8, 28)
     p = Point(foot[0] - 20 + ux * a + uy * b, foot[1] + 34 + uy * a - ux * b)
     if not sq.buffer(-4).contains(p) or p.distance(Point(hx, hy)) < R + 56 or any(p.distance(g) < 5 for g in C.taken):
         continue
     k = C.rng.uniform(1.7, 2.4)
-    C.mark(f'Market stall {i + 1}', (p.x, p.y), BB + C.rng.uniform(-12, 12), [dict(t='box', a=x * k * 0.9, b=y * k * 0.7, la=0.16, lb=0.16, y0=0, y1=2.3, c="#b98f66") for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=k * 2.1, lb=k * 1.7, y0=2.3, y1=2.42, c=C.rng.choice(['#f6e9cd', '#a98fb0', '#e2b08c', '#f1dcb4'])), dict(t='box', la=k * 1.2, lb=0.8, y0=0, y1=0.9, c="#b98f66")], 2.5, c=PALE, on='low')
+    C.mark(f'Market stall {i + 1}', (p.x, p.y), BB + C.rng.uniform(-12, 12), [dict(t='box', a=x * k * 0.9, b=y * k * 0.7, la=0.16, lb=0.16, y0=0, y1=2.3, c="#c9a27a", pen='hair', marks=False, noCorner=True) for x in (-1, 1) for y in (-1, 1)] + [dict(t='box', la=k * 2.1, lb=k * 1.7, y0=2.3, y1=2.42, pen='hair', marks=False, c=C.rng.choice(['#f6e9cd', '#e9c9a4', '#e2b08c', '#f1dcb4'])), dict(t='box', la=k * 1.2, lb=0.8, y0=0, y1=0.9, c="#c9a27a", pen='hair', marks=False)], 2.5, c=PALE, on='low')
 ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
 for i in range(int(ring.length / 12)):
     p = ring.interpolate(i * 12 + 4)

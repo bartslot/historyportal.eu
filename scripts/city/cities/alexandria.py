@@ -139,7 +139,8 @@ yard = [dict(t='box', a=0, b=0, la=6.4, lb=5.2, y0=0, y1=3.1, c=WARM, win=dict(w
 yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=3.1, y1=3.5, c=WARM, marks=False) for a, b, la, lb in ((0, 2.45, 6.4, 0.3), (0, -2.45, 6.4, 0.3), (3.05, 0, 0.3, 4.6), (-3.05, 0, 0.3, 4.6))]
 yard += [dict(t='box', a=a, b=b, la=la, lb=lb, y0=0, y1=1.7, c=PALE) for a, b, la, lb in ((6.2, 2.4, 6, 0.4), (6.2, -2.4, 6, 0.4), (9.0, 0, 0.4, 4.4))]
 C.mark("Seaman's house", V(-267.5, -401.5), 32, yard, 4, c=WARM, on='low')
-C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='hero')   # on the lighthouse's own island, over the seamen's houses, the harbour on the right
+C.eye(V(-287, -418), 9, 33.5, pitch=79.5, fov=49, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right
+C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='beach')   # by their boats
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
