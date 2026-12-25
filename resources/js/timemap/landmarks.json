@@ -2518,13 +2518,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     51.6766594,
-     32.6605468
+     51.676613,
+     32.6604667
     ],
-    "zoom": 19.26,
-    "pitch": 79.5,
-    "bearing": 167.5,
-    "fov": 32
+    "zoom": 18.98,
+    "pitch": 78.5,
+    "bearing": 166.5,
+    "fov": 34
    },
    "city": "isfahan"
   },
@@ -2766,12 +2766,12 @@
       "y1": 68,
       "c": "#f3e6cc",
       "win": {
-       "w": 2.1,
-       "h": 15,
-       "step": 4.4,
-       "y": 47,
+       "w": 2.7,
+       "h": 17,
+       "step": 4.6,
+       "y": 46.5,
        "shape": "pointed",
-       "c": "#7f776c"
+       "c": "#4d463f"
       }
      },
      {
@@ -3002,12 +3002,12 @@
       "y1": 68,
       "c": "#f3e6cc",
       "win": {
-       "w": 2.1,
-       "h": 15,
-       "step": 4.4,
-       "y": 47,
+       "w": 2.7,
+       "h": 17,
+       "step": 4.6,
+       "y": 46.5,
        "shape": "pointed",
-       "c": "#7f776c"
+       "c": "#4d463f"
       }
      },
      {
@@ -4694,13 +4694,13 @@
    "plan": "/map-cities/isfahan/plan.json",
    "view": {
     "center": [
-     51.6766594,
-     32.6605468
+     51.676613,
+     32.6604667
     ],
-    "zoom": 19.26,
-    "pitch": 79.5,
-    "bearing": 167.5,
-    "fov": 32
+    "zoom": 18.98,
+    "pitch": 78.5,
+    "bearing": 166.5,
+    "fov": 34
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
    "level": 1573.6

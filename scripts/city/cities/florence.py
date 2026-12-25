@@ -92,7 +92,7 @@ pv = [dict(t='bridge', a0=-PLn / 2, b0=0, a1=PLn / 2, b1=0, w=19, y=7.2, low=3.4
 # a shop and 16 to the street, and on the river side of each block a wall with square teeth, flush with the bridge
 # (smarthistory.org, Ponte Vecchio). The town let them out until 1495, so they still stood so in 1480; their roofs are a guess.
 def shop(rng, k):
-    return dict(floors=1, blind=[2], look=dict(floorH=round(3.25 + 0.75 * rng.random(), 2), base=dict(share=0.3), roof=dict(over=0.75, gable='side' if rng.random() < 0.7 else 'street', pitch=[15, 21], hip=0), extras=dict(tower=0, loggia=0, stack=0.12),
+    return dict(floors=1, blind=[2], look=dict(floorH=round(3.25 + 0.75 * rng.random(), 2), base=dict(share=0.3), roof=dict(over=0.75, gable='side' if rng.random() < 0.7 else 'street', pitch=[15, 21], hip=0, brackets=None), extras=dict(tower=0, loggia=0, stack=0.12),
                                                shop=dict(w=2.5, h=2.65, awnings=0.45)))
 
 

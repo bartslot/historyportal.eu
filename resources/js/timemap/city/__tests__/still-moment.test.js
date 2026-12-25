@@ -87,3 +87,18 @@ it('a rehearsal draws each thing once, a few at a time, and leaves the scene as 
   expect(drawn).toEqual(things);
   expect([town.visible, things[1].visible, things[0].frustumCulled, things.every((o) => o.layers.isEnabled(0))]).toEqual([false, false, true, true]);
 });
+
+it('a town that joins the scene while the primer has its turn is still linked, and each thing once', async () => {
+  const { linkList } = await import('../rehearse.js');
+  const thing = (linked) => ({ userData: { linked } }), primer = thing(false), town = thing(false), scene = { children: [thing(undefined), primer] };
+  const list = linkList(scene);
+  scene.children.push(town);
+  expect(list.due(primer)).toEqual([primer]);
+  expect(list.due(primer)).toBe(null);
+  expect(list.due()).toEqual([town]);
+  expect(list.due()).toBe(null);
+  scene.children[0] = thing(false);     // as many as before, but another one
+  expect(list.due()).toEqual([scene.children[0]]);
+  scene.children.push(thing(undefined));
+  expect(list.due()).toEqual([]);       // a landmark's model joined: the scene is gone through again
+});

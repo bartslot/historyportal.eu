@@ -26,7 +26,7 @@ import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
 import { pacer } from './city/pace.js';
 import { warmHills, townInMind } from './city/warm-hills.js';
-import { rehearsal, chipGate } from './city/rehearse.js';
+import { rehearsal, chipGate, linkList } from './city/rehearse.js';
 import { primerSteps, primerPeople } from './city/primer.js';
 import * as LOOK from './city/palette.js';
 
@@ -731,7 +731,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   // The town's shaders compiled and linked ahead, and their uniforms read (the stall of the first use), in a task of its own
   // before the houses rise: where the browser links in parallel (KHR_parallel_shader_compile) once it is done.
-  let inkProto = null, compiledFor = -1;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
+  let inkProto = null, toLink = null;   // the near ring's pen (no house ids) is made at its first refill: its program is linked ahead on this one
   const precompile = (group, done) => {
     inkProto ??= createInkMesh([], cityUniforms);
     const materials = new Set([...renderer.compile(group, camera, scene), ...renderer.compile(inkProto, camera, scene)]);
@@ -925,9 +925,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // and on the way down to the near ring its houses are built ahead, a few milliseconds a frame
       // (again whenever something new has joined the scene: the town, a landmark's model, a far icon)
       const early = !st && inMind ? streets.get(inMind.id) : null, coming = st ?? (early === 'pending' ? null : early);
-      if (coming && compiledFor !== scene.children.length) {
-        compiledFor = scene.children.length;
-        const fresh = scene.children.filter((n) => n.userData.linked === false), done = () => fresh.forEach((n) => { n.userData.linked = true; });
+      toLink ??= linkList(scene);
+      const fresh = coming ? toLink.due() : null;
+      if (fresh) {
+        const done = () => fresh.forEach((n) => { n.userData.linked = true; });
         try { precompile(scene, done); } catch (_) { done(); }   // the town, the horizon, the landmarks
         renderer.resetState();
       }
@@ -935,8 +936,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         for (const h of joining.splice(0)) { const done = () => { h.visible = true; h.userData.linked = true; }; try { precompile(h, done); } catch (_) { done(); } }
         renderer.resetState();
       }
-      if (primer && !primed && !coming && compiledFor !== scene.children.length) {
-        compiledFor = scene.children.length;
+      if (primer && !primed && !coming && toLink.due(primer)) {
         const done = () => { primer.userData.linked = true; };
         try { precompile(primer, done); } catch (_) { done(); }
         renderer.resetState();

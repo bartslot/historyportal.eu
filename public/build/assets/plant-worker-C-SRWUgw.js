@@ -417,10 +417,13 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
     if (h < 0.08) {
       float cy = 0.3 + 0.4 * hash(id + 31.7) + (hash(id + 2.9) - 0.5) * q.x + 0.14 * (vnoise(vec2(q.x * 7.0, h * 91.0)) - 0.5);
       col = mix(col, RF_PEN, see * 0.7 * rfLine(abs(q.y - cy) / gy, U * 0.4) * step(h < 0.04 ? -0.5 : 0.0, q.x));
-    } else if (!plain && h > 0.985 && rest < 0.5) {
-      // the tile is gone: the dark bed it lay on, a pale crumb of mortar, and the shade of the tile above
-      vec3 bed = mix(clay * vec3(0.68, 0.56, 0.50), RF_PAPER * 0.80, 0.45 * step(0.62, vnoise(vec2(q.x * 5.0 + id.x * 3.0, q.y * 4.0 + id.y * 7.0))));
-      col = mix(col, bed * mix(1.0, 0.62, step(up, 0.34 + 0.12 * q.x)), see * (1.0 - max(arc, joint)));
+    } else if (!plain && rest < 0.5 && max(h - 0.010, hash(floor(id * vec2(0.5, 1.0)) + key + 13.7)) > 0.983) {
+      // the tile is gone, or two side by side: the bed it lay on, dark or a pale crust of old mortar, its edge crumbled, and the
+      // shade of the tile above
+      float crumb = vnoise(vec2(q.x * 5.0 + id.x * 5.0, q.y * 4.0 + id.y * 7.0)), pale = step(0.45, hash(floor(id * vec2(0.5, 1.0)) + 5.3));
+      vec3 bed = mix(clay * vec3(0.76, 0.63, 0.56), RF_PAPER * vec3(0.90, 0.84, 0.76), mix(0.45 * step(0.62, crumb), 0.45 + 0.4 * step(0.45, crumb), pale));
+      float hole = step(0.10 * crumb, q.y) * step(q.y, 1.04 - 0.16 * crumb);
+      col = mix(col, bed * mix(1.0, 0.70, step(up, 0.22 + 0.20 * crumb)), see * hole * (1.0 - max(arc, joint)));
     } else if (!plain && h > 0.45 && rest < 0.5) {
       float n = 7.0, sy = q.y * n + q.x * 1.6, si = floor(sy);
       float st = rfLine((0.5 - abs(fract(sy) - 0.5)) / (gy * n), U * 0.32) * step(0.27 + 0.10 * hash(id + si), q.x) * step(si, 2.0 + 4.0 * h) * step(q.y, 0.82);

@@ -31,7 +31,7 @@ nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=STONE, roof='gable', r
       dict(t='cyl', a=-8, r=2.2, n=8, y0=42, y1=52, c=LEAD), dict(t='cone', a=-8, r=2.5, y0=52, h=26, n=8, c=LEAD)]
 for s in (-1, 1):
     nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=STONE, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
-           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=STONE, win=dict(w=2.1, h=15, step=4.4, y=47, shape='pointed', c='#7f776c')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
+           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=STONE, win=dict(w=2.7, h=17, step=4.6, y=46.5, shape='pointed', c='#4d463f')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
     for k in range(9):                                # flying buttresses: a pier outside and the arch as two pen lines and a thin web
         a = 40 - k * 11
         nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=STONE), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=STONE), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]

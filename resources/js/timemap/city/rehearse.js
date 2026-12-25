@@ -71,3 +71,26 @@ export function rehearsal(renderer, scene) {
     return fresh.length;
   };
 }
+
+/**
+ * What in the scene still waits for its shaders. Once it was told by the number of things in the scene: the primer's own turn then
+ * counted a town that had joined in the same frame as seen to, and the town was never shown (Mac, check 23: 10 of 25 flights to
+ * Babylon after a click 2.5 s after opening). Now each thing is remembered by itself.
+ * @param {THREE.Scene} scene
+ * @returns {{due: (only?: THREE.Object3D) => THREE.Object3D[]|null}} due: the things that wait (userData.linked false) and were not
+ *   given out before, or an empty list when something else joined or left; null when nothing changed. With `only`, for that one alone.
+ */
+export function linkList(scene) {
+  const asked = new WeakSet();
+  let count = -1;
+  return {
+    due(only) {
+      const fresh = (only ? [only] : scene.children).filter((n) => n.userData.linked === false && !asked.has(n));
+      const other = !only && count !== scene.children.length;
+      if (!fresh.length && !other) return null;
+      if (!only) count = scene.children.length;
+      fresh.forEach((n) => asked.add(n));
+      return fresh;
+    },
+  };
+}
