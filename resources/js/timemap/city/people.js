@@ -453,7 +453,7 @@ void main() {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.1, 0.34, smoothstep(12.0, 40.0, vWicker.w)) * vTop.w);
+  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * (mix(0.1, 0.34, smoothstep(12.0, 40.0, vWicker.w)) + 0.3 * smoothstep(40.0, 72.0, vWicker.w)) * vTop.w);
   col = mix(col, uHazeCol, 0.16 + 0.16 * smoothstep(100.0, 240.0, uMPerW > 0.0 ? vSkin.w * uMPerW : 0.0));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vSkin.w * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
