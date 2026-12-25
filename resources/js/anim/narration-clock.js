@@ -11,6 +11,8 @@
  * keyframe onto "Samarkand" is one gesture, and it replaces a teacher guessing at 12.4 seconds.
  */
 
+import { spokenText } from '../scene/captions.js'
+
 const usable = (e) => e && typeof e.character === 'string' && Number.isFinite(e.start_time)
 
 // Trailing and leading punctuation is spoken time but not part of the word a teacher reads.
@@ -57,6 +59,29 @@ export const wordSpans = (alignment) => {
   }
 
   return spans
+}
+
+/**
+ * Character timings for a clip that came without any: the spoken script spread evenly over the
+ * clip's real length. ElevenLabs returns timings; Azure (TTS_PROVIDER_OVERRIDE) and the other
+ * providers return audio only, and a scene narrated by them lost its words on the timeline.
+ *
+ * The same estimate the player's subtitles use when there are no timings (captions.js): a voice
+ * reads at an even pace, so a word's share of the characters is close to its share of the time.
+ * Close enough to see which sentence is being spoken and to put a keyframe near a word.
+ *
+ * @param {string} script  the scene's narration, tags and all
+ * @param {number} length  the clip's length in seconds
+ * @returns {Array<{character: string, start_time: number, end_time: number}>}
+ */
+export const estimatedAlignment = (script, length) => {
+  const text = spokenText(script)
+  const total = Number(length)
+  if (text === '' || !Number.isFinite(total) || total <= 0) return []
+
+  const chars = Array.from(text)
+  const step = total / chars.length
+  return chars.map((character, i) => ({ character, start_time: i * step, end_time: (i + 1) * step }))
 }
 
 /**
