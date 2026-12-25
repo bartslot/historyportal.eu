@@ -92,6 +92,8 @@ for name, h, tw, fr in (('^Église Saint-Séverin', 20, (38, 1, 'spire', 0.3), 1
     C.mark(name.strip('^').split('|')[0].replace('Église ', '').replace('.', "'").replace('[iy]', 'i'), (x, y), b if math.sin(math.radians(b)) < 0 else b + 180, church(L, W, h, STONE, SLATE if h > 18 else TILE, tw, front=fr, rise=W * 0.32), h + 8, c=STONE, on='low')
 gx, gy = C.m(2.35165, 48.85650)
 C.square(Polygon([(gx - 40, gy - 45), (gx + 38, gy - 32), (gx + 30, gy + 34), (gx - 36, gy + 28)]), 'Place de Greve')
+# the square ran down open to the river: the strand where the boats were unloaded, the town's chief port. How wide it was is a guess
+C.square(Polygon([(gx - 40, gy - 43), (gx + 38, gy - 31), (gx + 34, gy - 50), (gx + 26, gy - 130), (gx - 74, gy - 118), (gx - 46, gy - 62)]).difference(C.river.buffer(3)), 'Port de Greve')
 C.mark('House of the pillars', (gx + 52, gy + 6), F, [dict(t='arcade', a0=8, b0=-16, a1=8, b1=16, y0=0, y1=5, bays=7, d=2)] + [dict(t='box', b=k * 8.2, la=16, lb=16, y0=0, y1=12, c=PALE, roof='gable', rise=9, rc=SLATE, win=dict(w=1.4, h=2.4, step=3.4, y=[6.4], shape='rect')) for k in (-1, 1)], 21, c=PALE, on='low')
 
 # ---- the bridges, streets of houses over the water
@@ -106,7 +108,7 @@ def on_bridge(rng, k):
 def bridge(name, a, b, n, w=17, houses=None, c=STONE, extra=0, wood=False):
     p, q = C.span(C.m(*a), C.m(*b), C.river)
     m, br, L = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])), math.dist(p, q) + extra
-    part = dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, y=7.6, low=5.6, hump=0.5, spans=n, pier=1.2 if wood else 5.5, foot=5, parapet=0.9, thick=0.9, spring=0.4, shape='beam' if wood else 'round', cut=not wood, cuty=3.4, c='#c39a6b' if wood else c, road='#efe4d0', **({} if wood else dict(paved=1.6)))
+    part = dict(t='bridge', a0=-L / 2, b0=0, a1=L / 2, b1=0, w=w, y=7.6, low=5.6, hump=0.5, spans=n, pier=1.2 if wood else 5.5, foot=5, parapet=0.9, thick=0.9, spring=0.4, shape='beam' if wood else 'round', cut=not wood, cuty=3.4, c='#b0804f' if wood else c, road='#efe4d0', **(dict(piles=3) if wood else dict(paved=1.6)))
     more = {}
     if houses:
         part['kerb'] = 5.9     # metres of each side that the houses take, jetties and stalls with them (walks.py)
@@ -175,10 +177,10 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-EYE = (140, 200)
+EYE = (gx - 4, gy + 5)
 off = lambda b, r: C.ll((EYE[0] + math.sin(math.radians(b)) * r, EYE[1] + math.cos(math.radians(b)) * r))
-C.ships += [ship(*off(160, 72), 118, 'river-boat'), ship(*off(150, 104), 296, 'river-barge-sail'), ship(*off(202, 84), 112, 'river-boat'), ship(*off(196, 116), 290, 'river-boat')]
-C.eye(EYE, 25, 176, pitch=80, fov=39, name='hero')   # from the last houses of the right bank: the Seine, the footbridge and Notre-Dame over the houses of the island
+C.ships += [dict(ship(*off(206, 94), 105, 'river-boat'), dry=True), dict(ship(*off(193, 104), 268, 'river-boat'), dry=True), ship(*off(200, 134), 285, 'river-boat'), ship(*off(184, 132), 110, 'river-boat'), ship(*off(196, 160), 296, 'river-barge-sail'), ship(*off(179, 176), 112, 'river-boat')]
+C.eye(EYE, 19, 201, pitch=80, fov=42, name='hero')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
 C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)

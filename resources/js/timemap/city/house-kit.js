@@ -510,7 +510,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
       for (let k = 0; k < bays && done < cap; k++) {
         if (skip && [].concat(skip).some((q) => q.f === f && q.k === k)) continue;
         if (rand() < WINDOW_BLANK) continue;
-        const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.3, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
+        const mid = clamp(bayW * (k + 0.5) + (rand() - 0.5) * 0.6, HALF + 0.6, Math.max(HALF + 0.6, w.len - HALF - 0.6));   // clear of the corners
         // look army r1, shape (hand.js): each window a little wider or narrower, taller or shorter, higher or lower
         const jit = openingJitter(...(([x, , z]) => [x, f, z])(w.at(mid, 0)), WINDOW_W, WINDOW_H);
         const kind = randV(), blocked = kind < 0.03, small = !blocked && kind < 0.13, miss = randV() < 0.05 || (bays > 2 && gone[k]);
@@ -543,7 +543,7 @@ export function buildHouse(lot, groundY, wallShade, rand = seeded(lot.seed ?? 1)
         shutterCount += leaves.length;
         if (detail) {
           // a side or back wall beyond the eave ring keeps the bare recess: no sill, lattice or shutter to see from there
-          const dressed = !plainFar || wantEaves;
+          const dressed = (!plainFar || wantEaves) && (kind * 53.1) % 1 > 0.3;   // round 28: one in three is only its opening, as a hand leaves out what it drew next door
           holes.push({ s0: mid - hw, s1: mid + hw, y0: yb, y1: yb + wh, depth: WINDOW_RECESS, back: window_, bare: !dressed, frame: dressed });
           if (dressed) {
             // the sill: a stone slab standing out, the pen along its face, a firm line under it for its shadow, now and then rain

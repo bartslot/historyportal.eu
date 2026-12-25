@@ -194,7 +194,7 @@ export function openingJitter(x, y, z, w, h) {
   return [
     (hash01(x, z, 13 + Math.round(y)) * 2 - 1) * 0.09 * w,
     (hash01(x, z, 17 + Math.round(y)) * 2 - 1) * 0.1 * h,
-    (hash01(x, z, 19 + Math.round(y)) * 2 - 1) * 0.1,
+    (hash01(x, z, 19 + Math.round(y)) * 2 - 1) * 0.17,
   ];
 }
 

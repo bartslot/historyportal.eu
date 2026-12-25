@@ -280,12 +280,12 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     const tall = 1 + Math.floor(rf() * 2.2), tallK = 1.05 + rf() * 0.13, lowK = 0.66 + rf() * 0.24, shift = (rf() - 0.5) * 0.35;
     const floorK = (f) => (floors < 3 ? 1 : f === tall ? tallK : f === floors - 1 ? lowK : 0.94);
     const W = WIN, D = style.door, H = style.shop, fr = near ? W.frame : null, L = style.loggia, leaves = W.shutters && shutOn;
-    const win = (s, y, o, k = 1, shut = false, kh = k) => {
+    const win = (s, y, o, k = 1, shut = false, kh = k, light = false) => {   // light: only the opening, as a hand leaves out what it drew next door
       const W = kh === k ? WIN : { ...WIN, h: (WIN.h * kh) / k };
       const shape = near || W.shape !== 'horseshoe' ? W.shape : 'round';
       const lw = { ...w, at: (a, b, c = 0) => w.at(a, b, c + o) };
-      paintOpening(S, lw, s, y, { shape, width: W.w * k, height: W.h * k, colour: W.c, frame: fr, frameW: 0.13, inked: !!near, cls: 'fine' });
-      if (near && W.w * k > 0.6) {   // set back in the wall: its head throws a shade on it; a sill stands out below, a hood above in some towns
+      paintOpening(S, lw, s, y, { shape, width: W.w * k, height: W.h * k, colour: W.c, frame: light ? null : fr, frameW: 0.13, inked: !!near, cls: light ? 'hair' : 'fine' });
+      if (near && !light && W.w * k > 0.6) {   // set back in the wall: its head throws a shade on it; a sill stands out below, a hood above in some towns
         const a = s - (W.w * k) / 2, b = a + W.w * k;
         if (shape === 'rect') { wQuad(w, a, b, y + W.h * k * 0.84, y + W.h * k, o + 0.055, dim(ink3(W.c), 0.62)); wQuad(w, a, a + 0.1, y, y + W.h * k * 0.84, o + 0.055, dim(ink3(W.c), 0.72)); }
         if (shape === 'rect' || W.sill) ledge(a - 0.2, b + 0.2, y - 0.24, o, W.frame ?? dim(wall, 1.03));
@@ -385,13 +385,16 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         continue;
       }
       for (let b = 0; b < bays; b++) {
-        const s0 = 0.35 + ((w.len - 0.7) * (b + 0.5)) / bays, r = rw(), v = rv(), ds = (rv() - 0.5) * 0.1;
+        const s0 = 0.35 + ((w.len - 0.7) * (b + 0.5)) / bays, r = rw(), v = rv(), d = rv() - 0.5;
+        // round 28 (Astra: windows in even rows): each sits a little aside, up or down and is a little larger or smaller, one in ten
+        // more is left out and one in three is only its opening. In a timber frame they keep to their rails and posts
+        const own = (n) => (v * n) % 1, ds = d * (frameOn ? 0.1 : 0.2 * W.bay), dy = frameOn || W.high ? 0 : (own(37.3) - 0.5) * 0.34, dk = frameOn || leaves ? 1 : 0.9 + 0.2 * own(61.7);
         const s = Math.max(W.w * 0.7 + 0.25, Math.min(w.len - W.w * 0.7 - 0.25, s0 + cols[b][0] + ds));
         if (oriel(f) && mashAt.some((m) => Math.abs(s - m) < 2)) { bare = 0; continue; }
-        if ((r < W.blank || (cols[b][1] && !(fill && b % (bays - 1) === 0))) && !(fill && bare > 0)) { bare++; continue; }
+        if ((r < W.blank || own(91.9) < 0.1 || (cols[b][1] && !(fill && b % (bays - 1) === 0))) && !(fill && bare > 0)) { bare++; continue; }
         bare = 0;
         if (v < 0.09 && !W.high) { paintOpening(S, { ...w, at: (p, q, c = 0) => w.at(p, q, c + o) }, s, y + W.h * 0.42, { shape: 'rect', width: W.w * 0.55, height: W.h * 0.36, colour: W.c, frame: near ? W.frame : null, frameW: 0.08, inked: !!near }); continue; }   // a small one, high up
-        win(s, y, o, 1, leaves && v > 0.8, fk);
+        win(s, y + dy, o, dk, leaves && v > 0.8, fk * dk, own(53.1) < 0.33);
       }
       if (oriel(f)) for (const m of mashAt) { turnedBay(w, m, y - 0.45, o, f * 5 + Math.round(m * 3)); features.push('oriel'); }
       if (f === balF) {

@@ -133,8 +133,8 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
     C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='gate')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
-C.eye(way(110), 38, 42, pitch=78, fov=50, name='hero')   # over the last roofs of the suburb and along the water: the round wall bends away from the gate and its bridge
+C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
+C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate
 C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [

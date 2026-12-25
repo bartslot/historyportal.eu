@@ -545,13 +545,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3249015,
-     33.3396991
+     44.3248376,
+     33.3390495
     ],
-    "zoom": 18.08,
-    "pitch": 78,
-    "bearing": 42,
-    "fov": 50
+    "zoom": 19.07,
+    "pitch": 79,
+    "bearing": 53,
+    "fov": 54
    },
    "city": "baghdad"
   },
@@ -3263,13 +3263,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3488464,
-     48.8555296
+     2.3510682,
+     48.8556354
     ],
-    "zoom": 18.47,
+    "zoom": 18.75,
     "pitch": 80,
-    "bearing": 176,
-    "fov": 39
+    "bearing": 201,
+    "fov": 42
    },
    "city": "paris"
   },
@@ -3850,16 +3850,16 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3249015,
-     33.3396991
+     44.3248376,
+     33.3390495
     ],
-    "zoom": 18.08,
-    "pitch": 78,
-    "bearing": 42,
-    "fov": 50
+    "zoom": 19.07,
+    "pitch": 79,
+    "bearing": 53,
+    "fov": 54
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 38.1
+   "level": 35.6
   },
   {
    "id": "cairo",
@@ -4723,13 +4723,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3488464,
-     48.8555296
+     2.3510682,
+     48.8556354
     ],
-    "zoom": 18.47,
+    "zoom": 18.75,
     "pitch": 80,
-    "bearing": 176,
-    "fov": 39
+    "bearing": 201,
+    "fov": 42
    },
    "ships": [
     {
@@ -4823,38 +4823,56 @@
     {
      "model": "river-boat",
      "at": [
-      2.3490476,
-      48.8561969
+      2.3510328,
+      48.8557811
      ],
-     "bearing": 118
+     "bearing": 105,
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.351276,
+      48.8556288
+     ],
+     "bearing": 268,
+     "dry": true
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.3509697,
+      48.8554064
+     ],
+     "bearing": 285
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.3514697,
+      48.8553544
+     ],
+     "bearing": 110
     },
     {
      "model": "river-barge-sail",
      "at": [
-      2.3494213,
-      48.8559942
+      2.3509933,
+      48.8551543
      ],
      "bearing": 296
     },
     {
      "model": "river-boat",
      "at": [
-      2.3482818,
-      48.8561044
+      2.3516373,
+      48.8549538
      ],
      "bearing": 112
-    },
-    {
-     "model": "river-boat",
-     "at": [
-      2.3482749,
-      48.8558003
-     ],
-     "bearing": 290
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 33.1
+   "level": 28.4
   },
   {
    "id": "venice",

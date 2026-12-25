@@ -161,17 +161,21 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float small = 1.0 - smoothstep(6.0, 15.0, min(wpx, hpx));
   float smallJ = 1.0 - smoothstep(6.0, 15.0, wpx);               // (the joints by their own width: on a squeezed slope they carry the tiles)
   float below = q.y < 0.5 ? id.y : id.y + 1.0;                  // the line at the tile's foot, or the one at its head
+  // whether the pen rests is drawn by lot for the line, not for the tile: two neighbours share a line and each paints its own half,
+  // and with one half missing it fell into dots (Mac, check 27)
+  float restR = smoothstep(0.42, 0.58, calm + 0.42 * (hash(vec2(floor(t.x + 0.5), below) + 81.0) - 0.5));
   float rowN = vnoise(vec2(t.x * 0.75 + below * 17.0, below * 3.1 + key));
-  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small) - 0.52 * rest);
-  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx)) * (1.0 - 0.45 * rest);
+  float keepR = smoothstep(0.0, 0.10, rowN - mix(0.08, 0.34, small) - 0.52 * restR);
+  float hwR = U * mix(0.62, 1.35, vnoise(vec2(t.x * 1.4 + below * 5.0, below * 2.3 + 9.0))) * mix(0.75, 1.15, smoothstep(8.0, 30.0, hpx)) * (1.0 - 0.45 * restR);
   float arc = rfLine(min(q.y, up) / gA, hwR) * keepR;
   float side2 = q.x < 0.0 ? id.x : id.x + 1.0;
+  float restJ = smoothstep(0.42, 0.58, calm + 0.42 * (hash(vec2(side2, floor(t.y)) + 181.0) - 0.5));
   float colN = vnoise(vec2((t.y + side2 * 11.0) * 0.8, side2 * 2.7 + key));
-  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ) - 0.66 * rest);
+  float keepJ = smoothstep(0.0, 0.12, colN - mix(0.06, 0.34, smallJ) - 0.66 * restJ);
   float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
   float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
   arc *= 1.0 - wx * oddR; joint *= 1.0 - wx * oddJ;
-  col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * (1.0 - 0.35 * rest) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
+  col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * (1.0 - 0.35 * restR) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
 
   // close by, a crack across one tile in a dozen, and short strokes of the pen down the shaded side of some
   if (min(wpx, hpx) > 22.0 && wx < 0.5) {
