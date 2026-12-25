@@ -1622,6 +1622,7 @@ Alpine.data('lessonGame', (lesson) => ({
       // Honour an embedded start-scene (wizard "Play" from the selected leg), once.
       const start = Math.min(Math.max(0, this._startSceneIndex || 0), _sceneQueue.length - 1)
       this._startSceneIndex = 0
+      if (start > 0) this._storyGame?.startAt(_sceneQueue[start])
       this._sceneIndex = start
       this._lastPlayed = null   // the title screen just showed: no chapter card for the opening chapter
       this._playScene(start)
