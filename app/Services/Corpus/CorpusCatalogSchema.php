@@ -57,6 +57,18 @@ final class CorpusCatalogSchema
     }
 
     /**
+     * What the Explorer's People tab says about someone: their role ("Prime Minister of the
+     * Netherlands") and, beside the existing summary, the language both are written in, so another
+     * language can be added without guessing what the stored text is.
+     */
+    public static function ensureFigureCardColumns(Connection $corpus): void
+    {
+        foreach (['role', 'text_lang'] as $column) {
+            $corpus->statement("ALTER TABLE public.figures ADD COLUMN IF NOT EXISTS {$column} text");
+        }
+    }
+
+    /**
      * The full topics view: polities UNION figures UNION places UNION events. Every branch
      * exposes the same column list so the picker (App\Models\Corpus\Topic) reads one shape.
      */

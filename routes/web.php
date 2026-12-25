@@ -384,27 +384,44 @@ Route::middleware(['auth', \App\Http\Middleware\RestrictGuestDemo::class])
                 $p = $corpus->table('public.polities')->where('osm_id', $osmId)->first();
             }
 
-            // Rulers + notable people of this polity (corpus), for the People tab cards. Rulers first,
-            // then by fame (sitelinks). The QID comes from the click payload or the stored polity.
+            // Rulers + notable people of this polity (corpus), for the People tab cards. EVERY ruler
+            // is sent, not the twelve most famous: the card orders them by the explorer's year
+            // (people-by-year.js), and at 1813 the ruler of 1813 has to be in the list even when a
+            // modern prime minister has more Wikipedia pages. Other people: the eighty most famous (the corpus keeps
+            // the famous of every century, see WikidataFiguresService::peopleAcrossCenturies).
+            // Within each, by fame (sitelinks), which the card keeps as its tie-break.
+            // The QID comes from the click payload or the stored polity.
             $qid = $request->filled('qid') ? $request->string('qid')->toString() : $p?->wikidata_id;
             $figures = [];
             if ($qid) {
-                $figures = $corpus->table('public.figures')
+                $base = fn () => $corpus->table('public.figures')
                     ->where('parent_qid', $qid)
                     ->whereNotNull('name')
-                    ->orderByRaw("CASE WHEN figure_kind = 'ruler' THEN 0 ELSE 1 END")
-                    ->orderByDesc('sitelinks')
-                    ->limit(12)
-                    ->get(['qid', 'name', 'figure_kind', 'image_url', 'era_start', 'era_end'])
+                    // A row the build found wrong is hidden, not deleted (see BuildTopics).
+                    ->where(fn ($q) => $q->where('is_publishable', true)->orWhereNull('is_publishable'))
+                    ->orderByDesc('sitelinks');
+                $figures = $base()->where('figure_kind', 'ruler')->limit(200)->get()
+                    ->concat($base()->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))->limit(80)->get())
                     ->map(fn ($f) => [
                         'qid' => $f->qid,
                         'name' => $f->name,
                         'kind' => $f->figure_kind,
                         'image_url' => $f->image_url,
+                        'thumb' => \App\Services\Corpus\FigureCards::thumbnail($f->image_url, 120),
+                        // ?? null: a corpus where timemap:fill-figure-cards never ran has no role column.
+                        'role' => $f->role ?? null,
+                        'lines' => $f->summary,
+                        'wikipedia_url' => $f->wikipedia_url,
+                        'from' => $f->era_start !== null ? (int) $f->era_start : null,
+                        'to' => $f->era_end !== null ? (int) $f->era_end : null,
+                        // '27 BCE–14', not '-27–14': a minus sign is not how a class reads a year.
                         'era' => ($f->era_start !== null || $f->era_end !== null)
-                            ? trim(($f->era_start ?? '?').'–'.($f->era_end ?? '?'), '–')
+                            ? trim(implode('–', array_map(
+                                fn ($y) => $y === null ? '?' : ($y < 0 ? abs((int) $y).' BCE' : (string) $y),
+                                [$f->era_start, $f->era_end],
+                            )), '–')
                             : null,
-                    ])->all();
+                    ])->values()->all();
             }
 
             return response()->json([

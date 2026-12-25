@@ -27,7 +27,9 @@ class BuildTopics extends Command
         {--limit=0 : Cap the number of polities processed (0 = all)}
         {--only= : Comma-separated polity QIDs to (re)process directly, ignoring fame order + resume}
         {--resume : Skip polities that already have figures (continue an interrupted build)}
-        {--people=8 : Max notable people fetched per polity}
+        {--skip-done-since= : Skip polities whose figures were written at or after this time (continue an interrupted REBUILD, which --resume cannot)}
+        {--osm-keyed : Process the OSM-keyed polity rows that carry a Wikidata QID no Q-keyed row has (the United Kingdom); figures are keyed by that QID}
+        {--people=30 : Most famous people kept per polity, besides the most famous of each century}
         {--schema-only : Only (re)create the schema + topics view, then exit}';
 
     protected $description = 'Build the curated topics catalog: polity regions + ruler/person figures (A2)';
@@ -48,8 +50,20 @@ class BuildTopics extends Command
             // Figures are fetched from Wikidata, so only polities keyed by a real Wikidata QID
             // can yield any. The catalog also holds OSM-keyed duplicate rows (negative numeric
             // ids) for the same countries — those can never produce figures, so skip them.
-            ->where('osm_id', 'like', 'Q%')
             ->orderByDesc('sitelinks');
+        // The column that holds the QID figures are keyed by.
+        $qidColumn = $this->option('osm-keyed') ? 'wikidata_id' : 'osm_id';
+        if ($this->option('osm-keyed')) {
+            // The United Kingdom's only row is OSM-keyed (-2693292) with wikidata_id Q145, so the
+            // Q-only build never reached it. The map click sends Q145, and the polity endpoint
+            // reads figures by that QID, so they are keyed by the wikidata_id.
+            $qKeyed = $corpus->table('public.polities')->where('osm_id', 'like', 'Q%')->pluck('osm_id')->all();
+            $query->where('osm_id', 'not like', 'Q%')
+                ->where('wikidata_id', 'like', 'Q%')
+                ->whereNotIn('wikidata_id', $qKeyed);
+        } else {
+            $query->where('osm_id', 'like', 'Q%');
+        }
 
         if ($this->option('resume')) {
             // Resume = skip polities that already have figures, so re-runs continue from where an
@@ -58,21 +72,29 @@ class BuildTopics extends Command
             // polity — i.e. all the famous ones — and so never populated their figures.
             $haveFigures = $corpus->table('public.figures')->distinct()->pluck('parent_qid');
             if ($haveFigures->isNotEmpty()) {
-                $query->whereNotIn('osm_id', $haveFigures->all());
+                $query->whereNotIn($qidColumn, $haveFigures->all());
             }
-            $done = $haveFigures->flip();
-        } else {
-            $done = collect();
+        }
+
+        if ($this->option('skip-done-since')) {
+            $fresh = $corpus->table('public.figures')->where('updated_at', '>=', $this->option('skip-done-since'))->distinct()->pluck('parent_qid')->all();
+            if ($fresh !== []) {
+                $query->whereNotIn($qidColumn, $fresh);
+            }
         }
 
         // Targeted (re)processing of specific polities, overriding fame order + resume skipping.
         $only = array_filter(array_map('trim', explode(',', (string) $this->option('only'))));
         if ($only !== []) {
-            $query->whereIn('osm_id', $only);
-            $done = collect();  // never skip an explicitly-requested polity
+            $query->whereIn($qidColumn, $only);
         }
 
         $polities = $query->get(['osm_id', 'label', 'region_lat', 'wikidata_id']);
+        if ($this->option('osm-keyed')) {
+            // 843 OSM-keyed rows share 503 QIDs: fetch each QID once (the region backfill below
+            // still reaches every row of that QID).
+            $polities = $polities->unique('wikidata_id')->values();
+        }
         $limit = (int) $this->option('limit');
         if ($limit > 0) {
             $polities = $polities->take($limit);
@@ -83,12 +105,10 @@ class BuildTopics extends Command
         $figureCount = 0;
 
         foreach ($polities as $p) {
-            $qid = $p->osm_id;
-            if ($this->option('resume') && $done->has($qid)) {
-                $bar->advance();
-
-                continue;
-            }
+            // Figures are keyed by the QID the map click sends: the tile QID for a Q-keyed row,
+            // the wikidata_id for an OSM-keyed one (--osm-keyed). The row itself stays $osmId.
+            $osmId = $p->osm_id;
+            $qid = str_starts_with((string) $osmId, 'Q') ? $osmId : $p->wikidata_id;
 
             // Enrichment may resolve a mistagged tile QID to a corrected Wikidata item (see
             // CliopatriaQidOverrides) — query Wikidata against that item, keep figures keyed
@@ -105,11 +125,15 @@ class BuildTopics extends Command
                     $label = $resolver->labelsFor([$region['label']])[$region['label']] ?? null;
                 }
                 if ($region['lat'] !== null || $label !== null) {
-                    $corpus->table('public.polities')->where('osm_id', $qid)->update(array_filter([
-                        'region_lat' => $region['lat'],
-                        'region_lng' => $region['lng'],
-                        'region_label' => $label,
-                    ], fn ($v) => $v !== null));
+                    $corpus->table('public.polities')
+                        ->when(str_starts_with((string) $osmId, 'Q'),
+                            fn ($q) => $q->where('osm_id', $osmId),
+                            fn ($q) => $q->where('wikidata_id', $qid)->where('osm_id', 'not like', 'Q%'))
+                        ->update(array_filter([
+                            'region_lat' => $region['lat'],
+                            'region_lng' => $region['lng'],
+                            'region_label' => $label,
+                        ], fn ($v) => $v !== null));
                 }
 
                 // 2. Collect rulers (from claims) + people (SPARQL).
@@ -120,27 +144,39 @@ class BuildTopics extends Command
                 // costs us the rulers + region we already resolved — rulers are the priority
                 // for the hero picker anyway.
                 $people = [];
+                $peopleAnswered = false;
                 try {
-                    $people = $figures->peopleFor($sourceQid, $peopleLimit);
+                    // The most famous plus the most famous of every century, so the Explorer's
+                    // year has someone to show at 1813, not only today's celebrities.
+                    $people = $figures->peopleAcrossCenturies($sourceQid, $peopleLimit);
+                    $peopleAnswered = true;
                 } catch (\Throwable $e) {
                     $this->newLine();
                     $this->warn("polity {$qid}: people fetch failed ({$e->getMessage()}) — keeping rulers only");
                 }
 
-                // 2b. People who held a ruler office of this polity (P39 → position P1001).
-                // Captures the historical monarchs the claims miss, each with a portrait. Isolated
-                // like the people query so a timeout never costs us the rest.
-                $positionRulers = [];
+                // 2b. Every holder of the polity's top offices (king, prime minister, emperor...)
+                // with their TERM years, so the Explorer can show who led in any given year.
+                // Merged last, so term years win over birth and death.
+                $officeRulers = [];
                 try {
-                    $positionRulers = $figures->rulersByPosition($sourceQid, $peopleLimit);
+                    $officeRulers = $figures->rulersByOffice($sourceQid);
                 } catch (\Throwable $e) {
                     $this->newLine();
-                    $this->warn("polity {$qid}: position-ruler fetch failed ({$e->getMessage()})");
+                    $this->warn("polity {$qid}: office-holder fetch failed ({$e->getMessage()})");
                 }
 
                 // 3. Hydrate ruler details (names, wiki, sitelinks, birth/death).
-                $rulerQids = array_column($rulers, 'qid');
-                $hydrated = $figures->hydrate($rulerQids);
+                // Only the ones the office query did not already describe, and isolated like the
+                // other steps: a slow hydrate costs those rulers their details, not the polity.
+                $rulerQids = array_diff(array_column($rulers, 'qid'), array_column($officeRulers, 'qid'));
+                $hydrated = [];
+                try {
+                    $hydrated = $figures->hydrate($rulerQids);
+                } catch (\Throwable $e) {
+                    $this->newLine();
+                    $this->warn("polity {$qid}: ruler details fetch failed ({$e->getMessage()})");
+                }
                 foreach ($rulers as &$r) {
                     $h = $hydrated[$r['qid']] ?? null;
                     if ($h) {
@@ -154,10 +190,10 @@ class BuildTopics extends Command
                 }
                 unset($r);
 
-                // Merge claim-rulers + position-rulers + people, then collapse by qid: a person
+                // Merge people + claim-rulers + office-holders, then collapse by qid: a person
                 // who is also a ruler is tagged 'ruler' and keeps whichever portrait we found.
                 $merged = [];
-                foreach (array_merge($people, $rulers, $positionRulers) as $f) {
+                foreach (array_merge($people, $rulers, $officeRulers) as $f) {
                     $key = $f['qid'] ?? null;
                     if (! $key) {
                         continue;
@@ -179,6 +215,31 @@ class BuildTopics extends Command
                 }
 
                 $figureCount += $this->upsertFigures($corpus, $qid, array_values($merged));
+
+                // Earlier builds tagged anyone with an office scoped to the polity as its ruler
+                // (honorary posts too: Bismarck as a Dutch ruler). Once the real offices answered,
+                // a stored ruler they do not name is hidden, not deleted, so it can come back.
+                if ($officeRulers !== []) {
+                    $confirmed = array_values(array_unique(array_merge(
+                        array_column($rulers, 'qid'), array_column($officeRulers, 'qid'),
+                    )));
+                    $corpus->table('public.figures')
+                        ->where('parent_qid', $qid)
+                        ->where('figure_kind', 'ruler')
+                        ->whereNotIn('qid', $confirmed)
+                        ->update(['is_publishable' => false, 'updated_at' => now()]);
+                }
+
+                // The same for people: rows an earlier, weaker query wrote (obscure names, a
+                // foreigner, died-before-born) are hidden once the people query has answered.
+                // Only on an answer with someone in it: a failed fetch proves nothing.
+                if ($peopleAnswered && $people !== []) {
+                    $corpus->table('public.figures')
+                        ->where('parent_qid', $qid)
+                        ->where(fn ($q) => $q->where('figure_kind', '!=', 'ruler')->orWhereNull('figure_kind'))
+                        ->whereNotIn('qid', array_column($people, 'qid'))
+                        ->update(['is_publishable' => false, 'updated_at' => now()]);
+                }
             } catch (\Throwable $e) {
                 $this->newLine();
                 $this->warn("polity {$qid} failed: {$e->getMessage()}");
@@ -208,13 +269,17 @@ class BuildTopics extends Command
             if (! ($f['qid'] ?? null) || ! ($f['wikipedia_url'] ?? null) || ! $name || $name === $f['qid']) {
                 continue;
             }
+            // Years that run backwards are a data error; no years beats wrong years on the card.
+            if (($f['era_start'] ?? null) !== null && ($f['era_end'] ?? null) !== null && $f['era_end'] < $f['era_start']) {
+                $f['era_start'] = $f['era_end'] = null;
+            }
             $corpus->table('public.figures')->updateOrInsert(
                 ['qid' => $f['qid'], 'parent_qid' => $parentQid],
                 [
+                    // role + summary are filled by `timemap:fill-figure-cards`; a rebuild leaves them be.
                     'name' => $f['name'],
                     'figure_kind' => $f['kind'],
                     'wikipedia_url' => $f['wikipedia_url'],
-                    'summary' => $f['summary'] ?? null,
                     'era_start' => $f['era_start'],
                     'era_end' => $f['era_end'],
                     'region_lat' => $f['region_lat'] ?? null,

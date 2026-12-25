@@ -112,4 +112,77 @@ class PolityEndpointTest extends TestCase
 
         $this->assertNotNull(DB::connection('pgsql_corpus')->table('public.polities')->where('osm_id', 'gaul')->first());
     }
+
+    /**
+     * The People tab orders by the explorer's year in the browser (people-by-year.js), so the
+     * endpoint has to send every ruler with numeric years. It used to send the twelve most famous
+     * people, and at 1813 the Netherlands opened on today's prime minister (bart, Dec 19).
+     */
+    public function test_sends_every_ruler_with_numeric_years_and_the_eighty_most_famous_others(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands',
+            'wikidata_id' => 'Q55', 'inception' => 1815, 'dissolution' => null]);
+        $corpus = DB::connection('pgsql_corpus');
+        for ($i = 0; $i < 20; $i++) {
+            $corpus->table('public.figures')->insert(['qid' => "QR{$i}", 'parent_qid' => 'Q55', 'name' => "Ruler {$i}",
+                'figure_kind' => 'ruler', 'era_start' => 1813 + $i * 10, 'era_end' => 1820 + $i * 10, 'sitelinks' => 100 - $i]);
+        }
+        for ($i = 0; $i < 90; $i++) {
+            $corpus->table('public.figures')->insert(['qid' => "QP{$i}", 'parent_qid' => 'Q55', 'name' => "Person {$i}",
+                'figure_kind' => 'person', 'era_start' => 1800, 'era_end' => null, 'sitelinks' => 500 - $i]);
+        }
+
+        $corpus->table('public.figures')->insert(['qid' => 'Q1405', 'parent_qid' => 'Q55', 'name' => 'Augustus',
+            'figure_kind' => 'ruler', 'era_start' => -27, 'era_end' => 14, 'sitelinks' => 1]);
+        // An honorary office made Bismarck a Dutch ruler; the build hides such rows.
+        $corpus->table('public.figures')->insert(['qid' => 'Q8442', 'parent_qid' => 'Q55', 'name' => 'Otto von Bismarck',
+            'figure_kind' => 'ruler', 'era_start' => 1815, 'era_end' => 1898, 'sitelinks' => 999, 'is_publishable' => false]);
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $figures = $this->actingAs($teacher)
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->json('figures');
+
+        $this->assertCount(21, array_filter($figures, fn ($f) => $f['kind'] === 'ruler'));
+        $this->assertSame('27 BCE–14', collect($figures)->firstWhere('qid', 'Q1405')['era']);
+        $this->assertCount(80, array_filter($figures, fn ($f) => $f['kind'] === 'person'));
+        $first = collect($figures)->firstWhere('qid', 'QR0');
+        $this->assertSame(1813, $first['from']);
+        $this->assertSame(1820, $first['to']);
+        $this->assertSame('1813–1820', $first['era']);
+        $this->assertNull(collect($figures)->firstWhere('qid', 'QP0')['to']);
+        $this->assertNull(collect($figures)->firstWhere('qid', 'Q8442'));
+    }
+
+    /** bart, Dec 21: their role, information from Wikipedia, a link to the article. */
+    public function test_people_carry_their_role_wikipedia_text_and_link(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands', 'wikidata_id' => 'Q55']);
+        DB::connection('pgsql_corpus')->table('public.figures')->insert(['qid' => 'Q182509', 'parent_qid' => 'Q55',
+            'name' => 'Johan Rudolph Thorbecke', 'figure_kind' => 'ruler', 'role' => 'Prime Minister of the Netherlands',
+            'summary' => 'Thorbecke was a Dutch liberal statesman.', 'text_lang' => 'en',
+            'wikipedia_url' => 'https://en.wikipedia.org/wiki/Johan_Rudolph_Thorbecke']);
+
+        $this->actingAs(User::factory()->create(['role' => 'teacher']))
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->assertJsonPath('figures.0.role', 'Prime Minister of the Netherlands')
+            ->assertJsonPath('figures.0.lines', 'Thorbecke was a Dutch liberal statesman.')
+            ->assertJsonPath('figures.0.wikipedia_url', 'https://en.wikipedia.org/wiki/Johan_Rudolph_Thorbecke');
+    }
+
+    /** The code can reach a site before timemap:fill-figure-cards has added the role column there. */
+    public function test_a_corpus_without_the_role_column_still_answers(): void
+    {
+        $this->seedPolity(['polity_id' => '-55', 'osm_id' => '-55', 'label' => 'Netherlands', 'wikidata_id' => 'Q55']);
+        $corpus = DB::connection('pgsql_corpus');
+        $corpus->statement('ALTER TABLE public.figures DROP COLUMN role, DROP COLUMN text_lang');
+        $corpus->table('public.figures')->insert(['qid' => 'Q1', 'parent_qid' => 'Q55', 'name' => 'Ann', 'figure_kind' => 'ruler']);
+
+        $this->actingAs(User::factory()->create(['role' => 'teacher']))
+            ->getJson('/teacher/timemap/polity/-55')
+            ->assertOk()
+            ->assertJsonPath('figures.0.role', null);
+    }
 }
