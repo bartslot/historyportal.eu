@@ -160,7 +160,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
     # what the class looks at: down each view, from its eye on
     looks, eyes = [], []
     for v in [plan['view'], *(v for k, v in plan.get('views', {}).items() if k != 'forum' or (city, number) in OPEN)]:
-        (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(v.get('pitch', 0))
+        (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(min(80, v.get('pitch', 0)))      # lesson-map.js maxPitch: the map tilts no further
         half = math.tan(math.radians(v.get('fov', 36.87)) / 2)
         far = 360 / half * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom'])      # the eye from the middle of the picture; views are made for a map 720 pixels high
         off, up = far * math.sin(tilt), far * math.cos(tilt)
@@ -171,11 +171,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
             here_, flat_ = ground(off), foot
             foot = next((d for d in np.arange(0.6 * flat_, 1.7 * flat_, 0.5) if (up + here_ - ground(d)) * flat_ <= up * d), flat_)
             if os.environ.get('SAY'): print(city, 'edge', round(flat_), round(foot), file=sys.stderr)
-        eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9))
+        eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9, foot / math.tan(max(0.05, tilt - math.atan(half)))))      # and how high it is over the ground at that edge
         looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
     # the strip under each picture's lower edge stays empty: who stands there is a head without a body
     for e in eyes:
-        x, z, up, s_, c_, foot, wide = e
+        x, z, up, s_, c_, foot, wide, _ = e
         a, b = edge_strip(e)
         if not b: continue
         pen.polygon([((x + s_ * d - c_ * o * math.hypot(d, up) * wide * 1.05 - x0) / CELL, (z + c_ * d + s_ * o * math.hypot(d, up) * wide * 1.05 - z0) / CELL) for d, o in ((a, -1), (a, 1), (b, 1), (b, -1))], fill=0)
@@ -380,6 +380,32 @@ def part(city, number, west_, north_, east_, south_, crowd):
     for k in views_:
         p = staged(k)
         if p and not cut(*p) and not awnings(*p[:2]) and clear(*p, 1.15, 1.3, 2.4): set_up(*p, 5); n += 1
+    kinds = [t[0] for t in trains if t[0] != CART] or [HORSE]
+    def left(k, x, z, way):
+        """A cart with what draws it, or an animal, left waiting, with who minds it."""
+        hw, back = HALF[k]
+        front = 3.6 if k == CART else back
+        thing(k, x, z, way)
+        if k == CART: thing(rnd.choice((HORSE, HORSE, MULE)), *turned(x, z, way, 0, 2.35), way)
+        taken_by(x, z, way, hw, back, front)
+        # beside or before its head, where neither hides the other
+        head, side_ = turned(x, z, way, 0, front - 0.15), rnd.choice((-1, 1))
+        stand_ = [turned(x, z, way, a * side_, b) for a, b in ((0.5, front + 0.45), (-0.5, front + 0.45), (1.0, front - 0.1), (-1.0, front - 0.1), (0, front + 1.1))]
+        by = next((p for p in stand_ if k == CART or not in_line(p, head, 0.75, 1.7, 0.1) and not in_line(p, (x, z), 0.8, 1.7, 0.1)), stand_[0])
+        keepers.append((*by, math.degrees(math.atan2(head[0] - by[0], head[1] - by[1])) if k != CART else math.degrees(way) + rnd.uniform(-60, 60), 4))
+    # on a square something large in the very front, seen from the side: with people alone that ground stayed bare
+    for v in views_ if carts + waiting else []:
+        e = eyes[v]
+        for _ in range(400):
+            k = CART if carts else rnd.choice(kinds)
+            d = e[5] * rnd.uniform(1.18, 1.45)
+            o = rnd.uniform(-0.35, 0.35) * math.hypot(d, e[2]) * e[6]
+            x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
+            way = math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.2, 1.5)
+            (hw, back), front = HALF[k], 3.6 if k == CART else HALF[k][1]
+            if not here((x, z)) or not free(x, z, 5) or not seen(e, x, z) or not apart(x, z, front + 1) or not clear(x, z, way, hw + 1, back + 1, front + 1.5): continue
+            if any(q and q[0] < 90 and abs(math.sin(way) * f[3] + math.cos(way) * f[4]) > 0.75 for f in eyes for q in [from_eye(f, x, z)]) or awnings(*turned(x, z, way, 0, 1.2 if k == CART else 0), 4.2 if k == CART else 2.6): continue
+            left(k, x, z, way); break
     while n < stalls * crowd and tries < 60000:
         tries += 1
         short = [k for k in views_ if sum(close_to(k, *q[1:3]) for q in stood) < LEAST] if tries < 20000 else []
@@ -413,7 +439,6 @@ def part(city, number, west_, north_, east_, south_, crowd):
         rows.append((x, z, way)); n += 1
         if not square: put_.append((x, z))
         if rnd.random() < 0.25: rows = []        # the row ends
-    kinds = [t[0] for t in trains if t[0] != CART] or [HORSE]
     for k in [CART] * round(carts * crowd) + [rnd.choice(kinds) for _ in range(round(waiting * crowd))]:
         for _ in range(9000):
             p = anywhere(40)
@@ -428,14 +453,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if awnings(*turned(x, z, way, 0, 1.2 if k == CART else 0), 4.2 if k == CART else 2.6): continue      # nor before or behind a stall: it stood in it
             over = lambda a, b: turned(x, z, out_, a, b)
             if not apart(x, z, max(hw, front)) or not clear(x, z, way, hw + 0.1, back, front) or not all(free(*over(a, hw + b), 0.4) for a in (-1.5, 0, 1.5) for b in (1.0, 1.8, 2.6)): continue
-            thing(k, x, z, way)
-            if k == CART: thing(rnd.choice((HORSE, HORSE, MULE)), *turned(x, z, way, 0, 2.35), way)
-            taken_by(x, z, way, hw, back, front)
-            # beside or before its head, where neither hides the other
-            head, side_ = turned(x, z, way, 0, front - 0.15), rnd.choice((-1, 1))
-            stand_ = [turned(x, z, way, a * side_, b) for a, b in ((0.5, front + 0.45), (-0.5, front + 0.45), (1.0, front - 0.1), (-1.0, front - 0.1), (0, front + 1.1))]
-            by = next((p for p in stand_ if k == CART or not in_line(p, head, 0.75, 1.7, 0.1) and not in_line(p, (x, z), 0.8, 1.7, 0.1)), stand_[0])
-            keepers.append((*by, math.degrees(math.atan2(head[0] - by[0], head[1] - by[1])) if k != CART else math.degrees(way) + rnd.uniform(-60, 60), 4))
+            left(k, x, z, way)
             break
     room = distance_transform_edt(np.asarray(sheet)) * CELL
     apart_, keepers = keepers, []
@@ -744,7 +762,7 @@ CHILD, CARRIES = 1, 2      # `who`: [the how manieth of those who stand, what th
 
 def edge_strip(e):
     """From where to where, ahead of an eye, somebody would be cut off by its picture's lower edge: up to a camel or a loaded head."""
-    return (e[5] * max(0.3, 1 - 4.2 / e[2]), e[5] * 1.07) if e[5] >= 1 and e[2] <= 60 else (0, 0)
+    return (e[5] * max(0.3, 0.94 - 4.2 / e[7]), e[5] * 1.07) if e[5] >= 1 and e[2] <= 60 else (0, 0)
 
 
 def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things, in_line):

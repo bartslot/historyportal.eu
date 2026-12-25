@@ -569,7 +569,8 @@ export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () 
   const company = people.filter((p) => !p.round);
   for (let i = 0; i < (walks.things?.length ?? 0); i += 4) company.push({ x: walks.things[i + 1] / 10, z: walks.things[i + 2] / 10 });
   people.forEach((p, i) => {
-    if (p.round) return;
+    // who goes looks aside a little, two who go together at each other: with the shoulders square to the road they were tin soldiers
+    if (p.round) { p.turn = 8 + (p.aside > 0 || (!p.aside && i % 2) ? -1 : 1) * (2 + Math.floor(((i * 0.7548776662) % 1) * 4)); return; }
     p.turn = Math.floor(((i * 0.7548776662) % 1) * 16);
     // who stands alone looks up and about, but for a seller who calls: telling nobody, bent over busy hands or over nothing at all there was nobody to see
     const alone = !company.some((o) => o !== p && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2);
@@ -683,7 +684,7 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   };
   const solid = (name) => {
     const { list, runs, longest } = { near, light }[name], g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 3), 3));   // three counts the corners by it
+    g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(longest * 2 * 4), 4));   // three counts the corners by it; four bytes each, as Metal takes them
     return crowd(MOST[name], g, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...worn, uPlace: { value: place }, uNormal: { value: normal }, uList: { value: list }, uRuns: { value: runs }, uLongest: { value: longest }, uPenPx: penPx[name], uLimb: { value: name === 'near' ? 0.045 : 0.01 } }, defines: { KINDS: runs.length, OVER_M, STALL: bodies.stall?.n ?? -1, HORSE: bodies.horse?.n ?? -1, CRATES: index.slots.indexOf('load') }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), 1);
   };
   const quad = (pts) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
