@@ -114,8 +114,10 @@ class ElevenLabsService
         string $text,
         string $voiceId,
         float $stability = 0.5,
-        float $similarity = 0.75
+        float $similarity = 0.75,
+        ?string $modelId = null,
     ): ?array {
+        $modelId ??= (string) config('services.elevenlabs.model', 'eleven_v4');
         try {
             $response = Http::withHeaders([
                 'xi-api-key'   => $this->apiKey,
@@ -124,7 +126,8 @@ class ElevenLabsService
                 "{$this->baseUrl}/v1/text-to-speech/{$voiceId}/with-timestamps",
                 [
                     'text'           => $text,
-                    'model_id'       => 'eleven_multilingual_v2',
+                    'model_id'       => $modelId,
+                    // 0.5 is "Natural" on v3/v4, which accept only 0, 0.5 and 1 and follow tags best there.
                     'voice_settings' => [
                         'stability'        => $stability,
                         'similarity_boost' => $similarity,
@@ -133,7 +136,7 @@ class ElevenLabsService
             );
 
             if (! $response->successful()) {
-                Log::error('[ElevenLabs] with-timestamps HTTP ' . $response->status() . ': ' . substr($response->body(), 0, 300));
+                Log::error('[ElevenLabs] with-timestamps (' . $modelId . ') HTTP ' . $response->status() . ': ' . substr($response->body(), 0, 300));
 
                 return null;
             }

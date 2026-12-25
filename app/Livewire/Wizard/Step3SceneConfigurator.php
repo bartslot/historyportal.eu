@@ -64,6 +64,7 @@ use App\Services\Support\SceneSplit;
 use App\Services\Support\ShotCamera;
 use App\Services\Support\SpeechBalloons;
 use App\Services\Support\TextLayerStyle;
+use App\Services\Support\VoiceTags;
 use App\Services\Support\WebpEncoder;
 use App\Services\Support\WhiteCutout;
 use App\Services\VoyageLessonBuilder;
@@ -6597,7 +6598,7 @@ class Step3SceneConfigurator extends Component
      * vanished, and the scene came back after a reload with its old script (Bart 11-27).
      */
     #[On('scene:update-script')]
-    public function updateSceneScript(string $text, ?int $sceneId = null): void
+    public function updateSceneScript(string $text, ?int $sceneId = null, bool $tagged = false): void
     {
         $sceneId ??= $this->selectedSceneId;
         if (! $sceneId) {
@@ -6623,9 +6624,19 @@ class Step3SceneConfigurator extends Component
         // Charged BEFORE the save, because charge() is also what decides. It checks and takes the
         // characters in one locked step, so two panels autosaving at once cannot both read the same
         // balance and both spend it. False means the teacher has run out and nothing was taken.
+        // From the Voice tags view the text carries audio tags: the words go to script_segment, the
+        // tagged text to voice_script (VoiceTags). From the plain view only the words change, and each
+        // paragraph whose words still match keeps its tags.
+        $voiceBefore = $scene->voiceScript();
+        $voiceScript = $tagged ? (VoiceTags::has($text) ? trim($text) : null) : $scene->voice_script;
         $before = (string) ($scene->script_segment ?? '');
-        $after = trim($text);
-        $cost = NarrationBudget::costOfEdit($before, $after);
+        $after = $tagged ? trim(VoiceTags::strip($text)) : trim($text);
+        if ($after === '') {
+            return;   // only tags: there is nothing to read
+        }
+        $voiceAfter = VoiceTags::merge($voiceScript, $after);
+        // Tags are read by the voice too (ElevenLabs counts them), so they count like words.
+        $cost = NarrationBudget::costOfEdit($voiceBefore, $voiceAfter);
 
         if (! NarrationBudget::charge($this->lesson, $cost)) {
             $this->warnBudgetSpent();
@@ -6639,6 +6650,9 @@ class Step3SceneConfigurator extends Component
         }
 
         $wasFresh = $scene->hasFreshAudio();
+        if ($tagged && $scene->voice_script !== $voiceScript) {
+            $scene->forceFill(['voice_script' => $voiceScript])->saveQuietly();
+        }
         if ($selected) {
             $this->selectedScene['script_segment'] = $after;
             $this->saveSelected();
@@ -6648,10 +6662,11 @@ class Step3SceneConfigurator extends Component
 
         // Only punctuation, capitals or spaces changed (Bart 11-24: "if it's just one word, or a . ... it's really
         // crazy we need to redo a whole paragraph"): the narrator says the same words, so the recording stays and
-        // counts as matching the script. Nothing to re-narrate, and the panel is told so.
-        if ($wasFresh && self::spokenWords($before) === self::spokenWords($after)) {
+        // counts as matching the script. Nothing to re-narrate, and the panel is told so. A tag added or taken
+        // away is a change in what the narrator does, so that one does need a new recording.
+        if ($wasFresh && self::spokenWords($voiceBefore) === self::spokenWords($voiceAfter)) {
             $scene->refresh();
-            $scene->forceFill(['audio_script_hash' => sha1((string) $scene->script_segment)])->saveQuietly();
+            $scene->forceFill(['audio_script_hash' => $scene->narrationHash()])->saveQuietly();
             $this->dispatch('scene:audio-still-fresh', sceneId: $scene->id);
         }
     }
@@ -6798,6 +6813,60 @@ class Step3SceneConfigurator extends Component
         $clean = trim($clean, "\"'“”‘’ \t");
 
         $this->dispatch('scene:paragraph-result', sceneId: $sceneId, text: $clean !== '' ? $clean : null);
+    }
+
+    /**
+     * Auto-tag: add ElevenLabs audio tags ([softly], [slowly], [pause]) to a scene's narration, the way the
+     * Auto tag button in ElevenLabs' own editor does (bart 2026-12-19). The words are never changed: the
+     * model's tags are lifted onto the teacher's own text (VoiceTags::transplant), and an answer whose
+     * words differ is refused. Nothing is saved here; the panel shows the result and saves it like any
+     * edit, so it can be read over (and undone) first.
+     *
+     * @return array{text: ?string, error?: string}
+     */
+    #[Renderless]
+    public function autoTagScript(int $sceneId, string $text, string $amount = 'medium'): array
+    {
+        if ($this->guestDemoCannotGenerate() || ! $this->lesson->scenes()->whereKey($sceneId)->exists()) {
+            return ['text' => null];
+        }
+        $words = trim(VoiceTags::strip($text));
+        if ($words === '') {
+            return ['text' => null];
+        }
+
+        $density = match ($amount) {
+            'light' => 'LIGHT: only a few tags, about one for every three or four sentences, where the mood clearly turns.',
+            'rich' => 'RICH: a tag at nearly every sentence, plus pauses ([pause], [long pause]) at dramatic moments.',
+            default => 'MEDIUM: about one tag for every one or two sentences, wherever the delivery should change.',
+        };
+
+        try {
+            $answer = app(\App\Services\Llm\LlmRouter::class)->for('improve')->text(
+                'You direct a narrator who reads a history lesson aloud to a class, in the third person, like a '
+                .'good audiobook reader. You add ElevenLabs audio tags: a short English direction in square '
+                .'brackets, placed right before the words it changes. Good narrator tags: [softly], [quietly], '
+                .'[whispers], [slowly], [warmly], [with awe], [gravely], [tense], [excited], [curious], [sadly], '
+                .'[thoughtful], [hopeful], [ominous], [pause], [long pause], [sighs]. Rules: copy every word and '
+                .'every punctuation mark of the text exactly, in its own language, and keep the blank lines '
+                .'between paragraphs; ONLY insert tags; never add or change words, never add dialogue, sound '
+                .'effects, accents, laughter or character voices; tags are always in English. '.$density
+                .' Reply with only the tagged text.',
+                $words,
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['text' => null, 'error' => __('Auto-tag did not work this time. Please try again.')];
+        }
+
+        $answer = trim(trim((string) $answer), "\"'“”‘’`");
+        $tagged = VoiceTags::transplant($words, $answer);
+        if ($tagged === null || ! VoiceTags::has($tagged)) {
+            return ['text' => null, 'error' => __('Auto-tag changed some of the words, so nothing was added. Please try again.')];
+        }
+
+        return ['text' => $tagged];
     }
 
     /** Script-panel entry point for the existing summarize-to-list; signals the toolbar to stop spinning. */

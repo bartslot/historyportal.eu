@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Services\Support\AudioEncoder;
+use App\Services\Support\NarrationTiming;
+use App\Services\Support\VoiceTags;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -136,10 +138,14 @@ class TtsService
         return $this->sourceAudio;
     }
 
-    public function generateAudioRaw(string $text, string $voiceId, float $speed = 1.0, string $provider = 'auto', ?array &$timingData = null, ?string $locale = null): ?string
+    /**
+     * `$voiceTags`: the text carries ElevenLabs audio tags ([softly], [pause]). ElevenLabs reads it with
+     * its tag model; every other provider gets the words alone, since it would read "softly" out loud.
+     */
+    public function generateAudioRaw(string $text, string $voiceId, float $speed = 1.0, string $provider = 'auto', ?array &$timingData = null, ?string $locale = null, bool $voiceTags = false): ?string
     {
         $this->speechLocale = $locale ?? (preg_match('/^([a-z]{2})-[A-Z]{2}-/', $voiceId, $m) === 1 ? $m[1] : null);
-        $audio = $this->generateFromProviders($text, $voiceId, $speed, $provider, $timingData);
+        $audio = $this->generateFromProviders($text, $voiceId, $speed, $provider, $timingData, $voiceTags);
         $this->sourceAudio = $audio;
         $from = $this->generatedAudioExtension;
         if ($audio === null || ! in_array($from, ['wav', 'mp3'], true) || ! AudioEncoder::available()) {
@@ -155,8 +161,12 @@ class TtsService
         return $aac;
     }
 
-    private function generateFromProviders(string $text, string $voiceId, float $speed, string $provider, ?array &$timingData): ?string
+    private function generateFromProviders(string $text, string $voiceId, float $speed, string $provider, ?array &$timingData, bool $voiceTags = false): ?string
     {
+        $tagged = $voiceTags ? $this->prepareSpeechText($text) : null;
+        if ($voiceTags) {
+            $text = VoiceTags::strip($text);
+        }
         $this->generatedAudioExtension = 'mp3'; // default; overridden by tryMacosTts
         $this->generatedProvider = null;
         $this->generatedVoice = null;
@@ -170,7 +180,7 @@ class TtsService
         }
 
         if ($provider === 'elevenlabs') {
-            return $this->tryElevenLabs($text, $voiceId, $timingData)
+            return $this->tryElevenLabs($tagged ?? $text, $voiceId, $timingData, $tagged !== null)
                 ?? $this->tryAzure($text, $voiceId, $speed)
                 ?? $this->tryPocketTts($text, $voiceId)
                 ?? $this->tryEdgeTts($text, $voiceId, $speed)
@@ -202,7 +212,7 @@ class TtsService
         }
 
         // 'auto' or unknown: ElevenLabs → Azure → PocketTTS → edge-tts → macOS
-        return $this->tryElevenLabs($text, $voiceId, $timingData)
+        return $this->tryElevenLabs($tagged ?? $text, $voiceId, $timingData, $tagged !== null)
             ?? $this->tryAzure($text, $voiceId, $speed)
             ?? $this->tryPocketTts($text, $voiceId)
             ?? $this->tryEdgeTts($text, $voiceId, $speed)
@@ -339,18 +349,34 @@ SSML;
         return $audioPath;
     }
 
-    private function tryElevenLabs(string $text, string $voiceId, ?array &$timingData = null): ?string
+    private function tryElevenLabs(string $text, string $voiceId, ?array &$timingData = null, bool $voiceTags = false): ?string
     {
         /** @var \App\Services\ElevenLabsService $service */
         $service = app(\App\Services\ElevenLabsService::class);
 
-        $result = $service->generateWithTimestamps($text, $voiceId);
+        $model = $voiceTags
+            ? (string) config('services.elevenlabs.tag_model', 'eleven_v4')
+            : (string) config('services.elevenlabs.model', 'eleven_v4');
+        $result = $service->generateWithTimestamps($text, $voiceId, modelId: $model);
+
+        $fallback = (string) config('services.elevenlabs.fallback_model', 'eleven_multilingual_v2');
+        if ($result === null && $fallback !== '' && $fallback !== $model) {
+            // The model refused (a voice it cannot read, an account without it): the words still get read
+            // by the older model, without any tags. Logged by the service with its reason.
+            Log::warning("[TTS] ElevenLabs {$model} failed; reading the words with {$fallback}, without audio tags.");
+            $text = VoiceTags::strip($text);
+            $voiceTags = false;
+            $result = $service->generateWithTimestamps($text, $voiceId, modelId: $fallback);
+        }
 
         if ($result === null) {
             return null;
         }
 
-        $timingData = ['character_timings' => $result['alignment']];
+        // Subtitles and shot sync read the timings character by character against the plain words: a
+        // tag left in them would put "[softly]" on the classroom screen.
+        $timing = NarrationTiming::fromStored($result['alignment']);
+        $timingData = ['character_timings' => ($voiceTags ? $timing->withoutTags() : $timing)->toArray()];
         $this->generatedProvider = 'elevenlabs';
         $this->generatedVoice = $voiceId;
 

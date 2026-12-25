@@ -122,6 +122,50 @@ final class NarrationTiming
         return (float) $this->entries[max(0, min($index, $last))]['start_time'];
     }
 
+    /**
+     * The same timings without the characters of ElevenLabs audio tags ("[softly] "), so they index the
+     * plain words the subtitles show. A tag the provider left out of its timings is simply not there.
+     */
+    public function withoutTags(): self
+    {
+        $spoken = implode('', array_column($this->entries, 'character'));
+        if (! VoiceTags::has($spoken)) {
+            return $this;
+        }
+
+        // Which characters belong to a tag (one entry per character of the spoken text).
+        $inTag = [];
+        preg_match_all(VoiceTags::PATTERN, $spoken, $m, PREG_OFFSET_CAPTURE);
+        foreach ($m[0] as [$tag, $byte]) {
+            $from = mb_strlen(substr($spoken, 0, $byte));
+            for ($k = $from, $to = $from + mb_strlen($tag); $k < $to; $k++) {
+                $inTag[$k] = true;
+            }
+        }
+
+        // The rest are kept where they are the next character of the plain words: that drops the
+        // spaces the tags stood between as well.
+        $chars = preg_split('//u', VoiceTags::strip($spoken), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $keep = [];
+        $j = 0;
+        foreach ($this->entries as $i => $entry) {
+            if (isset($inTag[$i]) || $j >= count($chars)) {
+                continue;
+            }
+            // "Rome[pause]burned": stripping puts a space between the words that the provider never
+            // timed. Step over it, or every character after it would wait for a space that never comes.
+            if ($entry['character'] !== $chars[$j] && $chars[$j] === ' ' && $entry['character'] === ($chars[$j + 1] ?? null)) {
+                $j++;
+            }
+            if ($entry['character'] === $chars[$j]) {
+                $keep[] = $entry;
+                $j++;
+            }
+        }
+
+        return new self($keep);
+    }
+
     /** @return list<array{character: string, start_time: float, end_time: float}> */
     public function toArray(): array
     {
