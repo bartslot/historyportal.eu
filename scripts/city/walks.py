@@ -454,6 +454,16 @@ def part(city, number, west_, north_, east_, south_, crowd):
         ask.append(min(40, hits / 250 * 70 / 24) if len(looks_of[k]) > 7 else 0)
     # their corners are kept free of the walks: in a narrow street the rounds took every foot of it and nobody could stand
     kept = [[] for _ in eyes]
+    # on a square the very front of the picture is a small part of the ground, and by chance alone nobody stood in it: two corners there come first
+    fore = []
+    for k, e in enumerate(eyes):
+        if not ask[k] or not e[5]: continue
+        for _ in range(600):
+            if sum(from_eye(e, *q) is not None and from_eye(e, *q)[0] < 1.5 * e[5] for q in fore) > 1: break
+            d = e[5] * rnd.uniform(1.13, 1.3)
+            o = rnd.uniform(-0.6, 0.6) * math.hypot(d, e[2]) * e[6]
+            x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
+            if here((x, z)) and free(x, z, 4) and seen(e, x, z) and all(math.dist((x, z), q) > 9 for q in fore): kept[k].append((x, z)); fore.append((x, z))
     for k, a in enumerate(ask):
         for _ in range(2500):      # a knot, and quiet ground to the next
             if len(kept[k]) + sum(close_to(k, *q) for l in kept[:k] for q in l) >= min(13, a / 3): break      # two views down one street share them
@@ -673,7 +683,8 @@ def part(city, number, west_, north_, east_, south_, crowd):
         if there:
             k = rnd.choice(short)
             corners = [q for q in kept[k] if all(math.dist(q, o) > APART for o in placed[len(keepers):])]      # the corners where nobody stands yet
-            p, g = (rnd.choice(corners), rnd.choice((0.25, 0.6, 1.5))) if corners and rnd.random() < 0.8 else (rnd.choice(looks_of[k]), rnd.choice((2.5, 8)))
+            first = [q for q in corners if q in fore]
+            p, g = (rnd.choice(first if first and rnd.random() < 0.5 else corners), rnd.choice((0.25, 0.6, 1.5))) if corners and rnd.random() < 0.8 else (rnd.choice(looks_of[k]), rnd.choice((2.5, 8)))
             p = (p[0] + rnd.gauss(0, g), p[1] + rnd.gauss(0, g))
         else: p = spot()
         if not p or not here(p) or not there and rnd.random() > lull(*p): continue
