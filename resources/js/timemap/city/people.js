@@ -18,7 +18,7 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 /** Animals, carts and stalls have no flat figure: they keep their light body this far, and shrink out of sight at the end of it. */
 export const BEAST_M = 280;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. Of the light bodies `beasts` are kept for the animals, carts and stalls. */
-export const MOST = { near: 13, light: 96, beasts: 36, flat: 600 };
+export const MOST = { near: 13, light: 93, beasts: 36, flat: 600 };
 /** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
 export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
@@ -497,7 +497,7 @@ const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.im
 export const KINDS = ['stall', 'cart', 'horse', 'mule', 'camel'];
 
 /** What somebody may do instead of what walks.py has them do (LISTEN, TELL, HAGGLE, CALL, WAIT), by build_people.py STANDS. */
-const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]];
+const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]], ALONE = [4, 0, 6];
 
 /** Everyone in a town, and the animals, carts and stalls among them: who they are and which way they go. Local metres; no graphics. `looks`: the people's, then beastLooks. */
 export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0, walkClips = 1, clips = 0) {
@@ -557,10 +557,13 @@ export function peopleOf(walks, looks, rnd, groundAt = () => 0, footOf = () => 0
   // those beside each other are never at the same moment of the same pose: a golden step on from one to the next, every other one left for right
   people.forEach((p, i) => { p.phase = (i * 0.381966 + 0.15 * p.phase) % 1; p.mirror = i % 2 === 1; });
   // and each turns a little their own way at the waist, those who stand; now and then one points, shades the eyes, holds something out or is busy with the hands
+  const standing = people.filter((p) => !p.round);
   people.forEach((p, i) => {
     if (p.round) return;
     p.turn = Math.floor(((i * 0.7548776662) % 1) * 16);
-    const other = INSTEAD[p.clip - walkClips], k = (i * 0.5698402910) % 1;
+    // who stands alone looks up and about: with the head bent over busy hands there was nobody to see
+    const alone = !standing.some((o) => o !== p && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2);
+    const other = alone && [0, 4].includes(p.clip - walkClips) ? ALONE : INSTEAD[p.clip - walkClips], k = (i * 0.5698402910) % 1;
     if (other && clips > walkClips + 6) p.clip = walkClips + other[Math.floor(k * other.length)];
   });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
@@ -679,12 +682,13 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
 
   const p4 = [0, 0, 0, 0], stepUp = group.userData.stepUp ?? (() => 0);
   const put = (set, p, a, b, c, d) => { const o = set.n++ * 4, l = set.look.array; set.at.array.set(p, o); l[o] = a; l[o + 1] = b; l[o + 2] = c; l[o + 3] = d; };
-  // in a hollow the paving is drawn nearer the eye than it lies, and hid them to the waist: they come as much nearer (in steps of OVER_M, a square of 4 m at a time)
+  // in a hollow the paving is drawn nearer the eye than it lies, and hid them to the waist: they come as much nearer (in steps of OVER_M, a square of 4 m
+  // at a time, by the most of nine spots in it: by its middle alone the paving beside a quay still lay over their feet and half their shadow)
   const overs = new Map();
   const overAt = (x, z) => {
     const i = Math.round(x / 4), j = Math.round(z / 4), k = (i + 32768) * 65536 + j + 32768;
     let o = overs.get(k);
-    if (o === undefined) { const h = hollow(groundAt, i * 4, j * 4); overs.set(k, o = h ? Math.ceil((h + 0.1) / OVER_M) : 0); }
+    if (o === undefined) { let h = 0; for (let n = 0; n < 9; n++) h = Math.max(h, hollow(groundAt, i * 4 + (n % 3) * 2 - 2, j * 4 + Math.floor(n / 3) * 2 - 2)); overs.set(k, o = h ? Math.ceil((h + 0.1) / OVER_M) : 0); }
     return o;
   };
   /** Everyone's place at `now` (seconds), for this eye. Returns how many are drawn. */
