@@ -23,30 +23,12 @@
       "node_modules/three/build/three.module.js"
     ]
   },
-  "_PowerMeter-Dow5Rkr6.js": {
-    "file": "assets/PowerMeter-Dow5Rkr6.js",
-    "name": "PowerMeter",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vite-helpers-DqutJMZx.js",
-      "_i18n-DoByrmTl.js",
-      "_dom-DByCrY2T.js",
-      "_race-zxchrHhd.js",
-      "_TeamGame-vmhviVB1.js",
-      "_ambient-CnaWjG1w.js",
-      "resources/js/scene/card-place.js",
-      "_easing-HS2C6-zA.js"
-    ],
-    "dynamicImports": [
-      "resources/js/scene/meter-inputs/mic.js"
-    ]
-  },
-  "_QuizOverlay-DoKjtZYP.js": {
-    "file": "assets/QuizOverlay-DoKjtZYP.js",
+  "_QuizOverlay-BQc3uW5v.js": {
+    "file": "assets/QuizOverlay-BQc3uW5v.js",
     "name": "QuizOverlay",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_i18n-DoByrmTl.js"
     ]
   },
@@ -66,8 +48,8 @@
       "_team-colours-JOtUsqOj.js"
     ]
   },
-  "_TextOverlayLayer-B3H60Wlt.js": {
-    "file": "assets/TextOverlayLayer-B3H60Wlt.js",
+  "_TextOverlayLayer-MnjwgwDo.js": {
+    "file": "assets/TextOverlayLayer-MnjwgwDo.js",
     "name": "TextOverlayLayer",
     "isDynamicEntry": true,
     "imports": [
@@ -75,7 +57,7 @@
       "_comic-america-DKlp7hw_.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
-      "_big-countdown-C0H4G3xX.js"
+      "_big-countdown-Cy0Cn5LK.js"
     ]
   },
   "_alpha-mask-C1RIm4VB.js": {
@@ -94,17 +76,17 @@
       "_vite-helpers-DqutJMZx.js"
     ]
   },
-  "_big-countdown-C0H4G3xX.js": {
-    "file": "assets/big-countdown-C0H4G3xX.js",
+  "_big-countdown-Cy0Cn5LK.js": {
+    "file": "assets/big-countdown-Cy0Cn5LK.js",
     "name": "big-countdown",
     "imports": [
       "_vite-helpers-DqutJMZx.js",
       "_ambient-CnaWjG1w.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js"
     ],
     "dynamicImports": [
-      "_engine-D88htyHM.js"
+      "_engine-CuCunmIZ.js"
     ]
   },
   "_border-sweep-BVd_wPFp.js": {
@@ -146,15 +128,15 @@
     "file": "assets/easing-HS2C6-zA.js",
     "name": "easing"
   },
-  "_engine-D88htyHM.js": {
-    "file": "assets/engine-D88htyHM.js",
+  "_engine-CuCunmIZ.js": {
+    "file": "assets/engine-CuCunmIZ.js",
     "name": "engine",
     "isDynamicEntry": true,
     "imports": [
       "_vite-helpers-DqutJMZx.js",
       "_babylon-0CLL6keC.js",
       "_earcut-CLHqjTcc.js",
-      "_water-DnxkwYWx.js",
+      "_water-BBwOud7T.js",
       "_puppet-sheet-B0KaX9MG.js",
       "_config-DwQUN7uY.js",
       "_stage-handle-DHNcM7Em.js",
@@ -197,12 +179,16 @@
       "assets/map-chart-CEya5O3P.css"
     ]
   },
-  "_map-prefetch-KJHYwTeZ.js": {
-    "file": "assets/map-prefetch-KJHYwTeZ.js",
+  "_map-prefetch-B0q8-DVH.js": {
+    "file": "assets/map-prefetch-B0q8-DVH.js",
     "name": "map-prefetch",
     "imports": [
-      "_scene-animation-C_juPhwG.js"
+      "_scene-animation-CAyLi1rU.js"
     ]
+  },
+  "_module-DoWOc2fJ.js": {
+    "file": "assets/module-DoWOc2fJ.js",
+    "name": "module"
   },
   "_pass-press-DDO51lSp.js": {
     "file": "assets/pass-press-DDO51lSp.js",
@@ -235,15 +221,15 @@
     "file": "assets/race-zxchrHhd.js",
     "name": "race"
   },
-  "_sail-clip-B_oWBb92.js": {
-    "file": "assets/sail-clip-B_oWBb92.js",
+  "_sail-clip-Cpb0Vc4P.js": {
+    "file": "assets/sail-clip-Cpb0Vc4P.js",
     "name": "sail-clip",
     "imports": [
-      "_scene-animation-C_juPhwG.js"
+      "_scene-animation-CAyLi1rU.js"
     ]
   },
-  "_scene-animation-C_juPhwG.js": {
-    "file": "assets/scene-animation-C_juPhwG.js",
+  "_scene-animation-CAyLi1rU.js": {
+    "file": "assets/scene-animation-CAyLi1rU.js",
     "name": "scene-animation",
     "imports": [
       "_easing-HS2C6-zA.js"
@@ -257,6 +243,10 @@
       "_dom-DByCrY2T.js",
       "_i18n-DoByrmTl.js"
     ]
+  },
+  "_sound-RjKXp4Aa.js": {
+    "file": "assets/sound-RjKXp4Aa.js",
+    "name": "sound"
   },
   "_stage-handle-DHNcM7Em.js": {
     "file": "assets/stage-handle-DHNcM7Em.js",
@@ -288,11 +278,11 @@
     "file": "assets/voyage-opening-hIl0ZN-f.js",
     "name": "voyage-opening"
   },
-  "_water-DnxkwYWx.js": {
-    "file": "assets/water-DnxkwYWx.js",
+  "_water-BBwOud7T.js": {
+    "file": "assets/water-BBwOud7T.js",
     "name": "water",
     "imports": [
-      "_scene-animation-C_juPhwG.js"
+      "_scene-animation-CAyLi1rU.js"
     ]
   },
   "engine-mvp/src/sound/player.ts": {
@@ -314,6 +304,24 @@
       "assets/webp_dec-C990n7mh.wasm"
     ]
   },
+  "node_modules/extendable-media-recorder-wav-encoder/build/es2019/module.js": {
+    "file": "assets/module-DKKeoBxs.js",
+    "name": "module",
+    "src": "node_modules/extendable-media-recorder-wav-encoder/build/es2019/module.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_module-DoWOc2fJ.js"
+    ]
+  },
+  "node_modules/extendable-media-recorder/build/es2019/module.js": {
+    "file": "assets/module-5KFkL6pQ.js",
+    "name": "module",
+    "src": "node_modules/extendable-media-recorder/build/es2019/module.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_module-DoWOc2fJ.js"
+    ]
+  },
   "node_modules/three/build/three.module.js": {
     "file": "assets/three.module-CpB-wl7P.js",
     "name": "three.module",
@@ -321,7 +329,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-B9XBeI3w.css",
+    "file": "assets/app-_eg1YMbN.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -330,7 +338,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BxATH514.js",
+    "file": "assets/app-D8ftVEFY.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -340,11 +348,11 @@
       "_easing-HS2C6-zA.js",
       "_i18n-DoByrmTl.js",
       "_scene-links-BX8uJZ6_.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-B_oWBb92.js",
-      "_water-DnxkwYWx.js",
+      "_sail-clip-Cpb0Vc4P.js",
+      "_water-BBwOud7T.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
       "resources/js/scene/TeamHud.js",
@@ -357,6 +365,7 @@
       "resources/js/editor/cutout-dialog.js",
       "resources/js/editor/collab.js",
       "resources/js/editor/story-map.js",
+      "resources/js/booth/index.js",
       "resources/js/test-session/recorder.js",
       "_quick-mask-Dp4H61tD.js",
       "resources/js/lesson-map.js",
@@ -388,6 +397,35 @@
       "_FBXLoader-Bvfl7Vye.js"
     ]
   },
+  "resources/js/booth/index.js": {
+    "file": "assets/index-f5MksEDq.js",
+    "name": "index",
+    "src": "resources/js/booth/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_sound-RjKXp4Aa.js",
+      "_vite-helpers-DqutJMZx.js",
+      "resources/js/app.js",
+      "_ScrollTrigger-B2uKOqL4.js",
+      "_easing-HS2C6-zA.js",
+      "_i18n-DoByrmTl.js",
+      "_scene-links-BX8uJZ6_.js",
+      "_dom-DByCrY2T.js",
+      "_scene-animation-CAyLi1rU.js",
+      "_BalloonLayer-C-gpfOdZ.js",
+      "_comic-america-DKlp7hw_.js",
+      "_clip-W780-tgz.js",
+      "_sail-clip-Cpb0Vc4P.js",
+      "_water-BBwOud7T.js",
+      "_tuner-CTMYYJl-.js",
+      "resources/js/editor/draw-layer.js",
+      "resources/js/scene/TeamHud.js"
+    ],
+    "dynamicImports": [
+      "node_modules/extendable-media-recorder/build/es2019/module.js",
+      "node_modules/extendable-media-recorder-wav-encoder/build/es2019/module.js"
+    ]
+  },
   "resources/js/caravan-device.js": {
     "file": "assets/caravan-device-Dnamx88E.js",
     "name": "caravan-device",
@@ -402,7 +440,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-DLF7A9xp.js",
+    "file": "assets/index-B6RihqO0.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -415,13 +453,13 @@
       "_vite-helpers-DqutJMZx.js",
       "_race-zxchrHhd.js",
       "_voyage-opening-hIl0ZN-f.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js",
-      "_map-prefetch-KJHYwTeZ.js",
-      "_sail-clip-B_oWBb92.js",
+      "_map-prefetch-B0q8-DVH.js",
+      "_sail-clip-Cpb0Vc4P.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_ambient-CnaWjG1w.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
@@ -452,7 +490,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-B4azhCKu.js",
+    "file": "assets/cutout-dialog-C4TxxVXb.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -467,12 +505,12 @@
       "_i18n-DoByrmTl.js",
       "_scene-links-BX8uJZ6_.js",
       "_dom-DByCrY2T.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "_comic-america-DKlp7hw_.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-B_oWBb92.js",
-      "_water-DnxkwYWx.js",
+      "_sail-clip-Cpb0Vc4P.js",
+      "_water-BBwOud7T.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
       "resources/js/scene/TeamHud.js"
@@ -503,7 +541,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-BkOsmhht.js",
+    "file": "assets/lesson-map-Bac0PG6q.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -511,8 +549,8 @@
     "imports": [
       "_vite-helpers-DqutJMZx.js",
       "_map-chart-QN01O4pk.js",
-      "_map-prefetch-KJHYwTeZ.js",
-      "_scene-animation-C_juPhwG.js",
+      "_map-prefetch-B0q8-DVH.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js",
       "_i18n-DoByrmTl.js"
     ],
@@ -521,7 +559,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-d-FKe9y8.js",
+    "file": "assets/lesson-player-Csia8Mes.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -529,12 +567,12 @@
       "_vite-helpers-DqutJMZx.js",
       "_race-zxchrHhd.js",
       "_voyage-opening-hIl0ZN-f.js",
-      "_scene-animation-C_juPhwG.js",
-      "_map-prefetch-KJHYwTeZ.js",
-      "_sail-clip-B_oWBb92.js",
+      "_scene-animation-CAyLi1rU.js",
+      "_map-prefetch-B0q8-DVH.js",
+      "_sail-clip-Cpb0Vc4P.js",
       "_scene-links-BX8uJZ6_.js",
       "resources/js/gallery-scene.js",
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_config-DwQUN7uY.js",
       "_stage-handoff-DydUbRzp.js",
       "_progress-store-fwFt4ANk.js",
@@ -556,14 +594,14 @@
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
       "resources/js/voyage-tour.js",
-      "_TextOverlayLayer-B3H60Wlt.js",
+      "_TextOverlayLayer-MnjwgwDo.js",
       "resources/js/scene/TeamHud.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "resources/js/scene/ArtworkOverlay.js",
-      "_QuizOverlay-DoKjtZYP.js",
+      "_QuizOverlay-BQc3uW5v.js",
       "_TeamGame-vmhviVB1.js",
       "resources/js/caravan/board/index.js",
-      "_PowerMeter-Dow5Rkr6.js",
+      "resources/js/scene/PowerMeter.js",
       "resources/js/scene/card-place.js",
       "resources/js/scene/wind-world.js",
       "resources/js/scene/race-lobby.js",
@@ -573,14 +611,14 @@
     ]
   },
   "resources/js/race-device.js": {
-    "file": "assets/race-device-BCvMgKlZ.js",
+    "file": "assets/race-device-CRP9p_3W.js",
     "name": "race-device",
     "src": "resources/js/race-device.js",
     "isEntry": true,
     "imports": [
       "_i18n-DoByrmTl.js",
       "_dom-DByCrY2T.js",
-      "_PowerMeter-Dow5Rkr6.js",
+      "resources/js/scene/PowerMeter.js",
       "resources/js/scene/race-sync.js",
       "_progress-store-fwFt4ANk.js",
       "resources/js/scene/race-stage.js",
@@ -589,18 +627,19 @@
       "_TeamGame-vmhviVB1.js",
       "_ambient-CnaWjG1w.js",
       "_team-colours-JOtUsqOj.js",
+      "_sound-RjKXp4Aa.js",
       "resources/js/scene/card-place.js",
       "_easing-HS2C6-zA.js"
     ]
   },
   "resources/js/scene/ArtworkOverlay.js": {
-    "file": "assets/ArtworkOverlay-3dWWD5gS.js",
+    "file": "assets/ArtworkOverlay-BM93_cmf.js",
     "name": "ArtworkOverlay",
     "src": "resources/js/scene/ArtworkOverlay.js",
     "isDynamicEntry": true,
     "imports": [
       "_scene-links-BX8uJZ6_.js",
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_i18n-DoByrmTl.js",
       "_stage-handle-DHNcM7Em.js",
       "_pass-press-DDO51lSp.js",
@@ -609,29 +648,50 @@
       "_easing-HS2C6-zA.js",
       "_dom-DByCrY2T.js",
       "_vite-helpers-DqutJMZx.js",
-      "_scene-animation-C_juPhwG.js"
+      "_scene-animation-CAyLi1rU.js"
     ]
   },
   "resources/js/scene/ParallaxScene.js": {
-    "file": "assets/ParallaxScene-DzBzzMsc.js",
+    "file": "assets/ParallaxScene-CpVoyIqq.js",
     "name": "ParallaxScene",
     "src": "resources/js/scene/ParallaxScene.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
       "_camera-C_2FE2Q_.js",
       "_easing-HS2C6-zA.js",
       "_vite-helpers-DqutJMZx.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_dom-DByCrY2T.js",
       "_i18n-DoByrmTl.js"
     ]
   },
+  "resources/js/scene/PowerMeter.js": {
+    "file": "assets/PowerMeter-DAgIVGl3.js",
+    "name": "PowerMeter",
+    "src": "resources/js/scene/PowerMeter.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_vite-helpers-DqutJMZx.js",
+      "_i18n-DoByrmTl.js",
+      "_dom-DByCrY2T.js",
+      "_race-zxchrHhd.js",
+      "_TeamGame-vmhviVB1.js",
+      "_ambient-CnaWjG1w.js",
+      "_sound-RjKXp4Aa.js",
+      "resources/js/scene/card-place.js",
+      "_easing-HS2C6-zA.js",
+      "_team-colours-JOtUsqOj.js"
+    ],
+    "dynamicImports": [
+      "resources/js/scene/meter-inputs/mic.js"
+    ]
+  },
   "resources/js/scene/SplitStage.js": {
-    "file": "assets/SplitStage-DSk7mI6q.js",
+    "file": "assets/SplitStage-B8A1UOvP.js",
     "name": "SplitStage",
     "src": "resources/js/scene/SplitStage.js",
     "isDynamicEntry": true,
@@ -640,7 +700,7 @@
       "_i18n-DoByrmTl.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_BalloonLayer-C-gpfOdZ.js",
-      "_big-countdown-C0H4G3xX.js",
+      "_big-countdown-Cy0Cn5LK.js",
       "_ambient-CnaWjG1w.js",
       "_stage-handoff-DydUbRzp.js",
       "_scene-links-BX8uJZ6_.js",
@@ -652,7 +712,7 @@
       "_alpha-mask-C1RIm4VB.js",
       "_comic-america-DKlp7hw_.js",
       "_vite-helpers-DqutJMZx.js",
-      "_scene-animation-C_juPhwG.js"
+      "_scene-animation-CAyLi1rU.js"
     ]
   },
   "resources/js/scene/StoryGameEngine.js": {
@@ -692,15 +752,15 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-BcA_Kky-.js",
+    "file": "assets/index-BbYNfO7t.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_big-countdown-C0H4G3xX.js",
-      "_QuizOverlay-DoKjtZYP.js",
+      "_big-countdown-Cy0Cn5LK.js",
+      "_QuizOverlay-BQc3uW5v.js",
       "_i18n-DoByrmTl.js",
-      "_TextOverlayLayer-B3H60Wlt.js",
+      "_TextOverlayLayer-MnjwgwDo.js",
       "resources/js/scene/ArtworkOverlay.js",
       "_vite-helpers-DqutJMZx.js",
       "resources/js/avatar-3d.js",
@@ -711,7 +771,7 @@
       "_ambient-CnaWjG1w.js",
       "resources/js/app.js",
       "node_modules/three/build/three.module.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js",
       "_comic-america-DKlp7hw_.js",
       "_pass-press-DDO51lSp.js",
@@ -721,8 +781,8 @@
       "_dom-DByCrY2T.js",
       "_ScrollTrigger-B2uKOqL4.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-B_oWBb92.js",
-      "_water-DnxkwYWx.js",
+      "_sail-clip-Cpb0Vc4P.js",
+      "_water-BBwOud7T.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
       "resources/js/scene/TeamHud.js"
@@ -735,21 +795,12 @@
     ]
   },
   "resources/js/scene/meter-inputs/mic.js": {
-    "file": "assets/mic-D5q6GT4a.js",
+    "file": "assets/mic-t5LsFlyp.js",
     "name": "mic",
     "src": "resources/js/scene/meter-inputs/mic.js",
     "isDynamicEntry": true,
     "imports": [
-      "_PowerMeter-Dow5Rkr6.js",
-      "_vite-helpers-DqutJMZx.js",
-      "_i18n-DoByrmTl.js",
-      "_dom-DByCrY2T.js",
-      "_race-zxchrHhd.js",
-      "_TeamGame-vmhviVB1.js",
-      "_ambient-CnaWjG1w.js",
-      "_team-colours-JOtUsqOj.js",
-      "resources/js/scene/card-place.js",
-      "_easing-HS2C6-zA.js"
+      "_sound-RjKXp4Aa.js"
     ]
   },
   "resources/js/scene/music-mixer.js": {
@@ -791,17 +842,17 @@
     "isDynamicEntry": true
   },
   "resources/js/scene/stage25d/splat-reveal.js": {
-    "file": "assets/splat-reveal-Czb89mRj.js",
+    "file": "assets/splat-reveal-_0FX4fTI.js",
     "name": "splat-reveal",
     "src": "resources/js/scene/stage25d/splat-reveal.js",
     "isDynamicEntry": true,
     "imports": [
       "_babylon-0CLL6keC.js",
-      "_engine-D88htyHM.js",
+      "_engine-CuCunmIZ.js",
       "_vite-helpers-DqutJMZx.js",
       "_earcut-CLHqjTcc.js",
-      "_water-DnxkwYWx.js",
-      "_scene-animation-C_juPhwG.js",
+      "_water-BBwOud7T.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js",
       "_puppet-sheet-B0KaX9MG.js",
       "_load-image-DngxJD_v.js",
@@ -827,7 +878,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-DIiGZuqc.js",
+    "file": "assets/recorder-a0Wzmldp.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -839,12 +890,12 @@
       "_easing-HS2C6-zA.js",
       "_scene-links-BX8uJZ6_.js",
       "_dom-DByCrY2T.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "_BalloonLayer-C-gpfOdZ.js",
       "_comic-america-DKlp7hw_.js",
       "_clip-W780-tgz.js",
-      "_sail-clip-B_oWBb92.js",
-      "_water-DnxkwYWx.js",
+      "_sail-clip-Cpb0Vc4P.js",
+      "_water-BBwOud7T.js",
       "_tuner-CTMYYJl-.js",
       "resources/js/editor/draw-layer.js",
       "resources/js/scene/TeamHud.js"
@@ -877,7 +928,7 @@
     ]
   },
   "resources/js/timemap/map-landmarks.js": {
-    "file": "assets/map-landmarks-DKw6ML-n.js",
+    "file": "assets/map-landmarks-C6fnY8gK.js",
     "name": "map-landmarks",
     "src": "resources/js/timemap/map-landmarks.js",
     "isDynamicEntry": true,
@@ -889,8 +940,8 @@
       "_vite-helpers-DqutJMZx.js",
       "resources/js/lesson-map.js",
       "_i18n-DoByrmTl.js",
-      "_map-prefetch-KJHYwTeZ.js",
-      "_scene-animation-C_juPhwG.js",
+      "_map-prefetch-B0q8-DVH.js",
+      "_scene-animation-CAyLi1rU.js",
       "_easing-HS2C6-zA.js"
     ],
     "dynamicImports": [
@@ -914,7 +965,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-D3Hr_q8z.js",
+    "file": "assets/voyage-tour-DCHIXB45.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,
@@ -926,12 +977,12 @@
       "_border-sweep-BVd_wPFp.js",
       "resources/js/timemap/voyage-ships.js",
       "_vite-helpers-DqutJMZx.js",
-      "_map-prefetch-KJHYwTeZ.js",
+      "_map-prefetch-B0q8-DVH.js",
       "_voyage-opening-hIl0ZN-f.js",
       "_i18n-DoByrmTl.js",
-      "_sail-clip-B_oWBb92.js",
+      "_sail-clip-Cpb0Vc4P.js",
       "_map-chart-QN01O4pk.js",
-      "_scene-animation-C_juPhwG.js",
+      "_scene-animation-CAyLi1rU.js",
       "node_modules/three/build/three.module.js",
       "_FBXLoader-Bvfl7Vye.js",
       "_GLTFLoader-Cx-cYDhM.js"

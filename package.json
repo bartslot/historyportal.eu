@@ -36,6 +36,8 @@
         "@jsquash/webp": "1.5.0",
         "alpinejs": "^3.15.12",
         "earcut": "3.2.3",
+        "extendable-media-recorder": "^9.2.40",
+        "extendable-media-recorder-wav-encoder": "^7.0.140",
         "flickity": "^3.0.0",
         "gsap": "^3.14.2",
         "laravel-echo": "^2.6.3",
