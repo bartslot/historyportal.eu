@@ -946,13 +946,13 @@
  },
  "view": {
   "center": [
-   2.3471611,
-   48.8574306
+   2.3488464,
+   48.8555296
   ],
-  "zoom": 18.32,
+  "zoom": 18.47,
   "pitch": 80,
-  "bearing": 191,
-  "fov": 40
+  "bearing": 176,
+  "fov": 39
  },
  "signs": [
   {
@@ -1690,13 +1690,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3471611,
-     48.8574306
+     2.3488464,
+     48.8555296
     ],
-    "zoom": 18.32,
+    "zoom": 18.47,
     "pitch": 80,
-    "bearing": 191,
-    "fov": 40
+    "bearing": 176,
+    "fov": 39
    }
   }
  ],
@@ -1788,6 +1788,38 @@
    ],
    "model": "river-barge-sail",
    "bearing": 125
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    2.3490476,
+    48.8561969
+   ],
+   "bearing": 118
+  },
+  {
+   "model": "river-barge-sail",
+   "at": [
+    2.3494213,
+    48.8559942
+   ],
+   "bearing": 296
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    2.3482818,
+    48.8561044
+   ],
+   "bearing": 112
+  },
+  {
+   "model": "river-boat",
+   "at": [
+    2.3482749,
+    48.8558003
+   ],
+   "bearing": 290
   }
  ],
  "stands": [

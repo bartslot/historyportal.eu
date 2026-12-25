@@ -175,7 +175,11 @@ ship = lambda lng, lat, b, m: dict(model=m, at=[lng, lat], bearing=b)
 C.ships = [ship(2.3485, 48.8568, 118, 'river-boat'), ship(2.3500, 48.8564, 115, 'river-barge-sail'), ship(2.3520, 48.8556, 300, 'river-boat'), ship(2.3452, 48.8570, 112, 'river-boat'), ship(2.3530, 48.8509, 130, 'river-barge-sail'), ship(2.3474, 48.85235, 110, 'river-boat'), ship(2.3455, 48.8533, 120, 'river-boat'), ship(2.3427, 48.8577, 300, 'river-barge-sail')]
 vw = lambda f, r: dict(at=C.ll((PP[0] - 14 + math.sin(math.radians(97)) * f + math.cos(math.radians(97)) * r, PP[1] + 8 + math.cos(math.radians(97)) * f - math.sin(math.radians(97)) * r)))
 C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), model='river-boat', bearing=95), dict(vw(14, -13), model='river-barge-sail', bearing=110)]
-C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='hero')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
+EYE = (140, 200)
+off = lambda b, r: C.ll((EYE[0] + math.sin(math.radians(b)) * r, EYE[1] + math.cos(math.radians(b)) * r))
+C.ships += [ship(*off(160, 72), 118, 'river-boat'), ship(*off(150, 104), 296, 'river-barge-sail'), ship(*off(202, 84), 112, 'river-boat'), ship(*off(196, 116), 290, 'river-boat')]
+C.eye(EYE, 25, 176, pitch=80, fov=39, name='hero')   # from the last houses of the right bank: the Seine, the footbridge and Notre-Dame over the houses of the island
+C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)

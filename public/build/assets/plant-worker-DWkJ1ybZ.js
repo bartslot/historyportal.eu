@@ -281,7 +281,12 @@ const vec2 RF_BARREL = vec2(${Kt(d)}, ${Kt(t)});
 const vec2 RF_PLAIN = vec2(0.34, 0.26);
 const vec3 RF_PEN = vec3(0.060, 0.030, 0.016);
 const vec3 RF_PAPER = vec3(1.0, 0.86, 0.68);
-float rfLine(float dpx, float hw) { return 1.0 - smoothstep(hw - 0.5, hw + 0.5, dpx); }
+// a line thinner than a pixel is drawn a pixel wide and lighter: drawn at its true width it broke up into dots that shimmered while
+// the map moved (Mac, check 26)
+float rfLine(float dpx, float hw) {
+  float w = max(hw, 0.5);
+  return sqrt(clamp(hw / w, 0.0, 1.0)) * (1.0 - smoothstep(w - 0.5, w + 0.5, dpx));
+}
 
 // one tile's own firing: a flat tone, and tiles of a kind lie together here and there (a repair, a bleached stretch)
 // round 4: a stretch of a slope laid again, a dozen tiles or so in a block: newer and stronger in colour, or older and pale
@@ -389,7 +394,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float rest = smoothstep(0.42, 0.58, calm + 0.42 * (hash(id + 81.0) - 0.5));
   vec3 one = rfClay(clay, id + key * 7.0, slate);
   if (wx > 0.0) one = mix(one, rfClay(clay, id2 + key * 7.0 + 31.0, slate), wx);
-  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 : 1.0) * (1.0 - 0.45 * rest)), floor(id * s), key, slate);
+  vec3 col = rfPatch(mix(clay, one, mix(0.35, 1.0, big) * (plain ? 0.62 + 0.30 * rest : 1.0) * (1.0 - 0.45 * rest)), floor(id * s), key, slate);
   if (!slate) col = mix(col, mix(clay, RF_PAPER, 0.16), 0.55 * rest);
 
   // flat shade, two shapes with an edge: under the lower end of the tile above, and down the side away from the sun
@@ -488,7 +493,7 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
   float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
   // round 12 (Astra, twice): Paris's small flat tiles crowd more than Rome's, so there the pen rests longer, and in the shade too
-  float calm = (plain ? mix(0.62, 0.95, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.42, 0.56, restN) : smoothstep(0.36, 0.60, restN));
+  float calm = (plain ? mix(0.42, 0.60, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.42, 0.56, restN) : smoothstep(0.36, 0.60, restN));
   // round 26 (Astra: all is drawn equally clear): the pen lifts too where the brush did, in the bare patches and a little round them;
   // inside, one line in five or so stays, and every tile is still told by its own tone
   calm = max(calm, 0.51 * smoothstep(-0.05, 0.01, rfBare()));   // (0.51: some tiles in there keep their pen; with none a patch is a hole)

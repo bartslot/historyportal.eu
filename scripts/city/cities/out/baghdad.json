@@ -1378,13 +1378,13 @@
  },
  "view": {
   "center": [
-   44.3247059,
-   33.3397907
+   44.3249015,
+   33.3396991
   ],
-  "zoom": 18.23,
-  "pitch": 79,
-  "bearing": 30,
-  "fov": 52
+  "zoom": 18.08,
+  "pitch": 78,
+  "bearing": 42,
+  "fov": 50
  },
  "signs": [
   {
@@ -1509,13 +1509,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3247059,
-     33.3397907
+     44.3249015,
+     33.3396991
     ],
-    "zoom": 18.23,
-    "pitch": 79,
-    "bearing": 30,
-    "fov": 52
+    "zoom": 18.08,
+    "pitch": 78,
+    "bearing": 42,
+    "fov": 50
    }
   }
  ],

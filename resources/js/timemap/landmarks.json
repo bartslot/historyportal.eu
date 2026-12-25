@@ -545,13 +545,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3247059,
-     33.3397907
+     44.3249015,
+     33.3396991
     ],
-    "zoom": 18.23,
-    "pitch": 79,
-    "bearing": 30,
-    "fov": 52
+    "zoom": 18.08,
+    "pitch": 78,
+    "bearing": 42,
+    "fov": 50
    },
    "city": "baghdad"
   },
@@ -3263,13 +3263,13 @@
    "accuracy": "",
    "view": {
     "center": [
-     2.3471611,
-     48.8574306
+     2.3488464,
+     48.8555296
     ],
-    "zoom": 18.32,
+    "zoom": 18.47,
     "pitch": 80,
-    "bearing": 191,
-    "fov": 40
+    "bearing": 176,
+    "fov": 39
    },
    "city": "paris"
   },
@@ -3850,13 +3850,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3247059,
-     33.3397907
+     44.3249015,
+     33.3396991
     ],
-    "zoom": 18.23,
-    "pitch": 79,
-    "bearing": 30,
-    "fov": 52
+    "zoom": 18.08,
+    "pitch": 78,
+    "bearing": 42,
+    "fov": 50
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
    "level": 38.1
@@ -4723,13 +4723,13 @@
    "plan": "/map-cities/paris/plan.json",
    "view": {
     "center": [
-     2.3471611,
-     48.8574306
+     2.3488464,
+     48.8555296
     ],
-    "zoom": 18.32,
+    "zoom": 18.47,
     "pitch": 80,
-    "bearing": 191,
-    "fov": 40
+    "bearing": 176,
+    "fov": 39
    },
    "ships": [
     {
@@ -4819,10 +4819,42 @@
      ],
      "model": "river-barge-sail",
      "bearing": 125
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.3490476,
+      48.8561969
+     ],
+     "bearing": 118
+    },
+    {
+     "model": "river-barge-sail",
+     "at": [
+      2.3494213,
+      48.8559942
+     ],
+     "bearing": 296
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.3482818,
+      48.8561044
+     ],
+     "bearing": 112
+    },
+    {
+     "model": "river-boat",
+     "at": [
+      2.3482749,
+      48.8558003
+     ],
+     "bearing": 290
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 35.9
+   "level": 33.1
   },
   {
    "id": "venice",
