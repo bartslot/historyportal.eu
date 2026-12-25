@@ -144,11 +144,18 @@ def seaman(i, x, y, turn, la=6.4, lb=5.2, h=3.1, tiled=False, yard=6):
     C.mark(f"Seaman's house {i}", V(x, y), turn, parts, 4, c=WARM, on='low')
 
 
-seaman(1, -259.5, -386, 30, 7, 5.4, 3.1, True, 6)
-seaman(2, -247.5, -360.5, 25, 6.6, 5.4, 3.2, False, 5)
-seaman(3, -237, -336, 24, 7, 5.4, 3.2, True, 7)
-seaman(4, -225, -310, 24, 6.4, 5, 3.4, False, 5)
-C.eye(V(-281, -408), 11, 34, pitch=79.6, fov=47, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right
+def shoreside(d, off, seg):
+    """A point `d` m along a stretch of the hamlet's street, `off` m to its shore side; with the way it runs."""
+    (x0, y0), (x1, y1) = shore[seg], shore[seg + 1]
+    b = math.atan2(x1 - x0, y1 - y0)
+    return x0 - F[0] + math.sin(b) * d + math.cos(b) * off, y0 - F[1] + math.cos(b) * d - math.sin(b) * off, math.degrees(b)
+
+
+# wall to wall along the paving, some set back a little, the boats behind them
+for i, (seg, d, la, lb, h, tiled, yard, back) in enumerate(((1, 99, 7, 5.4, 3.1, True, 5, 0), (1, 111.5, 6.4, 5.0, 3.3, False, 4.5, 0.6), (2, 1.5, 7.2, 5.4, 3.0, True, 4.5, 0.2), (2, 14, 6.4, 5.2, 3.5, False, 5, 0.5), (2, 27, 7, 5.4, 3.1, True, 5, 0), (2, 44, 6.4, 5, 3.3, False, 4, 0.8), (2, 56, 7, 5.4, 3.0, True, 5, 0.2), (2, 74, 6.4, 5.2, 3.4, False, 5, 0))):
+    x, y, b = shoreside(d, 3.9 + lb / 2 + back, seg)
+    seaman(i + 1, x, y, b, la, lb, h, tiled, yard)
+C.eye(V(-279, -404), 12, 33, pitch=79.6, fov=47, name='hero')   # down the seamen's street on the lighthouse's own island, the harbour on the right
 C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='beach')   # by their boats
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land

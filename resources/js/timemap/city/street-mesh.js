@@ -423,7 +423,9 @@ void main() {
     // rests between them: there only the odd joint is drawn, and the wash tells the rest
     float rest = smoothstep(0.47, 0.60, fbm(p * 0.19 + 71.0)) * smoothstep(0.5, 1.6, f.x);
     // round 21: and the further off, the more of the joints are left out, whole patches first: a hand draws the paving at its feet
-    rest = max(rest, smoothstep(26.0, 110.0, air + 60.0 * (fbm(p * 0.11 + 23.0) - 0.5)));
+    // (and what is left there is light: a lone dark dash that comes and goes reads as a scratch, not as a joint; Mac, check 21)
+    float gone = smoothstep(26.0, 110.0, air + 60.0 * (fbm(p * 0.11 + 23.0) - 0.5));
+    rest = max(rest, gone); pen *= 1.0 - 0.6 * gone;
     float gap = step(0.13 + 0.70 * rest, s.w) * step(0.24 + 0.24 * rest, vn(p * 1.6 + 23.0));
     #if KIND < 4
       // how much ground a pixel spans square to this very joint: one that ran level over the picture was thinner than a pixel is

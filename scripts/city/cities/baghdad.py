@@ -132,7 +132,7 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='gate')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
-C.eye(pol(330, 46), 17, 225.5, pitch=79.5, fov=46, name='hero')   # down the road to the palace: the green dome with its horseman
+C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='hero')   # down the road to the palace: the green dome with its horseman
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

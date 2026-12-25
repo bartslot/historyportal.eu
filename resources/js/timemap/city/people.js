@@ -196,6 +196,7 @@ varying vec3 vTrim;
 varying vec2 vCut;
 varying vec3 vTo;
 varying float vStuff;
+uniform float uEdge;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -248,8 +249,9 @@ void main() {
     col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
   }
   // round 21 (Astra, four towns: small people as clear as the near ones): further off the pen presses less and the wash is thinner
-  float off = uMPerW > 0.0 ? smoothstep(35.0, 100.0, vW * uMPerW) : 0.0;
-  col = mix(col, vPen > 0.5 ? mix(vCol, uPen, 0.35) : uHazeCol, off * (vPen > 0.5 ? 0.6 : 0.16));
+  // round 22: by the place where they turn into flat figures (uEdge), so that none jumps from a pale dab to an outlined one
+  float off = uMPerW > 0.0 ? smoothstep(0.35, 0.95, vW * uMPerW / uEdge) : 0.0;
+  col = mix(col, vPen > 0.5 ? mix(vCol, uPen, 0.12) : uHazeCol, off * (vPen > 0.5 ? 0.9 : 0.18));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
   #include <colorspace_fragment>
@@ -358,7 +360,7 @@ void main() {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.12, 0.8, smoothstep(12.0, 40.0, vHow.w)) * vPress);
+  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * mix(0.1, 0.34, smoothstep(12.0, 40.0, vHow.w)) * vPress);
   col = mix(col, uHazeCol, 0.16 + 0.16 * smoothstep(100.0, 240.0, uMPerW > 0.0 ? vW * uMPerW : 0.0));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vW * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);
@@ -526,7 +528,7 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   const holder = new THREE.Group();
   holder.name = 'people';
   const penPx = { near: { value: 1 }, light: { value: 1 } }, pen = { value: new THREE.Color(INK) };
-  const worn = { uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uWalks: { value: index.walks }, uPen: pen };
+  const worn = { uLooks: { value: dyeTex }, uFrames: { value: index.frames }, uWalks: { value: index.walks }, uPen: pen, uEdge: { value: LIGHT_M } };
   /** So many instances of one geometry: where they stand, how they look. */
   const crowd = (most, geometry, material, order) => {
     const at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -562,11 +564,12 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   const update = ({ eye, up = 0, forward, seen = null, now, show = true, dpr = 1 }) => {
     for (const s of Object.values(sets)) s.n = 0;
     penPx.near.value = 0.95 * dpr; penPx.light.value = 0.75 * dpr;
-    let beasts = 0;
+    let beasts = 0, edge = 0;
     for (const { p, d, grown } of show ? inView(people, eye, up, forward, now, seen) : []) {
       const set = d < NEAR_M && sets.near.n < MOST.near ? sets.near : p.beast || (d < LIGHT_M && sets.light.n - beasts < MOST.light - MOST.beasts) ? sets.light : sets.flat;
       if (set.n >= set.most || (p.beast && set === sets.light && beasts >= MOST.beasts)) continue;
       if (p.beast && set === sets.light) beasts++;
+      else if (set === sets.light) edge = d;
       whereIs(p, now, p4);
       p4[1] += stepUp(p4[0], p4[2]);   // onto the drawn street, or up on its raised walk
       const body = bodies[looks[p.look].body], tall = p.size * grown;
@@ -575,6 +578,8 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
       put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 8 * body.n + (p.mirror ? 64 : 0), p.look + p.broad, tall);
       if (d < SHADE_M) put(sets.shade, p4, SHADE[p.beast] ?? 0.27, over * OVER_M, 0, p.beast ? (tall * body.height_m) / 1.7 : tall);
     }
+    // where the light bodies end: at LIGHT_M, or nearer in a crowd that has used them up
+    worn.uEdge.value = sets.light.n - beasts >= MOST.light - MOST.beasts ? Math.max(40, edge) : LIGHT_M;
     for (const s of Object.values(sets)) {
       s.mesh.geometry.instanceCount = s.n; s.mesh.visible = s.n > 0;
       if (s.n) for (const a of [s.at, s.look]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; }
