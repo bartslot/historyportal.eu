@@ -11,7 +11,7 @@
 import maplibregl from './maplibre.js'
 import { mapLocale } from './map-locale.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { renderAnnotations, focusLabelLayout } from './map-annotations.js'
+import { renderAnnotations, focusLabelLayout, cityKey, sanitizeFocus, CITY_REST } from './map-annotations.js'
 import { stopLabelLayout, stopLabelPaint, ensureStopDot, STOP_LABEL } from './map-place-label.js'
 import { mapTextProjector } from './map-text-projector.js'
 import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer } from './map-chart.js'
@@ -629,6 +629,22 @@ export function renderLessonMap (el, opts = {}) {
   // label would duplicate it. We suppress the duplicate by excluding the focus display names from the
   // `city-labels` and `hcity-label` layers, keeping each layer's original filter as the base.
   let anno = null
+  // The timeline's city rows at the playhead, by city key (map-annotations.js cityKey): { opacity, ring }.
+  let cityValues = {}
+  // The timeline lists one row per focus city: tell it when the cities change.
+  const citiesChanged = (added = []) => window.dispatchEvent(new CustomEvent('lessonmap:cities-changed', { detail: { added } }))
+  const focusCities = () => annotations.map(sanitizeFocus).filter(Boolean).map((a) => ({ key: cityKey(a), label: a.historical || a.label }))
+  // The same scene's cities after an edit: one that was not there before is announced as added.
+  const editCities = (next) => {
+    const before = new Set(focusCities().map((c) => c.key))
+    annotations = Array.isArray(next) ? next : []
+    citiesChanged(focusCities().map((c) => c.key).filter((k) => !before.has(k)))
+  }
+  // A pin dropped on the map is an add on this scene too.
+  const onAnnotationsEdited = (next) => {
+    editCities(next)
+    if (typeof onAnnotationsChange === 'function') onAnnotationsChange(next)
+  }
   const labelLayers = ['city-labels', 'hcity-label']
   // Saved once the layers exist; null = "not captured yet". An entry can also be undefined,
   // meaning the layer had no filter (its base is `true`).
@@ -676,8 +692,10 @@ export function renderLessonMap (el, opts = {}) {
   }
 
   map.on('load', () => {
-    anno = renderAnnotations(map, annotations, { editable, onChange: onAnnotationsChange, onFocusNames })
+    anno = renderAnnotations(map, annotations, { editable, onChange: onAnnotationsEdited, onFocusNames })
+    for (const [key, values] of Object.entries(cityValues)) anno.setCityValues(key, values)   // keyed before the map loaded
     paintLateLayers() // the focus-city layers only exist now
+    citiesChanged()   // the timeline lists a row per city
   })
 
   // Re-fit only until the first successful fit — never yank the view after the teacher pans.
@@ -838,12 +856,28 @@ export function renderLessonMap (el, opts = {}) {
     /** The teacher's focus places, [lng, lat] each: where the map presets' A to B can start. */
     focusPoints: () => (annotations || []).map((a) => [Number(a?.lng), Number(a?.lat)]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)),
     flyToPolity: fitToPolity,
+    /** The focus cities as timeline objects: [{ key, label }] (Bart 12-19: animate the city). */
+    focusCities,
+    /** The timeline's city row at the playhead: { opacity, ring } for the city at `key`. */
+    setCityValues: (key, values) => {
+      cityValues[key] = { ...cityValues[key], ...values }
+      anno?.setCityValues(key, values)
+    },
+    /** What a city row shows when nothing is keyed. */
+    cityValue: (key, property) => cityValues[key]?.[property] ?? CITY_REST[property] ?? null,
     /**
      * Projector for map-pinned text labels: converts lng/lat ⇄ percentages of `hostEl`
      * (the text-overlay host, which may not share the map container's box).
      */
     textProjector: (hostEl) => mapTextProjector(map, hostEl, { refZoom: () => sceneZoom }),
-    setAnnotations: (a) => anno?.update(a),
+    /**
+     * The same scene's focus cities after an add, rename or remove. A city that was not there before is announced as
+     * added, so the timeline can fade it in at the playhead (Bart 12-19).
+     */
+    setAnnotations: (a) => {
+      anno?.update(a)
+      editCities(a)
+    },
     setPolity: (id) => setPolity(id),
     /** Colour the voyage fog-of-war paints undiscovered world in. */
     fogColor: () => GROUND.fog,
@@ -919,7 +953,11 @@ export function renderLessonMap (el, opts = {}) {
         try { map.getSource('lesson-route')?.setData(routeData(route)) } catch (_) {}
       }
       annotations = Array.isArray(o.annotations) ? o.annotations : []
+      // Another scene's cities start at rest until its own timeline says otherwise.
+      for (const key of Object.keys(cityValues)) anno?.setCityValues(key, CITY_REST)
+      cityValues = {}
       anno?.update(annotations)
+      citiesChanged()
       layerToggles = { cities: o.showCities === true, borders: o.showBorders === true }
       // This scene's territory look, with its timeline back at rest until the playhead says otherwise.
       look = territoryLook(o.territory)

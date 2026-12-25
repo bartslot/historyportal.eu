@@ -102,11 +102,19 @@ export const territoryObjects = (label = 'Map block') => (window.__lessonMapApi
   ? [{ target: 'terr:map', kind: 'terr', icon: 'map', label }]
   : [])
 
+/**
+ * The map block's focus cities, one object each (Bart 12-19: "this is for all cities that are added"). The target is
+ * the city's place (map-annotations.js cityKey), so removing one city never hands its keys to another.
+ */
+export const cityObjects = () => (window.__lessonMapApi?.focusCities?.() ?? [])
+  .map((c) => ({ target: `city:${c.key}`, kind: 'city', icon: 'pin', label: c.label }))
+
 /** Read one animatable property off the live layer, so a row never shows a number nothing uses. */
 export const readObjectProperty = (target, property) => {
   const [kind, id] = String(target).split(':')
 
   if (kind === 'terr') return window.__lessonMapApi?.territoryValue?.(property) ?? null
+  if (kind === 'city') return window.__lessonMapApi?.cityValue?.(id, property) ?? null
 
   if (kind === 'art' || kind === 'arw') {
     const overlay = window.__artOverlay?.() ?? window.__lessonArtworkLayer
@@ -195,6 +203,7 @@ export const writeObjectProperty = (target, property, value) => {
   if (kind === 'bg') return void window.__backgrounds?.patch?.(id, { [property]: value })
   if (kind === 's25') return void window.__stage25d?.setLayerProp?.(id, property, value)
   if (kind === 'terr') return void window.__lessonMapApi?.setTerritoryValues?.({ [property]: value })
+  if (kind === 'city') return void window.__lessonMapApi?.setCityValues?.(id, { [property]: value })
 
   if (kind !== 'text' && kind !== 'rect') return
   window.__lessonTextLayer?.patch?.(id, { [property]: value })
