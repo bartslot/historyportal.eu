@@ -151,47 +151,49 @@ export function hallParts(polygon, local, SHRINK = 0.56) {
   return [{ polygon: inner, shared: [], core: true, lift: Math.max(1, Math.ceil(rise / 3.2)) }, ...wings].map((p) => ({ ...p, lift: p.lift ?? Math.max(1, Math.ceil(rise / 3.2)) }));
 }
 
-/** A house's vertex values as the graphics card gets them, in whole numbers. */
+/**
+ * A house's vertex values as the graphics card gets them, in whole numbers, four bytes to a corner each: a Mac's Metal takes nothing
+ * that does not come in fours, and the browser wrote every such array anew in the frame that first drew it (ANGLE,
+ * VertexArrayMtl.mm convertVertexBuffer), a stop on the way down into Paris. So the normal goes with the material, the colour with the shade.
+ */
 const packedOf = (h) => {
-  const c = h.triangles * 3, normal = new Int8Array(c * 3), color = new Uint8Array(c * 3), shade = new Uint8Array(c), mat = new Uint8Array(c), ruv = new Int16Array(c * 2);
-  for (let i = 0; i < c * 3; i++) {
-    normal[i] = Math.round(h.normals[i] * 127);
-    color[i] = Math.round(clamp01(h.colors[i]) * 255);
-  }
+  const c = h.triangles * 3, turned = new Int8Array(c * 4), washed = new Uint8Array(c * 4), ruv = new Int16Array(c * 2);
   for (let i = 0; i < c; i++) {
-    shade[i] = Math.round(clamp01(h.shades[i]) * 255);
-    mat[i] = h.mats[i];
+    for (let k = 0; k < 3; k++) {
+      turned[i * 4 + k] = Math.round(h.normals[i * 3 + k] * 127);
+      washed[i * 4 + k] = Math.round(clamp01(h.colors[i * 3 + k]) * 255);
+    }
+    turned[i * 4 + 3] = h.mats[i];
+    washed[i * 4 + 3] = Math.round(clamp01(h.shades[i]) * 255);
   }
   for (let i = 0; i < c * 2; i++) ruv[i] = Math.max(-32767, Math.min(32767, Math.round(h.ruvs[i] * RUV_Q)));
-  return { normal, color, shade, mat, ruv };
+  return { turned, washed, ruv };
 };
 
 export function packHouses(houses, ids = null) {
   let n = 0;
   for (const h of houses) n += h.triangles * 3;
-  const position = new Float32Array(n * 3), normal = new Int8Array(n * 3), color = new Uint8Array(n * 3);
-  const height = new Float32Array(n), shade = new Uint8Array(n), mat = new Uint8Array(n), ruv = new Int16Array(n * 2);
-  const hid = ids ? new Uint16Array(n) : null;
+  const position = new Float32Array(n * 3), height = new Float32Array(n);
+  const turned = new Int8Array(n * 4), washed = new Uint8Array(n * 4), ruv = new Int16Array(n * 2);
+  const hid = ids ? new Float32Array(n) : null;
   let v = 0;
   houses.forEach((h, k) => {
     const c = h.triangles * 3, q = h.packed ?? packedOf(h);
     position.set(h.positions, v * 3);
     height.set(h.heights, v);
-    normal.set(q.normal, v * 3);
-    color.set(q.color, v * 3);
-    shade.set(q.shade, v);
-    mat.set(q.mat, v);
+    turned.set(q.turned, v * 4);
+    washed.set(q.washed, v * 4);
     ruv.set(q.ruv, v * 2);
     if (hid) hid.fill(ids[k], v, v + c);
     v += c;
   });
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(), nm = new THREE.InterleavedBuffer(turned, 4), cs = new THREE.InterleavedBuffer(washed, 4);
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
+  g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nm, 3, 0, true));
+  g.setAttribute('color', new THREE.InterleavedBufferAttribute(cs, 3, 0, true));
   g.setAttribute('height', new THREE.BufferAttribute(height, 1));
-  g.setAttribute('shade', new THREE.BufferAttribute(shade, 1, true));
-  g.setAttribute('mat', new THREE.BufferAttribute(mat, 1));
+  g.setAttribute('shade', new THREE.InterleavedBufferAttribute(cs, 1, 3, true));
+  g.setAttribute('mat', new THREE.InterleavedBufferAttribute(nm, 1, 3));
   g.setAttribute('ruv', new THREE.BufferAttribute(ruv, 2));
   if (hid) g.setAttribute('hid', new THREE.BufferAttribute(hid, 1));
   g.userData.triangles = n / 3;
@@ -218,12 +220,16 @@ const foldSmall = (m, size, least) => {
 
 /** The far tiles as one geometry, in their order (cull), copied as they are packed. */
 const joined = (list) => {
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(), whole = new Map();   // the first tile's array -> all of them in one: two values in one array stay one buffer
   for (const [name, a] of Object.entries(list[0].attributes)) {
-    const out = new a.array.constructor(list.reduce((n, t) => n + t.getAttribute(name).array.length, 0));
-    let i = 0;
-    for (const t of list) { const b = t.getAttribute(name).array; out.set(b, i); i += b.length; }
-    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
+    if (!whole.has(a.array)) {
+      const out = new a.array.constructor(list.reduce((n, t) => n + t.getAttribute(name).array.length, 0));
+      let i = 0;
+      for (const t of list) { const b = t.getAttribute(name).array; out.set(b, i); i += b.length; }
+      whole.set(a.array, a.isInterleavedBufferAttribute ? new THREE.InterleavedBuffer(out, a.data.stride) : out);
+    }
+    const all = whole.get(a.array);
+    g.setAttribute(name, a.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(all, a.itemSize, a.offset, a.normalized) : new THREE.BufferAttribute(all, a.itemSize, a.normalized));
   }
   g.userData.triangles = list.reduce((n, t) => n + t.userData.triangles, 0);
   // three.js wants a sphere to sort by, and measured every corner of the whole edge of the town for it in the frame it first
@@ -698,7 +704,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     vertexBytes = farTriangles * 3 * VERTEX_BYTES;
     const inkFor = (ids) => {
       const segs = inkOf(ids.map((i) => houses[i]));
-      const hids = new Uint16Array(segs.length / 7), ways = new Uint32Array(segs.length / 7);   // ways: from which sides a line can be seen (house-sides.js)
+      const hids = new Float32Array(segs.length / 7), ways = new Uint32Array(segs.length / 7);   // ways: from which sides a line can be seen (house-sides.js)
       let e = 0;
       for (const i of ids) {
         ways.set(edgeSides(houses[i], lots[i].lot.polygon, !!lots[i].lot.monument || !!lots[i].lot.hall), e);

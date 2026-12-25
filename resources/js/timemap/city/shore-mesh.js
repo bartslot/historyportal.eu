@@ -457,7 +457,7 @@ export function* shoreDataSteps(plan, water, local, heightAt, style, ships = [])
   yield;
   const poles = banks.poles ? mooringPoles(out, posts, f.sd, { ...(banks.poles === true ? {} : banks.poles), ships: ships.map((s) => [...local(s.at), s.bearing ?? 0]) }) : 0;
   return { f: { data: f.data, W: f.W, H: f.H, x0: f.x0, z0: f.z0, texel: f.texel }, poles, pos: new Float32Array(out.pos), uv: new Float32Array(out.uv),
-    part: new Uint8Array(out.part), high: new Float32Array(out.high), sheet: new Uint32Array(sheet), solids: new Uint32Array(out.index) };
+    part: new Float32Array(out.part), high: new Float32Array(out.high), sheet: new Uint32Array(sheet), solids: new Uint32Array(out.index) };
 }
 export function shoreMesh({ f, poles, pos, uv, part, high, sheet, solids }, plan, uniforms, style) {
   const banks = style.banks ?? {};

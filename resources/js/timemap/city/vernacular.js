@@ -289,6 +289,18 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
         const a = s - (W.w * k) / 2, b = a + W.w * k;
         if (shape === 'rect') { wQuad(w, a, b, y + W.h * k * 0.84, y + W.h * k, o + 0.055, dim(ink3(W.c), 0.62)); wQuad(w, a, a + 0.1, y, y + W.h * k * 0.84, o + 0.055, dim(ink3(W.c), 0.72)); }
         if (shape === 'rect' || W.sill) ledge(a - 0.2, b + 0.2, y - 0.24, o, W.frame ?? dim(wall, 1.03));
+        if (W.panes && shape === 'rect' && !shut) {   // round 32 (Astra: a house's windows repeat): some with a cross of stone or wood, some with a board leaf half shut, some open
+          const lot_ = Math.abs(Math.sin(s * 12.9 + y * 78.2 + w.i * 37.7 + ((lot.seed ?? 1) % 997) * 0.13) * 43758.5) % 1, top = y + W.h * k * 0.84, z = o + 0.065, mid = (a + 0.1 + b) / 2, bar = y + (top - y) * 0.62;
+          if (lot_ < W.panes.cross) {
+            wQuad(w, mid - 0.045, mid + 0.045, y, top, z, W.panes.c, MAT.stone); wQuad(w, a + 0.1, b, bar - 0.04, bar + 0.04, z, W.panes.c, MAT.stone);
+            for (const e of [-0.045, 0.045]) S.ink(w.at(mid + e, y, z + 0.005), w.at(mid + e, top, z + 0.005), 'hair');
+            S.ink(w.at(a + 0.1, bar - 0.04, z + 0.005), w.at(b, bar - 0.04, z + 0.005), 'hair');
+          } else if (lot_ < W.panes.cross + W.panes.leaf) {
+            const left = lot_ * 97 % 1 < 0.5, p = left ? a : mid, q = left ? mid : b;
+            wQuad(w, p, q, y, y + W.h * k, z, W.panes.board, MAT.timber);
+            S.ink(w.at(left ? q : p, y, z + 0.005), w.at(left ? q : p, y + W.h * k, z + 0.005), 'fine'); S.ink(w.at((p + q) / 2, y, z + 0.005), w.at((p + q) / 2, y + W.h * k, z + 0.005), 'hair');
+          }
+        }
         if (W.hood) ledge(a - 0.22, b + 0.22, y + W.h * k + 0.14, o, W.frame);
       }
       if (near) {

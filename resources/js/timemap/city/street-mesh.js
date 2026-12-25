@@ -303,7 +303,7 @@ vec4 herring(vec2 p, float b) {
 // them empty. Told stone by stone, so that a joint is there when a stone on either side of it is. at: the stone's place in metres
 float laid(vec2 at, float air) {
   float far = smoothstep(26.0, 110.0, air + 60.0 * (fbm(at * 0.11 + 23.0) - 0.5));
-  return step(mix(0.50, 0.70, far), 0.68 * vn(at * 0.27 + 71.0) + 0.32 * vn(at * 0.8 + 11.0));
+  return step(mix(0.555, 0.72, far), 0.68 * vn(at * 0.27 + 71.0) + 0.32 * vn(at * 0.8 + 11.0));
 }
 
 void main() {
@@ -546,7 +546,7 @@ export function* streetDataSteps(plan, local, heightAt, ground = null, water = n
   if (!f) return null;
   yield;
   const quads = f.patches.reduce((s, p) => s + p.quads.length, 0), sheets = raised ? 2 : 1;
-  const position = new Float32Array(quads * sheets * 12), uv = new Float32Array(quads * sheets * 8), top = new Uint8Array(quads * sheets * 4), over = new Float32Array(quads * sheets * 4), index = new Uint32Array(quads * sheets * 6);
+  const position = new Float32Array(quads * sheets * 12), uv = new Float32Array(quads * sheets * 8), top = new Float32Array(quads * sheets * 4), over = new Float32Array(quads * sheets * 4), index = new Uint32Array(quads * sheets * 6);
   const heights = new Map(), overs = new Map(), QM = PATCH_M / QUADS;
   const at = (x, z) => { const k = `${x},${z}`; let h = heights.get(k); if (h === undefined) heights.set(k, h = heightAt(x, z)); return h; };
   let v = 0, t = 0, n = 0;

@@ -16,6 +16,7 @@
 //                        open: [degrees, to either side, ...]: no cloud there, so a lighthouse or a dome stands against the blue
 //   window               {shape, w, h, bay, c, frame, blank, ground}: blank: share left out; ground: 'none' | 'slit' | 'same'
 //                        [shutters: {c, share}] two board leaves folded back beside each window
+//                        [panes: {c, cross, leaf, board}] near: the shares of windows with a cross of stone or wood (c) and with a board leaf half shut (a guess)
 //   loggia               {shape, w, h, frame}: the lights of the best room's window (extras.loggia: which houses have one)
 //   door                 {shape, w, h, c, frame}
 //   shop                 {shape, w, h, c, awning, share}: the street openings of a lot with shops
@@ -83,7 +84,7 @@ export const STYLES = {
     base: { c: '#e6dcc8', share: 0.75 },
     floorH: 2.8, roof: tile(['#ee9e76', '#e8936a', '#f2aa83', '#eb986e', '#9fb1c8', '#e58f68', '#efa27b'], { plain: true, pitch: [48, 57], over: 0.25, verge: 0.42, gable: 'street', hip: 0 }),
     jetty: 0.38, frame: { c: '#93694a', share: 1, beams: true },
-    window: { shape: 'rect', w: 0.95, h: 1.25, bay: 2.3, c: '#7c7470', frame: '#8a664a', blank: 0.2, ground: 'none' },
+    window: { shape: 'rect', w: 0.95, h: 1.25, bay: 2.3, c: '#7c7470', frame: '#8a664a', blank: 0.2, ground: 'none', panes: { c: '#a87c58', cross: 0.42, leaf: 0.2, board: '#a27a55' } },
     door: { shape: 'pointed', w: 1.1, h: 2.1, c: '#6c4b36', frame: '#d8c9ae' },
     shop: { shape: 'rect', w: 2.3, h: 1.9, c: '#75604e', awning: ['#a5b0a0', '#c98f7a', '#d9c69b'], share: 1 },
     extras: { stack: 0.95, stackC: '#efe2cb', dormer: 0.6 },
@@ -192,7 +193,7 @@ export const STYLES = {
     walls: ['#f3c3b2', '#efb5a4', '#f7d6c4', '#f5e3b8', '#f8e9cf'], wallsRare: ['#e3a08c', '#f1dd9e'], marks: BRICK, patch: { c: '#dd9a78', share: 0.75 },
     base: { c: '#f3e8d8', share: 0.35 },
     floorH: 3.4, roof: tile(['#efb088', '#e9a47a', '#f4ba93'], { over: 0.45, shade: 0.4, pitch: [15, 20], hip: 0.55 }),
-    window: { shape: 'rect', w: 0.85, h: 1.55, bay: 2.7, c: '#6f7376', frame: '#fffaf1', blank: 0.12, ground: 'slit', shutters: { c: '#8a9a6c', share: 0.75 } },
+    window: { shape: 'rect', w: 0.85, h: 1.55, bay: 2.7, c: '#6f7376', frame: '#fffaf1', blank: 0.12, ground: 'slit', shutters: { c: '#8a9a6c', share: 0.75 }, panes: { c: '#f6ecd6', cross: 0.4, leaf: 0, board: '#8a9a6c' } },
     loggia: { shape: 'pointed', w: 0.95, h: 2.3, frame: '#fffaf1' },
     door: { shape: 'pointed', w: 1.5, h: 2.7, c: '#5f7470', frame: '#fffaf1' },
     shop: { shape: 'rect', w: 2.1, h: 2.3, c: '#6c5a50', awning: ['#c9796a', '#e9d7b0', '#8ea6a2'], awnings: 0.8, share: 0.9 },
@@ -209,7 +210,7 @@ export const STYLES = {
     walls: ['#f5dfa6', '#f1d596', '#f8e8bd', '#eecb8c', '#f8edcd'], wallsRare: ['#efc294', '#ecd2a2'], marks: STONE,
     base: { c: '#e3bd82', share: 0.85 }, towerC: '#ecd7ad',
     floorH: 3.6, roof: tile(['#f1b085', '#eba476', '#f4b98f'], { over: 1.35, pitch: [14, 18], hip: 0.45, brackets: '#96683f' }),
-    window: { shape: 'rect', w: 0.85, h: 1.75, bay: 2.8, c: '#7c6857', frame: '#fbf1dc', blank: 0.12, ground: 'slit', hood: true },
+    window: { shape: 'rect', w: 0.85, h: 1.75, bay: 2.8, c: '#7c6857', frame: '#fbf1dc', blank: 0.12, ground: 'slit', hood: true, panes: { c: '#e9d8b8', cross: 0.34, leaf: 0.24, board: '#a9835e' } },
     door: { shape: 'round', w: 1.7, h: 3.0, c: '#6d4c36', frame: '#cfb180' },
     shop: { shape: 'round', w: 2.7, h: 3.0, c: '#705944', awning: ['#c47a5e', '#ead9b0', '#93a08a'], share: 0.9 },
     court: { share: 0.3, min: 300, floor: '#efe0c0', tree: 0.3 },
