@@ -66,7 +66,8 @@ void main() {
   float mpp = 1.0 / max(length((b.xy / b.w - a.xy / a.w) * 0.5 * uResolution), 1e-3);
   float r = aCard.z * s;
   // the pen: firm close by, finer on a small far tree
-  float pen = uPx * mix(0.45, 1.6, smoothstep(40.0, 420.0, s * (sty > 1.5 ? 4.0 : 1.0) / mpp / uPx));
+  // (round 31, bart: the biggest lines half as thick: a trunk's at most 0.8 of the pen, a crown's 1; both were 1.6)
+  float pen = uPx * mix(0.45, kind > 3.5 ? 0.8 : 1.0, smoothstep(40.0, 420.0, s * (sty > 1.5 ? 4.0 : 1.0) / mpp / uPx));
   if (sty > 1.5 && kind < 3.5) pen *= 0.8;        // a finer line round the leaves of a bush
   // look5/drawn: and finer still round a leaf only a few pixels wide, or a small far bush closes up into a black blot
   bool small5 = kind < 0.5 && (sty > 1.5 || aTone.z > 14.5);   // (bushes and the tamarisk; the pines and cypresses keep their line)

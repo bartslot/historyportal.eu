@@ -103,6 +103,9 @@ void main() {
   vSeed = fract(sin(dot(s0.xz + s1.zx * 0.37 + s0.y, vec2(12.9898, 78.233))) * 43758.5453);
   // look army "ink" (ink-hand.js): weight by meaning, the pen's own ends, lost edges in the light, fewer lines far off
   ${HAND_VERT_MAIN}
+  // round 31 (bart: the biggest lines half as thick): up to 0.8 of the pen a stroke stays as it is, above that it
+  // gains only a fifth of what it did: a near house's corner (1.8 pens) and eaves (2.8) come to about half, still the firmest lines there
+  width = min(width, uPx * 0.8 + 0.2 * (width - uPx * 0.8));
   float reachA = uInkHand.y > 0.0 ? max(0.0, handExtA) + 1.0 : width * 0.5 + over;
   float reachB = uInkHand.y > 0.0 ? max(0.0, handExtB) + 1.0 : width * 0.5 + over;
   halfQ = width * 1.5 * 0.5 + wob + 1.0;   // room for the pen's swell (+50 %)
