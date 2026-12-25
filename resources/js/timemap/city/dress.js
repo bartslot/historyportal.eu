@@ -78,7 +78,7 @@ export const DRESS = {
     { body: 'gown', share: 40, wear: { longhair: 0.35, veil: 0.65, mantle: 0.2 }, tunic: ['#b0453d', '#8a5f42', '#c08aa8', '#6f8f6c', '#d6a94f', '#7f8fb0'], head: WHITE, hair: ['#c79a58', '#8a5a34'], mantle: ['#4a444c', '#7a573d'], pattern: { hem: 0.4 }, trim: ['#d6a94f', '#f3ead6', '#7a573d'] },
   ] },
   hormuz: { skin: ['#d49e76', '#bd845c', '#9c6a48', '#7c5038'], people: [
-    { body: 'robe', share: 54, wear: { turban: 0.9, cap: 0.1, beard: 0.85 }, tunic: [...WHITE, ...WHITE, '#f1e2c0'], head: [...WHITE, '#e7cfa0', '#c98a7a'], belt: ['#b0403a', '#c9762f', '#4f7a8c', '#7a4a6c', '#d6a03c'], pattern: { stripes: 0.12, hem: 0.1 }, trim: ['#c98a7a', '#7f9fb5', '#d6a03c'] },
+    { body: 'robe', share: 54, wear: { turban: 0.8, cap: 0.2, beard: 0.7, mantle: 0.35 }, tunic: [...WHITE, '#f1e2c0', '#e9d6ae', '#e4ddd0'], mantle: ['#b0403a', '#4f7a8c', '#d6a03c', '#e7cfa0', '#8f9a88', '#a9846a'], head: [...WHITE, '#e7cfa0', '#c98a7a', '#8fa9b8', '#d6a03c'], belt: ['#b0403a', '#c9762f', '#4f7a8c', '#7a4a6c', '#d6a03c'], pattern: { stripes: 0.2, hem: 0.25 }, trim: ['#c98a7a', '#7f9fb5', '#d6a03c'] },
     { body: 'short', share: 22, wear: { basket: 0.2, turban: 0.6, cap: 0.4, beard: 0.4 }, tunic: [...UNDYED, '#8fa9b8'], head: UNDYED, legs: ['bare', '#f3ead6'], belt: ['#b0403a', '#4f7a8c'], pattern: { stripes: 0.25 }, trim: ['#b0403a', '#4f7a8c'] },
     { body: 'wrap', share: 24, tunic: ['#b0403a', '#c9762f', '#4f7a8c', '#d6a03c', '#7a4a6c'], head: [null, '#fbf8f0', null, '#e7cfa0'], mantle: ['#fbf8f0', '#c98a7a', '#f3ecdc', '#7f9fb5', '#d8b878', '#f6f0e2', '#a9846a', '#8f9a88'], pattern: { stripes: 0.2 }, trim: ['#b0403a', '#f3ecdc'] },
   ] },

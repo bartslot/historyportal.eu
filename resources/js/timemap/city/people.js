@@ -123,9 +123,19 @@ async function loadBodies() {
   return { index, bodies, joints: tex(joints, people_.length * many, frames, THREE.RGBAFormat, THREE.HalfFloatType), place: tex(place, wide, rows, THREE.RGBAFormat, THREE.HalfFloatType), normal: tex(normal, wide, rows, THREE.RGBAFormat, THREE.UnsignedByteType), near: listOf(corners.near), light: listOf(corners.light) };
 }
 
-// how far the body is turned at the waist, at this height (metres of a grown body): the hips stay over the feet, the shoulders and the head look aside
-const WAIST = /* glsl */`
+// How somebody stands, on top of the captured movement (metres of a grown body): the weight on one leg, that hip out and that shoulder
+// lower, the head the other way, and the whole turned at the waist, so that the shoulders look aside while the feet stay.
+const STANCE = /* glsl */`
 float waist(int code, float y) { return (float((code >> 8) & 15) - 8.0) * 0.05 * smoothstep(0.75, 1.45, y); }
+vec3 stance(int code, vec3 p) {
+  int k = (code >> 8) & 15;
+  if (k == 8) return p;
+  float leg = (k & 1) == 0 ? 1.0 : -1.0, high = smoothstep(0.95, 1.35, p.y), w = waist(code, p.y), c = cos(w), s = sin(w);
+  p.y -= leg * 0.13 * clamp(p.x, -0.35, 0.35) * high;
+  p.x += leg * (0.06 * smoothstep(0.1, 0.9, p.y) * (1.0 - high) + 0.015 * high - 0.05 * smoothstep(1.3, 1.6, p.y));
+  p.xz = mat2(c, -s, s, c) * p.xz;
+  return p;
+}
 `;
 const VERT = /* glsl */`
 precision highp float;
@@ -155,7 +165,7 @@ varying vec3 vTrim;
 varying vec3 vTo;
 varying float vStuff;       // 1: a crate full of small things, 2: a horse or a mule
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
-${WAIST}
+${STANCE}
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
@@ -182,7 +192,7 @@ void main() {
   if (mirror) { p.x = -p.x; n.x = -n.x; }   // left for right: twice as many poses
   p.xz *= 1.0 + iLook.z - float(look);      // no two are equally broad
   float w = waist(code, p.y / iLook.w), cw = cos(w), sw = sin(w);
-  p.xz = mat2(cw, -sw, sw, cw) * p.xz; n.xz = mat2(cw, -sw, sw, cw) * n.xz;
+  p = stance(code, p / iLook.w) * iLook.w; n.xz = mat2(cw, -sw, sw, cw) * n.xz;
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
@@ -318,8 +328,8 @@ varying vec4 vOver;         // w: the side in shade
 varying vec4 vWicker;       // w: height in pixels
 varying vec4 vLegs;         // w: the pattern of the cloth (dress.js PATTERNS)
 varying vec4 vTrim;         // w: the hem of the mantle
-flat varying int vWorn;     // 1 a mantle, 2 a basket, 4 a sack, 8 under one great cloth without arms, 16 a hood, 32 a veil, 64 and 128 the one hand and the other behind the body
-${WAIST}
+flat varying int vWorn;     // 1 a mantle, 2 a basket, 4 a sack, 8 under one great cloth without arms, 16 a hood, 32 a veil, 64 and 128 the one hand and the other behind the body, 256 left for right
+${STANCE}
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
   int look = int(iLook.z + 0.5), code = int(iLook.y + 0.5), clip = code & 15, body = (code >> 4) & 7;
@@ -338,14 +348,13 @@ void main() {
   for (int k = 0; k < JOINTS; k++) {
     vec3 j = mix(texelFetch(uJoints, ivec2(body * JOINTS + k, r0), 0).xyz, texelFetch(uJoints, ivec2(body * JOINTS + k, r1), 0).xyz, t);
     j.x *= mirror;
-    float w = waist(code, j.y), cw = cos(w), sw = sin(w);
-    j.xz = mat2(cw, -sw, sw, cw) * j.xz;
+    j = stance(code, j);
     at[k] = vec2(dot(j.xz, toX), j.y); deep[k] = dot(j.xz, toD);
   }
   vHead = vec4(at[0], at[1]); vHips = vec4(at[2], mix(at[3], at[1], 0.35)); vShould = vec4(at[3], at[4]); vElbow = vec4(at[5], at[6]); vHand = vec4(at[7], at[8]); vFoot = vec4(at[9], at[10]);
   bool basket = (worn & 1024) != 0, wrap = body == 3;
   vWorn = ((worn & 512) != 0 ? 1 : 0) + (basket ? 2 : 0) + ((worn & 32768) != 0 ? 4 : 0) + (wrap ? 8 : 0) + ((worn & 128) != 0 ? 16 : 0) + ((worn & 256) != 0 ? 32 : 0)
-    + (deep[7] - deep[2] < -0.02 ? 64 : 0) + (deep[8] - deep[2] < -0.02 ? 128 : 0);
+    + (deep[7] - deep[2] < -0.02 ? 64 : 0) + (deep[8] - deep[2] < -0.02 ? 128 : 0) + (mirror < 0.0 ? 256 : 0);
   vLegs = vec4(dye(5, look), wrap ? 0.0 : floor(texelFetch(uLooks, ivec2(8, look), 0).b * 255.0 + 0.5));
   vTrim = vec4(dye(9, look), body == 0 ? 0.45 : 0.28);
   // the quad is as large as the pose asks for
@@ -403,9 +412,9 @@ void main() {
   float gown = min(trunk, skirt);
   vec2 hipL = vec2(mix(hips.x, vFoot.x, 0.35), hem + 0.1), hipR = vec2(mix(hips.x, vFoot.z, 0.35), hem + 0.1);
   float legs = min(limb(q, hipL, vec2(vFoot.x, max(vFoot.y - 0.03, 0.05)), 0.055), limb(q, hipR, vec2(vFoot.z, max(vFoot.w - 0.03, 0.05)), 0.055));
-  float one = min(limb(q, vShould.xy, vElbow.xy, 0.058), limb(q, vElbow.xy, vHand.xy, 0.045)), two = min(limb(q, vShould.zw, vElbow.zw, 0.058), limb(q, vElbow.zw, vHand.zw, 0.045));
+  float thick = wrap ? 0.08 : 0.058;                                  // the great cloth lies over both arms
+  float one = min(limb(q, vShould.xy, vElbow.xy, thick), limb(q, vElbow.xy, vHand.xy, 0.8 * thick)), two = min(limb(q, vShould.zw, vElbow.zw, thick), limb(q, vElbow.zw, vHand.zw, 0.8 * thick));
   float palm = length(q - vHand.xy) - 0.055, palm2 = length(q - vHand.zw) - 0.055;
-  if (wrap) one = two = palm = palm2 = legs = 1.0;
   // an arm on the far side of the body is behind it
   bool on = gown <= 0.0;
   if ((vWorn & 64) != 0 && on) one = palm = 1.0;
@@ -427,7 +436,10 @@ void main() {
   float round_ = asin(clamp(o.x / max(t > 0.0 ? wide : 0.2, 0.05), -1.0, 1.0)) - vQ.z, from = cos(round_);
   bool over = (vWorn & 1) != 0 && from < 0.62 && q.y > vTrim.w, clothed = arms <= 0.0 || on;
   // the cloth's own pattern: a border above the hem, two stripes from the shoulders down, stripes round
-  vec3 cloth = wrap && (from < 0.78 || q.y > hips.y + 0.05) ? vOver.rgb : vGown.rgb;
+  // the great cloth falls open aslant, from the hand to the hem, over the gown
+  float open_ = (vWorn & 256) != 0 ? -round_ : round_;
+  float sleeve = wrap && !on ? min(limb(q, vElbow.xy, vHand.xy, 0.8 * thick), limb(q, vElbow.zw, vHand.zw, 0.8 * thick)) : 1.0;      // what reaches out of it is in the gown's sleeve
+  vec3 cloth = wrap && sleeve > 0.0 && (arms <= 0.0 || q.y > 0.16 && (k <= 0.0 || open_ < mix(0.35, -0.66, k) || open_ > mix(0.35, 0.87, k))) ? vOver.rgb : vGown.rgb;
   float beside = abs(sin(round_)) * (t > 0.0 ? wide : 0.2);
   if (arms > 0.0 && (vLegs.w > 0.5 && vLegs.w < 1.5 && q.y < hem + 0.11 || vLegs.w > 1.5 && vLegs.w < 2.5 && beside > 0.07 && beside < 0.115) || vLegs.w > 2.5 && vLegs.w < 3.5 && fract(q.y * 6.5) > 0.62) cloth = vTrim.rgb;
   // a hood lies round the neck, a veil down over the shoulders

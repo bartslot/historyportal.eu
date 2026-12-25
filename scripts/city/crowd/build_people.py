@@ -305,7 +305,7 @@ def fall(points, levels, N, pad, folds=0.0, hang=0.97):
         C[s], R[s] = smooth_round(C[s], 2), smooth_round(R[s], 2)
     for k in range(1, len(levels)):
         C[:, k] = 0.45 * C[:, k] + 0.55 * C[:, k - 1]
-        R[:, k] = np.maximum(R[:, k], R[:, k - 1] * hang)
+        R[:, k] = np.maximum(R[:, k], R[:, k - 1] * (hang[k] if np.ndim(hang) else hang))
     a = np.arange(N) / N * 2 * np.pi
     for k in range(len(levels)): R[:, k] *= 1 + folds * (k / (len(levels) - 1)) * np.where(np.arange(N) % 2, 1, -1) * (0.7 + 0.3 * np.sin(3 * a))
     return np.stack([np.stack([ring(C[f, k], R[f, k], levels[k], N) for k in range(len(levels))]) for f in range(F)])
@@ -428,15 +428,32 @@ def person(src, clips, kind):
         still = still * arms + posed * (1 - arms)
         sh = b.head['LeftArm'][1]
         neck = wound([(1.14, 0.3), (1.14, 0.02)], 18)
-        upper = np.unique(b.faces[most('Spine', 'Spine1', 'Spine2', 'Neck', 'Hips', *side('Shoulder'), *side('Arm'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
-        cloth = fall(np.concatenate([still[:, upper]], 1), [sh + 0.05, sh - 0.03, sh - 0.2, 0.62 * H, 0.45 * H, 0.27 * H, 0.14 * H, hem], 18, [0.03, 0.035, 0.05, 0.05, 0.04, 0.035, 0.035, 0.035], folds=0.06, hang=0.985)
+        upper = np.unique(b.faces[most('Spine', 'Spine1', 'Spine2', 'Neck', 'Hips', *side('Shoulder'), *side('Arm'), *side('ForeArm'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
+        # over both bent arms, whose elbows push it out, and from there down it falls in again
+        cloth = fall(still[:, upper], [sh + 0.05, sh - 0.03, sh - 0.2, 0.62 * H, 0.45 * H, 0.27 * H, 0.1 * H], 18, [0.03, 0.03, 0.03, 0.03, 0.035, 0.035, 0.035], folds=0.11, hang=[0, 0.97, 0.97, 0.9, 0.8, 0.95, 1.0])
         cloth[:, 0] = cloth[:, 0] * 0.5 + neck[:, 1] * 0.5
-        # in two pieces, so that she is no pillar of one colour: what lies over the head and shoulders, and the cloth below, which
-        # falls open from the hand down over the gown
+        # in pieces, so that she is no pillar of one colour: what lies over the head and shoulders; the cloth below, which falls open
+        # aslant from the hand down; and the gown in the opening and under the hem, with the feet
         q.loft(np.concatenate([neck, cloth[:, :2]], 1), 'head')
-        q.loft(cloth[:, 1:4], 'mantle')
-        q.loft(cloth[:, 3:][:, :, 2:17], 'mantle', shut=False)
-        q.loft(cloth[:, 3:][:, :, [16, 17, 0, 1, 2]] * [0.97, 1, 0.97], 'tunic', shut=False)
+        def part_of(rings, spans, n):       # of each ring the stretch between two angles (0: ahead, 90: her left), in n corners
+            out = []
+            for k, (a, z) in enumerate(spans):
+                w = np.linspace(a, z, n) / 20 % 18
+                lo = w.astype(int)
+                out.append(rings[:, k, lo % 18] * (1 - (w - lo))[None, :, None] + rings[:, k, (lo + 1) % 18] * (w - lo)[None, :, None])
+            return np.stack(out, 1)
+        low, opens = cloth[:, 3:], [(18, 24), (2, 34), (-18, 42), (-36, 50)]
+        q.loft(part_of(cloth[:, 1:], [(z, a + 360) for a, z in [(20, 20), (20, 20)] + opens], 18), 'mantle', shut=False)
+        within = np.array([0.95, 1, 0.95])
+        gown = np.concatenate([low, low[:, -1:]], 1)
+        gown[:, -1, :, 1] = 0.05 * H
+        middle = gown.mean(2, keepdims=True)
+        gown = middle + (gown - middle) * within
+        q.loft(part_of(gown[:, :4], [(a - 6, z + 6) for a, z in opens], 5), 'tunic', shut=False)
+        q.loft(gown[:, 2:], 'tunic')
+        for s in ('Left', 'Right'):       # an arm that reaches out of it is in the gown's sleeve
+            q.shell(posed, b.faces[most(f'{s}Hand')], 0, 34, 'skin', limb=True)
+            q.shell(posed, b.faces[most(f'{s}ForeArm')], 0.016, 28, 'tunic', limb=True)
     return q
 
 
