@@ -322,7 +322,7 @@ varying vec4 vElbow;
 varying vec4 vHand;
 varying vec4 vFoot;
 varying vec4 vSkin;         // w: the metres to the eye, in clip w
-varying vec4 vTop;          // w: how hard the pen presses: on one in three not at all, a dab of wash
+varying vec4 vTop;          // w: how hard the pen presses: on one in three hardly half
 varying vec4 vGown;         // w: the hem
 varying vec4 vOver;         // w: the side in shade
 varying vec4 vWicker;       // w: height in pixels
@@ -435,13 +435,13 @@ void main() {
   // round the body: how far from its front this spot is. The mantle hangs down the back and over the shoulders, the face is before the hair
   float round_ = asin(clamp(o.x / max(t > 0.0 ? wide : 0.2, 0.05), -1.0, 1.0)) - vQ.z, from = cos(round_);
   bool over = (vWorn & 1) != 0 && from < 0.62 && q.y > vTrim.w, clothed = arms <= 0.0 || on;
-  // the cloth's own pattern: a border above the hem, two stripes from the shoulders down, stripes round
+  // the cloth's own pattern: a border above the hem, two stripes from the shoulders down, stripes round. Not on who is small: there it is a smear
   // the great cloth falls open aslant, from the hand to the hem, over the gown
   float open_ = (vWorn & 256) != 0 ? -round_ : round_;
   float sleeve = wrap && !on ? min(limb(q, vElbow.xy, vHand.xy, 0.8 * thick), limb(q, vElbow.zw, vHand.zw, 0.8 * thick)) : 1.0;      // what reaches out of it is in the gown's sleeve
   vec3 cloth = wrap && sleeve > 0.0 && (arms <= 0.0 || q.y > 0.16 && (k <= 0.0 || open_ < mix(0.35, -0.66, k) || open_ > mix(0.35, 0.87, k))) ? vOver.rgb : vGown.rgb;
   float beside = abs(sin(round_)) * (t > 0.0 ? wide : 0.2);
-  if (arms > 0.0 && (vLegs.w > 0.5 && vLegs.w < 1.5 && q.y < hem + 0.11 || vLegs.w > 1.5 && vLegs.w < 2.5 && beside > 0.07 && beside < 0.115) || vLegs.w > 2.5 && vLegs.w < 3.5 && fract(q.y * 6.5) > 0.62) cloth = vTrim.rgb;
+  if (vWicker.w > 34.0 && arms > 0.0 && (vLegs.w > 0.5 && vLegs.w < 1.5 && q.y < hem + 0.11 || vLegs.w > 1.5 && vLegs.w < 2.5 && beside > 0.07 && beside < 0.115) || vLegs.w > 2.5 && vLegs.w < 3.5 && fract(q.y * 6.5) > 0.62) cloth = vTrim.rgb;
   // a hood lies round the neck, a veil down over the shoulders
   bool draped = (vWorn & 56) != 0 && clothed && t > (wrap ? 0.72 : (vWorn & 16) != 0 ? 0.8 : ahead > 0.3 && abs(o.x) < 0.09 ? 2.0 : 0.55);
   float face = cos(asin(clamp((q.x - vHead.x) / 0.115, -1.0, 1.0)) - vQ.z);
@@ -453,7 +453,7 @@ void main() {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, uFlat.y);
   col += (1.0 - col) * uFlat.x * 0.45 * smoothstep(0.04, 0.35, lum) * (0.35 + 0.65 * smoothstep(0.35, 0.7, lum));
-  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * (mix(0.1, 0.34, smoothstep(12.0, 40.0, vWicker.w)) + 0.3 * smoothstep(40.0, 72.0, vWicker.w)) * vTop.w);
+  col = mix(col, uPen, smoothstep(-1.1 * px, -0.5 * px, d) * (mix(0.1, 0.34, smoothstep(12.0, 40.0, vWicker.w)) + 0.3 * smoothstep(40.0, 72.0, vWicker.w)) * mix(0.55, 1.0, vTop.w));
   col = mix(col, uHazeCol, 0.16 + 0.16 * smoothstep(100.0, 240.0, uMPerW > 0.0 ? vSkin.w * uMPerW : 0.0));
   float haze = uMPerW > 0.0 ? smoothstep(uHaze.x, uHaze.y, vSkin.w * uMPerW) : 0.0;
   gl_FragColor = vec4(mix(col, uHazeCol, haze * 0.85), 1.0);

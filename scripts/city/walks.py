@@ -4,11 +4,13 @@
 From the streets of plan-src.geojson and what stands in plan.json -> public/map-cities/<city>/walks.json. A walk is a round:
 out on the right-hand side of the street, back on the other, so two people never walk through each other. Everything is in
 decimetres from the plan's origin, x east and z south (the local metres of street-scene.js)."""
-import glob, json, math, os, random, sys
+import glob, io, json, math, os, random, sys
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw
+from pmtiles.reader import MmapSource, Reader
 from scipy.ndimage import distance_transform_edt
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
@@ -158,9 +160,12 @@ def part(city, number, west_, north_, east_, south_, crowd):
                     width[i, j] = width[j, i] = 3.4
                     along |= {(i, j), (j, i)}
     # what the class looks at: down each view, from its eye on
-    looks, eyes = [], []
+    looks, eyes, hills = [], [], []
+    # the map draws the town in true metres (maplibre-compat.js: 111195 to a degree), its plan counts 110574 of them northward: a kilometre from
+    # the middle that is six metres, and whoever stood in the street before Alexandria's view stood beside it
+    drawn = lambda p: (local(p)[0] * 111195 / 111320, local(p)[1] * 111195 / 110574)
     for v in [plan['view'], *(v for k, v in plan.get('views', {}).items() if k != 'forum' or (city, number) in OPEN)]:
-        (x, z), b, tilt = local(v['center']), math.radians(v.get('bearing', 0)), math.radians(min(80, v.get('pitch', 0)))      # lesson-map.js maxPitch: the map tilts no further
+        (x, z), b, tilt = drawn(v['center']), math.radians(v.get('bearing', 0)), math.radians(min(80, v.get('pitch', 0)))      # lesson-map.js maxPitch: the map tilts no further
         half = math.tan(math.radians(v.get('fov', 36.87)) / 2)
         far = 360 / half * 40075016 * math.cos(math.radians(lat0)) / (512 * 2 ** v['zoom'])      # the eye from the middle of the picture; views are made for a map 720 pixels high
         off, up = far * math.sin(tilt), far * math.cos(tilt)
@@ -171,14 +176,15 @@ def part(city, number, west_, north_, east_, south_, crowd):
             here_, flat_ = ground(off), foot
             foot = next((d for d in np.arange(0.6 * flat_, 1.7 * flat_, 0.5) if (up + here_ - ground(d)) * flat_ <= up * d), flat_)
             if os.environ.get('SAY'): print(city, 'edge', round(flat_), round(foot), file=sys.stderr)
-        eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9, foot / math.tan(max(0.05, tilt - math.atan(half)))))      # and how high it is over the ground at that edge
+        eyes.append((x - math.sin(b) * off, z + math.cos(b) * off, up, math.sin(b), -math.cos(b), foot, half * 16 / 9, foot / math.tan(max(0.05, tilt - math.atan(half))), math.sin(tilt), math.cos(tilt)))      # and how high it is over the ground at that edge
+        hills.append(horizon(city, eyes[-1], lambda q: (lng0 + q[0] / kx, lat0 - q[1] / ky), v['center']))
         looks += [(x + math.sin(b) * (d - off), z - math.cos(b) * (d - off)) for d in (first, first + 60, first + 130, first + 220)]
     # the strip under each picture's lower edge stays empty: who stands there is a head without a body
     for e in eyes:
-        x, z, up, s_, c_, foot, wide, _ = e
+        x, z, s_, c_ = e[0], e[1], e[3], e[4]
         a, b = edge_strip(e)
         if not b: continue
-        pen.polygon([((x + s_ * d - c_ * o * math.hypot(d, up) * wide * 1.05 - x0) / CELL, (z + c_ * d + s_ * o * math.hypot(d, up) * wide * 1.05 - z0) / CELL) for d, o in ((a, -1), (a, 1), (b, 1), (b, -1))], fill=0)
+        pen.polygon([((x + s_ * d - c_ * o * half_at(e, d) * 1.08 - x0) / CELL, (z + c_ * d + s_ * o * half_at(e, d) * 1.08 - z0) / CELL) for d, o in ((a, -1), (a, 1), (b, 1), (b, -1))], fill=0)
     room = distance_transform_edt(np.asarray(sheet)) * CELL
     def tall(m):
         """How high a landmark stands, by its parts: a tent hides less than a palace."""
@@ -191,9 +197,16 @@ def part(city, number, west_, north_, east_, south_, crowd):
         """How far ahead of an eye a spot lies and how far aside, None outside its picture."""
         dx, dz = x - e[0], z - e[1]
         ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
-        return (ahead, aside) if ahead > max(1, e[5]) and abs(aside) < math.hypot(ahead, e[2]) * e[6] else None
+        return (ahead, aside) if ahead > max(1, e[5]) and abs(aside) < half_at(e, ahead) else None
+    def sunk(k, x, z):
+        """How many metres of whoever stands there are behind the ground itself, the edge of a bank or a rise."""
+        q = from_eye(eyes[k], x, z)
+        if not q or q[0] > 170: return 0
+        i, j = min(len(hills[k]) - 1, max(0, int((q[1] / q[0] / eyes[k][6] + 1) / 2 * len(hills[k])))), int(math.hypot(*q) / 2)
+        return hills[k][i][j] if j < len(hills[k][i]) else 0
     def seen(e, x, z, high=1.2):
         """No house before it: every one on the way must stay under the line to somebody's chest."""
+        if sunk(eyes.index(e), x, z) > 0.4: return False
         way = LineString([(e[0], e[1]), (x, z)])
         for k in houses.query(way, 'intersects'):
             p, h = built[k]
@@ -207,7 +220,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         while len(spots) < 16 and tries < 1500:
             tries += 1
             d = max(1, e[5]) * 1.1 + 95 * rnd.random() ** 1.6
-            o = rnd.uniform(-0.92, 0.92) * math.hypot(d, e[2]) * e[6]
+            o = rnd.uniform(-0.92, 0.92) * half_at(e, d)
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             if here((x, z)) and free(x, z, 0.8) and seen(e, x, z): spots.append((x, z))
         first_look += spots
@@ -222,10 +235,11 @@ def part(city, number, west_, north_, east_, south_, crowd):
             dx, dz = x - e[0], z - e[1]
             ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
             if not max(1, e[5]) < ahead < 90: continue
-            if abs(abs(aside) - math.hypot(ahead, e[2]) * e[6]) < 0.6: return True
-            if abs(aside) < math.hypot(ahead, e[2]) * e[6]:
+            if 0.985 * half_at(e, ahead) - 0.6 < abs(aside) < 1.05 * half_at(e, ahead) + 0.6: return True      # (a window is seldom exactly 16 to 9)
+            if abs(aside) < half_at(e, ahead):
                 l, r = ((x - e[4] * o, z + e[3] * o) for o in (-0.55, 0.55))
                 if len({seen(e, *l, high), seen(e, x, z, high), seen(e, *r, high)}) > 1: return True
+        if any(0.25 < sunk(k, x, z) < high + 0.4 for k in range(len(eyes))): return True
         return any(from_eye(e, x, z) and from_eye(e, x, z)[0] < 130 and seen(e, x, z, 0.1) != seen(e, x, z, high) for e in eyes)
     def in_line(a, b, wide=0.44, tall=1.7, over=0.5, deep=0):
         """Two people (or stalls) of whom one hides the other from where a view opens."""
@@ -365,7 +379,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for e in eyes:
             dx, dz = x - e[0], z - e[1]
             ahead, aside = dx * e[3] + dz * e[4], dz * e[3] - dx * e[4]
-            if min(0.55, 0.94 - 5.5 / e[7]) * e[5] < ahead < 1.13 * e[5] + 1.5 and abs(aside) < math.hypot(ahead, e[2]) * e[6] + 1.5: return True
+            if min(0.55, 0.94 - 5.5 / e[7]) * e[5] < ahead < 1.13 * e[5] + 1.5 and abs(aside) < half_at(e, ahead) + 1.5: return True
         return False
     n, tries, rows, put_ = 0, 0, [], []
     LEAST, views_ = 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
@@ -374,7 +388,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         e, best = eyes[k], (0, None)
         for _ in range(500):
             d = max(1, e[5]) * 1.25 + rnd.uniform(0, 42)
-            o = rnd.uniform(-0.6, 0.6) * math.hypot(d, e[2]) * e[6]
+            o = rnd.uniform(-0.6, 0.6) * half_at(e, d)
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             if not here((x, z)) or not free(x, z, 5) or not seen(e, x, z): continue
             i, j = int((z - z0) / CELL), int((x - x0) / CELL)
@@ -411,7 +425,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for _ in range(400):
             k = CART if carts else rnd.choice(kinds)
             d = e[5] * rnd.uniform(1.18, 1.45)
-            o = rnd.uniform(-0.35, 0.35) * math.hypot(d, e[2]) * e[6]
+            o = rnd.uniform(-0.35, 0.35) * half_at(e, d)
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             way = math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.2, 1.5)
             (hw, back), front = HALF[k], 3.6 if k == CART else HALF[k][1]
@@ -462,6 +476,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             front = 3.6 if k == CART else back
             # not right at the picture's lower edge, where only its back shows, nor seen from straight behind or before
             if any(q and q[0] < 90 and (q[0] < 1.3 * e[5] or abs(math.sin(way) * e[3] + math.cos(way) * e[4]) > 0.75) for e in eyes for q in [from_eye(e, x, z)]): continue
+            if any(halved(*turned(x, z, way, 0, b), 1.5) for b in (-back, front)): continue
             if awnings(*turned(x, z, way, 0, 1.2 if k == CART else 0), 4.2 if k == CART else 2.6): continue      # nor before or behind a stall: it stood in it
             over = lambda a, b: turned(x, z, out_, a, b)
             if not apart(x, z, max(hw, front)) or not clear(x, z, way, hw + 0.1, back, front) or not all(free(*over(a, hw + b), 0.4) for a in (-1.5, 0, 1.5) for b in (1.0, 1.8, 2.6)): continue
@@ -478,7 +493,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         f, hits = max(1, e[5]), 0
         for _ in range(250):
             d = rnd.uniform(f, f + 70)
-            half_ = math.hypot(d, e[2]) * e[6]
+            half_ = half_at(e, d)
             o = rnd.uniform(-1, 1) * half_
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             hits += 2 * half_ * (here((x, z)) and free(x, z) and seen(e, x, z))
@@ -492,7 +507,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for _ in range(600):
             if sum(from_eye(e, *q) is not None and from_eye(e, *q)[0] < 1.5 * e[5] for q in fore) > 1: break
             d = e[5] * rnd.uniform(1.13, 1.3)
-            o = rnd.uniform(-0.6, 0.6) * math.hypot(d, e[2]) * e[6]
+            o = rnd.uniform(-0.6, 0.6) * half_at(e, d)
             x, z = e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o
             if here((x, z)) and free(x, z, 4) and seen(e, x, z) and all(math.dist((x, z), q) > 9 for q in fore): kept[k].append((x, z)); fore.append((x, z))
     for k, a in enumerate(ask):
@@ -776,6 +791,40 @@ def part(city, number, west_, north_, east_, south_, crowd):
 CHILD, CARRIES = 1, 2      # `who`: [the how manieth of those who stand, what they are, ...] for people.js
 
 
+@lru_cache(None)
+def heights(city, tx, ty, z=14):
+    """One tile of the city's own elevation archive, metres; None where it has none."""
+    with open(os.path.join(CITIES, city, 'terrain.pmtiles'), 'rb') as f: tile = Reader(MmapSource(f)).get(z, tx, ty)
+    return np.asarray(Image.open(io.BytesIO(tile)).convert('RGB')).astype(float) @ (256, 1, 1 / 256) - 32768 if tile else None
+
+
+def horizon(city, e, to_map, centre, rows=72):
+    """For each direction in an eye's picture, every two metres outward: how many metres of what stands there the ground before it hides."""
+    def ground(p):
+        x, y = (p[0] + 180) / 360 * 2 ** 14, (1 - math.asinh(math.tan(math.radians(p[1]))) / math.pi) / 2 * 2 ** 14
+        a = heights(city, int(x), int(y))
+        if a is None: return 0
+        n = len(a); i, j = min(n - 1.001, max(0, y % 1 * n - 0.5)), min(n - 1.001, max(0, x % 1 * n - 0.5))
+        k, l, u, v = int(i), int(j), i % 1, j % 1
+        return max(0, (a[k, l] * (1 - v) + a[k, l + 1] * v) * (1 - u) + (a[k + 1, l] * (1 - v) + a[k + 1, l + 1] * v) * u)
+    high, out = ground(centre) + e[2], []
+    for r in range(rows):
+        side = ((r + 0.5) / rows * 2 - 1) * e[6]
+        l = math.hypot(1, side)
+        ux, uz = (e[3] - e[4] * side) / l, (e[4] + e[3] * side) / l
+        top, row = -9, []
+        for d in range(1, 190, 2):
+            g = ground(to_map((e[0] + ux * d, e[1] + uz * d)))
+            row.append(max(0, high + top * d - g)); top = max(top, (g - high) / d) if d > 0.6 * e[5] else top
+        out.append(row)
+    return out
+
+
+def half_at(e, ahead):
+    """Half the width of an eye's picture so far ahead of it, along the ground."""
+    return (ahead * e[8] + e[7] * e[9]) * e[6]
+
+
 def edge_strip(e):
     """From where to where, ahead of an eye, somebody would be cut off by its picture's lower edge: up to a camel or a loaded head."""
     return (e[5] * max(0.3, 0.94 - 4.2 / e[7]), e[5] * 1.07) if e[5] >= 1 and e[2] <= 60 else (0, 0)
@@ -802,7 +851,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
         for e in eyes:
             d, o = (p[0] - e[0]) * e[3] + (p[1] - e[1]) * e[4], (p[1] - e[1]) * e[3] - (p[0] - e[0]) * e[4]
             a, b = edge_strip(e)
-            if a < d < b and abs(o) < math.hypot(d, e[2]) * e[6] * 1.05: return True
+            if a < d < b and abs(o) < half_at(e, d) * 1.05: return True
         return False
     def ok(p, own=None, off=1.9):
         q = Point(p)
@@ -837,7 +886,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
         done, foot = [], max(1, e[5])
         for _ in range(400):                   # in front a donkey with who leads it, seen from the side
             d, o = foot * rnd.uniform(1.6, 2.2), rnd.uniform(-0.6, 0.2)
-            o *= math.hypot(d, e[2]) * e[6]
+            o *= half_at(e, d)
             c, m = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o), math.atan2(e[3], e[4]) + rnd.choice((-1, 1)) * rnd.uniform(1.1, 1.5)
             by = (c[0] + math.sin(m) * 1.75, c[1] + math.cos(m) * 1.75)
             if any(g.distance(Point(q)) < 1.5 for g in paved for q in (c, by)) or not ok(c) or not ok(by) or any(math.dist(c, t) < 2.4 for t in taken) or any(l.distance(Point(c)) < 1.5 for l in rounds): continue
@@ -845,7 +894,7 @@ def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_e
         for _ in range(1500):
             if len(done) > 5: break
             d = foot * rnd.uniform(1.3, 2.2) if len(done) < 3 else foot * 1.35 + rnd.uniform(0, 30)
-            o, m = rnd.uniform(-0.75, 0.65) * math.hypot(d, e[2]) * e[6], rnd.uniform(0, 2 * math.pi)
+            o, m = rnd.uniform(-0.75, 0.65) * half_at(e, d), rnd.uniform(0, 2 * math.pi)
             c = (e[0] + e[3] * d - e[4] * o, e[1] + e[4] * d + e[3] * o)
             if any(math.dist(c, q) < 7.5 for q in done) or any(g.distance(Point(c)) < 1 for g in paved): continue
             p, q = ((c[0] + math.sin(m) * t, c[1] + math.cos(m) * t) for t in (0.62, -0.62))
