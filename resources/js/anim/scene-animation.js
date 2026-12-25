@@ -78,7 +78,7 @@ export const frameAt = (timeline, time) => sampleFrame(liveTracks(timeline), tim
  * Put a frame on screen. Each sink is optional: a scene without a map has no camera to move.
  *
  * @param {object} frame from frameAt()
- * @param {{ art?: {setLayerProp: Function}, text?: {patch: Function}, bal?: {patch: Function}, bg?: {patch: Function}, map?: object, territory?: {setTerritoryValues: Function} }} sinks
+ * @param {{ art?: {setLayerProp: Function}, text?: {patch: Function}, bal?: {patch: Function}, bg?: {patch: Function}, map?: object, territory?: {setTerritoryValues: Function, setCityValues?: Function} }} sinks
  *        bal.patch(id, values): a balloon by its editor id ('bal_3') and its values at this time
  *        bg.patch(id, values): a background by its id ('0', or a split panel's index)
  */
@@ -96,6 +96,8 @@ export const applyFrameTo = (frame, { art = null, text = null, bal = null, bg = 
       bg?.patch?.(id, values)
     } else if (kind === 'terr') {
       territory?.setTerritoryValues?.(values)
+    } else if (kind === 'city') {
+      territory?.setCityValues?.(id, values)   // a focus city on the same map block
     } else if (kind === 'camera' && map) {
       const c = map.getCenter()
       map.jumpTo({
