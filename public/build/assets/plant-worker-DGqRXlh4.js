@@ -104,8 +104,11 @@ vec2 penHatch(vec2 p, float slope, float gapPx) {
 }
 // a drawn dark (a window, a door, a shop's mouth): the pen lays slanting strokes over it, closer at its head
 vec3 penGlass(vec3 c, vec2 p) {
-  vec2 h = penHatch(p, 0.8, 3.6);
-  return mix(c * vec3(1.0, 0.97, 0.94), vec3(0.045, 0.030, 0.022), 0.72 * h.x);
+  // each opening's own hand, told by its colour (monuments.js depth): how the strokes lean, how wide apart, how hard the pen was pressed
+  vec3 q = floor(c * 255.0 + 0.5);
+  float k = hash(q.rg + 3.0), j = hash(q.gb + 11.0);
+  vec2 h = penHatch(p, 0.8 + 0.5 * (k - 0.5), 3.6 * (0.9 + 0.7 * j));
+  return mix(c * vec3(1.0, 0.97, 0.94), vec3(0.045, 0.030, 0.022), (0.76 - 0.42 * j * k) * h.x);
 }
 // the blotches' field: big soft shapes, and three finer noises that tear their edges, each only while it is a few pixels
 float blotchField(vec2 p, float mpp) {
